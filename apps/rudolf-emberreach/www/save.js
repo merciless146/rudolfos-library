@@ -155,6 +155,7 @@ function unpackPlayer0(x) {
 		hangar: Array.isArray(x.hangar) ? x.hangar.filter(h => obj(h) && obj(h.ship) && typeof h.ship.model == 'string' && place(h.at) && numMap(h.modules || {}) && numMap(h.cargo || {}) && numMap(h.cost || {}) && (h.fuel == null || num(h.fuel))).slice(0, 20)
 			.map(h => Object.assign({}, h, {ship: Object.assign({}, h.ship, {fit: shipFit(h.ship)})})) : [],
 		hangarSeq: num(x.hangarSeq) ? x.hangarSeq : 0,
+		turretMode: ['manual', 'auto', 'forward'].includes(x.turretMode) ? x.turretMode : 'manual',   /* (0.7.9: turrets' mode, set from the radial menu) */
 		/* M4: the hull's health and ammunition carried over; war missions in hand */
 		combat: x.combat && typeof x.combat == 'object' && num(x.combat.hull) ? x.combat : null,
 		/* M5: what you've charted, surveyed, sold and named */
@@ -178,7 +179,15 @@ const St = typeof module != 'undefined' ? require('./settings.js') : (typeof win
 const I18 = typeof module != 'undefined' ? require('./i18n.js') : (typeof window != 'undefined' ? window.EmberI18n : null);
 const Ca = typeof module != 'undefined' ? require('./career.js') : (typeof window != 'undefined' ? window.EmberCareer : null);
 /* the ship's fit, if it's a valid fit for that hull (else the stock fit is used on load) */
-function shipFit(sh) { const hull = S0 && (S0.hull ? S0.hull(sh.model) : S0.ships().find(s => s.id == sh.model)); return hull && O && O.valid(hull, sh.fit) ? sh.fit : null }
+/* (0.7.9) a fit from before its hull's hardpoints changed is moved onto the new ones (outfit.js reslot); what found no
+   place rides along as fit.left, refunded when the game loads */
+function shipFit(sh) {
+	const hull = S0 && (S0.hull ? S0.hull(sh.model) : S0.ships().find(s => s.id == sh.model)); if (!hull || !O) return null;
+	if (O.valid(hull, sh.fit)) return sh.fit;
+	const r = O.reslot && O.reslot(hull, sh.fit); if (!r) return null;
+	if (r.left.length) r.fit.left = r.left;
+	return r.fit;
+}
 function exploreOk(e) {
 	return obj(e) && obj(e.sys) && obj(e.pl) && obj(e.sold) && obj(e.names) && Object.values(e.sys).every(num) && Object.values(e.pl).every(obj)
 		&& Object.values(e.names).every(n => typeof n == 'string' && n.length <= 24) && (e.land === undefined || (obj(e.land) && Object.values(e.land).every(obj)))   /* (landings: L1.4; older saves have none) */
@@ -366,6 +375,6 @@ function fullness(sp) {
 function orphan(gal, id) { for (const c of gal.world.colonies) if (c.owner == id) { c.owner = ''; c.orphan = true } return gal }
 
 const EmberSave = {get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
-	SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate};
+	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate};
 if (typeof module != 'undefined') module.exports = EmberSave; else root.EmberSave = EmberSave;
 })(typeof window != 'undefined' ? window : this);

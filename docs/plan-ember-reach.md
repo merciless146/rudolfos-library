@@ -1468,6 +1468,29 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.7.9, turrets (the owner asked 2026-11-29 16:53):** a third kind of mount beside fixed and gimballed.
+  - **The turrets** (`outfit.js`, `combat.js` `TURRETED`): turreted pulse lasers and light gatlings (small
+    hardpoints), turreted burst lasers and gatlings (medium), a turreted mining laser and a turreted tractor beam. A
+    turret turns to aim anywhere in its arc (100° round the way its hardpoint faces) for 30% less damage than a fixed
+    gun. The burst laser is new: the medium hardpoint's laser (2.2 × 5/s), fixed, gimballed or turreted.
+  - **The big hulls' hardpoints** (`outfit.js` `POINTS`; `ships.js`): the L and XL hulls have many more small and
+    medium hardpoints, round their flanks, top, belly and back, for defence, support and mining. Warships (frigate,
+    patrol cruiser, raider, destroyer, battlecruiser) keep their large and huge hardpoints on the spine, facing ahead.
+    The utility hulls (freighters, the tanker, the explorer, the miner, the colony ship) gave theirs up for medium
+    ones. A hardpoint facing anywhere but ahead takes only a turret or a missile rack; the outfitter offers only those
+    there. The stock fits turret the flanks; the Atlas's mining lasers and tractor are turreted, with two more mining
+    turrets on its belly.
+  - **Modes** (the radial menu's Turrets item, on a ship with turrets; saved): *Manual* (the trigger fires them at
+    your target, each that can bear), *Auto* (each fires by itself at the nearest hostile it can bear on; in Analysis
+    mode the mining turrets mine the nearest asteroid), *Forward* (along the nose, with the trigger, as fixed guns).
+    NPC turrets are always on Auto, at the nearest enemy each can bear on.
+  - **Tractors:** a turreted tractor reaches 1.2 km (a fixed one 600 m) and pulls harder.
+  - **Mass lock:** a big ship feels less of it: the lock is divided by the cube root of half its own weight (M 1.26,
+    L 1.59, XL 2, capital 2.71). A lone escort barely slows an L ship; a crowd still slows or stops it.
+  - **Old saves:** a ship fitted before its hull's hardpoints changed keeps its modules, moved onto the new hardpoints
+    (a gun sent to a flank turned into its turreted version). What finds no place is refunded at its full price in
+    the home currency, with a message (`outfit.js` `reslot`, `save.js` `shipFit`).
+  - **Tests:** `tests/emberreach_turrets_t.js` (17), `tests/emberreach_turrets_browser_t.js` (4).
 - **0.7.8, war fights, pilots who mind their skins, mass lock and big hulls (2026-11-29):** the work that reached
   0.7.7's pull request after it was merged, and the mouse locked in mouse flight.
   - **The mouse held in mouse flight (the owner asked 2026-11-29 15:55):** with mouse flight on, the pointer is

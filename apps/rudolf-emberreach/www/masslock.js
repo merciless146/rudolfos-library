@@ -8,6 +8,9 @@
      point over 1 (2.5 times as long at 4). At 10 and over, it can't charge at all.
    So a lone fighter barely slows you, a wing of heavy ships close by stops you, and so does a dense asteroid field.
    The ship's own wing doesn't count (their drives charge together); nor does the ship itself.
+   (0.7.9) A big ship's drive pushes through more: the lock it feels is divided by the cube root of half its own
+   weight (XS and S ships 1, M 1.26, L 1.59, XL 2, a capital ship 2.71). So an L ship shrugs off a lone escort's
+   lock but not a crowd's.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -20,15 +23,17 @@ const pull = (w, gap) => { const R = reachOf(w); return gap >= R ? 0 : w * Math.
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /* the lock at p. ships: [{p, size, radius, name}]; rocks: [{pos, radius}]. Returns {level, factor (how many times as
    long a charge takes), blocked, by (the heaviest pull: its name), ships, rocks (how many pull)} */
-function level(p, ships, rocks) {
+const resistOf = size => size ? Math.max(1, Math.cbrt(weight(size) / 2)) : 1;
+function level(p, ships, rocks, selfSize) {
 	let L = 0, top = null, tw = 0, ns = 0, nr = 0;
 	for (const o of ships || []) { const c = pull(weight(o.size), dist(p, o.p) - (o.radius || 0)); if (c > 0) { L += c; ns++; if (c > tw) { tw = c; top = o.name } } }
 	for (const k of rocks || []) { const c = pull(rockWeight(k.radius), dist(p, k.pos) - k.radius); if (c > 0) { L += c; nr++; if (c > tw) { tw = c; top = k.name || 'an asteroid' } } }
-	return {level: L, factor: factor(L), blocked: L >= LOCK.block, by: top, ships: ns, rocks: nr};
+	const raw = L; L /= resistOf(selfSize);
+	return {level: L, raw, factor: factor(L), blocked: L >= LOCK.block, by: top, ships: ns, rocks: nr};
 }
 const factor = L => L < LOCK.slow ? 1 : 1 + (L - LOCK.slow) * LOCK.per;
 /* a refusal or a HUD line */
 function why(lk) { const what = [lk.ships ? lk.ships + (lk.ships == 1 ? ' ship' : ' ships') : '', lk.rocks ? lk.rocks + (lk.rocks == 1 ? ' asteroid' : ' asteroids') : ''].filter(Boolean).join(' and '); return 'Mass locked by ' + what + ' nearby' + (lk.by ? ' (the heaviest: ' + lk.by + ')' : '') }
-const EmberMassLock = {LOCK, weight, rockWeight, reachOf, pull, level, factor, why};
+const EmberMassLock = {resistOf, LOCK, weight, rockWeight, reachOf, pull, level, factor, why};
 if (isNode) module.exports = EmberMassLock; else root.EmberMassLock = EmberMassLock;
 })(typeof window != 'undefined' ? window : this);
