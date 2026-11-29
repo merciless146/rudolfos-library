@@ -46,7 +46,7 @@ try {
 	ok('2. and has its guns on its target far more of the time', mean(after) > mean(before) * 1.5, {before: before.map(x => x.fire), after: after.map(x => x.fire)});
 	const again = fight(true, 7919);
 	ok('3. the same seed gives the same fight', JSON.stringify(again) == JSON.stringify(after[0]), {again, first: after[0]});
-	ok('4. against the player and in duels nothing changes: think\'s war flag is only set for two ships neither the player\'s', require('fs').readFileSync(path.join(DIR, 'play.js'), 'utf8').includes(': 1, !!tgt && f != ME && !n.duel && f.member == null);') && !/C\.think\([^)]*war/.test(require('fs').readFileSync(path.join(DIR, 'duel.js'), 'utf8')));
+	ok('4. the war tactics are only for two ships neither the player\'s nor the wing\'s; a duel\'s pilot gets no sense and an even skill', require('fs').readFileSync(path.join(DIR, 'play.js'), 'utf8').includes('game.duel ? 1 : Cr.skill(game.P), !!tgt && f != ME && !n.duel && f.member == null, n.duel ? null : senseOf(n, f));') && !/C\.think\([^)]*war/.test(require('fs').readFileSync(path.join(DIR, 'duel.js'), 'utf8')));
 	/* the three sizes of fight */
 	const home = F.majors()[0], pl = Tr.newPlayer(home.id), w = F.wars().find(w => w.a == home.id || w.b == home.id) || F.wars()[0], seen = {encounter: [], skirmish: [], battle: []};
 	for (let d = 200; d < 700; d++) for (const sys of w.systems) { const f = En.warFight(sys.star, d, pl, 0); if (f && seen[f.size].length < 30) seen[f.size].push(f) }

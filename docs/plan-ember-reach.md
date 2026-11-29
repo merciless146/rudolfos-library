@@ -1522,6 +1522,28 @@ also arms the first ships and adds fire groups:
       battle about a dozen in four, L ships among them; an encounter of light ships one to three in four minutes.
       A battle ran at full speed in the browser test.
   - **Tests:** `tests/emberreach_war_t.js` (14), `tests/emberreach_war_browser_t.js` (5).
+  - **Pilots who mind their skins (the owner asked 2026-11-29 11:10 and 11:11):** every NPC pilot, fighting the player
+    or another ship (not in duels), now sees the fight round it (`combat.js` `senseOf`, think's `sense`):
+    - **Dodging:** an enemy's nose held on it within 3 km, noticed after a moment, and it breaks hard. A good pilot
+      with its own shot lined up, shields above 40% and only one gun on it holds its shot instead. Heavy ships don't
+      dodge.
+    - **Flying round ships:** a ship it's closing on, within a second or few, is steered round.
+    - **Time on target:** in a close turning fight a good pilot comes off the throttle to turn inside its target.
+    - **Fleeing:** nearly dead (as before) or with no gun it can fire (weapons or power out, ammunition gone), it runs
+      from where its enemies are, dodging. Its hyperspace drive charges as it runs (8 s, slowed by mass lock), and
+      it jumps out with a flash and a message. XS ships have no drive; ships that never run still don't.
+    - **By difficulty** (the player's Rookie, Pilot or Admiral, for every NPC now, not only those fighting the
+      player): an Admiral's pilots notice guns on them sooner (0.15 s to Rookie's 0.55), dodge likelier (85% to
+      15%), look further ahead for ships in the way (3 s to 1.5 s) and alone press their shot and corner.
+    - **A fix on the way:** a Rookie's wandering aim moved its target's own position (the player's ship included)
+      when its lead gun was a laser. It aims at a copy now.
+  - **Mass lock from ships and asteroids (`masslock.js`):** each ship weighs by class (XS 1, S 2, M 4, L 8, XL 16,
+    capital 40), each asteroid by size (a 60 m one 1, a 240 m one 8). Each pulls out to a reach growing with its
+    weight (2.5 km for 1, 5 km for 8, 8.5 km for a capital ship), less the farther off. Under a total of 1 nothing;
+    above it a jump or cruise charges half again as long per point; at 10 it can't charge. The HUD's charge shows
+    the factor (JUMP 9 ×2.4) and MASS LOCKED when it's blocked; a refusal names what holds you. Your own wing doesn't
+    count. A port's or world's lock and hostiles within 5 km holding you out of cruise are unchanged.
+  - **Tests:** `tests/emberreach_pilots_t.js` (15), `tests/emberreach_masslock_browser_t.js` (5).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".
