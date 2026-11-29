@@ -1474,8 +1474,9 @@ also arms the first ships and adds fire groups:
     place on it (`skinuv.js`), and the item's skin. Models with none keep their flat colours.
   - **What wears one:** every ship hull (they share one shape, scaled), each station's parts and dock mouth, and each
     surface building and landing pad. Only at full detail: farther off, the low-detail models keep their colours.
-  - **Liveries:** *own* (the stag): your ship, the wing's pilots and nomads. *Military* ("07", blue lights): navies,
-    the Marshals, Hegemonies, Thrones and Directorates. *Trade* (the red triangle): Compacts, Collectives, free ports,
+  - **Liveries:** *own* (the stag): your ship, the wing's pilots and nomads. *Military* ("07", blue lights): the
+    Marshals, Hegemonies, Thrones and Directorates. A power's navy wears its power's livery, so two sides at war
+    look apart. *Trade* (the red triangle): Compacts, Collectives, free ports,
     prospectors and pirates. *Civic* (the winged emblem): Republics, Assemblies, Theocracies and everyone else.
     Riftborn, Precursor craft and the Rift's anchorages keep their own colours.
   - **The fit (checked model by model in every livery, the owner asked 2026-11-29 07:39):**

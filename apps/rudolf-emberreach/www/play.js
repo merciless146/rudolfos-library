@@ -1557,7 +1557,7 @@ const shortName = id => { if (id == 'riftborn') return 'Riftborn'; if (id == 'ma
    Four atlases (skins/*.webp, their layout skinuv.js's), one a layer of the renderer's skin texture; the models without
    one (Riftborn and Precursor craft, the Rift's anchorages, ruins) keep their colours. Who wears which:
    - own: the pilot's ship, the wing's other pilots, nomads;
-   - military: navies and the Marshals, and the powers that rule as a Hegemony, a Throne or a Directorate;
+   - military: the Marshals, and the powers that rule as a Hegemony, a Throne or a Directorate (their navies too);
    - trade: Compacts and Collectives, free ports, prospectors, and pirates;
    - civic: the Republics, Assemblies and Theocracies, and anyone else. */
 const SKINS = ['civic', 'trade', 'own', 'military'], SKIN = Object.fromEntries(SKINS.map((k, i) => [k, i]));
@@ -1578,7 +1578,7 @@ function skinOfFaction(id) {
 function skinOfShip(n) {
 	if (n.ship && (n.ship.precursor || n.ship.maker == 'precursor') || n.role == 'riftborn' || n.role == 'sentinel' || n.rift) return -1;
 	if (n.member != null) return SKIN.own;
-	if (n.role == 'navy' || n.role == 'police' || n.role == 'flagship' || n.role == 'marshal' || (n.ship && n.ship.marshal)) return SKIN.military;
+	if (n.role == 'marshal' || (n.ship && n.ship.marshal)) return SKIN.military;   /* (a power's navy wears its power's livery, so two sides at war look apart) */
 	if (n.role == 'pirate') return SKIN.trade;
 	return skinOfFaction(n.faction);
 }
