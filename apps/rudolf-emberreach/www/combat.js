@@ -307,7 +307,19 @@ function groundKeep(s, up, alt, c) {
    enemies, 1.25 an Admiral's). Under 1 its aim wanders (a few degrees at 0.75) and it holds fire for a tighter line;
    over 1 it fires on a wider line, jinks more when hit and flees later */
 const SKILL = {wander: 0.12, cone: 1, jink: 0.6, jinkPer: 0.8, flee: 0.8};
-function think(me, target, home, t, rnd, skill) {
+/* (0.7.7) `war`: a fight between two ships neither of them the player's (play.js's war wings, pirates on traders'
+   escorts...). Two such pilots of one make used to chase each other's tails at a crawl, a few hundred metres apart, and
+   all but stop firing (a minute of it, no kills). Between them now: a pilot who can't bring its nose round extends,
+   flying out to about 1.5 km at full throttle, and turns back for another pass; and it fires once the target fills its
+   sights (its own size against the distance), not only within 2° of dead centre. Against the player, and in duels,
+   nothing changes. */
+const WAR = {stuck: 3.5, stuckOff: 25 * Math.PI / 180, near: 900, out: 1200, maxOut: 4, minSpeed: 0.45, heavy: 30, standoff: 1400, closest: 150};
+/* (0.7.7, war) a pilot minding its heat: past 80% it holds its lasers and fires only what runs cool (gatlings), until
+   it's down to 45%, so its guns never lock up hot. For C.fire's `only` */
+function heatWise(cs) { if (cs.heat > 0.8) cs.saving = true; else if (cs.heat < 0.45) cs.saving = false; return cs.saving ? g => shotHeat(WEAPONS[g.kind]) == 0 : null }
+/* (0.7.7) a war fleet's guns: its lasers and gatlings gimballed (navies at war fit them so) */
+function warFit(cs) { for (const g of cs.load.guns) if (g.mount == 'fixed' && !WEAPONS[g.kind].charge && !WEAPONS[g.kind].homing) g.mount = 'gimbal'; return cs }
+function think(me, target, home, t, rnd, skill, war) {
 	const s = me.s, A = me.ai, hp = me.cs.hull / me.cs.hullMax, k = skill > 0 ? skill : 1;
 	const r = rnd || Math.random;
 	if (me.cs.lastHit > (A.lastHit || -1e9)) { A.lastHit = me.cs.lastHit; if (r() < Math.min(0.95, SKILL.jink + (k - 1) * SKILL.jinkPer)) A.jinkUntil = t + 0.8 + r() * 1.2, A.jinkDir = [r() * 2 - 1, r() * 2 - 1] }
@@ -321,16 +333,31 @@ function think(me, target, home, t, rnd, skill) {
 		/* a less skilled pilot's aim wanders round the lead point (a new offset every second or so) */
 		if (k < 1) { if (!A.wander || t > A.wander.until) A.wander = {d: [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], until: t + 0.8 + r() * 0.6}; const w = (1 - k) * SKILL.wander * dist; aim[0] += A.wander.d[0] * w; aim[1] += A.wander.d[1] * w; aim[2] += A.wander.d[2] * w }
 		let c = steer(s, aim);
+		/* (0.7.7, war) nose held off the target too long at close range: extend, then turn back for a pass */
+		/* (0.7.7, war) a heavy ship (M's Halberd and up) doesn't dogfight: it closes to about 1.4 km, slows, and turns
+		   in place to keep its guns on the target */
+		const heavy = war && s.radius >= WAR.heavy;
+		if (war && !heavy) {
+			if (A.ext && (dist > WAR.out || t > A.ext)) A.ext = 0;
+			/* one of a circling pair breaks away (each its own patience, and not while its target is breaking away): the
+			   other then has it ahead, going away, and fires at it as it goes */
+			if (A.patience == null) A.patience = WAR.stuck * (0.7 + 0.6 * r());
+			if (!A.ext) { A.stuckT = c.off > WAR.stuckOff && dist < WAR.near && !target.ext ? (A.stuckT || 0) + (t - (A.lastT == null ? t : A.lastT)) : 0; if (A.stuckT > A.patience) { A.ext = t + WAR.maxOut; A.stuckT = 0; A.patience = null } }
+			A.lastT = t;
+			if (A.ext) { const away = norm(sub(s.p, target.p)), out = add(s.p, mul(norm(add(away, mul(Fl.forward(s), 0.6))), 2000)), ce = steer(s, out);
+				return {pitch: ce.pitch, yaw: ce.yaw, roll: ce.roll, throttle: 1, fire: false} }
+		}
 		/* too close: break off past them, then come round */
-		if (dist < 350) { A.breakUntil = t + 2.5 }
+		if (dist < (heavy ? s.radius * 1.5 + (target.r || 0) + 100 : war ? WAR.closest + (target.r || 0) : 350)) { A.breakUntil = t + (war ? 1.5 : 2.5) }
 		if (t < (A.breakUntil || 0)) { const out = add(s.p, add(mul(Fl.forward(s), 2000), mul(Fl.toWorld(s.q, [0, 1, 0]), 800))); c = steer(s, out) }
 		if (t < (A.jinkUntil || 0)) { c.pitch = clamp(c.pitch + A.jinkDir[0], -1, 1); c.yaw = clamp(c.yaw + A.jinkDir[1] * 0.5, -1, 1) }
 		/* far: close at full speed; near: match the target's speed, plus a little to hold about 600 m, so the turn
 		   circle stays tight enough to keep the nose on it */
 		const vmax = (s.spec && s.spec.vmax) || 300, want = len(target.v) + (dist - 600) * 0.25;
-		const throttle = dist > 2500 ? 1 : clamp(want / vmax, 0.08, 1);
+		const throttle = heavy ? clamp((dist - WAR.standoff) * 0.15 / vmax, 0.02, 1) : dist > 2500 ? 1 : clamp(want / vmax, war ? WAR.minSpeed : 0.08, 1);   /* (0.7.7: no crawl in a war fight) */
 		/* (a gimballed gun fires once the target is inside its circle; a fixed one once the nose is within 2°) */
-		const fire = c.off < (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180 * (k > 1 ? 1 + (k - 1) * SKILL.cone : 1) && dist < W.range && t >= (A.breakUntil || 0);
+		const cone = (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180 * (k > 1 ? 1 + (k - 1) * SKILL.cone : 1), sight = war && target.r ? Math.atan2(target.r * 0.8, dist) : 0;
+		const fire = c.off < Math.max(cone, sight) && dist < W.range && t >= (A.breakUntil || 0);
 		return {pitch: c.pitch, yaw: c.yaw, roll: c.roll, throttle, fire, missile: dist < WEAPONS.missile.range && dist > 800};
 	}
 	if (A.mode == 'hold') return {pitch: 0, yaw: 0, roll: 0.05, throttle: 0, fire: !!target && me.cs.load.turrets};
@@ -361,6 +388,6 @@ function missing(ship, k) {
 }
 function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof k.hull == 'number' ? k.hull : 1, ammo: full.guns.map(g => g.ammo), missiles: full.missiles, flares: full.flares} }
 
-const EmberCombat = {SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+const EmberCombat = {WAR, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = EmberCombat; else root.EmberCombat = EmberCombat;
 })(typeof window != 'undefined' ? window : this);

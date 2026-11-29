@@ -242,7 +242,7 @@ function enterSystem(star) {
 	/* their 10 km mass locks (scene.js), where they stand now on their turning worlds */
 	scene.lockPoints = () => (game.surfacePorts || []).map(sp => ({p: surfacePortAt(sp).pos, name: sp.q.name}));
 	st = scene.station;
-	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
+	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
@@ -1588,7 +1588,13 @@ function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(
 function populate() {
 	game.npcs = []; game.shots = []; game.booms = [];
 	if (!s) return;
-	place(En.cast(game.star, Math.floor(game.day), game.P, {port: game.port, visit: game.visits++}));
+	const visit = game.visits++, day = Math.floor(game.day);
+	/* (0.7.7) a contested system's fight: an encounter, a skirmish or a battle, ahead of where you arrive; its waves of
+	   reinforcements come in combat() */
+	const wf = En.warFight(game.star, day, game.P, visit);
+	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
+	place(En.cast(game.star, day, game.P, {port: game.port, visit}));
+	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships', '#f2d36a');
 	/* the Interstellar Marshals: in the main galaxy they find a wanted pilot more often than not, some seconds on */
 	if (!game.star.rift && En.marshalsWant(game.P, game.day) && Math.random() < En.MARSHALS.odds) game.marshalsAt = game.t + En.MARSHALS.delay[0] + Math.random() * (En.MARSHALS.delay[1] - En.MARSHALS.delay[0]);
 	/* a colony here: construction draws raiders; a rented carrier waits at the site */
@@ -1613,10 +1619,13 @@ function place(list) {
 		const centre = n.where == 'port' && st ? st.c : s.p;
 		let dir = norm([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
 		if (n.where != 'port') dir = norm(add(mul(fwd, 1.3), dir));
-		const p = add(centre, mul(dir, n.range)), face = norm(sub(n.ai == 'attack' ? s.p : add(p, mul(dir, 1)), p));
+		/* (0.7.7) a war fight's ships: where the fight put them, facing the other side */
+		const atWar = n.where == 'war' && n.off && game.fight;
+		const p = atWar ? add(game.fight.centre, n.off) : add(centre, mul(dir, n.range)), face = atWar ? norm(n.face) : norm(sub(n.ai == 'attack' ? s.p : add(p, mul(dir, 1)), p));
 		n.s = Fl.create(n.ship, {p, q: Sc.lookRotation(Math.abs(face[1]) > 0.99 ? norm(add(face, [0.1, 0, 0])) : face, [0, 1, 0]), v: [0, 0, 0]});
 		n.s.radius = Math.max(2, n.ship.length / 2);
-		n.cs = C.state(n.ship.marshal ? n.ship : O.derive(n.ship)); n.cs.id = n.id;   /* (Marshal ships are fitted as they come: their own guns, hull and shields) */
+		n.cs = C.state(n.ship.marshal ? n.ship : O.derive(n.ship)); n.cs.id = n.id;
+		if (n.fight) C.warFit(n.cs);   /* (0.7.7) */   /* (Marshal ships are fitted as they come: their own guns, hull and shields) */
 		/* who's wanted, and what's aboard (warrant and manifest scanners read these) */
 		n.cargo = n.cargo || Ca.wreck(n.role, n.ship);
 		if (n.wanted == null) n.wanted = n.role == 'pirate' ? wantedFor(n, 1) : ['trader', 'navy'].includes(n.role) && Math.random() < 0.08 ? wantedFor(n, 0.3) : null;
@@ -1637,6 +1646,21 @@ const ME = {player: true, id: 'me'};
 const inZone = p => !!(game.port && game.port.maw && st && len(sub(p, st.c)) < En.MARSHALS.zone);
 /* held by a Marshal's tractor beam (speed cut, hyperspace blocked) */
 const held = () => game.held && game.t < game.held.until ? game.held : null;
+/* (0.7.7) a skirmish's or a battle's reinforcements, out of hyperspace near their side's groups: a side kept to its cap,
+   a battle kept above 40 ships, and none once the other side is gone */
+const fightWord = f => f.size == 'battle' ? 'A battle' : f.size == 'skirmish' ? 'A skirmish' : 'An encounter';
+function warWaves() {
+	const W = game.fight;
+	if (!W || W.star != game.star.id || W.next >= W.f.waves.length || game.t - W.t0 < W.f.waves[W.next].at) return;
+	const wave = W.f.waves[W.next++], alive = {};
+	for (const n of game.npcs) if (!n.cs.dead && n.fight) alive[n.faction] = (alive[n.faction] || 0) + 1;
+	const list = En.warWave(W.f, wave, alive).map(x => Object.assign({}, x));
+	if (!list.length) return;
+	place(list);
+	for (const n of list) game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1.2});
+	const d = Math.min(...list.map(n => len(sub(n.s.p, s.p))));
+	say('Reinforcements: ' + list.length + ' ' + shortName(wave.side) + ' ship' + (list.length > 1 ? 's' : '') + ' out of hyperspace, ' + H.fmtDist(d) + ' off', '#9fb0cc');
+}
 function marshalsArrive() {
 	game.marshalsAt = null;
 	const w = En.marshalWing(); place(w);
@@ -1647,6 +1671,7 @@ function marshalsArrive() {
 function combat(dt) {
 	const P = game.P, pc = game.pcs;
 	if (game.marshalsAt != null && game.t >= game.marshalsAt) marshalsArrive();
+	warWaves();
 	/* every ship's acceleration, for others' aim (combat.js track); the gimbal's reach from the field of view */
 	C.track(s, dt); for (const n of game.npcs) if (!n.cs.dead) C.track(n.s, dt);
 	pc.gimbalDeg = C.gimbalFor(fovNow());
@@ -1667,15 +1692,18 @@ function combat(dt) {
 			let best = null, bd = 25000;
 			if (n.role != 'trader') {
 				if (!game.docked && (n.duel || En.hostile(P, n))) { const d = len(sub(s.p, n.s.p));   /* (0.6.2: a docked host isn't a target) */ if (d < bd || n.duel) { bd = d * 0.8; best = ME } }
-				for (const o of game.npcs) if (o != n && !o.cs.dead && o.role != 'depot' && En.enemies(n, o, P)) { const d = len(sub(o.s.p, n.s.p)); if (d < bd) { bd = d; best = o } }
+				/* (0.7.7) against other ships, the nearest weighed by what's left of its shields, and the one it's on already
+				   kept unless another is much better: a wing piles onto one whose shields are down, so they stay down (they
+				   come back 2.5 s after the last hit) and it can be finished */
+				for (const o of game.npcs) if (o != n && !o.cs.dead && o.role != 'depot' && En.enemies(n, o, P)) { const d = len(sub(o.s.p, n.s.p)) * (0.35 + 0.65 * (o.cs.shieldMax ? o.cs.shield / o.cs.shieldMax : 1)) * (o == n.foe ? 0.6 : 1); if (d < bd) { bd = d; best = o } }
 			} else if (n.provoked && !game.docked) best = ME;
 			n.foe = best;
 			if (best && n.ai.mode == n.ai.base && n.ai.base != 'hold') n.ai.mode = n.role == 'trader' ? 'flee' : 'attack';
 			if (!best && n.ai.mode == 'attack') n.ai.mode = n.ai.base;
 			if (best == ME && !n.provokedByPlayer) { if (!n.wasHostile) hail(n); n.wasHostile = true }
 		}
-		const f = n.foe, tgt = f == ME ? (cloaked() || game.docked ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id} : null;
-		const c = C.think(n, tgt, n.home, game.t, null, f == ME && !game.duel ? Cr.skill(game.P) : 1);   /* (0.5.6: how well they fight this pilot) */
+		const f = n.foe, tgt = f == ME ? (cloaked() || game.docked ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id, r: f.s.radius, ext: !!(f.ai && f.ai.ext)} : null;
+		const c = C.think(n, tgt, n.home, game.t, null, f == ME && !game.duel ? Cr.skill(game.P) : 1, !!tgt && f != ME && !n.duel && f.member == null);   /* (0.7.7: two ships neither the player's: a war fight) */   /* (0.5.6: how well they fight this pilot) */
 		/* below a world's line: its gravity, its turning frame (as the player's), and 450 m kept off the ground */
 		n.s.grav = Sc.gravityAt(scene, n.s.p);
 		const nw = n.s.grav ? Sc.gravityWell(scene, n.s.p) : null, solid = nw && !nw.body.atmo && !(nw.body.src && nw.body.src.gas);
@@ -1689,7 +1717,7 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (k && d < 3000) Snd.cue(gunCue(n.cs)) }
+			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (k && d < 3000) Snd.cue(gunCue(n.cs)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
 			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver');
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
@@ -2694,7 +2722,7 @@ function duelPlace() {
 	s = Fl.create(ship, at(0)); s.radius = Math.max(2, ship.length / 2); s.mass = ship.mass;
 	fit = M.fit(ship); pilot = Pi.create(); M.apply(fit, s); game.pcs = C.state(ship, fit); game.pcs.id = 'me'; game.cloak = Cl.state();
 	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.ap = null; game.jump = null; game.tgt = null; game.nav = null;
-	game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null;
+	game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null;
 	if (!D.m) return;
 	const ob = Du.build(D.m.ships[1]), n = {id: 'duelist', role: 'duelist', duel: true, faction: 'duel', ship: ob.ship, name: 'Rival ' + ob.ship.name, cargo: [], wanted: null, scanned: null, scanT: 0, wasHostile: true, provoked: true};
 	n.s = Fl.create(ob.ship, at(1)); n.s.radius = Math.max(2, ob.ship.length / 2); n.s.mass = ob.ship.mass;
