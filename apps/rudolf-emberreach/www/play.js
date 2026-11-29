@@ -1445,13 +1445,32 @@ function shipBumps() {
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.role == 'turret' || n.warden) continue;
 		n.s.mass = n.s.mass || n.ship.mass || Math.pow((n.ship.length || 10) / 10, 3);
-		const b = Du.bump(s, n.s); if (!b || !b.impact) continue; n.pos = n.s.p;
+		const b = Du.contact(s, ship.length, n.s, n.ship.length); if (!b || !b.impact) continue; n.pos = n.s.p;   /* (0.7.7: big hulls by their shape) */
 		if (b.a + b.b <= 0) continue;
 		say('Collision with ' + n.name + ' at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact);
 		/* (in sudden death the one who came off better takes the round: their hit counts first) */
 		const theirs = () => { const o = C.damage(n.cs, b.b, 'ram', game.t); if (n.duel) duelHit(0, o.shield + o.hull); else if (!n.provoked && !En.hostile(game.P, n) && b.impact > 20) provoke(n); if (n.cs.dead) destroyed(n, false) };
 		if (b.b >= b.a) { theirs(); if (!game.duel || game.duel.m.phase == 'fight') bumped(b.a, 'a collision with ' + n.name, n) }
 		else { bumped(b.a, 'a collision with ' + n.name, n); if (game.pcs.dead && !game.duel) return; if (!game.duel || game.duel.m.phase == 'fight') theirs() }
+	}
+}
+/* (0.7.7) other ships against the big ones (L, XL and capital ships, by their hulls): fighters can't fly through a
+   capital ship. (Smaller ships still pass each other, as before.) Both take the knock */
+function bigBumps() {
+	if (duelGuest()) return;
+	const L = game.npcs.filter(n => !n.cs.dead && !n.remote && n.role != 'turret' && !n.warden && n.ship.length >= Du.HULL.min);
+	if (!L.length) return;
+	for (const B of L) {
+		B.s.mass = B.s.mass || B.ship.mass || Math.pow(B.ship.length / 10, 3);
+		for (const o of game.npcs) {
+			if (o == B || o.cs.dead || o.remote || o.role == 'turret' || o.warden) continue;
+			if (o.ship.length >= Du.HULL.min && (o.ship.length > B.ship.length || (o.ship.length == B.ship.length && o.id < B.id))) continue;   /* each big pair once */
+			if (len(sub(o.s.p, B.s.p)) > B.s.radius + o.s.radius) continue;
+			o.s.mass = o.s.mass || o.ship.mass || Math.pow((o.ship.length || 10) / 10, 3);
+			const b = Du.contact(B.s, B.ship.length, o.s, o.ship.length); if (!b || !b.impact) continue;
+			B.pos = B.s.p; o.pos = o.s.p;
+			for (const [x, d] of [[B, b.a], [o, b.b]]) if (d > 0 && !x.cs.dead) { C.damage(x.cs, d, 'ram', game.t); if (x.cs.dead) destroyed(x, false) }
+		}
 	}
 }
 function damage(amount) {
@@ -1546,7 +1565,7 @@ function update(dt) {
 	if (!cz.on) mine(dt);
 	explore(dt, cz.on);
 	groundScan(dt, cz.on);
-	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return }
+	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return; bigBumps() }
 	if (game.duel) duelStep(dt);
 	/* the sound follows the thrusters */
 	const Sp = s.spec, aB = r ? r.aBody : [0, 0, 0], al = r ? r.alpha : [0, 0, 0];
@@ -2079,11 +2098,11 @@ function mine(dt) {
 	/* bumping into rocks */
 	/* (0.5.0: duel.js rockBump: the damage, from the speed, goes through shields and hull; for every ship near) */
 	for (const r of game.rocks) {
-		const b = Du.rockBump(s, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact); bumped(b.dmg, 'a collision with an asteroid') }
+		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact); bumped(b.dmg, 'a collision with an asteroid') }
 	}
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.remote || n.role == 'depot' || n.role == 'turret' || n.warden || len(sub(n.s.p, game.rocksAt || game.field.pos || s.p)) > 40000) continue;
-		for (const r of game.rocks) { if (Math.abs(r.pos[0] - n.s.p[0]) > r.radius + n.s.radius) continue; const b = Du.rockBump(n.s, r); if (b && b.dmg > 0) { C.damage(n.cs, b.dmg, 'ram', game.t); n.pos = n.s.p; if (n.cs.dead) destroyed(n, false) } }
+		for (const r of game.rocks) { if (Math.abs(r.pos[0] - n.s.p[0]) > r.radius + n.s.radius) continue; const b = Du.shipRock(n.s, n.ship.length, r); if (b && b.dmg > 0) { C.damage(n.cs, b.dmg, 'ram', game.t); n.pos = n.s.p; if (n.cs.dead) destroyed(n, false) } }
 	}
 	/* the resource scanner: a targeted asteroid within 3 km, for 3 s */
 	const Tg = curTarget();

@@ -1544,6 +1544,13 @@ also arms the first ships and adds fire groups:
     the factor (JUMP 9 ×2.4) and MASS LOCKED when it's blocked; a refusal names what holds you. Your own wing doesn't
     count. A port's or world's lock and hostiles within 5 km holding you out of cruise are unchanged.
   - **Tests:** `tests/emberreach_npcpilots_t.js` (15), `tests/emberreach_masslock_browser_t.js` (5).
+  - **Big hulls collide by their shape (the owner asked 2026-11-29 11:51):** collisions were balls of half a ship's
+    length, so a capital ship's reached 800 m to 1.1 km out from its middle, far past its hull (it is 0.72 of its
+    length across at the stern, a point at the nose). Now L, XL and capital ships (100 m and over) collide by their
+    hull's wedge (`duel.js` `contact`, `shipRock`, `hullNear`), with the player, with asteroids, and with the other
+    NPC ships (a fighter bounces off a capital ship instead of passing through it; small ships still pass each
+    other). The knock is split by mass, as before. Ships under 100 m keep their ball. Weapon hits still use the ball.
+  - **Tests:** `tests/emberreach_hulls_t.js` (9), `tests/emberreach_hulls_browser_t.js` (4).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".
