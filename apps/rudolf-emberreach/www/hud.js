@@ -31,6 +31,8 @@ function setOptions(o) {
 const KNOWN = {'#e5484d': 'red', '#f2a33a': 'amber', '#7fd1a8': 'green', '#6cc9e8': 'cyan', '#9fb0cc': 'muted', '#e8edf6': 'text'};
 const pal = col => col && KNOWN[col.toLowerCase()] ? C[KNOWN[col.toLowerCase()]] : col;
 const TT = t => root.EmberI18n ? root.EmberI18n.T(t) : t;
+/* (0.7.7) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
+const slowed = h => h.lockK > 1.05 ? ' ×' + h.lockK.toFixed(1) : '';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', SANS = 'Inter, system-ui, sans-serif';
 /* the ship's side profile (nose right), the same zones as the HUD mockup */
 const PROFILE = {hull: 'M20 50 L60 34 L200 30 L250 40 L300 58 L250 74 L200 84 L60 86 L20 72 Z',
@@ -260,8 +262,8 @@ function draw(ctx, W, H, h, t) {
 	if (h.lights) chips.push([TT('LIGHTS'), C.text]);
 	if (h.nv) chips.push([TT('NV'), C.green]);
 	if (h.cloak) chips.push(h.cloak == 'on' ? [TT('CLOAKED'), '#b9a4ff'] : [TT('SHOWN') + ' ' + h.cloak, C.amber]);   /* (0.5.9: the cloaking field; shown for a few seconds after firing or a hit) */
-	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
-	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge), C.cyan]);
+	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
+	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge) + slowed(h), C.cyan]);
 	if (h.ap) chips.push([h.ap, C.cyan]);
 	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber]);
 	if (h.o2) chips.push([h.o2.text, h.o2.low ? C.red : C.amber]);

@@ -58,7 +58,7 @@
 const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.EmberTraffic, Te = window.EmberTerrain, Ld = window.EmberLanding, E = window.EmberEconomy, G = window.EmberGalaxy, F = window.EmberFactions, S = window.EmberShips, Fl = window.EmberFlight, M = window.EmberModules,
 	Pi = window.EmberPilot, Cr = window.EmberCareer, Cl = window.EmberCloak, Wg = window.EmberWing, Rd = window.EmberRaids, Sc = window.EmberScene, Me = window.EmberMeshes, Re = window.EmberRender, H = window.EmberHUD, RG = window.RG,
 	Snd = window.EmberSound, St = window.EmberSettings, I18 = window.EmberI18n, Sv = window.EmberSave, T = window.EmberTravel, Map = window.EmberMap, Tr = window.EmberTrade, Port = window.EmberPort,
-	C = window.EmberCombat, En = window.EmberEncounters, Ca = window.EmberCanisters, X = window.EmberExplore, Co = window.EmberColonies, O = window.EmberOutfit, Mi = window.EmberMining, Ins = window.EmberInsurance, Rg = window.EmberRings, Du = window.EmberDuel, Tc = window.EmberTouch, Ne = window.EmberNet;
+	C = window.EmberCombat, ML = window.EmberMassLock, En = window.EmberEncounters, Ca = window.EmberCanisters, X = window.EmberExplore, Co = window.EmberColonies, O = window.EmberOutfit, Mi = window.EmberMining, Ins = window.EmberInsurance, Rg = window.EmberRings, Du = window.EmberDuel, Tc = window.EmberTouch, Ne = window.EmberNet;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -242,7 +242,7 @@ function enterSystem(star) {
 	/* their 10 km mass locks (scene.js), where they stand now on their turning worlds */
 	scene.lockPoints = () => (game.surfacePorts || []).map(sp => ({p: surfacePortAt(sp).pos, name: sp.q.name}));
 	st = scene.station;
-	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
+	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
@@ -1219,6 +1219,7 @@ function toggleCruise() {
 	if (game.landed) { say('Landed: lift off first', '#f2a33a'); Snd.cue('refused'); return }
 	if (Sc.massLocked(scene, s.p)) { say(lockWhy('cruise'), '#f2a33a'); Snd.cue('refused'); return }
 	if (shipLock()) { say('Mass locked by ' + shipLock().name + ': ships within 5 km hold you', '#f2a33a'); Snd.cue('refused'); return }
+	{ const lk = lockAt(s.p, ME); if (lk.blocked) { say(ML.why(lk) + ': too much mass for cruise. Get clear of it', '#f2a33a'); Snd.cue('refused'); return } }   /* (0.7.7) */
 	if (!M.status(fit).output.main) { say('Cruise needs working engines', '#e5484d'); Snd.cue('refused'); return }
 	shutHatch('cruise');
 	cz.charge = Sc.CRUISE.charge; say('Cruise charging…', '#6cc9e8'); Snd.cue('charge');
@@ -1350,6 +1351,7 @@ function requestJump(fromAp) {
 	const st0 = M.status(fit);
 	if (!st0.jump) { say('Hyperspace drive inoperable', '#e5484d'); Snd.cue('refused'); return }
 	if (Sc.massLocked(scene, s.p)) { say(lockWhy('a jump'), '#f2a33a'); Snd.cue('refused'); return }
+	{ const lk = lockAt(s.p, ME); if (lk.blocked) { say(ML.why(lk) + ': too much mass for a jump. Get clear of it', '#f2a33a'); Snd.cue('refused'); return } }   /* (0.7.7) */
 	if (held()) { say('Held by ' + held().by.name + '\'s tractor beam: no hyperspace until you break 3 km', '#e5484d'); Snd.cue('refused'); return }
 	const can = T.canMake(leg, ship.jump, game.fuel * ship.tank);
 	if (!can.ok) { say(can.why == 'range' ? leg.star.name + ' is ' + leg.d.toFixed(1) + ' pc away; the ' + ship.name + ' jumps ' + ship.jump + ' pc. Plot a route (Enter on the map).' : 'Not enough fuel: the jump needs ' + Math.round(can.cost * 100) + '% of a tank. Dock to refuel.', '#f2a33a'); Snd.cue('refused'); return }
@@ -1443,13 +1445,32 @@ function shipBumps() {
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.role == 'turret' || n.warden) continue;
 		n.s.mass = n.s.mass || n.ship.mass || Math.pow((n.ship.length || 10) / 10, 3);
-		const b = Du.bump(s, n.s); if (!b || !b.impact) continue; n.pos = n.s.p;
+		const b = Du.contact(s, ship.length, n.s, n.ship.length); if (!b || !b.impact) continue; n.pos = n.s.p;   /* (0.7.7: big hulls by their shape) */
 		if (b.a + b.b <= 0) continue;
 		say('Collision with ' + n.name + ' at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact);
 		/* (in sudden death the one who came off better takes the round: their hit counts first) */
 		const theirs = () => { const o = C.damage(n.cs, b.b, 'ram', game.t); if (n.duel) duelHit(0, o.shield + o.hull); else if (!n.provoked && !En.hostile(game.P, n) && b.impact > 20) provoke(n); if (n.cs.dead) destroyed(n, false) };
 		if (b.b >= b.a) { theirs(); if (!game.duel || game.duel.m.phase == 'fight') bumped(b.a, 'a collision with ' + n.name, n) }
 		else { bumped(b.a, 'a collision with ' + n.name, n); if (game.pcs.dead && !game.duel) return; if (!game.duel || game.duel.m.phase == 'fight') theirs() }
+	}
+}
+/* (0.7.7) other ships against the big ones (L, XL and capital ships, by their hulls): fighters can't fly through a
+   capital ship. (Smaller ships still pass each other, as before.) Both take the knock */
+function bigBumps() {
+	if (duelGuest()) return;
+	const L = game.npcs.filter(n => !n.cs.dead && !n.remote && n.role != 'turret' && !n.warden && n.ship.length >= Du.HULL.min);
+	if (!L.length) return;
+	for (const B of L) {
+		B.s.mass = B.s.mass || B.ship.mass || Math.pow(B.ship.length / 10, 3);
+		for (const o of game.npcs) {
+			if (o == B || o.cs.dead || o.remote || o.role == 'turret' || o.warden) continue;
+			if (o.ship.length >= Du.HULL.min && (o.ship.length > B.ship.length || (o.ship.length == B.ship.length && o.id < B.id))) continue;   /* each big pair once */
+			if (len(sub(o.s.p, B.s.p)) > B.s.radius + o.s.radius) continue;
+			o.s.mass = o.s.mass || o.ship.mass || Math.pow((o.ship.length || 10) / 10, 3);
+			const b = Du.contact(B.s, B.ship.length, o.s, o.ship.length); if (!b || !b.impact) continue;
+			B.pos = B.s.p; o.pos = o.s.p;
+			for (const [x, d] of [[B, b.a], [o, b.b]]) if (d > 0 && !x.cs.dead) { C.damage(x.cs, d, 'ram', game.t); if (x.cs.dead) destroyed(x, false) }
+		}
 	}
 }
 function damage(amount) {
@@ -1475,8 +1496,10 @@ function update(dt) {
 	const J = game.jump;
 	if (J) {
 		if (J.tunnel != null) { J.tunnel -= dt; if (J.tunnel <= 0) { if (J.phase) phaseOut(); else arrive() } return }
-		J.charge -= dt;
-		if (held() && !J.phase) { game.jump = null; say('Jump interrupted: a Marshal tractor beam holds you out of hyperspace', '#e5484d'); Snd.cue('refused') }
+		const lk = lockAt(s.p, ME); game.lockK = lk.factor;   /* (0.7.7: nearby mass slows the charge, or stops it) */
+		J.charge -= dt / lk.factor;
+		if (lk.blocked) { game.jump = null; say('Jump interrupted: ' + ML.why(lk), '#f2a33a'); Snd.cue('refused') }
+		else if (held() && !J.phase) { game.jump = null; say('Jump interrupted: a Marshal tractor beam holds you out of hyperspace', '#e5484d'); Snd.cue('refused') }
 		else if (Sc.massLocked(scene, s.p)) { game.jump = null; say('Jump interrupted: mass locked', '#f2a33a'); Snd.cue('refused') }
 		else if (!M.status(fit).jump) { game.jump = null; say('Jump failed: hyperspace drive inoperable', '#e5484d') }
 		else if (!J.phase && sysOff(J.leg.star) > JUMP.hold) { game.jump = null; say('Jump interrupted: the nose came off ' + J.leg.star.name + ' (keep within ' + JUMP.hold + '°)', '#f2a33a'); Snd.cue('refused') }
@@ -1486,8 +1509,10 @@ function update(dt) {
 	const input = Pi.controls(pilot, apStep(controls(dt))), cz = game.cruise;
 	let r = null;
 	if (cz.charge > 0) {
-		cz.charge -= dt;
+		const lk = lockAt(s.p, ME); game.lockK = lk.factor;
+		cz.charge -= dt / lk.factor;
 		if (Sc.massLocked(scene, s.p)) { cz.charge = 0; say('Cruise interrupted: mass locked', '#f2a33a') }
+		else if (lk.blocked) { cz.charge = 0; say('Cruise interrupted: ' + ML.why(lk), '#f2a33a') }
 		else if (cz.charge <= 0) { cz.on = true; cz.v = len(s.v); game.throttle = Math.max(game.throttle, 0.5); say('Cruise engaged'); Snd.cue('cruise'); if (apFitted() && !game.ap) apEngage('cruise', true) }
 	}
 	if (game.landed) landedStep(input);
@@ -1540,7 +1565,7 @@ function update(dt) {
 	if (!cz.on) mine(dt);
 	explore(dt, cz.on);
 	groundScan(dt, cz.on);
-	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return }
+	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return; bigBumps() }
 	if (game.duel) duelStep(dt);
 	/* the sound follows the thrusters */
 	const Sp = s.spec, aB = r ? r.aBody : [0, 0, 0], al = r ? r.alpha : [0, 0, 0];
@@ -1557,7 +1582,7 @@ const shortName = id => { if (id == 'riftborn') return 'Riftborn'; if (id == 'ma
    Four atlases (skins/*.webp, their layout skinuv.js's), one a layer of the renderer's skin texture; the models without
    one (Riftborn and Precursor craft, the Rift's anchorages, ruins) keep their colours. Who wears which:
    - own: the pilot's ship, the wing's other pilots, nomads;
-   - military: navies and the Marshals, and the powers that rule as a Hegemony, a Throne or a Directorate;
+   - military: the Marshals, and the powers that rule as a Hegemony, a Throne or a Directorate (their navies too);
    - trade: Compacts and Collectives, free ports, prospectors, and pirates;
    - civic: the Republics, Assemblies and Theocracies, and anyone else. */
 const SKINS = ['civic', 'trade', 'own', 'military'], SKIN = Object.fromEntries(SKINS.map((k, i) => [k, i]));
@@ -1578,7 +1603,7 @@ function skinOfFaction(id) {
 function skinOfShip(n) {
 	if (n.ship && (n.ship.precursor || n.ship.maker == 'precursor') || n.role == 'riftborn' || n.role == 'sentinel' || n.rift) return -1;
 	if (n.member != null) return SKIN.own;
-	if (n.role == 'navy' || n.role == 'police' || n.role == 'flagship' || n.role == 'marshal' || (n.ship && n.ship.marshal)) return SKIN.military;
+	if (n.role == 'marshal' || (n.ship && n.ship.marshal)) return SKIN.military;   /* (a power's navy wears its power's livery, so two sides at war look apart) */
 	if (n.role == 'pirate') return SKIN.trade;
 	return skinOfFaction(n.faction);
 }
@@ -1588,7 +1613,13 @@ function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(
 function populate() {
 	game.npcs = []; game.shots = []; game.booms = [];
 	if (!s) return;
-	place(En.cast(game.star, Math.floor(game.day), game.P, {port: game.port, visit: game.visits++}));
+	const visit = game.visits++, day = Math.floor(game.day);
+	/* (0.7.7) a contested system's fight: an encounter, a skirmish or a battle, ahead of where you arrive; its waves of
+	   reinforcements come in combat() */
+	const wf = En.warFight(game.star, day, game.P, visit);
+	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
+	place(En.cast(game.star, day, game.P, {port: game.port, visit}));
+	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships', '#f2d36a');
 	/* the Interstellar Marshals: in the main galaxy they find a wanted pilot more often than not, some seconds on */
 	if (!game.star.rift && En.marshalsWant(game.P, game.day) && Math.random() < En.MARSHALS.odds) game.marshalsAt = game.t + En.MARSHALS.delay[0] + Math.random() * (En.MARSHALS.delay[1] - En.MARSHALS.delay[0]);
 	/* a colony here: construction draws raiders; a rented carrier waits at the site */
@@ -1613,10 +1644,13 @@ function place(list) {
 		const centre = n.where == 'port' && st ? st.c : s.p;
 		let dir = norm([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
 		if (n.where != 'port') dir = norm(add(mul(fwd, 1.3), dir));
-		const p = add(centre, mul(dir, n.range)), face = norm(sub(n.ai == 'attack' ? s.p : add(p, mul(dir, 1)), p));
+		/* (0.7.7) a war fight's ships: where the fight put them, facing the other side */
+		const atWar = n.where == 'war' && n.off && game.fight;
+		const p = atWar ? add(game.fight.centre, n.off) : add(centre, mul(dir, n.range)), face = atWar ? norm(n.face) : norm(sub(n.ai == 'attack' ? s.p : add(p, mul(dir, 1)), p));
 		n.s = Fl.create(n.ship, {p, q: Sc.lookRotation(Math.abs(face[1]) > 0.99 ? norm(add(face, [0.1, 0, 0])) : face, [0, 1, 0]), v: [0, 0, 0]});
 		n.s.radius = Math.max(2, n.ship.length / 2);
-		n.cs = C.state(n.ship.marshal ? n.ship : O.derive(n.ship)); n.cs.id = n.id;   /* (Marshal ships are fitted as they come: their own guns, hull and shields) */
+		n.cs = C.state(n.ship.marshal ? n.ship : O.derive(n.ship)); n.cs.id = n.id;
+		if (n.fight) C.warFit(n.cs);   /* (0.7.7) */   /* (Marshal ships are fitted as they come: their own guns, hull and shields) */
 		/* who's wanted, and what's aboard (warrant and manifest scanners read these) */
 		n.cargo = n.cargo || Ca.wreck(n.role, n.ship);
 		if (n.wanted == null) n.wanted = n.role == 'pirate' ? wantedFor(n, 1) : ['trader', 'navy'].includes(n.role) && Math.random() < 0.08 ? wantedFor(n, 0.3) : null;
@@ -1637,6 +1671,53 @@ const ME = {player: true, id: 'me'};
 const inZone = p => !!(game.port && game.port.maw && st && len(sub(p, st.c)) < En.MARSHALS.zone);
 /* held by a Marshal's tractor beam (speed cut, hyperspace blocked) */
 const held = () => game.held && game.t < game.held.until ? game.held : null;
+/* (0.7.7) mass lock from the ships and asteroids round a point (masslock.js); `self` and, for you, your wing left out */
+function lockAt(p, self) {
+	const ships = [];
+	for (const n of game.npcs) if (n != self && !n.cs.dead && !(self == ME && n.member != null) && n.ship) ships.push({p: n.s.p, size: n.ship.size, radius: n.s.radius, name: n.name});
+	if (self != ME && s && !game.docked) ships.push({p: s.p, size: ship.size, radius: s.radius, name: 'your ' + ship.name});
+	return ML.level(p, ships, game.rocks);
+}
+/* (0.7.7) what an NPC pilot sees round it (combat.js think's sense): the enemies with their guns on it (the nearest of
+   them, and how many), where its enemies are (to run from), and the ship it's about to fly into */
+function senseOf(n, f) {
+	const foes = [], near = [];
+	for (const o of n.foes || []) if (!o.cs.dead) foes.push(o.s);
+	if (s && !game.docked && !cloaked() && (n.provokedByPlayer || n.wasHostile || f == ME)) foes.push(s);
+	for (const o of game.npcs) if (o != n && o != f && !o.cs.dead && o.s && len(sub(o.s.p, n.s.p)) < 3000) near.push(o.s);
+	if (s && !game.docked && f != ME) near.push(s);
+	return C.senseOf(n.s, foes, near, Cr.skill(game.P));
+}
+/* (0.7.7) a fleeing ship's hyperspace drive: it charges as it runs (slower the more mass is near, not at all under a
+   heavy lock or a port's or world's), and the ship is gone with a flash. Returns true once it has jumped */
+const NPCJUMP = {charge: 8};
+function npcJump(n, dt) {
+	if (!n.ship.jump || n.role == 'flagship') return false;
+	if (n.jc == null) n.jc = NPCJUMP.charge;
+	const lk = lockAt(n.s.p, n); n.lock = lk;
+	if (!Sc.massLocked(scene, n.s.p) && !lk.blocked) n.jc -= dt / lk.factor;
+	if (n.jc > 0) return false;
+	n.cs.dead = true; n.escaped = true;
+	game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1.2});
+	if (game.tgt == n) game.tgt = null;
+	if (len(sub(n.s.p, s.p)) < 10000) say(n.name + ' jumped out to hyperspace', '#9fb0cc');
+	return true;
+}
+/* (0.7.7) a skirmish's or a battle's reinforcements, out of hyperspace near their side's groups: a side kept to its cap,
+   a battle kept above 40 ships, and none once the other side is gone */
+const fightWord = f => f.size == 'battle' ? 'A battle' : f.size == 'skirmish' ? 'A skirmish' : 'An encounter';
+function warWaves() {
+	const W = game.fight;
+	if (!W || W.star != game.star.id || W.next >= W.f.waves.length || game.t - W.t0 < W.f.waves[W.next].at) return;
+	const wave = W.f.waves[W.next++], alive = {};
+	for (const n of game.npcs) if (!n.cs.dead && n.fight) alive[n.faction] = (alive[n.faction] || 0) + 1;
+	const list = En.warWave(W.f, wave, alive).map(x => Object.assign({}, x));
+	if (!list.length) return;
+	place(list);
+	for (const n of list) game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1.2});
+	const d = Math.min(...list.map(n => len(sub(n.s.p, s.p))));
+	say('Reinforcements: ' + list.length + ' ' + shortName(wave.side) + ' ship' + (list.length > 1 ? 's' : '') + ' out of hyperspace, ' + H.fmtDist(d) + ' off', '#9fb0cc');
+}
 function marshalsArrive() {
 	game.marshalsAt = null;
 	const w = En.marshalWing(); place(w);
@@ -1647,6 +1728,7 @@ function marshalsArrive() {
 function combat(dt) {
 	const P = game.P, pc = game.pcs;
 	if (game.marshalsAt != null && game.t >= game.marshalsAt) marshalsArrive();
+	warWaves();
 	/* every ship's acceleration, for others' aim (combat.js track); the gimbal's reach from the field of view */
 	C.track(s, dt); for (const n of game.npcs) if (!n.cs.dead) C.track(n.s, dt);
 	pc.gimbalDeg = C.gimbalFor(fovNow());
@@ -1664,18 +1746,22 @@ function combat(dt) {
 		if (n.warden) { wardenStep(n, dt); continue }   /* (L4.2b) */
 		if (game.t >= n.next) {
 			n.next = game.t + 0.7 + Math.random() * 0.6;
-			let best = null, bd = 25000;
+			let best = null, bd = 25000; n.foes = [];
 			if (n.role != 'trader') {
 				if (!game.docked && (n.duel || En.hostile(P, n))) { const d = len(sub(s.p, n.s.p));   /* (0.6.2: a docked host isn't a target) */ if (d < bd || n.duel) { bd = d * 0.8; best = ME } }
-				for (const o of game.npcs) if (o != n && !o.cs.dead && o.role != 'depot' && En.enemies(n, o, P)) { const d = len(sub(o.s.p, n.s.p)); if (d < bd) { bd = d; best = o } }
+				/* (0.7.7) against other ships, the nearest weighed by what's left of its shields, and the one it's on already
+				   kept unless another is much better: a wing piles onto one whose shields are down, so they stay down (they
+				   come back 2.5 s after the last hit) and it can be finished */
+				for (const o of game.npcs) if (o != n && !o.cs.dead && o.role != 'depot' && En.enemies(n, o, P)) { if (len(sub(o.s.p, n.s.p)) < 8000) n.foes.push(o); const d = len(sub(o.s.p, n.s.p)) * (0.35 + 0.65 * (o.cs.shieldMax ? o.cs.shield / o.cs.shieldMax : 1)) * (o == n.foe ? 0.6 : 1); if (d < bd) { bd = d; best = o } }
 			} else if (n.provoked && !game.docked) best = ME;
 			n.foe = best;
 			if (best && n.ai.mode == n.ai.base && n.ai.base != 'hold') n.ai.mode = n.role == 'trader' ? 'flee' : 'attack';
 			if (!best && n.ai.mode == 'attack') n.ai.mode = n.ai.base;
 			if (best == ME && !n.provokedByPlayer) { if (!n.wasHostile) hail(n); n.wasHostile = true }
 		}
-		const f = n.foe, tgt = f == ME ? (cloaked() || game.docked ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id} : null;
-		const c = C.think(n, tgt, n.home, game.t, null, f == ME && !game.duel ? Cr.skill(game.P) : 1);   /* (0.5.6: how well they fight this pilot) */
+		const f = n.foe, tgt = f == ME ? (cloaked() || game.docked ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id, r: f.s.radius, ext: !!(f.ai && f.ai.ext)} : null;
+		const c = C.think(n, tgt, n.home, game.t, null, game.duel ? 1 : Cr.skill(game.P), !!tgt && f != ME && !n.duel && f.member == null, n.duel ? null : senseOf(n, f));   /* (0.7.7: two ships neither the player's: a war fight) */   /* (0.5.6: how well they fight this pilot) */
+		if (n.ai.mode == 'flee' && npcJump(n, dt)) continue;   /* (0.7.7) */
 		/* below a world's line: its gravity, its turning frame (as the player's), and 450 m kept off the ground */
 		n.s.grav = Sc.gravityAt(scene, n.s.p);
 		const nw = n.s.grav ? Sc.gravityWell(scene, n.s.p) : null, solid = nw && !nw.body.atmo && !(nw.body.src && nw.body.src.gas);
@@ -1689,7 +1775,7 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (k && d < 3000) Snd.cue(gunCue(n.cs)) }
+			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (k && d < 3000) Snd.cue(gunCue(n.cs)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
 			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver');
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
@@ -1781,7 +1867,8 @@ if (DEBUG) window.EmberDebug = {get duel() { return game.duel }, duelBegin: () =
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
-if (DEBUG) Object.assign(window.EmberDebug, {persist: () => persist()});   /* (0.5.5: the pilots' test saves now) */
+if (DEBUG) Object.assign(window.EmberDebug, {persist: () => persist()});
+if (DEBUG) Object.assign(window.EmberDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.7: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.EmberDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.EmberDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.EmberDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
@@ -2011,11 +2098,11 @@ function mine(dt) {
 	/* bumping into rocks */
 	/* (0.5.0: duel.js rockBump: the damage, from the speed, goes through shields and hull; for every ship near) */
 	for (const r of game.rocks) {
-		const b = Du.rockBump(s, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact); bumped(b.dmg, 'a collision with an asteroid') }
+		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact); bumped(b.dmg, 'a collision with an asteroid') }
 	}
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.remote || n.role == 'depot' || n.role == 'turret' || n.warden || len(sub(n.s.p, game.rocksAt || game.field.pos || s.p)) > 40000) continue;
-		for (const r of game.rocks) { if (Math.abs(r.pos[0] - n.s.p[0]) > r.radius + n.s.radius) continue; const b = Du.rockBump(n.s, r); if (b && b.dmg > 0) { C.damage(n.cs, b.dmg, 'ram', game.t); n.pos = n.s.p; if (n.cs.dead) destroyed(n, false) } }
+		for (const r of game.rocks) { if (Math.abs(r.pos[0] - n.s.p[0]) > r.radius + n.s.radius) continue; const b = Du.shipRock(n.s, n.ship.length, r); if (b && b.dmg > 0) { C.damage(n.cs, b.dmg, 'ram', game.t); n.pos = n.s.p; if (n.cs.dead) destroyed(n, false) } }
 	}
 	/* the resource scanner: a targeted asteroid within 3 km, for 3 s */
 	const Tg = curTarget();
@@ -2567,12 +2654,12 @@ function hudDraw(cam) {
 	H.draw(ctx, W, Hh, game.hudData = {
 		navMark, system, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
-		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge : 0, massLocked: !cz.on && Sc.massLocked(scene, s.p),
+		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
 		gear: game.gear, landed: !!game.landed, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
 		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
-		fuel: game.fuel, jumpCharge: J && J.tunnel == null ? J.charge : 0, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
+		fuel: game.fuel, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
 		sweep: game.sweep > 0 ? 1 - game.sweep / X.EXPLORE.sweep : 0, gscan: game.gscan ? Math.min(1, game.gscan.t / GSCAN.time) : 0,
@@ -2694,7 +2781,7 @@ function duelPlace() {
 	s = Fl.create(ship, at(0)); s.radius = Math.max(2, ship.length / 2); s.mass = ship.mass;
 	fit = M.fit(ship); pilot = Pi.create(); M.apply(fit, s); game.pcs = C.state(ship, fit); game.pcs.id = 'me'; game.cloak = Cl.state();
 	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.ap = null; game.jump = null; game.tgt = null; game.nav = null;
-	game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null;
+	game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null;
 	if (!D.m) return;
 	const ob = Du.build(D.m.ships[1]), n = {id: 'duelist', role: 'duelist', duel: true, faction: 'duel', ship: ob.ship, name: 'Rival ' + ob.ship.name, cargo: [], wanted: null, scanned: null, scanT: 0, wasHostile: true, provoked: true};
 	n.s = Fl.create(ob.ship, at(1)); n.s.radius = Math.max(2, ob.ship.length / 2); n.s.mass = ob.ship.mass;
