@@ -1,10 +1,11 @@
 /* Ember Reach's big hulls colliding by their shape (0.7.7, duel.js contact / shipRock / hullNear), in node: L, XL and
    capital ships collide by their hull's wedge, not a ball round them (a capital ship's was 1.6 km to 2.2 km across);
-   smaller ships keep their ball; asteroids push a big ship by its hull too; and the wedge matches the drawn hull.
+   smaller ships keep their ball; asteroids push a big ship by its hull too; and the wedge matches the drawn hull. And
+   weapons hit a big ship by its hull too (combat.js hullRay): lasers and rounds.
      node tests/emberreach_hulls_t.js */
 const path = require('path');
 const DIR = path.join(__dirname, '..', 'apps/rudolf-emberreach/www'), req = n => require(path.join(DIR, n));
-const Du = req('duel.js'), Fl = req('flight.js'), S = req('ships.js'), Me = req('meshes.js'), Sc = req('scene.js');
+const C = req('combat.js'), O = req('outfit.js'), Du = req('duel.js'), Fl = req('flight.js'), S = req('ships.js'), Me = req('meshes.js'), Sc = req('scene.js');
 let P = 0, N = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d) : '')) } };
 const hull = id => S.ships().find(h => h.id == id);
@@ -45,5 +46,19 @@ try {
 	let inside = 0, total = 0; const h0 = {p: [0, 0, 0], q: [1, 0, 0, 0]};
 	for (let i = 0; V && i < V.length; i += stride) { total++; const p = [V[i] * 0.99, V[i + 1] * 0.99, V[i + 2] * 0.99]; const n = Du.hullNear(h0, 1000, p); if (n.inside || Math.hypot(...p.map((x, j) => x - n.p[j])) < 12) inside++ }
 	ok('9. the collision wedge is the drawn hull: its vertices lie in it (within 1.2% of its length)', total > 10 && inside / total > 0.9, {inside, total, keys: Object.keys(m)});
+	/* weapons: a capital ship (half-length 1,100 m) at the origin, nose along +z; shots fired along -x from 3 km out */
+	const tgt = st('tyrant', [0, 0, 0]), ships = [{id: 'cap', s: tgt.s, cs: C.state(O.derive(hull('tyrant')))}], Lh = T.length / 2;
+	const laser = (y, z) => { const L = [{ray: true, p: [3000, y, z], dir: [-1, 0, 0], range: 5000, owner: 'me', kind: 'pulse', dmg: 1}]; const h = C.stepProjectiles(L, ships, 1 / 30, []); return h.length ? h[0].proj.p : null };
+	const round = (y, z) => { const L = [{p: [3000, y, z], v: [-6000, 0, 0], ttl: 2, owner: 'me', kind: 'driver', dmg: 1}]; let h = []; for (let i = 0; i < 30 && !h.length && L.length; i++) h = C.stepProjectiles(L, ships, 1 / 30, []); return h.length ? h[0].proj.p : null };
+	const mid = laser(0, 0), over = laser(400, 0), stern = laser(0, -Lh * 0.98), nearNose = laser(0, Lh * 0.9);
+	ok('10. a laser at its middle hits its hull\'s side (0.36 of its length out), not the ball 1 km out', mid && Math.abs(mid[0] - 0.36 * Lh) < 2, mid);
+	ok('11. one 400 m above its middle (inside the old ball) passes over the hull; near the nose it meets the narrow hull there', !over && (!nearNose || Math.abs(nearNose[0]) < 0.36 * Lh * 0.1 + 2), {over, nearNose});
+	ok('12. its stern\'s broad corners, beyond the old ball, are hit', stern && Math.abs(stern[0] - 0.36 * Lh * 1.98) < 5, stern);
+	const rm = round(0, 0), ro = round(400, 0);
+	ok('13. rounds too: one at its middle hits, one over it flies on', rm && !ro, {rm, ro});
+	const sm = st('shrike', [0, 0, 0]), small = [{id: 's', s: sm.s, cs: C.state(O.derive(hull('shrike')))}], sh = r => C.stepProjectiles([{ray: true, p: [3000, r, 0], dir: [-1, 0, 0], range: 5000, owner: 'me', kind: 'pulse', dmg: 1}], small, 1 / 30, []).length;
+	ok('14. a small ship keeps its ball', sh(0) == 1 && sh(sm.s.radius * 0.8) == 1 && sh(sm.s.radius * 0.9) == 0);
+	const ent = Du.hullNear(tgt.s, T.length, mid);
+	ok('15. weapons and collisions see the same hull: where a laser enters is on the collision hull\'s surface', Math.hypot(...mid.map((v, i) => v - ent.p[i])) < 1, {mid, near: ent.p});
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

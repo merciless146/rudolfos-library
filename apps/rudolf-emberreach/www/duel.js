@@ -98,7 +98,7 @@ function rockBump(s, r) {
    capital ship's ball was 800 m to 1.1 km across its middle, far wider than the ship). Every hull shares one wedge
    (meshes.js ship): the nose at the front, widening to the stern, 0.72 of its length across and 0.28 high.
    Smaller ships keep their ball. Two big ships: the bigger by its hull, the other as a ball a quarter its length. */
-const HULL = {min: 100, W: 0.36, H: 0.14, ball: 0.25};
+const HULL = {min: C.HULLSHAPE.min, W: C.HULLSHAPE.W, H: C.HULLSHAPE.H, ridge: C.HULLSHAPE.ridge, ball: 0.25};   /* (the shape combat.js's weapons see too) */
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const big = length => length >= HULL.min;
 /* the hull's nearest point to p, in the world; inside: p is in the hull, with the way out (n) and how deep (depth) */
@@ -106,7 +106,7 @@ function hullNear(h, length, p) {
 	/* across: widening from the nose to the stern; below: down to the stern's keel; above: up to the ridge's peak, 55%
 	   of the way back from the middle, and level from there */
 	const L = length / 2, c = Fl.toBody(h.q, sub(p, h.p)), z = clamp(c[2], -L, L), k = (L - z) / (2 * L), w = HULL.W * length * k;
-	const lo = -HULL.H * length * k, hi = HULL.H * length * Math.min(1, (L - z) / (1.55 * L));
+	const lo = -HULL.H * length * k, hi = HULL.H * length * Math.min(1, (L - z) / (HULL.ridge * L));
 	const q = [clamp(c[0], -w, w), clamp(c[1], lo, hi), z];
 	if (q[0] != c[0] || q[1] != c[1] || q[2] != c[2]) return {p: add(h.p, Fl.toWorld(h.q, q)), inside: false};
 	/* inside: out through the nearest face */

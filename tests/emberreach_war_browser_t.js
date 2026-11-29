@@ -66,7 +66,7 @@ async function frame(pg, test, tries, arg) {
 		await sleep(20000);
 		const B = await f.evaluate(() => { const g = EmberDebug.game; return {t: g.t, shots: g.shots.length, hit: g.npcs.filter(n => n.fight && (n.cs.shield < n.cs.shieldMax || n.cs.hull < n.cs.hullMax)).length, dead: g.npcs.filter(n => n.fight && n.cs.dead).length} });
 		console.log('  (20 s of a battle: ' + ((B.t - g0)).toFixed(1) + ' s of game time, ' + B.shots + ' shots in the air, ' + B.hit + ' ships hit, ' + B.dead + ' down)');
-		ok('3. the game keeps running with them all fighting: shots in the air and ships hit', B.t - g0 > 5 && B.shots > 10 && B.hit >= 10, Object.assign({wall: (Date.now() - t0) / 1000, game: +(B.t - g0).toFixed(1)}, B));
+		ok('3. the game keeps running with them all fighting: shots in the air and ships hit', B.t - g0 > 5 && B.shots > 10 && B.hit >= 5, Object.assign({wall: (Date.now() - t0) / 1000, game: +(B.t - g0).toFixed(1)}, B));
 		/* the first wave, due now */
 		const C = await f.evaluate(() => { const g = EmberDebug.game, W = g.fight, before = g.npcs.length, booms = g.booms.length, w = W.f.waves[0]; W.t0 = g.t - w.at - 0.1;
 			for (const n of g.npcs.filter(n => n.fight && n.faction == w.side).slice(15)) n.cs.dead = true;   /* thinned, so the wave has room */

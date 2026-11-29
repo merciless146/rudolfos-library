@@ -239,6 +239,24 @@ function flare(cs, projectiles, rnd) {
 }
 /* move every projectile; missiles home; returns the hits [{proj, ship}] (ships: [{id, s (p, v, radius), cs}]) */
 /* beams: where lasers' rays went this step, for drawing ([{a, b, kind}]) */
+/* (0.7.7) a big ship's hull (L, XL and capital ships, 100 m and over: radius 50 m and up), as weapons and collisions
+   (duel.js) see it: the wedge every hull is drawn with (meshes.js ship). In the ship's own frame, half-length L, the
+   nose at +L: across |x| <= 0.36 (L - z); below y >= -0.14 (L - z); above y <= 0.28 (L - z) / 1.55 and y <= 0.28 L.
+   As planes n.x <= c, for a ray's entry (Cyrus-Beck); smaller ships keep their ball */
+const HULLSHAPE = {min: 100, W: 0.36, H: 0.14, ridge: 1.55};
+const bigHull = s => s.radius * 2 >= HULLSHAPE.min && s.q;
+function hullPlanes(L) { const W = HULLSHAPE.W, H = HULLSHAPE.H, t = 2 * H / HULLSHAPE.ridge; return [[[1, 0, W], W * L], [[-1, 0, W], W * L], [[0, -1, H], H * L], [[0, 1, t], t * L], [[0, 1, 0], 2 * H * L], [[0, 0, 1], L], [[0, 0, -1], L]] }
+/* where along a ray from p (unit dir) between s0 and s1 it enters ship s's hull, or null */
+function hullRay(s, p, dir, s0, s1) {
+	const L = s.radius, o = Fl.toBody(s.q, sub(p, s.p)), d = Fl.toBody(s.q, dir);
+	for (const [n, c] of hullPlanes(L)) {
+		const num = c - dot(n, o), den = dot(n, d);
+		if (Math.abs(den) < 1e-12) { if (num < 0) return null; continue }
+		const k = num / den; if (den < 0) s0 = Math.max(s0, k); else s1 = Math.min(s1, k);
+		if (s0 > s1) return null;
+	}
+	return s0;
+}
 function stepProjectiles(list, ships, dt, beams) {
 	const hits = [];
 	for (let i = list.length - 1; i >= 0; i--) {
@@ -248,9 +266,11 @@ function stepProjectiles(list, ships, dt, beams) {
 			let hit = null, best = m.range;
 			for (const x of ships) {
 				if (x.id == m.owner || x.cs.dead) continue;
-				const r = x.s.radius * 0.85, d = sub(x.s.p, m.p), along = dot(d, m.dir); if (along < 0 || along - r > best) continue;
+				const B = bigHull(x.s), r = x.s.radius * (B ? 1.25 : 0.85), d = sub(x.s.p, m.p), along = dot(d, m.dir); if ((along < 0 && !B) || along - r > best) continue;   /* (a big hull's corners reach 1.23 of its half-length out) */
 				const q = sub(d, mul(m.dir, along)), q2 = dot(q, q); if (q2 >= r * r) continue;
-				const at = Math.max(0, along - Math.sqrt(r * r - q2)); if (at < best) { best = at; hit = x }
+				let at = Math.max(0, along - Math.sqrt(r * r - q2));
+				if (bigHull(x.s)) { const h = hullRay(x.s, m.p, m.dir, 0, best); if (h == null) continue; at = h }   /* (0.7.7: by its hull) */
+				if (at < best) { best = at; hit = x }
 			}
 			const end = add(m.p, mul(m.dir, best));
 			if (beams) beams.push({a: m.p, b: end, kind: m.kind});
@@ -267,8 +287,8 @@ function stepProjectiles(list, ships, dt, beams) {
 		let hit = null;
 		for (const x of ships) {
 			if (x.id == m.owner || x.cs.dead) continue;
-			const r = x.s.radius * 0.85, d = sub(x.s.p, p0), along = clamp(dot(d, u), 0, sl), q = sub(d, mul(u, along));
-			if (dot(q, q) < r * r) { hit = x; break }
+			const r = x.s.radius * (bigHull(x.s) ? 1.25 : 0.85), d = sub(x.s.p, p0), along = clamp(dot(d, u), 0, sl), q = sub(d, mul(u, along));
+			if (dot(q, q) < r * r) { if (bigHull(x.s) && hullRay(x.s, p0, u, 0, sl) == null) continue; hit = x; break }
 		}
 		if (hit) { hits.push({proj: m, ship: hit}); list.splice(i, 1); continue }
 		m.p = p1;
@@ -415,7 +435,7 @@ function think(me, target, home, t, rnd, skill, war, sense) {
 		/* (0.7.7) a good pilot in a close turning fight: off the throttle, to turn inside its target */
 		if (sense && light && k >= 1 && c.off > PILOT.cornerOff && dist < PILOT.cornerNear && !(t < (A.jinkUntil || 0))) throttle = Math.min(throttle, PILOT.corner);
 		/* (a gimballed gun fires once the target is inside its circle; a fixed one once the nose is within 2°) */
-		const cone = (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180 * (k > 1 ? 1 + (k - 1) * SKILL.cone : 1), sight = war && target.r ? Math.atan2(target.r * 0.8, dist) : 0;
+		const cone = (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180 * (k > 1 ? 1 + (k - 1) * SKILL.cone : 1), sight = war && target.r ? Math.atan2(target.r * (target.r * 2 >= HULLSHAPE.min ? 0.3 : 0.8), dist) : 0;   /* (a big hull is about 0.3 of its half-length across, seen from anywhere) */
 		const fire = c.off < Math.max(cone, sight) && dist < W.range && t >= (A.breakUntil || 0);
 		return {pitch: c.pitch, yaw: c.yaw, roll: c.roll, throttle, fire, missile: dist < WEAPONS.missile.range && dist > 800};
 	}
@@ -447,6 +467,6 @@ function missing(ship, k) {
 }
 function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof k.hull == 'number' ? k.hull : 1, ammo: full.guns.map(g => g.ammo), missiles: full.missiles, flares: full.flares} }
 
-const EmberCombat = {WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+const EmberCombat = {HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = EmberCombat; else root.EmberCombat = EmberCombat;
 })(typeof window != 'undefined' ? window : this);

@@ -1549,8 +1549,11 @@ also arms the first ships and adds fire groups:
     length across at the stern, a point at the nose). Now L, XL and capital ships (100 m and over) collide by their
     hull's wedge (`duel.js` `contact`, `shipRock`, `hullNear`), with the player, with asteroids, and with the other
     NPC ships (a fighter bounces off a capital ship instead of passing through it; small ships still pass each
-    other). The knock is split by mass, as before. Ships under 100 m keep their ball. Weapon hits still use the ball.
-  - **Tests:** `tests/emberreach_hulls_t.js` (9), `tests/emberreach_hulls_browser_t.js` (4).
+    other). The knock is split by mass, as before. Ships under 100 m keep their ball.
+    Weapons hit them by the same hull (the owner asked 12:28; `combat.js` `hullRay`): lasers, rounds, missiles and
+    torpedoes, so a shot 400 m over a capital ship's middle misses and one at its broad stern corners hits; NPC
+    gunners judge a big target's width by its hull.
+  - **Tests:** `tests/emberreach_hulls_t.js` (15), `tests/emberreach_hulls_browser_t.js` (4).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".
