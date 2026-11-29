@@ -46,16 +46,18 @@ function webgl(cv, gl) {
 vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
 	const P = {
 		mesh: prog(head + proj + `
-in vec3 aP, aN; in vec4 aC; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos;
-void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; }`,
-		head + NV + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
+in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT;
+void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; }`,
+		head + NV + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
+ /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
+ vec4 base = vC; if (uSkin >= 0.0 && vT.x >= 0.0) base.rgb = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin)).rgb;   /* (the atlas's rows run down; v runs up) */
  /* the ambient isn't flat: starlight from the sky opposite the sun, so a night side's slopes still read (in night vision above all) */
- vec3 lit = vC.rgb * (uAmb * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * d);
+ vec3 lit = base.rgb * (uAmb * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * d);
  /* the ship's spotlights: a cone ahead of it, falling off with distance (uSpot: strength, cos of the cone's edge, range) */
  if (uSpot.x > 0.0) { vec3 L = uSpotP - vPos; float dl = length(L); vec3 l = L / max(dl, 0.001); float cone = smoothstep(uSpot.y, mix(uSpot.y, 1.0, 0.35), dot(-l, uSpotD));
-  lit += vC.rgb * vec3(1.0, 0.95, 0.85) * uSpot.x * cone * max(dot(n, l), 0.0) / (1.0 + (dl / uSpot.z) * (dl / uSpot.z)); }
- o = vec4(mix(lit, vC.rgb * 1.15, vC.a), 1.0);
+  lit += base.rgb * vec3(1.0, 0.95, 0.85) * uSpot.x * cone * max(dot(n, l), 0.0) / (1.0 + (dl / uSpot.z) * (dl / uSpot.z)); }
+ o = vec4(mix(lit, base.rgb * 1.15, base.a), 1.0);
  /* (L3.2) a faded item (a ring's flat bands): nothing within uFade.x of the camera, whole beyond uFade.y */
  if (uFade.y > 0.0) { o.a = smoothstep(uFade.x, uFade.y, length(vPos)); if (o.a < 0.01) discard; }
  /* (0.5.9) a ghost (a ship under a cloaking field): wholly at uFade.x, a cool shimmer */
@@ -88,16 +90,32 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	function clear() { for (const id of Object.keys(meshes)) drop(id) }
 	function upload(id, m) {
 		drop(id);
-		const n = m.p.length / 3, buf = new Float32Array(n * 10);
-		for (let i = 0; i < n; i++) { buf.set(m.p.slice(i * 3, i * 3 + 3), i * 10); buf.set(m.n.slice(i * 3, i * 3 + 3), i * 10 + 3); buf.set(m.c.slice(i * 4, i * 4 + 4), i * 10 + 6) }
+		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t;
+		for (let i = 0; i < n; i++) { buf.set(m.p.slice(i * 3, i * 3 + 3), i * 12); buf.set(m.n.slice(i * 3, i * 3 + 3), i * 12 + 3); buf.set(m.c.slice(i * 4, i * 4 + 4), i * 12 + 6); buf[i * 12 + 10] = T ? T[i * 2] : -1; buf[i * 12 + 11] = T ? T[i * 2 + 1] : -1 }
 		const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
 		const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
 		const loc = n2 => gl.getAttribLocation(P.mesh, n2);
-		gl.enableVertexAttribArray(loc('aP')); gl.vertexAttribPointer(loc('aP'), 3, gl.FLOAT, false, 40, 0);
-		gl.enableVertexAttribArray(loc('aN')); gl.vertexAttribPointer(loc('aN'), 3, gl.FLOAT, false, 40, 12);
-		gl.enableVertexAttribArray(loc('aC')); gl.vertexAttribPointer(loc('aC'), 4, gl.FLOAT, false, 40, 24);
+		gl.enableVertexAttribArray(loc('aP')); gl.vertexAttribPointer(loc('aP'), 3, gl.FLOAT, false, 48, 0);
+		gl.enableVertexAttribArray(loc('aN')); gl.vertexAttribPointer(loc('aN'), 3, gl.FLOAT, false, 48, 12);
+		gl.enableVertexAttribArray(loc('aC')); gl.vertexAttribPointer(loc('aC'), 4, gl.FLOAT, false, 48, 24);
+		gl.enableVertexAttribArray(loc('aT')); gl.vertexAttribPointer(loc('aT'), 2, gl.FLOAT, false, 48, 40);
 		gl.bindVertexArray(null);
 		meshes[id] = {vao, buf: b, n};
+	}
+	/* (0.7.7) the skins: one 2048 x 2048 atlas a layer (skins/*.webp), in a texture array; an item's skin is its layer */
+	let skinTex = null, skinN = 0;
+	function setSkins(images) {
+		if (!images || !images.length) return;
+		const S = images[0].width || 2048;
+		if (skinTex) gl.deleteTexture(skinTex);
+		skinTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, skinTex);
+		gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGB8, S, S, images.length, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+		images.forEach((im, k) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, S, S, 1, gl.RGB, gl.UNSIGNED_BYTE, im));
+		gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+		gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, 6);
+		skinN = images.length;
 	}
 	let sky = null;
 	function setSky(arr) {   /* [dx, dy, dz, r, g, b, size] per star */
@@ -143,6 +161,8 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		gl.useProgram(P.mesh); camUniforms('mesh', B, K); gl.uniform1f(U.mesh.uNV, nv);
+		const skinOn = !!skinTex && F.skins !== false; if (skinTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, skinTex) } gl.uniform1i(U.mesh.uSkinTex, 0);
+		const skinOf = it => skinOn && it.skin != null && it.skin >= 0 && it.skin < skinN ? it.skin : -1;
 		/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
 		const sp = F.spot; if (sp) { gl.uniform3f(U.mesh.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(U.mesh.uSpotD, sp.dir); gl.uniform4f(U.mesh.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(U.mesh.uSpot, 0, 0, 1, 0);
 		gl.uniform2f(U.mesh.uFade, 0, 0);
@@ -153,7 +173,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			const m = meshes[it.id]; if (!m) continue;
 			gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 			gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]);
+			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it));
 			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		}
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
@@ -163,14 +183,14 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 				const m = meshes[it.id]; if (!m) continue;
 				gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 				gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]);
+				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it));
 				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			gl.uniform2f(U.mesh.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
 		}
 		gl.bindVertexArray(null);
 	}
-	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), setSky, frame, basis};
+	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), setSky, setSkins, skins: () => skinN, frame, basis};
 }
 
 /* ---------------- Canvas 2D fallback ---------------- */
