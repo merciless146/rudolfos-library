@@ -1,4 +1,4 @@
-/* Ember Reach's big hulls in Chromium (Playwright) (0.7.7): a capital ship collides by its hull, not a ball 2 km
+/* Ember Reach's big hulls in Chromium (Playwright) (0.7.8): a capital ship collides by its hull, not a ball 2 km
    across: flying past 700 m off its side is clear; flying into its side stops you with a collision; a fighter flying
    at it bounces off instead of passing through; no errors.
      node tests/emberreach_hulls_browser_t.js [PORT] */

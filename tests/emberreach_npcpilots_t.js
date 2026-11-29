@@ -1,4 +1,4 @@
-/* Ember Reach's NPC pilots' self-preservation and the mass lock from ships and asteroids (0.7.7), in node:
+/* Ember Reach's NPC pilots' self-preservation and the mass lock from ships and asteroids (0.7.8), in node:
    combat.js senseOf / think's sense (dodging the guns on them, flying round other ships, their time on target,
    fleeing when nearly dead or disarmed), by the player's difficulty; masslock.js. And the Rookie pilots' aim no longer
    moves their target.

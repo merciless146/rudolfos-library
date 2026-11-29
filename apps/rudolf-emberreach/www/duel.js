@@ -93,7 +93,7 @@ function rockBump(s, r) {
 	return {impact: -vn, dmg: impactDamage(-vn)};
 }
 
-/* ---------- (0.7.7) big hulls ----------
+/* ---------- (0.7.8) big hulls ----------
    A ship of 100 m and more (an L, an XL or a capital ship) collides by its hull's shape, not by a ball round it (a
    capital ship's ball was 800 m to 1.1 km across its middle, far wider than the ship). Every hull shares one wedge
    (meshes.js ship): the nose at the front, widening to the stern, 0.72 of its length across and 0.28 high.

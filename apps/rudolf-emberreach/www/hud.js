@@ -31,7 +31,7 @@ function setOptions(o) {
 const KNOWN = {'#e5484d': 'red', '#f2a33a': 'amber', '#7fd1a8': 'green', '#6cc9e8': 'cyan', '#9fb0cc': 'muted', '#e8edf6': 'text'};
 const pal = col => col && KNOWN[col.toLowerCase()] ? C[KNOWN[col.toLowerCase()]] : col;
 const TT = t => root.EmberI18n ? root.EmberI18n.T(t) : t;
-/* (0.7.7) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
+/* (0.7.8) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
 const slowed = h => h.lockK > 1.05 ? ' ×' + h.lockK.toFixed(1) : '';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', SANS = 'Inter, system-ui, sans-serif';
 /* the ship's side profile (nose right), the same zones as the HUD mockup */

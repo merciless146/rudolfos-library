@@ -1,4 +1,4 @@
-/* Ember Reach's war fights, in Chromium (Playwright) (0.7.7): arriving in a contested system on a day of a battle
+/* Ember Reach's war fights, in Chromium (Playwright) (0.7.8): arriving in a contested system on a day of a battle
    puts upwards of 40 ships ahead, in their groups and spread over many km; the game keeps running with them all
    fighting; a wave of reinforcements drops out of hyperspace with its flash and its message; ships die; no errors.
      node tests/emberreach_war_browser_t.js [PORT] */

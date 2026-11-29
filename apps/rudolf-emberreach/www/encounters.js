@@ -119,7 +119,7 @@ function cast(star, day, P, ctx) {
 		const crew = gang || pick(F.minors().filter(m => m.type == 'criminal'), r), k = 1 + Math.floor(r() * (own.owner && !own.contested ? 2 : 3));
 		for (let i = 0; i < k; i++) add({role: 'pirate', faction: crew.id, ship: pick(hulls('pirate', i == 0 && r() < 0.3 ? 'L' : 'M'), r), where: 'arrival', range: 6000 + r() * 6000, ai: 'attack', wing: 'p'});
 	}
-	/* war wings where the fighting is (0.7.7: an encounter, a skirmish or a battle; warFight) */
+	/* war wings where the fighting is (0.7.8: an encounter, a skirmish or a battle; warFight) */
 	const wf = warFight(star, day, P, ctx.visit || 0);
 	if (wf) wf.start.forEach(add);
 	/* what the player's war missions bring here */
@@ -132,7 +132,7 @@ function cast(star, day, P, ctx) {
 	return out;
 }
 
-/* ---------- (0.7.7) the fights in a contested system: an encounter, a skirmish or a battle ----------
+/* ---------- (0.7.8) the fights in a contested system: an encounter, a skirmish or a battle ----------
    An encounter: a few light ships a side (XS to M), close together, and no more come. A skirmish: half a dozen a side
    up to L, spread over a few km, and a wave or two more dropping out of hyperspace as it goes on. A battle: twenty and
    more a side, up to XL and perhaps a capital ship each, in groups spread over 20 km, kept above 40 ships in all by

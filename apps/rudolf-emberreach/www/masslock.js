@@ -1,4 +1,4 @@
-/* ===== Ember Reach: mass lock from ships and asteroids (0.7.7) =====
+/* ===== Ember Reach: mass lock from ships and asteroids (0.7.8) =====
    A port's and a world's mass lock (scene.js) stop a jump outright. Ships and asteroids nearby add mass of their own:
    - each ship weighs by its class (XS 1, S 2, M 4, L 8, XL 16, a capital ship 40), an asteroid by its size (a 60 m
      one 1, a 240 m one 8);

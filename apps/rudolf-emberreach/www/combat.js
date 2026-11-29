@@ -239,7 +239,7 @@ function flare(cs, projectiles, rnd) {
 }
 /* move every projectile; missiles home; returns the hits [{proj, ship}] (ships: [{id, s (p, v, radius), cs}]) */
 /* beams: where lasers' rays went this step, for drawing ([{a, b, kind}]) */
-/* (0.7.7) a big ship's hull (L, XL and capital ships, 100 m and over: radius 50 m and up), as weapons and collisions
+/* (0.7.8) a big ship's hull (L, XL and capital ships, 100 m and over: radius 50 m and up), as weapons and collisions
    (duel.js) see it: the wedge every hull is drawn with (meshes.js ship). In the ship's own frame, half-length L, the
    nose at +L: across |x| <= 0.36 (L - z); below y >= -0.14 (L - z); above y <= 0.28 (L - z) / 1.55 and y <= 0.28 L.
    As planes n.x <= c, for a ray's entry (Cyrus-Beck); smaller ships keep their ball */
@@ -269,7 +269,7 @@ function stepProjectiles(list, ships, dt, beams) {
 				const B = bigHull(x.s), r = x.s.radius * (B ? 1.25 : 0.85), d = sub(x.s.p, m.p), along = dot(d, m.dir); if ((along < 0 && !B) || along - r > best) continue;   /* (a big hull's corners reach 1.23 of its half-length out) */
 				const q = sub(d, mul(m.dir, along)), q2 = dot(q, q); if (q2 >= r * r) continue;
 				let at = Math.max(0, along - Math.sqrt(r * r - q2));
-				if (bigHull(x.s)) { const h = hullRay(x.s, m.p, m.dir, 0, best); if (h == null) continue; at = h }   /* (0.7.7: by its hull) */
+				if (bigHull(x.s)) { const h = hullRay(x.s, m.p, m.dir, 0, best); if (h == null) continue; at = h }   /* (0.7.8: by its hull) */
 				if (at < best) { best = at; hit = x }
 			}
 			const end = add(m.p, mul(m.dir, best));
@@ -298,7 +298,7 @@ function stepProjectiles(list, ships, dt, beams) {
 
 /* ---------- AI pilots ---------- */
 /* controls that turn the nose towards a point: roll it into the pitch plane, pull up to it; yaw for the last bit */
-/* (0.7.7) steering clear of a ship ahead on a closing course: away from it, past its side */
+/* (0.7.8) steering clear of a ship ahead on a closing course: away from it, past its side */
 function steerClear(s, o) {
 	const rel = sub(o.p, s.p), d = len(rel), fw = Fl.forward(s);
 	if (d < 1 || dot(norm(rel), fw) < 0.3) return null;
@@ -334,19 +334,19 @@ function groundKeep(s, up, alt, c) {
    enemies, 1.25 an Admiral's). Under 1 its aim wanders (a few degrees at 0.75) and it holds fire for a tighter line;
    over 1 it fires on a wider line, jinks more when hit and flees later */
 const SKILL = {wander: 0.12, cone: 1, jink: 0.6, jinkPer: 0.8, flee: 0.8};
-/* (0.7.7) `war`: a fight between two ships neither of them the player's (play.js's war wings, pirates on traders'
+/* (0.7.8) `war`: a fight between two ships neither of them the player's (play.js's war wings, pirates on traders'
    escorts...). Two such pilots of one make used to chase each other's tails at a crawl, a few hundred metres apart, and
    all but stop firing (a minute of it, no kills). Between them now: a pilot who can't bring its nose round extends,
    flying out to about 1.5 km at full throttle, and turns back for another pass; and it fires once the target fills its
    sights (its own size against the distance), not only within 2° of dead centre. Against the player, and in duels,
    nothing changes. */
 const WAR = {stuck: 3.5, stuckOff: 25 * Math.PI / 180, near: 900, out: 1200, maxOut: 4, minSpeed: 0.45, heavy: 30, standoff: 1400, closest: 150};
-/* (0.7.7, war) a pilot minding its heat: past 80% it holds its lasers and fires only what runs cool (gatlings), until
+/* (0.7.8, war) a pilot minding its heat: past 80% it holds its lasers and fires only what runs cool (gatlings), until
    it's down to 45%, so its guns never lock up hot. For C.fire's `only` */
 function heatWise(cs) { if (cs.heat > 0.8) cs.saving = true; else if (cs.heat < 0.45) cs.saving = false; return cs.saving ? g => shotHeat(WEAPONS[g.kind]) == 0 : null }
-/* (0.7.7) a war fleet's guns: its lasers and gatlings gimballed (navies at war fit them so) */
+/* (0.7.8) a war fleet's guns: its lasers and gatlings gimballed (navies at war fit them so) */
 function warFit(cs) { for (const g of cs.load.guns) if (g.mount == 'fixed' && !WEAPONS[g.kind].charge && !WEAPONS[g.kind].homing) g.mount = 'gimbal'; return cs }
-/* (0.7.7) a pilot's sense of the fight round it, and how well it uses it, by the player's difficulty (career.js skill:
+/* (0.7.8) a pilot's sense of the fight round it, and how well it uses it, by the player's difficulty (career.js skill:
    Rookie 0.75, Pilot 1, Admiral 1.25):
    - dodging: an enemy's nose held on it (sense.threat) for long enough (react, s) and it breaks hard, likelier the
      better the pilot; a good pilot holds its own shot instead, while its target is in its sights, its shields hold
@@ -357,7 +357,7 @@ function warFit(cs) { for (const g of cs.load.guns) if (g.mount == 'fixed' && !W
      drive charges to jump out (play.js, mass lock permitting). */
 const PILOT = {dodge: 0.5, dodgePer: 1.4, react: 0.35, reactPer: 0.8, hold: 0.4, corner: 0.35, cornerOff: 1.1, cornerNear: 900, avoidK: 1.2};
 const dodgeOdds = k => clamp(PILOT.dodge + (k - 1) * PILOT.dodgePer, 0.1, 0.9), reactOf = k => clamp(PILOT.react - (k - 1) * PILOT.reactPer, 0.1, 0.6);
-/* (0.7.7) what a pilot sees round it, for think's sense. me: its flight state; foes: its enemies' flight states (the
+/* (0.7.8) what a pilot sees round it, for think's sense. me: its flight state; foes: its enemies' flight states (the
    player's too, if it's fighting them); near: the other ships close by (not its target), to fly round; k: skill.
    Returns {threat: {n, p} (the enemies with their noses on it, the nearest), from (where its enemies are), avoid} */
 const SENSE = {threat: 3000, near: 6000, aim: 0.1, ahead: 1.5, aheadPer: 3};
@@ -383,8 +383,8 @@ function think(me, target, home, t, rnd, skill, war, sense) {
 	const r = rnd || Math.random;
 	if (me.cs.lastHit > (A.lastHit || -1e9)) { A.lastHit = me.cs.lastHit; if (r() < Math.min(0.95, SKILL.jink + (k - 1) * SKILL.jinkPer)) A.jinkUntil = t + 0.8 + r() * 1.2, A.jinkDir = [r() * 2 - 1, r() * 2 - 1] }
 	if (A.mode == 'attack' && hp < (A.fleeAt || 0.25) * (k > 1 ? 1 - (k - 1) * SKILL.flee : 1)) A.mode = 'flee';
-	if (sense && A.mode == 'attack' && A.fleeAt > 0 && disarmed(me.cs)) A.mode = 'flee';   /* (0.7.7) */
-	/* (0.7.7) a threat: some enemy's guns on it, for long enough to notice */
+	if (sense && A.mode == 'attack' && A.fleeAt > 0 && disarmed(me.cs)) A.mode = 'flee';   /* (0.7.8) */
+	/* (0.7.8) a threat: some enemy's guns on it, for long enough to notice */
 	const thr = sense && sense.threat, light = s.radius < WAR.heavy;
 	A.threatT = thr ? (A.threatT || 0) + Math.max(0, t - (A.senseT == null ? t : A.senseT)) : 0; A.senseT = t;
 	const noticed = thr && A.threatT >= reactOf(k);
@@ -397,12 +397,12 @@ function think(me, target, home, t, rnd, skill, war, sense) {
 	}
 	if (A.mode == 'attack' && target) {
 		const g0 = me.cs.load.guns.find(g => !WEAPONS[g.kind].homing) || {kind: 'pulse', mount: 'fixed'}, W = WEAPONS[g0.kind], aim = lead(s.p, s.v, target.p, target.v, W.hitscan ? 0 : W.speed, target.a).slice(), dist = len(sub(target.p, s.p));
-		/* a less skilled pilot's aim wanders round the lead point (a new offset every second or so). (0.7.7: on a copy:
+		/* a less skilled pilot's aim wanders round the lead point (a new offset every second or so). (0.7.8: on a copy:
 		   lead() can hand back the target's own position, which the wander used to move, the player's ship included) */
 		if (k < 1) { if (!A.wander || t > A.wander.until) A.wander = {d: [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], until: t + 0.8 + r() * 0.6}; const w = (1 - k) * SKILL.wander * dist; aim[0] += A.wander.d[0] * w; aim[1] += A.wander.d[1] * w; aim[2] += A.wander.d[2] * w }
 		let c = steer(s, aim);
-		/* (0.7.7, war) nose held off the target too long at close range: extend, then turn back for a pass */
-		/* (0.7.7, war) a heavy ship (M's Halberd and up) doesn't dogfight: it closes to about 1.4 km, slows, and turns
+		/* (0.7.8, war) nose held off the target too long at close range: extend, then turn back for a pass */
+		/* (0.7.8, war) a heavy ship (M's Halberd and up) doesn't dogfight: it closes to about 1.4 km, slows, and turns
 		   in place to keep its guns on the target */
 		const heavy = war && s.radius >= WAR.heavy;
 		if (war && !heavy) {
@@ -418,7 +418,7 @@ function think(me, target, home, t, rnd, skill, war, sense) {
 		/* too close: break off past them, then come round */
 		if (dist < (heavy ? s.radius * 1.5 + (target.r || 0) + 100 : war ? WAR.closest + (target.r || 0) : 350)) { A.breakUntil = t + (war ? 1.5 : 2.5) }
 		if (t < (A.breakUntil || 0)) { const out = add(s.p, add(mul(Fl.forward(s), 2000), mul(Fl.toWorld(s.q, [0, 1, 0]), 800))); c = steer(s, out) }
-		/* (0.7.7) a dodge: guns on it, noticed; held off while a good pilot has its own shot */
+		/* (0.7.8) a dodge: guns on it, noticed; held off while a good pilot has its own shot */
 		const cone0 = (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180;
 		if (noticed && light && t >= (A.jinkUntil || 0) && t >= (A.dodgeNext || 0)) {
 			const pressing = k >= 1 && c.off < cone0 * 2 && dist < W.range && me.cs.shield > me.cs.shieldMax * PILOT.hold && thr.n < 2;
@@ -426,13 +426,13 @@ function think(me, target, home, t, rnd, skill, war, sense) {
 			if (!pressing && r() < dodgeOdds(k)) { A.jinkUntil = t + 0.5 + r() * 0.6; A.jinkDir = [r() < 0.5 ? -1 : 1, r() * 2 - 1] }
 		}
 		if (t < (A.jinkUntil || 0)) { c.pitch = clamp(c.pitch + A.jinkDir[0], -1, 1); c.yaw = clamp(c.yaw + A.jinkDir[1] * 0.5, -1, 1) }
-		/* (0.7.7) another ship in the way: round it */
+		/* (0.7.8) another ship in the way: round it */
 		const av = sense && sense.avoid && steerClear(s, sense.avoid); if (av) { c.pitch = av.pitch; c.yaw = av.yaw; c.off = Math.max(c.off, 1) }
 		/* far: close at full speed; near: match the target's speed, plus a little to hold about 600 m, so the turn
 		   circle stays tight enough to keep the nose on it */
 		const vmax = (s.spec && s.spec.vmax) || 300, want = len(target.v) + (dist - 600) * 0.25;
-		let throttle = heavy ? clamp((dist - WAR.standoff) * 0.15 / vmax, 0.02, 1) : dist > 2500 ? 1 : clamp(want / vmax, war ? WAR.minSpeed : 0.08, 1);   /* (0.7.7: no crawl in a war fight) */
-		/* (0.7.7) a good pilot in a close turning fight: off the throttle, to turn inside its target */
+		let throttle = heavy ? clamp((dist - WAR.standoff) * 0.15 / vmax, 0.02, 1) : dist > 2500 ? 1 : clamp(want / vmax, war ? WAR.minSpeed : 0.08, 1);   /* (0.7.8: no crawl in a war fight) */
+		/* (0.7.8) a good pilot in a close turning fight: off the throttle, to turn inside its target */
 		if (sense && light && k >= 1 && c.off > PILOT.cornerOff && dist < PILOT.cornerNear && !(t < (A.jinkUntil || 0))) throttle = Math.min(throttle, PILOT.corner);
 		/* (a gimballed gun fires once the target is inside its circle; a fixed one once the nose is within 2°) */
 		const cone = (g0.mount == 'gimbal' ? COMBAT.gimbalDeg : 2) * Math.PI / 180 * (k > 1 ? 1 + (k - 1) * SKILL.cone : 1), sight = war && target.r ? Math.atan2(target.r * (target.r * 2 >= HULLSHAPE.min ? 0.3 : 0.8), dist) : 0;   /* (a big hull is about 0.3 of its half-length across, seen from anywhere) */

@@ -1,4 +1,4 @@
-/* Ember Reach's mass lock from ships, and NPCs jumping out, in Chromium (Playwright) (0.7.7): three heavy ships close by
+/* Ember Reach's mass lock from ships, and NPCs jumping out, in Chromium (Playwright) (0.7.8): three heavy ships close by
    refuse cruise and the HUD shows the lock; one slows the charge (and the HUD says by how much); a fleeing ship clear
    of everything charges its drive and jumps out with a flash and a message; one hemmed in by heavy ships can't.
      node tests/emberreach_masslock_browser_t.js [PORT] */

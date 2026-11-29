@@ -1,4 +1,4 @@
-/* Ember Reach's war fights between ships neither of them the player's (0.7.7: combat.js think's `war`), in node: two
+/* Ember Reach's war fights between ships neither of them the player's (0.7.8: combat.js think's `war`), in node: two
    wings of two navy ships each, from 5 km apart, flown by the game's own AI and guns for 90 s. Before, they passed
    once and then chased each other's tails a few hundred metres apart, all but never firing. Now: a light pilot who
    can't bring its nose round breaks away and comes back for another pass, the other firing at it as it goes; a heavy

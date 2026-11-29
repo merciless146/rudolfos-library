@@ -1,4 +1,4 @@
-/* Ember Reach's big hulls colliding by their shape (0.7.7, duel.js contact / shipRock / hullNear), in node: L, XL and
+/* Ember Reach's big hulls colliding by their shape (0.7.8, duel.js contact / shipRock / hullNear), in node: L, XL and
    capital ships collide by their hull's wedge, not a ball round them (a capital ship's was 1.6 km to 2.2 km across);
    smaller ships keep their ball; asteroids push a big ship by its hull too; and the wedge matches the drawn hull. And
    weapons hit a big ship by its hull too (combat.js hullRay): lasers and rounds.

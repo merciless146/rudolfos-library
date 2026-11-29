@@ -1468,33 +1468,10 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
-- **0.7.7, skins (the owner's art, 2026-11-29) and war fights:** the owner painted over the game's unfolded templates (four sheets),
-  and asked for them on the in-game models, with look-alike versions as liveries for the factions they suit.
-  - **The renderer** draws a skin where a model has one: a texture array of four 2048 px atlases, each vertex's
-    place on it (`skinuv.js`), and the item's skin. Models with none keep their flat colours.
-  - **What wears one:** every ship hull (they share one shape, scaled), each station's parts and dock mouth, and each
-    surface building and landing pad. Only at full detail: farther off, the low-detail models keep their colours.
-  - **Liveries:** *own* (the stag): your ship, the wing's pilots and nomads. *Military* ("07", blue lights): the
-    Marshals, Hegemonies, Thrones and Directorates. A power's navy wears its power's livery, so two sides at war
-    look apart. *Trade* (the red triangle): Compacts, Collectives, free ports,
-    prospectors and pirates. *Civic* (the winged emblem): Republics, Assemblies, Theocracies and everyone else.
-    Riftborn, Precursor craft and the Rift's anchorages keep their own colours.
-  - **The fit (checked model by model in every livery, the owner asked 2026-11-29 07:39):**
-    - **The ship:** each of its pieces is pinned to its piece on the sheet, upright and never mirrored. Its top and
-      its sides are each painted as one design mirrored across the spine, so the hull reads the same from both sides.
-    - **Everything else** takes its skin by its shape (`meshes.js` `paint`), from a material cut from the sheets:
-      - a cylinder: the sheet's strip wrapped round it along its length (several times round a squat one), and its
-        ends capped;
-      - a beam: its long faces along its length;
-      - a ring: a panel along each segment;
-      - pods, tanks and domes: round like a globe;
-      - dock mouths and pads: laid flat.
-    - **Why:** the first fit stretched each sheet piece over its unfolded template piece. But the sheets put a cylinder's
-      caps at the ends of its strip, where a player expects them, and the templates put them on its long edges, so caps
-      and panels landed in the wrong places.
-  - **Loading:** each skin is a script holding its image as data (`skins/*.js`, about 0.5 MB each). WebGL refuses an
-    image fetched by URL in the game's sandboxed frame. `?noskins` leaves them off.
-  - **Tests:** `tests/emberreach_skins_t.js` (7), `tests/emberreach_skins_browser_t.js` (4).
+- **0.7.8, war fights, pilots who mind their skins, mass lock and big hulls (2026-11-29):** the work that reached
+  0.7.7's pull request after it was merged, and the mouse locked in mouse flight.
+  - **Liveries:** a power's navy wears its power's livery (not *military* for every navy), so two sides at war look
+    apart. `tests/emberreach_skins_t.js` (7).
   - **War fights (the owner asked 2026-11-29 10:16):** a contested system's fight now comes in one of three sizes
     (`encounters.js` `warFight`):
     - **An encounter:** two or three light ships a side (XS to M), close together; no more come.
@@ -1554,6 +1531,32 @@ also arms the first ships and adds fire groups:
     torpedoes, so a shot 400 m over a capital ship's middle misses and one at its broad stern corners hits; NPC
     gunners judge a big target's width by its hull.
   - **Tests:** `tests/emberreach_hulls_t.js` (15), `tests/emberreach_hulls_browser_t.js` (4).
+- **0.7.7, skins (the owner's art, 2026-11-29):** the owner painted over the game's unfolded templates (four sheets),
+  and asked for them on the in-game models, with look-alike versions as liveries for the factions they suit.
+  - **The renderer** draws a skin where a model has one: a texture array of four 2048 px atlases, each vertex's
+    place on it (`skinuv.js`), and the item's skin. Models with none keep their flat colours.
+  - **What wears one:** every ship hull (they share one shape, scaled), each station's parts and dock mouth, and each
+    surface building and landing pad. Only at full detail: farther off, the low-detail models keep their colours.
+  - **Liveries:** *own* (the stag): your ship, the wing's pilots and nomads. *Military* ("07", blue lights): navies,
+    the Marshals, Hegemonies, Thrones and Directorates. *Trade* (the red triangle): Compacts, Collectives, free ports,
+    prospectors and pirates. *Civic* (the winged emblem): Republics, Assemblies, Theocracies and everyone else.
+    Riftborn, Precursor craft and the Rift's anchorages keep their own colours.
+  - **The fit (checked model by model in every livery, the owner asked 2026-11-29 07:39):**
+    - **The ship:** each of its pieces is pinned to its piece on the sheet, upright and never mirrored. Its top and
+      its sides are each painted as one design mirrored across the spine, so the hull reads the same from both sides.
+    - **Everything else** takes its skin by its shape (`meshes.js` `paint`), from a material cut from the sheets:
+      - a cylinder: the sheet's strip wrapped round it along its length (several times round a squat one), and its
+        ends capped;
+      - a beam: its long faces along its length;
+      - a ring: a panel along each segment;
+      - pods, tanks and domes: round like a globe;
+      - dock mouths and pads: laid flat.
+    - **Why:** the first fit stretched each sheet piece over its unfolded template piece. But the sheets put a cylinder's
+      caps at the ends of its strip, where a player expects them, and the templates put them on its long edges, so caps
+      and panels landed in the wrong places.
+  - **Loading:** each skin is a script holding its image as data (`skins/*.js`, about 0.5 MB each). WebGL refuses an
+    image fetched by URL in the game's sandboxed frame. `?noskins` leaves them off.
+  - **Tests:** `tests/emberreach_skins_t.js` (6), `tests/emberreach_skins_browser_t.js` (4).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".
