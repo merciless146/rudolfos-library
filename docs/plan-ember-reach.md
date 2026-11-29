@@ -1470,6 +1470,18 @@ also arms the first ships and adds fire groups:
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
 - **0.7.8, war fights, pilots who mind their skins, mass lock and big hulls (2026-11-29):** the work that reached
   0.7.7's pull request after it was merged, and the mouse locked in mouse flight.
+  - **The mouse held in mouse flight (the owner asked 2026-11-29 15:55):** with mouse flight on, the pointer is
+    locked to the game (Pointer Lock) and hidden, so nothing sits over the crosshair. The mouse's movement moves a
+    virtual pointer, a small mark on the HUD with a faint line to it from the reticle, which steers as the real
+    pointer did (off the centre, the ship turns).
+    - **Freed** whenever something needs the pointer: the radial menu, the escape menu and any screen over the flight
+      (the map, the starport, settings), or touch controls on screen. Held again when that goes.
+    - **Esc** frees the mouse (the browser's own rule for a locked mouse) and opens the escape menu.
+    - **The browser's rule:** a page can lock the mouse only just after a click or a key. Past that, the HUD says
+      "Click to fly with the mouse again", and that click doesn't fire.
+    - **Where the host refuses the lock** (a frame without `allow-pointer-lock`; Rudolf OS's games frame allows it),
+      mouse flight works as before: the pointer seen, steering from where it is.
+    - `tests/emberreach_mouselock_browser_t.js` (8).
   - **Liveries:** a power's navy wears its power's livery (not *military* for every navy), so two sides at war look
     apart. `tests/emberreach_skins_t.js` (7).
   - **War fights (the owner asked 2026-11-29 10:16):** a contested system's fight now comes in one of three sizes

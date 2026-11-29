@@ -149,6 +149,11 @@ function draw(ctx, W, H, h, t) {
 	ctx.strokeStyle = 'rgba(108,201,232,0.75)'; ctx.lineWidth = 1.4;
 	ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.moveTo(cx - 30, cy); ctx.lineTo(cx - 22, cy); ctx.moveTo(cx + 22, cy); ctx.lineTo(cx + 30, cy); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy - 22); ctx.moveTo(cx, cy + 22); ctx.lineTo(cx, cy + 30); ctx.stroke();
 	ctx.restore() }
+	/* (0.7.8) mouse flight with the mouse locked: where the virtual pointer is (the stick), a small mark, and a faint
+	   line to it from the reticle once it's off the centre enough to steer */
+	if (h.mstick) { const m = h.mstick, dx = m.x - cx, dy = m.y - cy, d = Math.hypot(dx, dy); ctx.save(); ctx.strokeStyle = 'rgba(108,201,232,0.55)'; ctx.fillStyle = 'rgba(108,201,232,0.8)'; ctx.lineWidth = 1;
+		if (d > 30) { ctx.beginPath(); ctx.moveTo(cx + dx / d * 30, cy + dy / d * 30); ctx.lineTo(m.x - dx / d * 5, m.y - dy / d * 5); ctx.stroke() }
+		ctx.beginPath(); ctx.arc(m.x, m.y, 3.5, 0, 7); ctx.fill(); ctx.restore() }
 	/* the velocity marker: where the ship is going, relative to the nearby frame */
 	if (h.prograde && h.speed > 2) {
 		const p = h.prograde;

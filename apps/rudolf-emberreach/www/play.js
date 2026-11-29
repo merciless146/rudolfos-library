@@ -212,13 +212,14 @@ async function start() {
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
 	   not on the map or while docked; each button on its own (pointer events miss a second button held with a first) */
-	hud.addEventListener('mousedown', e => { if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
+	hud.addEventListener('mousedown', e => { if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
 	addEventListener('mouseup', e => RG.mouse(e.button, false));
 	hud.addEventListener('contextmenu', e => { if (!game.mapOpen) e.preventDefault() });
 	RG.on('pause', () => { Snd.hold(true); persist() }); RG.on('resume', () => Snd.hold(false));
 	say('Rendering with ' + (R.kind == 'webgl' ? 'WebGL 2' : 'Canvas 2D (fallback)'), '#9fb0cc');
 	say('Press H for the controls, G for the star map', '#9fb0cc');
 	RG.onPause(() => { if (!$('ov').hidden) return; overlay('pause') });
+	mouseLock.init();   /* (0.7.8) */
 	if (game.docked) openPort();
 	RG.loop(update, draw, DUEL_LOOP);
 	if (duel) overlay('duel');
@@ -608,7 +609,57 @@ function toggleMode() {
 	say(game.mode == 'analysis' ? 'Analysis mode: ; mining lasers only · K scan the target · B pulse scanner · T next non-ship target · U nearest point of interest' : 'Combat mode: ; weapons · K missile · B flare · T next target · U nearest hostile', game.mode == 'analysis' ? '#6cc9e8' : '#f2a33a');
 	Snd.cue(game.mode == 'analysis' ? 'faOn' : 'faOff');
 }
-function toggleMouse() { game.mouseFly = !game.mouseFly; say('Mouse flight ' + (game.mouseFly ? 'on: point away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
+/* (0.7.8) mouse flight with the mouse locked: the pointer held at the centre and hidden (Pointer Lock), so nothing sits
+   over the crosshair, and the mouse's movement moves a virtual pointer (a small mark on the HUD) that steers as the
+   real one did: off the centre, the ship turns. Whatever needs the pointer frees it, visible again: the radial menu,
+   the escape menu and every other screen over the flight (the map, the starport, the settings), and touch controls on
+   screen. When it's gone, the lock comes back. The browser lets a page lock the mouse only just after a click or a
+   key, so if that's past, the next click in flight takes it back (and doesn't fire). Esc frees the mouse (the
+   browser's own rule) and opens the escape menu. A host that refuses the lock (a frame without allow-pointer-lock)
+   leaves mouse flight as it was: the pointer seen, steering from where it is */
+const MOUSELOCK = {retry: 900, edge: 1};
+const mouseLock = {
+	ok: true, ours: false, tried: 0, said: false, v: null,
+	el: () => $('hud'),
+	locked() { return !!document.pointerLockElement && document.pointerLockElement === this.el() },
+	wanted() { return !!(this.ok && game.mouseFly && s && !game.radial && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && (!document.hasFocus || document.hasFocus())) },
+	init() {
+		const el = this.el(); if (!el || !el.requestPointerLock) { this.ok = false; return }
+		document.addEventListener('pointerlockchange', () => {
+			if (this.locked()) { this.errs = 0; this.v = [0, 0]; game.ptr = {x: W / 2, y: Hh / 2, touch: false}; this.said = false; return }
+			/* freed by the browser (Esc) while we still wanted it: the escape menu */
+			if (!this.ours && game.mouseFly && this.wanted()) RG.pause();
+			this.ours = false; this.v = null; game.ptr = null;   /* (the real pointer, once it moves: not the virtual one, which could pick a radial item) */
+		});
+		/* refused: after a click, for good (the host doesn't allow it); otherwise twice running, no more tries but by a click */
+		document.addEventListener('pointerlockerror', () => { if (this.fromClick) this.ok = false; this.fromClick = false; this.errs = (this.errs || 0) + 1 });
+		setInterval(() => this.sync(), 100);
+	},
+	request(fromClick) { const el = this.el(); this.tried = performance.now(); this.fromClick = !!fromClick; try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(() => { if (fromClick) this.ok = false }) } catch (e) { if (fromClick) this.ok = false } },
+	/* each tenth of a second: free it when something needs the pointer, take it back when nothing does */
+	sync() {
+		const want = this.wanted(), have = this.locked();
+		if (!want && have) { this.ours = true; document.exitPointerLock(); return }
+		if (want && !have && (this.errs || 0) < 2 && performance.now() - this.tried > MOUSELOCK.retry) {
+			const act = navigator.userActivation;
+			if (!act || act.isActive) this.request(false);
+			else if (!this.said) { this.said = true; say('Click to fly with the mouse again', '#9fb0cc') }
+		}
+	},
+	/* a click in flight that takes the lock back: not a shot */
+	reclaim(e) { if (!this.wanted() || this.locked() || e.button !== 0) return false; this.request(true); return true },
+	/* the mouse moved, locked: the virtual pointer, kept on the screen */
+	move(e) {
+		if (!this.locked() || !this.v) return false;
+		const a = view.toGame(0, 0), b = view.toGame(1000, 1000), kx = (b.x - a.x) / 1000, ky = (b.y - a.y) / 1000;
+		/* (a jump of a third of the screen in one event is the browser's, not the hand's: some give one just after locking) */
+		if (Math.abs(e.movementX || 0) * kx > W / 3 || Math.abs(e.movementY || 0) * ky > Hh / 3) return true;
+		this.v[0] = Math.max(-W / 2, Math.min(W / 2, this.v[0] + (e.movementX || 0) * kx)); this.v[1] = Math.max(-Hh / 2, Math.min(Hh / 2, this.v[1] + (e.movementY || 0) * ky));
+		game.ptr = {x: W / 2 + this.v[0], y: Hh / 2 + this.v[1], touch: false};
+		return true;
+	}
+};
+function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly) mouseLock.request(false); say('Mouse flight ' + (game.mouseFly ? 'on: ' + (mouseLock.ok ? 'the mouse is held and hidden; move it' : 'point') + ' away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
 /* the radial menu: hold ~, point at a function (or step round with ← → or A D), let go. Steering waits meanwhile */
 /* the view: the cockpit, or third person (V, or the radial menu), a ship's length and a bit behind and a little above */
 const VIEW = {back: 2.2, up: 0.55};
@@ -2659,7 +2710,7 @@ function hudDraw(cam) {
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
 		gear: game.gear, landed: !!game.landed, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
 		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
-		fuel: game.fuel, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
+		fuel: game.fuel, mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
 		sweep: game.sweep > 0 ? 1 - game.sweep / X.EXPLORE.sweep : 0, gscan: game.gscan ? Math.min(1, game.gscan.t / GSCAN.time) : 0,
@@ -2735,9 +2786,9 @@ function pointers() {
 	/* (0.5.3, from #97) with the controls set to On, any pointer works them: on Rudolf OS's first phone (X11) a touch
 	   reaches the game as the mouse. Auto and Off keep the mouse as the mouse */
 	const asTouch = e => e.pointerType == 'touch' || (game.settings.touch.show == 'on' && touchShown());
-	hud.addEventListener('pointermove', e => { game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
+	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
 	hud.addEventListener('pointerdown', e => {
-		const p = pt(e); game.ptr = p; hud.focus();
+		const p = mouseLock.locked() && game.ptr ? game.ptr : pt(e); game.ptr = p; hud.focus();   /* (0.7.8: locked, the pointer's place is the virtual one; the event's is meaningless) */
 		RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse'; game.touchAuto = e.pointerType == 'touch';
 		try { hud.setPointerCapture(e.pointerId) } catch (x) {}
 		if (e.pointerType == 'touch') e.preventDefault();   /* (no mouse events after it: a tap is not a click of the left button, which fires) */
