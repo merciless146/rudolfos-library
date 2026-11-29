@@ -175,10 +175,11 @@ function finds() {
 		if (a.k == 'relic') act = '<button class="pt-primary" data-act="artsell" data-i="' + i + '">Sell · ' + money(a.v * rh, cur) + '</button>';
 		if (a.k == 'device') act = '<button data-act="artstudy" data-i="' + i + '">Study (a build 25% less)</button> <button data-act="artrecycle" data-i="' + i + '">Recycle (2 t Artefacts, 1 t Electronics)</button>';
 		if (a.k == 'inscription') { if (a.h && owner == a.h) act = '<button class="pt-primary" data-act="artreturn" data-i="' + i + '">Return to ' + esc(fname(a.h)) + ' (+' + Ar.ART.returned + ' standing)</button>'; note = ' · cartographers buy it with your data (' + a.v.toLocaleString('en') + ' SU)' + (a.h && owner != a.h ? '; or return it at a port of ' + esc(fname(a.h)) : '') }
-		if (a.k == 'chart') note = ' · read: it marked ' + (a.m ? a.m.length : 0) + ' ruin' + ((a.m || []).length == 1 ? '' : 's') + ' on your map';
+		if (a.k == 'chart') note = ' · read: it marked ' + (a.m ? a.m.length : 0) + (a.p ? ' Precursor site' : ' ruin') + ((a.m || []).length == 1 ? '' : 's') + ' on your map' + (a.a ? ', and named an anchorage' : '');
+		if (a.k == 'lodestone') { act = '<button data-act="artsell" data-i="' + i + '">Sell · ' + money(a.v * rh, cur) + '</button>'; note = ' · a Precursor navigation key: the Precursors\' anchorages read them' }
 		return '<div class="pt-claim"><div><b>' + nm + '</b><span class="muted small">' + kind + ', from ' + from + note + '</span></div>' + (act ? '<div>' + act + '</div>' : '') + '</div>';
 	}).join('');
-	return '<section class="pt-card" id="ptFinds"><h2>Finds</h2>' + (rows || '<p class="muted small">Nothing yet. A ruin\'s vault always holds a find, and one structure in six does: star charts, inscriptions, devices, relics of note.</p>') + ((me.study || 0) > 0 ? '<p class="small">Studied: ' + me.study + ' device' + (me.study == 1 ? '' : 's') + ', each taking a quarter off a build\'s fee.</p>' : '') + '<p class="muted small">Your finds are kept with the ship\'s records (at most ' + Ar.ART.max + '), not in the hold.</p></section>';
+	return '<section class="pt-card" id="ptFinds"><h2>Finds</h2>' + (rows || '<p class="muted small">Nothing yet. A ruin\'s vault always holds a find, and one structure in six does: star charts, inscriptions, devices, relics of note; a Precursor vault, a lodestone too.</p>') + ((me.study || 0) > 0 ? '<p class="small">Studied: ' + me.study + ' device' + (me.study == 1 ? '' : 's') + ', each taking a quarter off a build\'s fee.</p>' : '') + '<p class="muted small">Your finds are kept with the ship\'s records (at most ' + Ar.ART.max + '), not in the hold.</p></section>';
 }
 
 /* the colonial office: your colonies, haulage, and the planner */
@@ -554,7 +555,7 @@ function click(e) {
 		const Ar = window.EmberArtifacts, i = +t.dataset.i, a = (me.artifacts || [])[i];
 		if (!a || !Ar) { env.say('That find has gone.'); env.cue('refused'); return }
 		const nm = Ar.nameOf(a), drop = () => me.artifacts.splice(i, 1);
-		if (act == 'artsell' && a.k == 'relic') { Tr.receive(me, a.v * rateHere(), here(), d); drop(); env.say('The broker bought ' + nm + ' for ' + money(a.v * rateHere(), here()) + '.'); env.cue('docked') }
+		if (act == 'artsell' && (a.k == 'relic' || a.k == 'lodestone')) { Tr.receive(me, a.v * rateHere(), here(), d); drop(); env.say('The broker bought ' + nm + ' for ' + money(a.v * rateHere(), here()) + '.'); env.cue('docked') }
 		if (act == 'artstudy' && a.k == 'device') { me.study = (me.study || 0) + 1; drop(); env.say('The broker studied ' + nm + ': your next build costs a quarter less.'); env.cue('clearance') }
 		if (act == 'artrecycle' && a.k == 'device') {
 			const g = Ar.recycled(), tons = Object.values(g).reduce((x, y) => x + y, 0);

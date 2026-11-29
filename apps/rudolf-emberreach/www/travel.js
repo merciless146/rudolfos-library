@@ -123,6 +123,16 @@ function cubeHaven(i, j, k) {
 const cubeOf = p => p.map(v => Math.floor(v / HAVENS.cube));
 /* every haven but the Maw's (all 1,600: slow, for maps and tests) */
 function havens() { const out = new Set(); for (const [i, j, k] of CUBES) { const id = cubeHaven(i, j, k); if (id) out.add(id) } return out }
+/* (L4.5) the havens within r pc of a place in the Rift, nearest first: [{star, d}] (cube by cube, never star by star) */
+function havensNear(p, r) {
+	const L = HAVENS.cube, lo = p.map(v => Math.floor((v - r) / L)), hi = p.map(v => Math.floor((v + r) / L)), out = [];
+	for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) {
+		const id = cubeHaven(i, j, k); if (!id) continue;
+		const st = G.inRealm('rift', () => G.lookup(id, null)); if (!st) continue;
+		const q = at(st), d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); if (d <= r) out.push({star: st, d});
+	}
+	return out.sort((a, b) => a.d - b.d);
+}
 /* (kept for older callers: the share of Rift systems with an anchorage) */
 const ANCHORAGE = HAVENS.count / 2e6;
 function anchorage(star) {
@@ -303,6 +313,6 @@ function fmtPop(n) {
 	const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
 	return (Math.round(n / p) * p).toLocaleString('en-US');
 }
-const EmberTravel = {POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const EmberTravel = {POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = EmberTravel; else root.EmberTravel = EmberTravel;
 })(typeof window != 'undefined' ? window : this);

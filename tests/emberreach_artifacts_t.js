@@ -62,5 +62,22 @@ try {
 	const P5 = Tr.newPlayer(F.majors()[0].id); P5.artifacts = [Ar.make('s1', site(5), 'v', 'x'), {k: 'chart', s: 'a|b', n: '1', w: 'Q', h: null, v: 0, r: 0, m: ['s1', 's2']}, {k: 'bogus', s: 'a', n: 'v'}, {k: 'relic', s: 'a|b', n: 'v', w: 'Q', h: null, v: -5, r: 0}]; P5.study = 3;
 	const back = Sv.unpackPlayer(JSON.parse(JSON.stringify(Sv.packPlayer(P5)))), bad = Sv.unpackPlayer(JSON.parse(JSON.stringify(Object.assign(Sv.packPlayer(P5), {study: -1}))));
 	ok('11. finds and the devices studied are saved and come back; unsound ones dropped', back.artifacts.length == 2 && back.artifacts[1].m.length == 2 && back.study == 3 && bad.study == 0, back.artifacts);
+	{
+	/* (L4.5) lodestones and Precursor charts */
+	const O = req('outfit.js');
+	G.realm('rift');
+	const pres = G.starsNear(20, 10, 0, 8).filter(s => s.kind == 'star').flatMap(s => St.sitesAt(s, 0, {}).filter(x => x.kind == 'precursor').map(x => ({x, star: s}))).slice(0, 200);
+	const p0 = pres[0], ld = Ar.lodestone(p0.star.id, p0.x), fld = Ar.lodestone('s', site(1)), pf = Ar.make(p0.star.id, p0.x, 'v', null);
+	/* a Precursor chart, read at the first site: their own ruins only, within 40 pc */
+	const at0 = [p0.star.x, p0.star.y, p0.star.z], chart = {k: 'chart', s: 'x|' + p0.x.id, n: 'v', p: 1}, marks = Ar.chartMarks(chart, at0, X.ruinsNear, () => false), plain = Ar.chartMarks({k: 'chart', s: 'x|' + p0.x.id, n: 'v'}, at0, X.ruinsNear, () => false);
+	G.realm('normal');
+	ok('12. (L4.5) every Precursor vault holds a lodestone besides its find (none at a ruin field): named, worth 4,000 SU to a broker; Precursor finds marked as such', ld && ld.k == 'lodestone' && ld.n == 'L' && ld.v == 4000 && ld.p == 1 && /^the .+ (lodestone|keystone|bearing stone)$/.test(Ar.nameOf(ld)) && fld === null && pf && pf.p == 1 && !Ar.make('s', site(1), 'v', null).p, {ld, pf});
+	ok('13. (L4.5) a Precursor star chart marks only Precursor sites, within 40 pc (an ordinary chart any ruin within 30)', marks.length >= 1 && marks.every(m => m.planet.precursor && m.d <= 40) && plain.every(m => m.d <= 30), {m: marks.map(m => [m.planet.precursor, +m.d.toFixed(1)]), p: plain.length});
+	const cut = {hull: 0, weapon: 0, module: 0, none: 0}; for (let i = 0; i < 4000; i++) { const b = O.precursorFrom(G.rng(i * 7919 + 1), St.SURVEY.pre.bp); cut[b ? (b.id == 'hull' ? 'hull' : ['needle', 'needleG', 'lance'].includes(b.mod) ? 'weapon' : 'module') : 'none']++ }
+	ok('14. (L4.5) a Precursor vault\'s blueprint: a hull 15%, a weapon 20%, a module 50%', Math.abs(cut.hull / 4000 - 0.15) < 0.025 && Math.abs(cut.weapon / 4000 - 0.2) < 0.025 && Math.abs(cut.module / 4000 - 0.5) < 0.025, cut);
+	const P6 = {artifacts: [ld, Object.assign({}, pf, {k: 'chart', a: 'R:1,2,3/x', m: ['a']}), Object.assign({}, pf, {n: '3', a: 7}), Object.assign({}, pf, {n: '4', p: 2})]};
+	const P7 = Tr.newPlayer(F.majors()[0].id); P7.artifacts = P6.artifacts; const back6 = Sv.unpackPlayer(JSON.parse(JSON.stringify(Sv.packPlayer(P7)))).artifacts || [];
+	ok('15. (L4.5) a lodestone and a Precursor chart\'s named anchorage are saved and come back; unsound ones dropped', back6.length == 2 && back6[0].k == 'lodestone' && back6[1].a == 'R:1,2,3/x', back6);
+	}
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

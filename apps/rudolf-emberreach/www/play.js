@@ -62,7 +62,7 @@ const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.Ember
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Ember Reach', version: '0.7.5'};
+const BUILD = {name: 'Ember Reach', version: '0.7.6'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -818,7 +818,8 @@ function turretStep(n, dt) {
    it lies. Found by the ruin world's survey from orbit, a ground scan within 5 km, or coming within 1.5 km. Surveyed
    from the ground a structure at a time (hover within 80 m or land within 150 m, 8 s, a working cartographic
    sensor), and the vault opened by landing on its plaza for 20 s: its cache set out as canisters on the plaza.
-   (Precursor sites come with L4.5, crash sites with L4.6, the wardens and the vault's sentinels with L4.2b.) */
+   (Crash sites come with L4.6, the wardens and the vault's sentinels with L4.2b. L4.5: Precursor sites in the Rift:
+   guardian pylons, a vault sealed until all but one structure is surveyed, Precursor relics, a lodestone.) */
 const GSITE = {far: 30000, hi: 6000, near: 6000, see: 1500, scan: 5000};
 const gsLevelled = new Set();
 function groundSites(star) {
@@ -826,9 +827,9 @@ function groundSites(star) {
 	const own = game.own || {}, list = St.sitesAt(star, F.seasonOf(game.day), {space: own.contested ? 'contested' : own.owner ? 'claimed' : 'unclaimed', port: !!(game.ports || []).length, holder: own.owner || null});
 	const out = [];
 	for (const x of list) {
-		if (x.kind != 'field' && x.kind != 'outlier') continue;
+		if (x.kind != 'field' && x.kind != 'outlier' && x.kind != 'precursor') continue;
 		const body = scene.bodies.find(b => b.name == x.world); if (!body) continue;
-		const g = {x, body, dir: x.dir, Lo: St.layout(x), name: x.kind == 'field' ? 'Ruin field' : 'Outlying ruin'};
+		const g = {x, body, dir: x.dir, Lo: St.layout(x), name: x.kind == 'field' ? 'Ruin field' : x.kind == 'precursor' ? 'Precursor site' : 'Outlying ruin'};
 		g.pieces = St.pieces(g.Lo);
 		/* the site's own east and north on its world (as a port's), and each piece's direction from the centre */
 		const d = g.dir, e0 = Math.hypot(d[0], d[1]) > 1e-6 ? [-d[1], d[0], 0] : [1, 0, 0], el = Math.hypot(...e0), e = e0.map(v => v / el), n = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
@@ -859,7 +860,7 @@ const gsFound = g => X.found(game.P, game.star.id, g.x.id);
 function gsFind(g, how) {
 	if (!X.find(game.P, game.star.id, g.x.id, game.day)) return false;
 	X.siteSeen(game.P, game.star, g.x, (game.ports || []).length > 0, game.day);
-	say(how + ': ' + (g.x.kind == 'field' ? 'a ruin field' : 'an outlying ruin of its builders, a waystation') + ' on ' + g.x.world + ' (' + (g.x.peopleName ? 'the ' + g.x.peopleName + ' people\'s' : 'an old people\'s') + '). A navigation target now', '#f2d36a'); Snd.cue('chart');
+	say(how + ': ' + (g.x.kind == 'precursor' ? 'a Precursor site on ' + g.x.world + ', whole and unweathered: guardian pylons stand round a sealed vault' : (g.x.kind == 'field' ? 'a ruin field' : 'an outlying ruin of its builders, a waystation') + ' on ' + g.x.world + ' (' + (g.x.peopleName ? 'the ' + g.x.peopleName + ' people\'s' : 'an old people\'s') + ')') + '. A navigation target now', g.x.kind == 'precursor' ? '#c9a0ff' : '#f2d36a'); Snd.cue('chart');
 	persist(); return true;
 }
 /* the ruin world's survey from orbit: a field on it marked; a waystation's body named */
@@ -878,7 +879,7 @@ function gsParts() {
 	const out = [];
 	for (const g of game.gsites || []) {
 		if (!gsFound(g) || len(sub(gsAt(g, [0, 0]).pos, s.p)) > GSITE.near) continue;
-		for (const pc of g.pieces) if (pc.struct && (pc.struct.type != 'warden' || wardenDown(g, pc.struct.n)) || pc.vault) out.push(pc.tgt || (pc.tgt = {kind: 'structure', g, pc, name: pc.vault ? 'the vault' : (pc.struct.fallen ? 'fallen ' : '') + pc.struct.type.replace('ringwall', 'ring wall').replace('mound', 'stepped mound').replace('shell', 'shell dome').replace('pillars', 'pillar field').replace('walls', 'grid of walls').replace('warden', 'a warden\'s remains'), radius: Math.max(3, pc.r), get pos() { return add(gsAt(g, null, pc).pos, mul(gsAt(g, null, pc).up, pc.vault ? 2 : Math.min(30, (pc.struct.h || 4) / 2))) }}));
+		for (const pc of g.pieces) if (pc.struct && (!isGuard(pc.struct.type) || wardenDown(g, pc.struct.n)) || pc.vault) out.push(pc.tgt || (pc.tgt = {kind: 'structure', g, pc, name: pc.vault ? 'the vault' : (pc.struct.fallen ? 'fallen ' : '') + pc.struct.type.replace('ringwall', 'ring wall').replace('mound', 'stepped mound').replace('shell', 'shell dome').replace('pillars', 'pillar field').replace('walls', 'grid of walls').replace('warden', 'a warden\'s remains').replace('pylon', 'a fallen pylon').replace('lattice', 'lattice arch').replace('anchor', 'anchor ring').replace('well', 'stepped well'), radius: Math.max(3, pc.r), get pos() { return add(gsAt(g, null, pc).pos, mul(gsAt(g, null, pc).up, pc.vault ? 2 : Math.min(30, (pc.struct.h || 4) / 2))) }}));
 	}
 	return out;
 }
@@ -886,7 +887,7 @@ function gsParts() {
 function gsStep(dt, cruising) {
 	if (!game.gsites || !game.gsites.length || cruising) return;
 	wardensNear();   /* (L4.2b) */
-	if (game.vaultWave && game.t >= game.vaultWave.t) { const w = game.vaultWave; game.vaultWave = null; if (w.star == game.star.id) { sentinels(w.body); say('The vault\'s opening has woken more of the old defences: sentinels coming down from orbit', '#e5484d') } }
+	if (game.vaultWave && game.t >= game.vaultWave.t) { const w = game.vaultWave; game.vaultWave = null; if (w.star == game.star.id) { if (w.site) guardianPair(w.site); else { sentinels(w.body); say('The vault\'s opening has woken more of the old defences: sentinels coming down from orbit', '#e5484d') } } }
 	const P = game.P, sens = M.works(fit, 'sensors') && ship.utility.carto;
 	for (const g of game.gsites) {
 		const c = gsAt(g, [0, 0]), d = len(sub(c.pos, s.p)); if (d > GSITE.near) continue;
@@ -898,7 +899,7 @@ function gsStep(dt, cruising) {
 			let best = null;
 			for (const pc of g.pieces) {
 				if (!pc.struct || gsBitDone(pc, rec)) continue;
-				if (pc.struct.type == 'warden' && !wardenDown(g, pc.struct.n)) continue;   /* (a warden: its remains, once shot down) */
+				if (isGuard(pc.struct.type) && !wardenDown(g, pc.struct.n)) continue;   /* (a warden: its remains, once shot down) */
 				const a = gsAt(g, null, pc), top = add(a.pos, mul(a.up, Math.min(pc.struct.h, 40) / 2)), dd = len(sub(top, s.p)) - pc.r;
 				const ok = game.landed ? dd < St.SURVEY.land : dd < St.SURVEY.hover;
 				if (ok && (!best || (game.tgt && game.tgt.pc == pc) || dd < best.dd) && !(best && game.tgt && game.tgt.pc == best.pc)) best = {pc, dd};
@@ -910,17 +911,18 @@ function gsStep(dt, cruising) {
 		/* the vault: landed on its plaza */
 		const V = g.Lo.vault, pz = g.Lo.plazas.find(p => p.n == V.plaza);
 		if (game.landed && pz && !(rec.b & St.BITS.VAULT)) {
-			const pp = gsAt(g, pz.c);
-			if (len(sub(pp.pos, s.p)) < pz.r + 10) { game.vaultT += dt; if (game.vaultT >= St.SURVEY.vault) { game.vaultT = 0; gsVault(g, pz) } }
+			const pp = gsAt(g, pz.c), seal = St.sealed(g.x, g.Lo, rec.b);
+			if (seal.sealed && len(sub(pp.pos, s.p)) < pz.r + 10) { game.vaultT = 0; if (game.sealSaid != g.x.id) { game.sealSaid = g.x.id; say('The vault is sealed: its seams wake as the site is read. Survey ' + seal.left + ' more of its structures', '#c9a0ff'); Snd.cue('refused') } }
+			else if (len(sub(pp.pos, s.p)) < pz.r + 10) { game.vaultT += dt; if (game.vaultT >= St.SURVEY.vault) { game.vaultT = 0; gsVault(g, pz) } }
 			else game.vaultT = 0;
 		} else if (!game.landed) game.vaultT = 0;
 	}
 }
 function gsDone(g, pc) {
 	const St = window.EmberSites, P = game.P;
-	const ward = pc.struct.type == 'warden';
+	const ward = isGuard(pc.struct.type);
 	if (!X.siteMark(P, game.star, g.x, gsBit(pc), (game.ports || []).length > 0, game.day)) return;
-	const y = ward ? {find: 'the remains of a warden: its old laser, cold', ton: false} : St.structYield(g.x, pc.struct.n), a = gsAt(g, null, pc);
+	const y = ward ? {find: pc.struct.type == 'pylon' ? 'a fallen pylon: its shard dark, its seams cold' : 'the remains of a warden: its old laser, cold', ton: false} : St.structYield(g.x, pc.struct.n), a = gsAt(g, null, pc);
 	say('Surveyed: ' + (pc.tgt ? pc.tgt.name : pc.struct.type) + ' · ' + y.find + (y.ton ? '. A tonne of Artefacts lies by it: scoop it with the hatch (I)' : '. Nothing more'), y.ton ? '#f2d36a' : '#9fb0cc');
 	if (y.ton) game.cans.push(Ca.make('Artefacts', add(a.pos, add(mul(a.up, pc.r * 0.5 + 4), mul(a.rot.slice(0, 3), pc.r + 6))), Fl.frameAt(Sc.worldFrame(g.body), a.pos).v, game.t));
 	if (!ward) gsFindArt(g, pc.struct.n);   /* (L4.3) one structure in six holds a find */
@@ -931,12 +933,17 @@ function gsVault(g, pz) {
 	const St = window.EmberSites, P = game.P;
 	if (!X.siteMark(P, game.star, g.x, St.BITS.VAULT, (game.ports || []).length > 0, game.day)) return;
 	const c = St.vaultCache(g.x), a = gsAt(g, pz.c), v = Fl.frameAt(Sc.worldFrame(g.body), a.pos).v, toShip = norm(sub(s.p, a.pos)), side = norm(sub(toShip, mul(a.up, dot(toShip, a.up))));
-	for (let i = 0; i < c.tons; i++) { const ang = i / c.tons * Math.PI * 2; game.cans.push(Ca.make('Artefacts', add(a.pos, add(mul(a.up, 2), add(mul(a.rot.slice(0, 3), Math.cos(ang) * pz.r * 0.55), mul(a.rot.slice(3, 6), Math.sin(ang) * pz.r * 0.55)))), v, game.t)) }
-	say('The vault opens: ' + c.tons + ' t of Artefacts set out on the plaza. Lift off and scoop them with the hatch (I)', '#f2d36a');
+	for (let i = 0; i < c.tons; i++) { const ang = i / c.tons * Math.PI * 2; game.cans.push(Ca.make(c.good, add(a.pos, add(mul(a.up, 2), add(mul(a.rot.slice(0, 3), Math.cos(ang) * pz.r * 0.55), mul(a.rot.slice(3, 6), Math.sin(ang) * pz.r * 0.55)))), v, game.t)) }
+	say('The vault opens: ' + c.tons + ' t of ' + c.good + ' set out on the plaza. Lift off and scoop them with the hatch (I)', '#f2d36a');
+	/* (L4.5) a Precursor vault: its own Precursor blueprint (a hull 15%, a weapon 20%, a module 50%) and always a lodestone */
+	if (c.preBp != null) { const bp = O.precursorFrom(G.rng(c.preBp), St.SURVEY.pre.bp); if (bp && O.learn(P, bp)) say('In the vault: a blueprint for ' + O.bpName(bp) + '. An artifact broker can build it, with goods from both sides of the Maw.', '#c9a0ff') }
+	if (c.lodestone && window.EmberArtifacts) { const Ar = window.EmberArtifacts, ld = Ar.lodestone(game.star.id, g.x);
+		if (ld && Ar.add(P, ld)) say('At the vault\'s heart: ' + Ar.nameOf(ld) + ', a lodestone. A Precursor navigation key: it hums toward the Core. Artifact brokers buy one for ' + Ar.ART.lodestone.toLocaleString('en') + ' SU', '#c9a0ff');
+		else if (ld && (P.artifacts || []).length >= Ar.ART.max) say('A lodestone, but your records hold ' + Ar.ART.max + ' finds already: sell or hand some on at an artifact broker', '#f2a33a') }
 	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it.', '#c9a46a');
 	gsFindArt(g, 'v');   /* (L4.3) the vault's find */
 	X.groundDone(P, game.star, g.x); settle();
-	const wv = St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id};   /* (L4.2b) half the time, a second wave */
+	const wv = St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
 	Snd.cue('docked'); gsAllDone(g); persist();
 }
 function gsAllDone(g) {
@@ -956,11 +963,15 @@ function gsFindArt(g, slot) {
 	if (a.k == 'chart') {
 		const here = [game.star.x, game.star.y, game.star.z], marks = Ar.chartMarks(a, here, X.ruinsNear, (sid, pn) => X.surveyed(P, sid, pn)), names = [];
 		for (const x of marks) {
-			for (const site of window.EmberSites.sitesAt(x.star, 0, {})) if (site.kind == 'field' || site.kind == 'outlier') X.find(P, x.star.id, site.id, game.day);
+			for (const site of window.EmberSites.sitesAt(x.star, 0, {})) if (site.kind == 'field' || site.kind == 'outlier' || site.kind == 'precursor') X.find(P, x.star.id, site.id, game.day);
 			names.push(x.star.name + ' (' + x.d.toFixed(1) + ' pc)');
 		}
 		a.m = marks.map(x => x.star.id);
-		say(names.length ? 'The chart shows ' + names.length + ' more of their ruins: ' + names.join(', ') + '. Marked on your map' : 'The chart shows no ruin you haven\'t surveyed', '#c9a46a');
+		/* (L4.5) a Precursor chart also names the nearest anchorage within 40 pc */
+		let anc = null;
+		if (a.p) for (const R of [20, window.EmberArtifacts.ART.chart.pre]) { const h = T.havensNear(here, R).find(x => x.star.id != game.star.id); if (h) { anc = Object.assign({}, h.star, {d: h.d}); break } }
+		if (anc) a.a = anc.id;
+		say((names.length ? 'The chart shows ' + names.length + ' more of ' + (a.p ? 'the Precursors\' sites' : 'their ruins') + ': ' + names.join(', ') + '. Marked on your map' : 'The chart shows no ' + (a.p ? 'Precursor site' : 'ruin') + ' you haven\'t surveyed') + (anc ? '. It names an anchorage at ' + anc.name + ' (' + anc.d.toFixed(1) + ' pc)' : ''), a.p ? '#c9a0ff' : '#c9a46a');
 	}
 }
 /* Analysis K on a structure in range: surveyed at once */
@@ -978,15 +989,17 @@ function gsCard(Tg, target) {
 	let k = 0; for (const st of g.Lo.structs) if (rec.b & St.BITS.struct(st.n)) k++;
 	const open = !!(rec.b & St.BITS.VAULT);
 	if (Tg.kind == 'groundsite') {
-		target.kind = (g.x.kind == 'field' ? 'ruin field' : 'outlying ruin · a waystation') + ' · ' + (g.x.radius * 2 / 1000).toFixed(1) + ' km across' + (g.x.peopleName ? ' · the ' + g.x.peopleName + ' people' : '');
-		target.dock = {line1: k + ' of ' + g.Lo.structs.length + ' structures surveyed · the vault ' + (open ? 'open' : 'sealed'), line2: 'Hover within ' + St.SURVEY.hover + ' m of a structure, or land on a plaza (U steps through them)', col: '#f2d36a'};
+		target.kind = (g.x.kind == 'field' ? 'ruin field' : g.x.kind == 'precursor' ? 'Precursor site' : 'outlying ruin · a waystation') + ' · ' + (g.x.radius * 2 / 1000).toFixed(1) + ' km across' + (g.x.peopleName ? ' · the ' + g.x.peopleName + ' people' : '');
+		const seal = St.sealed(g.x, g.Lo, rec.b);
+		target.dock = {line1: k + ' of ' + g.Lo.structs.length + ' structures surveyed · the vault ' + (open ? 'open' : seal.sealed ? 'sealed (survey ' + seal.left + ' more)' : g.x.kind == 'precursor' ? 'unsealed' : 'sealed'), line2: 'Hover within ' + St.SURVEY.hover + ' m of a structure, or land on a plaza (U steps through them)', col: '#f2d36a'};
 		return;
 	}
 	const pc = Tg.pc;
-	if (pc.vault) { target.kind = 'the vault · beside plaza ' + g.Lo.vault.plaza; target.dock = open ? {line1: 'Open: its cache is taken', col: '#9fb0cc'} : {line1: game.landed && game.vaultT > 0 ? 'Opening… ' + Math.round(100 * game.vaultT / St.SURVEY.vault) + '%' : 'Land on plaza ' + g.Lo.vault.plaza + ' beside it and hold ' + St.SURVEY.vault + ' s', col: '#f2d36a'}; return }
+	const sl = St.sealed(g.x, g.Lo, rec.b);
+	if (pc.vault) { target.kind = 'the vault · beside plaza ' + g.Lo.vault.plaza; target.dock = open ? {line1: 'Open: its cache is taken', col: '#9fb0cc'} : sl.sealed ? {line1: 'Sealed: survey ' + sl.left + ' more of the site\'s structures', line2: 'Its seams wake as the site is read', col: '#c9a0ff'} : {line1: game.landed && game.vaultT > 0 ? 'Opening… ' + Math.round(100 * game.vaultT / St.SURVEY.vault) + '%' : 'Land on plaza ' + g.Lo.vault.plaza + ' beside it and hold ' + St.SURVEY.vault + ' s', col: '#f2d36a'}; return }
 	const done = gsBitDone(pc, rec), gs = game.gsurvey && game.gsurvey.pc == pc;
 	target.kind = Tg.name + ' · ' + Math.round(pc.struct.h) + ' m';
-	target.dock = done ? {line1: 'Surveyed · ' + (pc.struct.type == 'warden' ? 'a warden\'s remains' : St.structYield(g.x, pc.struct.n).find), col: '#9fb0cc'} : !ship.utility.carto ? {line1: 'No cartographic sensor: no survey', col: '#f2a33a'}
+	target.dock = done ? {line1: 'Surveyed · ' + (isGuard(pc.struct.type) ? (pc.struct.type == 'pylon' ? 'a fallen pylon' : 'a warden\'s remains') : St.structYield(g.x, pc.struct.n).find), col: '#9fb0cc'} : !ship.utility.carto ? {line1: 'No cartographic sensor: no survey', col: '#f2a33a'}
 		: gs ? {line1: 'Surveying… ' + Math.round(100 * game.gsurvey.t / St.SURVEY.time) + '%', col: '#6cc9e8'} : {line1: 'Survey: hover within ' + St.SURVEY.hover + ' m, or land within ' + St.SURVEY.land + ' m, for ' + St.SURVEY.time + ' s', col: '#9fb0cc'};
 }
 /* drawn: each piece at its own ground, within 30 km (in full within 6 km) */
@@ -1008,7 +1021,8 @@ function gsDraw(items, cam, sun) {
    you're within 3 km of it and below 1.5 km above the ground, turns 60° a second and fires its old laser within
    3 km. Shot down, a warden stays down for the season (the site's record: w, ws), and its remains are surveyed as a
    structure. */
-const gsBit = pc => pc.struct.type == 'warden' ? window.EmberSites.BITS.warden(pc.struct.n) : window.EmberSites.BITS.struct(pc.struct.n);
+const isGuard = t => t == 'warden' || t == 'pylon';   /* (L4.5: a Precursor site's pylons are its wardens) */
+const gsBit = pc => isGuard(pc.struct.type) ? window.EmberSites.BITS.warden(pc.struct.n) : window.EmberSites.BITS.struct(pc.struct.n);
 const gsBitDone = (pc, rec) => !!(rec.b & gsBit(pc));
 function wardenDown(g, n) { const r = X.siteRec(game.P, game.star.id, g.x.id); return !!(r && r.w != null && r.ws == F.seasonOf(game.day) && (r.w & (1 << (n - 1)))) }
 function wardensNear() {
@@ -1020,12 +1034,22 @@ function wardensNear() {
 		if (have.length || g.wardensUp) continue;
 		g.wardensUp = true;
 		for (const pc of g.pieces) {
-			if (!pc.struct || pc.struct.type != 'warden' || wardenDown(g, pc.struct.n)) continue;
-			const n = {role: 'sentinel', faction: 'ancients', ship: Wd.hull, where: 'arrival', range: 1, ai: 'hold', warden: {g, pc, awake: false}, cargo: []};
-			place([n]); n.s.p = wardenSite(n); n.s.q = Sc.lookRotation(norm(sub(s.p, n.s.p)), gsAt(g, null, pc).up); n.pos = n.s.p; n.home = n.s.p;
-			n.name = (g.x.peopleName ? g.x.peopleName + ' ' : '') + 'warden ' + 'αβγδ'[pc.struct.n - 1];
+			if (!pc.struct || !isGuard(pc.struct.type) || wardenDown(g, pc.struct.n)) continue;
+			const py = pc.struct.type == 'pylon', Py = window.EmberSites.PYLON;
+			const n = {role: 'sentinel', faction: 'ancients', ship: py ? Py.hull : Wd.hull, where: 'arrival', range: 1, ai: 'hold', warden: {g, pc, awake: false, pylon: py}, cargo: [], rift: py};
+			place([n]); if (py) { n.cs = C.state(Py.hull); n.cs.id = n.id }   /* (L4.5: a pylon is fitted as it comes: the lance, Riftborn-strong) */
+			n.s.p = wardenSite(n); n.s.q = Sc.lookRotation(norm(sub(s.p, n.s.p)), gsAt(g, null, pc).up); n.pos = n.s.p; n.home = n.s.p;
+			n.name = py ? 'Guardian pylon ' + 'αβγδ'[pc.struct.n - 1] : (g.x.peopleName ? g.x.peopleName + ' ' : '') + 'warden ' + 'αβγδ'[pc.struct.n - 1];
 		}
 	}
+}
+/* (L4.5) a Precursor vault opened: a guardian pair (Precursor craft, Riftborn-strong) comes down from orbit */
+function guardianPair(site) {
+	const ids = window.EmberSites.guardians(site), b = scene.bodies.find(x => x.name == site.world), toward = b ? norm(sub(b.pos, s.p)) : Fl.forward(s);
+	if (!ids.length) return;
+	place(ids.map((id, i) => ({role: 'sentinel', faction: 'ancients', ship: En.riftborn(S.hull(id)), rift: true, name: 'Vault guardian ' + 'αβ'[i], where: 'arrival', range: 3500 + i * 500, ai: 'attack'})));
+	for (const n of game.npcs.filter(n => n.role == 'sentinel' && /^Vault guardian/.test(n.name || ''))) n.home = add(s.p, mul(toward, 3000));
+	say('The vault\'s opening has called its guardians: a pair of Precursor craft coming down from orbit', '#e5484d'); Snd.cue('incoming');
 }
 /* a warden's eye: the top of its tower */
 function wardenSite(n) { const W = n.warden, a = gsAt(W.g, null, W.pc); return add(a.pos, mul(a.up, W.pc.struct.h * 0.9)) }
@@ -1035,7 +1059,7 @@ function wardenStep(n, dt) {
 	if (!W.awake) {
 		const sf = Sc.surfaceState(scene, s, game.t, ship), d = len(sub(s.p, n.s.p));
 		if (!(d < Wd.wake && sf && sf.world == W.g.x.world && sf.alt < Wd.below) && !n.provoked) return;
-		W.awake = true; say('A warden wakes on its tower at ' + W.g.name.toLowerCase() + ': an old laser turns your way', '#e5484d'); Snd.cue('incoming');
+		W.awake = true; say(W.pylon ? 'A guardian pylon wakes at the Precursor site: its seams flare violet, and its lance turns your way' : 'A warden wakes on its tower at ' + W.g.name.toLowerCase() + ': an old laser turns your way', '#e5484d'); Snd.cue('incoming');
 	}
 	const tgt = cloaked() ? null : {p: s.p, v: s.v, a: s.acc, id: 'me'};
 	n.foe = tgt ? ME : null; if (!tgt) return;
@@ -1049,7 +1073,12 @@ function wardenFell(n) {
 	const W = n.warden, rec = X.siteSeen(game.P, game.star, W.g.x, (game.ports || []).length > 0, game.day).rec, season = F.seasonOf(game.day);
 	if (rec.ws != season) { rec.w = 0; rec.ws = season }
 	rec.w |= 1 << (W.pc.struct.n - 1);
-	say('The warden falls silent. Its remains can be surveyed', '#9fb0cc'); persist();
+	if (W.pylon) {   /* (L4.5) a downed pylon leaves a tonne of Nullite or Voidglass at its foot */
+		const a = gsAt(W.g, null, W.pc), good = window.EmberSites.pylonDrop(W.g.x, W.pc.struct.n);
+		game.cans.push(Ca.make(good, add(a.pos, add(mul(a.up, 4), mul(a.rot.slice(0, 3), W.pc.r + 8))), Fl.frameAt(Sc.worldFrame(W.g.body), a.pos).v, game.t));
+		say('The pylon goes dark. A tonne of ' + good + ' lies at its foot; its remains can be surveyed', '#9fb0cc');
+	} else say('The warden falls silent. Its remains can be surveyed', '#9fb0cc');
+	persist();
 }
 /* ---------------- raids on surface ports (L3.6, 0.6.6; raids.js) ----------------
    Coming within 20 km of a surface port (from farther off), now and then a raid under way: the gang's ships over the port, fighting its traffic,

@@ -13,10 +13,11 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.1 (0.7.1);
 - L4.2a, ruin fields in the game (0.7.2);
 - L4.2b, their wardens (0.7.3);
-- L4.3, artifacts (0.7.4).
+- L4.3, artifacts (0.7.4);
+- L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw).
 
-Next: L4.5 (Precursor sites and lodestones), for the Core's story. The owner chose to build L4 before the Core's story
-(`plan-ember-reach-core.md`), which needs its Precursor vaults and lodestones.
+Next: the Core's story (`plan-ember-reach-core.md`, M6.3 on), which needed L4.5's Precursor vaults and lodestones;
+the rest of L4 (L4.4, L4.6-L4.8) when the owner chooses.
 
 **The owner's answers (2026-11-25):**
 - **1, outlying ruins:** yes, "but it should usually be on a moon (usually one orbiting a gas giant) as if it is some
@@ -536,6 +537,28 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
   - `tests/emberreach_artifacts_t.js` (11).
   - `tests/emberreach_finds_browser_t.js` (8).
   - `tests/emberreach_ruins_browser_t.js` 6a.
+
+**L4.5, as built (0.7.6):**
+- **In the game:** the Rift's Precursor sites (`play.js` `groundSites`), found, drawn and surveyed as ruin fields.
+  No outliers in the Rift (open question 8).
+- **Guardian pylons** (2 to 4, `sites.js` `PYLON`): turrets on their shards with the lance, Riftborn-strong (hull
+  2,100, shields 750, damage ×2.2), waking as wardens do. Shot down, each leaves a tonne of Nullite or Voidglass
+  (seeded) and stays down for the season; its remains are a structure to survey.
+- **The sealed vault** (`sealed`): it opens only once all but one of the site's structures are surveyed. Landing on
+  its plaza before then says how many are left; the target card says it too.
+- **The vault:** 3–6 t of Precursor Relics as canisters; its own Precursor blueprint (`outfit.js` `precursorFrom`
+  with the vault's odds: a hull 15%, a weapon 20%, a module 50%); its find; and always a **lodestone**
+  (`artifacts.js` `lodestone`: an artifact, slot L, which the broker buys for 4,000 SU).
+- **The guardian pair:** opening it always calls two Precursor craft (S or M, seeded, Riftborn-strong) from orbit,
+  40–60 s later (`guardians`, `vaultWave`).
+- **Data:** three times a ruin field's, and twice again for the Rift.
+- **A Precursor star chart** marks the nearest unsurveyed Precursor sites within 40 pc, and names the nearest anchorage
+  (`travel.js` `havensNear`, cube by cube).
+  - **Found while building:** the Rift's stars crowd so close (about 1.4 million within 40 pc) that a chart's search
+    of 30 pc took about 40 s there, for any chart read in the Rift. Charts now search outward a step at a time and
+    stop once they have enough (under a second).
+- **Tests:** `tests/emberreach_sites_t.js` 22–24; `tests/emberreach_artifacts_t.js` 12–15;
+  `tests/emberreach_precursor_browser_t.js` (14).
 - **Tests:**
   - `tests/emberreach_sites_t.js` 15–19.
   - `tests/emberreach_ruins_browser_t.js` (10).

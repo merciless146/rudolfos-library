@@ -9,7 +9,10 @@
    - Device (20): an artifact broker studies it (your next build's fee 25% less), or recycles it into 2 t of
      Artefacts and 1 t of Electronics.
    - Relic of note (10): the broker buys it (15,000-40,000 SU).
-   Twice as much in the Rift. (Lodestones, the Precursor vaults' own, come with L4.5.)
+   Twice as much in the Rift.
+   - (L4.5) A Precursor site's star chart marks Precursor sites (and names the nearest anchorage) within 40 pc.
+   - (L4.5) Lodestone: every Precursor vault holds one, besides its find; a Precursor navigation key for the Core's
+     story (plan-ember-reach-core.md). The broker buys one for 4,000 SU.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -18,9 +21,10 @@ const req = (n, g) => isNode ? require('./' + n) : root[g];
 const G = req('galaxy.js', 'EmberGalaxy');
 
 const ART = {max: 64, structure: 1 / 6, kinds: {chart: 35, inscription: 30, device: 20, relic: 10},
-	inscription: [3000, 9000], relic: [15000, 40000], rift: 2, chart: {r: 30, n: [1, 3]}, returned: 20, study: 0.25, recycle: {Artefacts: 2, Electronics: 1}};
-const NOUN = {chart: ['star chart', 'sky disc', 'route stone'], inscription: ['tablet', 'inscription', 'stele', 'codex'], device: ['device', 'mechanism', 'engine'], relic: ['relic', 'idol', 'crown', 'reliquary']};
-const KIND_NAME = {chart: 'Star chart', inscription: 'Inscription', device: 'Device', relic: 'Relic of note'};
+	inscription: [3000, 9000], relic: [15000, 40000], rift: 2, chart: {r: 30, n: [1, 3], pre: 40}, returned: 20, study: 0.25, recycle: {Artefacts: 2, Electronics: 1},
+	lodestone: 4000};
+const NOUN = {chart: ['star chart', 'sky disc', 'route stone'], inscription: ['tablet', 'inscription', 'stele', 'codex'], device: ['device', 'mechanism', 'engine'], relic: ['relic', 'idol', 'crown', 'reliquary'], lodestone: ['lodestone', 'keystone', 'bearing stone']};
+const KIND_NAME = {chart: 'Star chart', inscription: 'Inscription', device: 'Device', relic: 'Relic of note', lodestone: 'Lodestone'};
 
 /* the find at a place in a site (slot: 'v' the vault, or a structure's number): null if none there */
 function findAt(site, slot) {
@@ -40,7 +44,12 @@ function nameOf(a) {
    (SU; inscriptions and relics), r: from the Rift} */
 function make(starId, site, slot, holder) {
 	const f = findAt(site, slot); if (!f) return null;
-	return {k: f.k, s: starId + '|' + site.id, n: String(slot), w: site.world || '', h: holder || null, v: f.v, r: site.rift ? 1 : 0};
+	return Object.assign({k: f.k, s: starId + '|' + site.id, n: String(slot), w: site.world || '', h: holder || null, v: f.v, r: site.rift ? 1 : 0}, site.kind == 'precursor' ? {p: 1} : {});
+}
+/* (L4.5) a Precursor vault's lodestone (slot 'L'): null at any other site */
+function lodestone(starId, site) {
+	if (site.kind != 'precursor') return null;
+	return {k: 'lodestone', s: starId + '|' + site.id, n: 'L', w: site.world || '', h: null, v: ART.lodestone, r: 1, p: 1};
 }
 /* into the record (at most 64; one find of a place once) */
 function add(P, a) {
@@ -53,11 +62,17 @@ function add(P, a) {
    place; returns [{star, planet}] */
 function chartMarks(a, at, ruinsNear, surveyed) {
 	const r = G.rng(G.hashStr('chart:' + a.s + ':' + a.n)), n = ART.chart.n[0] + Math.floor(r() * (ART.chart.n[1] - ART.chart.n[0] + 1));
-	return ruinsNear(at, ART.chart.r).filter(x => x.d > 0.01 && !surveyed(x.star.id, x.planet.name)).slice(0, n);
+	/* (L4.5) a Precursor chart: their own sites, within 40 pc */
+	/* (L4.5) outward a step at a time, stopping once there are enough: the Rift's stars crowd too close to search 30 pc
+	   of them at once (over a million within 40 pc) */
+	const max = a.p ? ART.chart.pre : ART.chart.r, pick = list => list.filter(x => x.d > 0.01 && (!a.p || x.planet.precursor) && !surveyed(x.star.id, x.planet.name));
+	let got = [];
+	for (let R = 2; ; R = Math.min(max, R * 2)) { got = pick(ruinsNear(at, R)); if (got.length >= n || R >= max) break }
+	return got.slice(0, n);
 }
 /* a device recycled: what it gives (t) */
 const recycled = () => Object.assign({}, ART.recycle);
 
-const EmberArtifacts = {ART, KIND_NAME, findAt, nameOf, make, add, chartMarks, recycled};
+const EmberArtifacts = {ART, KIND_NAME, findAt, nameOf, make, lodestone, add, chartMarks, recycled};
 if (isNode) module.exports = EmberArtifacts; else root.EmberArtifacts = EmberArtifacts;
 })(typeof window != 'undefined' ? window : globalThis);

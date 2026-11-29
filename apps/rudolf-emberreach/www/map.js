@@ -239,7 +239,7 @@ function create() {
 			/* surface ports (L2.2): the lone ones once found */
 			/* (L4.2b) and the sites you know there: a ruin field, an outlying ruin */
 			surface: (l => l.length ? 'On the ground: ' + l.join(', ') : null)([...ports.filter(q => q.surface && (!q.lone || (M.player && window.EmberExplore && window.EmberExplore.found(M.player, s.id, q.id)))).map(q => q.name),
-				...(M.player && window.EmberSites && window.EmberExplore ? window.EmberSites.sitesAt(s, 0, {}).filter(x => (x.kind == 'field' || x.kind == 'outlier') && window.EmberExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : 'an outlying ruin') + ' (' + x.world + ')') : [])]),
+				...(M.player && window.EmberSites && window.EmberExplore ? window.EmberSites.sitesAt(s, 0, {}).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.EmberExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : [])]),
 			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null};
 	}
 	function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
