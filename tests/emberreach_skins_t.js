@@ -28,6 +28,6 @@ try {
 	const skins = ['civic', 'trade', 'own', 'military'].map(k => fs.readFileSync(path.join(W, 'skins', k + '.js'), 'utf8'));
 	ok('5. the four skins are there as data (WebP), each a script that adds itself to EmberSkinData', skins.every((t, i) => t.includes("['" + ['civic', 'trade', 'own', 'military'][i] + "'] = 'data:image/webp;base64,UklGR")) && skins.every(t => t.length > 200000 && t.length < 900000), skins.map(t => t.length));
 	const PL = fs.readFileSync(path.join(W, 'play.js'), 'utf8');
-	ok('6. who wears which: the pilot and the wing their own; navies and Hegemonies, Thrones, Directorates military; Compacts, Collectives, free ports and pirates trade; the Rift and the Precursors none', /if \(n\.member != null\) return SKIN\.own/.test(PL) && /Hegemony\|Throne\|Directorate/.test(PL) && /Compact\|Collective/.test(PL) && /n\.role == 'riftborn'/.test(PL) && /p\.anchorage \|\| \(game\.star && game\.star\.rift\)\) return -1/.test(PL), null);
+	ok('6. who wears which: the pilot and the wing their own; the Marshals and Hegemonies, Thrones, Directorates military (a navy its power\'s); Compacts, Collectives, free ports and pirates trade; the Rift and the Precursors none', /if \(n\.member != null\) return SKIN\.own/.test(PL) && /Hegemony\|Throne\|Directorate/.test(PL) && /Compact\|Collective/.test(PL) && /n\.role == 'riftborn'/.test(PL) && /p\.anchorage \|\| \(game\.star && game\.star\.rift\)\) return -1/.test(PL), null);
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

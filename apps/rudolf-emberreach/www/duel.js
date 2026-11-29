@@ -93,6 +93,58 @@ function rockBump(s, r) {
 	return {impact: -vn, dmg: impactDamage(-vn)};
 }
 
+/* ---------- (0.7.8) big hulls ----------
+   A ship of 100 m and more (an L, an XL or a capital ship) collides by its hull's shape, not by a ball round it (a
+   capital ship's ball was 800 m to 1.1 km across its middle, far wider than the ship). Every hull shares one wedge
+   (meshes.js ship): the nose at the front, widening to the stern, 0.72 of its length across and 0.28 high.
+   Smaller ships keep their ball. Two big ships: the bigger by its hull, the other as a ball a quarter its length. */
+const HULL = {min: C.HULLSHAPE.min, W: C.HULLSHAPE.W, H: C.HULLSHAPE.H, ridge: C.HULLSHAPE.ridge, ball: 0.25};   /* (the shape combat.js's weapons see too) */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const big = length => length >= HULL.min;
+/* the hull's nearest point to p, in the world; inside: p is in the hull, with the way out (n) and how deep (depth) */
+function hullNear(h, length, p) {
+	/* across: widening from the nose to the stern; below: down to the stern's keel; above: up to the ridge's peak, 55%
+	   of the way back from the middle, and level from there */
+	const L = length / 2, c = Fl.toBody(h.q, sub(p, h.p)), z = clamp(c[2], -L, L), k = (L - z) / (2 * L), w = HULL.W * length * k;
+	const lo = -HULL.H * length * k, hi = HULL.H * length * Math.min(1, (L - z) / (HULL.ridge * L));
+	const q = [clamp(c[0], -w, w), clamp(c[1], lo, hi), z];
+	if (q[0] != c[0] || q[1] != c[1] || q[2] != c[2]) return {p: add(h.p, Fl.toWorld(h.q, q)), inside: false};
+	/* inside: out through the nearest face */
+	const ey = Math.min(hi - c[1], c[1] - lo), ex = [w - Math.abs(c[0]), ey, Math.min(L - c[2], c[2] + L)], i = ex.indexOf(Math.min(...ex)), nb = [0, 0, 0];
+	nb[i] = i == 2 ? (L - c[2] < c[2] + L ? 1 : -1) : i == 1 ? (hi - c[1] < c[1] - lo ? 1 : -1) : (c[0] < 0 ? -1 : 1);
+	return {p: add(h.p, Fl.toWorld(h.q, c)), inside: true, n: Fl.toWorld(h.q, nb), depth: ex[i]};
+}
+/* a ball (state {p, v}, radius r) against a big hull: {n (out from the hull), over} or null */
+function hullContact(h, length, p, r) {
+	const N = hullNear(h, length, p);
+	if (N.inside) return {n: N.n, over: r + N.depth};
+	const d = sub(p, N.p), L = len(d); if (L >= r) return null;
+	return {n: mul(d, 1 / (L || 1)), over: r - L};
+}
+/* two ships, each with its length: as bump(), by the hull for big ships */
+function contact(a, la, b, lb) {
+	if (!big(la) && !big(lb)) return bump(a, b);
+	const aHull = la >= lb, H = aHull ? a : b, o = aHull ? b : a, lo = aHull ? lb : la, ro = big(lo) ? lo * HULL.ball : o.radius;
+	const c = hullContact(H, aHull ? la : lb, o.p, ro); if (!c) return null;
+	/* n points from the hull to the other: turn it to run from b to a, as bump's */
+	const n = aHull ? mul(c.n, -1) : c.n, ma = a.mass || 1, mb = b.mass || 1;
+	a.p = add(a.p, mul(n, c.over * mb / (ma + mb))); b.p = sub(b.p, mul(n, c.over * ma / (ma + mb)));
+	const vn = dot(sub(a.v, b.v), n); if (vn >= 0) return {impact: 0, a: 0, b: 0};
+	const j = -(1 + DUEL.bounce) * vn / (1 / ma + 1 / mb);
+	a.v = add(a.v, mul(n, j / ma)); b.v = sub(b.v, mul(n, j / mb));
+	const dmg = impactDamage(-vn);
+	return {impact: -vn, a: dmg * 2 * mb / (ma + mb), b: dmg * 2 * ma / (ma + mb)};
+}
+/* a ship of a length against an asteroid: rockBump, by the hull for a big ship (the asteroid doesn't move) */
+function shipRock(s, length, r) {
+	if (!big(length)) return rockBump(s, r);
+	const c = hullContact(s, length, r.pos, r.radius * 0.9); if (!c) return null;
+	s.p = sub(s.p, mul(c.n, c.over));
+	const vn = -dot(s.v, c.n); if (vn >= 0) return {impact: 0, dmg: 0};
+	s.v = sub(s.v, mul(mul(c.n, -1), vn * (1 + DUEL.bounce)));
+	return {impact: -vn, dmg: impactDamage(-vn)};
+}
+
 /* ---------- the match ---------- */
 function match(seed, ships) { return {seed, ships: ships || ['shrike', 'shrike'], round: 1, wins: [0, 0], phase: 'fight', t: 0, dealt: [0, 0], wait: 0, last: null} }
 const left = m => Math.max(0, DUEL.round - m.t);
@@ -165,6 +217,6 @@ function simulate(idA, idB, seed, opts) {
 	return {winner: m.last.winner, how: m.last.how, t: Math.round(m.last.t), dealt: m.last.dealt.map(Math.round)};
 }
 
-const EmberDuel = {_reset: () => { for (const k in K) delete K[k] }, DUEL, ROSTER, byId, rating, mark, build, arena, bump, rockBump, impactDamage, match, left, hit, killed, step, simulate, lookAt};
+const EmberDuel = {_reset: () => { for (const k in K) delete K[k] }, DUEL, ROSTER, byId, rating, mark, build, arena, bump, rockBump, impactDamage, HULL, hullNear, contact, shipRock, match, left, hit, killed, step, simulate, lookAt};
 if (isNode) module.exports = EmberDuel; else root.EmberDuel = EmberDuel;
 })(typeof window != 'undefined' ? window : globalThis);

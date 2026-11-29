@@ -1468,6 +1468,81 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.7.8, war fights, pilots who mind their skins, mass lock and big hulls (2026-11-29):** the work that reached
+  0.7.7's pull request after it was merged, and the mouse locked in mouse flight.
+  - **The mouse held in mouse flight (the owner asked 2026-11-29 15:55):** with mouse flight on, the pointer is
+    locked to the game (Pointer Lock) and hidden, so nothing sits over the crosshair. The mouse's movement moves a
+    virtual pointer, a small mark on the HUD with a faint line to it from the reticle, which steers as the real
+    pointer did (off the centre, the ship turns).
+    - **Freed** whenever something needs the pointer: the radial menu, the escape menu and any screen over the flight
+      (the map, the starport, settings), or touch controls on screen. Held again when that goes.
+    - **Esc** frees the mouse (the browser's own rule for a locked mouse) and opens the escape menu.
+    - **The browser's rule:** a page can lock the mouse only just after a click or a key. Past that, the HUD says
+      "Click to fly with the mouse again", and that click doesn't fire.
+    - **Where the host refuses the lock** (a frame without `allow-pointer-lock`; Rudolf OS's games frame allows it),
+      mouse flight works as before: the pointer seen, steering from where it is.
+    - `tests/emberreach_mouselock_browser_t.js` (8).
+  - **Liveries:** a power's navy wears its power's livery (not *military* for every navy), so two sides at war look
+    apart. `tests/emberreach_skins_t.js` (7).
+  - **War fights (the owner asked 2026-11-29 10:16):** a contested system's fight now comes in one of three sizes
+    (`encounters.js` `warFight`):
+    - **An encounter:** two or three light ships a side (XS to M), close together; no more come.
+    - **A skirmish:** five to seven a side, up to L, spread over a few km. One to three waves of two or three ships
+      drop out of hyperspace as it goes on; a side is kept to nine. Never a capital ship.
+    - **A battle:** twenty and more a side, up to XL, often with a capital ship each, in five groups a side over
+      about 20 km. Four to six waves of three to six ships keep it above 40 ships in all (a side is kept to 25).
+    - **Which size:** where the front is fought over, 35% encounters, 40% skirmishes, 25% battles. Where it is quiet,
+      a fight on about a third of the days: 75% encounters, 25% skirmishes, never a battle.
+    - **On arrival** the HUD names the fight, its sides, its size and how far ahead it is. Reinforcements arrive with
+      a blue-white flash and a message.
+  - **The fighting itself** (`combat.js` `think`'s `war`, only between two ships neither of them the player's or the
+    wing's; nothing changes against the player or in duels). Before, two war ships passed once and then circled a
+    few hundred metres apart, all but never firing (60 s, no kills):
+    - a light ship that can't bring its nose round breaks away for up to 4 s and comes back for a pass; the other has
+      it ahead as it goes;
+    - a heavy ship (a Halberd and up) doesn't dogfight: it closes to about 1.4 km, slows and turns its guns on the
+      target;
+    - each fires once its target fills its sights, and minds its heat: past 80% only the gatlings fire, until 45%;
+    - a wing piles onto a ship whose shields are down and stays on it, since shields come back 2.5 s after the
+      last hit;
+    - navies at war fit their lasers and gatlings gimballed (`warFit`; also against the player, if the player joins
+      in).
+    - **Measured** (node, the game's own flight and guns): a skirmish loses four or five ships in three minutes; a
+      battle about a dozen in four, L ships among them; an encounter of light ships one to three in four minutes.
+      A battle ran at full speed in the browser test.
+  - **Tests:** `tests/emberreach_war_t.js` (14), `tests/emberreach_war_browser_t.js` (5).
+  - **Pilots who mind their skins (the owner asked 2026-11-29 11:10 and 11:11):** every NPC pilot, fighting the player
+    or another ship (not in duels), now sees the fight round it (`combat.js` `senseOf`, think's `sense`):
+    - **Dodging:** an enemy's nose held on it within 3 km, noticed after a moment, and it breaks hard. A good pilot
+      with its own shot lined up, shields above 40% and only one gun on it holds its shot instead. Heavy ships don't
+      dodge.
+    - **Flying round ships:** a ship it's closing on, within a second or few, is steered round.
+    - **Time on target:** in a close turning fight a good pilot comes off the throttle to turn inside its target.
+    - **Fleeing:** nearly dead (as before) or with no gun it can fire (weapons or power out, ammunition gone), it runs
+      from where its enemies are, dodging. Its hyperspace drive charges as it runs (8 s, slowed by mass lock), and
+      it jumps out with a flash and a message. XS ships have no drive; ships that never run still don't.
+    - **By difficulty** (the player's Rookie, Pilot or Admiral, for every NPC now, not only those fighting the
+      player): an Admiral's pilots notice guns on them sooner (0.15 s to Rookie's 0.55), dodge likelier (85% to
+      15%), look further ahead for ships in the way (3 s to 1.5 s) and alone press their shot and corner.
+    - **A fix on the way:** a Rookie's wandering aim moved its target's own position (the player's ship included)
+      when its lead gun was a laser. It aims at a copy now.
+  - **Mass lock from ships and asteroids (`masslock.js`):** each ship weighs by class (XS 1, S 2, M 4, L 8, XL 16,
+    capital 40), each asteroid by size (a 60 m one 1, a 240 m one 8). Each pulls out to a reach growing with its
+    weight (2.5 km for 1, 5 km for 8, 8.5 km for a capital ship), less the farther off. Under a total of 1 nothing;
+    above it a jump or cruise charges half again as long per point; at 10 it can't charge. The HUD's charge shows
+    the factor (JUMP 9 ×2.4) and MASS LOCKED when it's blocked; a refusal names what holds you. Your own wing doesn't
+    count. A port's or world's lock and hostiles within 5 km holding you out of cruise are unchanged.
+  - **Tests:** `tests/emberreach_npcpilots_t.js` (15), `tests/emberreach_masslock_browser_t.js` (5).
+  - **Big hulls collide by their shape (the owner asked 2026-11-29 11:51):** collisions were balls of half a ship's
+    length, so a capital ship's reached 800 m to 1.1 km out from its middle, far past its hull (it is 0.72 of its
+    length across at the stern, a point at the nose). Now L, XL and capital ships (100 m and over) collide by their
+    hull's wedge (`duel.js` `contact`, `shipRock`, `hullNear`), with the player, with asteroids, and with the other
+    NPC ships (a fighter bounces off a capital ship instead of passing through it; small ships still pass each
+    other). The knock is split by mass, as before. Ships under 100 m keep their ball.
+    Weapons hit them by the same hull (the owner asked 12:28; `combat.js` `hullRay`): lasers, rounds, missiles and
+    torpedoes, so a shot 400 m over a capital ship's middle misses and one at its broad stern corners hits; NPC
+    gunners judge a big target's width by its hull.
+  - **Tests:** `tests/emberreach_hulls_t.js` (15), `tests/emberreach_hulls_browser_t.js` (4).
 - **0.7.7, skins (the owner's art, 2026-11-29):** the owner painted over the game's unfolded templates (four sheets),
   and asked for them on the in-game models, with look-alike versions as liveries for the factions they suit.
   - **The renderer** draws a skin where a model has one: a texture array of four 2048 px atlases, each vertex's

@@ -31,6 +31,8 @@ function setOptions(o) {
 const KNOWN = {'#e5484d': 'red', '#f2a33a': 'amber', '#7fd1a8': 'green', '#6cc9e8': 'cyan', '#9fb0cc': 'muted', '#e8edf6': 'text'};
 const pal = col => col && KNOWN[col.toLowerCase()] ? C[KNOWN[col.toLowerCase()]] : col;
 const TT = t => root.EmberI18n ? root.EmberI18n.T(t) : t;
+/* (0.7.8) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
+const slowed = h => h.lockK > 1.05 ? ' ×' + h.lockK.toFixed(1) : '';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', SANS = 'Inter, system-ui, sans-serif';
 /* the ship's side profile (nose right), the same zones as the HUD mockup */
 const PROFILE = {hull: 'M20 50 L60 34 L200 30 L250 40 L300 58 L250 74 L200 84 L60 86 L20 72 Z',
@@ -147,6 +149,11 @@ function draw(ctx, W, H, h, t) {
 	ctx.strokeStyle = 'rgba(108,201,232,0.75)'; ctx.lineWidth = 1.4;
 	ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.moveTo(cx - 30, cy); ctx.lineTo(cx - 22, cy); ctx.moveTo(cx + 22, cy); ctx.lineTo(cx + 30, cy); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy - 22); ctx.moveTo(cx, cy + 22); ctx.lineTo(cx, cy + 30); ctx.stroke();
 	ctx.restore() }
+	/* (0.7.8) mouse flight with the mouse locked: where the virtual pointer is (the stick), a small mark, and a faint
+	   line to it from the reticle once it's off the centre enough to steer */
+	if (h.mstick) { const m = h.mstick, dx = m.x - cx, dy = m.y - cy, d = Math.hypot(dx, dy); ctx.save(); ctx.strokeStyle = 'rgba(108,201,232,0.55)'; ctx.fillStyle = 'rgba(108,201,232,0.8)'; ctx.lineWidth = 1;
+		if (d > 30) { ctx.beginPath(); ctx.moveTo(cx + dx / d * 30, cy + dy / d * 30); ctx.lineTo(m.x - dx / d * 5, m.y - dy / d * 5); ctx.stroke() }
+		ctx.beginPath(); ctx.arc(m.x, m.y, 3.5, 0, 7); ctx.fill(); ctx.restore() }
 	/* the velocity marker: where the ship is going, relative to the nearby frame */
 	if (h.prograde && h.speed > 2) {
 		const p = h.prograde;
@@ -260,8 +267,8 @@ function draw(ctx, W, H, h, t) {
 	if (h.lights) chips.push([TT('LIGHTS'), C.text]);
 	if (h.nv) chips.push([TT('NV'), C.green]);
 	if (h.cloak) chips.push(h.cloak == 'on' ? [TT('CLOAKED'), '#b9a4ff'] : [TT('SHOWN') + ' ' + h.cloak, C.amber]);   /* (0.5.9: the cloaking field; shown for a few seconds after firing or a hit) */
-	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
-	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge), C.cyan]);
+	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
+	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge) + slowed(h), C.cyan]);
 	if (h.ap) chips.push([h.ap, C.cyan]);
 	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber]);
 	if (h.o2) chips.push([h.o2.text, h.o2.low ? C.red : C.amber]);

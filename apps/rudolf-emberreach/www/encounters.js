@@ -119,14 +119,9 @@ function cast(star, day, P, ctx) {
 		const crew = gang || pick(F.minors().filter(m => m.type == 'criminal'), r), k = 1 + Math.floor(r() * (own.owner && !own.contested ? 2 : 3));
 		for (let i = 0; i < k; i++) add({role: 'pirate', faction: crew.id, ship: pick(hulls('pirate', i == 0 && r() < 0.3 ? 'L' : 'M'), r), where: 'arrival', range: 6000 + r() * 6000, ai: 'attack', wing: 'p'});
 	}
-	/* war wings where the fighting is */
-	if (own.contested && own.war) {
-		const w = F.wars().find(x => x.id == own.war), h = F.contestedHolder(T.at(star), day, P && P.warEvents);
-		if (w && (h.fighting || r() < 0.35)) for (const side of [w.a, w.b]) {
-			const k = 2 + Math.floor(r() * 2);
-			for (let i = 0; i < k; i++) add({role: 'navy', faction: side, ship: pick(hulls('navy', 'L', side), r), where: 'arrival', range: 15000 + r() * 5000, ai: 'attack', wing: side, war: w.id});
-		}
-	}
+	/* war wings where the fighting is (0.7.8: an encounter, a skirmish or a battle; warFight) */
+	const wf = warFight(star, day, P, ctx.visit || 0);
+	if (wf) wf.start.forEach(add);
 	/* what the player's war missions bring here */
 	for (const m of (P && P.missions) || []) {
 		if (m.star.id != star.id || m.done) continue;
@@ -136,6 +131,61 @@ function cast(star, day, P, ctx) {
 	}
 	return out;
 }
+
+/* ---------- (0.7.8) the fights in a contested system: an encounter, a skirmish or a battle ----------
+   An encounter: a few light ships a side (XS to M), close together, and no more come. A skirmish: half a dozen a side
+   up to L, spread over a few km, and a wave or two more dropping out of hyperspace as it goes on. A battle: twenty and
+   more a side, up to XL and perhaps a capital ship each, in groups spread over 20 km, kept above 40 ships in all by
+   reinforcements jumping in. Where the front is being fought over the bigger fights are likelier; where it is quiet
+   (a third of the days it is) mostly encounters, and never a battle. */
+const WARFIGHT = {
+	odds: {fighting: {encounter: 0.35, skirmish: 0.4, battle: 0.25}, quiet: {encounter: 0.75, skirmish: 0.25, battle: 0}, quietDays: 0.35},
+	encounter: {start: [2, 3], mix: {XS: 0.35, S: 0.45, M: 0.2}, sep: 3000, spread: 500, centre: 14000, waves: [0, 0]},
+	skirmish: {start: [5, 7], mix: {S: 0.3, M: 0.45, L: 0.25}, sep: 5000, spread: 2500, centre: 17000, waves: [1, 3], first: 50, every: [45, 75], wave: [2, 3], cap: 9},
+	battle: {start: [20, 23], mix: {S: 0.2, M: 0.35, L: 0.3, XL: 0.15}, capital: 0.6, sep: 9000, spread: 7000, groups: 5, centre: 24000, waves: [4, 6], first: 40, every: [40, 70], wave: [3, 6], cap: 25, keep: 40}};
+/* a navy hull of this size from this power's own yards (or anyone's, if it builds none) */
+function warHull(side, size, r) { const all = S.ships().filter(h => h.who.includes('navy') && h.size == size), own = all.filter(h => h.maker == side); return pick(own.length ? own : all, r) }
+function mixPick(mix, r) { let x = r(); for (const k in mix) { x -= mix[k]; if (x < 0) return k } return Object.keys(mix).pop() }
+const between = (a, r) => a[0] + Math.floor(r() * (a[1] - a[0] + 1));
+/* the fight at a contested star on a day (null: none). Positions (`off`) are metres from the fight's centre, which the
+   game puts ahead of where you arrive; side A's ships face side B's. Waves: {at (s after arrival), side, ships} */
+function warFight(star, day, P, visit) {
+	if (star.rift || star.heart || F.majors().some(m => m.star.id == star.id)) return null;
+	const own = T.ownerOf(star, day); if (!own.contested || !own.war) return null;
+	const w = F.wars().find(x => x.id == own.war); if (!w) return null;
+	const r = rng(hash('war:' + star.id + ':' + day + ':' + visit)), h = F.contestedHolder(T.at(star), day, P && P.warEvents);
+	if (!h.fighting && r() >= WARFIGHT.odds.quietDays) return null;
+	const odds = WARFIGHT.odds[h.fighting ? 'fighting' : 'quiet'], size = mixPick(odds, r), K = WARFIGHT[size];
+	const axis = norm3([r() * 2 - 1, (r() * 2 - 1) * 0.3, r() * 2 - 1]), sides = [w.a, w.b];
+	/* each side's groups: a battle's spread round several points on its half of the field */
+	const groups = sides.map((side, si) => Array.from({length: K.groups || 1}, (_, g) => { const sg = si ? 1 : -1, j = K.groups ? (g - (K.groups - 1) / 2) / K.groups : 0;
+		return axis.map((a, i) => a * sg * K.sep / 2 * (1 + 0.4 * (r() - 0.5)) + (i == 1 ? j * K.spread * 0.3 : (i == 0 ? -axis[2] : axis[0]) * j * K.spread)) }));
+	let n = 0;
+	const ship = (si, hull, g) => { const c = groups[si][g % groups[si].length], off = c.map(v => v + (r() * 2 - 1) * K.spread * (K.groups ? 0.35 : 1));
+		return {role: 'navy', faction: sides[si], ship: hull, where: 'war', off, face: axis.map(a => a * (si ? -1 : 1)), range: 0, ai: 'attack', wing: sides[si], war: w.id, fight: size, wid: 'w' + (n++)} };
+	const start = [];
+	sides.forEach((side, si) => {
+		const k = between(K.start, r);
+		for (let i = 0; i < k; i++) start.push(ship(si, warHull(side, mixPick(K.mix, r), r), i));
+		if (K.capital && r() < K.capital) start.push(Object.assign(ship(si, warHull(side, 'Capital', r), 0), {capital: true}));
+	});
+	const waves = [];
+	for (let i = 0, k = between(K.waves, r), at = K.first; i < k; i++, at += between(K.every, r)) {
+		const si = Math.floor(r() * 2), list = [];
+		for (let j = 0, m = between(K.wave, r); j < m; j++) list.push(Object.assign(ship(si, warHull(sides[si], mixPick(K.mix, r), r), Math.floor(r() * 9)), {jumped: true}));
+		waves.push({at, side: sides[si], ships: list});
+	}
+	return {size, war: w.id, sides, centre: K.centre, cap: K.cap || 0, keep: K.keep || 0, start, waves};
+}
+/* the ships of a wave that still fit: a side is kept to its cap, and a battle kept above `keep` ships in all */
+function warWave(fight, wave, alive) {
+	if (!fight.cap) return [];
+	const mine = alive[wave.side] || 0, all = fight.sides.reduce((t, x) => t + (alive[x] || 0), 0), other = fight.sides.find(x => x != wave.side);
+	if (!(alive[other] > 0)) return [];   /* nobody left to fight */
+	const room = Math.max(0, fight.cap - mine, fight.keep - all);
+	return wave.ships.slice(0, Math.min(wave.ships.length, room));
+}
+const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map(x => x / l) };
 
 /* will this ship attack the player? */
 function hostile(P, npc, ctx) {
@@ -272,6 +322,6 @@ function settle(P, day) {
 	return out;
 }
 
-const EmberEncounters = {MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle};
+const EmberEncounters = {WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle};
 if (isNode) module.exports = EmberEncounters; else root.EmberEncounters = EmberEncounters;
 })(typeof window != 'undefined' ? window : this);
