@@ -15,7 +15,7 @@ function sheet(group, name, title, parts, note, keys) {
 	fs.writeFileSync(path.join(dir, name + '.svg'), U.svg(T, C, PX, title, k));
 	execFileSync('rsvg-convert', ['-w', String(PX), '-h', String(PX), '-o', path.join(dir, name + '.png'), path.join(dir, name + '.svg')]);
 	for (const p of parts) if (p.key) { const n = p.total || p.mesh.p.length / 9, E = UVK[p.key] || (UVK[p.key] = {sheet: group + '/' + name, uv: new Array(n).fill(null)}); for (const t of T) if (t.part == p.name) E.uv[p.map ? p.map[t.src] : t.src] = t.uv.flat().map(v => +v.toFixed(5)) }
-	fs.writeFileSync(path.join(dir, name + '.charts.json'), JSON.stringify(C.map(ch => ({part: ch.part, col: T[ch.tris[0]].col, tris: ch.tris.map(i => T[i].uv.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]))}))));
+	fs.writeFileSync(path.join(dir, name + '.charts.json'), JSON.stringify(C.map(ch => ({part: ch.part, col: T[ch.tris[0]].col, tris: ch.tris.map(i => T[i].uv.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)])), src: ch.tris.map(i => { const pp = parts.find(q => q.name == T[i].part); return pp && pp.map ? pp.map[T[i].src] : T[i].src })}))));
 	const o = U.obj(T, name, name + '.png'); fs.writeFileSync(path.join(dir, name + '.obj'), o.obj); fs.writeFileSync(path.join(dir, name + '.mtl'), o.mtl);
 	const ppm = k * PX;   /* pixels a metre */
 	sheets.push({group, name, title, tris: T.length, charts: C.length, parts: [...new Set(parts.map(p => p.name))], ppm: +ppm.toFixed(2), note: note || ''});

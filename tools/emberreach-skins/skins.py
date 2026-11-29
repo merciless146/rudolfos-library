@@ -50,54 +50,81 @@ lum = lambda c: 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 def orient(m, r, f): m = np.rot90(m, r); return m[:, ::-1] if f else m
 def carea(ch): return sum(abs((t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[2][0]-t[0][0])*(t[1][1]-t[0][1]))/2 for t in ch['tris'])
 def tile(k, cands, a, S):
+    fixed = {}; mirrors = []
+    if isinstance(cands, dict): fixed = {int(i): c for i, c in cands.get('charts', {}).items()}; mirrors = cands.get('mirror', []); cands = cands['cands']
     C = json.load(open(f'{OUT}/{a}.charts.json')); cs = [cand(k, c) for c in cands]
     tex = Image.new('RGB', (S, S), (120, 122, 128)); amax = max(carea(ch) for ch in C); cmax = max(c['area'] for c in cs)
-    for ch in C:
+    for ch_i, ch in enumerate(C):
         m, bb = cmask(ch); asp = (bb[2] - bb[0]) / max(bb[3] - bb[1], 1e-6); cl = lum(ch['col']) * 255; fa = carea(ch) / amax; best = None
         for ci, c in enumerate(cs):
+            if ch_i in fixed and ci != fixed[ch_i]: continue
             ba = c['box'][2] / c['box'][3]
-            for r in range(4):
-                for f in (0, 1):
+            for r in ((0,) if ch_i in fixed else range(4)):
+                for f in (0,):   # never mirrored: the art's lettering and emblems would read backwards
                     a2 = asp if r % 2 == 0 else 1 / asp; om = orient(m, r, f); iou = (om & c['m']).sum() / max((om | c['m']).sum(), 1)
                     s = iou - 0.6 * abs(np.log(a2 / ba)) - 0.3 * abs(cl - lum(c['col'])) / 255 - (0.25 * abs(np.log(max(fa, 1e-4) / max(c['area'] / cmax, 1e-4))) if len(C) > 1 and len(cs) > 1 else 0)
+                    s -= (0, 0.12, 0.2, 0.12)[r]   # the sheets keep the templates' way up: turn a piece only when its shape says so
                     if best is None or s > best[0]: best = (s, ci, r, f)
         s, ci, r, f = best; a_ = cs[ci]['img']
         if f: a_ = a_[:, ::-1]
         a_ = np.rot90(a_, -r)
         pw = max(1, int(round((bb[2] - bb[0]) * S)) + 3); ph = max(1, int(round((bb[3] - bb[1]) * S)) + 3)
         tex.paste(Image.fromarray(np.ascontiguousarray(a_)).resize((pw, ph), Image.LANCZOS), (int(bb[0] * S) - 1, int((1 - bb[3]) * S) - 1))
+    # a ship's two sides are one design: where the spec says, one triangle of a piece is painted as the mirror of its
+    # neighbour across their shared edge (the lighter of the two, if 'auto'), so the hull reads the same from both sides
+    for ci, a_src, b_src in mirrors:
+        ch = C[ci]; T = dict(zip(ch['src'], ch['tris']))
+        if a_src == 'auto':
+            A_, B_ = b_src
+            lumv = []
+            for t in (T[A_], T[B_]):
+                mm = Image.new('L', (S, S)); ImageDraw.Draw(mm).polygon([(p[0] * S, (1 - p[1]) * S) for p in t], fill=255)
+                lumv.append(np.asarray(tex)[np.asarray(mm) > 0].mean())
+            a_src, b_src = (A_, B_) if lumv[0] >= lumv[1] else (B_, A_)
+        ta, tb = T[a_src], T[b_src]
+        shared = [p for p in tb if any(abs(p[0] - q[0]) < 1e-4 and abs(p[1] - q[1]) < 1e-4 for q in ta)]
+        if len(shared) < 2: continue
+        P = np.array([shared[0][0] * S, (1 - shared[0][1]) * S]); Q = np.array([shared[1][0] * S, (1 - shared[1][1]) * S]); d = (Q - P) / np.linalg.norm(Q - P)
+        mm = Image.new('L', (S, S)); ImageDraw.Draw(mm).polygon([(p[0] * S, (1 - p[1]) * S) for p in tb], fill=255)
+        mm = np.asarray(Image.fromarray(np.asarray(mm)).filter(__import__('PIL.ImageFilter', fromlist=['x']).MaxFilter(5))) > 0
+        ys, xs = np.nonzero(mm); X = np.stack([xs + 0.5, ys + 0.5], 1) - P; proj = (X @ d)[:, None] * d; Xr = P + 2 * proj - X
+        src = np.asarray(tex).copy(); out = src.copy()
+        xi = np.clip(Xr[:, 0].astype(int), 0, S - 1); yi = np.clip(Xr[:, 1].astype(int), 0, S - 1)
+        out[ys, xs] = src[yi, xi]; tex = Image.fromarray(out)
     return tex
-K = json.load(open(f'{OUT}/uvkeys.json')); keys = list(K.keys()); A = 2048
-slots = {'ship': (0, 0, 512)}; used = {(x, y) for x in (0, 256) for y in (0, 256)}
-free = [(x, y) for y in range(0, A, 256) for x in range(0, A, 256)]
-for k in keys:
-    if k == 'ship': continue
-    p = next(q for q in free if q not in used); used.add(p); slots[k] = (p[0], p[1], 256)
+K = json.load(open(f'{OUT}/uvkeys.json')); A = 2048
+MAT = ['ship', 'hull', 'truss', 'radiator', 'pod', 'ring', 'dock', 'pad', 'hab', 'silo', 'tank', 'plant', 'hangar', 'solar', 'dome', 'greenhouse']   # meshes.js MAT
+REG = {'side': (0, 0, 1, 0.75), 'end': (0, 0.75, 0.25, 1), 'full': (0, 0, 1, 1)}
+def material(k, regs, slot, atlas):
+    X0, Y0 = (slot % 4) * 512, (slot // 4) * 512
+    for reg, (x, y, w, h, rot) in regs.items():
+        c = cand(k, [x, y, w, h]); img = Image.fromarray(c['img']).rotate(rot, expand=True)
+        r = REG[reg]; pw, ph = int(round((r[2] - r[0]) * 506)) + 6, int(round((r[3] - r[1]) * 506)) + 6
+        atlas.paste(img.resize((pw, ph), Image.LANCZOS), (X0 + int(r[0] * 506), Y0 + int(r[1] * 506)))
 os.makedirs(os.path.join(WWW, 'skins'), exist_ok=True)
+M = spec['materials']
 for sk in SKINS:
     atlas = Image.new('RGB', (A, A), (120, 122, 128))
-    for k in keys:
-        a = K[k]['sheet']; x, y, S = slots[k]
-        if a in spec[sk]: atlas.paste(tile(sk, spec[sk][a], a, S), (x, y))
-        elif a in spec['kit']: atlas.paste(tile('civic', spec['kit'][a], a, S), (x, y))
-    buf = io.BytesIO(); atlas.save(buf, 'WEBP', quality=82, method=6); b = base64.b64encode(buf.getvalue()).decode()
-    open(os.path.join(WWW, 'skins', sk + '.js'), 'w').write("/* Ember Reach's %s skin (0.7.7): a 2048 x 2048 WebP atlas, as data (an image fetched by URL can't reach WebGL from the game's sandboxed frame). The owner's art, fitted to the models' templates (tools/emberreach-skins); GPL-2.0-or-later. */\n(window.EmberSkinData = window.EmberSkinData || {})[%r] = 'data:image/webp;base64,%s';\n" % (sk, sk, b))
-lines = []
-for k in keys:
-    x, y, S = slots[k]; u0 = x / A; v0 = 1 - (y + S) / A; s = S / A; flat = []
-    for t in K[k]['uv']: flat += [-1] * 6 if t is None else [round(u0 + t[i] * s if i % 2 == 0 else v0 + t[i] * s, 4) for i in range(6)]
-    lines.append('\t%s: [%s]' % (json.dumps(k), ','.join('%g' % v for v in flat)))
-open(os.path.join(WWW, 'skinuv.js'), 'w').write('''/* ===== Ember Reach: where each textured model's triangles fall on a skin (0.7.7) =====
-   Made by tools/emberreach-skins from the game's own models: for each key, six numbers a triangle (u, v of its three
-   corners) on a skin's 2048 x 2048 atlas (skins/*.js), in the order the model's code makes its triangles; -1 where a
-   triangle has none (a degenerate one). Keys: 'ship' (every hull: one shape, scaled), 'station:CLASS:PART' and
-   'station:CLASS:dock', 'bld:TYPE' (surface buildings), 'pad:SIZE'. Generated, not edited by hand. GPL-2.0-or-later. ===== */
+    atlas.paste(tile(sk, spec[sk]['ships/ship-hull'], 'ships/ship-hull', 512), (0, 0))
+    for slot, name in enumerate(MAT):
+        if name in M[sk]: material(sk, M[sk][name], slot, atlas)
+        elif name in M['kit']: material('civic', M['kit'][name], slot, atlas)
+    atlas.save(os.path.join(OUT, 'atlas-' + sk + '.png'))
+    buf = io.BytesIO(); atlas.save(buf, 'WEBP', quality=84, method=6); b = base64.b64encode(buf.getvalue()).decode()
+    open(os.path.join(WWW, 'skins', sk + '.js'), 'w').write("/* Ember Reach's %s skin (0.7.7): a 2048 x 2048 WebP atlas, as data (an image fetched by URL can't reach WebGL from the game's sandboxed frame). The owner's art (tools/emberreach-skins): the ship's pieces fitted to its template, and a 512 px square for each material (meshes.js MAT); GPL-2.0-or-later. */\n(window.EmberSkinData = window.EmberSkinData || {})[%r] = 'data:image/webp;base64,%s';\n" % (sk, sk, b))
+flat = []
+for t in K['ship']['uv']: flat += [-1] * 6 if t is None else [round(t[i] * 0.25 if i % 2 == 0 else 0.75 + t[i] * 0.25, 4) for i in range(6)]
+open(os.path.join(WWW, 'skinuv.js'), 'w').write('''/* ===== Ember Reach: where the ship's triangles fall on a skin (0.7.7) =====
+   Made by tools/emberreach-skins from the game's own ship model: six numbers a triangle (u, v of its three corners) on
+   a skin's 2048 x 2048 atlas (skins/*.js; the ship's 512 px square at its top left), in the order meshes.js ship()
+   makes them. Every hull is that one shape, scaled. (Everything else takes its skin by its shape: meshes.js paint.)
+   Generated, not edited by hand. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const EmberSkinUV = {
-''' + ',\n'.join(lines) + '''
+\t"ship": [''' + ','.join('%g' % v for v in flat) + ''']
 };
 if (typeof module != 'undefined') module.exports = EmberSkinUV; else root.EmberSkinUV = EmberSkinUV;
 })(typeof window != 'undefined' ? window : globalThis);
 ''')
-print('skins:', ', '.join(SKINS), '·', len(keys), 'models')
+print('skins:', ', '.join(SKINS))

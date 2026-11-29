@@ -1478,8 +1478,19 @@ also arms the first ships and adds fire groups:
     the Marshals, Hegemonies, Thrones and Directorates. *Trade* (the red triangle): Compacts, Collectives, free ports,
     prospectors and pirates. *Civic* (the winged emblem): Republics, Assemblies, Theocracies and everyone else.
     Riftborn, Precursor craft and the Rift's anchorages keep their own colours.
-  - **The fit:** the sheets' pieces were moved and reshaped from the templates, so each is cut out and stretched onto
-    its template piece (`tools/emberreach-skins`). Parts with no likeness on a sheet take the nearest piece.
+  - **The fit (checked model by model in every livery, the owner asked 2026-11-29 07:39):**
+    - **The ship:** each of its pieces is pinned to its piece on the sheet, upright and never mirrored. Its top and
+      its sides are each painted as one design mirrored across the spine, so the hull reads the same from both sides.
+    - **Everything else** takes its skin by its shape (`meshes.js` `paint`), from a material cut from the sheets:
+      - a cylinder: the sheet's strip wrapped round it along its length (several times round a squat one), and its
+        ends capped;
+      - a beam: its long faces along its length;
+      - a ring: a panel along each segment;
+      - pods, tanks and domes: round like a globe;
+      - dock mouths and pads: laid flat.
+    - **Why:** the first fit stretched each sheet piece over its unfolded template piece. But the sheets put a cylinder's
+      caps at the ends of its strip, where a player expects them, and the templates put them on its long edges, so caps
+      and panels landed in the wrong places.
   - **Loading:** each skin is a script holding its image as data (`skins/*.js`, about 0.5 MB each). WebGL refuses an
     image fetched by URL in the game's sandboxed frame. `?noskins` leaves them off.
   - **Tests:** `tests/emberreach_skins_t.js` (6), `tests/emberreach_skins_browser_t.js` (4).

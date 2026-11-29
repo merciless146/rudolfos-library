@@ -1,7 +1,7 @@
-/* Ember Reach's skins (0.7.7), in node: the UV table (skinuv.js) fits the models the game makes, triangle for
-   triangle: every ship hull at both qualities, each station's parts and dock mouth at full detail, each surface building
-   and pad; a coordinate on its atlas for every triangle that isn't degenerate; none at low detail; the four skins are
-   there as data; and who wears which.
+/* Ember Reach's skins (0.7.7), in node: the ship's UV table (skinuv.js) fits the hull the game makes, triangle for
+   triangle, at both qualities; every other model takes its skin by its shape (meshes.js paint), inside its material's
+   square: each station's parts and dock mouth, each surface building and pad, at full detail, none at low detail; a
+   cylinder's strip runs along its length and its ends are capped; the four skins are there as data; who wears which.
      node tests/emberreach_skins_t.js */
 const path = require('path'), fs = require('fs');
 const W = path.join(__dirname, '..', 'apps/rudolf-emberreach/www'), req = n => require(path.join(W, n));
@@ -18,8 +18,13 @@ try {
 	const kinds = Object.keys(Sf.KIND), ports = kinds.flatMap(k => [1, 2, 3].map(sd => Sf.layout(k, sd * 104729)));
 	const cov = ports.map(L => cover(Sf.meshes(L, 'hi'))), low = ports.map(L => cover(Sf.meshes(L, 'lo')));
 	ok('3. surface ports: their buildings and pads skinned at full detail (all but the degenerate tops of domes), nothing at low', cov.every(c => c > 0.9) && low.every(c => c == 0), {cov: cov.map(c => +c.toFixed(3))});
-	const keys = Object.keys(U), want = ['ship', ...Object.keys(Sc.STATION).flatMap(c => [...Sc.STATION[c].parts.map((p, i) => 'station:' + c + ':' + i), 'station:' + c + ':dock']), ...Object.keys(Sf.BLD).map(b => 'bld:' + b), ...Object.keys(Sf.PAD).map(s => 'pad:' + s)];
-	ok('4. the table holds every model\'s key, and nothing else', want.every(k => keys.includes(k)) && keys.length == want.length, keys.filter(k => !want.includes(k)).concat(want.filter(k => !keys.includes(k))));
+	ok('4. the table holds only the ship (the rest go by shape)', Object.keys(U).join() == 'ship', Object.keys(U));
+	/* a cylinder: its side's u goes round, its v along it (top at the top of the square), its ends in the cap square */
+	const cy = Me.paint(Me.cylinder(10, 0, 100, 12, Me.COL.hull), 'hull', 'cyl', {r: 10, z0: 0, z1: 100}), sq = Me.MAT.hull, X0 = (sq % 4) * 512 / 2048, Y1 = 1 - Math.floor(sq / 4) * 512 / 2048;
+	let along = true, caps = true;
+	for (let i = 0; i < cy.p.length / 3; i++) { const z = cy.p[i * 3 + 2], nz = cy.n[i * 3 + 2], u = cy.t[i * 2], v = cy.t[i * 2 + 1]; if (u < X0 || u > X0 + 0.25 || v > Y1 || v < Y1 - 0.25) { along = false; break }
+		if (Math.abs(nz) > 0.9) { if (v > Y1 - 0.18) caps = false } else if (Math.abs((Y1 - v) * 2048 / 506 - 3 / 506 - (1 - z / 100) * 0.75) > 0.02) along = false }
+	ok('4b. a cylinder\'s strip runs along its length, its ends in the cap square, all inside its material', along && caps);
 	const skins = ['civic', 'trade', 'own', 'military'].map(k => fs.readFileSync(path.join(W, 'skins', k + '.js'), 'utf8'));
 	ok('5. the four skins are there as data (WebP), each a script that adds itself to EmberSkinData', skins.every((t, i) => t.includes("['" + ['civic', 'trade', 'own', 'military'][i] + "'] = 'data:image/webp;base64,UklGR")) && skins.every(t => t.length > 200000 && t.length < 900000), skins.map(t => t.length));
 	const PL = fs.readFileSync(path.join(W, 'play.js'), 'utf8');

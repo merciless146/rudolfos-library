@@ -210,20 +210,20 @@ function padMesh(p, seg) {
 }
 function meshes(L, detail) {
 	const lo = detail == 'lo', m = new Me.Mesh(), col = c => XCOL[c] || Me.COL[c] || Me.COL.hull;
-	/* (0.7.7) at full detail each building, and each pad, takes its skin (Me.skin): a building's parts gathered first */
-	let bm = null, bat = null, btype = null;
-	const flush = () => { if (bm) { m.add(lo ? bm : Me.skin(bm, 'bld:' + btype)); bm = null; bat = null } };
+	/* (0.7.7) at full detail each part takes its material on the skin by its shape (Me.paint), before it's placed */
+	const mat = (q, kind) => q.col == 'pit' || q.col == 'light' ? null : kind == 'dome' ? (q.col == 'window' ? 'dome' : q.col == 'green' ? 'greenhouse' : 'plant')
+		: kind == 'cyl' ? (q.col == 'hab' || q.col == 'window' ? 'hab' : q.col == 'truss' ? 'truss' : 'silo')
+		: kind == 'box' ? (q.col == 'truss' ? 'truss' : q.col == 'radiator' ? 'solar' : q.col == 'dock' ? 'hangar' : 'plant') : 'tank';
+	const paint = (x, q, kind, how, P) => { const k = !lo && mat(q, kind); if (k) Me.paint(x, k, how, P); return x };
 	for (const q of parts(L)) {
 		let x;
-		if (q.bld && q.at !== bat) { flush(); bm = new Me.Mesh(); bat = q.at; btype = q.bld }
-		if (q.shape == 'pad') { flush(); x = padMesh(q, lo ? 16 : 32); if (!lo) Me.skin(x, 'pad:' + q.size) }
-		else if (q.shape == 'dome') x = dome(q.r[0], q.r[1], q.r[2], col(q.col), lo ? 8 : 16).place(q.rot, q.c);
-		else if (q.shape == 'cyl') x = Me.cylinder(q.r, q.z0, q.z1, lo ? 6 : 12, col(q.col)).place(0, q.c);
-		else if (q.shape == 'box') x = Me.box([0, 0, 0], q.h, col(q.col)).place(q.rot, q.c);
-		else if (q.shape == 'ell') x = Me.sphere(lo ? 0 : 1, () => col(q.col), q.r).place(q.rot, q.c);
-		if (x) (q.bld ? bm : m).add(x);
+		if (q.shape == 'pad') { x = padMesh(q, lo ? 16 : 32); if (!lo) Me.paint(x, 'pad', 'flat', {c: q.c, r: q.r}) }
+		else if (q.shape == 'dome') x = paint(dome(q.r[0], q.r[1], q.r[2], col(q.col), lo ? 8 : 16), q, 'dome', 'sphere').place(q.rot, q.c);
+		else if (q.shape == 'cyl') x = paint(Me.cylinder(q.r, q.z0, q.z1, lo ? 6 : 12, col(q.col)), q, 'cyl', 'cyl', {r: q.r, z0: q.z0, z1: q.z1}).place(0, q.c);
+		else if (q.shape == 'box') x = paint(Me.box([0, 0, 0], q.h, col(q.col)), q, 'box', 'box', {h: q.h}).place(q.rot, q.c);
+		else if (q.shape == 'ell') x = paint(Me.sphere(lo ? 0 : 1, () => col(q.col), q.r), q, 'ell', 'sphere').place(q.rot, q.c);
+		if (x) m.add(x);
 	}
-	flush();
 	return m;
 }
 

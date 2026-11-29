@@ -2,9 +2,11 @@
    Every mesh is plain triangles: position, normal and colour (rgba, where a is how much it glows). Built here from
    the model: planets coloured by their type, the four station classes from scene.js's parts (so what you see is
    what you hit), and the player's ship.
-   (0.7.7) Skins: a mesh may carry t, two numbers a vertex (where it falls on a skin's atlas, skins/*.webp; -1 for none),
-   from skinuv.js's table, keyed by what the model is: every ship's hull, each station's parts, the surface buildings
-   and pads, at full detail. The renderer draws the skin where a vertex has one, and its colour elsewhere.
+   (0.7.7) Skins: a mesh may carry t, two numbers a vertex (where it falls on a skin's atlas, skins/*.js; -1 for none).
+   The ship's hull takes them from skinuv.js's table (its pieces fitted by hand); everything else by its shape (paint):
+   a cylinder's strip wrapped round it along its length and its ends capped, a beam's faces along its length, a
+   ring's panel repeated segment by segment, pods and domes round like a globe, dock mouths and pads flat. Each skin's
+   atlas holds one material a 512 px square (MAT); the renderer draws the skin where a vertex has one.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -27,6 +29,47 @@ Mesh.prototype.tri = function (a, b, c, col, na, nb, nc) {
 	return this;
 };
 Mesh.prototype.quad = function (a, b, c, d, col) { return this.tri(a, b, c, col).tri(a, c, d, col) };
+/* (0.7.7) the materials on a skin's 2048 px atlas, each a 512 px square: a side (a strip, its length running down)
+   above an end (a cap), or one picture whole */
+const MAT = {ship: 0, hull: 1, truss: 2, radiator: 3, pod: 4, ring: 5, dock: 6, pad: 7, hab: 8, silo: 9, tank: 10, plant: 11, hangar: 12, solar: 13, dome: 14, greenhouse: 15};
+const REG = {side: [0, 0, 1, 0.75], end: [0, 0.75, 0.25, 1], full: [0, 0, 1, 1]};
+const frac = x => x - Math.floor(x);
+/* angles (as turns) of a triangle's corners, unwrapped so none crosses the seam */
+const unwrap = a => { const mx = Math.max(...a), mn = Math.min(...a); return mx - mn > 0.5 ? a.map(x => x < 0.5 ? x + 1 : x) : a };
+/* the same for an angle taken `n` times round: each corner's place within its repeat, the triangle kept in one */
+const unwrapN = (g, n) => { const a = unwrap(g.map(x => x / n)).map(x => x * n), k = Math.floor(Math.min(...a) + 1e-6); return a.map(x => x - k) };
+function paint(m, mat, how, P) {
+	const slot = MAT[mat]; if (slot == null) return m;
+	P = P || {}; const c = P.c || [0, 0, 0], n = m.p.length / 9, t = new Array(n * 6), X0 = (slot % 4) * 512, Y0 = Math.floor(slot / 4) * 512;
+	const put = (i, k, reg, x, y) => { const r = REG[reg], cx = Math.max(0, Math.min(1, x)), cy = Math.max(0, Math.min(1, y));
+		const px = X0 + 3 + (r[0] + cx * (r[2] - r[0])) * 506, py = Y0 + 3 + (r[1] + cy * (r[3] - r[1])) * 506; t[i * 6 + k * 2] = px / 2048; t[i * 6 + k * 2 + 1] = 1 - py / 2048 };
+	for (let i = 0; i < n; i++) {
+		const L = [0, 1, 2].map(k => [m.p[i * 9 + k * 3] - c[0], m.p[i * 9 + k * 3 + 1] - c[1], m.p[i * 9 + k * 3 + 2] - c[2]]);
+		const e1 = L[1].map((v, j) => v - L[0][j]), e2 = L[2].map((v, j) => v - L[0][j]), N = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], nl = Math.hypot(...N) || 1;
+		if (how == 'cyl') {
+			if (Math.abs(N[2] / nl) > 0.9) { for (let k = 0; k < 3; k++) put(i, k, 'end', 0.5 + L[k][0] / (2 * P.r), 0.5 - L[k][1] / (2 * P.r)); continue }
+			/* a squat cylinder takes its strip several times round (the strip's art is about a third as wide as it's long) */
+			const rep = Math.max(1, Math.round(2 * Math.PI * P.r / Math.abs(P.z1 - P.z0) / 0.35)), g = L.map(v => frac(Math.atan2(v[1], v[0]) / (2 * Math.PI)) * rep), u = unwrapN(g, rep);
+			for (let k = 0; k < 3; k++) put(i, k, 'side', u[k], 1 - (L[k][2] - P.z0) / (P.z1 - P.z0));
+		} else if (how == 'box') {
+			const h = P.h, kx = h.indexOf(Math.max(...h)), f = [0, 1, 2].reduce((b, j) => Math.abs(N[j]) > Math.abs(N[b]) ? j : b, 0);
+			if (f == kx) { const [a, b] = [0, 1, 2].filter(j => j != f); for (let k = 0; k < 3; k++) put(i, k, 'end', (L[k][a] / h[a] + 1) / 2, (L[k][b] / h[b] + 1) / 2); continue }
+			const a = [0, 1, 2].find(j => j != f && j != kx);
+			for (let k = 0; k < 3; k++) put(i, k, 'side', (L[k][a] / h[a] + 1) / 2, 1 - (L[k][kx] / h[kx] + 1) / 2);
+		} else if (how == 'sphere') {
+			const u = unwrap(L.map(v => frac(Math.atan2(v[1], v[0]) / (2 * Math.PI))));
+			for (let k = 0; k < 3; k++) { const v = L[k], l = Math.hypot(...v) || 1; put(i, k, 'full', u[k], 0.5 - Math.asin(Math.max(-1, Math.min(1, v[2] / l))) / Math.PI) }
+		} else if (how == 'torus') {
+			/* a ring: each segment one panel, along it; round the tube, the panel's height */
+			const g = L.map(v => Math.atan2(v[1], v[0]) / (2 * Math.PI) * P.seg), gc = (g[0] + g[1] + g[2]) / 3, unw = g.map(x => x - Math.round((x - gc) / P.seg) * P.seg), k0 = Math.floor((unw[0] + unw[1] + unw[2]) / 3 + 1e-6);
+			const b = unwrap(L.map(v => { const a = Math.atan2(v[1], v[0]), w = [v[0] - P.R * Math.cos(a), v[1] - P.R * Math.sin(a), v[2] - (P.z || 0)]; return frac(Math.atan2(w[2], w[0] * Math.cos(a) + w[1] * Math.sin(a)) / (2 * Math.PI) + 0.25) }));
+			for (let k = 0; k < 3; k++) put(i, k, 'full', unw[k] - k0, b[k]);
+		} else if (how == 'flat') {
+			for (let k = 0; k < 3; k++) put(i, k, 'full', 0.5 + L[k][0] / (2 * P.r), 0.5 - L[k][1] / (2 * P.r));
+		}
+	}
+	m.t = t; return m;
+}
 Mesh.prototype.add = function (m) {
 	if (this.t || m.t) { if (!this.t) this.t = new Array(this.p.length / 3 * 2).fill(-1); const t = m.t || new Array(m.p.length / 3 * 2).fill(-1); for (const v of t) this.t.push(v) }
 	this.p.push(...m.p); this.n.push(...m.n); this.c.push(...m.c); return this;
@@ -194,16 +237,14 @@ function star(T, quality) { const c = starColour(T); return sphere(quality == 'l
 function station(def, partsOf, detail) {
 	const groups = {}, lo = detail == 'lo';
 	const G = s => groups[s] || (groups[s] = new Mesh());
-	const cls = String(def.name || '').toLowerCase();
 	for (const p of partsOf) {
 		const col = COL[p.col] || COL.hull;
 		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
 		let m;
-		if (p.shape == 'cyl') m = cylinder(p.r, p.z0, p.z1, lo ? 8 : p.r > 60 ? 24 : 12, col);
-		else if (p.shape == 'torus') m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo);
-		else if (p.shape == 'box') m = box(p.c, p.h, col);
-		else if (p.shape == 'ell') m = sphere(lo ? 0 : 1, () => col, p.r).place(0, p.c);
-		if (!lo && p.pi != null) skin(m, 'station:' + cls + ':' + p.pi);   /* (0.7.7) */
+		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, lo ? 8 : p.r > 60 ? 24 : 12, col); if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1}) }
+		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo); if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
+		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h}) }
+		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 1, () => col, p.r); if (!lo) paint(m, 'pod', 'sphere'); m.place(0, p.c) }
 		m.place(p.rot || 0);
 		G(p.spin).add(m);
 	}
@@ -222,7 +263,7 @@ function station(def, partsOf, detail) {
 			m.quad([c0[0] * r, c0[1] * r, z], [c0[0] * (r + e), c0[1] * (r + e), z], [c1[0] * (r + e), c1[1] * (r + e), z], [c1[0] * r, c1[1] * r, z], k % 2 ? COL.light : COL.hull);
 		}
 	}
-	if (!lo) skin(m, 'station:' + cls + ':dock');
+	if (!lo) paint(m, 'dock', 'flat', {r: D.slot ? Math.max(D.slot[0], D.slot[1]) / 2 + 4 : D.iris + Math.max(2, D.iris * 0.25)});
 	G(D.spins ? 1 : 0).add(m);
 	return Object.keys(groups).map(s => ({spin: +s, mesh: groups[s]}));
 }
@@ -249,6 +290,6 @@ function ship(length, quality) {
 	return skin(m, 'ship');
 }
 
-const EmberMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, rings, atmosphere, star, starColour, station, ship, noise, skin};
+const EmberMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, rings, atmosphere, star, starColour, station, ship, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = EmberMeshes; else root.EmberMeshes = EmberMeshes;
 })(typeof window != 'undefined' ? window : this);
