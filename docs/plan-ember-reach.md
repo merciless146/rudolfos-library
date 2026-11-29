@@ -1543,7 +1543,7 @@ also arms the first ships and adds fire groups:
     above it a jump or cruise charges half again as long per point; at 10 it can't charge. The HUD's charge shows
     the factor (JUMP 9 ×2.4) and MASS LOCKED when it's blocked; a refusal names what holds you. Your own wing doesn't
     count. A port's or world's lock and hostiles within 5 km holding you out of cruise are unchanged.
-  - **Tests:** `tests/emberreach_pilots_t.js` (15), `tests/emberreach_masslock_browser_t.js` (5).
+  - **Tests:** `tests/emberreach_npcpilots_t.js` (15), `tests/emberreach_masslock_browser_t.js` (5).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".
