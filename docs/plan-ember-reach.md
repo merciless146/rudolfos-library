@@ -1468,6 +1468,21 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.7.7, skins (the owner's art, 2026-11-29):** the owner painted over the game's unfolded templates (four sheets),
+  and asked for them on the in-game models, with look-alike versions as liveries for the factions they suit.
+  - **The renderer** draws a skin where a model has one: a texture array of four 2048 px atlases, each vertex's
+    place on it (`skinuv.js`), and the item's skin. Models with none keep their flat colours.
+  - **What wears one:** every ship hull (they share one shape, scaled), each station's parts and dock mouth, and each
+    surface building and landing pad. Only at full detail: farther off, the low-detail models keep their colours.
+  - **Liveries:** *own* (the stag): your ship, the wing's pilots and nomads. *Military* ("07", blue lights): navies,
+    the Marshals, Hegemonies, Thrones and Directorates. *Trade* (the red triangle): Compacts, Collectives, free ports,
+    prospectors and pirates. *Civic* (the winged emblem): Republics, Assemblies, Theocracies and everyone else.
+    Riftborn, Precursor craft and the Rift's anchorages keep their own colours.
+  - **The fit:** the sheets' pieces were moved and reshaped from the templates, so each is cut out and stretched onto
+    its template piece (`tools/emberreach-skins`). Parts with no likeness on a sheet take the nearest piece.
+  - **Loading:** each skin is a script holding its image as data (`skins/*.js`, about 0.5 MB each). WebGL refuses an
+    image fetched by URL in the game's sandboxed frame. `?noskins` leaves them off.
+  - **Tests:** `tests/emberreach_skins_t.js` (6), `tests/emberreach_skins_browser_t.js` (4).
 - **0.7.6, Precursor sites and lodestones (L4.5):** the Rift's Precursor sites on the ground: guardian pylons with
   lances, a vault sealed until the site is read, Precursor Relics, a Precursor blueprint, a lodestone in every vault,
   a guardian pair from orbit. See `plan-ember-reach-sites.md`, "L4.5, as built".

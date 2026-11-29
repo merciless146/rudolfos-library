@@ -2,12 +2,23 @@
    Every mesh is plain triangles: position, normal and colour (rgba, where a is how much it glows). Built here from
    the model: planets coloured by their type, the four station classes from scene.js's parts (so what you see is
    what you hit), and the player's ship.
+   (0.7.7) Skins: a mesh may carry t, two numbers a vertex (where it falls on a skin's atlas, skins/*.webp; -1 for none),
+   from skinuv.js's table, keyed by what the model is: every ship's hull, each station's parts, the surface buildings
+   and pads, at full detail. The renderer draws the skin where a vertex has one, and its colour elsewhere.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const COL = {hull: [0.56, 0.59, 0.64, 0], truss: [0.34, 0.36, 0.40, 0], hab: [0.74, 0.74, 0.71, 0], dock: [0.46, 0.48, 0.52, 0], radiator: [0.24, 0.26, 0.31, 0],
 	light: [1.0, 0.66, 0.26, 1], window: [0.95, 0.86, 0.62, 0.85], engine: [0.45, 0.8, 1.0, 1]};
-function Mesh() { this.p = []; this.n = []; this.c = []; }
+function Mesh() { this.p = []; this.n = []; this.c = []; this.t = null; }
+const UVT = () => typeof require != 'undefined' && typeof window == 'undefined' ? require('./skinuv.js') : root.EmberSkinUV;
+/* (0.7.7) a skin's coordinates for a mesh made by the model `key` (its triangles in the table's order; a shorter mesh,
+   such as a ship at low quality, takes the first of them). A mesh with more triangles than the table gets none. */
+function skin(m, key) {
+	const U = UVT(), uv = U && U[key], n = m.p.length / 9;
+	if (!uv || uv.length < n * 6) return m;
+	m.t = uv.slice(0, n * 6); return m;
+}
 Mesh.prototype.tri = function (a, b, c, col, na, nb, nc) {
 	if (!na) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; na = nb = nc = n.map(x => x / l) }
 	this.p.push(...a, ...b, ...c); this.n.push(...na, ...nb, ...nc);
@@ -16,7 +27,10 @@ Mesh.prototype.tri = function (a, b, c, col, na, nb, nc) {
 	return this;
 };
 Mesh.prototype.quad = function (a, b, c, d, col) { return this.tri(a, b, c, col).tri(a, c, d, col) };
-Mesh.prototype.add = function (m) { this.p.push(...m.p); this.n.push(...m.n); this.c.push(...m.c); return this };
+Mesh.prototype.add = function (m) {
+	if (this.t || m.t) { if (!this.t) this.t = new Array(this.p.length / 3 * 2).fill(-1); const t = m.t || new Array(m.p.length / 3 * 2).fill(-1); for (const v of t) this.t.push(v) }
+	this.p.push(...m.p); this.n.push(...m.n); this.c.push(...m.c); return this;
+};
 /* transform in place: rotate about z by rz, then translate */
 Mesh.prototype.place = function (rz, t) {
 	const c = Math.cos(rz || 0), s = Math.sin(rz || 0), T = t || [0, 0, 0];
@@ -180,6 +194,7 @@ function star(T, quality) { const c = starColour(T); return sphere(quality == 'l
 function station(def, partsOf, detail) {
 	const groups = {}, lo = detail == 'lo';
 	const G = s => groups[s] || (groups[s] = new Mesh());
+	const cls = String(def.name || '').toLowerCase();
 	for (const p of partsOf) {
 		const col = COL[p.col] || COL.hull;
 		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
@@ -188,6 +203,7 @@ function station(def, partsOf, detail) {
 		else if (p.shape == 'torus') m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo);
 		else if (p.shape == 'box') m = box(p.c, p.h, col);
 		else if (p.shape == 'ell') m = sphere(lo ? 0 : 1, () => col, p.r).place(0, p.c);
+		if (!lo && p.pi != null) skin(m, 'station:' + cls + ':' + p.pi);   /* (0.7.7) */
 		m.place(p.rot || 0);
 		G(p.spin).add(m);
 	}
@@ -206,6 +222,7 @@ function station(def, partsOf, detail) {
 			m.quad([c0[0] * r, c0[1] * r, z], [c0[0] * (r + e), c0[1] * (r + e), z], [c1[0] * (r + e), c1[1] * (r + e), z], [c1[0] * r, c1[1] * r, z], k % 2 ? COL.light : COL.hull);
 		}
 	}
+	if (!lo) skin(m, 'station:' + cls + ':dock');
 	G(D.spins ? 1 : 0).add(m);
 	return Object.keys(groups).map(s => ({spin: +s, mesh: groups[s]}));
 }
@@ -229,9 +246,9 @@ function ship(length, quality) {
 			m.add(box([sx * W * 0.42, -H * 0.55, -L * 0.25], [W * 0.08, H * 0.18, L * 0.35], dark));
 		}
 	}
-	return m;
+	return skin(m, 'ship');
 }
 
-const EmberMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, rings, atmosphere, star, starColour, station, ship, noise};
+const EmberMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, rings, atmosphere, star, starColour, station, ship, noise, skin};
 if (typeof module != 'undefined') module.exports = EmberMeshes; else root.EmberMeshes = EmberMeshes;
 })(typeof window != 'undefined' ? window : this);

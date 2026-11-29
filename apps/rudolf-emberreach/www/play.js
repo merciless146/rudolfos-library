@@ -62,7 +62,7 @@ const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.Ember
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Ember Reach', version: '0.7.6'};
+const BUILD = {name: 'Ember Reach', version: '0.7.7'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -188,6 +188,7 @@ async function start() {
 	game.lastPort = ok && sv.lastPort ? T.starAt(sv.lastPort.id, sv.lastPort.p) : null; game.lastPortId = ok && sv.lastPort && sv.lastPort.port || T.ORBITAL;
 	/* renderer, then the system */
 	R = Re.create(gl, {canvas2d: Q.has('canvas'), antialias: game.settings.graphics.aa});
+	loadSkins();   /* (0.7.7) */
 	enterSystem(duel ? duelStar() : here || game.home.star);
 	view = RG.fit(hud, (w, h) => ({w, h}));
 	/* (the 3D view's resolution: the screen's, times the Resolution setting) */
@@ -1552,6 +1553,36 @@ function update(dt) {
 /* the player's guns, shields and hull: a fresh fighting state on the fit, with the hull and magazines carried over */
 function arm() { game.pcs = C.restore(C.state(ship, fit), game.P.combat); game.pcs.id = 'me'; if (!game.cloak) game.cloak = Cl.state() }   /* (0.5.9: the cloaking field's state; kept over a refit) */
 const shortName = id => { if (id == 'riftborn') return 'Riftborn'; if (id == 'marshals') return 'Marshal'; const f = F.byId(id); return f ? f.name.replace(/^The /, '') : 'Independent' };
+/* ---------------- (0.7.7) skins: the owner's art on hulls, stations, surface buildings and pads ----------------
+   Four atlases (skins/*.webp, their layout skinuv.js's), one a layer of the renderer's skin texture; the models without
+   one (Riftborn and Precursor craft, the Rift's anchorages, ruins) keep their colours. Who wears which:
+   - own: the pilot's ship, the wing's other pilots, nomads;
+   - military: navies and the Marshals, and the powers that rule as a Hegemony, a Throne or a Directorate;
+   - trade: Compacts and Collectives, free ports, prospectors, and pirates;
+   - civic: the Republics, Assemblies and Theocracies, and anyone else. */
+const SKINS = ['civic', 'trade', 'own', 'military'], SKIN = Object.fromEntries(SKINS.map((k, i) => [k, i]));
+function loadSkins() {
+	if (!R || !R.setSkins || Q.has('noskins')) return;
+	/* each skin a script holding its image as data (skins/*.js): an image fetched by URL is another origin's to the
+	   game's sandboxed frame, and WebGL refuses it; one made from data is the page's own */
+	const script = k => new Promise((ok, no) => { if ((window.EmberSkinData || {})[k]) return ok(); const el = document.createElement('script'); el.src = 'skins/' + k + '.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el) });
+	const image = k => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = window.EmberSkinData[k] });
+	Promise.all(SKINS.map(k => script(k).then(() => image(k))))
+		.then(ims => { R.setSkins(ims); game.skinsLoaded = true; for (const k of SKINS) delete window.EmberSkinData[k] }).catch(e => { game.skinsLoaded = false; game.skinsErr = String(e && (e.message || e.type) || e) });
+}
+function skinOfFaction(id) {
+	const f = id && F.byId(id); if (!f) return SKIN.civic;
+	if (f.kind == 'minor') return f.type == 'nomad' ? SKIN.own : f.type == 'criminal' || f.type == 'freeport' || f.type == 'prospector' ? SKIN.trade : SKIN.civic;
+	return /Hegemony|Throne|Directorate/.test(f.name) ? SKIN.military : /Compact|Collective/.test(f.name) ? SKIN.trade : SKIN.civic;
+}
+function skinOfShip(n) {
+	if (n.ship && (n.ship.precursor || n.ship.maker == 'precursor') || n.role == 'riftborn' || n.role == 'sentinel' || n.rift) return -1;
+	if (n.member != null) return SKIN.own;
+	if (n.role == 'navy' || n.role == 'police' || n.role == 'flagship' || n.role == 'marshal' || (n.ship && n.ship.marshal)) return SKIN.military;
+	if (n.role == 'pirate') return SKIN.trade;
+	return skinOfFaction(n.faction);
+}
+function skinOfPort(p) { if (!p) return SKIN.civic; if (p.maw) return SKIN.military; if (p.anchorage || (game.star && game.star.rift)) return -1; if (p.colony || p.player) return SKIN.own; return skinOfFaction(p.owner) }
 function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) } }
 /* the system's cast, placed: around the port, or ahead of where you are */
 function populate() {
@@ -2393,7 +2424,7 @@ function draw() {
 			const det = sd < LOD.stationHi ? 'hi' : 'lo'; game.lod.station = det;
 			for (const sp of [1, -1, 0]) {
 				const a = Sc.angleAt(st, game.t, sp), c = Math.cos(a), sn = Math.sin(a);
-				items.push({id: 'station:' + det + ':' + sp, pos: st.c, rot: mat3(add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis), light: sl, amb: 0.12});
+				items.push({id: 'station:' + det + ':' + sp, pos: st.c, rot: mat3(add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port)});
 			}
 		}
 	}
@@ -2404,7 +2435,7 @@ function draw() {
 		const at = surfacePortAt(sp), d = len(sub(at.pos, cam.p)); if (d > SURF_LOD.far) continue;
 		const det = d < SURF_LOD.hi ? 'hi' : 'lo', id = 'port:' + sp.q.id + ':' + det;
 		if (!game.portMeshes.has(id)) { game.portMeshes.add(id); R.upload(id, window.EmberSurface.meshes(sp.layout || (sp.layout = window.EmberSurface.layout(sp.q.kind, sp.q.seed)), det)) }
-		items.push({id, pos: at.pos, rot: at.rot, light: norm(sub(sun.pos, at.pos)), amb: 0.12}); game.lod.ports++;
+		items.push({id, pos: at.pos, rot: at.rot, light: norm(sub(sun.pos, at.pos)), amb: 0.12, skin: skinOfPort(sp.q)}); game.lod.ports++;
 		/* (L2.4) the pad you're cleared for: a ring of light in its size's colour, over the pad */
 		const cl = game.clearance;
 		if (cl && cl.pad && cl.port == sp.q.id) { const Ly = sp.layout, pd = Ly && Ly.pads.find(p => p.n == cl.pad), Su = window.EmberSurface;
@@ -2412,14 +2443,14 @@ function draw() {
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
-	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
+	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
 	for (const n of game.npcs) {
 		if (n.cs.dead) continue;
 		const nb = R.basis(n.s.q);
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
-		items.push(Object.assign({id: 'npc:' + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		items.push(Object.assign({id: 'npc:' + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n)}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
 	}
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') items.push({id: 'constructor', pos: game.site.pos, rot: mat3([1, 0, 0], [0, 1, 0], [0, 0, 1]), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;

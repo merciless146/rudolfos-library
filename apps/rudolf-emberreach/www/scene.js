@@ -74,7 +74,7 @@ const spinOf = cls => Math.sqrt(G0 / STATION[cls].floor);
 /* every part, its repeats placed (each with its own rotation about z) */
 function partsOf(cls) {
 	const out = [];
-	for (const p of STATION[cls].parts) { const n = p.n || 1; for (let k = 0; k < n; k++) out.push(Object.assign({}, p, {rot: (p.rot || 0) + k * 2 * Math.PI / n, n: 1})) }
+	STATION[cls].parts.forEach((p, pi) => { const n = p.n || 1; for (let k = 0; k < n; k++) out.push(Object.assign({}, p, {rot: (p.rot || 0) + k * 2 * Math.PI / n, n: 1, pi})) });   /* (0.7.7: pi, the part's place in its class, for its skin) */
 	return out;
 }
 

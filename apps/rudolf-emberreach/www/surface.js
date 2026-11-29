@@ -210,15 +210,20 @@ function padMesh(p, seg) {
 }
 function meshes(L, detail) {
 	const lo = detail == 'lo', m = new Me.Mesh(), col = c => XCOL[c] || Me.COL[c] || Me.COL.hull;
+	/* (0.7.7) at full detail each building, and each pad, takes its skin (Me.skin): a building's parts gathered first */
+	let bm = null, bat = null, btype = null;
+	const flush = () => { if (bm) { m.add(lo ? bm : Me.skin(bm, 'bld:' + btype)); bm = null; bat = null } };
 	for (const q of parts(L)) {
 		let x;
-		if (q.shape == 'pad') x = padMesh(q, lo ? 16 : 32);
+		if (q.bld && q.at !== bat) { flush(); bm = new Me.Mesh(); bat = q.at; btype = q.bld }
+		if (q.shape == 'pad') { flush(); x = padMesh(q, lo ? 16 : 32); if (!lo) Me.skin(x, 'pad:' + q.size) }
 		else if (q.shape == 'dome') x = dome(q.r[0], q.r[1], q.r[2], col(q.col), lo ? 8 : 16).place(q.rot, q.c);
 		else if (q.shape == 'cyl') x = Me.cylinder(q.r, q.z0, q.z1, lo ? 6 : 12, col(q.col)).place(0, q.c);
 		else if (q.shape == 'box') x = Me.box([0, 0, 0], q.h, col(q.col)).place(q.rot, q.c);
 		else if (q.shape == 'ell') x = Me.sphere(lo ? 0 : 1, () => col(q.col), q.r).place(q.rot, q.c);
-		if (x) m.add(x);
+		if (x) (q.bld ? bm : m).add(x);
 	}
+	flush();
 	return m;
 }
 

@@ -1,0 +1,46 @@
+{
+ "military": {
+  "ships/ship-hull": [0,1,2,3,4,5,6,7,8,9,10],
+  "stations/trefoil-01-cylinder-hull": [14], "stations/trefoil-02-beam-truss-3": [22], "stations/trefoil-03-pod-hab-3": [[880,612,205,190]], "stations/trefoil-04-dock-mouth": [13],
+  "stations/bloom-01-cylinder-hull": [11], "stations/bloom-02-cylinder-truss": [12], "stations/bloom-03-beam-truss-4": [24], "stations/bloom-04-pod-hab-4": [[880,612,205,190]], "stations/bloom-05-dock-mouth": [26],
+  "stations/lantern-01-cylinder-hull": [11], "stations/lantern-02-ring-hab": [15], "stations/lantern-03-ring-hab": [15], "stations/lantern-04-beam-truss-6": [21], "stations/lantern-05-beam-truss-6": [25],
+  "stations/lantern-06-beam-radiator-2": [[278,893,250,75]], "stations/lantern-07-beam-radiator-2": [[278,893,250,75]], "stations/lantern-08-dock-mouth": [30],
+  "stations/halo-01-ring-hab": [33,42,44,45,46], "stations/halo-02-beam-truss-6": [28], "stations/halo-03-cylinder-hull": [14], "stations/halo-04-cylinder-dock": [31], "stations/halo-05-dock-mouth": [34,47],
+  "surface-ports/pad-S": [36,39,40], "surface-ports/pad-M": [36,39,40], "surface-ports/pad-L": [41,39,40], "surface-ports/pad-XL": [41,39,40], "surface-ports/pad-C": [36,39,40]
+ },
+ "own": {
+  "ships/ship-hull": [2,3,4,5,6,7,8,9,10,11,12],
+  "stations/trefoil-01-cylinder-hull": [20], "stations/trefoil-02-beam-truss-3": [21], "stations/trefoil-03-pod-hab-3": [19], "stations/trefoil-04-dock-mouth": [18],
+  "stations/bloom-01-cylinder-hull": [24], "stations/bloom-02-cylinder-truss": [25], "stations/bloom-03-beam-truss-4": [35], "stations/bloom-04-pod-hab-4": [28], "stations/bloom-05-dock-mouth": [32],
+  "stations/lantern-01-cylinder-hull": [44], "stations/lantern-02-ring-hab": [36], "stations/lantern-03-ring-hab": [38], "stations/lantern-04-beam-truss-6": [35], "stations/lantern-05-beam-truss-6": [40],
+  "stations/lantern-06-beam-radiator-2": [45], "stations/lantern-07-beam-radiator-2": [45], "stations/lantern-08-dock-mouth": [43],
+  "stations/halo-01-ring-hab": [54,56,51,57], "stations/halo-02-beam-truss-6": [61], "stations/halo-03-cylinder-hull": [49], "stations/halo-04-cylinder-dock": [60], "stations/halo-05-dock-mouth": [45,46],
+  "surface-ports/pad-S": [62,61], "surface-ports/pad-M": [62,61], "surface-ports/pad-L": [62,61], "surface-ports/pad-XL": [62,61], "surface-ports/pad-C": [62,61]
+ },
+ "trade": {
+  "ships/ship-hull": [3,4,5,6,7,8,9,10,11,12,51,52],
+  "stations/trefoil-01-cylinder-hull": [15], "stations/trefoil-02-beam-truss-3": [19], "stations/trefoil-03-pod-hab-3": [14], "stations/trefoil-04-dock-mouth": [1],
+  "stations/bloom-01-cylinder-hull": [16], "stations/bloom-02-cylinder-truss": [41], "stations/bloom-03-beam-truss-4": [20], "stations/bloom-04-pod-hab-4": [14], "stations/bloom-05-dock-mouth": [28],
+  "stations/lantern-01-cylinder-hull": [22], "stations/lantern-02-ring-hab": [23], "stations/lantern-03-ring-hab": [23], "stations/lantern-04-beam-truss-6": [34], "stations/lantern-05-beam-truss-6": [35],
+  "stations/lantern-06-beam-radiator-2": [33], "stations/lantern-07-beam-radiator-2": [32], "stations/lantern-08-dock-mouth": [29],
+  "stations/halo-01-ring-hab": [50,24,25,26,27], "stations/halo-02-beam-truss-6": [44], "stations/halo-03-cylinder-hull": [39], "stations/halo-04-cylinder-dock": [36], "stations/halo-05-dock-mouth": [38,40,46],
+  "surface-ports/pad-S": [30,24,25], "surface-ports/pad-M": [31,24,25], "surface-ports/pad-L": [28,24,25], "surface-ports/pad-XL": [29,24,25], "surface-ports/pad-C": [21,24,25]
+ },
+ "civic": {
+  "ships/ship-hull": [[20,38,135,45],[163,38,120,45],[288,38,110,42],[405,38,118,42],[538,40,45,40],[592,40,45,40],[16,85,335,70],[357,85,300,70],[660,97,46,42],[22,160,355,205],[395,185,248,180]],
+  "stations/trefoil-01-cylinder-hull": [[703,272,490,95]], "stations/trefoil-02-beam-truss-3": [[955,228,230,32]], "stations/trefoil-03-pod-hab-3": [[290,405,355,210]], "stations/trefoil-04-dock-mouth": [[714,42,232,232]],
+  "stations/bloom-01-cylinder-hull": [[12,430,250,175]], "stations/bloom-02-cylinder-truss": [[703,272,490,95]], "stations/bloom-03-beam-truss-4": [[310,628,315,50]], "stations/bloom-04-pod-hab-4": [[290,405,355,210]], "stations/bloom-05-dock-mouth": [[714,42,232,232]],
+  "stations/lantern-01-cylinder-hull": [[12,430,250,175]], "stations/lantern-02-ring-hab": [[957,38,228,180]], "stations/lantern-03-ring-hab": [[957,38,228,180]], "stations/lantern-04-beam-truss-6": [[15,622,283,28]], "stations/lantern-05-beam-truss-6": [[15,650,283,28]],
+  "stations/lantern-06-beam-radiator-2": [[390,1060,190,55]], "stations/lantern-07-beam-radiator-2": [[390,1060,190,55]], "stations/lantern-08-dock-mouth": [[714,42,232,232]],
+  "stations/halo-01-ring-hab": [[957,38,228,180],[955,228,230,32],[910,985,90,300]], "stations/halo-02-beam-truss-6": [[465,880,270,45]], "stations/halo-03-cylinder-hull": [[703,272,490,95]], "stations/halo-04-cylinder-dock": [[12,430,250,175]], "stations/halo-05-dock-mouth": [[520,718,150,135],[345,1005,255,40]],
+  "surface-ports/pad-S": [[520,718,150,135],[465,880,270,45]], "surface-ports/pad-M": [[520,718,150,135],[465,880,270,45]], "surface-ports/pad-L": [[520,718,150,135],[465,880,270,45]], "surface-ports/pad-XL": [[520,718,150,135],[465,880,270,45]], "surface-ports/pad-C": [[520,718,150,135],[465,880,270,45]]
+ },
+ "kit": {
+  "surface-ports/bld-hab": [[12,430,250,175],[1060,840,125,90]], "surface-ports/bld-silo": [[1060,840,125,90],[703,272,85,90]],
+  "surface-ports/bld-plant": [[965,728,215,95],[830,815,120,120]], "surface-ports/bld-mast": [[680,710,125,230],[25,725,190,135]],
+  "surface-ports/bld-tank": [[1060,840,125,90]], "surface-ports/bld-pit": [[340,1205,265,90]], "surface-ports/bld-solar": [[620,1030,265,95]],
+  "surface-ports/bld-hangar": [[520,718,150,135],[965,728,215,95]], "surface-ports/bld-dome": [[915,425,270,210],[668,425,245,210]], "surface-ports/bld-greenhouse": [[915,425,270,210]],
+  "surface-ports/bld-tower": [[12,430,250,175],[350,740,90,90]], "surface-ports/bld-crane": [[680,710,125,230],[465,880,270,45]], "surface-ports/bld-bunker": [[830,815,120,120]],
+  "surface-ports/bld-turret": [[350,740,90,90],[465,880,270,45]]
+ }
+}
