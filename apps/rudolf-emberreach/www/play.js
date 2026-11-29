@@ -62,7 +62,7 @@ const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.Ember
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Ember Reach', version: '0.7.8'};
+const BUILD = {name: 'Ember Reach', version: '0.7.9'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -181,6 +181,7 @@ async function start() {
 	/* (0.4.3) a new pilot's first ship has its guns gimballed, and (0.4.4) an Autopilot Computer */
 	if (!ok && !game.P.ship.fit) game.P.ship.fit = O.starter(baseShip);
 	if (!O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
+	refundLeft();   /* (0.7.9) */
 	ship = O.derive(baseShip, game.P.ship.fit);
 	game.day = ok ? sv.day : Q.has('day') ? +Q.get('day') : (gal.day || 200);
 	game.fuel = ok ? sv.fuel : 1;
@@ -659,6 +660,21 @@ const mouseLock = {
 		return true;
 	}
 };
+/* (0.7.9) modules a hull's new hardpoints had no room for (save.js shipFit): their full price, in the home currency */
+function refundLeft() {
+	const P = game.P, ships = [P.ship, ...(P.hangar || []).map(h => h.ship)].filter(x => x && x.fit && Array.isArray(x.fit.left));
+	if (!ships.length) return;
+	const f = F.byId(P.origin), code = f && f.currency ? f.currency.code : 'SU'; let total = 0, names = [];
+	for (const x of ships) { for (const m of x.fit.left) { total += O.price(m) * E.rate(code, game.day || 200); names.push(O.CAT[m.id] ? O.CAT[m.id].name : m.id) } delete x.fit.left }
+	total = Math.round(total); P.wallet[code] = (P.wallet[code] || 0) + total;
+	say('Refitted for the new turret hardpoints. No room left for: ' + names.join(', ') + '. Refunded ' + total.toLocaleString('en-US') + ' ' + code, '#f2d36a');
+}
+/* (0.7.9) turrets' mode, from the radial menu: Manual (at your target, with the trigger), Auto (each at the nearest
+   hostile it can bear on, by itself; in Analysis mode the turreted mining lasers at the nearest asteroid) or Forward
+   (along the nose, with the trigger, as fixed guns) */
+const TURRET_SHORT = {manual: 'Manual', auto: 'Auto', forward: 'Forward'};
+const TURRET_WORD = {manual: 'Manual: at your target, with the trigger', auto: 'Auto: each at the nearest hostile in its arc, by itself (in Analysis mode, mining turrets at the nearest asteroid)', forward: 'Forward: along the nose, with the trigger'};
+function cycleTurrets() { const L = C.TURRET.modes, m = game.P.turretMode || 'manual'; game.P.turretMode = L[(L.indexOf(m) + 1) % L.length]; say('Turrets ' + TURRET_WORD[game.P.turretMode], '#6cc9e8'); Snd.cue('tick') }
 function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly) mouseLock.request(false); say('Mouse flight ' + (game.mouseFly ? 'on: ' + (mouseLock.ok ? 'the mouse is held and hidden; move it' : 'point') + ' away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
 /* the radial menu: hold ~, point at a function (or step round with ← → or A D), let go. Steering waits meanwhile */
 /* the view: the cockpit, or third person (V, or the radial menu), a ship's length and a bit behind and a little above */
@@ -677,7 +693,7 @@ const cloaked = () => !game.duel && Cl.hidden(game.cloak, game.t);
 function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
-	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()]];
+	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()]];
 function radialStep() {
 	const RL = radialMain();   /* (0.5.9) */
 	const R0 = game.radial;
@@ -1727,7 +1743,7 @@ function lockAt(p, self) {
 	const ships = [];
 	for (const n of game.npcs) if (n != self && !n.cs.dead && !(self == ME && n.member != null) && n.ship) ships.push({p: n.s.p, size: n.ship.size, radius: n.s.radius, name: n.name});
 	if (self != ME && s && !game.docked) ships.push({p: s.p, size: ship.size, radius: s.radius, name: 'your ' + ship.name});
-	return ML.level(p, ships, game.rocks);
+	return ML.level(p, ships, game.rocks, self == ME ? ship.size : self && self.ship ? self.ship.size : null);   /* (0.7.9: a big ship feels less) */
 }
 /* (0.7.8) what an NPC pilot sees round it (combat.js think's sense): the enemies with their guns on it (the nearest of
    them, and how many), where its enemies are (to run from), and the ship it's about to fly into */
@@ -1831,6 +1847,12 @@ function combat(dt) {
 			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver');
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
 		}
+		/* (0.7.9) its turrets: each at the nearest enemy it can bear on (you too, if it's hostile to you), by themselves */
+		if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
+			const cands = (n.foes || []).filter(o => !o.cs.dead).map(o => ({p: o.s.p, v: o.s.v, a: o.s.acc, id: o.id, r: o.s.radius, d: len(sub(o.s.p, n.s.p))}));
+			if (f == ME && tgt) cands.push({p: s.p, v: s.v, a: s.acc, id: 'me', r: s.radius, d: len(sub(s.p, n.s.p))});
+			if (cands.length) { cands.sort((a, b) => a.d - b.d); if (C.fireTurrets(n.cs, n.s, game.t, cands, game.shots, g => g.kind != 'mining' && (!n.fight || !C.heatWise(n.cs) || C.heatWise(n.cs)(g))) && cands[0].d < 3000) Snd.cue(gunCue(n.cs)) }
+		}
 	}
 	if (game.npcs.some(n => n.gone)) game.npcs = game.npcs.filter(n => !n.gone);
 	turretsNear(); raidsStep();   /* (0.6.6) */
@@ -1856,8 +1878,18 @@ function combat(dt) {
 	if (can && (t1 || t2)) {
 		if (!pc.load.guns.length) { if (!game.saidUnarmed) { game.saidUnarmed = true; say('The ' + ship.name + ' carries no weapons', '#f2a33a') } }
 		else if (game.mode == 'analysis' && !pc.load.guns.some(g => g.kind == 'mining')) { if (!game.saidSafe2 || game.t - game.saidSafe2 > 4) { game.saidSafe2 = game.t; say('Analysis mode: weapons safe. No mining laser to fire (M for Combat mode)', '#9fb0cc') } }
-		else { const k = C.fire(pc, s, game.t, foe, game.shots, game.mode == 'analysis' ? g => g.kind == 'mining' : heldG); if (k) { Snd.cue(gunCue(pc)); Cl.reveal(game.cloak, game.t) } }
+		else { const tgA = game.mode == 'analysis' && tg && tg.kind == 'asteroid' ? {p: tg.pos, v: [0, 0, 0], r: tg.radius} : foe;   /* (0.7.9: a turreted mining laser on Manual turns to the targeted asteroid) */
+			const k = C.fire(pc, s, game.t, tgA, game.shots, game.mode == 'analysis' ? g => g.kind == 'mining' : heldG); if (k) { Snd.cue(gunCue(pc)); Cl.reveal(game.cloak, game.t) } }
 	} else game.saidUnarmed = false;
+	/* (0.7.9) turrets on Auto fire by themselves: at the nearest hostile ship each can bear on, in Combat mode; the
+	   turreted mining lasers at the nearest asteroid, in Analysis mode */
+	pc.turretMode = game.P.turretMode || 'manual';
+	if (can && pc.turretMode == 'auto' && C.hasTurrets(pc)) {
+		const cands = game.mode == 'analysis' ? game.rocks.map(r => ({p: r.pos, v: [0, 0, 0], r: r.radius, d: len(sub(r.pos, s.p)) - r.radius})).filter(c => c.d < 900).sort((a, b) => a.d - b.d)
+			: game.npcs.filter(n => !n.cs.dead && isHostile(n) && n.role != 'depot').map(n => ({p: n.s.p, v: n.s.v, a: n.s.acc, id: n.id, r: n.s.radius, d: len(sub(n.s.p, s.p))})).filter(c => c.d < 4500).sort((a, b) => a.d - b.d);
+		const k = C.fireTurrets(pc, s, game.t, cands, game.shots, game.mode == 'analysis' ? g => g.kind == 'mining' : g => g.kind != 'mining');
+		if (k && game.mode != 'analysis') { Snd.cue(gunCue(pc)); Cl.reveal(game.cloak, game.t) }
+	}
 	if (game.docked) { /* (0.6.2) */ }
 	else if (game.mode == 'analysis' && (RG.pressed('missile') || game.touch.msl)) { game.touch.msl = false; scanNow() }
 	else if (can && (RG.pressed('missile') || game.touch.msl)) {
@@ -1919,6 +1951,7 @@ if (DEBUG) window.EmberDebug = {get duel() { return game.duel }, duelBegin: () =
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.EmberDebug, {persist: () => persist()});
+if (DEBUG) Object.assign(window.EmberDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id)});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.EmberDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.EmberDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.EmberDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
@@ -1973,7 +2006,7 @@ function cargo(dt, cruising) {
 		return;
 	}
 	if (!game.hatch || cruising) return;
-	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor, dt);
+	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
 	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => Mi.refine(game.P, g, t, ship.refinery, ship.cargo)});
 	for (const o of r.ore) { say('Refinery: ' + o.t + ' t ' + o.good + ' ore · bin ' + ((game.P.refinery || {})[o.good] || 0).toFixed(2) + ' t', '#c9a46a'); Snd.cue('scoop'); for (const g of o.made) say('Refined: 1 t ' + g + ' to the hold', '#7fd1a8') }
 	if ((r.noRefinery || r.binsFull) && (!game.saidOre || game.t - game.saidOre > 4)) { game.saidOre = game.t; say(r.noRefinery ? 'No refinery: ore can\'t be taken aboard' : 'Refinery bins full: empty one at a port (Status)', '#f2a33a') }
@@ -2685,7 +2718,7 @@ function hudDraw(cam) {
 		/* fixed guns: a point of aim for each shot speed fitted (a laser's is the target itself); gimballed: whether they
 		   have it in their circle now, and where they point */
 		const show = game.settings.hud.lead && game.mode != 'analysis' && dist < 6000, foeT = {p: Tg.s.p, v: Tg.s.v, a: Tg.s.acc, heat: Tg.cs.heat, id: Tg.id};
-		const fixedSpeeds = [...new Set(game.pcs.load.guns.filter(x => x.mount != 'gimbal' && !C.WEAPONS[x.kind].homing && !C.WEAPONS[x.kind].hitscan && C.WEAPONS[x.kind].speed).map(x => C.WEAPONS[x.kind].speed))].sort((a, b) => a - b);
+		const fixedSpeeds = [...new Set(game.pcs.load.guns.filter(x => x.mount != 'gimbal' && x.mount != 'turret' && !C.WEAPONS[x.kind].homing && !C.WEAPONS[x.kind].hitscan && C.WEAPONS[x.kind].speed).map(x => C.WEAPONS[x.kind].speed))].sort((a, b) => a - b);
 		target.leads = fixedSpeeds.map((sp, i) => { const lp = project(cam, C.lead(s.p, s.v, Tg.s.p, Tg.s.v, sp, Tg.s.acc)); return {x: lp.x, y: lp.y, on: show && lp.z > 0, label: fixedSpeeds.length > 1 ? (i ? 'F' : 'S') : ''} });
 		const gg = game.pcs.load.guns.find(x => x.mount == 'gimbal');
 		if (gg && show) { const a = C.aimOf(game.pcs, s, gg, foeT); if (a.tracking) { const tp = project(cam, add(s.p, mul(a.dir, dist))); target.track = {x: tp.x, y: tp.y} } }
@@ -2709,7 +2742,7 @@ function hudDraw(cam) {
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
 		gear: game.gear, landed: !!game.landed, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
-		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
+		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
 		fuel: game.fuel, mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
@@ -2754,7 +2787,7 @@ function touchLayout() {
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
-const radialMain = () => RADIAL.filter(([id]) => id != 'cloak' || Cl.owned(game.P));   /* (0.5.9: the cloaking device, for a pilot who has one) */
+const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
 const radialList = () => game.radial && game.radial.touch ? [...RADIAL_TOUCH, ...radialMain().filter(([id]) => id != 'mouse' && id != 'flare' && id != 'fa' && id != 'gear')] : radialMain();
 function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null }
 function touchRadial() { if (game.radial) { game.radial = null; return } game.radial = {sel: -1, at: game.t, touch: true}; Tc.release(game.touch); Snd.cue('tick') }

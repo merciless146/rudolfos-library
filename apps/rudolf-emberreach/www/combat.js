@@ -40,6 +40,8 @@ const WEAPONS = {
 	/* the mass driver: dmg at full charge (charge s); a shot let go
 	   early hits for its share of the charge (at least minCharge); held past full, holdHeat a second; recover s between */
 	driver: {name: 'Mass driver', type: 'hybrid', size: 1, dmg: 9, rate: 4, charge: 0.6, minCharge: 0.15, holdHeat: 0.3, speed: 6000, range: 4000, heat: 0.02, vsShield: 1, vsHull: 1, ammo: 150, perTon: 150, col: [0.55, 0.85, 1]},
+	/* (0.7.9) the burst laser: a medium hardpoint's laser, between the pulse and the heavy */
+	burst: {name: 'Burst laser', type: 'energy', size: 1, dmg: 2.2, rate: 5, hitscan: true, range: 2800, heat: 0.028, vsShield: 1.2, vsHull: 0.7, ammo: null, col: [1, 0.55, 0.3], beam: 0.09},
 	heavy: {name: 'Heavy laser', type: 'energy', size: 2, dmg: 9, rate: 1.5, hitscan: true, range: 4000, heat: 0.08, vsShield: 1.2, vsHull: 0.8, ammo: null, col: [0.5, 0.8, 1], beam: 0.12},
 	/* gatlings: a stream of rounds, better against hulls */
 	gatling: {name: 'Light gatling', type: 'ballistic', size: 0, dmg: 0.5, rate: 14, speed: 2200, range: 2200, heat: 0, vsShield: 0.6, vsHull: 1.4, ammo: 1500, perTon: 1500, col: [1, 0.8, 0.45]},
@@ -60,8 +62,15 @@ const WEAPONS = {
 const shotHeat = W => W.type == 'ballistic' ? 0 : W.heat;
 const BY_SIZE = ['pulse', 'driver', 'heavy', 'torpedo'];
 /* gimballed mounts: their module ids (outfit.js), the gun each carries */
-const GIMBALLED = {pulseG: 'pulse', heavyG: 'heavy', needleG: 'needle', gatlingG: 'gatling', gatlingMG: 'gatlingM', gatlingLG: 'gatlingL'};
-const gunOf = id => GIMBALLED[id] ? {kind: GIMBALLED[id], mount: 'gimbal'} : {kind: id, mount: 'fixed'};
+const GIMBALLED = {pulseG: 'pulse', heavyG: 'heavy', needleG: 'needle', gatlingG: 'gatling', gatlingMG: 'gatlingM', gatlingLG: 'gatlingL', burstG: 'burst'};
+/* (0.7.9) turreted mounts: small and medium lasers and gatlings, and the mining laser, on a turret that turns to aim
+   anywhere in its arc (a hemisphere and a little more round the way its hardpoint faces) */
+const TURRETED = {pulseT: 'pulse', gatlingT: 'gatling', gatlingMT: 'gatlingM', burstT: 'burst', miningT: 'mining'};
+const gunOf = id => GIMBALLED[id] ? {kind: GIMBALLED[id], mount: 'gimbal'} : TURRETED[id] ? {kind: TURRETED[id], mount: 'turret'} : {kind: id, mount: 'fixed'};
+/* where a hardpoint faces (outfit.js layout's faces), in the ship's own axes: +z the nose, +x right, +y up */
+const FACE = {fwd: [0, 0, 1], aft: [0, 0, -1], port: [-1, 0, 0], stbd: [1, 0, 0], dorsal: [0, 1, 0], ventral: [0, -1, 0]};
+/* turretDmg: a turret's damage (it trades some for its reach); turretArc: how far from its face it turns (degrees) */
+const TURRET = {dmg: 0.7, arc: 100, modes: ['manual', 'auto', 'forward']};
 /* the gimbal's reach: a circle 40% of the screen's height across, as an angle (degrees) at a field of view */
 const gimbalFor = fov => Math.atan(0.4 * Math.tan((fov || 70) / 2 * Math.PI / 180)) * 180 / Math.PI;
 /* gimbalDmg: a gimballed gun's damage; heatLock: how much further and sooner a hot target is locked (at full heat:
@@ -72,7 +81,7 @@ const COMBAT = {gimbalDmg: 0.85, gimbalDeg: gimbalFor(70), heatLock: 1, lockCone
 function loadout(ship) {
 	/* a fitted ship (outfit.js) carries what its external modules are; missile racks hold four missiles each */
 	if (ship.guns) {
-		const guns = ship.guns.map((k, i) => [k, i]).filter(([k]) => k != 'missile').map(([k, i]) => { const g = gunOf(k), o = {kind: g.kind, mount: g.mount, cool: 0, ammo: WEAPONS[g.kind].ammo}; if (ship.gunK && ship.gunK[i] > 1) o.k = ship.gunK[i]; return o });   /* (o.k: a contraband gun's damage, 0.5.7) */
+		const guns = ship.guns.map((k, i) => [k, i]).filter(([k]) => k != 'missile').map(([k, i]) => { const g = gunOf(k), o = {kind: g.kind, mount: g.mount, cool: 0, ammo: WEAPONS[g.kind].ammo}; if (ship.gunK && ship.gunK[i] > 1) o.k = ship.gunK[i]; if (ship.gunFaces && ship.gunFaces[i]) o.face = ship.gunFaces[i]; return o });   /* (o.k: a contraband gun's damage, 0.5.7; o.face: its hardpoint's way, 0.7.9) */
 		return {guns, missiles: ship.guns.filter(k => k == 'missile').length * WEAPONS.missile.ammo, flares: COMBAT.flares, turrets: ship.size == 'Capital'};
 	}
 	const guns = [], h = ship.hard || [0, 0, 0, 0];
@@ -83,8 +92,20 @@ function loadout(ship) {
 /* (0.4.3) where each gun is mounted on the ship (body axes, m: +x right, +y up, +z the nose), on the hull's own
    shape (meshes.js ship): one gun under the nose; more in pairs under the wings, left then right, each pair further
    out and further back. Shots leave from there, not from the cockpit */
-function mounts(ship, n) {
+function mounts(ship, n, faces) {
 	const len = ship.length || 20, W = len * 0.36, H = len * 0.14, L = len / 2;
+	/* (0.7.9) hardpoints facing elsewhere than ahead: on that side of the hull, spread along it */
+	if (faces && faces.some(f => f && f != 'fwd')) {
+		const fwd = faces.map((f, i) => (!f || f == 'fwd') ? i : -1).filter(i => i >= 0), at = mounts(ship, fwd.length), out = [], seen = {};
+		fwd.forEach((i, k) => { out[i] = at[k] });
+		const count = {}; faces.forEach(f => { if (f && f != 'fwd') count[f] = (count[f] || 0) + 1 });
+		faces.forEach((f, i) => {
+			if (!f || f == 'fwd') return;
+			const k = seen[f] = (seen[f] || 0) + 1, z = count[f] > 1 ? 0.3 - 0.9 * (k - 1) / (count[f] - 1) : -0.3, w = W * (1 - z) / 2;   /* (the wedge's half-width at z, as a share of L) */
+			out[i] = f == 'port' ? [-w * 0.95, 0, L * z] : f == 'stbd' ? [w * 0.95, 0, L * z] : f == 'dorsal' ? [0, H * Math.min(1, (1 - z) / 1.55) * 0.95, L * z] : f == 'ventral' ? [0, -H * (1 - z) / 2 * 0.95, L * z] : [(k % 2 ? -1 : 1) * W * 0.3 * Math.ceil(k / 2), 0, -L * 0.98];
+		});
+		return out;
+	}
 	if (n <= 1) return [[0, -H * 0.6, L * 0.35]];
 	const out = [];
 	/* (0.4.5: each pair a third of the half-length further back, three quarters of the way out to the wing's edge
@@ -95,8 +116,8 @@ function mounts(ship, n) {
 /* a ship's fighting state: shields, hull, heat, guns, modules */
 function state(ship, fit) {
 	/* (0.4.5: a fitted ship's guns take their own hardpoints' mounts, as the outfitting plan shows them) */
-	const load = loadout(ship), at = mounts(ship, ship.gunSlots ? ship.hardSlots : load.guns.length); load.guns.forEach((g, i) => { g.at = at[ship.gunSlots ? ship.gunSlots[i] : i] });
-	return {dmgK: ship.dmgK || 1, hullMax: ship.hull, hull: ship.hull, shieldMax: ship.shield, shield: ship.shield, heat: 0, hot: false, lastHit: -1e9, fit: fit || M.fit(ship), load, lock: {id: null, t: 0}, dead: false};
+	const load = loadout(ship), at = mounts(ship, ship.gunSlots ? ship.hardSlots : load.guns.length, ship.hardFaces); load.guns.forEach((g, i) => { g.at = at[ship.gunSlots ? ship.gunSlots[i] : i] });
+	return {turretMode: 'auto', dmgK: ship.dmgK || 1, hullMax: ship.hull, hull: ship.hull, shieldMax: ship.shield, shield: ship.shield, heat: 0, hot: false, lastHit: -1e9, fit: fit || M.fit(ship), load, lock: {id: null, t: 0}, dead: false};
 }
 /* a hit: shields first, then the hull and its modules. Returns what it did */
 function damage(cs, dmg, kind, t, rnd) {
@@ -155,17 +176,46 @@ function track(s, dt) {
 const muzzle = (s, g) => g.at ? add(s.p, Fl.toWorld(s.q, g.at)) : s.p;
 /* fixed guns converge on the nose's line: at the target's distance when it's ahead (150 m to 3 km), else 800 m */
 const CONVERGE = {near: 150, far: 3000, none: 800};
+/* (0.7.9) a turret's aim: at the target's lead if it's in the turret's arc (forward mode: along the nose, if the arc
+   reaches it); null when it can't bear */
+const arcOf = (s, g) => Fl.toWorld(s.q, FACE[g.face] || FACE.fwd);
+function inArc(s, g, dir) { return dot(dir, arcOf(s, g)) >= Math.cos(TURRET.arc * Math.PI / 180) }
+function turretAim(cs, s, g, target) {
+	const W = WEAPONS[g.kind], from = muzzle(s, g);
+	if (cs.turretMode == 'forward' || !target) { const nose = Fl.forward(s); return inArc(s, g, nose) ? {dir: nose, tracking: false} : null }
+	const L = norm(sub(lead(from, s.v, target.p, target.v || [0, 0, 0], W.hitscan ? 0 : W.speed, target.a), from));
+	return inArc(s, g, L) ? {dir: L, tracking: true} : null;
+}
 function aimOf(cs, s, g, target) {
 	const nose = Fl.forward(s), W = WEAPONS[g.kind], from = muzzle(s, g);
 	const fixed = () => { const d = target ? clamp(dot(sub(target.p, s.p), nose), CONVERGE.near, CONVERGE.far) : CONVERGE.none; return {dir: g.at ? norm(sub(add(s.p, mul(nose, d)), from)) : nose, tracking: false} };
+	if (g.mount == 'turret') return turretAim(cs, s, g, target);
 	if (!target || (g.mount != 'gimbal' && !cs.load.turrets)) return fixed();
 	const L = norm(sub(lead(from, s.v, target.p, target.v, W.hitscan ? 0 : W.speed, target.a), from));
 	if (cs.load.turrets || Math.acos(clamp(dot(L, nose), -1, 1)) * 180 / Math.PI < (cs.gimbalDeg || COMBAT.gimbalDeg)) return {dir: L, tracking: true};
 	return fixed();
 }
+/* (0.7.9) turrets on auto: each fires at the nearest of the candidates ({p, v, a, id, r}, nearest first) in its arc
+   and its range, by itself. only: as fire's */
+function fireTurrets(cs, s, t, cands, out, only) {
+	if (cs.hot || !M.works(cs.fit, 'weapons') || !M.works(cs.fit, 'power') || !cands || !cands.length) return 0;
+	let n = 0;
+	for (const g of cs.load.guns) {
+		if (g.mount != 'turret') continue;
+		if (only && !(typeof only == 'function' ? only(g) : only.includes(g.kind))) continue;
+		const W = WEAPONS[g.kind]; if (g.cool > 0 || (g.ammo != null && g.ammo <= 0)) continue;
+		for (const c of cands) {
+			if (len(sub(c.p, s.p)) - (c.r || 0) > W.range) break;
+			const aim = turretAim({turretMode: 'auto'}, s, g, c); if (!aim) continue;
+			shoot(cs, s, g, W, aim.dir, out); g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++; break;
+		}
+	}
+	return n;
+}
+const hasTurrets = cs => cs.load.guns.some(g => g.mount == 'turret');
 function shoot(cs, s, g, W, dir, out, k) {
 	/* (from the gun's mount, a little out along its line; ships without mounts, from just ahead of the hull) */
-	const origin = g.at ? add(muzzle(s, g), mul(dir, 2)) : add(s.p, mul(dir, s.radius * 1.2)), dmg = W.dmg * (cs.dmgK || 1) * (g.mount == 'gimbal' ? COMBAT.gimbalDmg : 1) * (g.k || 1) * (k == null ? 1 : k);
+	const origin = g.at ? add(muzzle(s, g), mul(dir, 2)) : add(s.p, mul(dir, s.radius * 1.2)), dmg = W.dmg * (cs.dmgK || 1) * (g.mount == 'gimbal' ? COMBAT.gimbalDmg : g.mount == 'turret' ? TURRET.dmg : 1) * (g.k || 1) * (k == null ? 1 : k);
 	/* a laser: a ray, settled in the next step (stepProjectiles); anything else flies */
 	if (W.hitscan) out.push({kind: g.kind, p: origin, dir, range: W.range, ray: true, ttl: 1, dmg, owner: cs.id, target: null});
 	else out.push({kind: g.kind, p: origin, v: add(s.v, mul(dir, W.speed)), ttl: W.range / W.speed, dmg, owner: cs.id, target: null});
@@ -181,7 +231,9 @@ function fire(cs, s, t, target, out, only) {
 		if (only && !(typeof only == 'function' ? only(g) : only.includes(g.kind))) continue;
 		const W = WEAPONS[g.kind];
 		if (g.cool > 0 || W.homing || W.charge || (g.ammo != null && g.ammo <= 0)) continue;
-		shoot(cs, s, g, W, aimOf(cs, s, g, target).dir, out);
+		if (g.mount == 'turret' && (cs.turretMode == 'auto' || (cs.turretMode == 'manual' && !target))) continue;   /* (0.7.9: auto turrets fire by themselves, fireTurrets; manual ones need a target) */
+		const aim = aimOf(cs, s, g, target); if (!aim) continue;
+		shoot(cs, s, g, W, aim.dir, out);
 		g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++;
 	}
 	return n;
@@ -467,6 +519,6 @@ function missing(ship, k) {
 }
 function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof k.hull == 'number' ? k.hull : 1, ammo: full.guns.map(g => g.ammo), missiles: full.missiles, flares: full.flares} }
 
-const EmberCombat = {HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+const EmberCombat = {TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = EmberCombat; else root.EmberCombat = EmberCombat;
 })(typeof window != 'undefined' ? window : this);

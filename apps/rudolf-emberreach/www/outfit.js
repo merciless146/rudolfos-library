@@ -64,6 +64,17 @@ const CAT = {
 	heavyG: {cat: 'external', name: 'Heavy laser (gimballed)', grades: 'C', sizes: [3, 3], price: 45000, draw: 0.7, weapon: true, text: 'Tracks a target in its circle; 7.7 dmg × 1.5/s, hitscan, heats'},
 	gatlingL: {cat: 'external', name: 'Heavy gatling (fixed)', grades: 'C', sizes: [3, 3], price: 40000, draw: 0.5, weapon: true, text: '1.6 dmg × 10/s, 2,500 rounds, better against hulls'},
 	gatlingLG: {cat: 'external', name: 'Heavy gatling (gimballed)', grades: 'C', sizes: [3, 3], price: 60000, draw: 0.5, weapon: true, text: 'Tracks a target in its circle; 1.36 dmg × 10/s, 2,500 rounds'},
+	/* (0.7.9) the burst laser, a medium hardpoint's laser; and turrets: small and medium lasers and gatlings, a mining
+	   laser and a tractor beam that turn to aim anywhere in their hardpoint's arc, for 30% less damage than fixed. The
+	   only weapons for a hardpoint facing anywhere but ahead (a big ship's flanks, back, top and belly) */
+	burst: {cat: 'external', name: 'Burst laser (fixed)', grades: 'C', sizes: [2, 2], price: 15000, draw: 0.5, weapon: true, text: '2.2 dmg × 5/s, hitscan, heats, better against shields'},
+	burstG: {cat: 'external', name: 'Burst laser (gimballed)', grades: 'C', sizes: [2, 2], price: 22000, draw: 0.5, weapon: true, text: 'Tracks a target in its circle; 1.9 dmg × 5/s, hitscan, heats'},
+	pulseT: {cat: 'external', name: 'Pulse laser (turreted)', grades: 'C', sizes: [1, 1], price: 9000, draw: 0.35, weapon: true, turret: true, text: 'Turns to any target in its arc; 0.84 dmg × 6/s, hitscan, heats'},
+	gatlingT: {cat: 'external', name: 'Light gatling (turreted)', grades: 'C', sizes: [1, 1], price: 13000, draw: 0.25, weapon: true, turret: true, text: 'Turns to any target in its arc; 0.35 dmg × 14/s, 1,500 rounds'},
+	burstT: {cat: 'external', name: 'Burst laser (turreted)', grades: 'C', sizes: [2, 2], price: 33000, draw: 0.6, weapon: true, turret: true, text: 'Turns to any target in its arc; 1.54 dmg × 5/s, hitscan, heats'},
+	gatlingMT: {cat: 'external', name: 'Gatling (turreted)', grades: 'C', sizes: [2, 2], price: 31000, draw: 0.35, weapon: true, turret: true, text: 'Turns to any target in its arc; 0.63 dmg × 12/s, 2,000 rounds'},
+	miningT: {cat: 'external', name: 'Mining laser (turreted)', grades: 'C', sizes: [1, 1], price: 11000, draw: 0.45, weapon: true, turret: true, text: 'Turns to any asteroid in its arc; on Auto it mines the nearest by itself'},
+	tractorT: {cat: 'external', name: 'Tractor beam (turreted)', grades: 'C', sizes: [1, 1], price: 15000, draw: 0.35, turret: true, text: 'Pulls canisters and ore to an open hatch from twice as far, faster'},
 	torpedo: {cat: 'external', name: 'Torpedo rack', grades: 'C', sizes: [4, 4], price: 90000, draw: 0.6, weapon: true, text: '150 dmg homing, 8 torpedoes'},
 	mining: {cat: 'external', name: 'Mining laser', grades: 'C', sizes: [1, 1], price: 5000, draw: 0.4, weapon: true, text: 'Breaks ore from asteroids'},
 	needle: {cat: 'external', name: 'Precursor needle (fixed)', grades: 'P', sizes: [1, 1], price: 4000, draw: 0.3, weapon: true, precursor: true, text: '3 dmg × 6/s, hitscan, runs cool: Precursor work'},
@@ -93,8 +104,26 @@ function layout(ship) {
 	if (HOLDY.test(ship.role)) { for (let i = 0; i < ints.length; i++) ints[i] = Math.min(8, ints[i] + 1); if (ints.length > 1) ints[1] = ints[0] }
 	const ext = []; (ship.hard || [0, 0, 0, 0]).forEach((n, i) => { for (let k = 0; k < n; k++) ext.push(i + 1) });
 	const core = ['power', 'thrusters', 'maneuver', 'life', 'fuel', 'canopy']; if (ship.jump > 0) core.splice(3, 0, 'hyperdrive');
-	return {core, coreSize: c, internal: ints, external: ext, utility: UTILITY[ship.size]};
+	return {core, coreSize: c, internal: ints, external: ext, faces: facesOf(ship, ext), utility: UTILITY[ship.size]};
 }
+/* (0.7.9) where each hardpoint faces: ahead, unless the hull's plan (POINTS, by hardpoint size: small, medium, large,
+   huge) says otherwise. The L and XL hulls carry many small and medium hardpoints round their flanks, top, belly and
+   back for turrets (defence, support, mining); warships keep large and huge ones on the spine, facing ahead */
+const POINTS = {
+	bulwark: [['fwd', 'fwd', 'port', 'port', 'stbd', 'stbd', 'dorsal', 'aft'], ['fwd', 'fwd', 'port', 'stbd']],
+	warden: [['fwd', 'fwd', 'port', 'port', 'stbd', 'stbd', 'dorsal', 'ventral'], ['fwd', 'fwd', 'port', 'stbd']],
+	reaver: [['fwd', 'fwd', 'port', 'port', 'stbd', 'stbd'], ['fwd', 'dorsal', 'aft']],
+	citadel: [['fwd', 'fwd', 'port', 'port', 'port', 'stbd', 'stbd', 'stbd', 'dorsal', 'aft'], ['fwd', 'fwd', 'port', 'port', 'stbd', 'stbd']],
+	sovereign: [['fwd', 'fwd', 'port', 'port', 'port', 'stbd', 'stbd', 'stbd', 'dorsal', 'dorsal', 'ventral', 'aft'], ['fwd', 'fwd', 'port', 'port', 'stbd', 'stbd', 'dorsal', 'aft']],
+	caravel: [['fwd', 'port', 'stbd', 'dorsal', 'ventral', 'aft'], ['port', 'stbd']],
+	atlas: [['fwd', 'fwd', 'port', 'stbd', 'ventral', 'ventral'], ['fwd', 'port', 'stbd', 'dorsal']],
+	pilgrim: [['fwd', 'port', 'stbd', 'dorsal', 'aft'], ['fwd', 'dorsal']],
+	wellspring: [['fwd', 'port', 'stbd', 'dorsal', 'aft'], ['dorsal']],
+	leviathan: [['fwd', 'port', 'port', 'stbd', 'stbd', 'dorsal', 'ventral', 'aft'], ['port', 'port', 'stbd', 'stbd', 'dorsal']],
+	ark: [['fwd', 'port', 'stbd', 'dorsal', 'ventral', 'aft'], ['port', 'stbd', 'dorsal', 'aft']]};
+function facesOf(ship, ext) { const P = POINTS[ship.id] || [], k = [0, 0, 0, 0]; return ext.map(sz => { const f = (P[sz - 1] || [])[k[sz - 1]++]; return f || 'fwd' }) }
+/* what may go on a hardpoint facing elsewhere than ahead: a turret, or a missile rack (its missiles turn by themselves) */
+const offAxisOk = id => !!(CAT[id] && (CAT[id].turret || id == 'missile'));
 /* ---- what each module does ---- */
 const rack = size => Math.round(2.5 * Math.pow(4, size - 1));
 const shieldOf = (ship, m) => ship.shield * Math.pow(1.6, m.size - shieldSize(ship)) * kOf(m);
@@ -143,6 +172,17 @@ function stock0(ship) {
 		if (sm[0] != null) fit.external[sm[0]] = {id: 'mining', size: 1, grade: 'C'};
 		if (sm[1] != null) fit.external[sm[1]] = {id: 'tractor', size: 1, grade: 'C'};
 	}
+	/* (0.7.9) hardpoints facing elsewhere than ahead carry turrets: small ones turreted pulse lasers and light gatlings by
+	   turns, medium ones turreted burst lasers and gatlings; a big miner's mining lasers and tractor turreted too, and
+	   its belly's small hardpoints more turreted mining lasers */
+	{ let a = 0, b = 0; const T = {pulse: 'pulseT', gatling: 'gatlingT', mining: 'miningT', tractor: 'tractorT'};
+		fit.external = fit.external.map((m, i) => {
+			const face = L.faces[i], big = ship.size == 'L' || ship.size == 'XL';
+			if (big && /min/.test(ship.role) && m && T[m.id] && (m.id == 'mining' || m.id == 'tractor')) return Object.assign({}, m, {id: T[m.id]});
+			if (face == 'fwd' || (m && m.id == 'missile')) return m;
+			if (big && /min/.test(ship.role) && face == 'ventral' && L.external[i] == 1) return {id: 'miningT', size: 1, grade: 'C'};
+			return L.external[i] == 1 ? {id: a++ % 2 ? 'gatlingT' : 'pulseT', size: 1, grade: 'C'} : {id: b++ % 2 ? 'gatlingMT' : 'burstT', size: 2, grade: 'C'};
+		}) }
 	/* utility: the nav receiver and the cartographic sensor; a warrant scanner on fighting ships */
 	const u = ['nav', 'carto']; if (/min/.test(ship.role)) u.push('prospector'); if (/fighter|interceptor|gunship|corvette|frigate|cruiser|destroyer|battle|raider|strike|patrol|dreadnought/.test(ship.role)) u.push('warrant');
 	u.slice(0, L.utility).forEach((id, i) => fit.utility[i] = {id, grade: 'C'});
@@ -173,7 +213,9 @@ function derive(ship, fit) {
 	/* (0.4.5) which hardpoint each gun is in, so it fires from that hardpoint's mount (combat.js mounts) */
 	out.gunK = fit.external.filter(m => m && CAT[m.id].weapon).map(m => m.cb ? CB.k : 1);   /* (0.5.7: a contraband gun's damage, by out.guns) */
 	out.gunSlots = fit.external.map((m, i) => m && CAT[m.id].weapon && m.id != 'missile' ? i : -1).filter(i => i >= 0); out.hardSlots = fit.external.length;
-	out.mining = fit.external.filter(m => m && m.id == 'mining').length; out.tractor = fit.external.filter(m => m && m.id == 'tractor').length;
+	{ const F = layout(ship).faces; out.hardFaces = F; out.gunFaces = fit.external.map((m, i) => m && CAT[m.id].weapon ? F[i] : null).filter((f, i) => fit.external[i] && CAT[fit.external[i].id].weapon) }   /* (0.7.9: which way each hardpoint, and each gun, faces) */
+	out.mining = fit.external.filter(m => m && (m.id == 'mining' || m.id == 'miningT')).length; out.tractor = fit.external.filter(m => m && (m.id == 'tractor' || m.id == 'tractorT')).length;
+	out.tractorT = fit.external.filter(m => m && m.id == 'tractorT').length;   /* (0.7.9: turreted ones reach twice as far) */
 	out.refinery = ints.filter(m => m.id == 'refinery').reduce((t, m) => t + m.size + 1, 0);
 	out.phaser = ints.some(m => m.id == 'phaser');
 	out.autopilot = ints.some(m => m.id == 'autopilot');
@@ -215,10 +257,11 @@ function offers(ship, slot, port, starId) {
 	const add = (id, size) => { for (const gr of CAT[id].grades) if (st.grades.includes(gr) && !CAT[id].ruins && !CAT[id].precursor && (size || 1) <= st.maxSize + (id == 'cargo' ? 1 : 0) && (!st.some || Hg.carries(port, starId || '', {id, size}))) out.push({id, size, grade: gr, price: price({id, size, grade: gr})}) };
 	if (slot.cat == 'core') add(slot.key, L.coreSize);
 	else if (slot.cat == 'internal') { const cap = L.internal[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'internal')) { const [a, b] = CAT[id].sizes; for (let s = a; s <= Math.min(b, cap); s++) add(id, s) } }
-	else if (slot.cat == 'external') { const cap = L.external[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external')) if (CAT[id].sizes[0] <= cap) add(id, CAT[id].sizes[0]) }
+	else if (slot.cat == 'external') { const cap = L.external[slot.i], side = L.faces[slot.i] != 'fwd'; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external')) if (CAT[id].sizes[0] <= cap && (!side || offAxisOk(id))) add(id, CAT[id].sizes[0]) }
 	else for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'utility')) add(id, 0);
 	return out;
 }
+const FACEWORD = {fwd: 'ahead', aft: 'back', port: 'to port', stbd: 'to starboard', dorsal: 'up', ventral: 'down'};
 /* the module in a slot ({cat, key | i}) */
 const at = (fit, slot) => slot.cat == 'core' ? fit.core[slot.key] : fit[slot.cat][slot.i];
 function put(fit, slot, m) { if (slot.cat == 'core') fit.core[slot.key] = m; else fit[slot.cat][slot.i] = m }
@@ -229,6 +272,7 @@ function install(ship, fit, slot, m) {
 	if (slot.cat == 'core' && (m.id != slot.key || m.size != L.coreSize)) return {ok: false, why: 'A ' + c.name.toLowerCase() + ' of size ' + L.coreSize + ' goes here.'};
 	if (slot.cat == 'internal' && m.size > L.internal[slot.i]) return {ok: false, why: 'Too big for a size ' + L.internal[slot.i] + ' slot.'};
 	if (slot.cat == 'external' && c.sizes[0] > L.external[slot.i]) return {ok: false, why: 'Needs a bigger hardpoint.'};
+	if (slot.cat == 'external' && L.faces[slot.i] != 'fwd' && !offAxisOk(m.id)) return {ok: false, why: 'This hardpoint faces ' + FACEWORD[L.faces[slot.i]] + ': only a turret (or a missile rack) goes here.'};
 	const next = JSON.parse(JSON.stringify(fit)), old = at(next, slot); put(next, slot, m);
 	if (slot.cat == 'core' && slot.key == 'power' ? !power(ship, next).ok : !power(ship, next).ok) return {ok: false, why: 'Not enough power: ' + power(ship, next).draw.toFixed(1) + ' of ' + power(ship, next).out.toFixed(1) + ' MW. Fit a bigger power plant grade first.'};
 	return {ok: true, fit: next, old};
@@ -357,6 +401,28 @@ function garble(text, factionId) {
 }
 
 /* ---- saved fits: check what comes back ---- */
+/* (0.7.9) a fit saved before its hull's hardpoints changed (the L and XL hulls' turret hardpoints): the same core,
+   internal and utility modules; each external module into a free hardpoint it fits, the biggest first, a gun bound
+   for a hardpoint facing elsewhere than ahead turned into its turreted version where there is one. What finds no
+   place comes back as {left: [modules]}, for the caller to refund. The rest of the hardpoints stay empty */
+function reslot(ship, fit) {
+	const L = layout(ship); if (!fit || !Array.isArray(fit.external)) return null;
+	const out = JSON.parse(JSON.stringify(fit)), mods = fit.external.filter(Boolean).slice().sort((a, b) => (CAT[b.id] ? CAT[b.id].sizes[0] : 0) - (CAT[a.id] ? CAT[a.id].sizes[0] : 0));
+	const T = {pulse: 'pulseT', pulseG: 'pulseT', gatling: 'gatlingT', gatlingG: 'gatlingT', gatlingM: 'gatlingMT', gatlingMG: 'gatlingMT', burst: 'burstT', burstG: 'burstT', mining: 'miningT', tractor: 'tractorT'};
+	out.external = L.external.map(() => null); const left = [];
+	for (const m of mods) {
+		if (!CAT[m.id]) continue;
+		const need = CAT[m.id].sizes[0], order = L.external.map((z, i) => i).filter(i => !out.external[i] && L.external[i] >= need).sort((a, b) => (L.faces[a] == 'fwd' ? 0 : 1) - (L.faces[b] == 'fwd' ? 0 : 1) || L.external[a] - L.external[b]);
+		let placed = false;
+		for (const i of order) {
+			if (L.faces[i] == 'fwd' || offAxisOk(m.id)) { out.external[i] = m; placed = true; break }
+			if (T[m.id] && CAT[T[m.id]] && CAT[T[m.id]].sizes[0] <= L.external[i]) { out.external[i] = Object.assign({}, m, {id: T[m.id]}); placed = true; break }
+		}
+		if (!placed) left.push(m);
+	}
+	if (out.internal.length != L.internal.length || out.utility.length != L.utility) return null;
+	return valid(ship, out) ? {fit: out, left} : null;
+}
 function valid(ship, fit) {
 	try {
 		const L = layout(ship);
@@ -364,11 +430,11 @@ function valid(ship, fit) {
 		if (fit.internal.length != L.internal.length || fit.external.length != L.external.length || fit.utility.length != L.utility) return false;
 		for (const k of L.core) { const m = fit.core[k]; if (!m || m.id != k || m.size != L.coreSize || !GRADE[m.grade]) return false }
 		const ok = (m, cat, cap) => !m || (CAT[m.id] && CAT[m.id].cat == cat && GRADE[m.grade] && (cat == 'utility' || (cat == 'internal' ? m.size <= cap : CAT[m.id].sizes[0] <= cap)));
-		return fit.internal.every((m, i) => ok(m, 'internal', L.internal[i])) && fit.external.every((m, i) => ok(m, 'external', L.external[i])) && fit.utility.every(m => ok(m, 'utility'))
+		return fit.internal.every((m, i) => ok(m, 'internal', L.internal[i])) && fit.external.every((m, i) => ok(m, 'external', L.external[i]) && (!m || L.faces[i] == 'fwd' || offAxisOk(m.id))) && fit.utility.every(m => ok(m, 'utility'))
 			&& fit.utility.every(m => !m || m.id != 'decoder' || (Array.isArray(m.langs) && m.langs.length <= DECODER[m.grade]));
 	} catch (e) { return false }
 }
 
-const EmberOutfit = {CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const EmberOutfit = {POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = EmberOutfit; else root.EmberOutfit = EmberOutfit;
 })(typeof window != 'undefined' ? window : this);

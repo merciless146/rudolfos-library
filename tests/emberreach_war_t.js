@@ -67,6 +67,6 @@ try {
 	const hc = C.state(O.derive(bul)); hc.heat = 0.9; const only = C.heatWise(hc); hc.heat = 0.6; const still = C.heatWise(hc); hc.heat = 0.3; const cooled = C.heatWise(hc);
 	ok('13. a war pilot hot past 80% fires only its gatlings until it\'s down to 45%', only && still && !cooled && hc.load.guns.filter(g => only(g)).every(g => /gatling/.test(g.kind)) && hc.load.guns.some(g => !only(g)));
 	const wc = C.warFit(C.state(O.derive(bul)));
-	ok('14. a war fleet\'s lasers and gatlings are gimballed; its mass drivers and torpedoes stay fixed', wc.load.guns.every(g => (C.WEAPONS[g.kind].charge || C.WEAPONS[g.kind].homing) ? g.mount == 'fixed' : g.mount == 'gimbal'));
+	ok('14. a war fleet\'s fixed lasers and gatlings are gimballed (turrets stay turrets, 0.7.9); its mass drivers and torpedoes stay fixed', wc.load.guns.every(g => (C.WEAPONS[g.kind].charge || C.WEAPONS[g.kind].homing) ? g.mount == 'fixed' : g.mount == 'gimbal' || g.mount == 'turret') && wc.load.guns.some(g => g.mount == 'gimbal'));
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

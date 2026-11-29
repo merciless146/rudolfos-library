@@ -115,11 +115,11 @@ function refine(P, good, t, bins, capacity) {
 /* empty a bin (to make room for another good) */
 function purge(P, good) { if (P.refinery) delete P.refinery[good] }
 /* tractor beams: canisters and ore within range drift to the hatch at a scoopable speed. at: the hatch's point */
-function tractor(list, s, at, beams, dt) {
+function tractor(list, s, at, beams, dt, reach) {
 	if (!beams) return 0;
 	let n = 0;
 	for (const c of list) {
-		const d = sub(at, c.p), L = len(d); if (L > MINE.tractor) continue;
+		const d = sub(at, c.p), L = len(d); if (L > (reach || MINE.tractor)) continue;   /* (0.7.9: a turreted tractor reaches twice as far) */
 		const want = add(s.v, mul(norm(d), Math.min(MINE.tractorSpeed, L / 4 + 3)));   /* fast far out, slowing to scooping speed at the hatch */
 		c.v = add(c.v, mul(sub(want, c.v), Math.min(1, 2 * dt * beams))); n++;
 	}
