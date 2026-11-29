@@ -134,7 +134,8 @@ function unpackPlayer0(x) {
 		recycled: obj(x.recycled) ? Object.fromEntries(Object.entries(x.recycled).filter(([k, v]) => Array.isArray(v) && v.every(num)).slice(-200)) : {},
 		/* (L4.3) the ruins' finds (artifacts.js) and the devices studied */
 		artifacts: Array.isArray(x.artifacts) ? x.artifacts.filter(a => obj(a) && ['chart', 'inscription', 'device', 'relic', 'lodestone'].includes(a.k) && typeof a.s == 'string' && a.s.length <= 160 && typeof a.n == 'string' && a.n.length <= 4 && typeof a.w == 'string' && a.w.length <= 80
-			&& (a.h === null || typeof a.h == 'string') && num(a.v) && a.v >= 0 && a.v <= 1e6 && (a.r === 0 || a.r === 1) && (a.m === undefined || (Array.isArray(a.m) && a.m.length <= 3 && a.m.every(v => typeof v == 'string' && v.length <= 60)))).slice(0, 64) : [],
+			&& (a.h === null || typeof a.h == 'string') && num(a.v) && a.v >= 0 && a.v <= 1e6 && (a.r === 0 || a.r === 1) && (a.m === undefined || (Array.isArray(a.m) && a.m.length <= 3 && a.m.every(v => typeof v == 'string' && v.length <= 60)))
+			&& (a.p === undefined || a.p === 1) && (a.a === undefined || (typeof a.a == 'string' && a.a.length <= 60))).slice(0, 64) : [],   /* (L4.5: p a Precursor find, a the anchorage its chart names) */
 		study: Number.isInteger(x.study) && x.study >= 0 && x.study <= 64 ? x.study : 0,
 		/* alien blueprints found in ruins */
 		blueprints: Array.isArray(x.blueprints) ? x.blueprints.filter(b => obj(b) && num(b.size) && (b.id == 'alien' || b.id == 'phaser' || (b.id == 'precursor' && O && O.PRECURSOR_MODS.includes(b.mod)) || (b.id == 'hull' && typeof b.hull == 'string' && S0 && S0.hull(b.hull) && S0.hull(b.hull).precursor))).slice(0, 30) : [],

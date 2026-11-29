@@ -325,9 +325,33 @@ function meshes(Lo, detail) {
 const WARDEN = {wake: 3000, below: 1500, keep: 6000, turn: Math.PI / 3, aim: 4 * Math.PI / 180, range: 3000, wave: 0.5, waveAfter: [30, 50],
 	hull: {id: 'warden', name: 'Warden tower', size: 'S', role: 'sentinel', hull: 700, shield: 250, speed: 0, agility: 0, cargo: 0, jump: 0, hard: [1, 0, 0, 0], length: 8, value: 0, who: [], maker: 'warden', makerName: 'An old people'}};
 /* does opening this vault call a second wave, and when (seconds after)? */
-function vaultWave(site) { const r = G.rng(G.hashStr('wave:' + site.id + ':' + (site.seed >>> 0))); return r() < WARDEN.wave ? WARDEN.waveAfter[0] + r() * (WARDEN.waveAfter[1] - WARDEN.waveAfter[0]) : 0 }
+function vaultWave(site) {
+	const r = G.rng(G.hashStr('wave:' + site.id + ':' + (site.seed >>> 0)));
+	if (site.kind == 'precursor') return PYLON.waveAfter[0] + r() * (PYLON.waveAfter[1] - PYLON.waveAfter[0]);   /* (L4.5: always, a guardian pair) */
+	return r() < WARDEN.wave ? WARDEN.waveAfter[0] + r() * (WARDEN.waveAfter[1] - WARDEN.waveAfter[0]) : 0;
+}
+/* (L4.5) a Precursor site's guardian pylons: Riftborn-strong turrets with the lance's beam, on their shards; downed, each
+   leaves a tonne of Nullite or Voidglass. Opening the vault always calls a guardian pair (Precursor craft, Riftborn-strong,
+   S or M) from orbit, 40-60 s later. */
+const PYLON = {hull: {id: 'pylon', name: 'Guardian pylon', size: 'M', role: 'sentinel', hull: 2100, shield: 750, speed: 0, agility: 0, cargo: 0, jump: 0, hard: [0, 1, 0, 0], length: 10, value: 0, who: [], maker: 'precursor', makerName: 'The Precursors', dmgK: 2.2, guns: ['lance']},
+	waveAfter: [40, 60], drop: ['Nullite', 'Voidglass'], guards: 2};
+function pylonDrop(site, n) { const r = G.rng(G.hashStr('pylon:' + site.id + ':' + n + ':' + (site.seed >>> 0))); return PYLON.drop[Math.floor(r() * PYLON.drop.length)] }
+/* the vault's guardian pair: two Precursor hull ids, S or M */
+function guardians(site) {
+	const r = G.rng(G.hashStr('guard:' + site.id + ':' + (site.seed >>> 0))), ps = Sh.precursors().filter(h => h.size == 'S' || h.size == 'M');
+	return [...Array(PYLON.guards)].map(() => ps.length ? ps[Math.floor(r() * ps.length)].id : null).filter(Boolean);
+}
+/* (L4.5) is the vault sealed? A Precursor site's opens once its structures are surveyed, all but one */
+function sealed(site, Lo, bits) {
+	if (site.kind != 'precursor') return {sealed: false, left: 0};
+	let k = 0; for (const st of Lo.structs) if (bits & BITS.struct(st.n)) k++;
+	const left = Math.max(0, Lo.structs.length - 1 - k); return {sealed: left > 0, left};
+}
 const SURVEY = {hover: 80, land: 150, time: 8, vault: 20, data: {base: 4000, struct: 800, vault: 2000}, outlier: 0.5, rift: 2,
-	cache: [4, 8], structTon: 0.5, bp: {phaser: 0.2, alien: 0.4}};
+	cache: [4, 8], structTon: 0.5, bp: {phaser: 0.2, alien: 0.4},
+	/* (L4.5) a Precursor site: three times the data; its vault 3-6 t of Precursor relics and its own Precursor blueprint
+	   (a hull 15%, a weapon 20%, a module 50%: outfit.js precursorFrom's cut points), and always a lodestone */
+	pre: {k: 3, relics: [3, 6], bp: {hull: 0.15, weapon: 0.35, module: 0.85}}};
 const VAULT_BIT = 1 << 7;
 const FIND = ['worn carvings', 'an inscription', 'tool marks in the stone', 'a sealed niche, empty', 'a mosaic of an unknown sky', 'a broken mechanism', 'the bones of a frame, long stripped'];
 /* what one structure gives when surveyed: {find (what you see), ton (a tonne of Artefacts)} */
@@ -338,16 +362,17 @@ function structYield(site, n) {
 /* what the vault holds: {tons of Artefacts, a blueprint or null} */
 function vaultCache(site) {
 	const r = G.rng(G.hashStr('vault:' + site.id + ':' + (site.seed >>> 0))), k = site.kind == 'outlier' ? 0.5 : 1;
+	if (site.kind == 'precursor') { const R = SURVEY.pre.relics; return {tons: R[0] + Math.floor(r() * (R[1] - R[0] + 1)), good: 'Precursor Relics', bp: null, preBp: G.hashStr('vaultbp:' + site.id + ':' + (site.seed >>> 0)), lodestone: true} }
 	const tons = Math.max(1, Math.round((SURVEY.cache[0] + r() * (SURVEY.cache[1] - SURVEY.cache[0])) * k)), b = r();
 	const bp = b < SURVEY.bp.phaser ? {id: 'phaser', size: 3} : b < SURVEY.bp.alien ? {id: 'alien', size: 2 + Math.floor(r() * 3)} : null;
-	return {tons, bp};
+	return {tons, good: 'Artefacts', bp};
 }
 /* what a site's data is worth (SU, before a first discovery's ×2.5) for the bits surveyed */
 function dataWorth(site, bits) {
 	let n = 0; for (let i = 0; i < 7; i++) if (bits & (1 << i)) n++;
 	for (let i = 16; i < 20; i++) if (bits & (1 << i)) n++;   /* (a warden's remains count as a structure) */
 	const D = SURVEY.data, su = bits ? D.base + D.struct * n + (bits & VAULT_BIT ? D.vault : 0) : 0;
-	return su * (site.kind == 'outlier' ? SURVEY.outlier : 1) * (site.rift ? SURVEY.rift : 1);
+	return su * (site.kind == 'outlier' ? SURVEY.outlier : 1) * (site.rift ? SURVEY.rift : 1) * (site.kind == 'precursor' ? SURVEY.pre.k : 1);
 }
 /* (L4.2b) a warden's remains, surveyed: bits 16 to 19 */
 const BITS = {VAULT: VAULT_BIT, struct: n => 1 << (n - 1), warden: n => 1 << (15 + n)};
@@ -385,6 +410,6 @@ function pieceMesh(pc, detail) { const m = new Me.Mesh(); for (const q of pc.par
    ship's own mesh, plus at most 600 for the rest */
 const BUDGET = {hi: 3000, lo: 1400, debris: 600};
 
-const EmberSites = {SITES, STRUCT, STYLES, RELAY, PRECURSOR, BUDGET, peopleOf, sitesAt, layout, check, parts, meshes, hullFor, worldR, allPorts, SURVEY, BITS, structYield, vaultCache, dataWorth, pieces, pieceMesh, WARDEN, vaultWave};
+const EmberSites = {SITES, STRUCT, STYLES, RELAY, PRECURSOR, BUDGET, peopleOf, sitesAt, layout, check, parts, meshes, hullFor, worldR, allPorts, SURVEY, BITS, structYield, vaultCache, dataWorth, pieces, pieceMesh, WARDEN, vaultWave, PYLON, pylonDrop, guardians, sealed};
 if (isNode) module.exports = EmberSites; else root.EmberSites = EmberSites;
 })(typeof window != 'undefined' ? window : globalThis);

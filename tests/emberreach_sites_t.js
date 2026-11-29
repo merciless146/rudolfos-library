@@ -157,5 +157,15 @@ try {
 	P3.explore.site['bad2|y'] = {d: 1, b: 0, s: 0, f: 0, k: 'field', w: 99, ws: 0};
 	const back3 = Sv.unpackPlayer(JSON.parse(JSON.stringify(Sv.packPlayer(P3)))), k3 = X.siteKey(st3.id, si3.id);
 	ok('21. (L4.2b) a warden\'s remains surveyed count as a structure in the data (800 SU); the wardens down are saved with their season, an unsound entry dropped', St.dataWorth(f0, B.warden(1)) == 4800 && St.dataWorth(f0, B.struct(1) | B.warden(2)) == 5600 && back3.explore.site[k3].w == 3 && back3.explore.site[k3].ws == 0 && !back3.explore.site['bad2|y']);
+	/* (L4.5) Precursor sites: the seal, the vault, the pylons, the guardian pair, the data */
+	G.realm('rift');
+	const pres = G.starsNear(20, 10, 0, 8).filter(s => s.kind == 'star').flatMap(s => St.sitesAt(s, 0, {}).filter(x => x.kind == 'precursor')).slice(0, 300);
+	G.realm('normal');
+	const pr = pres[0], prLo = St.layout(pr), all = prLo.structs.reduce((b, st) => b | B.struct(st.n), 0), oneShort = all & ~B.struct(prLo.structs[0].n), twoShort = oneShort & ~B.struct(prLo.structs[1].n);
+	const caches = pres.map(x => St.vaultCache(x)), pwaves = pres.map(x => St.vaultWave(x)), drops = new Set(pres.flatMap(x => [1, 2, 3, 4].map(n => St.pylonDrop(x, n)))), guards = pres.map(x => St.guardians(x));
+	const preHulls = Object.fromEntries(Sh.precursors().map(h => [h.id, h.size]));
+	ok('22. (L4.5) a Precursor site\'s vault is sealed until all but one of its structures are surveyed (an ordinary vault never is)', St.sealed(pr, prLo, 0).sealed && St.sealed(pr, prLo, twoShort).sealed && St.sealed(pr, prLo, twoShort).left == 1 && !St.sealed(pr, prLo, oneShort).sealed && !St.sealed(pr, prLo, all).sealed && !St.sealed(f0, St.layout(f0), 0).sealed, {n: prLo.structs.length});
+	ok('23. (L4.5) its vault: 3-6 t of Precursor Relics, its own Precursor blueprint roll, always a lodestone; the data three times a ruin field\'s (and twice for the Rift)', caches.every(c => c.good == 'Precursor Relics' && c.tons >= 3 && c.tons <= 6 && c.lodestone && c.preBp != null && !c.bp) && new Set(caches.map(c => c.tons)).size == 4 && St.dataWorth(pr, all | B.VAULT) == (4000 + 800 * prLo.structs.length + 2000) * 2 * 3 && St.vaultCache(f0).good == 'Artefacts', caches.slice(0, 3));
+	ok('24. (L4.5) opening it always calls a guardian pair (Precursor craft, S or M), 40-60 s later; its pylons Riftborn-strong lances, each leaving Nullite or Voidglass', pwaves.every(w => w >= 40 && w <= 60) && guards.every(g => g.length == 2 && g.every(id => ['S', 'M'].includes(preHulls[id]))) && [...drops].sort().join() == 'Nullite,Voidglass' && St.PYLON.hull.guns[0] == 'lance' && St.PYLON.hull.hull == 3 * 700 && St.PYLON.hull.dmgK == 2.2, {w: pwaves.slice(0, 5), g: guards.slice(0, 3)});
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

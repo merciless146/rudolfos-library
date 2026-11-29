@@ -269,11 +269,11 @@ const bpName = bp => bp.id == 'hull' ? (PRECURSOR_HULLS().find(h => h.id == bp.h
 const recipe = bp => bp.id == 'hull' ? RECIPES.hull(0, bp.hull) : bp.id == 'precursor' ? RECIPES.precursor(bp.size || 4, bp.mod) : RECIPES[bp.id](bp.size);
 /* a Precursor ruin's survey: a blueprint more often than not. A hull now and then (10%), a weapon (15%), or a
    module (45%) */
-function precursorFrom(rnd) {
-	const r = rnd();
-	if (r < 0.1) { const H = PRECURSOR_HULLS(); return H.length ? {id: 'hull', hull: H[Math.floor(rnd() * H.length)].id, size: 0} : null }
-	if (r < 0.25) { const w = rnd(); return w < 0.3 ? {id: 'precursor', mod: 'needle', size: 1} : w < 0.6 ? {id: 'precursor', mod: 'needleG', size: 1} : {id: 'precursor', mod: 'lance', size: 3} }
-	if (r < 0.7) { const mod = PRECURSOR_MODS.slice(0, 7)[Math.floor(rnd() * 7)], c = CAT[mod]; return {id: 'precursor', mod, size: c.cat == 'core' ? 0 : c.sizes[0] + Math.floor(rnd() * (Math.min(c.sizes[1], 6) - c.sizes[0] + 1))} }
+function precursorFrom(rnd, odds) {   /* (L4.5: a Precursor vault's own cut points, {hull, weapon, module}, cumulative) */
+	const r = rnd(), o = odds || {hull: 0.1, weapon: 0.25, module: 0.7};
+	if (r < o.hull) { const H = PRECURSOR_HULLS(); return H.length ? {id: 'hull', hull: H[Math.floor(rnd() * H.length)].id, size: 0} : null }
+	if (r < o.weapon) { const w = rnd(); return w < 0.3 ? {id: 'precursor', mod: 'needle', size: 1} : w < 0.6 ? {id: 'precursor', mod: 'needleG', size: 1} : {id: 'precursor', mod: 'lance', size: 3} }
+	if (r < o.module) { const mod = PRECURSOR_MODS.slice(0, 7)[Math.floor(rnd() * 7)], c = CAT[mod]; return {id: 'precursor', mod, size: c.cat == 'core' ? 0 : c.sizes[0] + Math.floor(rnd() * (Math.min(c.sizes[1], 6) - c.sizes[0] + 1))} }
 	return null;
 }
 /* a ruin's survey turns up a blueprint now and then: a relay booster (30%) or a phaser (15%) */
