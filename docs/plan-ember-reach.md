@@ -1468,6 +1468,21 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.8.0, sound in space (the owner asked 2026-11-30 05:49):** sounds heard from where they are (`sound.js`).
+  - **Placed:** another ship's gunfire, its turrets', explosions, collisions and the hits on your own ship (from the
+    side the shot came from) are each heard from their place, through a Web Audio panner that follows the camera's
+    facing (in the cockpit and in the third-person view).
+  - **3D sound** (Settings, Audio): *Headphones (all round)*, HRTF, which gives left and right, ahead and behind,
+    above and below; *Speakers (left and right)*, the default; *Off*, from the middle as before.
+  - **Distance:** quieter and duller farther off (a low-pass closing with distance), each kind with its own reach:
+    gunfire a few hundred metres, explosions much farther.
+  - **Doppler:** something closing sounds higher, going away lower (within a fifth).
+  - **Engines:** the four nearest ships within 2.5 km are heard all the time from where they are, louder with their
+    throttle, deeper for a bigger ship.
+  - **The cockpit:** a faint resonance of its own (a short convolution), none in the third-person view.
+  - **Light:** at most 24 placed sounds at once; past that a sound plays from the middle.
+  - **New words:** 3D sound, Headphones (all round), Speakers (left and right), in all eight languages.
+  - **Tests:** `tests/emberreach_sound_browser_t.js` (6).
 - **0.7.9, turrets (the owner asked 2026-11-29 16:53):** a third kind of mount beside fixed and gimballed.
   - **The turrets** (`outfit.js`, `combat.js` `TURRETED`): turreted pulse lasers and light gatlings (small
     hardpoints), turreted burst lasers and gatlings (medium), a turreted mining laser and a turreted tractor beam. A
