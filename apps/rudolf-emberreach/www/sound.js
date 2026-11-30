@@ -8,11 +8,24 @@
    near silence. One-off cues (EmberSound.cue): (M4) gunfire, hits on shields and hull, explosions, missile lock and
    incoming-missile warnings; alerts (orange: two tones; red: three fast), clearance, docking,
    collisions, cruise spool-up and drop-out, flight assist on and off, targeting.
+   (0.8.0) Where sounds come from: a cue given a place (cue's third argument: where it is from the camera, and how
+   fast it's moving against you) is heard from there, through a panner that follows the camera's facing (listen):
+   - on Headphones, all round (HRTF: left and right, ahead and behind, above and below); on Speakers, left and right;
+     Off, from the middle as before (Settings, 3D sound);
+   - farther off, quieter and duller (a low-pass that closes with distance), each kind with its own reach (gunfire a
+     few hundred metres, explosions much farther);
+   - coming or going, higher or lower (a Doppler shift from how fast it's closing);
+   - the nearest few ships' engines heard all the time (ships), each from where it is, louder with its throttle;
+   - in the cockpit a faint resonance of its own, none in the third-person view.
+   At most 24 placed sounds play at once; past that a cue plays from the middle, as before.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
 const A = window.EmberSound = {on: true};
 let C = null, master, muffle, bus, noiseBuf, L = null, held = false, beatAt = 0;
+/* (0.8.0) the space: headphones, speakers or off; placed voices playing; the pitch of the cue being made; the cockpit's resonance */
+let SPACE = 'speakers', voices = 0, pk = 1, verb = null, verbIn = null, chaseView = false, SH = null;
+const SP = {voices: 24, c: 2200, dullAt: 1600, dullMin: 450, ref: {gun: 140, hit: 25, boom: 700, crash: 120, engine: 90}, max: 12000, rolloff: 1.1, engines: 4, reach: 2500, verb: 0.1};
 /* the mix (Settings): master, engines and ambience (the layers), effects (the cues), alerts and warnings */
 let eng, fx, alr, dest, VOL = {master: 80, engines: 80, effects: 80, alerts: 100};
 const MASTER = 0.6, ALERTS = ['warning', 'critical', 'clearance', 'refused', 'lock', 'incoming', 'blackout'];
@@ -26,6 +39,12 @@ function ctx() {
 	muffle.connect(comp); comp.connect(master);
 	bus = C.createGain(); bus.gain.value = 1; bus.connect(muffle);
 	eng = C.createGain(); eng.connect(bus); fx = C.createGain(); fx.connect(bus); alr = C.createGain(); alr.connect(bus); mix(); dest = fx;
+	/* (0.8.0) the cockpit's resonance: a short, dark room the engines and effects pass through a little of */
+	try {
+		verb = C.createConvolver(); const n = Math.floor(C.sampleRate * 0.28), ir = C.createBuffer(2, n, C.sampleRate);
+		for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.25; d[i] = lp * Math.pow(1 - i / n, 3) } }
+		verb.buffer = ir; verbIn = C.createGain(); verbIn.gain.value = SP.verb; eng.connect(verbIn); fx.connect(verbIn); verbIn.connect(verb); verb.connect(bus);
+	} catch (e) { verb = null }
 	noiseBuf = C.createBuffer(1, C.sampleRate * 2, C.sampleRate);
 	const d = noiseBuf.getChannelData(0); let s = 7, b = 0;
 	for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; const w = s / 1073741823.5 - 1; b = (b + 0.02 * w) / 1.02; d[i] = w * 0.5 + b * 3 }
@@ -90,18 +109,20 @@ function thump(t, g) {
 	o.connect(a); a.connect(master); o.start(t); o.stop(t + 0.25);   /* straight to master: the heartbeat isn't muffled */
 }
 function tone(t, f, d, type, g, f2) {
-	const o = C.createOscillator(), a = C.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+	const o = C.createOscillator(), a = C.createGain(); o.type = type; o.frequency.setValueAtTime(f * pk, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2 * pk, t + d);
 	a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.008); a.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(a); a.connect(dest || bus); o.start(t); o.stop(t + d + 0.02);
 }
 function burst(t, d, g, type, f) {
-	const s = C.createBufferSource(); s.buffer = noiseBuf; const x = filt(type || 'lowpass', f || 400); const a = C.createGain();
+	const s = C.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = pk; const x = filt(type || 'lowpass', (f || 400) * pk); const a = C.createGain();
 	a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(x); x.connect(a); a.connect(dest || bus); s.start(t, Math.random()); s.stop(t + d + 0.02);
 }
 const last = {};
-A.cue = function (k, arg) {
+A.cue = function (k, arg, at) {
 	if (A.onCue) try { A.onCue(k) } catch (e) {}
 	if (!A.on || !ctx() || held) return;
-	dest = ALERTS.includes(k) ? alr : fx;
+	dest = ALERTS.includes(k) ? alr : fx; pk = 1;
+	/* (0.8.0) a cue with a place: heard from there */
+	if (at && at.rel && !ALERTS.includes(k)) { const pl = placed(at.rel, at.vel, SP.ref[REACH[k] || 'gun']); if (pl) { dest = pl.node; pk = pl.k; if (k == 'boom') arg = 1 } }   /* (an explosion's distance is the panner's now) */
 	const t = C.currentTime, now = performance.now();
 	const gap = {collide: 250, warning: 400, critical: 400, tick: 60, pulse: 70, gatling: 45, driver: 120, heavy: 200, shieldHit: 90, hullHit: 120, boom: 150, lock: 600, incoming: 900}[k] || 0; if (gap && now - (last[k] || 0) < gap) return; last[k] = now;
 	switch (k) {
@@ -140,5 +161,56 @@ A.cue = function (k, arg) {
 	case 'scoop': tone(t, 520, 0.08, 'triangle', 0.06); tone(t + 0.1, 780, 0.12, 'triangle', 0.06); burst(t, 0.3, 0.2, 'lowpass', 700); break;
 	case 'incoming': for (let i = 0; i < 4; i++) tone(t + i * 0.09, 2100, 0.05, 'square', 0.05); break;
 	}
+	pk = 1; dest = fx;
 };
+/* ---------- (0.8.0) the space ---------- */
+const REACH = {pulse: 'gun', gatling: 'gun', driver: 'gun', heavy: 'gun', missile: 'gun', flare: 'gun', shieldHit: 'hit', hullHit: 'hit', boom: 'boom', collide: 'crash'};
+const len3 = v => Math.hypot(v[0], v[1], v[2]);
+function setPos(p, v) { if (p.positionX) { p.positionX.value = v[0]; p.positionY.value = v[1]; p.positionZ.value = v[2] } else p.setPosition(v[0], v[1], v[2]) }
+function panner(ref) {
+	const p = C.createPanner(); p.panningModel = SPACE == 'headphones' ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse';
+	p.refDistance = ref; p.maxDistance = SP.max; p.rolloffFactor = SP.rolloff; return p;
+}
+/* the pitch of something closing at vr m/s (negative: going away): a Doppler shift, kept within a fifth */
+const doppler = vr => Math.max(0.67, Math.min(1.5, SP.c / (SP.c - vr)));
+/* a placed cue's way in: dull with distance, then the panner; its pitch from how fast it's closing. Null: play it
+   from the middle (3D sound off, or too many placed already) */
+function placed(rel, vel, ref) {
+	if (SPACE == 'off' || voices >= SP.voices) return null;
+	const d = len3(rel), lp = filt('lowpass', Math.max(SP.dullMin, 18000 * Math.exp(-d / SP.dullAt))), p = panner(ref);
+	setPos(p, rel); lp.connect(p); p.connect(fx); voices++;
+	setTimeout(() => { voices--; try { lp.disconnect(); p.disconnect() } catch (e) {} }, 3200);
+	const vr = vel && d > 1 ? -(vel[0] * rel[0] + vel[1] * rel[1] + vel[2] * rel[2]) / d : 0;
+	return {node: lp, k: doppler(vr)};
+}
+A.setSpace = m => { SPACE = ['headphones', 'speakers', 'off'].includes(m) ? m : 'speakers'; if (SH) SH.forEach(v => { v.p.panningModel = SPACE == 'headphones' ? 'HRTF' : 'equalpower' }) };
+A.space = () => SPACE;
+/* every frame: the camera's facing (f, u: unit vectors in the world), and whether it's the third-person view */
+A.listen = (f, u, chase) => {
+	if (!C || held) return;
+	const l = C.listener;
+	if (l.forwardX) { l.forwardX.value = f[0]; l.forwardY.value = f[1]; l.forwardZ.value = f[2]; l.upX.value = u[0]; l.upY.value = u[1]; l.upZ.value = u[2] } else l.setOrientation(f[0], f[1], f[2], u[0], u[1], u[2]);
+	if (chase != chaseView && verbIn) { chaseView = chase; set(verbIn.gain, chase ? 0 : SP.verb, 0.3) }
+};
+/* every frame: the nearest ships ({id, rel, vel, thrust 0..1, size (its length, m)}, nearest first): their engines */
+A.ships = list => {
+	if (!C || held || !L) return;
+	if (!SH) SH = Array.from({length: SP.engines}, () => {
+		const g = gain(0), lp = filt('lowpass', 300, 0.8), p = panner(SP.ref.engine), n = noiseSrc(); n.connect(lp);
+		const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 48; const og = gain(0.05); o.connect(og); og.connect(lp);
+		lp.connect(g); g.connect(p); p.connect(eng); n.start(); o.start();
+		return {id: null, g, lp, p, o};
+	});
+	const on = SPACE != 'off' ? (list || []).slice(0, SP.engines) : [], used = new Set();
+	for (const s of on) {
+		let v = SH.find(x => x.id == s.id && !used.has(x)) || SH.find(x => !used.has(x) && !on.some(o => o.id == x.id)); if (!v) continue;
+		used.add(v); v.id = s.id; setPos(v.p, s.rel);
+		const d = len3(s.rel), vr = d > 1 ? -(s.vel[0] * s.rel[0] + s.vel[1] * s.rel[1] + s.vel[2] * s.rel[2]) / d : 0, k = doppler(vr), big = Math.min(1, Math.sqrt((s.size || 20) / 60));
+		set(v.g.gain, (0.05 + 0.25 * (s.thrust || 0)) * (0.5 + 0.5 * big), 0.15);
+		set(v.lp.frequency, (220 + 380 * (s.thrust || 0)) * k * (1.3 - 0.5 * big), 0.1); set(v.o.frequency, (60 - 22 * big + 20 * (s.thrust || 0)) * k, 0.1);
+	}
+	for (const v of SH) if (!used.has(v)) { set(v.g.gain, 0, 0.3); v.id = null }
+};
+A.placedNow = () => voices;
+A.engineVoices = () => (SH || []).map(v => ({id: v.id, at: v.p.positionX ? [v.p.positionX.value, v.p.positionY.value, v.p.positionZ.value] : null, model: v.p.panningModel}));
 })();

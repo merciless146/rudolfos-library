@@ -62,7 +62,7 @@ const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.Ember
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Ember Reach', version: '0.7.9'};
+const BUILD = {name: 'Ember Reach', version: '0.8.0'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -110,7 +110,7 @@ function applySettings(what) {
 	const S = game.settings, all = !what;
 	if (all || what == 'lang') I18.setLang(I18.resolve(S.lang, RG.lang, navigator.language));
 	if (all || what == 'controls') RG.bind(St.bindings(KEYS, S));
-	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio) }
+	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio); Snd.setSpace && Snd.setSpace(S.audio.space) }
 	if (all || what == 'graphics') { const q = lowPower() ? 'low' : S.graphics.quality; if (q != quality) { quality = q; if (R && scene) meshes() } if (game.lastView) RG.emit ? RG.emit('resize', game.lastView) : view && view.refit() }
 	if (all || what == 'hud' || what == 'a11y') { H.setOptions && H.setOptions({size: S.hud.size / 100, messages: S.hud.messages, msgTime: S.hud.msgTime, palette: S.a11y.palette, contrast: S.a11y.contrast}); hud.style.opacity = S.hud.opacity / 100 }
 	Snd.onCue = S.a11y.captions ? k => { if (CAPTION[k]) { const t = tr(CAPTION[k]), last = game.captions[game.captions.length - 1]; if (last && last.text == t && game.t - last.t < 1) last.t = game.t; else game.captions.push({text: t, t: game.t}); if (game.captions.length > 4) game.captions.shift() } } : null;
@@ -878,7 +878,7 @@ function turretStep(n, dt) {
 	const want = norm(sub(tgt.p, n.s.p)), fw = Fl.forward(n.s), ang = Math.acos(Math.max(-1, Math.min(1, dot(fw, want)))), k = ang > 1e-6 ? Math.min(1, TURRET.turn * dt / ang) : 1;
 	const nf = norm(add(mul(fw, 1 - k), mul(want, k)));
 	n.s.q = Sc.lookRotation(nf, Math.abs(dot(nf, at.up)) > 0.98 ? norm(cross(nf, [0.3, 0.2, 0.9])) : at.up);
-	if (ang < TURRET.aim + TURRET.turn * dt && len(sub(tgt.p, n.s.p)) < TURRET.range && !inZone(n.s.p)) { const shot = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (shot && len(sub(s.p, n.s.p)) < 3000) Snd.cue(gunCue(n.cs)) }
+	if (ang < TURRET.aim + TURRET.turn * dt && len(sub(tgt.p, n.s.p)) < TURRET.range && !inZone(n.s.p)) { const shot = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (shot && len(sub(s.p, n.s.p)) < 3000) Snd.cue(gunCue(n.cs), null, atOf(n.s.p)) }
 }
 /* ---------------- sites on the ground (L4.2: sites.js; docs/plan-ember-reach-sites.md) ----------------
    A ruin world's ruin field, or its builders' outlying waystation on another body: drawn within 30 km (in full within
@@ -1134,7 +1134,7 @@ function wardenStep(n, dt) {
 	const want = norm(sub(tgt.p, n.s.p)), fw = Fl.forward(n.s), ang = Math.acos(Math.max(-1, Math.min(1, dot(fw, want)))), k = ang > 1e-6 ? Math.min(1, Wd.turn * dt / ang) : 1;
 	const nf = norm(add(mul(fw, 1 - k), mul(want, k)));
 	n.s.q = Sc.lookRotation(nf, Math.abs(dot(nf, a.up)) > 0.98 ? norm(cross(nf, [0.3, 0.2, 0.9])) : a.up);
-	if (ang < Wd.aim + Wd.turn * dt && len(sub(tgt.p, n.s.p)) < Wd.range) { const shot = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (shot && len(sub(s.p, n.s.p)) < 3000) Snd.cue(gunCue(n.cs)) }
+	if (ang < Wd.aim + Wd.turn * dt && len(sub(tgt.p, n.s.p)) < Wd.range) { const shot = C.fire(n.cs, n.s, game.t, tgt, game.shots); if (shot && len(sub(s.p, n.s.p)) < 3000) Snd.cue(gunCue(n.cs), null, atOf(n.s.p)) }
 }
 /* a warden down: kept for the season; its remains a structure to survey */
 function wardenFell(n) {
@@ -1514,7 +1514,7 @@ function shipBumps() {
 		n.s.mass = n.s.mass || n.ship.mass || Math.pow((n.ship.length || 10) / 10, 3);
 		const b = Du.contact(s, ship.length, n.s, n.ship.length); if (!b || !b.impact) continue; n.pos = n.s.p;   /* (0.7.8: big hulls by their shape) */
 		if (b.a + b.b <= 0) continue;
-		say('Collision with ' + n.name + ' at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact);
+		say('Collision with ' + n.name + ' at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact, atOf(add(s.p, mul(norm(sub(n.s.p, s.p)), s.radius)), [0, 0, 0]));
 		/* (in sudden death the one who came off better takes the round: their hit counts first) */
 		const theirs = () => { const o = C.damage(n.cs, b.b, 'ram', game.t); if (n.duel) duelHit(0, o.shield + o.hull); else if (!n.provoked && !En.hostile(game.P, n) && b.impact > 20) provoke(n); if (n.cs.dead) destroyed(n, false) };
 		if (b.b >= b.a) { theirs(); if (!game.duel || game.duel.m.phase == 'fight') bumped(b.a, 'a collision with ' + n.name, n) }
@@ -1833,6 +1833,7 @@ function combat(dt) {
 		n.s.grav = Sc.gravityAt(scene, n.s.p);
 		const nw = n.s.grav ? Sc.gravityWell(scene, n.s.p) : null, solid = nw && !nw.body.atmo && !(nw.body.src && nw.body.src.gas);
 		const gk = solid ? (gr => C.groundKeep(n.s, gr.up, gr.alt, c))(Sc.groundAt(scene, nw.body, n.s.p, game.t)) : {strafe: [0, 0], throttle: c.throttle};
+		n.thr = gk.throttle;   /* (0.8.0: its engine's sound) */
 		Fl.step(n.s, {pitch: gk.pitch != null ? gk.pitch : c.pitch, yaw: gk.yaw != null ? gk.yaw : c.yaw, roll: c.roll, throttle: gk.throttle, strafe: gk.strafe, thrust: 0}, dt, nw ? Sc.worldFrame(nw.body) : null);
 		holdOff(n.s);   /* (the same safety keeps them off the ground) */
 		n.pos = n.s.p;
@@ -1842,7 +1843,7 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (k && d < 3000) Snd.cue(gunCue(n.cs)) }
+			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (k && d < 3000) Snd.cue(gunCue(n.cs), null, atOf(n.s.p, n.s.v)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
 			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver');
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
@@ -1851,7 +1852,7 @@ function combat(dt) {
 		if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
 			const cands = (n.foes || []).filter(o => !o.cs.dead).map(o => ({p: o.s.p, v: o.s.v, a: o.s.acc, id: o.id, r: o.s.radius, d: len(sub(o.s.p, n.s.p))}));
 			if (f == ME && tgt) cands.push({p: s.p, v: s.v, a: s.acc, id: 'me', r: s.radius, d: len(sub(s.p, n.s.p))});
-			if (cands.length) { cands.sort((a, b) => a.d - b.d); if (C.fireTurrets(n.cs, n.s, game.t, cands, game.shots, g => g.kind != 'mining' && (!n.fight || !C.heatWise(n.cs) || C.heatWise(n.cs)(g))) && cands[0].d < 3000) Snd.cue(gunCue(n.cs)) }
+			if (cands.length) { cands.sort((a, b) => a.d - b.d); if (C.fireTurrets(n.cs, n.s, game.t, cands, game.shots, g => g.kind != 'mining' && (!n.fight || !C.heatWise(n.cs) || C.heatWise(n.cs)(g))) && cands[0].d < 3000) Snd.cue(gunCue(n.cs), null, atOf(n.s.p, n.s.v)) }
 		}
 	}
 	if (game.npcs.some(n => n.gone)) game.npcs = game.npcs.filter(n => !n.gone);
@@ -1951,7 +1952,7 @@ if (DEBUG) window.EmberDebug = {get duel() { return game.duel }, duelBegin: () =
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.EmberDebug, {persist: () => persist()});
-if (DEBUG) Object.assign(window.EmberDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id)});   /* (0.7.9: the turrets' test) */
+if (DEBUG) Object.assign(window.EmberDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id)});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.EmberDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.EmberDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.EmberDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
@@ -1962,6 +1963,8 @@ function provoke(n) {
 }
 /* a hit on you: shields, then the hull and its modules */
 /* the sound of the guns that just fired */
+/* (0.8.0) where a sound is, for the sound: from the camera, and how fast it moves against you (v: its velocity) */
+const atOf = (p, v) => game.camP && s ? {rel: sub(p, game.camP), vel: v ? sub(v, s.v) : mul(s.v, -1)} : null;
 const gunCue = cs => cs.load.guns.some(g => g.kind == 'heavy' || g.kind == 'lance' || g.kind == 'gatlingL') ? 'heavy' : cs.load.guns.some(g => /^gatling/.test(g.kind)) ? 'gatling' : 'pulse';
 /* the mass drivers' charge, 0-1 (and over 1 held past full), for the HUD */
 const railCharge = cs => { const g = cs.load.guns.find(x => C.WEAPONS[x.kind].charge && x.charge > 0); return g ? g.charge / C.WEAPONS[g.kind].charge : 0 };
@@ -1970,7 +1973,7 @@ const takenK = () => game.duel ? 1 : Cr.takenK(game.P);
 function hitMe(pr) {
 	const out = C.damage(game.pcs, pr.dmg * takenK(), pr.kind, game.t);
 	game.hitAt = game.t; Cl.reveal(game.cloak, game.t);
-	Snd.cue(out.hull > 0 ? 'hullHit' : 'shieldHit');
+	{ const dir = pr.dir || pr.v; Snd.cue(out.hull > 0 ? 'hullHit' : 'shieldHit', null, dir && game.camP ? {rel: sub(sub(s.p, mul(norm(dir), 30)), game.camP)} : null) }   /* (0.8.0: from the side the shot came from) */
 	for (const a of out.alerts) moduleAlert(a);
 	if (game.duel) { const src = game.npcs.find(o => o.id == pr.owner); if (src && src.duel) duelHit(1, out.shield + out.hull); if (game.pcs.dead) duelDown(0); return }
 	if (game.pcs.dead) { const src = game.npcs.find(o => o.id == pr.owner); lost('destroyed by ' + (src ? src.name : 'gunfire')) }
@@ -1981,7 +1984,7 @@ function destroyed(n, byMe) {
 	if (n.raid && game.raids && game.raids[n.raid] && (byMe || n.byWing)) game.raids[n.raid].helped++;   /* (0.6.6: a raider downed by you or your wing) */
 	if (n.warden) wardenFell(n);   /* (L4.2b) */
 	for (const g of n.cargo || []) game.cans.push(Ca.make(g, n.s.p, n.s.v, game.t));
-	Snd.cue('boom', Math.max(0.15, Math.min(1, 3000 / (len(sub(n.s.p, s.p)) + 1))));
+	Snd.cue('boom', Math.max(0.15, Math.min(1, 3000 / (len(sub(n.s.p, s.p)) + 1))), atOf(n.s.p, n.s.v));
 	if (byMe) {
 		const was = !!En.marshalsWant(game.P, game.day);
 		const res = En.killed(game.P, n, {star: game.star, day: game.day, own: game.own, skip: wingGuest() && !wingKeeps() ? game.wing.taken : null});   /* (0.6.3: a guest's copies of shared missions, counted by the host's game; 0.6.4: away, by yours) */
@@ -2182,7 +2185,7 @@ function mine(dt) {
 	/* bumping into rocks */
 	/* (0.5.0: duel.js rockBump: the damage, from the speed, goes through shields and hull; for every ship near) */
 	for (const r of game.rocks) {
-		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact); bumped(b.dmg, 'a collision with an asteroid') }
+		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact, atOf(add(s.p, mul(norm(sub(r.pos, s.p)), s.radius)), [0, 0, 0])); bumped(b.dmg, 'a collision with an asteroid') }
 	}
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.remote || n.role == 'depot' || n.role == 'turret' || n.warden || len(sub(n.s.p, game.rocksAt || game.field.pos || s.p)) > 40000) continue;
@@ -2563,6 +2566,13 @@ function draw() {
 	const px = (p, r) => { const d = sub(p, cam.p), z = dot(d, CB.f); return z > 0 ? r / z * kpx : len(d) < 3 * r ? Infinity : 0 };
 	game.lod = {sprites: 0, meshes: 0, station: '', terrain: null};
 	game.camP = cam.p;
+	/* (0.8.0) the sound's ears: the camera's facing; and the nearest ships' engines, from where they are */
+	if (Snd.listen) {
+		Snd.listen(CB.f, CB.u, game.chase);
+		const near = []; for (const n of game.npcs) { if (n.cs.dead || !n.s || n.role == 'turret' || n.warden || n.role == 'depot') continue; const d = len(sub(n.s.p, cam.p)); if (d < 2500) near.push({n, d}) }
+		near.sort((a, b) => a.d - b.d);
+		Snd.ships(game.docked ? [] : near.slice(0, 4).map(({n}) => ({id: n.id, rel: sub(n.s.p, cam.p), vel: sub(n.s.v, s.v), thrust: n.thr == null ? 0.4 : n.thr, size: n.ship ? n.ship.length : 20})));
+	}
 	/* the airless world nearest the camera, within reach of its terrain */
 	let ground = null, gd = Infinity; for (const b of scene.bodies) { if (b.kind != 'planet' || b.atmo) continue; const a = len(sub(cam.p, b.pos)) - b.radius; if (a < Te.prebuildOf(b) && a < gd) { gd = a; ground = b } }
 	for (const b of scene.bodies) {
@@ -3092,7 +3102,7 @@ function duelNetState(m, n) {
 	if (mm && mm.seed === D.m.seed) Object.assign(D.m, mm);
 	const c = Array.isArray(m.cond) ? m.cond : [], boom = x => game.booms.push({pos: x.p.slice(), t: game.t, r: x.radius * 4, col: [1, 0.72, 0.4], life: 1.8});
 	if (Ne.condOk(c[1])) { const pc = game.pcs; pc.shield = Math.min(pc.shieldMax, c[1].sh); pc.hull = Math.min(pc.hullMax, c[1].hu); if (c[1].dead && !pc.dead) { pc.dead = true; boom(s); Snd.cue('destroyed') } else if (!c[1].dead) pc.dead = false }
-	if (n && Ne.condOk(c[0])) { n.cs.shield = Math.min(n.cs.shieldMax, c[0].sh); n.cs.hull = Math.min(n.cs.hullMax, c[0].hu); if (c[0].dead && !n.cs.dead) { n.cs.dead = true; boom(n.s); Snd.cue('boom', 1); if (game.tgt == n) game.tgt = null } }
+	if (n && Ne.condOk(c[0])) { n.cs.shield = Math.min(n.cs.shieldMax, c[0].sh); n.cs.hull = Math.min(n.cs.hullMax, c[0].hu); if (c[0].dead && !n.cs.dead) { n.cs.dead = true; boom(n.s); Snd.cue('boom', 1, atOf(n.s.p, n.s.v)); if (game.tgt == n) game.tgt = null } }
 }
 const fin = x => typeof x == 'number' && isFinite(x);
 function duelNetEv(e, n, host) {
