@@ -62,7 +62,7 @@ const Ct = window.EmberContracts, Ap = window.EmberAutopilot, Atc = window.Ember
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Ember Reach (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Ember Reach', version: '0.8.0'};
+const BUILD = {name: 'Ember Reach', version: '0.8.1'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1924,10 +1924,11 @@ function combat(dt) {
 		   guest's on the host's NPCs is a claim, for the host's game; wing members don't hurt each other */
 		if (pr.net && !game.duel) continue;   /* (a duel's host decides its guest's shots: duelNet) */
 		if (h.ship.n && h.ship.n.member != null) { if (wingKeeper() && pr.owner != 'me' && !(game.npcs.find(k => k.id == pr.owner) || {}).member) wingSendTo(h.ship.n.member, {k: 'hit', dmg: Math.round(pr.dmg * 100) / 100, kind: pr.kind}); continue }
-		if (h.ship.n && h.ship.n.wingNpc) { if (wingGuest() && pr.owner == 'me') game.wing.ev.push({e: 'hitN', i: h.ship.n.id, dmg: Math.round(pr.dmg * 100) / 100, kind: pr.kind}); continue }
+		if (h.ship.n && h.ship.n.wingNpc) { if (wingGuest() && pr.owner == 'me') Snd.cue('hitmark', h.ship.n.cs && h.ship.n.cs.shield > 0 ? 'shield' : 'hull'); if (wingGuest() && pr.owner == 'me') game.wing.ev.push({e: 'hitN', i: h.ship.n.id, dmg: Math.round(pr.dmg * 100) / 100, kind: pr.kind}); continue }
 		if (h.ship.id == 'me') { hitMe(pr); if (game.pcs !== pc) return; continue }
 		const n = h.ship.n;
 		const done = C.damage(n.cs, pr.dmg, pr.kind, game.t);
+		if (pr.owner == 'me' && pr.kind != 'mining') Snd.cue('hitmark', done.hull > 0 ? 'hull' : 'shield');   /* (0.8.1: your hit, heard) */
 		if (n.duel && pr.owner == 'me') duelHit(0, done.shield + done.hull);
 		if (pr.owner == 'me' && !n.duel && !n.provoked && !En.hostile(P, n)) provoke(n);
 		else if (pr.owner != 'me' && n.role != 'trader') { const src = game.npcs.find(o => o.id == pr.owner); if (src && n.foe != ME) { n.foe = src; n.next = game.t + 3 } }
