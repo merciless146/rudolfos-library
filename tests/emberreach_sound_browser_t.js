@@ -2,7 +2,7 @@
    its place from the camera, in the camera's frame), all round on Headphones (HRTF), left and right on Speakers, from
    the middle when 3D sound is off; farther off, duller; coming, higher, going, lower; a hostile ship firing off your
    left is heard on your left; a shot from behind hits from behind; the nearest ships' engines follow them; the setting
-   is kept; no errors.
+   is kept; (0.8.1) your hits on another ship tick (a hit marker), high on shields and lower on the hull; no errors.
      node tests/emberreach_sound_browser_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -93,7 +93,24 @@ async function frame(pg, test, tries, arg) {
 			const p = PAN.slice(n0).filter(x => x.refDistance == 25).map(x => [x.positionX.value, x.positionY.value, x.positionZ.value]), B = EmberRender.basis(D.s.q);
 			return {fwd: p.map(v => v[0] * B.f[0] + v[1] * B.f[1] + v[2] * B.f[2]), has: !!D.hitMe} });
 		ok('5. a shot coming from behind hits from behind', H.has && H.fwd.length == 1 && H.fwd[0] < -5, H);
-		ok('6. no errors', !errs.length, errs);
+		/* (0.8.1) the hit marker: your shot landing on another ship; on its shields a high tick, on its hull a lower one;
+		   another ship's shot, none */
+		const M = await f.evaluate(async () => {
+			const D = EmberDebug, g = D.game, S = EmberShips, SND = EmberSound, heard = [], cue0 = SND.cue; SND.cue = function (k, arg, at) { heard.push([k, arg]); return cue0.apply(this, arguments) };
+			g.npcs.length = 0; EmberEncounters.hostile = () => false;
+			D.place([{role: 'patrol', faction: g.P.origin, ship: S.ships().find(h => h.id == 'pike'), where: 'war', range: 0, ai: 'hold', id: 'tgt'}, {role: 'patrol', faction: g.P.origin, ship: S.ships().find(h => h.id == 'pike'), where: 'war', range: 0, ai: 'hold', id: 'other'}]);
+			const n = g.npcs.find(x => x.id == 'tgt'), o = g.npcs.find(x => x.id == 'other'), fw = EmberFlight.forward(D.s);
+			n.s.p = D.s.p.map((v, i) => v + fw[i] * 300); n.s.v = [0, 0, 0]; o.s.p = D.s.p.map((v, i) => v + fw[i] * 300 + (i == 1 ? 200 : 0)); o.s.v = [0, 0, 0];
+			n.cs.hull = n.cs.hullMax = 1e5; n.cs.shield = n.cs.shieldMax = 1e5;
+			const shoot = (owner, from) => g.shots.push({ray: true, p: from.slice(), dir: n.s.p.map((v, i) => v - from[i]).map((v, _, a) => v / Math.hypot(...a)), range: 3000, owner, kind: 'pulse', dmg: 1, col: [1, 0, 0]});
+			const wait = ms => new Promise(r => setTimeout(r, ms));
+			shoot('me', D.s.p); await wait(400); const onShield = heard.filter(h => h[0] == 'hitmark').map(h => h[1]);
+			heard.length = 0; n.cs.shield = 0; n.cs.shieldMax = 1; shoot('me', D.s.p); await wait(400); const onHull = heard.filter(h => h[0] == 'hitmark').map(h => h[1]);
+			heard.length = 0; shoot('other', o.s.p); await wait(400); const theirs = heard.filter(h => h[0] == 'hitmark').length;
+			SND.cue = cue0; return {onShield, onHull, theirs} });
+		ok('6. your shot landing on another ship\'s shields: a hit marker, the high one', M.onShield.join() == 'shield', M);
+		ok('7. on its hull: the lower one; another ship\'s hit makes none', M.onHull.join() == 'hull' && M.theirs == 0, M);
+		ok('8. no errors', !errs.length, errs);
 	} catch (e) { F++; console.log('FAIL (error) ' + (e.stack || e) + ' errs: ' + JSON.stringify(errs.slice(0, 3))) }
 	finally { await br.close(); srv.kill() }
 	console.log(P + '/' + (P + F) + ' passed'); process.exit(F ? 1 : 0);

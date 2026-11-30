@@ -7,7 +7,8 @@
    Under g with the canopy broken, everything muffles as the strain rises and a heartbeat comes in; a blackout is
    near silence. One-off cues (EmberSound.cue): (M4) gunfire, hits on shields and hull, explosions, missile lock and
    incoming-missile warnings; alerts (orange: two tones; red: three fast), clearance, docking,
-   collisions, cruise spool-up and drop-out, flight assist on and off, targeting.
+   collisions, cruise spool-up and drop-out, flight assist on and off, targeting; (0.8.1) a hit marker when your shot
+   lands on another ship.
    (0.8.0) Where sounds come from: a cue given a place (cue's third argument: where it is from the camera, and how
    fast it's moving against you) is heard from there, through a panner that follows the camera's facing (listen):
    - on Headphones, all round (HRTF: left and right, ahead and behind, above and below); on Speakers, left and right;
@@ -124,7 +125,7 @@ A.cue = function (k, arg, at) {
 	/* (0.8.0) a cue with a place: heard from there */
 	if (at && at.rel && !ALERTS.includes(k)) { const pl = placed(at.rel, at.vel, SP.ref[REACH[k] || 'gun']); if (pl) { dest = pl.node; pk = pl.k; if (k == 'boom') arg = 1 } }   /* (an explosion's distance is the panner's now) */
 	const t = C.currentTime, now = performance.now();
-	const gap = {collide: 250, warning: 400, critical: 400, tick: 60, pulse: 70, gatling: 45, driver: 120, heavy: 200, shieldHit: 90, hullHit: 120, boom: 150, lock: 600, incoming: 900}[k] || 0; if (gap && now - (last[k] || 0) < gap) return; last[k] = now;
+	const gap = {collide: 250, warning: 400, critical: 400, tick: 60, pulse: 70, gatling: 45, driver: 120, heavy: 200, shieldHit: 90, hullHit: 120, hitmark: 40, boom: 150, lock: 600, incoming: 900}[k] || 0; if (gap && now - (last[k] || 0) < gap) return; last[k] = now;
 	switch (k) {
 	case 'warning': tone(t, 880, 0.14, 'square', 0.05); tone(t + 0.17, 660, 0.18, 'square', 0.05); break;
 	case 'critical': for (let i = 0; i < 3; i++) tone(t + i * 0.11, 1250, 0.08, 'square', 0.06); break;
@@ -160,6 +161,9 @@ A.cue = function (k, arg, at) {
 	case 'hatch': burst(t, 0.6, 0.25, 'lowpass', 500); tone(t, 180, 0.5, 'square', 0.03, 120); break;
 	case 'scoop': tone(t, 520, 0.08, 'triangle', 0.06); tone(t + 0.1, 780, 0.12, 'triangle', 0.06); burst(t, 0.3, 0.2, 'lowpass', 700); break;
 	case 'incoming': for (let i = 0; i < 4; i++) tone(t + i * 0.09, 2100, 0.05, 'square', 0.05); break;
+	/* (0.8.1) a hit marker: your own shot landing on another ship, a tick under the gunfire. On shields, a high glassy
+	   tick; on the hull, a lower, drier one (arg 'hull') */
+	case 'hitmark': if (arg == 'hull') { tone(t, 1750, 0.035, 'triangle', 0.045, 1300); burst(t, 0.018, 0.08, 'bandpass', 2600) } else { tone(t, 3100, 0.03, 'triangle', 0.035, 2600); burst(t, 0.012, 0.05, 'highpass', 5000) } break;
 	}
 	pk = 1; dest = fx;
 };

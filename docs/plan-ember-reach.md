@@ -1468,6 +1468,12 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.8.1, a hit marker (the owner asked 2026-11-30 07:13):** when your shot lands on another ship you hear a very
+  short tick under the gunfire, like the one under Elite Dangerous's multi-cannon fire the owner pointed to (a video
+  this session couldn't open, so the tick is made from that description): a high, glassy one while its shields hold,
+  a lower, drier one once you're into its hull. From the middle (it's for you), on the effects volume, at most 25 a
+  second; none for mining or for other ships' hits. A wing guest hears theirs on the host's ships too (`sound.js`
+  `hitmark`). `tests/emberreach_sound_browser_t.js` (8).
 - **0.8.0, sound in space (the owner asked 2026-11-30 05:49):** sounds heard from where they are (`sound.js`).
   - **Placed:** another ship's gunfire, its turrets', explosions, collisions and the hits on your own ship (from the
     side the shot came from) are each heard from their place, through a Web Audio panner that follows the camera's
