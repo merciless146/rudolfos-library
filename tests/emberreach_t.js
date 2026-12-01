@@ -330,6 +330,8 @@ async function frame(pg, test) {
 		const put = d => f.evaluate(d => { const g = EmberDebug.game, s = EmberDebug.s, st = EmberDebug.scene.station; g.landed = null; g.docked = false; g.cruise = {on: false, v: 0, charge: 0}; g.jump = null; s.p = st.c.map((v, i) => v + st.axis[i] * d); s.v = [0, 0, 0]; s.w = [0, 0, 0]; g.npcs = [] }, d);
 		await put(15000); await f.focus('#hud');
 		const nav0 = await f.evaluate(() => EmberDebug.navTarget().name);
+		/* (0.8.2) T takes what's in the reticle: face the first instance target */
+		await f.evaluate(() => { const D = EmberDebug, x = D.instList()[0], p = x && D.posOfInst(x); if (!p) return; const d0 = p.map((v, i) => v - D.s.p[i]), L = Math.hypot(...d0), d = d0.map(v => v / L), q = [1 + d[2], -d[1], d[0], 0], n = Math.hypot(...q); D.s.q = n > 1e-6 ? q.map(v => v / n) : [0, 0, 1, 0]; D.s.w = [0, 0, 0] }); await sleep(150);
 		await pg.keyboard.press('KeyT'); await sleep(150); const t0 = await f.evaluate(() => { const g = EmberDebug.game; return {tgt: g.tgt && g.tgt.kind, nav: EmberDebug.navTarget().name, card: g.hudData && g.hudData.target.name, mark: g.hudData && g.hudData.navMark && g.hudData.navMark.name} });
 		await pg.keyboard.press('Period'); await sleep(150);
 		const nav1 = await f.evaluate(() => ({name: EmberDebug.navTarget().name, kind: EmberDebug.navTarget().kind || 'port', tgt: EmberDebug.game.tgt && EmberDebug.game.tgt.kind}));

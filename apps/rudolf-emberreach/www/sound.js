@@ -25,6 +25,7 @@
 const A = window.EmberSound = {on: true};
 let C = null, master, muffle, bus, noiseBuf, L = null, held = false, beatAt = 0;
 /* (0.8.0) the space: headphones, speakers or off; placed voices playing; the pitch of the cue being made; the cockpit's resonance */
+const GSPOOL = 0.3;   /* (0.8.2: a gatling's spool, as combat.js GATLING.spool) */
 let SPACE = 'speakers', voices = 0, pk = 1, verb = null, verbIn = null, chaseView = false, SH = null;
 const SP = {voices: 24, c: 2200, dullAt: 1600, dullMin: 450, ref: {gun: 140, hit: 25, boom: 700, crash: 120, engine: 90}, max: 12000, rolloff: 1.1, engines: 4, reach: 2500, verb: 0.1};
 /* the mix (Settings): master, engines and ambience (the layers), effects (the cues), alerts and warnings */
@@ -125,7 +126,7 @@ A.cue = function (k, arg, at) {
 	/* (0.8.0) a cue with a place: heard from there */
 	if (at && at.rel && !ALERTS.includes(k)) { const pl = placed(at.rel, at.vel, SP.ref[REACH[k] || 'gun']); if (pl) { dest = pl.node; pk = pl.k; if (k == 'boom') arg = 1 } }   /* (an explosion's distance is the panner's now) */
 	const t = C.currentTime, now = performance.now();
-	const gap = {collide: 250, warning: 400, critical: 400, tick: 60, pulse: 70, gatling: 45, driver: 120, heavy: 200, shieldHit: 90, hullHit: 120, hitmark: 40, boom: 150, lock: 600, incoming: 900}[k] || 0; if (gap && now - (last[k] || 0) < gap) return; last[k] = now;
+	const gap = {collide: 250, warning: 400, critical: 400, tick: 60, pulse: 70, burst: 120, mining: 80, gatling: 45, driver: 120, heavy: 200, spool: 250, spooldown: 300, railCharge: 300, shieldHit: 90, hullHit: 120, hitmark: 40, boom: 150, lock: 600, incoming: 900}[k] || 0; if (gap && now - (last[k] || 0) < gap) return; last[k] = now;
 	switch (k) {
 	case 'warning': tone(t, 880, 0.14, 'square', 0.05); tone(t + 0.17, 660, 0.18, 'square', 0.05); break;
 	case 'critical': for (let i = 0; i < 3; i++) tone(t + i * 0.11, 1250, 0.08, 'square', 0.06); break;
@@ -147,11 +148,23 @@ A.cue = function (k, arg, at) {
 	case 'arrive': burst(t, 1.2, 0.45, 'lowpass', 600); tone(t, 900, 1.0, 'triangle', 0.06, 140); break;
 	case 'destroyed': burst(t, 2.2, 1, 'lowpass', 180); tone(t, 80, 1.8, 'sawtooth', 0.08, 30); break;
 	/* combat (M4): guns, hits, explosions at a distance (arg: 0..1 loudness), missile lock and warning */
-	case 'pulse': tone(t, 1400, 0.07, 'square', 0.025, 500); break;
-	case 'driver': burst(t, 0.12, 0.25, 'bandpass', 1200); tone(t, 260, 0.1, 'square', 0.03, 90); break;
-	case 'gatling': burst(t, 0.03, 0.18, 'bandpass', 2200); break;
-	case 'heavy': tone(t, 700, 0.25, 'sawtooth', 0.04, 160); break;
-	case 'missile': burst(t, 0.9, 0.3, 'bandpass', 1600); tone(t, 400, 0.6, 'sawtooth', 0.025, 1200); break;
+	/* (0.8.2) the guns, each in layers: a click as it fires, its body, a thump through the hull; lasers pitch up as the
+	   ship heats (arg: heat 0..1+); slow guns get ready again where you can hear it */
+	case 'pulse': { const h = 1 + 0.3 * Math.min(1.2, arg || 0); burst(t, 0.012, 0.12, 'highpass', 4000); tone(t, 1650 * h, 0.08, 'sawtooth', 0.02, 520 * h); tone(t, 2400 * h, 0.05, 'sine', 0.018, 900 * h); tone(t, 140, 0.05, 'sine', 0.05, 70); break }
+	case 'burst': { const h = 1 + 0.3 * Math.min(1.2, arg || 0); for (let i = 0; i < 3; i++) { burst(t + i * 0.045, 0.01, 0.1, 'highpass', 3800); tone(t + i * 0.045, 1250 * h, 0.06, 'sawtooth', 0.02, 430 * h) } tone(t, 120, 0.12, 'sine', 0.05, 60); break }
+	case 'heavy': { const h = 1 + 0.3 * Math.min(1.2, arg || 0); burst(t, 0.02, 0.2, 'bandpass', 2600); tone(t, 760 * h, 0.32, 'sawtooth', 0.04, 150 * h); tone(t, 95, 0.25, 'sine', 0.08, 40);
+		tone(t + 0.25, 180 * h, 0.55, 'sine', 0.012, 1100 * h); break }   /* (its capacitors charging again) */
+	case 'mining': tone(t, 380, 0.09, 'triangle', 0.02, 360); burst(t, 0.08, 0.05, 'bandpass', 2400); break;
+	case 'gatling': burst(t, 0.009, 0.2, 'highpass', 3000); burst(t, 0.035, 0.16, 'bandpass', 1500); tone(t, 105, 0.04, 'sine', 0.06, 55); break;
+	case 'spool': tone(t, 180, GSPOOL, 'sawtooth', 0.022, 760); burst(t, GSPOOL, 0.05, 'bandpass', 1400); break;
+	case 'spooldown': tone(t, 760, 0.8, 'sawtooth', 0.016, 140); break;
+	case 'driver': burst(t, 0.015, 0.4, 'highpass', 2500); burst(t, 0.25, 0.45, 'lowpass', 900); tone(t, 60, 0.4, 'sine', 0.12, 28); tone(t, 2300, 0.6, 'sine', 0.015, 2150);
+		burst(t + 0.35, 0.4, 0.08, 'highpass', 3500); tone(t + 0.55, 240, 0.06, 'square', 0.03, 200); tone(t + 0.62, 200, 0.06, 'square', 0.03, 160); break;   /* (the crack, the ring of the rails, the vent and the clack of the next slug) */
+	case 'railCharge': tone(t, 140, Math.max(0.2, arg || 0.6), 'sawtooth', 0.02, 1400); tone(t, 280, Math.max(0.2, arg || 0.6), 'sine', 0.015, 2800); break;
+	case 'missile': burst(t, 0.06, 0.3, 'lowpass', 600); burst(t, 0.9, 0.3, 'bandpass', 1600); tone(t, 400, 0.6, 'sawtooth', 0.025, 1200);
+		tone(t + 0.7, 160, 0.08, 'square', 0.04, 120); burst(t + 0.72, 0.1, 0.1, 'lowpass', 500); tone(t + 0.85, 260, 0.05, 'square', 0.03, 240); break;   /* (the rack bringing the next one up) */
+	case 'torpedo': burst(t, 0.1, 0.5, 'lowpass', 300); burst(t + 0.05, 1.6, 0.25, 'bandpass', 900); tone(t, 70, 1.0, 'sawtooth', 0.04, 220);
+		tone(t + 1.4, 110, 0.15, 'square', 0.05, 80); burst(t + 1.45, 0.3, 0.15, 'lowpass', 400); break;
 	case 'flare': burst(t, 0.3, 0.3, 'highpass', 2500); break;
 	case 'shieldHit': tone(t, 300, 0.18, 'sine', 0.06, 900); burst(t, 0.15, 0.15, 'highpass', 1800); break;
 	case 'hullHit': burst(t, 0.3, 0.6, 'lowpass', 300); tone(t, 90, 0.2, 'square', 0.05, 50); break;
@@ -168,7 +181,7 @@ A.cue = function (k, arg, at) {
 	pk = 1; dest = fx;
 };
 /* ---------- (0.8.0) the space ---------- */
-const REACH = {pulse: 'gun', gatling: 'gun', driver: 'gun', heavy: 'gun', missile: 'gun', flare: 'gun', shieldHit: 'hit', hullHit: 'hit', boom: 'boom', collide: 'crash'};
+const REACH = {burst: 'gun', mining: 'gun', torpedo: 'gun', spool: 'gun', spooldown: 'gun', railCharge: 'gun', pulse: 'gun', gatling: 'gun', driver: 'gun', heavy: 'gun', missile: 'gun', flare: 'gun', shieldHit: 'hit', hullHit: 'hit', boom: 'boom', collide: 'crash'};
 const len3 = v => Math.hypot(v[0], v[1], v[2]);
 function setPos(p, v) { if (p.positionX) { p.positionX.value = v[0]; p.positionY.value = v[1]; p.positionZ.value = v[2] } else p.setPosition(v[0], v[1], v[2]) }
 function panner(ref) {
