@@ -3,6 +3,9 @@
 const path = require('path');
 const DIR = path.join(__dirname, '..', 'apps/rudolf-emberreach/www');
 const C = require(path.join(DIR, 'combat.js')), Fl = require(path.join(DIR, 'flight.js')), M = require(path.join(DIR, 'modules.js')), S = require(path.join(DIR, 'ships.js')), Sc = require(path.join(DIR, 'scene.js'));
+/* (0.8.2) the gatlings here start spun up (their spool, a third of a second before the first round, is tested in
+   emberreach_arms_t.js) */
+{ const fire0 = C.fire; C.fire = (cs, s, t, ...a) => { if (!cs.spunUp) { C.spinUp(cs, t); cs.spunUp = true } return fire0(cs, s, t, ...a) } }
 let P = 0, N = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d ? ' - ' + d : '')) } };
 const {add, sub, mul, len} = C.v, DT = 1 / 60;

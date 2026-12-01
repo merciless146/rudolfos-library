@@ -41,7 +41,7 @@ try {
 	ok('10. a contraband shield generator gives 20% more shields; contraband A thrusters are faster than A, slower than Precursor ones', si >= 0 && Math.abs(shCb / shOrd - 1.2) < 1e-9 && spCb > spOrd && spCb < spP, {shOrd, shCb, spOrd, spCb, spP});
 	/* guns: 20% more damage, the gatling still cold, under Precursor guns */
 	const kestrel = S.ships().find(s => s.id == 'kestrel'), kl = O.layout(kestrel), small = kl.external.findIndex(z => z == 1);
-	const gunShot = (id, cb) => { const f = JSON.parse(JSON.stringify(O.stock(kestrel))); f.external = f.external.map(() => null); f.external[small] = {id, size: 1, grade: 'C', cb: cb ? 1 : undefined}; const sh = O.derive(kestrel, f), cs = C.state(sh), s = Fl.create(sh); s.radius = 6; const out = []; const h0 = cs.heat; C.fire(cs, s, 0, null, out); return {dmg: out.length ? out[0].dmg : 0, heat: cs.heat - h0} };
+	const gunShot = (id, cb) => { const f = JSON.parse(JSON.stringify(O.stock(kestrel))); f.external = f.external.map(() => null); f.external[small] = {id, size: 1, grade: 'C', cb: cb ? 1 : undefined}; const sh = O.derive(kestrel, f), cs = C.state(sh), s = Fl.create(sh); s.radius = 6; const out = []; const h0 = cs.heat; C.spinUp(cs, 0); C.fire(cs, s, 0, null, out);   /* (0.8.2: a gatling spun up) */ return {dmg: out.length ? out[0].dmg : 0, heat: cs.heat - h0} };
 	const pO = gunShot('pulse'), pC = gunShot('pulse', 1), gC = gunShot('gatling', 1), nP = gunShot('needle');
 	ok('11. a contraband gun hits 20% harder; a contraband gatling still makes no heat; a Precursor needle still outhits a contraband pulse laser', pO.dmg > 0 && Math.abs(pC.dmg / pO.dmg - 1.2) < 1e-9 && gC.dmg > 0 && gC.heat == 0 && nP.dmg > pC.dmg, {pO, pC, gC, nP});
 	/* bound to the pilot */

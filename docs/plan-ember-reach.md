@@ -1468,6 +1468,29 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/emberreach_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/emberreach_power_t.js`).
+- **0.8.2, guns you can see and hear, and targeting by the reticle (the owner asked 2026-12-01 08:46, 08:50, 08:51):**
+  - **Models on the hardpoints** (`arms.js`): every gun is drawn where its hardpoint is, by family (pulse and burst
+    lasers, heavy lasers, gatlings with a barrel cluster, the mass driver with coils that glow while it charges,
+    mining lasers), grown with its ship so a capital's turrets read as turrets. A turret sits on a ring and swings
+    to where it aims at its own speed (160°/s; gimbals 240°/s), holds there a moment after its last shot, then goes
+    back to rest; a fixed gun points along the nose. A flash at the muzzle with each shot. Drawn for ships within
+    1.6 km (4 km for big ones) and for your own ship in the third-person view; not on Low quality.
+  - **Gatlings spool:** asked to fire, the barrels turn for 0.3 s before the first round (kept spun while you keep
+    firing, within a quarter second), then run down over about a second; the barrels on the model turn with it.
+  - **What flies:** rounds leave a tracer back along their path; mass-driver slugs a longer trail; missiles and
+    torpedoes an exhaust trail; a laser's beam is a hot white core in a coloured halo. A hit on shields is a blue
+    ripple, on a hull orange sparks.
+  - **Sound** (`sound.js`): each family layered for weight (a crack, a body, a tail): lasers rise in pitch as the
+    ship's heat rises; a gatling's spool-up whine before it fires and its spin-down after; a heavy laser's recharge
+    whine; the mass driver's charging hum, then crack, ring, a vent and the clack of the next slug; the missile
+    rack's reload; a torpedo's launch thump. Other ships' are placed in space like the rest (0.8.0).
+  - **T targets what's in your reticle** (the nearest to its centre within 5°, or the thing's own size seen from
+    here if bigger), not the next in a list; nothing there, the target stays and it says so. **Holding T and turning
+    the wheel** steps through the target ship's modules (power plant, engines, jump drive, shields, sensors,
+    weapons and the rest), then the whole ship again: your guns, and turrets on Manual, aim at that module (where it
+    sits in the hull), and 70% of the damage that reaches modules goes to it. Shown in the target panel and as a
+    small diamond on the ship. Turrets on Auto and Forward pick their own targets as before.
+  - `tests/emberreach_arms_t.js` (9), `tests/emberreach_arms_browser_t.js` (7, port 8712).
 - **0.8.1, a hit marker (the owner asked 2026-11-30 07:13):** when your shot lands on another ship you hear a very
   short tick under the gunfire, like the one under Elite Dangerous's multi-cannon fire the owner pointed to (a video
   this session couldn't open, so the tick is made from that description): a high, glassy one while its shields hold,

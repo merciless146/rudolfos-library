@@ -166,6 +166,8 @@ function draw(ctx, W, H, h, t) {
 			const s = Math.max(14, Math.min(120, T.size)), tc = T.hostile ? C.red : C.amber; ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.beginPath();
 			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(T.x + sx * s, T.y + sy * (s - 7)); ctx.lineTo(T.x + sx * s, T.y + sy * s); ctx.lineTo(T.x + sx * (s - 7), T.y + sy * s) }
 			ctx.stroke(); text(ctx, T.name, T.x + s + 6, T.y - 2, {col: tc, size: 12, weight: 600});
+			/* (0.8.2) the sub-target: a small diamond where it sits */
+			if (T.sub && T.sub.on) { const d = 5; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(T.sub.x, T.sub.y - d); ctx.lineTo(T.sub.x + d, T.sub.y); ctx.lineTo(T.sub.x, T.sub.y + d); ctx.lineTo(T.sub.x - d, T.sub.y); ctx.closePath(); ctx.stroke() }
 			/* missile lock: a ring closing in; solid when locked */
 			if (T.lock > 0) { ctx.strokeStyle = T.locked ? C.red : 'rgba(229,72,77,0.6)'; ctx.lineWidth = T.locked ? 2.4 : 1.4; ctx.beginPath(); ctx.arc(T.x, T.y, s + 10 + (1 - T.lock) * 40, 0, 7); ctx.stroke(); if (T.locked) text(ctx, TT('LOCK'), T.x, T.y + s + 24, {mono: true, size: 11, weight: 700, col: C.red, align: 'center'}) } text(ctx, fmtDist(T.dist), T.x + s + 6, T.y + 13, {col: C.text, size: 12, mono: true});
 		} else {
@@ -288,6 +290,7 @@ function draw(ctx, W, H, h, t) {
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), x + w - 12, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
+		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', x + w - 12, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
 		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) }
 		if (T.dock) { const d = T.dock; text(ctx, d.line1, x + 12, y + 90, {size: 12, col: d.col || C.text, weight: 600}); if (d.line2) text(ctx, d.line2, x + 12, y + 108, {size: 12, col: C.muted}) }
 	}

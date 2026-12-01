@@ -120,7 +120,17 @@ function state(ship, fit) {
 	return {turretMode: 'auto', dmgK: ship.dmgK || 1, hullMax: ship.hull, hull: ship.hull, shieldMax: ship.shield, shield: ship.shield, heat: 0, hot: false, lastHit: -1e9, fit: fit || M.fit(ship), load, lock: {id: null, t: 0}, dead: false};
 }
 /* a hit: shields first, then the hull and its modules. Returns what it did */
-function damage(cs, dmg, kind, t, rnd) {
+/* focus (0.8.2): a module sub-targeted: most of the hull's damage to the modules goes to it */
+/* (0.8.2) sub-targets: where each module sits in the hull's wedge (x of the half-width at the stern, y of the height,
+   z of the half-length; +z the nose), to aim at; and the share of the hull damage's module part a sub-targeted one
+   takes (plus the triple share's worth of the hull damage reaching it: moduleShare stays the same, it is aimed) */
+const SUB = {focus: 0.7, at: {power: [0, 0, -0.25], engines: [0, -0.1, -0.92], jump: [0, 0.35, -0.6], canopy: [0, 0.75, 0.3], rcs: [0.55, 0, -0.5], acs: [0, 0, 0.55], shields: [0, 0.3, 0], life: [0, 0.45, -0.15], sensors: [0, 0.1, 0.85], weapons: [0, -0.55, 0.35], hatch: [0, -0.85, -0.35], gear: [0, -0.85, 0.2]}};
+function subPoint(s, length, id) {
+	const f = SUB.at[id]; if (!f) return s.p;
+	const L = length / 2, z = f[2] * L, k = (L - z) / (2 * L);
+	return add(s.p, Fl.toWorld(s.q, [f[0] * HULLSHAPE.W * length * k, f[1] * HULLSHAPE.H * length * k, z]));
+}
+function damage(cs, dmg, kind, t, rnd, focus) {
 	const W = WEAPONS[kind] || WEAPONS.pulse, out = {shield: 0, hull: 0, alerts: []};
 	cs.lastHit = t;
 	let left = dmg;
@@ -136,6 +146,8 @@ function damage(cs, dmg, kind, t, rnd) {
 	cs.hull = Math.max(0, cs.hull - h); out.hull = h;
 	/* the hull's damage reaches the modules */
 	let m = h * COMBAT.moduleShare;
+	const fm = focus && M.get(cs.fit, focus);
+	if (fm && fm.hp > 0) { const a = M.damage(cs.fit, focus, m * SUB.focus); if (a) out.alerts.push(a); out.module = focus; m *= 1 - SUB.focus }
 	while (m > 0) { const r = M.hit(cs.fit, Math.min(m, 6), rnd ? rnd() : Math.random()); if (r.alert) out.alerts.push(r.alert); m -= 6 }
 	if (cs.hull <= 0) cs.dead = true;
 	return out;
@@ -207,19 +219,38 @@ function fireTurrets(cs, s, t, cands, out, only) {
 		for (const c of cands) {
 			if (len(sub(c.p, s.p)) - (c.r || 0) > W.range) break;
 			const aim = turretAim({turretMode: 'auto'}, s, g, c); if (!aim) continue;
-			shoot(cs, s, g, W, aim.dir, out); g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++; break;
+			g.wantDir = aim.dir; g.wantAt = t;
+			if (isGatling(g.kind) && !spooled(g, t)) break;   /* (0.8.2: spooling up) */
+			cs.now = t; shoot(cs, s, g, W, aim.dir, out); g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++; break;
 		}
 	}
 	return n;
 }
 const hasTurrets = cs => cs.load.guns.some(g => g.mount == 'turret');
+/* (0.8.2) a gatling's barrels spool up before it fires: asked to fire at t, it starts turning (or keeps turning, if it
+   was asked within the last quarter second) and fires once it has turned for spool seconds. Its spin, 0..1 (for its
+   model and its whine), runs down over spinDown seconds after the last time it was asked */
+const GATLING = {spool: 0.3, keep: 0.25, spinDown: 0.9};
+const isGatling = kind => /^gatling/.test(kind);
+function spooled(g, t) {
+	if (g.askAt == null || t - g.askAt > GATLING.keep) { g.spoolFrom = t; g.spoolSaid = false }
+	g.askAt = t;
+	return t - g.spoolFrom >= GATLING.spool;
+}
+function spinOf(g, t) {
+	if (g.askAt == null) return 0;
+	const up = Math.min(1, (g.askAt - g.spoolFrom) / GATLING.spool + Math.max(0, Math.min(t, g.askAt + GATLING.keep) - g.askAt) / GATLING.spool);
+	return t - g.askAt <= GATLING.keep ? up : Math.max(0, up * (1 - (t - g.askAt - GATLING.keep) / GATLING.spinDown));
+}
 function shoot(cs, s, g, W, dir, out, k) {
 	/* (from the gun's mount, a little out along its line; ships without mounts, from just ahead of the hull) */
 	const origin = g.at ? add(muzzle(s, g), mul(dir, 2)) : add(s.p, mul(dir, s.radius * 1.2)), dmg = W.dmg * (cs.dmgK || 1) * (g.mount == 'gimbal' ? COMBAT.gimbalDmg : g.mount == 'turret' ? TURRET.dmg : 1) * (g.k || 1) * (k == null ? 1 : k);
 	/* a laser: a ray, settled in the next step (stepProjectiles); anything else flies */
 	if (W.hitscan) out.push({kind: g.kind, p: origin, dir, range: W.range, ray: true, ttl: 1, dmg, owner: cs.id, target: null});
-	else out.push({kind: g.kind, p: origin, v: add(s.v, mul(dir, W.speed)), ttl: W.range / W.speed, dmg, owner: cs.id, target: null});
+	else out.push({kind: g.kind, p: origin, v: add(s.v, mul(dir, W.speed)), ttl: W.range / W.speed, dmg, owner: cs.id, target: null, from: origin.slice()});
 	if (g.ammo != null) g.ammo--;
+	/* (0.8.2) where it fired, and when: its model turns to it (a turret or a gimbal), the flash at its muzzle */
+	g.aimDir = dir; g.shotAt = cs.now == null ? 0 : cs.now; g.shots = (g.shots || 0) + 1;
 }
 /* fire the guns that are ready, as projectiles from a ship (s: flight state, radius), towards a target (or straight
    ahead). Guns aim along the nose, or at the target's lead within the gimbal; turrets aim anywhere */
@@ -233,7 +264,9 @@ function fire(cs, s, t, target, out, only) {
 		if (g.cool > 0 || W.homing || W.charge || (g.ammo != null && g.ammo <= 0)) continue;
 		if (g.mount == 'turret' && (cs.turretMode == 'auto' || (cs.turretMode == 'manual' && !target))) continue;   /* (0.7.9: auto turrets fire by themselves, fireTurrets; manual ones need a target) */
 		const aim = aimOf(cs, s, g, target); if (!aim) continue;
-		shoot(cs, s, g, W, aim.dir, out);
+		g.wantDir = aim.dir; g.wantAt = t;
+		if (isGatling(g.kind) && !spooled(g, t)) continue;   /* (0.8.2: spooling up) */
+		cs.now = t; shoot(cs, s, g, W, aim.dir, out);
 		g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++;
 	}
 	return n;
@@ -250,7 +283,7 @@ function railStep(cs, s, t, target, out, holding, dt) {
 		if (!g.charge) continue;
 		const k = Math.min(1, g.charge / W.charge); g.charge = 0;
 		if (k < W.minCharge) continue;
-		shoot(cs, s, g, W, aimOf(cs, s, g, target).dir, out, k);
+		cs.now = t; shoot(cs, s, g, W, aimOf(cs, s, g, target).dir, out, k);
 		g.cool = 1 / W.rate; cs.heat += shotHeat(W); n++;
 	}
 	return n;
@@ -519,6 +552,8 @@ function missing(ship, k) {
 }
 function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof k.hull == 'number' ? k.hull : 1, ammo: full.guns.map(g => g.ammo), missiles: full.missiles, flares: full.flares} }
 
-const EmberCombat = {TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+/* (0.8.2) spin a ship's gatlings up at once (for tests and duels that start mid-fight) */
+function spinUp(cs, t) { for (const g of cs.load.guns) if (isGatling(g.kind)) { g.askAt = t; g.spoolFrom = t - GATLING.spool - 1e-6 } return cs }
+const EmberCombat = {SUB, subPoint, spinUp, GATLING, isGatling, spinOf, TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = EmberCombat; else root.EmberCombat = EmberCombat;
 })(typeof window != 'undefined' ? window : this);
