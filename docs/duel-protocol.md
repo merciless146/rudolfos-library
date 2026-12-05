@@ -1,12 +1,12 @@
-# Ember Reach duels over a network: the protocol
+# Rifthelm duels over a network: the protocol
 
-Ember Reach 0.5.2. Two people's games in one duel, on a LAN or online. Both games connect to a **relay**, a
+Rifthelm 0.5.2. Two people's games in one duel, on a LAN or online. Both games connect to a **relay**, a
 WebSocket server that pairs them and passes their messages between them. A browser page can't accept connections,
 so even on a LAN one computer runs a relay:
 
 - **Online:** the duel relay (`tools/duel-relay`): `relay.mjs` (Node, on any host) or `worker.mjs` (Cloudflare
   Workers, a Durable Object per match). It has room codes and a quick-match queue. The game's address for it is
-  `RELAY` in `apps/rudolf-emberreach/www/net.js`; while that's empty, Online shows as "not set up yet".
+  `RELAY` in `apps/rudolf-rifthelm/www/net.js`; while that's empty, Online shows as "not set up yet".
 - **LAN:** Rudolf OS's duel service (`rudolf-duel`, Rudolf OS 1.6.1). The host's game asks for it through the game
   kit (`RG.lan.host`). It runs only while that player hosts, holds one room, and is announced on the network by
   mDNS (`_emberduel._tcp`). The other player's game finds it there (`RG.lan.find`) and joins.
@@ -19,7 +19,7 @@ Every message is one WebSocket text frame holding a JSON object, at most 8 KB.
 
 The first message from a player:
 
-    {"t":"hello", "proto":1, "game":"ember-reach", "ver":"0.5.2", "want":"host" | "join" | "quick", "code":"ABC234"}
+    {"t":"hello", "proto":1, "game":"rifthelm", "ver":"0.5.2", "want":"host" | "join" | "quick", "code":"ABC234"}
 
 - `host`: the relay makes a room and answers `{"t":"room","code":"ABC234"}`. On a LAN service the room's code is
   fixed when it starts.
@@ -43,13 +43,13 @@ rooms; 8 connections from one address at once (the Node relay; Cloudflare's own 
 **Privacy:** the relay never tells a player the other's address, and logs nothing about players. The game sends
 nothing anywhere but the relay the player picked for a match.
 
-### Protocol 2: co-op wings of up to four (Ember Reach 0.6.0)
+### Protocol 2: co-op wings of up to four (Rifthelm 0.6.0)
 
-For Ember Reach's co-op wing (docs/plan-ember-reach-pilots.md, P5). The same relays (Node, the Worker and Rudolf OS's
+For Rifthelm's co-op wing (docs/plan-rifthelm-pilots.md, P5). The same relays (Node, the Worker and Rudolf OS's
 `rudolf-duel`) take both protocols; protocol 1 (duels) is exactly as above.
 
-    {"t":"hello", "proto":2, "game":"ember-reach", "ver":"0.6.0", "want":"host", "size":2-4}
-    {"t":"hello", "proto":2, "game":"ember-reach", "ver":"0.6.0", "want":"join", "code":"ABC234"}
+    {"t":"hello", "proto":2, "game":"rifthelm", "ver":"0.6.0", "want":"host", "size":2-4}
+    {"t":"hello", "proto":2, "game":"rifthelm", "ver":"0.6.0", "want":"join", "code":"ABC234"}
 
 - `host` with `size` (2 to 4: the host and up to three guests): answered `{"t":"room","code":...}` as before.
 - `join`: each guest is given the lowest free seat, `{"t":"paired","role":"guest","id":1-3,"size":N}`, and the host
@@ -69,7 +69,7 @@ The games' own part (net.js `room()`): each guest says `{"k":"hi","proto":2,"ver
 Hardcore pilots) and the relay frees the seat when the guest closes. Pings go both ways as in duels; a guest silent
 for 10 s is let go by the host, and a host silent for 10 s ends the guest's session.
 
-### Ember Reach's wing messages (0.6.1, `wing.js`)
+### Rifthelm's wing messages (0.6.1, `wing.js`)
 
 Over protocol 2, after the welcome. Coordinates are relative to each message's centre `o` (the sender's ship), so
 they stay within the relay's reach however far the system's worlds are.
@@ -108,7 +108,7 @@ they stay within the relay's reach however far the system's worlds are.
 All of these are `{"t":"g","k":...}` messages.
 
 - `hi` `{proto, ver, ship}`: each says it on being paired. If the `proto` or the `ver` differs from its own, a
-  game answers `{"k":"bye","why":"version","ver":...}` and both show "The other pilot runs Ember Reach 0.5.1 and you
+  game answers `{"k":"bye","why":"version","ver":...}` and both show "The other pilot runs Rifthelm 0.5.1 and you
   run 0.5.2: both need the same version to duel."
 - `start` `{seed, ships: [host's, guest's]}` (host): a match begins. The arena (`duel.js` `arena(seed)`) is built from
   the seed on both sides, so no rock travels.

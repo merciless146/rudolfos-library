@@ -1,6 +1,6 @@
 # The duel relay
 
-A small WebSocket relay for Ember Reach's duels (0.5.2 and later). It pairs two players' games, either by a room
+A small WebSocket relay for Rifthelm's duels (0.5.2 and later). It pairs two players' games, either by a room
 code ("join ABC234") or from a quick-match queue, and passes their messages between them. The protocol is in
 [`docs/duel-protocol.md`](../../docs/duel-protocol.md). Licence: GPL-2.0-or-later, as the Library's other tools.
 
@@ -18,8 +18,8 @@ What it promises:
   (Node). Ten seconds to say hello, ten minutes waiting for a second player, sixty seconds of silence in a match.
 - Both players must run the same version of the game. The relay checks it, and so do the games.
 
-Tests (local only): `tests/emberreach_duel_relay_t.js` covers the Node relay over real WebSockets, the timers, and
-the Worker on a stand-in for its runtime. `tests/emberreach_duel_net_browser_t.js` runs two Chromium pages dueling
+Tests (local only): `tests/rifthelm_duel_relay_t.js` covers the Node relay over real WebSockets, the timers, and
+the Worker on a stand-in for its runtime. `tests/rifthelm_duel_net_browser_t.js` runs two Chromium pages dueling
 through `relay.mjs`.
 
 ## Running it locally
@@ -38,12 +38,12 @@ The relay needs an account somewhere, so deploying it waits for the owner. Eithe
 1. Make a Cloudflare account, or sign in. `wrangler.toml` asks for SQLite-backed Durable Objects, which
    Workers' free plan has offered since 2025. If the account's plan doesn't include them, Workers Paid does.
 2. On a computer with Node 20 or later: `npm install -g wrangler`, then `wrangler login`.
-3. `cd tools/duel-relay && wrangler deploy`. This creates the Worker `ember-duel-relay` with its two Durable Object
-   classes (the `v1` migration) and prints its address, `https://ember-duel-relay.<account>.workers.dev`.
-4. Optional: in the Cloudflare dashboard, give it a custom domain (Workers › ember-duel-relay › Settings › Domains),
+3. `cd tools/duel-relay && wrangler deploy`. This creates the Worker `rifthelm-duel-relay` with its two Durable Object
+   classes (the `v1` migration) and prints its address, `https://rifthelm-duel-relay.<account>.workers.dev`.
+4. Optional: in the Cloudflare dashboard, give it a custom domain (Workers › rifthelm-duel-relay › Settings › Domains),
    and add a rate-limiting rule for its route (for example 30 new connections a minute from one address). The Node
    relay's per-address limit isn't in the Worker; Cloudflare's own rules do that job.
-5. Check it: `curl https://<address>/` answers "Ember Reach duel relay". Open the game twice with
+5. Check it: `curl https://<address>/` answers "Rifthelm duel relay". Open the game twice with
    `?duel&relay=wss://<address>/` and play a quick match.
 
 ### B. Any host with Node
@@ -56,6 +56,6 @@ The relay needs an account somewhere, so deploying it waits for the owner. Eithe
 
 ### Then, in the game
 
-Set `RELAY` in `apps/rudolf-emberreach/www/net.js` to the `wss://` address and release the next Ember Reach
+Set `RELAY` in `apps/rudolf-rifthelm/www/net.js` to the `wss://` address and release the next Rifthelm
 version. Online then stops saying "not set up yet". Nothing else changes: the game sends nothing anywhere but the
 relay the player picks for a match.
