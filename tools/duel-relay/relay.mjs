@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* ===== The duel relay, in Node (Ember Reach duels, 0.5.2) =====
+/* ===== The duel relay, in Node (Rifthelm duels, 0.5.2) =====
    A small WebSocket server for two players' games: room codes ("join ABC123"), a quick-match queue, both versions
    checked, the players never told each other's addresses, and limits on size, rate and time (protocol.mjs). No
    packages: Node's own http and crypto, and the WebSocket framing (RFC 6455) here.
@@ -66,7 +66,7 @@ export function serve(opt) {
 	const allowed = opt.allow || (() => true);
 	const server = http.createServer((req, res) => {
 		if (req.url == '/health') { res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(lobby.stats())); return }
-		res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'}); res.end('Ember Reach duel relay (WebSocket): docs/duel-protocol.md\n');
+		res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'}); res.end('Rifthelm duel relay (WebSocket): docs/duel-protocol.md\n');
 	});
 	server.on('upgrade', (req, sock) => {
 		const key = req.headers['sec-websocket-key'], ip = sock.remoteAddress || '?';
