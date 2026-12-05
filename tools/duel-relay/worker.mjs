@@ -1,4 +1,4 @@
-/* ===== The duel relay on Cloudflare Workers (Ember Reach duels, 0.5.2) =====
+/* ===== The duel relay on Cloudflare Workers (Rifthelm duels, 0.5.2) =====
    The same protocol as relay.mjs (protocol.mjs), with a Durable Object per match:
    - the Worker reads the hello's routing from the address (?want=host|join|quick&ver=&code=, net.js helloUrl) and
      sends the connection to the match's object (DuelRoom, named by the room's code): a new code for host; the code
@@ -14,7 +14,7 @@ import {Lobby, makeCode, codeOk, LIMITS} from './protocol.mjs';
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const verOk = v => typeof v == 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v);
 const json = o => new Response(JSON.stringify(o), {headers: {'Content-Type': 'application/json'}});
-const ABOUT = 'Ember Reach duel relay (WebSocket): docs/duel-protocol.md\n';
+const ABOUT = 'Rifthelm duel relay (WebSocket): docs/duel-protocol.md\n';
 
 export default {
 	async fetch(req, env) {

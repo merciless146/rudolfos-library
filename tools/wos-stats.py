@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Statistics of the WOS Galaxy Map's universe (Waste of Space), for Ember Reach's galaxy model.
+"""Statistics of the WOS Galaxy Map's universe (Waste of Space), for Rifthelm's galaxy model.
 
 Reads the map's packed data from a RudolfOS checkout (desktop/base_v24.html, GM_UNI) and writes only
 distributions: how often each kind of star, planet, ring, atmosphere and resource occurs, how many planets a system
 has, and the ranges of temperature and gravity per planet type. No names, coordinates or individual objects are
 written, so nothing of the WOS world itself is copied into the game.
 
-  python3 tools/wos-stats.py ../rudolfos/desktop/base_v24.html apps/rudolf-emberreach/www/wos-stats.js
+  python3 tools/wos-stats.py ../rudolfos/desktop/base_v24.html apps/rudolf-rifthelm/www/wos-stats.js
 """
 import base64, collections, gzip, json, re, statistics as S, struct, sys
 

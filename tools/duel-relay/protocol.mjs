@@ -1,11 +1,11 @@
-/* ===== The duel relay's protocol: rooms, codes and the quick-match queue (Ember Reach duels, 0.5.2; co-op rooms, 0.6.0) =====
+/* ===== The duel relay's protocol: rooms, codes and the quick-match queue (Rifthelm duels, 0.5.2; co-op rooms, 0.6.0) =====
    The same in every relay: relay.mjs (Node, anywhere: online, or a LAN's single room), worker.mjs (Cloudflare
    Workers, a Durable Object per match) and Rudolf OS's duel service (rudolf-duel, in C, the LAN's). Described in
    docs/duel-protocol.md. The relay only pairs two players and passes their game's messages between them: it never
    tells either the other's address, keeps nothing once a match ends, and limits what it takes (size, rate, time).
    A connection is {send(text), close(code, why), ip}; the server calls connect(), message(), closed() and, now and
    then, sweep().
-   (0.6.0) Protocol 2: rooms of two to four (Ember Reach's co-op wing: docs/plan-ember-reach-pilots.md P5). A host
+   (0.6.0) Protocol 2: rooms of two to four (Rifthelm's co-op wing: docs/plan-rifthelm-pilots.md P5). A host
    says {t:'hello', proto: 2, ..., want: 'host', size: 2-4}; each guest who joins gets {t:'paired', role: 'guest', id:
    1-3, size}, and the host {t:'joined', id}. The host's game messages go to every guest, or to one when they begin
    {"t":"g","to":N, (N 1-3); a guest's go to the host only, the relay adding who sent it: {"t":"g","f":N, ...}.
@@ -13,7 +13,7 @@
    gets {t:'left'}, and the room closes. Protocol 1 (duels) is as it was: two players, no ids, quick match.
    GPL-2.0-or-later. ===== */
 export const PROTO = 1, PROTOS = [1, 2], MAXSIZE = 4;
-export const GAMES = ['ember-reach'];
+export const GAMES = ['rifthelm'];
 export const LIMITS = {
 	msg: 8192,          /* bytes a message, at most */
 	rate: 90, burst: 180,   /* messages a second (a game sends 30 and a ping), and a burst above it */

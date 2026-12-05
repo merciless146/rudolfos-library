@@ -1,6 +1,6 @@
 # The duel relay on Cloudflare Workers (worker.mjs): a Durable Object per match (DuelRoom) and the quick-match queue
 # (DuelQueue). Deploying needs a Cloudflare account: the owner's (README.md). GPL-2.0-or-later.
-name = "ember-duel-relay"
+name = "rifthelm-duel-relay"
 main = "worker.mjs"
 compatibility_date = "2026-11-01"
 
