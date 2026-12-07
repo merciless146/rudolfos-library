@@ -1469,6 +1469,26 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.4, running lights (the owner, 2026-12-07 02:35):** ships and ports carry lights that come on by themselves when
+  it is dark enough to need them, and go out in daylight (`strobes.js`; a lamp pass in `render.js`):
+  - **Dark** is: in a world's shadow or on its night side (a world between the place and the star), far out (the
+    star's light under 4% of the Sun's at 1 AU: past 5 AU of a Sun, half an AU of a red dwarf), or by a black hole.
+    The lights fade in and out over about a second.
+  - **Ships:** red on the left wingtip and green on the right, a short flash together every 1.3 s (each ship at its
+    own moment); a white strobe on the ridge's peak, a double flash; two comms lights on the fin tips, blinking
+    steadily in turn. All on the hull's rear corners and tips, clear of the markings the skins paint on the wing and
+    flanks. Seen to 30 km (60 km for the big hulls); none on a cloaked ship or a Precursor craft.
+  - **A port's entrance:** three green lights down its right side coming in and three red down its left, steady
+    (with the mouth facing you and the port's own up above, right is the port's -x; on a mouth that turns, they turn).
+  - **Ports:** a white strobe on a ring's rim at each joint between its panels (so none sits on a panel's art),
+    flashing one after another round it; an amber beacon on each pod's outer end; four white strobes round the hub's
+    far end; a red beacon on each radiator's and mast's tip. The Rift's anchorages carry none.
+  - **Surface ports:** a red beacon on top of everything tall (masts, towers, cranes, silos, plants' stacks).
+  - **The Riftborn** carry none of that: their hulls glow of themselves, teal and violet, in slow pulses that run from
+    nose to tail along the ridge and both leading edges, never going out; in daylight too, dimmer. (Their hulls wear
+    no skin: the glow is their only marking.)
+  - The Canvas fallback draws the lights as glows (a hull does not hide them there).
+  - Tests: `tests/rifthelm_strobes_t.js` (15), `tests/rifthelm_strobes_browser_t.js` (7, port 8720).
 - **0.9.3, the skins reviewed (the owner, 2026-12-07 02:03: "The artwork for ships, starports, and other assets in the
   game may be rough or incorrectly applied to their in-game models"):** every material was drawn on its shapes and
   looked at, in each skin. What was wrong, and what was done (`meshes.js` `paint`, `surface.js`, `tools/rifthelm-skins`):
