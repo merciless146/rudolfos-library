@@ -201,7 +201,19 @@ function planetColour(type, seed) {
 }
 /* planets and stars only get a mesh up close (render.js draws them as lit sprites from afar); quality sets how
    fine the mesh is */
-function planet(b, quality) { return sphere(quality == 'low' ? 3 : 4, planetColour(b.type, b.seed || 1)) }
+function planet(b, quality) {
+	const m = sphere(quality == 'low' ? 3 : 4, planetColour(b.type, b.seed || 1)), land = planetLand(b.type, b.seed || 1), n = m.p.length / 3;
+	/* (0.9.2) land or not, a vertex: in the second texture coordinate (the first stays -1: no skin), for the city lights */
+	m.t = new Array(n * 2); for (let i = 0; i < n; i++) { m.t[i * 2] = -1; m.t[i * 2 + 1] = land([m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]]) }
+	return m;
+}
+/* (0.9.2) where a world's cities can stand: 1 on land, 0 on sea and ice caps (the same draws as planetColour). An
+   ocean world has no land (its paler patches are shallows): there the ice caps are all there is to build on */
+function planetLand(type, seed) {
+	const living = /Terra|Forest|EarthLike|Ocean/.test(type);
+	if (type == 'Ocean') return v => Math.abs(v[2]) > 0.86 ? 1 : 0;
+	return v => type == 'Gas' ? 0 : !living ? 1 : Math.abs(v[2]) > 0.86 ? 0 : fbm(v, seed) > 0.5 ? 1 : 0;
+}
 /* a star: glowing, coloured by its temperature */
 function starColour(T) {
 	const t = Math.max(2000, Math.min(12000, T || 5800));
@@ -290,6 +302,6 @@ function ship(length, quality) {
 	return skin(m, 'ship');
 }
 
-const RiftMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, rings, atmosphere, star, starColour, station, ship, noise, skin, paint, MAT};
+const RiftMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
