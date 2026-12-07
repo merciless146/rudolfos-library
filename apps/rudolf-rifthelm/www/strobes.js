@@ -18,7 +18,7 @@
 (function (root) {
 'use strict';
 const COL = {red: [1, 0.12, 0.08], green: [0.1, 1, 0.3], white: [1, 0.97, 0.9], amber: [1, 0.62, 0.15], comms: [0.6, 0.8, 1], teal: [0.2, 1, 0.78], violet: [0.66, 0.38, 1]};
-const STROBE = {flux: 0.04, shipFar: 30000, min: 0.0032, bioDay: 0.45,
+const STROBE = {flux: 0.04, shipFar: 30000, min: 0.0075, bioDay: 0.45,
 	nav: {period: 1.3, on: 0.14}, strobe: {period: 1.9, on: 0.035, gap: 0.1}, comms: {period: 1.1}, beacon: {period: 2.6}, chase: {period: 2.4, on: 0.07}, bio: {period: 3.4, floor: 0.3}};
 const frac = x => x - Math.floor(x);
 /* how bright a light of a kind is at time t (0 to 1); ph: its place in its pattern (0 to 1) */
