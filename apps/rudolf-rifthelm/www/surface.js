@@ -218,10 +218,13 @@ function meshes(L, detail) {
 	for (const q of parts(L)) {
 		let x;
 		if (q.shape == 'pad') { x = padMesh(q, lo ? 16 : 32); if (!lo) Me.paint(x, 'pad', 'flat', {c: q.c, r: q.r}) }
-		else if (q.shape == 'dome') x = paint(dome(q.r[0], q.r[1], q.r[2], col(q.col), lo ? 8 : 16), q, 'dome', 'sphere').place(q.rot, q.c);
-		else if (q.shape == 'cyl') x = paint(Me.cylinder(q.r, q.z0, q.z1, lo ? 6 : 12, col(q.col)), q, 'cyl', 'cyl', {r: q.r, z0: q.z0, z1: q.z1}).place(0, q.c);
-		else if (q.shape == 'box') x = paint(Me.box([0, 0, 0], q.h, col(q.col)), q, 'box', 'box', {h: q.h}).place(q.rot, q.c);
-		else if (q.shape == 'ell') x = paint(Me.sphere(lo ? 0 : 1, () => col(q.col), q.r), q, 'ell', 'sphere').place(q.rot, q.c);
+		/* (0.9.3) a dome takes its art from above, as it was painted (a plan); a bunker's is its material's roof */
+		else if (q.shape == 'dome') x = paint(dome(q.r[0], q.r[1], q.r[2], col(q.col), lo ? 8 : 16), q, 'dome', 'flat', {r: q.r[0], ry: q.r[1], reg: q.col == 'window' || q.col == 'green' ? 'full' : 'end'}).place(q.rot, q.c);
+		else if (q.shape == 'cyl') x = paint(Me.cylinder(q.r, q.z0, q.z1, lo ? 6 : 12, col(q.col)), q, 'cyl', 'cyl', {r: q.r, z0: q.z0, z1: q.z1, asp: q.col == 'truss' ? 4 / 3 : 0}).place(0, q.c);
+		/* (0.9.3) a building's box stands upright (its walls' art across and up, its roof the cap); a truss's beam and a
+		   solar panel's slab go by their length, as the stations' do */
+		else if (q.shape == 'box') x = paint(Me.box([0, 0, 0], q.h, col(q.col)), q, 'box', q.col == 'truss' || q.col == 'radiator' ? 'box' : 'block', {h: q.h, cols: q.col == 'truss' ? 4 : 0, asp: q.col == 'dock' ? 1 : 2.3}).place(q.rot, q.c);
+		else if (q.shape == 'ell') x = paint(Me.sphere(lo ? 0 : 1, () => col(q.col), q.r), q, 'ell', 'globe', {r: q.r}).place(q.rot, q.c);
 		if (x) m.add(x);
 	}
 	return m;

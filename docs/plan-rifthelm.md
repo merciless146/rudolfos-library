@@ -1469,6 +1469,24 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.3, the skins reviewed (the owner, 2026-12-07 02:03: "The artwork for ships, starports, and other assets in the
+  game may be rough or incorrectly applied to their in-game models"):** every material was drawn on its shapes and
+  looked at, in each skin. What was wrong, and what was done (`meshes.js` `paint`, `surface.js`, `tools/rifthelm-skins`):
+  - **Pods** (the stations' habitats) wore their art as a globe's map, but the art is a globe unfolded into gores: the
+    sheet between the gores showed as grey wedges, and the few triangles swirled at the poles. The atlas now holds
+    the gores closed up (their whole middle band, joined), and a pod takes it flat from its six sides, on a finer globe.
+    Tanks and the other small globes take theirs the same way.
+  - **Domes and greenhouses** wore a plan (a settlement seen from above) wrapped round like a globe's map: a smear.
+    They take it from above now, as it was painted. A bunker's dome takes its material's roof.
+  - **Buildings** (plants, hangars) had their walls' art lying on its side, along the box's longest edge, and a wall
+    for a roof. Their walls stand upright now, repeated along a long wall, under the material's roof.
+  - **Trusses** had their strip (one, two or three faces, by the sheet) drawn out once along a whole spoke or beam: a
+    brown smear. Every skin's strip is now one face four times side by side; a beam's face takes one column and a
+    spoke the four round it, repeated along its length.
+  - **Left as they are:** the hulls, hubs, rings, radiators, dock mouths, pads, habs, silos and solar panels fit. The
+    ship's pieces fit its model; its art is about 290 texels across the wing, which is what the chase view shows it
+    at. Its two sides mirror each other by design (0.7.7), so a number on a wing reads backwards on one side.
+  - No art was redrawn: the same four sheets, cut and laid differently. Tests: `tests/rifthelm_skins_t.js` (12).
 - **0.9.2, city lights (the owner, 2026-12-07 01:55, 01:58 and 01:59):** the night side of a settled world shows its
   cities (`lights.js`; the mesh's shader in `render.js`):
   - **Which worlds:** in a system with people, every world people could live on in the open (a living world, one with

@@ -5,7 +5,9 @@
    (0.7.7) Skins: a mesh may carry t, two numbers a vertex (where it falls on a skin's atlas, skins/*.js; -1 for none).
    The ship's hull takes them from skinuv.js's table (its pieces fitted by hand); everything else by its shape (paint):
    a cylinder's strip wrapped round it along its length and its ends capped, a beam's faces along its length, a
-   ring's panel repeated segment by segment, pods and domes round like a globe, dock mouths and pads flat. Each skin's
+   ring's panel repeated segment by segment, dock mouths and pads flat; (0.9.3) a building's
+   walls upright and its roof the cap, a dome its art from above, a truss one face a column, pods and tanks flat
+   from their six sides. Each skin's
    atlas holds one material a 512 px square (MAT); the renderer draws the skin where a vertex has one.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -49,23 +51,44 @@ function paint(m, mat, how, P) {
 		if (how == 'cyl') {
 			if (Math.abs(N[2] / nl) > 0.9) { for (let k = 0; k < 3; k++) put(i, k, 'end', 0.5 + L[k][0] / (2 * P.r), 0.5 - L[k][1] / (2 * P.r)); continue }
 			/* a squat cylinder takes its strip several times round (the strip's art is about a third as wide as it's long) */
-			const rep = Math.max(1, Math.round(2 * Math.PI * P.r / Math.abs(P.z1 - P.z0) / 0.35)), g = L.map(v => frac(Math.atan2(v[1], v[0]) / (2 * Math.PI)) * rep), u = unwrapN(g, rep);
-			for (let k = 0; k < 3; k++) put(i, k, 'side', u[k], 1 - (L[k][2] - P.z0) / (P.z1 - P.z0));
+			/* (0.9.3) and a long thin one takes it several times along (a truss's spoke: its braces stay braces, not smears).
+			   P.asp: the strip's width over its length (a truss's four faces of 1 by 3: 4/3) */
+			const asp = P.asp || 0.35, girth = 2 * Math.PI * P.r, len = Math.abs(P.z1 - P.z0);
+			const rep = Math.max(1, Math.round(girth / len / asp)), along = Math.max(1, Math.round(len * asp * rep / girth)), g = L.map(v => frac(Math.atan2(v[1], v[0]) / (2 * Math.PI)) * rep), u = unwrapN(g, rep);
+			const w = L.map(v => (1 - (v[2] - P.z0) / (P.z1 - P.z0)) * along), w0 = Math.min(along - 1, Math.floor(Math.min(...w) + 1e-6));
+			for (let k = 0; k < 3; k++) put(i, k, 'side', u[k], w[k] - w0);
 		} else if (how == 'box') {
 			const h = P.h, kx = h.indexOf(Math.max(...h)), f = [0, 1, 2].reduce((b, j) => Math.abs(N[j]) > Math.abs(N[b]) ? j : b, 0);
 			if (f == kx) { const [a, b] = [0, 1, 2].filter(j => j != f); for (let k = 0; k < 3; k++) put(i, k, 'end', (L[k][a] / h[a] + 1) / 2, (L[k][b] / h[b] + 1) / 2); continue }
 			const a = [0, 1, 2].find(j => j != f && j != kx);
+			/* (0.9.3) a truss's beam: each face one of the strip's four columns (a face of 1 by 3), as many times along as
+			   its length asks */
+			if (P.cols) { const along = Math.max(1, Math.round(h[kx] / h[a] / 3)), w = L.map(v => (1 - (v[kx] / h[kx] + 1) / 2) * along), w0 = Math.min(along - 1, Math.floor(Math.min(...w) + 1e-6));
+				for (let k = 0; k < 3; k++) put(i, k, 'side', (L[k][a] / h[a] + 1) / 2 / P.cols, w[k] - w0); continue }
 			for (let k = 0; k < 3; k++) put(i, k, 'side', (L[k][a] / h[a] + 1) / 2, 1 - (L[k][kx] / h[kx] + 1) / 2);
+		} else if (how == 'block') {
+			/* (0.9.3) a building: its walls upright (the strip's art as painted: across, and up), as many times round as
+			   the wall is long (P.asp: the art's width over its height); its roof the cap */
+			const h = P.h, f = [0, 1, 2].reduce((b, j) => Math.abs(N[j]) > Math.abs(N[b]) ? j : b, 0);
+			if (f == 2) { for (let k = 0; k < 3; k++) put(i, k, 'end', (L[k][0] / h[0] + 1) / 2, (L[k][1] / h[1] + 1) / 2); continue }
+			const a = f == 0 ? 1 : 0, rep = Math.max(1, Math.round(h[a] / h[2] / (P.asp || 1.5))), w = L.map(v => (v[a] / h[a] + 1) / 2 * rep), w0 = Math.min(rep - 1, Math.floor(Math.min(...w) + 1e-6));
+			for (let k = 0; k < 3; k++) put(i, k, 'side', w[k] - w0, 1 - (L[k][2] / h[2] + 1) / 2);
 		} else if (how == 'sphere') {
 			const u = unwrap(L.map(v => frac(Math.atan2(v[1], v[0]) / (2 * Math.PI))));
 			for (let k = 0; k < 3; k++) { const v = L[k], l = Math.hypot(...v) || 1; put(i, k, 'full', u[k], 0.5 - Math.asin(Math.max(-1, Math.min(1, v[2] / l))) / Math.PI) }
+		} else if (how == 'globe') {
+			/* (0.9.3) a pod or a tank: a coarse globe can't take a map's wrap (its few triangles swirl at the poles and
+			   tear at the seam), so each triangle takes the art flat, from whichever of the six sides it faces most */
+			const r = P.r || [1, 1, 1], f = [0, 1, 2].reduce((b, j) => Math.abs(N[j] * r[j]) > Math.abs(N[b] * r[b]) ? j : b, 0), [a, b] = f == 2 ? [0, 1] : f == 0 ? [1, 2] : [0, 2];
+			for (let k = 0; k < 3; k++) put(i, k, 'full', 0.5 + L[k][a] / (2 * r[a]), 0.5 - L[k][b] / (2 * r[b]));
 		} else if (how == 'torus') {
 			/* a ring: each segment one panel, along it; round the tube, the panel's height */
 			const g = L.map(v => Math.atan2(v[1], v[0]) / (2 * Math.PI) * P.seg), gc = (g[0] + g[1] + g[2]) / 3, unw = g.map(x => x - Math.round((x - gc) / P.seg) * P.seg), k0 = Math.floor((unw[0] + unw[1] + unw[2]) / 3 + 1e-6);
 			const b = unwrap(L.map(v => { const a = Math.atan2(v[1], v[0]), w = [v[0] - P.R * Math.cos(a), v[1] - P.R * Math.sin(a), v[2] - (P.z || 0)]; return frac(Math.atan2(w[2], w[0] * Math.cos(a) + w[1] * Math.sin(a)) / (2 * Math.PI) + 0.25) }));
 			for (let k = 0; k < 3; k++) put(i, k, 'full', unw[k] - k0, b[k]);
 		} else if (how == 'flat') {
-			for (let k = 0; k < 3; k++) put(i, k, 'full', 0.5 + L[k][0] / (2 * P.r), 0.5 - L[k][1] / (2 * P.r));
+			/* (0.9.3: P.reg: into the cap, for a roof; P.ry: an oval's other half-width) */
+			for (let k = 0; k < 3; k++) put(i, k, P.reg || 'full', 0.5 + L[k][0] / (2 * P.r), 0.5 - L[k][1] / (2 * (P.ry || P.r)));
 		}
 	}
 	m.t = t; return m;
@@ -253,10 +276,10 @@ function station(def, partsOf, detail) {
 		const col = COL[p.col] || COL.hull;
 		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
 		let m;
-		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, lo ? 8 : p.r > 60 ? 24 : 12, col); if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1}) }
+		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, lo ? 8 : p.r > 60 ? 24 : 12, col); if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
 		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo); if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
-		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h}) }
-		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 1, () => col, p.r); if (!lo) paint(m, 'pod', 'sphere'); m.place(0, p.c) }
+		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h, cols: p.col == 'radiator' ? 0 : 4}) }
+		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 2, () => col, p.r); if (!lo) paint(m, 'pod', 'globe', {r: p.r}); m.place(0, p.c) }   /* (0.9.3: a finer globe up close) */
 		m.place(p.rot || 0);
 		G(p.spin).add(m);
 	}
