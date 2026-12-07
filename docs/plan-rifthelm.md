@@ -1491,6 +1491,17 @@ also arms the first ships and adds fire groups:
     the HUD's next-system panel (the superpower's row); the emblem on each capital on the galaxy map.
   - No real flag, faith's sign or trademark is used; the drawings are the game's own. `tools/rifthelm-flags/sheet.js`
     draws them all on one sheet with their facts. Not yet on hulls or ports (the skins are painted sheets).
+  - **Refined (the owner, 2026-12-07 14:39):** the wings are four fanned feathers a side, the mountain has shaded
+    flanks, the sun a thin halo, the marks are larger; drawn small (under 40 px: the map's capitals) the emblem is the
+    sun and the shape alone.
+  - **Concepts, not in the game** (the same ask: "create some concept ship skins and military uniforms for each
+    power"): `tools/rifthelm-flags/concepts.js` draws, for each power, a livery on the game's own hull (from above and
+    the side) and a service uniform, from the same facts. The hull's paint is for their eyes (dark for infrared, pearl
+    for ultraviolet, grey otherwise) with the ridge and fin tips in their sun's colour; the flag's layout runs down
+    the hull and across the tunic; the emblem sits to port and on the breast, the years to starboard and at the
+    collar; the figure's frame is their build (tall and slight, middling, broad and short) with feathered or plated
+    shoulders or a ring collar; short sleeves for a hot world, a breather for thin air, a sealed collar for thick.
+    Turning a livery into a skin (an atlas like the four the game has) is a step of its own.
   - Tests: `tests/rifthelm_flags_t.js` (12).
 - **0.9.5, running lights seen from afar (found filming the port's traffic, 2026-12-07):** a running light far off was
   drawn under a pixel across, so a port's entrance lights were lost a few kilometres out and a ship's beyond a few

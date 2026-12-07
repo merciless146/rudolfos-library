@@ -191,7 +191,7 @@ function create() {
 		for (const m of A.Ms) {
 			const p = proj(m.at); if (!p) continue;
 			ctx.fillStyle = hue(m.id); ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
-			{ const em = window.RiftFlags && window.RiftFlags.image(m, 'emblem'); if (em) ctx.drawImage(em, p[0] - 9, p[1] - 9, 18, 18) }   /* (0.9.6) its emblem */
+			{ const em = window.RiftFlags && window.RiftFlags.image(m, 'small'); if (em) ctx.drawImage(em, p[0] - 10, p[1] - 10, 20, 20) }   /* (0.9.6) its emblem */
 			const rel = M.origin && m.id != M.origin ? F.relation(M.origin, m.id) : 0;
 			text(ctx, m.name.replace(/^The /, ''), p[0] + 8, p[1] - 6, {size: 11, weight: 600, col: rel < 0 ? C.red : rel > 0 ? C.green : C.text});
 			M.hits.push({x: p[0], y: p[1], kind: 'star', s: m.star});

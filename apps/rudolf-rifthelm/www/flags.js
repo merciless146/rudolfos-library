@@ -54,14 +54,17 @@ function mark(coin, x, y, col, k) {
 }
 /* the emblem, in a 100 x 100 box: metal is the colour of its device (pale on a dark ground, dark on a pale one).
    full: the marks in a full circle (an Assembly's) */
-function emblemParts(S, ground, full) {
+function emblemParts(S, ground, full, small) {
 	const metal = contrast(ground, PALE) >= contrast(ground, DARK) ? PALE : DARK, edge = contrast(S.sun, ground) < 3 ? metal : 'none', cy = S.device == 'mountain' ? 46 : 52, r = S.sunR;
 	let o = full ? `<g transform="translate(50 ${cy}) scale(0.7) translate(-50 ${-cy})">` : '';
-	if (S.device == 'wings') for (const k of [-1, 1]) { const X = v => f1(50 + k * v);
-		o += `<path d="M${X(r + 2)},${cy - 5} C${X(26)},${cy - 20} ${X(36)},${cy - 24} ${X(46)},${cy - 22} C${X(41)},${cy - 15} ${X(40)},${cy - 9} ${X(40)},${cy - 9} C${X(36)},${cy - 9} ${X(33)},${cy - 4} ${X(33)},${cy - 4} C${X(29)},${cy - 3} ${X(26)},${cy + 2} ${X(26)},${cy + 2} C${X(22)},${cy + 5} ${X(r + 6)},${cy + 6} ${X(r + 2)},${cy + 6}Z" fill="${metal}"/>` }
+	/* wings: four feathers a side, fanned from the sun's shoulder, the uppermost the longest */
+	if (S.device == 'wings') for (const k of [-1, 1]) for (let q = 3; q >= 0; q--) {
+		const a = (-40 + q * 17) * Math.PI / 180, l = 37 - q * 5, x0 = 50 + k * (r - 1), y0 = cy + 1 + q * 1.2, x1 = x0 + k * l * Math.cos(a), y1 = y0 + l * Math.sin(a), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, nx = -Math.sin(a) * k, ny = Math.cos(a);
+		o += `<path d="M${f1(x0)},${f1(y0)} Q${f1(mx - nx * 7.5 * k * k)},${f1(my - ny * 7.5)} ${f1(x1)},${f1(y1)} Q${f1(mx + nx * 2.5)},${f1(my + ny * 2.5)} ${f1(x0)},${f1(y0)}Z" fill="${metal}"/>`;
+	}
 	if (S.device == 'orbit') o += `<ellipse cx="50" cy="${cy}" rx="38" ry="13" transform="rotate(-18 50 ${cy})" fill="none" stroke="${metal}" stroke-width="4"/>`;
-	if (S.device == 'mountain') o += `<polygon points="10,84 28,58 38,67 50,${cy + 4} 62,67 72,58 90,84" fill="${metal}"/>`;
-	o += `<circle cx="50" cy="${cy}" r="${r}" fill="${S.sun}" stroke="${edge}" stroke-width="${edge == 'none' ? 0 : 1.6}"/>`;
+	if (S.device == 'mountain') o += `<polygon points="10,84 28,58 38,67 50,${cy + 4} 62,67 72,58 90,84" fill="${metal}"/>` + `<path d="M28,58 L38,67 L34,84 L24,84 Z M50,${cy + 4} L62,67 L58,84 L46,84 Z M72,58 L90,84 L70,84 Z" fill="${metal == PALE ? DARK : PALE}" opacity="0.22"/>`;
+	o += `<circle cx="50" cy="${cy}" r="${f1(r + 3.2)}" fill="none" stroke="${edge == 'none' ? S.sun : metal}" stroke-width="1.1" opacity="0.55"/>` + `<circle cx="50" cy="${cy}" r="${r}" fill="${S.sun}" stroke="${edge}" stroke-width="${edge == 'none' ? 0 : 1.6}"/>`;
 	if (S.device == 'orbit') { const a = -18 * Math.PI / 180, t = 2.5; o += `<path d="M${f1(50 + 38 * Math.cos(0.5) * Math.cos(a) - 13 * Math.sin(0.5) * Math.sin(a))},${f1(cy + 38 * Math.cos(0.5) * Math.sin(a) + 13 * Math.sin(0.5) * Math.cos(a))} A38,13 -18 0 1 ${f1(50 + 38 * Math.cos(t) * Math.cos(a) - 13 * Math.sin(t) * Math.sin(a))},${f1(cy + 38 * Math.cos(t) * Math.sin(a) + 13 * Math.sin(t) * Math.cos(a))}" fill="none" stroke="${metal}" stroke-width="4"/>`
 		+ `<circle cx="${f1(50 + 38 * Math.cos(-0.5) * Math.cos(a) - 13 * Math.sin(-0.5) * Math.sin(a))}" cy="${f1(cy + 38 * Math.cos(-0.5) * Math.sin(a) + 13 * Math.sin(-0.5) * Math.cos(a))}" r="4.5" fill="${S.sun}" stroke="${metal}" stroke-width="1.4"/>` }
 	if (full) o += '</g>';
@@ -70,14 +73,17 @@ function emblemParts(S, ground, full) {
 	for (let i = 0; i < n; i++) { if (full) { const t = -Math.PI / 2 + i * 2 * Math.PI / n; pts.push([50 + R * Math.cos(t), 50 + R * Math.sin(t)]) } else { const t = (i - (n - 1) / 2) * (1.12 / Math.max(4, n - 1)); pts.push([50 + 70 * Math.sin(t), cy + 30 - 70 * Math.cos(t)]) } }   /* (a shallow arc, clear of the wings) */
 	const mcol = contrast(S.sun, ground) < 3.6 ? metal : S.sun;
 	if (S.stars) o += `<polyline points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}${full ? ' ' + f1(pts[0][0]) + ',' + f1(pts[0][1]) : ''}" fill="none" stroke="${mcol}" stroke-width="0.9" opacity="0.75"/>`;
-	for (const p of pts) o += mark(S.coin, p[0], p[1], mcol, 1);
+	if (small) return o.slice(0, o.lastIndexOf('<polyline') > -1 && S.stars ? o.lastIndexOf('<polyline') : o.length);   /* (small: the sun and the shape only) */
+	for (const p of pts) o += mark(S.coin, p[0], p[1], mcol, 1.3);
 	return o;
 }
 const svgOpen = (w, h, vb) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">`;
 /* the emblem on its own: a roundel in the flag's field, rimmed in its second colour */
 function emblem(m, size) {
-	const S = spec(m), full = S.gov == 'Assembly';
-	return svgOpen(size || 64, size || 64, '0 0 100 100') + `<circle cx="50" cy="50" r="48" fill="${S.field}" stroke="${S.second}" stroke-width="4"/>` + `<g transform="translate(50 ${full ? 50 : 53}) scale(0.82) translate(-50 -50)">` + emblemParts(S, S.field, full) + '</g></svg>';
+	const S = spec(m), small = (size || 64) < 40, full = S.gov == 'Assembly' && !small, rim = S.fim || contrast(S.field, S.second) < 1.6 ? PALE : S.second;
+	/* (drawn small, under 40 px, it is the sun and the shape alone, larger: the marks would be dust) */
+	return svgOpen(size || 64, size || 64, '0 0 100 100') + `<circle cx="50" cy="50" r="47" fill="${S.field}" stroke="${rim}" stroke-width="${small ? 6 : 3}"/>` + (small ? '' : `<circle cx="50" cy="50" r="43.5" fill="none" stroke="${S.second}" stroke-width="2.4"/>`)
+		+ `<g transform="translate(50 ${full ? 50 : small ? 50 : 53}) scale(${small ? 1.02 : 0.78}) translate(-50 ${small ? -(S.device == 'mountain' ? 58 : 50) : -50})">` + emblemParts(S, S.field, full, small) + '</g></svg>';
 }
 /* the flag: 3 by 2 */
 function flag(m, w) {
@@ -100,13 +106,13 @@ const dataUrl = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
 /* for the game's pages: a flag as an <img> (h: its height in px), and a flag or emblem as an Image for a canvas
    (null until it has loaded). Each power's are made once */
 const URLS = {}, IMGS = {};
-const url = (m, kind) => URLS[kind + m.id] || (URLS[kind + m.id] = dataUrl(kind == 'emblem' ? emblem(m, 96) : flag(m, 150)));
+const url = (m, kind) => URLS[kind + m.id] || (URLS[kind + m.id] = dataUrl(kind == 'emblem' ? emblem(m, 96) : kind == 'small' ? emblem(m, 24) : flag(m, 150)));
 const img = (m, h) => m && m.kind == 'major' ? '<img class="rift-flag" alt="" width="' + Math.round((h || 14) * 1.5) + '" height="' + (h || 14) + '" src="' + url(m, 'flag') + '" style="vertical-align:-2px;margin-right:6px;border-radius:1px">' : '';
 function image(m, kind) {
 	if (!m || m.kind != 'major' || typeof Image == 'undefined') return null;
 	const k = (kind || 'flag') + m.id; if (!IMGS[k]) { IMGS[k] = new Image(); IMGS[k].src = url(m, kind || 'flag') }
 	return IMGS[k].complete && IMGS[k].naturalWidth ? IMGS[k] : null;
 }
-const RiftFlags = {FIELD, SIGHT, spec, emblem, flag, dataUrl, url, img, image, sunCol, sunSize, contrast};
+const RiftFlags = {FIELD, SIGHT, PALE, DARK, spec, emblem, emblemParts, mark, flag, dataUrl, url, img, image, sunCol, sunSize, contrast};
 if (typeof module != 'undefined') module.exports = RiftFlags; else root.RiftFlags = RiftFlags;
 })(this);
