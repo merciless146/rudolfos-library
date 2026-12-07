@@ -23,7 +23,7 @@ const CB = O.CB;   /* {k: 1.2, price: 1.6} (outfit.js: a variant's numbers and p
 const MERCHANT = {stock: 6, week: 7, premium: 2, kinds: ['halo', 'lantern', 'starport']};
 /* what the merchant can offer: weapons and the modules with figures to raise (not racks, refineries, the autopilot,
    tractors, missile racks or utilities; never ruins or Precursor work) */
-const NOT = new Set(['cargo', 'refinery', 'autopilot', 'tractor', 'missile']);
+const NOT = new Set(['cargo', 'tank', 'refinery', 'autopilot', 'tractor', 'missile']);
 const IDS = Object.keys(O.CAT).filter(id => { const c = O.CAT[id]; return c.cat != 'utility' && !c.ruins && !c.precursor && !NOT.has(id) });
 const is = m => !!(m && m.cb);
 /* the pilot sees the merchant */

@@ -248,6 +248,8 @@ function draw(ctx, W, H, h, t) {
 		/* below a world's Kármán line: its pull, and the height above its surface */
 		if (h.well) sts.push([TT('GRAVITY') + ' ' + h.well.g.toFixed(2) + ' g · ' + TT('UP') + ' ' + fmtDist(Math.max(0, h.well.alt)), C.amber]);
 		if (h.refinery) sts.push([TT('REFINERY') + ' ' + h.refinery, '#c9a46a']);
+		if (h.refineFuel) sts.push([TT('REFINERY · FUEL MODE'), '#c9a46a']);   /* (0.9.1) */
+		if (h.scooping) sts.push([TT('SCOOPING HYDROGEN') + ' +' + h.scooping.toFixed(2) + '/s', C.cyan]);
 		if (!k.armed && !sts.length) sts.push([TT('UNARMED'), C.muted]);
 		let sx2 = bx + 10; for (const [t2, col] of sts) { text(ctx, t2, sx2, py + 68, {mono: true, size: 10, weight: 700, col}); ctx.font = '700 10px ' + MONO; sx2 += ctx.measureText(t2).width + 14 }
 		ctx.restore();
@@ -274,10 +276,13 @@ function draw(ctx, W, H, h, t) {
 	if (h.ap) chips.push([h.ap, C.cyan]);
 	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber]);
 	if (h.o2) chips.push([h.o2.text, h.o2.low ? C.red : C.amber]);
-	if (h.fuel != null) chips.push([TT('FUEL') + ' ' + Math.round(h.fuel * 100) + '%', h.fuel < 0.25 ? C.amber : C.muted]);
+	/* (0.9.1) fuel in cells: the figure, and the tanks drawn as their cells (up to 10 marks, each a share when there are more) */
+	if (h.fuelU != null && h.cells) chips.push([TT('FUEL') + ' ' + (Math.round(h.fuelU * 10) / 10) + '/' + h.cells, h.scooping ? C.cyan : h.fuelU < Math.min(h.cells * 0.25, h.cells - 0.5) ? C.amber : C.muted, {u: h.fuelU, cap: h.cells}]);
+	else if (h.fuel != null) chips.push([TT('FUEL') + ' ' + Math.round(h.fuel * 100) + '%', h.fuel < 0.25 ? C.amber : C.muted]);
 	if (h.gFelt != null) chips.push([h.gFelt.toFixed(1) + ' g', h.gFelt > 4 ? C.amber : C.muted]);
 	let chx = bx + 12;
-	for (const [s, col] of chips) { ctx.font = '600 11px ' + MONO; const w = ctx.measureText(s).width + 12; ctx.strokeStyle = col; ctx.strokeRect(chx + 0.5, by + 72.5, w, 20); text(ctx, s, chx + 6, by + 86, {mono: true, size: 11, col, weight: 600}); chx += w + 6 }
+	for (const [s, col, cells] of chips) { ctx.font = '600 11px ' + MONO; const segs = cells ? Math.min(10, Math.max(1, Math.ceil(cells.cap))) : 0, w = ctx.measureText(s).width + 12 + (segs ? segs * 4 + 4 : 0); ctx.strokeStyle = col; ctx.strokeRect(chx + 0.5, by + 72.5, w, 20);
+		if (segs) { const per = cells.cap / segs, x0 = chx + w - segs * 4 - 4; for (let i = 0; i < segs; i++) { const f = Math.max(0, Math.min(1, (cells.u - i * per) / per)); ctx.globalAlpha = 0.3; ctx.fillStyle = col; ctx.fillRect(x0 + i * 4, by + 77, 3, 10); ctx.globalAlpha = 1; if (f > 0) ctx.fillRect(x0 + i * 4, by + 87 - 10 * f, 3, 10 * f) } }   /* (0.9.1: the cells) */ text(ctx, s, chx + 6, by + 86, {mono: true, size: 11, col, weight: 600}); chx += w + 6 }
 	if (sf) text(ctx, TT('GND') + ' ' + fmtSpeed(sf.vh) + (h.fa ? ' · ' + TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : ''), bx + 12, by + 110, {size: 11, col: C.muted});
 	else if (h.nextLeg) text(ctx, h.nextLeg, bx + 12, by + 110, {size: 11, col: C.cyan, weight: 600});
 	else text(ctx, h.fa ? TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : (h.thrustNote || TT('Thrust') + ' ' + Math.round(thr * 100) + '%'), bx + 12, by + 110, {size: 11, col: C.muted});

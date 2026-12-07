@@ -33,7 +33,7 @@ function pack(g) {
 	const r = v => v.map(x => +x.toPrecision(15));
 	const ref = (x, port) => x ? Object.assign({id: x.id, p: [x.x, x.y, x.z]}, port ? {port} : {}) : null;
 	const out = {v: VERSION, galaxy: GALAXY, power: g.power, port: g.port || null, ship: g.ship, day: g.day, t: +g.t.toFixed(3), docked: !!g.docked, pad: g.pad || null,
-		star: ref(g.star), at: g.docked ? g.at || 'orbital' : null, fuel: +(g.fuel == null ? 1 : g.fuel).toFixed(4), lastPort: ref(g.lastPort, g.lastPortId || 'orbital'), routeTo: ref(g.routeTo),
+		star: ref(g.star), at: g.docked ? g.at || 'orbital' : null, fuel: +(g.fuel == null ? 1 : g.fuel).toFixed(4), fuelU: num(g.fuelU) ? +Math.max(0, g.fuelU).toFixed(3) : undefined, lastPort: ref(g.lastPort, g.lastPortId || 'orbital'), routeTo: ref(g.routeTo),
 		player: g.player ? packPlayer(g.player) : null,
 		p: r(g.s.p), scale: 12, vel: r(g.s.v), q: r(g.s.q), w: r(g.s.w), fa: !!g.s.fa, throttle: +(+g.throttle || 0).toFixed(3),
 		modules: Object.fromEntries(g.fit.modules.map(m => [m.id, +m.hp.toFixed(2)])),
@@ -94,7 +94,8 @@ function unpack(raw, known) {
 	if (!raw.modules || typeof raw.modules != 'object' || Object.values(raw.modules).some(h => !num(h) || h < 0)) return null;
 	const set = raw.settings || {};
 	return {power: raw.power, port: raw.port, ship: raw.ship, day: raw.day, t: raw.t, docked: !!raw.docked, pad: Number.isInteger(raw.pad) ? raw.pad : null,
-		star: raw.v >= 2 ? star(raw.star) : null, fuel: raw.v >= 2 ? raw.fuel : 1, at: raw.docked ? (raw.v >= 4 ? portId(raw.at) : 'orbital') : null, lastPort: raw.v >= 2 ? withPort(star(raw.lastPort), raw.v >= 4 && raw.lastPort ? raw.lastPort.port : null) : null, routeTo: raw.v >= 2 ? star(raw.routeTo) : null, version: raw.v, player,
+		star: raw.v >= 2 ? star(raw.star) : null, fuel: raw.v >= 2 ? raw.fuel : 1, fuelU: num(raw.fuelU) && raw.fuelU >= 0 ? raw.fuelU : null,   /* (0.9.1: cells; none before) */
+		 at: raw.docked ? (raw.v >= 4 ? portId(raw.at) : 'orbital') : null, lastPort: raw.v >= 2 ? withPort(star(raw.lastPort), raw.v >= 4 && raw.lastPort ? raw.lastPort.port : null) : null, routeTo: raw.v >= 2 ? star(raw.routeTo) : null, version: raw.v, player,
 		p: raw.scale == 12 ? raw.p : raw.p.map(x => x / 12), v: raw.vel, q: raw.q.map(c => c / qn), w: raw.w, fa: raw.fa !== false, throttle: num(raw.throttle) ? Math.max(-1, Math.min(1, raw.throttle)) : 0,
 		modules: raw.modules, settings: St ? St.sanitise(set, null, I18 && I18.LANGS.map(l => l[0])) : set,
 		landed: landed(raw.landed), gear: raw.gear === true,
@@ -107,7 +108,7 @@ function packPlayer(P) {
 	const r = (o, d) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(d)]));
 	return {origin: P.origin, species: P.species, wallet: r(P.wallet, 2), cargo: r(P.cargo, 0), cost: r(P.cost, 3), rep: r(P.rep, 2), start: r(P.start, 0), lawful: P.lawful || 0,
 		bounties: r(P.bounties, 0), commission: P.commission || null, warEvents: (P.warEvents || []).slice(-200), ship: P.ship, stored: P.stored || [], contraband: P.contraband || undefined, cloak: P.cloak || undefined, artifacts: P.artifacts && P.artifacts.length ? P.artifacts : undefined, study: P.study || undefined, blueprints: P.blueprints || [], recycled: P.recycled || {}, day: P.day || 0,
-		mined: P.mined || {}, charted: P.charted && Object.keys(P.charted).length ? P.charted : undefined, refinery: P.refinery || {}, combat: P.combat || null, missions: (P.missions || []).filter(m => !m.done), explore: P.explore || null,
+		mined: P.mined || {}, charted: P.charted && Object.keys(P.charted).length ? P.charted : undefined, refinery: P.refinery || {}, refineFuel: P.refineFuel ? true : undefined, combat: P.combat || null, missions: (P.missions || []).filter(m => !m.done), explore: P.explore || null,
 		colonies: P.colonies || [], hauls: P.hauls || [], deposits: P.deposits && Object.keys(P.deposits).length ? P.deposits : undefined, rift: P.rift || null, insurance: P.insurance === undefined ? undefined : P.insurance, policeKills: (P.policeKills || []).slice(-60),
 		/* (0.3.7) the ports' markets as your trades left them: {key: {day, s: {good: t}, d: {good: t}}} */
 		markets: P.markets && Object.keys(P.markets).length ? P.markets : undefined,
@@ -128,6 +129,7 @@ function unpackPlayer0(x) {
 		/* mining: tonnes taken from each asteroid, and the refinery's bins */
 		mined: obj(x.mined) ? Object.fromEntries(Object.entries(x.mined).filter(([k, v]) => num(v) && v >= 0).slice(-3000)) : {},
 		refinery: obj(x.refinery) ? Object.fromEntries(Object.entries(x.refinery).filter(([k, v]) => num(v) && v > 0 && v < 1)) : {},
+		refineFuel: x.refineFuel === true ? true : undefined,   /* (0.9.1: the refinery's fuel mode) */
 		/* (0.4.8) the belt sites charted with a resource scanner: {field id: 1} */
 		charted: obj(x.charted) ? Object.fromEntries(Object.entries(x.charted).filter(([k, v]) => typeof k == 'string' && k.startsWith('belt:') && v === 1).slice(-500)) : {},
 		/* recycling: the days of the latest modules each station took */
