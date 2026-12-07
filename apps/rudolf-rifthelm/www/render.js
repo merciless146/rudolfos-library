@@ -109,7 +109,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		head + `in vec2 vQ; uniform vec3 uCol; uniform float uA; out vec4 o; void main() { float r = length(vQ); float a = uA * pow(max(0.0, 1.0 - r), 2.6); o = vec4(uCol * a, 1.0); }`),
 		/* (0.9.4) a running light: a small bright core in a halo, at its own depth (a hull in front hides it) */
 		lamp: prog(head + `in vec2 aP; uniform vec3 uC; uniform vec2 uS; out vec2 vQ; void main() { vQ = aP; gl_Position = vec4(uC.xy + aP * uS, 0.0, 1.0); }`,
-		head + NV + `in vec2 vQ; uniform vec3 uCol; uniform float uA, uW; out vec4 o; void main() { float r = length(vQ); if (r > 1.0) discard; float a = uA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.34, 0.08, r)); o = vec4(nightVision(mix(uCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(uW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`)
+		head + NV + `in vec2 vQ; uniform vec3 uCol; uniform float uA, uW; out vec4 o; void main() { float r = length(vQ); if (r > 1.0) discard; float a = uA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.5, 0.15, r)); o = vec4(nightVision(mix(uCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(uW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`)
 	};
 	const U = {}; for (const k in P) { U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } }
 	const meshes = {};

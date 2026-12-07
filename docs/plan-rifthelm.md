@@ -1469,6 +1469,10 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.5, running lights seen from afar (found filming the port's traffic, 2026-12-07):** a running light far off was
+  drawn under a pixel across, so a port's entrance lights were lost a few kilometres out and a ship's beyond a few
+  hundred metres. Every light is now at least about 0.75% of the screen's height across (5 px at 720p), its bright core
+  half of that; up close they grow with the hull as before.
 - **0.9.4, running lights (the owner, 2026-12-07 02:35):** ships and ports carry lights that come on by themselves when
   it is dark enough to need them, and go out in daylight (`strobes.js`; a lamp pass in `render.js`):
   - **Dark** is: in a world's shadow or on its night side (a world between the place and the star), far out (the
