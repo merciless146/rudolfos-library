@@ -60,7 +60,8 @@ function render() {
 		+ stat('Day', Math.floor(env.day)) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', 'SU, via free traders'))
 		+ stat('Cargo', Tr.held(pl) + '/' + ship.cargo + ' t') + stat('Legal', pl.bounties && Object.keys(pl.bounties).length ? 'Wanted' : 'Clean')
 		+ stat('Wallet', cur != 'SU' ? money(pl.wallet[cur] || 0, cur) : fmt(Tr.walletSU(pl, env.day)) + ' SU in all', true) + '</div></header>';
-	const svc = '<div class="pt-svc">' + svcBtn('refuel', 'Refuel', fuelCost > 0.005 ? money(fuelCost, cur == 'SU' ? 'SU' : cur) + ' · tank ' + Math.round(env.fuel() * 100) + '%' : 'Tank full', fuelCost <= 0.005)
+	const svc = '<div class="pt-svc">' + svcBtn('refuel', 'Refuel', fuelCost > 0.005 ? money(fuelCost, cur == 'SU' ? 'SU' : cur) + ' · ' + cellsTxt() : 'Tanks full · ' + cellsTxt(), fuelCost <= 0.005)
+		+ (((P().cargo || {}).Fuel || 0) > 0 && fuelCost > 0.005 ? svcBtn('tankfuel', 'Fuel to the tanks', P().cargo.Fuel + ' t in the hold') : '')   /* (0.9.1) */
 		+ svcBtn('repair', 'Repair', repCost > 0.005 ? money(repCost, cur == 'SU' ? 'SU' : cur) + ' · hull ' + Math.round(hull() * 100) + '%' : 'Hull and modules whole', repCost <= 0.005)
 		+ svcBtn('restock', 'Restock', !C.loadout(ship).guns.length ? 'No weapons fitted' : stock.tons > 0.001 ? money(stock.cost, cur == 'SU' ? 'SU' : cur) + ' · ' + fmt(stock.tons, 1) + ' t munitions' : 'Magazines full', stock.tons <= 0.001) + '<div class="pt-fill"></div><span class="pt-ship">Docked · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
 	const bar = '<nav class="pt-bar" aria-label="Starport">' + SCREENS.map(([k, label], i) => '<button data-screen="' + k + '" class="' + (k == screen ? 'on' : '') + '"' + (k == screen ? ' aria-current="page"' : '') + '><small>F' + (i + 1) + '</small>' + svg(k) + '<span>' + label + '</span></button>').join('') + '</nav>';
@@ -73,6 +74,8 @@ function restockCost() {
 	return {tons, cost: tons * unit};
 }
 const stat = (k, v, gold) => '<div><span>' + esc(k) + '</span><b' + (gold ? ' class="gold"' : '') + '>' + esc(v) + '</b></div>';
+/* (0.9.1) the tanks in cells (fuel.js) */
+const cellsTxt = () => { const c = env.ship.cells || 1, u = env.fuelU ? env.fuelU() : env.fuel() * c; return (Math.round(u * 10) / 10) + '/' + c + ' cells' };
 const svcBtn = (act, label, sub, off) => '<button class="pt-svcb" data-act="' + act + '"' + (off ? ' disabled' : '') + '><b>' + label + '</b><span>' + esc(sub) + '</span></button>';
 const h1 = (t, sub) => '<div class="pt-h"><h1>' + esc(t) + '</h1>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>';
 /* can you understand this port's people? */
@@ -86,7 +89,7 @@ function lockedScreen() {
 function body() {
 	if (lockedHere() && !OPEN_ANYWAY.includes(screen)) return lockedScreen();
 	switch (screen) {
-	case 'launch': return h1('Launch') + '<section class="pt-card pt-narrow"><p>Leave ' + esc(env.stationName) + '. Fuel ' + Math.round(env.fuel() * 100) + '%, cargo ' + Tr.held(P()) + ' t, ' + M.alerts(env.fit).length + ' modules down.</p><button class="pt-primary" data-act="launch">Request launch</button></section>';
+	case 'launch': return h1('Launch') + '<section class="pt-card pt-narrow"><p>Leave ' + esc(env.stationName) + '. Fuel ' + cellsTxt() + ', cargo ' + Tr.held(P()) + ' t, ' + M.alerts(env.fit).length + ' modules down.</p><button class="pt-primary" data-act="launch">Request launch</button></section>';
 	case 'station': return station();
 	case 'market': return market();
 	case 'bulletin': return bulletin();
@@ -108,7 +111,7 @@ function station() {
 	return h1('Station', o ? (env.port.capital ? 'The ' + o.name.replace(/^The /, '') + '\'s capital' : 'A port of the ' + o.name.replace(/^The /, '')) : '')
 		+ '<div class="pt-grid3"><section class="pt-card"><h2>System</h2><div class="pt-big">' + esc(st.name) + '</div><dl>' + rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl><div class="pt-chips">' + sy.planets.map(p => '<span' + (p.name == env.port.world ? ' class="on"' : '') + '>' + esc(p.type) + (p.alive ? ' · life' : '') + '</span>').join('') + '</div></section>'
 		+ '<section class="pt-card"><h2>Relations</h2><h3 class="good">Allies</h3>' + (allies.map(m => '<p' + rc(m) + '>' + esc(m.name.replace(/^The /, '')) + '</p>').join('') || '<p class="muted">none</p>') + '<h3 class="bad">At war with</h3>' + (enemies.map(m => '<p' + rc(m) + '>' + esc(m.name.replace(/^The /, '')) + '</p>').join('') || '<p class="muted">none</p>') + '</section>'
-		+ '<section class="pt-card"><h2>You</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, env.day)) + ' SU</dd><dt>Fuel</dt><dd>' + Math.round(env.fuel() * 100) + '%</dd><dt>Hold</dt><dd>' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</dd></dl><button class="pt-ghost" data-screen="market">Open the market</button></section></div>';
+		+ '<section class="pt-card"><h2>You</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, env.day)) + ' SU</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hold</dt><dd>' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</dd></dl><button class="pt-ghost" data-screen="market">Open the market</button></section></div>';
 }
 function market() {
 	/* (the goods it trades first: what it sells, then what it buys, then the rest, quoted but not traded) */
@@ -358,7 +361,7 @@ function outfitting() {
 			+ '<h3>For sale here</h3>' + (offers.length ? offers.map((o, j) => { const ck = O.install(env.hullShip, me.ship.fit, ofSlot, o); return '<div class="pt-claim"><div><b>' + esc(gname(o)) + '</b><span class="muted small">' + esc(effect(o)) + ' · ' + fmt(O.drawOf(o), 1) + ' MW</span></div><button class="pt-ghost" data-act="ofbuy" data-j="' + j + '"' + (ck.ok ? '' : ' disabled title="' + esc(ck.why) + '"') + '>Buy and fit · ' + money(o.price * rate, cur) + '</button>' + (ck.ok ? '' : '<span class="bad small">' + esc(ck.why) + '</span>') + '</div>' }).join('') : '<p class="muted small">Nothing for this slot here.</p>');
 	}
 	return h1('Outfitting', sh.name + ' · power ' + pw.draw.toFixed(1) + ' / ' + pw.out.toFixed(1) + ' MW')
-		+ '<div class="pt-chips"><span>Hold ' + fmt(sh.cargo) + ' t</span><span>Shields ' + fmt(sh.shield) + '</span><span>Hull ' + fmt(sh.hull) + '</span><span>Jump ' + (sh.jump ? sh.jump.toFixed(1) + ' pc' : 'none') + '</span><span>Tank ×' + sh.tank.toFixed(2) + '</span><span>' + (sh.guns.length ? sh.guns.length + ' weapons' : 'unarmed') + '</span>' + (sh.langs.length ? '<span>Speaks ' + sh.langs.map(O.langName).join(', ') + '</span>' : '') + '</div>'
+		+ '<div class="pt-chips"><span>Hold ' + fmt(sh.cargo) + ' t</span><span>Fuel ' + fmt(sh.cells || 0) + ' cells</span>' + (sh.scoop ? '<span>Scoop ' + sh.scoop.toFixed(2) + '/s</span>' : '') + '<span>Shields ' + fmt(sh.shield) + '</span><span>Hull ' + fmt(sh.hull) + '</span><span>Jump ' + (sh.jump ? sh.jump.toFixed(1) + ' pc' : 'none') + '</span><span>Tank ×' + sh.tank.toFixed(2) + '</span><span>' + (sh.guns.length ? sh.guns.length + ' weapons' : 'unarmed') + '</span>' + (sh.langs.length ? '<span>Speaks ' + sh.langs.map(O.langName).join(', ') + '</span>' : '') + '</div>'
 		+ tabs + '<div class="pt-split"><div class="pt-col"><section class="pt-card pt-table" role="list">' + list + '</section>' + shipPlan() + '</div><aside class="pt-card pt-side">' + side + '</aside></div>';
 }
 /* (0.4.5) the ship's plan: where each slot is on the hull, from the side or from above; a marker picks its slot */
@@ -480,7 +483,7 @@ function status() {
 	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + ' · ' + esc(me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
 		+ '<h2>Wallet</h2><div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>'
 		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + (Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') || '<span class="muted">empty</span>') + '</div>'
-		+ '<h2>Ship</h2><dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + Math.round(env.fuel() * 100) + '% of ' + Tr.tank(env.ship) + ' t</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
+		+ '<h2>Ship</h2><dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
@@ -501,6 +504,7 @@ function click(e) {
 	if (t.dataset.ship) { sel.ship = t.dataset.ship; render(); const b = root.querySelector('[data-ship="' + sel.ship + '"]'); if (b) b.focus(); return }
 	const me = P(), act = t.dataset.act, d = env.day;
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
+	if (act == 'tankfuel') { if (env.tankFromHold && env.tankFromHold()) render(); return }   /* (0.9.1) */
 	if (act == 'refuel') { const c = Tr.refuelCost(env.ship, env.fuel(), mkt), r = Tr.pay(me, c, here(), d); if (r.ok) { env.setFuel(1); env.say('Refuelled: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to refuel') }
 	if (lockedHere() && act && !['refuel', 'launch', 'purge'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
 	if (act == 'repair') { const c = Tr.repairCost(env.ship, env.fit, mkt, d, hull()), r = Tr.pay(me, c, here(), d); if (r.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); env.say('Repaired: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to repair') }

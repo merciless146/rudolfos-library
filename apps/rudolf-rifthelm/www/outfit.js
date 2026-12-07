@@ -16,7 +16,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
-const S = req('ships.js', 'RiftShips'), F = req('factions.js', 'RiftFactions');
+const S = req('ships.js', 'RiftShips'), F = req('factions.js', 'RiftFactions'), Fu = req('fuel.js', 'RiftFuel');
 
 const SIZE = {XS: 1, S: 2, M: 3, L: 4, XL: 5, Capital: 6};
 /* P: Precursor, built only from the blueprints in the Rift's ruins (better than anything sold) */
@@ -38,10 +38,13 @@ const CAT = {
 	maneuver: {cat: 'core', name: 'Manoeuvring thrusters', grades: 'CBA', price: 1800, draw: 0.3, text: 'Turn rates and side thrust'},
 	hyperdrive: {cat: 'core', name: 'Hyperdrive', grades: 'CBA', price: 4000, draw: 0.4, text: 'Jump range'},
 	life: {cat: 'core', name: 'Life support', grades: 'CBA', price: 1200, draw: 0.2, text: 'Air for the crew; a better unit holds out longer'},
-	fuel: {cat: 'core', name: 'Fuel tank', grades: 'CBA', price: 800, draw: 0, text: 'More fuel: more jumps on a tank'},
+	fuel: {cat: 'core', name: 'Fuel tank', grades: 'CBA', price: 800, draw: 0, text: 'The hull\'s own fuel cells: a better grade holds more'},
 	canopy: {cat: 'core', name: 'Canopy', grades: 'CBA', price: 900, draw: 0, text: 'Reinforced canopies take more punishment'},
 	/* internal */
 	cargo: {cat: 'internal', name: 'Cargo rack', grades: 'C', sizes: [1, 8], price: 400, draw: 0, text: 'Hold space'},
+	/* (0.9.1, fuel.js) more fuel cells, holding only fuel, a quarter the weight of fuel in the hold; and the hydrogen scoop */
+	tank: {cat: 'internal', name: 'Fuel tank', grades: 'C', sizes: [1, 7], price: 600, draw: 0, text: 'More fuel cells: only fuel, a quarter the weight of fuel in the hold'},
+	scoop: {cat: 'internal', name: 'Hydrogen scoop', grades: 'CBA', sizes: [1, 6], price: 5000, draw: 0.4, text: 'Fills the fuel cells near a star: the closer, the faster and the hotter'},
 	shield: {cat: 'internal', name: 'Shield generator', grades: 'CBA', sizes: [1, 7], price: 2200, draw: 0.5, text: 'Shields'},
 	armour: {cat: 'internal', name: 'Armour plating', grades: 'CBA', sizes: [1, 7], price: 1500, draw: 0, text: 'More hull'},
 	refinery: {cat: 'internal', name: 'Refinery', grades: 'C', sizes: [1, 6], price: 6000, draw: 0.4, text: 'Refines mined ore into tonnes of cargo'},
@@ -149,6 +152,7 @@ function stock0(ship) {
 	/* the shield generator in the first slot that fits it, then racks for the hold, largest first */
 	const free = L.internal.map((s, i) => i);
 	if (ship.shield > 0) { const want = shieldSize(ship), i = free.slice().sort((a, b) => L.internal[a] - L.internal[b]).find(j => L.internal[j] >= want); if (i != null) { fit.internal[i] = {id: 'shield', size: want, grade: 'C'}; free.splice(free.indexOf(i), 1) } }
+	if (/explor/.test(ship.role) && free.length > 1) { const i = free.slice().sort((a, b) => L.internal[a] - L.internal[b])[0]; fit.internal[i] = {id: 'scoop', size: Math.min(6, L.internal[i]), grade: 'C'}; free.splice(free.indexOf(i), 1) }   /* (0.9.1: explorers come with a hydrogen scoop) */
 	if (/min/.test(ship.role) && free.length > 1) { const i = free.slice().sort((a, b) => L.internal[a] - L.internal[b])[0]; fit.internal[i] = {id: 'refinery', size: Math.min(6, L.internal[i]), grade: 'C'}; free.splice(free.indexOf(i), 1) }
 	/* racks: the set of rack sizes in the free slots that comes nearest the hull's hold (a search: a handful of
 	   slots), fewest racks on a tie */
@@ -208,6 +212,10 @@ function derive(ship, fit) {
 	out.speed = ship.speed * (1 + (g('thrusters') - 1) * 0.4);
 	out.agility = (ship.agility || 1) * (1 + (g('maneuver') - 1) * 0.4);
 	out.tank = fit.core.fuel ? 1 + (g('fuel') - 1) * 3 : 1;                     /* C 1, B 1.45, A 1.9 tanks of stock fuel */
+	/* (0.9.1, fuel.js) fuel in cells: the core tank's and the Fuel tanks'; the hydrogen scoops' fill (cells/s at two of a star's radii) */
+	out.cellsCore = Fu.coreCells(ship, fit.core.fuel ? g('fuel') : 1);
+	out.cells = out.cellsCore + ints.filter(m => m.id == 'tank').reduce((t, m) => t + Fu.tankCells(m.size), 0);
+	out.scoop = ints.filter(m => m.id == 'scoop').reduce((t, m) => t + Fu.scoopRate(m.size, kOf(m)), 0);
 	out.canopyK = 1 + (g('canopy') - 1) * 4; out.lifeK = 1 + (g('life') - 1) * 4;
 	out.guns = fit.external.filter(m => m && CAT[m.id].weapon).map(m => m.id);
 	/* (0.4.5) which hardpoint each gun is in, so it fires from that hardpoint's mount (combat.js mounts) */

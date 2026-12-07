@@ -1469,6 +1469,29 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.1, fuel cells, refined fuel and hydrogen scoops (the owner, 2026-12-06 19:11, and the choices of 19:18):** ships
+  could only refuel at a port; now they can keep themselves going (`fuel.js`):
+  - **Cells:** fuel is kept in cells, one cell a unit of the Fuel commodity. The core fuel tank holds the hull's own
+    (its stock tank of before: a 24 m Shrike 8 cells, a 140 m Bulwark 49; grade B and A hold more), and **Fuel tank**
+    modules (internal, sizes 1-7) add more, the bigger the slot (2, 8, 32, 128... cells: 0.8 of a cargo rack's tonnes).
+    Tanks hold only fuel. Jumps and lanes cost cells (a full-range jump a quarter of the hull's stock tank). Saves from
+    before keep their share of the tank.
+  - **Weight** (the owner chose jump range and handling): what the ship carries (the hold's tonnes, ore in the refinery,
+    the tanks' cells at a quarter of a tonne each, against the hull's dry weight of 0.15 t per square metre of its
+    length) shortens its jump range (a full hauler about a third) and slows its acceleration and turning (a full hauler
+    to about two thirds), never its top speed. Fuel in the tanks weighs a quarter of fuel in the hold.
+  - **From the hold to the tanks:** Fuel bought or refined goes into the tanks a unit a cell (the radial menu's "Fuel to
+    the tanks", or the port's service), never back.
+  - **Refineries make Fuel** (the owner chose Water ice and Coal): the radial menu's "Refinery fuel mode" turns mined
+    Water and Coal into Fuel, two tonnes to a unit, and works the hold's Water and Coal too (a quarter tonne a second per
+    refinery bin).
+  - **Hydrogen scoops** (internal, sizes 1-6, grades C to A; explorers come with one): within six of a star's radii the
+    cells fill, faster the closer (a size-1 C scoop a quarter cell a second at two radii); within three, the star heats
+    the ship (the owner chose heat), more with the scoop open and more from a hotter star, and past its limit the
+    modules cook as with the guns (around two and a half radii the heat holds steady). Never at a white dwarf, a
+    neutron star or a black hole.
+  - **HUD:** the fuel chip shows cells and a gauge; the status line shows scooping and the refinery's fuel mode.
+  - Tests: `tests/rifthelm_fuel_t.js` (20), `tests/rifthelm_fuel_browser_t.js` (9, port 8716).
 - **0.9.0, Ember Reach becomes Rifthelm (the owner, 2026-12-05):** a game called Ember Reach is already on Steam, so the
   owner chose a new name, and the full rename:
   - **The package** is `rudolf-rifthelm` (`apps/rudolf-rifthelm`), with `replaces = rudolf-emberreach` in its PKGINFO. Rudolf OS

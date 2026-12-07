@@ -92,8 +92,10 @@ function relative(s, frame) {
 function step(s, input, dt, frame) {
 	const S = s.spec, I = input || {}, st = I.strafe || [0, 0];
 	/* what the thrusters can give now: modules.js sets s.output when the main drive, RCS, ACS or power plant fail */
-	const out = s.output || {main: 1, rcs: 1, acs: 1}, aMain = S.aMain * out.main, aRcs = S.aRcs * out.rcs, aRetro = S.aRetro * out.rcs;
-	const aAlpha = S.alpha.map(a => a * out.acs);
+	/* (0.9.1) s.load: what it carries slows it (fuel.js handling): the thrusters' acceleration and the turns', not top speed */
+	const ld = s.load == null ? 1 : s.load;
+	const out = s.output || {main: 1, rcs: 1, acs: 1}, aMain = S.aMain * out.main * ld, aRcs = S.aRcs * out.rcs * ld, aRetro = S.aRetro * out.rcs * ld;
+	const aAlpha = S.alpha.map(a => a * out.acs * ld);
 	const lim = [[-aRcs, aRcs], [-aRcs, aRcs], [-aRetro, aMain]], H = s.hatch ? TUNE.hatch : null, fine = H ? H.rates : 1;
 	let aB, alpha;
 	if (s.fa) {

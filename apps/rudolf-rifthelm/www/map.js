@@ -213,7 +213,7 @@ function create() {
 			text(ctx, i.planets, px + 12, y, {size: 12, col: C.muted}); y += 18;
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
-			if (r && r.to == s.id) text(ctx, r.ok ? r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ' · fuel ' + Math.round(r.fuel * 100) + '% of a tank' + (r.fuel > M.fuel ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
+			if (r && r.to == s.id) text(ctx, r.ok ? r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
 			else text(ctx, 'Enter: plot a route', px + 12, y, {size: 12, col: C.muted});
 		} else {
 			text(ctx, 'Star map', px + 12, y, {size: 17, weight: 600}); y += 22;
