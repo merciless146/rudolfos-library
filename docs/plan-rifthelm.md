@@ -1469,6 +1469,29 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.6, the great powers' flags and emblems (the owner, 2026-12-07 13:04: "Create flags and matching symbols for
+  the in-game superpowers in Rifthelm, accurate to their respective cultures/history"):** every great power has a flag
+  and a matching emblem, drawn from what the galaxy says of its people (`flags.js`), so they follow the galaxy and no
+  two are alike:
+  - **The emblem:** their sun in its own colour (a red dwarf's ember, a K star's orange or amber, a G star's gold) and
+    as large as it stands in their sky (a cool star's world orbits close, so its sun looms large); about it their own
+    shape, from the world that made them (wings for a light world's flyers, a mountain for a heavy world's builders,
+    their world's orbit for the peoples between); above it their years, one mark for each ten thousand years of their
+    history, each the shape of their coin (a dram's drop, a crown, an ingot, a shard, a sol's little sun, a quill, a
+    bead), joined into a constellation where the air is thin enough to see stars by day (under 0.4 bar).
+  - **The flag's colours:** the field is their world (sea blue for an ocean world, green for a land world, deep green
+    for a forest world, terracotta where it is hot, a pale haze under very thick air); the second colour is their
+    sight (maroon for infrared eyes, violet for ultraviolet, white otherwise). Two dark colours are parted by a pale
+    line.
+  - **The flag's layout** is how they are ruled: a Republic three equal bands; a Hegemony one field over a subject
+    band; a Compact two halves bound by a roundel; an Assembly a hall's walls about a full circle of marks; a
+    Theocracy one pillar with the sun at its head; a Directorate a spearhead (arms before trade) or a road (trade
+    before arms); a Collective a border of equal blocks; a Throne a stepped dais.
+  - **Where they show:** beside each power's name in the port (Relations, Reputation) and in the origin picker; in
+    the HUD's next-system panel (the superpower's row); the emblem on each capital on the galaxy map.
+  - No real flag, faith's sign or trademark is used; the drawings are the game's own. `tools/rifthelm-flags/sheet.js`
+    draws them all on one sheet with their facts. Not yet on hulls or ports (the skins are painted sheets).
+  - Tests: `tests/rifthelm_flags_t.js` (12).
 - **0.9.5, running lights seen from afar (found filming the port's traffic, 2026-12-07):** a running light far off was
   drawn under a pixel across, so a port's entrance lights were lost a few kilometres out and a ship's beyond a few
   hundred metres. Every light is now at least about 0.75% of the screen's height across (5 px at 720p), its bright core
