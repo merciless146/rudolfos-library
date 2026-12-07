@@ -1469,6 +1469,20 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.2, city lights (the owner, 2026-12-07 01:55, 01:58 and 01:59):** the night side of a settled world shows its
+  cities (`lights.js`; the mesh's shader in `render.js`):
+  - **Which worlds:** in a system with people, every world people could live on in the open (a living world, one with
+    traces of life, another habitable one: the population formula's three kinds), never a gas giant; and a colony's own
+    world whatever its kind.
+  - **How many:** by the system's population, on a logarithmic scale: nothing under about 3,000 people, all of it at 3
+    billion (a living world all of that, traces of life 0.8, another habitable one 0.6). Sparse lights in a few regions
+    with few people; most of the land lit with billions.
+  - **Where:** on land only, never on seas; ice caps stay dark, except on an ocean world, which has no land: there the
+    cities stand on the ice caps (the owner, 01:58 and 01:59). Only on the night side, fading in across the dusk line.
+  - **Drawing:** lamps scattered in seeded cells that coarsen with distance, over a faint glow of their region; a
+    far-off world (a sprite) shows one faint glow. The Canvas fallback draws none, and an airless colony world's
+    lights give way to its terrain up close (under 200 km).
+  - Tests: `tests/rifthelm_lights_t.js` (11), `tests/rifthelm_lights_browser_t.js` (5, port 8718).
 - **0.9.1, fuel cells, refined fuel and hydrogen scoops (the owner, 2026-12-06 19:11, and the choices of 19:18):** ships
   could only refuel at a port; now they can keep themselves going (`fuel.js`):
   - **Cells:** fuel is kept in cells, one cell a unit of the Fuel commodity. The core fuel tank holds the hull's own

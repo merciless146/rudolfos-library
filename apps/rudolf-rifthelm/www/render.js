@@ -12,6 +12,7 @@
 (function (root) {
 'use strict';
 const NEAR = 0.5, FAR = 1e14;
+const CITY_CELLS = 220;   /* (0.9.2) city lights: cells across a world's radius */
 /* the camera's basis from a quaternion: right, up, forward */
 function basis(q) {
 	const [w, x, y, z] = q;
@@ -41,14 +42,36 @@ function webgl(cv, gl) {
 	/* night vision: the light amplified many times over (what's dark comes up, what's bright saturates) and shown as
 	   the green of an image intensifier, with a faint floor so the darkest ground still reads */
 	const NV = `uniform float uNV; vec3 nightVision(vec3 c) { if (uNV <= 0.0) return c; float l = dot(c, vec3(0.3, 0.59, 0.11)); float g = 1.0 - exp(-l * 14.0) + 0.035; return mix(c, vec3(0.32, 1.0, 0.42) * g, uNV); }\n`;
+	/* (0.9.2) city lights: cells on the unit sphere, lit by a seeded draw against the share a region's noise gives
+	   (gathered into regions, more of them the more people); the cells coarsen with distance, and from very far their
+	   average is all there is */
+	const CITY = `uint cHash(ivec3 p, uint s) { uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u + s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+float cRnd(ivec3 p, uint s) { return float(cHash(p, s) >> 8) / 16777216.0; }
+float cNoise(vec3 x, uint s) { vec3 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); ivec3 I = ivec3(i);
+ return mix(mix(mix(cRnd(I, s), cRnd(I + ivec3(1, 0, 0), s), f.x), mix(cRnd(I + ivec3(0, 1, 0), s), cRnd(I + ivec3(1, 1, 0), s), f.x), f.y),
+  mix(mix(cRnd(I + ivec3(0, 0, 1), s), cRnd(I + ivec3(1, 0, 1), s), f.x), mix(cRnd(I + ivec3(0, 1, 1), s), cRnd(I + ivec3(1, 1, 1), s), f.x), f.y), f.z); }
+float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); float size = 0.12 + 0.2 * cRnd(c, s + 3u);
+ /* each cell's lamp off its middle (as far as its size leaves room), so no lattice shows */
+ vec3 f = fract(q) - 0.5 - (vec3(cRnd(c, s + 6u), cRnd(c, s + 7u), cRnd(c, s + 8u)) - 0.5) * (1.0 - 2.0 * size);
+ return step(cRnd(c, s + 2u), share) * smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
+/* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
+float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
+float cityLights(vec3 dn, float dens, float seed) { uint s = uint(seed);
+ float region = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
+ float share = clamp((region - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens);
+ /* the cells halve in number each time one would fall under about four pixels, one size fading into the next */
+ float lod = max(0.0, log2(length(fwidth(dn * ${CITY_CELLS.toFixed(1)})) / 0.22)), k = floor(lod);
+ float lamp = mix(cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u), cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u), lod - k);
+ /* (under the lamps a region's own faint glow: its towns too small to pick out) */
+ return mix(lamp + share * 0.07, share * 0.12, smoothstep(3.5, 5.0, lod)); }\n`;
 	/* camera space: x right, y up, w = distance along the view; clip z puts the near plane at w = NEAR */
 	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK;
 vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
 	const P = {
 		mesh: prog(head + proj + `
-in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT;
-void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; }`,
-		head + NV + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
+in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT; out vec3 vObj;
+void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP; }`,
+		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec2 uCity; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
  vec4 base = vC; if (uSkin >= 0.0 && vT.x >= 0.0) base.rgb = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin)).rgb;   /* (the atlas's rows run down; v runs up) */
@@ -62,6 +85,8 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  if (uFade.y > 0.0) { o.a = smoothstep(uFade.x, uFade.y, length(vPos)); if (o.a < 0.01) discard; }
  /* (0.5.9) a ghost (a ship under a cloaking field): wholly at uFade.x, a cool shimmer */
  if (uFade.y < 0.0) { o.a = uFade.x; o.rgb = mix(o.rgb, vec3(0.55, 0.7, 1.0), 0.35); }
+ /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
+ if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y)); }
  /* a world's air: a rim of haze on its lit side */
  if (uAtmo.a > 0.0) { float rim = pow(1.0 - max(dot(n, -normalize(vPos)), 0.0), 3.0); o.rgb += uAtmo.rgb * uAtmo.a * rim * (0.15 + 0.85 * smoothstep(-0.2, 0.4, dot(n, uL))); }
  o.rgb = nightVision(o.rgb);
@@ -74,10 +99,11 @@ void main() { vec4 p = project(aP * 1e9); p.z = p.w * 0.99999; gl_Position = p; 
 		sprite: prog(head + proj + `
 in vec2 aP; uniform vec3 uOff; uniform float uRad; out vec2 vQ; out float vW;
 void main() { vec3 c = uOff + (uR * aP.x + uU * aP.y) * uRad; vec4 p = project(c); gl_Position = p / p.w; vW = dot(uOff, uF); vQ = aP; }`,   /* (the quad faces the camera, all at one distance: divided through here, so huge far-off ones clip cleanly) */
-		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA; uniform vec4 uAtmo; out vec4 o;
+		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA, uCity; uniform vec4 uAtmo; out vec4 o;
 void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ.y, -sqrt(max(0.0, 1.0 - r * r)));
  float d = max(dot(n, uLv), 0.0); vec3 c = mix(uCol * (0.05 + 0.95 * d), uCol * 1.1, uGlow);
  c += uAtmo.rgb * uAtmo.a * pow(r, 6.0) * (0.15 + 0.85 * smoothstep(-0.2, 0.4, d));
+ c += vec3(1.0, 0.8, 0.48) * (0.05 * uCity * smoothstep(0.08, -0.12, dot(n, uLv)));   /* (0.9.2) its cities, as one faint glow */
  o = vec4(nightVision(c), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`),
 		glow: prog(head + `in vec2 aP; uniform vec3 uC; uniform vec2 uS; out vec2 vQ; void main() { vQ = aP; gl_Position = vec4(uC.xy + aP * uS, 0.0, 1.0); }`,
 		head + `in vec2 vQ; uniform vec3 uCol; uniform float uA; out vec4 o; void main() { float r = length(vQ); float a = uA * pow(max(0.0, 1.0 - r), 2.6); o = vec4(uCol * a, 1.0); }`)
@@ -157,7 +183,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			const rad = Math.max(it.sprite.radius, 1.5 * z / (K[1] * h / 2)), L = it.light || [0, 0, 1];
 			gl.uniform3f(U.sprite.uOff, off[0], off[1], off[2]); gl.uniform1f(U.sprite.uRad, rad); gl.uniform3fv(U.sprite.uCol, it.sprite.col);
 			gl.uniform3f(U.sprite.uLv, dot(L, B.r), dot(L, B.u), dot(L, B.f)); gl.uniform1f(U.sprite.uGlow, it.sprite.glow ? 1 : 0);
-			gl.uniform4fv(U.sprite.uAtmo, it.atmo || [0, 0, 0, 0]);
+			gl.uniform4fv(U.sprite.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.sprite.uCity, it.city ? it.city[0] : 0);
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		gl.useProgram(P.mesh); camUniforms('mesh', B, K); gl.uniform1f(U.mesh.uNV, nv);
@@ -173,7 +199,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			const m = meshes[it.id]; if (!m) continue;
 			gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 			gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it));
+			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0);
 			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		}
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
@@ -183,7 +209,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 				const m = meshes[it.id]; if (!m) continue;
 				gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 				gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it));
+				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, 0, 0);
 				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			gl.uniform2f(U.mesh.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
