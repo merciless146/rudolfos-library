@@ -58,11 +58,11 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.3'};
+const BUILD = {name: 'Rifthelm', version: '0.9.4'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -2565,6 +2565,21 @@ function chooseOrigin(oldGalaxy) {
 }
 
 /* ---------------- drawing ---------------- */
+/* (0.9.4) running lights (strobes.js). An object's lights come on when it's dark where it is, and go out in daylight,
+   over about a second (its k, kept on it); the Riftborn's own glow shows in daylight too, dimmer */
+const LAMPS = {list: [], dt: 0, last: 0};
+function lampK(o, pos, dt) { const want = Sb.dark(pos, scene.bodies, Sc.AU_S) ? 1 : 0; o.lampK = o.lampK == null ? want : o.lampK + Math.max(-dt * 1.5, Math.min(dt * 1.5, want - o.lampK)); return o.lampK }
+/* a model's lights into the frame: each from its own frame (ex, ey, ez: the model's axes) to the world */
+function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
+	if (k <= 0.01) return;
+	const d = len(sub(pos, camP)), fade = far ? Math.max(0, Math.min(1, 2 - 2 * d / far)) : 1; if (fade <= 0) return;
+	for (const L of list) {
+		const a = Sb.level(L.kind, t, (L.ph || 0) + ph0) * k * fade; if (a <= 0.02) continue;
+		LAMPS.list.push({pos: [pos[0] + ex[0] * L.p[0] + ey[0] * L.p[1] + ez[0] * L.p[2], pos[1] + ex[1] * L.p[0] + ey[1] * L.p[1] + ez[1] * L.p[2], pos[2] + ex[2] * L.p[0] + ey[2] * L.p[1] + ez[2] * L.p[2]], radius: L.r, col: L.col, alpha: a, min: Sb.STROBE.min, what: L.what, kind: L.kind});
+	}
+}
+const lampCache = {};
+const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length) : Sb.ship(length));
 /* (0.9.2) a world's city lights for the renderer: [how thick, its seed], or null (lights.js; counted again each game
    day, as a colony grows) */
 function cityOf(b) {
@@ -2654,6 +2669,7 @@ function adaptRes() {
 	if (Math.abs(next - k) > 1e-3) { game.dynRes = next; sizeCanvas() }
 }
 function draw() {
+	{ const now = performance.now(); LAMPS.dt = Math.min(0.1, Math.max(0, (now - (LAMPS.last || now)) / 1000)); LAMPS.last = now }   /* (0.9.4) */
 	if (!s) return;
 	/* docked, the port's screens cover the view: nothing to draw behind them */
 	if (game.docked && Port.isOpen()) return;
@@ -2711,6 +2727,8 @@ function draw() {
 			for (const sp of [1, -1, 0]) {
 				const a = Sc.angleAt(st, game.t, sp), c = Math.cos(a), sn = Math.sin(a);
 				items.push({id: 'station:' + det + ':' + sp, pos: st.c, rot: mat3(add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port)});
+				/* (0.9.4) its running lights, each turning with its part */
+				if (!(game.port && (game.port.anchorage || game.port.maw && game.star.rift))) lampsOf((st.lamps || (st.lamps = Sb.station(st.def, st.parts))).filter(L => L.spin == sp), st.c, add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis, lampK(st, st.c, LAMPS.dt), game.t, 0, 0, cam.p);
 			}
 		}
 	}
@@ -2722,6 +2740,7 @@ function draw() {
 		const det = d < SURF_LOD.hi ? 'hi' : 'lo', id = 'port:' + sp.q.id + ':' + det;
 		if (!game.portMeshes.has(id)) { game.portMeshes.add(id); R.upload(id, window.RiftSurface.meshes(sp.layout || (sp.layout = window.RiftSurface.layout(sp.q.kind, sp.q.seed)), det)) }
 		items.push({id, pos: at.pos, rot: at.rot, light: norm(sub(sun.pos, at.pos)), amb: 0.12, skin: skinOfPort(sp.q)}); game.lod.ports++;
+		lampsOf(sp.lamps || (sp.lamps = Sb.surface(window.RiftSurface.parts(sp.layout))), at.pos, at.rot.slice(0, 3), at.rot.slice(3, 6), at.rot.slice(6, 9), lampK(sp, add(at.pos, mul(at.up, 30)), LAMPS.dt), game.t, 0, SURF_LOD.far, cam.p);   /* (0.9.4) */
 		/* (L2.4) the pad you're cleared for: a ring of light in its size's colour, over the pad */
 		const cl = game.clearance;
 		if (cl && cl.pad && cl.port == sp.q.id) { const Ly = sp.layout, pd = Ly && Ly.pads.find(p => p.n == cl.pad), Su = window.RiftSurface;
@@ -2730,6 +2749,7 @@ function draw() {
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
 	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
+	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
 	if (game.chase && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
 	for (const n of game.npcs) {
@@ -2739,6 +2759,9 @@ function draw() {
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
 		items.push(Object.assign({id: 'npc:' + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n)}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
 		if (quality != 'low' && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
+		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
+		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
+			if (!pre) lampsOf(shipLamps(n.ship.length, rb), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }
 	}
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') items.push({id: 'constructor', pos: game.site.pos, rot: mat3([1, 0, 0], [0, 1, 0], [0, 0, 1]), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;
@@ -2758,7 +2781,10 @@ function draw() {
 	if (game.lights && !M.works(fit, 'power')) game.lights = false;
 	if (game.nv && !M.works(fit, 'sensors')) game.nv = false;
 	const fw = Fl.forward(s), spot = game.lights && !game.docked ? {pos: add(s.p, mul(fw, ship.length * 0.5)), dir: fw, strength: SPOT.strength, cos: Math.cos(SPOT.angle * Math.PI / 180), range: SPOT.range} : null;
-	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], spot, nightVision: game.nvK});
+	/* (0.9.4: the Canvas fallback has no lamps of its own: there they go in with the glows) */
+	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
+	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
+	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : '';
 	if (game.mapOpen) { const ctx = view.begin(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
