@@ -13,6 +13,10 @@ The owner's art for Rifthelm's ships, stations, surface buildings and landing pa
   - **The materials** (`spec.json` "materials": boxes cut from the sheets, turned so a strip's length runs down):
     hull, truss, radiator, pod, ring, dock and pad from each sheet; the building materials from the civic sheet's kit.
     The game lays them on its models by shape (`meshes.js` `paint`).
+  - **Pods** (0.9.3): a pod's art is a globe unfolded into gores. Its square holds the gores closed up: each row's
+    painted pixels drawn out to the full width, and of that the band about the gores' middles, three times down.
+  - **Trusses** (0.9.3): a truss's strip is one face of the beam (1 across by 3 along, from the art's first row;
+    `spec.json` "rows" says how many rows the sheet drew), four times side by side.
 
 To rebuild:
 

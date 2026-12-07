@@ -8,7 +8,8 @@ Each sheet's pieces are found (its background left out), and spec.json says, for
 or a box [x, y, w, h] for the civic sheet's busier background) may stand for its template's pieces; each template piece
 takes the best of them by shape, proportion, size and lightness, turned and mirrored as fits, stretched to the
 piece's box, the sheet's background around it filled from its edges. The surface buildings come from the civic
-sheet's kit ("kit") in every skin. Each skin is a 2048 x 2048 atlas: the ship 512 px, every other model 256 px.
+sheet's kit ("kit") in every skin. Each skin is a 2048 x 2048 atlas: the ship 512 px, and a 512 px square a material
+(0.9.3: a pod's gores closed up, and a truss's strip made one face four times: ungore, truss).
 GPL-2.0-or-later."""
 import numpy as np, json, os, sys, base64, io, cv2
 from PIL import Image, ImageDraw
@@ -95,11 +96,42 @@ def tile(k, cands, a, S):
 K = json.load(open(f'{OUT}/uvkeys.json')); A = 2048
 MAT = ['ship', 'hull', 'truss', 'radiator', 'pod', 'ring', 'dock', 'pad', 'hab', 'silo', 'tank', 'plant', 'hangar', 'solar', 'dome', 'greenhouse']   # meshes.js MAT
 REG = {'side': (0, 0, 1, 0.75), 'end': (0, 0.75, 0.25, 1), 'full': (0, 0, 1, 1)}
-def material(k, regs, slot, atlas):
+def ungore(k, box):
+    """(0.9.3) A pod's art is its globe unfolded into gores, with the sheet showing between them: laid round a globe as
+    it stands, the gaps show as grey wedges. Each row of the art is closed up instead: its painted pixels, in order,
+    drawn out to the full width; and of that only the band about the gores' middles is kept, for the whole globe."""
+    x, y, w, h = box; a = arr[k][y:y+h, x:x+w].astype(np.uint8); m = nd.binary_fill_holes(nd.binary_opening(fg_of(k, arr[k][y:y+h, x:x+w]), iterations=1))
+    F = np.zeros((h, w), np.float32); good = np.zeros(h, bool); xs = np.linspace(0, 1, w)
+    for r in range(h):
+        c = np.nonzero(m[r])[0]
+        if len(c) < max(6, w // 6): continue
+        F[r] = np.interp(xs, np.linspace(0, 1, len(c)), c); good[r] = True   # where each drawn-out pixel comes from
+    if not good.any(): return Image.fromarray(a)
+    F = F[nd.distance_transform_edt(~good, return_distances=False, return_indices=True)[0]]
+    F = nd.gaussian_filter1d(F, 4, axis=0, mode='nearest')   # (row to row the same, or the art shears into waves)
+    Y = np.repeat(np.arange(h, dtype=np.float32)[:, None], w, 1)
+    out = cv2.remap(cv2.inpaint(a, (~m).astype(np.uint8) * 255, 3, cv2.INPAINT_TELEA), F, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    # only the gores' middle third is whole (towards their points the sheet is mostly gap, and closing it up bends the
+    # art into waves): that band, over the globe's height
+    band = out[int(h * 0.34):int(h * 0.66)]
+    return Image.fromarray(np.concatenate([band, band[::-1], band]))   # (thrice, turned over in between so it joins: not drawn out, which smears it)
+def truss(k, box, rows):
+    """(0.9.3) A truss's strip, made the same in every skin whatever the sheet drew (one face or three, short or long): one
+    face of the beam, 1 across by 3 along (cut from the middle of the art's first row), four times side by side with
+    its length running down. meshes.js gives a beam's face one column, and a spoke the four round it."""
+    x, y, w, h = box; img = cand(k, [x, y, w, h])['img']; fh = max(2, h // max(1, rows)); L = min(w, 3 * fh); x0 = (w - L) // 2
+    return Image.fromarray(np.ascontiguousarray(img[:fh, x0:x0 + L])).rotate(90, expand=True)
+def material(k, name, regs, slot, atlas):
     X0, Y0 = (slot % 4) * 512, (slot // 4) * 512
-    for reg, (x, y, w, h, rot) in regs.items():
-        c = cand(k, [x, y, w, h]); img = Image.fromarray(c['img']).rotate(rot, expand=True)
+    for reg, v in regs.items():
+        if reg == 'rows': continue
+        x, y, w, h, rot = v
         r = REG[reg]; pw, ph = int(round((r[2] - r[0]) * 506)) + 6, int(round((r[3] - r[1]) * 506)) + 6
+        if name == 'truss' and reg == 'side':
+            col = truss(k, [x, y, w, h], regs.get('rows', 1)).resize((pw // 4, ph), Image.LANCZOS)
+            for i in range(4): atlas.paste(col, (X0 + int(r[0] * 506) + i * (pw // 4), Y0 + int(r[1] * 506)))
+            continue
+        img = ungore(k, [x, y, w, h]) if name == 'pod' else Image.fromarray(cand(k, [x, y, w, h])['img']).rotate(rot, expand=True)
         atlas.paste(img.resize((pw, ph), Image.LANCZOS), (X0 + int(r[0] * 506), Y0 + int(r[1] * 506)))
 os.makedirs(os.path.join(WWW, 'skins'), exist_ok=True)
 M = spec['materials']
@@ -107,8 +139,8 @@ for sk in SKINS:
     atlas = Image.new('RGB', (A, A), (120, 122, 128))
     atlas.paste(tile(sk, spec[sk]['ships/ship-hull'], 'ships/ship-hull', 512), (0, 0))
     for slot, name in enumerate(MAT):
-        if name in M[sk]: material(sk, M[sk][name], slot, atlas)
-        elif name in M['kit']: material('civic', M['kit'][name], slot, atlas)
+        if name in M[sk]: material(sk, name, M[sk][name], slot, atlas)
+        elif name in M['kit']: material('civic', name, M['kit'][name], slot, atlas)
     atlas.save(os.path.join(OUT, 'atlas-' + sk + '.png'))
     buf = io.BytesIO(); atlas.save(buf, 'WEBP', quality=84, method=6); b = base64.b64encode(buf.getvalue()).decode()
     open(os.path.join(WWW, 'skins', sk + '.js'), 'w').write("/* Rifthelm's %s skin (0.7.7): a 2048 x 2048 WebP atlas, as data (an image fetched by URL can't reach WebGL from the game's sandboxed frame). The owner's art (tools/rifthelm-skins): the ship's pieces fitted to its template, and a 512 px square for each material (meshes.js MAT); GPL-2.0-or-later. */\n(window.RiftSkinData = window.RiftSkinData || {})[%r] = 'data:image/webp;base64,%s';\n" % (sk, sk, b))
