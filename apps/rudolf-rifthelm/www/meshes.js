@@ -276,8 +276,8 @@ function station(def, partsOf, detail) {
 		const col = COL[p.col] || COL.hull;
 		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
 		let m;
-		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, lo ? 8 : p.r > 60 ? 24 : 12, col); if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
-		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo); if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
+		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, p.seg || (lo ? 8 : p.r > 60 ? 24 : 12), col);   /* (0.9.8: p.seg, a cut stone's few sides) */ if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
+		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo && !p.dark);   /* (0.9.8: p.dark, a ring with no lit windows) */ if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
 		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h, cols: p.col == 'radiator' ? 0 : 4}) }
 		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 2, () => col, p.r); if (!lo) paint(m, 'pod', 'globe', {r: p.r}); m.place(0, p.c) }   /* (0.9.3: a finer globe up close) */
 		m.place(p.rot || 0);

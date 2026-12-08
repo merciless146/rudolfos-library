@@ -71,10 +71,34 @@ vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(
 		mesh: prog(head + proj + `
 in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT; out vec3 vObj;
 void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP; }`,
-		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec2 uCity; uniform vec4 uLivA, uLivB, uVein; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
+		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec2 uCity; uniform vec4 uLivA, uLivB, uVein, uPrec; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
  vec4 base = vC; if (uSkin >= 0.0 && vT.x >= 0.0) base.rgb = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin)).rgb;   /* (the atlas's rows run down; v runs up) */
+ /* (0.9.8) Precursor work (uPrec: how strongly, the time, its seed, a circuit cell's size in metres): dark jade
+    stone, grained and banded like a printing stone; over it circuits in straight runs and corners, cell by cell,
+    light streaming along them; and here and there a panel of light, swelling and fading slowly. The pattern lies
+    flat on whichever way the face looks (from the surface's own slope, so a cut face has one pattern across it). */
+ vec3 precGlow = vec3(0.0);
+ if (uPrec.x > 0.0 && base.a < 0.5) { uint s = uint(uPrec.z); vec3 fn = abs(normalize(cross(dFdx(vObj), dFdy(vObj))));
+  vec2 uv = (fn.x > fn.y && fn.x > fn.z ? vObj.yz : fn.y > fn.z ? vObj.xz : vObj.xy) / uPrec.w; float face = fn.x > fn.y && fn.x > fn.z ? 0.0 : fn.y > fn.z ? 1.0 : 2.0;
+  ivec3 c = ivec3(ivec2(floor(uv)), int(face)); vec2 f = fract(uv); float h = cRnd(c, s), h2 = cRnd(c, s + 3u), h3 = cRnd(c, s + 7u), w = 0.07;
+  float grain = cNoise(vObj * 0.9, s + 11u) * 0.5 + cNoise(vObj * 4.5, s + 12u) * 0.3 + cNoise(vec3(vObj.xy * 0.15, vObj.z * 2.2), s + 13u) * 0.2;
+  base.rgb = vec3(0.035, 0.115, 0.085) * (0.6 + 0.8 * grain); base.a = 0.0;
+  float hl = 1.0 - smoothstep(w, w + 0.03, abs(f.y - 0.5)), vl = 1.0 - smoothstep(w, w + 0.03, abs(f.x - 0.5)), line = 0.0, along = 0.0;
+  if (h < 0.34) { line = hl; along = uv.x; }
+  else if (h < 0.68) { line = vl; along = uv.y; }
+  else if (h < 0.86) { line = max(hl * step(f.x, 0.5 + w), vl * step(f.y, 0.5 + w)); along = uv.x + uv.y; }
+  else { line = max(max(hl, vl) * 0.0, 1.0 - smoothstep(0.13, 0.16, max(abs(f.x - 0.5), abs(f.y - 0.5)))); along = h2 * 9.0; }
+  /* the stream: a bright head running along each run, each row and column in its own time */
+  float lane = h < 0.34 ? cRnd(ivec3(0, c.y, c.z), s + 21u) : h < 0.68 ? cRnd(ivec3(c.x, 0, c.z), s + 22u) : h2;
+  float run = fract(along * 0.22 - uPrec.y * (0.25 + 0.3 * lane) + lane * 7.0), head = smoothstep(0.82, 1.0, run) + 0.18;
+  /* a panel of light: an inset rectangle in about one cell in fourteen */
+  float panel = h3 > 0.93 ? (1.0 - smoothstep(0.36, 0.4, abs(f.x - 0.5))) * (1.0 - smoothstep(0.26, 0.3, abs(f.y - 0.5))) : 0.0;
+  float swell = 0.35 + 0.65 * (0.5 + 0.5 * sin(uPrec.y * 0.9 + 6.2832 * h2));
+  if (panel > 0.0) line = 0.0;
+  base.rgb = mix(base.rgb, vec3(0.02, 0.07, 0.05), 0.75 * max(line, panel));   /* (the runs and panels are cut into the stone) */
+  precGlow = uPrec.x * (vec3(0.35, 1.0, 0.72) * line * head * 0.85 + vec3(0.62, 1.0, 0.82) * panel * swell * 0.9); }
  /* (0.9.6) a great power's ship wears its colours over its skin, so two sides are told apart in a fight: the outer
     half of each wing and the stern in its field colour (the colour that is never an enemy's), one stripe across the
     stern in its second (uLivA: field, how strongly; uLivB: second, the hull's half length). The hull's own frame: nose +z, across x. Lit parts (engines, windows) stay as they are */
@@ -92,6 +116,7 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  if (uFade.y < 0.0) { o.a = uFade.x; o.rgb = mix(o.rgb, vec3(0.55, 0.7, 1.0), 0.35); }
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
  if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y)); }
+ o.rgb += precGlow;
  /* (0.9.6) a Riftborn hull (uVein: how strongly, the time, its seed, its half length): veins of light branching over
     its dark skin, teal and violet, a slow pulse running down them from nose to stern; and a violet sheen at its edges */
  if (uVein.x > 0.0) { vec3 q = vObj / uVein.w; uint s = uint(uVein.z);
@@ -216,7 +241,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			const m = meshes[it.id]; if (!m) continue;
 			gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 			gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1);
+			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		}
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
@@ -226,7 +251,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 				const m = meshes[it.id]; if (!m) continue;
 				gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 				gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, 0, 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1);
+				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, 0, 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			gl.uniform2f(U.mesh.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);

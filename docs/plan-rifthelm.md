@@ -1469,6 +1469,20 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.8, the Precursors' anchorages in their own style (the owner, 2026-12-08 02:08: "Remake the anchorage in a style
+  fitting the Precursors, a dark jade-green lithographic appearance with streaming circuit-board-like patterns and
+  gently pulsing light-panels"):** an anchorage was drawn as a Trefoil, the powers' small outpost, bare grey.
+  - **Its shape** (`scene.js` STATION.anchorage) is cut, not assembled: a six-sided hub, three stepped stelae standing
+    out from it, a six-sided ring behind and a spire aft. Its dock is the Trefoil's own (place, size and turn), so
+    docking, pads and services are as they were: the port is a small outpost in every other way, and only the scene
+    uses the new shape. The Marshals' anchorage at the Maw keeps its own look.
+  - **Its stone** (`render.js` uPrec) is dark jade, grained and banded like a printing stone.
+  - **Circuits** run over it in straight runs, corners and pads, cell by cell (5.5 m), cut into the stone, with a
+    bright head of light streaming along each run, every row and column in its own time; each anchorage's pattern
+    is its own.
+  - **Panels of light**, about one cell in fourteen, swell and fade slowly, each in its own time.
+  - It still carries no running lights (nobody is aboard); its dock's lit frame stays.
+  - Tests: `tests/rifthelm_anchorage_browser_t.js` (4, port 8728).
 - **0.9.6, the great powers' flags and emblems (the owner, 2026-12-07 13:04: "Create flags and matching symbols for
   the in-game superpowers in Rifthelm, accurate to their respective cultures/history"):** every great power has a flag
   and a matching emblem, drawn from what the galaxy says of its people (`flags.js`), so they follow the galaxy and no

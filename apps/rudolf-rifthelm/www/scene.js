@@ -47,6 +47,20 @@ const STATION = {
 		parts: [{shape: 'cyl', r: 22, z0: -40, z1: 40, spin: 1, col: 'hull'},
 			{shape: 'box', c: [0, 66, 0], h: [3, 44, 3], n: 3, spin: 1, col: 'truss'},
 			{shape: 'ell', c: [0, 112, 0], r: [30, 15, 15], n: 3, spin: 1, col: 'hab'}]},
+	/* (0.9.8) A Precursor anchorage (the owner, 2026-12-08: "a style fitting the Precursors"). The Rift's old
+	   automated docks were drawn as a Trefoil, the powers' small outpost; this is their own: cut, not assembled. A
+	   six-sided hub with the Trefoil's own dock (so docking is as it was), three stepped stelae standing out from
+	   it, a six-sided ring behind, and a spire aft. The scene uses it for an anchorage's port (play.js); the port
+	   itself stays a small outpost in every other way. render.js draws its stone, circuits and lights. */
+	anchorage: {name: 'Anchorage', size: 'Precursor anchorage', floor: 112, radius: 140, pads: 'S',
+		dock: {z: 40, iris: 12, spins: true},
+		parts: [{shape: 'cyl', r: 22, z0: -40, z1: 40, spin: 1, col: 'hull', seg: 6},
+			{shape: 'box', c: [0, 50, 0], h: [10, 30, 17], n: 3, spin: 1, col: 'hull'},
+			{shape: 'box', c: [0, 96, 0], h: [7, 17, 12], n: 3, spin: 1, col: 'hull'},
+			{shape: 'box', c: [0, 123, 0], h: [4, 11, 7], n: 3, spin: 1, col: 'hull'},
+			{shape: 'torus', R: 64, a: 5, b: 5, z: -28, seg: 6, rot: Math.PI / 6, spin: 1, col: 'hull', dark: true},
+			{shape: 'cyl', r: 9, z0: -96, z1: -40, spin: 1, col: 'hull', seg: 6},
+			{shape: 'cyl', r: 4, z0: -128, z1: -96, spin: 1, col: 'hull', seg: 6}]},
 	bloom: {name: 'Bloom', size: 'colony port', floor: 150, radius: 180, pads: 'S',
 		dock: {z: 104, iris: 12, spins: true},
 		parts: [{shape: 'cyl', r: 14, z0: -90, z1: 104, spin: 1, col: 'hull'},
