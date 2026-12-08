@@ -177,5 +177,5 @@ part (Part 2 may be two: the data view, then touch and polish).
 2. **Attacks:** never attacked, but patrolled by the system's security as its other stations are. Part 5, item 1.
 3. **Upkeep:** none, but one carrier per pilot. A Hardcore pilot's belongings, the carrier with them, may pass to a
    beneficiary (a new pilot of the same starting faction); contraband modules cannot. Parts 3 and 6.
-5. **Colonies** pass to the beneficiary too ("Pass colonies"). Part 6.
 4. **How many:** one per pilot.
+5. **Colonies** pass to the beneficiary too ("Pass colonies"). Part 6.
