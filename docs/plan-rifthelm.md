@@ -1469,6 +1469,26 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.9, crash damage (the owner, 2026-12-08 02:36: "crashing at full-speed on Admiral difficulty kills a pilot
+  immediately. The impact damage from crashes should be at most 15% hull or 40% shields for a crash at a relative
+  impact velocity of 350 m/sec. If a ship's shields are low ... the leftover impact damage is rolled-over and calculated
+  under the lower multiplier used for hull damage"):** a crash cost a fixed 0.6 points a m/s past 5 (doubled for the
+  lighter of two ships, and 1.3 times on Admiral), so a small hull at full speed was gone in one. Now (`combat.js`
+  crash):
+  - **A share of the ship's own shields and hull:** at 350 m/s (relative to what was struck) 40% of the shields, or
+    15% of the hull; in between in proportion to the speed past a 5 m/s scrape; no faster crash costs more. The same
+    for every hull.
+  - **Shields first, the rest rolled over:** where the shields hold less than the 40% asked, they take what they have
+    and the rest of the impact goes to the hull at its 15% share (shields at 10%: the hull takes three quarters of
+    15%). Shields that are down or unpowered take none.
+  - **Difficulty:** those are an Admiral's figures; a Pilot takes 1/1.3 of them, a Rookie 0.7/1.3.
+  - **Two ships** share an impact by weight as before (the heavier takes less), never more than the whole share.
+  - **Everywhere:** ships, big hulls, asteroids, stations' walls (which before reached only the modules), and NPCs'
+    crashes alike; a duel over the network sends the speed, the host's game applies the rule.
+  - **The ground:** a crash on landing (three times past the gear's limits) is no longer the end: it costs the
+    hardest crash (40% of the shields, rolling over to 15% of the hull), wrecks the gear, and the ship rests where it
+    struck if the hull holds. A hard landing costs at most that 15% of the hull.
+  - Tests: `tests/rifthelm_crash_t.js` (10).
 - **0.9.8, the Precursors' anchorages in their own style (the owner, 2026-12-08 02:08: "Remake the anchorage in a style
   fitting the Precursors, a dark jade-green lithographic appearance with streaming circuit-board-like patterns and
   gently pulsing light-panels"):** an anchorage was drawn as a Trefoil, the powers' small outpost, bare grey.

@@ -272,9 +272,11 @@ async function frame(pg, test) {
 			return {left, right, middle, menu, wheel, after, binds: {fire: RG.bindings().fire, fire2: RG.bindings().fire2}} });
 		ok('9t. 0.3.4: the left mouse button fires the lasers, the right the gatling, the middle nothing (unbound); no right-click menu; the wheel works as a binding for one update', mb.left.join() == 'pulse' && mb.right.join() == 'gatling' && mb.middle.length == 0 && mb.menu && mb.wheel && !mb.after && mb.binds.fire.includes('mouse:0') && mb.binds.fire2.includes('mouse:2'), mb);
 		await setDown(2, -60); await sleep(1500);
-		const cr = await f.evaluate(() => { const g = RiftDebug.game; return {lost: g.msgs.some(m => /Ship destroyed: a crash on/.test(m.text)), landed: !!g.landed} });
-		ok('9f. coming down at 60 m/s is a crash: the ship is lost and the insurer takes over', cr.lost && !cr.landed, cr);
-		await f.evaluate(() => { const g = RiftDebug.game; g.npcs = []; g.gear = false });
+		const cr = await f.evaluate(() => { const g = RiftDebug.game, gear = RiftModules.get(RiftDebug.fit, 'gear'); return {lost: g.msgs.some(m => /Ship destroyed: a crash on/.test(m.text)), landed: !!g.landed, said: g.msgs.some(m => /^Crash on .* at \d+ m\/s: /.test(m.text)), sh: g.pcs.shield / g.pcs.shieldMax, hull: g.pcs.hull / g.pcs.hullMax, gear: gear ? gear.hp : 0} });
+		/* (0.9.9) a crash is no longer the end: the hardest crash's cost (40% of the shields, rolled over to 15% of the hull; a Pilot 1/1.3 of it), the gear wrecked, the ship where it struck */
+		ok('9f. coming down at 60 m/s is a crash: the ship survives it (shields down by at most 40%, the hull by at most 15%), the gear wrecked, and says so', !cr.lost && cr.landed && cr.said && cr.sh >= 0.59 && cr.hull >= 0.849 && cr.sh < 1 && cr.gear == 0, cr);
+		/* (and the ship as it was for what follows: mended, off the ground) */
+		await f.evaluate(() => { const g = RiftDebug.game, ft = RiftDebug.fit; g.npcs = []; g.gear = false; g.landed = null; g.pcs.hull = g.pcs.hullMax; g.pcs.shield = g.pcs.shieldMax; for (const id of Object.keys(RiftModules.MODULES)) { const m = RiftModules.get(ft, id); if (m) RiftModules.repair(ft, id, 1e9) } RiftDebug.s.p = RiftDebug.s.p.map((v, i) => v); });
 		/* the Maw and the Rift */
 		/* L2.2: a capital with a surface starport: its ports, and its site levelled */
 		const cp = await f.evaluate(async () => { const m = RiftFactions.majors()[0]; RiftDebug.go(m.star); RiftDebug.game.npcs = []; await new Promise(r => setTimeout(r, 300)); const g = RiftDebug.game, q = g.ports.filter(x => x.surface), spt = q.find(x => x.kind == 'starport'), b = spt && RiftDebug.scene.bodies.find(x => x.name == spt.world);
@@ -364,7 +366,7 @@ async function frame(pg, test) {
 		ok('9x2. 0.4.4: with the starter\'s Autopilot Computer, J turns the ship onto the system\'s star and the jump charges', /^Autopilot: aligning with /.test(ja1.said) && ja1.aligning == 1 && ja1.jump, {ja, ja1});
 		const rb = await f.evaluate(async () => { const g = RiftDebug.game, ft = RiftDebug.fit; RiftModules.damage(ft, 'sensors', 1e6); RiftDebug.reboot(); const r = {on: ft.reboot > 0, weapons: RiftModules.status(ft).weapons, thrust: RiftModules.status(ft).output.main};
 			await new Promise(z => setTimeout(z, 1500)); r.o2 = ft.o2 < ft.o2Max; r.chip = g.hudData.reboot > 0 && !!g.hudData.o2; ft.reboot = 0.2; await new Promise(z => setTimeout(z, 600));
-			r.back = RiftModules.works(ft, 'sensors'); r.said = g.msgs.some(m => /^Reboot complete: Sensors back/.test(m.text)); return r });
+			r.back = RiftModules.works(ft, 'sensors'); r.said = g.msgs.some(m => /^Reboot complete: Sensors(, [A-Za-z ]+)? back/.test(m.text)); return r });   /* (0.9.9: the crash before may leave the gear to bring back too) */
 		ok('9y. a reboot (radial menu): weapons and thrust off and the air reserve drawn while it runs; after it the broken sensors work again', rb.on && !rb.weapons && !rb.thrust && rb.o2 && rb.chip && rb.back && rb.said, rb);
 		/* 0.3.11 (L2.6): traffic flown in and out of the port; a forward base's turrets */
 		await f.evaluate(() => { const g = RiftDebug.game, s = RiftDebug.s, st = RiftDebug.scene.station; g.route = null; g.jump = null; g.npcs = []; s.p = st.c.map((v, i) => v + st.axis[i] * 3000 + st.x[i] * 2500); s.v = [0, 0, 0];
