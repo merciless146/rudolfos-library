@@ -7,7 +7,8 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play.
+This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play. The
+owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
 
@@ -53,8 +54,10 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 - **What it offers:** docking for your ships (and your wing's), storage of ships and modules (a hangar like a port's,
   that moves with it), refuelling, repair and restocking, and a market whose prices you set. A depot for your colonies,
   as a rented carrier is today.
-- **What it costs:** a price to buy, and upkeep paid only while the game is being played (by game days, never by real
-  time while away), so a pilot who stops playing for a month finds it as they left it.
+- **What it costs:** a price to buy, and the services' prices to fit them. No upkeep (the owner). One per pilot.
+- **Safe:** never attacked; patrolled by the security of the system it is parked in, as that system's stations are.
+- **Handed on:** a Hardcore pilot's belongings, the carrier and colonies with them, may pass to a new pilot of the same
+  starting faction (a beneficiary); contraband modules may not.
 
 ## The plan
 
@@ -62,14 +65,18 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 1. Discovery by body, not by system. Recorded in the save as `P.explore.seen = {starId: [names]}` (planets, moons,
    belts), beside `P.explore.sys`. Old saves: every system already charted counts as all its bodies seen (nothing a
    pilot had is lost).
-2. The arrival sweep finds what it can reach: every body within its reach, larger with better sensors (*start*: a C
-   sensor 40 AU at 1/12 scale, B 80, A everything in the system). Bodies past it are found by flying within reach, or by
-   a second, longer sweep (*start* 30 s, stationary) from a body further out. (Decision for the owner: see below.)
+2. **A system with a nav beacon** (any port at all: space port, surface port, outpost or camp; `travel.js`'s rule for
+   a system that is not wild) is charted all at once by the arrival sweep, as today: every body found. **A wild
+   system** (no port, so no beacon: uninhabited, uncolonised) is found body by body: the arrival sweep finds every
+   body within its reach, larger with better sensors (*start*: a C sensor 40 AU at 1/12 scale, B 80, A everything in
+   the system); bodies past it are found by flying within reach, or by a second, longer sweep (*start* 30 s,
+   stationary) from further out. (The owner, 2026-12-08.) A wild system that gets a port later (your colony) is
+   charted in full when you next arrive.
 3. Moons are found with their planet when within the sweep's reach of it; belts and rings with their host.
 4. What cartographic data you buy or sell does not count as having found a body (the owner's rule: visited and
    discovered by the player).
-5. Tests: the record, the migration of old saves, the reach by sensor grade, a planet past the reach unseen until
-   approached.
+5. Tests: the record, the migration of old saves, a beacon system charted in full on arrival, a wild one by reach and
+   sensor grade, a planet past the reach unseen until approached.
 
 ### Part 2. The orrery
 1. A second tab in the map. G opens the map on the Galaxy tab, as now; a tab bar at the top (Galaxy | Orrery), a key to
@@ -95,13 +102,14 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
    lights (0.9.4).
 3. Pads and docking: *start* 4 S, 4 M, 4 L, and a capital berth; docking as at a port (`scene.js` STATION with its own
    dock).
-4. Services (each fitted for a price, and costing upkeep): hangar (ships and modules, as `hangar.js`, moving with the
+4. Services (each fitted for a price, once; no upkeep): hangar (ships and modules, as `hangar.js`, moving with the
    carrier), refuel, repair and rearm, a refinery (Fuel from Water ice and Coal), a market (you set what it buys and
    sells and at what price), cartographics (sell survey data there).
-5. Upkeep: by game days, only while playing; *start* 0.05% of its price a game day with all services (about 1.5 million
-   SU a game day). Unpaid: services go offline one by one, then it cannot jump; it is never taken away. Selling it back:
-   half its price, at any time, docked aboard.
-6. Tests: buying and naming; the save; services and their costs; unpaid upkeep's effects; the time away not charged.
+5. No upkeep (the owner, 2026-12-08): it costs its price and its services' prices, and nothing while it sits or
+   moves (its Fuel aside). One per pilot: a second cannot be bought while one is owned. Selling it back: half its
+   price, at any time, docked aboard (what is stored aboard must be moved off first, or goes to the nearest port's
+   storage).
+6. Tests: buying and naming; one per pilot; the save; services and their prices; selling it back.
 
 ### Part 4. Moving a carrier
 1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
@@ -121,15 +129,37 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
    parking orbit, the save mid-jump (it resumes).
 
 ### Part 5. In the world
-1. Is it ever attacked? *Start*: no; pirates may raid its market's stock when it sits in lawless space without a
-   patrol of your wing (a loss of goods, never of the carrier). (Decision for the owner.)
+1. Never attacked (the owner, 2026-12-08): no NPC targets it or its market, and its hull takes no damage. It is
+   patrolled by the security of the system it is parked in, as that system's stations are (`encounters.js`: the
+   holder's patrols, by the system's security, now also about the carrier); a wild or lawless system has none, so
+   a ship that waits for you there is on its own. Fighting near it is as near a port: the system's rules on firing.
 2. NPC traffic: haulers and traders use its market when you open it to them; your colonies use it as a depot (the
    rented carrier's 30% and half the days) when it is parked in their system.
 3. The wing: a wingmate may dock and use its services (the owner's permission list: wing only, friends, everyone);
    in a network game its owner's game is the host for it.
 4. Tests: depot savings at a colony, traffic using the market, the wing's docking.
 
-### Part 6. Release
+### Part 6. Handed on: a Hardcore pilot's beneficiary
+1. When a Hardcore pilot is lost for good (`play.js` hardcoreLost), the player may name a beneficiary: a new pilot,
+   made then, with the same starting faction (the same great power, `P.origin`).
+2. What passes to the beneficiary: the pilot's belongings: money (each currency), ships and modules in storage
+   (anywhere), the fleet carrier with everything aboard it (its hold, its hangar, its Fuel), where it is parked, and
+   the pilot's colonies (the owner, 2026-12-08: "Pass colonies"): each with its ports, facilities, builds under way,
+   haulage on its way and its share of trade, as it stood. A colony's sponsor stays its sponsor; the beneficiary is
+   its architect from then on.
+   The beneficiary starts as any new pilot (a starter ship at the home port, the faction's standing a new pilot's).
+3. What does not pass: contraband modules (`contraband.js`), wherever they are (stored, fitted to a stored ship, or
+   aboard the carrier): they are lost with the pilot.
+4. The beneficiary is a new pilot in every other way: its own difficulty and Hardcore choice, no reputation or ranks
+   carried over, nothing of the lost pilot's records.
+5. Tests: inheritance of money, storage, the carrier and the colonies (their income now the beneficiary's; a build
+   under way still finishing); contraband left behind (stored, fitted, aboard); the same faction only; refusing (no
+   beneficiary) leaves things as today: the carrier gone with the pilot, the colonies independent (`save.js` orphan).
+6. The colonies' budget (`colonies.js`: one, plus one for every 100 reputation above Friendly with the sponsor): the
+   inherited colonies are kept even past the beneficiary's budget, but no new claim is open to them until their
+   budget is above what they hold.
+
+### Part 7. Release
 1. The plan entries, the help pages, the version, the CHANGELOG-style notes in plan-rifthelm.md.
 2. The whole Library suite; pictures of the orrery (visited and not) and the carrier, looked at, Chromium first.
 3. The owner's checklist: buy one, move it within a system and to another, dock aboard while it jumps, on the Vivobook
@@ -137,16 +167,15 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 
 ## The order
 
-Parts 1 and 2 first (the orrery is useful on its own: it ships before carriers exist), then 3, 4, 5, 6. One PR a part
-(Part 2 may be two: the data view, then touch and polish).
+Parts 1 and 2 first (the orrery is useful on its own: it ships before carriers exist), then 3, 4, 5, 6, 7. One PR a
+part (Part 2 may be two: the data view, then touch and polish).
 
-## Decisions for the owner
+## Decided (the owner, 2026-12-08)
 
-1. **Discovery by body (Part 1, item 2).** Today the arrival sweep charts every planet, so "visited" already means
-   "all planets discovered". The plan makes it by body: the sweep finds what its sensors reach, and the outer bodies
-   need flying out or a longer sweep. Recommended, so the owner's rule (visited *and* discovered) means something; the
-   other way is to keep the sweep as it is (all at once).
-2. **Can a carrier be attacked (Part 5, item 1)?** Recommended: never destroyed; only its market raided in lawless
-   space.
-3. **Upkeep (Part 3, item 5)?** Recommended: charged by game days only while playing, never repossessed.
-4. **One carrier or several?** Recommended: one per pilot, as Elite.
+1. **Discovery:** body by body in a wild system (no nav beacon: uninhabited, uncolonised); all at once in a system with
+   a nav beacon (any port). Part 1, item 2.
+2. **Attacks:** never attacked, but patrolled by the system's security as its other stations are. Part 5, item 1.
+3. **Upkeep:** none, but one carrier per pilot. A Hardcore pilot's belongings, the carrier with them, may pass to a
+   beneficiary (a new pilot of the same starting faction); contraband modules cannot. Parts 3 and 6.
+4. **How many:** one per pilot.
+5. **Colonies** pass to the beneficiary too ("Pass colonies"). Part 6.
