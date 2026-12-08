@@ -1517,6 +1517,17 @@ also arms the first ships and adds fire groups:
       over their skin: the outer half of each wing and the stern in its field colour, one stripe across the stern
       in its second. Pirates, small factions, wingmates, the Rift's and the Precursors' wear none.
   - Tests: `tests/rifthelm_flags_t.js` (15), `tests/rifthelm_livery_browser_t.js` (4, port 8722).
+- **0.9.6 too, the Riftborn's own look (the owner, 2026-12-07 19:23 and 19:27: shown the Riftborn as they were, a
+  plain grey copy of an ordinary hull with dots of light, and asked for "truly alien"):** the Riftborn fly copies of the
+  living's ships, and the copy has gone wrong (`meshes.js` `riftborn`, the veins in `render.js`):
+  - **The hull** is the length and span of the hull it copies, but grown, not built: a flattened body swelling behind
+    the nose, curved leading edges, wingtips trailing back past the stern as two horns (the left a little longer:
+    nothing about it is even), a row of knuckles down the spine. No canopy, engines, fins or guns to see.
+  - **The skin** is near black, with a violet sheen at its edges.
+  - **Veins of light** branch over it, teal and violet, each ship's its own; a slow pulse runs down them from nose to
+    stern (3.4 s), never going out. The lights of 0.9.4 sit on the new hull's spine, edges and horn tips.
+  - Its flight, its hits and its strength are the copied hull's, as before: only what is seen changed.
+  - Tests: `tests/rifthelm_strobes_t.js` (18).
 - **0.9.5, running lights seen from afar (found filming the port's traffic, 2026-12-07):** a running light far off was
   drawn under a pixel across, so a port's entrance lights were lost a few kilometres out and a ship's beyond a few
   hundred metres. Every light is now at least about 0.75% of the screen's height across (5 px at 720p), its bright core

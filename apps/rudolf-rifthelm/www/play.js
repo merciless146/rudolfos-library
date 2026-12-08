@@ -1714,7 +1714,9 @@ function skinOfShip(n) {
 	return skinOfFaction(n.faction);
 }
 function skinOfPort(p) { if (!p) return SKIN.civic; if (p.maw) return SKIN.military; if (p.anchorage || (game.star && game.star.rift)) return -1; if (p.colony || p.player) return SKIN.own; return skinOfFaction(p.owner) }
-function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) } }
+function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) }
+	/* (0.9.6) a Riftborn hull has a shape of its own */
+	if (n.role == 'riftborn') { const r = 'rift:' + n.ship.length; if (!game.npcMeshes.has(r)) { game.npcMeshes.add(r); R.upload(r, Me.riftborn(n.ship.length, quality)) } } }
 /* the system's cast, placed: around the port, or ahead of where you are */
 function populate() {
 	game.npcs = []; game.shots = []; game.booms = [];
@@ -2589,7 +2591,7 @@ function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
 	}
 }
 const lampCache = {};
-const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length) : Sb.ship(length));
+const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length, Me.riftPoints(length)) : Sb.ship(length));
 /* (0.9.2) a world's city lights for the renderer: [how thick, its seed], or null (lights.js; counted again each game
    day, as a colony grows) */
 function cityOf(b) {
@@ -2767,8 +2769,9 @@ function draw() {
 		const nb = R.basis(n.s.q);
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
-		items.push(Object.assign({id: 'npc:' + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n)}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
-		if (quality != 'low' && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
+		const rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
+		items.push(Object.assign({id: (rift ? 'rift:' : 'npc:') + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		if (quality != 'low' && !rift && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
 		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
 			if (!pre) lampsOf(shipLamps(n.ship.length, rb), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }

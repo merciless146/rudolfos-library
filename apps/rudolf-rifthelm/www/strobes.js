@@ -44,8 +44,10 @@ function ship(length) {
 		{p: [W * 0.62, H * 0.98, -L * 0.98], col: COL.comms, kind: 'comms', ph: 0.5, r: r * 0.7, what: 'comms'}];
 }
 /* a Riftborn hull's own glow: along its ridge from nose to peak, along both leading edges, and at its tail */
-function riftborn(length) {
+function riftborn(length, pts) {
 	const L = length / 2, W = length * 0.36, H = length * 0.14, r = Math.max(0.3, length * 0.016), out = [];
+	/* (0.9.6) on a Riftborn hull of its own shape (meshes.js riftPoints): the same lights, where that hull's spine, edges and horns are */
+	if (pts) return pts.map((q, i) => ({p: q.p.slice(), col: (q.what == 'tail') ? COL.teal : i % 2 ? COL.violet : COL.teal, kind: 'bio', ph: q.t * 0.6 + (q.what == 'edge' ? 0.1 : 0), r: r * (q.what == 'tail' ? 1.3 : q.what == 'edge' ? 0.8 : 1), what: q.what}));
 	const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), nose = [0, 0, L], top = [0, H, -L * 0.55];
 	for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4; out.push({p: mix(nose, top, t), col: i % 2 ? COL.violet : COL.teal, kind: 'bio', ph: t * 0.6, r, what: 'ridge'}) }
 	for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const t = (i + 1) / 4; out.push({p: mix(nose, [sx * W, H * 0.2, -L], t), col: i % 2 ? COL.teal : COL.violet, kind: 'bio', ph: t * 0.6 + 0.1, r: r * 0.8, what: 'edge'}) }
