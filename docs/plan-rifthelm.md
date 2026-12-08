@@ -1502,7 +1502,7 @@ also arms the first ships and adds fire groups:
     collar; the figure's frame is their build (tall and slight, middling, broad and short) with feathered or plated
     shoulders or a ring collar; short sleeves for a hot world, a breather for thin air, a sealed collar for thick.
     Turning a livery into a skin (an atlas like the four the game has) is a step of its own.
-  - **Told apart in a fight (the owner, 2026-12-07 18:45):** asked whether ships of like colours could end up fighting
+  - **Told apart in a fight (the owner, 2026-12-07 18:45; released as 0.9.7: #139 was merged before it reached it):** asked whether ships of like colours could end up fighting
     each other. They could, twice over:
     - *The designs:* three pairs of powers at war had the same two colours (Nyarmos and Isharroias; Zeuth and
       Routoraetis; Routoraetis and Roumx) and several more the same field. Now each world and each kind of sight has
@@ -1517,7 +1517,7 @@ also arms the first ships and adds fire groups:
       over their skin: the outer half of each wing and the stern in its field colour, one stripe across the stern
       in its second. Pirates, small factions, wingmates, the Rift's and the Precursors' wear none.
   - Tests: `tests/rifthelm_flags_t.js` (15), `tests/rifthelm_livery_browser_t.js` (4, port 8722).
-- **0.9.6 too, the Riftborn's own look (the owner, 2026-12-07 19:23 and 19:27: shown the Riftborn as they were, a
+- **0.9.7 (with the colours above: #139 was merged before they reached it), the Riftborn's own look (the owner, 2026-12-07 19:23 and 19:27: shown the Riftborn as they were, a
   plain grey copy of an ordinary hull with dots of light, and asked for "truly alien"):** the Riftborn fly copies of the
   living's ships, and the copy has gone wrong (`meshes.js` `riftborn`, the veins in `render.js`):
   - **The hull** is the length and span of the hull it copies, but grown, not built: a flattened body swelling behind
