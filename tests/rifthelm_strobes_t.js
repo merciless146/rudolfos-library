@@ -35,6 +35,14 @@ ok('11. surface ports: a red beacon on top of each tall building (masts, towers,
 /* the Riftborn */
 const rb = Sb.riftborn(30);
 ok('12. a Riftborn hull glows of itself: teal and violet, no red, green or white, pulsing without going out, the pulse running nose to tail', rb.length >= 8 && rb.every(l => l.kind == 'bio' && (eq(l.col, Sb.COL.teal) || eq(l.col, Sb.COL.violet))) && [0, 0.7, 1.9, 3.1].every(t => Sb.level('bio', t, 0) >= Sb.STROBE.bio.floor) && rb.filter(l => l.what == 'ridge').every((l, i, a) => !i || (l.p[2] < a[i - 1].p[2] && l.ph > a[i - 1].ph)));
+/* (0.9.6) the Riftborn's own hull */
+const rm = Me.riftborn(60, 'high'), sm = Me.ship(60, 'high'), box = m => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.p.length; i += 3) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], m.p[i + j]); hi[j] = Math.max(hi[j], m.p[i + j]) } return {lo, hi} }, rb2 = box(rm), sb2 = box(sm);
+let fin = true; for (let i = 0; i < rm.p.length; i++) if (!isFinite(rm.p[i]) || !isFinite(rm.n[i])) fin = false;
+let dark = true; for (let i = 0; i < rm.c.length; i += 4) if (Math.max(rm.c[i], rm.c[i + 1], rm.c[i + 2]) > 0.15 || rm.c[i + 3] != 0) dark = false;
+ok('12b. a Riftborn hull is a shape of its own: about the span and length of the hull it copies, its nose where that one\'s is, dark-skinned, many times the facets', fin && dark && rm.p.length / 9 > 20 * (sm.p.length / 9) / 2 && Math.abs(rb2.hi[2] - sb2.hi[2]) < 0.5 && rb2.hi[0] > sb2.hi[0] * 0.9 && rb2.hi[0] < sb2.hi[0] * 1.3, {tris: rm.p.length / 9, rb2, sb2});
+ok('12c. ...uneven (its left reaches further than its right) and horned (its tips trail back past its middle\'s stern)', -rb2.lo[0] > rb2.hi[0] * 1.04 && rb2.lo[2] < Me.riftShape(60)(1, 0.25)[2] - 10, {lo: rb2.lo, hi: rb2.hi, mid: Me.riftShape(60)(1, 0.25)[2]});
+const rl = Sb.riftborn(60, Me.riftPoints(60));
+ok('12d. ...and its lights sit on that hull: down the spine, along the edges, at both horns\' tips', rl.length == 11 && rl.every(l => l.kind == 'bio') && rl.filter(l => l.what == 'tail').length == 2 && rl.every(l => { let b = 1e9; for (let i = 0; i < rm.p.length; i += 3) b = Math.min(b, Math.hypot(rm.p[i] - l.p[0], rm.p[i + 1] - l.p[1], rm.p[i + 2] - l.p[2])); return b < 3.5 }), rl.map(l => l.what));
 /* dark */
 const AU = 1000, sun = {kind: 'star', pos: [0, 0, 0], L: 1}, world = {kind: 'planet', pos: [AU, 0, 0], radius: 10};
 ok('13. in daylight it is not dark; behind a world (its shadow, its night side) it is', !Sb.dark([AU - 30, 0, 0], [sun, world], AU) && Sb.dark([AU + 30, 0, 0], [sun, world], AU) && Sb.dark([AU + 10.5, 2, 0], [sun, world], AU) && !Sb.dark([AU + 30, 25, 0], [sun, world], AU) && !Sb.dark([AU - 10.5, 0, 0], [sun, world], AU));
