@@ -22,6 +22,56 @@
 'use strict';
 const FIELD = {sea: '#1f4e79', land: '#2f6b4f', forest: '#1c4733', hot: '#9a4a2c', haze: '#cfc29c'};
 const SIGHT = {infrared: '#5a1420', ultraviolet: '#6b4bd6', visible: '#f1efe6'};
+/* (0.9.6) Told apart in a fight. Two powers at war must never be mistaken for each other, so a power does not fly
+   its enemy's colours: each world and each kind of sight has a family of shades, all true to it (the first the
+   plain one above), and the powers choose in order of age. The eldest keeps the plain shade; a younger power whose
+   enemy already flies something close takes the next shade of its own world that stands clear of every enemy's:
+   clear in lightness as well as hue (so it holds for eyes that confuse red and green, and at a glance). */
+const FIELDS = {
+	sea: [['#1f4e79', 'deep water'], ['#9fcbe8', 'shallows'], ['#0c1c2e', 'the abyss'], ['#2a9aa0', 'lagoon']],
+	land: [['#2f6b4f', 'grassland'], ['#c3cf72', 'spring growth'], ['#173524', 'night meadow'], ['#7a8b2e', 'dry grass']],
+	forest: [['#1c4733', 'deep forest'], ['#8fbf78', 'canopy light'], ['#0b1f15', 'forest floor']],
+	hot: [['#9a4a2c', 'terracotta'], ['#e6bf73', 'sand'], ['#3d1a10', 'baked earth'], ['#cf7a2c', 'dune']],
+	haze: [['#cfc29c', 'haze'], ['#7d7558', 'dusk haze'], ['#efe9d6', 'bright haze']]};
+const SIGHTS = {infrared: ['#5a1420', '#e8553d', '#171a21'], ultraviolet: ['#6b4bd6', '#d3c6f7', '#2a1b66'], visible: ['#f1efe6', '#171a21', '#8b9099']};
+const APART = {field: 42, light: 16, near: 62, second: 30};   /* how far apart enemies' colours must be (CIE Lab) */
+function lab(h) {
+	const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+	const X = (0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047, Y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], Z = (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883, f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+	return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const x = lab(a), y = lab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) };
+const dL = (a, b) => Math.abs(lab(a)[0] - lab(b)[0]);
+/* are two powers' colours clear of each other? fields far apart and of different lightness; and where the fields
+   are only fairly far apart, the second colours differ too */
+const dLab = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+function clear(a, b) { const fa = a.lf || lab(a.field), fb = b.lf || lab(b.field), d = dLab(fa, fb); return d >= APART.field && Math.abs(fa[0] - fb[0]) >= APART.light && (d >= APART.near || dLab(a.ls || lab(a.second), b.ls || lab(b.second)) >= APART.second) }
+const worldOf = m => { const h = m.home; return h.bars >= 5 ? 'haze' : h.Ts >= 310 ? 'hot' : h.type == 'Forest' ? 'forest' : h.type == 'Terra' ? 'land' : 'sea' };
+let PAL = null;
+/* every great power's two colours, chosen so that no enemies are alike (the eldest first) */
+function palettes() {
+	if (PAL) return PAL;
+	const Fa = typeof module != 'undefined' ? require('./factions.js') : root.RiftFactions; Fa.relations();
+	const M = Fa.majors().slice().sort((a, b) => b.age - a.age || (a.id < b.id ? -1 : 1)), N = M.length;
+	const opts = M.map(m => { const fam = FIELDS[worldOf(m)], sec = SIGHTS[m.species.sight] || SIGHTS.visible, o = [];
+		for (let i = 0; i < fam.length; i++) for (let j = 0; j < sec.length; j++) { const c = {field: fam[i][0], second: sec[j], shade: fam[i][1], fi: i, si: j, cost: i * 2 + j}; c.lf = lab(c.field); c.ls = lab(c.second); if (contrast(c.field, c.second) >= 1.6 || (lum(c.field) <= 0.4 && contrast(c.field, c.second) >= 1.25)) o.push(c) }   /* (a second colour must show on its field: a pale line parts two dark ones, but not two alike) */
+		return o.sort((a, b) => a.cost - b.cost) });
+	const idx = {}; M.forEach((m, k) => idx[m.id] = k);
+	const foes = M.map(m => (m.enemies || []).map(id => idx[id]).filter(k => k != null));
+	/* the choice that leaves every pair of enemies clear and strays least from the plain shades, an elder's straying
+	   counting for more than a younger's (searched out in full: the powers are few). If no choice clears them all,
+	   the one with the fewest unclear pairs */
+	let best = null, bestCost = Infinity, bestBad = Infinity; const cur = new Array(N);
+	const walk = (k, cost, bad) => {
+		if (bad > bestBad || (bad == bestBad && cost >= bestCost)) return;
+		if (k == N) { best = cur.slice(); bestCost = cost; bestBad = bad; return }
+		for (const c of opts[k]) { let b = bad; for (const f of foes[k]) if (f < k && !clear(c, cur[f])) b++; cur[k] = c; walk(k + 1, cost + c.cost * (N - k), b) }
+	};
+	/* (first with no unclear pair allowed, which is quick; only failing that, counting them) */
+	bestBad = 0; walk(0, 0, 0); if (!best) { bestBad = Infinity; walk(0, 0, 0) }
+	PAL = {}; M.forEach((m, k) => PAL[m.id] = best[k]);
+	return PAL;
+}
 const PALE = '#f1efe6', DARK = '#171a21', SLATE = '#3a4352';
 const sunCol = T => T < 3800 ? '#d8452e' : T < 4400 ? '#e8792b' : T < 5000 ? '#f0a23a' : T < 5600 ? '#f2c94c' : '#f6e7a1';
 const sunSize = T => T < 3800 ? 17 : T < 4400 ? 15 : T < 5000 ? 13.5 : T < 5600 ? 12 : 10.5;
@@ -32,14 +82,14 @@ const govOf = m => m.name.split(' ').pop(), coinOf = m => m.currency.name.split(
 /* what a power's flag is made of, and why (the facts it comes from) */
 function spec(m) {
 	const h = m.home, T = m.star.T, gov = govOf(m), coin = coinOf(m);
-	const world = h.bars >= 5 ? 'haze' : h.Ts >= 310 ? 'hot' : h.type == 'Forest' ? 'forest' : h.type == 'Terra' ? 'land' : 'sea';
-	const field = FIELD[world]; let second = SIGHT[m.species.sight] || PALE;
-	if (contrast(field, second) < 1.6 && lum(field) > 0.4) second = SLATE;   /* (white on the pale haze would not show) */
+	const world = worldOf(m), pal = palettes()[m.id] || {field: FIELD[world], second: SIGHT[m.species.sight] || PALE, shade: world, fi: 0, si: 0};
+	const field = pal.field, second = pal.second;
 	const years = Math.max(3, Math.min(9, Math.round(m.age / 10000)));
 	return {id: m.id, name: m.name, gov, coin, world, field, second, sun: sunCol(T), sunR: sunSize(T), device: m.species.build == 'light' ? 'wings' : m.species.build == 'heavy' ? 'mountain' : 'orbit',
-		years, stars: h.bars < 0.4, arms: m.military >= m.economy, fim: contrast(field, second) < 1.6 ? PALE : null,   /* (two dark colours are parted by a pale line) */
+		years, stars: h.bars < 0.4, arms: m.military >= m.economy, fim: contrast(field, second) < 1.6 ? (lum(field) > 0.2 ? DARK : PALE) : null,   /* (two colours too alike are parted by a line) */
+		shade: pal.shade, plain: pal.fi == 0 && pal.si == 0,
 		why: {sun: 'their ' + m.star.cls + ' sun (' + Math.round(T) + ' K)', device: m.species.build + ' build (' + f1(h.g) + ' g)', marks: years + ' marks: ' + Math.round(m.age / 1000) + ',000 years, in ' + coin + 's',
-			field: world + ' (' + h.type + ', ' + Math.round(h.Ts) + ' K, ' + f1(h.bars) + ' bar)', second: m.species.sight + ' sight', layout: gov, stars: h.bars < 0.4 ? 'thin air: stars by day' : ''}};
+			field: pal.shade + ': ' + world + ' (' + h.type + ', ' + Math.round(h.Ts) + ' K, ' + f1(h.bars) + ' bar)', second: m.species.sight + ' sight', layout: gov, stars: h.bars < 0.4 ? 'thin air: stars by day' : ''}};
 }
 /* one mark, at (x, y), about 5 across, in the shape of a coin */
 function mark(coin, x, y, col, k) {
@@ -113,6 +163,6 @@ function image(m, kind) {
 	const k = (kind || 'flag') + m.id; if (!IMGS[k]) { IMGS[k] = new Image(); IMGS[k].src = url(m, kind || 'flag') }
 	return IMGS[k].complete && IMGS[k].naturalWidth ? IMGS[k] : null;
 }
-const RiftFlags = {FIELD, SIGHT, PALE, DARK, spec, emblem, emblemParts, mark, flag, dataUrl, url, img, image, sunCol, sunSize, contrast};
+const RiftFlags = {FIELD, SIGHT, FIELDS, SIGHTS, APART, dE, dL, clear, palettes, PALE, DARK, spec, emblem, emblemParts, mark, flag, dataUrl, url, img, image, sunCol, sunSize, contrast};
 if (typeof module != 'undefined') module.exports = RiftFlags; else root.RiftFlags = RiftFlags;
 })(this);
