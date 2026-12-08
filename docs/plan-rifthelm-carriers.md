@@ -8,7 +8,7 @@ planets themselves have been discovered by the player - otherwise, only the main
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play. The
-owner's four decisions of 2026-12-08 are in (see "Decided" at the end).
+owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
 
@@ -56,8 +56,8 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
   as a rented carrier is today.
 - **What it costs:** a price to buy, and the services' prices to fit them. No upkeep (the owner). One per pilot.
 - **Safe:** never attacked; patrolled by the security of the system it is parked in, as that system's stations are.
-- **Handed on:** a Hardcore pilot's belongings, the carrier with them, may pass to a new pilot of the same starting
-  faction (a beneficiary); contraband modules may not.
+- **Handed on:** a Hardcore pilot's belongings, the carrier and colonies with them, may pass to a new pilot of the same
+  starting faction (a beneficiary); contraband modules may not.
 
 ## The plan
 
@@ -143,15 +143,21 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 1. When a Hardcore pilot is lost for good (`play.js` hardcoreLost), the player may name a beneficiary: a new pilot,
    made then, with the same starting faction (the same great power, `P.origin`).
 2. What passes to the beneficiary: the pilot's belongings: money (each currency), ships and modules in storage
-   (anywhere), and the fleet carrier with everything aboard it (its hold, its hangar, its Fuel), where it is parked.
+   (anywhere), the fleet carrier with everything aboard it (its hold, its hangar, its Fuel), where it is parked, and
+   the pilot's colonies (the owner, 2026-12-08: "Pass colonies"): each with its ports, facilities, builds under way,
+   haulage on its way and its share of trade, as it stood. A colony's sponsor stays its sponsor; the beneficiary is
+   its architect from then on.
    The beneficiary starts as any new pilot (a starter ship at the home port, the faction's standing a new pilot's).
 3. What does not pass: contraband modules (`contraband.js`), wherever they are (stored, fitted to a stored ship, or
-   aboard the carrier): they are lost with the pilot. Colonies stay as today (independent, nobody's) unless the owner
-   decides otherwise.
+   aboard the carrier): they are lost with the pilot.
 4. The beneficiary is a new pilot in every other way: its own difficulty and Hardcore choice, no reputation or ranks
    carried over, nothing of the lost pilot's records.
-5. Tests: inheritance of money, storage and the carrier; contraband left behind (stored, fitted, aboard); the same
-   faction only; refusing (no beneficiary) leaves the carrier with the lost pilot (gone, as their colonies are).
+5. Tests: inheritance of money, storage, the carrier and the colonies (their income now the beneficiary's; a build
+   under way still finishing); contraband left behind (stored, fitted, aboard); the same faction only; refusing (no
+   beneficiary) leaves things as today: the carrier gone with the pilot, the colonies independent (`save.js` orphan).
+6. The colonies' budget (`colonies.js`: one, plus one for every 100 reputation above Friendly with the sponsor): the
+   inherited colonies are kept even past the beneficiary's budget, but no new claim is open to them until their
+   budget is above what they hold.
 
 ### Part 7. Release
 1. The plan entries, the help pages, the version, the CHANGELOG-style notes in plan-rifthelm.md.
@@ -171,9 +177,5 @@ part (Part 2 may be two: the data view, then touch and polish).
 2. **Attacks:** never attacked, but patrolled by the system's security as its other stations are. Part 5, item 1.
 3. **Upkeep:** none, but one carrier per pilot. A Hardcore pilot's belongings, the carrier with them, may pass to a
    beneficiary (a new pilot of the same starting faction); contraband modules cannot. Parts 3 and 6.
+5. **Colonies** pass to the beneficiary too ("Pass colonies"). Part 6.
 4. **How many:** one per pilot.
-
-## Still open
-
-1. **Colonies on a beneficiary:** today a lost pilot's colonies go independent. Should they pass to the beneficiary too?
-   The plan keeps today's rule until the owner says.
