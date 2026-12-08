@@ -1,0 +1,152 @@
+# Rifthelm: fleet carriers and the orrery (plan)
+
+Player-owned fleet carriers, and the orrery they are moved with. Asked for by the owner on 2026-12-08: "Fleet-carriers
+will be stationary objects that can be moved by the player to different star systems and stellar bodies. Stellar
+bodies can be viewed in an orrery-style map that is in a separate tab from the galaxy map accessed by default with the
+G key. The orrery of a system shows the planetary bodies in that system only if that system has been visited and the
+planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
+it." Part of [plan-rifthelm.md](plan-rifthelm.md).
+
+This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play.
+
+## What the game has already
+
+- **The galaxy map** (`map.js`), opened with G (`play.js` binding `map`): the galaxy, a cluster, or the stars nearby;
+  pick a star for its details; plot a route. It has no tabs and no view of a system's own bodies.
+- **Systems** (`scene.js`, `galaxy.js`): a star, often a companion star (named "… B", with worlds of its own), planets,
+  moons, belts and rings, all from the galaxy's seed, at 1/12 scale.
+- **Discovery** (`explore.js`): on arrival an 8-second sweep charts the system (`P.explore.sys[starId]`), and with it,
+  today, every planet's type and orbit. A survey (12 s within 6 radii) records one planet (`P.explore.pl`). There is
+  no record of a planet being *found* apart from its system being charted.
+- **Carriers that already exist:** small factions' fleet carriers (`factions.js`: nomads and prospector guilds) that
+  keep their own sites and move each season (`whereIs`); one can be rented as a depot for a colony build
+  (`colonies.js`: haulage 30% cheaper and twice as fast). They are drawn as capital hulls (Bastion, 1.6 km).
+- **What a carrier would serve:** storage and transfers of ships and modules (`hangar.js`), fuel in cells and Fuel
+  as a commodity, refined from Water ice and Coal (`fuel.js`, 0.9.1), markets (`economy.js`), docking and pads
+  (`scene.js` STATION), the wing over the network (`net.js`, `wing.js`).
+
+## How Elite Dangerous does it (for reference)
+
+Rifthelm's colonies plan started from Elite Dangerous's; its fleet carriers are the obvious comparison.
+- **Cost and pads:** a base carrier costs 5 billion credits, one per commander, with 16 pads of mixed sizes.
+- **Jumps:** up to 500 ly per jump, scheduled by the owner; it burns Tritium by distance and by the carrier's mass.
+- **Waiting:** an hour's preparation before a jump and an hour's cooldown after (later shortened).
+- **Upkeep:** weekly upkeep and a fixed wear-and-tear fee each jump; owners set tariffs to pay for it.
+- **What players disliked:** the upkeep, which drains the owner's money even while not playing, and the long
+  waits between jumps.
+
+Rifthelm is single-player and offline first: its carrier should be a base the player enjoys owning, not a bill.
+
+## The design
+
+- **One carrier per pilot**, bought at a capital's great port (a Halo) or a shipyard that sells capital ships. A
+  carrier is a place, not a ship you fly: it is a stationary object, parked in orbit of a body, until you order it to
+  move.
+- **Moving it** is an order you give from the orrery: another body in the same system (a short move), or a body in
+  another system within its range (a jump). It prepares, goes, and arrives on its own; you may be aboard (docked:
+  you go with it) or anywhere else.
+- **It goes only where you have been:** a body it parks at must show on the orrery, so the system must have been
+  visited and the body discovered. A system you have never visited shows only its stars, so the carrier can jump
+  there only to park by a star (by the main star or the companion).
+- **Its fuel is Fuel:** the same commodity as the ships' (0.9.1), held in the carrier's own tank and bought, hauled in or
+  refined (its own refinery takes Water ice and Coal from its hold, as a ship's does).
+- **What it offers:** docking for your ships (and your wing's), storage of ships and modules (a hangar like a port's,
+  that moves with it), refuelling, repair and restocking, and a market whose prices you set. A depot for your colonies,
+  as a rented carrier is today.
+- **What it costs:** a price to buy, and upkeep paid only while the game is being played (by game days, never by real
+  time while away), so a pilot who stops playing for a month finds it as they left it.
+
+## The plan
+
+### Part 1. The orrery's data: what a pilot has found
+1. Discovery by body, not by system. Recorded in the save as `P.explore.seen = {starId: [names]}` (planets, moons,
+   belts), beside `P.explore.sys`. Old saves: every system already charted counts as all its bodies seen (nothing a
+   pilot had is lost).
+2. The arrival sweep finds what it can reach: every body within its reach, larger with better sensors (*start*: a C
+   sensor 40 AU at 1/12 scale, B 80, A everything in the system). Bodies past it are found by flying within reach, or by
+   a second, longer sweep (*start* 30 s, stationary) from a body further out. (Decision for the owner: see below.)
+3. Moons are found with their planet when within the sweep's reach of it; belts and rings with their host.
+4. What cartographic data you buy or sell does not count as having found a body (the owner's rule: visited and
+   discovered by the player).
+5. Tests: the record, the migration of old saves, the reach by sensor grade, a planet past the reach unseen until
+   approached.
+
+### Part 2. The orrery
+1. A second tab in the map. G opens the map on the Galaxy tab, as now; a tab bar at the top (Galaxy | Orrery), a key to
+   switch (*start*: Tab, and the controller's shoulder buttons), and the orrery opens on the current system, or the
+   system picked in the galaxy tab ("Show in orrery").
+2. What it shows, for a system **not visited**: the main star and the companion star (if any), each by its class and
+   colour, and nothing else: no planets, no count of them, no belts, ports or colonies.
+3. For a **visited** system: the stars, and each body you have found, on its orbit, top-down by default and turnable as
+   the galaxy map is; distances compressed (a log scale) so the inner planets and the outer ones fit; a companion's
+   worlds about the companion. Moons about their planets when zoomed in. Ports, your colonies and carriers (yours, and
+   the small factions' if they are there that day) at their bodies.
+4. Picking a body: its details (as the galaxy map's star details: class, gravity, temperature, survey state, ports),
+   and the actions: plot a course there (the ship's autopilot, where it has one), and **Move carrier here**.
+5. On a phone or a touch screen: the same tab bar and picking by touch (`touch.js`).
+6. Tests: the hidden-planets rule (a system never visited shows two stars at most and nothing else, in data and in a
+   picture); found bodies only; the tab and its key; touch; no errors on all three engines (Chromium is the baseline).
+
+### Part 3. Owning a carrier
+1. Buying: at a great port's shipyard, *start* 3,000,000,000 SU (the dearest capital ships today are 1 to 2 billion), one
+   per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
+2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
+   pads, a dock for big hulls; the pilot's colours (the great power they flew for, or their own choice) and its running
+   lights (0.9.4).
+3. Pads and docking: *start* 4 S, 4 M, 4 L, and a capital berth; docking as at a port (`scene.js` STATION with its own
+   dock).
+4. Services (each fitted for a price, and costing upkeep): hangar (ships and modules, as `hangar.js`, moving with the
+   carrier), refuel, repair and rearm, a refinery (Fuel from Water ice and Coal), a market (you set what it buys and
+   sells and at what price), cartographics (sell survey data there).
+5. Upkeep: by game days, only while playing; *start* 0.05% of its price a game day with all services (about 1.5 million
+   SU a game day). Unpaid: services go offline one by one, then it cannot jump; it is never taken away. Selling it back:
+   half its price, at any time, docked aboard.
+6. Tests: buying and naming; the save; services and their costs; unpaid upkeep's effects; the time away not charged.
+
+### Part 4. Moving a carrier
+1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
+   preparation, no Fuel), or a body in another system within range (a jump).
+2. Jump range and Fuel: *start* 40 pc per jump (8 times a light ship's), Fuel by distance and by what it carries (as
+   0.9.1's weight: the hold, the hangar's ships, the tank), about 1 cell a parsec empty. Several jumps make a route, one
+   at a time, as Elite's.
+3. Timing: *start* 10 minutes of play preparing, the jump, and 5 minutes before the next. Docked aboard you go with
+   it; flying nearby you are told to land or be left behind; anywhere else it goes on without you (its arrival is a
+   message, and the map shows where it is).
+4. Where it may not go: into the Maw or the Rift without a dimensional phaser fitted to it; a contested system's front;
+   a capital's own system without that power's standing; inside a body's safety distance (it parks in a high orbit,
+   *start* 5 radii, or a star's 20).
+5. Arrival: in orbit of the chosen body, the scene builds it there like a port; the local power notices (its
+   reputation's rules for a large armed object, *start*: none for friendly powers, a fine in a hostile one's space).
+6. Tests: range and Fuel, timing with the clock, going with it docked, being left behind, the forbidden places, the
+   parking orbit, the save mid-jump (it resumes).
+
+### Part 5. In the world
+1. Is it ever attacked? *Start*: no; pirates may raid its market's stock when it sits in lawless space without a
+   patrol of your wing (a loss of goods, never of the carrier). (Decision for the owner.)
+2. NPC traffic: haulers and traders use its market when you open it to them; your colonies use it as a depot (the
+   rented carrier's 30% and half the days) when it is parked in their system.
+3. The wing: a wingmate may dock and use its services (the owner's permission list: wing only, friends, everyone);
+   in a network game its owner's game is the host for it.
+4. Tests: depot savings at a colony, traffic using the market, the wing's docking.
+
+### Part 6. Release
+1. The plan entries, the help pages, the version, the CHANGELOG-style notes in plan-rifthelm.md.
+2. The whole Library suite; pictures of the orrery (visited and not) and the carrier, looked at, Chromium first.
+3. The owner's checklist: buy one, move it within a system and to another, dock aboard while it jumps, on the Vivobook
+   and the Dell.
+
+## The order
+
+Parts 1 and 2 first (the orrery is useful on its own: it ships before carriers exist), then 3, 4, 5, 6. One PR a part
+(Part 2 may be two: the data view, then touch and polish).
+
+## Decisions for the owner
+
+1. **Discovery by body (Part 1, item 2).** Today the arrival sweep charts every planet, so "visited" already means
+   "all planets discovered". The plan makes it by body: the sweep finds what its sensors reach, and the outer bodies
+   need flying out or a longer sweep. Recommended, so the owner's rule (visited *and* discovered) means something; the
+   other way is to keep the sweep as it is (all at once).
+2. **Can a carrier be attacked (Part 5, item 1)?** Recommended: never destroyed; only its market raided in lawless
+   space.
+3. **Upkeep (Part 3, item 5)?** Recommended: charged by game days only while playing, never repossessed.
+4. **One carrier or several?** Recommended: one per pilot, as Elite.

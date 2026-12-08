@@ -1469,6 +1469,7 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **Next, planned: fleet carriers and the orrery** (the owner, 2026-12-08): [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md). Not built yet.
 - **0.9.9, crash damage (the owner, 2026-12-08 02:36: "crashing at full-speed on Admiral difficulty kills a pilot
   immediately. The impact damage from crashes should be at most 15% hull or 40% shields for a crash at a relative
   impact velocity of 350 m/sec. If a ship's shields are low ... the leftover impact damage is rolled-over and calculated
