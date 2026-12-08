@@ -1502,7 +1502,32 @@ also arms the first ships and adds fire groups:
     collar; the figure's frame is their build (tall and slight, middling, broad and short) with feathered or plated
     shoulders or a ring collar; short sleeves for a hot world, a breather for thin air, a sealed collar for thick.
     Turning a livery into a skin (an atlas like the four the game has) is a step of its own.
-  - Tests: `tests/rifthelm_flags_t.js` (12).
+  - **Told apart in a fight (the owner, 2026-12-07 18:45; released as 0.9.7: #139 was merged before it reached it):** asked whether ships of like colours could end up fighting
+    each other. They could, twice over:
+    - *The designs:* three pairs of powers at war had the same two colours (Nyarmos and Isharroias; Zeuth and
+      Routoraetis; Routoraetis and Roumx) and several more the same field. Now each world and each kind of sight has
+      a family of shades, all true to it (a sea world: deep water, shallows, the abyss, lagoon; a hot one: terracotta,
+      sand, baked earth, dune...), and the powers' colours are chosen together so that every pair of enemies' fields
+      are far apart (CIE Lab 42 and more) and differ in lightness (16 and more, so it holds for eyes that confuse red
+      and green), straying as little as can be from the plain shades, an elder's straying counting for more. Flags,
+      emblems, liveries and uniforms all follow.
+    - *The game:* ships wore one of four skins by their kind of government, so three of the sixteen wars were fought
+      between ships in the same skin (two Directorates in the military skin, a Republic and an Assembly in the civic,
+      a Collective and a Compact in the trade). Now a great power's ships (traders, patrols, navy) wear its colours
+      over their skin: the outer half of each wing and the stern in its field colour, one stripe across the stern
+      in its second. Pirates, small factions, wingmates, the Rift's and the Precursors' wear none.
+  - Tests: `tests/rifthelm_flags_t.js` (15), `tests/rifthelm_livery_browser_t.js` (4, port 8722).
+- **0.9.7 (with the colours above: #139 was merged before they reached it), the Riftborn's own look (the owner, 2026-12-07 19:23 and 19:27: shown the Riftborn as they were, a
+  plain grey copy of an ordinary hull with dots of light, and asked for "truly alien"):** the Riftborn fly copies of the
+  living's ships, and the copy has gone wrong (`meshes.js` `riftborn`, the veins in `render.js`):
+  - **The hull** is the length and span of the hull it copies, but grown, not built: a flattened body swelling behind
+    the nose, curved leading edges, wingtips trailing back past the stern as two horns (the left a little longer:
+    nothing about it is even), a row of knuckles down the spine. No canopy, engines, fins or guns to see.
+  - **The skin** is near black, with a violet sheen at its edges.
+  - **Veins of light** branch over it, teal and violet, each ship's its own; a slow pulse runs down them from nose to
+    stern (3.4 s), never going out. The lights of 0.9.4 sit on the new hull's spine, edges and horn tips.
+  - Its flight, its hits and its strength are the copied hull's, as before: only what is seen changed.
+  - Tests: `tests/rifthelm_strobes_t.js` (18).
 - **0.9.5, running lights seen from afar (found filming the port's traffic, 2026-12-07):** a running light far off was
   drawn under a pixel across, so a port's entrance lights were lost a few kilometres out and a ship's beyond a few
   hundred metres. Every light is now at least about 0.75% of the screen's height across (5 px at 720p), its bright core

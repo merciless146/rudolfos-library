@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.6'};
+const BUILD = {name: 'Rifthelm', version: '0.9.7'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1696,6 +1696,16 @@ function skinOfFaction(id) {
 	if (f.kind == 'minor') return f.type == 'nomad' ? SKIN.own : f.type == 'criminal' || f.type == 'freeport' || f.type == 'prospector' ? SKIN.trade : SKIN.civic;
 	return /Hegemony|Throne|Directorate/.test(f.name) ? SKIN.military : /Compact|Collective/.test(f.name) ? SKIN.trade : SKIN.civic;
 }
+/* (0.9.6) a great power's ship wears its colours over its skin (flags.js: no two powers at war are alike), so the
+   sides are told apart in a fight: its traders, patrols and navy. Not pirates, small factions, wingmates, the Rift's
+   or the Precursors' */
+const LIVERY = {};
+function liveryOf(n) {
+	if (!n.faction || n.member != null || n.role == 'pirate' || skinOfShip(n) == -1) return null;
+	const m = F.byId(n.faction); if (!m || m.kind != 'major' || !window.RiftFlags) return null;
+	const c = LIVERY[m.id] || (LIVERY[m.id] = (() => { const S = window.RiftFlags.spec(m), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return {a: rgb(S.field), b: rgb(S.second)} })());
+	return {a: c.a, b: c.b, L: n.ship.length / 2};
+}
 function skinOfShip(n) {
 	if (n.ship && (n.ship.precursor || n.ship.maker == 'precursor') || n.role == 'riftborn' || n.role == 'sentinel' || n.rift) return -1;
 	if (n.member != null) return SKIN.own;
@@ -1704,7 +1714,9 @@ function skinOfShip(n) {
 	return skinOfFaction(n.faction);
 }
 function skinOfPort(p) { if (!p) return SKIN.civic; if (p.maw) return SKIN.military; if (p.anchorage || (game.star && game.star.rift)) return -1; if (p.colony || p.player) return SKIN.own; return skinOfFaction(p.owner) }
-function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) } }
+function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) }
+	/* (0.9.6) a Riftborn hull has a shape of its own */
+	if (n.role == 'riftborn') { const r = 'rift:' + n.ship.length; if (!game.npcMeshes.has(r)) { game.npcMeshes.add(r); R.upload(r, Me.riftborn(n.ship.length, quality)) } } }
 /* the system's cast, placed: around the port, or ahead of where you are */
 function populate() {
 	game.npcs = []; game.shots = []; game.booms = [];
@@ -1979,7 +1991,7 @@ function debugPirates(k) {
 	place([...Array(k)].map((_, i) => ({role: 'pirate', faction: gang.id, ship: hulls[i % hulls.length], where: 'arrival', range: 2500 + i * 300, ai: 'attack', wing: 'p', provoked: false})));
 	say(k + ' pirates ahead (debug)', '#e5484d');
 }
-if (DEBUG) window.RiftDebug = {get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
+if (DEBUG) window.RiftDebug = {liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
@@ -2579,7 +2591,7 @@ function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
 	}
 }
 const lampCache = {};
-const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length) : Sb.ship(length));
+const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length, Me.riftPoints(length)) : Sb.ship(length));
 /* (0.9.2) a world's city lights for the renderer: [how thick, its seed], or null (lights.js; counted again each game
    day, as a colony grows) */
 function cityOf(b) {
@@ -2757,8 +2769,9 @@ function draw() {
 		const nb = R.basis(n.s.q);
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
-		items.push(Object.assign({id: 'npc:' + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n)}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
-		if (quality != 'low' && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
+		const rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
+		items.push(Object.assign({id: (rift ? 'rift:' : 'npc:') + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		if (quality != 'low' && !rift && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
 		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
 			if (!pre) lampsOf(shipLamps(n.ship.length, rb), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }

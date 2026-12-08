@@ -325,6 +325,47 @@ function ship(length, quality) {
 	return skin(m, 'ship');
 }
 
-const RiftMeshes = {rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, noise, skin, paint, MAT};
+/* (0.9.6) A Riftborn hull (the owner, 2026-12-07: "truly alien"). The Riftborn fly copies of the living's ships, and
+   the copy has gone wrong: the same length and span as the hull it copies, but grown, not built. A flattened body
+   swelling behind the nose, its leading edges curved, its wingtips trailing back past the stern as two horns (the
+   left a little longer than the right: nothing about it is quite even), a row of knuckles down its spine, a dark
+   skin. No canopy, no engines, no fins. render.js draws the veins of light that run over it.
+   riftShape gives the surface: t along it (0 nose, 1 stern), a round it (0 the right edge, a quarter the spine, a
+   half the left edge, three quarters the keel). */
+function riftShape(length) {
+	const L = length / 2, W = length * 0.36, H = length * 0.14;
+	return (t, a) => {
+		const c = Math.cos(a * 2 * Math.PI), s = Math.sin(a * 2 * Math.PI), left = c < 0 ? 1.09 : 1;
+		const w = W * Math.pow(t, 1.25) * (1 + 0.1 * Math.sin(t * Math.PI * 2.6)) * left * (0.04 + 0.96 * Math.min(1, t * 8));
+		const swell = Math.sin(Math.min(1, t * 1.35) * Math.PI) * 0.75 + 0.25 * (1 - t), edge = Math.pow(Math.max(0, 1 - c * c), 0.7);
+		const knuckle = s > 0 ? 0.22 * Math.pow(Math.abs(Math.sin(t * Math.PI * 6)), 3) * Math.pow(s, 6) : 0;
+		/* the tips trail back, further the further out (the horns), and droop a little */
+		const out = Math.abs(c), back = Math.pow(out, 2.2) * t * L * 0.62 * left;
+		return [w * c, (s > 0 ? H * (1.05 * swell * edge * s + knuckle) : H * 0.55 * swell * edge * s) - Math.pow(out, 3) * t * H * 0.5, L - 2 * L * t - back];
+	};
+}
+function riftborn(length, quality) {
+	const S = riftShape(length), N = quality == 'low' ? 8 : 16, M = quality == 'low' ? 10 : 20, m = new Mesh(), P = [], Nn = [];
+	for (let i = 0; i <= N; i++) { P.push([]); for (let j = 0; j < M; j++) P[i].push(S(i / N, j / M)) }
+	/* smooth normals from the surface's own slopes; the skin near black, a shade warmer on the back than the belly */
+	const e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l) }, cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+	for (let i = 0; i <= N; i++) { Nn.push([]); for (let j = 0; j < M; j++) { const t = Math.max(0.02, i / N), a = j / M, n = nrm(cr(sub(S(t, a + e), S(t, a - e)), sub(S(Math.min(1, t + e), a), S(t - e, a)))); Nn[i].push(n) } }
+	const col = (i, j) => { const top = Math.sin(j / M * 2 * Math.PI) > 0; return top ? [0.075, 0.065, 0.1, 0] : [0.045, 0.045, 0.06, 0] };
+	for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const k = (j + 1) % M;
+		m.tri(P[i][j], P[i][k], P[i + 1][k], [col(i, j), col(i, k), col(i + 1, k)], Nn[i][j], Nn[i][k], Nn[i + 1][k]);
+		m.tri(P[i][j], P[i + 1][k], P[i + 1][j], [col(i, j), col(i + 1, k), col(i + 1, j)], Nn[i][j], Nn[i + 1][k], Nn[i + 1][j]) }
+	/* the stern closed (a fan about its middle) */
+	const c = [0, 0, P[N][Math.floor(M / 4)][2]]; for (let j = 0; j < M; j++) m.tri(c, P[N][(j + 1) % M], P[N][j], [0.03, 0.03, 0.04, 0]);
+	return m;
+}
+/* where a Riftborn hull's own lights sit: down its spine, along both edges, at both horns' tips */
+function riftPoints(length) {
+	const S = riftShape(length), o = [];
+	for (const t of [0.14, 0.32, 0.5, 0.68, 0.86]) o.push({p: S(t, 0.25), what: 'ridge', t});
+	for (const a of [0, 0.5]) for (const t of [0.4, 0.7, 1]) o.push({p: S(t, a), what: t == 1 ? 'tail' : 'edge', t});
+	return o;
+}
+
+const RiftMeshes = {riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
