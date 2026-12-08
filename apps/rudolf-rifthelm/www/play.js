@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.8'};
+const BUILD = {name: 'Rifthelm', version: '0.9.9'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -466,14 +466,23 @@ function surfaceGear() {
 	if (!game.gear && was >= GEAR.auto.down && sf.alt < GEAR.auto.down) { game.gear = true; say(tr('Landing gear down') + (gearWorks() ? '' : ': it won\'t lock. A belly landing'), gearWorks() ? '#9fb0cc' : '#e5484d'); Snd.cue('hatch') }
 	if (game.gear && was <= GEAR.auto.up && sf.alt > GEAR.auto.up) { game.gear = false; say(tr('Landing gear up'), '#9fb0cc'); Snd.cue('hatch') }
 }
-/* first contact with the ground: a landing, a hard landing (hull damage), or a crash (the insurer takes over) */
+/* first contact with the ground: a landing, a hard landing (hull damage), or a crash (0.9.9: shields and hull, as any crash) */
 function touch() {
 	const sf = Sc.surfaceState(scene, s, game.t, ship); if (!sf || !Ld.landable(sf.body.src).ok) return false;
 	const onGear = game.gear && gearWorks(), low = Ld.lowest(ship, onGear, sf.pitch);
 	if (sf.alt - low.d > 0) return false;
 	const out = Ld.contact(ship, sf, onGear), what = low.part == 'gear' ? '' : low.part == 'nose' ? ' nose first' : ' on the belly';
-	if (out.crash) { Snd.cue('collide', 1); lost('a crash on ' + sf.world + what); return true }
-	if (out.hard) {
+	/* (0.9.9) a crash is no longer the end in itself: a crash on the ground costs what the hardest crash costs
+	   (combat.js crash at its 350 m/s: 40% of the shields, rolling over to 15% of the hull), whatever the speed (the
+	   gear's limits are a few m/s: past three times them is the worst a landing can go); the gear is wrecked, and
+	   the ship comes to rest where it struck, if the hull holds. A hard landing costs at most that 15% too */
+	if (out.crash) {
+		const v = Math.hypot(sf.vz, sf.vh || 0), o = bumped(C.CRASH.ref, 1, 'a crash on ' + sf.world + what); Snd.cue('collide', 1);
+		const g = M.get(fit, 'gear'); if (g) { const a = M.damage(fit, 'gear', g.max); if (a) moduleAlert(a) }
+		if (game.pcs.dead) return true;
+		say('Crash' + what + ' on ' + sf.world + ' at ' + Math.round(v) + ' m/s: ' + (o.shield > 0 ? 'shields −' + Math.round(o.shield / game.pcs.shieldMax * 100) + '%' : '') + (o.shield > 0 && o.hull > 0 ? ', ' : '') + (o.hull > 0 ? 'hull −' + Math.round(o.hull / game.pcs.hullMax * 100) + '%' : ''), '#e5484d');
+	} else if (out.hard) {
+		out.damage = Math.min(out.damage, C.CRASH.hull * takenK() / C.CRASH.admiral);   /* (0.9.9) */
 		const hull = game.pcs.hullMax * out.damage; game.pcs.hull = Math.max(1, game.pcs.hull - hull); damage(hull * 0.5);
 		const g = M.get(fit, 'gear'); if (g) { const a = M.damage(fit, 'gear', g.max * Math.min(1, out.damage * 2)); if (a) moduleAlert(a) }
 		game.hitAt = game.t; Snd.cue('collide', Math.min(1, out.x / 3));
@@ -1527,9 +1536,10 @@ function mapKeys(dt) {
 
 /* ---------------- the step ---------------- */
 /* (0.5.0) a collision's damage to you: shields, then the hull and its modules */
-function bumped(dmg, how, by) {
-	if (!by && duelGuest()) duelNetRock(dmg);
-	const out = C.damage(game.pcs, dmg * takenK(), 'ram', game.t); game.hitAt = game.t;
+/* (0.9.9) v: the speed met at (m/s); share: the weight's share (combat.js crash) */
+function bumped(v, share, how, by) {
+	if (!by && duelGuest()) duelNetRock(v);
+	const out = C.crash(game.pcs, v, share, takenK(), game.t); game.hitAt = game.t;
 	for (const a of out.alerts) moduleAlert(a);
 	if (game.duel) { if (by && by.duel) duelHit(1, out.shield + out.hull); if (game.pcs.dead) duelDown(0); return out }
 	if (game.pcs.dead) lost(how);
@@ -1546,9 +1556,10 @@ function shipBumps() {
 		if (b.a + b.b <= 0) continue;
 		say('Collision with ' + n.name + ' at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact, atOf(add(s.p, mul(norm(sub(n.s.p, s.p)), s.radius)), [0, 0, 0]));
 		/* (in sudden death the one who came off better takes the round: their hit counts first) */
-		const theirs = () => { const o = C.damage(n.cs, b.b, 'ram', game.t); if (n.duel) duelHit(0, o.shield + o.hull); else if (!n.provoked && !En.hostile(game.P, n) && b.impact > 20) provoke(n); if (n.cs.dead) destroyed(n, false) };
-		if (b.b >= b.a) { theirs(); if (!game.duel || game.duel.m.phase == 'fight') bumped(b.a, 'a collision with ' + n.name, n) }
-		else { bumped(b.a, 'a collision with ' + n.name, n); if (game.pcs.dead && !game.duel) return; if (!game.duel || game.duel.m.phase == 'fight') theirs() }
+		const ma = s.mass, mb = n.s.mass, mine = 2 * mb / (ma + mb), their = 2 * ma / (ma + mb);   /* (0.9.9: shared by weight) */
+		const theirs = () => { const o = C.crash(n.cs, b.impact, their, 1, game.t); if (n.duel) duelHit(0, o.shield + o.hull); else if (!n.provoked && !En.hostile(game.P, n) && b.impact > 20) provoke(n); if (n.cs.dead) destroyed(n, false) };
+		if (b.b >= b.a) { theirs(); if (!game.duel || game.duel.m.phase == 'fight') bumped(b.impact, mine, 'a collision with ' + n.name, n) }
+		else { bumped(b.impact, mine, 'a collision with ' + n.name, n); if (game.pcs.dead && !game.duel) return; if (!game.duel || game.duel.m.phase == 'fight') theirs() }
 	}
 }
 /* (0.7.8) other ships against the big ones (L, XL and capital ships, by their hulls): fighters can't fly through a
@@ -1566,7 +1577,8 @@ function bigBumps() {
 			o.s.mass = o.s.mass || o.ship.mass || Math.pow((o.ship.length || 10) / 10, 3);
 			const b = Du.contact(B.s, B.ship.length, o.s, o.ship.length); if (!b || !b.impact) continue;
 			B.pos = B.s.p; o.pos = o.s.p;
-			for (const [x, d] of [[B, b.a], [o, b.b]]) if (d > 0 && !x.cs.dead) { C.damage(x.cs, d, 'ram', game.t); if (x.cs.dead) destroyed(x, false) }
+			const mB = B.s.mass || 1, mO = o.s.mass || 1;
+			for (const [x, k] of [[B, 2 * mO / (mB + mO)], [o, 2 * mB / (mB + mO)]]) if (!x.cs.dead) { C.crash(x.cs, b.impact, k, 1, game.t); if (x.cs.dead) destroyed(x, false) }   /* (0.9.9) */
 		}
 	}
 }
@@ -1656,7 +1668,8 @@ function update(dt) {
 	if (hit) {
 		if (hit.kind == 'planet' || hit.kind == 'star') { safety(); return }
 		const dmg = Sc.resolve(s, hit);
-		if (dmg > 0) { say('Collision with ' + st.name + ' at ' + Math.round(hit.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', hit.impact); damage(dmg) }
+		/* (0.9.9) a station's wall: a crash by the speed, through the shields to the hull, as any other (before, the modules alone) */
+		if (dmg > 0) { say('Collision with ' + st.name + ' at ' + Math.round(hit.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', hit.impact); bumped(hit.impact, 1, 'a collision with ' + st.name) }
 	}
 	game.lastStep = r;
 	cargo(dt, cz.on);
@@ -2287,7 +2300,7 @@ function mine(dt) {
 	/* bumping into rocks */
 	/* (0.5.0: duel.js rockBump: the damage, from the speed, goes through shields and hull; for every ship near) */
 	for (const r of game.rocks) {
-		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact, atOf(add(s.p, mul(norm(sub(r.pos, s.p)), s.radius)), [0, 0, 0])); bumped(b.dmg, 'a collision with an asteroid') }
+		const b = Du.shipRock(s, ship.length, r); if (b && b.dmg > 0) { say('Collision with an asteroid at ' + Math.round(b.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', b.impact, atOf(add(s.p, mul(norm(sub(r.pos, s.p)), s.radius)), [0, 0, 0])); bumped(b.impact, 1, 'a collision with an asteroid') }
 	}
 	for (const n of game.npcs) {
 		if (n.cs.dead || n.remote || n.role == 'depot' || n.role == 'turret' || n.warden || len(sub(n.s.p, game.rocksAt || game.field.pos || s.p)) > 40000) continue;
@@ -3261,7 +3274,7 @@ function duelNetEv(e, n, host) {
 	if (e.e == 'flare') { for (const x of game.shots) if (x.target == 'duelist' && Math.random() < C.COMBAT.flareChance) x.target = null; return }
 	if (host) {
 		/* the guest hit a rock (its own game felt it): the damage, here */
-		if (e.e == 'rock' && n && !n.cs.dead && fin(e.dmg) && e.dmg > 0 && e.dmg < 1e4) { C.damage(n.cs, e.dmg, 'ram', game.t); D.lastCond = Ne.packCond(n.cs); n.cs.lastHit = game.t; if (n.cs.dead) destroyed(n, false) }
+		if (e.e == 'rock' && n && !n.cs.dead && fin(e.v) && e.v > 0 && e.v < 1e4) { C.crash(n.cs, e.v, 1, 1, game.t);   /* (0.9.9: the speed, the host's own rule) */ D.lastCond = Ne.packCond(n.cs); n.cs.lastHit = game.t; if (n.cs.dead) destroyed(n, false) }
 		return;
 	}
 	if (e.e == 'said' && e.r && (e.r.winner === 0 || e.r.winner === 1) && Array.isArray(e.r.dealt)) return duelSaid({winner: 1 - e.r.winner, how: String(e.r.how), round: e.r.round, dealt: [e.r.dealt[1], e.r.dealt[0]], t: e.r.t});
@@ -3275,7 +3288,7 @@ function duelNetEv(e, n, host) {
 	if (e.e == 'kick' && Array.isArray(e.dv) && e.dv.length == 3 && e.dv.every(v => fin(v) && Math.abs(v) < 2000)) { s.v = add(s.v, e.dv); if (n) { say('Collision with ' + n.name, '#f2a33a'); Snd.cue('collide', len(e.dv)) } }
 }
 /* (bumped) a rock you hit, as the guest: the host's game takes the damage */
-function duelNetRock(dmg) { const D = game.duel; if (duelNetLive() && D.m && dmg > 0) D.netEv.push({e: 'rock', dmg: r2(dmg)}) }
+function duelNetRock(v) { const D = game.duel; if (duelNetLive() && D.m && v > 0) D.netEv.push({e: 'rock', v: r2(v)}) }
 /* (duelSaid, duelStep) what the host's match did, for the guest's screen */
 function duelNetEvent(e) { const D = game.duel; if (D && D.net && D.net.role == 'host' && D.netEv) D.netEv.push(e.r ? {e: e.e, r: {winner: e.r.winner, how: e.r.how, round: e.r.round, dealt: e.r.dealt.map(r2), t: r2(e.r.t)}} : e) }
 /* ready for another duel (Rematch, or Ready after choosing a ship): the host starts it once both are */

@@ -50,14 +50,16 @@ async function frame(pg, test) {
 		/* a ram: both take it */
 		const ram = await f.evaluate(async () => { const g = RiftDebug.game, s = RiftDebug.s, n = g.npcs[0], fw = RiftFlight.forward(s), a0 = g.pcs.shield + g.pcs.hull, b0 = n.cs.shield + n.cs.hull;
 			n.s.p = s.p.map((v, i) => v + fw[i] * (s.radius + n.s.radius + 1)); n.s.v = [0, 0, 0]; s.v = fw.map(v => v * 60); n.pos = n.s.p; await new Promise(r => setTimeout(r, 300));
-			return {me: a0 - (g.pcs.shield + g.pcs.hull), them: b0 - (n.cs.shield + n.cs.hull), mMe: s.mass, mThem: n.s.mass, said: g.msgs.some(m => /^Collision with Rival/.test(m.text))} });
-		ok('4. ramming the rival at 60 m/s hurts you both (speed-based: about 66 between you), the lighter ship more, and says so', ram.me > 2 && ram.them > 2 && ram.me + ram.them > 45 && ram.me + ram.them < 90 && (ram.mMe <= ram.mThem ? ram.me >= ram.them : ram.them >= ram.me) && ram.said, ram);
+			return {me: a0 - (g.pcs.shield + g.pcs.hull), them: b0 - (n.cs.shield + n.cs.hull), mMe: s.mass, mThem: n.s.mass, shMe: g.pcs.shieldMax, shThem: n.cs.shieldMax, said: g.msgs.some(m => /^Collision with Rival/.test(m.text))} });
+		/* (0.9.9: a crash costs a share of the shields: at 60 m/s 0.4 x 55/345 / 1.3 of them in a duel, shared by weight, never more than the whole; the speed met at a little over 60 when the rival is moving) */
+		const f60 = 0.4 * 55 / 345 / 1.3;
+		ok('4. ramming the rival at 60 m/s hurts you both (a share of each one\'s shields by speed, shared by weight), the lighter ship more, and says so', ram.me > 0 && ram.them > 0 && ram.me <= f60 * ram.shMe * 1.25 && ram.them <= f60 * ram.shThem * 1.25 && (ram.mMe <= ram.mThem ? ram.me / ram.shMe >= ram.them / ram.shThem : ram.them / ram.shThem >= ram.me / ram.shMe) && ram.said, Object.assign({f60}, ram));
 		/* a rock at 40 m/s */
 		const rock = await f.evaluate(async () => { const g = RiftDebug.game, s = RiftDebug.s, r = g.rocks.slice().sort((a, b) => Math.hypot(...a.pos.map((v, i) => v - s.p[i])) - Math.hypot(...b.pos.map((v, i) => v - s.p[i])))[0], dir = [1, 0, 0];
 			g.npcs[0].s.p = g.npcs[0].s.p.map((v, i) => v + [0, 0, 5000][i]); const a0 = g.pcs.shield + g.pcs.hull;
 			s.p = r.pos.map((v, i) => v - dir[i] * (r.radius * 0.9 + s.radius + 2)); s.v = dir.map(v => v * 40); await new Promise(res => setTimeout(res, 300));
-			return {lost: a0 - (g.pcs.shield + g.pcs.hull), said: g.msgs.some(m => /^Collision with an asteroid at \d+ m\/s/.test(m.text))} });
-		ok('5. hitting an asteroid at 40 m/s hurts in proportion (about 21: 0.6 a m/s over 5)', rock.lost > 15 && rock.lost < 40 && rock.said, rock);
+			return {lost: a0 - (g.pcs.shield + g.pcs.hull), sh: g.pcs.shieldMax, said: g.msgs.some(m => /^Collision with an asteroid at \d+ m\/s/.test(m.text))} });
+		ok('5. hitting an asteroid at 40 m/s hurts in proportion (0.9.9: 0.4 x 35/345 / 1.3 of the shields, about 3%)', Math.abs(rock.lost - rock.sh * 0.4 * 35 / 345 / 1.3) < rock.sh * 0.012 && rock.said, rock);
 		/* destroy it: the round is yours, and the next starts 6 s on with both ships back at their starts */
 		await f.evaluate(() => { const n = RiftDebug.game.npcs[0]; n.cs.shield = 0; n.cs.hull = 1 }); await fire(1200);
 		const r1 = await f.evaluate(() => { const m = RiftDebug.game.duel.m; return {wins: m.wins.slice(), phase: m.phase, how: m.last && m.last.how, banner: RiftDebug.game.hudData.duel.banner && RiftDebug.game.hudData.duel.banner.text} });

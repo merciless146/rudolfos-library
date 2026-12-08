@@ -152,6 +152,30 @@ function damage(cs, dmg, kind, t, rnd, focus) {
 	if (cs.hull <= 0) cs.dead = true;
 	return out;
 }
+/* (0.9.9) A crash (the owner, 2026-12-08: crashing at full speed on Admiral killed a pilot outright). An impact
+   costs a share of the ship's own shields and hull, never a fixed amount, so a big hull and a small one fare alike:
+   - At 350 m/s (relative to what it hit), at most 40% of the shields, or 15% of the hull; in between, in proportion
+     to the speed past a 5 m/s scrape; no faster crash costs more.
+   - The shields take it first. Where they hold less than the share the impact asks of them, the rest of the impact
+     rolls over to the hull at the hull's lower share (shields with half of what was asked: the hull takes half its
+     share). Shields that are down or unpowered take none of it.
+   - Those are an Admiral's figures: a Pilot takes 1/1.3 of them and a Rookie 0.7/1.3 (career.js's taken).
+   - Two ships: shared by weight, as before (the heavier takes less), never more than the whole share.
+   share: that weight's share (1 against a rock, a station or the ground); taken: the difficulty's factor. */
+const CRASH = {ref: 350, scrape: 5, shield: 0.4, hull: 0.15, admiral: 1.3};
+const crashShare = v => Math.max(0, Math.min(1, (v - CRASH.scrape) / (CRASH.ref - CRASH.scrape)));
+function crash(cs, v, share, taken, t) {
+	const f = crashShare(v) * Math.max(0, Math.min(1, share == null ? 1 : share)) * Math.min(1, (taken == null ? 1 : taken) / CRASH.admiral), out = {shield: 0, hull: 0, alerts: [], f};
+	if (f <= 0) return out;
+	let rest = 1;
+	if (M.works(cs.fit, 'shields') && M.works(cs.fit, 'power') && cs.shield > 0) {
+		const ask = f * CRASH.shield * cs.shieldMax;
+		if (ask <= cs.shield) { cs.shield -= ask; out.shield = ask; cs.lastHit = t; return out }
+		out.shield = cs.shield; rest = 1 - cs.shield / ask; cs.shield = 0;
+	}
+	const o = damage(cs, rest * f * CRASH.hull * cs.hullMax, 'ram', t);
+	out.hull = o.hull; out.alerts = o.alerts; return out;
+}
 /* every step: shields recharge after a quiet spell; heat drains; hot ships lock their guns and cook */
 function tick(cs, t, dt) {
 	const powered = M.works(cs.fit, 'power');
@@ -554,6 +578,6 @@ function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof
 
 /* (0.8.2) spin a ship's gatlings up at once (for tests and duels that start mid-fight) */
 function spinUp(cs, t) { for (const g of cs.load.guns) if (isGatling(g.kind)) { g.askAt = t; g.spoolFrom = t - GATLING.spool - 1e-6 } return cs }
-const RiftCombat = {SUB, subPoint, spinUp, GATLING, isGatling, spinOf, TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+const RiftCombat = {CRASH, crashShare, crash, SUB, subPoint, spinUp, GATLING, isGatling, spinOf, TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = RiftCombat; else root.RiftCombat = RiftCombat;
 })(typeof window != 'undefined' ? window : this);
