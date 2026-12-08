@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.7'};
+const BUILD = {name: 'Rifthelm', version: '0.9.8'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -234,7 +234,9 @@ function enterSystem(star) {
 	/* the ports here (L2.1: a list, by id); game.port is the space port, the one the scene builds */
 	game.ports = T.portsAt(star, game.day, capHome ? {cls: game.homePort, world: game.home.home.name, owner: game.home.id, capital: true} : Co.portOf(game.P, star, game.day)).concat(Co.groundPorts(game.P, star, game.day));   /* (0.5.1: and your colony's port on the ground) */
 	game.port = T.portById(game.ports, T.ORBITAL);
-	scene = Sc.build(star, {day: game.day, port: game.port ? game.port.cls : null, portWorld: game.port ? game.port.world : undefined});
+	/* (0.9.8) a Precursor anchorage has a shape of its own in the scene (the port stays a small outpost otherwise); not the Marshals' at the Maw */
+	const precursorPort = p => !!(p && p.anchorage && !p.maw);
+	scene = Sc.build(star, {day: game.day, port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined});
 	/* the surface ports' sites, levelled into their worlds' ground (L2.2), and their models (L2.3: uploaded when first
 	   near, dropped on leaving) */
 	if (window.RiftSurface) window.RiftSurface.level(scene.bodies, game.ports);
@@ -1991,7 +1993,7 @@ function debugPirates(k) {
 	place([...Array(k)].map((_, i) => ({role: 'pirate', faction: gang.id, ship: hulls[i % hulls.length], where: 'arrival', range: 2500 + i * 300, ai: 'attack', wing: 'p', provoked: false})));
 	say(k + ' pirates ahead (debug)', '#e5484d');
 }
-if (DEBUG) window.RiftDebug = {liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
+if (DEBUG) window.RiftDebug = {enterStar: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate(); return game.port }, get station() { return st }, liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
@@ -2738,7 +2740,7 @@ function draw() {
 			const det = sd < LOD.stationHi ? 'hi' : 'lo'; game.lod.station = det;
 			for (const sp of [1, -1, 0]) {
 				const a = Sc.angleAt(st, game.t, sp), c = Math.cos(a), sn = Math.sin(a);
-				items.push({id: 'station:' + det + ':' + sp, pos: st.c, rot: mat3(add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port)});
+				items.push({id: 'station:' + det + ':' + sp, pos: st.c, rot: mat3(add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port), prec: st.cls == 'anchorage' ? [1, game.t, st.precSeed || (st.precSeed = 1 + [...String(scene.star.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 3989, 7)), 5.5] : null});   /* (0.9.8: its stone, circuits and lights) */
 				/* (0.9.4) its running lights, each turning with its part */
 				if (!(game.port && (game.port.anchorage || game.port.maw && game.star.rift))) lampsOf((st.lamps || (st.lamps = Sb.station(st.def, st.parts))).filter(L => L.spin == sp), st.c, add(mul(st.x, c), mul(st.y, sn)), add(mul(st.x, -sn), mul(st.y, c)), st.axis, lampK(st, st.c, LAMPS.dt), game.t, 0, 0, cam.p);
 			}
