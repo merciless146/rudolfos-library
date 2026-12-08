@@ -286,8 +286,9 @@ function worldsOf(star) {
 const wildAt = (star, day) => !portsAt(star, day).length;
 function government(star, day) {
 	const o = ownerOf(star, day), m = o.owner ? F.byId(o.owner) : null, wild = wildAt(star, day), sup = m && m.kind == 'major' ? m.name.replace(/^The /, '') : null;
-	if (wild || !m || (m.kind == 'minor' && m.type == 'criminal')) return {government: 'Anarchy', anarchy: true, wild, superpower: sup, contested: !!o.contested};
-	return {government: m.name.replace(/^The /, '').split(' ').pop(), anarchy: false, wild: false, superpower: sup, contested: !!o.contested};
+	const power = sup ? m.id : null;   /* (0.9.6: whose flag) */
+	if (wild || !m || (m.kind == 'minor' && m.type == 'criminal')) return {government: 'Anarchy', anarchy: true, wild, superpower: sup, power, contested: !!o.contested};
+	return {government: m.name.replace(/^The /, '').split(' ').pop(), anarchy: false, wild: false, superpower: sup, power, contested: !!o.contested};
 }
 /* a port's own base (by its kind, within 30%: seeded), before the worlds' multiplier */
 function portBase(star, q) {

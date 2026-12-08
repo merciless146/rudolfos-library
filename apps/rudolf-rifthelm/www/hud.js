@@ -353,7 +353,9 @@ function draw(ctx, W, H, h, t) {
 		box(ctx, x, y0, w, ph);
 		text(ctx, Y.name, x + 12, y0 + 22, {size: 14, weight: 600, col: Y.aligned ? C.green : C.cyan});
 		text(ctx, Y.note, x + w - 12, y0 + 22, {mono: true, size: 11, col: Y.aligned ? C.green : C.muted, align: 'right'});
-		Y.rows.forEach(([k, v], i) => { const yy = y0 + 42 + i * 20; text(ctx, k, x + 12, yy, {mono: true, size: 10, col: C.muted}); text(ctx, v, x + w - 12, yy, {size: 12, align: 'right'}) });
+		Y.rows.forEach(([k, v, power], i) => { const yy = y0 + 42 + i * 20; text(ctx, k, x + 12, yy, {mono: true, size: 10, col: C.muted}); text(ctx, v, x + w - 12, yy, {size: 12, align: 'right'});
+			/* (0.9.6) a great power's flag before its name */
+			if (power && window.RiftFlags && window.RiftFactions) { const im = window.RiftFlags.image(window.RiftFactions.byId(power), 'flag'); if (im) { ctx.drawImage(im, x + w - 12 - ctx.measureText(v).width - 24, yy - 10, 18, 12) } } });
 	}
 	/* ---- right: internal systems ---- */
 	if (h.showSystems && h.modules) {
