@@ -2,7 +2,8 @@
    Rudolf flies up through the night and fires lasers from his glowing nose at the corruption.
    - Fire (Z, A, or a finger held down): a stream of nose lasers; held, it charges, and let go when full it fires a
      piercing beam. Glow pick-ups widen the stream, then add homing sparks.
-   - Focus (Shift, a trigger, or a second finger): slow, with Rudolf's hit point (his nose's glow) shown.
+   - Focus (Shift, a trigger, or a second finger): slow, with Rudolf's hit point (the knot of his scarf) and the graze
+     ring shown.
    - Glow Burst (X, B, or a two-finger tap): clears the bullets, hurts every enemy, turns them back to their colours.
    - Grazing bullets fills a meter for score and extra Glow Bursts. Corrupted friends are saved with the beam or a
      Glow Burst, for bonuses and extra lives.
@@ -12,12 +13,17 @@
 (function () {
 'use strict';
 const W = 360, H = 640, DT = 1 / 60;
-const SPEED = 230, FOCUS_SPEED = 95, PR = 2.6, GR = 16, AUTO_Y = 170;
+/* Rudolf's speed, focused speed, hit point radius, graze radius (both from ART.hitY), and the line items fly in above.
+   0.1.1 (RULES 2): the sprite went from 36 x 54 to 26 x 38, the hit point from the nose (2.6) to the chest (2.5), the
+   graze ring from 16 to 12 (scaled with him), Focus from 95 to 90 px/s (finer steps for the smaller hit point). */
+const SPEED = 230, FOCUS_SPEED = 90, PR = 2.5, GR = 12, AUTO_Y = 170;
+/* the rules' version: a replay or a best score made under other rules is kept apart, not replayed or compared */
+const RULES = 2;
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), AU = window.NFAUDIO, ART = window.NFART;
 const NF = window.NF = {W, H};
 const DIFF = {easy: {name: 'Easy', bs: .78, dens: .6, lives: 4, bombs: 4, aim: .6}, normal: {name: 'Normal', bs: 1, dens: 1, lives: 2, bombs: 3, aim: 1}, hard: {name: 'Hard', bs: 1.18, dens: 1.35, lives: 2, bombs: 2, aim: 1}};
-let save = {v: 1, hi: {}, hiA: {}, reached: 1, set: {diff: 'normal', music: true, sfx: true, reduceFlash: false, slow: false, binds: null}, replay: null, runs: 0, rescues: 0};
+let save = {v: 1, rules: RULES, hi: {}, hiA: {}, reached: 1, set: {diff: 'normal', music: true, sfx: true, reduceFlash: false, slow: false, binds: null}, replay: null, runs: 0, rescues: 0};
 let view = null, S = null, screen = 'title', titleT = 0, frameMs = 0;
 
 /* ---------- pools (no allocation while playing) ---------- */
@@ -39,7 +45,7 @@ NF.bullet = function (x, y, ang, spd, type, col, o) {
 	if (EB.a.length > 1600) return null;
 	const b = take(EB), r = o && o.r || ({ball: 4, rice: 3.4, star: 4.5, flake: 4.5, shard: 4}[type] || 4);
 	b.x = x; b.y = y; b.ang = ang; b.spd = spd * S.D.bs; b.acc = (o && o.acc || 0) * S.D.bs; b.cur = o && o.curve || 0; b.delay = o && o.delay || 0;
-	b.type = type; b.col = col; b.r = r; b.gz = false; b.on = true; b.spr = ART.bullet(type, col, Math.round(r));
+	b.type = type; b.col = col; b.r = r; b.hr = r * (ART.HITK[type] || .6); b.gz = false; b.on = true; b.spr = ART.bullet(type, col, Math.round(r));
 	b.min = o && o.min !== undefined ? o.min * S.D.bs : -1e9; b.max = o && o.max !== undefined ? o.max * S.D.bs : 1e9;
 	b.wait = o && o.wait ? o.wait[0] : 0; b.then = o && o.wait ? o.wait[1] * S.D.bs : 0; b.thenAim = o && o.wait && o.wait[2];
 	b.spin = type == 'star' || type == 'flake' ? (o && o.spin || 4) : 0; b.rot = 0;
@@ -182,7 +188,7 @@ function step(I) {
 		if (S.bombT > .2 && !e.boss) { if (e.friend) rescue(e); else hurt(e, 2.5) }
 		else if (S.bombT > .2 && e.boss) hurt(e, .9);
 		/* touching an enemy */
-		if (e.on && !e.saved && P.inv <= 0 && !e.friend) { const dx = e.x - P.x, dy = e.y - (P.y + ART.noseY); if (dx * dx + dy * dy < (e.r * .6 + PR) ** 2) miss() }
+		if (e.on && !e.saved && P.inv <= 0 && !e.friend) { const dx = e.x - P.x, dy = e.y - (P.y + ART.hitY); if (dx * dx + dy * dy < (e.r * .6 + PR) ** 2) miss() }
 	}
 	sweep(EN, e => e.on);
 	/* Rudolf's shots */
@@ -194,8 +200,8 @@ function step(I) {
 	}
 	sweep(SH, s => s.on);
 	/* enemy bullets */
-	const rr = (PR) ** 2, bombR = S.bombT > 0 ? (1.4 - S.bombT) / .8 * 560 : 0;
-	const NY = P.y + ART.noseY;
+	const bombR = S.bombT > 0 ? (1.4 - S.bombT) / .8 * 560 : 0;
+	const HY = P.y + ART.hitY;   /* the hit point: a bullet hits when its hit circle (inside its body) touches it */
 	for (const b of EB.a) {
 		if (!b.on) continue;
 		if (b.delay > 0) { b.delay -= DT; continue }
@@ -203,10 +209,10 @@ function step(I) {
 		b.spd = Math.max(b.min, Math.min(b.max, b.spd + b.acc * DT)); b.ang += b.cur * DT; b.rot += b.spin * DT;
 		b.x += Math.cos(b.ang) * b.spd * DT; b.y += Math.sin(b.ang) * b.spd * DT;
 		if (b.x < -24 || b.x > W + 24 || b.y < -24 || b.y > H + 24) { b.on = false; continue }
-		const dx = b.x - P.x, dy = b.y - NY, d2 = dx * dx + dy * dy;
+		const dx = b.x - P.x, dy = b.y - HY, d2 = dx * dx + dy * dy;
 		if (bombR && d2 < bombR * bombR) { b.on = false; item('star', b.x, b.y, true); continue }
 		if (P.inv <= 0 && S.phase != 'clear') {
-			if (d2 < (b.r * .75 + PR) ** 2) { miss(); continue }
+			if (d2 < (b.hr + PR) ** 2) { miss(); continue }
 			if (!b.gz && d2 < (b.r + GR) ** 2) { b.gz = true; S.graze++; S.score += 20; S.gmeter++; AU.sfx('graze'); if (S.gmeter >= 120) { S.gmeter = 0; if (S.bombs < 6) { S.bombs++; AU.sfx('power') } } }
 		}
 	}
@@ -229,10 +235,11 @@ function level() { const p = S.power; return p >= 80 ? 3 : p >= 48 ? 2 : p >= 20
 function shot(x, y, ang, dmg, homing) { const s = take(SH); s.x = x; s.y = y; s.vx = Math.cos(ang) * 760; s.vy = Math.sin(ang) * 760; s.dmg = dmg; s.homing = !!homing; s.on = true; s.ang = ang }
 function shoot() {
 	const P = S.P, L = level(), nx = P.x, ny = P.y + ART.noseY, up = -Math.PI / 2, f = P.focus ? .35 : 1;
-	shot(nx - 4, ny, up, 1); shot(nx + 4, ny, up, 1);
-	if (L >= 1) { shot(nx - 6, ny + 2, up - .14 * f, .7); shot(nx + 6, ny + 2, up + .14 * f, .7) }
-	if (L >= 2) { shot(nx - 8, ny + 4, up - .28 * f, .6); shot(nx + 8, ny + 4, up + .28 * f, .6) }
-	if (L >= 3 && S.frame % 8 < 4) { shot(nx - 14, ny + 10, up - .6, .8, true); shot(nx + 14, ny + 10, up + .6, .8, true) }
+	/* the stream starts at the nose; its spread by angle is as before, its offsets scaled with Rudolf (0.1.1) */
+	shot(nx - 3, ny, up, 1); shot(nx + 3, ny, up, 1);
+	if (L >= 1) { shot(nx - 4.5, ny + 1.5, up - .14 * f, .7); shot(nx + 4.5, ny + 1.5, up + .14 * f, .7) }
+	if (L >= 2) { shot(nx - 6, ny + 3, up - .28 * f, .6); shot(nx + 6, ny + 3, up + .28 * f, .6) }
+	if (L >= 3 && S.frame % 8 < 4) { shot(nx - 10, ny + 7, up - .6, .8, true); shot(nx + 10, ny + 7, up + .6, .8, true) }
 	AU.sfx('shot');
 }
 function hurt(e, d) {
@@ -333,7 +340,7 @@ function endRun(won) {
 function keepReplay() {
 	if (!S.recOn || S.kept) return; S.kept = true;
 	const data = encodeRec(S.rec); if (data.length > 200000) return;
-	save.replay = {seed: S.seed, diff: S.diff, mode: S.mode, score: S.score, stage: S.stage, date: new Date().toISOString().slice(0, 10), data}; persist();
+	save.replay = {rules: RULES, seed: S.seed, diff: S.diff, mode: S.mode, score: S.score, stage: S.stage, date: new Date().toISOString().slice(0, 10), data}; persist();
 }
 
 /* ---------- effects (not part of the game's state: free to use Math.random) ---------- */
@@ -367,7 +374,7 @@ function draw() {
 		if (e.kind == 'bunny' && !e.saved) { x.strokeStyle = 'rgba(255,154,240,' + (.4 + .3 * Math.sin(e.t * 6)) + ')'; x.lineWidth = 1.5; x.beginPath(); x.arc(e.x, e.y, e.r + 6, 0, 7); x.stroke() }
 	}
 	/* Rudolf's shots */
-	for (const s of SH.a) { if (s.homing) x.drawImage(ART.homing, s.x - 5, s.y - 5, 10, 10); else { x.setTransform(Math.cos(s.ang + Math.PI / 2) * k, Math.sin(s.ang + Math.PI / 2) * k, -Math.sin(s.ang + Math.PI / 2) * k, Math.cos(s.ang + Math.PI / 2) * k, ox + s.x * k, oy + s.y * k); x.drawImage(ART.shot, -3, -9, 6, 18); x.setTransform(k, 0, 0, k, ox, oy) } }
+	for (const s of SH.a) { if (s.homing) x.drawImage(ART.homing, s.x - 5, s.y - 5, 10, 10); else { x.setTransform(Math.cos(s.ang + Math.PI / 2) * k, Math.sin(s.ang + Math.PI / 2) * k, -Math.sin(s.ang + Math.PI / 2) * k, Math.cos(s.ang + Math.PI / 2) * k, ox + s.x * k, oy + s.y * k); x.drawImage(ART.shot, -ART.shot.w / 2, -ART.shot.h / 2, ART.shot.w, ART.shot.h); x.setTransform(k, 0, 0, k, ox, oy) } }
 	/* the beam */
 	const P = S.P;
 	if (S.beam > 0) {
@@ -378,13 +385,15 @@ function draw() {
 	}
 	/* Rudolf */
 	if (!(P.inv > 0 && S.bombT <= 0 && Math.floor(P.inv * 12) % 2 && !rf)) {
-		const nx = P.x, ny = P.y + ART.noseY, glowR = 14 + P.charge * 18 + (P.charge >= 1 ? Math.sin(S.totalT * 18) * 4 : 0);
+		const nx = P.x, ny = P.y + ART.noseY, glowR = 10 + P.charge * 13 + (P.charge >= 1 ? Math.sin(S.totalT * 18) * 3 : 0);
 		x.globalCompositeOperation = 'lighter'; x.globalAlpha = .55 + P.charge * .45; x.drawImage(ART.noseGlow, nx - glowR, ny - glowR, glowR * 2, glowR * 2); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
 		const blink = (S.totalT % 3.7) < .12, spr = P.cheer > 0 ? ART.rudolfCheer : blink ? ART.rudolfBlink : ART.rudolf;
 		const tilt = Math.max(-.25, Math.min(.25, P.vx * .06)), sq = 1 + Math.abs(P.vx) * .015;
-		x.setTransform(Math.cos(tilt) * k * sq, Math.sin(tilt) * k, -Math.sin(tilt) * k, Math.cos(tilt) * k / sq, ox + P.x * k, oy + (P.y + Math.sin(S.totalT * 5) * 1.5) * k);
+		x.setTransform(Math.cos(tilt) * k * sq, Math.sin(tilt) * k, -Math.sin(tilt) * k, Math.cos(tilt) * k / sq, ox + P.x * k, oy + (P.y + Math.sin(S.totalT * 5)) * k);
 		x.drawImage(spr, -spr.w / 2, -spr.h / 2, spr.w, spr.h); x.setTransform(k, 0, 0, k, ox, oy);
-		if (P.focus) { x.fillStyle = '#fff'; x.beginPath(); x.arc(nx, ny, PR + 1.2, 0, 7); x.fill(); x.strokeStyle = '#ff3b4f'; x.lineWidth = 1.5; x.stroke(); x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(nx, ny, GR, 0, 7); x.stroke() }
+		/* Focus: the hit point (white, the size that can be hit, with a thin red edge outside it) and the graze ring.
+		   Drawn where the game tests it: P.y + ART.hitY, without the bob or tilt of the sprite */
+		if (P.focus) { const hy = P.y + ART.hitY; x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); x.arc(nx, hy, GR, 0, 7); x.stroke(); x.fillStyle = '#ff3b4f'; x.beginPath(); x.arc(nx, hy, PR + 1.4, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(nx, hy, PR, 0, 7); x.fill() }
 	}
 	/* enemy bullets: ones not yet moving are faint (a warning) */
 	for (const b of EB.a) {
@@ -464,8 +473,9 @@ function drawTitle(x) {
 	x.font = 'bold 44px system-ui,sans-serif'; x.lineWidth = 6; x.strokeStyle = '#1a2a6a'; x.strokeText('Night Flight', W / 2, 118); x.fillStyle = '#fff6e0'; x.fillText('Night Flight', W / 2, 118);
 	x.font = '13px system-ui,sans-serif'; x.fillStyle = '#cfe0ff'; x.fillText('Rudolf and the glowing nose', W / 2, 152);
 	const ry = 232 + Math.sin(t * 2) * 8, spr = (t % 4) < .12 ? ART.rudolfBlink : ART.rudolf;
-	x.globalCompositeOperation = 'lighter'; x.globalAlpha = .7 + .3 * Math.sin(t * 3); x.drawImage(ART.noseGlow, W / 2 - 30, ry + ART.noseY * 2 - 30, 60, 60); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-	x.drawImage(spr, W / 2 - spr.w, ry - spr.h, spr.w * 2, spr.h * 2);
+	const z = 2.6;   /* the title's Rudolf, enlarged (his sprite is drawn at four canvas pixels a unit) */
+	x.globalCompositeOperation = 'lighter'; x.globalAlpha = .7 + .3 * Math.sin(t * 3); x.drawImage(ART.noseGlow, W / 2 - 28, ry + ART.noseY * z - 28, 56, 56); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+	x.drawImage(spr, W / 2 - spr.w * z / 2, ry - spr.h * z / 2, spr.w * z, spr.h * z);
 }
 
 /* ---------- menus (HTML, so screen readers and the keyboard work; controllers move between buttons) ---------- */
@@ -487,13 +497,14 @@ function menuNav() {
 function toTitle() {
 	screen = 'title'; S = null; AU.play('title');
 	const B = [['Story', () => pickDiff('story'), 1], ['Practice', menuPractice], ['Score Attack', () => pickDiff('attack')]];
-	if (save.replay) B.push(['Watch your last flight', watchReplay]);
+	if (save.replay) B.push([(save.replay.rules || 1) == RULES ? 'Watch your last flight' : 'Your last flight (before 0.1.1)', watchReplay]);
 	B.push(['Options', menuOptions], ['How to play', () => help(toTitle)]);
 	dialog('', B, 'title');
 }
 function pickDiff(mode) {
 	const b = d => [DIFF[d].name + ((mode == 'attack' ? save.hiA : save.hi)[d] ? ' · best ' + (mode == 'attack' ? save.hiA : save.hi)[d].toLocaleString() : ''), () => { save.set.diff = d; persist(); begin(mode, d, 0) }, save.set.diff == d];
-	dialog('<h2>' + (mode == 'attack' ? 'Score Attack' : 'Story') + '</h2><p>' + (mode == 'attack' ? 'Both stages, no continues: for the best score.' : 'Rudolf’s flight through the night. Three continues.') + '</p>', [b('easy'), b('normal'), b('hard'), ['Back', toTitle, 0, 1]], 'title');
+	const old = save.older && save.older[1] && save.older[1][mode == 'attack' ? 'hiA' : 'hi'], oldTxt = old && Object.keys(old).length ? '<p class="old">Best scores from before 0.1.1 (a bigger Rudolf, hit at the nose), kept apart: ' + ['easy', 'normal', 'hard'].filter(d => old[d]).map(d => DIFF[d].name + ' ' + (+old[d]).toLocaleString()).join(', ') + '.</p>' : '';
+	dialog('<h2>' + (mode == 'attack' ? 'Score Attack' : 'Story') + '</h2><p>' + (mode == 'attack' ? 'Both stages, no continues: for the best score.' : 'Rudolf’s flight through the night. Three continues.') + '</p>' + oldTxt, [b('easy'), b('normal'), b('hard'), ['Back', toTitle, 0, 1]], 'title');
 }
 function menuPractice() {
 	const B = [];
@@ -524,7 +535,7 @@ function waitKey(a) {
 function help(back) {
 	dialog('<h2>How to play</h2><p><b>Move:</b> arrows or WASD; a controller’s stick; or drag a finger anywhere (Rudolf moves with it, not under it).</p>' +
 		'<p><b>Nose laser:</b> hold Z (A, or keep a finger down). Keep holding: the nose glows brighter, and when it pulses let go for a piercing <b>beam</b>.</p>' +
-		'<p><b>Focus:</b> hold Shift (a trigger, or a second finger) to fly slowly. Only the white dot at Rudolf’s glowing nose can be hit.</p>' +
+		'<p><b>Focus:</b> hold Shift (a trigger, or a second finger) to fly slowly and see Rudolf’s hit point: the white dot on his chest, at the knot of his scarf. Only that dot can be hit, and only by the solid middle of a bullet, not its glow. The faint ring around it is the graze range. His lasers still come from his nose.</p>' +
 		'<p><b>Glow Burst:</b> X (B, or tap with two fingers) clears the bullets and turns enemies back to their colours for a moment.</p>' +
 		'<p><b>Graze</b> bullets for points; a full meter gives a Glow Burst. Fly near the top to gather everything at once.</p>' +
 		'<p><b>Save corrupted friends</b> (the snow bunnies with a pink ring) with the beam or a Glow Burst: extra Glow Bursts and lives.</p>', [['OK', back || null, 1, 1]], 'title');
@@ -549,6 +560,7 @@ function menuContinue() {
 function begin(mode, diff, stage, o) { closeDialog(); AU.unlock(); newRun(mode, diff, stage, o); screen = 'play'; cv.focus() }
 function watchReplay() {
 	const r = save.replay; if (!r) return toTitle();
+	if ((r.rules || 1) != RULES) return dialog('<h2>An older flight</h2><p>This replay was flown before Rudolf’s size and hit point changed (version 0.1.1), so it would not play back the same way. It is kept in your save (score ' + (+r.score || 0).toLocaleString() + ') but cannot be watched.</p>', [['OK', toTitle, 1, 1]], 'title');
 	let rec; try { rec = decodeRec(r.data) } catch (e) { return dialog('<h2>The replay could not be read</h2>', [['OK', toTitle, 1]]) }
 	begin('replay', r.diff, 0, {seed: r.seed, replay: rec});
 }
@@ -556,7 +568,19 @@ function watchReplay() {
 /* ---------- saves ---------- */
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => RG.save(save).catch(() => {}), 200) }
-function mergeSave(d) { const b = JSON.parse(JSON.stringify(save)); return Object.assign(b, d, {hi: Object.assign({}, d.hi), hiA: Object.assign({}, d.hiA), set: Object.assign(b.set, d.set || {})}) }
+function mergeSave(d) { const b = JSON.parse(JSON.stringify(save)); return migrate(Object.assign(b, d, {rules: d.rules || 1, hi: Object.assign({}, d.hi), hiA: Object.assign({}, d.hiA), set: Object.assign(b.set, d.set || {})})) }
+/* best scores made under older rules (before 0.1.1: a bigger Rudolf, hit at the nose) are moved to save.older[rules],
+   so they are neither compared with nor beaten by scores under these rules. The last replay keeps its own rules field. */
+function migrate(s) {
+	const v = s.rules || 1;
+	if (v != RULES) {
+		s.older = s.older || {};
+		if (Object.keys(s.hi || {}).length || Object.keys(s.hiA || {}).length) s.older[v] = {hi: s.hi || {}, hiA: s.hiA || {}};
+		s.hi = {}; s.hiA = {}; s.rules = RULES;
+	}
+	if (s.replay && !s.replay.rules) s.replay.rules = 1;
+	return s;
+}
 function bindDefault() {
 	RG.bind({left: ['ArrowLeft', 'KeyA', 'pad:14', 'pad:axis0-'], right: ['ArrowRight', 'KeyD', 'pad:15', 'pad:axis0+'], up: ['ArrowUp', 'KeyW', 'pad:12', 'pad:axis1-'], down: ['ArrowDown', 'KeyS', 'pad:13', 'pad:axis1+'],
 		fire: ['KeyZ', 'KeyJ', 'Space', 'pad:0'], focus: ['ShiftLeft', 'ShiftRight', 'pad:7', 'pad:5', 'pad:6', 'pad:4'], bomb: ['KeyX', 'KeyK', 'pad:1'], pause: ['Escape', 'KeyP', 'pad:9'],
@@ -587,7 +611,7 @@ function update() {
 }
 async function start() {
 	await RG.init('night-flight');
-	const s = await RG.load(); if (s && s.v == 1) save = mergeSave(s);
+	const s = await RG.load(); if (s && s.v == 1) { const v = s.rules || 1; save = mergeSave(s); if (v != RULES) persist() }
 	applySet();
 	view = RG.fit(cv, () => ({w: W, h: H}));
 	pointerSetup();
@@ -599,7 +623,7 @@ async function start() {
 	RG.loop(update, draw, {whilePaused: true});
 	/* for the tests: run steps without drawing, with a bot's or a replay's input */
 	window.__nf = {
-		get S() { return S }, save: () => save, begin, toTitle, step, liveIntent, pack, encodeRec, decodeRec, frameMs: () => frameMs, pools: () => ({eb: EB.a.length, en: EN.a.length, sh: SH.a.length}), draw,
+		get S() { return S }, save: () => save, consts: {PR, GR, SPEED, FOCUS_SPEED, RULES}, view: () => view, mergeSave, setSave: d => { save = mergeSave(d) }, begin, toTitle, step, liveIntent, pack, encodeRec, decodeRec, frameMs: () => frameMs, pools: () => ({eb: EB.a.length, en: EN.a.length, sh: SH.a.length}), draw,
 		run(n, bot) { for (let i = 0; i < n && S && !S.over && !S.ended; i++) { let I; if (S.mode == 'replay') { I = S.replay[S.rp++]; if (!I) break } else I = bot ? bot(S, i) : pack(0, 0, true, false, false); step(I) } return S && {score: S.score, frame: S.frame, stage: S.stage, phase: S.phase, lives: S.lives, x: S.P.x, y: S.P.y, eb: EB.a.length, graze: S.graze} }};
 }
 start();

@@ -1,6 +1,7 @@
 /* Night Flight in Chromium (Playwright), as the Rudolf OS desktop opens it (a sandboxed frame, a stand-in desktop
    answering the game kit). Plays, a deterministic replay, frame time with 600 bullets, both bosses, a rescue, the
-   Glow Burst, pausing, a controller, touch on an upright phone.
+   Glow Burst, pausing, a controller, touch on an upright phone; Rudolf's size, hit point and graze ring (0.1.1), and old
+   replays and best scores kept apart.
      node tests/nightflight_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -22,7 +23,7 @@ document.getElementById('f').src='www/index.html';</script>`);
 
 async function open(ctx) {
 	const pg = await ctx.newPage(); const errs = [];
-	pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+	pg.on('console', m => { if (m.type() == 'error' && !/^Permissions policy violation: focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html`);
 	const fr = () => pg.frames().find(f => f.url().includes('/www/index.html'));
 	for (let i = 0; i < 60 && !(fr() && await fr().evaluate(() => !!window.__nf).catch(() => false)); i++) await sleep(100);
@@ -92,6 +93,50 @@ const BOT = `(S, i) => __nf.pack(Math.sin(i / 40) * 3, (S.P.y < 520 ? 1.5 : 0) -
 			return {saved: e.saved, rescues: S.rescues, score: S.score} });
 		ok('13. a corrupted friend is not hurt by the stream, and is saved by the beam', rs.saved && rs.rescues == 1 && rs.score >= 3000, rs);
 
+		/* Rudolf's size and hit point (0.1.1): measured, not read from constants alone */
+		const geo = await f.evaluate(() => {
+			const A = NFART, c = A.rudolf, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+			let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+			for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+			const sc = c.width / c.w, hx = c.w / 2, hy = c.h / 2 + A.hitY, hp = d[(Math.round(hy * sc) * c.width + Math.round(hx * sc)) * 4 + 3];
+			return {w: c.w, h: c.h, drawnW: (x1 - x0 + 1) / sc, drawnH: (y1 - y0 + 1) / sc, midY: (y0 + y1 + 1) / 2 / sc, hitY: hy, hitAlpha: hp, sc, noseY: A.noseY, hitOff: A.hitY, consts: __nf.consts} });
+		ok('23. Rudolf is bullet-hell sized: ' + geo.drawnW.toFixed(1) + ' x ' + geo.drawnH.toFixed(1) + ' drawn (24-28 wide, about 7% of the field), at ' + geo.sc + ' canvas pixels a unit',
+			geo.w == 26 && geo.drawnW >= 24 && geo.drawnW <= 28 && geo.drawnW / 360 < .08 && geo.drawnH <= 40 && geo.sc >= 3, geo);
+		ok('24. the hit point is on his body (opaque there), near the middle of the drawing (' + (geo.hitY - geo.midY).toFixed(1) + ' units from it), below the nose; radius ' + geo.consts.PR + ', graze ' + geo.consts.GR,
+			geo.hitAlpha > 200 && Math.abs(geo.hitY - geo.midY) <= 4 && geo.hitOff > geo.noseY && geo.consts.PR >= 2 && geo.consts.PR <= 3 && geo.consts.GR == 12, geo);
+		/* a still bullet set at a distance from the hit point, one step: hit or not, grazed or not */
+		const probe = await f.evaluate(() => {
+			const one = (dist, type, r) => { __nf.begin('practice', 'normal', 0, {seed: 'probe'}); const S = __nf.S; S.P.inv = 0; S.P.x = 180; S.P.y = 500;
+				const hy = S.P.y + NFART.hitY, b = NF.bullet(180 + dist, hy, 0, 0, type, 'pink', {r}); __nf.step(__nf.pack(0, 0, false, false, false)); return {miss: S.misses, graze: S.graze, hr: b.hr} };
+			const PR = __nf.consts.PR, GR = __nf.consts.GR, out = {};
+			for (const [t, r] of [['ball', 4], ['rice', 3.4], ['star', 4.5], ['flake', 4.5], ['shard', 4]]) {
+				const hr = one(50, t, r).hr;
+				out[t] = {hr, inside: one(hr + PR - .25, t, r), outside: one(hr + PR + .25, t, r), glow: one(r + 1.5 + PR, t, r), grazeIn: one(r + GR - .25, t, r), grazeOut: one(r + GR + .25, t, r), core: hr < r * .85};
+			}
+			return out });
+		const pOk = Object.values(probe).every(p => p.inside.miss == 1 && p.outside.miss == 0 && p.outside.graze == 1 && p.glow.miss == 0 && p.grazeIn.graze == 1 && p.grazeOut.graze == 0 && p.core);
+		ok('25. every bullet shape hits only inside its body: just inside the hit circle a miss, just outside (and on its glow) none; the graze ring is the bullet\'s edge within 12 of the hit point', pOk, probe);
+		const pass = await f.evaluate(() => {
+			const fly = off => { __nf.begin('practice', 'normal', 0, {seed: 'pass'}); const S = __nf.S; S.P.inv = 0; S.P.x = 180; S.P.y = 500;
+				const b = NF.bullet(180 + off(b0 => b0), 300, Math.PI / 2, 180, 'ball', 'cyan', {r: 4}); b.x = 180 + off(b.hr);
+				for (let i = 0; i < 90; i++) __nf.step(__nf.pack(0, 0, false, false, false)); return {miss: S.misses, graze: S.graze} };
+			const PR = __nf.consts.PR;
+			return {past: fly(hr => hr + PR + .4), through: fly(hr => hr + PR - .6)} });
+		ok('26. a bullet flying just outside the hit circle passes (a graze), one just inside hits', pass.past.miss == 0 && pass.past.graze == 1 && pass.through.miss == 1, pass);
+		const enemyHit = await f.evaluate(() => {
+			const one = dy => { __nf.begin('practice', 'normal', 0, {seed: 'en'}); const S = __nf.S; S.P.inv = 0; S.P.x = 180; S.P.y = 500;
+				NF.enemy('mite', 180, S.P.y + NFART.hitY + dy, 99, () => {}); __nf.step(__nf.pack(0, 0, false, false, false)); return S.misses };
+			const r = 9 * .6 + __nf.consts.PR; return {above: one(-(r - .3)), aboveOut: one(-(r + .3)), below: one(r - .3), belowOut: one(r + .3)} });
+		ok('27. enemies are touched from the same hit point (just inside its reach above or below: a miss; just outside: none)', enemyHit.above == 1 && enemyHit.below == 1 && enemyHit.aboveOut == 0 && enemyHit.belowOut == 0, enemyHit);
+		/* Focus draws the hit point where it is tested */
+		const dot = await f.evaluate(() => {
+			__nf.begin('practice', 'normal', 0, {seed: 'dot'}); const S = __nf.S; S.P.inv = 0; S.P.x = 180; S.P.y = 500; S.P.focus = true; S.banner = null; __nf.draw();
+			const v = __nf.view(), c = document.getElementById('cv'), k = v.scale * v.dpr, X = v.ox * v.dpr + 180 * k, Y = v.oy * v.dpr + (500 + NFART.hitY) * k;
+			const px = (dx, dy) => [...c.getContext('2d').getImageData(Math.round(X + dx * k), Math.round(Y + dy * k), 1, 1).data].slice(0, 3);
+			return {centre: px(0, 0), edge: px(__nf.consts.PR + .7, 0), k} });
+		ok('28. in Focus the white dot is drawn at the hit point, with its red edge just outside the hit radius', dot.centre.every(v => v > 235) && dot.edge[0] > dot.edge[1] + 40 && dot.edge[0] > dot.edge[2] + 30, dot);
+		await f.evaluate(() => { __nf.S.P.focus = true; __nf.draw() }); await pg.screenshot({path: path.join(W, 'focus.png')});
+
 		/* both stages and bosses (the bosses' strength taken away phase by phase) */
 		const story = await f.evaluate(() => {
 			__nf.begin('story', 'normal', 0, {seed: 'bosses'}); const S = __nf.S; const out = {names: [], stages: []};
@@ -111,6 +156,13 @@ const BOT = `(S, i) => __nf.pack(Math.sin(i / 40) * 3, (S.P.y < 520 ? 1.5 : 0) -
 		await f.click('#ovBtns button.main'); await sleep(300);
 		ok('17. Practice now offers both stages', await f.evaluate(() => { [...document.querySelectorAll('#ovBtns button')].find(b => b.textContent == 'Practice').click(); return [...document.querySelectorAll('#ovBtns button')].filter(b => /^\d\./.test(b.textContent)).length == 2 }));
 		ok('18. the last flight can be watched again', await f.evaluate(() => { document.querySelector('[data-back]').click(); return [...document.querySelectorAll('#ovBtns button')].some(b => /Watch your last flight/.test(b.textContent)) }));
+		/* saves from before 0.1.1: the best scores are kept apart, the last replay is not played back under the new rules */
+		const old = await f.evaluate(() => { __nf.toTitle(); __nf.setSave({v: 1, hi: {normal: 123456}, hiA: {}, reached: 2, set: {diff: 'normal'}, replay: {seed: 'old', diff: 'normal', mode: 'story', score: 999, stage: 0, data: __nf.encodeRec([[0, 0, 1]])}});
+			const s = __nf.save(); __nf.toTitle(); const bs = [...document.querySelectorAll('#ovBtns button')], wb = bs.find(b => /last flight/.test(b.textContent));
+			const label = wb && wb.textContent; wb && wb.click(); const msg = document.getElementById('ovBody').textContent, playing = !!(__nf.S && __nf.S.mode == 'replay');
+			return {hi: s.hi, older: s.older, rules: s.rules, rrules: s.replay.rules, label, msg, playing} });
+		ok('29. a save from before 0.1.1: its best scores kept apart (not compared), its replay marked and not played back', JSON.stringify(old.hi) == '{}' && old.older[1].hi.normal == 123456 && old.rules == 2 && old.rrules == 1 && /before 0\.1\.1/.test(old.label) && /older flight/.test(old.msg) && !old.playing, old);
+		await f.evaluate(() => __nf.toTitle());
 		ok('19. no errors in the console', errs.length == 0, errs.slice(0, 4).join(' | '));
 
 		/* an upright phone with touch: a finger steers (by how far it moves), two fingers tapped: a Glow Burst */
@@ -125,6 +177,13 @@ const BOT = `(S, i) => __nf.pack(Math.sin(i / 40) * 3, (S.P.y < 520 ? 1.5 : 0) -
 		await sleep(100);
 		const t1 = await m.f.evaluate(() => ({x: __nf.S.P.x, sh: __nf.pools().sh}));
 		ok('21. touch: a finger dragged left moves Rudolf left by about as much, and he fires', t1.x < px - 50 && t1.x > px - 110 && t1.sh > 0, {px, t1});
+		/* a finger put down on Rudolf himself does not move him there: he moves only as the finger moves (so it never hides him) */
+		await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(100);   /* (lift test 21's finger) */
+		const at = await m.f.evaluate(() => { const v = __nf.view(), S = __nf.S, r = document.getElementById('cv').getBoundingClientRect(); return {x: S.P.x, y: S.P.y, cx: r.left + v.ox + S.P.x * v.scale, cy: r.top + v.oy + S.P.y * v.scale} });
+		await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: at.cx + 40, y: at.cy + 60, id: 3}]}); await sleep(120);
+		const at2 = await m.f.evaluate(() => ({x: __nf.S.P.x, y: __nf.S.P.y}));
+		await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(60);
+		ok('30. touch: a finger put down beside and below Rudolf does not pull him under it', Math.abs(at2.x - at.x) < 1 && Math.abs(at2.y - at.y) < 1, {at, at2});
 		const bb = await m.f.evaluate(() => __nf.S.bombs);
 		await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 220, y: 500, id: 1}, {x: 120, y: 450, id: 2}]}); await sleep(60);
 		await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(200);
