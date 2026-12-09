@@ -19,7 +19,25 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null 2>&1 || { echo "::warning::mirror unreachable"; npx playwright install chromium >/dev/null; }
       - name: The machine
         run: nproc; lscpu | grep -E "Model name|MHz|^CPU\(s\)"; free -m; cat /proc/loadavg
-      - name: Each merge from 0.9.0 to today (bisecting the slowdown)
+      - name: Which WebGL the runner's Chromium gives
         run: |
-          run() { echo "== $1 ($(cat /proc/loadavg))"; NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/rifthelm_power_t.js 8814 2>&1 | grep -o 'off: {"raf":[0-9.]*\|"free":{"raf":[0-9.]*' | tr '\n' ' '; echo; }
-          for c in 3f41168 5c3a7e2 a7ae088 1c1fb28 714baa7 86f02d7 631533d 5d9bd63 4a9353c 3f41168; do rm -rf /tmp/c && mkdir -p /tmp/c && git archive $c apps lib tests | tar -x -C /tmp/c && (cd /tmp/c && run "$c $(git log --format=%s -1 $c | cut -c1-60)"); done
+          cat > /tmp/gl.js <<'J'
+          const {chromium} = require('playwright');
+          (async () => { const b = await chromium.launch(); const p = await b.newPage(); await p.setContent('<canvas id=c></canvas>');
+          console.log(await p.evaluate(() => { const g = document.getElementById('c').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return [g.getParameter(e.UNMASKED_VENDOR_WEBGL), g.getParameter(e.UNMASKED_RENDERER_WEBGL), navigator.hardwareConcurrency].join(' | ') })); await b.close() })();
+          J
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node /tmp/gl.js
+      - name: Today's code with parts taken out (what makes it slow)
+        run: |
+          run() { echo "== $1 ($(cat /proc/loadavg))"; NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/rifthelm_power_t.js 8814 2>&1 | grep -o 'off: {"raf":[0-9.]*\|"free":{"raf":[0-9.]*\|^FAIL [0-9a-z]*' | tr '\n' ' '; echo; }
+          W=apps/rudolf-rifthelm/www
+          for v in as-is no-city-data no-city-shader no-lamps no-city-no-lamps as-is; do
+            rm -rf /tmp/c && mkdir -p /tmp/c && git archive HEAD apps lib tests | tar -x -C /tmp/c && cd /tmp/c
+            case $v in
+              *no-city-data*) sed -i 's/^function cityOf(b) {/function cityOf(b) { return null;/' $W/play.js ;;
+              no-city-shader) sed -i 's/^float cityLights(vec3 dn, float dens, float seed, float glowOnly) { /float cityLights(vec3 dn, float dens, float seed, float glowOnly) { return 0.0; /' $W/render.js ;;
+            esac
+            case $v in *no-lamps*) sed -i 's/^function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {/function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) { return;/' $W/play.js ;; esac
+            git -C "$GITHUB_WORKSPACE" diff --no-index --stat "$GITHUB_WORKSPACE/$W" "$W" | tail -1
+            run "$v"; cd "$GITHUB_WORKSPACE"
+          done
