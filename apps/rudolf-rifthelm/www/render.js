@@ -37,7 +37,7 @@ function create(canvas, opts) {
 /* ---------------- WebGL 2 ---------------- */
 function webgl(cv, gl) {
 	const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s };
-	const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
+	const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['aP', 'aN', 'aC', 'aT'].forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
 	const head = '#version 300 es\nprecision highp float;\n';
 	/* night vision: the light amplified many times over (what's dark comes up, what's bright saturates) and shown as
 	   the green of an image intensifier, with a faint floor so the darkest ground still reads */
@@ -74,8 +74,9 @@ float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uin
 	/* camera space: x right, y up, w = distance along the view; clip z puts the near plane at w = NEAR */
 	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK;
 vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
+	let MESH = null;
 	const P = {
-		mesh: prog(head + proj + `
+		mesh: (MESH = [head + proj + `
 in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT; out vec3 vObj;
 void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP; }`,
 		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec3 uCity; uniform vec4 uLivA, uLivB, uVein, uPrec; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
@@ -86,6 +87,8 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
     stone, grained and banded like a printing stone; over it circuits in straight runs and corners, cell by cell,
     light streaming along them; and here and there a panel of light, swelling and fading slowly. The pattern lies
     flat on whichever way the face looks (from the surface's own slope, so a cut face has one pattern across it). */
+
+#ifdef F_PREC
  vec3 precGlow = vec3(0.0);
  if (uPrec.x > 0.0 && base.a < 0.5) { uint s = uint(uPrec.z); vec3 fn = abs(normalize(cross(dFdx(vObj), dFdy(vObj))));
   vec2 uv = (fn.x > fn.y && fn.x > fn.z ? vObj.yz : fn.y > fn.z ? vObj.xz : vObj.xy) / uPrec.w; float face = fn.x > fn.y && fn.x > fn.z ? 0.0 : fn.y > fn.z ? 1.0 : 2.0;
@@ -106,11 +109,17 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
   if (panel > 0.0) line = 0.0;
   base.rgb = mix(base.rgb, vec3(0.02, 0.07, 0.05), 0.75 * max(line, panel));   /* (the runs and panels are cut into the stone) */
   precGlow = uPrec.x * (vec3(0.35, 1.0, 0.72) * line * head * 0.85 + vec3(0.62, 1.0, 0.82) * panel * swell * 0.9); }
+#endif
+
  /* (0.9.6) a great power's ship wears its colours over its skin, so two sides are told apart in a fight: the outer
     half of each wing and the stern in its field colour (the colour that is never an enemy's), one stripe across the
     stern in its second (uLivA: field, how strongly; uLivB: second, the hull's half length). The hull's own frame: nose +z, across x. Lit parts (engines, windows) stay as they are */
+
+#ifdef F_LIV
  if (uLivA.a > 0.0) { float t = vObj.z / uLivB.a, wing = max(0.36 * uLivB.a * (1.0 - t), 0.001), k = uLivA.a * (1.0 - base.a);
   if (t < -0.74 && t > -0.82) base.rgb = mix(base.rgb, uLivB.rgb, k); else if (t <= -0.82 || abs(vObj.x) / wing > 0.5) base.rgb = mix(base.rgb, uLivA.rgb, k); }
+#endif
+
  /* the ambient isn't flat: starlight from the sky opposite the sun, so a night side's slopes still read (in night vision above all) */
  vec3 lit = base.rgb * (uAmb * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * d);
  /* the ship's spotlights: a cone ahead of it, falling off with distance (uSpot: strength, cos of the cone's edge, range) */
@@ -122,10 +131,19 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.5.9) a ghost (a ship under a cloaking field): wholly at uFade.x, a cool shimmer */
  if (uFade.y < 0.0) { o.a = uFade.x; o.rgb = mix(o.rgb, vec3(0.55, 0.7, 1.0), 0.35); }
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
+
+#ifdef F_CITY
  if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y, uCity.z)); }
+#endif
+
+
+#ifdef F_PREC
  o.rgb += precGlow;
+#endif
  /* (0.9.6) a Riftborn hull (uVein: how strongly, the time, its seed, its half length): veins of light branching over
     its dark skin, teal and violet, a slow pulse running down them from nose to stern; and a violet sheen at its edges */
+
+#ifdef F_VEIN
  if (uVein.x > 0.0) { vec3 q = vObj / uVein.w; uint s = uint(uVein.z);
   float a = cNoise(q * vec3(7.0, 9.0, 4.5), s), b = cNoise(q * vec3(15.0, 18.0, 9.0) + 3.7, s + 5u);
   float vein = pow(1.0 - abs(2.0 * a - 1.0), 14.0) + 0.55 * pow(1.0 - abs(2.0 * b - 1.0), 18.0);
@@ -133,10 +151,12 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
   vec3 glow = mix(vec3(0.2, 1.0, 0.78), vec3(0.66, 0.38, 1.0), smoothstep(0.35, 0.65, cNoise(q * 2.3 + 9.1, s + 9u)));
   float rim = pow(1.0 - max(dot(n, -normalize(vPos)), 0.0), 3.0);
   o.rgb += glow * (uVein.x * min(vein, 1.2) * beat) + vec3(0.3, 0.16, 0.5) * (0.22 * rim * uVein.x); }
+#endif
+
  /* a world's air: a rim of haze on its lit side */
  if (uAtmo.a > 0.0) { float rim = pow(1.0 - max(dot(n, -normalize(vPos)), 0.0), 3.0); o.rgb += uAtmo.rgb * uAtmo.a * rim * (0.15 + 0.85 * smoothstep(-0.2, 0.4, dot(n, uL))); }
  o.rgb = nightVision(o.rgb);
- gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`),
+ gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`], prog(MESH[0], MESH[1])),
 		pts: prog(head + proj + `
 in vec3 aP; in vec4 aC; out vec4 vC; uniform float uPx;
 void main() { vec4 p = project(aP * 1e9); p.z = p.w * 0.99999; gl_Position = p; vC = aC; gl_PointSize = max(1.0, uPx * aC.a); }`,
@@ -157,6 +177,12 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		lamp: prog(head + `in vec2 aP; uniform vec3 uC; uniform vec2 uS; out vec2 vQ; void main() { vQ = aP; gl_Position = vec4(uC.xy + aP * uS, 0.0, 1.0); }`,
 		head + NV + `in vec2 vQ; uniform vec3 uCol; uniform float uA, uW; out vec4 o; void main() { float r = length(vQ); if (r > 1.0) discard; float a = uA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.5, 0.15, r)); o = vec4(nightVision(mix(uCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(uW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`)
 	};
+	/* (0.9.11) the mesh shader in five programs: each newer effect (a world's cities, a power's livery, Precursor stone,
+	   a Riftborn hull's veins) only in its own, so an ordinary hull's pixels run none of them. A software renderer
+	   (SwiftShader: GitHub's runner, and machines without a usable GPU) may work every branch of one large shader
+	   for every pixel, even a branch its uniform turns off */
+	const variant = f => [MESH[0], MESH[1].replace('#version 300 es\n', '#version 300 es\n#define ' + f + '\n')];
+	for (const [k, f] of [['meshCity', 'F_CITY'], ['meshLiv', 'F_LIV'], ['meshPrec', 'F_PREC'], ['meshVein', 'F_VEIN']]) P[k] = prog(...variant(f));
 	const U = {}; for (const k in P) { U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } }
 	const meshes = {};
 	/* a mesh's GPU memory goes when it's replaced or the system is left (before 0.1.2 every system's meshes were kept, about
@@ -169,7 +195,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		for (let i = 0; i < n; i++) { buf.set(m.p.slice(i * 3, i * 3 + 3), i * 12); buf.set(m.n.slice(i * 3, i * 3 + 3), i * 12 + 3); buf.set(m.c.slice(i * 4, i * 4 + 4), i * 12 + 6); buf[i * 12 + 10] = T ? T[i * 2] : -1; buf[i * 12 + 11] = T ? T[i * 2 + 1] : -1 }
 		const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
 		const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
-		const loc = n2 => gl.getAttribLocation(P.mesh, n2);
+		const loc = n2 => ({aP: 0, aN: 1, aC: 2, aT: 3})[n2];   /* (0.9.11: the same places in every mesh program) */
 		gl.enableVertexAttribArray(loc('aP')); gl.vertexAttribPointer(loc('aP'), 3, gl.FLOAT, false, 48, 0);
 		gl.enableVertexAttribArray(loc('aN')); gl.vertexAttribPointer(loc('aN'), 3, gl.FLOAT, false, 48, 12);
 		gl.enableVertexAttribArray(loc('aC')); gl.vertexAttribPointer(loc('aC'), 4, gl.FLOAT, false, 48, 24);
@@ -235,33 +261,37 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			gl.uniform4fv(U.sprite.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.sprite.uCity, it.city ? it.city[0] : 0);
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
-		gl.useProgram(P.mesh); camUniforms('mesh', B, K); gl.uniform1f(U.mesh.uNV, nv);
-		const skinOn = !!skinTex && F.skins !== false; if (skinTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, skinTex) } gl.uniform1i(U.mesh.uSkinTex, 0);
+		/* (0.9.11) which program an item needs: its effect's own, or the plain one; each program set up for the frame the
+		   first time it is used */
+		const progOf = it => it.city ? 'meshCity' : it.prec ? 'meshPrec' : it.vein ? 'meshVein' : it.liv ? 'meshLiv' : 'mesh';
+		const skinOn = !!skinTex && F.skins !== false; if (skinTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, skinTex) }
 		const skinOf = it => skinOn && it.skin != null && it.skin >= 0 && it.skin < skinN ? it.skin : -1;
-		/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
-		const sp = F.spot; if (sp) { gl.uniform3f(U.mesh.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(U.mesh.uSpotD, sp.dir); gl.uniform4f(U.mesh.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(U.mesh.uSpot, 0, 0, 1, 0);
-		gl.uniform2f(U.mesh.uFade, 0, 0);
+		const sp = F.spot, ready = {}; let cur = null, u = null;
+		const use = (k, fade) => { if (cur != k) { cur = k; u = U[k]; gl.useProgram(P[k]); if (!ready[k]) { ready[k] = true; camUniforms(k, B, K); gl.uniform1f(u.uNV, nv); gl.uniform1i(u.uSkinTex, 0);
+			/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
+			if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0);
+			gl.uniform2f(u.uFade, 0, 0) } } return u };
 		const faded = [];
 		for (const it of F.items) {
 			if (it.sprite) continue;
 			if (it.fade) { faded.push(it); continue }
-			const m = meshes[it.id]; if (!m) continue;
-			gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
-			gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform3f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
+			const m = meshes[it.id]; if (!m) continue; const u = use(progOf(it));
+			gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
+			gl.uniformMatrix3fv(u.uRot, false, it.rot); gl.uniform3fv(u.uL, it.light || [0, 0, 1]); gl.uniform1f(u.uAmb, it.amb == null ? 0.07 : it.amb);
+			gl.uniform4fv(u.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(u.uSkin, skinOf(it)); gl.uniform3f(u.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0); if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0); gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		}
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
 		if (faded.length) {
 			gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
 			for (const it of faded) {
-				const m = meshes[it.id]; if (!m) continue;
-				gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
-				gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform3f(U.mesh.uCity, 0, 0, 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
+				const m = meshes[it.id]; if (!m) continue; const u = use(progOf(Object.assign({}, it, {city: null})));
+				gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
+				gl.uniformMatrix3fv(u.uRot, false, it.rot); gl.uniform3fv(u.uL, it.light || [0, 0, 1]); gl.uniform1f(u.uAmb, it.amb == null ? 0.07 : it.amb);
+				gl.uniform4fv(u.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(u.uFade, it.fade[0], it.fade[1]); gl.uniform1f(u.uSkin, skinOf(it)); gl.uniform3f(u.uCity, 0, 0, 0); if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0); gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
-			gl.uniform2f(U.mesh.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+			gl.uniform2f(u.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
 		}
 		/* (0.9.4) running lights (F.lamps: pos, radius, col, alpha, min): added over the scene, tested against its depth
 		   (a little nearer than they are, so one on a hull's skin isn't lost in it), writing none */
