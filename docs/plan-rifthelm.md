@@ -1469,6 +1469,21 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.10, a profiling pass (the owner, 2026-12-09: "do the profiling pass as a PR"):** the Library's games check had
+  failed on `main` since 0.9.1: the low-power test (`rifthelm_power_t.js`, its 30 fps cap) needs the browser to offer
+  over 45 frames a second, and on GitHub's runner it got 31 to 45. Profiled in that test's own scene (a phone, the
+  home port, software rendering):
+  - **Where the time went:** about 90% in drawing, about 10% in the game's script. Switching each newer effect off
+    in turn: the city lights cost the most (44 frames a second with them, 58 without), then the running lights (a
+    few frames); the anchorage's stone, the Riftborn's veins and the liveries little.
+  - **City lights** (`render.js` cityLights): no work outside the lit regions; the glow alone where the lamps are
+    too small to see; one size of cells where the next has all but faded; an unlit cell left after its first draw.
+    In low-power mode each region's glow without its lamps (as the far-off view already drew). Low-power mode is
+    back to about 58 frames a second there, and the test passes again (three runs of three). At full quality, on a
+    phone's full resolution in software, the lights still cost about a quarter of the frame on the night side: a
+    real GPU does this easily.
+  - **Sound** (`sound.js`): while the browser holds sound back (before the first click or key), the game asked it to
+    resume on every frame (5% of the script's time); now at most once a second.
 - **Next, planned: fleet carriers and the orrery** (the owner, 2026-12-08): [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md). Not built yet.
 - **0.9.9, crash damage (the owner, 2026-12-08 02:36: "crashing at full-speed on Admiral difficulty kills a pilot
   immediately. The impact damage from crashes should be at most 15% hull or 40% shields for a crash at a relative

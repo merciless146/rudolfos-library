@@ -74,7 +74,8 @@ async function frame(pg, test, tries, arg) {
 		const nFew = await view(-1, [0.12, seed], 'night-few.png'), nMany = await view(-1, [1, seed], 'night-many.png');
 		ok('3. few people: sparse lights; billions: plentiful', nFew > nOff && nFew * 2.5 < nMany, {nOff, nFew, nMany});
 		const dOn = await view(1, [1, seed], 'day.png'), dOff = await view(1, null, 'day-off.png');
-		ok('4. over the day side none show', Math.abs(dOn - dOff) < Math.max(40, dOff * 0.02), {dOn, dOff});
+		/* (lights can only add warm pixels: fewer with them on is the scene moving between the two pictures, not lights) */
+		ok('4. over the day side none show (no more warm pixels with them on than off)', dOn - dOff < Math.max(40, dOff * 0.02), {dOn, dOff});
 		if (process.env.KEEP_SHOTS) for (const n of ['night', 'night-off', 'night-few', 'night-many', 'day']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
 		ok('5. no errors', !errs.length, errs);
 	} finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }

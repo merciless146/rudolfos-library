@@ -29,11 +29,13 @@ const GSPOOL = 0.3;   /* (0.8.2: a gatling's spool, as combat.js GATLING.spool) 
 let SPACE = 'speakers', voices = 0, pk = 1, verb = null, verbIn = null, chaseView = false, SH = null;
 const SP = {voices: 24, c: 2200, dullAt: 1600, dullMin: 450, ref: {gun: 140, hit: 25, boom: 700, crash: 120, engine: 90}, max: 12000, rolloff: 1.1, engines: 4, reach: 2500, verb: 0.1};
 /* the mix (Settings): master, engines and ambience (the layers), effects (the cues), alerts and warnings */
+let resumedAt = 0;
 let eng, fx, alr, dest, VOL = {master: 80, engines: 80, effects: 80, alerts: 100};
 const MASTER = 0.6, ALERTS = ['warning', 'critical', 'clearance', 'refused', 'lock', 'incoming', 'blackout'];
 const mv = () => A.on ? MASTER * VOL.master / 80 : 0;
 function ctx() {
-	if (C) { if (C.state == 'suspended' && !held) C.resume().catch(() => {}); return C }
+	/* (0.9.10: while the browser holds sound back, asked again at most once a second, not on every frame) */
+	if (C) { if (C.state == 'suspended' && !held) { const t = Date.now(); if (t - resumedAt > 1000) { resumedAt = t; C.resume().catch(() => {}) } } return C }
 	try { C = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null }
 	master = C.createGain(); master.gain.value = mv(); master.connect(C.destination);
 	muffle = C.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.Q.value = 0.5;
