@@ -39,6 +39,10 @@ async function frame(pg, test, tries, arg) {
 	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'});
 	await sleep(900);
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+	/* (pixels counted in the browser itself: the GitHub runner has no Python imaging library) */
+	const pxCount = async (files, crop, fn) => { const p = await (await br.newContext()).newPage(); try { return await p.evaluate(async ({srcs, crop, fn}) => { const f = new Function('return (' + fn + ')')(), data = [];
+		for (const s of srcs) { const im = new Image(); im.src = s; await im.decode(); const c = document.createElement('canvas'); c.width = crop[2] - crop[0]; c.height = crop[3] - crop[1]; const x = c.getContext('2d'); x.drawImage(im, -crop[0], -crop[1]); data.push(x.getImageData(0, 0, c.width, c.height).data) }
+		let n = 0; const A = data[0], B = data[1]; for (let i = 0; i < A.length; i += 4) if (f([A[i], A[i + 1], A[i + 2]], B ? [B[i], B[i + 1], B[i + 2]] : null)) n++; return n }, {srcs: files.map(q => 'data:image/png;base64,' + fs.readFileSync(q).toString('base64')), crop, fn: fn.toString()}) } finally { await p.context().close() } };
 	try {
 		const pg = await open(await br.newContext({viewport: {width: 1100, height: 700}}), 'debug');
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');
@@ -62,8 +66,7 @@ async function frame(pg, test, tries, arg) {
 			}, [lit[0].name, side, city]);
 			await sleep(700);
 			const file2 = path.join(W, file); await pg.screenshot({path: file2});
-			const out = require('child_process').execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim = Image.open(sys.argv[1]).convert("RGB").crop((250, 60, 850, 560))\nprint(sum(1 for r, g, b in im.getdata() if r > 70 and r > b + 25 and g > b + 8))', file2]);
-			return +String(out).trim();
+			return pxCount([file2], [250, 60, 850, 560], ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
 		};
 		const seed = lit[0].city[1];
 		const nOn = await view(-1, [lit[0].city[0], seed], 'night.png'), nOff = await view(-1, null, 'night-off.png');

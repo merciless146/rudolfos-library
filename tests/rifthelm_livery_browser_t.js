@@ -39,6 +39,10 @@ async function frame(pg, test, tries, arg) {
 	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'});
 	await sleep(900);
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+	/* (pixels counted in the browser itself: the GitHub runner has no Python imaging library) */
+	const pxCount = async (files, crop, fn) => { const p = await (await br.newContext()).newPage(); try { return await p.evaluate(async ({srcs, crop, fn}) => { const f = new Function('return (' + fn + ')')(), data = [];
+		for (const s of srcs) { const im = new Image(); im.src = s; await im.decode(); const c = document.createElement('canvas'); c.width = crop[2] - crop[0]; c.height = crop[3] - crop[1]; const x = c.getContext('2d'); x.drawImage(im, -crop[0], -crop[1]); data.push(x.getImageData(0, 0, c.width, c.height).data) }
+		let n = 0; const A = data[0], B = data[1]; for (let i = 0; i < A.length; i += 4) if (f([A[i], A[i + 1], A[i + 2]], B ? [B[i], B[i + 1], B[i + 2]] : null)) n++; return n }, {srcs: files.map(q => 'data:image/png;base64,' + fs.readFileSync(q).toString('base64')), crop, fn: fn.toString()}) } finally { await p.context().close() } };
 	try {
 		const pg = await open(await br.newContext({viewport: {width: 1100, height: 700}}), 'debug');
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');
@@ -64,7 +68,7 @@ async function frame(pg, test, tries, arg) {
 			if (!D.game.npcs.includes(PAIR[0])) { D.game.npcs.length = 0; D.game.npcs.push(...PAIR) } }, on);
 		const shot = async (on, name) => { for (let i = 0; i < 6; i++) { await place(on); await sleep(60) } const p = path.join(W, name); await pg.screenshot({path: p}); return p };
 		const pOn = await shot(true, 'on.png'), pOff = await shot(false, 'off.png');
-		const diff = +String(require('child_process').execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image, ImageChops\na = Image.open(sys.argv[1]).convert("RGB").crop((150, 80, 950, 600)); b = Image.open(sys.argv[2]).convert("RGB").crop((150, 80, 950, 600))\nprint(sum(1 for p in ImageChops.difference(a, b).get_flattened_data() if max(p) > 40))', pOn, pOff])).trim();
+		const diff = await pxCount([pOn, pOff], [150, 80, 950, 600], (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) > 40);
 		ok('3. the colours show on the hulls (the picture changes where the ships are)', diff > 1500, diff);
 		if (process.env.KEEP_SHOTS) { fs.copyFileSync(pOn, path.join(process.env.KEEP_SHOTS, 'livery-on.png')); fs.copyFileSync(pOff, path.join(process.env.KEEP_SHOTS, 'livery-off.png')) }
 		ok('4. no errors', !errs.length, errs);
