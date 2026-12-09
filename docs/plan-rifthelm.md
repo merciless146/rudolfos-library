@@ -1469,6 +1469,21 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.12, the cities' glow at the vertices (found 2026-12-09, bisecting on GitHub's runner):** 0.9.11 still failed
+  the low-power test there. The cause is not the older Chromium but the renderer the runner's Chromium falls back to:
+  SwiftShader (its Vulkan device, "Subzero"), where this machine's Chromium had Mesa's llvmpipe. With llvmpipe's
+  driver turned off here (`VK_LOADER_DRIVERS_DISABLE='*lvp*'`) the failure shows on this machine too. A bisection on
+  the runner, one merge after another, put most of the fall at 0.9.2's city lights (7.8 frames a second to 2.9,
+  throttled; the rest at 0.9.7's liveries and 0.9.8's anchorage); taking parts out of today's code there showed the
+  city lights' shader alone: without it, unthrottled 41 frames a second where with it 8. SwiftShader works the lamps
+  out for every pixel even where the shader's own branch (low-power mode's glow) turns them off.
+  - Low-power mode's worlds get a program of their own (meshCityGlow) with no lamp code in it at all, and its
+    regions' share worked out at the planet's vertices (a few hundred) instead of at every pixel: on SwiftShader
+    here, unthrottled, 7 frames a second to 21 (23 with no cities at all). The glow looks as before, a little softer.
+  - The city lights' browser test checks the glow (warmer than without cities, no lamps).
+  - Not changed: low-power mode off, on a software renderer, still draws every lamp (1 frame a second here at four
+    times throttled, 4 without cities). Auto could turn low-power mode on when WebGL reports SwiftShader or
+    llvmpipe: the owner's choice.
 - **0.9.11, one shader for each effect (found after 0.9.10's merge, 2026-12-09):** 0.9.10's check on GitHub still
   failed the low-power test, at 6 frames a second where this machine draws 58. The runner's history told why: its
   setup never changed (the same image, Playwright 1.49.1 pinned, so the same older Chromium), and its frame rate

@@ -45,11 +45,17 @@ function webgl(cv, gl) {
 	/* (0.9.2) city lights: cells on the unit sphere, lit by a seeded draw against the share a region's noise gives
 	   (gathered into regions, more of them the more people); the cells coarsen with distance, and from very far their
 	   average is all there is */
-	const CITY = `uint cHash(ivec3 p, uint s) { uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u + s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+	const CITY_NOISE = `uint cHash(ivec3 p, uint s) { uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u + s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 float cRnd(ivec3 p, uint s) { return float(cHash(p, s) >> 8) / 16777216.0; }
 float cNoise(vec3 x, uint s) { vec3 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); ivec3 I = ivec3(i);
  return mix(mix(mix(cRnd(I, s), cRnd(I + ivec3(1, 0, 0), s), f.x), mix(cRnd(I + ivec3(0, 1, 0), s), cRnd(I + ivec3(1, 1, 0), s), f.x), f.y),
   mix(mix(cRnd(I + ivec3(0, 0, 1), s), cRnd(I + ivec3(1, 0, 1), s), f.x), mix(cRnd(I + ivec3(0, 1, 1), s), cRnd(I + ivec3(1, 1, 1), s), f.x), f.y), f.z); }
+`;
+	/* (0.9.12) in low-power mode's program a region's share is worked out at the vertices (a planet's few hundred), not
+	   at every pixel: the glow is all that's drawn, and it is soft */
+	const CITY = CITY_NOISE + `#ifdef F_CITY_GLOW
+in float vRegion;
+#endif
 float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cRnd(c, s + 2u) > share) return 0.0;   /* (0.9.10: an unlit cell, known from its first draw) */
  float size = 0.12 + 0.2 * cRnd(c, s + 3u);
  /* each cell's lamp off its middle (as far as its size leaves room), so no lattice shows */
@@ -58,19 +64,28 @@ float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cR
 /* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
 float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
 float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uint(seed);
+#ifdef F_CITY_GLOW
+ float region = vRegion;
+#else
  float region = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
+#endif
  float share = clamp((region - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens);
  /* (0.9.10: the work only where there is light to draw: none outside the regions; the glow alone far off, and in
     low-power mode; one size of cells where the next is all but faded) */
  if (share <= 0.0) return 0.0;
  if (glowOnly > 0.5) return share * 0.12;
+#ifdef F_CITY_GLOW
+ /* (0.9.12) low-power mode's program: the glow and nothing else (a software renderer would still work out the lamps
+    below for every pixel, the branch above notwithstanding: GitHub's runner drew a fifth of its frames) */
+ return share * 0.12; }
+#else
  /* the cells halve in number each time one would fall under about four pixels, one size fading into the next */
  float lod = max(0.0, log2(length(fwidth(dn * ${CITY_CELLS.toFixed(1)})) / 0.22)), k = floor(lod), far = smoothstep(3.5, 5.0, lod), u = lod - k;
  if (far >= 1.0) return share * 0.12;
  float lamp = u < 0.04 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u) : u > 0.96 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u)
   : mix(cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u), cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u), u);
  /* (under the lamps a region's own faint glow: its towns too small to pick out) */
- return mix(lamp + share * 0.07, share * 0.12, far); }\n`;
+ return mix(lamp + share * 0.07, share * 0.12, far); }\n#endif\n`;
 	/* camera space: x right, y up, w = distance along the view; clip z puts the near plane at w = NEAR */
 	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK;
 vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
@@ -78,7 +93,14 @@ vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(
 	const P = {
 		mesh: (MESH = [head + proj + `
 in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT; out vec3 vObj;
-void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP; }`,
+#ifdef F_CITY_GLOW
+` + CITY_NOISE + `uniform vec3 uCity; out float vRegion;
+#endif
+void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP;
+#ifdef F_CITY_GLOW
+ vec3 dn = normalize(aP); uint s = uint(uCity.y); vRegion = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
+#endif
+}`,
 		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec3 uCity; uniform vec4 uLivA, uLivB, uVein, uPrec; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
@@ -181,8 +203,8 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	   a Riftborn hull's veins) only in its own, so an ordinary hull's pixels run none of them. A software renderer
 	   (SwiftShader: GitHub's runner, and machines without a usable GPU) may work every branch of one large shader
 	   for every pixel, even a branch its uniform turns off */
-	const variant = f => [MESH[0], MESH[1].replace('#version 300 es\n', '#version 300 es\n#define ' + f + '\n')];
-	for (const [k, f] of [['meshCity', 'F_CITY'], ['meshLiv', 'F_LIV'], ['meshPrec', 'F_PREC'], ['meshVein', 'F_VEIN']]) P[k] = prog(...variant(f));
+	const variant = f => MESH.map(src => src.replace('#version 300 es\n', '#version 300 es\n#define ' + f + '\n'));   /* (both shaders: 0.9.12's glow works at the vertices) */
+	for (const [k, f] of [['meshCity', 'F_CITY'], ['meshCityGlow', 'F_CITY\n#define F_CITY_GLOW'], ['meshLiv', 'F_LIV'], ['meshPrec', 'F_PREC'], ['meshVein', 'F_VEIN']]) P[k] = prog(...variant(f));
 	const U = {}; for (const k in P) { U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } }
 	const meshes = {};
 	/* a mesh's GPU memory goes when it's replaced or the system is left (before 0.1.2 every system's meshes were kept, about
@@ -263,7 +285,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		}
 		/* (0.9.11) which program an item needs: its effect's own, or the plain one; each program set up for the frame the
 		   first time it is used */
-		const progOf = it => it.city ? 'meshCity' : it.prec ? 'meshPrec' : it.vein ? 'meshVein' : it.liv ? 'meshLiv' : 'mesh';
+		const progOf = it => it.city ? (it.city[2] ? 'meshCityGlow' : 'meshCity') : it.prec ? 'meshPrec' : it.vein ? 'meshVein' : it.liv ? 'meshLiv' : 'mesh';
 		const skinOn = !!skinTex && F.skins !== false; if (skinTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, skinTex) }
 		const skinOf = it => skinOn && it.skin != null && it.skin >= 0 && it.skin < skinN ? it.skin : -1;
 		const sp = F.spot, ready = {}; let cur = null, u = null;

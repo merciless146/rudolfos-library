@@ -1,5 +1,5 @@
 /* Rifthelm's city lights in Chromium (Playwright) (0.9.2): the home system's habitable worlds are lit; over a world's
-   night side its cities show, sparse with few people and plentiful with billions; over its day side none; no errors.
+   night side its cities show, sparse with few people and plentiful with billions; over its day side none; in low-power mode a glow alone (0.9.12); no errors.
      node tests/rifthelm_lights_browser_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -76,8 +76,13 @@ async function frame(pg, test, tries, arg) {
 		const dOn = await view(1, [1, seed], 'day.png'), dOff = await view(1, null, 'day-off.png');
 		/* (lights can only add warm pixels: fewer with them on is the scene moving between the two pictures, not lights) */
 		ok('4. over the day side none show (no more warm pixels with them on than off)', dOn - dOff < Math.max(40, dOff * 0.02), {dOn, dOff});
-		if (process.env.KEEP_SHOTS) for (const n of ['night', 'night-off', 'night-few', 'night-many', 'day']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
-		ok('5. no errors', !errs.length, errs);
+		/* (0.9.12) low-power mode: each region's faint glow alone, its share worked out at the planet's vertices (no lamps:
+		   under a twentieth of a billion people's, allowing for a frame of the last view caught by a busy machine) */
+		await view(-1, [1, seed, 1], 'night-glow.png');
+		const glow = await pxCount([path.join(W, 'night-glow.png'), path.join(W, 'night-off.png')], [250, 60, 850, 560], ([r, g, b], [r0, g0, b0]) => r > r0 + 6 && r - r0 > b - b0 + 3), lamps = await pxCount([path.join(W, 'night-glow.png')], [250, 60, 850, 560], ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
+		ok('5. low-power mode: over the night side its regions glow, warmer than without cities, and no lamps show', glow > 2000 && lamps <= nOff + Math.max(40, (nMany - nOff) * 0.05), {glow, lamps, nOff, nMany});
+		if (process.env.KEEP_SHOTS) for (const n of ['night', 'night-off', 'night-few', 'night-many', 'night-glow', 'day']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
+		ok('6. no errors', !errs.length, errs);
 	} finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(P + '/' + (P + F) + ' passed'); process.exit(F ? 1 : 0);
 })();
