@@ -1469,6 +1469,15 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.11, one shader for each effect (found after 0.9.10's merge, 2026-12-09):** 0.9.10's check on GitHub still
+  failed the low-power test, at 6 frames a second where this machine draws 58. The runner's history told why: its
+  setup never changed (the same image, Playwright 1.49.1 pinned, so the same older Chromium), and its frame rate
+  (four times throttled, low-power off) fell with each merge: 9.1 at 0.9.0, 7.6 at 0.9.1, about 3 after 0.9.2 to
+  0.9.4, 1.8 after 0.9.8, 1.3 at 0.9.10. A newer Chromium (this machine's) shows no such fall. The older software
+  renderer works every branch of one large shader for every pixel, even one its uniform turns off, so each effect
+  added for some objects (a world's cities, a power's livery, Precursor stone, a Riftborn hull's veins) cost every
+  object. Now (`render.js`) the mesh shader is built five times, each effect only in its own program; an item is
+  drawn with its effect's program or the plain one. Nothing drawn changes. Measured on the runner by the PR's check.
 - **0.9.10, a profiling pass (the owner, 2026-12-09: "do the profiling pass as a PR"):** the Library's games check had
   failed on `main` since 0.9.1: the low-power test (`rifthelm_power_t.js`, its 30 fps cap) needs the browser to offer
   over 45 frames a second, and on GitHub's runner it got 31 to 45. Profiled in that test's own scene (a phone, the
