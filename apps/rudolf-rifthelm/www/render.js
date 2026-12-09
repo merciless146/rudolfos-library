@@ -50,20 +50,27 @@ float cRnd(ivec3 p, uint s) { return float(cHash(p, s) >> 8) / 16777216.0; }
 float cNoise(vec3 x, uint s) { vec3 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); ivec3 I = ivec3(i);
  return mix(mix(mix(cRnd(I, s), cRnd(I + ivec3(1, 0, 0), s), f.x), mix(cRnd(I + ivec3(0, 1, 0), s), cRnd(I + ivec3(1, 1, 0), s), f.x), f.y),
   mix(mix(cRnd(I + ivec3(0, 0, 1), s), cRnd(I + ivec3(1, 0, 1), s), f.x), mix(cRnd(I + ivec3(0, 1, 1), s), cRnd(I + ivec3(1, 1, 1), s), f.x), f.y), f.z); }
-float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); float size = 0.12 + 0.2 * cRnd(c, s + 3u);
+float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cRnd(c, s + 2u) > share) return 0.0;   /* (0.9.10: an unlit cell, known from its first draw) */
+ float size = 0.12 + 0.2 * cRnd(c, s + 3u);
  /* each cell's lamp off its middle (as far as its size leaves room), so no lattice shows */
  vec3 f = fract(q) - 0.5 - (vec3(cRnd(c, s + 6u), cRnd(c, s + 7u), cRnd(c, s + 8u)) - 0.5) * (1.0 - 2.0 * size);
- return step(cRnd(c, s + 2u), share) * smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
+ return smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
 /* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
 float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
-float cityLights(vec3 dn, float dens, float seed) { uint s = uint(seed);
+float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uint(seed);
  float region = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
  float share = clamp((region - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens);
+ /* (0.9.10: the work only where there is light to draw: none outside the regions; the glow alone far off, and in
+    low-power mode; one size of cells where the next is all but faded) */
+ if (share <= 0.0) return 0.0;
+ if (glowOnly > 0.5) return share * 0.12;
  /* the cells halve in number each time one would fall under about four pixels, one size fading into the next */
- float lod = max(0.0, log2(length(fwidth(dn * ${CITY_CELLS.toFixed(1)})) / 0.22)), k = floor(lod);
- float lamp = mix(cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u), cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u), lod - k);
+ float lod = max(0.0, log2(length(fwidth(dn * ${CITY_CELLS.toFixed(1)})) / 0.22)), k = floor(lod), far = smoothstep(3.5, 5.0, lod), u = lod - k;
+ if (far >= 1.0) return share * 0.12;
+ float lamp = u < 0.04 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u) : u > 0.96 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u)
+  : mix(cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u), cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u), u);
  /* (under the lamps a region's own faint glow: its towns too small to pick out) */
- return mix(lamp + share * 0.07, share * 0.12, smoothstep(3.5, 5.0, lod)); }\n`;
+ return mix(lamp + share * 0.07, share * 0.12, far); }\n`;
 	/* camera space: x right, y up, w = distance along the view; clip z puts the near plane at w = NEAR */
 	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK;
 vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
@@ -71,7 +78,7 @@ vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(
 		mesh: prog(head + proj + `
 in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; out vec3 vN; out vec4 vC; out float vW; out vec3 vPos; out vec2 vT; out vec3 vObj;
 void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP; }`,
-		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec2 uCity; uniform vec4 uLivA, uLivB, uVein, uPrec; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
+		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec3 uCity; uniform vec4 uLivA, uLivB, uVein, uPrec; uniform mediump sampler2DArray uSkinTex; uniform float uSkin; uniform vec3 uL; uniform float uAmb; uniform vec4 uAtmo; uniform vec3 uSpotP, uSpotD; uniform vec4 uSpot; uniform vec2 uFade; out vec4 o;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
  vec4 base = vC; if (uSkin >= 0.0 && vT.x >= 0.0) base.rgb = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin)).rgb;   /* (the atlas's rows run down; v runs up) */
@@ -115,7 +122,7 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.5.9) a ghost (a ship under a cloaking field): wholly at uFade.x, a cool shimmer */
  if (uFade.y < 0.0) { o.a = uFade.x; o.rgb = mix(o.rgb, vec3(0.55, 0.7, 1.0), 0.35); }
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
- if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y)); }
+ if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y, uCity.z)); }
  o.rgb += precGlow;
  /* (0.9.6) a Riftborn hull (uVein: how strongly, the time, its seed, its half length): veins of light branching over
     its dark skin, teal and violet, a slow pulse running down them from nose to stern; and a violet sheen at its edges */
@@ -241,7 +248,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			const m = meshes[it.id]; if (!m) continue;
 			gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 			gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
+			gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform3f(U.mesh.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		}
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
@@ -251,7 +258,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 				const m = meshes[it.id]; if (!m) continue;
 				gl.uniform3f(U.mesh.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 				gl.uniformMatrix3fv(U.mesh.uRot, false, it.rot); gl.uniform3fv(U.mesh.uL, it.light || [0, 0, 1]); gl.uniform1f(U.mesh.uAmb, it.amb == null ? 0.07 : it.amb);
-				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform2f(U.mesh.uCity, 0, 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
+				gl.uniform4fv(U.mesh.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform2f(U.mesh.uFade, it.fade[0], it.fade[1]); gl.uniform1f(U.mesh.uSkin, skinOf(it)); gl.uniform3f(U.mesh.uCity, 0, 0, 0); if (it.liv) { gl.uniform4f(U.mesh.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(U.mesh.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L) } else gl.uniform4f(U.mesh.uLivA, 0, 0, 0, 0); gl.uniform4f(U.mesh.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(U.mesh.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			gl.uniform2f(U.mesh.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
