@@ -33,10 +33,12 @@ lib/gamekit/            rudolf-gamekit: input, window shapes, saves and pausing 
 wip/<game>/             games still being made (not built or published until they move to apps/)
 docs/                   plans for games in the works (docs/plan-rifthelm.md: Rifthelm, released as an alpha)
 tests/                  each game's browser test (Chromium, in a sandboxed frame as the desktop opens it)
+wine/                   Rudolf OS's own Wine, built from Debian 13's with RudolfOS's iso/wine/patches (wine/README.md)
 tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, catalog.py, keycheck.py, wos-stats.py
 site/                   the Library's web page
 .github/workflows/publish.yml   builds, signs and publishes on every change to main
 .github/workflows/check.yml     runs the games' tests on pull requests
+.github/workflows/wine-build.yml builds Rudolf's Wine (amd64, i386) weekly when Debian's changes; publishes nothing
 ```
 
 ## Games
