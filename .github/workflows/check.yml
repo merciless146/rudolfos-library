@@ -16,8 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Playwright (Chromium)
+        # (1.63.0 since 2026-12-09, was 1.49.1 since the check began: that year-old Chromium's software renderer
+        # slowed Rifthelm to a few frames a second where today's draws it at full speed; the games are played in
+        # Rudolf OS's current Chromium. The same version as the sessions that write the tests)
         run: |
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i -s playwright@1.49.1
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i -s playwright@1.63.0
           # (the system libraries come from Ubuntu's mirror; when it cannot be reached, the runner's own are enough)
           npx playwright install --with-deps chromium >/dev/null 2>&1 || { echo "::warning title=Playwright::system packages not installed (mirror unreachable); using the runner's"; npx playwright install chromium >/dev/null; }
       - name: The games' tests
