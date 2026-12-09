@@ -7,10 +7,11 @@
 'use strict';
 const ART = window.NFART = {};
 const SC = 2;
-function mk(w, h, draw) {
-	const c = document.createElement('canvas'); c.width = Math.ceil(w * SC); c.height = Math.ceil(h * SC);
-	const x = c.getContext('2d'); x.scale(SC, SC); x.lineJoin = 'round'; x.lineCap = 'round'; draw(x, w, h);
-	c.w = w; c.h = h; return c;
+function mk(w, h, draw, sc) {
+	sc = sc || SC;
+	const c = document.createElement('canvas'); c.width = Math.ceil(w * sc); c.height = Math.ceil(h * sc);
+	const x = c.getContext('2d'); x.scale(sc, sc); x.lineJoin = 'round'; x.lineCap = 'round'; draw(x, w, h);
+	c.w = w; c.h = h; c.sc = sc; return c;
 }
 const oval = (x, cx, cy, rx, ry, rot) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2) };
 const circ = (x, cx, cy, r) => { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2) };
@@ -23,55 +24,58 @@ function jag(x, cx, cy, n, r0, r1, seed, sx, sy) {
 	x.closePath();
 }
 
-/* ---------- Rudolf ---------- */
+/* ---------- Rudolf ----------
+   Bullet-hell sized (0.1.1): 26 x 38 in the field's units (about 7% of its width), drawn at this size (not a scaled-down
+   copy of a bigger drawing) with lines and details chosen for it, four canvas pixels to a unit so he stays crisp when the
+   field is enlarged. The hit point is his chest, the knot of his scarf (ART.hitY); the nose (ART.noseY) is where the
+   lasers come from. */
 const FUR = '#f6eddc', FUR2 = '#e6d3b4', MUZ = '#e9c9a0', LINE = '#6b4a35', ANT = '#d9a85b', ANT2 = '#b98a42', SCARF = '#3aa7c9', SCARF2 = '#2b84a3', NOSE = '#e3283e', EYE = '#2b2230';
+const RW = 26, RH = 38, R_SC = 4;
 function rudolf(x, w, h, blink, cheer) {
 	const cx = w / 2;
-	/* stubby rounded antlers: two short branches each, round tips */
+	/* antlers: one bend and one short branch each, round tips */
 	const ant = s => {
-		x.save(); x.translate(cx + s * 9, 13); x.scale(s, 1);
-		x.strokeStyle = LINE; x.lineWidth = 6.4; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(3, -7, 9, -10); x.moveTo(3, -5); x.quadraticCurveTo(8, -4, 11, -2); x.stroke();
-		x.strokeStyle = ANT; x.lineWidth = 4.4; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(3, -7, 9, -10); x.moveTo(3, -5); x.quadraticCurveTo(8, -4, 11, -2); x.stroke();
-		x.fillStyle = ANT2; circ(x, 9, -10, 1.3); x.fill();
+		x.save(); x.translate(cx + s * 5, 6.5); x.scale(s, 1);
+		const path = () => { x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(1.6, -4.2, 6, -5.6); x.moveTo(1.8, -3); x.quadraticCurveTo(4.6, -2.6, 6.6, -1) };
+		x.strokeStyle = LINE; x.lineWidth = 3.8; path(); x.stroke();
+		x.strokeStyle = ANT; x.lineWidth = 2.4; path(); x.stroke();
+		x.fillStyle = ANT2; circ(x, 6, -5.6, .8); x.fill();
 		x.restore();
 	};
 	ant(-1); ant(1);
-	/* little legs and hooves, tucked (flying) */
-	[[-7, 47], [7, 47]].forEach(([dx, y]) => { oval(x, cx + dx, y, 4, 4.5); fillLine(x, FUR2, LINE); oval(x, cx + dx, y + 3, 3.2, 1.8); fillLine(x, '#8a6a52') });
-	/* chubby body */
-	oval(x, cx, 39, 12.5, 11); fillLine(x, FUR, LINE);
-	oval(x, cx, 41, 7.5, 7); x.fillStyle = '#fffaf0'; x.fill();
-	/* a little tail */
-	circ(x, cx + 11, 42, 3); fillLine(x, '#fffaf0', LINE, 1.2);
-	/* scarf */
-	x.beginPath(); x.moveTo(cx - 11, 27); x.quadraticCurveTo(cx, 33, cx + 11, 27); x.lineTo(cx + 11, 31); x.quadraticCurveTo(cx, 37, cx - 11, 31); x.closePath(); fillLine(x, SCARF, LINE, 1.3);
-	x.beginPath(); x.moveTo(cx + 6, 31); x.lineTo(cx + 9, 40); x.lineTo(cx + 4, 40); x.lineTo(cx + 3, 32); x.closePath(); fillLine(x, SCARF2, LINE, 1.2);
+	/* legs and hooves, tucked (flying) */
+	[-4.4, 4.4].forEach(dx => { oval(x, cx + dx, 32.6, 2.5, 2.8); fillLine(x, FUR2, LINE, 1); oval(x, cx + dx, 34.6, 2, 1.1); fillLine(x, '#8a6a52') });
+	/* body */
+	oval(x, cx, 27, 8, 6.8); fillLine(x, FUR, LINE, 1.1);
+	oval(x, cx, 28.6, 4.6, 4.2); x.fillStyle = '#fffaf0'; x.fill();
+	circ(x, cx + 7.4, 29, 1.9); fillLine(x, '#fffaf0', LINE, .9);   /* tail */
+	/* scarf: the band round his neck, its knot on his chest (the hit point), one end hanging */
+	x.beginPath(); x.moveTo(cx - 7.2, 18.6); x.quadraticCurveTo(cx, 22.6, cx + 7.2, 18.6); x.lineTo(cx + 7.2, 21); x.quadraticCurveTo(cx, 24.6, cx - 7.2, 21); x.closePath(); fillLine(x, SCARF, LINE, .9);
+	x.beginPath(); x.moveTo(cx + 1.4, 21.8); x.lineTo(cx + 4.6, 27.8); x.lineTo(cx + 2, 28); x.lineTo(cx, 22.6); x.closePath(); fillLine(x, SCARF2, LINE, .8);
+	circ(x, cx, 21.4, 1.5); fillLine(x, SCARF2, LINE, .8);
 	/* ears */
-	[-1, 1].forEach(s => { oval(x, cx + s * 15, 17, 6, 3.4, s * .45); fillLine(x, FUR, LINE); oval(x, cx + s * 15, 17, 3.5, 1.7, s * .45); x.fillStyle = '#f2b6b8'; x.fill() });
-	/* the big round head */
-	circ(x, cx, 19, 13); fillLine(x, FUR, LINE);
-	oval(x, cx - 5, 12, 5, 3, -.4); x.fillStyle = 'rgba(255,255,255,.7)'; x.fill();   /* highlight */
-	/* muzzle */
-	oval(x, cx, 26, 7, 5); fillLine(x, MUZ, null);
-	/* eyes */
-	if (blink) { x.strokeStyle = EYE; x.lineWidth = 1.8; [-1, 1].forEach(s => { x.beginPath(); x.arc(cx + s * 5, 18, 2.6, Math.PI * .15, Math.PI * .85); x.stroke() }) }
+	[-1, 1].forEach(s => { oval(x, cx + s * 9.6, 10.6, 3.6, 2, s * .45); fillLine(x, FUR, LINE, 1); oval(x, cx + s * 9.6, 10.6, 2, 1, s * .45); x.fillStyle = '#f2b6b8'; x.fill() });
+	/* head */
+	circ(x, cx, 11.6, 8.2); fillLine(x, FUR, LINE, 1.1);
+	oval(x, cx - 3.2, 7.4, 3, 1.8, -.4); x.fillStyle = 'rgba(255,255,255,.7)'; x.fill();   /* highlight */
+	oval(x, cx, 16, 4.6, 3.2); fillLine(x, MUZ, null);   /* muzzle */
+	/* eyes: a little narrower than before (watchful, not wide) */
+	if (blink) { x.strokeStyle = EYE; x.lineWidth = 1.2; [-1, 1].forEach(s => { x.beginPath(); x.moveTo(cx + s * 3.3 - 1.5, 11.4); x.lineTo(cx + s * 3.3 + 1.5, 11.4); x.stroke() }) }
 	else [-1, 1].forEach(s => {
-		oval(x, cx + s * 5, 18, 3, cheer ? 2.6 : 3.8); x.fillStyle = EYE; x.fill();
-		circ(x, cx + s * 5 + 1, 16.6, 1.2); x.fillStyle = '#fff'; x.fill();
-		circ(x, cx + s * 5 - .9, 19.6, .55); x.fill();
+		oval(x, cx + s * 3.3, 11.2, 1.8, cheer ? 1.5 : 2.3); x.fillStyle = EYE; x.fill();
+		circ(x, cx + s * 3.3 + .6, 10.3, .7); x.fillStyle = '#fff'; x.fill();
 	});
-	/* cheeks */
-	[-1, 1].forEach(s => { oval(x, cx + s * 9, 23, 2.4, 1.5); x.fillStyle = 'rgba(240,140,150,.45)'; x.fill() });
-	/* smile */
-	x.strokeStyle = LINE; x.lineWidth = 1.3; x.beginPath(); x.arc(cx, 28, cheer ? 3 : 2.2, Math.PI * .2, Math.PI * .8); x.stroke();
+	[-1, 1].forEach(s => { oval(x, cx + s * 5.8, 14.4, 1.5, .9); x.fillStyle = 'rgba(240,140,150,.45)'; x.fill() });   /* cheeks */
+	x.strokeStyle = LINE; x.lineWidth = .9; x.beginPath(); x.arc(cx, 17.6, cheer ? 2 : 1.4, Math.PI * .2, Math.PI * .8); x.stroke();   /* mouth */
 	/* the nose (its glow is drawn by the game, brighter while the beam charges) */
-	circ(x, cx, 24.5, 3.6); fillLine(x, NOSE, '#7a1420', 1.1);
-	circ(x, cx - 1.1, 23.4, 1.1); x.fillStyle = 'rgba(255,255,255,.75)'; x.fill();
+	circ(x, cx, 15.6, 2.4); fillLine(x, NOSE, '#7a1420', .8);
+	circ(x, cx - .8, 14.8, .7); x.fillStyle = 'rgba(255,255,255,.75)'; x.fill();
 }
-ART.rudolf = mk(36, 54, (x, w, h) => rudolf(x, w, h, false));
-ART.rudolfBlink = mk(36, 54, (x, w, h) => rudolf(x, w, h, true));
-ART.rudolfCheer = mk(36, 54, (x, w, h) => rudolf(x, w, h, false, true));
-ART.noseY = 24.5 - 27;   /* the nose, from the sprite's centre */
+ART.rudolf = mk(RW, RH, (x, w, h) => rudolf(x, w, h, false), R_SC);
+ART.rudolfBlink = mk(RW, RH, (x, w, h) => rudolf(x, w, h, true), R_SC);
+ART.rudolfCheer = mk(RW, RH, (x, w, h) => rudolf(x, w, h, false, true), R_SC);
+ART.noseY = 15.6 - RH / 2;   /* the nose, from the sprite's centre (where the lasers start) */
+ART.hitY = 21.4 - RH / 2;    /* the hit point (the scarf's knot on his chest), from the sprite's centre */
 
 /* ---------- glows (additive) ---------- */
 function glow(r, col) { return mk(r * 2, r * 2, (x) => { const g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, col); g.addColorStop(.35, col.replace(/[\d.]+\)$/, '.35)')); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2) }) }
@@ -205,8 +209,12 @@ ART.bullet = function (type, col, r) {
 	else s = mk(r * 2 + 4, r * 2 + 4, (x, w, h) => { x.beginPath(); x.moveTo(w / 2, h / 2 - r); x.lineTo(w / 2 + r * .7, h / 2); x.lineTo(w / 2, h / 2 + r); x.lineTo(w / 2 - r * .7, h / 2); x.closePath(); x.fillStyle = c; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.2; x.stroke() });
 	return BC[k] = s;
 };
-/* Rudolf's own shots: warm, soft lasers */
-ART.shot = mk(6, 18, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(1, 'rgba(255,90,80,.2)'); x.fillStyle = g; x.beginPath(); x.roundRect(0, 0, w, h, 3); x.fill(); x.fillStyle = '#fff'; x.fillRect(2, 1, 2, h * .6) });
+/* how far inside each shape its hit circle lies (a share of r): inside the coloured body, never the faint rim or glow.
+   ball: a body of r in a glow of r + 2; rice: an oval r * 1.5 by r * .8; star: points at r, hollows at r * .45;
+   flake: three thin arms to r; shard: a diamond r tall and r * .7 wide */
+ART.HITK = {ball: .8, rice: .7, star: .6, flake: .55, shard: .6};
+/* Rudolf's own shots: warm, soft lasers (sized with him) */
+ART.shot = mk(5, 15, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(1, 'rgba(255,90,80,.2)'); x.fillStyle = g; x.beginPath(); x.roundRect(0, 0, w, h, 2.5); x.fill(); x.fillStyle = '#fff'; x.fillRect(1.6, 1, 1.8, h * .6) });
 ART.homing = mk(10, 10, (x) => { circ(x, 5, 5, 4.5); x.fillStyle = 'rgba(120,220,255,.5)'; x.fill(); circ(x, 5, 5, 2.5); x.fillStyle = '#fff'; x.fill() });
 
 /* ---------- items ---------- */
