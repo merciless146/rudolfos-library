@@ -1,0 +1,27 @@
+# A one-off diagnosis (2026-12-09, Claude, for the owner): is the low-power test slow on GitHub's runner because of
+# the code since 0.9.0 or because of the runner? Today's code and 0.9.0's, twice each, on the same machine. Runs on
+# a push to its own branch only; the branch is deleted afterwards. Not for main.
+name: Diagnose the power test
+on:
+  push:
+    branches: [diag-power]
+permissions:
+  contents: read
+jobs:
+  power:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Playwright (Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i -s playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || { echo "::warning::mirror unreachable"; npx playwright install chromium >/dev/null; }
+      - name: The machine
+        run: nproc; lscpu | grep -E "Model name|MHz|^CPU\(s\)"; free -m; cat /proc/loadavg
+      - name: Today's code, then 0.9.0's, twice each
+        run: |
+          run() { echo "== $1 ($(cat /proc/loadavg))"; NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/rifthelm_power_t.js 8814 2>&1 | grep -o 'off: {"raf":[0-9.]*\|on:  {"raf":[0-9.]*\|"free":{"raf":[0-9.]*\|[0-9]*/[0-9]* passed' | tr '\n' ' '; echo; }
+          mkdir -p /tmp/now && git archive HEAD apps lib tests | tar -x -C /tmp/now
+          mkdir -p /tmp/old && git archive 3f41168 apps lib tests | tar -x -C /tmp/old
+          for i in 1 2; do (cd /tmp/now && run "today $i"); (cd /tmp/old && run "0.9.0 $i"); done
