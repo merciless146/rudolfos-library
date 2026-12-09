@@ -1,0 +1,156 @@
+# Rudolf OS's own Wine, built: RudolfOS docs/plan-1.6.4.md, Part 9, item 2 (wine/README.md here).
+# Debian 13's own Wine source package (apt-get source wine) with Rudolf OS's patches (RudolfOS iso/wine/patches/, in their
+# series' order) at the end of Debian's quilt series, built as Debian builds it, for amd64 (with the arch-independent
+# packages) and i386 (the 32-bit part old games need), the version marked +rudolfN. wine/build.sh does each step.
+#   - plan: the patches applied to Debian's current Wine source (a patch that no longer applies fails here and names itself,
+#     and nothing is built), and what the build would be known by: the version and the patches' hash.
+#   - build (each architecture, in a Debian trixie container run by hand, since i386's 32-bit container cannot run GitHub's
+#     own actions): the build; the packages installed over Debian's Wine and win32u checked to have changed; on amd64,
+#     patch 0001's test (RudolfOS iso/wine/tests/negavg_t.sh) drawing upright in the installed Wine. The .debs, .buildinfo,
+#     .changes and SHA256SUMS are kept as the run's artifact rudolf-wine-VERSION-HASH-ARCH (90 days).
+# Weekly, the plan runs again: when Debian's Wine changed (a security update included) or the patches did, so no unexpired
+# artifact has that version and hash, it builds, so Rudolf's Wine never falls behind Debian's. By hand (Run workflow): the
+# RudolfOS branch the patches come from, the +rudolf number, and "build even if built".
+# PUBLISHES NOTHING: no secret, no key, no Pages, no release; the token only reads. The Library's package (apps/rudolf-wine,
+# a signed rpk made from these artifacts) is Part 9, item 3, and installing it is item 4. GPL-2.0-or-later.
+name: Rudolf's Wine, built
+on:
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+    inputs:
+      rudolfos_ref: {description: 'RudolfOS branch or commit the patches come from', required: false, default: 'main'}
+      rev: {description: 'The +rudolf number (1, then 2 for a new patch set on the same Debian version)', required: false, default: '1'}
+      force: {description: 'Build even if this version and these patches were built already', type: boolean, default: false}
+  pull_request:
+    paths: ['wine/**', '.github/workflows/wine-build.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  RUDOLFOS_REF: ${{ inputs.rudolfos_ref || 'main' }}
+  REV: ${{ inputs.rev || '1' }}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.key.outputs.version }}
+      hash: ${{ steps.key.outputs.hash }}
+      build: ${{ steps.need.outputs.build }}
+    steps:
+      - name: git, for the checkouts (sparse)
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: merciless146/RudolfOS
+          ref: ${{ env.RUDOLFOS_REF }}
+          path: rudolfos
+          sparse-checkout: iso/wine
+          persist-credentials: false
+      - name: The tools, and Debian's Wine source
+        run: |
+          sh wine/build.sh deps tools
+          apt-get install -y -qq --no-install-recommends curl jq >/dev/null
+          sh wine/build.sh source /src > /tmp/srcdir; cat /tmp/srcdir
+      - name: "wine/build.sh's own test"
+        run: sh wine/tests/build_t.sh
+      - name: Rudolf's patches applied to Debian's Wine, in series' order
+        run: sh wine/build.sh patch "$(cat /tmp/srcdir)" rudolfos/iso/wine/patches "$REV"
+      - id: key
+        name: What this build is known by
+        run: |
+          set -- $(sh wine/build.sh key "$(cat /tmp/srcdir)" rudolfos/iso/wine/patches "$REV")
+          echo "version=$1" >> "$GITHUB_OUTPUT"; echo "hash=$2" >> "$GITHUB_OUTPUT"
+          echo "Rudolf's Wine $1, patches $2 (RudolfOS $RUDOLFOS_REF)" >> "$GITHUB_STEP_SUMMARY"
+      - id: need
+        name: Built already?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
+          V: ${{ steps.key.outputs.version }}
+          H: ${{ steps.key.outputs.hash }}
+        run: |
+          b=false
+          if [ "$EVENT" = pull_request ] || [ "$FORCE" = true ]; then b=true
+          else
+            for a in amd64 i386; do
+              n="rudolf-wine-$(echo "$V" | tr '~:' '__')-$H-$a"
+              c=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=$n&per_page=100" \
+                | jq '[.artifacts[] | select(.expired == false)] | length')
+              echo "$n: $c kept"
+              [ "$c" -gt 0 ] || b=true
+            done
+          fi
+          echo "build=$b" >> "$GITHUB_OUTPUT"
+          [ $b = true ] && echo "Building." >> "$GITHUB_STEP_SUMMARY" || echo "Built already (both architectures kept): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, image: 'debian:trixie', platform: linux/amd64, wine: wine64}
+          - {arch: i386, image: 'i386/debian:trixie', platform: linux/386, wine: wine32}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: merciless146/RudolfOS
+          ref: ${{ env.RUDOLFOS_REF }}
+          path: rudolfos
+          sparse-checkout: iso/wine
+          persist-credentials: false
+      - name: Room for Wine's build
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+      - name: Build, install over Debian's, check (${{ matrix.arch }})
+        env:
+          ARCH: ${{ matrix.arch }}
+          WINEPKG: ${{ matrix.wine }}
+          V: ${{ needs.plan.outputs.version }}
+          H: ${{ needs.plan.outputs.hash }}
+        run: |
+          mkdir -p out
+          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/w" -w /w \
+            -e ARCH -e WINEPKG -e V -e H -e REV -e DEBIAN_FRONTEND=noninteractive ${{ matrix.image }} sh -euc '
+              sh wine/build.sh deps
+              S=$(sh wine/build.sh source /src)
+              sh wine/build.sh patch "$S" rudolfos/iso/wine/patches "$REV"
+              set -- $(sh wine/build.sh key "$S" rudolfos/iso/wine/patches "$REV")
+              [ "$1 $2" = "$V $H" ] || { echo "::error::the plan built $V $H, this is $1 $2 (Debian changed between the jobs)"; exit 1; }
+              sh wine/build.sh build "$S" /w/out "$ARCH"
+              # the Wine Debian ships first, then the packages just built over it
+              apt-get install -y -qq --no-install-recommends "$WINEPKG" >/dev/null
+              sh wine/build.sh verify /w/out
+              if [ "$ARCH" = amd64 ]; then
+                apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 xvfb python3 python3-fonttools procps >/dev/null
+                WINE=/usr/lib/wine/wine64 EXPECT=upright sh rudolfos/iso/wine/tests/negavg_t.sh
+              fi
+              chmod -R a+rX /w/out'
+      - id: name
+        env: {V: '${{ needs.plan.outputs.version }}', H: '${{ needs.plan.outputs.hash }}', ARCH: '${{ matrix.arch }}'}
+        run: echo "n=rudolf-wine-$(echo "$V" | tr '~:' '__')-$H-$ARCH" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.n }}
+          path: |
+            out/*.deb
+            out/*.buildinfo
+            out/*.changes
+            out/SHA256SUMS
+          retention-days: 90
+          if-no-files-found: error
+      - name: The build's log, when it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: 'build-log-${{ matrix.arch }}', path: out/build.log, retention-days: 14, if-no-files-found: ignore}
