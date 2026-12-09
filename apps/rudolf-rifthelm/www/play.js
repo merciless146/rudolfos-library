@@ -99,12 +99,16 @@ game.captions = []; game.fps = null;
 const CAPTION = {warning: 'Warning', critical: 'Critical alarm', clearance: 'Clearance granted', refused: 'Refused', docked: 'Docked', launch: 'Launched', collide: 'Collision', charge: 'Drive charging', cruise: 'Cruise', drop: 'Dropped out of cruise',
 	emergency: 'Emergency drop', faOn: 'Flight assist on', faOff: 'Flight assist off', blackout: 'Blackout', wake: 'Waking', jump: 'Jump', arrive: 'Arrived', destroyed: 'Ship destroyed', pulse: 'Weapons fire', driver: 'Weapons fire', heavy: 'Weapons fire',
 	missile: 'Missile launched', flare: 'Flare', shieldHit: 'Shield hit', hullHit: 'Hull hit', boom: 'Explosion', lock: 'Missile lock', chart: 'System charted', hatch: 'Cargo hatch', scoop: 'Canister scooped', incoming: 'Missile incoming'};
-/* (0.5.3) low-power mode (Settings › Graphics: Auto, on a phone; On; Off): the 3D view at the screen's CSS pixels (not
+/* (0.5.3) low-power mode (Settings › Graphics: Auto, on a phone or a software renderer; On; Off): the 3D view at the screen's CSS pixels (not
    its device pixels) times 0.8, at most 30 frames a second, the low-detail models, no glow, asteroids drawn within 15 km
    (not 40; the small ones, under 40 m, within 5 km), and the terrain's detail split sooner and on half the budget.
    (The 30 frames by the clock, no glow and the small asteroids are from #101, the other draft of this step.) */
 const LOWPOWER = {res: 0.8, fps: 30, rocks: 15000, rocksFar: 40000, small: 40, smallRock: 5000, terBudget: 0.5, split: 1.6};
-const lowPower = () => { const p = game.settings ? game.settings.graphics.power : 'off'; return p == 'on' || (p == 'auto' && !!game.phone) };
+/* (0.9.12; the owner, 2026-12-09) Auto turns it on for a software renderer too (SwiftShader, llvmpipe: a computer with
+   no usable graphics card), where every pixel is the processor's work. (In debug, only with ?soft: the tests' browsers
+   all render in software, and most of them look at the game as a graphics card draws it) */
+const softGL = () => !!(R && R.software) && (!DEBUG || Q.has('soft'));
+const lowPower = () => { const p = game.settings ? game.settings.graphics.power : 'off'; return p == 'on' || (p == 'auto' && (!!game.phone || softGL())) };
 /* apply what changed (or everything) */
 function applySettings(what) {
 	const S = game.settings, all = !what;
@@ -189,6 +193,7 @@ async function start() {
 	game.lastPort = ok && sv.lastPort ? T.starAt(sv.lastPort.id, sv.lastPort.p) : null; game.lastPortId = ok && sv.lastPort && sv.lastPort.port || T.ORBITAL;
 	/* renderer, then the system */
 	R = Re.create(gl, {canvas2d: Q.has('canvas'), antialias: game.settings.graphics.aa});
+	if (softGL()) applySettings('graphics');   /* (0.9.12: Auto's low-power mode, now that the renderer is known) */
 	loadSkins();   /* (0.7.7) */
 	enterSystem(duel ? duelStar() : here || game.home.star);
 	view = RG.fit(hud, (w, h) => ({w, h}));

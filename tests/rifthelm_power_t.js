@@ -1,6 +1,6 @@
 /* Rifthelm's low-power mode (0.5.3), measured in Chromium (Playwright) with its CPU slowed four times (DevTools'
    throttling) on a phone (390 × 844 at 3 device pixels to the CSS pixel, touch): the 3D view's pixels, the frames drawn
-   and the game's own time against the clock, off and on; Auto turns it on for a phone and leaves a desktop as it was.
+   and the game's own time against the clock, off and on; Auto turns it on for a phone and a software renderer, and leaves a desktop with a graphics card as it was.
      node tests/rifthelm_power_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -77,8 +77,15 @@ const setPower = (f, v) => f.evaluate(v => { RiftDebug.game.settings.graphics.po
 		const f2 = await frame(pg2, ready); await sleep(1500);
 		await f2.evaluate(() => { RiftDebug.game.settings.graphics.autoRes = false; RiftDebug.applySettings('graphics') }); await sleep(2600);
 		const d = await measure(f2, 3000), dd = await f2.evaluate(() => ({low: RiftDebug.lowPower(), phone: RiftDebug.game.phone, quality: RiftDebug.quality}));
-		ok('6. a desktop (1280 × 720, a mouse): Auto leaves low-power mode off; the 3D view at full resolution, drawn every frame, the models at high detail', !dd.low && !dd.phone && dd.quality == 'high' && d.w == 1280 && d.h == 720 && d.drawn > d.raf * 0.9, {d, dd});
+		ok('6. a desktop (1280 × 720, a mouse) with a graphics card (debug without ?soft): Auto leaves low-power mode off; the 3D view at full resolution, drawn every frame, the models at high detail', !dd.low && !dd.phone && dd.quality == 'high' && d.w == 1280 && d.h == 720 && d.drawn > d.raf * 0.9, {d, dd});
 		await ctx2.close();
+		/* (0.9.12) a desktop with no graphics card (this browser's software renderer): Auto turns it on, from the start */
+		const ctx4 = await br.newContext({viewport: {width: 1280, height: 720}}), pg4 = await ctx4.newPage();
+		await pg4.goto(`http://127.0.0.1:${PORT}/desk.html#debug&soft&power=0&spawn=2500`);   /* (?soft: debug's own pages leave the renderer out of Auto without it) */
+		const f4 = await frame(pg4, ready); await sleep(1500);
+		const sw = await f4.evaluate(() => ({low: RiftDebug.lowPower(), phone: RiftDebug.game.phone, quality: RiftDebug.quality, power: RiftDebug.game.settings.graphics.power}));
+		ok('7. a desktop with a software renderer (no graphics card): Auto turns low-power mode on, the models at low detail', sw.power == 'auto' && !sw.phone && sw.low && sw.quality == 'low', sw);
+		await ctx4.close();
 	} catch (e) { ok('the run', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill() }
 	fs.rmSync(W, {recursive: true, force: true});

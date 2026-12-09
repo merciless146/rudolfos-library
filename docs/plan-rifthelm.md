@@ -1481,9 +1481,12 @@ also arms the first ships and adds fire groups:
     regions' share worked out at the planet's vertices (a few hundred) instead of at every pixel: on SwiftShader
     here, unthrottled, 7 frames a second to 21 (23 with no cities at all). The glow looks as before, a little softer.
   - The city lights' browser test checks the glow (warmer than without cities, no lamps).
-  - Not changed: low-power mode off, on a software renderer, still draws every lamp (1 frame a second here at four
-    times throttled, 4 without cities). Auto could turn low-power mode on when WebGL reports SwiftShader or
-    llvmpipe: the owner's choice.
+  - Auto now turns low-power mode on for a software renderer too (the owner, 2026-12-09: "Yes, it should turn on
+    low-power mode"): WebGL reporting SwiftShader, llvmpipe or the like (render.js's check, already used for
+    antialiasing) means a computer with no usable graphics card, where low-power mode off drew 1 frame a second here
+    (four times throttled). Settings' note says so in all five languages. In debug only with ?soft, since every
+    test's browser renders in software and most tests look at the game as a graphics card draws it; the power test
+    checks both (6 and 7).
 - **0.9.11, one shader for each effect (found after 0.9.10's merge, 2026-12-09):** 0.9.10's check on GitHub still
   failed the low-power test, at 6 frames a second where this machine draws 58. The runner's history told why: its
   setup never changed (the same image, Playwright 1.49.1 pinned, so the same older Chromium), and its frame rate
