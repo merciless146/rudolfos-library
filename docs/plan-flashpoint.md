@@ -190,6 +190,34 @@ Attribution-ShareAlike 2.5.
 5. Storing suits and modules, as `hangar.js` stores ships.
 6. Insurance, with the same rules as ships': a power's policy, a weekly premium, and the suit replaced as it was fitted.
 
+### Part 2b. The mercenaries' models, movement and voices
+The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
+their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
+nothing of Tremulous's is copied.
+1. **A split body, as Tremulous's (Quake III's) player models are built:** a lower body (pelvis, legs) that runs,
+   strafes, crouches and jumps towards where the player is going; an upper body (torso, arms, weapon) that turns on its
+   own, within limits, to where the player aims; a head that follows the look. Running one way and shooting another
+   reads true from outside.
+2. **Arms that hold the weapon by its grips** wherever it points (two-bone reach to a grip and a foregrip), so one
+   weapon model serves every pose; the same arms and weapon are the first-person view.
+3. **Animations:** idle, walk, run and backpedal, strafe, crouch and crouch-walk, jump, jump-jet burst and landing,
+   flinches by where the hit came from, and several deaths; upper-body ones (fire, reload, swap, melee bash) play over
+   whatever the legs are doing.
+4. **The look:** armour that is worn and built for a job: a shaped chest plate over a dark undersuit, segmented
+   abdomen bands, thigh, knee and shin plates, a jump-jet pack, gauntlets with a wrist screen, boots with soles. The
+   flag's layout inlaid on the chest, the emblem on it, the power cell glowing in the sun's colour; each people's
+   shoulders and build; visors tinted for their eyes. The heavy frame is a battlesuit: a boxed helmet, leg braces, a
+   rotary cannon at the hip.
+5. **Voices, original, recorded for each people:**
+   - pain by health in four sets (above 75%, 50 to 75, 25 to 50, below 25), several takes each, never the same twice
+     in a row;
+   - a shield hit is the suit's tone, not a voice; an armour hit, a grunt;
+   - effort: jump-jet bursts, hard landings, falls; three deaths;
+   - each people a voice of its own (the winged lighter and quicker, the mountain's deep); heavy frames through a suit
+     filter;
+   - radio callouts (the cannon taken, need ammo, man down), captioned.
+6. Concept renders: `flashpoint-mercs` (the frames, three peoples, six poses, first person).
+
 ### Part 3. Weapons and damage
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
