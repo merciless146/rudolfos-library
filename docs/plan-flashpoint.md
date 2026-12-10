@@ -249,7 +249,15 @@ more damage the longer it's held."
    - capacitor rifle: a 2× optic whose ring shows the charge;
    - rocket tube and rotary cannon: none; braced at the hip, the heavy frame's spread tightens instead.
    Optics are modules for the weapon's sight mount, graded like the rest.
-3. **The capacitor rifle** (a primary, medium mount):
+3. **An over-the-shoulder third-person view** (the owner, 2026-12-09: "an over-the-shoulder third-person view that uses
+   the reticle to aim by default, with aiming down the sights in third-person causing the screen to zoom in slightly"):
+   - the camera sits behind and to the right of the mercenary (*start*: 1.9 m back, 0.6 m right, a little above the
+     head), and the reticle at the screen's centre is the aim: shots go where it points, the weapon turning to meet it;
+   - aiming down the sights brings the weapon up to the eye on its sight and the camera in closer (*start*: 1.4 m
+     back), with a slight zoom (*start*: field of view 62° to 52°); the reticle stays;
+   - the shoulder can be swapped (a key), for corners on the left;
+   - first person stays one key away; each player picks either view, and its reticle and charge colours are the same.
+4. **The capacitor rifle** (a primary, medium mount):
    - Hold the trigger to charge, up to 1.5 s; it fires when released. The longer the charge, the more damage
      (*start*: 15 at a tap, rising to 70 at full charge).
    - At full charge (1.5 s) the reticle turns from white to yellow at once, with a small audible blip.
@@ -263,7 +271,8 @@ more damage the longer it's held."
      0.6 s). At 100%, the same forced vent as a surge.
    - The cells along its side and the rings at its muzzle light with the charge, in the reticle's colour; red cells
      and steam while it vents.
-4. Concept film: `flashpoint-recoil-capacitor` (with sound: the shots, the blip, the surge and the vent).
+5. Concept films: `flashpoint-recoil-capacitor` (with sound: the shots, the blip, the surge and the vent) and
+   `flashpoint-over-the-shoulder`.
 
 ### Part 4. Battles
 1. **The first battle, king of the hill** (the owner):
