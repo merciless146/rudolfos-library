@@ -178,6 +178,19 @@ Attribution-ShareAlike 2.5.
    - cold, the day and night (city lights at night), and the weather.
 4. Mouse and keyboard, gamepad and touch, and the Settings screen Rifthelm already has.
 5. Low-power mode and the software-renderer rule from the start.
+6. **Line of sight, cover and solid ground** (the owner, 2026-12-10: "it appears at certain points from a person's
+   perspective that the NPCs are able to view and fire at each other thru solid objects and the ground itself"):
+   - one list of what stands on a field (rocks, ice, walls, bunkers, the cannon's plinth, buildings), each with its
+     shape and height; the renderer draws exactly that list, so what is seen and what blocks are the same thing;
+   - a bot sees an enemy only along a clear line from its eyes to the enemy's body: the ground (rises, the crag,
+     crevasse walls) and anything standing on it block it; it targets the nearest enemy it can see, not the nearest
+     there is;
+   - every shot, a bot's or a player's, is a ray stopped by the first thing it meets: ground, cover or a body; a miss
+     lands on what it hits (snow, rock, a wall) and shows it;
+   - feet are kept out of solid things: bots walk round rocks, walls and the plinth rather than through them;
+   - cover is chest high on purpose (*start*: 1.2 to 1.35 m): standing, you see and shoot over it; crouched behind it,
+     you can't be seen or hit through it;
+   - a test runs a whole battle and fails if any shot passes through the ground or cover (the concept battle: 0 of 309).
 
 ### Part 2. Suits and fitting
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
