@@ -303,6 +303,11 @@ more damage the longer it's held."
      lands, not when it is fired; a pulse in flight still lands if the cannon changes hands.
    - The capital ship: each side's own, in orbit beyond the atmosphere, small, faint and barely visible against the
      sky (the owner), of its great power's class and livery (Rifthelm's capital hulls, such as the Bastion).
+   - The war overhead (the owner, 2026-12-10; cosmetic, no effect on the battle): weapons fire streaks across the sky
+     between the two capital ships, each side's bolts in its colour, with heavy broadsides from the carriers, and small
+     explosions in the gap between them, the dogfight of smaller ships too far off to see except by its fire. Both
+     carriers hang low in the same quarter of the sky, so the fight between them is in view from the ground. It thins
+     out after a carrier is destroyed. Drawn as particles only, cheap enough for low-power mode (which halves it).
    - Its destruction (the owner): a cascade of small explosions around the hull for 2 to 3 s, then one slightly larger
      explosion with an expanding ring, and the ship is gone from the sky. Heard on the ground as distant rumbles.
    - Radio reports to both sides: the cannon taken or lost, every shot that lands, and the ship's hull at 75%, 50%, 25%
