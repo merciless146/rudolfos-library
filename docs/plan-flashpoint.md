@@ -230,6 +230,41 @@ nothing of Tremulous's is copied.
 3. Projectiles that feel the world: drop by gravity, and drag in thick air.
 4. Turrets and vehicles that already exist on the ground (forward bases' turrets) as things to take or destroy.
 
+### Part 3b. Recoil, sights and the capacitor rifle
+The owner, 2026-12-09: "Give the weapons more visible recoil and the ability to aim with mounted sights and optics. Add a
+weapon called a capacitor rifle that charges with holding left click up to 1.5 seconds, and then fires on release - doing
+more damage the longer it's held."
+1. **Recoil you can see:** each shot kicks the view up (with a little sideways drift) and the weapon kicks back and up
+   harder still; the view settles back on its own. Each weapon its own kick (*start*): the coil marksman's large and slow
+   to settle, the pistol's sharp, the carbine's and rotary rifle's small but climbing in a burst, the needle lance's
+   almost none. In third person, the shoulders and weapon kick too.
+2. **Aiming through sights and optics** (right mouse, or the left trigger): the weapon comes up to the eye on its
+   sight; aimed, the spread tightens, the kick is less (*start*: 40% less on the view, half on the weapon), the view
+   zooms a little and movement slows.
+   - pulse pistol: iron sights (a notch and a glowing front post);
+   - pulse carbine: a reflex sight (glass, a red dot);
+   - rotary rifle: a reflex sight (an amber dot);
+   - coil marksman: a 4× scope, seen as a scope view;
+   - needle lance: a Precursor ring sight;
+   - capacitor rifle: a 2× optic whose ring shows the charge;
+   - rocket tube and rotary cannon: none; braced at the hip, the heavy frame's spread tightens instead.
+   Optics are modules for the weapon's sight mount, graded like the rest.
+3. **The capacitor rifle** (a primary, medium mount):
+   - Hold the trigger to charge, up to 1.5 s; it fires when released. The longer the charge, the more damage
+     (*start*: 15 at a tap, rising to 70 at full charge).
+   - At full charge (1.5 s) the reticle turns from white to yellow at once, with a small audible blip.
+   - Held on, from 1.8 s to 3 s the reticle turns slowly from yellow to orange to red.
+   - At 3 s still held, the rifle surges: it overheats, burns its holder (*start*: 8 health), and vents into a forced
+     cooldown (*start*: 2.5 s) in which it cannot fire.
+   - A full-charge shot brings an unarmoured soldier from full health to 30% (70 of 100); shields and armour take
+     their share first, as with every weapon.
+   - Heat: every shot makes heat, a longer charge more (*start*: 10% for a tap, 25% at full charge); holding past full
+     charge warms it further (*start*: 6% a second); heat bleeds away once it has rested (*start*: 15% a second after
+     0.6 s). At 100%, the same forced vent as a surge.
+   - The cells along its side and the rings at its muzzle light with the charge, in the reticle's colour; red cells
+     and steam while it vents.
+4. Concept film: `flashpoint-recoil-capacitor` (with sound: the shots, the blip, the surge and the vent).
+
 ### Part 4. Battles
 1. **The first battle, king of the hill** (the owner):
    - The map: one world's ground around a particle cannon in the middle, the two sides' drop zones at opposite edges.
