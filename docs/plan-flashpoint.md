@@ -105,6 +105,10 @@ Attribution-ShareAlike 2.5.
   - Progress reports on the capital ship come over the radio to both sides on the ground. One side hears its shots
     landing; the other hears its ship failing.
   - More kinds of battle come after this one (Part 4).
+- **Team deathmatch** (the owner, 2026-12-10): a simple mode of kills, side against side, in confined places: halls,
+  sheds, tunnels and streets rather than open fields (Part 4c).
+- **Dreadnought** (the owner, 2026-12-10): one side escorts a slowly moving convoy across the map to its target, the
+  other tries to stop it, after the Walker Assault mode of Star Wars Battlefront (2015), its rules only (Part 4d).
 - **Bulwark, the co-op mode** (the owner, 2026-12-09): Core security forces against the Riftborn, on the ground, in
   waves, closer to Team Fortress 2's Mann vs. Machine than to the war battles (Part 4b).
 - **Where:** a battle is fought on a world's ground, at a place Rifthelm already knows:
@@ -367,6 +371,73 @@ share similarities with the artstyle of their ships and structures. The gameplay
 7. **Rewards:** money and standing with Core Security for the mercenary; Precursor and Rift materials from the boss
    waves.
 
+### Part 4c. Team deathmatch
+The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
+1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
+   killer's side; the first to the score limit wins (*start*: 75), or whoever leads when time runs out (*start*: 10
+   minutes; a tie plays one more minute, then stands). Nothing to hold, no capital ship and no cannon.
+2. **Confined places:** fields of 60 to 120 m across, built on more than one level, with doors, stairs, windows and
+   corridors as the lanes, and short sightlines. The first four:
+   - **Drift Shafts:** a mining camp's sheds, conveyor gantries and ice tunnels on a frozen world.
+   - **Night Market:** a covered market hall and the alleys and rooftops round it, in a city at night.
+   - **The Galleries:** a Precursor ruin's halls, lit by their own circuits, with collapsed floors to drop through.
+   - **Habitat Ring:** a colony's pressurised corridors and its hydroponics bay; a breached section loses its air and
+     needs a sealed suit.
+   Each has a mirror or a fair balance of routes for the two sides, checked by bot-only matches (each side wins 45 to
+   55% of them).
+3. **Respawns** (*start*: 5 s), at one of several points at each end, chosen away from enemies and from where the
+   last death happened; if one side pushes deep into the other's end, the spawns move to the other side's safer
+   points rather than giving spawn kills. Two seconds of protection after a respawn, broken by firing. The suit may be
+   changed at each respawn, from the saved fittings.
+4. **Fitting for close quarters:** pistols, carbines, the needle gun and grenades come into their own; heavy frames are
+   slower through doors and on stairs, and the long optics sway more at close range. Nothing in the rules changes per
+   weapon: the place does it.
+5. **What carries over:** line of sight, cover and solid ground (Part 1, item 6) hold indoors as outside; footsteps
+   and gunfire carry through walls, muffled; the motion scanner sees through walls but not floors.
+6. **The radio** stays light: the lead changing, ten kills to go, the last minute. A kill feed and a scoreboard of
+   kills, deaths and assists.
+7. **Bots** find their way by a navigation mesh made for each map (floors, stairs, doors and drops), which the open
+   fields don't need; they use corners and doors as cover and check them as they go.
+8. **Rewards:** money and standing for the mercenary, less than a battle (*start*: half), and no war effort: a
+   skirmish, not a front.
+
+### Part 4d. Dreadnought: the convoy
+The owner, 2026-12-10: "another focusing on defending or attacking a slowly moving vehicle convoy similar to the Star
+Wars Battlegrounds "Walker Assault" mode. Call the latter mode "Dreadnought"." Its rules follow Walker Assault (Star
+Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is used.
+1. **The convoy:** the attackers' Dreadnought, a siege crawler of their power's (*start*: 34 m long, 15 m tall, on six
+   tracks, with a siege gun along its spine), and two escort carriers (10 m) beside it. It drives a fixed road across a
+   long map (*start*: 1.2 km) at walking pace (*start*: 1.2 m/s, about 17 minutes end to end), and nothing stops it:
+   it can only be destroyed.
+2. **The target:** the defenders' particle cannon at the end of the road, the same as king of the hill's. If the
+   Dreadnought reaches it, it stops and fires its siege gun; three shots and the cannon is wrecked and the attackers
+   win.
+3. **Three phases along the road:** the outskirts, a pass, and the cannon's own ground. In each phase the defenders
+   have two uplink beacons near the road. A beacon is taken as the cannon's ring is (Part 4, item 1) and charges an
+   orbital strike while held; with both held it charges twice as fast.
+4. **The strike and the window:** when the charge is full, the defenders' ship in orbit (or a Rifthelm pilot in the
+   lobby, Part 5) fires on the convoy and knocks down the Dreadnought's shield for a window (*start*: 25 s). Only in
+   that window can its hull be hurt, by heavy weapons (the rocket tube, the coil gun, charges planted on its tracks)
+   and by bots' heavy weapons. Its hull is tuned so that it takes three good windows to destroy, and the defenders win
+   about half of bot-only matches.
+5. **The attackers:** keep the defenders off the beacons (a beacon held by the attackers is shut and charges nothing),
+   and escort. Their reinforcements are unlimited. The escort carriers are their moving spawn points; a carrier can be
+   destroyed (without a window) and comes back after a delay (*start*: 60 s), and meanwhile its side spawns at the
+   drop zone behind the convoy.
+6. **The defenders:** limited reinforcements (*start*: 150 respawns between them, shown on the HUD), spawning ahead of
+   the convoy, their spawns moving back as it passes each phase. They win by destroying the Dreadnought; they lose when
+   it reaches and wrecks the cannon, or when their reinforcements run out.
+7. **The Dreadnought fights back:** turrets on its flanks fire at defenders near the road (run by the game, not a
+   player), so the road itself is dangerous and the beacons are fought for off it.
+8. **Its end:** destroyed, it stops, burns and goes down in a cascade of explosions along its hull and a last, larger
+   one, as a capital ship does (Part 4, item 1), and its wreck stays on the road. At the cannon: the siege gun's three
+   shots and the cannon falling.
+9. **The radio:** phases reached, beacons taken and lost, the strike called and landing, the shield down and back up,
+   and the Dreadnought's hull at 75%, 50% and 25%, each side hearing its own version.
+10. **The field:** long and narrow, a road through varied ground with cover on both sides of it; the first maps on the
+    battlefields' worlds (a tundra valley, a city's boulevards to its docks).
+11. **Rewards** as a battle's, with war effort for the side that wins.
+
 ### Part 5. The link to Rifthelm
 1. **War effort:** a battle won (a capital ship destroyed) adds effort for its side in that system, the same events Rifthelm's missions make.
    Both games read the same record and show the same front.
@@ -414,6 +485,8 @@ share similarities with the artstyle of their ships and structures. The gameplay
 5. **The cannon's pace** (the same day): matches of 12 to 20 minutes on average, with several turnovers; pulses that
    take at least 5 to 6 s to reach a capital ship beyond the atmosphere, barely visible; and the ship's end as a cascade
    of small explosions, then a slightly larger ringed one, and the ship gone (Part 4, item 1).
+6. **Two more kinds of battle** (2026-12-10): team deathmatch in confined places (Part 4c), and Dreadnought, a slowly
+   moving convoy attacked and defended as in Walker Assault (Part 4d).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
