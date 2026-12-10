@@ -60,6 +60,31 @@ universe.
 Flashpoint can do better on all three. It plays in the same browser and on the same Rudolf OS as Rifthelm. Its battles
 move Rifthelm's own war fronts. And there is no grind: gear is bought with the game's own money.
 
+## Tremulous (for the look)
+
+The owner, 2026-12-09: Tremulous "can be used for visual inspiration on models, weapons, structures, and maps." It is a
+free, open-source team shooter with elements of a strategy game (2006, on ioquake3): humans against bug-like aliens, each
+side building and defending a base. Its code is GPL; its art, models and sounds are under Creative Commons
+Attribution-ShareAlike 2.5.
+
+- **Inspiration only:** Flashpoint takes ideas of shape and feel from it, and copies none of its models, textures, maps
+  or sounds. Bringing in any of its media would need its attribution and share-alike terms, and is the owner's
+  decision.
+- **What to look at:**
+  - **The aliens, for the Riftborn on foot:** small fast biters that climb walls and ceilings; large ones that pounce
+    or charge; a living base with a central mind, eggs that spawn the side, and growths that hold the base together.
+    For Bulwark: the Rift tear could grow such structures (a heart, spawning growths, spitting hazards), destroyed for
+    a wave's bonus.
+  - **The humans, for Core Security and the mercenaries:** classless soldiers who buy weapons and armour at the armory
+    (Flashpoint's fitting and Bulwark's quartermaster); jetpacks (jump jets); a heavy battlesuit (the heavy frame); a
+    base of reactor, spawn pads, turrets and medical stations, built with a construction kit (Bulwark's sentries and
+    anchor).
+  - **Weapons:** chunky, readable silhouettes in a few clear roles, from rifles to a mass driver, a chaingun, a
+    flamethrower and a big charged cannon. Flashpoint's families (pulse, gatling, mass driver, missiles, needle)
+    keep Rifthelm's names.
+  - **Maps:** compact bases joined by corridors, vents and open yards, where both sides' bases are part of the map.
+    For Bulwark's anchor installations, and indoor fights beside the war battles' open ground.
+
 ## The design
 
 - **The first battles: king of the hill over a particle cannon** (the owner). A particle cannon stands in the middle
