@@ -8,7 +8,7 @@ day. The concept is loosely based on Dust 514. "the mechanics for Flashpoint's i
 from Rifthelm's ship customization."
 
 This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play. The
-questions for the owner are at the end ("To decide").
+owner's decisions of 2026-12-09 are in (see "Decided" at the end).
 
 ## What Rifthelm has already
 
@@ -58,10 +58,17 @@ universe.
   - Free-to-play meant grinding for gear.
 
 Flashpoint can do better on all three. It plays in the same browser and on the same Rudolf OS as Rifthelm. Its battles
-move Rifthelm's own war fronts. And it is single-player first, with no grind.
+move Rifthelm's own war fronts. And there is no grind: gear is bought with the game's own money.
 
 ## The design
 
+- **The first battles: king of the hill over a particle cannon** (the owner). A particle cannon stands in the middle
+  of the battlefield, and taking it is the whole fight.
+  - The side that holds the cannon fires it into orbit, at the other side's capital ship.
+  - The ground battle is won by firing the cannon until the enemy's capital ship is destroyed.
+  - Progress reports on the capital ship come over the radio to both sides on the ground. One side hears its shots
+    landing; the other hears its ship failing.
+  - More kinds of battle come after this one (Part 4).
 - **Where:** a battle is fought on a world's ground, at a place Rifthelm already knows:
   - a city on a habitable world;
   - a colony, or a forward base on a front;
@@ -74,9 +81,9 @@ move Rifthelm's own war fronts. And it is single-player first, with no grind.
   - **Contracts:** a power's, or a smaller faction's.
   A battle won adds war effort for its side, the same events Rifthelm's missions make, so the front moves in both
   games.
-- **Who you are:** a mercenary, contracted by a great power as a pilot is. Money, standing and insurance work as they
-  do in Rifthelm. Whether the mercenary is one of your Rifthelm pilots or a person of their own is for the owner to
-  decide.
+- **Who you are:** a mercenary, not a pilot (the owner): a character of Flashpoint's own, in a save of its own, in
+  the same universe. Mercenaries are contracted by the great powers. Money, standing and insurance work as they do in
+  Rifthelm, kept for the mercenary. The two games meet only through the war and through rooms.
 - **The suit is your ship.** A suit is fitted the way a ship is (Part 2): a frame, its core modules, its slots, its
   weapon mounts, its utility mounts, grades and a power budget. It is drawn as a plan with every slot where it sits.
   What a pilot knows about fitting a ship, a mercenary knows about fitting a suit.
@@ -86,8 +93,9 @@ move Rifthelm's own war fronts. And it is single-player first, with no grind.
   - land troops where a ship can land;
   - fire an orbital strike that a squad marks.
   On your own, an allied ship of the power you fight for does this, on a cooldown.
-- **Single-player first:** bots fight on both sides, as Rifthelm's AI ships fly. Co-op rooms of four use Rifthelm's
-  relay; larger battles come later.
+- **Co-op and PvP online, 16 players a lobby to start** (the owner): 8 against 8 in PvP; in co-op, people together
+  against bots, which fill any empty places. Sixteen is the first test of scale. Bots fight as Rifthelm's AI ships fly,
+  so the game can also be played alone.
 - **No grind and no shop for real money:** gear is bought with the game's own money, as ships are.
 
 ### The suit, beside the ship
@@ -157,33 +165,50 @@ move Rifthelm's own war fronts. And it is single-player first, with no grind.
 4. Turrets and vehicles that already exist on the ground (forward bases' turrets) as things to take or destroy.
 
 ### Part 4. Battles
-1. Kinds of battle:
-   - **Assault:** take a forward base or a city district's points.
+1. **The first battle, king of the hill** (the owner):
+   - The map: one world's ground around a particle cannon in the middle, the two sides' drop zones at opposite edges.
+   - Taking the cannon: stand within its control ring with no enemy inside it. The ring turns to your side over a few
+     seconds (*start*: 10 s), faster with more of your side in it. A contested ring stops turning.
+   - The cannon fires while held, on a charge cycle (*start*: a shot every 20 s). Each shot takes a share of the
+     enemy capital ship's hull (*start*: 1/12, so 12 shots).
+   - The capital ship: each side's own, in orbit overhead and visible in the sky, of its great power's class and
+     livery (Rifthelm's capital hulls, such as the Bastion).
+   - Radio reports to both sides: the cannon taken or lost, every shot that lands, and the ship's hull at 75%, 50%, 25%
+     and 10%, then destroyed. Each side hears its own version, in all five languages and in the captions.
+   - Won when the enemy's capital ship is destroyed. Neither destroyed by a time limit (*start*: 20 minutes): the side
+     whose ship has more hull left wins.
+2. Later kinds of battle:
    - **Defence:** hold a colony against a raid, as `raids.js` decides when raids come.
-   - **Skirmish:** on a front's contested world.
+   - **Assault:** take a forward base's points on a front.
    - **Salvage:** in a Precursor ruin, against what guards it.
-2. Bots on both sides, with Rookie, Pilot and Admiral setting how well they fight, as for ships.
-3. Reinforcements as the side's reserve. A side that runs out loses, as Dust's clones did; the reserve comes from the
-   world's population and its owner's war footing.
-4. Hardcore: one life per mercenary, and Hardcore's 1.5× rewards, as in Rifthelm.
+3. Bots on both sides, with Rookie, Pilot and Admiral setting how well they fight, as for ships.
+4. Respawns at the side's drop zone after a delay (*start*: 10 s); Hardcore: one life per mercenary, and Hardcore's
+   1.5× rewards, as in Rifthelm.
 
 ### Part 5. The link to Rifthelm
-1. **War effort:** a battle won adds effort for its side in that system, the same events Rifthelm's missions make.
+1. **War effort:** a battle won (a capital ship destroyed) adds effort for its side in that system, the same events Rifthelm's missions make.
    Both games read the same record and show the same front.
 2. **Colonies:** your colony's raids can be fought on the ground as well as from the air, and a colony's ground
    defence counts towards its security.
-3. **Orbital support in a room:** a Rifthelm pilot and up to three mercenaries in one room, through `net.js`:
+3. **Orbital support in a lobby (later):** Rifthelm pilots can join a Flashpoint lobby in orbit, through `net.js`:
    - the pilot sees the squad's marks on the HUD;
    - strafing runs and orbital strikes, at a squad leader's mark, with a cooldown;
    - supply drops (ammo, a fitting point) and extraction where a ship can land.
 4. **On your own:** an allied ship does the same on a longer cooldown.
-5. **One account of money and standing:** the mercenary's earnings and standing in the same currencies and with the
-   same powers as Rifthelm's (how they are shared depends on "To decide", 1).
+5. **The mercenary's own money and standing,** in the same currencies and with the same powers as Rifthelm's, kept in
+   Flashpoint's own save (the owner: a separate character).
+6. **The capital ships in Rifthelm:** a destroyed capital ship leaves a wreck in that system's orbit in Rifthelm for the
+   rest of the season, to salvage.
 
 ### Part 6. Playing together
-1. Co-op rooms of four (Rifthelm's relay and protocol), against bots.
-2. Larger battles, 8 against 8 *start*, on the relay, with the host's game deciding hits as `duel.js` does.
-3. Rudolf OS's LAN service, the same code online and on a LAN.
+1. **Lobbies of 16** (the owner): PvP, 8 against 8; co-op, people against bots, with bots filling empty places. On
+   Rifthelm's relay, with room codes and a quick-match queue, and on a LAN through Rudolf OS's duel service, the same code
+   either way.
+2. The host's game decides hits, captures and the cannon's shots, as `duel.js` decides a duel. The relay passes messages
+   and never tells anyone another's address.
+3. Sixteen is a test of scale: measure what the relay and the host carry (messages a second, bandwidth, the host's
+   frame time) before going larger.
+4. Both games' versions must match, or the room is refused with a message, as Rifthelm's duels are.
 
 ### Part 7. Finish
 1. Sound, captions and the HUD, in Rifthelm's style, in all five languages.
@@ -193,11 +218,11 @@ move Rifthelm's own war fronts. And it is single-player first, with no grind.
    the power test for low-power mode.
 4. The Library listing, its screenshots and its version, 0.1.0 for the first playable battle.
 
-## To decide
+## Decided (the owner, 2026-12-09)
 
-1. **The mercenary and the pilot:** one person in both games (one save, the same money and standing), or a mercenary
-   of their own (a separate save, linked only through the war and through rooms)? Dust's mercenaries were separate
-   from EVE's pilots.
-2. **The first battle to build:** an assault on a forward base on a front (the clearest link to the wars), or a colony's
-   defence against a raid (the clearest link to your own colonies)?
-3. **Online:** co-op and the orbital link only, or competitive battles between people too?
+1. **A different character:** Flashpoint is a separate game, instanced separately, in the same universe. You play a
+   mercenary, not a pilot.
+2. **The first battles:** king of the hill over a particle cannon in the middle of the battlefield. It fires on the
+   enemy's capital ship in space. The ground battle is won by firing the cannon enough to destroy that ship. Progress
+   reports on the capital ship come over the radio to both sides on the ground.
+3. **Online:** both co-op and PvP, starting with 16-player lobbies as a test of scale.
