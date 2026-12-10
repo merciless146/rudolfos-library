@@ -69,6 +69,8 @@ move Rifthelm's own war fronts. And there is no grind: gear is bought with the g
   - Progress reports on the capital ship come over the radio to both sides on the ground. One side hears its shots
     landing; the other hears its ship failing.
   - More kinds of battle come after this one (Part 4).
+- **Bulwark, the co-op mode** (the owner, 2026-12-09): Core security forces against the Riftborn, on the ground, in
+  waves, closer to Team Fortress 2's Mann vs. Machine than to the war battles (Part 4b).
 - **Where:** a battle is fought on a world's ground, at a place Rifthelm already knows:
   - a city on a habitable world;
   - a colony, or a forward base on a front;
@@ -185,6 +187,51 @@ move Rifthelm's own war fronts. And there is no grind: gear is bought with the g
 4. Respawns at the side's drop zone after a delay (*start*: 10 s); Hardcore: one life per mercenary, and Hardcore's
    1.5× rewards, as in Rifthelm.
 
+### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
+The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
+core-security forces fighting against the Riftborn in ground combat. The Riftborn are arthropod-like in appearance and
+share similarities with the artstyle of their ships and structures. The gameplay will be closer to that of Team Fortress
+2's "Mann Vs Machine" content."
+1. **The defenders:** Core Security, a joint force that keeps the Core's ground, in colours of its own (slate, white and
+   amber; its emblem a wall), not a power's. The same frames and fitting as the war battles.
+2. **The field:** the Riftborn come out of a tear in the Rift and make for the anchor, the Core's installation on that
+   ground (a relay, a reactor or a beacon), by two or more roads, through gates.
+3. **Waves** (*start*: 6 a mission, the last a boss wave). A wave is lost if a Seedbearer plants its Rift seed at the
+   anchor; when one falls, the nearest Riftborn takes the seed up (Mann vs. Machine's bomb). The mission is lost if
+   the Hivewalker reaches the anchor, or after three lost waves (*start*).
+4. **The Riftborn on foot,** grown like their ships (`meshes.js` riftShape, `render.js`'s veins): dark skin, nothing
+   quite even, horns trailing back, knuckles down the spine, no eyes, veins of light pulsing head to tail; arthropods,
+   with jointed legs and plated segments. Their kinds follow Holiday Holdout's elves (the owner, 2026-12-09), with
+   Mann vs. Machine's bomb carrier and tank added:
+
+   | Riftborn | Holiday Holdout | What it does |
+   |---|---|---|
+   | **Skitter** (0.7 m) | crawlers, sprinters | Low, fast swarms; some skip from road to road; red-veined ones dash the whole way. |
+   | **Shardling** (1.9 m) | shamblers | The line troops: bolts of light from open palms; some weave from cover to cover; from the middle waves they take up fallen shells. |
+   | **Plateholder** (2.1 m) | shielders | A grown shell that stops shots, not blasts or blows; a melee bash or a rocket knocks it loose; it walks back for its own. |
+   | **Lancer** (2.6 m) | (none) | Snipers: a spine-lance that glows for two seconds as it charges. |
+   | **Sporecaster** (1.8 m) | spitters | Stops out of reach and lobs globs in a high arc over walls and gates, onto defenders and sentries. |
+   | **Swellback** (2.4 m) | bloaters | Slow and tough; bursts when it falls, hurting walls, gates, mercenaries and other Riftborn. With a sentry up, it makes for the sentry (MvM's sentry buster). |
+   | **Pilferer** (1.7 m) | muggers (looters) | Weaves between roads and leaps aside when aimed at; steals a sentry, a supply drop or a fallen mercenary's weapon and runs for the tear. Killed before it gets there, what it took is dropped. |
+   | **Carapace** (3.6 m) | brutes; the foreman's set nights | The giant: pulse fire glances off until a gatling or rocket cracks a plate. One leads the second and fourth waves. |
+   | **Seedbearer** (1.6 m) | (MvM's bomb carrier) | Carries the Rift seed to the anchor; if it falls, the nearest Riftborn takes the seed up. |
+   | **Harrow** (4.5 m) | the wendigo | Only on a Rift surge. A keening from the tear warns of it. It drifts towards the nearest mercenary, braces, and screams a wave down its path that stuns the squad and its sentries. |
+   | **Hivewalker** (22 m) | (MvM's tank) | The last wave: walks one road to the anchor and can't be slowed, only killed; Skitters drop from its belly. |
+
+   - **Tells:** an elf's eye colour says its kind; the Riftborn have no eyes, so their veins do. Teal and violet for
+     the ordinary ones; red for runners and the Harrow; amber for Swellbacks; green for Pilferers; cyan-white for
+     Plateholders; violet for Sporecasters and the seed.
+   - **Conditions,** as Holiday Holdout's weather, from the world's own: **haze** (only what lamps light is seen; sounds
+     show as ripples on the HUD), **storm** (nothing runs; aim suffers), and the rare **Rift surge** (every one of
+     them running, veins red, and a Harrow).
+5. **Upgrades between waves:** the Riftborn leave Rift residue; at the quartermaster the squad spends it on a module's
+   grade for this mission only (C to B to A), and on sentry turrets for the support frame. The loop is Rifthelm's
+   outfitting, compressed into one mission, as Mann vs. Machine's upgrade station is.
+6. **Squads:** 1 to 6 people (*start*), bots filling nothing (the waves scale with the squad instead), on the same relay
+   and lobbies as Part 6.
+7. **Rewards:** money and standing with Core Security for the mercenary; Precursor and Rift materials from the boss
+   waves.
+
 ### Part 5. The link to Rifthelm
 1. **War effort:** a battle won (a capital ship destroyed) adds effort for its side in that system, the same events Rifthelm's missions make.
    Both games read the same record and show the same front.
@@ -226,3 +273,8 @@ move Rifthelm's own war fronts. And there is no grind: gear is bought with the g
    enemy's capital ship in space. The ground battle is won by firing the cannon enough to destroy that ship. Progress
    reports on the capital ship come over the radio to both sides on the ground.
 3. **Online:** both co-op and PvP, starting with 16-player lobbies as a test of scale.
+4. **Bulwark** (the same day): a co-op mode in which Core Security fights the Riftborn on the ground, arthropods in
+   their ships' style, played like Mann vs. Machine (Part 4b).
+
+Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
+OUTDIR`.
