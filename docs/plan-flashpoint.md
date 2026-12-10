@@ -60,6 +60,42 @@ universe.
 Flashpoint can do better on all three. It plays in the same browser and on the same Rudolf OS as Rifthelm. Its battles
 move Rifthelm's own war fronts. And there is no grind: gear is bought with the game's own money.
 
+## Tremulous (for the look)
+
+The owner, 2026-12-09: Tremulous "can be used for visual inspiration on models, weapons, structures, and maps." It is a
+free, open-source team shooter with elements of a strategy game (2006, on ioquake3): humans against bug-like aliens, each
+side building and defending a base. Its code is GPL; its art, models and sounds are under Creative Commons
+Attribution-ShareAlike 2.5.
+
+- **What it is for** (the owner, 2026-12-09): "The inspiration provided by Tremulous will be primarily to make the
+  humanoid and Riftborne models/structures/weapons/etc more graphically realistic and impressive." It sets how
+  Flashpoint looks, not how it plays: the war battles keep their own design, and Bulwark keeps Mann vs. Machine's
+  formula.
+- **Inspiration only:** Flashpoint takes ideas of shape and feel from it, and copies none of its models, textures, maps
+  or sounds. Bringing in any of its media would need its attribution and share-alike terms, and is the owner's
+  decision.
+- **What to look at:**
+  - **The aliens, for the Riftborn on foot:** organic, bug-like bodies with real weight; small fast biters, and large
+    ones that pounce or charge. The Riftborn do not climb walls or ceilings (the owner): they stay on the ground.
+    The aliens' living structures (a central mind, eggs, growths) are the model for how the Rift tear and its
+    surroundings look in Bulwark: scenery, not new objectives.
+  - **The humans, for Core Security and the mercenaries:** armour that looks worn and built for a job; jetpacks (jump
+    jets); a heavy battlesuit (the heavy frame); a base of reactor, spawn pads, turrets and medical stations (the
+    anchor installations, the sentries and the quartermaster).
+  - **Weapons:** chunky, readable silhouettes in a few clear roles, with moving parts and real detail. Flashpoint's
+    families (pulse, gatling, mass driver, missiles, needle) keep Rifthelm's names.
+  - **Maps:** compact bases joined by corridors, vents and open yards, for Bulwark's anchor installations and indoor
+    fights beside the war battles' open ground.
+- **What "more realistic and impressive" means for the models:**
+  - more shape than Rifthelm's faceted ships: bevelled armour plates, seams, vents, cables and hoses on the
+    humanoids and their weapons; plated, ridged segments and jointed limbs on the Riftborn;
+  - surfaces with detail of their own (wear, scratches, frost and grime on armour; the Riftborn's veins and sheen);
+  - skeletal animation: gaits that carry weight, recoil, reloads, the Riftborn's leg cycles, deaths that fall
+    properly;
+  - lighting that sells it: muzzle flashes and beams that light their surroundings, glowing veins and visors,
+    particles for sparks, frost, smoke and spores;
+  - all of it with a low-detail fallback for low-power mode and software renderers (0.9.12's rule).
+
 ## The design
 
 - **The first battles: king of the hill over a particle cannon** (the owner). A particle cannon stands in the middle
@@ -259,7 +295,8 @@ share similarities with the artstyle of their ships and structures. The gameplay
 
 ### Part 7. Finish
 1. Sound, captions and the HUD, in Rifthelm's style, in all five languages.
-2. Original art only: suits, frames and weapons designed for the game, with each great power's colours and emblem
+2. Art direction from Tremulous (above): more detailed, more realistic models than Rifthelm's, with a low-detail fallback.
+   Original art only: suits, frames and weapons designed for the game, with each great power's colours and emblem
    (Rifthelm's flags and liveries) on its troops. No art of unknown licence and no known characters.
 3. Tests as Rifthelm's: unit tests for fitting, damage and war effort; browser tests on foot, fitting and a battle;
    the power test for low-power mode.
