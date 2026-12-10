@@ -1,7 +1,7 @@
 #!/bin/sh
 # wine/build.sh's own test, on a stand-in source package (no Debian mirror and no Wine build needed): the patches pushed in
 # series' order and a patch that no longer applies named, the +rudolf version and its changelog lines, the key, the build's
-# output with a stand-in dpkg-buildpackage. The real build and its check of win32u are .github/workflows/wine-build.yml's.
+# output with a stand-in dpkg-buildpackage, and (Part 9, item 3) the source package the Library publishes. The real build and its check of win32u are .github/workflows/wine-build.yml's.
 # Needs: quilt, dch (devscripts), dpkg-parsechangelog and dpkg-deb (dpkg-dev). Touches only its own temporary folder.
 set -u
 H=$(cd "$(dirname "$0")/.." && pwd); B="$H/build.sh"
@@ -15,6 +15,7 @@ export QUILT_PATCHES=debian/patches DEBEMAIL=test@example.invalid DEBFULLNAME=Te
 mksrc() {
 	S="$T/$1/wine-10.0~repack"; mkdir -p "$S/debian/source" "$S/debian/patches" "$S/dlls/win32u"
 	printf '3.0 (quilt)\n' > "$S/debian/source/format"
+	printf 'Source: wine\nMaintainer: Test <test@example.invalid>\n\nPackage: wine64\nArchitecture: any\nDescription: stand-in\n stand-in\n' > "$S/debian/control"
 	cat > "$S/debian/changelog" <<'C'
 wine (10.0~repack-6) unstable; urgency=medium
 
@@ -25,6 +26,8 @@ C
 	printf 'static int a(void) { return 1; }\n\nstatic int width(int avg)\n{\n    return avg;\n}\n\nstatic int c(void) { return 3; }\n' > "$S/dlls/win32u/freetype.c"
 	printf -- '--- a/dlls/win32u/freetype.c\n+++ b/dlls/win32u/freetype.c\n@@ -1 +1 @@\n-static int a(void) { return 1; }\n+static int a(void) { return 11; }\n' > "$S/debian/patches/debian.patch"
 	echo debian.patch > "$S/debian/patches/series"
+	# Debian's upstream tarball beside it, as apt-get source leaves it (the tree without debian/, before Debian's patches)
+	(cd "$T/$1" && tar --exclude=debian -cJf 'wine_10.0~repack.orig.tar.xz' 'wine-10.0~repack')
 	(cd "$S" && quilt push -a >/dev/null 2>&1)
 	echo "$S"
 }
@@ -84,6 +87,19 @@ k3=$(sh "$B" key "$S4" "$P3" 1)
 ok "13 a changed patch changes it" "$([ "${k3#* }" != "${k1#* }" ] && echo 1)" "$k3"
 k4=$(sh "$B" key "$S4" "$P" 2)
 ok "14 REV changes the version" "$([ "${k4% *}" = "10.0~repack-6+rudolf2" ] && echo 1)" "$k4"
+
+echo "- srcpkg (Part 9, item 3: the source the Library publishes)"
+S5=$(mksrc five); sh "$B" patch "$S5" "$P" 1 >/dev/null 2>&1
+out=$(sh "$B" srcpkg "$S5" "$T/src" 2>&1); rc=$?
+ok "24 the source package made (rc 0)" "$([ $rc = 0 ] && echo 1)" "$out"
+ok "25 the +rudolf .dsc, Debian's .orig and the .debian.tar.xz" "$([ -f "$T/src/wine_10.0~repack-6+rudolf1.dsc" ] && [ -f "$T/src/wine_10.0~repack.orig.tar.xz" ] && [ -f "$T/src/wine_10.0~repack-6+rudolf1.debian.tar.xz" ] && echo 1)" "$(ls "$T/src")"
+ok "26 the .debian.tar.xz holds Rudolf's patches and their series" "$(tar -tJf "$T/src/wine_10.0~repack-6+rudolf1.debian.tar.xz" | grep -q 'debian/patches/rudolf/0001-width.patch' && tar -xOJf "$T/src/wine_10.0~repack-6+rudolf1.debian.tar.xz" debian/patches/series | grep -q 'rudolf/0002-c.patch' && echo 1)"
+ok "27 SHA256SUMS checks, and names each file" "$(cd "$T/src" && sha256sum -c SHA256SUMS >/dev/null 2>&1 && [ "$(wc -l < SHA256SUMS)" = 3 ] && echo 1)" "$(cat "$T/src/SHA256SUMS")"
+X5="$T/x5"; mkdir -p "$X5"; (cd "$X5" && dpkg-source -x "$T/src/wine_10.0~repack-6+rudolf1.dsc" w >/dev/null 2>&1)
+ok "28 it unpacks (dpkg-source -x) to the patched source" "$(grep -q 'if (avg <= 0)' "$X5/w/dlls/win32u/freetype.c" && grep -q 'return 33' "$X5/w/dlls/win32u/freetype.c" && echo 1)"
+S6=$(mksrc six)
+out=$(sh "$B" srcpkg "$S6" "$T/src6" 2>&1); rc=$?
+ok "29 an unpatched source refused" "$([ $rc != 0 ] && echo "$out" | grep -q 'not in' && echo 1)" "$out"
 
 echo "- build (a stand-in dpkg-buildpackage)"
 cat > "$T/dpb" <<'X'

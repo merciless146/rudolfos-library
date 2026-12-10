@@ -8,11 +8,15 @@
 #     own actions): the build; the packages installed over Debian's Wine and win32u checked to have changed; on amd64,
 #     patch 0001's test (RudolfOS iso/wine/tests/negavg_t.sh) drawing upright in the installed Wine. The .debs, .buildinfo,
 #     .changes and SHA256SUMS are kept as the run's artifact rudolf-wine-VERSION-HASH-ARCH (90 days).
+#   - (Part 9, item 3) the plan also keeps the patched source as a Debian source package, with the patches and the RudolfOS
+#     commit they came from, as rudolf-wine-VERSION-HASH-source. The Library's publish workflow takes the newest set of the
+#     three from a run on main (never a pull request's) and publishes it as the signed package rudolf-wine.
 # Weekly, the plan runs again: when Debian's Wine changed (a security update included) or the patches did, so no unexpired
 # artifact has that version and hash, it builds, so Rudolf's Wine never falls behind Debian's. By hand (Run workflow): the
 # RudolfOS branch the patches come from, the +rudolf number, and "build even if built".
 # PUBLISHES NOTHING: no secret, no key, no Pages, no release; the token only reads. The Library's package (apps/rudolf-wine,
-# a signed rpk made from these artifacts) is Part 9, item 3, and installing it is item 4. GPL-2.0-or-later.
+# a signed rpk made from these artifacts by publish.yml when this workflow finishes on main) is Part 9, item 3, and
+# installing it is item 4. GPL-2.0-or-later.
 name: Rudolf's Wine, built
 on:
   schedule:
@@ -68,6 +72,9 @@ jobs:
           set -- $(sh wine/build.sh key "$(cat /tmp/srcdir)" rudolfos/iso/wine/patches "$REV")
           echo "version=$1" >> "$GITHUB_OUTPUT"; echo "hash=$2" >> "$GITHUB_OUTPUT"
           echo "Rudolf's Wine $1, patches $2 (RudolfOS $RUDOLFOS_REF)" >> "$GITHUB_STEP_SUMMARY"
+      - id: name
+        env: {V: '${{ steps.key.outputs.version }}'}
+        run: echo "v=$(echo "$V" | tr '~:' '__')" >> "$GITHUB_OUTPUT"
       - id: need
         name: Built already?
         env:
@@ -80,17 +87,38 @@ jobs:
           b=false
           if [ "$EVENT" = pull_request ] || [ "$FORCE" = true ]; then b=true
           else
-            for a in amd64 i386; do
+            # (Part 9, item 3) only main's own builds count: a pull request's artifacts are never published, so they must
+            # not stop main from building the ones the Library publishes; one that expires within 8 days is built again
+            # first, so the Library always has one
+            for a in amd64 i386 source; do
               n="rudolf-wine-$(echo "$V" | tr '~:' '__')-$H-$a"
               c=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
                 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=$n&per_page=100" \
-                | jq '[.artifacts[] | select(.expired == false)] | length')
+                | jq --argjson r "$GITHUB_REPOSITORY_ID" '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == $r and ((.expires_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) > (now + 8 * 86400)))] | length')
               echo "$n: $c kept"
               [ "$c" -gt 0 ] || b=true
             done
           fi
           echo "build=$b" >> "$GITHUB_OUTPUT"
-          [ $b = true ] && echo "Building." >> "$GITHUB_STEP_SUMMARY" || echo "Built already (both architectures kept): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          [ $b = true ] && echo "Building." >> "$GITHUB_STEP_SUMMARY" || echo "Built already (both architectures and the source kept): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+      # (Part 9, item 3) the corresponding source the Library publishes beside rudolf-wine: the patched tree as a Debian
+      # source package, Rudolf's patches with their series (the fixes' lines for the package's description) and the RudolfOS
+      # commit they came from
+      - name: The source package (what the Library publishes with the build)
+        if: steps.need.outputs.build == 'true'
+        run: |
+          sh wine/build.sh srcpkg "$(cat /tmp/srcdir)" out-source
+          mkdir -p out-source/patches; cp rudolfos/iso/wine/patches/* out-source/patches/
+          git config --global --add safe.directory "$PWD/rudolfos"
+          printf '%s %s\n' "$RUDOLFOS_REF" "$(git -C rudolfos rev-parse HEAD)" > out-source/BUILT-FROM
+          ls -la out-source out-source/patches
+      - if: steps.need.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rudolf-wine-${{ steps.name.outputs.v }}-${{ steps.key.outputs.hash }}-source
+          path: out-source/
+          retention-days: 90
+          if-no-files-found: error
   build:
     needs: plan
     if: needs.plan.outputs.build == 'true'

@@ -1,8 +1,14 @@
 # catalog.json for the App Store's Library tab: each app's title, icon, summary, description, category, licence,
 # version, download size and installed size. Read from apps/*/PKGINFO and the built packages. GPL-2.0-or-later.
 #   catalog.py APPS_DIR SITE_DIR
-import json, os, sys, hashlib
+# (RudolfOS 1.6.4 Part 9, item 3) Each app's details are the built package's own PKGINFO (a package of Debian packages,
+# kind debs, has its version and list filled from its build); one of that kind that was not built is left out.
+import json, os, subprocess, sys, hashlib
 apps, site = sys.argv[1], sys.argv[2]
+def built_info(rpk):
+    r = subprocess.run(['unsquashfs', '-cat', rpk, 'PKGINFO'], capture_output=True, text=True)
+    if r.returncode: sys.exit(f'catalog: cannot read {rpk}\'s PKGINFO')
+    return {k.strip(): v.strip() for k, v in (l.split('=', 1) for l in r.stdout.splitlines() if '=' in l and not l.lstrip().startswith('#'))}
 def info(p):
     d = {}
     for l in open(p, encoding='utf-8'):
@@ -14,8 +20,12 @@ for n in sorted(os.listdir(apps)):
     p = os.path.join(apps, n, 'PKGINFO')
     if not os.path.isfile(p): continue
     i = info(p); rpk = os.path.join(site, i['name'] + '.rpk')
+    if not os.path.isfile(rpk) and i.get('kind') == 'debs': print(f'catalog: {i["name"]} not built, left out'); continue
     if not os.path.isfile(rpk): sys.exit(f'catalog: {rpk} was not built')
-    inst = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(os.path.join(apps, n, 'www')) for f in fs)
+    i = built_info(rpk)
+    # (a package of Debian packages is kept as it is downloaded: its .deb files are what it holds)
+    inst = os.path.getsize(rpk) if i.get('kind') == 'debs' else \
+        sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(os.path.join(apps, n, 'www')) for f in fs)
     src = os.path.join('source', i['name'] + '-' + i['version'] + '-src.tar.xz')
     out.append({k: i.get(k, '') for k in ('name', 'version', 'kind', 'title', 'summary', 'description', 'icon', 'category', 'license', 'homepage')}
                | {'download': os.path.getsize(rpk), 'installed': inst, 'sha256': hashlib.sha256(open(rpk, 'rb').read()).hexdigest(),
