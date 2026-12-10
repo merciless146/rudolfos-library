@@ -200,15 +200,30 @@ share similarities with the artstyle of their ships and structures. The gameplay
    anchor; when one falls, the nearest Riftborn takes the seed up (Mann vs. Machine's bomb). The mission is lost if
    the Hivewalker reaches the anchor, or after three lost waves (*start*).
 4. **The Riftborn on foot,** grown like their ships (`meshes.js` riftShape, `render.js`'s veins): dark skin, nothing
-   quite even, horns trailing back, knuckles down the spine, no eyes, veins of teal and violet light pulsing head to
-   tail; arthropods, with jointed legs and plated segments.
-   - **Skitter** (0.7 m): fast, fragile swarms.
-   - **Shardling** (1.9 m): the line troops, throwing bolts of light from open palms.
-   - **Lancer** (2.6 m): snipers, a spine-lance that glows as it charges.
-   - **Carapace** (3.6 m): a wave's giant, shrugging off pulse fire until a plate cracks.
-   - **Seedbearer** (1.6 m): carries the Rift seed.
-   - **Hivewalker** (22 m): the last wave's walker, on one road to the anchor; skitters drop from its belly (MvM's
-     tank).
+   quite even, horns trailing back, knuckles down the spine, no eyes, veins of light pulsing head to tail; arthropods,
+   with jointed legs and plated segments. Their kinds follow Holiday Holdout's elves (the owner, 2026-12-09), with
+   Mann vs. Machine's bomb carrier and tank added:
+
+   | Riftborn | Holiday Holdout | What it does |
+   |---|---|---|
+   | **Skitter** (0.7 m) | crawlers, sprinters | Low, fast swarms; some skip from road to road; red-veined ones dash the whole way. |
+   | **Shardling** (1.9 m) | shamblers | The line troops: bolts of light from open palms; some weave from cover to cover; from the middle waves they take up fallen shells. |
+   | **Plateholder** (2.1 m) | shielders | A grown shell that stops shots, not blasts or blows; a melee bash or a rocket knocks it loose; it walks back for its own. |
+   | **Lancer** (2.6 m) | (none) | Snipers: a spine-lance that glows for two seconds as it charges. |
+   | **Sporecaster** (1.8 m) | spitters | Stops out of reach and lobs globs in a high arc over walls and gates, onto defenders and sentries. |
+   | **Swellback** (2.4 m) | bloaters | Slow and tough; bursts when it falls, hurting walls, gates, mercenaries and other Riftborn. With a sentry up, it makes for the sentry (MvM's sentry buster). |
+   | **Pilferer** (1.7 m) | muggers (looters) | Weaves between roads and leaps aside when aimed at; steals a sentry, a supply drop or a fallen mercenary's weapon and runs for the tear. Killed before it gets there, what it took is dropped. |
+   | **Carapace** (3.6 m) | brutes; the foreman's set nights | The giant: pulse fire glances off until a gatling or rocket cracks a plate. One leads the second and fourth waves. |
+   | **Seedbearer** (1.6 m) | (MvM's bomb carrier) | Carries the Rift seed to the anchor; if it falls, the nearest Riftborn takes the seed up. |
+   | **Harrow** (4.5 m) | the wendigo | Only on a Rift surge. A keening from the tear warns of it. It drifts towards the nearest mercenary, braces, and screams a wave down its path that stuns the squad and its sentries. |
+   | **Hivewalker** (22 m) | (MvM's tank) | The last wave: walks one road to the anchor and can't be slowed, only killed; Skitters drop from its belly. |
+
+   - **Tells:** an elf's eye colour says its kind; the Riftborn have no eyes, so their veins do. Teal and violet for
+     the ordinary ones; red for runners and the Harrow; amber for Swellbacks; green for Pilferers; cyan-white for
+     Plateholders; violet for Sporecasters and the seed.
+   - **Conditions,** as Holiday Holdout's weather, from the world's own: **haze** (only what lamps light is seen; sounds
+     show as ripples on the HUD), **storm** (nothing runs; aim suffers), and the rare **Rift surge** (every one of
+     them running, veins red, and a Harrow).
 5. **Upgrades between waves:** the Riftborn leave Rift residue; at the quartermaster the squad spends it on a module's
    grade for this mission only (C to B to A), and on sentry turrets for the support frame. The loop is Rifthelm's
    outfitting, compressed into one mission, as Mann vs. Machine's upgrade station is.
