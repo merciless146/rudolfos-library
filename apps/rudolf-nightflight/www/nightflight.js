@@ -24,7 +24,7 @@ const cv = $('#cv'), AU = window.NFAUDIO, ART = window.NFART;
 const NF = window.NF = {W, H};
 const DIFF = {easy: {name: 'Easy', bs: .78, dens: .6, lives: 4, bombs: 4, aim: .6}, normal: {name: 'Normal', bs: 1, dens: 1, lives: 2, bombs: 3, aim: 1}, hard: {name: 'Hard', bs: 1.18, dens: 1.35, lives: 2, bombs: 2, aim: 1}};
 let save = {v: 1, rules: RULES, hi: {}, hiA: {}, reached: 1, set: {diff: 'normal', music: true, sfx: true, reduceFlash: false, slow: false, binds: null}, replay: null, runs: 0, rescues: 0};
-let view = null, S = null, screen = 'title', titleT = 0, frameMs = 0;
+let view = null, S = null, screen = 'title', titleT = 0, frameMs = 0, DOX = 0, DOY = 0;
 
 /* ---------- pools (no allocation while playing) ---------- */
 function pool() { return {a: [], free: []} }
@@ -32,6 +32,8 @@ const EB = pool(), SH = pool(), EN = pool(), IT = pool(), FX = pool();
 function take(p) { const o = p.free.pop() || {}; p.a.push(o); return o }
 function sweep(p, keep) { let w = 0; const a = p.a; for (let i = 0; i < a.length; i++) { const o = a[i]; if (keep(o)) a[w++] = o; else p.free.push(o) } a.length = w }
 function clearPool(p) { for (const o of p.a) p.free.push(o); p.a.length = 0 }
+const isOn = o => o.on, fxLive = f => f.t < f.life, EXT = [1e6, 3e6, 6e6];
+function foesLeft() { for (const e of EN.a) if (!e.friend) return true; return false }
 
 /* ---------- the API the stages use ---------- */
 NF.R = () => S.rng();
@@ -41,11 +43,12 @@ NF.t = () => S.t;
 NF.n = n => Math.max(1, Math.round(n * S.D.dens));          /* a count, by difficulty */
 NF.aim = (x, y) => Math.atan2(S.P.y - y, S.P.x - x);
 /* an enemy bullet: angle (radians, 0 = right), speed (px/s); o: {acc, curve, delay, r, wait:[secs, newSpeed]} */
+const BR = {ball: 4, rice: 3.4, star: 4.5, flake: 4.5, shard: 4}, ER = {mite: 9, bauble: 13, windup: 15, wisp: 12, bunny: 12};
 NF.bullet = function (x, y, ang, spd, type, col, o) {
 	if (EB.a.length > 1600) return null;
-	const b = take(EB), r = o && o.r || ({ball: 4, rice: 3.4, star: 4.5, flake: 4.5, shard: 4}[type] || 4);
+	const b = take(EB), r = o && o.r || BR[type] || 4;
 	b.x = x; b.y = y; b.ang = ang; b.spd = spd * S.D.bs; b.acc = (o && o.acc || 0) * S.D.bs; b.cur = o && o.curve || 0; b.delay = o && o.delay || 0;
-	b.type = type; b.col = col; b.r = r; b.hr = r * (ART.HITK[type] || .6); b.gz = false; b.on = true; b.spr = ART.bullet(type, col, Math.round(r));
+	b.type = type; b.col = col; b.r = r; b.hr = r * (ART.HITK[type] || .6); b.gz = false; b.on = true; b.spr = ART.bullet(type, col, Math.round(r)); b.turn = ART.TURN[type] || null;
 	b.min = o && o.min !== undefined ? o.min * S.D.bs : -1e9; b.max = o && o.max !== undefined ? o.max * S.D.bs : 1e9;
 	b.wait = o && o.wait ? o.wait[0] : 0; b.then = o && o.wait ? o.wait[1] * S.D.bs : 0; b.thenAim = o && o.wait && o.wait[2];
 	b.spin = type == 'star' || type == 'flake' ? (o && o.spin || 4) : 0; b.rot = 0;
@@ -57,7 +60,7 @@ NF.fan = (x, y, ang, n, spread, spd, type, col, o) => { for (let i = 0; i < n; i
 NF.enemy = function (kind, x, y, hp, fn, o) {
 	const e = take(EN);
 	e.kind = kind; e.x = x; e.y = y; e.hp = hp; e.hp0 = hp; e.fn = fn; e.t = 0; e.on = true; e.boss = false; e.vx = 0; e.vy = 0;
-	e.r = o && o.r || {mite: 9, bauble: 13, windup: 15, wisp: 12, bunny: 12}[kind] || 12;
+	e.r = o && o.r || ER[kind] || 12;
 	e.score = o && o.score || hp * 30; e.drop = o && o.drop || [['gift', 1]]; e.friend = !!(o && o.friend); e.saved = false;
 	e.clean = 0; e.flash = 0; e.d = {}; e.seen = false;
 	return e;
@@ -165,7 +168,7 @@ function step(I) {
 	/* the stage's script */
 	if (S.phase == 'intro' && S.t > 2.5) S.phase = 'waves';
 	while (st.waves[S.wi] && st.waves[S.wi][0] <= S.t) { st.waves[S.wi][1](); S.wi++ }
-	if (S.phase == 'waves' && S.t >= st.len && (!EN.a.some(e => !e.friend) || S.t > st.len + 5)) { S.phase = 'warn'; S.phaseT = 0; AU.sfx('warn'); AU.stop() }
+	if (S.phase == 'waves' && S.t >= st.len && (!foesLeft() || S.t > st.len + 5)) { S.phase = 'warn'; S.phaseT = 0; AU.sfx('warn'); AU.stop() }
 	if (S.phase == 'warn' && S.phaseT > 2.2) { S.phase = 'boss'; S.phaseT = 0; spawnBoss(st.boss); AU.play('boss') }
 	if (S.phase == 'clear' && S.phaseT > 4) {
 		if (S.stage + 1 < window.NFSTAGES.length && S.mode != 'practice') { S.phase = 'next'; startStage(S.stage + 1) }
@@ -190,7 +193,7 @@ function step(I) {
 		/* touching an enemy */
 		if (e.on && !e.saved && P.inv <= 0 && !e.friend) { const dx = e.x - P.x, dy = e.y - (P.y + ART.hitY); if (dx * dx + dy * dy < (e.r * .6 + PR) ** 2) miss() }
 	}
-	sweep(EN, e => e.on);
+	sweep(EN, isOn);
 	/* Rudolf's shots */
 	for (const s of SH.a) {
 		if (s.homing) { const tg = nearest(s.x, s.y); if (tg) { const a = Math.atan2(tg.y - s.y, tg.x - s.x), cur = Math.atan2(s.vy, s.vx); let d = a - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); const na = cur + Math.max(-.2, Math.min(.2, d)); s.vx = Math.cos(na) * 600; s.vy = Math.sin(na) * 600 } }
@@ -198,7 +201,7 @@ function step(I) {
 		if (s.y < -20 || s.x < -20 || s.x > W + 20 || s.y > H + 20) { s.on = false; continue }
 		for (const e of EN.a) { if (!e.on || e.friend || e.saved) continue; const dx = e.x - s.x, dy = e.y - s.y; if (dx * dx + dy * dy < (e.r + 4) ** 2) { hurt(e, s.dmg); s.on = false; break } }
 	}
-	sweep(SH, s => s.on);
+	sweep(SH, isOn);
 	/* enemy bullets */
 	const bombR = S.bombT > 0 ? (1.4 - S.bombT) / .8 * 560 : 0;
 	const HY = P.y + ART.hitY;   /* the hit point: a bullet hits when its hit circle (inside its body) touches it */
@@ -216,7 +219,7 @@ function step(I) {
 			if (!b.gz && d2 < (b.r + GR) ** 2) { b.gz = true; S.graze++; S.score += 20; S.gmeter++; AU.sfx('graze'); if (S.gmeter >= 120) { S.gmeter = 0; if (S.bombs < 6) { S.bombs++; AU.sfx('power') } } }
 		}
 	}
-	sweep(EB, b => b.on);
+	sweep(EB, isOn);
 	/* items */
 	for (const it of IT.a) {
 		const dx = P.x - it.x, dy = P.y - it.y, d = Math.hypot(dx, dy);
@@ -224,11 +227,11 @@ function step(I) {
 		else { it.vy = Math.min(150, it.vy + 260 * DT); it.x += it.vx * DT; it.y += it.vy * DT; it.vx *= .96 }
 		if (d < 18) { collect(it); it.on = false } else if (it.y > H + 20) it.on = false;
 	}
-	sweep(IT, i => i.on);
+	sweep(IT, isOn);
 	/* boss */
 	if (S.boss) bossStep(S.boss);
 	/* extra lives by score */
-	const ext = [1e6, 3e6, 6e6]; if (S.extend < ext.length && S.score >= ext[S.extend]) { S.extend++; addLife() }
+	if (S.extend < EXT.length && S.score >= EXT[S.extend]) { S.extend++; addLife() }
 }
 function nearest(x, y) { let b = null, bd = 1e9; for (const e of EN.a) { if (!e.on || e.friend || e.saved || e.y < -10) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; b = e } } return b }
 function level() { const p = S.power; return p >= 80 ? 3 : p >= 48 ? 2 : p >= 20 ? 1 : 0 }
@@ -306,7 +309,7 @@ function bossStep(e) {
 	ph.fn(e, DT);
 	if (e.hp <= 0 || e.pt >= ph.time) {
 		const beaten = e.hp <= 0;
-		for (const b of EB.a) { b.on = false; item('star', b.x, b.y, true) } sweep(EB, b => b.on);
+		for (const b of EB.a) { b.on = false; item('star', b.x, b.y, true) } sweep(EB, isOn);
 		if (beaten) { const bonus = Math.round((ph.time - e.pt) * 1000 + 10000); S.score += bonus; text(W / 2, 200, 'Phase bonus ' + bonus.toLocaleString(), '#fff2b3') }
 		burst(e.x, e.y, 24, '#d6ff4a'); AU.sfx('phase');
 		for (let i = 0; i < 4; i++) item(i < 2 ? 'glow' : 'gift', e.x + (S.rng() - .5) * 60, e.y);
@@ -346,20 +349,25 @@ function keepReplay() {
 /* ---------- effects (not part of the game's state: free to use Math.random) ---------- */
 function burst(x, y, n, col) { if (FX.a.length > 500) return; for (let i = 0; i < n; i++) { const f = take(FX), a = Math.random() * 6.283, v = 40 + Math.random() * 160; f.x = x; f.y = y; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; f.t = 0; f.life = .4 + Math.random() * .5; f.col = col; f.txt = null } }
 function text(x, y, s, col) { const f = take(FX); f.x = x; f.y = y; f.vx = 0; f.vy = -30; f.t = 0; f.life = 1.4; f.col = col; f.txt = s }
-function fxStep(dt) { for (const f of FX.a) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= .93; f.vy *= .93 } sweep(FX, f => f.t < f.life) }
+function fxStep(dt) { for (const f of FX.a) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= .93; f.vy *= .93 } sweep(FX, fxLive) }
 
 /* ---------- drawing ---------- */
 function draw() {
 	if (!view) return;
-	const t0 = performance.now(), x = view.begin(), k = view.scale * view.dpr, ox = view.ox * view.dpr, oy = view.oy * view.dpr;
+	const t0 = performance.now(), x = view.begin(), k = view.scale * view.dpr;
 	x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
 	if (screen == 'title' || !S) { ART.title(x, W, H, titleT); drawTitle(x); x.restore(); return }
-	const st = S.st, shake = S.flashT > 0 && !save.set.reduceFlash ? (Math.random() - .5) * 4 : 0;
-	if (shake) x.translate(shake, 0);
-	ART[st.bg](x, W, H, S.scroll, S.totalT, st.dark || 0);
+	/* the field's corner in device pixels; a shake moves all of it (it is in every transform set below) */
+	const st = S.st, shake = S.flashT > 0 && !save.set.reduceFlash ? (Math.random() - .5) * 4 : 0, ox = view.ox * view.dpr + shake * k, oy = view.oy * view.dpr;
+	/* the place: its scrolling ground from cached bands, its lights and snow on top (art.js, ART.place) */
+	const gen = ART.atlasScale(k); DOX = ox; DOY = oy;
+	ART.place(x, st.bg, W, H, S.scroll, S.totalT, st.dark || 0, k, ox, oy);
+	x.setTransform(k, 0, 0, k, ox, oy);
 	if (S.phase == 'warn' || S.phase == 'boss') { x.fillStyle = 'rgba(20,0,40,' + Math.min(.35, S.phaseT * .2) + ')'; x.fillRect(0, 0, W, H) }
-	/* items */
-	for (const it of IT.a) x.drawImage(it.spr, it.x - it.spr.w / 2, it.y - it.spr.h / 2, it.spr.w, it.spr.h);
+	/* items, from the atlas at whole device pixels */
+	x.setTransform(1, 0, 0, 1, 0, 0);
+	for (const it of IT.a) { const e = it.spr.at && it.spr.at.gen == gen ? it.spr.at : ART.frames(it.spr, k); ART.blit(x, e, ox + it.x * k, oy + it.y * k, 0) }
+	x.setTransform(k, 0, 0, k, ox, oy);
 	/* enemies */
 	const rf = save.set.reduceFlash;
 	for (const e of EN.a) {
@@ -373,8 +381,11 @@ function draw() {
 		if (e.flash > 0 && !good) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = .4; x.drawImage(spr, e.x - spr.w / 2, e.y - spr.h / 2, spr.w, spr.h); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over' }
 		if (e.kind == 'bunny' && !e.saved) { x.strokeStyle = 'rgba(255,154,240,' + (.4 + .3 * Math.sin(e.t * 6)) + ')'; x.lineWidth = 1.5; x.beginPath(); x.arc(e.x, e.y, e.r + 6, 0, 7); x.stroke() }
 	}
-	/* Rudolf's shots */
-	for (const s of SH.a) { if (s.homing) x.drawImage(ART.homing, s.x - 5, s.y - 5, 10, 10); else { x.setTransform(Math.cos(s.ang + Math.PI / 2) * k, Math.sin(s.ang + Math.PI / 2) * k, -Math.sin(s.ang + Math.PI / 2) * k, Math.cos(s.ang + Math.PI / 2) * k, ox + s.x * k, oy + s.y * k); x.drawImage(ART.shot, -ART.shot.w / 2, -ART.shot.h / 2, ART.shot.w, ART.shot.h); x.setTransform(k, 0, 0, k, ox, oy) } }
+	/* Rudolf's shots (each turned to its heading: a frame of the atlas) */
+	x.setTransform(1, 0, 0, 1, 0, 0);
+	const eShot = ART.frames(ART.shot, k, 64, Math.PI * 2), eHom = ART.frames(ART.homing, k);
+	for (const s of SH.a) { if (s.homing) ART.blit(x, eHom, ox + s.x * k, oy + s.y * k, 0); else ART.blit(x, eShot, ox + s.x * k, oy + s.y * k, s.ang + Math.PI / 2) }
+	x.setTransform(k, 0, 0, k, ox, oy);
 	/* the beam */
 	const P = S.P;
 	if (S.beam > 0) {
@@ -395,14 +406,16 @@ function draw() {
 		   Drawn where the game tests it: P.y + ART.hitY, without the bob or tilt of the sprite */
 		if (P.focus) { const hy = P.y + ART.hitY; x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); x.arc(nx, hy, GR, 0, 7); x.stroke(); x.fillStyle = '#ff3b4f'; x.beginPath(); x.arc(nx, hy, PR + 1.4, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(nx, hy, PR, 0, 7); x.fill() }
 	}
-	/* enemy bullets: ones not yet moving are faint (a warning) */
+	/* enemy bullets: ones not yet moving are faint (a warning). From the atlas, at whole device pixels: rice turned to
+	   its heading, stars and flakes to their spin, each a frame drawn ahead (ART.TURN) */
+	x.setTransform(1, 0, 0, 1, 0, 0);
 	for (const b of EB.a) {
-		const s = b.spr;
+		const s = b.spr, tn = b.turn, e = s.at && s.at.gen == gen ? s.at : tn ? ART.frames(s, k, tn[0], tn[1]) : ART.frames(s, k);
 		if (b.delay > 0) x.globalAlpha = .35;
-		if (b.type == 'rice' || b.spin) { const a = b.spin ? b.rot : b.ang, c = Math.cos(a) * k, si = Math.sin(a) * k; x.setTransform(c, si, -si, c, ox + b.x * k, oy + b.y * k); x.drawImage(s, -s.w / 2, -s.h / 2, s.w, s.h); x.setTransform(k, 0, 0, k, ox, oy) }
-		else x.drawImage(s, b.x - s.w / 2, b.y - s.h / 2, s.w, s.h);
+		ART.blit(x, e, ox + b.x * k, oy + b.y * k, tn ? (b.spin ? b.rot : b.ang) : 0);
 		if (b.delay > 0) x.globalAlpha = 1;
 	}
+	x.setTransform(k, 0, 0, k, ox, oy);
 	/* effects */
 	for (const f of FX.a) {
 		const a = 1 - f.t / f.life;
@@ -424,7 +437,7 @@ function draw() {
 function drawBoss(x, e) {
 	const d = e.def, spr = e.restored ? d.good : d.art, sw = spr.w, sh = spr.h, bob = Math.sin(e.t * 2) * 3;
 	if (!e.restored && !save.set.reduceFlash) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = .5; x.drawImage(ART.purpleGlow, e.x - sw * .8, e.y - sh * .7, sw * 1.6, sh * 1.4); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over' }
-	if (d.rotate && !e.restored) { const k = view.scale * view.dpr, a = e.t * d.rotate, c = Math.cos(a) * k, s = Math.sin(a) * k; x.setTransform(c, s, -s, c, view.ox * view.dpr + e.x * k, view.oy * view.dpr + (e.y + bob) * k); x.drawImage(spr, -sw / 2, -sh / 2, sw, sh); x.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr) }
+	if (d.rotate && !e.restored) { const k = view.scale * view.dpr, a = e.t * d.rotate, c = Math.cos(a) * k, s = Math.sin(a) * k; x.setTransform(c, s, -s, c, DOX + e.x * k, DOY + (e.y + bob) * k); x.drawImage(spr, -sw / 2, -sh / 2, sw, sh); x.setTransform(k, 0, 0, k, DOX, DOY) }
 	else x.drawImage(spr, e.x - sw / 2, e.y - sh / 2 + bob, sw, sh);
 	if (d.overlay) d.overlay(x, e, bob);
 	if (e.flash > 0 && !e.restored) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = .25; x.drawImage(ART.whiteGlow, e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over' }
@@ -456,7 +469,7 @@ function hud(x) {
 	/* banners */
 	const bn = S.banner;
 	if (bn && bn.t < 3) {
-		bn.t += 1 / 60; const a = Math.min(1, bn.t * 3, (3 - bn.t) * 2);
+		const a = Math.max(0, Math.min(1, bn.t * 3, (3 - bn.t) * 2));
 		x.globalAlpha = a; x.textAlign = 'center';
 		if (bn.small) { x.fillStyle = 'rgba(30,10,50,.6)'; x.fillRect(0, 74, W, 38); x.font = 'bold 15px system-ui,sans-serif'; x.fillStyle = '#ffe6ff'; x.fillText('“' + bn.title + '”', W / 2, 88); x.font = '10px system-ui,sans-serif'; x.fillStyle = '#d7c2ff'; x.fillText(bn.sub, W / 2, 104) }
 		else { x.font = 'bold 26px system-ui,sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(10,20,60,.8)'; x.strokeText(bn.title, W / 2, H * .38); x.fillStyle = '#fff6e0'; x.fillText(bn.title, W / 2, H * .38); x.font = '14px system-ui,sans-serif'; x.strokeText(bn.sub, W / 2, H * .38 + 28); x.fillStyle = '#cfe0ff'; x.fillText(bn.sub, W / 2, H * .38 + 28) }
@@ -607,6 +620,7 @@ function update() {
 		step(I);
 	}
 	if (S && S.flashT > 0) S.flashT -= DT;
+	if (S && S.banner && S.banner.t < 3 && !ovOpen()) S.banner.t += DT;   /* (by the game's time: frames drawn do not change it) */
 	fxStep(DT);
 }
 async function start() {
@@ -623,7 +637,7 @@ async function start() {
 	RG.loop(update, draw, {whilePaused: true});
 	/* for the tests: run steps without drawing, with a bot's or a replay's input */
 	window.__nf = {
-		get S() { return S }, save: () => save, consts: {PR, GR, SPEED, FOCUS_SPEED, RULES}, view: () => view, mergeSave, setSave: d => { save = mergeSave(d) }, begin, toTitle, step, liveIntent, pack, encodeRec, decodeRec, frameMs: () => frameMs, pools: () => ({eb: EB.a.length, en: EN.a.length, sh: SH.a.length}), draw,
+		get S() { return S }, save: () => save, consts: {PR, GR, SPEED, FOCUS_SPEED, RULES}, view: () => view, mergeSave, setSave: d => { save = mergeSave(d) }, begin, spawnBoss, toTitle, step, update, liveIntent, pack, encodeRec, decodeRec, frameMs: () => frameMs, pools: () => ({eb: EB.a.length, en: EN.a.length, sh: SH.a.length}), draw,
 		run(n, bot) { for (let i = 0; i < n && S && !S.over && !S.ended; i++) { let I; if (S.mode == 'replay') { I = S.replay[S.rp++]; if (!I) break } else I = bot ? bot(S, i) : pack(0, 0, true, false, false); step(I) } return S && {score: S.score, frame: S.frame, stage: S.stage, phase: S.phase, lives: S.lives, x: S.P.x, y: S.P.y, eb: EB.a.length, graze: S.graze} }};
 }
 start();

@@ -1,7 +1,9 @@
 /* Night Flight in Chromium (Playwright), as the Rudolf OS desktop opens it (a sandboxed frame, a stand-in desktop
    answering the game kit). Plays, a deterministic replay, frame time with 600 bullets, both bosses, a rescue, the
    Glow Burst, pausing, a controller, touch on an upright phone; Rudolf's size, hit point and graze ring (0.1.1), and old
-   replays and best scores kept apart.
+   replays and best scores kept apart. 0.1.2: frame time with 1,200 bullets, and with a boss and the Glow Burst too; bullets
+   drawn from the atlas (turned frames facing the right way); the place's bands drawn ahead, not each frame; banners timed
+   by the game's steps.
      node tests/nightflight_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -84,6 +86,39 @@ const BOT = `(S, i) => __nf.pack(Math.sin(i / 40) * 3, (S.P.y < 520 ? 1.5 : 0) -
 		const perf = await f.evaluate(() => { const S = __nf.S; let st = 0, dr = 0; for (let i = 0; i < 120; i++) { const a = performance.now(); __nf.step(__nf.pack(0, 0, true, false, false)); const b = performance.now(); __nf.draw(); dr += performance.now() - b; st += b - a } return {eb: __nf.pools().eb, step: st / 120, draw: dr / 120} });
 		ok('12. 600 bullets: a step and a frame drawn well inside 16 ms (step ' + perf.step.toFixed(2) + ' ms, draw ' + perf.draw.toFixed(2) + ' ms)', perf.eb >= 590 && perf.step + perf.draw < 12, perf);
 		await pg.screenshot({path: path.join(W, 'bullets.png')});
+		/* 0.1.2: 1,200 bullets; then 1,200 with a boss and the Glow Burst under way (stage 2) */
+		const perf2 = await f.evaluate(() => {
+			const fill = n => { for (let i = 0; i < n; i++) NF.bullet(20 + (i % 30) * 11, 60 + Math.floor(i / 30) * 11, (i % 7) * .9, 0, ['ball', 'rice', 'star', 'flake'][i % 4], ['pink', 'cyan', 'yellow', 'violet'][i % 4]) };
+			const time = per => { let st = 0, dr = 0; for (let i = 0; i < 120; i++) { per && per(); const a = performance.now(); __nf.step(__nf.pack(0, 0, true, false, false)); const b = performance.now(); __nf.draw(); dr += performance.now() - b; st += b - a } return {eb: __nf.pools().eb, step: st / 120, draw: dr / 120} };
+			__nf.begin('practice', 'normal', 0, {seed: 'perf'}); __nf.S.P.inv = 1e9; fill(1200); const a = time();
+			__nf.begin('practice', 'normal', 1, {seed: 'perf'}); const S = __nf.S; S.P.inv = 1e9; S.phase = 'boss'; __nf.spawnBoss(S.st.boss); S.boss.enterT = 0; S.boss.y = 130; S.bombs = 99; fill(1200);
+			const b = time(() => { S.bombT = 1.3; S.boss.hp = S.boss.hp0 });
+			return {a, b} });
+		ok('31. 1,200 bullets (step ' + perf2.a.step.toFixed(2) + ', draw ' + perf2.a.draw.toFixed(2) + ' ms), and with a boss and the Glow Burst (step ' + perf2.b.step.toFixed(2) + ', draw ' + perf2.b.draw.toFixed(2) + ' ms): inside 12 ms',
+			perf2.a.eb >= 1190 && perf2.b.eb >= 1000 && perf2.a.step + perf2.a.draw < 12 && perf2.b.step + perf2.b.draw < 12, perf2);
+		/* the atlas: every bullet drawn from it; a rice bullet's frame turns with its heading (long across when flying
+		   sideways, long up and down when flying down) */
+		const atl = await f.evaluate(() => {
+			const shape = ang => { const e = NFART.frames(NFART.bullet('rice', 'pink', 5), 4, NFART.TURN.rice[0], NFART.TURN.rice[1]);
+				let n = Math.round(ang * e.n / e.per) % e.n; const d = e.c.getContext('2d').getImageData(e.x + n * e.w, e.y, e.w, e.h).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+				for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) if (d[(y * e.w + x) * 4 + 3] > 100) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+				return {w: (x1 - x0 + 1) / 4, h: (y1 - y0 + 1) / 4} };
+			const across = shape(0), down = shape(Math.PI / 2);
+			__nf.begin('practice', 'normal', 0, {seed: 'atlas2'}); for (const t of ['ball', 'rice', 'star', 'flake', 'shard']) NF.bullet(100, 100, 1, 0, t, 'cyan'); __nf.draw();
+			__nf.draw(); const gen = NFART.atlasInfo().gen;
+			return {across, down, info: NFART.atlasInfo(), drawnFromAtlas: __nf.S && (() => { let ok = true; for (const t of ['ball', 'rice', 'star', 'flake', 'shard']) { const b = NFART.bullet(t, 'cyan', Math.round({ball: 4, rice: 3.4, star: 4.5, flake: 4.5, shard: 4}[t])); ok = ok && !!b.at && b.at.gen == gen } return ok })()} });
+		ok('32. bullets come from the atlas, and a turned frame faces the bullet\'s way (rice flying across ' + atl.across.w.toFixed(1) + ' x ' + atl.across.h.toFixed(1) + ', flying down ' + atl.down.w.toFixed(1) + ' x ' + atl.down.h.toFixed(1) + ')',
+			atl.drawnFromAtlas && atl.info.pages >= 1 && atl.across.w > atl.across.h * 1.4 && atl.down.h > atl.down.w * 1.4, atl);
+		/* the place: its ground drawn in bands ahead of time, a band for every BAND units scrolled, not every frame */
+		const bands = await f.evaluate(() => {
+			__nf.begin('practice', 'normal', 0, {seed: 'bands'}); __nf.draw(); const b0 = NFART.placeInfo().built, s0 = __nf.S.scroll;
+			for (let i = 0; i < 600; i++) { __nf.step(__nf.pack(0, 0, false, false, false)); __nf.draw() }
+			return {built: NFART.placeInfo().built - b0, scrolled: (__nf.S.scroll - s0) * .6, held: NFART.placeInfo().bands} });
+		ok('33. the scrolling ground is drawn in bands ahead (' + bands.built + ' new bands for ' + bands.scrolled.toFixed(0) + ' units scrolled over 600 frames), not every frame', bands.built >= 1 && bands.built <= Math.ceil(bands.scrolled / 128) + 1 && bands.held <= 8, bands);
+		/* a banner lasts its 3 seconds of game time however often frames are drawn */
+		const ban = await f.evaluate(() => { __nf.begin('practice', 'normal', 0, {seed: 'ban'}); const S = __nf.S; S.banner.t = 0;
+			for (let i = 0; i < 60; i++) { __nf.update(); __nf.draw(); __nf.draw(); __nf.draw() } return S.banner.t });
+		ok('34. a banner is timed by the game\'s steps, not by frames drawn (1 s of steps, 3 frames each: ' + ban.toFixed(3) + ' s)', Math.abs(ban - 1) < .02, ban);
 
 		/* a rescue with the beam */
 		const rs = await f.evaluate(() => { __nf.begin('practice', 'normal', 0, {seed: 'r'}); const S = __nf.S; S.P.inv = 999; S.P.x = 180;
