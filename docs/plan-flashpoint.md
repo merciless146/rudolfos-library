@@ -292,14 +292,23 @@ more damage the longer it's held."
    - The map: one world's ground around a particle cannon in the middle, the two sides' drop zones at opposite edges.
    - Taking the cannon: stand within its control ring with no enemy inside it. The ring turns to your side over a few
      seconds (*start*: 10 s), faster with more of your side in it. A contested ring stops turning.
-   - The cannon fires while held, on a charge cycle (*start*: a shot every 20 s). Each shot takes a share of the
-     enemy capital ship's hull (*start*: 1/12, so 12 shots).
-   - The capital ship: each side's own, in orbit overhead and visible in the sky, of its great power's class and
-     livery (Rifthelm's capital hulls, such as the Bastion).
+   - The cannon fires while held, on a charge cycle (*start*: a shot every 20 s). Each shot takes a small share of
+     the enemy capital ship's hull (*start*: 1/30, so 30 hits), so a match lasts 12 to 20 minutes on average with the
+     cannon changing hands several times (the owner, 2026-12-09). Ten minutes of unbroken holding is the shortest
+     possible match. The share is tuned against bot-only matches at each difficulty until the average lands in that
+     range.
+   - Each shot is a pulse that climbs from the cannon to the ship in orbit, taking 5.5 s (at least 5 to 6 s; the
+     owner) and visible all the way: a launch flash and shock ring at the cannon, a bright orb with a fading ion trail,
+     and a faint flare on the ship when it lands. The hit, its hull loss and its radio report come when the pulse
+     lands, not when it is fired; a pulse in flight still lands if the cannon changes hands.
+   - The capital ship: each side's own, in orbit beyond the atmosphere, small, faint and barely visible against the
+     sky (the owner), of its great power's class and livery (Rifthelm's capital hulls, such as the Bastion).
+   - Its destruction (the owner): a cascade of small explosions around the hull for 2 to 3 s, then one slightly larger
+     explosion with an expanding ring, and the ship is gone from the sky. Heard on the ground as distant rumbles.
    - Radio reports to both sides: the cannon taken or lost, every shot that lands, and the ship's hull at 75%, 50%, 25%
      and 10%, then destroyed. Each side hears its own version, in all five languages and in the captions.
-   - Won when the enemy's capital ship is destroyed. Neither destroyed by a time limit (*start*: 20 minutes): the side
-     whose ship has more hull left wins.
+   - Won when the enemy's capital ship is destroyed. Neither destroyed by a time limit (*start*: 25 minutes, past the
+     12–20 minute average): the side whose ship has more hull left wins.
 2. Later kinds of battle:
    - **Defence:** hold a colony against a raid, as `raids.js` decides when raids come.
    - **Assault:** take a forward base's points on a front.
@@ -397,6 +406,9 @@ share similarities with the artstyle of their ships and structures. The gameplay
 3. **Online:** both co-op and PvP, starting with 16-player lobbies as a test of scale.
 4. **Bulwark** (the same day): a co-op mode in which Core Security fights the Riftborn on the ground, arthropods in
    their ships' style, played like Mann vs. Machine (Part 4b).
+5. **The cannon's pace** (the same day): matches of 12 to 20 minutes on average, with several turnovers; pulses that
+   take at least 5 to 6 s to reach a capital ship beyond the atmosphere, barely visible; and the ship's end as a cascade
+   of small explosions, then a slightly larger ringed one, and the ship gone (Part 4, item 1).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
