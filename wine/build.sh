@@ -13,6 +13,10 @@
 #   build.sh key SRC PATCHES REV         what a build is known by: the built version and the patches' hash (12 hex)
 #   build.sh build SRC OUT ARCH          dpkg-buildpackage (-b on amd64: with the arch-independent packages; -B on i386),
 #                                        the .debs, .buildinfo and .changes to OUT, with SHA256SUMS
+#   build.sh srcpkg SRC OUT              (Part 9, item 3) the patched source as a Debian source package (dpkg-source -b:
+#                                        the +rudolf .dsc, Debian's .orig tarballs, the .debian.tar.xz holding Debian's
+#                                        and Rudolf's patches) to OUT, with SHA256SUMS: what the Library publishes beside
+#                                        rudolf-wine (Wine is LGPL-2.1-or-later). After patch, before any build
 #   build.sh verify OUT                  the built packages installed over the Debian Wine packages this system has (as the
 #                                        Library's rudolf-wine will put them); fails unless win32u (patch 0001's file)
 #                                        changed. Debian's Wine must be installed first (wine64 on amd64, wine32 on i386).
@@ -100,6 +104,25 @@ build)
 		v=$(dpkg-deb -f "$f" Version)
 		case $v in *+rudolf*) ;; *) die "$(basename "$f") is $v, not a +rudolf version";; esac
 	done
+	ls -la "$O"
+	;;
+srcpkg)
+	S=$(cd "${2:?SRC}" && pwd); O=${3:?OUT}
+	mkdir -p "$O"; O=$(cd "$O" && pwd)
+	grep -q '^rudolf/' "$S/debian/patches/series" || die "Rudolf's patches are not in $S (build.sh patch first)"
+	V=$(cd "$S" && dpkg-parsechangelog -S Version); case $V in *+rudolf*) ;; *) die "$S is $V, not a +rudolf version";; esac
+	[ -e "$S/debian/files" ] || [ -d "$S/debian/tmp" ] && die "$S has been built in: the source package is made before the build"
+	D=$(dirname "$S"); B=$(basename "$S"); SP=$(cd "$S" && dpkg-parsechangelog -S Source)
+	(cd "$D" && dpkg-source -b "$B" >"$O/srcpkg.log" 2>&1) || { cat "$O/srcpkg.log" >&2; die "dpkg-source could not make the source package"; }
+	dsc="$D/${SP}_$(echo "$V" | sed 's/^[0-9]*://').dsc"
+	[ -f "$dsc" ] || die "no $(basename "$dsc") was made"
+	cp "$dsc" "$O/"
+	# every file the .dsc names (the .orig tarballs, Debian's and Rudolf's .debian.tar.xz)
+	sed -n '/^Files:/,/^[^ ]/p' "$dsc" | awk 'NF == 3 {print $3}' | while read -r f; do
+		[ -f "$D/$f" ] || die "the .dsc names $f, which is not in $D"; cp "$D/$f" "$O/"
+	done
+	rm -f "$O/srcpkg.log"
+	(cd "$O" && sha256sum ./* | grep -v ' \./SHA256SUMS$' | sed 's# \./# #' > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS)
 	ls -la "$O"
 	;;
 verify)

@@ -1,12 +1,14 @@
 # Check the Library's games before they are merged: each game's browser test (tests/*_t.js) in Chromium, as the
-# Rudolf OS desktop opens it (a sandboxed frame). Runs on pull requests and on main. GPL-2.0-or-later.
+# Rudolf OS desktop opens it (a sandboxed frame). Runs on pull requests and on main. And (RudolfOS 1.6.4 Part 9, item 3)
+# the rudolf-wine package's own tests: wine/tests/build_t.sh and package_t.sh, the package also installed by RudolfOS's
+# own rpk. GPL-2.0-or-later.
 name: Check the games
 on:
   pull_request:
-    paths: ['apps/**', 'lib/**', 'tests/**', 'tools/**', 'wip/**', '.github/workflows/check.yml']
+    paths: ['apps/**', 'lib/**', 'tests/**', 'tools/**', 'wip/**', 'wine/**', '.github/workflows/check.yml']
   push:
     branches: [main]
-    paths: ['apps/**', 'lib/**', 'tests/**', 'wip/**', '.github/workflows/check.yml']
+    paths: ['apps/**', 'lib/**', 'tests/**', 'wip/**', 'tools/**', 'wine/**', '.github/workflows/check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +30,19 @@ jobs:
           r=0; p=8193
           for t in tests/*_t.js; do echo "== $t"; NODE_PATH="$RUNNER_TEMP/pw/node_modules" node "$t" $p || r=1; p=$((p+1)); done
           exit $r
+  wine-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: merciless146/RudolfOS
+          path: rudolfos
+          sparse-checkout: iso/sys
+          persist-credentials: false
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends squashfs-tools python3-cryptography dpkg-dev xz-utils quilt devscripts libssl-dev gcc jq
+      - name: wine/build.sh's test
+        run: sh wine/tests/build_t.sh
+      - name: The rudolf-wine package (made, signed, published, and installed by RudolfOS's rpk)
+        run: sudo RUDOLFOS="$PWD/rudolfos" sh wine/tests/package_t.sh

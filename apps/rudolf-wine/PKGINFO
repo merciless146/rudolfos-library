@@ -1,0 +1,13 @@
+name = rudolf-wine
+version = from-build
+kind = debs
+title = Wine with Rudolf OS's game fixes
+summary = Debian's own Wine, rebuilt with Rudolf OS's fixes for Windows games; removing it puts Debian's Wine back
+icon = 🍷
+license = LGPL-2.1-or-later
+homepage = https://github.com/merciless146/rudolfos-library/tree/main/wine
+category = System
+debian = 13
+debs = from-build
+main = wine wine64 wine32:i386
+description = Debian 13's own Wine with Rudolf OS's patches, for Windows programs in Rudolf OS's Debian. Removing it gives Debian's Wine back; Wine's folders are kept.

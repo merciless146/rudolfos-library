@@ -3,12 +3,23 @@
 #   tools/publish.sh KEYFILE SITE [SERIAL]
 # KEYFILE: the Library's private key (raw base64, after keycheck.py). Packages are reproducible (fixed times and owners),
 # so an unchanged app gives the same bytes, and computers do not download it again. GPL-2.0-or-later.
+# (RudolfOS 1.6.4 Part 9, item 3) A package of Debian packages (kind = debs: rudolf-wine) is made from its build, which
+# DEBS_BUILDS/NAME holds (tools/wine-fetch.py's folder; laid out by tools/debspkg.py); without one it is left out of this
+# publish, said in a warning.
 set -e
 KEY=$1; SITE=$2; SERIAL=${3:-$(date -u +%Y%m%d%H%M)}
 HERE=$(cd "$(dirname "$0")" && pwd); TOP=$HERE/..
 mkdir -p "$SITE/source"
 for a in "$TOP"/apps/*/; do
 	n=$(basename "$a"); v=$(sed -n 's/^version *= *//p' "$a/PKGINFO")
+	if grep -Eq '^kind *= *debs *$' "$a/PKGINFO"; then
+		if [ -z "${DEBS_BUILDS:-}" ] || [ ! -d "$DEBS_BUILDS/$n" ]; then
+			echo "::warning title=$n::no build of $n to publish: it is left out of this publish"; continue
+		fi
+		T=$(mktemp -d); python3 "$HERE/debspkg.py" "$a" "$DEBS_BUILDS/$n" "$T/p" "$SITE"
+		python3 "$HERE/rpk-tool.py" build "$T/p" "$SITE/$n.rpk" --key "$KEY"
+		rm -rf "$T"; continue
+	fi
 	T=$(mktemp -d); cp "$a/PKGINFO" "$T/"; cp -r "$a/www" "$T/www"
 	# games: the shared game kit (lib/gamekit), copied into each game whose page loads it, so a package has everything
 	grep -qs 'src="gamekit.js"' "$a/www/index.html" && cp "$TOP/lib/gamekit/gamekit.js" "$T/www/gamekit.js"
@@ -24,3 +35,6 @@ rm -f "$SITE/revoked.txt"
 mkdir -p "$SITE/dev"; for c in "$TOP"/dev/*.cert; do [ -f "$c" ] && cp "$c" "$c.sig" "$SITE/dev/"; done
 python3 "$HERE/catalog.py" "$TOP/apps" "$SITE"
 cp "$TOP/keys.txt" "$SITE/keys.txt"
+# (1.6.4 Part 9, item 3) GitHub Pages publishes a site of 1 GB at most: stop well before it, rather than fail half-published
+MB=$(du -sm "$SITE" | cut -f1); echo "the site: $MB MB"
+[ "$MB" -le "${SITE_MAX_MB:-900}" ] || { echo "::error::the site is $MB MB, past ${SITE_MAX_MB:-900} MB (GitHub Pages takes 1 GB): a large package must move to a release (RudolfOS plan-1.6.4 Part 9, item 3)"; exit 1; }

@@ -21,6 +21,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 | ⛏️ | `rudolf-faultlines` | Fault Lines: a logic puzzle (clear the ground without opening a fault), with a Daily field | GPL-2.0-or-later |
 | 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw | GPL-2.0-or-later |
 | 🕹️ | `rudolf-emu` | Emu's Nintendo DS (DeSmuME), SNES (LakeSnes), Genesis / Mega Drive (ClownMDEmu) and PlayStation (PCSX-ReARMed) cores, as WebAssembly. No games, BIOS files or keys | GPL-2.0-or-later, MIT, AGPL-3.0-or-later |
+| 🍷 | `rudolf-wine` | Wine with Rudolf OS's game fixes: Debian 13's own Wine rebuilt with Rudolf OS's patches (a package of Debian packages, given to Rudolf OS's Debian; `wine/`) | LGPL-2.1-or-later |
 
 ## Layout
 
@@ -28,17 +29,21 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 apps/<name>/PKGINFO     name, version, kind, title, summary, description, icon, category, license, homepage
 apps/<name>/www/        the files, served by Rudolf OS at /pkg/<name>/www/
 apps/<name>/source/     (programs built from source) the corresponding source, published as source/<name>-<version>-src.tar.xz
+apps/rudolf-wine/       (kind debs) only a PKGINFO template: the package is made from wine-build.yml's newest build on main
+                        (tools/wine-fetch.py, tools/debspkg.py), its source published beside it
 lib/gamekit/            rudolf-gamekit: input, window shapes, saves and pausing shared by the games; copied into each
                         game whose index.html loads gamekit.js when the Library is built
 wip/<game>/             games still being made (not built or published until they move to apps/)
 docs/                   plans for games in the works (docs/plan-rifthelm.md: Rifthelm, released as an alpha)
 tests/                  each game's browser test (Chromium, in a sandboxed frame as the desktop opens it)
 wine/                   Rudolf OS's own Wine, built from Debian 13's with RudolfOS's iso/wine/patches (wine/README.md)
-tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, catalog.py, keycheck.py, wos-stats.py
+tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, catalog.py, keycheck.py, wos-stats.py,
+                        wine-fetch.py and debspkg.py (rudolf-wine)
 site/                   the Library's web page
 .github/workflows/publish.yml   builds, signs and publishes on every change to main
-.github/workflows/check.yml     runs the games' tests on pull requests
-.github/workflows/wine-build.yml builds Rudolf's Wine (amd64, i386) weekly when Debian's changes; publishes nothing
+.github/workflows/check.yml     runs the games' tests and rudolf-wine's (wine/tests) on pull requests
+.github/workflows/wine-build.yml builds Rudolf's Wine (amd64, i386, its source) weekly when Debian's changes; publishes
+                        nothing itself: publish.yml makes rudolf-wine from its newest build on main when it finishes
 ```
 
 ## Games
