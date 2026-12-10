@@ -11,8 +11,54 @@ function mk(w, h, draw, sc) {
 	sc = sc || SC;
 	const c = document.createElement('canvas'); c.width = Math.ceil(w * sc); c.height = Math.ceil(h * sc);
 	const x = c.getContext('2d'); x.scale(sc, sc); x.lineJoin = 'round'; x.lineCap = 'round'; draw(x, w, h);
-	c.w = w; c.h = h; c.sc = sc; return c;
+	c.w = w; c.h = h; c.sc = sc; c.fn = draw; return c;
 }
+
+/* ---------- the atlas (0.1.2): sprites drawn again at the screen's own pixel size, into a few big canvases ----------
+   The game draws its many small things (bullets, shots, items) from here with no scaling and no turning, at whole pixels:
+   the fastest way a canvas has to copy an image, and a turning bullet costs no more than a still one. A sprite that turns
+   gets n frames over the angle after which it looks the same again (per); its frames are drawn from its own drawing (not
+   a turned copy of the bitmap), so they stay sharp. All of it is drawn again when the scale (k) changes. */
+const AT = {k: 0, gen: 0, pages: [], free: [], pg: null, px: 0, py: 0, rowH: 0};
+const PAGE = 1024;
+function atlasPlace(w, h) {
+	let p = AT.pg;
+	if (p && AT.px + w > p.width) { AT.px = 0; AT.py += AT.rowH + 1; AT.rowH = 0 }
+	if (!p || AT.py + h > p.height) {
+		p = AT.free.pop() || document.createElement('canvas');
+		p.width = Math.max(PAGE, w); p.height = Math.max(PAGE, h);   /* (setting the size also clears it) */
+		AT.pages.push(p); AT.pg = p; AT.px = 0; AT.py = 0; AT.rowH = 0;
+	}
+	const at = {c: p, x: AT.px, y: AT.py}; AT.px += w + 1; AT.rowH = Math.max(AT.rowH, h); return at;
+}
+function atlasReset(k) { AT.k = k; AT.gen++; while (AT.pages.length) AT.free.push(AT.pages.pop()); AT.pg = null }
+/* the frames of spr at scale k: {c, x, y, w, h, n, per}; frame i is at (x + i * w, y), its centre at the box's centre */
+ART.frames = function (spr, k, n, per) {
+	if (AT.k != k) atlasReset(k);
+	let e = spr.at; if (e && e.gen == AT.gen) return e;
+	n = n || 1;
+	/* a turned sprite's frames are as wide as its drawing turns through (not its box's diagonal: fewer pixels to copy) */
+	if (n > 1 && spr.rad === undefined) {
+		const s = spr.width, t = spr.height, px = spr.getContext('2d').getImageData(0, 0, s, t).data; let m = 0;
+		for (let y = 0; y < t; y++) for (let x = 0; x < s; x++) if (px[(y * s + x) * 4 + 3]) m = Math.max(m, Math.hypot(x + .5 - s / 2, y + .5 - t / 2));
+		spr.rad = Math.min(m / spr.sc + .5, Math.hypot(spr.w, spr.h) / 2);
+	}
+	const d = n > 1 ? spr.rad * 2 : 0, w =Math.ceil((n > 1 ? d : spr.w) * k) + 2, h = Math.ceil((n > 1 ? d : spr.h) * k) + 2;
+	const at = atlasPlace(w * n, h), g = at.c.getContext('2d');
+	for (let i = 0; i < n; i++) {
+		g.save(); g.setTransform(k, 0, 0, k, at.x + i * w + w / 2, at.y + h / 2); if (n > 1) g.rotate(i * per / n);
+		g.translate(-spr.w / 2, -spr.h / 2); g.lineJoin = 'round'; g.lineCap = 'round'; spr.fn(g, spr.w, spr.h); g.restore();
+	}
+	return spr.at = {gen: AT.gen, c: at.c, x: at.x, y: at.y, w, h, n, per: per || 1};
+};
+/* draws frame (for angle a) of an atlas entry centred at device pixel (X, Y); the context's transform must be identity */
+ART.blit = function (x, e, X, Y, a) {
+	let i = 0; if (e.n > 1) { i = Math.round(a * e.n / e.per) % e.n; if (i < 0) i += e.n }
+	x.drawImage(e.c, e.x + i * e.w, e.y, e.w, e.h, Math.round(X - e.w / 2), Math.round(Y - e.h / 2), e.w, e.h);
+};
+/* the atlas for scale k (drawn again when k has changed): its generation, which a sprite's entry must match */
+ART.atlasScale = k => { if (AT.k != k) atlasReset(k); return AT.gen };
+ART.atlasInfo = () => ({k: AT.k, gen: AT.gen, pages: AT.pages.length});
 const oval = (x, cx, cy, rx, ry, rot) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2) };
 const circ = (x, cx, cy, r) => { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2) };
 function fillLine(x, fill, line, lw) { x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = lw || 1.6; x.stroke() } }
@@ -213,6 +259,10 @@ ART.bullet = function (type, col, r) {
    ball: a body of r in a glow of r + 2; rice: an oval r * 1.5 by r * .8; star: points at r, hollows at r * .45;
    flake: three thin arms to r; shard: a diamond r tall and r * .7 wide */
 ART.HITK = {ball: .8, rice: .7, star: .6, flake: .55, shard: .6};
+/* the shapes drawn turned (0.1.2: as frames in the atlas): [frames, the angle after which the shape looks the same].
+   Rice turns to its heading (an oval: the same after half a turn), a star (five points) and a flake (three bars, six
+   arms) to their spin */
+ART.TURN = {rice: [48, Math.PI], star: [16, Math.PI * 2 / 5], flake: [16, Math.PI / 3]};
 /* Rudolf's own shots: warm, soft lasers (sized with him) */
 ART.shot = mk(5, 15, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(1, 'rgba(255,90,80,.2)'); x.fillStyle = g; x.beginPath(); x.roundRect(0, 0, w, h, 2.5); x.fill(); x.fillStyle = '#fff'; x.fillRect(1.6, 1, 1.8, h * .6) });
 ART.homing = mk(10, 10, (x) => { circ(x, 5, 5, 4.5); x.fillStyle = 'rgba(120,220,255,.5)'; x.fill(); circ(x, 5, 5, 2.5); x.fillStyle = '#fff'; x.fill() });
@@ -225,82 +275,163 @@ ART.item = {
 	life: mk(18, 18, (x) => { x.fillStyle = '#ff5f8f'; x.beginPath(); x.moveTo(9, 15); x.bezierCurveTo(-2, 7, 4, 0, 9, 5); x.bezierCurveTo(14, 0, 20, 7, 9, 15); x.fill(); x.fillStyle = '#fff'; circ(x, 6, 6, 1.6); x.fill() }),
 	star: mk(10, 10, (x) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 2 : 4.5; x.lineTo(5 + Math.cos(a) * rr, 5 + Math.sin(a) * rr) } x.closePath(); x.fillStyle = '#ffe67a'; x.fill() })};
 
-/* ---------- the places (backgrounds), drawn each frame from the scroll position ---------- */
+/* ---------- the places (backgrounds) ----------
+   A place scrolls down with the flight: its ground is a world that moves rate * scroll. Since 0.1.2 it is drawn in two
+   layers:
+   - what only scrolls (snow on the ground, the lane, roofs, trees, the workshop, the lanterns while none flicker) is drawn
+     once, in bands of the world BAND units tall at the screen's own pixel size, and copied each frame at whole pixels
+     (ART.place); a band is drawn just before it comes into sight and let go when it has gone;
+   - what moves or blinks on it (strings of lights, smoke, windows and lanterns that flicker as the corruption drains
+     them, falling snow) is drawn each frame on top, at the same whole-pixel scroll.
+   Rows of houses, lanterns and trees are where they were before 0.1.2 (row r at world y H - 2 * ROW - r * ROW). Two old
+   glitches are mended: the last row drawn could also come round as an extra copy off the rows' lattice near the bottom
+   (a doubled pair of lanterns, the top edge of a house), shown for a moment and then gone; and a pine near the woods'
+   path blinked in and out as it scrolled (it was kept off the path by its place on the screen, not in the world). */
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 };
 ART.hash = hash;
 const LIGHTS = ['#ff5f5f', '#ffd84d', '#4fd8ff', '#7dff8a', '#ff9af0', '#ffa94d'];
+const md = (a, n) => ((a % n) + n) % n;
+const BAND = 128, PL = {};
+/* rows r of a lattice at world y = H - 2 * R - r * R whose span [y + e0, y + e1] meets [lo, hi]: f(r, y) in ascending r
+   (the order they were always drawn in: the lower rows first) */
+function rows(H, R, lo, hi, e0, e1, f, a, b, c) { const A = H - 2 * R; for (let r = Math.ceil((A + e0 - hi) / R); r <= Math.floor((A + e1 - lo) / R); r++) f(r, A - r * R, a, b, c) }
 /* Stage 1: the village under a clear winter night, seen from above: snowy ground in the blue of night, a winding
    lane with lanterns, roofs heavy with snow and strung with lights, warm windows. dark 0..1: how far the corruption
    has drained it (0 here) */
-ART.village = function (x, W, H, scroll, t, dark) {
-	const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#24386e'); g.addColorStop(1, '#30508f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-	const sp = scroll * .6;
-	/* drifts: soft lighter patches */
-	for (let i = 0; i < 14; i++) { const y = ((hash(i, 40) * 900 + sp) % 900) - 130; x.fillStyle = 'rgba(190,215,255,.07)'; x.beginPath(); x.ellipse(hash(i, 41) * W, y, 50 + hash(i, 42) * 60, 18 + hash(i, 43) * 14, 0, 0, 7); x.fill() }
-	/* the lane */
-	const lane = Y => W * .5 + Math.sin((Y - sp) * .006) * 90;
-	x.fillStyle = 'rgba(225,236,255,.28)'; x.beginPath(); for (let Y = -20; Y <= H + 20; Y += 16) x.lineTo(lane(Y) - 26, Y); for (let Y = H + 20; Y >= -20; Y -= 16) x.lineTo(lane(Y) + 26, Y); x.fill();
-	/* lanterns along it */
-	const LR = 90, lf = Math.floor(sp / LR) - 1;
-	for (let r = lf; r < lf + Math.ceil(H / LR) + 3; r++) { const y = H - ((r * LR - sp) % (H + LR * 3) + LR * 3) % (H + LR * 3) + LR; for (const s of [-1, 1]) { const lx = lane(y) + s * 34; x.drawImage(ART.warmGlow, lx - 14, y - 14, 28, 28); circ(x, lx, y, 2.2); x.fillStyle = (!dark || hash(r, Math.floor(t * 4)) > dark) ? '#ffe39a' : '#4a4660'; x.fill() } }
-	/* houses and pines in rows, either side of the lane */
-	const ROW = 110, first = Math.floor(sp / ROW) - 1;
-	for (let r = first; r < first + Math.ceil(H / ROW) + 3; r++) {
-		const y = H - ((r * ROW - sp) % (H + ROW * 3) + ROW * 3) % (H + ROW * 3) + ROW, L = lane(y);
-		for (let k = 0; k < 3; k++) {
-			const hx = hash(r, k * 3 + 11) * (W - 70) + 5, hw = 48 + hash(r, k) * 22, hh = 34 + hash(r, k + 5) * 12;
-			if (hx + hw > L - 34 && hx < L + 34) { if (hash(r, k + 50) > .4) pine(x, hx + hw / 2, y + hh / 2, 11 + hash(r, k) * 6, r * 9 + k, t, dark); continue }
-			roof(x, hx, y, hw, hh, r * 13 + k, t, dark);
-		}
+const laneX = (W, wy) => W * .5 + Math.sin(wy * .006) * 90;
+const V_ROW = 110, V_LR = 90;
+/* row r's houses (and pines where the lane runs through it), at world y wy: f(house?, X, Y, w|r, h, id) */
+function villageRow(W, r, wy, f, a, b) {
+	const L = laneX(W, wy);
+	for (let k = 0; k < 3; k++) {
+		const hx = hash(r, k * 3 + 11) * (W - 70) + 5, hw = 48 + hash(r, k) * 22, hh = 34 + hash(r, k + 5) * 12;
+		if (hx + hw > L - 34 && hx < L + 34) { if (hash(r, k + 50) > .4) f(false, hx + hw / 2, wy + hh / 2, 11 + hash(r, k) * 6, 0, r * 9 + k, a, b); continue }
+		f(true, hx, wy, hw, hh, r * 13 + k, a, b);
 	}
-	for (let i = 0; i < 70; i++) { const fx = (hash(i, 3) * W + Math.sin(t * .7 + i) * 12 + W) % W, fy = (hash(i, 4) * H + t * (30 + hash(i, 5) * 40)) % H; x.fillStyle = 'rgba(255,255,255,.8)'; circ(x, fx, fy, .8 + hash(i, 6) * 1.6); x.fill() }
-};
+}
+function lanterns(r, wy, x, W, sp) { const lit = !AN.dark || hash(r, Math.floor(AN.t * 4)) > AN.dark; lantern(x, laneX(W, wy) - 34, wy + sp, lit); lantern(x, laneX(W, wy) + 34, wy + sp, lit) }
+function lantern(x, lx, y, lit) { x.drawImage(ART.warmGlow, lx - 14, y - 14, 28, 28); circ(x, lx, y, 2.2); x.fillStyle = lit ? '#ffe39a' : '#4a4660'; x.fill() }
+PL.village = {rate: .6, top: '#24386e', bot: '#30508f', snow: {n: 70, h: 3, wob: [.7, 12], v: [30, 40], r: [.8, 1.6], col: 'rgba(255,255,255,.8)'},
+	band(x, W, H, b0, b1, dark) {
+		/* drifts: soft lighter patches (each comes round again every 900) */
+		x.fillStyle = 'rgba(190,215,255,.07)';
+		for (let i = 0; i < 14; i++) {
+			const rx = 50 + hash(i, 42) * 60, ry = 18 + hash(i, 43) * 14, base = hash(i, 40) * 900 - 130;
+			for (let m = Math.floor((b0 - ry - base) / 900); base + m * 900 - ry < b1; m++) { x.beginPath(); x.ellipse(hash(i, 41) * W, base + m * 900, rx, ry, 0, 0, 7); x.fill() }
+		}
+		/* the lane */
+		const y0 = Math.floor((b0 - 24) / 16) * 16, y1 = Math.ceil((b1 + 24) / 16) * 16;
+		x.fillStyle = 'rgba(225,236,255,.28)'; x.beginPath();
+		for (let Y = y0; Y <= y1; Y += 16) x.lineTo(laneX(W, Y) - 26, Y);
+		for (let Y = y1; Y >= y0; Y -= 16) x.lineTo(laneX(W, Y) + 26, Y);
+		x.fill();
+		/* lanterns along it (here while none flicker) */
+		if (!dark) { AN.dark = 0; rows(H, V_LR, b0, b1, -16, 16, lanterns, x, W, 0) }
+		/* houses and pines in rows, either side of the lane */
+		rows(H, V_ROW, b0, b1, -12, 72, (r, y) => villageRow(W, r, y, villageStatic, x, dark));
+	},
+	anim(x, W, H, sp, t, dark) {
+		AN.t = t; AN.dark = dark; AN.sp = sp;
+		if (dark) rows(H, V_LR, -sp, H - sp, -16, 16, lanterns, x, W, sp);
+		rows(H, V_ROW, -sp, H - sp, -30, 72, (r, y) => villageRow(W, r, y, villageAnim, x, 0));
+	}};
+function villageStatic(house, X, Y, w, h, id, x, dark) { if (house) roofStatic(x, X, Y, w, h, id, dark); else pineStatic(x, X, Y, w) }
+const AN = {t: 0, dark: 0, sp: 0};
+function villageAnim(house, X, Y, w, h, id, x) { if (house) roofAnim(x, X, Y + AN.sp, w, h, id, AN.t, AN.dark); else pineAnim(x, X, Y + AN.sp, w, id, AN.t, AN.dark) }
 /* a house seen from above: a snowy roof with a ridge, coloured eaves, a chimney, lit windows below the eaves */
-function roof(x, X, Y, w, h, id, t, dark) {
+function roofStatic(x, X, Y, w, h, id, dark) {
 	x.fillStyle = 'rgba(8,14,40,.35)'; x.fillRect(X + 5, Y + 6, w, h);
-	const col = ['#c86b5a', '#6f93c6', '#d9a45a', '#7fb07a', '#b07ab5'][id % 5];
-	/* windows glow onto the snow */
-	for (let i = 0; i < 2; i++) { const on = !dark || hash(id, i + Math.floor(t * 3)) > dark * .8; if (on) x.drawImage(ART.warmGlow, X + 6 + i * (w - 24) - 6, Y + h - 6, 30, 22) }
-	x.fillStyle = col; x.fillRect(X - 3, Y - 3, w + 6, h + 6);
+	/* windows glow onto the snow (with the roof, while none flicker) */
+	if (!dark) for (let i = 0; i < 2; i++) x.drawImage(ART.warmGlow, X + 6 + i * (w - 24) - 6, Y + h - 6, 30, 22);
+	x.fillStyle = ['#c86b5a', '#6f93c6', '#d9a45a', '#7fb07a', '#b07ab5'][md(id, 5)]; x.fillRect(X - 3, Y - 3, w + 6, h + 6);
 	x.fillStyle = '#f4f8ff'; x.fillRect(X, Y, w, h / 2 - 1); x.fillStyle = '#dbe6f7'; x.fillRect(X, Y + h / 2 + 1, w, h / 2 - 1);
 	x.fillStyle = 'rgba(120,140,190,.5)'; x.fillRect(X, Y + h / 2 - 1, w, 2);
 	x.fillStyle = '#7a4a3a'; x.fillRect(X + w * .7, Y + 4, 8, 8); x.fillStyle = '#f4f8ff'; x.fillRect(X + w * .7, Y + 4, 8, 2);
+}
+function roofAnim(x, X, Y, w, h, id, t, dark) {
+	/* flickering windows (a darkened village: drawn over the eaves' lower edge, where they used to be under it) */
+	if (dark) for (let i = 0; i < 2; i++) if (hash(id, i + Math.floor(t * 3)) > dark * .8) x.drawImage(ART.warmGlow, X + 6 + i * (w - 24) - 6, Y + h - 6, 30, 22);
 	/* smoke */
 	for (let i = 0; i < 3; i++) { const k = (t * .6 + i / 3) % 1; x.fillStyle = 'rgba(220,230,250,' + (.35 * (1 - k)) + ')'; circ(x, X + w * .7 + 4 + Math.sin(t * 2 + i) * 3, Y + 4 - k * 22, 3 + k * 4); x.fill() }
 	/* lights along the eaves */
-	for (let i = 0; i <= 7; i++) for (const yy of [Y - 3, Y + h + 3]) { const lx = X - 2 + i * (w + 4) / 7, on = (Math.floor(t * 2) + i + id) % 3 != 0 && (!dark || hash(id + i, Math.floor(t * 5)) > dark); circ(x, lx, yy, 1.8); x.fillStyle = on ? LIGHTS[(i + id) % LIGHTS.length] : '#40405a'; x.fill() }
+	for (let i = 0; i <= 7; i++) for (let s = 0; s < 2; s++) { const yy = s ? Y + h + 3 : Y - 3, lx = X - 2 + i * (w + 4) / 7, on = md(Math.floor(t * 2) + i + id, 3) != 0 && (!dark || hash(id + i, Math.floor(t * 5)) > dark); circ(x, lx, yy, 1.8); x.fillStyle = on ? LIGHTS[md(i + id, 6)] : '#40405a'; x.fill() }
 }
 /* Stage 2: the pine woods by the workshop; lights begin to flicker (the corruption's first touch) */
-ART.woods = function (x, W, H, scroll, t, dark) {
-	/* the snowy forest floor, seen from above */
-	const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, '#163049'); g2.addColorStop(1, '#2c5a68'); x.fillStyle = g2; x.fillRect(0, 0, W, H);
-	/* paths of snow between the trees */
-	x.fillStyle = 'rgba(230,242,250,.18)'; x.beginPath(); x.moveTo(W * .3, 0); for (let Y = 0; Y <= H; Y += 20) x.lineTo(W * .5 + Math.sin((Y - scroll * .7) * .01) * 60 - 40, Y); for (let Y = H; Y >= 0; Y -= 20) x.lineTo(W * .5 + Math.sin((Y - scroll * .7) * .01) * 60 + 40, Y); x.fill();
-	/* pines seen from above: rows */
-	const ROW = 70, sp = scroll * .7, first = Math.floor(sp / ROW) - 1;
-	for (let r = first; r < first + Math.ceil(H / ROW) + 3; r++) {
-		const y = H - ((r * ROW - sp) % (H + ROW * 3) + ROW * 3) % (H + ROW * 3) + ROW;
-		for (let k = 0; k < 4; k++) {
-			const px = hash(r, k + 20) * W, pr = 14 + hash(r, k + 30) * 12, path = W * .5 + Math.sin((y - 0) * .01) * 60;
-			if (Math.abs(px - path) < 50) continue;
-			pine(x, px, y, pr, r * 7 + k, t, dark);
-		}
-		if (hash(r, 99) > .82) workshop(x, hash(r, 98) > .5 ? 20 : W - 120, y, r, t, dark);
+const pathX = (W, wy) => W * .5 + Math.sin(wy * .01) * 60;
+const P_ROW = 70;
+PL.woods = {rate: .7, top: '#163049', bot: '#2c5a68', snow: {n: 50, h: 13, wob: [.5, 10], v: [24, 30], r: [.7, 1.3], col: 'rgba(255,255,255,.75)'},
+	band(x, W, H, b0, b1, dark) {
+		/* paths of snow between the trees */
+		const y0 = Math.floor((b0 - 24) / 20) * 20, y1 = Math.ceil((b1 + 24) / 20) * 20;
+		x.fillStyle = 'rgba(230,242,250,.18)'; x.beginPath();
+		for (let Y = y0; Y <= y1; Y += 20) x.lineTo(pathX(W, Y) - 40, Y);
+		for (let Y = y1; Y >= y0; Y -= 20) x.lineTo(pathX(W, Y) + 40, Y);
+		x.fill();
+		/* pines seen from above, in rows; now and then the workshop */
+		rows(H, P_ROW, b0, b1, -32, 64, (r, y) => woodsRow(x, W, r, y, 0, 0, 0, false));
+	},
+	anim(x, W, H, sp, t, dark) {
+		rows(H, P_ROW, -sp, H - sp, -32, 64, (r, y) => woodsRow(x, W, r, y, sp, t, dark, true));
+	}};
+function woodsRow(x, W, r, wy, sp, t, dark, anim) {
+	const L = pathX(W, wy);
+	for (let k = 0; k < 4; k++) {
+		const px = hash(r, k + 20) * W, pr = 14 + hash(r, k + 30) * 12;
+		if (Math.abs(px - L) < 50) continue;
+		if (anim) pineAnim(x, px, wy + sp, pr, r * 7 + k, t, dark); else pineStatic(x, px, wy, pr);
 	}
-	for (let i = 0; i < 50; i++) { const fx = (hash(i, 13) * W + Math.sin(t * .5 + i) * 10 + W) % W, fy = (hash(i, 14) * H + t * (24 + hash(i, 15) * 30)) % H; x.fillStyle = 'rgba(255,255,255,.75)'; circ(x, fx, fy, .7 + hash(i, 16) * 1.3); x.fill() }
-};
-function pine(x, X, Y, r, id, t, dark) {
+	if (hash(r, 99) > .82) { const X = hash(r, 98) > .5 ? 20 : W - 120; if (anim) workshopAnim(x, X, wy + sp, r, t, dark); else workshopStatic(x, X, wy) }
+}
+function pineStatic(x, X, Y, r) {
 	x.fillStyle = 'rgba(0,0,0,.2)'; circ(x, X + 4, Y + 5, r); x.fill();
 	for (let i = 0; i < 3; i++) { const rr = r * (1 - i * .28); x.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, q = k % 2 ? rr * .78 : rr; x.lineTo(X + Math.cos(a) * q, Y + Math.sin(a) * q) } x.closePath(); x.fillStyle = ['#1f6a4a', '#2a8059', '#3a9a68'][i]; x.fill() }
 	x.fillStyle = 'rgba(240,250,255,.85)'; circ(x, X - r * .2, Y - r * .25, r * .3); x.fill();
-	if (id % 3 == 0) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + id, on = (Math.floor(t * 2) + i) % 4 != 0 && !(dark && hash(id + i, Math.floor(t * 6)) < dark * .6); circ(x, X + Math.cos(a) * r * .6, Y + Math.sin(a) * r * .6, 1.8); x.fillStyle = on ? LIGHTS[(i + id) % 6] : '#2a3040'; x.fill() }
 }
-function workshop(x, X, Y, id, t, dark) {
+function pineAnim(x, X, Y, r, id, t, dark) {
+	if (md(id, 3) == 0) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + id, on = md(Math.floor(t * 2) + i, 4) != 0 && !(dark && hash(id + i, Math.floor(t * 6)) < dark * .6); circ(x, X + Math.cos(a) * r * .6, Y + Math.sin(a) * r * .6, 1.8); x.fillStyle = on ? LIGHTS[md(i + id, 6)] : '#2a3040'; x.fill() }
+}
+function workshopStatic(x, X, Y) {
 	x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(X + 5, Y + 5, 100, 56);
 	x.fillStyle = '#b5604a'; x.fillRect(X, Y, 100, 56); x.fillStyle = '#f2f7fb'; x.fillRect(X, Y, 100, 24); x.fillStyle = '#d7e3ec'; x.fillRect(X, Y + 22, 100, 4);
 	x.fillStyle = '#6a3a2a'; x.fillRect(X + 70, Y - 10, 12, 18);
+}
+function workshopAnim(x, X, Y, id, t, dark) {
 	for (let i = 0; i < 3; i++) { const on = !(dark && hash(id + i, Math.floor(t * 4)) < dark * .7); x.fillStyle = on ? '#ffd77a' : '#353048'; x.fillRect(X + 10 + i * 30, Y + 32, 14, 12); if (on) x.drawImage(ART.warmGlow, X + 3 + i * 30, Y + 24, 28, 28) }
 }
+/* falling snow, over everything (in the field's own place, not the ground's) */
+function snow(x, W, H, t, s) {
+	x.fillStyle = s.col;
+	for (let i = 0; i < s.n; i++) { const fx = (hash(i, s.h) * W + Math.sin(t * s.wob[0] + i) * s.wob[1] + W) % W, fy = (hash(i, s.h + 1) * H + t * (s.v[0] + hash(i, s.h + 2) * s.v[1])) % H; circ(x, fx, fy, s.r[0] + hash(i, s.h + 3) * s.r[1]); x.fill() }
+}
+/* draws place name at the scroll: k the device pixels to a unit, (ox, oy) the field's corner in device pixels. On entry the
+   context's transform is the field's (k, ox, oy); on return it is k with the corner rounded to whole pixels. */
+const TILES = new Map(), TFREE = []; let tKey = '', built = 0;
+ART.place = function (x, name, W, H, scroll, t, dark, k, ox, oy) {
+	const p = PL[name], key = name + ':' + (dark || 0) + ':' + k + ':' + W + ':' + H;
+	if (key != tKey) { for (const c of TILES.values()) TFREE.push(c); TILES.clear(); tKey = key }
+	if (!p.g) { p.g = x.createLinearGradient(0, 0, 0, H); p.g.addColorStop(0, p.top); p.g.addColorStop(1, p.bot) }
+	const X0 = Math.round(ox), Y0 = Math.round(oy), spd = Math.round(scroll * p.rate * k), sp = spd / k;
+	x.setTransform(k, 0, 0, k, X0, Y0); x.fillStyle = p.g; x.fillRect(0, 0, W, H);
+	const j0 = Math.floor(-sp / BAND) - 1, j1 = Math.floor((H - sp) / BAND);
+	x.setTransform(1, 0, 0, 1, 0, 0);
+	for (let j = j0; j <= j1; j++) {
+		let c = TILES.get(j);
+		const top = Math.round(j * BAND * k);
+		if (!c) {
+			c = TFREE.pop() || document.createElement('canvas');
+			c.width = Math.ceil(W * k) + 1; c.height = Math.round((j + 1) * BAND * k) - top;   /* (setting the size clears it) */
+			const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, -top); g.lineJoin = 'round'; g.lineCap = 'round';
+			p.band(g, W, H, j * BAND, (j + 1) * BAND, dark); TILES.set(j, c); built++;
+		}
+		if (j > j0) x.drawImage(c, X0, Y0 + top + spd);   /* (band j0 is above the field: drawn ahead, not shown yet) */
+	}
+	for (const [j, c] of TILES) if (j < j0 || j > j1) { TILES.delete(j); TFREE.push(c) }
+	x.setTransform(k, 0, 0, k, X0, Y0);
+	p.anim(x, W, H, sp, t, dark);
+	snow(x, W, H, t, p.snow);
+};
+ART.placeInfo = () => ({bands: TILES.size, spare: TFREE.length, built});
+ART.PL = PL;
 /* the title screen's sky (stage 1's place, slowly drifting) */
 ART.title = function (x, W, H, t) {
 	const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1740'); g.addColorStop(.7, '#24468a'); g.addColorStop(1, '#3a66ad'); x.fillStyle = g; x.fillRect(0, 0, W, H);
