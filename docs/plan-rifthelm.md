@@ -1509,6 +1509,7 @@ also arms the first ships and adds fire groups:
   - **Sound** (`sound.js`): while the browser holds sound back (before the first click or key), the game asked it to
     resume on every frame (5% of the script's time); now at most once a second.
 - **Next, planned: fleet carriers and the orrery** (the owner, 2026-12-08): [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md). Not built yet.
+- **Planned, a game of its own: Rifthelm: Flashpoint** (the owner, 2026-12-09): a first-person shooter on the worlds ships can't land on, in Rifthelm's galaxy and wars, loosely after Dust 514, its suits fitted as ships are: [plan-flashpoint.md](plan-flashpoint.md). Not built yet.
 - **0.9.9, crash damage (the owner, 2026-12-08 02:36: "crashing at full-speed on Admiral difficulty kills a pilot
   immediately. The impact damage from crashes should be at most 15% hull or 40% shields for a crash at a relative
   impact velocity of 350 m/sec. If a ship's shields are low ... the leftover impact damage is rolled-over and calculated
