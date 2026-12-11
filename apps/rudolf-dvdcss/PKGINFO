@@ -1,5 +1,5 @@
 name = rudolf-dvdcss
-version = 1.6.0-1
+version = 1.4.3-1
 kind = dvdcss
 title = DVD playback (libdvdcss)
 summary = Plays protected (CSS) DVDs in the Media Player: libdvdcss is fetched from VideoLAN and built on this computer
@@ -7,8 +7,8 @@ icon = 📀
 license = LGPL-2.1-or-later (TinyCC), GPL-2.0-or-later (config.h)
 homepage = https://www.videolan.org/developers/libdvdcss.html
 category = System
-dvdcss = 1.6.0
-dvdcss_sha256 = 0000000000000000000000000000000000000000000000000000000000000000
+dvdcss = 1.4.3
+dvdcss_sha256 = 233cc92f5dc01c5d3a96f5b3582be7d5cee5a35a52d3a08158745d3d86070079
 glibc = 2.39
 arch = x86_64
 description = Lets the Media Player play store-bought DVDs, which are protected with CSS. Rudolf OS does not ship libdvdcss: this package holds only a small compiler (TinyCC), the libdvdcss version to get and the SHA-256 VideoLAN publishes for it. When an administrator installs it, libdvdcss's source is downloaded from VideoLAN (download.videolan.org), refused unless it matches, and built on this computer, confined, as Debian's libdvd-pkg does. Only the disc reader loads it. Decrypting DVDs is legal in some countries and not in others: check the law where you live. Removing the package removes the library.

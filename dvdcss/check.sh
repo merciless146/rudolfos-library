@@ -43,6 +43,16 @@ echo "VideoLAN's newest libdvdcss: ${NEW:-?}"
 [ -z "$NEW" ] || [ "$NEW" = "$V" ] || echo "::warning title=rudolf-dvdcss::VideoLAN's newest libdvdcss is $NEW; the package pins $V: a new package version with a new pin (its SHA-256 from $U/$NEW/)"
 [ -n "$PUB" ] && [ "$PUB" = "$PIN" ] || { echo "$((N-F))/$N passed (nothing else checked: the pin must be VideoLAN's first)"; exit 1; }
 
+# PROBE (temporary): the newest release's file names
+if [ -n "$NEW" ] && [ "$NEW" != "$V" ]; then
+	curl -fsS "$U/$NEW/libdvdcss-$NEW.tar.xz" -o "$T/new.txz"; curl -fsS "$U/$NEW/libdvdcss-$NEW.tar.xz.sha256" -o "$T/new.sha"
+	echo "PROBE sha: $(cat "$T/new.sha") / got $(sha256sum "$T/new.txz" | cut -d' ' -f1)"
+	tar -tJf "$T/new.txz" | sed 's/^/PROBE /'
+	mkdir -p "$T/newx"; tar -xJf "$T/new.txz" -C "$T/newx"
+	grep -rhoE '^\s*#\s*(if|ifdef|ifndef|elif)\b.*' "$T/newx"/*/src | grep -oE '\b(HAVE|DVD|SUPPORT|ENABLE|WORDS|LIBDVDCSS)[A-Z0-9_]*' | sort -u | sed 's/^/PROBE-MACRO /'
+	grep -hoE "(cdata|conf_data)\.set[_a-z0-9]*\('[A-Z0-9_]+'" "$T/newx"/*/meson.build | sed 's/^/PROBE-MESON /'
+	rm -rf "$T/newx" "$T/new.txz"
+fi
 # ---------------------------------------------------------------- 2. the package
 python3 "$H/tools/rpk-tool.py" keygen "$T/sys" >/dev/null; python3 "$H/tools/rpk-tool.py" keygen "$T/lib" >/dev/null
 sh "$H/tools/dvdcsspkg.sh" "$A" "$R/iso/systools" "$T/p" >"$T/pkg.log" 2>&1; rc=$?
