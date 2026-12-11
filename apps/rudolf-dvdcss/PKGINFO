@@ -1,5 +1,5 @@
 name = rudolf-dvdcss
-version = 1.4.3-1
+version = 1.6.0-1
 kind = dvdcss
 title = DVD playback (libdvdcss)
 summary = Plays protected (CSS) DVDs in the Media Player: libdvdcss is fetched from VideoLAN and built on this computer
@@ -7,7 +7,7 @@ icon = 📀
 license = LGPL-2.1-or-later (TinyCC), GPL-2.0-or-later (config.h)
 homepage = https://www.videolan.org/developers/libdvdcss.html
 category = System
-dvdcss = 1.4.3
+dvdcss = 1.6.0
 dvdcss_sha256 = 0000000000000000000000000000000000000000000000000000000000000000
 glibc = 2.39
 arch = x86_64

@@ -35,7 +35,7 @@ echo "rudolf-dvdcss $PV: libdvdcss $V, pinned $PIN"
 # ---------------------------------------------------------------- 1. VideoLAN's own checksum file
 curl -fsS --proto '=https' --max-time 60 "$U/$V/libdvdcss-$V.tar.bz2.sha256" -o "$T/vl.sha256" 2>"$T/e"
 PUB=$(grep "libdvdcss-$V.tar.bz2" "$T/vl.sha256" 2>/dev/null | grep -o '^[0-9a-f]\{64\}' | head -1)
-[ -n "$PUB" ] || { echo "VideoLAN's $U/$V/ holds: $(curl -fsS --max-time 60 "$U/$V/" | grep -o 'href="[^"?/]*"' | cut -d'"' -f2 | tr '\n' ' ')"; cat "$T/e"; }
+{ echo "VideoLAN's $U/$V/ holds: $(curl -fsS --max-time 60 "$U/$V/" | grep -o 'href="[^"?/]*"' | cut -d'"' -f2 | tr '\n' ' ')"; cat "$T/e"; }
 ok "1. the pin is the SHA-256 in VideoLAN's own checksum file ($U/$V/libdvdcss-$V.tar.bz2.sha256)" "$(yes_if "[ -n '$PUB' ] && [ '$PUB' = '$PIN' ]")" \
 	"VideoLAN publishes: ${PUB:-nothing}; the package pins: $PIN"
 NEW=$(curl -fsS --max-time 60 "$U/" | grep -o 'href="[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}/"' | grep -o '[0-9][0-9.]*[0-9]' | sort -V | tail -1)
