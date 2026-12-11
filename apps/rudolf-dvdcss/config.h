@@ -23,8 +23,9 @@
 #define HAVE_UNISTD_H 1
 #define STDC_HEADERS 1
 
-/* Linux's DVD requests are in linux/cdrom.h */
+/* Linux's DVD requests are in linux/cdrom.h, with Linux's dvd_struct */
 #define DVD_STRUCT_IN_LINUX_CDROM_H 1
+#define HAVE_LINUX_DVD_STRUCT 1
 
 /* files past 2 GB (a DVD image) */
 #define _FILE_OFFSET_BITS 64
