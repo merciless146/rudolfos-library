@@ -27,6 +27,12 @@
 #define DVD_STRUCT_IN_LINUX_CDROM_H 1
 #define HAVE_LINUX_DVD_STRUCT 1
 
+/* open()'s flag for binary files: none on Linux */
+#define O_BINARY 0
+
+/* the library's calls marked as exported (dvdcss.h) */
+#define SUPPORT_ATTRIBUTE_VISIBILITY_DEFAULT 1
+
 /* files past 2 GB (a DVD image) */
 #define _FILE_OFFSET_BITS 64
 

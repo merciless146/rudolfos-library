@@ -122,7 +122,7 @@ cp "$H/dvdcss/compare.c" "$T/compare.c"
 gcc -O2 -o "$T/driver" "$H/dvdcss/driver.c" -ldl 2>"$T/cc5"
 "$B/tcc" -B"$B" -shared $CF -o "$T/cmp-tcc.so" "$T/compare.c" "$S/libdvdcss.c" "$S/device.c" "$S/ioctl.c" "$S/error.c" 2>>"$T/cc5"
 gcc -O2 -fPIC -shared -w $CF -o "$T/cmp-gcc.so" "$T/compare.c" "$S/libdvdcss.c" "$S/device.c" "$S/ioctl.c" "$S/error.c" 2>>"$T/cc5"
-ok "5a. css.c's routines built by TinyCC (the package's bundle) and by GCC -O2" "$(yes_if "[ -s '$T/cmp-tcc.so' ] && [ -s '$T/cmp-gcc.so' ] && [ -x '$T/driver' ]")" "$(cat "$T/cc5")"
+ok "5a. css.c's routines built by TinyCC (the package's bundle) and by GCC -O2" "$(yes_if "[ -s '$T/cmp-tcc.so' ] && [ -s '$T/cmp-gcc.so' ] && [ -x '$T/driver' ]")" "$(grep -E 'error|warning: implicit' "$T/cc5" | grep -v '|' | head -20)"
 t0=$(date +%s); timeout 900 "$T/driver" "$T/cmp-tcc.so" compare 20000 2 > "$T/o1"; t1=$(date +%s)
 timeout 900 "$T/driver" "$T/cmp-gcc.so" compare 20000 2 > "$T/o2"; t2=$(date +%s)
 H1=$(sha256sum < "$T/o1" | cut -d' ' -f1); H2=$(sha256sum < "$T/o2" | cut -d' ' -f1); SZ=$(wc -c < "$T/o2"); rm -f "$T/o1" "$T/o2"
@@ -143,7 +143,7 @@ R1=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/tcc-lib.so" r
 R2=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/gcc-lib.so" read "$T/img" 2>"$T/e2" | sha256sum | cut -d' ' -f1)
 R3=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/gcc-lib.so" read "$T/img" 2>/dev/null | tail -1)
 ok "6. the library rudolf-dvdcss built and GCC's read a made-up image (title key looked for, every block decrypted) to the same bytes" \
-	"$(yes_if "[ -s '$T/tcc-lib.so' ] && [ '$R1' = '$R2' ] && echo '$R3' | grep -q '^read 512 blocks'")" "TinyCC $R1, GCC $R2; $R3; $(cat "$T/cc6" "$T/e1" "$T/e2" | head -20)"
+	"$(yes_if "[ -s '$T/tcc-lib.so' ] && [ '$R1' = '$R2' ] && echo '$R3' | grep -q '^read 512 blocks'")" "TinyCC $R1, GCC $R2; $R3; $(grep -E 'error' "$T/cc6" | grep -v '|' | head -10) $(head -5 "$T/e1" "$T/e2")"
 
 # ---------------------------------------------------------------- 7. removal
 o=$(sudo env $E "$T/rpk" remove rudolf-dvdcss 2>&1)
