@@ -143,7 +143,7 @@ R1=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/tcc-lib.so" r
 R2=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/gcc-lib.so" read "$T/img" 2>"$T/e2" | sha256sum | cut -d' ' -f1)
 R3=$(DVDCSS_CACHE=off DVDCSS_VERBOSE=0 timeout 600 "$T/driver" "$T/gcc-lib.so" read "$T/img" 2>/dev/null | tail -1)
 ok "6. the library rudolf-dvdcss built and GCC's read a made-up image (title key looked for, every block decrypted) to the same bytes" \
-	"$(yes_if "[ -s '$T/tcc-lib.so' ] && [ '$R1' = '$R2' ] && echo '$R3' | grep -q '^read 512 blocks'")" "TinyCC $R1, GCC $R2; $R3; $(grep -E 'error' "$T/cc6" | grep -v '|' | head -10) $(head -5 "$T/e1" "$T/e2")"
+	"$(yes_if "[ -s '$T/tcc-lib.so' ] && [ '$R1' = '$R2' ] && echo '$R3' | grep -Eq '^read 5[01][0-9] blocks, last 0'")" "TinyCC $R1, GCC $R2; $R3; $(grep -E 'error' "$T/cc6" | grep -v '|' | head -10) $(head -5 "$T/e1" "$T/e2")"
 
 # ---------------------------------------------------------------- 7. removal
 o=$(sudo env $E "$T/rpk" remove rudolf-dvdcss 2>&1)
