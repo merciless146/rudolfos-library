@@ -21,6 +21,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 | ⛏️ | `rudolf-faultlines` | Fault Lines: a logic puzzle (clear the ground without opening a fault), with a Daily field | GPL-2.0-or-later |
 | 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw | GPL-2.0-or-later |
 | 🕹️ | `rudolf-emu` | Emu's Nintendo DS (DeSmuME), SNES (LakeSnes), Genesis / Mega Drive (ClownMDEmu) and PlayStation (PCSX-ReARMed) cores, as WebAssembly. No games, BIOS files or keys | GPL-2.0-or-later, MIT, AGPL-3.0-or-later |
+| 📀 | `rudolf-dvdcss` | DVD playback (libdvdcss): TinyCC's bundle, the libdvdcss version to fetch and VideoLAN's SHA-256 for it; libdvdcss itself is fetched from VideoLAN and built on the computer, confined, when an administrator installs it from the Media Player. Never in the catalog; no libdvdcss here (`dvdcss/`) | LGPL-2.1-or-later, GPL-2.0-or-later |
 | 🍷 | `rudolf-wine` | Wine with Rudolf OS's game fixes: Debian 13's own Wine rebuilt with Rudolf OS's patches (a package of Debian packages, given to Rudolf OS's Debian; `wine/`) | LGPL-2.1-or-later |
 
 ## Layout
@@ -31,6 +32,12 @@ apps/<name>/www/        the files, served by Rudolf OS at /pkg/<name>/www/
 apps/<name>/source/     (programs built from source) the corresponding source, published as source/<name>-<version>-src.tar.xz
 apps/rudolf-wine/       (kind debs) only a PKGINFO template: the package is made from wine-build.yml's newest build on main
                         (tools/wine-fetch.py, tools/debspkg.py), its source published beside it
+apps/rudolf-dvdcss/     (kind dvdcss) PKGINFO (dvdcss = the libdvdcss version, dvdcss_sha256 = VideoLAN's SHA-256 for it, glibc,
+                        arch) and config.h; the package is laid out by tools/dvdcsspkg.sh with RudolfOS's iso/systools/
+                        tccbundle.sh (TinyCC's bundle, its source published beside it) before the key is written
+dvdcss/                 check.sh (with compare.c, driver.c): VideoLAN's release of the pinned version checked against the
+                        package (the pin, the build by RudolfOS's own rpk and rudolf-dvdcss, configure's config.h, TinyCC's
+                        bytes against GCC's); dvdcss-check.yml runs it on changes and weekly, keeping nothing it downloads
 lib/gamekit/            rudolf-gamekit: input, window shapes, saves and pausing shared by the games; copied into each
                         game whose index.html loads gamekit.js when the Library is built
 wip/<game>/             games still being made (not built or published until they move to apps/)
@@ -42,6 +49,7 @@ tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, ca
 site/                   the Library's web page
 .github/workflows/publish.yml   builds, signs and publishes on every change to main
 .github/workflows/check.yml     runs the games' tests and rudolf-wine's (wine/tests) on pull requests
+.github/workflows/dvdcss-check.yml checks DVD playback against VideoLAN's release (dvdcss/check.sh)
 .github/workflows/wine-build.yml builds Rudolf's Wine (amd64, i386, its source) weekly when Debian's changes; publishes
                         nothing itself: publish.yml makes rudolf-wine from its newest build on main when it finishes
 ```

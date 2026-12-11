@@ -33,8 +33,15 @@ jobs:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request')
     steps:
       - uses: actions/checkout@v4
+      # (RudolfOS 1.6.4 Part 18, item 6) DVD playback's TinyCC bundle is made by RudolfOS's own tccbundle.sh (tools/dvdcsspkg.sh)
+      - uses: actions/checkout@v4
+        with:
+          repository: merciless146/RudolfOS
+          path: rudolfos
+          sparse-checkout: iso/systools
+          persist-credentials: false
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography dpkg-dev xz-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography dpkg-dev xz-utils gcc make git
       - name: "Rudolf's Wine: the newest build from main (rudolf-wine; left out when none is kept)"
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -42,6 +49,10 @@ jobs:
           r=0; python3 tools/wine-fetch.py "$W" || r=$?
           if [ $r = 3 ]; then rm -rf "$W"; echo "::warning title=rudolf-wine::no build from main is kept: rudolf-wine is left out"; fi
           [ $r = 0 ] || [ $r = 3 ]
+      - name: "DVD playback (rudolf-dvdcss): TinyCC's bundle made, before the key is written (left out when it cannot be)"
+        run: |
+          r=0; sh tools/dvdcsspkg.sh apps/rudolf-dvdcss rudolfos/iso/systools "$RUNNER_TEMP/dvdcss/rudolf-dvdcss" || r=$?
+          if [ $r != 0 ]; then rm -rf "$RUNNER_TEMP/dvdcss"; echo "::warning title=rudolf-dvdcss::its bundle could not be made: it is left out"; fi
       - name: The Library's key
         env: {RPK_LIBRARY_KEY: '${{ secrets.RPK_LIBRARY_KEY }}'}
         run: |
@@ -50,7 +61,7 @@ jobs:
       - name: Build, sign and index
         run: |
           mkdir -p _site; cp site/* _site/
-          DEBS_BUILDS="$RUNNER_TEMP/debs" sh tools/publish.sh "$RUNNER_TEMP/k/library.key" _site
+          DEBS_BUILDS="$RUNNER_TEMP/debs" DVDCSS_BUILT="$RUNNER_TEMP/dvdcss" sh tools/publish.sh "$RUNNER_TEMP/k/library.key" _site
           rm -f "$RUNNER_TEMP/k/library.key"
           ls -la _site _site/source
       - uses: actions/configure-pages@v5

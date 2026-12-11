@@ -6,6 +6,9 @@
 # (RudolfOS 1.6.4 Part 9, item 3) A package of Debian packages (kind = debs: rudolf-wine) is made from its build, which
 # DEBS_BUILDS/NAME holds (tools/wine-fetch.py's folder; laid out by tools/debspkg.py); without one it is left out of this
 # publish, said in a warning.
+# (RudolfOS 1.6.4 Part 18, item 6) DVD playback (kind dvdcss: rudolf-dvdcss) is signed from the folder tools/dvdcsspkg.sh laid
+# out BEFORE the key was written (publish.yml: TinyCC's build never runs beside the Library's key), which DVDCSS_BUILT/NAME
+# holds; without one it is left out of this publish, said in a warning.
 set -e
 KEY=$1; SITE=$2; SERIAL=${3:-$(date -u +%Y%m%d%H%M)}
 HERE=$(cd "$(dirname "$0")" && pwd); TOP=$HERE/..
@@ -19,6 +22,16 @@ for a in "$TOP"/apps/*/; do
 		T=$(mktemp -d); python3 "$HERE/debspkg.py" "$a" "$DEBS_BUILDS/$n" "$T/p" "$SITE"
 		python3 "$HERE/rpk-tool.py" build "$T/p" "$SITE/$n.rpk" --key "$KEY"
 		rm -rf "$T"; continue
+	fi
+	if grep -Eq '^kind *= *dvdcss *$' "$a/PKGINFO"; then
+		D=${DVDCSS_BUILT:-}/$n
+		if [ -z "${DVDCSS_BUILT:-}" ] || [ ! -f "$D/PKGINFO" ]; then
+			echo "::warning title=$n::$n was not laid out (tools/dvdcsspkg.sh, DVDCSS_BUILT): it is left out of this publish"; continue
+		fi
+		cmp -s "$D/PKGINFO" "$a/PKGINFO" && cmp -s "$D/config.h" "$a/config.h" || { echo "$n: the laid-out package is not apps/$n's"; exit 1; }
+		python3 "$HERE/rpk-tool.py" build "$D" "$SITE/$n.rpk" --key "$KEY"
+		for s in "$D"/source/*-src.tar.xz; do cp "$s" "$SITE/source/$n-$v-src.tar.xz"; done
+		continue
 	fi
 	T=$(mktemp -d); cp "$a/PKGINFO" "$T/"; cp -r "$a/www" "$T/www"
 	# games: the shared game kit (lib/gamekit), copied into each game whose page loads it, so a package has everything

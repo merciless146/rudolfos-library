@@ -3,6 +3,8 @@
 #   catalog.py APPS_DIR SITE_DIR
 # (RudolfOS 1.6.4 Part 9, item 3) Each app's details are the built package's own PKGINFO (a package of Debian packages,
 # kind debs, has its version and list filled from its build); one of that kind that was not built is left out.
+# (Part 18, item 6) DVD playback (kind dvdcss) is never in the catalog: the Media Player offers it for a protected DVD (its "Get it"),
+# with what it fetches and an administrator's prompt; rpk finds it in the signed package list.
 import json, os, subprocess, sys, hashlib
 apps, site = sys.argv[1], sys.argv[2]
 def built_info(rpk):
@@ -20,6 +22,7 @@ for n in sorted(os.listdir(apps)):
     p = os.path.join(apps, n, 'PKGINFO')
     if not os.path.isfile(p): continue
     i = info(p); rpk = os.path.join(site, i['name'] + '.rpk')
+    if i.get('kind') == 'dvdcss': print(f'catalog: {i["name"]} is offered by the Media Player, left out'); continue
     if not os.path.isfile(rpk) and i.get('kind') == 'debs': print(f'catalog: {i["name"]} not built, left out'); continue
     if not os.path.isfile(rpk): sys.exit(f'catalog: {rpk} was not built')
     i = built_info(rpk)
