@@ -41,6 +41,28 @@ ok "1. the pin is the SHA-256 in VideoLAN's own checksum file ($U/$V/libdvdcss-$
 NEW=$(curl -fsS --max-time 60 "$U/" | grep -o 'href="[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}/"' | grep -o '[0-9][0-9.]*[0-9]' | sort -V | tail -1)
 echo "VideoLAN's newest libdvdcss: ${NEW:-?}"
 [ -z "$NEW" ] || [ "$NEW" = "$V" ] || echo "::warning title=rudolf-dvdcss::VideoLAN's newest libdvdcss is $NEW; the package pins $V: a new package version with a new pin (its SHA-256 from $U/$NEW/)"
+# what a newer release needs from rudolf-dvdcss and the package (its archive, its files, the macros its build sets and its sources
+# test): names only, read from VideoLAN's own release (checked against its own .sha256) in the temporary folder; no source printed
+survey() {
+	for X in tar.xz tar.bz2; do
+		curl -fsS --proto '=https' --max-time 60 "$U/$1/libdvdcss-$1.$X.sha256" -o "$T/n.sha256" 2>/dev/null || continue
+		NP=$(grep -o '^[0-9a-f]\{64\}' "$T/n.sha256" | head -1)
+		curl -fsS --proto '=https' --max-time 300 "$U/$1/libdvdcss-$1.$X" -o "$T/n.$X" || continue
+		[ "$(sha256sum "$T/n.$X" | cut -d' ' -f1)" = "$NP" ] || { echo "   (libdvdcss-$1.$X is not VideoLAN's published SHA-256)"; continue; }
+		mkdir -p "$T/n"; tar -xf "$T/n.$X" -C "$T/n"; D=$T/n/libdvdcss-$1
+		echo "survey of libdvdcss $1: libdvdcss-$1.$X, SHA-256 $NP"
+		echo "   files: $(cd "$D" && find . -type f | sort | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build sets: $(grep -oE "(set|set10|set_quoted)\('[A-Za-z_0-9]+'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | grep -oE "'[A-Za-z_0-9]+'" | tr -d "'" | sort -u | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build's sources: $(grep -hoE "'[A-Za-z_0-9/.-]+\.(c|h|in)'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | tr -d "'" | sort -u | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build's dependencies: $(grep -hoE "dependency\('[^']+'|find_library\('[^']+'|cc\.find_library\('[^']+'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | sort -u | tr '\n' ' ')"
+		echo "   macros the sources test: $(cat "$D"/src/*.c "$D"/src/*.h "$D"/src/*/*.h 2>/dev/null | grep -E '^\s*#\s*(if|ifdef|ifndef|elif)' | grep -oE '\b(HAVE_[A-Z0-9_]+|[A-Z_]*_IN_[A-Z_]+|O_BINARY|SUPPORT_[A-Z_]+|WIN32|_WIN32|__linux__|__APPLE__)\b' | sort -u | tr '\n' ' ')"
+		echo "   includes: $(cat "$D"/src/*.c "$D"/src/*.h 2>/dev/null | grep -oE '^\s*#\s*include\s*[<"][^>"]+[>"]' | sed 's/.*include *//' | sort -u | tr '\n' ' ')"
+		echo "   generated from .in: $(cd "$D" && find . -name '*.in' | tr '\n' ' ')"
+		rm -rf "$T/n" "$T/n.$X"; return 0
+	done
+	echo "   (no release of libdvdcss $1 with a checksum file could be read)"
+}
+[ -z "$NEW" ] || [ "$NEW" = "$V" ] || survey "$NEW"
 [ -n "$PUB" ] && [ "$PUB" = "$PIN" ] || { echo "$((N-F))/$N passed (nothing else checked: the pin must be VideoLAN's first)"; exit 1; }
 
 # ---------------------------------------------------------------- 2. the package
