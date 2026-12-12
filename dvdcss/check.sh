@@ -58,6 +58,17 @@ survey() {
 		echo "   macros the sources test: $(cat "$D"/src/*.c "$D"/src/*.h "$D"/src/*/*.h 2>/dev/null | grep -E '^\s*#\s*(if|ifdef|ifndef|elif)' | grep -oE '\b(HAVE_[A-Z0-9_]+|[A-Z_]*_IN_[A-Z_]+|O_BINARY|SUPPORT_[A-Z_]+|WIN32|_WIN32|__linux__|__APPLE__)\b' | sort -u | tr '\n' ' ')"
 		echo "   includes: $(cat "$D"/src/*.c "$D"/src/*.h 2>/dev/null | grep -oE '^\s*#\s*include\s*[<"][^>"]+[>"]' | sed 's/.*include *//' | sort -u | tr '\n' ' ')"
 		echo "   generated from .in: $(cd "$D" && find . -name '*.in' | tr '\n' ' ')"
+		# meson's own setup on this machine: the config.h it writes, version.h, what the library links, the headers each source reads
+		if [ -f "$D/meson.build" ] && command -v meson >/dev/null && meson setup "$T/nb" "$D" >"$T/nb.log" 2>&1; then
+			echo "   meson's config.h: $(grep -E '^#\s*(define|undef)' "$T/nb/config.h" | tr '\n' ';')"
+			echo "   meson's version.h: $(find "$T/nb" -name version.h -exec grep -hE '^#\s*define' {} + | tr '\n' ';')"
+			echo "   the library's link: $(grep -oE 'LINK_ARGS = .*' "$T/nb/build.ninja" | head -2 | tr '\n' ';')"
+			for c in "$D"/src/*.c; do
+				h=$(gcc -fsyntax-only -H -I"$T/nb" -I"$T/nb/src" -I"$T/nb/src/dvdcss" -I"$D/src" -DHAVE_CONFIG_H "$c" 2>&1 >/dev/null | grep -E '^\.+ /usr/' | sed 's/^\.* //' | grep -oE 'include/.*' | sed 's,^include/,,; s,^x86_64-linux-gnu/,,' | sort -u | tr '\n' ' ')
+				echo "   $(basename "$c") reads: $h"
+			done
+		else echo "   (meson setup: $(tail -3 "$T/nb.log" 2>/dev/null | tr '\n' ' '))"; fi
+		rm -rf "$T/nb"
 		rm -rf "$T/n" "$T/n.$X"; return 0
 	done
 	echo "   (no release of libdvdcss $1 with a checksum file could be read)"
