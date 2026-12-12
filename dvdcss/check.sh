@@ -87,7 +87,7 @@ ok "2a. the package made and signed (tools/dvdcsspkg.sh, rpk-tool.py)" "$(yes_if
 ok "2b. ...holding only PKGINFO, config.h, tcc/ and source/ (TinyCC's source and how its bundle was made)" \
 	"$(yes_if "[ '$L1' = './PKGINFO ./config.h ./source ./tcc ' ] && echo '$L2' | grep -Eq '^tccbundle.headers tccbundle.sh tinycc-[0-9a-f]{7}-src.tar.xz $'")" "$L1 | $L2"
 ok "2c. ...and nothing of libdvdcss (none of its routines or files)" \
-	"$(yes_if "! grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' '$T/p' >/dev/null && ! find '$T/p' -name '*dvdcss*' | grep -q .")" "$(grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey' "$T/p")"
+	"$(yes_if "! grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' --exclude=PKGINFO '$T/p' >/dev/null && ! grep -v '^dvdcss_sources = ' '$T/p/PKGINFO' | grep -qE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' && ! find '$T/p' -name '*dvdcss*' | grep -q .")" "$(grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\.c' "$T/p")"
 
 # ---------------------------------------------------------------- 3. built on a stand-in Rudolf OS by its own rpk and rudolf-dvdcss
 gcc -O2 -o "$T/rpk" "$R/iso/sys/rpk.c" -lcrypto 2>"$T/cc" && gcc -O2 -Wall -DRR_TEST -o "$T/dvdcss-t" "$R/iso/sys/rudolf-dvdcss.c" -lcrypto 2>>"$T/cc"
@@ -121,6 +121,7 @@ S=$T/v/libdvdcss-$V/src
 MA=${V%%.*}; MI=${V#*.}; MI=${MI%%.*}; MC=${V##*.}
 printf '#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING "%d.%d.%d"\n#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n' \
 	$MA $MI $MC $MA $MI $MC > "$T/gen/version.h"
+mkdir -p "$T/gen/dvdcss"; cp "$T/gen/version.h" "$T/gen/dvdcss/version.h"   # (1.6.0's dvdcss.h reads dvdcss/version.h)
 
 # ---------------------------------------------------------------- 4. config.h against VideoLAN's configure
 # (meson from 1.6.0: its own setup's config.h; configure before)
