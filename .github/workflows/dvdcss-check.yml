@@ -10,6 +10,10 @@ on:
   schedule:
     - cron: '37 5 * * 1'
   workflow_dispatch:
+    inputs:
+      rudolfos_ref:
+        description: "RudolfOS's branch whose rudolf-dvdcss and rpk build it (a pull request's, before it is merged)"
+        default: main
 permissions:
   contents: read
 jobs:
@@ -22,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: merciless146/RudolfOS
+          ref: ${{ inputs.rudolfos_ref || 'main' }}
           path: rudolfos
           sparse-checkout: |
             iso/sys
