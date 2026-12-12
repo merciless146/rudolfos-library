@@ -30,17 +30,52 @@ ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else F=$((F+1)); echo "
 yes_if() { if eval "$1"; then echo 1; else echo 0; fi; }
 field() { sed -n "s/^$1 *= *//p" "$A/PKGINFO"; }
 V=$(field dvdcss); PIN=$(field dvdcss_sha256); PV=$(field version)
+AR=$(field dvdcss_archive); AR=${AR:-tar.bz2}
+SL=$(field dvdcss_sources); SL=${SL:-libdvdcss.c device.c css.c ioctl.c error.c}   # (1.4.3's five when the package names none)
 echo "rudolf-dvdcss $PV: libdvdcss $V, pinned $PIN"
 
 # ---------------------------------------------------------------- 1. VideoLAN's own checksum file
-curl -fsS --proto '=https' --max-time 60 "$U/$V/libdvdcss-$V.tar.bz2.sha256" -o "$T/vl.sha256" 2>"$T/e"
-PUB=$(grep "libdvdcss-$V.tar.bz2" "$T/vl.sha256" 2>/dev/null | grep -o '^[0-9a-f]\{64\}' | head -1)
+curl -fsS --proto '=https' --max-time 60 "$U/$V/libdvdcss-$V.$AR.sha256" -o "$T/vl.sha256" 2>"$T/e"
+PUB=$(grep "libdvdcss-$V.$AR" "$T/vl.sha256" 2>/dev/null | grep -o '^[0-9a-f]\{64\}' | head -1)
 { echo "VideoLAN's $U/$V/ holds: $(curl -fsS --max-time 60 "$U/$V/" | grep -o 'href="[^"?/]*"' | cut -d'"' -f2 | tr '\n' ' ')"; cat "$T/e"; }
-ok "1. the pin is the SHA-256 in VideoLAN's own checksum file ($U/$V/libdvdcss-$V.tar.bz2.sha256)" "$(yes_if "[ -n '$PUB' ] && [ '$PUB' = '$PIN' ]")" \
+ok "1. the pin is the SHA-256 in VideoLAN's own checksum file ($U/$V/libdvdcss-$V.$AR.sha256)" "$(yes_if "[ -n '$PUB' ] && [ '$PUB' = '$PIN' ]")" \
 	"VideoLAN publishes: ${PUB:-nothing}; the package pins: $PIN"
 NEW=$(curl -fsS --max-time 60 "$U/" | grep -o 'href="[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}/"' | grep -o '[0-9][0-9.]*[0-9]' | sort -V | tail -1)
 echo "VideoLAN's newest libdvdcss: ${NEW:-?}"
 [ -z "$NEW" ] || [ "$NEW" = "$V" ] || echo "::warning title=rudolf-dvdcss::VideoLAN's newest libdvdcss is $NEW; the package pins $V: a new package version with a new pin (its SHA-256 from $U/$NEW/)"
+# what a newer release needs from rudolf-dvdcss and the package (its archive, its files, the macros its build sets and its sources
+# test): names only, read from VideoLAN's own release (checked against its own .sha256) in the temporary folder; no source printed
+survey() {
+	for X in tar.xz tar.bz2; do
+		curl -fsS --proto '=https' --max-time 60 "$U/$1/libdvdcss-$1.$X.sha256" -o "$T/n.sha256" 2>/dev/null || continue
+		NP=$(grep -o '^[0-9a-f]\{64\}' "$T/n.sha256" | head -1)
+		curl -fsS --proto '=https' --max-time 300 "$U/$1/libdvdcss-$1.$X" -o "$T/n.$X" || continue
+		[ "$(sha256sum "$T/n.$X" | cut -d' ' -f1)" = "$NP" ] || { echo "   (libdvdcss-$1.$X is not VideoLAN's published SHA-256)"; continue; }
+		mkdir -p "$T/n"; tar -xf "$T/n.$X" -C "$T/n"; D=$T/n/libdvdcss-$1
+		echo "survey of libdvdcss $1: libdvdcss-$1.$X, SHA-256 $NP"
+		echo "   files: $(cd "$D" && find . -type f | sort | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build sets: $(grep -oE "(set|set10|set_quoted)\('[A-Za-z_0-9]+'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | grep -oE "'[A-Za-z_0-9]+'" | tr -d "'" | sort -u | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build's sources: $(grep -hoE "'[A-Za-z_0-9/.-]+\.(c|h|in)'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | tr -d "'" | sort -u | tr '\n' ' ')"
+		[ -f "$D/meson.build" ] && echo "   meson.build's dependencies: $(grep -hoE "dependency\('[^']+'|find_library\('[^']+'|cc\.find_library\('[^']+'" "$D/meson.build" "$D"/*/meson.build 2>/dev/null | sort -u | tr '\n' ' ')"
+		echo "   macros the sources test: $(cat "$D"/src/*.c "$D"/src/*.h "$D"/src/*/*.h 2>/dev/null | grep -E '^\s*#\s*(if|ifdef|ifndef|elif)' | grep -oE '\b(HAVE_[A-Z0-9_]+|[A-Z_]*_IN_[A-Z_]+|O_BINARY|SUPPORT_[A-Z_]+|WIN32|_WIN32|__linux__|__APPLE__)\b' | sort -u | tr '\n' ' ')"
+		echo "   includes: $(cat "$D"/src/*.c "$D"/src/*.h 2>/dev/null | grep -oE '^\s*#\s*include\s*[<"][^>"]+[>"]' | sed 's/.*include *//' | sort -u | tr '\n' ' ')"
+		echo "   generated from .in: $(cd "$D" && find . -name '*.in' | tr '\n' ' ')"
+		# meson's own setup on this machine: the config.h it writes, version.h, what the library links, the headers each source reads
+		if [ -f "$D/meson.build" ] && command -v meson >/dev/null && meson setup "$T/nb" "$D" >"$T/nb.log" 2>&1; then
+			echo "   meson's config.h: $(grep -E '^#\s*(define|undef)' "$T/nb/config.h" | tr '\n' ';')"
+			echo "   meson's version.h: $(find "$T/nb" -name version.h -exec grep -hE '^#\s*define' {} + | tr '\n' ';')"
+			echo "   the library's link: $(grep -oE 'LINK_ARGS = .*' "$T/nb/build.ninja" | head -2 | tr '\n' ';')"
+			for c in "$D"/src/*.c; do
+				h=$(gcc -fsyntax-only -H -I"$T/nb" -I"$T/nb/src" -I"$T/nb/src/dvdcss" -I"$D/src" -DHAVE_CONFIG_H "$c" 2>&1 >/dev/null | grep -E '^\.+ /usr/' | sed 's/^\.* //' | grep -oE 'include/.*' | sed 's,^include/,,; s,^x86_64-linux-gnu/,,' | sort -u | tr '\n' ' ')
+				echo "   $(basename "$c") reads: $h"
+			done
+		else echo "   (meson setup: $(tail -3 "$T/nb.log" 2>/dev/null | tr '\n' ' '))"; fi
+		rm -rf "$T/nb"
+		rm -rf "$T/n" "$T/n.$X"; return 0
+	done
+	echo "   (no release of libdvdcss $1 with a checksum file could be read)"
+}
+[ -z "$NEW" ] || [ "$NEW" = "$V" ] || survey "$NEW"
 [ -n "$PUB" ] && [ "$PUB" = "$PIN" ] || { echo "$((N-F))/$N passed (nothing else checked: the pin must be VideoLAN's first)"; exit 1; }
 
 # ---------------------------------------------------------------- 2. the package
@@ -52,7 +87,7 @@ ok "2a. the package made and signed (tools/dvdcsspkg.sh, rpk-tool.py)" "$(yes_if
 ok "2b. ...holding only PKGINFO, config.h, tcc/ and source/ (TinyCC's source and how its bundle was made)" \
 	"$(yes_if "[ '$L1' = './PKGINFO ./config.h ./source ./tcc ' ] && echo '$L2' | grep -Eq '^tccbundle.headers tccbundle.sh tinycc-[0-9a-f]{7}-src.tar.xz $'")" "$L1 | $L2"
 ok "2c. ...and nothing of libdvdcss (none of its routines or files)" \
-	"$(yes_if "! grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' '$T/p' >/dev/null && ! find '$T/p' -name '*dvdcss*' | grep -q .")" "$(grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey' "$T/p")"
+	"$(yes_if "! grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' --exclude=PKGINFO '$T/p' >/dev/null && ! grep -v '^dvdcss_sources = ' '$T/p/PKGINFO' | grep -qE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\\.c' && ! find '$T/p' -name '*dvdcss*' | grep -q .")" "$(grep -rlE 'dvdcss_unscramble|DecryptTitleKey|CrackDiscKey|CSSAuthDrive|libdvdcss\.c' "$T/p")"
 
 # ---------------------------------------------------------------- 3. built on a stand-in Rudolf OS by its own rpk and rudolf-dvdcss
 gcc -O2 -o "$T/rpk" "$R/iso/sys/rpk.c" -lcrypto 2>"$T/cc" && gcc -O2 -Wall -DRR_TEST -o "$T/dvdcss-t" "$R/iso/sys/rudolf-dvdcss.c" -lcrypto 2>>"$T/cc"
@@ -77,19 +112,22 @@ ok "3g. nothing of the build left (the download, the source, the work folder)" "
 sudo cat "$L/libdvdcss.so.2" > "$T/tcc-lib.so" 2>/dev/null
 
 # ---------------------------------------------------------------- the same release for the comparisons, checked again
-curl -fsS --proto '=https' --max-time 300 "$U/$V/libdvdcss-$V.tar.bz2" -o "$T/v.tar.bz2"
-GOT=$(sha256sum "$T/v.tar.bz2" 2>/dev/null | cut -d' ' -f1)
+curl -fsS --proto '=https' --max-time 300 "$U/$V/libdvdcss-$V.$AR" -o "$T/v.$AR"
+GOT=$(sha256sum "$T/v.$AR" 2>/dev/null | cut -d' ' -f1)
 [ "$GOT" = "$PIN" ] || { ok "4. VideoLAN's release fetched again for the comparisons" 0 "its SHA-256 is $GOT"; echo "$((N-F))/$N passed"; exit 1; }
-mkdir -p "$T/v" "$T/vc" "$T/gen"; tar -xjf "$T/v.tar.bz2" -C "$T/v"; tar -xjf "$T/v.tar.bz2" -C "$T/vc"
+mkdir -p "$T/v" "$T/vc" "$T/gen"; tar -xf "$T/v.$AR" -C "$T/v"; tar -xf "$T/v.$AR" -C "$T/vc"
 S=$T/v/libdvdcss-$V/src
 # version.h as rudolf-dvdcss writes it
 MA=${V%%.*}; MI=${V#*.}; MI=${MI%%.*}; MC=${V##*.}
 printf '#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING "%d.%d.%d"\n#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n' \
 	$MA $MI $MC $MA $MI $MC > "$T/gen/version.h"
+mkdir -p "$T/gen/dvdcss"; cp "$T/gen/version.h" "$T/gen/dvdcss/version.h"   # (1.6.0's dvdcss.h reads dvdcss/version.h)
 
 # ---------------------------------------------------------------- 4. config.h against VideoLAN's configure
-(cd "$T/vc/libdvdcss-$V" && ./configure --disable-doc >"$T/conf.log" 2>&1 || ./configure >"$T/conf.log" 2>&1)
-o=$(python3 - "$A/config.h" "$T/vc/libdvdcss-$V/config.h" "$S" <<'P'
+# (meson from 1.6.0: its own setup's config.h; configure before)
+if [ -f "$T/vc/libdvdcss-$V/meson.build" ]; then meson setup "$T/vc/b" "$T/vc/libdvdcss-$V" >"$T/conf.log" 2>&1; VCFG=$T/vc/b/config.h
+else (cd "$T/vc/libdvdcss-$V" && ./configure --disable-doc >"$T/conf.log" 2>&1 || ./configure >"$T/conf.log" 2>&1); VCFG=$T/vc/libdvdcss-$V/config.h; fi
+o=$(python3 - "$A/config.h" "$VCFG" "$S" <<'P'
 import re, sys, os
 def defs(p):
     d = {}
@@ -114,14 +152,15 @@ for n in sorted(set(ours) & tested):
 print('\n'.join(bad) if bad else 'same')
 P
 )
-ok "4. config.h: every macro libdvdcss's sources use is as VideoLAN's configure sets it on this machine" "$([ "$o" = same ] && echo 1 || echo 0)" "$o $(tail -5 "$T/conf.log")"
+ok "4. config.h: every macro libdvdcss's sources use is as VideoLAN's own build (meson or configure) sets it on this machine" "$([ "$o" = same ] && echo 1 || echo 0)" "$o $(tail -5 "$T/conf.log")"
 
 # ---------------------------------------------------------------- 5. the routines, TinyCC against GCC -O2
 B=$T/p/tcc; CF="-I$A -I$T/gen -I$S -DHAVE_CONFIG_H -DRUDOLF_DVDCSS_VERSION=\"$V\""
 cp "$H/dvdcss/compare.c" "$T/compare.c"
 gcc -O2 -o "$T/driver" "$H/dvdcss/driver.c" -ldl 2>"$T/cc5"
-"$B/tcc" -B"$B" -shared $CF -o "$T/cmp-tcc.so" "$T/compare.c" "$S/libdvdcss.c" "$S/device.c" "$S/ioctl.c" "$S/error.c" 2>>"$T/cc5"
-gcc -O2 -fPIC -shared -w $CF -o "$T/cmp-gcc.so" "$T/compare.c" "$S/libdvdcss.c" "$S/device.c" "$S/ioctl.c" "$S/error.c" 2>>"$T/cc5"
+OTHER=$(for f in $SL; do [ "$f" = css.c ] || printf '%s ' "$S/$f"; done)   # (compare.c includes css.c itself)
+"$B/tcc" -B"$B" -shared $CF -o "$T/cmp-tcc.so" "$T/compare.c" $OTHER 2>>"$T/cc5"
+gcc -O2 -fPIC -shared -w $CF -o "$T/cmp-gcc.so" "$T/compare.c" $OTHER 2>>"$T/cc5"
 ok "5a. css.c's routines built by TinyCC (the package's bundle) and by GCC -O2" "$(yes_if "[ -s '$T/cmp-tcc.so' ] && [ -s '$T/cmp-gcc.so' ] && [ -x '$T/driver' ]")" "$(grep -E 'error|warning: implicit' "$T/cc5" | grep -v '|' | head -20)"
 t0=$(date +%s); timeout 900 "$T/driver" "$T/cmp-tcc.so" compare 20000 2 > "$T/o1"; t1=$(date +%s)
 timeout 900 "$T/driver" "$T/cmp-gcc.so" compare 20000 2 > "$T/o2"; t2=$(date +%s)
@@ -131,7 +170,7 @@ ok "5b. the same bytes over 20,000 random inputs (key ciphers, title keys, unscr
 	"$(yes_if "[ '$H1' = '$H2' ] && [ ${SZ:-0} -gt 40000000 ]")" "TinyCC $H1, GCC $H2, $SZ bytes"
 
 # ---------------------------------------------------------------- 6. the built library against GCC's build of the release
-gcc -O2 -fPIC -shared -w $CF -Wl,-soname,libdvdcss.so.2 -o "$T/gcc-lib.so" "$S/libdvdcss.c" "$S/device.c" "$S/css.c" "$S/ioctl.c" "$S/error.c" 2>"$T/cc6"
+gcc -O2 -fPIC -shared -w $CF -Wl,-soname,libdvdcss.so.2 -o "$T/gcc-lib.so" $(for f in $SL; do printf '%s ' "$S/$f"; done) 2>"$T/cc6"
 python3 - "$T/img" <<'P'
 import random, sys
 r = random.Random(1648); b = bytearray(r.getrandbits(8) for _ in range(512 * 2048))
