@@ -125,16 +125,21 @@ Attribution-ShareAlike 2.5.
   games.
 - **Who you are:** a mercenary, not a pilot (the owner): a character of Flashpoint's own, in a save of its own, in
   the same universe. Mercenaries are contracted by the great powers. Money, standing and insurance work as they do in
-  Rifthelm, kept for the mercenary. The two games meet only through the war and through rooms.
+  Rifthelm, kept for the mercenary. The two games meet through the galaxy they share (the war, the calendar, colonies, names) and through rooms.
 - **The suit is your ship.** A suit is fitted the way a ship is (Part 2): a frame, its core modules, its slots, its
   weapon mounts, its utility mounts, grades and a power budget. It is drawn as a plan with every slot where it sits.
   What a pilot knows about fitting a ship, a mercenary knows about fitting a suit.
-- **Orbit above:** a Rifthelm pilot in the same room can fly overhead (Part 5):
-  - strafe the enemy;
-  - drop supplies;
-  - land troops where a ship can land;
-  - fire an orbital strike that a squad marks.
-  On your own, an allied ship of the power you fight for does this, on a cooldown.
+- **One battle, two layers** (the owner, 2026-12-13; Part 5): an assault on a world in a contested system is fought
+  on its ground in Flashpoint and in its orbit in Rifthelm, at the same time and in the same record.
+  - In orbit, the two sides' capital ships face each other over the world, and their fighters dogfight in the gap
+    between them. Rifthelm's pilots fly that fight for real, online in the same room or alone in Rifthelm.
+  - Orbit weighs strongly on the ground: whoever holds it gets faster strikes and supply drops, and a capital ship
+    whose shields the pilots have stripped takes more from each cannon shot.
+  - The ground weighs on orbit: the cannon's hits land on the ship in Rifthelm, and a ship sunk from the ground
+    explodes there too and leaves its wreck.
+  - Whichever layer nobody is playing is simulated, so each game works alone.
+- **One app, one galaxy** (the owner, 2026-12-13): Flashpoint ships inside Rifthelm's app as its second game and
+  shares its galaxy record on the computer: one war, one calendar, the same colonies and names (Part 0).
 - **Co-op and PvP online, 16 players a lobby to start** (the owner): 8 against 8 in PvP; in co-op, people together
   against bots, which fill any empty places. Sixteen is the first test of scale. Bots fight as Rifthelm's AI ships fly,
   so the game can also be played alone.
@@ -162,14 +167,25 @@ Attribution-ShareAlike 2.5.
 
 ## The parts
 
-### Part 0. One engine, two games
-1. Make Flashpoint its own app (`apps/rudolf-flashpoint`), with its own PKGINFO, plan and tests.
+### Part 0. One engine, two games, one app
+1. **One app** (the owner, 2026-12-13): Flashpoint is the second game in Rifthelm's app (`apps/rudolf-rifthelm`), so
+   both reach the same saves without any Rudolf OS change (the desktop keeps a package's saves together, under any game
+   id the package uses). The app opens on a choice of the two games, remembered; the Library listing describes both.
+   Flashpoint keeps its own pages, modules and tests inside the app (`www/flashpoint/`, `tests/flashpoint_*`).
 2. Move the modules both games use into a shared place so that neither copies the other:
    - `galaxy.js`, `scene.js`'s worlds, `terrain.js`, `factions.js`;
    - `render.js`, `meshes.js`, `sound.js`, `i18n.js`, `settings.js`, `touch.js`, `net.js`;
    - `lib/gamekit` already holds what both need from Rudolf OS.
    Rifthelm keeps working unchanged, checked by its whole suite.
-3. Keep one galaxy seed and one game day, so that a world, its war and its weather agree in both games.
+3. **One galaxy record** (`save.js`'s, the "galaxy" value): the galaxy's day, its war events, markets, colonies,
+   firsts and names, read and written by both games. Mercenaries get six slots of their own beside the six pilots
+   (`mercs`), known by ids (`m1`, `m2`…) as pilots are, their own deadlines moved on by `shiftDays` as a pilot's are.
+   Its new parts: `assaults` (Part 5) and the mercenaries' war events, tagged as ground battles.
+4. **Both open at once:** the two games can be open in two windows. The galaxy record carries a sequence number; a
+   game that finds it moved since it loaded reads it again and merges before saving (war events and assaults by id,
+   colonies by id, the day the later of the two), so neither undoes the other.
+5. **The same day:** a contract takes the mercenary a game day (*start*) to reach the battle and fight it, as a jump
+   takes a pilot time; the galaxy's day moves on with it.
 
 ### Part 1. On foot
 1. A first-person body: walk, sprint, crouch, jump and mantle, with collisions against terrain, buildings and other
@@ -438,20 +454,68 @@ Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is
     battlefields' worlds (a tundra valley, a city's boulevards to its docks).
 11. **Rewards** as a battle's, with war effort for the side that wins.
 
-### Part 5. The link to Rifthelm
-1. **War effort:** a battle won (a capital ship destroyed) adds effort for its side in that system, the same events Rifthelm's missions make.
-   Both games read the same record and show the same front.
-2. **Colonies:** your colony's raids can be fought on the ground as well as from the air, and a colony's ground
-   defence counts towards its security.
-3. **Orbital support in a lobby (later):** Rifthelm pilots can join a Flashpoint lobby in orbit, through `net.js`:
-   - the pilot sees the squad's marks on the HUD;
-   - strafing runs and orbital strikes, at a squad leader's mark, with a cooldown;
-   - supply drops (ammo, a fitting point) and extraction where a ship can land.
-4. **On your own:** an allied ship does the same on a longer cooldown.
-5. **The mercenary's own money and standing,** in the same currencies and with the same powers as Rifthelm's, kept in
-   Flashpoint's own save (the owner: a separate character).
-6. **The capital ships in Rifthelm:** a destroyed capital ship leaves a wreck in that system's orbit in Rifthelm for the
-   rest of the season, to salvage.
+### Part 5. Space and ground: one battle
+The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
+assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
+orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
+Flashpoint.
+1. **The war is one record.** A ground battle adds war effort for its side, in the galaxy record both games read, as
+   Rifthelm's missions and kills do (`factions.js`'s events, tagged `ground` with the world). Each battle counts:
+   won (*start*) +18, lost +4 for having fought; team deathmatch and Bulwark count nothing. An assault carried to its
+   end counts again (item 3). Both games then show the same front, and Rifthelm's front plays it by its own rules
+   (chains, supply, depth).
+2. **Assaults.** Each season the side on the offensive in a war opens assaults on 1 to 3 enemy systems it can reach
+   (the seasons' offensives already choose them), each on a world there that Flashpoint can be fought on, at its city,
+   colony, forward base or mining camp. An assault runs a few game days (*start*: 3). A mercenary taking a contract on
+   a contested world that has none opens one. The galaxy record keeps each (the last 40) as: the war, the system, the
+   world and the place, the attacker, the two capital ships (their class and hull, from the side's power), the orbit's
+   control, the days it runs and its result.
+3. **How an assault ends:** a side's capital ship sunk (by the cannon from the ground, or in orbit) ends it for the
+   other side, worth +30 more war effort to the winner; if neither is sunk when its days run out, the side with more
+   hull left wins it, worth +10. The sunk ship's wreck stays in that system's orbit in Rifthelm for the rest of the
+   season, to salvage.
+4. **The capital ships' hull carries over.** A Flashpoint battle starts with each ship's hull where the assault left
+   it, worn by earlier battles and by pilots in orbit; a battle that sinks neither leaves the hull where it ended. (The
+   film's battle joining with a ship at 13% is that.)
+5. **The orbit: control from −1 to +1,** from the fight in orbit: escorts and fighters destroyed, and each capital
+   ship's shield generators and turrets put out. With nobody flying it, it drifts towards a level set by the war in
+   that system (who holds it, supplied or cut off) and the side's fleet strength (*start*: a tenth of the way each
+   game hour). A season's war missions by the computer's own pilots in that system (blockade, strike, orbital cover)
+   push it a step (*start*: 0.1 each) towards their side.
+6. **What orbit does to the ground (strongly):**
+   - the side holding orbit calls its strikes and supply drops faster, the other slower (*start*: cooldowns × 1 − 0.5c
+     for the holder, × 1 + 0.5c for the other, where c is the control's size);
+   - a capital ship whose shields the pilots have stripped takes half again from each cannon shot (*start*: 1/20 of
+     its hull instead of 1/30) until its shields are back;
+   - a side that has lost orbit badly (past −0.6) can't call strikes at all, and its drop pods land farther back
+     (*start*: 3 s more to respawn);
+   - in Dreadnought, the defenders' strikes come from their own capital ship: their charge runs faster with orbit, and
+     attackers holding orbit can delay a strike (not stop it).
+7. **What the ground does to orbit:** each cannon pulse climbs out of the atmosphere and lands on the capital ship in
+   Rifthelm, seen there; a ship sunk from the ground goes down in Rifthelm as it does from below (the cascade of small
+   explosions, then the larger ringed one), its escorts scattering; while a side holds the cannon, the enemy ship turns
+   its point defence on the pulses, and fires less at the pilots.
+8. **In Rifthelm, an assault is a place to fight** (without Flashpoint):
+   - arriving in its system brings a new encounter: the two capital ships over the world, with escorts, and wings of
+     fighters fighting between them (`encounters.js`, beside the war wings);
+   - the ground battle runs as a simulation beside the pilot, its cannon's shots seen climbing from the surface, its
+     pace set by the orbit as in item 6, so what the pilot does in orbit changes how the ground goes;
+   - a new war mission from a power's stations: **orbital cover for the assault on** a world (*start*: +12 effort, pay
+     ×1.8), held by keeping orbit control past a mark for a while;
+   - the map marks assaults, and the news reports their ends.
+9. **In Flashpoint alone,** the orbit is simulated: the war overhead (the dogfight and the two ships' fire) shows it,
+   the HUD shows its control, and it moves by item 5's drift and the battle's own events (the cannon's hits).
+10. **Online, one room, two layers:** a room holds up to 16 mercenaries on the ground and up to 8 pilots in orbit (4 a
+    side, *start*; a second test of scale). The ground's host keeps the assault's state (the hull, the shields, the
+    control); the orbit's host decides what happens in orbit and sends its changes (kills, shields, damage to the
+    ships), and the ground's host sends the cannon's hits and the strikes called, a few times a second. A squad
+    leader's marks show on the pilots' HUD; a pilot can fly a strafing run onto a mark, drop supplies, or land a squad
+    where a ship can land. Pilots of the two sides can fight each other in orbit, as in PvP on the ground.
+11. **Colonies:** a raid on your colony (`raids.js`) can be fought on its ground as well as from the air, and a
+    colony's ground defence counts towards its security.
+12. **What stays separate** (the owner, 2026-12-09): the mercenary and the pilot are different characters, each with
+    their own money, standing and insurance, in the same currencies and with the same powers. They meet through the
+    galaxy (the war, the calendar, colonies, names) and in rooms.
 
 ### Part 6. Playing together
 1. **Lobbies of 16** (the owner): PvP, 8 against 8; co-op, people against bots, with bots filling empty places. On
@@ -487,6 +551,9 @@ Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is
    of small explosions, then a slightly larger ringed one, and the ship gone (Part 4, item 1).
 6. **Two more kinds of battle** (2026-12-10): team deathmatch in confined places (Part 4c), and Dreadnought, a slowly
    moving convoy attacked and defended as in Walker Assault (Part 4d).
+7. **Space and ground** (2026-12-13): one app with both games, sharing one galaxy (Part 0); an assault on a world is
+   fought in its orbit in Rifthelm and on its ground in Flashpoint at once; pilots fly a real orbital battle; orbit
+   weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit (Part 5).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
