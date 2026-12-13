@@ -62,12 +62,12 @@ function trim(out) {
 	P.mined = Object.fromEntries(Object.entries(P.mined || {}).slice(-1000)); P.warEvents = (P.warEvents || []).slice(-50);
 	const X = P.explore = P.explore && Object.assign({}, P.explore);   /* (a copy: the game's own record stays whole) */
 	if (X && size() > BUDGET) {
-		X.sys = Object.assign({}, X.sys); X.sold = Object.assign({}, X.sold); X.pl = Object.assign({}, X.pl);
+		X.sys = Object.assign({}, X.sys); X.sold = Object.assign({}, X.sold); X.pl = Object.assign({}, X.pl); if (X.seen) X.seen = Object.assign({}, X.seen);
 		/* sold planets that weren't firsts, then sold systems, oldest first, in batches */
 		const pls = Object.keys(X.pl).filter(k => X.pl[k].s && !X.pl[k].f), syss = Object.keys(X.sys).filter(k => X.sold[k]).sort((a, b) => X.sys[a] - X.sys[b]);
 		while (size() > BUDGET && (pls.length || syss.length)) {
 			if (pls.length) for (const k of pls.splice(0, 200)) delete X.pl[k];
-			else for (const k of syss.splice(0, 200)) { delete X.sys[k]; delete X.sold[k] }
+			else for (const k of syss.splice(0, 200)) { delete X.sys[k]; delete X.sold[k]; if (X.seen) delete X.seen[k] }   /* (0.9.13: its bodies found go with it: charted again, they are found again) */
 		}
 	}
 	if (size() > BUDGET && P.markets) P.markets = Object.fromEntries(Object.entries(P.markets).sort((a, b) => b[1].day - a[1].day).slice(0, 40));   /* (the latest ports traded at; the rest come back to their level by themselves) */
@@ -193,13 +193,16 @@ function shipFit(sh) {
 function exploreOk(e) {
 	return obj(e) && obj(e.sys) && obj(e.pl) && obj(e.sold) && obj(e.names) && Object.values(e.sys).every(num) && Object.values(e.pl).every(obj)
 		&& Object.values(e.names).every(n => typeof n == 'string' && n.length <= 24) && (e.land === undefined || (obj(e.land) && Object.values(e.land).every(obj)))   /* (landings: L1.4; older saves have none) */
-		&& (e.found === undefined || (obj(e.found) && Object.values(e.found).every(num)));   /* (lone surface ports found: L2.2) */
+		&& (e.found === undefined || (obj(e.found) && Object.values(e.found).every(num)))   /* (lone surface ports found: L2.2) */
+		&& (e.seen === undefined || (obj(e.seen) && Object.values(e.seen).every(v => v === 1 || (Array.isArray(v) && v.length <= 256 && v.every(n => typeof n == 'string' && n.length <= 80)))));   /* (0.9.13: bodies found) */
 }
 /* (L4.2) the sites' records: any entry that isn't sound is dropped (the rest of the record kept) */
 const siteOk = v => obj(v) && num(v.d) && Number.isInteger(v.b) && v.b >= 0 && v.b < 1 << 20 && num(v.s) && v.s >= 0 && (v.f === 0 || v.f === 1) && ['field', 'outlier', 'precursor', 'hulk', 'wreck'].includes(v.k)
 	&& (v.w === undefined || (Number.isInteger(v.w) && v.w >= 0 && v.w < 16 && Number.isInteger(v.ws)));   /* (L4.2b: the wardens down, w, in season ws) */
 function cleanExplore(e) {
 	if (!exploreOk(e)) return null;
+	/* (0.9.13) an older save has no bodies found: every system it charted counts as found whole (explore.js) */
+	if (e.seen === undefined) { e.seen = {}; for (const id in e.sys) e.seen[id] = 1 }
 	if (e.site !== undefined) e.site = obj(e.site) ? Object.fromEntries(Object.entries(e.site).filter(([k, v]) => typeof k == 'string' && k.length <= 160 && siteOk(v))) : {};
 	return e;
 }

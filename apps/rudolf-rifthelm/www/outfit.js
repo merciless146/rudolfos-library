@@ -90,7 +90,7 @@ const CAT = {
 	prospector: {cat: 'utility', name: 'Resource scanner', kind: 'scanner', grades: 'C', price: 8000, draw: 0.2, text: 'Scan an asteroid\'s minerals'},
 	array: {cat: 'utility', name: 'Prospecting array', kind: 'sensor', grades: 'C', price: 24000, draw: 0.3, text: 'Built for mining: shows the mineral hotspots in planetary rings (a resource scanner reads the asteroids themselves)'},
 	nav: {cat: 'utility', name: 'Nav beacon receiver', kind: 'sensor', grades: 'C', price: 3000, draw: 0.1, text: 'Arrive at a populated system\'s nav beacon, and take its system data'},
-	carto: {cat: 'utility', name: 'Cartographic sensor', kind: 'sensor', grades: 'C', price: 6000, draw: 0.2, text: 'Chart wild systems and survey planets'},
+	carto: {cat: 'utility', name: 'Cartographic sensor', kind: 'sensor', grades: 'CBA', price: 6000, draw: 0.2, text: 'Chart wild systems and survey planets; in a wild system it finds the bodies within its reach (C 40 AU, B 80 AU, A the whole system)'},
 	decoder: {cat: 'utility', name: 'Linguistic decoder', kind: 'sensor', grades: 'CBA', price: 7000, draw: 0.1, text: 'Translates the languages loaded into it'},
 	/* (0.5.9) cloak.js: never sold anywhere, nor made from a blueprint; the pilot's own for good (worth nothing in a
 	   trade-in or a premium: insurance gives it back with the ship as part of the fit) */
@@ -228,6 +228,7 @@ function derive(ship, fit) {
 	out.phaser = ints.some(m => m.id == 'phaser');
 	out.autopilot = ints.some(m => m.id == 'autopilot');
 	out.utility = Object.fromEntries(ut.map(m => [m.id, true]));
+	out.carto = ut.filter(m => m.id == 'carto').map(m => m.grade).sort((a, b) => 'ABC'.indexOf(a) - 'ABC'.indexOf(b))[0] || null;   /* (0.9.13: the best cartographic sensor's grade, its reach: explore.js) */
 	out.langs = [...new Set(ut.filter(m => m.id == 'decoder').flatMap(m => m.langs || []))];
 	out.power = power(ship, fit);
 	out.fit = fit;

@@ -15,15 +15,23 @@
    - Landings (L1.4): the first landing on each world is recorded, and its data sells for half a survey (2.5 times
      that if nobody had landed there: outside the powers' charted space). A ground scan, landed or within 2 km of the
      ground, marks the deposits of the world's resources within 5 km (deposits()).
+   - (0.9.13, docs/plan-rifthelm-carriers.md Part 1) Bodies found, one by one: what the orrery shows. A system with a
+     nav beacon (any port at all) is found whole when it is charted, by the beacon's data or the sweep. A wild system
+     (no port, so no beacon) is found body by body: the arrival sweep finds the planets, moons and belts within the
+     cartographic sensor's reach (C 40 AU, B 80 AU, A the whole system: AU of the system's own model, so 1/12 of that
+     in flight), flying within that reach of a body finds it, and a long sweep (30 s, holding still) reaches twice as
+     far. A moon is found with its planet, rings with their world. A wild system that gets a port later is found whole
+     on the next arrival. Data bought or sold finds nothing.
    The record (P.explore) is plain data, kept in the save: {sys: {starId: day}, pl: {key: {d: day, f: first, s: sold,
-   lvl}}, sold: {starId: 1}, names: {key: name}, land: {key: {d, f, s}}}. GPL-2.0-or-later. ===== */
+   lvl}}, sold: {starId: 1}, names: {key: name}, land: {key: {d, f, s}}, seen: {starId: 1 (all of it) or [names]}}.
+   GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const Ca = req('career.js', 'RiftCareer'), G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), R = req('reputation.js', 'RiftReputation');
 
-const EXPLORE = {sweep: 8, survey: 12, surveyRadii: 6, first: 2.5, chart: 40, days: 20, ruinSearch: 20, worldSearch: 8, excavation: {base: 3500, pc: 250},
+const EXPLORE = {reach: {C: 40, B: 80, A: Infinity}, longSweep: 30, longK: 2, still: 5, sweep: 8, survey: 12, surveyRadii: 6, first: 2.5, chart: 40, days: 20, ruinSearch: 20, worldSearch: 8, excavation: {base: 3500, pc: 250},
 	value: {Gas: 120, Barren: 90, Exotic: 160, Desert: 140, Tundra: 160, Ocean: 450, EarthLike: 700, Forest: 900, Terra: 900}, life: 1500, ruin: 6000};
 const keyOf = (starId, planetName) => starId + '|' + planetName;
 const at = s => s.at || [s.x, s.y, s.z];
@@ -63,8 +71,67 @@ function siteMark(P, star, site, bit, port, day) {
 	if (r.b & bit) return false;
 	r.b |= bit; return true;
 }
-/* the sweep: a system charted. Returns true if it's new to you */
-function chartSystem(P, star, day) { const X = record(P); if (X.sys[star.id] != null) return false; X.sys[star.id] = Math.floor(day); return true }
+/* the sweep: a system charted. Returns true if it's new to you. (0.9.13) A system with a nav beacon (opts.wild false;
+   left out, travel.js says) is found whole; a wild one's bodies are found by reach (see, inReach) */
+function chartSystem(P, star, day, opts) {
+	const X = record(P), wild = opts && opts.wild != null ? !!opts.wild : wildOf(star, day);
+	if (!wild) seeAll(P, star);
+	else { X.seen = X.seen || {}; if (!X.seen[star.id]) X.seen[star.id] = [] }
+	if (X.sys[star.id] != null) return false;
+	X.sys[star.id] = Math.floor(day); return true;
+}
+const wildOf = (star, day) => { const T = isNode ? require('./travel.js') : root.RiftTravel; return T ? T.wildAt(star, day) : false };
+
+/* ---------- (0.9.13) bodies found: the orrery's data (docs/plan-rifthelm-carriers.md, Part 1) ---------- */
+const AU_S = 1.495978707e11 * G.WORLD_SCALE;   /* (an AU of the model, in flight metres: scene.js AU_S) */
+const miningMod = () => isNode ? require('./mining.js') : root.RiftMining;
+/* everything in a system a pilot can find: [{name, kind: 'planet'|'moon'|'belt', parent (a moon's planet), host
+   ('B': a companion's world)}]; the stars themselves are always known */
+function bodies(star) {
+	const out = [];
+	for (const p of G.system(star).planets) {
+		out.push({name: p.name, kind: 'planet', host: p.host || null});
+		for (const m of p.moons || []) out.push({name: m.name, kind: 'moon', parent: p.name, host: p.host || null});
+	}
+	const Mi = miningMod(); if (Mi && Mi.beltNames) for (const n of Mi.beltNames(star)) out.push({name: n, kind: 'belt', host: null});
+	return out;
+}
+/* what a pilot has found in a system: 'all', a list of names, or null (never charted, nothing found) */
+function seenOf(P, starId) {
+	const v = P && P.explore && P.explore.seen && P.explore.seen[starId];
+	return v === 1 ? 'all' : Array.isArray(v) ? v : null;
+}
+const hasSeen = (P, starId, name) => { const v = seenOf(P, starId); return v == 'all' || (!!v && v.includes(name)) };
+/* the bodies found, as bodies() gives them (a system never visited: none) */
+function found_(P, star) { const v = seenOf(P, star.id); if (!v) return []; const all = bodies(star); return v == 'all' ? all : all.filter(b => v.includes(b.name)) }
+function seeAll(P, star) { const X = record(P); X.seen = X.seen || {}; X.seen[star.id] = 1 }
+/* bodies found: names (a planet's moons come with it); returns the names new to you. All of them found, the list
+   becomes 1 (a small save) */
+function see(P, star, names) {
+	const X = record(P); X.seen = X.seen || {};
+	const cur = X.seen[star.id]; if (cur === 1) return [];
+	const all = bodies(star), byName = new Map(all.map(b => [b.name, b])), have = new Set(Array.isArray(cur) ? cur : []), out = [];
+	const add = n => { if (byName.has(n) && !have.has(n)) { have.add(n); out.push(n) } };
+	for (const n of names || []) { add(n); const b = byName.get(n); if (b && b.kind == 'planet') for (const m of all) if (m.parent == n) add(m.name) }
+	X.seen[star.id] = have.size >= all.length ? 1 : [...have];
+	return out;
+}
+/* a sensor's reach in flight metres, by its grade (k: times as far, a long sweep's) */
+const reachOf = (grade, k) => (EXPLORE.reach[grade] || EXPLORE.reach.C) * (k || 1) * AU_S;
+/* the bodies within reach of a place in a scene (scene.js bodies: planets and moons by position; mining.js fields: a
+   belt by its charted site), for a sensor grade: names */
+function inReach(scene, fields, at, grade, k) {
+	const R = reachOf(grade, k), d = p => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]), out = [];
+	for (const b of scene.bodies) if (b.kind == 'planet' && (R == Infinity || d(b.pos) <= R)) out.push(b.name);
+	for (const f of fields || []) if (f.belt && !f.hidden && f.id == f.belt && (R == Infinity || d(f.pos) <= R)) out.push(f.name);
+	return out;
+}
+/* an old save's record (before 0.9.13): every system charted counts as all its bodies found */
+function migrateSeen(X) {
+	if (!X || X.seen) return X;
+	X.seen = {}; for (const id in X.sys || {}) X.seen[id] = 1;
+	return X;
+}
 /* a planet surveyed: returns {new, first, ruins, alive, value} (value in SU, as it will sell) */
 function survey(P, star, planet, port, day) {
 	const X = record(P), k = keyOf(star.id, planet.name);
@@ -73,6 +140,7 @@ function survey(P, star, planet, port, day) {
 	const first = !charted(star, planet, port) && !(X.taken && X.taken.pl[k]);
 	X.pl[k] = {d: Math.floor(day), f: first ? 1 : 0};
 	if (X.sys[star.id] == null) X.sys[star.id] = Math.floor(day);
+	see(P, star, [planet.name]);   /* (0.9.13: a world surveyed is a world found) */
 	return {new: true, first, ruins: !!planet.ruins, alive: !!planet.alive, value: worth(planet) * (first ? EXPLORE.first : 1)};
 }
 /* a landing on a world: recorded the first time; returns {new, first, value} */
@@ -81,6 +149,7 @@ function landed(P, star, planet, port, day) {
 	if (X.land[k]) return {new: false, first: !!X.land[k].f};
 	const first = !charted(star, planet, port) && !(X.taken && X.taken.land[k]);
 	X.land[k] = {d: Math.floor(day), f: first ? 1 : 0};
+	see(P, star, [planet.name]);
 	return {new: true, first, value: landWorth(planet) * (first ? EXPLORE.first : 1)};
 }
 /* landing data: half a survey */
@@ -244,6 +313,6 @@ function accept(P, m, day) {
 /* a survey done: mark the contracts it completes */
 function surveyDone(P, starId, planetName) { for (const m of P.missions || []) if (m.kind == 'explore' && m.type != 'excavation' && !m.done && m.star.id == starId && m.planet == planetName) m.surveyed = true }   /* (an excavation is the ground's: L4.3) */
 
-const RiftExplore = {excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, found, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
+const RiftExplore = {AU_S, bodies, seenOf, hasSeen, found: found, foundBodies: found_, seeAll, see, reachOf, inReach, migrateSeen, excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
 if (isNode) module.exports = RiftExplore; else root.RiftExplore = RiftExplore;
 })(typeof window != 'undefined' ? window : this);

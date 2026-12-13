@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.12'};
+const BUILD = {name: 'Rifthelm', version: '0.9.13'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -248,6 +248,10 @@ function enterSystem(star) {
 	st = scene.station;
 	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
+	/* (0.9.13) bodies found: a system charted while wild that has a port now (your colony) is found whole; the reach's
+	   checks and the long sweep start afresh */
+	if (game.P && X.isCharted(game.P, star.id) && game.ports.length) X.seeAll(game.P, star);
+	game.reachT = -1; game.longT = 0; game.longAt = null;
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
 	site(); beaconAt();
@@ -2151,7 +2155,7 @@ const navWorks = () => ship.utility.nav && M.works(fit, 'sensors') && M.works(fi
 function arrivalPoint() {
 	if (game.beacon && navWorks()) {
 		const b = game.beacon, p = add(b.pos, mul(b.dir, 3000)), f = norm(sub(b.world.pos, p));
-		if (game.P && X.chartSystem(game.P, game.star, game.day)) say('System data from the nav beacon: ' + G.system(game.star).planets.length + ' planets charted', '#6cc9e8');
+		if (game.P && X.chartSystem(game.P, game.star, game.day, {wild: false})) say('System data from the nav beacon: ' + G.system(game.star).planets.length + ' planets charted', '#6cc9e8');
 		game.sweep = 0;
 		return {p, q: Sc.lookRotation(f, Math.abs(f[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])};
 	}
@@ -2331,13 +2335,32 @@ function explore(dt, cruising) {
 		game.sweep -= dt;
 		if (game.sweep <= 0) {
 			game.sweep = 0;
-			if (X.chartSystem(P, game.star, game.day)) {
-				const pl = G.system(game.star).planets, by = {};
+			const wild = !game.ports.length, isNew = X.chartSystem(P, game.star, game.day, {wild});
+			/* (0.9.13) a wild system: the bodies within the sensor's reach (an A sensor's: all of them) */
+			const got = wild ? X.see(P, game.star, X.inReach(scene, game.fields, s.p, ship.carto || 'C')) : null;
+			if (isNew || (got && got.length)) {
+				const names = new Set(got || []), pl = G.system(game.star).planets.filter(p => !wild || names.has(p.name)), by = {};
 				for (const p of pl) by[TYPE[p.type] || p.type] = (by[TYPE[p.type] || p.type] || 0) + 1;
-				say('System charted: ' + (pl.length ? Object.entries(by).map(([k, n]) => n + ' ' + k).join(', ') : 'no planets'), '#6cc9e8'); Snd.cue('chart');
+				say('System charted' + (wild && ship.carto != 'A' ? ' within ' + X.EXPLORE.reach[ship.carto || 'C'] + ' AU' : '') + ': ' + (pl.length ? Object.entries(by).map(([k, n]) => n + ' ' + k).join(', ') : 'no planets'), '#6cc9e8'); Snd.cue('chart');
 			}
 		}
 	}
+	/* (0.9.13) a wild system's bodies found by flying within reach (checked each second), or by a long sweep: holding
+	   still for 30 s reaches twice as far, once from each place */
+	if (carto && !game.sweep && game.P && X.isCharted(P, game.star.id) && !game.ports.length && X.seenOf(P, game.star.id) != 'all') {
+		const g = ship.carto || 'C';
+		if (game.t - game.reachT >= 1) { game.reachT = game.t; foundSay(X.see(P, game.star, X.inReach(scene, game.fields, s.p, g)), 'Found') }
+		const still = !cruising && !game.landed && !game.docked && len(s.v) < X.EXPLORE.still && g != 'A' && !(game.longAt && len(sub(s.p, game.longAt)) < X.reachOf(g) / 4);
+		if (still) {
+			game.longT += dt;
+			if (game.longT >= X.EXPLORE.longSweep) {
+				game.longT = 0; game.longAt = s.p.slice();
+				const got = X.see(P, game.star, X.inReach(scene, game.fields, s.p, g, X.EXPLORE.longK));
+				if (got.length) foundSay(got, 'Long sweep'); else say('Long sweep: nothing more within ' + X.EXPLORE.reach[g] * X.EXPLORE.longK + ' AU', '#9fb0cc');
+				Snd.cue('chart');
+			}
+		} else game.longT = 0;
+	} else game.longT = 0;
 	/* a survey: the targeted planet, within 6 radii */
 	const Tg = navTarget();
 	if (Tg && Tg.kind == 'planet' && carto && !cruising) {
@@ -2357,6 +2380,12 @@ function explore(dt, cruising) {
 		if (b.kind != 'planet' || !b.src.ruins || game.guarded[b.name]) continue;
 		if (len(sub(s.p, b.pos)) < b.radius * 25) { game.guarded[b.name] = 1; sentinels(b) }
 	}
+}
+/* (0.9.13) bodies just found, told: their names, a planet by its type (its moons go with it unnamed) */
+function foundSay(names, what) {
+	if (!names || !names.length) return;
+	const pl = G.system(game.star).planets, list = names.map(n => { const p = pl.find(q => q.name == n); return p ? X.nameOf(game.P, game.star.id, n) + ' (' + (TYPE[p.type] || p.type) + ')' : /belt/.test(n) ? n : null }).filter(Boolean);
+	if (list.length) say(what + ': ' + list.join(', '), '#6cc9e8');
 }
 function surveyed(b) {
 	const P = game.P, p = b.src, r = X.survey(P, game.star, p, game.port, game.day);
@@ -2919,7 +2948,7 @@ function hudDraw(cam) {
 		fuel: fuelFrac(), fuelU: game.fuelU, cells: fuelCap(), scooping: game.scooping || 0, refineFuel: !!(game.P && game.P.refineFuel && ship.refinery), mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
-		sweep: game.sweep > 0 ? 1 - game.sweep / X.EXPLORE.sweep : 0, gscan: game.gscan ? Math.min(1, game.gscan.t / GSCAN.time) : 0,
+		sweep: game.sweep > 0 ? 1 - game.sweep / X.EXPLORE.sweep : 0, longSweep: game.longT > 0.5 ? game.longT / X.EXPLORE.longSweep : 0, gscan: game.gscan ? Math.min(1, game.gscan.t / GSCAN.time) : 0,
 		refinery: Object.keys(game.P.refinery || {}).length ? Object.entries(game.P.refinery).map(([g, t]) => g + ' ' + t.toFixed(1)).join(' · ') : null,
 		hatch: !hasHatch() ? null : !M.works(fit, 'hatch') ? 'jammed' : game.hatch ? 'open' : null,
 		surface: !cz.on && game.well ? (() => { const ss = Sc.surfaceState(scene, s, game.t, ship); return ss ? {world: ss.world, alt: ss.alt, vz: ss.vz, vh: ss.vh, pitch: ss.pitch, bank: ss.bank, limit: Ld.TOUCH[Ld.padFor(ship.size)].vz, landable: ss.landable && ss.landable.ok} : null })() : null,

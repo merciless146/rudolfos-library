@@ -7,7 +7,7 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-This is a plan only: nothing here is built yet. Numbers marked *start* are starting values, to be tuned in play. The
+**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Parts 2 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -62,9 +62,13 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 ## The plan
 
 ### Part 1. The orrery's data: what a pilot has found
+**Built in 0.9.13 (#169)** (`explore.js`; 17 checks in `tests/rifthelm_orrery_t.js`). As built: the reach is in AU of the
+system's own model (a planet's `a`; 1/12 of that in flight), measured from the ship; a long sweep runs by itself
+while the ship holds still (under 5 m/s, out of cruise) for 30 s, reaching twice as far, once from each place; the
+cartographic sensor is now sold in grades C, B and A. A record of everything found is kept as 1 rather than the list.
 1. Discovery by body, not by system. Recorded in the save as `P.explore.seen = {starId: [names]}` (planets, moons,
-   belts), beside `P.explore.sys`. Old saves: every system already charted counts as all its bodies seen (nothing a
-   pilot had is lost).
+   belts), beside `P.explore.sys`; `1` when every body is found. Old saves: every system already charted counts as all
+   its bodies seen (nothing a pilot had is lost).
 2. **A system with a nav beacon** (any port at all: space port, surface port, outpost or camp; `travel.js`'s rule for
    a system that is not wild) is charted all at once by the arrival sweep, as today: every body found. **A wild
    system** (no port, so no beacon: uninhabited, uncolonised) is found body by body: the arrival sweep finds every

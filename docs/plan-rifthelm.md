@@ -372,6 +372,10 @@ Distances are ellipsoidal radius from the centre. **Galactic north** is the shor
 - **Contracts:** a port's cartographers offer surveys of worlds in nearby systems you haven't charted (within
   8 pc), and now and then a ruin rumoured within 20 pc. Each is due in 20 days, paid in their coin, and they count
   towards the three missions you can hold.
+- **Bodies found (0.9.13, the orrery's data):** a system with a nav beacon (any port) is found whole when charted;
+  a wild one body by body, by the cartographic sensor's reach (C 40 AU, B 80 AU, A everything), by flying within
+  that reach, or by a long sweep (30 s holding still, twice as far). See
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 1.
 - The star map says which systems you've charted, and which unclaimed ones are uncharted.
 - The record is in the save (charts, surveys, what's sold, names).
 
@@ -1474,6 +1478,23 @@ also arms the first ships and adds fire groups:
   390 × 844 phone). The small-screen layout: the HUD placed round the touch controls, the starport's screens,
   the cards, the settings, the star map and the duel menu from 360 px wide (`tests/rifthelm_phone_t.js`). Low-power
   mode, on by itself on phones (`tests/rifthelm_power_t.js`).
+- **0.9.13, the orrery's data: bodies found one by one (the owner, 2026-12-13: build the orrery;
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 1):**
+  - The exploration record keeps the bodies a pilot has found in each system (`P.explore.seen`: the planets, moons
+    and belts by name, or 1 for all of them), what the orrery (Part 2) will show.
+  - A system with a nav beacon (any port at all) is found whole when it is charted, by the beacon's data or the
+    sweep. A wild system is found body by body: the arrival sweep finds what lies within the cartographic sensor's
+    reach (C 40 AU, B 80 AU, A the whole system, in the system's own AU), flying within that reach of a body finds it
+    (checked each second), and holding still for 30 s runs a long sweep twice as far (the HUD shows LONG SWEEP; once
+    from each place). Moons are found with their planet, rings with their world; a surveyed or landed-on world is
+    found. A wild system with a port later (a colony) is found whole on the next arrival. Selling data finds nothing.
+  - The cartographic sensor is sold in grades C, B and A (6,000, 15,600 and 39,000 SU).
+  - Old saves: every system already charted counts as found whole. Trimming a long save forgets a system's bodies
+    with its chart.
+  - With these starting figures a C sensor at arrival finds nearly every world of a system's main star (only 3 of
+    2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
+    (20 to 200 AU out). To be tuned in play.
+  - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
 - **0.9.12, the cities' glow at the vertices (found 2026-12-09, bisecting on GitHub's runner):** 0.9.11 still failed
   the low-power test there. The cause is not the older Chromium but the renderer the runner's Chromium falls back to:
   SwiftShader (its Vulkan device, "Subzero"), where this machine's Chromium had Mesa's llvmpipe. With llvmpipe's
