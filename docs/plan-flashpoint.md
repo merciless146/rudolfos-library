@@ -125,16 +125,21 @@ Attribution-ShareAlike 2.5.
   games.
 - **Who you are:** a mercenary, not a pilot (the owner): a character of Flashpoint's own, in a save of its own, in
   the same universe. Mercenaries are contracted by the great powers. Money, standing and insurance work as they do in
-  Rifthelm, kept for the mercenary. The two games meet only through the war and through rooms.
+  Rifthelm, kept for the mercenary. The two games meet through the galaxy they share (the war, the calendar, colonies, names) and through rooms.
 - **The suit is your ship.** A suit is fitted the way a ship is (Part 2): a frame, its core modules, its slots, its
   weapon mounts, its utility mounts, grades and a power budget. It is drawn as a plan with every slot where it sits.
   What a pilot knows about fitting a ship, a mercenary knows about fitting a suit.
-- **Orbit above:** a Rifthelm pilot in the same room can fly overhead (Part 5):
-  - strafe the enemy;
-  - drop supplies;
-  - land troops where a ship can land;
-  - fire an orbital strike that a squad marks.
-  On your own, an allied ship of the power you fight for does this, on a cooldown.
+- **One battle, two layers** (the owner, 2026-12-13; Part 5): an assault on a world in a contested system is fought
+  on its ground in Flashpoint and in its orbit in Rifthelm, at the same time and in the same record.
+  - In orbit, the two sides' capital ships face each other over the world, and their fighters dogfight in the gap
+    between them. Rifthelm's pilots fly that fight for real, online in the same room or alone in Rifthelm.
+  - Orbit weighs strongly on the ground: whoever holds it gets faster strikes and supply drops, and a capital ship
+    whose shields the pilots have stripped takes more from each cannon shot.
+  - The ground weighs on orbit: the cannon's hits land on the ship in Rifthelm, and a ship sunk from the ground
+    explodes there too and leaves its wreck.
+  - Whichever layer nobody is playing is simulated, so each game works alone.
+- **One app, one galaxy** (the owner, 2026-12-13): Flashpoint ships inside Rifthelm's app as its second game and
+  shares its galaxy record on the computer: one war, one calendar, the same colonies and names (Part 0).
 - **Co-op and PvP online, 16 players a lobby to start** (the owner): 8 against 8 in PvP; in co-op, people together
   against bots, which fill any empty places. Sixteen is the first test of scale. Bots fight as Rifthelm's AI ships fly,
   so the game can also be played alone.
@@ -154,22 +159,33 @@ Attribution-ShareAlike 2.5.
 | Canopy | **Visor:** HUD, zoom, and hold against flashbangs |
 | Internal slots (shields, armour, cargo…) | **Internal slots:** shield emitters, armour plates, ammo racks, medical kit |
 | Hardpoints (small to huge) | **Mounts:** sidearm (small), primary (medium), heavy weapon (large, heavy frames only) |
-| Utility (scanners, sensors) | **Utility:** motion scanner, grenade belt, repair tool, nanohive, cloak |
+| Utility (scanners, sensors) | **Utility:** motion scanner, grenade belt, repair tool, nanohive, nanite injector (light and medium), cloak |
 | Grades C, B, A; P (Precursor) | The same grades, and the same factors: B ×1.15, A ×1.3, P ×1.6 |
-| Contraband variants (+20%) | The same, from the Contraband Merchant, Hardcore only |
+| Contraband variants (+20%) | None: the Contraband Merchant deals only with Hardcore pilots, and mercenaries have no Hardcore (Part 1b) |
 | Modules break (`modules.js`) | **The same:** shot servos slow you; a broken seal draws on the rebreather's reserve |
 | Insurance replaces the ship | Insurance replaces the suit as it was fitted; uninsured, a standard-issue suit |
 
 ## The parts
 
-### Part 0. One engine, two games
-1. Make Flashpoint its own app (`apps/rudolf-flashpoint`), with its own PKGINFO, plan and tests.
+### Part 0. One engine, two games, one app
+1. **One app** (the owner, 2026-12-13): Flashpoint is the second game in Rifthelm's app (`apps/rudolf-rifthelm`), so
+   both reach the same saves without any Rudolf OS change (the desktop keeps a package's saves together, under any game
+   id the package uses). The app opens on a choice of the two games, remembered; the Library listing describes both.
+   Flashpoint keeps its own pages, modules and tests inside the app (`www/flashpoint/`, `tests/flashpoint_*`).
 2. Move the modules both games use into a shared place so that neither copies the other:
    - `galaxy.js`, `scene.js`'s worlds, `terrain.js`, `factions.js`;
    - `render.js`, `meshes.js`, `sound.js`, `i18n.js`, `settings.js`, `touch.js`, `net.js`;
    - `lib/gamekit` already holds what both need from Rudolf OS.
    Rifthelm keeps working unchanged, checked by its whole suite.
-3. Keep one galaxy seed and one game day, so that a world, its war and its weather agree in both games.
+3. **One galaxy record** (`save.js`'s, the "galaxy" value): the galaxy's day, its war events, markets, colonies,
+   firsts and names, read and written by both games. Mercenaries get six slots of their own beside the six pilots
+   (`mercs`), known by ids (`m1`, `m2`…) as pilots are, their own deadlines moved on by `shiftDays` as a pilot's are.
+   Its new parts: `assaults` (Part 5) and the mercenaries' war events, tagged as ground battles.
+4. **Both open at once:** the two games can be open in two windows. The galaxy record carries a sequence number; a
+   game that finds it moved since it loaded reads it again and merges before saving (war events and assaults by id,
+   colonies by id, the day the later of the two), so neither undoes the other.
+5. **The same day:** a contract takes the mercenary a game day (*start*) to reach the battle and fight it, as a jump
+   takes a pilot time; the galaxy's day moves on with it.
 
 ### Part 1. On foot
 1. A first-person body: walk, sprint, crouch, jump and mantle, with collisions against terrain, buildings and other
@@ -195,6 +211,55 @@ Attribution-ShareAlike 2.5.
    - cover is chest high on purpose (*start*: 1.2 to 1.35 m): standing, you see and shoot over it; crouched behind it,
      you can't be seen or hit through it;
    - a test runs a whole battle and fails if any shot passes through the ground or cover (the concept battle: 0 of 309).
+
+### Part 1b. Clones: respawns, phase relays and revives
+The owner, 2026-12-13. Mercenaries are clones by default: when a body is lost, the mercenary's consciousness transfers
+to a new, available clone. In every kind of battle a fallen mercenary comes back that way, and one not yet gone can be
+revived. Numbers marked *start* are tuned in play.
+1. **Two ways back:**
+   - **dropped from orbit** in a pod from the side's capital ship, onto its drop zone or a point the mercenary picks on
+     ground the side holds (*start*: 4 s from the pick to the landing; longer when the side has lost orbit, Part 5,
+     item 6);
+   - **phased in** on the ground beside a **phase relay** the side controls: beamed in on the spot, with no fall.
+2. **Phase relays:** structures standing on the field (drawn and solid as cover is, Part 1, item 6), each held by one
+   side. Their control follows the battle: as an objective is taken, or as a battle moves on in the modes that move.
+   - **King of the hill:** a relay at each side's drop zone, always its own; a forward relay beside the cannon's ring
+     goes with the cannon.
+   - **Dreadnought:** the defenders' relays along the road fall to the attackers as the convoy passes each phase; the
+     escort carriers carry the attackers' relays with them (lost while a carrier is down).
+   - **Team deathmatch:** relays at each end of the field, fixed (Part 4c's spawn points are these).
+   - **Bulwark:** the defenders' relays inside the base; a tear-side relay is the Riftborn's way in and no one's to use.
+3. **A wide spawn radius** round a relay (*start*: 25 m): the clone appears at the point in it farthest from any enemy,
+   and out of every enemy's line of sight when there is such a point, so a relay can't be watched to the spot.
+4. **Phase-shift:** a clone that has just phased in, or just climbed out of its pod, is out of phase for a couple of
+   seconds (*start*: 2 s), shimmering and translucent: it can't be hurt, and it can't contest or take an objective. It
+   ends early if the clone fires or uses an item. It is there so that clones coming in can't be kill-camped.
+5. **Downed or terminated.** A blow that would kill decides what happens:
+   - from an **explosive** weapon, a **shot to the head**, or a mercenary **downed a second time** in the same life:
+     the respawn screen reads **VITALS TERMINATED**, and no one can revive them;
+   - from any other weapon fire, anywhere but the head: they fall **downed**, and the respawn screen reads **VITAL
+     SIGNS FAILING**, with a timer counting down from 20 s; at zero it reads VITALS TERMINATED.
+   While downed they lie where they fell, can't move or fire, and can call for a medic. They may give up and respawn
+   before the timer runs out (*start*, a proposal: once the mode's respawn delay has passed).
+6. **Finishing:** an enemy who shoots a downed mercenary in the head cancels the timer, and the screen turns to VITALS
+   TERMINATED. Bots do this when it's safe to.
+7. **Seeing who can be saved:** friendly mercenaries see an icon over each revivable ally, with the timer as a ring
+   round it (*start*: within 60 m, and on the minimap), never over enemies.
+8. **The nanite injector:** a utility item for light and medium frames (the medic's), not for heavy ones. Held next to a
+   downed ally (*start*: 2 s, broken if the medic is hit hard or moves away), it brings them back where they fell, with
+   some health (*start*: 40%) and empty shields. It holds a few doses (*start*: 4), refilled at supply drops and
+   nanohives. A revived mercenary is on their second life's last chance: downed again, they are terminated.
+9. **What it counts:** a down counts as the kill for whoever did it; a revive scores the medic a point; a revive costs
+   no reinforcement where a mode counts them (Dreadnought), and a clone does. Bots carry injectors in the same frames
+   and revive their own.
+10. **No Hardcore for mercenaries** (the owner, 2026-12-13): a mercenary is a clone by default, and their
+    consciousness never ends: at VITALS TERMINATED it transfers to the next available clone. So there is no one-life
+    rule and no Hardcore mode for mercenaries, unlike pilots; VITALS TERMINATED only means that body can't be saved.
+11. **The suit:** a clone comes back in the fitting it fell in, or another of its saved fittings, chosen on the respawn
+    screen with where to come back (a relay or a pod point).
+12. **The look and sound:** the phase-in as a column of light folding into a body, the pod's fall and the dust it
+    raises, the shimmer of phase-shift, a downed body's failing vitals in the HUD; captions and voices in all five
+    languages.
 
 ### Part 2. Suits and fitting
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
@@ -323,8 +388,8 @@ more damage the longer it's held."
    - **Assault:** take a forward base's points on a front.
    - **Salvage:** in a Precursor ruin, against what guards it.
 3. Bots on both sides, with Rookie, Pilot and Admiral setting how well they fight, as for ships.
-4. Respawns at the side's drop zone after a delay (*start*: 10 s); Hardcore: one life per mercenary, and Hardcore's
-   1.5× rewards, as in Rifthelm.
+4. Respawns as clones, by pod or at a phase relay, after a delay (*start*: 10 s), with revives in between (Part 1b);
+   no Hardcore: a mercenary's consciousness always transfers to a new clone (Part 1b, item 10).
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
 The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
@@ -385,10 +450,11 @@ The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually tak
      needs a sealed suit.
    Each has a mirror or a fair balance of routes for the two sides, checked by bot-only matches (each side wins 45 to
    55% of them).
-3. **Respawns** (*start*: 5 s), at one of several points at each end, chosen away from enemies and from where the
-   last death happened; if one side pushes deep into the other's end, the spawns move to the other side's safer
-   points rather than giving spawn kills. Two seconds of protection after a respawn, broken by firing. The suit may be
-   changed at each respawn, from the saved fittings.
+3. **Respawns** (*start*: 5 s), as clones at one of several phase relays at each end (Part 1b), chosen away from
+   enemies and from where the last death happened; if one side pushes deep into the other's end, the spawns move to
+   the other side's safer points rather than giving spawn kills. Phase-shift (*start*: 2 s) after a respawn, ended by
+   firing; downed mercenaries can be revived, as everywhere. The suit may be changed at each respawn, from the saved
+   fittings.
 4. **Fitting for close quarters:** pistols, carbines, the needle gun and grenades come into their own; heavy frames are
    slower through doors and on stairs, and the long optics sway more at close range. Nothing in the rules changes per
    weapon: the place does it.
@@ -438,20 +504,68 @@ Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is
     battlefields' worlds (a tundra valley, a city's boulevards to its docks).
 11. **Rewards** as a battle's, with war effort for the side that wins.
 
-### Part 5. The link to Rifthelm
-1. **War effort:** a battle won (a capital ship destroyed) adds effort for its side in that system, the same events Rifthelm's missions make.
-   Both games read the same record and show the same front.
-2. **Colonies:** your colony's raids can be fought on the ground as well as from the air, and a colony's ground
-   defence counts towards its security.
-3. **Orbital support in a lobby (later):** Rifthelm pilots can join a Flashpoint lobby in orbit, through `net.js`:
-   - the pilot sees the squad's marks on the HUD;
-   - strafing runs and orbital strikes, at a squad leader's mark, with a cooldown;
-   - supply drops (ammo, a fitting point) and extraction where a ship can land.
-4. **On your own:** an allied ship does the same on a longer cooldown.
-5. **The mercenary's own money and standing,** in the same currencies and with the same powers as Rifthelm's, kept in
-   Flashpoint's own save (the owner: a separate character).
-6. **The capital ships in Rifthelm:** a destroyed capital ship leaves a wreck in that system's orbit in Rifthelm for the
-   rest of the season, to salvage.
+### Part 5. Space and ground: one battle
+The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
+assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
+orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
+Flashpoint.
+1. **The war is one record.** A ground battle adds war effort for its side, in the galaxy record both games read, as
+   Rifthelm's missions and kills do (`factions.js`'s events, tagged `ground` with the world). Each battle counts:
+   won (*start*) +18, lost +4 for having fought; team deathmatch and Bulwark count nothing. An assault carried to its
+   end counts again (item 3). Both games then show the same front, and Rifthelm's front plays it by its own rules
+   (chains, supply, depth).
+2. **Assaults.** Each season the side on the offensive in a war opens assaults on 1 to 3 enemy systems it can reach
+   (the seasons' offensives already choose them), each on a world there that Flashpoint can be fought on, at its city,
+   colony, forward base or mining camp. An assault runs a few game days (*start*: 3). A mercenary taking a contract on
+   a contested world that has none opens one. The galaxy record keeps each (the last 40) as: the war, the system, the
+   world and the place, the attacker, the two capital ships (their class and hull, from the side's power), the orbit's
+   control, the days it runs and its result.
+3. **How an assault ends:** a side's capital ship sunk (by the cannon from the ground, or in orbit) ends it for the
+   other side, worth +30 more war effort to the winner; if neither is sunk when its days run out, the side with more
+   hull left wins it, worth +10. The sunk ship's wreck stays in that system's orbit in Rifthelm for the rest of the
+   season, to salvage.
+4. **The capital ships' hull carries over.** A Flashpoint battle starts with each ship's hull where the assault left
+   it, worn by earlier battles and by pilots in orbit; a battle that sinks neither leaves the hull where it ended. (The
+   film's battle joining with a ship at 13% is that.)
+5. **The orbit: control from −1 to +1,** from the fight in orbit: escorts and fighters destroyed, and each capital
+   ship's shield generators and turrets put out. With nobody flying it, it drifts towards a level set by the war in
+   that system (who holds it, supplied or cut off) and the side's fleet strength (*start*: a tenth of the way each
+   game hour). A season's war missions by the computer's own pilots in that system (blockade, strike, orbital cover)
+   push it a step (*start*: 0.1 each) towards their side.
+6. **What orbit does to the ground (strongly):**
+   - the side holding orbit calls its strikes and supply drops faster, the other slower (*start*: cooldowns × 1 − 0.5c
+     for the holder, × 1 + 0.5c for the other, where c is the control's size);
+   - a capital ship whose shields the pilots have stripped takes half again from each cannon shot (*start*: 1/20 of
+     its hull instead of 1/30) until its shields are back;
+   - a side that has lost orbit badly (past −0.6) can't call strikes at all, and its drop pods land farther back
+     (*start*: 3 s more to respawn);
+   - in Dreadnought, the defenders' strikes come from their own capital ship: their charge runs faster with orbit, and
+     attackers holding orbit can delay a strike (not stop it).
+7. **What the ground does to orbit:** each cannon pulse climbs out of the atmosphere and lands on the capital ship in
+   Rifthelm, seen there; a ship sunk from the ground goes down in Rifthelm as it does from below (the cascade of small
+   explosions, then the larger ringed one), its escorts scattering; while a side holds the cannon, the enemy ship turns
+   its point defence on the pulses, and fires less at the pilots.
+8. **In Rifthelm, an assault is a place to fight** (without Flashpoint):
+   - arriving in its system brings a new encounter: the two capital ships over the world, with escorts, and wings of
+     fighters fighting between them (`encounters.js`, beside the war wings);
+   - the ground battle runs as a simulation beside the pilot, its cannon's shots seen climbing from the surface, its
+     pace set by the orbit as in item 6, so what the pilot does in orbit changes how the ground goes;
+   - a new war mission from a power's stations: **orbital cover for the assault on** a world (*start*: +12 effort, pay
+     ×1.8), held by keeping orbit control past a mark for a while;
+   - the map marks assaults, and the news reports their ends.
+9. **In Flashpoint alone,** the orbit is simulated: the war overhead (the dogfight and the two ships' fire) shows it,
+   the HUD shows its control, and it moves by item 5's drift and the battle's own events (the cannon's hits).
+10. **Online, one room, two layers:** a room holds up to 16 mercenaries on the ground and up to 8 pilots in orbit (4 a
+    side, *start*; a second test of scale). The ground's host keeps the assault's state (the hull, the shields, the
+    control); the orbit's host decides what happens in orbit and sends its changes (kills, shields, damage to the
+    ships), and the ground's host sends the cannon's hits and the strikes called, a few times a second. A squad
+    leader's marks show on the pilots' HUD; a pilot can fly a strafing run onto a mark, drop supplies, or land a squad
+    where a ship can land. Pilots of the two sides can fight each other in orbit, as in PvP on the ground.
+11. **Colonies:** a raid on your colony (`raids.js`) can be fought on its ground as well as from the air, and a
+    colony's ground defence counts towards its security.
+12. **What stays separate** (the owner, 2026-12-09): the mercenary and the pilot are different characters, each with
+    their own money, standing and insurance, in the same currencies and with the same powers. They meet through the
+    galaxy (the war, the calendar, colonies, names) and in rooms.
 
 ### Part 6. Playing together
 1. **Lobbies of 16** (the owner): PvP, 8 against 8; co-op, people against bots, with bots filling empty places. On
@@ -487,6 +601,14 @@ Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is
    of small explosions, then a slightly larger ringed one, and the ship gone (Part 4, item 1).
 6. **Two more kinds of battle** (2026-12-10): team deathmatch in confined places (Part 4c), and Dreadnought, a slowly
    moving convoy attacked and defended as in Walker Assault (Part 4d).
+7. **Space and ground** (2026-12-13): one app with both games, sharing one galaxy (Part 0); an assault on a world is
+   fought in its orbit in Rifthelm and on its ground in Flashpoint at once; pilots fly a real orbital battle; orbit
+   weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit (Part 5).
+8. **Clones** (2026-12-13): the fallen come back as clones, dropped from orbit or phased in beside a phase relay whose
+   control follows the battle, with a wide spawn radius and a couple of seconds' phase-shift against kill-camping; an
+   explosive blow, a headshot or a second downing reads VITALS TERMINATED, anything else VITAL SIGNS FAILING for 20 s,
+   revivable with a nanite injector (light and medium frames), unless an enemy's headshot finishes them (Part 1b).
+   No Hardcore for mercenaries: they are clones, and their consciousness transfers to a new clone, never ending.
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.

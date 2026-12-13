@@ -823,6 +823,11 @@ The North's powers, as the model makes them today (names and numbers come from t
 - **Multiplayer (later, optional):** the galaxy and the wars are deterministic, so a shared front is only everyone's
   dated war effort played through the same rules. An optional online service could collect it, for a war the
   community moves. Offline, each save's war is its own.
+- **Ground battles and assaults** (the owner, 2026-12-13): Flashpoint, the ground game in this app, fights the same
+  wars on worlds' ground and writes its war effort into the same galaxy record. An assault on a world is fought in
+  its orbit here and on its ground there at once: two capital ships over the world, fighters between them, a new
+  encounter and an "orbital cover" war mission, with the ground simulated when nobody plays it
+  ([plan-flashpoint.md](plan-flashpoint.md), Part 5).
 
 ### The map
 
