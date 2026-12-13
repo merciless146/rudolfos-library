@@ -323,6 +323,70 @@ The owner, 2026-12-13.
    Contraband is kept and used but can't be sold; on one computer, the mercenaries of the same galaxy can trade with
    each other through the black market's menu (*start*).
 
+### Part 2d. Pay: contracts, battles and spending
+Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
+and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
+1. **Contracts are how a mercenary is hired.** A power's or a faction's contract board (at its ports, and on the war
+   map for any battle in reach) offers contracts; each names the employer, the battle (the assault, the world, the
+   kind of battle), the side, the currency, the base pay, the terms below and any standing it asks for. Taking one is
+   free and takes the mercenary to the battle (Part 0, item 5).
+   - **A battle contract:** one battle.
+   - **A tour:** every battle of one assault, as long as it runs (Part 5, item 2), with a completion bonus (*start*:
+     1,500 SU) if the assault ends in the employer's favour; leaving a tour early forfeits the bonus, not the pay
+     already earned.
+   - **A retainer,** offered at Allied standing: a power pays a stipend (*start*: 300 SU a game week) and 15% more on
+     every battle while the mercenary takes only its contracts; taking an enemy of it's contract ends the retainer.
+   - **Security:** a colony's owner hires defenders against a raid, paying from the colony's treasury in its sponsor's
+     currency or its own scrip (Part 5, item 11); on one computer, the galaxy's pilot's colony can hire its mercenary.
+   - **Core Security** hires for Bulwark and pays in SU through free traders, as it is no power's (Part 4b, item 7).
+2. **A battle's pay,** itemised on a pay slip at the battle's end:
+   - **base fee** for fighting to the end (*start*: 600 SU), by the kind of battle: king of the hill and Dreadnought
+     ×1, Bulwark ×0.75 (and its Rift materials), team deathmatch ×0.5 (Part 4c, item 8);
+   - **the result:** won +100% of the base, held to time +50%, lost nothing more;
+   - **performance:** points for kills, assists, revives (Part 1b, item 9), objective time (the cannon's ring, a
+     beacon, a relay taken), vehicles and carriers destroyed, strikes and drops called that landed, and spotting,
+     paid per point (*start*: 4 SU; a kill 10 points, a revive 8, a minute on the objective 20);
+   - **objective shares:** a share of a bonus pool split among the side by points when its side sinks the capital
+     ship, destroys the Dreadnought or wrecks the cannon (*start*: 3,000 SU a side);
+   - **hazard pay:** +25% when the side has lost orbit (past −0.6, Part 5, item 6), and +30% on the attack against a
+     cut-off system, as Rifthelm's war missions pay;
+   - **the difficulty:** Rookie ×0.75, Pilot ×1, Admiral ×1.25 against bots, as `career.js` scales a pilot's rewards;
+     no Hardcore factor (Part 1b, item 10);
+   - **fines:** friendly kills (*start*: 100 SU each), taken from the slip; executing a downed enemy costs standing
+     (Part 2c, item 3), never money;
+   - **leaving a battle early** pays nothing for it, and counts as a loss for standing (*start*).
+   A middling mercenary on a won 15-minute battle earns about 2,000 to 3,000 SU (*start*, the target).
+3. **The currency:** pay comes in the employer's currency at the day's rate, as Rifthelm's war missions do; the
+   contract board shows each offer in that currency and in SU, so a strong currency's offer is seen to be worth more.
+   Nomads pay in fuel scrip, syndicates in any currency at their cut, a colony in its currency or scrip. Contested
+   systems' own trade stays in SU (Rifthelm's rule); a contract's pay doesn't.
+4. **Holding many currencies:** a mercenary keeps a balance in each currency, as a pilot does. Because mercenaries may
+   fight for both sides of a war (Part 2c, item 3), they will hold coins their next station refuses: an enemy's coin is
+   refused, so it goes through a free port or a black market's exchange (8 to 15%); otherwise Rifthelm's spreads (1.5%
+   a station's own coin, 3% an ally's, 5% a neutral's).
+5. **When it's paid:** a battle's slip at its end, into that currency's balance; a tour's completion bonus when its
+   assault ends, waiting at the next port of the employer if the mercenary has moved on; a retainer's stipend weekly.
+6. **What money buys:**
+   - **gear stock** of Advanced and Prototype items (Part 2c), from the market menu between battles, one at a time or
+     in bulk (*start*: 10% off ten or more of one item, 15% off fifty); each item has a value in SU (*start*: a frame
+     250 to 350, a weapon 40 to 200, a module or utility item 30 to 75), sold as Advanced at that value and as
+     Prototype at three times it, priced as Rifthelm prices ships: list in the maker's own space, +10% at an ally's
+     port, +25% elsewhere, +40% near a front, in the station's currency; an enemy maker's gear isn't sold;
+   - **Contraband** from other players on the black market, at their price (Part 2c, items 6 and 7);
+   - **the black market's listing fee** (2%) to sell one's own;
+   - **exchange,** at the spreads above;
+   - **looks:** paints, emblems and visors for a frame, for money only (never real money; no shop for real money).
+   Standard gear, clones, the ride to a battle and the suit's repair between battles cost nothing: the employer
+   provides them.
+7. **What it means:** a lost clone costs the stock it wore (*start*: an Advanced medium fitting about 650 SU, a
+   Prototype one about 2,000), so a mercenary weighs their fitting against their pay, as Dust 514 did: Standard is
+   free and always there; Advanced pays its way for a mercenary who dies three or four times in a won battle;
+   Prototype pays for a careful one.
+8. **Starting out:** money worth 20,000 SU in the home power's currency, as a new pilot gets, and five clones' worth of
+   one Advanced fitting from a home maker.
+9. **The pilot's money stays the pilot's** (Part 5, item 12): the two never pay each other, except as above, a
+   colony hiring defenders.
+
 ### Part 2b. The mercenaries' models, movement and voices
 The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
 their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
