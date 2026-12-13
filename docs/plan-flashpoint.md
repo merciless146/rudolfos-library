@@ -263,6 +263,55 @@ revived. Numbers marked *start* are tuned in play.
     raises, the shimmer of phase-shift, a downed body's failing vitals in the HUD; captions and voices in all five
     languages.
 
+### Part 1c. The sky: time of day, suns, moons, stars and weather
+The owner, 2026-12-13: a ground battle's sky is the sky of that place at that time, worked out as Rifthelm works out
+its worlds, and at night its stars are Rifthelm's.
+1. **Where and when:** every battlefield has a place on its world (a latitude and longitude, from its site, as
+   `surface.js` places ports) and the battle a moment: the galaxy's day and hour (Part 0, item 5). From them and the
+   world's own spin (`scene.js`'s axis, tilt, length of day and phase, the same numbers Rifthelm flies by), the game
+   works out where everything in the system stands in that place's sky.
+2. **The star (or stars):** the system's star is up or down, and where, from the battlefield: its height above the
+   horizon and its bearing along it, rising and setting as the world turns during the battle (on most worlds a battle
+   of 12 to 20 minutes moves it a little; on a fast-turning world, visibly). Its colour and size in the sky are its
+   own (a red dwarf large and dim-red, a white star small and harsh). A companion star (`scene.js`'s companion) is a
+   second sun with its own place in the sky, and can make a "night" with one sun still up.
+   - The light follows it: the direction and colour of the sunlight and the shadows, dawn and dusk as the star nears
+     the horizon (long shadows, a reddened light where there's air), and the dark when it's down.
+3. **Tidally locked worlds:** the star never moves in their sky. A battlefield on the day side has it fixed overhead or
+   low as its place has it; on the night side, endless night; near the terminator, where most of them are (as Rifthelm
+   puts their ports), a sun fixed on the horizon and a permanent dusk.
+4. **Moons:** each of the world's moons is in the sky where its orbit (`scene.js`'s moons) puts it at that hour,
+   rising and setting, in its phase as the star lights it (full, half, a crescent), at its true size for its
+   distance, giving moonlight at night by its phase; seen by day as a pale disc where there's air. Eclipses happen
+   when the geometry says so.
+   - **On a moon:** its planet hangs fixed in the sky (moons are locked to their planets), a great disc in its own
+     phase, lighting the night by planetshine; a gas giant fills a wide part of the sky.
+5. **The stars at night:** the sky Rifthelm draws from that system: every star at its true direction and brightness
+   from the system's place in the galaxy (`render.js`'s sky at infinity), the galaxy's own glow, and the system's
+   other planets as bright points where they stand. It turns overhead as the world turns.
+   - **No air, no blue:** on airless worlds the sky is black by day too, with the stars out beside the sun; on worlds
+     with air, the sky's colour comes from the air (thin air darker, thick air paler), and stars show only when the
+     star is down.
+6. **Weather:** each world's weather drawn from its climate (the galaxy model's surface temperature, air, water and
+   type), its latitude and season, deterministic from the place and the day, so every player in a room has the same:
+   - clear; scattered cloud; overcast; fog or haze; rain; snow; storms (thunder and lightning); blizzards; dust and
+     sand storms; on worlds with odd air, coloured hazes; on airless worlds, none at all;
+   - **at night, weather hides the sky:** thin or scattered cloud hides part of it (stars dimmed and gaps between the
+     clouds, a moon blurred into a halo behind thin cloud); overcast, fog, a storm or a blizzard hides it entirely, with
+     only a moon's or the planet's glow through the cloud, if any;
+   - by day, cloud softens the light and shadows, and the star shows as a bright patch or not at all;
+   - weather can change once during a battle (*start*: at most once, slowly), and lightning lights the field for an
+     instant;
+   - what it changes in play: fog, snow, dust and storms shorten how far a soldier sees and bots spot (*start*: down to
+     60 m in thick fog), and rain and wind are heard; nothing else (proposed).
+7. **Night in play** (proposed, for the owner's word): suit lamps and night vision (Rifthelm's night vision, in the
+   suit's HUD); a lamp or a muzzle flash shows a soldier from far off; moonlight and planetshine light the field by
+   their phase.
+8. **Choosing when:** a contract shows the battle's local time and weather before it's taken; offline, a battle may be
+   played at the galaxy's own hour, or at a chosen one for a quick battle (Part 4, item 3).
+9. **Low-power mode and software renderers:** the same sky with fewer stars, moons and the planet as flat discs, and
+   cloud as one moving layer.
+
 ### Part 2. Suits and fitting
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
    and power cell, and a stock fit as ships have.
@@ -732,6 +781,9 @@ Flashpoint.
 10. **Standing** (2026-12-13): a mercenary's standing moves only with the side they fight for, up on a win and down on a
     loss; fighting against a power never lowers it, but executing a downed, revivable soldier of the other side does
     (Part 2c, item 3).
+11. **The sky** (2026-12-13): a battle's time of day, its star or stars, its moons (or, on a moon, its planet) and, at
+    night, Rifthelm's stars as seen from that system, all where they truly are from that place; tidally locked
+    worlds' fixed suns; weather from the world's climate that partly or wholly hides the night sky (Part 1c).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
