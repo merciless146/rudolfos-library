@@ -448,10 +448,11 @@ The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually tak
      needs a sealed suit.
    Each has a mirror or a fair balance of routes for the two sides, checked by bot-only matches (each side wins 45 to
    55% of them).
-3. **Respawns** (*start*: 5 s), as clones at one of several phase relays at each end (Part 1b), chosen away from enemies and from where the
-   last death happened; if one side pushes deep into the other's end, the spawns move to the other side's safer
-   points rather than giving spawn kills. Phase-shift (*start*: 2 s) after a respawn, ended by firing; downed mercenaries can be revived, as everywhere. The suit may be
-   changed at each respawn, from the saved fittings.
+3. **Respawns** (*start*: 5 s), as clones at one of several phase relays at each end (Part 1b), chosen away from
+   enemies and from where the last death happened; if one side pushes deep into the other's end, the spawns move to
+   the other side's safer points rather than giving spawn kills. Phase-shift (*start*: 2 s) after a respawn, ended by
+   firing; downed mercenaries can be revived, as everywhere. The suit may be changed at each respawn, from the saved
+   fittings.
 4. **Fitting for close quarters:** pistols, carbines, the needle gun and grenades come into their own; heavy frames are
    slower through doors and on stairs, and the long optics sway more at close range. Nothing in the rules changes per
    weapon: the place does it.
