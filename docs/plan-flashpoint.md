@@ -159,7 +159,7 @@ Attribution-ShareAlike 2.5.
 | Canopy | **Visor:** HUD, zoom, and hold against flashbangs |
 | Internal slots (shields, armour, cargo…) | **Internal slots:** shield emitters, armour plates, ammo racks, medical kit |
 | Hardpoints (small to huge) | **Mounts:** sidearm (small), primary (medium), heavy weapon (large, heavy frames only) |
-| Utility (scanners, sensors) | **Utility:** motion scanner, grenade belt, repair tool, nanohive, cloak |
+| Utility (scanners, sensors) | **Utility:** motion scanner, grenade belt, repair tool, nanohive, nanite injector (light and medium), cloak |
 | Grades C, B, A; P (Precursor) | The same grades, and the same factors: B ×1.15, A ×1.3, P ×1.6 |
 | Contraband variants (+20%) | The same, from the Contraband Merchant, Hardcore only |
 | Modules break (`modules.js`) | **The same:** shot servos slow you; a broken seal draws on the rebreather's reserve |
@@ -211,6 +211,53 @@ Attribution-ShareAlike 2.5.
    - cover is chest high on purpose (*start*: 1.2 to 1.35 m): standing, you see and shoot over it; crouched behind it,
      you can't be seen or hit through it;
    - a test runs a whole battle and fails if any shot passes through the ground or cover (the concept battle: 0 of 309).
+
+### Part 1b. Clones: respawns, phase relays and revives
+The owner, 2026-12-13. In every kind of battle a fallen mercenary comes back as a clone, and one not yet gone can be
+revived. Numbers marked *start* are tuned in play.
+1. **Two ways back:**
+   - **dropped from orbit** in a pod from the side's capital ship, onto its drop zone or a point the mercenary picks on
+     ground the side holds (*start*: 4 s from the pick to the landing; longer when the side has lost orbit, Part 5,
+     item 6);
+   - **phased in** on the ground beside a **phase relay** the side controls: beamed in on the spot, with no fall.
+2. **Phase relays:** structures standing on the field (drawn and solid as cover is, Part 1, item 6), each held by one
+   side. Their control follows the battle: as an objective is taken, or as a battle moves on in the modes that move.
+   - **King of the hill:** a relay at each side's drop zone, always its own; a forward relay beside the cannon's ring
+     goes with the cannon.
+   - **Dreadnought:** the defenders' relays along the road fall to the attackers as the convoy passes each phase; the
+     escort carriers carry the attackers' relays with them (lost while a carrier is down).
+   - **Team deathmatch:** relays at each end of the field, fixed (Part 4c's spawn points are these).
+   - **Bulwark:** the defenders' relays inside the base; a tear-side relay is the Riftborn's way in and no one's to use.
+3. **A wide spawn radius** round a relay (*start*: 25 m): the clone appears at the point in it farthest from any enemy,
+   and out of every enemy's line of sight when there is such a point, so a relay can't be watched to the spot.
+4. **Phase-shift:** a clone that has just phased in, or just climbed out of its pod, is out of phase for a couple of
+   seconds (*start*: 2 s), shimmering and translucent: it can't be hurt, and it can't contest or take an objective. It
+   ends early if the clone fires or uses an item. It is there so that clones coming in can't be kill-camped.
+5. **Downed or terminated.** A blow that would kill decides what happens:
+   - from an **explosive** weapon, a **shot to the head**, or a mercenary **downed a second time** in the same life:
+     the respawn screen reads **VITALS TERMINATED**, and no one can revive them;
+   - from any other weapon fire, anywhere but the head: they fall **downed**, and the respawn screen reads **VITAL
+     SIGNS FAILING**, with a timer counting down from 20 s; at zero it reads VITALS TERMINATED.
+   While downed they lie where they fell, can't move or fire, and can call for a medic. They may give up and respawn
+   before the timer runs out (*start*, a proposal: once the mode's respawn delay has passed).
+6. **Finishing:** an enemy who shoots a downed mercenary in the head cancels the timer, and the screen turns to VITALS
+   TERMINATED. Bots do this when it's safe to.
+7. **Seeing who can be saved:** friendly mercenaries see an icon over each revivable ally, with the timer as a ring
+   round it (*start*: within 60 m, and on the minimap), never over enemies.
+8. **The nanite injector:** a utility item for light and medium frames (the medic's), not for heavy ones. Held next to a
+   downed ally (*start*: 2 s, broken if the medic is hit hard or moves away), it brings them back where they fell, with
+   some health (*start*: 40%) and empty shields. It holds a few doses (*start*: 4), refilled at supply drops and
+   nanohives. A revived mercenary is on their second life's last chance: downed again, they are terminated.
+9. **What it counts:** a down counts as the kill for whoever did it; a revive scores the medic a point; a revive costs
+   no reinforcement where a mode counts them (Dreadnought), and a clone does. Bots carry injectors in the same frames
+   and revive their own.
+10. **Hardcore:** a downed Hardcore mercenary can still be revived; VITALS TERMINATED is the end of them, as dying is
+    for a Hardcore pilot.
+11. **The suit:** a clone comes back in the fitting it fell in, or another of its saved fittings, chosen on the respawn
+    screen with where to come back (a relay or a pod point).
+12. **The look and sound:** the phase-in as a column of light folding into a body, the pod's fall and the dust it
+    raises, the shimmer of phase-shift, a downed body's failing vitals in the HUD; captions and voices in all five
+    languages.
 
 ### Part 2. Suits and fitting
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
@@ -339,8 +386,8 @@ more damage the longer it's held."
    - **Assault:** take a forward base's points on a front.
    - **Salvage:** in a Precursor ruin, against what guards it.
 3. Bots on both sides, with Rookie, Pilot and Admiral setting how well they fight, as for ships.
-4. Respawns at the side's drop zone after a delay (*start*: 10 s); Hardcore: one life per mercenary, and Hardcore's
-   1.5× rewards, as in Rifthelm.
+4. Respawns as clones, by pod or at a phase relay, after a delay (*start*: 10 s), with revives in between (Part 1b);
+   Hardcore: one life per mercenary (until VITALS TERMINATED), and Hardcore's 1.5× rewards, as in Rifthelm.
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
 The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
@@ -401,9 +448,9 @@ The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually tak
      needs a sealed suit.
    Each has a mirror or a fair balance of routes for the two sides, checked by bot-only matches (each side wins 45 to
    55% of them).
-3. **Respawns** (*start*: 5 s), at one of several points at each end, chosen away from enemies and from where the
+3. **Respawns** (*start*: 5 s), as clones at one of several phase relays at each end (Part 1b), chosen away from enemies and from where the
    last death happened; if one side pushes deep into the other's end, the spawns move to the other side's safer
-   points rather than giving spawn kills. Two seconds of protection after a respawn, broken by firing. The suit may be
+   points rather than giving spawn kills. Phase-shift (*start*: 2 s) after a respawn, ended by firing; downed mercenaries can be revived, as everywhere. The suit may be
    changed at each respawn, from the saved fittings.
 4. **Fitting for close quarters:** pistols, carbines, the needle gun and grenades come into their own; heavy frames are
    slower through doors and on stairs, and the long optics sway more at close range. Nothing in the rules changes per
@@ -554,6 +601,10 @@ Flashpoint.
 7. **Space and ground** (2026-12-13): one app with both games, sharing one galaxy (Part 0); an assault on a world is
    fought in its orbit in Rifthelm and on its ground in Flashpoint at once; pilots fly a real orbital battle; orbit
    weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit (Part 5).
+8. **Clones** (2026-12-13): the fallen come back as clones, dropped from orbit or phased in beside a phase relay whose
+   control follows the battle, with a wide spawn radius and a couple of seconds' phase-shift against kill-camping; an
+   explosive blow, a headshot or a second downing reads VITALS TERMINATED, anything else VITAL SIGNS FAILING for 20 s,
+   revivable with a nanite injector (light and medium frames), unless an enemy's headshot finishes them (Part 1b).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
