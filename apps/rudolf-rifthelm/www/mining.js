@@ -36,6 +36,10 @@ const len = a => Math.sqrt(dot(a, a)), norm = a => mul(a, 1 / (len(a) || 1));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const pickW = (w, r) => { const t = Object.values(w).reduce((a, b) => a + b, 0); let x = r() * t; for (const k in w) { x -= w[k]; if (x <= 0) return k } return Object.keys(w)[0] };
 
+/* how many belts a system has (none, one or two): the first draws of its belts' stream (fields() goes on with it) */
+const beltsOf = (r, star) => star.heart ? 0 : r() < 0.35 ? 0 : r() < 0.75 ? 1 : 2;
+/* (0.9.13) its belts' names, from the seed alone (explore.js: what a pilot has found, without building the scene) */
+function beltNames(star) { const n = beltsOf(G.rng(G.hashStr('belts:' + star.id)), star), out = []; for (let k = 0; k < n; k++) out.push(star.name + ' belt ' + 'AB'[k]); return out }
 /* the mining fields of a scene (scene.js bodies): [{id, name, kind, pos (the site), normal}] */
 function fields(scene, star) {
 	const out = [], sun = scene.bodies[0], planets = scene.bodies.filter(b => b.kind == 'planet');
@@ -48,7 +52,7 @@ function fields(scene, star) {
 		for (const h of ring.hotspots) out.push({id: h.id, name: h.good + ' hotspot · ' + b.name + ' rings', kind: b.ring, rift: !!star.rift, density: b.ringDensity || 'moderate', pos: h.pos, normal: ring.ax, body: b.name, ring, hotspot: h});
 	}
 	/* belts: in the gaps between planets' orbits, or out past the last */
-	const r = G.rng(G.hashStr('belts:' + star.id)), n = star.heart ? 0 : r() < 0.35 ? 0 : r() < 0.75 ? 1 : 2, orbits = planets.map(b => len(sub(b.pos, sun.pos))).sort((a, b) => a - b);
+	const r = G.rng(G.hashStr('belts:' + star.id)), n = beltsOf(r, star), orbits = planets.map(b => len(sub(b.pos, sun.pos))).sort((a, b) => a - b);
 	for (let k = 0; k < n; k++) {
 		const i = Math.floor(r() * (orbits.length + 1)), a = orbits.length ? (i == 0 ? orbits[0] * 0.6 : i == orbits.length ? orbits[i - 1] * 1.6 : (orbits[i - 1] + orbits[i]) / 2) : 2.5 * MINE.AU;
 		const th = r() * 6.283, kind = (star.FeH || 0) > 0.05 && r() < 0.6 ? 'metallic' : 'rocky';
@@ -132,6 +136,6 @@ function hitRock(rocks, p0, p1) {
 	return null;
 }
 
-const RiftMining = {MINE, KINDS, RIFT_ORE, fields, rocks, chip, refine, purge, tractor, hitRock};
+const RiftMining = {MINE, KINDS, RIFT_ORE, fields, beltNames, rocks, chip, refine, purge, tractor, hitRock};
 if (isNode) module.exports = RiftMining; else root.RiftMining = RiftMining;
 })(typeof window != 'undefined' ? window : this);
