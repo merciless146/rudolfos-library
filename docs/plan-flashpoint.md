@@ -161,7 +161,7 @@ Attribution-ShareAlike 2.5.
 | Hardpoints (small to huge) | **Mounts:** sidearm (small), primary (medium), heavy weapon (large, heavy frames only) |
 | Utility (scanners, sensors) | **Utility:** motion scanner, grenade belt, repair tool, nanohive, nanite injector (light and medium), cloak |
 | Grades C, B, A; P (Precursor) | The same grades, and the same factors: B ×1.15, A ×1.3, P ×1.6 |
-| Contraband variants (+20%) | The same, from the Contraband Merchant, Hardcore only |
+| Contraband variants (+20%) | None: the Contraband Merchant deals only with Hardcore pilots, and mercenaries have no Hardcore (Part 1b) |
 | Modules break (`modules.js`) | **The same:** shot servos slow you; a broken seal draws on the rebreather's reserve |
 | Insurance replaces the ship | Insurance replaces the suit as it was fitted; uninsured, a standard-issue suit |
 
@@ -213,7 +213,8 @@ Attribution-ShareAlike 2.5.
    - a test runs a whole battle and fails if any shot passes through the ground or cover (the concept battle: 0 of 309).
 
 ### Part 1b. Clones: respawns, phase relays and revives
-The owner, 2026-12-13. In every kind of battle a fallen mercenary comes back as a clone, and one not yet gone can be
+The owner, 2026-12-13. Mercenaries are clones by default: when a body is lost, the mercenary's consciousness transfers
+to a new, available clone. In every kind of battle a fallen mercenary comes back that way, and one not yet gone can be
 revived. Numbers marked *start* are tuned in play.
 1. **Two ways back:**
    - **dropped from orbit** in a pod from the side's capital ship, onto its drop zone or a point the mercenary picks on
@@ -251,8 +252,9 @@ revived. Numbers marked *start* are tuned in play.
 9. **What it counts:** a down counts as the kill for whoever did it; a revive scores the medic a point; a revive costs
    no reinforcement where a mode counts them (Dreadnought), and a clone does. Bots carry injectors in the same frames
    and revive their own.
-10. **Hardcore:** a downed Hardcore mercenary can still be revived; VITALS TERMINATED is the end of them, as dying is
-    for a Hardcore pilot.
+10. **No Hardcore for mercenaries** (the owner, 2026-12-13): a mercenary is a clone by default, and their
+    consciousness never ends: at VITALS TERMINATED it transfers to the next available clone. So there is no one-life
+    rule and no Hardcore mode for mercenaries, unlike pilots; VITALS TERMINATED only means that body can't be saved.
 11. **The suit:** a clone comes back in the fitting it fell in, or another of its saved fittings, chosen on the respawn
     screen with where to come back (a relay or a pod point).
 12. **The look and sound:** the phase-in as a column of light folding into a body, the pod's fall and the dust it
@@ -387,7 +389,7 @@ more damage the longer it's held."
    - **Salvage:** in a Precursor ruin, against what guards it.
 3. Bots on both sides, with Rookie, Pilot and Admiral setting how well they fight, as for ships.
 4. Respawns as clones, by pod or at a phase relay, after a delay (*start*: 10 s), with revives in between (Part 1b);
-   Hardcore: one life per mercenary (until VITALS TERMINATED), and Hardcore's 1.5× rewards, as in Rifthelm.
+   no Hardcore: a mercenary's consciousness always transfers to a new clone (Part 1b, item 10).
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
 The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
@@ -606,6 +608,7 @@ Flashpoint.
    control follows the battle, with a wide spawn radius and a couple of seconds' phase-shift against kill-camping; an
    explosive blow, a headshot or a second downing reads VITALS TERMINATED, anything else VITAL SIGNS FAILING for 20 s,
    revivable with a nanite injector (light and medium frames), unless an enemy's headshot finishes them (Part 1b).
+   No Hardcore for mercenaries: they are clones, and their consciousness transfers to a new clone, never ending.
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
