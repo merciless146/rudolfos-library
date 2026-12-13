@@ -303,11 +303,11 @@ its worlds, and at night its stars are Rifthelm's.
    - weather can change once during a battle (*start*: at most once, slowly), and lightning lights the field for an
      instant;
    - what it changes in play: fog, snow, dust and storms shorten how far a soldier sees and bots spot (*start*: down to
-     60 m in thick fog), and rain and wind are heard; nothing else (proposed).
-7. **Night in play** (proposed, for the owner's word): suit lamps and night vision (Rifthelm's night vision, in the
+     60 m in thick fog), and rain and wind are heard; nothing else (the owner, 2026-12-13).
+7. **Night in play** (the owner, 2026-12-13): suit lamps and night vision (Rifthelm's night vision, in the
    suit's HUD); a lamp or a muzzle flash shows a soldier from far off; moonlight and planetshine light the field by
    their phase.
-8. **Choosing when:** a contract shows the battle's local time and weather before it's taken; offline, a battle may be
+8. **Choosing when** (the owner, 2026-12-13): a contract shows the battle's local time and weather before it's taken; offline, a battle may be
    played at the galaxy's own hour, or at a chosen one for a quick battle (Part 4, item 3).
 9. **Low-power mode and software renderers:** the same sky with fewer stars, moons and the planet as flat discs, and
    cloud as one moving layer.
@@ -784,6 +784,9 @@ Flashpoint.
 11. **The sky** (2026-12-13): a battle's time of day, its star or stars, its moons (or, on a moon, its planet) and, at
     night, Rifthelm's stars as seen from that system, all where they truly are from that place; tidally locked
     worlds' fixed suns; weather from the world's climate that partly or wholly hides the night sky (Part 1c).
+12. **Weather and night in play** (2026-12-13): fog, snow, dust and storms shorten how far soldiers and bots see (to
+    60 m in thick fog); suits carry lamps and night vision, and a lamp or a muzzle flash gives a soldier away; a
+    contract shows its battle's local time and weather before it's taken (Part 1c, items 6 to 8).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
