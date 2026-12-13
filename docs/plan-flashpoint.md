@@ -123,10 +123,11 @@ Attribution-ShareAlike 2.5.
   - **Contracts:** a power's, or a smaller faction's.
   A battle won adds war effort for its side, the same events Rifthelm's missions make, so the front moves in both
   games.
-- **Who you are:** a mercenary, not a pilot (the owner): a character of Flashpoint's own, in a save of its own, in
-  the same universe. Mercenaries are contracted by the great powers. Money and standing work as they do in Rifthelm,
-  kept for the mercenary; gear comes in tiers and is kept as stock rather than insured (Part 2c). The two games meet
-  through the galaxy they share (the war, the calendar, colonies, names) and through rooms.
+- **Who you are:** a mercenary, not a pilot (the owner): a character of Flashpoint's own, in a save of its own, in the
+  same universe. Mercenaries are contracted by the great powers. Money works as it does in Rifthelm, kept for the
+  mercenary; standing moves only with the battles they fight for a side (Part 2c, item 3); gear comes in tiers and is
+  kept as stock rather than insured (Part 2c). The two games meet through the galaxy they share (the war, the
+  calendar, colonies, names) and through rooms.
 - **The suit is your ship.** A suit is fitted the way a ship is (Part 2): a frame, its core modules, its slots, its
   weapon mounts, its utility mounts, tiers and a power budget. It is drawn as a plan with every slot where it sits.
   What a pilot knows about fitting a ship, a mercenary knows about fitting a suit.
@@ -283,30 +284,39 @@ The owner, 2026-12-13.
    - **Advanced** and **Prototype:** bought from the market between battles, one at a time or in bulk. Prototype is
      the highest tier regular market access gives.
    - **Contraband:** never sold on the market; won at a match's end, or bought from other players on the black
-     market (items 5 and 6).
+     market (items 6 and 7).
 2. **Standing opens the tiers,** with the power or corporation that makes the item (Rifthelm's reputation steps):
    Standard for anyone not Hostile; Advanced at Friendly (*start*); Prototype at Allied (*start*). A corporation's
-   standing follows the power it is based in, and moves with what the mercenary does for or against it.
-3. **Makers and their variations:** within a tier, an item comes in variants by the great power or corporation that
+   standing follows the power it is based in.
+3. **How a mercenary's standing moves** (the owner, 2026-12-13), unlike a pilot's:
+   - only with the power or faction the mercenary fights **for**: up when that side wins the battle, down when it
+     loses (*start*: +20 and −10 on Rifthelm's −1000 to 1000 scale, Bulwark's waves and team deathmatch at half);
+   - fighting **against** a power or faction never lowers standing with it: a mercenary is hired, not an enemy;
+   - but **executing** a downed, revivable soldier of the other side (the headshot that turns VITAL SIGNS FAILING to
+     VITALS TERMINATED, Part 1b, item 6) lowers standing with the power or faction that soldier fights for
+     (*start*: −5 each), bots' soldiers included; killing a soldier outright, or one already terminated, does not;
+   - none of it spreads to a power's allies, as a pilot's deeds do in Rifthelm; a corporation's standing follows its
+     power's as before.
+4. **Makers and their variations:** within a tier, an item comes in variants by the great power or corporation that
    makes it, each with its own look (the power's colours, emblem and shapes, or the corporation's) and slightly
    different strengths and weaknesses (*start*: within ±8% on each stat, traded so that no variant is better at
    everything), while keeping the same battlefield role and way of being used: a maker's scout rifle is still a scout
    rifle. Each great power makes its own line; a few corporations (*start*: 2 to 4 a cluster, from the galaxy's seed,
    among Rifthelm's smaller factions or new ones) make theirs and sell across borders.
-4. **Stock, used up as clones are lost:** Advanced, Prototype and Contraband items are kept as counted stock. A clone
+5. **Stock, used up as clones are lost:** Advanced, Prototype and Contraband items are kept as counted stock. A clone
    lost (VITALS TERMINATED, Part 1b) uses up one copy of each such item it wore; a revive loses nothing. A fitting
    whose stock runs out falls back to the Standard item in that slot, and the fitting screen shows how many clones'
    worth each fitting has left. (Read from the owner's "purchased individually or in bulk"; to be confirmed.)
-5. **Contraband drops:** at a match's end, a mercenary may be given one Contraband item, picked at random, with a low
+6. **Contraband drops:** at a match's end, a mercenary may be given one Contraband item, picked at random, with a low
    chance that rises with how well they played (*start*: 1% at the bottom of the scoreboard to 5% at the top, from the
    match's score: kills, revives, objective time and the side's result). At most one a match; none in matches against
    bots alone (*start*), so it can't be farmed offline.
-6. **The black market,** a menu beside the market:
+7. **The black market,** a menu beside the market:
    - a mercenary pays a small fee (*start*: 2% of the asking price) to list a Contraband item at a price of their
      choosing, for up to 30 days;
    - any other player can buy it while it is listed; the money goes to the seller, the item to the buyer;
    - an item still unsold after 30 days goes back to the seller's stock, and the fee is not refunded.
-7. **What the black market needs:** trading between players needs a service online that holds the listings and is
+8. **What the black market needs:** trading between players needs a service online that holds the listings and is
    the only record of an item while it is listed: listing moves the item out of the seller's save into the service,
    and a sale moves it into the buyer's. Saves are kept on players' own computers, so the service must decide what a
    save may claim (the drops it granted, the sales it made) or Contraband could be copied. Until that service exists,
@@ -655,6 +665,9 @@ Flashpoint.
    different in strength, within the same role; tiers above Standard bought between battles, singly or in bulk;
    Contraband only as a rare end-of-match drop by performance, sold between players on the black market for a small
    fee, listings of up to 30 days returned unsold without the fee (Part 2c).
+10. **Standing** (2026-12-13): a mercenary's standing moves only with the side they fight for, up on a win and down on a
+    loss; fighting against a power never lowers it, but executing a downed, revivable soldier of the other side does
+    (Part 2c, item 3).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
