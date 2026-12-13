@@ -7,7 +7,7 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 1 built in Rifthelm 0.9.13 (PR `rifthelm-orrery-1`); Parts 2 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Parts 2 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -62,7 +62,7 @@ Rifthelm is single-player and offline first: its carrier should be a base the pl
 ## The plan
 
 ### Part 1. The orrery's data: what a pilot has found
-**Built in 0.9.13** (`explore.js`; 17 checks in `tests/rifthelm_orrery_t.js`). As built: the reach is in AU of the
+**Built in 0.9.13 (#169)** (`explore.js`; 17 checks in `tests/rifthelm_orrery_t.js`). As built: the reach is in AU of the
 system's own model (a planet's `a`; 1/12 of that in flight), measured from the ship; a long sweep runs by itself
 while the ship holds still (under 5 m/s, out of cruise) for 30 s, reaching twice as far, once from each place; the
 cartographic sensor is now sold in grades C, B and A. A record of everything found is kept as 1 rather than the list.
