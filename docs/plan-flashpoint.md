@@ -824,7 +824,7 @@ Two tracks: **F** builds Flashpoint, **R** builds Rifthelm's side, and R waits f
 galaxy record) so the two never edit the same save code at once. Each PR marks its part's status here.
 
 **Stage A: a playable first battle** (Flashpoint 0.1.0), offline against bots. **Built:** item 1 in Rifthelm 0.9.15
-(PR #174), items 2 to 5 in Rifthelm 0.9.17 (Flashpoint 0.1.0); each part's status says what of it is built:
+(PR #174), items 2 to 5 in Rifthelm 0.9.17 (Flashpoint 0.1.0, PR #176); each part's status says what of it is built:
 1. Part 0: the two games in one app (the choice screen, `www/flashpoint/`), the galaxy record shared with the sequence
    number and the merge, the mercenaries' six slots.
 2. Part 1: on foot (moving, jumping, crouching, sprinting, the first-person and over-the-shoulder views), the ground
