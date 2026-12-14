@@ -105,7 +105,7 @@ async function frame(pg, test) {
 		await f.click('#wipeGalaxy'); const w1 = await f.evaluate(() => document.getElementById('wipeGalaxy').textContent);
 		await f.click('#wipeGalaxy'); await sleep(600); sv = await S();
 		const after = await f.evaluate(() => ({nw: document.querySelectorAll('[data-new]').length, play: document.querySelectorAll('[data-play]').length}));
-		ok('10. Wipe the galaxy asks first, then deletes every pilot and the galaxy (the settings stay)', /all six pilots/.test(w1) && after.nw == 6 && after.play == 0 && sv['rifthelm-galaxy'] == null && [1, 2, 3, 4, 5, 6].every(i => sv['rifthelm-pilot-' + i] == null) && sv['rifthelm'] && sv['rifthelm'].settingsOnly, {w1, after});
+		ok('10. Wipe the galaxy asks first, then deletes every pilot and the galaxy (the settings stay)', /all pilots and mercenaries/.test(w1) && after.nw == 6 && after.play == 0 && sv['rifthelm-galaxy'] == null && [1, 2, 3, 4, 5, 6].every(i => sv['rifthelm-pilot-' + i] == null) && sv['rifthelm'] && sv['rifthelm'].settingsOnly, {w1, after});
 		await f.click('[data-new="0"]');
 		f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]'));
 		await f.click('#ovBody button[data-i="1"]');

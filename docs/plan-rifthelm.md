@@ -1529,6 +1529,18 @@ also arms the first ships and adds fire groups:
   also said when the engine has refused twice, so a wait for a click is never silent. Tested in Chromium
   (`tests/rifthelm_mouselock_browser_t.js` 3b) and, for WebKitGTK's rule, by hand in a WebKitGTK 2.52 window (a key's
   release locks after a 4 s hold).
+- **0.9.15, two games in one app (Flashpoint's plan, Part 0; its build order's Stage A, item 1):** the app opens on a
+  choice of Rifthelm and Rifthelm: Flashpoint (`chooser.js`), remembered in the record `app`; `?game=` picks one, and
+  any other setting in the address (the tests' `?debug`, `?duel`, `?pilots`, a set start) keeps Rifthelm without asking.
+  The pause menu has Play Flashpoint. Flashpoint lives in `www/flashpoint/` under the same game id and saves. The galaxy
+  record gains the mercenaries' six slots (`mercs`, ids `m1`… counted by `mseq`, `mcur`), `world.assaults` (Part 5's,
+  the last 40) and a revision (`rev`, also in the small record `galaxy-rev`). The galaxy's records moved from `play.js`
+  into `galstore.js`, which both games use: before each save it reads the revision afresh (the game kit 1.6.0's
+  `RG.load(slot, {fresh: true})`; the kit had kept its own copy) and, if the other game saved meanwhile, reads the
+  galaxy again and merges (`save.js` `mergeGalaxy`: war events by id, or as many of each as either side holds; colonies
+  by owner; markets by the later trade; the later day) and takes in what came (`absorb`). Wiping the galaxy wipes the
+  mercenaries too. Galaxies saved before load with six empty mercenary slots. Tested in `tests/flashpoint_galaxy_t.js`
+  (29 checks) and `tests/flashpoint_app_browser_t.js` (16 checks, two windows of the app on one set of saves; port 8860).
 - **0.9.12, the cities' glow at the vertices (found 2026-12-09, bisecting on GitHub's runner):** 0.9.11 still failed
   the low-power test there. The cause is not the older Chromium but the renderer the runner's Chromium falls back to:
   SwiftShader (its Vulkan device, "Subzero"), where this machine's Chromium had Mesa's llvmpipe. With llvmpipe's
