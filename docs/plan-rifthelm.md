@@ -1504,7 +1504,7 @@ also arms the first ships and adds fire groups:
   see: the light's colour and the ambient's (`lightCol`, `ambCol`, white when not given) and fog (`fog: {col, k}`, on
   every mesh but one marked `nofog`). Flashpoint's `fp-sky.js` works out a battle's sky from `scene.js`'s worlds (where
   the battlefield is, its sun, moons and stars at the battle's moment, the light, the sky's colours) and its weather from
-  the world's climate. Tested in `tests/flashpoint_sky_t.js` (25 checks); Rifthelm's own rendering tests unchanged.
+  the world's climate. Tested in `tests/flashpoint_sky_t.js` (26 checks); Rifthelm's own rendering tests unchanged.
 - **0.9.17, Flashpoint 0.1.0: its first battle (Flashpoint's plan, the build order's Stage A, items 2 to 5; the
   owner, 2026-12-14):** Rifthelm itself is unchanged; the app's second game gains a battle, built on Rifthelm's own
   renderer (`render.js`, `meshes.js`) in `www/flashpoint/`: the field and its grids (`fp-field.js`), the battle
