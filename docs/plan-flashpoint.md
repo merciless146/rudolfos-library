@@ -848,7 +848,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Library listing and version 0.1.0 (Part 7, item 4).
 
 **Stage B: the rest of the ground game:**
-6. Part 1c: the sky, time of day and weather. **Built** (Flashpoint 0.2.0, Rifthelm 0.9.18).
+6. Part 1c: the sky, time of day and weather. **Built** (Flashpoint 0.2.0, Rifthelm 0.9.18, PR #177).
 7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones.
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
