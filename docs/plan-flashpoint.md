@@ -286,7 +286,7 @@ battle's moment, moving as the world turns; the light from them (a star's tint k
 it); the sky's colour from the air (black without it), dusk's glow, the stars of that system turning overhead; the
 weather drawn from the climate, latitude and season, at most one slow change (a fifth of battles), fog, snow, dust
 and storms shortening sight (to 60 m in thick fog), lightning and thunder, rain and wind heard; at night soldiers see
-45 m unless the other shows a lamp or fires (bots light lamps, all but every third), suit lamps (L) and night vision
+30 m (the owner, 2026-12-14) unless the other shows a lamp or fires (bots light lamps, all but every third), suit lamps (L) and night vision
 (N). The contract shows the local time and weather; the fitting offers dawn, midday, dusk or midnight. Low-power: a
 coarser dome, fewer stars and flakes. Not yet: the galaxy's own glow at night, eclipses, and coloured hazes beyond
 an exotic world's tint.
