@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rifthelm: Flashpoint</title>
+<style>
+/* Flashpoint's screens: Rifthelm's cards, in the ground game's colours (graphite, olive and a worn amber) */
+html,body{margin:0;height:100%;color:#e6e8e0;font-family:Inter,system-ui,sans-serif;overflow:hidden;
+	background:linear-gradient(180deg,#05070a 0%,#0d1114 46%,#1a1d16 46.2%,#11140e 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(224,162,74,.10) 0,rgba(0,0,0,0) 55%)}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:500 14px ui-monospace,Menlo,Consolas,monospace;color:#a3a78f}
+#ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(4,5,4,.55)}
+#ov[hidden]{display:none}
+.card{max-width:min(980px,94vw);max-height:88vh;overflow:auto;background:#10130f;border:1px solid #3c4230;padding:22px 24px;box-sizing:border-box}
+.card .build{margin:0 0 4px;font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#e0a24a}
+.card h1{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:.01em}
+.card p{margin:8px 0;color:#c4c8b8;line-height:1.5;font-size:14px}
+.small{font-size:12px;line-height:1.5;color:#a3a78f}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btns button,.fp-slot button{min-height:44px;padding:0 18px;border:1px solid #e0a24a;background:transparent;color:#efc488;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.btns button.primary,.fp-slot button.primary{background:#e0a24a;color:#1a1205}
+.btns button:focus-visible,.fp-slot button:focus-visible,.org button:focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}
+.fp-slots{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.fp-slot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;min-height:44px;background:#171b14;border:1px solid #3c4230;font-size:13px}
+.fp-slot>b{min-width:120px}.fp-slot>span{flex:1 1 160px;color:#a3a78f}.fp-slot button{min-height:36px;padding:0 14px;font-size:13px}.fp-slot button[data-del]{border-color:#5f6450;color:#a3a78f}
+.org-h{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#a3a78f}
+.org{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px}
+.org button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;padding:10px 12px;min-height:44px;background:#171b14;border:1px solid #3c4230;color:#e6e8e0;font:13px Inter,system-ui,sans-serif;cursor:pointer}
+.org button span{font-size:12px;color:#a3a78f}.org button:hover{border-color:#e0a24a}
+.org button b img,.fp-war b img{vertical-align:-3px;margin-right:6px}
+.cr-row{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:13px;color:#a3a78f}
+.cr-row input{box-sizing:border-box;min-height:40px;padding:0 10px;background:#171b14;border:1px solid #3c4230;color:#e6e8e0;font:14px Inter,system-ui,sans-serif;max-width:320px}
+.cr-diff{display:flex;flex-direction:column;gap:6px}
+.cr-diff label{box-sizing:border-box;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;min-height:44px;background:#171b14;border:1px solid #3c4230;font-size:13px;cursor:pointer}
+.cr-diff label span{flex:1 1 220px;color:#a3a78f;font-size:12px}
+.fp-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0;font-size:13px}.fp-dl dt{color:#a3a78f}.fp-dl dd{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fp-wars{display:flex;flex-direction:column;gap:6px}
+.fp-war{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 12px;background:#171b14;border-left:3px solid #8a3b2e;font-size:13px}.fp-war span{color:#a3a78f}
+.fp-next{border-top:1px solid #3c4230;padding-top:10px;color:#efc488!important}
+@media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
+</style>
+</head>
+<body>
+<div id="load">&gt; Rifthelm: Flashpoint<br>&gt; reading the galaxy…</div>
+<div id="ov" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="ovT"><div id="ovBody"></div><div class="btns" id="ovBtns"></div></div></div>
+<script src="../gamekit.js"></script>
+<script src="../i18n.js"></script>
+<script src="../wos-stats.js"></script>
+<script src="../galaxy.js"></script>
+<script src="../factions.js"></script>
+<script src="../economy.js"></script>
+<script src="../ships.js"></script>
+<script src="../career.js"></script>
+<script src="../reputation.js"></script>
+<script src="../flags.js"></script>
+<script src="../save.js"></script>
+<script src="../galstore.js"></script>
+<script src="../chooser.js"></script>
+<script src="merc.js"></script>
+<script src="fp-strings.js"></script>
+<script src="flashpoint.js"></script>
+</body>
+</html>

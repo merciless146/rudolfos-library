@@ -245,6 +245,8 @@ const known = c => LANGS.some(l => l[0] == c);
 function resolve(choice, shared, nav) { return choice == 'os' ? (known(shared) ? shared : guess(nav)) : known(choice) ? choice : 'en' }
 const nameOf = c => (LANGS.find(l => l[0] == c) || LANGS[0])[1];
 
-const RiftI18n = {LANGS, EN, TR, T, setLang, lang, locale, guess, resolve, nameOf};
+/* (0.9.15) more strings, keyed by their English: {english: {es: ..., pt: ...}} (Flashpoint's and the choice of games) */
+function add(table) { for (const [en, by] of Object.entries(table || {})) for (const [code, t] of Object.entries(by || {})) if (MAP[code] && typeof t == 'string' && t) MAP[code][en] = t }
+const RiftI18n = {LANGS, EN, TR, T, setLang, lang, locale, guess, resolve, nameOf, add};
 if (typeof module != 'undefined') module.exports = RiftI18n; else root.RiftI18n = RiftI18n;
 })(typeof window != 'undefined' ? window : globalThis);
