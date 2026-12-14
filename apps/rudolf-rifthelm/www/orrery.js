@@ -5,7 +5,8 @@
    their planet once zoomed in, belts as rings. A system never visited shows its main star and its companion (if it
    has one), and nothing else: no planets, no count of them, no belts, ports or colonies.
    layout() is the data (deterministic from the galaxy's seed and the pilot's record; it runs in node for the tests);
-   view() draws it on the HUD canvas for map.js and answers its pointer and keys.
+   view() draws it on the HUD canvas for map.js and answers its pointer and keys. (0.9.20) Picking a body again zooms
+   to it; order() gives the bodies in the order the d-pad steps through them; Enter (or Course) plots a course there.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -206,15 +207,18 @@ function view(M) {
 				if (L.colony) out.push({t: (L.colony.mine ? 'Your colony' : L.colony.orphan ? 'An independent colony' : 'Another pilot\'s colony') + (L.colony.world ? ' at ' + L.colony.world : ''), col: C.green});
 				for (const c of L.carriers) out.push({t: c.faction + '\'s ' + c.cls + ' ' + c.name + (c.world ? ' by ' + c.world : ''), col: C.cyan});
 			}
-			out.push({t: 'Drag to turn · wheel to zoom · Tab: the galaxy', col: C.muted});
+			out.push({t: 'Drag to turn · wheel or pinch to zoom · Tab: the galaxy', col: C.muted});
 			return out;
 		}
+		/* (0.9.20) what picking it does next */
+		const hint = {t: 'Enter or Course: plot a course' + (o.kind == 'moon' || o.kind == 'belt' ? '' : ' · pick it again to zoom'), col: C.muted};
 		if (o.main || o.companion) {
 			out.push({t: o.name}, {t: (o.cls || 'star') + ' class · ' + (o.M || 0).toFixed(2) + ' suns · ' + Math.round(o.T || 0).toLocaleString('en-US') + ' K'});
 			if (o.companion) out.push({t: 'The companion: ' + (o.au < 10 ? o.au.toFixed(1) : Math.round(o.au)) + ' AU from ' + s.name});
+			out.push(hint);
 			return out;
 		}
-		if (o.kind == 'belt') { out.push({t: o.name}, {t: 'An asteroid belt (' + o.type + ') · ' + o.au.toFixed(o.au < 10 ? 2 : 1) + ' AU'}); return out }
+		if (o.kind == 'belt') { out.push({t: o.name}, {t: 'An asteroid belt (' + o.type + ') · ' + o.au.toFixed(o.au < 10 ? 2 : 1) + ' AU'}, hint); return out }
 		const P = M.player, isMoon = o.kind == 'moon', host = isMoon ? null : o.host == 'B' ? L.stars[1] : L.stars[0];
 		out.push({t: X.nameOf && P ? X.nameOf(P, s.id, o.name) : o.name});
 		out.push({t: (isMoon ? 'A moon of ' + o.parent.replace(s.name + ' ', '') : o.type + (o.gas ? ' gas giant' : ' world')) + ' · ' + (o.g || 0).toFixed(2) + ' g · ' + Math.round(o.Ts || 0) + ' K'});
@@ -223,6 +227,7 @@ function view(M) {
 		out.push({t: sv && ld ? 'Surveyed and landed on by you' : sv ? 'Surveyed by you' : ld ? 'Landed on by you' : 'Not surveyed', col: sv || ld ? C.green : C.muted});
 		const here = [...L.ports.filter(q => q.world == o.name).map(q => q.name), ...(L.colony && L.colony.world == o.name ? [(L.colony.mine ? 'your colony' : 'a colony') + (L.colony.port ? ' (' + L.colony.port + ')' : '')] : []), ...L.carriers.filter(c => c.world == o.name).map(c => c.name + ' (' + c.cls + ')')];
 		if (here.length) out.push({t: 'Here: ' + here.join(', '), col: C.amber});
+		out.push(hint);
 		return out;
 	}
 	/* ---- control ---- */
@@ -231,11 +236,30 @@ function view(M) {
 	function pick(x, y) {
 		let best = null; for (const h of V.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < 16 && (!best || d < best.d)) best = {h, d} }
 		if (!best) { V.sel = null; return false }
+		/* (0.9.20) the one already picked, picked again: zoom to it (a tap, as a click) */
+		if (V.sel && same(V.sel, best.h.o)) { focusSel(); return true }
 		V.sel = best.h.o; return true;
 	}
+	const same = (a, b) => a.name == b.name && a.kind == b.kind;
+	/* (0.9.20) the stars, each world in its order out from its star with its moons after it, then the belts: the order
+	   the d-pad (and Q and E) steps through; step(+1 or -1) picks the next or the one before */
+	function order() {
+		const L = data(); if (!L) return [];
+		const byR = (a, b) => a.r - b.r, out = [...L.stars];
+		for (const h of [null, 'B']) for (const b of L.bodies.filter(x => (x.host || null) == h).sort(byR)) out.push(b, ...b.moons);
+		return [...out, ...L.belts.slice().sort(byR)];
+	}
+	function step(d) {
+		const list = order(); if (!list.length) return null;
+		const i = V.sel ? list.findIndex(o => same(o, V.sel)) : -1;
+		V.sel = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
+		return V.sel;
+	}
+	/* (0.9.20) what a course is plotted to: the system shown, and the body picked in it */
+	const target = () => { const L = data(); return L && V.sel ? {star: L.star, here: !!(M.here && L.star.id == M.here.id), o: V.sel} : null };
 	/* zoom to the body picked (its moons come into view) */
 	function focusSel() { const o = V.sel; if (!o || o.kind == 'moon' || o.kind == 'belt') return; V.auto = false; V.focus = (o.p || [0, 0, 0]).slice(); V.D = Math.min(V.D, o.main ? fit(V.L) : o.companion ? 2 : 0.6) }
-	Object.assign(V, {show, data, draw, zoom, turn, pick, focusSel, describe: o => describe(data(), o === undefined ? V.sel : o), home: () => show(M.here)});
+	Object.assign(V, {show, data, draw, zoom, turn, pick, focusSel, order, step, target, describe: o => describe(data(), o === undefined ? V.sel : o), home: () => show(M.here)});
 	return V;
 }
 

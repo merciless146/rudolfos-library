@@ -1,7 +1,8 @@
 /* Rifthelm's orrery, the map's second tab (docs/plan-rifthelm-carriers.md, Part 2; apps/rudolf-rifthelm/www/orrery.js):
    what it shows of a system: never visited, its stars only (two at most) and nothing else; visited, the stars and the
    bodies found on their orbits (a log scale), a companion's worlds about the companion, moons with their planet, belts,
-   ports, colonies and the small factions' carriers; deterministic; old saves; the tab's words in every language; in node.
+   ports, colonies and the small factions' carriers; deterministic; old saves; the tab's words in every language; (0.9.20)
+   the d-pad's order through the bodies, stepping, and what a course goes to; in node.
      node tests/rifthelm_orrery_map_t.js */
 const path = require('path');
 const DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www');
@@ -61,6 +62,17 @@ try {
 	/* the Maw, a lone black hole */
 	const maw = G.lookup('heart', [0, 0, 0]), Lm = O.layout(p1, maw, day);
 	ok('12. the Maw: its black hole, alone', Lm.stars.length == 1 && Lm.stars[0].kind == 'black hole' && nothingBut(Lm));
-	ok('13. the tabs\' words in every language', ['Galaxy', 'Orrery', 'Not visited: only its stars are known', 'Bodies found: {n}'].every(e => I.EN.includes(e) && Object.values(I.TR).every(l => l.length == I.EN.length && l[I.EN.indexOf(e)])));
+	ok('13. the tabs\' words in every language', ['Galaxy', 'Orrery', 'Not visited: only its stars are known', 'Bodies found: {n}', 'Course', 'Show in orrery', 'Map: show in orrery'].every(e => I.EN.includes(e) && Object.values(I.TR).every(l => l.length == I.EN.length && l[I.EN.indexOf(e)])));
+	/* (0.9.20) the controls' side of the view: the d-pad's order, stepping, and what a course goes to */
+	const V = O.view({player: p1, here: cap, day}); V.show(cap);
+	const ord = V.order(), L4 = V.data(), planets = ord.filter(o => o.kind == 'planet'), moons = ord.filter(o => o.kind == 'moon');
+	ok('14. the d-pad\'s order: the stars, each world out from its star with its moons after it, then the belts; every body found once', ord[0].main && planets.length == L4.bodies.length
+		&& moons.length == L4.bodies.reduce((t, b) => t + b.moons.length, 0) && ord.length == L4.stars.length + planets.length + moons.length + L4.belts.length
+		&& planets.filter(b => !b.host).every((b, i, A) => !i || b.r > A[i - 1].r) && moons.every(m => { const i = ord.indexOf(m), pi = ord.findIndex(o => o.name == m.parent); return pi >= 0 && pi < i && ord.slice(pi + 1, i).every(o => o.kind == 'moon') })
+		&& ord.slice(-L4.belts.length || ord.length).every(o => !L4.belts.length || o.kind == 'belt'), ord.map(o => o.kind + ':' + o.name).slice(0, 8));
+	V.sel = null; const a1 = V.step(1), a2 = V.step(1), a0 = V.step(-1), z = V.step(-1), b2 = V.step(-1);
+	ok('15. stepping: the first, the next, back again, and round from the first to the last', a1 == ord[0] && a2 == ord[1] && a0 == ord[0] && z == ord[ord.length - 1] && b2 == ord[ord.length - 2]);
+	V.sel = planets[0]; const tg = V.target(), V2 = O.view({player: p1, here: home.star, day}); V2.show(wild.s); V2.sel = V2.order()[0];
+	ok('16. a course goes to the system shown and the body picked (here, or elsewhere); nothing picked, none', tg.star.id == cap.id && tg.here && tg.o.name == planets[0].name && V2.target().here === false && V2.target().star.id == wild.s.id && (V.sel = null, V.target() === null));
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

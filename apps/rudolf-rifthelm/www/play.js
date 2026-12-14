@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.19'};
+const BUILD = {name: 'Rifthelm', version: '0.9.20'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -74,7 +74,7 @@ const KEYS = {
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
-	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter'], home: ['Home', 'KeyY'],
+	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'],
 	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
@@ -1511,6 +1511,8 @@ function arrive() {
 		else if (game.route) { say('Next: ' + game.route.legs[0].star.name + ' (' + game.route.legs.length + ' to go)' + (game.settings.controls.autoRoute ? ' · jumping on in 4 s (J to stop)' : ''), '#6cc9e8'); if (game.settings.controls.autoRoute) game.autoJumpAt = game.t + 4 }
 	}
 	if (map) { map.here = game.star; map.sel = null; map.info = null }
+	/* (0.9.20) the orrery's course: arrived in its system, the body becomes the navigation target */
+	if (game.course && game.course.star == a.star.id) { const c = game.course; game.course = null; courseHere(c) }
 	const foes = game.npcs.filter(n => isHostile(n)).length, mis = (game.P.missions || []).filter(m => m.star.id == game.star.id);
 	if (foes) say(foes + (foes == 1 ? ' hostile ship' : ' hostile ships') + ' on the scanner', '#e5484d');
 	for (const m of mis) say('Mission here: ' + En.need(m), '#6cc9e8');
@@ -1520,6 +1522,7 @@ function arrive() {
 function plot(toStar, quiet) {
 	const jr = jumpRange(), r = T.route(game.star, toStar, jr, game.home.id);
 	r.toStar = toStar; r.to = toStar.id;
+	if (!quiet) game.course = null;   /* (0.9.20) a new route forgets the orrery's course (a misjump's new one keeps it) */
 	game.route = r.ok ? r : null;
 	if (map) map.route = r;
 	if (!quiet || !r.ok) say(r.ok ? 'Route to ' + toStar.name + ': ' + r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ', ' + cellsWord(Fu.legUnits(r.fuel, ship)) + ' of fuel' + (Fu.legUnits(r.fuel, ship) > game.fuelU + 1e-9 ? ' (refuel on the way)' : '') + '. J to jump.' : 'No route to ' + toStar.name + ' within ' + jr + ' pc jumps', r.ok ? '#6cc9e8' : '#f2a33a');
@@ -1546,6 +1549,32 @@ function mapAct(act) {
 	else if (act == 'in') map.zoom(1 / 1.6);
 	else if (act == 'out') map.zoom(1.6);
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
+	else if (act == 'course') orreryCourse();
+}
+/* (0.9.20) the orrery's course (carriers plan Part 2, item 4): to a body in this system, it becomes the navigation
+   target (cruise flies there, and the Autopilot Computer flies cruise for you if it is on); in another system, a
+   route there, and the body the navigation target once you arrive */
+function orreryCourse() {
+	const c = map.orrery && map.orrery.target();
+	if (!c) { say('Pick a body in the orrery first', '#f2a33a'); Snd.cue('refused'); return }
+	if (c.here) { courseHere(c.o); return }
+	if (!map.ready) { say('Charting the lanes: a moment', '#9fb0cc'); return }
+	plot(c.star);
+	if (game.route && game.route.to == c.star.id) { game.course = {star: c.star.id, name: c.o.name, kind: c.o.kind, sun: !!(c.o.main || c.o.companion)}; say('Course: ' + c.o.name + ', once you arrive in ' + c.star.name, '#6cc9e8') }
+}
+/* the body of this system named in the orrery, as a target here (a belt is its field) */
+function courseTarget(o) {
+	const sun = !!(o.sun || o.main || o.companion);
+	if (o.kind == 'belt') return (game.fields || []).find(f => f.name == o.name && f.id == f.belt) || null;
+	return scene.bodies.find(b => b.name == o.name && (sun ? b.kind == 'star' : b.kind == 'planet')) || null;
+}
+function courseHere(o) {
+	const x = courseTarget(o);
+	if (!x) { say(o.name + ': not a place to fly to', '#f2a33a'); Snd.cue('refused'); return false }
+	setTarget(x); game.course = null;
+	const ap = apFitted(), on = game.ap && game.ap.mode == 'cruise';
+	say('Course: ' + pname(x) + (game.cruise.on ? (ap && !on ? ' · the Autopilot (radial menu) flies cruise there' : '') : ' · C for cruise' + (ap ? ', and the Autopilot flies it' : '')), '#6cc9e8'); Snd.cue('tick');
+	return true;
 }
 function mapKeys(dt) {
 	const d = a => RG.down(a) ? 1 : 0;
@@ -1555,7 +1584,12 @@ function mapKeys(dt) {
 	if (RG.pressed('map') || RG.pressed('pause')) closeMap();
 	if (RG.pressed('home')) map.home();
 	if (RG.pressed('target')) map.nextTab();   /* (0.9.16) Tab (the target key): Galaxy | Orrery */
-	if (RG.pressed('route')) { if (map.tab == 'orrery') map.focusSel(); else mapAct('route') }
+	if (RG.pressed('route')) { if (map.tab == 'orrery') orreryCourse(); else mapAct('route') }
+	/* (0.9.20) the controller's shoulder buttons (the yaw keys) switch the tabs too; O shows the star picked in the
+	   orrery; in the orrery the d-pad's left and right (Q and E) step through the bodies */
+	if (RG.pressed('yawLeft') || RG.pressed('yawRight')) map.nextTab();
+	if (RG.pressed('showOrrery') && map.tab == 'galaxy') { if (!map.showInOrrery()) say('Pick a star first', '#f2a33a') }
+	if (map.tab == 'orrery' && (RG.pressed('strafeL') || RG.pressed('strafeR'))) map.orrery.step(RG.pressed('strafeR') ? 1 : -1);
 	if (RG.pressed('jump')) { closeMap(); requestJump() }
 }
 
@@ -2036,6 +2070,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
+if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
 if (DEBUG) { Object.assign(window.RiftDebug, {persist: () => persist()}); Object.defineProperty(window.RiftDebug, 'GAL', {get: () => GAL}) }   /* (0.9.15: the galaxy's records, for the two games' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), instList: () => instList(), posOfInst: x => x.s ? x.s.p : posOf(x), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id), radialDo: id => { const r = RADIAL.find(x => x[0] == id); if (r) r[2]() }, jumpRange: () => jumpRange()});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
