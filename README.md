@@ -19,7 +19,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 | 🧩 | `rudolf-logicpack` | Logic Pack: Sudoku, Picture Grid (nonograms) and Cages, made without end, each with one answer; hints, notes, Daily puzzles | GPL-2.0-or-later |
 | 🧱 | `rudolf-blockdrop` | Block Drop: a falling-blocks puzzle with prisms that burst a whole colour and set off chains; Classic, Relaxed and Daily | GPL-2.0-or-later |
 | ⛏️ | `rudolf-faultlines` | Fault Lines: a logic puzzle (clear the ground without opening a fault), with a Daily field | GPL-2.0-or-later |
-| 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw | GPL-2.0-or-later |
+| 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw; Flashpoint, its ground game, in the works in the same app | GPL-2.0-or-later |
 | 🕹️ | `rudolf-emu` | Emu's Nintendo DS (DeSmuME), SNES (LakeSnes), Genesis / Mega Drive (ClownMDEmu) and PlayStation (PCSX-ReARMed) cores, as WebAssembly. No games, BIOS files or keys | GPL-2.0-or-later, MIT, AGPL-3.0-or-later |
 | 📀 | `rudolf-dvdcss` | DVD playback (libdvdcss): TinyCC's bundle, the libdvdcss version to fetch and VideoLAN's SHA-256 for it; libdvdcss itself is fetched from VideoLAN and built on the computer, confined, when an administrator installs it from the Media Player. Never in the catalog; no libdvdcss here (`dvdcss/`) | LGPL-2.1-or-later, GPL-2.0-or-later |
 | 🍷 | `rudolf-wine` | Wine with Rudolf OS's game fixes: Debian 13's own Wine rebuilt with Rudolf OS's patches (a package of Debian packages, given to Rudolf OS's Debian; `wine/`) | LGPL-2.1-or-later |
@@ -41,7 +41,7 @@ dvdcss/                 check.sh (with compare.c, driver.c): VideoLAN's release 
 lib/gamekit/            rudolf-gamekit: input, window shapes, saves and pausing shared by the games; copied into each
                         game whose index.html loads gamekit.js when the Library is built
 wip/<game>/             games still being made (not built or published until they move to apps/)
-docs/                   plans for games in the works (docs/plan-rifthelm.md: Rifthelm, released as an alpha)
+docs/                   plans for games in the works (docs/plan-rifthelm.md: Rifthelm, released as an alpha; docs/plan-flashpoint.md: Flashpoint, its ground game)
 tests/                  each game's browser test (Chromium, in a sandboxed frame as the desktop opens it)
 wine/                   Rudolf OS's own Wine, built from Debian 13's with RudolfOS's iso/wine/patches (wine/README.md)
 tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, catalog.py, keycheck.py, wos-stats.py,

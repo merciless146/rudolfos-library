@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.14'};
+const BUILD = {name: 'Rifthelm', version: '0.9.15'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -149,6 +149,8 @@ async function start() {
 	applySettings();
 	/* Rudolf OS's language changed, or stopped being shared: follow it if that's the choice */
 	RG.on('settings', () => { if (game.settings.lang == 'os') applySettings('lang') });
+	/* (0.9.15) the app's two games (chooser.js): the choice when none is remembered; Flashpoint's page if it's the one */
+	if (!duel) { const which = await RiftChoice.pick({RG, Q, here: 'rifthelm'}); if (which != 'rifthelm') { location.replace(RiftChoice.url(which, 'rifthelm')); return } }
 	/* (0.5.5) which pilot: the one played last; the pilots' screen when asked for (?pilots) or when none was; a new
 	   pilot in the first free slot when there's none at all, or when the URL asks for a particular start */
 	let slot = null, sv = null;
@@ -2028,7 +2030,7 @@ if (DEBUG) window.RiftDebug = {enterStar: star => { enterSystem(star); const p =
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
-if (DEBUG) Object.assign(window.RiftDebug, {persist: () => persist()});
+if (DEBUG) { Object.assign(window.RiftDebug, {persist: () => persist()}); Object.defineProperty(window.RiftDebug, 'GAL', {get: () => GAL}) }   /* (0.9.15: the galaxy's records, for the two games' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), instList: () => instList(), posOfInst: x => x.s ? x.s.p : posOf(x), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id), radialDo: id => { const r = RADIAL.find(x => x[0] == id); if (r) r[2]() }, jumpRange: () => jumpRange()});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
@@ -2517,30 +2519,17 @@ function slotNames(P, star) {
 }
 function migrateNames(raw) { try { return slotNames(raw.player, raw.star ? T.starAt(raw.star.id, raw.star.p) : null) } catch (e) { return null } }
 /* every pilot and the galaxy cleared (the settings stay) */
-async function savesReset() { for (let i = 1; i <= Sv.SLOTS; i++) await RG.save(null, 'pilot-' + i); await RG.save(null, 'galaxy'); for (let k = 1; k <= Sv.PARTS; k++) await RG.save(null, 'galaxy-' + k); GAL_LAST.clear() }
-/* (0.5.8) the galaxy over ten records (save.js split): the head, 'galaxy', and nine parts by region, 'galaxy-1' to
-   'galaxy-9'. A part is written only when it changed since it was last loaded or saved. An older single record is
-   read as it is, and split at the next save */
-const GAL_LAST = new globalThis.Map();   /* (Map here is the star map, map.js) */
-const galParts = () => Array.from({length: Sv.PARTS}, (_, k) => 'galaxy-' + (k + 1));
-async function loadGalaxy() {
-	const head = await RG.load('galaxy'); GAL_LAST.clear();
-	if (!head || typeof head.parts != 'number') return head;
-	const parts = await Promise.all(galParts().map(n => RG.load(n).catch(() => null)));
-	parts.forEach((p, k) => { if (p) GAL_LAST.set(k, JSON.stringify(p)) });
-	return Sv.merge(head, parts);
-}
-async function saveGalaxy(gv) {
-	const sp = Sv.split(gv), out = [RG.save(sp.head, 'galaxy')], full = Sv.fullness(sp);
-	sp.parts.forEach((p, k) => {
-		const t = JSON.stringify(p); if (GAL_LAST.get(k) === t) return;
-		GAL_LAST.set(k, t);
-		out.push(RG.save(p, 'galaxy-' + (k + 1)).catch(e => { GAL_LAST.delete(k); if (!game.galFull) { game.galFull = true; say('The galaxy is full: part of it (its colonies, discoveries and names in one region) can\'t be saved any more.', '#e5484d') } throw e }));
-	});
-	if (full.warn && !game.galWarned) { game.galWarned = true; say('The galaxy\'s save is ' + (full.total / 1048576).toFixed(1) + ' MB of its ' + Math.round(full.cap / 1048576) + ' MB: nearly full.', '#f2a33a') }
-	game.galFullness = full;
-	return Promise.all(out);
-}
+async function savesReset() { for (let i = 1; i <= Sv.SLOTS; i++) await RG.save(null, 'pilot-' + i); for (let i = 1; i <= Sv.SLOTS; i++) await RG.save(null, 'merc-' + i); await GAL.reset() }
+/* (0.5.8) the galaxy over ten records, and (0.9.15) its revision, so that Flashpoint open in another window and this
+   game never undo each other's saves: galstore.js. What a merge brought in (the other game's war events, colonies,
+   mercenaries) is taken into the galaxy and the pilot playing now */
+const GAL = RiftGalStore.make({RG, Sv, me: () => ({pilot: game.pilotId}),
+	onMerged: gv => { const g = Sv.unpackGalaxy(JSON.parse(JSON.stringify(gv))); if (!g || !game.galaxy) return; const cur = game.galaxy.cur; Object.assign(game.galaxy, g); if (game.pilotId && game.slot != null) game.galaxy.cur = cur; if (game.P && game.pilotId) Sv.absorb(game.P, g, game.pilotId) },
+	onFull: () => { if (!game.galFull) { game.galFull = true; say('The galaxy is full: part of it (its colonies, discoveries and names in one region) can\'t be saved any more.', '#e5484d') } },
+	onWarn: full => { if (!game.galWarned) { game.galWarned = true; say('The galaxy\'s save is ' + (full.total / 1048576).toFixed(1) + ' MB of its ' + Math.round(full.cap / 1048576) + ' MB: nearly full.', '#f2a33a') } }});
+const galParts = () => GAL.parts();
+const loadGalaxy = () => GAL.load();
+async function saveGalaxy(gv) { const out = await GAL.save(gv); game.galFullness = GAL.fullness; return out }
 /* the page's address with the pilots' screen asked for (or not), keeping its other settings but not a new game's */
 function pilotsUrl(on) { const u = new URLSearchParams(location.search); for (const k of ['power', 'port', 'ship', 'day', 'duel', 'spawn', 'pilots']) u.delete(k); if (on) u.set('pilots', '1'); return u.toString() }
 const saveGalaxyOnly = () => saveGalaxy(Sv.packGalaxy(game.galaxy, null, null, game.galaxy.day));
@@ -2557,7 +2546,7 @@ function choosePilot() {
 			body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('Your pilots')) + '</h1><p class="small">' + esc(tr('One galaxy, up to six pilots: what each pilot does stays in the galaxy for the others.')) + '</p>'
 				+ '<div class="pt-slots">' + gal.slots.map(row).join('') + '</div>';
 			const wipe = document.createElement('button'); wipe.textContent = tr('Wipe the galaxy'); wipe.id = 'wipeGalaxy';
-			wipe.onclick = async () => { if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = tr('Wipe the galaxy: sure? (all six pilots are lost)'); return }
+			wipe.onclick = async () => { if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = tr('Wipe the galaxy: sure? (all pilots and mercenaries are lost)'); return }
 				await savesReset(); Object.assign(gal, Sv.newGalaxy(+(Q.get('day') || 200))); game.galaxy = gal; draw() };
 			btns.appendChild(wipe);
 			const first = body.querySelector('button[data-play], button[data-new]'); if (first) first.focus();
@@ -3827,11 +3816,13 @@ function overlay(kind) {
 		if (game.duel) { if (!game.duel.net) button('Choose ship', () => overlay('duel')); button('Leave duels', () => { location.href = location.pathname }); ov.hidden = false; return }
 		button(tr('Wing'), () => overlay('wing'));   /* (0.6.1) */
 		if (!wingOn()) button('Duels', () => { persist(); setTimeout(() => { location.href = location.pathname + '?duel' }, 300) });
-		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot) */
+		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), 'galaxy-rev', ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1)), ...Array.from({length: Sv.SLOTS}, (_, i) => 'merc-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot; 0.9.15: and every mercenary) */
 		button(tr('Load from a file'), () => RG.importSave().then(() => location.reload(), e => say(e.message, '#f2a33a')));
 		/* (0.5.5) the pilots' screen (a new pilot, another pilot, or wiping the galaxy) */
 		button(tr('Your pilot'), () => overlay('career'));
 		button(tr('Pilots'), () => { if (wingOn()) { say('Leave the wing first (Wing)', '#f2a33a'); return } persist(); setTimeout(() => { location.search = pilotsUrl(true) }, 1300) });
+		/* (0.9.15) the app's other game, Flashpoint (chooser.js), in the same galaxy */
+		button(tr('Play Flashpoint'), () => { if (wingOn()) { say('Leave the wing first (Wing)', '#f2a33a'); return } persist(); setTimeout(() => RiftChoice.go(RG, 'flashpoint', 'rifthelm'), 1300) }).id = 'playFlashpoint';
 	}
 	if (kind == 'career') { RG.pause(); careerScreen(body, button, () => overlay('pause')) }
 	if (kind == 'wing') { RG.pause(); wingScreen(body, button, close) }   /* (0.6.1) */

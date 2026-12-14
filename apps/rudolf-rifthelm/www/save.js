@@ -224,7 +224,12 @@ function restoreModules(fit, saved) {
 const SLOTS = 6, GV = 1;
 const WORLD = ['markets', 'mined', 'warEvents', 'colonies'];
 /* a new galaxy */
-const newGalaxy = day => ({gv: GV, galaxy: GALAXY, day: num(day) ? day : 0, seq: 0, cur: null, slots: Array(SLOTS).fill(null), world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}}});
+/* (Flashpoint, plan Part 0) the galaxy also holds the mercenaries' six slots (mercs: their summaries, as slots holds the
+   pilots'; known by ids m1, m2..., counted by mseq as seq counts the pilots'; mcur the one played last), a revision
+   (rev, one more at each save, so a game open beside another can tell that the record moved), and the assaults
+   (world.assaults, plan Part 5; the last 40). A galaxy saved before them loads with none */
+const newGalaxy = day => ({gv: GV, galaxy: GALAXY, day: num(day) ? day : 0, seq: 0, cur: null, slots: Array(SLOTS).fill(null), mseq: 0, mcur: null, mercs: Array(SLOTS).fill(null), rev: 0,
+	world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}, assaults: []}});
 /* a slot's summary, shown on the pilots' screen: from the game's state (g as pack() takes it, with the origin's
    names given by the caller) */
 function summary(id, g, names) {
@@ -233,18 +238,25 @@ function summary(id, g, names) {
 		cash: names && names.code ? {code: names.code, n: Math.round(w[names.code] || 0)} : null, day: Math.floor(g.day || 0), origName: names && names.origin || null, shipName: names && names.ship || null};
 }
 const slotOk = x => x === null || (obj(x) && typeof x.id == 'string' && /^p[0-9]{1,6}$/.test(x.id) && typeof x.origin == 'string');
+const mercOk = x => x === null || (obj(x) && typeof x.id == 'string' && /^m[0-9]{1,6}$/.test(x.id) && typeof x.origin == 'string');
+const assaultOk = x => obj(x) && typeof x.id == 'string' && x.id.length <= 64;
+const cnt = v => Number.isInteger(v) && v >= 0 ? v : 0;
 function unpackGalaxy(raw) {
 	if (!obj(raw) || raw.gv !== GV || raw.galaxy !== GALAXY || !num(raw.day) || !Number.isInteger(raw.seq) || raw.seq < 0 || !Array.isArray(raw.slots) || !obj(raw.world)) return null;
 	const W = raw.world, slots = Array(SLOTS).fill(null).map((_, i) => slotOk(raw.slots[i]) ? raw.slots[i] : null);
 	const fm = o => obj(o) ? Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof v == 'string' && /^p[0-9]{1,6}$/.test(v))) : {};
+	const mercs = Array(SLOTS).fill(null).map((_, i) => Array.isArray(raw.mercs) && mercOk(raw.mercs[i]) ? raw.mercs[i] : null);
 	return {gv: GV, galaxy: GALAXY, day: raw.day, seq: raw.seq, cur: Number.isInteger(raw.cur) && raw.cur >= 0 && raw.cur < SLOTS && slots[raw.cur] ? raw.cur : null, slots,
+		mseq: cnt(raw.mseq), mcur: Number.isInteger(raw.mcur) && raw.mcur >= 0 && raw.mcur < SLOTS && mercs[raw.mcur] ? raw.mcur : null, mercs, rev: cnt(raw.rev),
 		world: {markets: obj(W.markets) ? W.markets : {}, mined: obj(W.mined) ? W.mined : {}, warEvents: Array.isArray(W.warEvents) ? W.warEvents.slice(-200) : [],
 			colonies: Array.isArray(W.colonies) ? W.colonies.filter(c => obj(c) && typeof c.id == 'string' && typeof c.owner == 'string' && obj(c.star) && typeof c.stage == 'string') : [],
-			firsts: {pl: fm(W.firsts && W.firsts.pl), land: fm(W.firsts && W.firsts.land), site: fm(W.firsts && W.firsts.site)}, names: obj(W.names) ? Object.fromEntries(Object.entries(W.names).filter(([k, v]) => typeof v == 'string' && v.length <= 24)) : {}}};
+			firsts: {pl: fm(W.firsts && W.firsts.pl), land: fm(W.firsts && W.firsts.land), site: fm(W.firsts && W.firsts.site)}, names: obj(W.names) ? Object.fromEntries(Object.entries(W.names).filter(([k, v]) => typeof v == 'string' && v.length <= 24)) : {},
+				assaults: Array.isArray(W.assaults) ? W.assaults.filter(assaultOk).slice(-40) : []}};
 }
 /* the galaxy as saved: the world's part of the pilot playing now (id) put into it; trimmed to the budget */
 function packGalaxy(gal, P, id, day) {
-	const W = gal.world, out = {gv: GV, galaxy: GALAXY, day: Math.max(gal.day || 0, Math.floor(day || 0)), seq: gal.seq, cur: gal.cur, slots: gal.slots, world: Object.assign({}, W)};
+	const W = gal.world, out = {gv: GV, galaxy: GALAXY, day: Math.max(gal.day || 0, Math.floor(day || 0)), seq: gal.seq, cur: gal.cur, slots: gal.slots,
+		mseq: gal.mseq || 0, mcur: gal.mcur == null ? null : gal.mcur, mercs: gal.mercs || Array(SLOTS).fill(null), rev: gal.rev || 0, world: Object.assign({assaults: []}, W)};
 	const w = out.world;
 	if (P) {
 		w.markets = P.markets || {}; w.mined = P.mined || {}; w.warEvents = (P.warEvents || []).slice(-200);
@@ -255,7 +267,7 @@ function packGalaxy(gal, P, id, day) {
 	}
 	/* the budget: mined asteroids, then markets, then war events (first discoveries, names and colonies are kept, in
 	   their own records: split). (0.5.8) Measured on the head's part */
-	const size = () => JSON.stringify({gv: out.gv, slots: out.slots, world: {markets: w.markets, mined: w.mined, warEvents: w.warEvents}}).length;
+	const size = () => JSON.stringify({gv: out.gv, slots: out.slots, mercs: out.mercs, world: {markets: w.markets, mined: w.mined, warEvents: w.warEvents, assaults: w.assaults}}).length;
 	if (size() > BUDGET) w.mined = Object.fromEntries(Object.entries(w.mined).slice(-1000));
 	if (size() > BUDGET) w.markets = Object.fromEntries(Object.entries(w.markets).sort((a, b) => b[1].day - a[1].day).slice(0, 40));
 	if (size() > BUDGET) w.warEvents = w.warEvents.slice(-50);
@@ -350,7 +362,7 @@ function decColony(o) {
 }
 /* a packed galaxy (packGalaxy's) as the head and its parts */
 function split(packed) {
-	const W = packed.world || {}, head = Object.assign({}, packed, {parts: PARTS, world: {markets: W.markets || {}, mined: W.mined || {}, warEvents: W.warEvents || []}});
+	const W = packed.world || {}, head = Object.assign({}, packed, {parts: PARTS, world: {markets: W.markets || {}, mined: W.mined || {}, warEvents: W.warEvents || [], assaults: W.assaults || []}});
 	const parts = Array.from({length: PARTS}, () => ({gp: 1, colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}}));
 	for (const c of W.colonies || []) parts[regionOf((c.star && c.star.id) || c.id)].colonies.push(encColony(c));
 	for (const t of ['pl', 'land', 'site']) for (const [k, v] of Object.entries((W.firsts || {})[t] || {})) parts[regionOf(k)].firsts[t][k] = v;
@@ -379,7 +391,65 @@ function fullness(sp) {
 /* (0.5.6) a pilot gone (lost on Hardcore, or deleted): their colonies stay in the galaxy, independent, nobody's */
 function orphan(gal, id) { for (const c of gal.world.colonies) if (c.owner == id) { c.owner = ''; c.orphan = true } return gal }
 
+/* ================= (Flashpoint, plan Part 0, item 4) both games open at once =================
+   Rifthelm and Flashpoint may be open in two windows, each with the galaxy as it loaded it. A game that finds the
+   record's revision moved since it loaded reads it again and merges before saving, so neither undoes the other.
+   mine and theirs are packed galaxies (packGalaxy's, or merge()'s); me says whose save this is: {pilot: id} from
+   Rifthelm, {merc: id} from Flashpoint. Theirs is the newer record, so it wins wherever this game didn't make the
+   thing itself:
+     day        the later of the two                       seq, mseq  the larger (ids are never handed out twice)
+     slots      ours (the pilot saving) from mine, the rest from theirs; mercs the same for the mercenary saving
+     cur, mcur  the saving game's own from mine, the other game's from theirs
+     warEvents  every event of both: by id where one has an id (a ground battle's), otherwise as many of each as the
+                side with more of them holds (events without ids are only ever added), in the order of their days
+     assaults   by id, theirs where both have it
+     colonies   by id: the saving pilot's own from mine, everyone else's from theirs (kept from mine if theirs lacks it)
+     markets    by port, the one traded later; mined: by asteroid, the more taken
+     firsts     the first recorded stands (theirs where both have one); names: both, ours where both named a thing */
+const eventKey = e => e && e.id != null ? 'id:' + e.id : JSON.stringify([e.war, e.system, e.side, e.effort, e.day, e.ground || null]);
+function mergeEvents(a, b) {
+	const seen = new Map(), out = [];
+	const take = list => { const n = new Map(); for (const e of list || []) { if (!obj(e)) continue; const k = eventKey(e); n.set(k, (n.get(k) || 0) + 1); if (n.get(k) > (seen.get(k) || 0)) { seen.set(k, n.get(k)); out.push(e) } } };
+	take(b); take(a);
+	return out.map((e, i) => [e, i]).sort((x, y) => ((x[0].day || 0) - (y[0].day || 0)) || x[1] - y[1]).map(x => x[0]).slice(-200);
+}
+function mergeGalaxy(mine, theirs, me) {
+	if (!obj(theirs) || !obj(theirs.world)) return mine;
+	if (!obj(mine) || !obj(mine.world)) return theirs;
+	me = me || {};
+	const A = mine.world, B = theirs.world, out = Object.assign({}, theirs);
+	out.day = Math.max(mine.day || 0, theirs.day || 0); out.seq = Math.max(mine.seq || 0, theirs.seq || 0); out.mseq = Math.max(mine.mseq || 0, theirs.mseq || 0);
+	const pick = (ma, tb, id) => Array(SLOTS).fill(null).map((_, i) => { const x = (ma || [])[i], y = (tb || [])[i]; return id && x && x.id == id ? x : y === undefined ? null : y });
+	out.slots = pick(mine.slots, theirs.slots, me.pilot);
+	out.mercs = pick(mine.mercs, theirs.mercs, me.merc);
+	/* (a pilot or mercenary the saving game holds in a slot that theirs gave to another keeps nothing: theirs is newer) */
+	out.cur = me.pilot ? mine.cur : theirs.cur; out.mcur = me.merc ? mine.mcur : theirs.mcur;
+	if (me.pilot && out.cur != null && !(out.slots[out.cur] && out.slots[out.cur].id == me.pilot)) out.cur = theirs.cur;
+	if (me.merc && out.mcur != null && !(out.mercs[out.mcur] && out.mercs[out.mcur].id == me.merc)) out.mcur = theirs.mcur;
+	const w = out.world = Object.assign({}, B);
+	w.warEvents = mergeEvents(A.warEvents, B.warEvents);
+	{ const m = new Map(); for (const x of A.assaults || []) if (assaultOk(x)) m.set(x.id, x); for (const x of B.assaults || []) if (assaultOk(x)) m.set(x.id, x); w.assaults = [...m.values()].slice(-40) }
+	{ const own = c => me.pilot && c.owner == me.pilot, mineCols = (A.colonies || []).filter(obj), theirCols = (B.colonies || []).filter(obj), ids = new Set(theirCols.map(c => c.id));
+	  w.colonies = theirCols.filter(c => !own(c)).concat(mineCols.filter(c => !own(c) && !ids.has(c.id)), mineCols.filter(own)) }
+	w.markets = Object.assign({}, A.markets || {}); for (const [k, v] of Object.entries(B.markets || {})) { const x = w.markets[k]; if (!x || !num(x.day) || (num(v && v.day) && v.day >= x.day)) w.markets[k] = v }
+	w.mined = Object.assign({}, A.mined || {}); for (const [k, v] of Object.entries(B.mined || {})) if (!num(w.mined[k]) || (num(v) && v > w.mined[k])) w.mined[k] = v;
+	const fa = A.firsts || {}, fb = B.firsts || {}; w.firsts = {}; for (const t of ['pl', 'land', 'site']) w.firsts[t] = Object.assign({}, fa[t] || {}, fb[t] || {});
+	w.names = Object.assign({}, B.names || {}, A.names || {});
+	return out;
+}
+/* what a merge brought in, taken into the pilot playing now (unpackGalaxy's galaxy, the pilot id) without undoing
+   anything the pilot did since: others' war events and colonies, markets traded later, the names and firsts */
+function absorb(P, gal, id) {
+	const W = gal.world;
+	P.warEvents = mergeEvents(P.warEvents, W.warEvents);
+	P.others = W.colonies.filter(c => c.owner != id).map(c => Object.assign({}, c, {foreign: true}));
+	P.markets = P.markets || {}; for (const [k, v] of Object.entries(W.markets)) { const x = P.markets[k]; if (!x || (num(v && v.day) && num(x.day) && v.day > x.day)) P.markets[k] = v }
+	P.mined = P.mined || {}; for (const [k, v] of Object.entries(W.mined)) if (!num(P.mined[k]) || (num(v) && v > P.mined[k])) P.mined[k] = v;
+	const X = P.explore; if (X) { X.names = Object.assign({}, W.names, X.names || {}); if (X.taken) for (const t of ['pl', 'land', 'site']) for (const [k, v] of Object.entries(W.firsts[t] || {})) if (v != id && !(X[t] && X[t][k] && X[t][k].f)) X.taken[t][k] = v }
+	return P;
+}
+
 const RiftSave = {get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
-	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate};
+	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey};
 if (typeof module != 'undefined') module.exports = RiftSave; else root.RiftSave = RiftSave;
 })(typeof window != 'undefined' ? window : this);

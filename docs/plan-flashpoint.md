@@ -170,6 +170,10 @@ Attribution-ShareAlike 2.5.
 ## The parts
 
 ### Part 0. One engine, two games, one app
+**Status:** items 1, 3 and 4 built (the build order's Stage A, item 1: Rifthelm 0.9.15, Flashpoint 0.0.1, PR #174):
+the choice of games, `www/flashpoint/`, the mercenaries' six slots, `assaults` reserved in the
+record, the revision and the merge. Item 2 (moving the shared modules) is left for later: Flashpoint's page loads
+Rifthelm's modules from `www/` as they are, so nothing is copied. Item 5 comes with the contracts (Stage A, item 5).
 1. **One app** (the owner, 2026-12-13): Flashpoint is the second game in Rifthelm's app (`apps/rudolf-rifthelm`), so
    both reach the same saves without any Rudolf OS change (the desktop keeps a package's saves together, under any game
    id the package uses). The app opens on a choice of the two games, remembered; the Library listing describes both.

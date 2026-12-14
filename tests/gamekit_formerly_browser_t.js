@@ -23,7 +23,7 @@ const srv = http.createServer((q, s) => { const u = q.url.split('?')[0];
 		await pg.evaluate(async () => { await RG.init('ember-reach'); await RG.save({pilots: 2}); await RG.save({name: 'Vega'}, 'pilot-1'); await RG.save({name: 'Orin'}, 'pilot-2') });
 		await pg.reload(); await pg.waitForFunction(() => window.RG);
 		const A = await pg.evaluate(async () => { await RG.init('rifthelm', {formerly: ['ember-reach', 'Bad Id!', 'rifthelm']}); return {f: RG.formerly, main: await RG.load(), p1: await RG.load('pilot-1'), p3: await RG.load('pilot-3'), v: RG.version} });
-		ok('1. kit 1.5.0: RG.init keeps only valid former ids, never the game\'s own', A.v == '1.5.0' && JSON.stringify(A.f) == '["ember-reach"]', A);
+		ok('1. kit 1.5.0: RG.init keeps only valid former ids, never the game\'s own', A.v >= '1.5.0' && JSON.stringify(A.f) == '["ember-reach"]', A);
 		ok('2. in a browser, the save under the old id is found, and each slot\'s', A.main && A.main.pilots == 2 && A.p1 && A.p1.name == 'Vega' && A.p3 === undefined, A);
 		await pg.reload(); await pg.waitForFunction(() => window.RG);
 		const B = await pg.evaluate(async () => { await RG.init('rifthelm'); const n = await RG.load('pilot-1'); await RG.init('ember-reach'); return {now: n, old: await RG.load('pilot-1'), oldMain: await RG.load(), p2: await RG.load('pilot-2')} });

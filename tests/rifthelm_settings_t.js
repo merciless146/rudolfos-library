@@ -23,7 +23,9 @@ try {
 	const PLAY = fs.readFileSync(path.join(DIR, 'play.js'), 'utf8'), cap = /const CAPTION = \{([\s\S]*?)\};/.exec(PLAY)[1];
 	for (const m of cap.matchAll(/'([^']+)'/g)) asked.add(m[1]);
 	/* (what's asked: anything that starts with a capital, as every string shown does; not ids like 'high' or 'audio.on') */
-	const missing = [...asked].filter(x => /^[A-Z]/.test(x) && !I.EN.includes(x));
+	/* (0.9.15: or among the keyed strings added beside the list, chooser.js's, in every language) */
+	const CH = require(path.join(DIR, 'chooser.js')).STR, keyed = x => CH[x] && I.LANGS.slice(1).every(l => CH[x][l[0]]);
+	const missing = [...asked].filter(x => /^[A-Z]/.test(x) && !I.EN.includes(x) && !keyed(x));
 	ok('6. every menu, HUD, control and caption string the game asks for has its translations', !missing.length, missing);
 	/* settings */
 	const D = St.DEFAULTS(), acts = Object.keys(St.ACTION);
