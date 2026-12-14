@@ -7,11 +7,11 @@
    run(opts) resolves when the battle ends ({S, left: false}) or is left ({S, left: true}).
    opts: {host (an element to fill), cols ({A, B}: {field, second, visor}), names ({A, B}: the powers' short names),
    battle (fp-battle.js make's options), tr, settings ({sens, vol, shoulder}), onSettings, card (flashpoint.js's
-   dialog), hold (a promise the pause waits on)}
+   dialog), sky ({P (fp-sky.js place), day (the battle's start, the galaxy's day), W (its weather)}: 0.2.0)}
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const B = root.RiftFpBattle, Vw = root.RiftFpView, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
+const Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
@@ -20,13 +20,18 @@ function run(o) {
 		const gl = document.createElement('canvas'), hud = document.createElement('canvas'); gl.id = 'fpGL'; hud.id = 'fpHUD'; host.appendChild(gl); host.appendChild(hud);
 		const spawnBox = document.createElement('div'); spawnBox.id = 'fpSpawn'; spawnBox.hidden = true; host.appendChild(spawnBox);
 		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch);
-		const R = Rn.create(gl), V = Vw.create(R, {cols: o.cols}), S = B.make(o.battle), me = B.player(S);
+		/* (0.2.0) the sky at the start: how dark the night is decides how far soldiers see unlit (fp-battle.js) */
+		const SKY = o.sky, wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null;
+		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
+		const R = Rn.create(gl), V = Vw.create(R, {cols: o.cols}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark} : {})), me = B.player(S);
+		const starList = SKY ? Sk.stars(SKY.P, R.software ? -5.6 : -6.3) : null;
+		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6, flash = 0, nextBolt = 6 + Math.random() * 12;
 		const set = o.settings, IN = In.create(gl, {sens: () => set.sens, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
 		const SND = Snd.create({volume: () => set.vol});
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names};
 		/* touch's buttons */
 		const coarse = matchMedia('(pointer: coarse)').matches;
-		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause']]) {
+		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
 			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
 		touch.hidden = !coarse;
 		/* the canvases at the screen's size (the GL one at most 1600 pixels across: software renderers) */
@@ -40,7 +45,7 @@ function run(o) {
 		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
 		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: d == 'touch' ? ['Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
+			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
 		/* the clone's choice, when terminated */
 		let spawnPick = 'relay';
 		const drawSpawn = () => { const fwd = S.ring.held == 'A';
@@ -55,7 +60,7 @@ function run(o) {
 			document.getElementById('fpSens').oninput = sv; document.getElementById('fpVol').oninput = sv }
 		function resume() { o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left) { if (done) return; done = true; IN.destroy(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
+		function finish(left) { if (done) return; done = true; IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		const dist = e => Math.hypot((e.x == null ? me.x : e.x) - me.x, (e.z == null ? me.z : e.z) - me.z);
@@ -106,7 +111,8 @@ function run(o) {
 			let shotYaw = cam.yaw, shotPitch = cam.pitch + cam.kick;
 			if (C && me.state == 'alive') { const ap = Vw.aimPoint(S, C, me), ex = me.x, ey = me.y + B.eyeH(me), ez = me.z, dx = ap[0] - ex, dy = ap[1] - ey, dz = ap[2] - ez; shotYaw = Math.atan2(dx, dz); shotPitch = Math.atan2(dy, Math.hypot(dx, dz)) }
 			if (me.state == 'dead') { spawnBox.hidden = false; if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
-			const step = {mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: In0.jump, reload: In0.reload,
+			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
+			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: In0.jump, reload: In0.reload,
 				swap: In0.swap || (In0.w1 && me.weapon != 'carbine' && me.state == 'alive') || (In0.w2 && me.weapon != 'pistol' && me.state == 'alive'), nade: In0.nade, use: In0.use, giveUp: In0.use, spawn: spawnPick};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
@@ -118,13 +124,18 @@ function run(o) {
 			g.nearDowned = me.state == 'alive' && S.units.some(e => e.side == 'A' && e.state == 'downed' && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
-			C = Vw.frame(V, S, me, cam);
+			/* (0.2.0) the sky moves on (twice a second), the weather with it; lightning in a storm, its thunder after */
+			if (SKY && (stT -= dt) <= 0) { stT = 0.5; wx = Sk.wxAt(SKY.W, S.t); st = Sk.at(SKY.P, SKY.day, S.t, wx); SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
+			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = 1; const d = 300 + Math.random() * 2500; setTimeout(() => SND.thunder(d), d / 0.343) }
+			flash = Math.max(0, flash - dt * 6);
+			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
+			C = Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null});
 			Hd.draw(H, S, me, C, g);
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }
 			if (endAt != null && now - endAt > 5000) finish(false);
 		}
 		requestAnimationFrame(loop);
-		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R});
+		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, sky: () => ({st, wx, dark, lamp, nv})});
 	});
 }
 const RiftFpGame = {run, RADIO};

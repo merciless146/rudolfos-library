@@ -61,7 +61,7 @@ function create(R, opts) {
 	R.upload('carbine', Mo.carbine()); R.upload('pistol', Mo.pistol()); R.upload('nade', Mo.grenade());
 	R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
 	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel);
-	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky());
+	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, R.software));
 	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
 	/* each side's light (visors, beacons, bolts, the HUD's marks): its field colour brightened; the enemy's turned to a
 	   warning red when the two are hard to tell apart */
@@ -72,7 +72,10 @@ function create(R, opts) {
 	R.upload('boltA', Mo.bolt(V.boltCol.A.map(x => 0.55 + 0.45 * x))); R.upload('boltB', Mo.bolt(V.boltCol.B.map(x => 0.55 + 0.45 * x)));
 	R.upload('flash', Mo.flash('#ffd9a0'));
 	return V }
-const LIGHT = norm([-0.55, 0.45, -0.7]), AMB = 0.52, AMB_U = 0.68;   /* (dusk: a low sun, and a bright sky all round) */
+/* the light: its direction this frame (the sun's, a moon's, or the night's), and the share the ambient takes; their
+   colours and strengths go to the renderer as F.lightCol and F.ambCol (0.2.0) */
+let LIGHT = norm([-0.55, 0.45, -0.7]);
+const AMB = 0.5, AMB_U = 0.5;
 /* one soldier's parts as items */
 function soldierItems(V, S, u, items, t) {
 	if (u.state == 'pod') return;
@@ -109,15 +112,55 @@ function soldierItems(V, S, u, items, t) {
 	if (u.state != 'dead' && u != V.me) { const vp = add(base, app(Rb, add(neck, app(Rt, [0, 0.13, 0.17])))), fw = app(Rb, [0, 0, 1]);
 		if (fw[0] * (V.camP[0] - vp[0]) + fw[2] * (V.camP[2] - vp[2]) > 0) V.lamps.push({pos: vp, radius: 0.04, col: V.glow[u.side], alpha: 0.8, min: 0.0015}) }
 }
-/* the whole frame: S the battle, cam as for camera(), me the player's soldier */
+/* ---------- the sky (0.2.0, Part 1c) ----------
+   env: {st (fp-sky.js at), wx (its weather now), stars (fp-sky.js stars), nv, flash, t}: the dome again every two seconds
+   (the sun moves, the cloud drifts), the moons' discs every ten (their phases), what falls by the weather */
+function sky(V, st, wx, t, env) {
+	const s0 = st.suns[0], sk = st.sky;
+	V.fogCol = sk.air > 0 ? mixc(mixc(sk.hor, sk.zen, 0.25), sk.cloudCol, Math.min(1, (wx ? wx.cloud : 0) * 0.8 + (wx && wx.vis < 300 ? 0.5 : 0))) : [0, 0, 0];
+	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day)), 0.6);
+	if (V.skyAt == null || t - V.skyAt > 2 || t < V.skyAt) { V.skyAt = t;
+		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.R.software)) }
+	if (V.discAt == null || t - V.discAt > 10 || t < V.discAt) { V.discAt = t;
+		st.moons.forEach((m, i) => V.R.upload('moon' + i, Mo.disc(m.col.map(x => x * 0.9 + 0.1), m.sunDir, skyAt(st, m.dir))));
+		if (st.planet) V.R.upload('planetDisc', Mo.disc(st.planet.col, st.planet.sunDir, skyAt(st, st.planet.dir)));
+		st.suns.forEach((x, i) => { if (!V['sun' + i]) { V['sun' + i] = 1; V.R.upload('sun' + i, Mo.sunDisc(x.col)) } }) }
+	const fall = wx && wx.fall; if (fall && V.fallKind != fall) { V.fallKind = fall; V.R.upload('fall', Mo.precip(fall, V.R.software ? 350 : 700)) }
+	if (env.stars && !V.starsUp) { V.starsUp = 1; V.R.upload('starsAll', Mo.stars(env.stars, 0)); V.R.upload('starsBright', Mo.stars(env.stars, 0.45, 1.2)) }
+}
+const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+/* the sky's colour in a direction (for a disc's dark side, which shows the sky behind it) */
+function skyAt(st, d) { const sk = st.sky, e = d[1]; return e > 0 ? mixc(sk.hor, sk.zen, Math.pow(Math.min(1, e / 0.75), 0.6)) : sk.hor.map(x => x * 0.5) }
+function skyItems(V, st, wx, C, items, env) {
+	const R0 = 8600, sk = st.sky, cl = wx ? wx.cloud : 0, LT = st.light;
+	LIGHT = LT.dir;
+	/* the stars, turned as the world turns: all of them on a dark clear night, the brightest at dusk or through thin cloud */
+	if (env.stars && sk.stars > 0.05) items.push({id: sk.stars > 0.55 ? 'starsAll' : 'starsBright', pos: C.p, rot: st.rot.map(x => x * 8800), light: LIGHT, amb: 1, nofog: true});
+	/* the suns: up, or a little below the horizon (the dome hides them there); hidden by cloud as it thickens */
+	st.suns.forEach((x, i) => { if (x.dir[1] < -0.08) return; const r = Math.max(x.ang, 0.0035) * R0; if (cl < 0.85) items.push({id: 'sun' + i, pos: add(C.p, x.dir.map(v => v * R0)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
+		V.lamps.push({pos: add(C.p, x.dir.map(v => v * R0 * 0.98)), radius: r * (sk.air > 0 ? 3 : 1.6), col: x.col, alpha: (1 - cl * 0.8) * (sk.air > 0 ? 0.9 : 0.6), min: 0.01, sky: true}) });
+	/* the moons and the planet, where they stand, at their size; behind thick cloud only a glow */
+	const discs = st.moons.map((m, i) => ({id: 'moon' + i, m})).concat(st.planet ? [{id: 'planetDisc', m: st.planet}] : []);
+	for (const {id, m} of discs) { if (m.dir[1] < -0.1) continue; const r = Math.max(m.ang, 0.0025) * R0 * 0.96;
+		if (cl < 0.8) items.push({id, pos: add(C.p, m.dir.map(v => v * R0 * 0.96)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
+		if (cl > 0.25 && m.phase > 0.2 && LT.day < 0.3) V.lamps.push({pos: add(C.p, m.dir.map(v => v * R0 * 0.9)), radius: r * (2 + 3 * cl), col: [0.7, 0.75, 0.85], alpha: 0.35 * m.phase * cl, min: 0.01, sky: true}) }
+	/* what falls, in tiles round the camera, coming down as time passes (and blown by the wind) */
+	if (wx && wx.fall && (wx.fallK || 0) > 0.05) { const sp = wx.fall == 'rain' ? 9 : wx.fall == 'snow' ? 1.3 : 0.6, dy = ((env.t || 0) * sp) % 18, dx = ((env.t || 0) * (wx.wind || 0) * (wx.fall == 'rain' ? 1.5 : 4)) % 24;
+		const gx = Math.floor(C.p[0] / 24) * 24, gz = Math.floor(C.p[2] / 24) * 24, near = wx.fallK > 0.5 ? 1 : 0;
+		for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { if (!near && (i || j)) continue; for (const k of [0, 1]) items.push({id: 'fall', pos: [gx + i * 24 - dx, C.p[1] - 9 - dy + k * 18, gz + j * 24], rot: I3, light: LIGHT, amb: AMB, nofog: true}) } }
+}
+/* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
 function frame(V, S, me, cam, opts) {
 	opts = opts || {};
 	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = [];
-	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1});
+	const env = opts.env, st = env && env.st, wx = env && env.wx, fogK = wx ? 2.6 / wx.vis : 0;
+	if (st) sky(V, st, wx, t, env);
+	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
+	if (st) skyItems(V, st, wx, C, items, env);
 	items.push({id: 'ground', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'rocks', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
 	/* the carriers, far overhead: A's above its side, B's above its own */
 	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
-		items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35});
+		if (!wx || wx.cloud < 0.7) items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
 		if (S.hull[side] < 0.5) glows.push({pos: add(p, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[side]) * 1.6, scale: 3}) }
 	/* the cannon: turned to the holder's foe's carrier, the barrel climbing; its rings lit in the holder's colour */
 	const g = Fd.height(0, 0) + 2.2, holder = S.ring.held, foe = holder == 'A' ? 'B' : 'A';
@@ -159,7 +202,15 @@ function frame(V, S, me, cam, opts) {
 		if (h.big) { items.push({id: 'flash', pos: [h.x, h.y, h.z], rot: scl(I3, 0.4 + 2.6 * k), light: LIGHT, amb: 1}); V.lamps.push({pos: [h.x, h.y, h.z], radius: 4 * (1 - k), col: [1, 0.6, 0.25], alpha: 1 - k}) }
 		else V.lamps.push({pos: [h.x, h.y, h.z], radius: 0.22 * (1 - k) + 0.05, col: h.onUnit ? [1, 0.55, 0.35] : [1, 0.9, 0.7], alpha: 1 - k, min: 0.0015}) }
 	for (const n of S.nades) if (!n.done) { items.push({id: 'nade', pos: [n.x, n.y, n.z], rot: I3, light: LIGHT, amb: AMB}); V.lamps.push({pos: [n.x, n.y + 0.07, n.z], radius: 0.06, col: [1, 0.5, 0.2], alpha: Math.floor((t - n.t0) * 6) % 2 ? 1 : 0.3, min: 0.0015}) }
+	/* (0.2.0) at night, lamps on: each a bright point that shows the soldier from far off; the player's own as the
+	   renderer's spotlight, ahead of the view */
+	for (const u of S.units) if (u.lamp && u.state == 'alive' && u != me) { const hp = [u.x + Math.sin(u.yaw) * 0.18, u.y + B.eyeH(u) - 0.05, u.z + Math.cos(u.yaw) * 0.18]; V.lamps.push({pos: hp, radius: 0.1, col: [1, 0.95, 0.82], alpha: 0.95, min: 0.002}) }
+	/* fog and haze dim every lamp with its distance (the sky's own discs aside) */
+	if (fogK) for (const l of V.lamps) { if (l.sky) continue; const d = Math.hypot(l.pos[0] - C.p[0], l.pos[1] - C.p[1], l.pos[2] - C.p[2]); l.alpha = (l.alpha == null ? 1 : l.alpha) * Math.exp(-d * fogK * 0.8) }
 	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps};
+	if (st) { const fl = env.flash || 0; F.lightCol = st.light.col.map(x => x / (1 - AMB)); F.ambCol = st.light.amb.map(x => (x + 2.4 * fl) / AMB);
+		F.fog = {col: V.fogCol, k: fogK}; F.nightVision = env.nv ? 1 : 0;
+		if (me.lamp && me.state == 'alive') { const e = C.eye || C.p; F.spot = {pos: [me.x, me.y + B.eyeH(me), me.z], dir: dirOf(cam.yaw, cam.pitch), strength: 1.6, cos: 0.86, range: 26} } }
 	V.R.frame(F);
 	return C }
 /* a world point on the screen (for the HUD): [x, y] in 0..1 from the top left, and its distance; null behind */

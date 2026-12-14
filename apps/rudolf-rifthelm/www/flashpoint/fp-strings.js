@@ -143,6 +143,36 @@ const RiftFpStrings = {
 	'Our carrier is down to {p}%.': {es: 'Nuestro portanaves está al {p}%.', pt: 'O nosso porta-naves está a {p}%.', fr: 'Notre porte-vaisseaux est à {p} %.', de: 'Unser Träger ist auf {p} %.', ru: 'Наш авианосец на {p}%.', zh: '我方母舰只剩 {p}%。', ja: '我が母艦は残り {p}%。', ko: '아군 항모 {p}%까지 감소.'},
 	'Their carrier is going down!': {es: '¡Su portanaves se hunde!', pt: 'O porta-naves deles vai abaixo!', fr: 'Leur porte-vaisseaux sombre !', de: 'Ihr Träger geht unter!', ru: 'Их авианосец падает!', zh: '敌方母舰正在坠毁！', ja: '敵母艦が沈むぞ！', ko: '적 항모가 추락한다!'},
 	'Our carrier is lost.': {es: 'Hemos perdido nuestro portanaves.', pt: 'Perdemos o nosso porta-naves.', fr: 'Notre porte-vaisseaux est perdu.', de: 'Unser Träger ist verloren.', ru: 'Наш авианосец потерян.', zh: '我方母舰已损失。', ja: '我が母艦は失われた。', ko: '아군 항모를 잃었다.'},
-	'Time. It\'s decided on the hulls.': {es: 'Tiempo. Se decide por los cascos.', pt: 'Tempo. Decide-se pelos cascos.', fr: 'Temps écoulé. Les coques décident.', de: 'Zeit. Die Hüllen entscheiden.', ru: 'Время. Решают корпуса.', zh: '时间到。按船体判定。', ja: '時間切れ。船体で決着だ。', ko: '시간 종료. 선체로 결정한다.'}};
+	'Time. It\'s decided on the hulls.': {es: 'Tiempo. Se decide por los cascos.', pt: 'Tempo. Decide-se pelos cascos.', fr: 'Temps écoulé. Les coques décident.', de: 'Zeit. Die Hüllen entscheiden.', ru: 'Время. Решают корпуса.', zh: '时间到。按船体判定。', ja: '時間切れ。船体で決着だ。', ko: '시간 종료. 선체로 결정한다.'},
+	/* (0.2.0) the sky and the weather */
+	'Lamp': {es: 'Lámpara', pt: 'Lanterna', fr: 'Lampe', de: 'Lampe', ru: 'Фонарь', zh: '灯', ja: 'ライト', ko: '조명'},
+	'Night vision': {es: 'Visión nocturna', pt: 'Visão noturna', fr: 'Vision nocturne', de: 'Nachtsicht', ru: 'Ночное зрение', zh: '夜视', ja: '暗視', ko: '야간 투시'},
+	'L: lamp · N: night vision': {es: 'L: lámpara · N: visión nocturna', pt: 'L: lanterna · N: visão noturna', fr: 'L : lampe · N : vision nocturne', de: 'L: Lampe · N: Nachtsicht', ru: 'L: фонарь · N: ночное зрение', zh: 'L：灯 · N：夜视', ja: 'L：ライト · N：暗視', ko: 'L: 조명 · N: 야간 투시'},
+	'Locked world': {es: 'Mundo anclado', pt: 'Mundo bloqueado', fr: 'Monde verrouillé', de: 'Gebundene Welt', ru: 'Синхронный мир', zh: '潮汐锁定世界', ja: '潮汐固定の世界', ko: '조석 고정 행성'},
+	'LAMP': {es: 'LÁMPARA', pt: 'LANTERNA', fr: 'LAMPE', de: 'LAMPE', ru: 'ФОНАРЬ', zh: '灯', ja: 'ライト', ko: '조명'},
+	'NIGHT VISION': {es: 'VISIÓN NOCTURNA', pt: 'VISÃO NOTURNA', fr: 'VISION NOCTURNE', de: 'NACHTSICHT', ru: 'НОЧНОЕ ЗРЕНИЕ', zh: '夜视', ja: '暗視', ko: '야간 투시'},
+	'No air': {es: 'Sin aire', pt: 'Sem ar', fr: 'Sans air', de: 'Keine Luft', ru: 'Без воздуха', zh: '无大气', ja: '大気なし', ko: '대기 없음'},
+	'Clear': {es: 'Despejado', pt: 'Limpo', fr: 'Dégagé', de: 'Klar', ru: 'Ясно', zh: '晴朗', ja: '快晴', ko: '맑음'},
+	'Scattered cloud': {es: 'Nubes dispersas', pt: 'Nuvens dispersas', fr: 'Nuages épars', de: 'Aufgelockerte Wolken', ru: 'Переменная облачность', zh: '少云', ja: '晴れ時々曇り', ko: '구름 조금'},
+	'Overcast': {es: 'Cubierto', pt: 'Encoberto', fr: 'Couvert', de: 'Bedeckt', ru: 'Пасмурно', zh: '阴天', ja: '曇天', ko: '흐림'},
+	'Fog': {es: 'Niebla', pt: 'Nevoeiro', fr: 'Brouillard', de: 'Nebel', ru: 'Туман', zh: '雾', ja: '霧', ko: '안개'},
+	'Rain': {es: 'Lluvia', pt: 'Chuva', fr: 'Pluie', de: 'Regen', ru: 'Дождь', zh: '雨', ja: '雨', ko: '비'},
+	'Snow': {es: 'Nieve', pt: 'Neve', fr: 'Neige', de: 'Schnee', ru: 'Снег', zh: '雪', ja: '雪', ko: '눈'},
+	'Storm': {es: 'Tormenta', pt: 'Tempestade', fr: 'Orage', de: 'Gewitter', ru: 'Гроза', zh: '暴风雨', ja: '嵐', ko: '폭풍'},
+	'Blizzard': {es: 'Ventisca', pt: 'Nevasca', fr: 'Blizzard', de: 'Schneesturm', ru: 'Буран', zh: '暴风雪', ja: '吹雪', ko: '눈보라'},
+	'Dust storm': {es: 'Tormenta de polvo', pt: 'Tempestade de poeira', fr: 'Tempête de poussière', de: 'Staubsturm', ru: 'Пыльная буря', zh: '沙尘暴', ja: '砂嵐', ko: '모래 폭풍'},
+	'Haze': {es: 'Calima', pt: 'Neblina', fr: 'Brume', de: 'Dunst', ru: 'Дымка', zh: '霾', ja: 'もや', ko: '연무'},
+	'Locked world: endless day': {es: 'Mundo anclado: día sin fin', pt: 'Mundo bloqueado: dia sem fim', fr: 'Monde verrouillé : jour sans fin', de: 'Gebundene Welt: endloser Tag', ru: 'Синхронный мир: вечный день', zh: '潮汐锁定：永昼', ja: '潮汐固定：終わらない昼', ko: '조석 고정: 끝없는 낮'},
+	'Locked world: endless dusk': {es: 'Mundo anclado: crepúsculo sin fin', pt: 'Mundo bloqueado: crepúsculo sem fim', fr: 'Monde verrouillé : crépuscule sans fin', de: 'Gebundene Welt: endlose Dämmerung', ru: 'Синхронный мир: вечные сумерки', zh: '潮汐锁定：永恒黄昏', ja: '潮汐固定：終わらない黄昏', ko: '조석 고정: 끝없는 황혼'},
+	'Locked world: endless night': {es: 'Mundo anclado: noche sin fin', pt: 'Mundo bloqueado: noite sem fim', fr: 'Monde verrouillé : nuit sans fin', de: 'Gebundene Welt: endlose Nacht', ru: 'Синхронный мир: вечная ночь', zh: '潮汐锁定：永夜', ja: '潮汐固定：終わらない夜', ko: '조석 고정: 끝없는 밤'},
+	'{h} local': {es: '{h} hora local', pt: '{h} hora local', fr: '{h} heure locale', de: '{h} Ortszeit', ru: '{h} местного времени', zh: '当地 {h}', ja: '現地 {h}', ko: '현지 {h}'},
+	'When': {es: 'Cuándo', pt: 'Quando', fr: 'Quand', de: 'Wann', ru: 'Когда', zh: '时间', ja: 'いつ', ko: '시간'},
+	'The contract\'s hour ({h} local)': {es: 'La hora del contrato ({h} local)', pt: 'A hora do contrato ({h} local)', fr: 'L\'heure du contrat ({h} locale)', de: 'Die Stunde des Vertrags ({h} Ortszeit)', ru: 'Время контракта ({h} местного)', zh: '合同时间（当地 {h}）', ja: '契約の時刻（現地 {h}）', ko: '계약 시간 (현지 {h})'},
+	'Dawn': {es: 'Amanecer', pt: 'Alvorada', fr: 'Aube', de: 'Morgendämmerung', ru: 'Рассвет', zh: '黎明', ja: '夜明け', ko: '새벽'},
+	'Midday': {es: 'Mediodía', pt: 'Meio-dia', fr: 'Midi', de: 'Mittag', ru: 'Полдень', zh: '正午', ja: '正午', ko: '정오'},
+	'Dusk': {es: 'Anochecer', pt: 'Crepúsculo', fr: 'Crépuscule', de: 'Abenddämmerung', ru: 'Сумерки', zh: '黄昏', ja: '夕暮れ', ko: '황혼'},
+	'Midnight': {es: 'Medianoche', pt: 'Meia-noite', fr: 'Minuit', de: 'Mitternacht', ru: 'Полночь', zh: '午夜', ja: '真夜中', ko: '자정'},
+	'The weather is the place\'s that day, whatever the hour.': {es: 'El tiempo es el del lugar ese día, sea cual sea la hora.', pt: 'O tempo é o do local nesse dia, seja qual for a hora.', fr: 'La météo est celle du lieu ce jour-là, quelle que soit l\'heure.', de: 'Das Wetter ist das des Ortes an diesem Tag, zu jeder Stunde.', ru: 'Погода — та, что в этом месте в тот день, в любой час.', zh: '无论几点，天气都是当地当天的天气。', ja: '天候はその日のその場所のもので、時刻は関係ありません。', ko: '날씨는 시간과 상관없이 그날 그곳의 날씨입니다.'}
+};
 if (typeof module != 'undefined') module.exports = RiftFpStrings; else root.RiftFpStrings = RiftFpStrings;
 })(typeof window != 'undefined' ? window : globalThis);

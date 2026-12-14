@@ -5,10 +5,11 @@
      Keyboard and mouse: W A S D move, the mouse looks; left button fires, right aims down the sights; Shift sprints,
      C crouches (held), Space jumps (and mantles onto cover); R reloads, Q (or 1, 2) changes weapon, G throws a grenade,
      E held revives a downed ally with the injector (and, held while downed, gives up); V changes shoulder, T changes
-     to first person and back; Tab shows the scores; Esc pauses.
+     to first person and back; L the suit's lamp, N night vision; Tab shows the scores; Esc pauses.
      Gamepad: the left stick moves, the right looks; right trigger fires, left aims; A jumps, B crouches, X reloads (held:
      revives or gives up), Y changes weapon, right bumper throws, left stick's click sprints, right stick's click changes
-     the view (right shoulder, left shoulder, first person); View shows the scores; Menu pauses.
+     the view (right shoulder, left shoulder, first person); the D-pad's up the suit's lamp, its down night vision;
+     View shows the scores; Menu pauses.
    read() gives what is held now and what was pressed since the last read (once each).
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -18,7 +19,7 @@ function create(canvas, opts) {
 	const K = new Set(), P = {}, I = {dyaw: 0, dpitch: 0, mouse: {fire: false, ads: false}, last: typeof matchMedia != 'undefined' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', touch: {move: null, look: null, btn: {}}, padPrev: {}};
 	const press = k => { P[k] = true };
 	const SENS = () => (opts.sens ? opts.sens() : 1) * 0.0022;
-	const keyMap = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'w1', Digit2: 'w2', KeyG: 'nade', KeyE: 'use', KeyF: 'use', KeyV: 'shoulder', KeyT: 'view', Tab: 'scores', Escape: 'pause', KeyP: 'pause', KeyH: 'help'};
+	const keyMap = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'w1', Digit2: 'w2', KeyG: 'nade', KeyE: 'use', KeyF: 'use', KeyV: 'shoulder', KeyT: 'view', KeyL: 'lamp', KeyN: 'nv', Tab: 'scores', Escape: 'pause', KeyP: 'pause', KeyH: 'help'};
 	const onKey = (e, down) => { const k = keyMap[e.code]; if (!k || !I.active) return; if (k != 'pause') e.preventDefault(); I.last = 'keys';
 		if (down) { if (!K.has(k)) press(k); K.add(k) } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
@@ -51,9 +52,9 @@ function create(canvas, opts) {
 	const dz = v => Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85;
 	function pad(dt) { let g = null; try { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.connected) { g = p; break } } catch (e) {} if (!g) return null;
 		const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.4)), ax = i => dz(g.axes[i] || 0);
-		const st = {fire: b(7), ads: b(6), jump: b(0), crouch: b(1), x: b(2), swap: b(3), nade: b(5), sprint: b(10), shoulder: b(11), scores: b(8), pause: b(9), mx: ax(0), mz: -ax(1), lx: ax(2), ly: ax(3)};
+		const st = {fire: b(7), ads: b(6), jump: b(0), crouch: b(1), x: b(2), swap: b(3), nade: b(5), sprint: b(10), shoulder: b(11), scores: b(8), pause: b(9), lamp: b(12), nv: b(13), mx: ax(0), mz: -ax(1), lx: ax(2), ly: ax(3)};
 		const any = Object.entries(st).some(([k, v]) => v === true || (typeof v == 'number' && Math.abs(v) > 0.2)); if (any) I.last = 'pad';
-		for (const k of ['jump', 'swap', 'nade', 'pause']) if (st[k] && !I.padPrev[k]) press(k);
+		for (const k of ['jump', 'swap', 'nade', 'pause', 'lamp', 'nv']) if (st[k] && !I.padPrev[k]) press(k);
 		if (st.shoulder && !I.padPrev.shoulder) press('cycle');   /* (the right stick's click: right shoulder, left, first person) */
 		if (st.x && !I.padPrev.x) { I.padXt = 0 } if (st.x) I.padXt = (I.padXt || 0) + dt; if (!st.x && I.padPrev.x && (I.padXt || 0) < 0.3) press('reload');
 		I.padPrev = st;
@@ -70,7 +71,7 @@ function create(canvas, opts) {
 		out.fire = I.mouse.fire || !!tb.fire || !!(g && g.fire); out.ads = I.mouse.ads || !!tb.ads || !!(g && g.ads);
 		out.sprint = K.has('sprint') || !!(g && g.sprint) || (I.last == 'touch' && out.mz > 0.92); out.crouch = K.has('crouch') || !!tb.crouch || !!(g && g.crouch);
 		out.use = K.has('use') || !!tb.use || !!(g && g.x && (I.padXt || 0) >= 0.3); out.scores = K.has('scores') || !!tb.scores || !!(g && g.scores);
-		for (const k of ['jump', 'reload', 'swap', 'nade', 'shoulder', 'view', 'cycle', 'pause', 'help', 'w1', 'w2']) { out[k] = !!P[k]; P[k] = false }
+		for (const k of ['jump', 'reload', 'swap', 'nade', 'shoulder', 'view', 'cycle', 'pause', 'help', 'w1', 'w2', 'lamp', 'nv']) { out[k] = !!P[k]; P[k] = false }
 		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last;
 		return out }
 	function setActive(on) { I.active = on; if (!on) { K.clear(); I.mouse.fire = I.mouse.ads = false; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }

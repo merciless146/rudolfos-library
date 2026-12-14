@@ -279,6 +279,17 @@ revived. Numbers marked *start* are tuned in play.
     languages.
 
 ### Part 1c. The sky: time of day, suns, moons, stars and weather
+**Status:** built (Stage B, item 6: Flashpoint 0.2.0, `fp-sky.js`, with Rifthelm's renderer gaining the light's and
+the ambient's colours and fog): items 1 to 9. The place from the contract's seed (a locked world's near the
+terminator); the sun, a companion, moons in their phases and, from a moon, its planet, all from `scene.js` at the
+battle's moment, moving as the world turns; the light from them (a star's tint kept at a quarter, as the eye balances
+it); the sky's colour from the air (black without it), dusk's glow, the stars of that system turning overhead; the
+weather drawn from the climate, latitude and season, at most one slow change (a fifth of battles), fog, snow, dust
+and storms shortening sight (to 60 m in thick fog), lightning and thunder, rain and wind heard; at night soldiers see
+45 m unless the other shows a lamp or fires (bots light lamps, all but every third), suit lamps (L) and night vision
+(N). The contract shows the local time and weather; the fitting offers dawn, midday, dusk or midnight. Low-power: a
+coarser dome, fewer stars and flakes. Not yet: the galaxy's own glow at night, eclipses, and coloured hazes beyond
+an exotic world's tint.
 The owner, 2026-12-13: a ground battle's sky is the sky of that place at that time, worked out as Rifthelm works out
 its worlds, and at night its stars are Rifthelm's.
 1. **Where and when:** every battlefield has a place on its world (a latitude and longitude, from its site, as
@@ -837,7 +848,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Library listing and version 0.1.0 (Part 7, item 4).
 
 **Stage B: the rest of the ground game:**
-6. Part 1c: the sky, time of day and weather.
+6. Part 1c: the sky, time of day and weather. **Built** (Flashpoint 0.2.0, Rifthelm 0.9.18, PR #177).
 7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones.
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).

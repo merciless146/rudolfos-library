@@ -25,6 +25,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const Fd = isNode ? require('./fp-field.js') : root.RiftFpField;
+const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, BASE, FWD, COVER, groundAt, topAt, blocked, clearOf, rng} = Fd;
 const DT = 1 / 30, LIMIT = 1500, PULSE = 20, CLIMB = 5.5, HIT = 1 / 30, RESPAWN = 10, DOWN = 20, PHASE = 2, POD = 4, REVIVE = 2;
 const FRAME = {hp: 100, sh: 60, regen: 4, rate: 30};
@@ -36,11 +37,12 @@ const DIFF = {rookie: {aim: 0.7, react: 0.55}, pilot: {aim: 1, react: 0.35}, adm
 const SPEED = {walk: 4.6, sprint: 7.0, crouch: 2.2, bot: 5.1};
 const NAMES = {A: ['Vesk', 'Halloran', 'Ruuth', 'Ostrander', 'Kaile', 'Merrow', 'Dunmore', 'Tasker'], B: ['Ilith', 'Saarvo', 'Quenn', 'Brask', 'Tollis', 'Yvane', 'Corrow', 'Hesk']};
 const PLAYER = 'A1';
-/* opts: {seed, diff, g (the world's gravity in g), hull {A, B}, bots (true: the player's place taken by a bot too), names} */
+/* opts: {seed, diff, g (the world's gravity in g), hull {A, B}, bots (true: the player's place taken by a bot too), names,
+   wx (fp-sky.js weather: how far one sees, moment by moment), dark (0 day to 1 a moonless night)} */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const S = {t: 0, seq: 0, R, diff, g: opts.g || 1, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const S = {t: 0, seq: 0, R, diff, g: opts.g || 1, wx: opts.wx || null, dark: opts.dark || 0, vis: 130, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0}};
 	const names = opts.names || NAMES;
@@ -61,7 +63,10 @@ function say(S, side, key, v) { S.radio.push({t: S.t, side, key, v: v || {}}); i
 function ev(S, type, o) { S.events.push(Object.assign({t: S.t, type, n: ++S.seq}, o)) }   /* (n: a count that trimming doesn't move, for the sounds and the HUD) */
 const eyeH = u => u.state == 'downed' ? 0.35 : u.crouch ? 1.05 : 1.6;
 const chestH = u => u.state == 'downed' ? 0.3 : u.crouch ? 0.8 : 1.25;
-function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < 130 && !blocked(u.x, u.y + eyeH(u), u.z, e.x, e.y + chestH(e), e.z) }
+/* (0.2.0, Part 1c items 6 and 7) how far a soldier sees another: 130 m, less in fog, snow, dust and storms (the
+   weather's own distance); at night only 45 m (more by moonlight) unless the other shows a lamp or has just fired */
+function sightOf(S, e) { const v = Math.min(130, S.vis || 130); if (!S.dark) return v; const lit = e.lamp || S.t - (e.firedAt || -9) < 1.5; return lit ? v : Math.min(v, 45 + (130 - 45) * (1 - S.dark)) }
+function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < sightOf(S, e) && !blocked(u.x, u.y + eyeH(u), u.z, e.x, e.y + chestH(e), e.z) }
 function relayFor(S, side) { return S.ring.held == side ? FWD : BASE[side] }
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
 function spawnPoint(S, u, at) { const R = S.R; let best = null, bs = -1;
@@ -152,7 +157,7 @@ function stepPlayer(S, u, I) {
 	else if ((I.reload && am.mag < W.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0)) { u.reload = W.reload; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 	u.cd -= DT;
 	const trig = I.fire && (W.auto || !u.fireHeld);
-	if (trig && u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && am.mag > 0 && !u.reviving) { u.cd = W.rate; am.mag--; u.phase = 0; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, I.ads, l > 0.2); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z}); if (hit) u.lastHit = S.t }
+	if (trig && u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && am.mag > 0 && !u.reviving) { u.cd = W.rate; am.mag--; u.phase = 0; u.firedAt = S.t; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, I.ads, l > 0.2); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z}); if (hit) u.lastHit = S.t }
 	u.fireHeld = !!I.fire;
 	if (I.nade && u.nades > 0 && !u.nadeHeld) throwNade(S, u); u.nadeHeld = !!I.nade;
 	/* the injector: held beside a downed ally */
@@ -208,7 +213,7 @@ function stepBot(S, u) {
 	const am = u.ammo.carbine;
 	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) am.mag = 32 }
 	if (firing && u.reload <= 0 && (u.cd -= DT) <= 0 && Math.abs(dy) < 0.35) {
-		u.cd = WEAPONS.carbine.rate * (1.4 + R() * 0.8); am.mag--; if (am.mag <= 0) { u.reload = WEAPONS.carbine.reload; ev(S, 'reload', {id: u.id, w: 'carbine'}) }
+		u.cd = WEAPONS.carbine.rate * (1.4 + R() * 0.8); am.mag--; u.firedAt = t; if (am.mag <= 0) { u.reload = WEAPONS.carbine.reload; ev(S, 'reload', {id: u.id, w: 'carbine'}) }
 		const e = u.aim, dd = Math.hypot(e.x - u.x, e.z - u.z), moving = Math.hypot(e.vx, e.vz) > 2;
 		const pHit = Math.min(0.85, (0.5 - dd / 180) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim);
 		const hit = R() < pHit, head = hit && R() < 0.05, x0 = u.x + Math.sin(u.yaw) * 0.6, y0 = u.y + eyeH(u) - 0.15, z0 = u.z + Math.cos(u.yaw) * 0.6;
@@ -223,6 +228,10 @@ function stepBot(S, u) {
 /* ---------- one step of the battle ---------- */
 function step(S, I) {
 	const R = S.R, t = S.t; I = I || {};
+	if (S.wx && Sk()) S.vis = Sk().wxAt(S.wx, t).vis;
+	/* lamps: bots light theirs on a dark night (all but every third, who fight dark); the player's by the controls */
+	if (S.dark > 0.6) for (const u of S.units) if (u.bot) u.lamp = u.state == 'alive' && u.i % 3 != 0;
+	if (I.lamp != null) { const p = player(S); if (p) p.lamp = !!I.lamp }
 	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } S.t += DT; S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	for (const u of S.units) {
 		/* shields come back 4 s after the last hit */
