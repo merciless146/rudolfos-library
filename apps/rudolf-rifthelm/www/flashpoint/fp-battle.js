@@ -64,8 +64,8 @@ function ev(S, type, o) { S.events.push(Object.assign({t: S.t, type, n: ++S.seq}
 const eyeH = u => u.state == 'downed' ? 0.35 : u.crouch ? 1.05 : 1.6;
 const chestH = u => u.state == 'downed' ? 0.3 : u.crouch ? 0.8 : 1.25;
 /* (0.2.0, Part 1c items 6 and 7) how far a soldier sees another: 130 m, less in fog, snow, dust and storms (the
-   weather's own distance); at night only 45 m (more by moonlight) unless the other shows a lamp or has just fired */
-function sightOf(S, e) { const v = Math.min(130, S.vis || 130); if (!S.dark) return v; const lit = e.lamp || S.t - (e.firedAt || -9) < 1.5; return lit ? v : Math.min(v, 45 + (130 - 45) * (1 - S.dark)) }
+   weather's own distance); at night only 30 m (more by moonlight; the owner, 2026-12-14) unless the other shows a lamp or has just fired */
+function sightOf(S, e) { const v = Math.min(130, S.vis || 130); if (!S.dark) return v; const lit = e.lamp || S.t - (e.firedAt || -9) < 1.5; return lit ? v : Math.min(v, 30 + (130 - 30) * (1 - S.dark)) }
 function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < sightOf(S, e) && !blocked(u.x, u.y + eyeH(u), u.z, e.x, e.y + chestH(e), e.z) }
 function relayFor(S, side) { return S.ring.held == side ? FWD : BASE[side] }
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
@@ -287,6 +287,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]];
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: S.units.slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {sees, sightOf, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

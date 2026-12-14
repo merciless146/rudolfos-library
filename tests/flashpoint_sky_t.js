@@ -69,5 +69,9 @@ ok('22. a dark night: bots light their lamps, all but every third', Sn.units.fil
 const lens = []; for (const [wx, dark] of [[{kind: 'fog', next: 'fog', at: 9999}, 0], [null, 1]]) { const T = B.make({seed: 3, bots: true, wx, dark}); while (!T.over) B.step(T); lens.push(T.over / 60) }
 ok('23. battles in fog and at night still end, inside 25 minutes', lens.every(l => l > 5 && l <= 25.01), lens);
 const Sp = B.make({seed: 4, dark: 1}); B.step(Sp, {lamp: true}); const me = B.player(Sp); B.step(Sp, {lamp: false});
+const Sd = B.make({seed: 5, bots: true, dark: 1}); B.step(Sd); const ob = Sd.units[0], tg = Sd.units[11]; tg.lamp = false; tg.firedAt = -99;
+const look = d => { ob.x = 0; ob.z = 60; tg.x = 0; tg.z = 60 - d; ob.y = require(W + '/flashpoint/fp-field.js').groundAt(0, 60); tg.y = require(W + '/flashpoint/fp-field.js').groundAt(0, 60 - d); return B.sees(Sd, ob, tg) };
+const near = look(25), far = look(40); tg.lamp = true; const lit = look(40);
+ok('23b. a moonless night: an unlit soldier is seen within 30 m, not at 40 m; with a lamp, at 40 m', near && !far && lit, {near, far, lit});
 ok('24. the player\'s lamp follows the controls', me.lamp === false);
 console.log(`\n${P} passed, ${Fa} failed`); process.exit(Fa ? 1 : 0);
