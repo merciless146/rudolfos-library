@@ -1,0 +1,111 @@
+/* ===== Rifthelm: Flashpoint: the heads-up display (docs/plan-flashpoint.md Parts 1b, 3b and 4; Stage A) =====
+   Drawn on a 2D canvas over the battle: the two carriers' hulls and the time at the top, the ring under them (whose,
+   how far turned, contested); the shield over the armour, the injector's doses and the grenades at the bottom left;
+   the weapon and its rounds at the bottom right; the sights (their spread, a mark for each hit, red arcs towards
+   where hits come from); the radio's calls and the battle's feed; allies' names and the downed among them, and the
+   enemies in sight; the scores (held). Downed and terminated have their own screens (VITAL SIGNS FAILING, VITALS
+   TERMINATED), with the clone's choice of where to come back in HTML over this (flashpoint.js).
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView;
+const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
+const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
+/* H: {ctx, tr (strings), cols ({A, B} rgb), names ({A, B} the powers' short names)}; g: the game's moment (flashpoint.js) */
+function draw(H, S, me, C, g) {
+	const cx = H.ctx, W = cx.canvas.width, Ht = cx.canvas.height, k = Math.min(W / 1280, Ht / 720) * (g.scale || 1), tr = H.tr, t = S.t;
+	cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, Ht);
+	const font = (px, w, f) => { cx.font = (w || 600) + ' ' + Math.round(px * k) + 'px ' + (f || SANS) };
+	const text = (s, x, y, al, col, px, w, f) => { font(px || 14, w, f); cx.textAlign = al || 'left'; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k); cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
+	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
+	const colA = css(H.cols.A), colB = css(H.cols.B);
+	/* ---- the top: hulls and time ---- */
+	const tw = 230 * k, ty = 22 * k;
+	text(mmss(B.LIMIT - t), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700, MONO);
+	bar(W / 2 - 40 * k - tw, ty, tw, 9 * k, S.hull.A, colA); text(H.names.A + ' · ' + Math.round(S.hull.A * 100) + '%', W / 2 - 40 * k - tw, ty + 26 * k, 'left', colA, 12);
+	bar(W / 2 + 40 * k, ty, tw, 9 * k, S.hull.B, colB); text(Math.round(S.hull.B * 100) + '% · ' + H.names.B, W / 2 + 40 * k + tw, ty + 26 * k, 'right', colB, 12);
+	/* ---- the ring ---- */
+	const rr = 17 * k, ry = ty + 52 * k, p = S.ring.p;
+	cx.lineWidth = 5 * k; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.arc(W / 2, ry, rr, 0, 6.283); cx.stroke();
+	if (p) { cx.strokeStyle = p > 0 ? colA : colB; cx.beginPath(); cx.arc(W / 2, ry, rr, -Math.PI / 2, -Math.PI / 2 + Math.abs(p) * 6.283 * (p > 0 ? 1 : -1), p < 0); cx.stroke() }
+	text(S.ring.held == 'A' ? '▲' : S.ring.held == 'B' ? '▼' : '◆', W / 2, ry + 5 * k, 'center', S.ring.held == 'A' ? colA : S.ring.held == 'B' ? colB : '#a3a78f', 14, 700);
+	const inRing = Math.hypot(me.x, me.z) < Fd.RING && me.state == 'alive';
+	text(S.ring.contested ? tr('CONTESTED') : S.ring.held == 'A' ? tr('The cannon is ours') : S.ring.held == 'B' ? tr('The enemy holds the cannon') : tr('The cannon is unheld'), W / 2, ry + rr + 18 * k, 'center', S.ring.contested ? '#ff7a5c' : '#c4c8b8', 12);
+	if (inRing && me.phase <= 0 && !S.ring.contested && S.ring.held != 'A') text(tr('Taking the ring…'), W / 2, ry + rr + 34 * k, 'center', '#efc488', 12);
+	if (inRing && me.phase > 0) text(tr('Phase-shifted: you can\'t take the ring yet'), W / 2, ry + rr + 34 * k, 'center', '#9fe3ff', 12);
+	if (S.ring.held) { const next = B.PULSE - (t - S.ring.lastShot); if (next < 3.2 && next > 0) text(tr('The cannon fires in {s}', {s: Math.ceil(next)}), W / 2, ry + rr + 50 * k, 'center', S.ring.held == 'A' ? colA : colB, 12) }
+	/* ---- markers over the field: allies' names, the downed, enemies in sight ---- */
+	const asp = W / Ht;
+	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
+		const pos = [u.x, u.y + (u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
+		if (u.side == 'A') { if (u.state == 'downed') { const pulse = 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
+			else if (d < 70) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
+		else if (u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
+	/* ---- the player's own state ---- */
+	if (me.state == 'alive') {
+		/* the sights: the spread as a ring (wider hip-fired, moving, narrower crouched and aiming) */
+		const Wp = B.WEAPONS[me.weapon], spr = (g.ads ? Wp.ads : Wp.hip * (g.moving ? 1.5 : 1) * (me.crouch ? 0.7 : 1)) * Math.PI / 180, fy = 1 / Math.tan(C.fov * Math.PI / 360), r = Math.max(4 * k, Math.tan(spr) * fy * Ht / 2) + (g.bloom || 0) * 10 * k;
+		cx.strokeStyle = 'rgba(230,240,230,.85)'; cx.lineWidth = 1.5 * k;
+		if (g.ads) { cx.beginPath(); cx.arc(W / 2, Ht / 2, r, 0, 6.283); cx.stroke(); cx.fillStyle = '#e6ffe8'; cx.fillRect(W / 2 - 1.5 * k, Ht / 2 - 1.5 * k, 3 * k, 3 * k) }
+		else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * r, Ht / 2 + dy * r); cx.lineTo(W / 2 + dx * (r + 8 * k), Ht / 2 + dy * (r + 8 * k)); cx.stroke() }
+		if (t - (g.hitAt || -9) < 0.18) { cx.strokeStyle = g.hitHead ? '#ffcf5c' : '#ffffff'; cx.lineWidth = 2 * k; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * 6 * k, Ht / 2 + dy * 6 * k); cx.lineTo(W / 2 + dx * 12 * k, Ht / 2 + dy * 12 * k); cx.stroke() } }
+		/* where hits came from */
+		for (const h of g.hurtFrom || []) { const age = t - h.t; if (age > 1.2) continue; const a = Math.atan2(h.x - me.x, h.z - me.z) - g.yaw; cx.strokeStyle = 'rgba(255,70,50,' + (1 - age / 1.2).toFixed(2) + ')'; cx.lineWidth = 5 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2, 70 * k, -Math.PI / 2 + a - 0.3, -Math.PI / 2 + a + 0.3); cx.stroke() }
+		/* shield and armour */
+		const bx = 24 * k, by = Ht - 64 * k, bw = 250 * k;
+		bar(bx, by, bw, 8 * k, me.sh / B.FRAME.sh, '#7fd8ff'); bar(bx, by + 12 * k, bw, 12 * k, me.hp / B.FRAME.hp, me.hp < 35 ? '#ff6a4f' : '#e6e8e0');
+		text(Math.ceil(me.sh) + ' · ' + Math.ceil(me.hp), bx, by - 8 * k, 'left', '#c4c8b8', 12, 600, MONO);
+		text('✚ ' + me.inj + '   ● ' + me.nades, bx, by + 44 * k, 'left', '#c4c8b8', 13, 600, MONO);
+		/* the weapon */
+		const am = me.ammo[me.weapon];
+		text(tr(Wp.name), W - 24 * k, Ht - 66 * k, 'right', '#c4c8b8', 12);
+		text(am.mag + ' / ' + am.res, W - 24 * k, Ht - 38 * k, 'right', am.mag <= Wp.mag * 0.2 ? '#ff8a6a' : '#efc488', 24, 700, MONO);
+		if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
+		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
+		/* reviving */
+		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }
+		else if (g.nearDowned && me.inj > 0) text(g.hint('revive'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		if (me.phase > 0) { cx.fillStyle = 'rgba(120,200,255,' + (0.12 * me.phase / B.PHASE).toFixed(3) + ')'; cx.fillRect(0, 0, W, Ht) }
+		/* hurt: the edges red */
+		const hurt = Math.max(0, 1 - (t - me.hurtAt) / 0.7) * 0.5 + (me.hp < 35 ? 0.25 + 0.1 * Math.sin(t * 5) : 0);
+		if (hurt > 0.01) { const gr = cx.createRadialGradient(W / 2, Ht / 2, Ht * 0.35, W / 2, Ht / 2, Ht * 0.85); gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, 'rgba(160,10,0,' + hurt.toFixed(2) + ')'); cx.fillStyle = gr; cx.fillRect(0, 0, W, Ht) }
+	} else if (me.state == 'downed') {
+		cx.fillStyle = 'rgba(70,0,0,.45)'; cx.fillRect(0, 0, W, Ht);
+		text(tr('VITAL SIGNS FAILING'), W / 2, Ht * 0.38, 'center', '#ff5a48', 30, 800);
+		text(String(Math.max(0, Math.ceil(me.downT))), W / 2, Ht * 0.38 + 48 * k, 'center', '#ffb0a0', 34, 700, MONO);
+		const medic = S.units.find(m => m.reviving == me.id);
+		text(medic ? tr('{n} is coming with the injector', {n: medic.name}) : tr('Wait for a medic, or give up and come back as a clone'), W / 2, Ht * 0.38 + 84 * k, 'center', '#e6e8e0', 14);
+		if (t - me.downAt >= 3) text(g.hint('giveup'), W / 2, Ht * 0.38 + 110 * k, 'center', '#c4c8b8', 13);
+	} else if (me.state == 'dead' || me.state == 'pod') {
+		if (me.state == 'dead') { cx.fillStyle = 'rgba(10,10,12,.5)'; cx.fillRect(0, 0, W, Ht);
+			text(tr('VITALS TERMINATED'), W / 2, Ht * 0.3, 'center', '#ff5a48', 30, 800);
+			const how = {explosive: 'An explosive', head: 'A shot to the head', twice: 'Downed a second time', executed: 'Finished while downed', bled: 'Bled out', gaveup: 'Gave up'}[me.termHow] || '';
+			const by = me.termBy && B.byId(S, me.termBy); text((how ? tr(how) : '') + (by && me.termHow != 'bled' && me.termHow != 'gaveup' ? ' · ' + by.name : ''), W / 2, Ht * 0.3 + 30 * k, 'center', '#c4c8b8', 14);
+			text(tr('Clone ready in {s}', {s: Math.max(0, Math.ceil(me.respawn))}), W / 2, Ht * 0.3 + 62 * k, 'center', '#efc488', 16, 700) }
+		else text(tr('Drop pod falling…'), W / 2, Ht * 0.3, 'center', '#efc488', 20, 700);
+	}
+	/* ---- the radio and the feed ---- */
+	let ly = Ht * 0.42;
+	for (const r of g.radio.slice(-4)) { const age = t - r.t; if (age > 8) continue; cx.globalAlpha = Math.min(1, (8 - age) / 1.5); text('◢ ' + r.text, 24 * k, ly, 'left', '#d9e8c8', 13, 500); ly += 20 * k } cx.globalAlpha = 1;
+	let fy2 = 92 * k;
+	for (const f of S.kills.slice(-5)) { const age = t - f.t; if (age > 7) continue; const a = B.byId(S, f.by), b = B.byId(S, f.of); if (!a || !b) continue;
+		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = b.name, na = a.name, mark = f.term ? '  ✖  ' : '  ↓  ';
+		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == 'A' ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == 'A' ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
+	/* ---- the hints, for the first moments ---- */
+	if (g.hints && t < 14) { let hy = Ht - 120 * k; for (const h of g.hints) { text(h, W / 2, hy, 'center', 'rgba(230,232,224,' + Math.min(1, (14 - t) / 2).toFixed(2) + ')', 13, 500); hy += 18 * k } }
+	/* ---- the scores ---- */
+	if (g.scores) { const rows = s => S.units.filter(u => u.side == s).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.18;
+		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, 410 * k);
+		for (const s of ['A', 'B']) { text(H.names[s], x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
+			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + u.name, x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
+	/* ---- the end ---- */
+	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
+		text(won ? tr('VICTORY') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won ? '#efc488' : '#ff7a5c', 36, 800);
+		text(S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
+}
+const RiftFpHud = {draw, mmss};
+if (isNode) module.exports = RiftFpHud; else root.RiftFpHud = RiftFpHud;
+})(typeof window != 'undefined' ? window : globalThis);

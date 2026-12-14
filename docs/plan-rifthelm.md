@@ -1499,6 +1499,15 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.17, Flashpoint 0.1.0: its first battle (Flashpoint's plan, the build order's Stage A, items 2 to 5; the
+  owner, 2026-12-14):** Rifthelm itself is unchanged; the app's second game gains a battle, built on Rifthelm's own
+  renderer (`render.js`, `meshes.js`) in `www/flashpoint/`: the field and its grids (`fp-field.js`), the battle
+  (`fp-battle.js`: soldiers, bots, the ring and cannon, clones and revives, the pay slip), the models (`fp-models.js`),
+  the view (`fp-view.js`), the controls (`fp-input.js`), the HUD (`fp-hud.js`), the sound (`fp-sound.js`) and the battle
+  played on the page (`fp-game.js`); the mercenary's screen gains Contracts, the fitting, the queue and the pay slip, and
+  the mercenary record their battles and settings. Its strings in the nine languages. Tested in
+  `tests/flashpoint_battle_t.js` (32 checks, whole battles of bots among them) and, in Chromium,
+  `tests/flashpoint_battle_browser_t.js` (17 checks, a phone among them; port 8862).
 - **0.9.16, the orrery: the map's second tab (the owner, 2026-12-13: build the orrery;
   [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2, items 1 to 4 in part):**
   - G opens the map on the Galaxy tab, as before; a tab bar at the top (Galaxy | Orrery), clicked or tapped, and Tab

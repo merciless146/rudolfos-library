@@ -38,11 +38,33 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ra
 .fp-wars{display:flex;flex-direction:column;gap:6px}
 .fp-war{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 12px;background:#171b14;border-left:3px solid #8a3b2e;font-size:13px}.fp-war span{color:#a3a78f}
 .fp-next{border-top:1px solid #3c4230;padding-top:10px;color:#efc488!important}
+.fp-offers{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.fp-offer{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;padding:10px 12px;min-height:44px;background:#171b14;border:1px solid #3c4230;border-left:3px solid #e0a24a;color:#e6e8e0;font:13px Inter,system-ui,sans-serif;cursor:pointer}
+.fp-offer:hover{border-color:#e0a24a}.fp-offer:focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}.fp-offer span{font-size:12px;color:#a3a78f}.fp-offer .vs{display:inline;color:#a3a78f;font-weight:400}.fp-offer .pay{color:#efc488}.fp-offer b img{vertical-align:-3px;margin-right:4px}
+.fp-roster{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;font-size:13px}.fp-roster div{display:flex;flex-direction:column;gap:2px}.fp-roster b{margin-bottom:4px}.fp-roster span{color:#a3a78f}.fp-roster .me{color:#efc488;font-weight:700}
+.fp-count{font:700 40px ui-monospace,Menlo,Consolas,monospace;color:#e0a24a;text-align:center;margin:8px 0}
+/* (0.1.0) the battle: the renderer's canvas, the HUD over it, the clone's choice, touch's buttons */
+#fpBattle{position:fixed;inset:0;z-index:5;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+#fpBattle[hidden]{display:none}
+#fpGL,#fpHUD{position:absolute;inset:0;width:100%;height:100%;display:block}#fpHUD{pointer-events:none}
+#fpSpawn{position:absolute;left:50%;top:52%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:min(360px,86vw)}
+#fpSpawn[hidden]{display:none}#fpSpawn p{margin:0;text-align:center;color:#c4c8b8;font-size:13px}
+#fpSpawn button{min-height:44px;padding:0 16px;border:1px solid #e0a24a;background:rgba(10,12,8,.75);color:#efc488;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}#fpSpawn button.on{background:#e0a24a;color:#1a1205}
+#fpTouch{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 66px));display:grid;grid-template-columns:repeat(3,52px);grid-auto-rows:44px;gap:6px}
+#fpTouch[hidden]{display:none}
+#fpTouch button{width:52px;height:44px;padding:0;border:1px solid rgba(224,162,74,.55);border-radius:10px;background:rgba(12,14,10,.35);color:#efc488;font:600 10px Inter,system-ui,sans-serif;touch-action:none;overflow:hidden}
+#fpTouch button.on{background:rgba(224,162,74,.55);color:#1a1205}
+#fpTouch button[data-tb=fire]{grid-column:3;grid-row:3/5;height:94px;font-size:13px}
+#fpTouch button[data-tb=ads]{grid-column:2;grid-row:4}
+#fpTouch button[data-tb=scores],#fpTouch button[data-tb=pause]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
+#fpTouch button[data-tb=scores]{left:max(8px,env(safe-area-inset-left))}#fpTouch button[data-tb=pause]{left:calc(max(8px,env(safe-area-inset-left)) + 66px)}
+body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 @media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
 </style>
 </head>
 <body>
 <div id="load">&gt; Rifthelm: Flashpoint<br>&gt; reading the galaxy…</div>
+<div id="fpBattle" hidden></div>
 <div id="ov" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="ovT"><div id="ovBody"></div><div class="btns" id="ovBtns"></div></div></div>
 <script src="../gamekit.js"></script>
 <script src="../i18n.js"></script>
@@ -57,7 +79,17 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ra
 <script src="../save.js"></script>
 <script src="../galstore.js"></script>
 <script src="../chooser.js"></script>
+<script src="../meshes.js"></script>
+<script src="../render.js"></script>
 <script src="merc.js"></script>
+<script src="fp-field.js"></script>
+<script src="fp-battle.js"></script>
+<script src="fp-models.js"></script>
+<script src="fp-view.js"></script>
+<script src="fp-input.js"></script>
+<script src="fp-sound.js"></script>
+<script src="fp-hud.js"></script>
+<script src="fp-game.js"></script>
 <script src="fp-strings.js"></script>
 <script src="flashpoint.js"></script>
 </body>

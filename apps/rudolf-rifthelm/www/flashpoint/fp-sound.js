@@ -1,0 +1,52 @@
+/* ===== Rifthelm: Flashpoint: sound (Stage A) =====
+   Made as it plays, with WebAudio, from noise and tones (no recordings): the pulse carbine's and pistol's shots
+   (nearer, louder and brighter; a far one a dull crack), bolts cracking past, hits, a grenade's blast, the cannon's
+   charge and its pulse, the ring's tones as it turns and is taken, a clone phasing in, a pod's fall, the injector,
+   footfalls, and the radio's click before each call. Quiet until the first touch or key (browsers' rule).
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+function create(opts) {
+	opts = opts || {};
+	let ctx = null, out = null, noise = null;
+	const vol = () => (opts.volume ? opts.volume() : 0.8);
+	function start() { if (ctx) { if (ctx.state == 'suspended') ctx.resume().catch(() => {}); return true }
+		try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return false }
+		out = ctx.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; out.connect(ctx.destination);
+		const n = ctx.sampleRate * 1.5, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let s = 7; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1 } noise = b; return true }
+	const t0 = () => ctx.currentTime;
+	function env(g, a, peak, hold, rel, at) { const t = at || t0(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel) }
+	function nz(dur, f, q, peak, type, pan, at) { if (!ctx) return; const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q || 1;
+		const g = ctx.createGain(); env(g, 0.003, peak * vol(), 0, dur, at); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; s.connect(fl); fl.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out);
+		s.start(at || t0(), Math.random()); s.stop((at || t0()) + dur + 0.05); return fl }
+	function tone(f0, f1, dur, peak, type, pan, at) { if (!ctx) return; const o = ctx.createOscillator(); o.type = type || 'sine'; const t = at || t0(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+		const g = ctx.createGain(); env(g, 0.004, peak * vol(), 0, dur, t); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out); o.start(t); o.stop(t + dur + 0.05) }
+	/* the sounds: d the distance in metres, pan -1..1 */
+	const near = d => 1 / (1 + (d || 0) / 12);
+	let lastShot = 0;
+	const S = {
+		start,
+		shot(w, d, pan, mine) { if (!ctx) return; const k = near(d), t = t0(); if (!mine && t - lastShot < 0.012) return; lastShot = t;
+			if (w == 'pistol') { tone(1400, 380, 0.09, 0.32 * k, 'square', pan); nz(0.08, 2600, 0.8, 0.5 * k, 'bandpass', pan) }
+			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
+		crack(pan) { nz(0.03, 5200, 2, 0.18, 'highpass', pan) },
+		hit(head) { tone(head ? 2400 : 1700, head ? 2200 : 1500, 0.05, 0.12, 'triangle') },
+		hurt() { nz(0.12, 500, 1.2, 0.4, 'lowpass'); tone(160, 90, 0.18, 0.18, 'sine') },
+		boom(d, pan) { const k = near(d * 0.5); nz(0.9, 140, 0.6, 0.9 * k, 'lowpass', pan); nz(0.35, 900, 0.6, 0.45 * k, 'bandpass', pan); tone(90, 35, 0.6, 0.5 * k, 'sine', pan) },
+		charge() { tone(120, 900, 2.8, 0.08, 'sawtooth') },
+		pulse(d) { const k = near(d * 0.15); tone(70, 28, 1.6, 0.9 * k, 'sine'); nz(1.2, 260, 0.5, 0.6 * k, 'lowpass'); tone(2200, 300, 0.6, 0.12 * k, 'square') },
+		ring(ours) { if (!ctx) return; const t = t0(); (ours ? [523, 659, 784] : [523, 415, 330]).forEach((f, i) => tone(f, f, 0.16, 0.14, 'triangle', 0, t + i * 0.12)) },
+		tick() { tone(880, 880, 0.04, 0.05, 'square') },
+		phase() { tone(300, 1400, 0.5, 0.12, 'sine'); nz(0.4, 3000, 3, 0.1, 'bandpass') },
+		pod(d, pan) { const k = near(d * 0.3); nz(0.5, 300, 0.8, 0.7 * k, 'lowpass', pan); tone(110, 40, 0.5, 0.5 * k, 'sine', pan) },
+		inject() { tone(600, 1200, 0.25, 0.08, 'sine') },
+		revived() { tone(500, 1000, 0.35, 0.14, 'sine') },
+		step(run) { nz(0.05, run ? 900 : 700, 1.5, run ? 0.07 : 0.05, 'bandpass') },
+		reload() { if (!ctx) return; const t = t0(); nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
+		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
+		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
+		click() { tone(1200, 1200, 0.02, 0.05, 'square') }};
+	return S }
+const RiftFpSound = {create};
+if (typeof module != 'undefined') module.exports = RiftFpSound; else root.RiftFpSound = RiftFpSound;
+})(typeof window != 'undefined' ? window : globalThis);

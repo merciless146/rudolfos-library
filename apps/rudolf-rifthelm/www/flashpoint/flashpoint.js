@@ -1,14 +1,19 @@
 /* ===== Rifthelm: Flashpoint, the ground game in Rifthelm's app (docs/plan-flashpoint.md) =====
-   Stage A, item 1 (Part 0): the app's second game, on its own page, sharing Rifthelm's game id, saves and galaxy
-   record. What it does so far: the choice of the two games (chooser.js), the mercenaries' six slots (merc.js; the
-   galaxy's mercs), a new mercenary (a home power, a name, a difficulty), and the mercenary's own screen with the wars
-   of their home power as the shared galaxy has them. The galaxy's records are read and written through galstore.js,
-   so Rifthelm open in another window and this page never undo each other. The battles come in the next steps.
+   Stage A (0.0.1, Part 0): the app's second game, on its own page, sharing Rifthelm's game id, saves and galaxy
+   record: the choice of the two games (chooser.js), the mercenaries' six slots (merc.js; the galaxy's mercs), a new
+   mercenary (a home power, a name, a difficulty), and the mercenary's own screen with their home power's wars as the
+   shared galaxy has them. The galaxy's records are read and written through galstore.js, so Rifthelm open in another
+   window and this page never undo each other.
+   (0.1.0, Stage A items 2 to 5) The first battle: the contract board (Part 2d, at its least: offers from the home
+   power's wars, on worlds of their front systems, the pay in its currency and in SU), the fitting (the one medium
+   frame in Standard gear), the queue against bots, the battle itself (fp-game.js: king of the hill at Frostgate Crag)
+   and the pay slip, paid into the wallet, with standing moved with the side fought for (and the victims' side for
+   executions). What the battle does to the war is left to the war effort's own step (Stage C).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.0.1'};
-const I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags;
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.1.0'};
+const I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const tr = (t, v) => I18.T(t, v);
@@ -33,6 +38,7 @@ const card = (html, buttons) => {
 	for (const [label, fn, primary, id] of buttons || []) { const x = document.createElement('button'); x.textContent = label; if (primary) x.className = 'primary'; if (id) x.id = id; x.onclick = fn; b.appendChild(x) }
 	$('ov').hidden = false; $('load').style.display = 'none';
 };
+const hideCard = () => { $('ov').hidden = true };
 const diffLabel = d => tr(Ca.DIFF[d] ? Ca.DIFF[d].name : 'Pilot');
 const money = (code, n) => Math.round(n || 0).toLocaleString(I18.locale()) + ' ' + code;
 /* the mercenaries' screen: resolves to {slot, fresh} */
@@ -90,10 +96,117 @@ function home() {
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Money')) + '</dt><dd id="fpMoney">' + esc(Object.entries(m.wallet).filter(([, n]) => n > 0).map(([c, n]) => money(c, n)).join(', ') || money(code, 0)) + '</dd>'
 		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd></dl>'
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
-		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts, and so will your battles.')) + '</p>'
-		+ '<p class="fp-next">' + esc(tr('Battles are being built: the first, king of the hill over a particle cannon, comes with Flashpoint 0.1.0.')) + '</p>',
-		[[tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, true, 'fpMercs'],
+		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
+		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
+		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
 			[tr('Play Rifthelm'), () => Ch.go(RG, 'rifthelm', 'flashpoint'), false, 'playRifthelm']]);
+	$('fpContracts').focus();
+}
+/* ---------- the contract board (Part 2d, item 1, at its least) ----------
+   Offers from the wars of the mercenary's home power (or, at peace, of the powers that think best of them): each a
+   front system, its fight the closest (a system changing hands first), a world there to fight on, the side, and the
+   pay: the base fee in SU, shown in the employer's currency at the day's rate. Stage A has one battle: king of the hill
+   at Frostgate Crag, wherever the world. */
+const BASE_SU = 600;
+function offers() {
+	const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents, out = [];
+	let wars = F.wars().filter(w => w.a == m.origin || w.b == m.origin).map(w => ({w, side: m.origin}));
+	if (!wars.length) wars = F.wars().map(w => ({w, side: (m.rep[w.a] || 0) >= (m.rep[w.b] || 0) ? w.a : w.b})).sort((x, y) => (m.rep[y.side] || 0) - (m.rep[x.side] || 0)).slice(0, 3);
+	for (const {w, side} of wars) {
+		const st = F.warState(w, day, ev), foe = side == w.a ? w.b : w.a, sign = side == w.a ? 1 : -1;
+		const front = st.systems.map((x, i) => ({x, i, near: Math.abs(x.control)})).sort((a, b) => a.near - b.near).slice(0, 2);
+		for (const {x, i} of front) {
+			const star = w.systems[i].star; let world = null;
+			try { const sys = G.system(star); const rocky = sys.planets.filter(p => !/Gas|Ice giant|Giant/i.test(p.type)); world = rocky.find(p => p.type == 'Tundra') || rocky.find(p => p.type == 'Barren') || rocky[0] || null } catch (e) { world = null }
+			const emp = F.byId(side), code = emp.currency.code, rate = E.rate(code, day, {events: ev});
+			out.push({id: w.id + '|' + x.id, war: w.id, system: x.id, sysName: x.name, world: world ? world.name : x.name, wtype: world ? world.type : '', g: world && world.g ? Math.max(0.4, Math.min(1.6, world.g)) : 1,
+				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: (hashStr(w.id + x.id) + day) >>> 0});
+		}
+	}
+	return out.slice(0, 6);
+}
+function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
+function contracts() {
+	const list = offers(), m = game.m;
+	const row = (c, i) => { const emp = F.byId(c.side), foe = F.byId(c.foe);
+		return '<button class="fp-offer" data-i="' + i + '"><b>' + (Fl ? Fl.img(emp, 16) : '') + esc(emp.name.replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b>'
+			+ '<span>' + esc(tr(c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
+			+ '<span>' + esc(tr('King of the hill · Frostgate Crag')) + '</span>'
+			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr('won: +100%')) + '</span></button>' };
+	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.')) + '</p>'
+		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),
+		[[tr('Back'), home, false, 'fpBack']]);
+	$('ovBody').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; $('ovBody').onclick = null; fitting(list[+b.dataset.i]) };
+	const f = $('ovBody').querySelector('button[data-i]'); (f || $('fpBack')).focus();
+}
+/* ---------- the fitting: Stage A's one frame, in Standard gear ---------- */
+function fitting(c) {
+	const W = Bt.WEAPONS, Fr = Bt.FRAME;
+	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small">' + esc(tr('Medium frame · Standard gear')) + '</p>'
+		+ '<dl class="fp-dl">'
+		+ '<dt>' + esc(tr('Shield')) + '</dt><dd>' + Fr.sh + ' · ' + esc(tr('back after {s} s without a hit', {s: Fr.regen})) + '</dd>'
+		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + Fr.hp + '</dd>'
+		+ '<dt>' + esc(tr('Pulse carbine')) + '</dt><dd>' + W.carbine.dmg + ' × ' + Math.round(60 / W.carbine.rate) + '/min · ' + W.carbine.mag + ' + ' + W.carbine.reserve + '</dd>'
+		+ '<dt>' + esc(tr('Pulse pistol')) + '</dt><dd>' + W.pistol.dmg + ' · ' + W.pistol.mag + ' + ' + W.pistol.reserve + '</dd>'
+		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>2</dd>'
+		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + esc(tr('{n} doses · {s} s beside a downed ally', {n: 4, s: Bt.REVIVE})) + '</dd></dl>'
+		+ '<p class="small">' + esc(tr('Makers, tiers and the black market come later; every mercenary starts in Standard gear.')) + '</p>',
+		[[tr('Deploy'), () => queue(c), true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]);
+	$('fpDeploy').focus();
+}
+/* ---------- the queue: against bots, the battle filled at once ---------- */
+function queue(c) {
+	const emp = F.byId(c.side), foe = F.byId(c.foe), names = rosters(c);
+	card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Against bots: fifteen soldiers fill the battle with you.')) + '</p>'
+		+ '<div class="fp-roster"><div><b>' + esc(emp.name.replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(foe.name.replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
+		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk); contracts() }, false, 'fpBack']]);
+	let n = 3; const tk = setInterval(() => { n--; const el = $('fpCount'); if (el) el.textContent = String(n); if (n <= 0) { clearInterval(tk); battle(c, names) } }, Q.has('fast') ? 60 : 800);
+}
+const NAMES = ['Vesk', 'Halloran', 'Ruuth', 'Ostrander', 'Kaile', 'Merrow', 'Dunmore', 'Tasker', 'Ilith', 'Saarvo', 'Quenn', 'Brask', 'Tollis', 'Yvane', 'Corrow', 'Hesk', 'Amsel', 'Orrin', 'Talvy', 'Bexa', 'Corvin', 'Dray', 'Essa', 'Fenwick'];
+function rosters(c) { const r = (() => { let a = c.seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } })();
+	const pool = NAMES.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }
+	const A = pool.slice(0, 8), B = pool.slice(8, 16); A[1] = game.m.name || tr('You'); return {A, B} }
+/* ---------- the battle ---------- */
+async function battle(c, names) {
+	hideCard();
+	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
+	const emp = F.byId(c.side), foe = F.byId(c.foe), se = Fl.spec(emp), sf = Fl.spec(foe);
+	const m = game.m, set = m.opts;
+	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
+		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: {seed: c.seed, diff: m.diff, g: c.g, names},
+		settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
+	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
+	payout(c, res);
+}
+/* ---------- the pay slip (Part 2d, item 2) ---------- */
+async function payout(c, res) {
+	const m = game.m, S = res.S, me = Bt.player(S), emp = F.byId(c.side), foe = F.byId(c.foe);
+	/* (Part 0, item 5) a contract takes the mercenary a game day, reaching the battle and fighting it: the galaxy's day
+	   moves on with it, as a jump's time does for a pilot */
+	game.gal.day += 1; m.day = Math.floor(game.gal.day);
+	m.rec.battles++;
+	m.rec.kills += me.pts.kills; m.rec.revives += me.pts.revives; m.rec.downed += me.pts.deaths;
+	if (res.left) {
+		m.rep[c.side] = Math.max(-1000, (m.rep[c.side] || 0) - 10); if (me.pts.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * me.pts.execs);
+		await persist();
+		card('<h1 id="ovT">' + esc(tr('You left the battle')) + '</h1><p class="small">' + esc(tr('No pay, and the battle counts as a loss with {p}.', {p: emp.name.replace(/^The /, '')})) + '</p>'
+			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '')) + ' −10</dd></dl>', [[tr('Done'), home, true, 'fpDone']]);
+		$('fpDone').focus(); return }
+	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
+	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
+	const dRep = won ? 20 : -10; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
+	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
+	await persist();
+	const L = {base: 'Base fee', result: won ? (S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: 'Objective share: the carrier sunk'};
+	const line = (k, v) => '<dt>' + esc(tr(L[k], {p: slip.pts})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
+	card('<h1 id="ovT">' + esc(won ? tr('Victory') : tr('Defeat')) + '</h1><p class="small">' + esc(tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.')) + ' ' + esc(tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'
+		+ '<h2 class="org-h">' + esc(tr('Pay slip')) + '</h2><dl class="fp-dl" id="fpSlip">' + slip.lines.map(([k, v]) => line(k, v)).join('')
+		+ '<dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(m.diff)})) + '</dt><dd>× ' + slip.k + '</dd>'
+		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
+		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
+		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '') + ' ' + (dRep > 0 ? '+' : '−') + Math.abs(dRep) + (slip.execs ? ' · ' + foe.name.replace(/^The /, '') + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd></dl>',
+		[[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
+	$('fpDone').focus();
 }
 async function start() {
 	await RG.init('rifthelm', {formerly: ['ember-reach']});   /* (Rifthelm's own id: one app, one set of saves) */
@@ -107,7 +220,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200));
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, offers, contracts, battle, payout};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }
