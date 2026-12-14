@@ -303,11 +303,11 @@ its worlds, and at night its stars are Rifthelm's.
    - weather can change once during a battle (*start*: at most once, slowly), and lightning lights the field for an
      instant;
    - what it changes in play: fog, snow, dust and storms shorten how far a soldier sees and bots spot (*start*: down to
-     60 m in thick fog), and rain and wind are heard; nothing else (proposed).
-7. **Night in play** (proposed, for the owner's word): suit lamps and night vision (Rifthelm's night vision, in the
+     60 m in thick fog), and rain and wind are heard; nothing else (the owner, 2026-12-13).
+7. **Night in play** (the owner, 2026-12-13): suit lamps and night vision (Rifthelm's night vision, in the
    suit's HUD); a lamp or a muzzle flash shows a soldier from far off; moonlight and planetshine light the field by
    their phase.
-8. **Choosing when:** a contract shows the battle's local time and weather before it's taken; offline, a battle may be
+8. **Choosing when** (the owner, 2026-12-13): a contract shows the battle's local time and weather before it's taken; offline, a battle may be
    played at the galaxy's own hour, or at a chosen one for a quick battle (Part 4, item 3).
 9. **Low-power mode and software renderers:** the same sky with fewer stars, moons and the planet as flat discs, and
    cloud as one moving layer.
@@ -463,6 +463,36 @@ nothing of Tremulous's is copied.
      filter;
    - radio callouts (the cannon taken, need ammo, man down), captioned.
 6. Concept renders: `flashpoint-mercs` (the frames, three peoples, six poses, first person).
+7. **The finish: dulled metal with a sheen** (the owner, 2026-12-13: the concept renders' armour looked "far too new
+   and shiny"). Armour and weapons are used equipment:
+   - a low, broad sheen rather than a gloss or a mirror: rough, brushed metal and matt paint (*start*: roughness 0.55
+     to 0.7, no clear coat), so a highlight is a soft band across a plate, never a sharp glint;
+   - wear where wear happens: paint chipped to bare metal on edges and corners, scuffs on knees, elbows, gauntlets
+     and the weapon's grips and stock, scratches across the chest plate, soot round the jump-jet's vents and the
+     muzzle;
+   - the powers' colours kept but muted (*start*: a quarter less saturated), the emblem and the flag's inlay
+     stencilled and worn, not enamelled;
+   - weapons parkerised and oiled rather than polished; optics' glass stays clean and coated;
+   - every tier is used gear: Prototype and Contraband look better made, not newer.
+8. **Dirt that builds up through a battle** (the owner, 2026-12-13), from the place and its weather (Part 1c):
+   - **what:** mud on wet ground and in rain; snow and frost on cold worlds and in snowfall; dust and sand on dry
+     worlds and in dust storms; ash and soot on volcanic ground and near fires and explosions; little of anything
+     indoors or on clean decking;
+   - **where, in first person:** on the hands, wrists and forearms and on the weapon (the stock, the fore-end, round
+     the muzzle), building from spatters to a coat;
+   - **where, in third person:** on the rest of the model, from the ground up: boots and shins first, then knees
+     and thighs, then the torso, pack, arms and helmet, heaviest where the body meets the ground;
+   - **how fast:** with time alive in the battle, and faster for what a soldier does: sprinting and sliding
+     through mud, crouching and going to ground, hard landings, being near explosions, and heavier weather
+     (*start*: a clean clone is visibly dirty in two minutes and coated in about eight in the worst of it);
+   - **a new clone comes in clean** (Part 1b): how dirty a soldier is shows how long they have stayed alive; a
+     revive keeps the dirt;
+   - **it changes with the weather:** rain washes dust off and thins mud above the knees; snow melts off indoors
+     and by fires; frost builds on a soldier who stands still in the cold;
+   - **looks only:** it never changes how well a soldier is seen by bots, or any stat;
+   - **how it's kept:** one level per soldier for each kind, and a seed for its pattern, sent with the soldier's
+     state so everyone sees the same; drawn by a shared mask on each frame's model; in low-power mode, a tint from
+     the boots up.
 
 ### Part 3. Weapons and damage
 1. Infantry weapons for each mount size, in the same families as ships':
@@ -784,6 +814,12 @@ Flashpoint.
 11. **The sky** (2026-12-13): a battle's time of day, its star or stars, its moons (or, on a moon, its planet) and, at
     night, Rifthelm's stars as seen from that system, all where they truly are from that place; tidally locked
     worlds' fixed suns; weather from the world's climate that partly or wholly hides the night sky (Part 1c).
+12. **Weather and night in play** (2026-12-13): fog, snow, dust and storms shorten how far soldiers and bots see (to
+    60 m in thick fog); suits carry lamps and night vision, and a lamp or a muzzle flash gives a soldier away; a
+    contract shows its battle's local time and weather before it's taken (Part 1c, items 6 to 8).
+13. **Worn armour and dirt** (2026-12-13): armour and weapons finished as dulled metal with a low sheen, worn and
+    scuffed, never new and shiny; and mud, snow, dust or soot building up through a battle from the place and its
+    weather, on the hands, arms and weapon in first person and the whole model in third (Part 2b, items 7 and 8).
 
 Concept sheets of the battlefields, suits, weapons, the cannon and Bulwark: `node tools/flashpoint-concepts/all.js
 OUTDIR`.
