@@ -843,6 +843,10 @@ The star map is **three-dimensional**. You turn it, zoom it, and move from the w
   chains: solid where supplied, dashed where cut off.
 - The viewer's first panel (`viewer.html`) is a working version, one cluster at a time: drag to turn, wheel to
   zoom.
+- **Two tabs (0.9.16):** Galaxy, and the **Orrery** (`orrery.js`): one system's stars and the bodies you have found,
+  on their orbits as they stand that day, on a log scale, top-down to start and turnable. A system never visited shows
+  its stars only. Tab switches; the orrery opens on the system you are in. See
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2.
 
 ### Smaller factions
 
@@ -1495,6 +1499,28 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.16, the orrery: the map's second tab (the owner, 2026-12-13: build the orrery;
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2, items 1 to 4 in part):**
+  - G opens the map on the Galaxy tab, as before; a tab bar at the top (Galaxy | Orrery), clicked or tapped, and Tab
+    (the target key, rebindable) switch. The orrery opens on the system you are in. Its buttons: Close, Here (back to
+    your system), zoom out and in.
+  - A system never visited: its main star and its companion (if any), by class and colour, and nothing else (no
+    planets, no count of them, no belts, ports or colonies). A visited one: the stars and every body you have found
+    (0.9.13's record), each on its orbit where it stands that day, distances on a log scale (log10(1 + AU/0.05)) so the
+    inner worlds and the outer ones fit; a companion's worlds about the companion (at 0.4 of the scale); belts as
+    rings; moons about their planet once zoomed in; ports (amber), a colony (green) and the small factions' fleet
+    carriers in the system that day (cyan) at their worlds. Top-down to start; it turns and zooms as the galaxy map
+    does (drag, wheel, pinch, the arrow keys, the stick); it keeps the whole system in view until you zoom or turn.
+  - Picking a star or a body: its class or type, mass or gravity, temperature, distance from its star, rings and moons
+    found, your survey and landing, and what is at it. Enter zooms to it.
+  - Docked at a port (a new pilot's first port too) its system is known whole, as the nav beacon's data: the orrery
+    shows it (charting it for the cartographers is still the sweep's, or the beacon's on arrival).
+  - Low-power mode draws the orbits with fewer segments. The tab names and the orrery's two status lines in the nine
+    languages.
+  - Next (Part 2's second PR): "Show in orrery" from the galaxy tab, the controller's shoulder buttons, plotting a
+    course to a body, touch polish.
+  - Tested in `tests/rifthelm_orrery_map_t.js` (14 checks) and, in the game, `tests/rifthelm_orrery_map_browser_t.js`
+    (10 checks; port 8844).
 - **0.9.14, mouse flight from the radial menu holds the mouse at once (the owner, 2026-12-13, on Rudolf OS's Native
   desktop: it held the mouse only after a click):** the radial menu closes in the next frame, after its key is let go,
   and an engine lets a page lock the mouse only in a click or a key, or a moment after one (WebKit about a second; the
