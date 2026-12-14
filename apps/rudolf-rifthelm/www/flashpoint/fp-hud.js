@@ -56,9 +56,12 @@ function draw(H, S, me, C, g) {
 		for (const h of g.hurtFrom || []) { const age = t - h.t; if (age > 1.2) continue; const a = Math.atan2(h.x - me.x, h.z - me.z) - g.yaw; cx.strokeStyle = 'rgba(255,70,50,' + (1 - age / 1.2).toFixed(2) + ')'; cx.lineWidth = 5 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2, 70 * k, -Math.PI / 2 + a - 0.3, -Math.PI / 2 + a + 0.3); cx.stroke() }
 		/* shield and armour */
 		const bx = 24 * k, by = Ht - 64 * k, bw = 250 * k;
-		bar(bx, by, bw, 8 * k, me.sh / B.FRAME.sh, '#7fd8ff'); bar(bx, by + 12 * k, bw, 12 * k, me.hp / B.FRAME.hp, me.hp < 35 ? '#ff6a4f' : '#e6e8e0');
+		bar(bx, by, bw, 8 * k, me.sh / me.suit.sh, '#7fd8ff'); bar(bx, by + 12 * k, bw, 12 * k, me.hp / me.suit.hp, me.hp < me.suit.hp * 0.35 ? '#ff6a4f' : '#e6e8e0');
 		text(Math.ceil(me.sh) + ' · ' + Math.ceil(me.hp), bx, by - 8 * k, 'left', '#c4c8b8', 12, 600, MONO);
-		text('✚ ' + me.inj + '   ● ' + me.nades, bx, by + 44 * k, 'left', '#c4c8b8', 13, 600, MONO);
+		text((me.suit.inj ? '✚ ' + me.inj + '   ' : '') + '● ' + me.nades, bx, by + 44 * k, 'left', '#c4c8b8', 13, 600, MONO);
+		/* (0.3.0) the cloak's charge, and the cloak on */
+		if (me.suit.cloak) { bar(bx + 120 * k, by + 36 * k, 80 * k, 5 * k, me.cloakE / me.suit.cloak, me.cloaked ? '#b9a6ff' : '#6d6496'); if (me.cloaked) text(tr('Cloaked'), bx + 210 * k, by + 44 * k, 'left', '#b9a6ff', 12) }
+		if (me.cloaked) { cx.fillStyle = 'rgba(150,130,255,.08)'; cx.fillRect(0, 0, W, Ht) }
 		/* the weapon */
 		const am = me.ammo[me.weapon];
 		text(tr(Wp.name), W - 24 * k, Ht - 66 * k, 'right', '#c4c8b8', 12);
@@ -68,9 +71,11 @@ function draw(H, S, me, C, g) {
 		/* reviving */
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }
 		else if (g.nearDowned && me.inj > 0) text(g.hint('revive'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		else if (me.repairing) text(tr('Repairing…'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		else if (g.nearHurt) text(g.hint('repair'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
 		if (me.phase > 0) { cx.fillStyle = 'rgba(120,200,255,' + (0.12 * me.phase / B.PHASE).toFixed(3) + ')'; cx.fillRect(0, 0, W, Ht) }
 		/* hurt: the edges red */
-		const hurt = Math.max(0, 1 - (t - me.hurtAt) / 0.7) * 0.5 + (me.hp < 35 ? 0.25 + 0.1 * Math.sin(t * 5) : 0);
+		const hurt = Math.max(0, 1 - (t - me.hurtAt) / 0.7) * 0.5 + (me.hp < me.suit.hp * 0.35 ? 0.25 + 0.1 * Math.sin(t * 5) : 0);
 		if (hurt > 0.01) { const gr = cx.createRadialGradient(W / 2, Ht / 2, Ht * 0.35, W / 2, Ht / 2, Ht * 0.85); gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, 'rgba(160,10,0,' + hurt.toFixed(2) + ')'); cx.fillStyle = gr; cx.fillRect(0, 0, W, Ht) }
 	} else if (me.state == 'downed') {
 		cx.fillStyle = 'rgba(70,0,0,.45)'; cx.fillRect(0, 0, W, Ht);

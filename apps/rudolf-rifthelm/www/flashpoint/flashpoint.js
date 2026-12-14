@@ -11,11 +11,14 @@
    executions). What the battle does to the war is left to the war effort's own step (Stage C).
    (0.2.0, Stage B item 6) The sky (fp-sky.js): each contract shows the battle's local time and weather; the fitting
    lets the battle be fought at another hour; the battle has its place's sun, moons, stars and weather.
+   (0.3.0, Stage B item 7, Parts 2 and 2c) Suits (fp-gear.js): nine frames and their modules in four tiers by their
+   makers; the fitting screen, a plan of the suit with every slot; up to six fittings kept; the stock of gear above
+   Standard, used up as clones are lost and shown on the pay slip.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.2.0'};
-const Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.3.0'};
+const Gr = window.RiftFpGear, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const tr = (t, v) => I18.T(t, v);
@@ -100,7 +103,7 @@ function home() {
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
-		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
+		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
 			[tr('Play Rifthelm'), () => Ch.go(RG, 'rifthelm', 'flashpoint'), false, 'playRifthelm']]);
 	$('fpContracts').focus();
 }
@@ -148,22 +151,87 @@ function contracts() {
 	$('ovBody').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; $('ovBody').onclick = null; fitting(list[+b.dataset.i]) };
 	const f = $('ovBody').querySelector('button[data-i]'); (f || $('fpBack')).focus();
 }
-/* ---------- the fitting: Stage A's one frame, in Standard gear ---------- */
-function fitting(c) {
-	const W = Bt.WEAPONS, Fr = Bt.FRAME;
-	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small">' + esc(tr('Medium frame · Standard gear')) + '</p>'
-		+ '<dl class="fp-dl">'
-		+ '<dt>' + esc(tr('Shield')) + '</dt><dd>' + Fr.sh + ' · ' + esc(tr('back after {s} s without a hit', {s: Fr.regen})) + '</dd>'
-		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + Fr.hp + '</dd>'
-		+ '<dt>' + esc(tr('Pulse carbine')) + '</dt><dd>' + W.carbine.dmg + ' × ' + Math.round(60 / W.carbine.rate) + '/min · ' + W.carbine.mag + ' + ' + W.carbine.reserve + '</dd>'
-		+ '<dt>' + esc(tr('Pulse pistol')) + '</dt><dd>' + W.pistol.dmg + ' · ' + W.pistol.mag + ' + ' + W.pistol.reserve + '</dd>'
-		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>2</dd>'
-		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + esc(tr('{n} doses · {s} s beside a downed ally', {n: 4, s: Bt.REVIVE})) + '</dd></dl>'
-		+ '<p class="small">' + esc(tr('Makers, tiers and the black market come later; every mercenary starts in Standard gear.')) + '</p>'
-		+ (c.P && !c.locked ? '<h2 class="org-h">' + esc(tr('When')) + '</h2><div class="cr-diff" id="fpWhen">' + [['now', tr('The contract\'s hour ({h} local)', {h: hhmm(c.hour)})], ['6', tr('Dawn')], ['12', tr('Midday')], ['18.5', tr('Dusk')], ['0', tr('Midnight')]]
-			.map(([v, l], i) => '<label><input type="radio" name="fpWhen" value="' + v + '"' + (i ? '' : ' checked') + '> <b>' + esc(l) + '</b></label>').join('') + '</div><p class="small">' + esc(tr('The weather is the place\'s that day, whatever the hour.')) + '</p>' : ''),
-		[[tr('Deploy'), () => { const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]);
-	$('fpDeploy').focus();
+/* ---------- the fitting (0.3.0, Part 2, items 1 to 3 and 5; Part 2c) ----------
+   The mercenary's fittings (up to six): one is worn. A plan of the suit, front and back, with every slot where it sits
+   (as shipplan.js draws a ship); picking a slot lists what can go there: the Standard item, always, and every copy in
+   stock of the other tiers, each by its maker. The suit's numbers below, from its frame and modules (fp-gear.js
+   derive), as they will be worn: an item whose stock has run out shows as Standard. How many clones' worth of stock
+   the fitting has. Then the battle's hour (0.2.0). */
+const TIER_COL = {std: '#a3a78f', adv: '#7fd88f', pro: '#7fb8ff', cb: '#efc45a'};
+/* where each slot sits on the plan: front (x 90) and back (x 270), in a 360 × 290 box */
+const PLAN_AT = {'core.visor': [90, 34], 'core.seal': [90, 58], 'core.cell': [90, 96], 'core.servos': [90, 166], 'core.jets': [258, 92], 'core.battery': [282, 118], 'core.beacon': [270, 60],
+	'mount.small': [44, 156], 'mount.medium': [146, 128], 'mount.large': [234, 54]};
+const PLAN_INT = [[72, 88], [108, 88], [76, 206], [104, 206], [90, 126]], PLAN_UTIL = [[256, 156], [284, 156], [270, 180]];
+const planAt = sl => PLAN_AT[sl] || (/^internal/.test(sl) ? PLAN_INT[+sl.split('.')[1]] : /^utility/.test(sl) ? PLAN_UTIL[+sl.split('.')[1]] : sl == 'frame' ? [180, 262] : [180, 140]);
+const itemName = r => r ? tr(Gr.byId(r.id).name) : tr('Empty');
+const makerOf = r => r && r.tier && r.tier != 'std' ? Gr.maker(r.maker) : null;
+const refText = r => !r ? tr('Empty') : itemName(r) + ' · ' + tr(Gr.TIERS[r.tier || 'std'].name) + (makerOf(r) ? ' · ' + makerOf(r).name : '');
+function plan(f, size, sel) {
+	const w = size == 'heavy' ? 1.25 : size == 'light' ? 0.86 : 1, body = cx => { const W = n => n * w;
+		return '<g fill="#1c2119" stroke="#4b5340" stroke-width="1.5"><circle cx="' + cx + '" cy="36" r="' + W(15) + '"/><rect x="' + (cx - W(26)) + '" y="56" width="' + W(52) + '" height="86" rx="10"/>'
+			+ '<rect x="' + (cx - W(44)) + '" y="62" width="' + W(14) + '" height="80" rx="6"/><rect x="' + (cx + W(30)) + '" y="62" width="' + W(14) + '" height="80" rx="6"/>'
+			+ '<rect x="' + (cx - W(22)) + '" y="146" width="' + W(19) + '" height="108" rx="6"/><rect x="' + (cx + W(3)) + '" y="146" width="' + W(19) + '" height="108" rx="6"/></g>' };
+	const dots = Gr.slots(f).filter(x => x.slot != 'frame').map(x => { const r = Gr.get(f, x.slot), [px, py] = planAt(x.slot), col = r ? TIER_COL[r.tier || 'std'] : '#5f6450';
+		return '<g class="fp-pdot' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '" tabindex="-1"><title>' + esc(slotName(x.slot) + ': ' + refText(r)) + '</title><circle cx="' + px + '" cy="' + py + '" r="' + (sel == x.slot ? 10 : 8) + '" fill="' + (r ? col : 'none') + '" stroke="' + col + '" stroke-width="2"/></g>' }).join('');
+	return '<svg class="fp-plan" viewBox="0 0 360 290" role="img" aria-label="' + esc(tr('The suit, front and back')) + '">' + body(90) + body(270)
+		+ '<text x="90" y="284" text-anchor="middle">' + esc(tr('Front')) + '</text><text x="270" y="284" text-anchor="middle">' + esc(tr('Back')) + '</text>' + dots + '</svg>';
+}
+const SLOT_NAMES = {frame: 'Frame', internal: 'Internal slot {n}', utility: 'Utility slot {n}', small: 'Sidearm', medium: 'Primary weapon', large: 'Heavy weapon'};
+function slotName(sl) { const [a, b] = sl.split('.'); if (a == 'core') return tr(Gr.MODS[b].name); if (a == 'mount') return tr(SLOT_NAMES[b]); if (a == 'frame') return tr('Frame'); return tr(SLOT_NAMES[a], {n: +b + 1}) }
+/* what can go in a slot: empty (internal and utility slots), then each item in Standard and the stock's copies of it */
+function options(f, sl) {
+	const m = game.m, out = [], [a] = sl.split('.');
+	if (a == 'internal' || a == 'utility') out.push({r: null, n: Infinity});
+	for (const id of Gr.choices(f, sl)) { out.push({r: Gr.ref(id), n: Infinity});
+		for (const [k, n] of Object.entries(m.stock).sort()) { const r = Gr.parseKey(k); if (r && r.id == id && n > 0) out.push({r, n}) } }
+	return out;
+}
+function fitting(c, sel) {
+	const m = game.m, f = M.fitting(m), eff = Gr.effective(f, m.stock), d = Gr.derive(eff), raw = Gr.derive(f), n = Gr.clones(f, m.stock), fr = Gr.FRAMES[f.frame.id];
+	sel = sel || 'frame';
+	const tabs = m.fits.map((x, i) => '<button data-fit="' + i + '" class="' + (i == m.fit ? 'on' : '') + '">' + esc(x.name || tr('Fitting {n}', {n: i + 1})) + '</button>').join('')
+		+ (m.fits.length < M.MAX_FITS ? '<button data-copy="1" id="fpCopy">' + esc(tr('Copy this fitting')) + '</button>' : '') + (m.fits.length > 1 ? '<button data-delfit="1" id="fpDelFit">' + esc(tr('Delete this fitting')) + '</button>' : '');
+	const slotRows = Gr.slots(f).map(x => { const r = Gr.get(f, x.slot), e = Gr.get(eff, x.slot), out = r && e && Gr.key(r) != Gr.key(e);
+		return '<button class="fp-srow' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '"><i style="background:' + (r ? TIER_COL[r.tier || 'std'] : 'transparent') + '"></i><span>' + esc(slotName(x.slot)) + '</span><b>' + esc(refText(r)) + (out ? ' <em>' + esc(tr('(none left: Standard)')) + '</em>' : '') + '</b></button>' }).join('');
+	const opts = options(f, sel), cur = Gr.get(f, sel);
+	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
+		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
+	const pw = d.power, wpn = id => d.w[id] ? Math.round(d.w[id].dmg * 10) / 10 + ' · ' + d.w[id].mag + ' + ' + d.w[id].reserve : '—';
+	const why = raw.errors.map(e => tr({power: 'The modules draw more than the power cell gives.', injector: 'A nanite injector fits light and medium frames only.', cloak: 'A cloak fits light frames only.'}[e])).join(' ');
+	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small" id="fpFrameLine">' + esc(tr(fr.name) + ' · ' + tr(fr.text)) + '</p>'
+		+ '<div class="fp-tabs" id="fpFits">' + tabs + '</div>'
+		+ '<div class="fp-fit"><div>' + plan(f, fr.size, sel) + '</div><div class="fp-srows" id="fpSlotList">' + slotRows + '</div></div>'
+		+ '<h2 class="org-h">' + esc(slotName(sel)) + '</h2><div class="fp-opts" id="fpOpts">' + optRows + '</div>'
+		+ '<h2 class="org-h">' + esc(tr('The suit')) + '</h2><dl class="fp-dl" id="fpStats">'
+		+ '<dt>' + esc(tr('Shield')) + '</dt><dd>' + d.sh + ' · ' + esc(tr('back after {s} s without a hit', {s: d.regen})) + '</dd>'
+		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + d.hp + (d.heal ? ' · ' + esc(tr('mends {n} a second', {n: Math.round(d.heal * 10) / 10})) : '') + '</dd>'
+		+ '<dt>' + esc(tr('Speed · jumps')) + '</dt><dd>×' + d.speed.toFixed(2) + ' · ×' + d.jump.toFixed(2) + ' · ' + d.mass + ' kg</dd>'
+		+ '<dt>' + esc(tr('Power')) + '</dt><dd class="' + (pw.draw > pw.cap ? 'bad' : '') + '"><span class="fp-pbar"><i style="width:' + Math.min(100, pw.draw / pw.cap * 100).toFixed(0) + '%"></i></span> ' + pw.draw + ' / ' + pw.cap + ' W</dd>'
+		+ '<dt>' + esc(tr('Pulse carbine')) + '</dt><dd>' + wpn('carbine') + '</dd><dt>' + esc(tr('Pulse pistol')) + '</dt><dd>' + wpn('pistol') + '</dd>'
+		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>' + d.nades + '</dd>'
+		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + (d.inj ? esc(tr('{n} doses · {s} s beside a downed ally', {n: d.inj, s: Bt.REVIVE})) : '—') + '</dd>'
+		+ (d.scan || d.repair || d.hive || d.cloak ? '<dt>' + esc(tr('Utility')) + '</dt><dd>' + esc([d.scan ? tr('scanner {n} m', {n: Math.round(d.scan)}) : '', d.repair ? tr('repairs {n} a second', {n: Math.round(d.repair)}) : '', d.hive ? tr('nanohive every {s} s', {s: Math.round(8 / d.hive * 10) / 10}) : '', d.cloak ? tr('cloak {s} s', {s: Math.round(d.cloak * 10) / 10}) : ''].filter(Boolean).join(' · ')) + '</dd>' : '')
+		+ '<dt>' + esc(tr('Clone comes back in')) + '</dt><dd>' + Math.round(d.respawn * 10) / 10 + ' s</dd>'
+		+ '<dt>' + esc(tr('Stock')) + '</dt><dd id="fpClones">' + esc(n == Infinity ? tr('Standard gear: never runs out') : tr('{n} clones\' worth, then Standard', {n})) + '</dd></dl>'
+		+ (why ? '<p class="small bad" id="fpWhy">' + esc(why) + '</p>' : '')
+		+ '<p class="small">' + esc(tr('Each clone lost uses up one copy of every item above Standard it wore; a revive loses nothing.')) + '</p>'
+		+ (c && c.P && !c.locked ? '<h2 class="org-h">' + esc(tr('When')) + '</h2><div class="cr-diff" id="fpWhen">' + [['now', tr('The contract\'s hour ({h} local)', {h: hhmm(c.hour)})], ['6', tr('Dawn')], ['12', tr('Midday')], ['18.5', tr('Dusk')], ['0', tr('Midnight')]]
+			.map(([v, l]) => '<label><input type="radio" name="fpWhen" value="' + v + '"' + ((c.when || 'now') == v ? ' checked' : '') + '> <b>' + esc(l) + '</b></label>').join('') + '</div><p class="small">' + esc(tr('The weather is the place\'s that day, whatever the hour.')) + '</p>' : ''),
+		c ? [[tr('Deploy'), () => { if (!raw.ok) return; const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]
+			: [[tr('Done'), home, true, 'fpDone']]);
+	const dep = $('fpDeploy'); if (dep) { dep.disabled = !raw.ok; if (!raw.ok) dep.title = why }
+	const keepWhen = () => { const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (c && r) c.when = r.value };
+	const again = s2 => { keepWhen(); fitting(c, s2) };
+	$('ovBody').onclick = e => {
+		const t = e.target.closest('[data-slot],[data-opt],[data-fit],[data-copy],[data-delfit]'); if (!t) return;
+		if (t.dataset.slot) { again(t.dataset.slot); return }
+		if (t.dataset.opt != null) { const o = opts[+t.dataset.opt]; m.fits[m.fit] = Gr.put(f, sel, o.r); persist(); again(sel); return }
+		if (t.dataset.fit != null) { m.fit = +t.dataset.fit; persist(); again('frame'); return }
+		if (t.dataset.copy) { if (m.fits.length < M.MAX_FITS) { const g = JSON.parse(JSON.stringify(f)); g.name = ''; m.fits.push(g); m.fit = m.fits.length - 1; persist() } again(sel); return }
+		if (t.dataset.delfit) { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = tr('Delete this fitting: sure?'); return } m.fits.splice(m.fit, 1); m.fit = Math.max(0, m.fit - 1); persist(); again('frame') }
+	};
+	const on = $('ovBody').querySelector('.fp-srow.on'); if (on) on.focus({preventScroll: sel == 'frame'}); else (dep || $('fpDone')).focus();
+	if (sel == 'frame') $('ovBody').closest('.card') && ($('ovBody').closest('.card').scrollTop = 0);
 }
 /* ---------- the queue: against bots, the battle filled at once ---------- */
 function queue(c) {
@@ -184,11 +252,17 @@ async function battle(c, names) {
 	const emp = F.byId(c.side), foe = F.byId(c.foe), se = Fl.spec(emp), sf = Fl.spec(foe);
 	const m = game.m, set = m.opts;
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
-		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: {seed: c.seed, diff: m.diff, g: c.g, names},
+		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({seed: c.seed, diff: m.diff, g: c.g, names}, suitOf(m)),
 		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }
+/* (0.3.0) the suit the player wears: the fitting as its stock allows, how many clones' worth there is, and the
+   Standard gear once it runs out (fp-battle.js) */
+function suitOf(m) { const f = M.fitting(m), n = Gr.clones(f, m.stock); return {suit: Gr.derive(Gr.effective(f, m.stock)), clones: n == Infinity ? null : n, suitStd: Gr.derive(Gr.effective(f, {}))} }
+/* (0.3.0, Part 2c item 5) the clones lost use up the stock they wore: shown on the slip */
+function useStock(m, lost) { const used = Gr.use(M.fitting(m), m.stock, lost || 0), n = Object.values(used).reduce((a, x) => a + x, 0);
+	return n ? '<dt>' + esc(tr('Stock used ({n} clones lost)', {n: lost})) + '</dt><dd id="fpUsed">' + esc(Object.entries(used).map(([k, x]) => { const r = Gr.parseKey(k); return x + ' × ' + itemName(r) + ' (' + tr(Gr.TIERS[r.tier].name) + ')' }).join(', ')) + '</dd>' : '' }
 /* ---------- the pay slip (Part 2d, item 2) ---------- */
 async function payout(c, res) {
 	const m = game.m, S = res.S, me = Bt.player(S), emp = F.byId(c.side), foe = F.byId(c.foe);
@@ -197,11 +271,12 @@ async function payout(c, res) {
 	game.gal.day += 1; m.day = Math.floor(game.gal.day);
 	m.rec.battles++;
 	m.rec.kills += me.pts.kills; m.rec.revives += me.pts.revives; m.rec.downed += me.pts.deaths;
+	const usedRow = useStock(m, me.lost);
 	if (res.left) {
 		m.rep[c.side] = Math.max(-1000, (m.rep[c.side] || 0) - 10); if (me.pts.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * me.pts.execs);
 		await persist();
 		card('<h1 id="ovT">' + esc(tr('You left the battle')) + '</h1><p class="small">' + esc(tr('No pay, and the battle counts as a loss with {p}.', {p: emp.name.replace(/^The /, '')})) + '</p>'
-			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '')) + ' −10</dd></dl>', [[tr('Done'), home, true, 'fpDone']]);
+			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '')) + ' −10</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
@@ -215,7 +290,7 @@ async function payout(c, res) {
 		+ '<dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(m.diff)})) + '</dt><dd>× ' + slip.k + '</dd>'
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
-		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '') + ' ' + (dRep > 0 ? '+' : '−') + Math.abs(dRep) + (slip.execs ? ' · ' + foe.name.replace(/^The /, '') + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd></dl>',
+		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '') + ' ' + (dRep > 0 ? '+' : '−') + Math.abs(dRep) + (slip.execs ? ' · ' + foe.name.replace(/^The /, '') + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',
 		[[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
 	$('fpDone').focus();
 }
@@ -231,7 +306,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200));
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, offers, contracts, battle, payout};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, payout, fitting, suitOf};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }

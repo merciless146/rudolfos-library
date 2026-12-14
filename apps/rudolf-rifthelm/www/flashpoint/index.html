@@ -61,6 +61,17 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ra
 #fpTouch button[data-tb=lamp],#fpTouch button[data-tb=nv]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
 #fpTouch button[data-tb=lamp]{left:calc(max(8px,env(safe-area-inset-left)) + 132px)}#fpTouch button[data-tb=nv]{left:calc(max(8px,env(safe-area-inset-left)) + 198px)}
 body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
+.fp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.fp-tabs button{min-height:36px;padding:0 12px;border:1px solid #3c4230;background:#171b14;color:#c4c8b8;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}.fp-tabs button.on{border-color:#e0a24a;color:#efc488}
+.fp-fit{display:grid;grid-template-columns:minmax(0,360px) 1fr;gap:12px;align-items:start}@media (max-width:700px){.fp-fit{grid-template-columns:1fr}}
+.fp-plan{width:100%;height:auto;background:#0c0e0b;border:1px solid #2a2f22}.fp-plan text{fill:#a3a78f;font:600 11px Inter,system-ui,sans-serif}.fp-pdot{cursor:pointer}.fp-pdot.on circle{stroke:#fff}
+.fp-srows{display:flex;flex-direction:column;gap:3px;max-height:330px;overflow:auto}
+.fp-srow{display:grid;grid-template-columns:10px minmax(90px,130px) 1fr;gap:8px;align-items:center;text-align:left;min-height:32px;padding:3px 8px;background:#171b14;border:1px solid #2a2f22;color:#e6e8e0;font:12px Inter,system-ui,sans-serif;cursor:pointer}
+.fp-srow i{width:10px;height:10px;border-radius:50%;border:1px solid #5f6450}.fp-srow span{color:#a3a78f}.fp-srow b{font-weight:600}.fp-srow em{color:#ff9a7a;font-style:normal;font-weight:400}.fp-srow.on{border-color:#e0a24a}
+.fp-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:6px}
+.fp-opt{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;padding:8px 10px;min-height:44px;background:#171b14;border:1px solid #3c4230;color:#e6e8e0;font:13px Inter,system-ui,sans-serif;cursor:pointer}.fp-opt span{font-size:12px;color:#a3a78f}.fp-opt.on{border-color:#e0a24a}
+.fp-opt .fp-mk{border-left:3px solid;padding-left:6px}
+.fp-pbar{display:inline-block;width:120px;height:8px;background:#2a2f22;vertical-align:middle}.fp-pbar i{display:block;height:100%;background:#7fd8ff}.bad .fp-pbar i{background:#ff6a4f}.bad,.fp-dl dd.bad{color:#ff8a6a}
+.btns button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
 </style>
 </head>
@@ -84,6 +95,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="../meshes.js"></script>
 <script src="../render.js"></script>
 <script src="../scene.js"></script>
+<script src="fp-gear.js"></script>
 <script src="merc.js"></script>
 <script src="fp-sky.js"></script>
 <script src="fp-field.js"></script>

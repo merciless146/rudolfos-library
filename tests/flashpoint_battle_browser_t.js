@@ -43,7 +43,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.2.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.2.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint 0.3.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.3.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));
@@ -55,7 +55,7 @@ const errs = [];
 		await f.click('.fp-offer');
 		f = await until(() => !!document.getElementById('fpDeploy'));
 		const fit = await f.evaluate(() => document.getElementById('ovBody').textContent);
-		ok('3. the fitting: a medium frame in Standard gear (shield, armour, pulse carbine, pulse pistol, grenades, nanite injector)', /Medium frame/.test(fit) && /Pulse carbine/.test(fit) && /Pulse pistol/.test(fit) && /Nanite injector/.test(fit), fit.slice(0, 200));
+		ok('3. the fitting (0.3.0): a medium assault frame, its plan and slots, the shield, armour, pulse carbine, pulse pistol, grenades and nanite injector', /Medium assault frame/.test(fit) && /Pulse carbine/.test(fit) && /Pulse pistol/.test(fit) && /Nanite injector/.test(fit), fit.slice(0, 200));
 		await shot('2-fitting');
 		await f.click('#fpDeploy');
 		f = await until(() => !!document.querySelector('.fp-roster'), 50);
