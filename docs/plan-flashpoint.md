@@ -173,7 +173,8 @@ Attribution-ShareAlike 2.5.
 **Status:** items 1, 3 and 4 built (the build order's Stage A, item 1: Rifthelm 0.9.15, Flashpoint 0.0.1, PR #174):
 the choice of games, `www/flashpoint/`, the mercenaries' six slots, `assaults` reserved in the
 record, the revision and the merge. Item 2 (moving the shared modules) is left for later: Flashpoint's page loads
-Rifthelm's modules from `www/` as they are, so nothing is copied. Item 5 comes with the contracts (Stage A, item 5).
+Rifthelm's modules from `www/` as they are, so nothing is copied. Item 5 built with the contracts (Flashpoint 0.1.0): a
+contract moves the galaxy's day on by one.
 1. **One app** (the owner, 2026-12-13): Flashpoint is the second game in Rifthelm's app (`apps/rudolf-rifthelm`), so
    both reach the same saves without any Rudolf OS change (the desktop keeps a package's saves together, under any game
    id the package uses). The app opens on a choice of the two games, remembered; the Library listing describes both.
@@ -194,6 +195,11 @@ Rifthelm's modules from `www/` as they are, so nothing is copied. Item 5 comes w
    takes a pilot time; the galaxy's day moves on with it.
 
 ### Part 1. On foot
+**Status:** the least of it built (Stage A, item 2: Flashpoint 0.1.0, `fp-field.js`, `fp-battle.js`, `fp-input.js`,
+`fp-view.js`): walking, sprinting, crouching, jumping and mantling onto chest-high cover; first person and over the
+shoulder; the field at Frostgate Crag on half-metre grids (the ground, and the top of whatever stands there), line of
+sight, shots and feet all stopped by the same list of what stands on the field (item 6). Keyboard and mouse, a
+controller and touch. Buildings, `terrain.js`'s worlds and the rest wait for Stage B.
 1. A first-person body: walk, sprint, crouch, jump and mantle, with collisions against terrain, buildings and other
    bodies.
 2. The ground at walking scale: `terrain.js` detail down to a metre near the player, with surface ports' and cities'
@@ -219,6 +225,11 @@ Rifthelm's modules from `www/` as they are, so nothing is copied. Item 5 comes w
    - a test runs a whole battle and fails if any shot passes through the ground or cover (the concept battle: 0 of 309).
 
 ### Part 1b. Clones: respawns, phase relays and revives
+**Status:** built for king of the hill (Stage A, item 4: Flashpoint 0.1.0): downed and terminated (an explosive, the
+head, a second downing, finished while downed), VITAL SIGNS FAILING for 20 s, the nanite injector (2 s, 40%, four
+doses), giving up, clones after 10 s at a relay of the side's (the base's, or the forward one with the cannon) within
+25 m and out of enemy sight where it can be, or a drop pod at the base; 2 s phase-shifted (no ring, ended by firing).
+The other battles' relays come with them.
 The owner, 2026-12-13. Mercenaries are clones by default: when a body is lost, the mercenary's consciousness transfers
 to a new, available clone. In every kind of battle a fallen mercenary comes back that way, and one not yet gone can be
 revived. Numbers marked *start* are tuned in play.
@@ -317,6 +328,8 @@ its worlds, and at night its stars are Rifthelm's.
    cloud as one moving layer.
 
 ### Part 2. Suits and fitting
+**Status:** the least of it (Stage A, item 3: Flashpoint 0.1.0): one medium frame in Standard gear, a shield (60, back
+after 4 s without a hit) over armour (100), shown on the fitting screen; the rest is Stage B's.
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
    and power cell, and a stock fit as ships have.
 2. The modules in the table above, in the catalogue form `outfit.js` uses: category, sizes, tier, maker, price, draw
@@ -377,6 +390,12 @@ The owner, 2026-12-13.
    each other through the black market's menu (*start*).
 
 ### Part 2d. Pay: contracts, battles and spending
+**Status:** the least of it built (Stage A, item 5: Flashpoint 0.1.0): the contract board (offers from the home
+power's wars, or at peace the powers that think best of the mercenary: front systems, a world there, the pay in the
+currency and in SU), the queue against bots, and the pay slip (base fee, the result, performance at 4 SU a point, the
+objective share, the difficulty), paid into the wallet; standing +20 or −10 with the side fought for, −5 with the
+victims' side for each execution; leaving pays nothing and counts as a loss. Friendly fire is off against bots, so no
+fines yet. The battle's mark on the war (the war effort) is left to Stage C.
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
 1. **Contracts are how a mercenary is hired.** A power's or a faction's contract board (at its ports, and on the war
@@ -441,6 +460,10 @@ and paid in a currency at the day's rate. Numbers marked *start* are tuned in pl
    colony hiring defenders.
 
 ### Part 2b. The mercenaries' models, movement and voices
+**Status:** the least of it (Stage A, item 3: Flashpoint 0.1.0, `fp-models.js`): a medium frame of eleven moving parts
+(walking, running, crouching, aiming, falling, lying downed) in its side's colours, worn as items 7 and 8 have it (the
+finish dulled, the plates scuffed to the metal at their edges, dirt rising from the boots, each soldier a little
+different). The peoples' models and the voices are Stage B's.
 The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
 their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
 nothing of Tremulous's is copied.
@@ -499,6 +522,8 @@ nothing of Tremulous's is copied.
      the boots up.
 
 ### Part 3. Weapons and damage
+**Status:** the least of it (Stage A, item 3: Flashpoint 0.1.0): the pulse carbine, the pulse pistol and grenades;
+shields before armour (item 2); a headshot doubles damage.
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
    - gatlings and rifles (better against armour);
@@ -511,6 +536,10 @@ nothing of Tremulous's is copied.
 4. Turrets and vehicles that already exist on the ground (forward bases' turrets) as things to take or destroy.
 
 ### Part 3b. Recoil, sights and the capacitor rifle
+**Status:** recoil and sights for the carbine and pistol (Stage A, item 3: Flashpoint 0.1.0): each shot kicks the view
+up (40% less aiming down the sights), most of it settling back, and drifts it a little sideways; the spread blooms
+with quick fire; aiming moves the camera in (1.4 m) and narrows the view (62° to 52°); either shoulder. The capacitor
+rifle is Stage B's.
 The owner, 2026-12-09: "Give the weapons more visible recoil and the ability to aim with mounted sights and optics. Add a
 weapon called a capacitor rifle that charges with holding left click up to 1.5 seconds, and then fires on release - doing
 more damage the longer it's held."
@@ -555,6 +584,11 @@ more damage the longer it's held."
    `flashpoint-over-the-shoulder`.
 
 ### Part 4. Battles
+**Status:** item 1, king of the hill at Frostgate Crag, against bots (Stage A, item 4: Flashpoint 0.1.0): the ring
+(10 s from unheld for one soldier, faster with more, contested stops it), the cannon (a pulse every 20 s while held,
+5.5 s to climb, 1/30 of the carrier's hull), the radio's reports, 25 minutes at most, decided on the hulls; battles of
+bots run 12 to 22 minutes (about 16 on average) with several turnovers. The carrier's death as a cascade of
+explosions waits for Part 5's orbit.
 1. **The first battle, king of the hill** (the owner):
    - The map: one world's ground around a particle cannon in the middle, the two sides' drop zones at opposite edges.
    - Taking the cannon: stand within its control ring with no enemy inside it. The ring turns to your side over a few
@@ -789,7 +823,8 @@ Built by Claude Code's scheduled tasks (the owner's choice), one pull request a 
 Two tracks: **F** builds Flashpoint, **R** builds Rifthelm's side, and R waits for F's Stage A item 1 (the shared
 galaxy record) so the two never edit the same save code at once. Each PR marks its part's status here.
 
-**Stage A: a playable first battle** (Flashpoint 0.1.0), offline against bots:
+**Stage A: a playable first battle** (Flashpoint 0.1.0), offline against bots. **Built:** item 1 in Rifthelm 0.9.15
+(PR #174), items 2 to 5 in Rifthelm 0.9.17 (Flashpoint 0.1.0, PR #176); each part's status says what of it is built:
 1. Part 0: the two games in one app (the choice screen, `www/flashpoint/`), the galaxy record shared with the sequence
    number and the merge, the mercenaries' six slots.
 2. Part 1: on foot (moving, jumping, crouching, sprinting, the first-person and over-the-shoulder views), the ground

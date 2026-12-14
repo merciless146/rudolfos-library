@@ -1,0 +1,171 @@
+/* ===== Rifthelm: Flashpoint: what the battle looks like (docs/plan-flashpoint.md Part 3b; Stage A) =====
+   A frame for render.js from the battle's state (fp-battle.js): the camera over the shoulder (1.9 m back, 0.7 m to
+   the side, 1.4 m and 0.5 m aiming down the sights, which side by the player's choice; pulled in where a rock or wall
+   is behind) or at the eyes (first person, the weapon in view), the field, every soldier stood up from their parts and moved (walking, running, crouching, aiming,
+   falling, lying downed, a clone phasing in), the cannon turned to the side that holds it, bolts' streaks and flashes,
+   the pulses climbing to the carriers overhead.
+   y is up here; render.js takes any frame, so the ground's own is used throughout.
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
+/* ---------- 3×3 matrices, column-major (render.js's rot) ---------- */
+const mul = (a, b) => { const o = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = a[r] * b[c * 3] + a[3 + r] * b[c * 3 + 1] + a[6 + r] * b[c * 3 + 2]; return o };
+const app = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 1, 0, s, 0, c] };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, s, 0, -s, c] };
+const rotZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, -s, c, 0, 0, 0, 1] };
+const scl = (m, k) => m.map(x => x * k);
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l) };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/* a camera's quaternion [w, x, y, z] from its right, up and forward (render.js basis: r × u = f) */
+function quat(r, u, f) { const m00 = r[0], m11 = u[1], m22 = f[2], tr = m00 + m11 + m22; let w, x, y, z;
+	if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; w = 0.25 * s; x = (u[2] - f[1]) / s; y = (f[0] - r[2]) / s; z = (r[1] - u[0]) / s }
+	else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (u[2] - f[1]) / s; x = 0.25 * s; y = (u[0] + r[1]) / s; z = (f[0] + r[2]) / s }
+	else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (f[0] - r[2]) / s; x = (u[0] + r[1]) / s; y = 0.25 * s; z = (f[1] + u[2]) / s }
+	else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (r[1] - u[0]) / s; x = (f[0] + r[2]) / s; y = (f[1] + u[2]) / s; z = 0.25 * s }
+	return [w, x, y, z] }
+const dirOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+/* ---------- the camera (Part 3b, item 2) ----------
+   cam: {yaw, pitch, ads (0..1), side (1 right shoulder, -1 left), fp (first person), kick (the view's recoil, radians up)} */
+function camera(S, u, cam) {
+	const lying = u.state != 'alive' && u.state != 'pod';
+	/* lying (downed, or the body after termination): from above and behind, looking down on it */
+	const ads = cam.ads || 0, back = 1.9 - 0.5 * ads, over = (0.72 - 0.22 * ads) * (cam.side || 1), pitch = lying ? Math.min(cam.pitch, -0.55) : cam.pitch + (cam.kick || 0);
+	const f = dirOf(cam.yaw, pitch), r = norm(cross([0, 1, 0], f)), up = cross(f, r);
+	const eye = [u.x, u.y + (lying ? 0.6 : B.eyeH(u) + 0.22), u.z];
+	let back2 = lying ? 4.2 : back;
+	/* first person (Part 1, item 1): the camera at the eyes */
+	if (cam.fp && !lying) { const e2 = [u.x, u.y + B.eyeH(u), u.z]; return {p: e2, q: quat(r, up, f), f, r, u: up, fov: 70 - 14 * ads, eye: e2, fp: true} }
+	const want = add(add(eye, f.map(x => -x * back2)), r.map(x => x * (lying ? 0 : over)));
+	/* pulled in front of whatever is behind */
+	const bk = Fd.blocked(eye[0], eye[1], eye[2], want[0], want[1], want[2]);
+	let p = want; if (bk) { const k = Math.max(0.15, bk.k - 0.12); p = [eye[0] + (want[0] - eye[0]) * k, eye[1] + (want[1] - eye[1]) * k, eye[2] + (want[2] - eye[2]) * k] }
+	p[1] = Math.max(p[1], Fd.groundAt(p[0], p[2]) + 0.25);
+	return {p, q: quat(r, up, f), f, r, u: up, fov: 62 - 10 * ads, eye} }
+/* what the sights are on: the first thing along the camera's centre line (for the shot's direction from the eye) */
+function aimPoint(S, C, me) {
+	const far = add(C.p, C.f.map(x => x * 220)), b = Fd.blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
+	for (const e of S.units) { if (e == me || !(e.state == 'alive' || e.state == 'downed')) continue; const P = B.bodyOf(e), t1 = B.rayHits(C.p, C.f, P.a, P.b, P.r), t2 = B.rayHits(C.p, C.f, P.head, P.head, 0.16); for (const t of [t1, t2]) if (t != null && t < best && t > 1.2) best = t }
+	return add(C.p, C.f.map(x => x * best)) }
+/* ---------- the view ---------- */
+function create(R, opts) {
+	const cols = opts.cols;   /* {A: {field, second, visor}, B: {...}} */
+	const V = {R, cols, partsOf: {}, t0: 0};
+	/* the soldiers' parts: four wear patterns a side */
+	const PARTS = ['hips', 'torso', 'head', 'uaL', 'laL', 'uaR', 'laR', 'thL', 'shL', 'thR', 'shR'];
+	for (const side of ['A', 'B']) for (let k = 0; k < 4; k++) { const P = Mo.soldier(cols[side], 11 + k * 7 + (side == 'B' ? 3 : 0)); for (const n of PARTS) R.upload('s' + side + k + n, P[n]) }
+	R.upload('carbine', Mo.carbine()); R.upload('pistol', Mo.pistol()); R.upload('nade', Mo.grenade());
+	R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
+	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel);
+	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky());
+	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
+	/* each side's light (visors, beacons, bolts, the HUD's marks): its field colour brightened; the enemy's turned to a
+	   warning red when the two are hard to tell apart */
+	const hex = Mo.hex, bright = c => { const v = hex(c), m = Math.max(...v) || 1; return v.map(x => 0.2 + 0.8 * x / m) };
+	const gA = bright(cols.A.field), gB0 = bright(cols.B.field), apart = Math.hypot(gA[0] - gB0[0], gA[1] - gB0[1], gA[2] - gB0[2]);
+	V.glow = {A: gA, B: apart < 0.6 ? [1, 0.36, 0.3] : gB0, N: [0.85, 0.85, 0.8]};
+	V.boltCol = {A: V.glow.A.map(x => Math.min(1, x * 1.1)), B: V.glow.B.map(x => Math.min(1, x * 1.1))};
+	R.upload('boltA', Mo.bolt(V.boltCol.A.map(x => 0.55 + 0.45 * x))); R.upload('boltB', Mo.bolt(V.boltCol.B.map(x => 0.55 + 0.45 * x)));
+	R.upload('flash', Mo.flash('#ffd9a0'));
+	return V }
+const LIGHT = norm([-0.55, 0.45, -0.7]), AMB = 0.52, AMB_U = 0.68;   /* (dusk: a low sun, and a bright sky all round) */
+/* one soldier's parts as items */
+function soldierItems(V, S, u, items, t) {
+	if (u.state == 'pod') return;
+	const k = u.i % 4, pre = 's' + u.side + k, stand = u.state == 'alive';
+	/* how far into falling: 0 standing, 1 lying (half a second) */
+	const fall = stand ? 0 : Math.min(1, u.fall / 0.5), gone = u.state == 'dead' && u.termAt != null && t - u.termAt > 6;
+	if (gone) return;
+	const sp = Math.hypot(u.vx, u.vz), w = u.walk, run = Math.min(1, sp / 4.5), sw = Math.sin(w) * 0.6 * run, crouch = u.crouch && stand ? 1 : 0;
+	/* the body's frame: turned to its heading; falling, tipped back (downed) or forward (terminated) */
+	const tip = (u.state == 'dead' && u.termHow != 'bled' && u.termHow != 'gaveup' ? 1 : -1) * fall * Math.PI / 2;
+	const Rb = mul(rotY(u.yaw), rotX(tip)), base = [u.x, u.y + (fall ? 0.14 * fall : 0), u.z];
+	const hipY = 0.95 - 0.38 * crouch, pitch = stand ? u.pitch : 0;
+	const put = (id, R, off) => items.push({id: pre + id, pos: add(base, app(Rb, off)), rot: mul(Rb, R), light: LIGHT, amb: AMB_U});   /* (soldiers a little brighter than the ground: the eye goes to them) */
+	const hip = [0, hipY, 0];
+	put('hips', I3, hip);
+	const Rt = rotX(-pitch * 0.45 + 0.12 * crouch + 0.08 * run);
+	put('torso', Rt, add(hip, [0, 0.05, 0]));
+	const neck = add(add(hip, [0, 0.05, 0]), app(Rt, [0, 0.5, 0]));
+	put('head', rotX(-pitch * 0.4), neck);
+	/* the legs */
+	for (const [s, x, ph] of [['L', -0.1, 1], ['R', 0.1, -1]]) {
+		const th = crouch ? -1.35 + (s == 'L' ? 0.25 : -0.1) : -sw * ph, Rth = rotX(th), knee = add(hip, app(Rth, [0, -0.45, 0])), sh = crouch ? 1.9 + (s == 'L' ? -0.2 : 0.4) : Math.max(0, Math.sin(w + (ph > 0 ? 0 : Math.PI) - 1.2)) * 0.9 * run + 0.05;
+		put('th' + s, Rth, add(hip, [x, -0.03, 0])); put('sh' + s, mul(Rth, rotX(sh)), add(knee, [x, -0.03, 0])) }
+	/* the arms, both on the weapon, which the torso carries */
+	const sh0 = add(add(hip, [0, 0.05, 0]), app(Rt, [0, 0.42, 0])), aim = stand ? -1.25 - pitch * 0.55 : -0.3;
+	const Ra = rotX(aim), Rw = mul(Rt, rotX(-pitch * 0.55 + (stand ? 0 : 0.8)));
+	for (const [s, x, z1, z2, e1] of [['R', 0.22, -0.18, -0.35, -0.2], ['L', -0.22, 0.42, 0.95, 0.12]]) {
+		const Rua = mul(Rt, mul(rotX(aim + e1 * 0.5), rotZ(z1))), shp = add(sh0, app(Rt, [x, 0, 0])), elbow = add(shp, app(Rua, [0, -0.29, 0]));
+		put('ua' + s, Rua, shp); put('la' + s, mul(Rt, mul(rotX(aim - 0.35 + e1), rotZ(z2))), elbow) }
+	if (u.state != 'dead') items.push({id: u.weapon == 'pistol' ? 'pistol' : 'carbine', pos: add(base, app(Rb, add(sh0, app(Rt, [0.13, -0.17, 0.28])))), rot: mul(Rb, Rw), light: LIGHT, amb: AMB});
+	/* a clone phasing in: a shimmer round it (render.js has no transparency on parts: a glow does it) */
+	if (u.phase > 0) V.lamps.push({pos: add(base, [0, 1, 0]), radius: 0.7, col: [0.5, 0.85, 1], alpha: 0.35 * u.phase / B.PHASE, min: 0.004});
+	/* the visor, as a small lamp, so a soldier far off still shows */
+	if (u.state != 'dead' && u != V.me) { const vp = add(base, app(Rb, add(neck, app(Rt, [0, 0.13, 0.17])))), fw = app(Rb, [0, 0, 1]);
+		if (fw[0] * (V.camP[0] - vp[0]) + fw[2] * (V.camP[2] - vp[2]) > 0) V.lamps.push({pos: vp, radius: 0.04, col: V.glow[u.side], alpha: 0.8, min: 0.0015}) }
+}
+/* the whole frame: S the battle, cam as for camera(), me the player's soldier */
+function frame(V, S, me, cam, opts) {
+	opts = opts || {};
+	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = [];
+	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1});
+	items.push({id: 'ground', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'rocks', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
+	/* the carriers, far overhead: A's above its side, B's above its own */
+	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
+		items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35});
+		if (S.hull[side] < 0.5) glows.push({pos: add(p, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[side]) * 1.6, scale: 3}) }
+	/* the cannon: turned to the holder's foe's carrier, the barrel climbing; its rings lit in the holder's colour */
+	const g = Fd.height(0, 0) + 2.2, holder = S.ring.held, foe = holder == 'A' ? 'B' : 'A';
+	const yaw = holder ? Math.atan2(holder == 'A' ? -300 : 300, holder == 'A' ? -1400 : 1400) : 0.6, el = holder ? 1.05 : 0.35;
+	V.cannonYaw = V.cannonYaw == null ? yaw : V.cannonYaw + (yaw - V.cannonYaw) * 0.03; V.cannonEl = V.cannonEl == null ? el : V.cannonEl + (el - V.cannonEl) * 0.03;
+	items.push({id: 'cannonBase', pos: [0, g + 0.5, 0], rot: rotY(V.cannonYaw), light: LIGHT, amb: AMB});
+	const Rbar = mul(rotY(V.cannonYaw), rotX(-V.cannonEl)), Rb2 = mul(Rbar, rotX(Math.PI / 2)), muzzle = add([0, g + 2.2, 0], app(Rbar, [0, 0, 5.4]));
+	items.push({id: 'cannonBarrel', pos: [0, g + 2.2, 0], rot: Rb2, light: LIGHT, amb: AMB});
+	const ringCol = holder ? V.glow[holder] : V.glow.N;
+	/* a charge before each pulse; the pulses climbing */
+	if (holder) { const since = t - S.ring.lastShot; if (since > B.PULSE - 3) V.lamps.push({pos: muzzle, radius: 0.5 + (since - B.PULSE + 3) * 0.4, col: ringCol, alpha: 0.9, min: 0.004}) }
+	for (const q of S.pulses) { const k = (t - q.t0) / B.CLIMB; if (k < 0 || k > 1.15) continue; const tgt = [q.side == 'A' ? -300 : 300, 2600, q.side == 'A' ? -1400 : 1400];
+		if (k <= 1) { const p = [muzzle[0] + (tgt[0] - muzzle[0]) * k, muzzle[1] + (tgt[1] - muzzle[1]) * k, muzzle[2] + (tgt[2] - muzzle[2]) * k]; V.lamps.push({pos: p, radius: 3 + k * 25, col: V.glow[q.side], alpha: 1, min: 0.006});
+			if (k < 0.08) V.lamps.push({pos: muzzle, radius: 3, col: [1, 1, 1], alpha: 1 - k / 0.08}) }
+		else glows.push({pos: tgt, radius: 80, col: [1, 0.7, 0.4], alpha: 1 - (k - 1) / 0.15, scale: 2.5}) }
+	/* the ring's twelve beacons */
+	for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.cos(a) * Fd.RING, z = Math.sin(a) * Fd.RING, y = Fd.height(x, z); items.push({id: 'beacon', pos: [x, y, z], rot: I3, light: LIGHT, amb: AMB});
+		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
+		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
+	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
+	for (const o of Fd.OBST) if (o.kind == 'relay') { const y = Fd.height(o.x, o.z), side = o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
+		const p = [o.x, y + 3.75 + Math.sin(t * 1.4) * 0.08, o.z]; items.push({id: 'relayCore', pos: p, rot: scl(I3, side ? 1 : 0.6), light: LIGHT, amb: AMB}); V.lamps.push({pos: p, radius: 0.6, col: side ? V.glow[side] : V.glow.N, alpha: 0.8, min: 0.003}) }
+	/* drop pods: falling for their 4 s (from 300 m), then standing a while */
+	for (const pd of S.pods) { const k = t - pd.t0; if (k > 40) continue; const y0 = Fd.height(pd.x, pd.z), y = k < 4 ? y0 + 300 * Math.pow(1 - k / 4, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});
+		if (k < 4) V.lamps.push({pos: [pd.x, y + 3.2, pd.z], radius: 1.4, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003}); else if (k < 4.6) V.lamps.push({pos: [pd.x, y0 + 0.5, pd.z], radius: 5 * (1 - (k - 4) / 0.6), col: [1, 0.85, 0.6], alpha: 1}) }
+	/* the soldiers */
+	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; soldierItems(V, S, u, items, t) }
+	/* in first person, the weapon held low on the right (just past the renderer's near plane), raised to the eye aiming */
+	if (C.fp) { const a = cam.ads || 0, off = add(add(C.f.map(x => x * (0.78 - 0.08 * a)), C.r.map(x => x * (0.2 - 0.16 * a))), C.u.map(x => x * (-0.24 + 0.03 * a)));
+		items.push({id: me.weapon == 'pistol' ? 'pistol' : 'carbine', pos: add(C.p, off), rot: [...C.r, ...C.u, ...C.f].map(x => x * 1.4), light: LIGHT, amb: AMB_U}) }
+	/* bolts: a streak running along each shot, and a flash at the muzzle */
+	for (const b of S.bolts) { const k = Math.min(1, (t - b.t0) / Math.max(b.dur, 1e-3)), d = [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0], L = Math.hypot(...d) || 1, dn = d.map(x => x / L);
+		const head = L * k, len = Math.min(2.6, head), p = [b.x0 + dn[0] * (head - len), b.y0 + dn[1] * (head - len), b.z0 + dn[2] * (head - len)];
+		const a = norm(Math.abs(dn[1]) < 0.9 ? cross(dn, [0, 1, 0]) : cross(dn, [1, 0, 0])), c = cross(dn, a), wd = 0.045;
+		if (len > 0.05) items.push({id: 'bolt' + b.side, pos: p, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1});
+		V.lamps.push({pos: [b.x0 + dn[0] * head, b.y0 + dn[1] * head, b.z0 + dn[2] * head], radius: 0.12, col: V.boltCol[b.side], alpha: 0.9, min: 0.0015});
+		if (t - b.t0 < 0.05) V.lamps.push({pos: [b.x0, b.y0, b.z0], radius: 0.35, col: [1, 0.9, 0.7], alpha: 0.9, min: 0.002}) }
+	for (const h of S.hits) { const k = (t - h.t0) / (h.big ? 0.8 : 0.25); if (k > 1) continue;
+		if (h.big) { items.push({id: 'flash', pos: [h.x, h.y, h.z], rot: scl(I3, 0.4 + 2.6 * k), light: LIGHT, amb: 1}); V.lamps.push({pos: [h.x, h.y, h.z], radius: 4 * (1 - k), col: [1, 0.6, 0.25], alpha: 1 - k}) }
+		else V.lamps.push({pos: [h.x, h.y, h.z], radius: 0.22 * (1 - k) + 0.05, col: h.onUnit ? [1, 0.55, 0.35] : [1, 0.9, 0.7], alpha: 1 - k, min: 0.0015}) }
+	for (const n of S.nades) if (!n.done) { items.push({id: 'nade', pos: [n.x, n.y, n.z], rot: I3, light: LIGHT, amb: AMB}); V.lamps.push({pos: [n.x, n.y + 0.07, n.z], radius: 0.06, col: [1, 0.5, 0.2], alpha: Math.floor((t - n.t0) * 6) % 2 ? 1 : 0.3, min: 0.0015}) }
+	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps};
+	V.R.frame(F);
+	return C }
+/* a world point on the screen (for the HUD): [x, y] in 0..1 from the top left, and its distance; null behind */
+function project(C, p, aspect) { const d = [p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]], z = d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]; if (z < 0.3) return null;
+	const fy = 1 / Math.tan(C.fov * Math.PI / 360), x = (d[0] * C.r[0] + d[1] * C.r[1] + d[2] * C.r[2]) * fy / aspect / z, y = (d[0] * C.u[0] + d[1] * C.u[1] + d[2] * C.u[2]) * fy / z;
+	return [0.5 + x / 2, 0.5 - y / 2, z] }
+const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf};
+if (isNode) module.exports = RiftFpView; else root.RiftFpView = RiftFpView;
+})(typeof window != 'undefined' ? window : globalThis);
