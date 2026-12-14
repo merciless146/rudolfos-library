@@ -780,7 +780,36 @@ Flashpoint.
    the power test for low-power mode.
 4. The Library listing, its screenshots and its version, 0.1.0 for the first playable battle.
 
-## Decided (the owner, 2026-12-09)
+## The order (the owner, 2026-12-13)
+Built by Claude Code's scheduled tasks (the owner's choice), one pull request a run, a playable first battle first.
+Two tracks: **F** builds Flashpoint, **R** builds Rifthelm's side, and R waits for F's Stage A item 1 (the shared
+galaxy record) so the two never edit the same save code at once. Each PR marks its part's status here.
+
+**Stage A: a playable first battle** (Flashpoint 0.1.0), offline against bots:
+1. Part 0: the two games in one app (the choice screen, `www/flashpoint/`), the galaxy record shared with the sequence
+   number and the merge, the mercenaries' six slots.
+2. Part 1: on foot (moving, jumping, crouching, sprinting, the first-person and over-the-shoulder views), the ground
+   and what stands on it, line of sight, cover and solid ground (item 6).
+3. Parts 2, 2b and 3 in their least: one medium frame in Standard gear, its model and animations, the pulse carbine,
+   a pistol and grenades, Part 3b's recoil and sights for them.
+4. Part 4, item 1: king of the hill at Frostgate Crag against bots (the cannon, the ring, the carriers' hull, the
+   pulses), with Part 1b's clones, relays, downs and revives, and the HUD.
+5. Part 2d in its least: the contract board, the queue screen for a battle against bots, and the pay slip; the
+   Library listing and version 0.1.0 (Part 7, item 4).
+
+**Stage B: the rest of the ground game:**
+6. Part 1c: the sky, time of day and weather.
+7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones.
+8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
+9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
+
+**Stage C: space and ground** (Part 5): assaults in the galaxy record; Flashpoint's simulated orbit, strikes,
+strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
+ground battle, the orbital-cover mission, the wrecks, colonies' ground defence.
+
+**Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
+item 8), Part 7.
+
 
 1. **A different character:** Flashpoint is a separate game, instanced separately, in the same universe. You play a
    mercenary, not a pilot.
