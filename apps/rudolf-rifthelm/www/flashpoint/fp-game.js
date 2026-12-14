@@ -42,7 +42,7 @@ function run(o) {
 		const cam = {yaw: me.yaw, pitch: 0, ads: 0, side: set.shoulder || 1, fp: !!set.fp, kick: 0};
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null};
 		const keys = () => IN.last();
-		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
+		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, repair: {keys: 'Hold E to repair', pad: 'Hold X to repair', touch: 'Hold Inject to repair'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
 		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: d == 'touch' ? ['Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
@@ -80,6 +80,8 @@ function run(o) {
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
 				else if (e.type == 'reload' && e.id == me.id) SND.reload();
+				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
+				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			/* a charge before the pulse: heard three seconds ahead */
@@ -87,7 +89,8 @@ function run(o) {
 		}
 		/* enemies in sight, looked for four times a second */
 		let spotT = 0;
-		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z]; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
+		/* (0.3.0) a motion scanner marks enemies on the move within its range, through cover */
+		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
 		/* the loop */
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0;
 		IN.setActive(true);
@@ -122,6 +125,7 @@ function run(o) {
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;
 			g.nearDowned = me.state == 'alive' && S.units.some(e => e.side == 'A' && e.state == 'downed' && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
+			g.nearHurt = me.state == 'alive' && !!me.suit.repair && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && e.hp < e.suit.hp && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
 			/* (0.2.0) the sky moves on (twice a second), the weather with it; lightning in a storm, its thunder after */

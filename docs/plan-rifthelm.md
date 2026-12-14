@@ -1499,6 +1499,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.19, Flashpoint 0.3.0: suits, their modules, tiers and makers (Flashpoint's plan, Parts 2 and 2c; the build
+  order's Stage B, item 7, its first part):** Rifthelm itself is unchanged. Flashpoint's `fp-gear.js` holds the nine
+  frames and their modules in `outfit.js`'s catalogue form, a suit's numbers derived from them as a ship's are, the
+  four tiers and the makers (the great powers, and three corporations a cluster drawn from the galaxy), and the stock
+  that lost clones use up; the mercenary's save (`merc-1` to `merc-6`) gains their fittings and stock, and one saved
+  before loads with the starting gear. Tested in `tests/flashpoint_gear_t.js` (30 checks) and
+  `tests/flashpoint_gear_browser_t.js` (11 checks; port 8864).
 - **0.9.18, Flashpoint 0.2.0: the sky and the weather (Flashpoint's plan, Part 1c; the build order's Stage B, item
   6):** `render.js` takes three new things in a frame, for Flashpoint, which Rifthelm doesn't pass and so doesn't
   see: the light's colour and the ambient's (`lightCol`, `ambCol`, white when not given) and fog (`fog: {col, k}`, on
