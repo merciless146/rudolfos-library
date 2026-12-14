@@ -1495,6 +1495,14 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.14, mouse flight from the radial menu holds the mouse at once (the owner, 2026-12-13, on Rudolf OS's Native
+  desktop: it held the mouse only after a click):** the radial menu closes in the next frame, after its key is let go,
+  and an engine lets a page lock the mouse only in a click or a key, or a moment after one (WebKit about a second; the
+  menu is often held longer). The lock is now asked for in the key's release itself, whenever the ship flies by the
+  mouse once the menu has closed (mouse flight chosen there, or on already). "Click to fly with the mouse again" is
+  also said when the engine has refused twice, so a wait for a click is never silent. Tested in Chromium
+  (`tests/rifthelm_mouselock_browser_t.js` 3b) and, for WebKitGTK's rule, by hand in a WebKitGTK 2.52 window (a key's
+  release locks after a 4 s hold).
 - **0.9.12, the cities' glow at the vertices (found 2026-12-09, bisecting on GitHub's runner):** 0.9.11 still failed
   the low-power test there. The cause is not the older Chromium but the renderer the runner's Chromium falls back to:
   SwiftShader (its Vulkan device, "Subzero"), where this machine's Chromium had Mesa's llvmpipe. With llvmpipe's
