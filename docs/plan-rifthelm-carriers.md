@@ -7,8 +7,8 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2's tab and drawing in 0.9.16 (PR on branch
-rifthelm-orrery-2), its controls and "Show in orrery" next; Parts 3 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2's tab and drawing in 0.9.16 (PR #175),
+its controls and "Show in orrery" next; Parts 3 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -84,7 +84,7 @@ cartographic sensor is now sold in grades C, B and A. A record of everything fou
    sensor grade, a planet past the reach unseen until approached.
 
 ### Part 2. The orrery
-**The tab and its drawing built in 0.9.16 (rifthelm-orrery-2)** (`orrery.js`, `map.js`; 14 checks in
+**The tab and its drawing built in 0.9.16 (#175)** (`orrery.js`, `map.js`; 14 checks in
 `tests/rifthelm_orrery_map_t.js`, 10 in `tests/rifthelm_orrery_map_browser_t.js`): items 1 (the tab bar, Tab), 2, 3
 and 4's details. Still to come: "Show in orrery", the controller's shoulder buttons, plotting a course, touch polish
 (item 5), and **Move carrier here** with Part 4. As built: Tab is the target key (rebindable); docked at a port, its
