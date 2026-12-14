@@ -58,6 +58,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ra
 #fpTouch button[data-tb=ads]{grid-column:2;grid-row:4}
 #fpTouch button[data-tb=scores],#fpTouch button[data-tb=pause]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
 #fpTouch button[data-tb=scores]{left:max(8px,env(safe-area-inset-left))}#fpTouch button[data-tb=pause]{left:calc(max(8px,env(safe-area-inset-left)) + 66px)}
+#fpTouch button[data-tb=lamp],#fpTouch button[data-tb=nv]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
+#fpTouch button[data-tb=lamp]{left:calc(max(8px,env(safe-area-inset-left)) + 132px)}#fpTouch button[data-tb=nv]{left:calc(max(8px,env(safe-area-inset-left)) + 198px)}
 body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 @media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
 </style>
@@ -81,7 +83,9 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="../chooser.js"></script>
 <script src="../meshes.js"></script>
 <script src="../render.js"></script>
+<script src="../scene.js"></script>
 <script src="merc.js"></script>
+<script src="fp-sky.js"></script>
 <script src="fp-field.js"></script>
 <script src="fp-battle.js"></script>
 <script src="fp-models.js"></script>

@@ -13,6 +13,7 @@ const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Fd = isNode ? 
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
+const WXN = {none: 'No air', clear: 'Clear', scattered: 'Scattered cloud', overcast: 'Overcast', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Storm', blizzard: 'Blizzard', dust: 'Dust storm', haze: 'Haze'};
 /* H: {ctx, tr (strings), cols ({A, B} rgb), names ({A, B} the powers' short names)}; g: the game's moment (flashpoint.js) */
 function draw(H, S, me, C, g) {
 	const cx = H.ctx, W = cx.canvas.width, Ht = cx.canvas.height, k = Math.min(W / 1280, Ht / 720) * (g.scale || 1), tr = H.tr, t = S.t;
@@ -86,6 +87,10 @@ function draw(H, S, me, C, g) {
 			text(tr('Clone ready in {s}', {s: Math.max(0, Math.ceil(me.respawn))}), W / 2, Ht * 0.3 + 62 * k, 'center', '#efc488', 16, 700) }
 		else text(tr('Drop pod falling…'), W / 2, Ht * 0.3, 'center', '#efc488', 20, 700);
 	}
+	/* ---- (0.2.0) the local time and the weather; the lamp and night vision when on ---- */
+	if (g.sky) { const hh = g.sky.hour == null ? tr('Locked world') : String(Math.floor(g.sky.hour)).padStart(2, '0') + ':' + String(Math.floor(g.sky.hour % 1 * 60)).padStart(2, '0');
+		text(hh + ' · ' + tr(WXN[g.sky.wx] || g.sky.wx), 24 * k, 30 * k, 'left', '#c4c8b8', 12, 600);
+		const tags = [g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean).join('  '); if (tags) text(tags, 24 * k, 48 * k, 'left', '#9ff5bf', 11, 700) }
 	/* ---- the radio and the feed ---- */
 	let ly = Ht * 0.42;
 	for (const r of g.radio.slice(-4)) { const age = t - r.t; if (age > 8) continue; cx.globalAlpha = Math.min(1, (8 - age) / 1.5); text('◢ ' + r.text, 24 * k, ly, 'left', '#d9e8c8', 13, 500); ly += 20 * k } cx.globalAlpha = 1;
@@ -106,6 +111,6 @@ function draw(H, S, me, C, g) {
 		text(S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 }
-const RiftFpHud = {draw, mmss};
+const RiftFpHud = {draw, mmss, WXN};
 if (isNode) module.exports = RiftFpHud; else root.RiftFpHud = RiftFpHud;
 })(typeof window != 'undefined' ? window : globalThis);

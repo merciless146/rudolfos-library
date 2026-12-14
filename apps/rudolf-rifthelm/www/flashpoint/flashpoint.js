@@ -9,11 +9,13 @@
    frame in Standard gear), the queue against bots, the battle itself (fp-game.js: king of the hill at Frostgate Crag)
    and the pay slip, paid into the wallet, with standing moved with the side fought for (and the victims' side for
    executions). What the battle does to the war is left to the war effort's own step (Stage C).
+   (0.2.0, Stage B item 6) The sky (fp-sky.js): each contract shows the battle's local time and weather; the fitting
+   lets the battle be fought at another hour; the battle has its place's sun, moons, stars and weather.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.1.0'};
-const I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.2.0'};
+const Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const tr = (t, v) => I18.T(t, v);
@@ -120,18 +122,25 @@ function offers() {
 			try { const sys = G.system(star); const rocky = sys.planets.filter(p => !/Gas|Ice giant|Giant/i.test(p.type)); world = rocky.find(p => p.type == 'Tundra') || rocky.find(p => p.type == 'Barren') || rocky[0] || null } catch (e) { world = null }
 			const emp = F.byId(side), code = emp.currency.code, rate = E.rate(code, day, {events: ev});
 			out.push({id: w.id + '|' + x.id, war: w.id, system: x.id, sysName: x.name, world: world ? world.name : x.name, wtype: world ? world.type : '', g: world && world.g ? Math.max(0.4, Math.min(1.6, world.g)) : 1,
-				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: (hashStr(w.id + x.id) + day) >>> 0});
+				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: (hashStr(w.id + x.id) + day) >>> 0, star});
+			const c = out[out.length - 1]; if (world) skyOf(c, game.gal.day + 1);
 		}
 	}
 	return out.slice(0, 6);
 }
+/* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
+   fought a day on (the contract's day: Part 0, item 5) */
+function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.day = day; c.W = Sk.weather(c.P, day); const st = Sk.at(c.P, day, 0, Sk.wxAt(c.W, 0)); c.hour = st.hour; c.locked = st.hour == null; c.dayLight = st.light.day } catch (e) { c.P = null } return c }
+const hhmm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
+const whenText = c => !c.P ? '' : c.locked ? tr(c.dayLight > 0.5 ? 'Locked world: endless day' : c.dayLight > 0.02 ? 'Locked world: endless dusk' : 'Locked world: endless night') : tr('{h} local', {h: hhmm(c.hour)});
+const wxText = c => c.W ? tr(HUD.WXN[c.W.kind]) + (c.W.next != c.W.kind ? ' → ' + tr(HUD.WXN[c.W.next]) : '') : '';
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
 function contracts() {
 	const list = offers(), m = game.m;
 	const row = (c, i) => { const emp = F.byId(c.side), foe = F.byId(c.foe);
 		return '<button class="fp-offer" data-i="' + i + '"><b>' + (Fl ? Fl.img(emp, 16) : '') + esc(emp.name.replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b>'
 			+ '<span>' + esc(tr(c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
-			+ '<span>' + esc(tr('King of the hill · Frostgate Crag')) + '</span>'
+			+ '<span>' + esc(tr('King of the hill · Frostgate Crag')) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>'
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr('won: +100%')) + '</span></button>' };
 	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.')) + '</p>'
 		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),
@@ -150,8 +159,10 @@ function fitting(c) {
 		+ '<dt>' + esc(tr('Pulse pistol')) + '</dt><dd>' + W.pistol.dmg + ' · ' + W.pistol.mag + ' + ' + W.pistol.reserve + '</dd>'
 		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>2</dd>'
 		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + esc(tr('{n} doses · {s} s beside a downed ally', {n: 4, s: Bt.REVIVE})) + '</dd></dl>'
-		+ '<p class="small">' + esc(tr('Makers, tiers and the black market come later; every mercenary starts in Standard gear.')) + '</p>',
-		[[tr('Deploy'), () => queue(c), true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]);
+		+ '<p class="small">' + esc(tr('Makers, tiers and the black market come later; every mercenary starts in Standard gear.')) + '</p>'
+		+ (c.P && !c.locked ? '<h2 class="org-h">' + esc(tr('When')) + '</h2><div class="cr-diff" id="fpWhen">' + [['now', tr('The contract\'s hour ({h} local)', {h: hhmm(c.hour)})], ['6', tr('Dawn')], ['12', tr('Midday')], ['18.5', tr('Dusk')], ['0', tr('Midnight')]]
+			.map(([v, l], i) => '<label><input type="radio" name="fpWhen" value="' + v + '"' + (i ? '' : ' checked') + '> <b>' + esc(l) + '</b></label>').join('') + '</div><p class="small">' + esc(tr('The weather is the place\'s that day, whatever the hour.')) + '</p>' : ''),
+		[[tr('Deploy'), () => { const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]);
 	$('fpDeploy').focus();
 }
 /* ---------- the queue: against bots, the battle filled at once ---------- */
@@ -174,7 +185,7 @@ async function battle(c, names) {
 	const m = game.m, set = m.opts;
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
 		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: {seed: c.seed, diff: m.diff, g: c.g, names},
-		settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
+		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }

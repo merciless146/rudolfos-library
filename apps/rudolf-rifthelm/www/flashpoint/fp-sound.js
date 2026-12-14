@@ -2,7 +2,7 @@
    Made as it plays, with WebAudio, from noise and tones (no recordings): the pulse carbine's and pistol's shots
    (nearer, louder and brighter; a far one a dull crack), bolts cracking past, hits, a grenade's blast, the cannon's
    charge and its pulse, the ring's tones as it turns and is taken, a clone phasing in, a pod's fall, the injector,
-   footfalls, and the radio's click before each call. Quiet until the first touch or key (browsers' rule).
+   footfalls, the radio's click before each call; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -23,7 +23,7 @@ function create(opts) {
 		const g = ctx.createGain(); env(g, 0.004, peak * vol(), 0, dur, t); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out); o.start(t); o.stop(t + dur + 0.05) }
 	/* the sounds: d the distance in metres, pan -1..1 */
 	const near = d => 1 / (1 + (d || 0) / 12);
-	let lastShot = 0;
+	let lastShot = 0; const loops = {};
 	const S = {
 		start,
 		shot(w, d, pan, mine) { if (!ctx) return; const k = near(d), t = t0(); if (!mine && t - lastShot < 0.012) return; lastShot = t;
@@ -45,7 +45,15 @@ function create(opts) {
 		reload() { if (!ctx) return; const t = t0(); nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
 		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
-		click() { tone(1200, 1200, 0.02, 0.05, 'square') }};
+		click() { tone(1200, 1200, 0.02, 0.05, 'square') },
+		/* (0.2.0) thunder, rolling, and the weather's own sound: rain, wind, blown snow or dust (looped, its level by how
+		   hard it falls and blows) */
+		thunder(d) { if (!ctx) return; const t = t0(), k = 1 / (1 + (d || 1000) / 1500); nz(2.6, 90, 0.5, 0.9 * k, 'lowpass', 0, t); nz(1.2, 300, 0.6, 0.4 * k, 'lowpass', 0, t + 0.15); tone(55, 30, 2, 0.4 * k, 'sine', 0, t) },
+		weather(fall, wind, k) { if (!ctx) return; const want = {rain: fall == 'rain' ? 0.22 * k : 0, wind: Math.max(0, wind - 0.15) * 0.3, hiss: (fall == 'snow' || fall == 'dust') ? 0.08 * k : 0};
+			for (const [name, f, type, q] of [['rain', 2800, 'bandpass', 0.5], ['wind', 380, 'lowpass', 0.8], ['hiss', 1500, 'bandpass', 0.7]]) {
+				if (!loops[name] && want[name] > 0.003) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; src.connect(fl); fl.connect(g); g.connect(out); src.start(); loops[name] = {src, g, fl} }
+				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
+		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	return S }
 const RiftFpSound = {create};
 if (typeof module != 'undefined') module.exports = RiftFpSound; else root.RiftFpSound = RiftFpSound;

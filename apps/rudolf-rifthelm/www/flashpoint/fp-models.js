@@ -7,8 +7,9 @@
      the boots, each soldier's a little different.
    - The pulse carbine and the pulse pistol; a grenade.
    - The field (fp-field.js's list, merged into a few meshes: the ground, rocks and ice, walls and bunkers), the
-     cannon on its plinth, the ring's beacons, the phase relays, a drop pod, the sky's dome (Stage A: one fixed dusk;
-     the sky and weather are Stage B's), and the carriers seen far overhead.
+     cannon on its plinth, the ring's beacons, the phase relays, a drop pod, and the carriers seen far overhead.
+   - (0.2.0, Part 1c) The sky: its dome and cloud, the stars, the suns' and moons' discs (a moon in its phase), and
+     what falls (rain, snow, dust).
    - A bolt's streak and an impact's flash.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -149,18 +150,48 @@ function relay() { const m = mesh(), mt = (p) => { const k = 0.32 * (0.85 + 0.3 
 function relayCore() { const m = mesh(); lump(m, [0, 0, 0], [0.32, 0.32, 0.32], 1, 4, () => [1, 1, 1, 1], 0.02); return m }
 function pod() { const m = mesh(), mt = p => { const k = 0.3 * (0.8 + 0.4 * N(p[0] * 5, p[1] * 5, p[2] * 5, 91)); return [k, k, k * 1.05, 0] };
 	cyl(m, 0, 0, 0.85, 0.6, 0, 2.4, 8, mt); cyl(m, 0, 0, 0.6, 0.15, 2.4, 3.0, 8, mt); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; box(m, [Math.cos(a) * 0.85 - 0.08, 0, Math.sin(a) * 0.85 - 0.08], [Math.cos(a) * 0.85 + 0.08, 1.4, Math.sin(a) * 0.85 + 0.08], () => [1, 0.55, 0.2, 1]) } return m }
-/* the sky's dome: a dusk (Stage A's one sky): deep blue overhead to an amber band at the horizon, the sun's side warmer */
+/* ---------- the sky (Part 1c) ----------
+   The dome, from the sky's colours at a moment (fp-sky.js at: zen, hor, sunHor; the sun's direction, the cloud):
+   overhead to the horizon, warmer towards the sun, its glow round the sun where there's air; cloud as patches (or a
+   whole cover) of its colour drifting with the wind; below the horizon the far ground's dusk. Unit radius: the view
+   scales it. Built again every few seconds as the sun moves and the cloud drifts. */
 const SUN = [-0.55, 0.18, -0.81];
-function sky() { const m = mesh(), R = 1, top = [0.05, 0.08, 0.16], mid = [0.2, 0.25, 0.36], hor = [0.78, 0.5, 0.32], low = [0.16, 0.15, 0.17];
-	const col = (p) => { const l = Math.hypot(...p), d = p.map(v => v / l), e = d[1], sun = Math.max(0, d[0] * SUN[0] + d[1] * SUN[1] + d[2] * SUN[2]);
-		let c = e > 0.25 ? mixc(mid, top, Math.min(1, (e - 0.25) / 0.6)) : e > 0 ? mixc(mixc(hor, mixc(hor, mid, 0.55), 1 - sun), mid, e / 0.25) : mixc(hor.map(v => v * 0.6), low, Math.min(1, -e * 6));
-		c = mixc(c, [1, 0.8, 0.55], Math.pow(sun, 12) * 0.85); return [c[0], c[1], c[2], 1] };
-	const ST = 24, SL = 12; for (let i = 0; i < ST; i++) for (let j = 0; j < SL; j++) { const a0 = i / ST * 6.2832, a1 = (i + 1) / ST * 6.2832, e0 = -0.35 + j / SL * 1.92, e1 = -0.35 + (j + 1) / SL * 1.92;
-		const P = (a, e) => [Math.cos(e) * Math.cos(a) * R, Math.sin(e) * R, Math.cos(e) * Math.sin(a) * R], q = [P(a0, e0), P(a1, e0), P(a1, e1), P(a0, e1)], n = [0, 1, 0];
+function sky(st, drift, low) {
+	const m = mesh(), c = st || {zen: [0.05, 0.08, 0.16], hor: [0.2, 0.25, 0.36], sunHor: [0.78, 0.5, 0.32], cloud: 0, cloudCol: [0.5, 0.5, 0.5], air: 1, sun: SUN, sunCol: [1, 0.8, 0.55], day: 0.5};
+	const sun = c.sun || SUN, sh = Math.hypot(sun[0], sun[2]) || 1, dx = drift || 0;
+	const col = p => { const l = Math.hypot(...p), d = p.map(v => v / l), e = d[1], ch = Math.hypot(d[0], d[2]) || 1, toward = Math.max(0, (d[0] * sun[0] + d[2] * sun[2]) / (ch * sh));
+		let k = e > 0 ? mixc(c.hor, c.zen, Math.pow(Math.min(1, e / 0.75), 0.6)) : mixc(c.hor.map(v => v * 0.55), c.hor.map(v => v * 0.25), Math.min(1, -e * 5));
+		if (c.air > 0) { k = mixc(k, c.sunHor, Math.pow(toward, 3) * Math.max(0, 1 - Math.abs(e) * 3.2));
+			const halo = Math.max(0, d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]); k = mixc(k, (c.sunCol || [1, 0.9, 0.7]).map(v => Math.min(1, v)), Math.pow(halo, 40) * 0.7 * (c.day || 0) * (1 - c.cloud * 0.6)) }
+		if (c.cloud > 0 && e > -0.05) { const q = [d[0] / (e + 0.25) * 2 + dx, d[2] / (e + 0.25) * 2], nz = low ? 0.55 : Me.noise([q[0], q[1], 0.5], 2, 11) * 0.6 + Me.noise([q[0] * 3.1, q[1] * 3.1, 2.5], 2, 12) * 0.4;
+			const cover = Math.min(1, Math.max(0, (nz - (1 - c.cloud) * 0.85) * 3.2)) * Math.min(1, (e + 0.05) * 6); k = mixc(k, c.cloudCol, cover * 0.95) }
+		return [k[0], k[1], k[2], 1] };
+	const ST = low ? 20 : 36, SL = low ? 9 : 16; for (let i = 0; i < ST; i++) for (let j = 0; j < SL; j++) { const a0 = i / ST * 6.2832, a1 = (i + 1) / ST * 6.2832, f = x => -0.4 + Math.pow(x / SL, 1.4) * 1.98, e0 = f(j), e1 = f(j + 1);
+		const P = (a, e) => [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)], q = [P(a0, e0), P(a1, e0), P(a1, e1), P(a0, e1)], n = [0, 1, 0];
 		m.tri(q[0], q[1], q[2], [col(q[0]), col(q[1]), col(q[2])], n, n, n).tri(q[0], q[2], q[3], [col(q[0]), col(q[2]), col(q[3])], n, n, n) }
-	/* stars, faint, overhead */
-	const r = Fd.rng(5); for (let k = 0; k < 260; k++) { const a = r() * 6.2832, e = 0.5 + r() * 1.05, b = 0.2 + r() * 0.5, d = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)], s = 0.0016 + r() * 0.0016, u = [-Math.sin(a), 0, Math.cos(a)], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-		const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [0, 1, 2].map(i => d[i] * 0.995 + (u[i] * x + v[i] * y) * s)); const c = [b, b, b * 1.1, 1]; m.quad(q[0], q[1], q[2], q[3], c) }
+	return m }
+/* the night's stars, as small lit squares at unit distance in the system's frame (the view turns them with the world);
+   list: fp-sky.js stars; minB: only those at least this bright */
+function stars(list, minB, scale) {
+	const m = mesh(); for (const x of list) { if (x.b < (minB || 0)) continue; const d = x.dir, s = 0.0009 * (x.size || 1) * (scale || 1), u0 = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+		const a = [d[1] * u0[2] - d[2] * u0[1], d[2] * u0[0] - d[0] * u0[2], d[0] * u0[1] - d[1] * u0[0]], al = Math.hypot(...a), A = a.map(v => v / al), Bv = [d[1] * A[2] - d[2] * A[1], d[2] * A[0] - d[0] * A[2], d[0] * A[1] - d[1] * A[0]];
+		const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x1, y1]) => [0, 1, 2].map(i => d[i] + (A[i] * x1 + Bv[i] * y1) * s)), b = x.b; m.quad(q[0], q[1], q[2], q[3], [x.col[0] * b, x.col[1] * b, x.col[2] * b, 1]) }
+	return m }
+/* a sun's disc (its colour, bright); a moon's or the planet's, lit on the side towards its sun (sunDir in the field's
+   frame, as the view places it), its dark side the sky behind it (dark: the sky's colour there) */
+function sunDisc(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 2, 1, () => [...col.map(v => Math.min(1, v * 1.05 + 0.15)), 1], 0); return m }
+function disc(col, sunDir, dark, rings) {
+	const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 2, 7, (p, n) => { const k = Math.max(0, n[0] * sunDir[0] + n[1] * sunDir[1] + n[2] * sunDir[2]), t = Math.min(1, k * 2.2), nz = 0.85 + 0.3 * N(p[0] * 3, p[1] * 3, p[2] * 3, 21);
+		const lit = col.map(v => Math.min(1, v * nz)); return [...mixc(dark, lit, t), 1] }, 0);
+	return m }
+/* what falls: rain (slanting streaks), snow (flakes), dust (specks), in a box 24 m across and 18 m high that the view
+   repeats round the camera */
+function precip(kind, n) {
+	const m = mesh(), r = Fd.rng(kind == 'rain' ? 31 : kind == 'snow' ? 32 : 33), N2 = n || 700;
+	const C = kind == 'rain' ? [0.62, 0.68, 0.76, 0.3] : kind == 'snow' ? [0.92, 0.94, 0.97, 0.55] : [0.6, 0.47, 0.32, 0.25];
+	for (let i = 0; i < N2; i++) { const x = r() * 24, y = r() * 18, z = r() * 24;
+		if (kind == 'rain') { const h = 0.7, w = 0.012; m.quad([x - w, y, z], [x + w, y, z], [x + w + 0.08, y + h, z], [x - w + 0.08, y + h, z], C).quad([x, y, z - w], [x, y, z + w], [x + 0.08, y + h, z + w], [x + 0.08, y + h, z - w], C) }
+		else { const w = kind == 'snow' ? 0.035 : 0.02; m.quad([x - w, y - w, z], [x + w, y - w, z], [x + w, y + w, z], [x - w, y + w, z], C).quad([x, y - w, z - w], [x, y - w, z + w], [x, y + w, z + w], [x, y + w, z - w], C) } }
 	return m }
 /* a carrier high overhead: a long wedge, its engines lit, in the side's colours */
 function carrier(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4, 0.42, 0.45], 0.5).map(v => v * 0.6), c = (p) => { const k = 0.8 + 0.4 * N(p[0] * 0.05, p[1] * 0.05, p[2] * 0.05, 31); return [f[0] * k, f[1] * k, f[2] * k, 0] };
@@ -171,6 +202,6 @@ function carrier(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4,
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, carrier, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

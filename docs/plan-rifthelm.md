@@ -1499,6 +1499,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.18, Flashpoint 0.2.0: the sky and the weather (Flashpoint's plan, Part 1c; the build order's Stage B, item
+  6):** `render.js` takes three new things in a frame, for Flashpoint, which Rifthelm doesn't pass and so doesn't
+  see: the light's colour and the ambient's (`lightCol`, `ambCol`, white when not given) and fog (`fog: {col, k}`, on
+  every mesh but one marked `nofog`). Flashpoint's `fp-sky.js` works out a battle's sky from `scene.js`'s worlds (where
+  the battlefield is, its sun, moons and stars at the battle's moment, the light, the sky's colours) and its weather from
+  the world's climate. Tested in `tests/flashpoint_sky_t.js` (25 checks); Rifthelm's own rendering tests unchanged.
 - **0.9.17, Flashpoint 0.1.0: its first battle (Flashpoint's plan, the build order's Stage A, items 2 to 5; the
   owner, 2026-12-14):** Rifthelm itself is unchanged; the app's second game gains a battle, built on Rifthelm's own
   renderer (`render.js`, `meshes.js`) in `www/flashpoint/`: the field and its grids (`fp-field.js`), the battle
