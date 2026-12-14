@@ -846,7 +846,9 @@ The star map is **three-dimensional**. You turn it, zoom it, and move from the w
 - **Two tabs (0.9.16):** Galaxy, and the **Orrery** (`orrery.js`): one system's stars and the bodies you have found,
   on their orbits as they stand that day, on a log scale, top-down to start and turnable. A system never visited shows
   its stars only. Tab switches; the orrery opens on the system you are in. See
-  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2.
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2. (0.9.20) A star picked in the galaxy shows in the
+  orrery ("Show in orrery", or O); the controller's shoulder buttons switch the tabs and its d-pad steps through the
+  bodies; Enter, Course or A plots a course to the body picked; picking it again zooms to it.
 
 ### Smaller factions
 
@@ -1499,6 +1501,23 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.20, the orrery's controls (the owner, 2026-12-13: build the orrery;
+  [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2, items 1, 4 and 5; Part 2's second PR):**
+  - **Show in orrery:** a star picked in the galaxy tab has a "Show in orrery" button in its panel (clicked or tapped),
+    or O (rebindable: "Map: show in orrery"): the orrery opens on that star, its stars only unless you have been there.
+    Tab, or the tab bar, keeps the star shown; Here goes back to your own system.
+  - **The controller:** the shoulder buttons (LB and RB, the yaw buttons, so A and D too) switch the tabs; in the
+    orrery the d-pad's left and right (Q and E) step through what is shown: the stars, each world out from its star
+    with its moons after it, then the belts; A (newly bound to Plot route) plots a course.
+  - **A course** (Enter, the orrery's new Course button, or A) to the body picked: in your system it becomes the
+    navigation target (cruise flies there, and the Autopilot Computer flies cruise when it is on); in another system a
+    route is plotted there and, on arrival, the body becomes the navigation target (kept while the game runs, not in
+    the save; a new route forgets it, a misjump's new route keeps it).
+  - **Picking again zooms:** a body picked a second time (a click or a tap) zooms to it, its moons coming into view
+    (Enter did this in 0.9.16; it plots a course now).
+  - Three new strings in the nine languages. Tested in `tests/rifthelm_orrery_map_t.js` (17 checks) and, in the game,
+    `tests/rifthelm_orrery_course_browser_t.js` (13 checks; port 8846; a controller stood in for by
+    `navigator.getGamepads`, touch by Chromium's).
 - **0.9.19, Flashpoint 0.3.0: suits, their modules, tiers and makers (Flashpoint's plan, Parts 2 and 2c; the build
   order's Stage B, item 7, its first part):** Rifthelm itself is unchanged. Flashpoint's `fp-gear.js` holds the nine
   frames and their modules in `outfit.js`'s catalogue form, a suit's numbers derived from them as a ship's are, the

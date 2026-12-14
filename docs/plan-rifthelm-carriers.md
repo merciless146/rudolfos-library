@@ -7,8 +7,9 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2's tab and drawing in 0.9.16 (PR #175),
-its controls and "Show in orrery" next; Parts 3 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
+(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), all but **Move carrier here**,
+which comes with Part 4; Parts 3 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -86,9 +87,13 @@ cartographic sensor is now sold in grades C, B and A. A record of everything fou
 ### Part 2. The orrery
 **The tab and its drawing built in 0.9.16 (#175)** (`orrery.js`, `map.js`; 14 checks in
 `tests/rifthelm_orrery_map_t.js`, 10 in `tests/rifthelm_orrery_map_browser_t.js`): items 1 (the tab bar, Tab), 2, 3
-and 4's details. Still to come: "Show in orrery", the controller's shoulder buttons, plotting a course, touch polish
-(item 5), and **Move carrier here** with Part 4. As built: Tab is the target key (rebindable); docked at a port, its
-system counts as found whole (the nav beacon's data).
+and 4's details. **Its controls built in 0.9.20 (Part 2's second PR)** (`map.js`, `orrery.js`, `play.js`; 17 checks in
+`tests/rifthelm_orrery_map_t.js`, 13 in `tests/rifthelm_orrery_course_browser_t.js`): "Show in orrery" (the galaxy
+panel's button, or O), the controller's shoulder buttons, the d-pad stepping through the bodies, a course to a body
+(Enter, Course or A), picking again to zoom, and the same by touch (item 5). Still to come: **Move carrier here**,
+with Part 4. As built: Tab is the target key (rebindable); docked at a port, its system counts as found whole (the
+nav beacon's data); the shoulder buttons are the yaw buttons (so A and D switch the tabs too); a course to a body in
+another system is a route there, the body the navigation target on arrival (not kept in the save).
 1. A second tab in the map. G opens the map on the Galaxy tab, as now; a tab bar at the top (Galaxy | Orrery), a key to
    switch (*start*: Tab, and the controller's shoulder buttons), and the orrery opens on the current system, or the
    system picked in the galaxy tab ("Show in orrery").

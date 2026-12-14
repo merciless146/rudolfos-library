@@ -8,6 +8,7 @@
    - nearby: the real stars around the view's centre, coloured by type, your jump range, and your route.
    Pick a star for its details: who holds it, its port, its planets, how far, the misjump risk; plot a route to it.
    (0.9.16) Two tabs, Galaxy and Orrery (orrery.js: one system's stars and the bodies you have found; Tab switches).
+   (0.9.20) A star picked in the galaxy is shown in the orrery by its panel's button, or O; the orrery's Course button.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -91,6 +92,7 @@ function create() {
 		ctx.save();
 		ctx.fillStyle = '#020409'; ctx.fillRect(0, 0, W, H);
 		const B = bar();
+		M.pbtn = [];
 		if (orr()) { O.draw(ctx, W, H, t, B.top); chrome(ctx, B); ctx.restore(); return }
 		if (M.charting) { text(ctx, '> charting the powers\' space…', W / 2, H / 2, {mono: true, col: C.muted, align: 'center'}); chrome(ctx, B); ctx.restore(); return }
 		const D = M.D, far = D > FAR, mid = D > 25, rift = G.realm() == 'rift';
@@ -163,14 +165,14 @@ function create() {
 	}
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
-		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], ['−', 'out'], ['+', 'in']], n = acts.length;
+		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], ['−', 'out'], ['+', 'in']], n = acts.length;
 		const bw = Math.max(44, Math.min(74, Math.floor((W - 32 - 24) / 5))), bh = 44, by = 16, bx = W - 16 - bw * n - 6 * (n - 1);
 		const T = window.RiftI18n ? window.RiftI18n.T : s => s, tw = Math.max(72, Math.min(96, Math.floor((W - 38) / 4))), th = 36, under = bx < 16 + 2 * tw + 6 + 12, ty = under ? by + bh + 8 : by + (bh - th) / 2;
 		const tabs = [['galaxy', T('Galaxy')], ['orrery', T('Orrery')]].map(([id, label], i) => ({label, act: 'tab:' + id, tab: id, x: 16 + i * (tw + 6), y: ty, w: tw, h: th}));
 		return {buttons: acts.map(([label, act], i) => ({label, act, x: bx + i * (bw + 6), y: by, w: bw, h: bh})), tabs, top: Math.max(by + bh, ty + th) + 8};
 	}
 	function chrome(ctx, B) {
-		M.buttons = [...B.buttons, ...B.tabs];
+		M.buttons = [...B.buttons, ...B.tabs, ...(M.pbtn || [])];
 		for (const b of B.buttons) { ctx.fillStyle = 'rgba(8,14,26,0.85)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); textAt(ctx, b.label, b.x + b.w / 2, b.y + 27, {align: 'center', size: 13, weight: 600}) }
 		for (const b of B.tabs) {
 			const on = b.tab == M.tab;
@@ -224,7 +226,7 @@ function create() {
 	}
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0, ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -240,7 +242,14 @@ function create() {
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
 			if (r && r.to == s.id) text(ctx, r.ok ? r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
-			else text(ctx, 'Enter: plot a route', px + 12, y, {size: 12, col: C.muted});
+			else text(ctx, 'Enter: plot a route' + (O ? ' · O: show in orrery' : ''), px + 12, y, {size: 12, col: C.muted});
+			/* (0.9.20) the star picked, in the orrery: its stars only, unless you have been there */
+			if (O) {
+				const b = {label: window.RiftI18n ? window.RiftI18n.T('Show in orrery') : 'Show in orrery', act: 'orrery', x: px + 12, y: y + 12, w: Math.min(pw - 24, 170), h: 34};
+				ctx.fillStyle = 'rgba(108,201,232,0.16)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+				textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600});
+				M.pbtn.push(b);
+			}
 		} else {
 			text(ctx, 'Star map', px + 12, y, {size: 17, weight: 600}); y += 22;
 			for (const l of ['Drag to turn, wheel or pinch to zoom', 'Tap a star to pick it; Enter plots a route', 'Home: back to you · G: close the map · Tab: the orrery', 'Long lanes: dashed amber · lanes: in each power\'s colour', 'Contested space: dashed red · borders: grey']) { text(ctx, l, px + 12, y, {size: 12, col: C.muted}); y += 18 }
@@ -277,6 +286,8 @@ function create() {
 		if (M.tab == 'orrery' && (star || was != 'orrery' && !O.star)) O.show(star || M.here);
 	}
 	const nextTab = () => setTab(M.tab == 'galaxy' ? 'orrery' : 'galaxy');
+	/* (0.9.20) "Show in orrery": the star picked in the galaxy tab */
+	function showInOrrery() { if (!O || !M.sel) return false; setTab('orrery', M.sel); return true }
 	function pick(x, y) {
 		if (orr()) return O.pick(x, y);
 		let best = null; for (const h of M.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < 16 && (!best || d < best.d)) best = {h, d} }
@@ -291,6 +302,7 @@ function create() {
 	function down(p) {
 		const b = (M.buttons || []).find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
 		if (b && b.tab) { setTab(b.tab); return null }
+		if (b && b.act == 'orrery') { showInOrrery(); return null }
 		if (b) return b.act;
 		pts.set(p.id, p);
 		if (pts.size == 2) { const [a, c] = [...pts.values()]; pinch = {d: Math.hypot(a.x - c.x, a.y - c.y), D: 1}; drag = null }
@@ -311,7 +323,7 @@ function create() {
 		drag = null;
 	}
 	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.down = down; M.move = move; M.up = up; M.describe = describe;
-	M.setTab = setTab; M.nextTab = nextTab; M.orrery = O;
+	M.setTab = setTab; M.nextTab = nextTab; M.showInOrrery = showInOrrery; M.orrery = O;
 	return M;
 }
 window.RiftMap = {create};
