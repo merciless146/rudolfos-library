@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.13'};
+const BUILD = {name: 'Rifthelm', version: '0.9.14'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -639,7 +639,9 @@ const mouseLock = {
 	ok: true, ours: false, tried: 0, said: false, v: null,
 	el: () => $('hud'),
 	locked() { return !!document.pointerLockElement && document.pointerLockElement === this.el() },
-	wanted() { return !!(this.ok && game.mouseFly && s && !game.radial && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && (!document.hasFocus || document.hasFocus())) },
+	pre: 0,
+	wanted() { const pre = performance.now() - this.pre < 500;   /* (0.9.14: the radial menu's release, just before it closes) */
+		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && (!document.hasFocus || document.hasFocus())) },
 	init() {
 		const el = this.el(); if (!el || !el.requestPointerLock) { this.ok = false; return }
 		document.addEventListener('pointerlockchange', () => {
@@ -650,6 +652,16 @@ const mouseLock = {
 		});
 		/* refused: after a click, for good (the host doesn't allow it); otherwise twice running, no more tries but by a click */
 		document.addEventListener('pointerlockerror', () => { if (this.fromClick) this.ok = false; this.fromClick = false; this.errs = (this.errs || 0) + 1 });
+		/* (0.9.14, the owner's report on Rudolf OS's Native desktop, 2026-12-13: mouse flight chosen in the radial menu held the mouse
+		   only after a click) the radial menu closes in the next frame, outside the key's release, and an engine allows the lock only
+		   in a click or a key, or a moment after one (WebKit about a second; the menu is often held longer): so it is asked for in
+		   the release itself, whenever the ship flies by the mouse once the menu has closed */
+		document.addEventListener('keyup', e => {
+			const R = game.radial; if (!R || R.touch || !s || !(RG.bindings().radial || []).includes(e.code)) return;
+			const RL = radialMain(), id = R.sel >= 0 && RL[R.sel] ? RL[R.sel][0] : null;
+			const fly = id == 'mouse' ? !game.mouseFly : game.mouseFly;
+			if (fly && this.ok && !this.locked()) { this.pre = performance.now(); this.request(false) }
+		});
 		setInterval(() => this.sync(), 100);
 	},
 	request(fromClick) { const el = this.el(); this.tried = performance.now(); this.fromClick = !!fromClick; try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(() => { if (fromClick) this.ok = false }) } catch (e) { if (fromClick) this.ok = false } },
@@ -657,9 +669,10 @@ const mouseLock = {
 	sync() {
 		const want = this.wanted(), have = this.locked();
 		if (!want && have) { this.ours = true; document.exitPointerLock(); return }
-		if (want && !have && (this.errs || 0) < 2 && performance.now() - this.tried > MOUSELOCK.retry) {
+		if (want && !have && performance.now() - this.tried > MOUSELOCK.retry) {
 			const act = navigator.userActivation;
-			if (!act || act.isActive) this.request(false);
+			if ((this.errs || 0) < 2 && (!act || act.isActive)) this.request(false);
+			/* (0.9.14: also said when the engine refused twice, its moment past: the next click takes the mouse) */
 			else if (!this.said) { this.said = true; say('Click to fly with the mouse again', '#9fb0cc') }
 		}
 	},
@@ -691,7 +704,7 @@ function refundLeft() {
 const TURRET_SHORT = {manual: 'Manual', auto: 'Auto', forward: 'Forward'};
 const TURRET_WORD = {manual: 'Manual: at your target, with the trigger', auto: 'Auto: each at the nearest hostile in its arc, by itself (in Analysis mode, mining turrets at the nearest asteroid)', forward: 'Forward: along the nose, with the trigger'};
 function cycleTurrets() { const L = C.TURRET.modes, m = game.P.turretMode || 'manual'; game.P.turretMode = L[(L.indexOf(m) + 1) % L.length]; say('Turrets ' + TURRET_WORD[game.P.turretMode], '#6cc9e8'); Snd.cue('tick') }
-function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly) mouseLock.request(false); say('Mouse flight ' + (game.mouseFly ? 'on: ' + (mouseLock.ok ? 'the mouse is held and hidden; move it' : 'point') + ' away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
+function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly && !mouseLock.locked()) mouseLock.request(false); say('Mouse flight ' + (game.mouseFly ? 'on: ' + (mouseLock.ok ? 'the mouse is held and hidden; move it' : 'point') + ' away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
 /* the radial menu: hold ~, point at a function (or step round with ← → or A D), let go. Steering waits meanwhile */
 /* the view: the cockpit, or third person (V, or the radial menu), a ship's length and a bit behind and a little above */
 const VIEW = {back: 2.2, up: 0.55};

@@ -76,6 +76,19 @@ async function frame(pg, test, tries, arg) {
 		await pg.keyboard.up('Backquote'); await sleep(900);
 		const D = await st(f);
 		ok('3. the radial menu frees the mouse; when it goes, the mouse is held again', C.radial && !C.locked && !D.radial && D.locked, {C, D});
+		/* (0.9.14) mouse flight turned on from the radial menu, held longer than the engine's moment after a key: held when the key
+		   is let go, without a click */
+		await f.evaluate(() => { RiftDebug.game.mouseFly = false }); await sleep(400);
+		await pg.keyboard.down('Backquote'); await sleep(400);
+		const Rm = await f.evaluate(() => { const g = RiftDebug.game, L = g.hudData && g.hudData.radial ? g.hudData.radial.items : []; const i = L.findIndex(x => /^Mouse flight/.test(x.name)); return {i, n: L.length} });
+		await f.evaluate(() => Object.defineProperty(navigator, 'userActivation', {value: {isActive: false}, configurable: true}));
+		await sleep(1600);
+		/* (the item chosen as the pointer's direction would: the pointer kept still, at the centre) */
+		await f.evaluate(i => { const g = RiftDebug.game; g.ptr = null; if (g.radial) g.radial.sel = i }, Rm.i);
+		await pg.keyboard.up('Backquote'); await sleep(900);
+		const Rk = Object.assign(await st(f), {fly: await f.evaluate(() => RiftDebug.game.mouseFly)});
+		await f.evaluate(() => { delete navigator.userActivation });
+		ok('3b. mouse flight chosen in the radial menu (held long, the engine\'s moment after a key past): the mouse is held when the key is let go, no click', Rm.i >= 0 && Rk.fly && Rk.locked && !Rk.radial && Rk.shots == D.shots, {Rm, Rk});
 		/* the escape menu */
 		await pg.keyboard.press('Escape'); await sleep(600);
 		const E1 = await st(f);
