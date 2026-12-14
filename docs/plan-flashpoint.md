@@ -339,7 +339,7 @@ its worlds, and at night its stars are Rifthelm's.
    cloud as one moving layer.
 
 ### Part 2. Suits and fitting
-**Status:** items 1 to 3, 5 and 6 built (Stage B, item 7: Flashpoint 0.3.0, `fp-gear.js`, PR to come): the nine
+**Status:** items 1 to 3, 5 and 6 built (Stage B, item 7: Flashpoint 0.3.0, `fp-gear.js`, PR #179): the nine
 frames (light, medium and heavy for assault, scout and support; a heavy weapon's mount on heavy frames, empty until
 Part 3's heavy weapons), the core, internal, utility and weapon modules of the table, a suit's numbers derived from
 them, the power cell's watts; the fitting screen with a plan of the suit, front and back, every slot where it sits;
@@ -867,7 +867,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 **Stage B: the rest of the ground game:**
 6. Part 1c: the sky, time of day and weather. **Built** (Flashpoint 0.2.0, Rifthelm 0.9.18, PR #177).
 7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones. **Part built**
-   (Flashpoint 0.3.0, Rifthelm 0.9.19): frames, modules, fitting, tiers, makers and stock; the market and the black
+   (Flashpoint 0.3.0, Rifthelm 0.9.19, PR #179): frames, modules, fitting, tiers, makers and stock; the market and the black
    market's menu next.
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
