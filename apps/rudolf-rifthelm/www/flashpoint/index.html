@@ -71,6 +71,20 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 .fp-opt{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;padding:8px 10px;min-height:44px;background:#171b14;border:1px solid #3c4230;color:#e6e8e0;font:13px Inter,system-ui,sans-serif;cursor:pointer}.fp-opt span{font-size:12px;color:#a3a78f}.fp-opt.on{border-color:#e0a24a}
 .fp-opt .fp-mk{border-left:3px solid;padding-left:6px}
 .fp-pbar{display:inline-block;width:120px;height:8px;background:#2a2f22;vertical-align:middle}.fp-pbar i{display:block;height:100%;background:#7fd8ff}.bad .fp-pbar i{background:#ff6a4f}.bad,.fp-dl dd.bad{color:#ff8a6a}
+/* (0.4.0) the market: the port, the shelf of makers, the exchange, the black market */
+.fp-go,.fp-ex{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}.fp-go label,.fp-ex label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#a3a78f;min-width:0;max-width:100%}
+.fp-go select,.fp-ex select,.fp-ex input{box-sizing:border-box;min-height:40px;max-width:100%;padding:0 10px;background:#171b14;border:1px solid #3c4230;color:#e6e8e0;font:13px Inter,system-ui,sans-serif}.fp-ex input{width:130px}
+.fp-go button{min-height:40px;padding:0 14px;border:1px solid #3c4230;background:#171b14;color:#efc488;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.fp-shelf{display:flex;flex-direction:column;gap:5px;margin:8px 0}
+.fp-ware{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:7px 10px;background:#171b14;border:1px solid #2a2f22;font-size:13px}.fp-ware.shut{opacity:.72}
+.fp-who{display:flex;flex-direction:column;gap:2px;min-width:0}.fp-who b img,#fpAt b img{vertical-align:-3px;margin-right:6px}.fp-who span{font-size:12px;color:#a3a78f}
+.fp-var{display:flex;flex-direction:column;font:11px ui-monospace,Menlo,Consolas,monospace}.fp-var i{font-style:normal}.fp-var .up{color:#8fd89b}.fp-var .dn{color:#e0a08a}
+.fp-buy{display:flex;gap:5px;justify-content:flex-end}.fp-buy button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;min-width:84px;padding:2px 8px;border:1px solid #6d5a34;background:transparent;color:#efc488;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}.fp-buy button span{font-weight:400;font-size:11px;color:#c4c8b8}.fp-buy button:hover{border-color:#e0a24a}
+.fp-shutwhy{grid-column:3;max-width:300px;text-align:right;font-size:12px;color:#a3a78f}
+.fp-tabs button:disabled,.fp-buy button:disabled{opacity:.5;cursor:default}.fp-tabs button b{color:#efc488}
+.fp-tabs button:focus-visible,.fp-buy button:focus-visible,.fp-go :focus-visible,.fp-ex :focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}
+#fpMsg{position:sticky;top:-22px;z-index:1;margin:6px 0;padding:8px 10px;background:#141a12;border-left:3px solid #8fd89b}#fpMsg.bad{border-color:#ff8a6a}#fpMsg:empty{padding:0;border:0;margin:0}.card .good,.card .fp-news{color:#8fd89b}.card p.bad{color:#ff8a6a}
+@media (max-width:700px){.fp-ware{grid-template-columns:minmax(0,1fr) auto}.fp-buy,.fp-shutwhy{grid-column:1/-1;justify-content:stretch;max-width:none;text-align:left}.fp-buy button{flex:1;min-width:0}.fp-go label{flex:1 1 200px}}
 .btns button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
 </style>
@@ -96,8 +110,10 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="../render.js"></script>
 <script src="../scene.js"></script>
 <script src="../landing.js"></script>
+<script src="../trade.js"></script>
 <script src="../assaults.js"></script>
 <script src="fp-gear.js"></script>
+<script src="fp-market.js"></script>
 <script src="merc.js"></script>
 <script src="fp-sky.js"></script>
 <script src="fp-field.js"></script>
@@ -109,6 +125,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="fp-hud.js"></script>
 <script src="fp-game.js"></script>
 <script src="fp-strings.js"></script>
+<script src="fp-shop.js"></script>
 <script src="flashpoint.js"></script>
 </body>
 </html>

@@ -14,10 +14,12 @@
    (0.3.0, Stage B item 7, Parts 2 and 2c) Suits (fp-gear.js): nine frames and their modules in four tiers by their
    makers; the fitting screen, a plan of the suit with every slot; up to six fittings kept; the stock of gear above
    Standard, used up as clones are lost and shown on the pay slip.
+   (0.4.0, Stage B item 7's second part, Parts 2c and 2d) The market (fp-market.js, its screens in fp-shop.js): the port a
+   mercenary is at, buying Advanced and Prototype gear there, the exchange, and the black market's menu.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.3.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.4.0'};
 const Gr = window.RiftFpGear, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -44,6 +46,8 @@ const card = (html, buttons) => {
 	$('ov').hidden = false; $('load').style.display = 'none';
 };
 const hideCard = () => { $('ov').hidden = true };
+/* (0.4.0) the market's screens (fp-shop.js) */
+const Shop = window.RiftFpShop.make({game, tr, esc, card: (h, b) => card(h, b), money: (c, n) => money(c, n), persist: () => persist(), M, refText: r => refText(r)});
 const diffLabel = d => tr(Ca.DIFF[d] ? Ca.DIFF[d].name : 'Pilot');
 const money = (code, n) => Math.round(n || 0).toLocaleString(I18.locale()) + ' ' + code;
 /* the mercenaries' screen: resolves to {slot, fresh} */
@@ -97,13 +101,14 @@ function home() {
 	const wars = F.wars().filter(w => w.a == o.id || w.b == o.id), ev = game.gal.world.warEvents;
 	const warRows = wars.map(w => { const st = F.warState(w, day, ev), foe = F.byId(w.a == o.id ? w.b : w.a), n = w.systems.length;
 		return '<div class="fp-war"><b>' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b><span>' + esc(tr('{a} hold {n} of the front\'s {t} systems', {a: o.name.replace(/^The /, ''), n: st.held[o.id] || 0, t: n})) + '</span></div>' }).join('');
-	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>'
+	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>' + Shop.news()
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Money')) + '</dt><dd id="fpMoney">' + esc(Object.entries(m.wallet).filter(([, n]) => n > 0).map(([c, n]) => money(c, n)).join(', ') || money(code, 0)) + '</dd>'
-		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd></dl>'
+		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd>'
+		+ '<dt>' + esc(tr('At')) + '</dt><dd id="fpWhere">' + esc(Shop.where()) + '</dd></dl>'
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
-		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
+		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
 			[tr('Play Rifthelm'), () => Ch.go(RG, 'rifthelm', 'flashpoint'), false, 'playRifthelm']]);
 	$('fpContracts').focus();
 }
@@ -217,8 +222,8 @@ function fitting(c, sel) {
 		+ '<p class="small">' + esc(tr('Each clone lost uses up one copy of every item above Standard it wore; a revive loses nothing.')) + '</p>'
 		+ (c && c.P && !c.locked ? '<h2 class="org-h">' + esc(tr('When')) + '</h2><div class="cr-diff" id="fpWhen">' + [['now', tr('The contract\'s hour ({h} local)', {h: hhmm(c.hour)})], ['6', tr('Dawn')], ['12', tr('Midday')], ['18.5', tr('Dusk')], ['0', tr('Midnight')]]
 			.map(([v, l]) => '<label><input type="radio" name="fpWhen" value="' + v + '"' + ((c.when || 'now') == v ? ' checked' : '') + '> <b>' + esc(l) + '</b></label>').join('') + '</div><p class="small">' + esc(tr('The weather is the place\'s that day, whatever the hour.')) + '</p>' : ''),
-		c ? [[tr('Deploy'), () => { if (!raw.ok) return; const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Back'), contracts, false, 'fpBack']]
-			: [[tr('Done'), home, true, 'fpDone']]);
+		c ? [[tr('Deploy'), () => { if (!raw.ok) return; const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Market'), () => { keepWhen(); Shop.open(c, () => fitting(c, sel)) }, false, 'fpMarket'], [tr('Back'), contracts, false, 'fpBack']]
+			: [[tr('Done'), home, true, 'fpDone'], [tr('Market'), () => Shop.open(null, () => fitting(null, sel)), false, 'fpMarket']]);
 	const dep = $('fpDeploy'); if (dep) { dep.disabled = !raw.ok; if (!raw.ok) dep.title = why }
 	const keepWhen = () => { const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (c && r) c.when = r.value };
 	const again = s2 => { keepWhen(); fitting(c, s2) };
@@ -269,6 +274,8 @@ async function payout(c, res) {
 	/* (Part 0, item 5) a contract takes the mercenary a game day, reaching the battle and fighting it: the galaxy's day
 	   moves on with it, as a jump's time does for a pilot */
 	game.gal.day += 1; m.day = Math.floor(game.gal.day);
+	/* (0.4.0) the transports leave the mercenary at their side's port behind that front */
+	m.port = window.RiftFpMarket.frontPort(c); Shop.settle();
 	m.rec.battles++;
 	m.rec.kills += me.pts.kills; m.rec.revives += me.pts.revives; m.rec.downed += me.pts.deaths;
 	const usedRow = useStock(m, me.lost);
@@ -306,7 +313,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200));
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, payout, fitting, suitOf};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }
@@ -317,6 +324,7 @@ async function start() {
 	} else { const dd = Math.floor(game.gal.day - m.day); if (dd > 0) M.shiftDays(m, dd) }
 	game.slot = slot; game.m = m;
 	if (Q.has('mercs')) try { history.replaceState(null, '', location.pathname + (() => { const u = new URLSearchParams(location.search); u.delete('mercs'); const s = u.toString(); return s ? '?' + s : '' })()) } catch (e) {}
+	Shop.settle();
 	await persist();
 	home();
 }

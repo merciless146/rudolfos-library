@@ -1501,6 +1501,14 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.22, Flashpoint 0.4.0: the market, the exchange and the black market's menu (Flashpoint's plan, Parts 2c and 2d;
+  the build order's Stage B, item 7, its second part):** Rifthelm itself plays as before. A mercenary is now at a port (a
+  capital, a port behind a front after a battle, or a free port; another is a day away), and buys Advanced and Prototype
+  gear there, priced as `ships.js` prices ships and paid as `trade.js` pays, changes money at `economy.js`'s spreads, and
+  lists Contraband on the black market (`flashpoint/fp-market.js`, its screens in `flashpoint/fp-shop.js`). The galaxy
+  record gains `world.listings` (`save.js`), which Rifthelm keeps and merges by id, each listing where it got furthest
+  (open, sold, done); a galaxy saved before has none. Tested in `tests/flashpoint_market_t.js` (35 checks) and
+  `tests/flashpoint_market_browser_t.js` (15 checks; port 8866).
 - **0.9.21, assaults in the galaxy record (Flashpoint's plan, Part 5, items 1 to 4; track R's first PR):** nothing
   new on screen yet (the assault encounter, the orbital-cover mission and the map's marks come in track R's next PRs).
   `assaults.js`, loaded by both games:
