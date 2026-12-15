@@ -97,7 +97,9 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 		const key2 = await A.f.evaluate(id => { const g = RiftDebug.game, sp = g.surfacePorts.find(x => x.q.id == id), key = g.star.id + ':' + id + ':test2'; RiftDebug.raidStart(key, sp); return key }, info.id);
 		await A.f.evaluate(id => window.__over(RiftDebug.game.surfacePorts.find(x => x.q.id == id), 40000), info.id);
 		A.f = await frame(A.pg, key => !RiftDebug.game.raids[key].on, 60, key2);
-		const r3 = await A.f.evaluate(([key, mk]) => { const g = RiftDebug.game; return {left: g.npcs.filter(n => n.raid == key && !n.cs.dead).length, s: ((g.P.markets || {})[mk] || {}).s || {}} }, [key2, before.key]);
+		/* (raiders that leave are marked gone and taken out of the game's list at the next frame's tidy-up: a slow runner
+		   can read between the two, so gone counts as gone) */
+		const r3 = await A.f.evaluate(([key, mk]) => { const g = RiftDebug.game; return {left: g.npcs.filter(n => n.raid == key && !n.cs.dead && !n.gone).length, s: ((g.P.markets || {})[mk] || {}).s || {}} }, [key2, before.key]);
 		const taken = Object.keys(r3.s).filter(g => (r3.s[g] || 0) < (before.s[g] || 0));
 		ok('4. left to it (you over 25 km away): the port looted, two goods\' stock down, the raiders gone', r3.left == 0 && taken.length == 2, {r3, before});
 		/* a raid found by chance, coming near on a day it's raided */
