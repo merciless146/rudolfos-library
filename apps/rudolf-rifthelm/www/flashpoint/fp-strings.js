@@ -354,6 +354,8 @@ const RiftFpStrings = {
 	"Bought {n} × {i} for {a}.": {es: "Comprado: {n} × {i} por {a}.", pt: "Comprado: {n} × {i} por {a}.", fr: "Acheté : {n} × {i} pour {a}.", de: "Gekauft: {n} × {i} für {a}.", ru: "Куплено: {n} × {i} за {a}.", zh: "已购买 {n} × {i}，共 {a}。", ja: "{n} × {i} を {a} で購入しました。", ko: "{n} × {i} 구매, {a}."},
 	"Changed {a} into {b}.": {es: "Cambiados {a} por {b}.", pt: "Trocados {a} por {b}.", fr: "{a} changés en {b}.", de: "{a} in {b} gewechselt.", ru: "Обменяно: {a} на {b}.", zh: "已将 {a} 兑换为 {b}。", ja: "{a} を {b} に両替しました。", ko: "{a}을(를) {b}(으)로 환전함."},
 	"Listed: {i}, for {a}. Fee paid: {f}.": {es: "Anunciado: {i}, por {a}. Tarifa pagada: {f}.", pt: "Anunciado: {i}, por {a}. Taxa paga: {f}.", fr: "En vente : {i}, pour {a}. Frais payés : {f}.", de: "Angeboten: {i}, für {a}. Gebühr bezahlt: {f}.", ru: "Выставлено: {i}, за {a}. Сбор уплачен: {f}.", zh: "已挂单：{i}，要价 {a}。已付手续费：{f}。", ja: "出品しました：{i}、{a}。手数料 {f} を支払いました。", ko: "내놓음: {i}, {a}. 수수료 {f} 지불."},
+	/* (0.4.1) */
+	'Click to take the mouse': {es: 'Haz clic para usar el ratón', pt: 'Clica para usar o rato', fr: 'Cliquez pour prendre la souris', de: 'Klicken, um die Maus zu übernehmen', ru: 'Щёлкните, чтобы захватить мышь', zh: '点击以接管鼠标', ja: 'クリックでマウスを使用', ko: '클릭하여 마우스 사용'}
 };
 if (typeof module != 'undefined') module.exports = RiftFpStrings; else root.RiftFpStrings = RiftFpStrings;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -103,6 +103,8 @@ function draw(H, S, me, C, g) {
 	for (const f of S.kills.slice(-5)) { const age = t - f.t; if (age > 7) continue; const a = B.byId(S, f.by), b = B.byId(S, f.of); if (!a || !b) continue;
 		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = b.name, na = a.name, mark = f.term ? '  ✖  ' : '  ↓  ';
 		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == 'A' ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == 'A' ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
+	/* ---- (0.4.1) the mouse not held: a click takes it ---- */
+	if (g.needClick) { font(15, 700); const msg = tr('Click to take the mouse'), w = cx.measureText(msg).width + 28 * k; cx.fillStyle = 'rgba(8,10,8,.72)'; cx.fillRect(W / 2 - w / 2, Ht * 0.62 - 20 * k, w, 30 * k); text(msg, W / 2, Ht * 0.62, 'center', '#efc488', 15, 700) }
 	/* ---- the hints, for the first moments ---- */
 	if (g.hints && t < 14) { let hy = Ht - 120 * k; for (const h of g.hints) { text(h, W / 2, hy, 'center', 'rgba(230,232,224,' + Math.min(1, (14 - t) / 2).toFixed(2) + ')', 13, 500); hy += 18 * k } }
 	/* ---- the scores ---- */
