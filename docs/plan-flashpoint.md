@@ -765,6 +765,10 @@ Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is
 11. **Rewards** as a battle's, with war effort for the side that wins.
 
 ### Part 5. Space and ground: one battle
+**Status:** items 1 to 4 built in the galaxy record (track R's first PR, Rifthelm 0.9.21, `assaults.js`): the
+offensives' assaults (3 days each, on a world Flashpoint can be fought on), ground battles' war events, the hull carried
+over and worn on the days nobody fights, the ends (+30 sunk, +10 on hull) and the wrecks. Flashpoint's contracts and pay
+slip are not joined to them yet (`RiftAssaults.open`, `hulls` and `battle` are there for it); items 5 to 11 to come.
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -872,7 +876,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
-**Stage C: space and ground** (Part 5): assaults in the galaxy record; Flashpoint's simulated orbit, strikes,
+**Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21); Flashpoint's simulated orbit, strikes,
 strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle, the orbital-cover mission, the wrecks, colonies' ground defence.
 
