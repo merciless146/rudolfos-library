@@ -57,7 +57,9 @@ const rel = id => !id ? 0 : id == P().origin ? 1 : F.relation(P().origin, id);
 function render() {
 	const pl = P(), ship = env.ship, cur = here(), o = holder() ? F.byId(holder()) : null;
 	const fuelCost = Tr.refuelCost(ship, env.fuel(), mkt), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), stock = restockCost();
-	const top = '<header class="pt-top"><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(o ? o.name.replace(/^The /, '') : env.port.maw ? 'The Interstellar Marshals · the Maw · no-fire zone' : env.port.anchorage ? 'Precursor anchorage · the Rift' : 'free traders') + (mkt.contested ? ' · contested' : '') + '</span></div><div class="pt-stats">'
+	/* (0.9.23, the owner, 2026-12-15: the escape menu in port as in flight) the menu's button first, for the mouse and touch;
+	   Esc, P and a controller's Menu open it too (play.js actions) */
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(o ? o.name.replace(/^The /, '') : env.port.maw ? 'The Interstellar Marshals · the Maw · no-fire zone' : env.port.anchorage ? 'Precursor anchorage · the Rift' : 'free traders') + (mkt.contested ? ' · contested' : '') + '</span></div><div class="pt-stats">'
 		+ stat('Day', Math.floor(env.day)) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', 'SU, via free traders'))
 		+ stat('Cargo', Tr.held(pl) + '/' + ship.cargo + ' t') + stat('Legal', pl.bounties && Object.keys(pl.bounties).length ? 'Wanted' : 'Clean')
 		+ stat('Wallet', cur != 'SU' ? money(pl.wallet[cur] || 0, cur) : fmt(Tr.walletSU(pl, env.day)) + ' SU in all', true) + '</div></header>';
@@ -497,6 +499,7 @@ function click(e) {
 	if (pick) { const [cat, id] = pick.dataset.ofpick.split(':'); ofTab = cat; ofSlot = cat == 'core' ? {cat, key: id} : {cat, i: +id}; env.cue('tick'); render(); return }
 	const t = e.target.closest('button'); if (!t || t.disabled) return;
 	if (t.dataset.ofview) { ofView = t.dataset.ofview; render(); const b = root.querySelector('[data-ofview="' + ofView + '"]'); if (b) b.focus(); return }
+	if (t.dataset.act == 'menu') { if (env.onMenu) env.onMenu(); return }
 	if (t.dataset.screen) { screen = t.dataset.screen; env.cue('tick'); if (screen == 'launch') {} render(); focusScreen(); return }
 	if (t.dataset.good) { sel.good = t.dataset.good; render(); const b = root.querySelector('[data-good="' + sel.good + '"]'); if (b) b.focus(); return }
 	if (t.dataset.oftab) { ofTab = t.dataset.oftab; ofSlot = null; render(); const b = root.querySelector('[data-oftab="' + ofTab + '"]'); if (b) b.focus(); return }
@@ -660,5 +663,5 @@ function key(e) {
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 
-window.RiftPort = {open, close, isOpen: () => !!env};
+window.RiftPort = {open, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
 })();

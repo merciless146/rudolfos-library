@@ -43,7 +43,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.4.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.4.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint 0.4.1: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.4.1' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));
@@ -79,6 +79,19 @@ const errs = [];
 		const moved = Math.hypot(after.x - before.x, after.z - before.z);
 		ok('7. the controls: W moves the soldier ahead, the mouse button fires the carbine (its rounds go down)', moved > 2.5 && (after.mag < before.mag || after.res < 192 || after.state != 'alive'), {before, after, moved});
 		await shot('4-moved');
+		/* (0.4.1, the owner's report: on the native desktop the mouse was never locked) the click took it here (Chromium grants
+		   it on mousedown); where an engine refuses it, the mouse still looks, and the pointer at an edge keeps turning */
+		const lk = await f.evaluate(() => ({locked: document.pointerLockElement && document.pointerLockElement.id, asked: true}));
+		await f.evaluate(() => { document.getElementById('fpGL').requestPointerLock = () => {}; document.exitPointerLock() });
+		await until(() => !!document.getElementById('fpResume'), 30); await f.evaluate(() => FpBattle.resume()); await sleep(300);
+		const y0 = await f.evaluate(() => FpBattle.cam.yaw); await pg.mouse.move(550, 340); await pg.mouse.move(700, 340, {steps: 6}); await sleep(250);
+		const y1 = await f.evaluate(() => FpBattle.cam.yaw), m1 = await f.evaluate(() => FpBattle.me.ammo[FpBattle.me.weapon].mag + FpBattle.me.ammo[FpBattle.me.weapon].res);
+		await pg.mouse.down(); await sleep(500); await pg.mouse.up();
+		const m2 = await f.evaluate(() => FpBattle.me.ammo[FpBattle.me.weapon].mag + FpBattle.me.ammo[FpBattle.me.weapon].res);
+		await pg.mouse.move(1095, 340, {steps: 4}); await sleep(100); const y2 = await f.evaluate(() => FpBattle.cam.yaw); await sleep(700); const y3 = await f.evaluate(() => FpBattle.cam.yaw);
+		ok('7b. the mouse: a click locks it (Chromium); where an engine won\'t, moving it still turns the view, clicks still fire, and at the window\'s edge the view keeps turning',
+			lk.locked == 'fpGL' && y1 - y0 > 0.1 && m2 < m1 && y3 - y2 > 0.2, {lk, y0, y1, y2, y3, m1, m2});
+		await pg.mouse.move(550, 340, {steps: 4});
 		/* recoil and the sights: aiming kicks less (the view's kick, per shot) */
 		const kick = await f.evaluate(() => { const W = FpBattle.S && RiftFpBattle.WEAPONS.carbine; return {hip: W.kick, ads: W.kickAds, less: 1 - W.kickAds / W.kick} });
 		ok('8. recoil: aiming down the sights kicks the view 40% less', Math.abs(kick.less - 0.4) < 0.01, kick);

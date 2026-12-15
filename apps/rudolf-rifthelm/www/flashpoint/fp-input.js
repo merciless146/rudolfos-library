@@ -21,24 +21,37 @@ function create(canvas, opts) {
 	const SENS = () => (opts.sens ? opts.sens() : 1) * 0.0022;
 	const keyMap = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'w1', Digit2: 'w2', KeyG: 'nade', KeyE: 'use', KeyF: 'use', KeyV: 'shoulder', KeyT: 'view', KeyL: 'lamp', KeyN: 'nv', Tab: 'scores', Escape: 'pause', KeyP: 'pause', KeyH: 'help'};
 	const onKey = (e, down) => { const k = keyMap[e.code]; if (!k || !I.active) return; if (k != 'pause') e.preventDefault(); I.last = 'keys';
-		if (down) { if (!K.has(k)) press(k); K.add(k) } else K.delete(k) };
+		if (down) { if (!K.has(k)) press(k); K.add(k); if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
 	addEventListener('keydown', kd); addEventListener('keyup', ku);
 	addEventListener('blur', () => { K.clear(); I.mouse.fire = I.mouse.ads = false });
-	/* the mouse */
+	/* the mouse, held by pointer lock. (0.4.1, the owner's report on Rudolf OS's native desktop, 2026-12-15: the mouse
+	   was never taken) The lock is asked for on mousedown, as Rifthelm asks for it (play.js mouseLock): WebKit, the
+	   native desktop's engine, grants it only within a click or a key, and pointerdown didn't count there. Clicks fire
+	   and aim whether or not the lock is granted; a key, while the mouse is free, asks for it too. Where the engine
+	   still won't lock it, the mouse looks without the lock: its movement turns the view as it does locked, and held
+	   near a window's edge it keeps turning that way (the pointer can't go further), so the battle can be fought. */
 	const locked = () => document.pointerLockElement == canvas;
-	const md = e => { if (!I.active || e.pointerType == 'touch') return; if (!locked()) { try { const r = canvas.requestPointerLock && canvas.requestPointerLock({unadjustedMovement: false}); if (r && r.catch) r.catch(() => {}) } catch (er) {} }
-		I.last = 'keys'; if (e.button == 0) I.mouse.fire = true; if (e.button == 2) I.mouse.ads = true };
-	const mu = e => { if (e.pointerType == 'touch') return; if (e.button == 0) I.mouse.fire = false; if (e.button == 2) I.mouse.ads = false };
+	const ask = () => { if (locked() || !canvas.requestPointerLock) return; I.asked = performance.now(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { I.refused = (I.refused || 0) + 1 }) } catch (er) { I.refused = (I.refused || 0) + 1 } };
+	const md = e => { if (!I.active || (I.lastTouch && performance.now() - I.lastTouch < 800)) return; I.last = 'keys';
+		if (!locked() && fineMouse()) ask();
+		if (e.button == 0) I.mouse.fire = true; if (e.button == 2) I.mouse.ads = true };
+	const mu = e => { if (e.button == 0) I.mouse.fire = false; if (e.button == 2) I.mouse.ads = false };
 	/* (a browser may report the pointer's whole jump as one movement as the lock takes hold: the first tenth of a second's,
 	   and any single movement too large to be a hand's, are dropped) */
-	const mm = e => { if (!I.active || e.pointerType == 'touch' || !locked() || performance.now() - (I.lockedAt || 0) < 120 || Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; I.dyaw += e.movementX * SENS(); I.dpitch -= e.movementY * SENS() };
-	canvas.addEventListener('pointerdown', md); addEventListener('pointerup', mu); addEventListener('pointermove', mm);
+	const mm = e => { if (!I.active) return;
+		if (!locked()) { const r = canvas.getBoundingClientRect(); I.px = (e.clientX - r.left) / (r.width || 1); I.py = (e.clientY - r.top) / (r.height || 1); I.over = I.px >= 0 && I.px <= 1 && I.py >= 0 && I.py <= 1;
+			if (!fineMouse() || !I.over || (I.lastTouch && performance.now() - I.lastTouch < 800)) return }
+		else if (performance.now() - (I.lockedAt || 0) < 120) return;
+		if (Math.abs(e.movementX || 0) > 300 || Math.abs(e.movementY || 0) > 300) return; I.dyaw += (e.movementX || 0) * SENS(); I.dpitch -= (e.movementY || 0) * SENS() };
+	const fineMouse = () => typeof matchMedia == 'undefined' || !matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
+	canvas.addEventListener('mousedown', md); addEventListener('mouseup', mu); addEventListener('mousemove', mm);
+	document.addEventListener('pointerlockerror', () => { I.refused = (I.refused || 0) + 1 });
 	canvas.addEventListener('contextmenu', e => e.preventDefault());
 	document.addEventListener('pointerlockchange', () => { if (locked()) I.lockedAt = performance.now(); if (!locked() && I.active && I.wasLocked && opts.onUnlock) opts.onUnlock(); I.wasLocked = locked() });
 	/* touch: the left half a stick, the right half looking; the buttons (fp-hud draws them) by their own handlers */
 	const T = I.touch;
-	const ts = e => { if (!I.active) return; I.last = 'touch'; for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('[data-tb]')) continue; const left = t.clientX < innerWidth * 0.42;
+	const ts = e => { if (!I.active) return; I.last = 'touch'; I.lastTouch = performance.now(); for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('[data-tb]')) continue; const left = t.clientX < innerWidth * 0.42;
 		if (left && !T.move) T.move = {id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY}; else if (!left && !T.look) T.look = {id: t.identifier, x: t.clientX, y: t.clientY} } e.preventDefault() };
 	const tm = e => { for (const t of e.changedTouches) { if (T.move && t.identifier == T.move.id) { T.move.x = t.clientX; T.move.y = t.clientY }
 		if (T.look && t.identifier == T.look.id) { const k = (opts.sens ? opts.sens() : 1) * 0.0055; I.dyaw += (t.clientX - T.look.x) * k; I.dpitch -= (t.clientY - T.look.y) * k; T.look.x = t.clientX; T.look.y = t.clientY } } if (I.active) e.preventDefault() };
@@ -72,11 +85,14 @@ function create(canvas, opts) {
 		out.sprint = K.has('sprint') || !!(g && g.sprint) || (I.last == 'touch' && out.mz > 0.92); out.crouch = K.has('crouch') || !!tb.crouch || !!(g && g.crouch);
 		out.use = K.has('use') || !!tb.use || !!(g && g.x && (I.padXt || 0) >= 0.3); out.scores = K.has('scores') || !!tb.scores || !!(g && g.scores);
 		for (const k of ['jump', 'reload', 'swap', 'nade', 'shoulder', 'view', 'cycle', 'pause', 'help', 'w1', 'w2', 'lamp', 'nv']) { out[k] = !!P[k]; P[k] = false }
-		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last;
+		/* (0.4.1) unlocked, the pointer held at a window's edge: the view keeps turning that way, faster nearer the edge */
+		if (I.active && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = (opts.sens ? opts.sens() : 1) * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;
+			I.dyaw += e(I.px, 0.06) * k; I.dpitch -= e(I.py, 0.06) * k * 0.6 }
+		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last; out.locked = locked();
 		return out }
 	function setActive(on) { I.active = on; if (!on) { K.clear(); I.mouse.fire = I.mouse.ads = false; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
-	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('pointerup', mu); removeEventListener('pointermove', mm); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
-	return {read, button, setActive, destroy, locked, last: () => I.last, lock: () => { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} }};
+	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
+	return {read, button, setActive, destroy, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && !I.asked};   /* (the hint until the first ask: after that, locked or looking without it) */
 }
 const RiftFpInput = {create};
 if (typeof module != 'undefined') module.exports = RiftFpInput; else root.RiftFpInput = RiftFpInput;

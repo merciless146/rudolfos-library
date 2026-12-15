@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.23, Flashpoint 0.4.1: the mouse in battle, and the escape menu in port (the owner's report on Rudolf OS's native desktop, 2026-12-15):**
+  the mouse was never locked in a battle (clicks fired and aimed, but moving it didn't look). `fp-input.js` now asks
+  for the lock on mousedown and on a key, as Rifthelm's own `mouseLock` does (WebKit grants it only within a click or
+  a key); and where an engine still refuses it, the mouse looks without the lock: its movement turns the view, and
+  held at a window's edge the view keeps turning. The HUD says "Click to take the mouse" until the first try.
+  Tested in `tests/flashpoint_battle_browser_t.js` (7b: locked in Chromium, and with the lock refused).
+  And Rifthelm's escape menu in port (the owner, 2026-12-15: "the escape menu needs to be accessible while in port the
+  same way that it is available while flying"): the starport took every key, so Esc did nothing there. Esc, P and a
+  controller's Menu now open the escape menu over the starport, as in flight, and the port's header has a Menu
+  button for the mouse and touch; Resume goes back to the starport's screen. Typing in a field there is still typing.
+  Tested in `tests/rifthelm_portmenu_browser_t.js`.
 - **0.9.22, Flashpoint 0.4.0: the market, the exchange and the black market's menu (Flashpoint's plan, Parts 2c and 2d;
   the build order's Stage B, item 7, its second part):** Rifthelm itself plays as before. A mercenary is now at a port (a
   capital, a port behind a front after a battle, or a free port; another is a day away), and buys Advanced and Prototype

@@ -133,6 +133,7 @@ function run(o) {
 			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = 1; const d = 300 + Math.random() * 2500; setTimeout(() => SND.thunder(d), d / 0.343) }
 			flash = Math.max(0, flash - dt * 6);
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
+			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
 			C = Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null});
 			Hd.draw(H, S, me, C, g);
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }

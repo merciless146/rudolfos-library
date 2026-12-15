@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.22'};
+const BUILD = {name: 'Rifthelm', version: '0.9.23'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -420,7 +420,8 @@ function padA(dt) {
 	game.padA = 0; game.padAGear = false;
 }
 function actions(dt) {
-	if (Port.isOpen()) return;   /* the starport takes the keys while docked */
+	/* the starport takes the keys while docked, but for the escape menu (0.9.23, the owner, 2026-12-15: in port as in flight) */
+	if (Port.isOpen()) { if (RG.pressed('pause')) RG.pause(); return }
 	if (RG.pressed('help')) overlay('help');
 	if (game.mapOpen) { mapKeys(dt); return }
 	if (RG.pressed('pause')) { RG.pause(); return }
@@ -2546,7 +2547,7 @@ function openPort() {
 			game.fuelU = (r.fuel == null ? 1 : r.fuel) * fuelCap(); if (!game.P.combat) game.P.combat = C.refill(ship, {hull: 1});
 			env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist();
 		},
-		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
+		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
 	Port.open(env);
 }
 /* after buying a ship, reopen with the new one (same screen) */
@@ -3843,7 +3844,7 @@ function wingBg() {
 }
 function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
-	const close = () => { ov.hidden = true; RG.resume(); hud.focus() };
+	const close = () => { ov.hidden = true; RG.resume(); if (Port.isOpen()) Port.focus(); else hud.focus() };   /* (0.9.23: back to the port when it's open) */
 	btns.textContent = '';
 	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b };
 	ov.hidden = false;   /* before pausing, so the pause handler sees the dialog is up */
