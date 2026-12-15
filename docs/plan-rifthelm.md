@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.24, Flashpoint 0.5.0: every weapon (Flashpoint plan Parts 3 and 3b; Stage B, item 8's first part):** the rotary
+  rifle, the coil marksman, the capacitor rifle and the needle lance beside the carbine and pistol, the rotary cannon and
+  the rocket tube for heavy frames (`fp-arms.js`), each with its model, sight, recoil and sound; slugs and rockets that
+  fall and slow with the world's gravity and air; bots armed with four primaries. Rifthelm itself is unchanged.
+  Tested in `tests/flashpoint_weapons_t.js` (30 checks) and `tests/flashpoint_weapons_browser_t.js` (9; port 8868).
 - **0.9.23, Flashpoint 0.4.1: the mouse in battle, and the escape menu in port (the owner's report on Rudolf OS's native desktop, 2026-12-15):**
   the mouse was never locked in a battle (clicks fired and aimed, but moving it didn't look). `fp-input.js` now asks
   for the lock on mousedown and on a key, as Rifthelm's own `mouseLock` does (WebKit grants it only within a click or

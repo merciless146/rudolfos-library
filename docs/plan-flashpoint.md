@@ -555,8 +555,15 @@ nothing of Tremulous's is copied.
      the boots up.
 
 ### Part 3. Weapons and damage
-**Status:** the least of it (Stage A, item 3: Flashpoint 0.1.0): the pulse carbine, the pulse pistol and grenades;
-shields before armour (item 2); a headshot doubles damage.
+**Status:** items 1 and 3 built (Stage B, item 8's first part: Flashpoint 0.5.0, `fp-arms.js`), with grenades, shields
+before armour and the doubled headshot from 0.1.0. The weapons: the pulse pistol; the pulse carbine, the rotary rifle,
+the coil marksman, the capacitor rifle and the needle lance as primaries; the rotary cannon and the rocket tube on heavy
+frames. Their families (*start*, milder than ships'): pulse ×1.15 on shields and ×0.9 on armour, gatlings ×0.75 and ×1.2,
+30% of a needle through a shield, the rest the same against both. Slugs and rockets fall with the world's gravity and
+are slowed by its air; pulses and needles go straight. The needle lance is found only (Contraband copies, never
+sold), so none can be had until drops (Part 6) or ruins (Part 4, item 2) come. Bots carry the rotary rifle, the coil
+marksman and the capacitor rifle beside the carbine. Not yet: the suit's modules damaged (the rest of item 2), and
+turrets and vehicles to take or destroy (item 4; rockets fly unguided until there is something to lock onto).
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
    - gatlings and rifles (better against armour);
@@ -571,8 +578,11 @@ shields before armour (item 2); a headshot doubles damage.
 ### Part 3b. Recoil, sights and the capacitor rifle
 **Status:** recoil and sights for the carbine and pistol (Stage A, item 3: Flashpoint 0.1.0): each shot kicks the view
 up (40% less aiming down the sights), most of it settling back, and drifts it a little sideways; the spread blooms
-with quick fire; aiming moves the camera in (1.4 m) and narrows the view (62° to 52°); either shoulder. The capacitor
-rifle is Stage B's.
+with quick fire; aiming moves the camera in (1.4 m) and narrows the view (62° to 52°); either shoulder. (0.5.0, Stage B item 8's first part) Items 1, 2
+and 4: each weapon's own kick, seen in the weapon and the shoulders too; each weapon's own sight, the weapon raised to
+the eye on it in first person (iron, reflex, the 4× scope as a scope view from either camera, the needle's ring, the
+capacitor's 2× optic), the heavy ones braced at the hip; the capacitor rifle with item 4's numbers. Not yet: optics as
+modules for a sight mount.
 The owner, 2026-12-09: "Give the weapons more visible recoil and the ability to aim with mounted sights and optics. Add a
 weapon called a capacitor rifle that charges with holding left click up to 1.5 seconds, and then fires on release - doing
 more damage the longer it's held."
@@ -878,7 +888,9 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones. **Built**: frames,
    modules, fitting, tiers, makers and stock (Flashpoint 0.3.0, Rifthelm 0.9.19, PR #179); the market, the exchange and the
    black market's menu (Flashpoint 0.4.0, Rifthelm 0.9.22, PR #182).
-8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
+8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle. **Built:** every
+   weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185). To come: optics as modules, the
+   suit's modules damaged, the peoples' and frames' models (with the bots in them), dirt, the voices.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21); Flashpoint's simulated orbit, strikes,

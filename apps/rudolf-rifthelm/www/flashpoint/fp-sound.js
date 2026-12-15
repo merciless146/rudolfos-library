@@ -1,8 +1,9 @@
 /* ===== Rifthelm: Flashpoint: sound (Stage A) =====
-   Made as it plays, with WebAudio, from noise and tones (no recordings): the pulse carbine's and pistol's shots
+   Made as it plays, with WebAudio, from noise and tones (no recordings): each weapon's shots
    (nearer, louder and brighter; a far one a dull crack), bolts cracking past, hits, a grenade's blast, the cannon's
    charge and its pulse, the ring's tones as it turns and is taken, a clone phasing in, a pod's fall, the injector,
-   footfalls, the radio's click before each call; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
+   footfalls, (0.5.0) a gatling's barrels turning, a charge rising, the capacitor rifle's blip at full, its surge and its
+   vent, the radio's click before each call; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -24,11 +25,28 @@ function create(opts) {
 	/* the sounds: d the distance in metres, pan -1..1 */
 	const near = d => 1 / (1 + (d || 0) / 12);
 	let lastShot = 0; const loops = {};
+	/* a held tone (made the first time it's wanted): its pitch and level moved as it goes */
+	function held(name, type, f, level, cut) { if (!ctx || (!loops[name] && !level)) return;
+		if (!loops[name]) { const src = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); src.type = type; fl.type = 'lowpass'; fl.frequency.value = cut; g.gain.value = 0; src.connect(fl); fl.connect(g); g.connect(out); src.start(); loops[name] = {src, g, fl} }
+		loops[name].src.frequency.setTargetAtTime(f, t0(), 0.03); loops[name].g.gain.setTargetAtTime(level * vol(), t0(), 0.04) }
 	const S = {
 		start,
-		shot(w, d, pan, mine) { if (!ctx) return; const k = near(d), t = t0(); if (!mine && t - lastShot < 0.012) return; lastShot = t;
+		shot(w, d, pan, mine, c) { if (!ctx) return; const k = near(d), t = t0(); if (!mine && t - lastShot < 0.012) return; lastShot = t;
 			if (w == 'pistol') { tone(1400, 380, 0.09, 0.32 * k, 'square', pan); nz(0.08, 2600, 0.8, 0.5 * k, 'bandpass', pan) }
+			else if (w == 'rotary') { nz(0.05, 1500, 0.8, 0.42 * k, 'bandpass', pan); nz(0.07, 260, 0.8, 0.4 * k, 'lowpass', pan) }
+			else if (w == 'rotarycannon') { nz(0.06, 900, 0.7, 0.5 * k, 'bandpass', pan); nz(0.09, 170, 0.8, 0.62 * k, 'lowpass', pan) }
+			else if (w == 'coil') { const p = 0.5 + 0.5 * (c == null ? 1 : c); tone(3200, 160, 0.16, 0.26 * k * p, 'sawtooth', pan); nz(0.05, 4200, 0.8, 0.6 * k * p, 'highpass', pan); nz(0.5, 180, 0.6, 0.6 * k * p, 'lowpass', pan) }
+			else if (w == 'capacitor') { const p = 0.45 + 0.55 * (c == null ? 1 : c); tone(900 + 500 * p, 110, 0.12 + 0.16 * p, 0.34 * k * p, 'sawtooth', pan); nz(0.08 + 0.1 * p, 2300, 0.8, 0.5 * k * p, 'bandpass', pan); tone(120, 45, 0.25 * p, 0.4 * k * p, 'sine', pan) }
+			else if (w == 'needle') { tone(2600, 1900, 0.06, 0.07 * k, 'sine', pan) }
+			else if (w == 'rockets') { nz(0.5, 420, 0.6, 0.7 * k, 'lowpass', pan); nz(0.9, 1300, 0.6, 0.3 * k, 'bandpass', pan); tone(140, 60, 0.25, 0.4 * k, 'sine', pan) }
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
+		/* (Part 3b, item 4) full charge's blip; the surge; the vent, hissing for as long as it lasts */
+		blip() { tone(1480, 1480, 0.07, 0.13, 'sine') },
+		surge() { nz(0.25, 2600, 0.8, 0.5, 'bandpass'); tone(900, 70, 0.35, 0.3, 'sawtooth') },
+		vent(s) { nz((s || 2.5) * 0.9, 4200, 0.6, 0.16, 'highpass'); nz(0.5, 1200, 0.8, 0.2, 'bandpass') },
+		/* the barrels' whirr by their speed (0 to 1), and a charge's hum rising to full and, past it, wavering */
+		whirr(v, big) { held('whirr', 'sawtooth', (big ? 46 : 70) + (big ? 90 : 150) * v, v > 0.02 ? 0.035 + 0.05 * v : 0, 900) },
+		hum(c, full, over) { const k = Math.min(1, c / full), past = over ? Math.max(0, c - full) : 0; held('hum', 'triangle', 180 + 520 * k + (past ? 40 * Math.sin(c * 42) * Math.min(1, past) : 0), c > 0.12 ? 0.03 + 0.05 * k : 0, 2400) },
 		crack(pan) { nz(0.03, 5200, 2, 0.18, 'highpass', pan) },
 		hit(head) { tone(head ? 2400 : 1700, head ? 2200 : 1500, 0.05, 0.12, 'triangle') },
 		hurt() { nz(0.12, 500, 1.2, 0.4, 'lowpass'); tone(160, 90, 0.18, 0.18, 'sine') },

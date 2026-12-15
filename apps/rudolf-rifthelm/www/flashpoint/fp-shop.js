@@ -14,7 +14,7 @@ const Mk = root.RiftFpMarket, Gr = root.RiftFpGear, F = root.RiftFactions, Fl = 
 const CATS = [['frame', 'Frames'], ['weapon', 'Weapons'], ['core', 'Core'], ['internal', 'Internal'], ['utility', 'Utility']];
 /* a variant's strengths as a buyer reads them: [its name, whether less of it is better] */
 const STAT = {hp: ['armour'], sh: ['shield'], speed: ['speed'], power: ['power'], mass: ['weight', 1], draw: ['power drawn', 1], jump: ['jump height'], respawn: ['clone\'s wait', 1], reserve: ['reserve'], rate: ['shield recharge'], cloak: ['cloak time'],
-	ads: ['aimed steadiness'], ammo: ['rounds carried'], heal: ['mending'], scan: ['range'], nades: ['grenade count'], repair: ['repair rate'], hive: ['refill rate'], inj: ['doses'], dmg: ['damage'], mag: ['magazine'], spread: ['shot spread', 1]};
+	ads: ['aimed steadiness'], ammo: ['rounds carried'], heal: ['mending'], scan: ['range'], nades: ['grenade count'], repair: ['repair rate'], hive: ['refill rate'], inj: ['doses'], dmg: ['damage'], mag: ['magazine'], spread: ['shot spread', 1], cool: ['cooling']};
 function make(env) {
 	const {game, tr, esc, card, money, persist, M, refText} = env, $ = id => document.getElementById(id);
 	const ui = {tab: 'gear', cat: 'weapon', id: 'carbine', tier: 'adv', from: null, to: null, amount: ''};
@@ -53,7 +53,7 @@ function make(env) {
 				top += '<p class="small" id="fpWorth">' + esc(tr('{n} clones\' worth, then Standard', {n})) + '</p><div class="fp-tabs" id="fpRestock">' + all.map(([k, w]) => '<button data-restock="' + k + '"' + (w.items.length ? '' : ' disabled') + '>' + esc(tr('Up to {n} clones', {n: k})) + (w.items.length ? ' · <b>' + esc(price(w.code, w.total)) + '</b>' : ' ✓') + '</button>').join('') + '</div>'
 					+ (cant.length ? '<p class="small">' + esc(tr('Not to be had here: {l}', {l: cant.map(refText).join(', ')})) + '</p>' : '');
 			}
-			const ids = Object.keys(ui.cat == 'frame' ? Gr.FRAMES : Gr.MODS).filter(id => ui.cat == 'frame' || Gr.MODS[id].cat == ui.cat); if (!ids.includes(ui.id)) ui.id = ids[0];
+			const ids = Object.keys(ui.cat == 'frame' ? Gr.FRAMES : Gr.MODS).filter(id => ui.cat == 'frame' || (Gr.MODS[id].cat == ui.cat && Gr.sold(id))); if (!ids.includes(ui.id)) ui.id = ids[0];
 			const it = Gr.byId(ui.id), rows = Mk.shelf(m, ui.id, ui.tier, s, rate);
 			const vary = r => Object.entries(Gr.variant(r.maker, r.id)).map(([k, v]) => { const [l, less] = STAT[k], d = Math.round((v - 1) * 1000) / 10 * (less ? -1 : 1); return d ? '<i class="' + (v > 1 ? 'up' : 'dn') + '">' + esc(tr(l)) + ' ' + (d > 0 ? '+' : '−') + Math.abs(d).toLocaleString(I18.locale()) + '%</i>' : '' }).filter(Boolean).join(' ');
 			const buys = x => [1, 10, 50].map(k => { const q = Mk.quote(x.r, k, s, rate); return '<button data-buy="' + k + '" data-mk="' + esc(x.mk.id) + '" aria-label="' + esc(tr('Buy {n}: {a}', {n: k, a: price(q.code, q.total)})) + '"><span>× ' + k + (q.off ? ' (−' + Math.round(q.off * 100) + '%)' : '') + '</span><b>' + esc(price(q.code, q.total)) + '</b></button>' }).join('');

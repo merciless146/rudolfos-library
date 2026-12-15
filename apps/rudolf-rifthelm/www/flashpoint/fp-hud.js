@@ -1,15 +1,16 @@
 /* ===== Rifthelm: Flashpoint: the heads-up display (docs/plan-flashpoint.md Parts 1b, 3b and 4; Stage A) =====
    Drawn on a 2D canvas over the battle: the two carriers' hulls and the time at the top, the ring under them (whose,
    how far turned, contested); the shield over the armour, the injector's doses and the grenades at the bottom left;
-   the weapon and its rounds at the bottom right; the sights (their spread, a mark for each hit, red arcs towards
-   where hits come from); the radio's calls and the battle's feed; allies' names and the downed among them, and the
+   the weapon and its rounds (or its heat) at the bottom right; the sights (their spread, each weapon's own aimed, a charge
+   as a ring in its colour, a scope's view for the coil marksman, a mark for each hit, red arcs towards where hits come
+   from); the radio's calls and the battle's feed; allies' names and the downed among them, and the
    enemies in sight; the scores (held). Downed and terminated have their own screens (VITAL SIGNS FAILING, VITALS
    TERMINATED), with the clone's choice of where to come back in HTML over this (flashpoint.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView;
+const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView;
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
@@ -47,10 +48,23 @@ function draw(H, S, me, C, g) {
 	/* ---- the player's own state ---- */
 	if (me.state == 'alive') {
 		/* the sights: the spread as a ring (wider hip-fired, moving, narrower crouched and aiming) */
-		const Wp = B.WEAPONS[me.weapon], spr = (g.ads ? Wp.ads : Wp.hip * (g.moving ? 1.5 : 1) * (me.crouch ? 0.7 : 1)) * Math.PI / 180, fy = 1 / Math.tan(C.fov * Math.PI / 360), r = Math.max(4 * k, Math.tan(spr) * fy * Ht / 2) + (g.bloom || 0) * 10 * k;
-		cx.strokeStyle = 'rgba(230,240,230,.85)'; cx.lineWidth = 1.5 * k;
-		if (g.ads) { cx.beginPath(); cx.arc(W / 2, Ht / 2, r, 0, 6.283); cx.stroke(); cx.fillStyle = '#e6ffe8'; cx.fillRect(W / 2 - 1.5 * k, Ht / 2 - 1.5 * k, 3 * k, 3 * k) }
+		const Wp = B.WEAPONS[me.weapon], Ws = me.suit.w[me.weapon], spr = (g.ads ? Ws.ads : Ws.hip * (g.moving ? 1.5 : 1) * (me.crouch ? 0.7 : 1)) * Math.PI / 180, fy = 1 / Math.tan(C.fov * Math.PI / 360), r = Math.max(4 * k, Math.tan(spr) * fy * Ht / 2) + (g.bloom || 0) * 10 * k;
+		const X = W / 2, Y = Ht / 2, on = Wp.charge ? Math.min(1, me.charge / Wp.charge.full) : 0, venting = Wp.heat && me.vent > 0, rc = venting ? '#ff5a48' : on > 0 && Wp.charge.over ? css(Ar.chargeCol(me.weapon, me.charge)) : 'rgba(230,240,230,.85)';
+		/* (0.5.0) the scope: the world seen through its glass, dark round it, its cross and the marks for a slug's fall */
+		if (C.scope) { const R = Ht * 0.42; cx.fillStyle = '#050605'; cx.beginPath(); cx.rect(0, 0, W, Ht); cx.arc(X, Y, R, 0, 6.2832, true); cx.fill('evenodd'); cx.strokeStyle = '#1b1e1b'; cx.lineWidth = 8 * k; cx.beginPath(); cx.arc(X, Y, R, 0, 6.2832); cx.stroke();
+			cx.strokeStyle = 'rgba(10,14,12,.9)'; cx.lineWidth = 1.5 * k; cx.beginPath(); cx.moveTo(X - R, Y); cx.lineTo(X - 8 * k, Y); cx.moveTo(X + 8 * k, Y); cx.lineTo(X + R, Y); cx.moveTo(X, Y - R); cx.lineTo(X, Y - 8 * k); cx.moveTo(X, Y + 8 * k); cx.lineTo(X, Y + R); for (let i = 1; i < 5; i++) { cx.moveTo(X - (12 - i) * k, Y + i * R * 0.12); cx.lineTo(X + (12 - i) * k, Y + i * R * 0.12) } cx.stroke(); cx.fillStyle = '#ff6a4f'; cx.beginPath(); cx.arc(X, Y, 1.8 * k, 0, 6.2832); cx.fill() }
+		cx.strokeStyle = rc; cx.lineWidth = (on >= 1 ? 2.5 : 1.5) * k;
+		const dot = (c, q) => { cx.fillStyle = c; cx.beginPath(); cx.arc(X, Y, q * k, 0, 6.2832); cx.fill() }, circle = q => { cx.beginPath(); cx.arc(X, Y, q, 0, 6.2832); cx.stroke() };
+		if (C.scope) {}
+		else if (g.ads && Wp.sight != 'brace' && Wp.sight != 'scope') {
+			if (Wp.sight == 'iron') { if (!C.fp) { cx.beginPath(); cx.moveTo(X - 9 * k, Y + 8 * k); cx.lineTo(X - 9 * k, Y); cx.lineTo(X - 4 * k, Y); cx.moveTo(X + 9 * k, Y + 8 * k); cx.lineTo(X + 9 * k, Y); cx.lineTo(X + 4 * k, Y); cx.stroke() } dot('#b9ffc6', 2) }
+			else if (Wp.sight == 'ring') { cx.strokeStyle = 'rgba(88,240,176,.9)'; if (!C.fp) circle(Math.max(r, 12 * k)); dot('#58f0b0', 1.6) }
+			else if (Wp.sight == 'optic') { circle(Math.max(r, 9 * k)); dot(rc, 1.8) }
+			else { if (!C.fp) circle(Math.max(r, 11 * k)); dot(Wp.sight == 'amber' ? '#ffb63d' : '#ff4a3a', 2.2) } }
 		else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * r, Ht / 2 + dy * r); cx.lineTo(W / 2 + dx * (r + 8 * k), Ht / 2 + dy * (r + 8 * k)); cx.stroke() }
+		/* a charge as a ring filling round the sights; a gatling's barrels coming up to speed */
+		if (on > 0) { const q = (C.scope ? 34 : 24) * k; cx.lineWidth = 3 * k; cx.strokeStyle = 'rgba(0,0,0,.35)'; circle(q); cx.strokeStyle = Wp.charge.over ? rc : on >= 1 ? '#8fd0ff' : '#cfe6ff'; cx.beginPath(); cx.arc(X, Y, q, -Math.PI / 2, -Math.PI / 2 + on * 6.2832); cx.stroke() }
+		if (Wp.spin && me.spin > 0.02 && me.spin < 1) { cx.lineWidth = 2.5 * k; cx.strokeStyle = 'rgba(239,196,136,.9)'; cx.beginPath(); cx.arc(X, Y, 26 * k, Math.PI / 2 - me.spin * 0.8, Math.PI / 2 + me.spin * 0.8); cx.stroke() }
 		if (t - (g.hitAt || -9) < 0.18) { cx.strokeStyle = g.hitHead ? '#ffcf5c' : '#ffffff'; cx.lineWidth = 2 * k; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * 6 * k, Ht / 2 + dy * 6 * k); cx.lineTo(W / 2 + dx * 12 * k, Ht / 2 + dy * 12 * k); cx.stroke() } }
 		/* where hits came from */
 		for (const h of g.hurtFrom || []) { const age = t - h.t; if (age > 1.2) continue; const a = Math.atan2(h.x - me.x, h.z - me.z) - g.yaw; cx.strokeStyle = 'rgba(255,70,50,' + (1 - age / 1.2).toFixed(2) + ')'; cx.lineWidth = 5 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2, 70 * k, -Math.PI / 2 + a - 0.3, -Math.PI / 2 + a + 0.3); cx.stroke() }
@@ -65,8 +79,11 @@ function draw(H, S, me, C, g) {
 		/* the weapon */
 		const am = me.ammo[me.weapon];
 		text(tr(Wp.name), W - 24 * k, Ht - 66 * k, 'right', '#c4c8b8', 12);
-		text(am.mag + ' / ' + am.res, W - 24 * k, Ht - 38 * k, 'right', am.mag <= Wp.mag * 0.2 ? '#ff8a6a' : '#efc488', 24, 700, MONO);
-		if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
+		if (Wp.charge && !g.charged1) text(tr('Hold to charge, let go to fire'), W - 24 * k, Ht - 84 * k, 'right', '#9fd0ea', 12, 500);
+		if (Wp.heat) { const hc = venting ? '#ff5a48' : me.heat > 0.7 ? '#ff9a5c' : '#efc488'; text(Math.round(me.heat * 100) + '%', W - 24 * k, Ht - 38 * k, 'right', hc, 24, 700, MONO); bar(W - 174 * k, Ht - 28 * k, 150 * k, 6 * k, me.heat, hc); text(venting ? tr('Venting: {s} s', {s: me.vent.toFixed(1)}) : tr('Heat'), W - 24 * k, Ht - 8 * k, 'right', hc, 11) }
+		else text(am.mag + ' / ' + am.res, W - 24 * k, Ht - 38 * k, 'right', am.mag <= Ws.mag * 0.2 ? '#ff8a6a' : '#efc488', 24, 700, MONO);
+		if (Wp.heat) {}
+		else if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
 		/* reviving */
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }
