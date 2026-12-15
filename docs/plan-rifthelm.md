@@ -1501,6 +1501,26 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.21, assaults in the galaxy record (Flashpoint's plan, Part 5, items 1 to 4; track R's first PR):** nothing
+  new on screen yet (the assault encounter, the orbital-cover mission and the map's marks come in track R's next PRs).
+  `assaults.js`, loaded by both games:
+  - **Assaults:** each season the side on the offensive in a war opens an assault on each enemy system its offensive
+    goes for (`factions.js` `warState(...).offensive`, the 1 to 3 systems `stepSeason` already chose), on a world there
+    Flashpoint can be fought on, at its city (a living world), colony, mining camp (too cold for a ship's gear) or forward
+    base; 3 game days each, at a seeded day of the season; one capital ship a side, of its power's class (Leviathan,
+    Kraken or Hydra). They follow from the seed and the war record, so both games see the same ones; the galaxy record
+    (`world.assaults`, the last 40, the ended dropped first) keeps those someone took part in, with a log of their
+    battles' hulls, and those a mercenary's contract opened on a contested world with none.
+  - **War effort from the ground:** a ground battle's war event, tagged `ground` with its world and carrying an id:
+    won +18, lost +4, team deathmatch and Bulwark nothing.
+  - **Hull carried over:** a battle starts with the ships' hull where the assault left it and leaves it where it ended;
+    a day nobody fights is simulated (each ship loses up to 0.4 of its hull a day by how long the other side held the
+    cannon, which the orbit's control will tilt).
+  - **Its end:** a ship sunk ends it for the other side, +30; days run out, the side with more hull wins, +10 (for the
+    assaults the record keeps; the offensive already moved the front for the rest). The sunk ship's wreck stays in that
+    system for the rest of the season (`wrecks`).
+  - Two games' copies of one assault merge as a settled one over one still open, else the one with more fighting in its
+    log. Tested in `tests/rifthelm_assaults_t.js` (32 checks).
 - **0.9.20, the orrery's controls (the owner, 2026-12-13: build the orrery;
   [plan-rifthelm-carriers.md](plan-rifthelm-carriers.md), Part 2, items 1, 4 and 5; Part 2's second PR):**
   - **Show in orrery:** a star picked in the galaxy tab has a "Show in orrery" button in its panel (clicked or tapped),

@@ -284,8 +284,9 @@ function push(sys, c, sup, side, i, amount) {
 	const can = reach(sys, c, sup, side, i), next = c[i] + side * amount * depthMult(sys[i], side);
 	c[i] = Math.max(-1, Math.min(1, can ? next : side > 0 ? Math.min(next, -0.01) : Math.max(next, 0.01)));
 }
-/* one season */
-function stepSeason(war, a, b, c, k, events) {
+/* one season. off (optional): told the season's offensive, {side, systems} (the attacker's id and the ids of the systems
+   it goes for, in its order), or left empty in a truce: Flashpoint's plan, Part 5, item 2 opens its assaults there */
+function stepSeason(war, a, b, c, k, events, off) {
 	const sys = war.systems, r = rng(hashStr('season:' + war.id + ':' + k)), truce = r() < 0.1;
 	const supA = supplied(sys, c, 1), supB = supplied(sys, c, -1);
 	/* supplied systems dig in; cut-off ones wear away */
@@ -303,6 +304,7 @@ function stepSeason(war, a, b, c, k, events) {
 		targets.sort((x, y) => (enemySup[x] ? 1 : 0) - (enemySup[y] ? 1 : 0) || r() - 0.5);
 		const n = 1 + Math.floor(r() * 3);
 		for (let q = 0; q < n && q < targets.length; q++) { const i = targets[q]; push(sys, c, mine, side, i, (0.35 + 0.3 * r()) * (enemySup[i] ? 1 : 1 / WAR.cutOff)) }
+		if (off) { off.side = side > 0 ? war.a : war.b; off.systems = targets.slice(0, n).map(i => sys[i].id) }
 	}
 	/* the players' effort this season, in the order it was made */
 	for (const e of events) {
@@ -322,11 +324,12 @@ function warState(war, day, events) {
 	let cache = WAR_CACHE.get(war.id);
 	if (!cache) { cache = [{c: sys.map(s => s.depth < 0.5 ? WAR.start : -WAR.start), truce: false}]; WAR_CACHE.set(war.id, cache) }
 	const upto = Math.min(S, first);
-	while (cache.length <= upto) { const c = cache[cache.length - 1].c.slice(), k = cache.length; const truce = stepSeason(war, a, b, c, k, []); cache.push({c, truce}) }
-	let c = cache[Math.min(S, Math.max(0, first - 1))].c.slice(), truce = cache[Math.min(S, cache.length - 1)].truce;
-	for (let k = first; k <= S; k++) truce = stepSeason(war, a, b, c, k, evs.filter(e => seasonOf(e.day) == k));
+	while (cache.length <= upto) { const c = cache[cache.length - 1].c.slice(), k = cache.length, off = {side: null, systems: []}; const truce = stepSeason(war, a, b, c, k, [], off); cache.push({c, truce, off: off.side ? off : null}) }
+	let c = cache[Math.min(S, Math.max(0, first - 1))].c.slice(), truce = cache[Math.min(S, cache.length - 1)].truce, offensive = cache[Math.min(S, cache.length - 1)].off || null;
+	for (let k = first; k <= S; k++) { const off = {side: null, systems: []}; truce = stepSeason(war, a, b, c, k, evs.filter(e => seasonOf(e.day) == k), off); offensive = off.side ? off : null }
 	const supA = supplied(sys, c, 1), supB = supplied(sys, c, -1);
-	const out = {war, day, season: S, truce, systems: sys.map((s, i) => ({id: s.id, name: s.name, depth: s.depth, control: c[i], holder: c[i] > 0 ? war.a : c[i] < 0 ? war.b : null,
+	/* (Flashpoint, Part 5) offensive: this season's, {side, systems}, or null (a truce, or season 0) */
+	const out = {war, day, season: S, truce, offensive: offensive ? {side: offensive.side, systems: offensive.systems.slice()} : null, systems: sys.map((s, i) => ({id: s.id, name: s.name, depth: s.depth, control: c[i], holder: c[i] > 0 ? war.a : c[i] < 0 ? war.b : null,
 		fighting: Math.abs(c[i]) < 0.3, supplied: c[i] > 0 ? supA[i] : c[i] < 0 ? supB[i] : false, links: s.links}))};
 	out.score = c.reduce((t, v) => t + v, 0) / c.length;   /* + : side a is winning */
 	out.held = {[war.a]: c.filter(v => v > 0).length, [war.b]: c.filter(v => v < 0).length};
