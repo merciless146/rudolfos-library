@@ -81,7 +81,7 @@ ok('23. a save\'s stock keeps only known items above Standard, in whole copies; 
 const run = (S, secs, I) => { for (let i = 0; i < secs * 30; i++) B.step(S, typeof I == 'function' ? I(i) : I) };
 const heavy = Gr.derive(Gr.stockFit('heavy-assault'));
 let S = B.make({seed: 5, suit: heavy}); let me = B.player(S);
-ok('24. the player wears their suit in the battle (a heavy frame: its armour, shield and grenades; no injector); the bots wear 0.1.0\'s', me.hp == heavy.hp && me.sh == heavy.sh && me.nades == heavy.nades && me.inj == 0 && S.units.filter(u => u.bot).every(u => u.suit === B.SUIT0 && u.hp == 100));
+ok('24. the player wears their suit in the battle (a heavy frame: its armour, shield and grenades; no injector); the bots wear 0.1.0\'s frame', me.hp == heavy.hp && me.sh == heavy.sh && me.nades == heavy.nades && me.inj == 0 && S.units.filter(u => u.bot).every(u => u.suit.hp == 100 && u.hp == 100 && u.suit.frame == 'medium-assault'));
 const advD = Gr.derive(adv), stdD = Gr.derive(Gr.effective(adv, {}));
 S = B.make({seed: 7, suit: advD, clones: 1, suitStd: stdD}); me = B.player(S);
 const kill = () => { me.hurtAt = -99; me.sh = 0; me.hp = 1; S.bolts.push({side: 'B', x0: me.x, y0: 1, z0: me.z, x1: me.x, y1: 1, z1: me.z, t0: S.t - 1, dur: 0, target: me.id, head: true, from: 'B0', dmg: 50, w: 'carbine'}); B.step(S, {}) };

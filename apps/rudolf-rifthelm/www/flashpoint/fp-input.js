@@ -3,7 +3,7 @@
    left, looking by dragging on the right, and buttons), all at once: whichever moves last is what the HUD's hints
    show.
      Keyboard and mouse: W A S D move, the mouse looks; left button fires, right aims down the sights; Shift sprints,
-     C crouches (held), Space jumps (and mantles onto cover); R reloads, Q (or 1, 2) changes weapon, G throws a grenade,
+     C crouches (held), Space jumps (and mantles onto cover); R reloads, Q changes weapon (1 the primary, 2 the sidearm, 3 a heavy frame's heavy weapon), G throws a grenade,
      E held revives a downed ally with the injector (and, held while downed, gives up); V changes shoulder, T changes
      to first person and back; L the suit's lamp, N night vision; Tab shows the scores; Esc pauses.
      Gamepad: the left stick moves, the right looks; right trigger fires, left aims; A jumps, B crouches, X reloads (held:
@@ -19,7 +19,7 @@ function create(canvas, opts) {
 	const K = new Set(), P = {}, I = {dyaw: 0, dpitch: 0, mouse: {fire: false, ads: false}, last: typeof matchMedia != 'undefined' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', touch: {move: null, look: null, btn: {}}, padPrev: {}};
 	const press = k => { P[k] = true };
 	const SENS = () => (opts.sens ? opts.sens() : 1) * 0.0022;
-	const keyMap = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'w1', Digit2: 'w2', KeyG: 'nade', KeyE: 'use', KeyF: 'use', KeyV: 'shoulder', KeyT: 'view', KeyL: 'lamp', KeyN: 'nv', Tab: 'scores', Escape: 'pause', KeyP: 'pause', KeyH: 'help'};
+	const keyMap = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyG: 'nade', KeyE: 'use', KeyF: 'use', KeyV: 'shoulder', KeyT: 'view', KeyL: 'lamp', KeyN: 'nv', Tab: 'scores', Escape: 'pause', KeyP: 'pause', KeyH: 'help'};
 	const onKey = (e, down) => { const k = keyMap[e.code]; if (!k || !I.active) return; if (k != 'pause') e.preventDefault(); I.last = 'keys';
 		if (down) { if (!K.has(k)) press(k); K.add(k); if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
@@ -84,7 +84,7 @@ function create(canvas, opts) {
 		out.fire = I.mouse.fire || !!tb.fire || !!(g && g.fire); out.ads = I.mouse.ads || !!tb.ads || !!(g && g.ads);
 		out.sprint = K.has('sprint') || !!(g && g.sprint) || (I.last == 'touch' && out.mz > 0.92); out.crouch = K.has('crouch') || !!tb.crouch || !!(g && g.crouch);
 		out.use = K.has('use') || !!tb.use || !!(g && g.x && (I.padXt || 0) >= 0.3); out.scores = K.has('scores') || !!tb.scores || !!(g && g.scores);
-		for (const k of ['jump', 'reload', 'swap', 'nade', 'shoulder', 'view', 'cycle', 'pause', 'help', 'w1', 'w2', 'lamp', 'nv']) { out[k] = !!P[k]; P[k] = false }
+		for (const k of ['jump', 'reload', 'swap', 'nade', 'shoulder', 'view', 'cycle', 'pause', 'help', 'w1', 'w2', 'w3', 'lamp', 'nv']) { out[k] = !!P[k]; P[k] = false }
 		/* (0.4.1) unlocked, the pointer held at a window's edge: the view keeps turning that way, faster nearer the edge */
 		if (I.active && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = (opts.sens ? opts.sens() : 1) * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;
 			I.dyaw += e(I.px, 0.06) * k; I.dpitch -= e(I.py, 0.06) * k * 0.6 }

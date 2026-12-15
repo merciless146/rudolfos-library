@@ -1,0 +1,59 @@
+/* ===== Rifthelm: Flashpoint: the weapons (docs/plan-flashpoint.md Part 3, items 1 to 3; Part 3b; 0.5.0) =====
+   Every infantry weapon in one table, in the families Rifthelm's ships carry (combat.js), read by the fitting
+   (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
+     sidearm   pulse pistol
+     primary   pulse carbine, rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
+     heavy     rotary cannon (gatling), rocket tube (missiles): heavy frames only
+   - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
+     on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
+     the same against either; a share of a needle's damage goes through a shield.
+   - How each is fired: automatic, a shot a press, spun up first (spin: seconds), or charged (charge: held, and fired when
+     let go, from `low` of its damage at a tap to all of it at `full` seconds). The capacitor rifle alone makes heat and
+     needs no rounds (heat): Part 3b, item 4's numbers.
+   - What flies: light goes straight (pulses, the needle, the capacitor's bolt); slugs and rockets (slug) fall with the
+     world's gravity and are slowed by its air (fall, drag).
+   - Recoil: the view's kick a shot (kick, radians; 40% less aimed), how much the weapon itself jumps (gun), how quickly
+     both settle (settle).
+   - Sights: what aiming looks through (sight) and the first-person view's width through it (aimFov, degrees, from 70; 56
+     where none is given; the optic's 2x, the scope's 4x); the heavy weapons have none and are braced at the hip.
+   Damage, rounds and spread are a Standard copy's; fp-gear.js moves them by tier and maker. All are starting numbers.
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const FAM = {pulse: {sh: 1.15, hp: 0.9}, gatling: {sh: 0.75, hp: 1.2}, driver: {sh: 1, hp: 1}, capacitor: {sh: 1, hp: 1}, needle: {sh: 1, hp: 1, through: 0.3}, missile: {sh: 1, hp: 1}};
+/* bot: how a bot fires it: a to a + b seconds between shots, and how its aim falls off with distance (reach, m) */
+const ARMS = {
+	pistol: {mount: 'small', fam: 'pulse', name: 'Pulse pistol', text: 'A sidearm: hard hits, a short magazine', price: 40, vary: ['dmg', 'mag', 'spread'], sight: 'iron',
+		auto: false, rate: 0.26, dmg: 24, mag: 12, reserve: 60, reload: 1.6, hip: 1.8, ads: 0.5, range: 120, speed: 160, kick: 0.03, kickAds: 0.018, drift: 0.006, settle: 10, gun: 0.05, bloom: 0.25},
+	carbine: {mount: 'medium', fam: 'pulse', name: 'Pulse carbine', text: 'Automatic, steady, the soldier\'s primary', price: 120, vary: ['dmg', 'mag', 'spread'], sight: 'reflex',
+		auto: true, rate: 0.11, dmg: 12, mag: 32, reserve: 192, reload: 2.1, hip: 2.2, ads: 0.45, range: 200, speed: 170, kick: 0.012, kickAds: 0.0072, drift: 0.004, settle: 7, gun: 0.025, bloom: 0.12, bot: {a: 0.154, b: 0.088, reach: 180}},
+	rotary: {mount: 'medium', fam: 'gatling', name: 'Rotary rifle', text: 'Spins up, then pours rounds: better against armour', price: 140, vary: ['dmg', 'mag', 'spread'], sight: 'amber',
+		auto: true, rate: 0.065, spin: 0.6, slow: 0.8, dmg: 8, mag: 120, reserve: 360, reload: 3.4, hip: 3, ads: 1, range: 220, slug: true, speed: 320, fall: 1, drag: 0.35, kick: 0.007, kickAds: 0.0042, drift: 0.005, settle: 6, gun: 0.018, bloom: 0.05, bot: {a: 0.085, b: 0.05, reach: 140}},
+	coil: {mount: 'medium', fam: 'driver', name: 'Coil marksman', text: 'Hold to charge, let go to throw a slug: the longest reach', price: 180, vary: ['dmg', 'mag', 'spread'], sight: 'scope', aimFov: 19.9,
+		auto: false, rate: 0.55, charge: {full: 0.8, low: 0.3}, dmg: 90, mag: 5, reserve: 25, reload: 2.8, hip: 4, ads: 0.04, range: 300, slug: true, speed: 620, fall: 1, drag: 0.12, kick: 0.07, kickAds: 0.042, drift: 0.01, settle: 3, gun: 0.13, bloom: 0.5, trail: 'coil', bot: {a: 1.7, b: 0.9, reach: 420}},
+	capacitor: {mount: 'medium', fam: 'capacitor', name: 'Capacitor rifle', text: 'Hold to charge, let go to fire: needs no rounds, but overheats', price: 170, vary: ['dmg', 'cool', 'spread'], sight: 'optic', aimFov: 38.6,
+		auto: false, rate: 0.25, charge: {full: 1.5, low: 15 / 70, warn: 1.8, over: 3, burn: 8}, heat: {tap: 0.1, full: 0.25, hold: 0.06, rest: 0.6, cool: 0.15, vent: 2.5}, dmg: 70, mag: 0, reserve: 0, reload: 0, hip: 2, ads: 0.25, range: 200, speed: 240, kick: 0.04, kickAds: 0.024, drift: 0.006, settle: 6, gun: 0.07, bloom: 0.3, bot: {a: 1.15, b: 0.6, reach: 220}},
+	needle: {mount: 'medium', fam: 'needle', found: true, name: 'Needle lance', text: 'Precursor work, never sold: part of each needle goes through a shield', price: 200, vary: ['dmg', 'mag', 'spread'], sight: 'ring', aimFov: 50,
+		auto: true, rate: 0.16, dmg: 18, mag: 24, reserve: 120, reload: 1.8, hip: 1.4, ads: 0.2, range: 220, speed: 400, kick: 0.0015, kickAds: 0.0009, drift: 0.0005, settle: 12, gun: 0.004, bloom: 0.04, trail: 'needle'},
+	rotarycannon: {mount: 'large', fam: 'gatling', name: 'Rotary cannon', text: 'Six barrels and a long spin-up: slows its carrier further', price: 200, vary: ['dmg', 'mag', 'spread'], sight: 'brace', aimFov: 64,
+		auto: true, rate: 0.065, spin: 1.1, slow: 0.6, carry: 0.88, dmg: 14, mag: 200, reserve: 400, reload: 5, hip: 3.4, ads: 1.7, range: 220, slug: true, speed: 320, fall: 1, drag: 0.3, kick: 0.009, kickAds: 0.0054, drift: 0.007, settle: 6, gun: 0.02, bloom: 0.04},
+	rockets: {mount: 'large', fam: 'missile', name: 'Rocket tube', text: 'Four rockets, and a blast that leaves no one to revive', price: 200, vary: ['dmg', 'mag'], sight: 'brace', aimFov: 64,
+		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'}};
+const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
+/* a Standard copy's numbers, the form a suit carries them in (fp-gear.js derive) */
+const base = id => { const a = ARMS[id]; return {dmg: a.dmg, mag: a.mag, reserve: a.reserve, hip: a.hip, ads: a.ads} };
+/* the weapons a suit carries ({id: numbers}), primary first */
+const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[id].mount == m)).filter(Boolean);
+/* a charged shot's share of its damage, after `held` seconds */
+const share = (id, held) => { const c = ARMS[id].charge; return c ? c.low + (1 - c.low) * Math.min(1, Math.max(0, held) / c.full) : 1 };
+/* the charge's colour (Part 3b, item 4): white, yellow at once at full; where it can be held too long, slowly from
+   yellow through orange to red until it surges. Used by the reticle and by the weapon's own lights */
+function chargeCol(id, held) {
+	const c = ARMS[id].charge; if (!c || held < c.full) return [1, 1, 1];
+	if (!c.over || held <= c.warn) return [1, 0.86, 0.25];
+	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
+	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
+}
+const RiftFpArms = {FAM, ARMS, MOUNTS, base, carried, share, chargeCol};
+if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
+})(typeof window != 'undefined' ? window : globalThis);

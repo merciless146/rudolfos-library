@@ -72,7 +72,7 @@ const rateOf = (code, day, ctx) => code == 'SU' ? 1 : E.rate(code, day, ctx);
 /* n copies of an item at a port: {su, code, each, total, off}, or null where it isn't sold. rate: the station's
    currency's, when the caller has it already (the day's, the same for every item) */
 function quote(r, n, st, rate) {
-	if (!r || (r.tier != 'adv' && r.tier != 'pro')) return null;
+	if (!r || (r.tier != 'adv' && r.tier != 'pro') || !Gr.sold(r.id)) return null;
 	const f = factor(r.maker, st); if (f == null || !(n >= 1)) return null;
 	const su = Gr.price(r) * f, each = su * rate, total = Math.max(1, Math.round(each * n * bulk(n)));
 	return {su, each, n, total, off: 1 - bulk(n), code: st.code};

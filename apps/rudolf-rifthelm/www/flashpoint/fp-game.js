@@ -23,7 +23,7 @@ function run(o) {
 		/* (0.2.0) the sky at the start: how dark the night is decides how far soldiers see unlit (fp-battle.js) */
 		const SKY = o.sky, wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null;
 		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
-		const R = Rn.create(gl), V = Vw.create(R, {cols: o.cols}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark} : {})), me = B.player(S);
+		const R = Rn.create(gl), V = Vw.create(R, {cols: o.cols}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
 		const starList = SKY ? Sk.stars(SKY.P, R.software ? -5.6 : -6.3) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6, flash = 0, nextBolt = 6 + Math.random() * 12;
 		const set = o.settings, IN = In.create(gl, {sens: () => set.sens, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
@@ -68,7 +68,7 @@ function run(o) {
 		function events() {
 			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n;
 				const u = e.id && B.byId(S, e.id);
-				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[me.weapon], k = g.ads ? 0.6 : 1; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + (me.weapon == 'carbine' ? 0.12 : 0.25)) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine) }
+				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k) }
 				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift(); SND.hurt() } }
 				else if (e.type == 'down') { if (e.id == me.id) { SND.down(); spawnPick = 'relay' } else if (e.by == me.id) SND.hit(true) }
 				else if (e.type == 'execute') { if (e.id == me.id) SND.down() }
@@ -80,6 +80,9 @@ function run(o) {
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
 				else if (e.type == 'reload' && e.id == me.id) SND.reload();
+				else if (e.type == 'charged' && e.id == me.id) SND.blip();
+				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); cam.kick += 0.05; g.charged1 = true }
+				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);
 				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
 				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
@@ -102,7 +105,7 @@ function run(o) {
 			if (In0.pause && !paused && !S.over) { pause(); return }
 			if (!g.hints && In0.dev) { g.hints = hintsFor(In0.dev).map(h => tr(h)) }
 			/* looking (turned at a lower speed aiming down the sights) */
-			const adsK = g.ads ? 0.6 : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));
+			const adsK = g.ads ? 0.6 * Math.min(1, (C ? C.fov : 56) / (C && C.fp ? 56 : 52)) : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));
 			if (In0.shoulder) { cam.fp = false; cam.side = -cam.side }
 			if (In0.view) cam.fp = !cam.fp;
 			if (In0.cycle) { if (cam.fp) { cam.fp = false; cam.side = 1 } else if (cam.side == 1) cam.side = -1; else cam.fp = true }
@@ -116,11 +119,11 @@ function run(o) {
 			if (me.state == 'dead') { spawnBox.hidden = false; if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: In0.jump, reload: In0.reload,
-				swap: In0.swap || (In0.w1 && me.weapon != 'carbine' && me.state == 'alive') || (In0.w2 && me.weapon != 'pistol' && me.state == 'alive'), nade: In0.nade, use: In0.use, giveUp: In0.use, spawn: spawnPick};
+				swap: In0.swap, pick: me.state != 'alive' ? null : In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null, nade: In0.nade, use: In0.use, giveUp: In0.use, spawn: spawnPick};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
 			stepAcc += dt; let first = true;
-			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? step : Object.assign({}, step, {jump: false, reload: false, swap: false, nade: false})); first = false; stepT += B.DT;
+			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? step : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false})); first = false; stepT += B.DT;
 				if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;
@@ -128,6 +131,7 @@ function run(o) {
 			g.nearHurt = me.state == 'alive' && !!me.suit.repair && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && e.hp < e.suit.hp && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
+			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat) }
 			/* (0.2.0) the sky moves on (twice a second), the weather with it; lightning in a storm, its thunder after */
 			if (SKY && (stT -= dt) <= 0) { stT = 0.5; wx = Sk.wxAt(SKY.W, S.t); st = Sk.at(SKY.P, SKY.day, S.t, wx); SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
 			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = 1; const d = 300 + Math.random() * 2500; setTimeout(() => SND.thunder(d), d / 0.343) }

@@ -5,7 +5,8 @@
      the colours of the power it fights for: its field colour on the plates, its second colour in a band, its visor
      lit. Worn (Part 2b, items 7 and 8): the finish dulled, the plates' edges scuffed to the metal, and dirt rising from
      the boots, each soldier's a little different.
-   - The pulse carbine and the pulse pistol; a grenade.
+   - The weapons (GUNS; 0.5.0: every one of fp-arms.js's), each with where its sights look along, its muzzle, its back and
+     its lights; a gatling's barrels apart, so they turn; a rocket, a puff of smoke or steam; a grenade.
    - The field (fp-field.js's list, merged into a few meshes: the ground, rocks and ice, walls and bunkers), the
      cannon on its plinth, the ring's beacons, the phase relays, a drop pod, and the carriers seen far overhead.
    - (0.2.0, Part 1c) The sky: its dome and cloud, the stars, the suns' and moons' discs (a moon in its phase), and
@@ -95,18 +96,74 @@ function soldier(sideCol, seed) {
 		P['sh' + s] = box(mesh(), [-0.065, -0.42, -0.065], [0.065, 0, 0.065], fin('plate', at(0.48)));
 		box(P['sh' + s], [-0.075, -0.48, -0.09], [0.075, -0.4, 0.16], fin('metal', at(0.48))) }   /* boots */
 	return P }
-/* the weapons, held along +z, the grip at the origin */
-function carbine() { const m = mesh(), dk = [0.11, 0.12, 0.12, 0], mt = [0.3, 0.31, 0.3, 0];
-	box(m, [-0.035, -0.04, -0.18], [0.035, 0.06, 0.34], (p) => [...dk.slice(0, 3).map(x => x * (0.85 + 0.3 * N(p[0] * 40, p[1] * 40, p[2] * 40, 3))), 0]);
-	box(m, [-0.02, -0.02, 0.34], [0.02, 0.025, 0.56], () => mt);
-	box(m, [-0.025, -0.18, -0.02], [0.025, -0.04, 0.05], () => dk);   /* the grip */
-	box(m, [-0.03, -0.17, 0.08], [0.03, -0.04, 0.16], () => mt);      /* the cell */
-	box(m, [-0.02, 0.06, 0.0], [0.02, 0.1, 0.16], () => dk);         /* the sight */
-	box(m, [-0.012, -0.005, 0.555], [0.012, 0.015, 0.565], () => [0.4, 0.9, 1, 1]);
+/* ---------- the weapons, held along +z, the grip at the origin (0.5.0) ----------
+   Worn as the armour is (Part 2b, item 7): parkerised and oiled, dark, the edges and grips rubbed to the metal, soot at
+   the muzzle. GUNS: {mesh; barrels (a gatling's, turned about [0, y]); sy: how high the line through its sights runs; mz:
+   the muzzle; back: how far it reaches behind the grip; lights: [x, y, z] of what glows with a charge; hip: carried low} */
+function tube(m, cx, cy, r0, r1, z0, z1, seg, col) {   /* a cylinder along z, capped */
+	for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, P = (t, r, z) => [cx + Math.cos(t) * r, cy + Math.sin(t) * r, z], na = [Math.cos(a), Math.sin(a), 0], nb = [Math.cos(b), Math.sin(b), 0];
+		const p = [P(a, r0, z0), P(b, r0, z0), P(b, r1, z1), P(a, r1, z1)], c = p.map(q => col(q, na));
+		m.tri(p[0], p[1], p[2], [c[0], c[1], c[2]], na, nb, nb).tri(p[0], p[2], p[3], [c[0], c[2], c[3]], na, nb, na);
+		for (const [z, q, w, n] of [[z0, p[1], p[0], [0, 0, -1]], [z1, p[3], p[2], [0, 0, 1]]]) { const o = [cx, cy, z]; m.tri(o, q, w, [col(o, n), col(q, n), col(w, n)], n, n, n) } }
 	return m }
-function pistol() { const m = mesh(), dk = [0.12, 0.12, 0.13, 0];
-	box(m, [-0.022, 0, -0.04], [0.022, 0.05, 0.2], () => dk); box(m, [-0.02, -0.12, -0.03], [0.02, 0.0, 0.03], () => dk);
-	box(m, [-0.008, 0.015, 0.2], [0.008, 0.03, 0.205], () => [0.4, 0.9, 1, 1]); return m }
+/* a ring standing across the line of sight, open in the middle (a reflex's frame, an optic's rims) */
+function ring(m, cy, r, w, z0, z1, seg, col) {
+	for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, P = (t, k, z) => [Math.cos(t) * k, cy + Math.sin(t) * k, z];
+		for (const [k, s] of [[r + w, 1], [r, -1]]) { const n = [Math.cos(a) * s, Math.sin(a) * s, 0]; m.quad(P(a, k, z0), P(b, k, z0), P(b, k, z1), P(a, k, z1), col(P(a, k, z0), n)) }
+		for (const z of [z0, z1]) m.quad(P(a, r, z), P(b, r, z), P(b, r + w, z), P(a, r + w, z), col(P(a, r + w, z), [0, 0, z == z0 ? -1 : 1])) }
+	return m }
+const GUNMETAL = [0.25, 0.26, 0.265], GUNDARK = [0.155, 0.16, 0.17], GUNBARE = [0.43, 0.435, 0.43];
+const worn = (base, mz) => p => { const n1 = N(p[0] * 38, p[1] * 38, p[2] * 22, 3), n2 = N(p[0] * 90, p[1] * 90, p[2] * 60, 8); let c = base.map(x => x * (0.82 + 0.36 * n1)); if (n2 > 0.74) c = mixc(c, GUNBARE, 0.45); if (mz && p[2] > mz - 0.12) c = mixc(c, [0.035, 0.034, 0.033], 0.6 * (1 - (mz - p[2]) / 0.12)); return [c[0], c[1], c[2], 0] };
+const lit = (c, a) => () => [c[0], c[1], c[2], a == null ? 1 : a];
+const CYAN = [0.4, 0.9, 1], BLUE = [0.29, 0.66, 1], AMBER = [0.69, 0.54, 0.23], JADE = [0.35, 0.94, 0.69], ORANGE = [0.91, 0.47, 0.17];
+/* a reflex sight: a base, and an open frame to look through */
+function reflex(m, y, z, g) { box(m, [-0.02, y, z], [0.02, y + 0.016, z + 0.075], g); for (const x of [-0.029, 0.025]) box(m, [x, y + 0.012, z + 0.03], [x + 0.004, y + 0.07, z + 0.05], g); box(m, [-0.029, y + 0.068, z + 0.03], [0.029, y + 0.073, z + 0.05], g); return m }
+const GUNS = {
+	carbine: (() => { const m = mesh(), g = worn(GUNMETAL, 0.56), d = worn(GUNDARK), k = worn(GUNBARE);
+		box(m, [-0.026, -0.05, -0.19], [0.026, 0.03, -0.05], d); box(m, [-0.034, -0.04, -0.07], [0.034, 0.055, 0.3], g); box(m, [-0.026, -0.03, 0.3], [0.026, 0.04, 0.42], d); tube(m, 0, 0.006, 0.016, 0.016, 0.42, 0.56, 8, g);
+		box(m, [-0.022, -0.17, -0.03], [0.022, -0.04, 0.035], d); box(m, [-0.027, -0.16, 0.09], [0.027, -0.04, 0.16], k); box(m, [-0.02, -0.1, 0.32], [0.02, -0.03, 0.36], d);
+		for (const x of [-0.0355, 0.0345]) box(m, [x, 0.008, 0.02], [x + 0.001, 0.018, 0.26], lit(CYAN, 0.8)); for (let i = 0; i < 4; i++) box(m, [-0.027, 0.041, 0.31 + i * 0.027], [0.027, 0.046, 0.322 + i * 0.027], k);
+		reflex(m, 0.055, 0.04, d); return {mesh: m, sy: 0.097, mz: 0.56, back: 0.19} })(),
+	pistol: (() => { const m = mesh(), g = worn(GUNMETAL, 0.21), d = worn(GUNDARK);
+		box(m, [-0.021, 0, -0.05], [0.021, 0.05, 0.19], g); tube(m, 0, 0.026, 0.012, 0.012, 0.19, 0.21, 8, d); box(m, [-0.018, -0.13, -0.045], [0.018, 0.0, 0.015], d); box(m, [-0.014, -0.022, 0.015], [0.014, -0.014, 0.075], d);
+		for (const x of [-0.0225, 0.0215]) box(m, [x, 0.02, 0.0], [x + 0.001, 0.03, 0.14], lit(CYAN, 0.8));
+		for (const x of [-0.014, 0.006]) box(m, [x, 0.05, -0.045], [x + 0.008, 0.068, -0.03], d); box(m, [-0.003, 0.05, 0.17], [0.003, 0.066, 0.178], lit([0.6, 1, 0.7], 0.9)); return {mesh: m, sy: 0.067, mz: 0.21, back: 0.05} })(),
+	rotary: (() => { const m = mesh(), g = worn(GUNMETAL), d = worn(GUNDARK), b = mesh(), k = worn(GUNBARE, 0.62);
+		box(m, [-0.028, -0.06, -0.22], [0.028, 0.03, -0.06], d); box(m, [-0.042, -0.06, -0.08], [0.042, 0.06, 0.24], g); box(m, [-0.022, -0.19, -0.03], [0.022, -0.06, 0.035], d);
+		tube(m, 0, -0.115, 0.075, 0.075, 0.085, 0.16, 12, d); tube(m, 0, -0.115, 0.045, 0.045, 0.08, 0.165, 10, lit(AMBER, 0.1)); box(m, [-0.018, -0.13, 0.2], [0.018, -0.05, 0.235], d);
+		for (let i = 0; i < 3; i++) { const a = i * 2.0944; tube(b, Math.cos(a) * 0.022, Math.sin(a) * 0.022, 0.0125, 0.0125, 0.24, 0.62, 7, k) } for (const z of [0.3, 0.58]) tube(b, 0, 0, 0.04, 0.04, z, z + 0.025, 10, d);
+		reflex(m, 0.06, 0.02, d); return {mesh: m, barrels: b, by: 0.0, sy: 0.102, mz: 0.62, back: 0.22} })(),
+	coil: (() => { const m = mesh(), g = worn(GUNMETAL), d = worn(GUNDARK), k = worn(GUNBARE, 0.86);
+		box(m, [-0.026, -0.07, -0.28], [0.026, 0.025, -0.12], d); box(m, [-0.02, -0.02, -0.13], [0.02, 0.03, -0.04], g); box(m, [-0.034, -0.045, -0.05], [0.034, 0.05, 0.26], g); box(m, [-0.02, -0.17, -0.03], [0.02, -0.04, 0.03], d);
+		box(m, [-0.024, -0.12, 0.1], [0.024, -0.04, 0.18], d); for (const y of [0.022, -0.03]) box(m, [-0.013, y, 0.26], [0.013, y + 0.018, 0.86], k);
+		const lights = []; for (let i = 0; i < 5; i++) { const z = 0.32 + i * 0.1; box(m, [-0.027, -0.042, z], [0.027, 0.052, z + 0.035], worn([0.1, 0.19, 0.3])); for (const x of [-0.0285, 0.0275]) box(m, [x, -0.03, z + 0.01], [x + 0.001, 0.04, z + 0.024], lit(BLUE, 0.5)); lights.push([0, 0.004, z + 0.017]) }
+		tube(m, 0, 0.098, 0.021, 0.021, 0.0, 0.2, 10, d); tube(m, 0, 0.098, 0.021, 0.031, 0.2, 0.26, 10, d); tube(m, 0, 0.098, 0.027, 0.027, 0.255, 0.262, 10, lit([0.35, 0.5, 0.6], 0.3)); for (const z of [0.04, 0.15]) box(m, [-0.012, 0.05, z], [0.012, 0.08, z + 0.02], g);
+		return {mesh: m, sy: 0.098, mz: 0.86, back: 0.28, lights} })(),
+	capacitor: (() => { const m = mesh(), g = worn(GUNMETAL), d = worn(GUNDARK), k = worn(GUNBARE, 0.66);
+		box(m, [-0.027, -0.06, -0.22], [0.027, 0.035, -0.07], d); box(m, [-0.036, -0.05, -0.08], [0.036, 0.05, 0.36], g); box(m, [-0.021, -0.17, -0.03], [0.021, -0.05, 0.035], d); box(m, [-0.022, -0.11, 0.26], [0.022, -0.05, 0.32], d);
+		tube(m, 0, 0, 0.02, 0.02, 0.36, 0.66, 9, k); const lights = [];
+		/* (its cells along both sides, dark until it charges; the rings at the muzzle) */
+		for (let i = 0; i < 5; i++) { const z = 0.0 + i * 0.068; for (const x of [-0.046, 0.034]) box(m, [x, -0.028, z], [x + 0.012, 0.03, z + 0.048], worn([0.16, 0.17, 0.18])); lights.push([0.048, 0.001, z + 0.024], [-0.048, 0.001, z + 0.024]) }
+		for (let i = 0; i < 3; i++) { const z = 0.46 + i * 0.07; tube(m, 0, 0, 0.036, 0.036, z, z + 0.022, 10, d); lights.push([0, 0, z + 0.011]) }
+		box(m, [-0.012, 0.05, 0.02], [0.012, 0.07, 0.12], d); ring(m, 0.102, 0.03, 0.006, 0.0, 0.035, 14, d); ring(m, 0.102, 0.03, 0.006, 0.1, 0.135, 14, d); for (const x of [-0.036, 0.031]) box(m, [x, 0.097, 0.03], [x + 0.005, 0.107, 0.105], d);
+		return {mesh: m, sy: 0.102, mz: 0.67, back: 0.22, lights} })(),
+	needle: (() => { const m = mesh(), st = p => { const k = 0.8 + 0.4 * N(p[0] * 30, p[1] * 30, p[2] * 30, 13); return [0.1 * k, 0.24 * k, 0.185 * k, 0] }, j = lit(JADE, 0.9);
+		tube(m, 0, 0, 0.012, 0.046, -0.24, -0.02, 6, st); tube(m, 0, 0, 0.046, 0.04, -0.02, 0.34, 6, st); tube(m, 0, 0, 0.04, 0.008, 0.34, 0.7, 6, st); box(m, [-0.016, -0.17, -0.035], [0.016, -0.03, 0.02], st);
+		for (const x of [-0.044, 0.042]) { box(m, [x, -0.004, 0.0], [x + 0.002, 0.004, 0.3], j); box(m, [x, 0.012, 0.1], [x + 0.002, 0.017, 0.2], j) } box(m, [-0.0165, -0.13, -0.02], [0.0165, -0.06, -0.01], j); tube(m, 0, 0, 0.007, 0.004, 0.7, 0.74, 6, lit(JADE, 1));
+		ring(m, 0.092, 0.032, 0.0045, 0.1, 0.11, 16, j); box(m, [-0.004, 0.035, 0.1], [0.004, 0.058, 0.11], st); return {mesh: m, sy: 0.092, mz: 0.74, back: 0.24} })(),
+	rotarycannon: (() => { const m = mesh(), g = worn(GUNMETAL), d = worn(GUNDARK), b = mesh(), k = worn(GUNBARE, 0.8);
+		box(m, [-0.075, -0.09, -0.24], [0.075, 0.08, 0.2], g); box(m, [-0.085, -0.05, -0.2], [-0.075, 0.04, 0.14], d); box(m, [0.075, -0.05, -0.2], [0.085, 0.04, 0.14], d); box(m, [-0.02, 0.08, -0.12], [0.02, 0.15, -0.09], d); box(m, [-0.02, 0.08, 0.06], [0.02, 0.15, 0.09], d); box(m, [-0.018, 0.14, -0.13], [0.018, 0.168, 0.1], d);
+		for (const x of [-0.0765, 0.0755]) box(m, [x, 0.055, -0.22], [x + 0.001, 0.067, 0.18], lit(ORANGE, 0.35)); box(m, [-0.06, -0.2, -0.16], [0.06, -0.09, 0.02], d); for (let i = 0; i < 6; i++) box(m, [0.06, -0.19 + i * 0.022, -0.1], [0.1 - i * 0.004, -0.175 + i * 0.022, -0.04], lit(AMBER, 0.05));
+		for (let i = 0; i < 6; i++) { const a = i * 1.0472; tube(b, Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.015, 0.015, 0.2, 0.8, 7, k) } for (const z of [0.2, 0.46, 0.74]) tube(b, 0, 0, 0.068, 0.068, z, z + 0.03, 12, d);
+		return {mesh: m, barrels: b, by: 0, sy: 0.17, mz: 0.8, back: 0.24, hip: true} })(),
+	rockets: (() => { const m = mesh(), o = worn([0.17, 0.185, 0.15], 0.72), d = worn(GUNDARK);
+		box(m, [-0.1, -0.08, -0.42], [0.1, 0.1, 0.6], o); for (const [x, y] of [[-0.05, 0.055], [0.05, 0.055], [-0.05, -0.035], [0.05, -0.035]]) { tube(m, x, y, 0.041, 0.041, 0.6, 0.72, 10, d); tube(m, x, y, 0.026, 0.004, 0.66, 0.735, 8, lit([0.75, 0.3, 0.2], 0.15)) }
+		box(m, [-0.104, -0.084, 0.5], [0.104, 0.104, 0.58], d); box(m, [-0.104, -0.084, -0.42], [0.104, 0.104, -0.34], d); for (const x of [-0.1015, 0.1005]) box(m, [x, 0.02, -0.3], [x + 0.001, 0.045, 0.45], lit(ORANGE, 0.25));
+		box(m, [-0.02, -0.21, -0.03], [0.02, -0.08, 0.03], d); box(m, [-0.02, -0.19, 0.24], [0.02, -0.08, 0.3], d); return {mesh: m, sy: 0.12, mz: 0.74, back: 0.42, hip: true} })()};
+const carbine = () => GUNS.carbine.mesh, pistol = () => GUNS.pistol.mesh;
+/* a rocket in flight, its motor lit; a puff of smoke or steam */
+function rocket() { const m = mesh(); tube(m, 0, 0, 0.045, 0.045, -0.28, 0.16, 8, worn([0.28, 0.29, 0.27])); tube(m, 0, 0, 0.045, 0.006, 0.16, 0.3, 8, lit([0.7, 0.28, 0.18], 0.1)); for (let i = 0; i < 4; i++) { const a = i * 1.5708; box(m, [Math.cos(a) * 0.07 - 0.02, Math.sin(a) * 0.07 - 0.02, -0.28], [Math.cos(a) * 0.07 + 0.02, Math.sin(a) * 0.07 + 0.02, -0.18], worn(GUNDARK)) } tube(m, 0, 0, 0.035, 0.02, -0.34, -0.28, 8, lit([1, 0.75, 0.35], 1)); return m }
+function puff(c) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 5, () => [c[0], c[1], c[2], 0.45], 0.12); return m }
 function grenade() { const m = mesh(); lump(m, [0, 0, 0], [0.05, 0.06, 0.05], 1, 9, () => [0.2, 0.22, 0.18, 0], 0.05); box(m, [-0.012, 0.05, -0.012], [0.012, 0.075, 0.012], () => [1, 0.5, 0.2, 1]); return m }
 /* ---------- the field ---------- */
 const SNOW = [0.74, 0.77, 0.8], ROCK = [0.33, 0.32, 0.31], ICE = [0.55, 0.68, 0.76], GRAVEL = [0.36, 0.35, 0.33];
@@ -202,6 +259,6 @@ function carrier(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4,
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

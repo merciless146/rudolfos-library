@@ -7,7 +7,9 @@
      text): the core modules, one each (power cell, servos, jump jets, drop beacon, seal and rebreather, battery,
      visor); internal ones (shield emitter, armour plate, ammo rack, medical kit); utility ones (motion scanner, grenade
      belt, repair tool, nanohive, nanite injector (light and medium frames), cloak (light frames)); the weapons for the
-     mounts (the pulse pistol and the pulse carbine; the others come with Part 3).
+     mounts, from fp-arms.js (0.5.0: every one of Part 3's). A weapon only found (the Precursor needle lance, from ruins)
+     has no Standard copy and is never sold: only Contraband copies of it are known, and a fitting that runs out of them
+     falls back to the pulse carbine.
      A suit's numbers are derived from its frame and modules (derive), as a ship's are; the modules' draw must stay
      within the cell's watts.
    - Tiers (Part 2c, item 1): Standard ×1, Advanced ×1.15, Prototype ×1.3, Contraband ×1.45 on an item's strengths.
@@ -25,7 +27,7 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const F = isNode ? require('../factions.js') : root.RiftFactions, G = isNode ? require('../galaxy.js') : root.RiftGalaxy;
+const F = isNode ? require('../factions.js') : root.RiftFactions, G = isNode ? require('../galaxy.js') : root.RiftGalaxy, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
 const num = v => typeof v == 'number' && isFinite(v);
 const obj = v => v && typeof v == 'object' && !Array.isArray(v);
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
@@ -76,9 +78,9 @@ const MODS = {
 	repair: {cat: 'utility', name: 'Repair tool', price: 50, draw: 5, vary: ['repair', 'draw'], text: 'Mends an ally\'s armour: hold Use beside them'},
 	nanohive: {cat: 'utility', name: 'Nanohive', price: 65, draw: 6, vary: ['hive', 'draw'], text: 'Refills the rounds of everyone near you'},
 	injector: {cat: 'utility', name: 'Nanite injector', price: 45, draw: 2, vary: ['inj', 'draw'], text: 'Revives the downed (light and medium frames)'},
-	cloak: {cat: 'utility', name: 'Cloak', price: 75, draw: 9, vary: ['cloak', 'draw'], text: 'Crouched and still, you fade (light frames)'},
-	pistol: {cat: 'weapon', mount: 'small', name: 'Pulse pistol', price: 40, draw: 0, vary: ['dmg', 'mag', 'spread'], text: 'A sidearm: hard hits, a short magazine'},
-	carbine: {cat: 'weapon', mount: 'medium', name: 'Pulse carbine', price: 120, draw: 0, vary: ['dmg', 'mag', 'spread'], text: 'Automatic, steady, the soldier\'s primary'}};
+	cloak: {cat: 'utility', name: 'Cloak', price: 75, draw: 9, vary: ['cloak', 'draw'], text: 'Crouched and still, you fade (light frames)'}};
+for (const [id, a] of Object.entries(Ar.ARMS)) MODS[id] = {cat: 'weapon', mount: a.mount, name: a.name, price: a.price, draw: 0, vary: a.vary, text: a.text, found: !!a.found};
+const ISSUE = {small: 'pistol', medium: 'carbine', large: 'rotarycannon'};   /* (what a mount carries when nothing else is chosen) */
 const byId = id => FRAMES[id] || MODS[id] || null;
 
 /* ---------- makers (Part 2c, item 4): the great powers, and three corporations a cluster ---------- */
@@ -95,8 +97,12 @@ function makers() {
 			do { name = CORP_A[Math.floor(r() * CORP_A.length)] + CORP_B[Math.floor(r() * CORP_B.length)] + ' ' + CORP_C[Math.floor(r() * CORP_C.length)] } while (used.has(name)); used.add(name);
 			const base = home[Math.floor(r() * home.length)], makes = {};
 			/* (a corporation makes about two items in three; every one makes the carbine, its name's thing) */
-			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) makes[id] = id == 'carbine' || r() < 0.66;
-			out.push({id: 'c' + cl.id + '-' + i, kind: 'corp', name, power: base.id, cluster: cl.id, hue: Math.floor(r() * 360), makes}) } }
+			const later = Object.keys(Ar.ARMS).filter(id => id != 'pistol' && id != 'carbine');
+			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) if (!later.includes(id)) makes[id] = id == 'carbine' || r() < 0.66;
+			const hue = Math.floor(r() * 360);
+			/* (0.5.0's weapons drawn apart, so that what a corporation made before, and any stock of it, stays as it was) */
+			const r2 = rng(hashStr('corp-arms:' + cl.id + ':' + i)); for (const id of later) makes[id] = r2() < 0.66;
+			out.push({id: 'c' + cl.id + '-' + i, kind: 'corp', name, power: base.id, cluster: cl.id, hue, makes}) } }
 	return (MAKERS = out);
 }
 const maker = id => makers().find(m => m.id == id) || null;
@@ -113,11 +119,13 @@ function variant(makerId, id) {
 const ref = (id, tier, mk) => tier && tier != 'std' ? {id, tier, maker: mk} : {id, tier: 'std'};
 const key = r => r.id + '|' + (r.tier || 'std') + '|' + (r.tier && r.tier != 'std' ? r.maker || '' : '');
 const parseKey = k => { const [id, tier, mk] = String(k).split('|'); return refOk({id, tier, maker: mk}) };
-function refOk(r) { if (!obj(r) || !byId(r.id) || !TIERS[r.tier || 'std']) return null; if (!r.tier || r.tier == 'std') return {id: r.id, tier: 'std'}; const mk = maker(r.maker); return makes(mk, r.id) ? {id: r.id, tier: r.tier, maker: mk.id} : null }
+function refOk(r) { if (!obj(r) || !byId(r.id) || !TIERS[r.tier || 'std'] || (byId(r.id).found && r.tier != 'cb')) return null; if (!r.tier || r.tier == 'std') return {id: r.id, tier: 'std'}; const mk = maker(r.maker); return makes(mk, r.id) ? {id: r.id, tier: r.tier, maker: mk.id} : null }
 /* an item's strength k (its tier's) times its maker's factor on one stat */
 const K = (r, stat) => r ? TIERS[r.tier || 'std'].k * ((r.tier && r.tier != 'std' && variant(r.maker, r.id)[stat]) || 1) : 1;
 const up = (k, a) => 1 + a * (k - 1);   /* (a core's gain: a share of its strength above Standard's) */
 /* the price of one copy, in SU at the maker's list (Part 2d, item 6); Standard and Contraband aren't sold */
+/* (a weapon only found has a value, but no port sells it: sold) */
+const sold = id => !!byId(id) && !byId(id).found;
 const price = r => { const it = byId(r.id); return it ? Math.round(it.price * TIERS[r.tier || 'std'].price) : 0 };
 /* whether a mercenary's standing lets them buy this tier from this maker (Part 2c, item 2) */
 function opens(rep, makerId, tier) { const mk = maker(makerId); if (!mk || !(tier in OPENS)) return false; return ((rep || {})[mk.power] || 0) >= OPENS[tier] }
@@ -134,7 +142,7 @@ function stockFit(frameId, name) {
 	const f = {name: name || '', frame: ref(fr === FRAMES[frameId] ? frameId : 'medium-assault'), cores: Object.fromEntries(CORES.map(c => [c, ref(c)])),
 		internal: Array.from({length: fr.internal}, (_, i) => st.internal[i] && i < (fr.size == 'medium' && fr.role == 'assault' ? 2 : fr.internal) ? ref(st.internal[i]) : null),
 		utility: Array.from({length: fr.utility}, (_, i) => util[i] ? ref(util[i]) : null),
-		mounts: {small: ref('pistol'), medium: ref('carbine'), large: null}};
+		mounts: Object.fromEntries(['small', 'medium', 'large'].map(m => [m, fr.mounts.includes(m) ? ref(ISSUE[m]) : null]))};
 	/* (kept within the cell: the last modules dropped if the stock list would draw too much) */
 	for (let n = 0; n < 8 && derive(f).power.draw > derive(f).power.cap; n++) { const i = f.internal.map((x, j) => x ? j : -1).filter(j => j >= 0).pop(); if (i == null) break; f.internal[i] = null }
 	return f;
@@ -157,7 +165,7 @@ function clean(raw) {
 	const list = (a, n, cat) => Array.from({length: n}, (_, i) => { const r = Array.isArray(a) ? refOk(a[i]) : null; return r && MODS[r.id] && MODS[r.id].cat == cat ? r : null });
 	f.internal = list(raw.internal, FR.internal, 'internal'); f.utility = list(raw.utility, FR.utility, 'utility');
 	const mo = obj(raw.mounts) ? raw.mounts : {};
-	for (const m of ['small', 'medium', 'large']) { const r = refOk(mo[m]); f.mounts[m] = FR.mounts.includes(m) && r && MODS[r.id].mount == m ? r : m == 'small' ? ref('pistol') : m == 'medium' ? ref('carbine') : null }
+	for (const m of ['small', 'medium', 'large']) { const r = refOk(mo[m]); f.mounts[m] = FR.mounts.includes(m) && r && MODS[r.id].mount == m ? r : FR.mounts.includes(m) ? ref(ISSUE[m]) : null }
 	return f;
 }
 /* ---------- a suit's numbers (Part 2, item 2), from its frame and modules ----------
@@ -180,9 +188,10 @@ function derive(f) {
 	if (cloak) cloak *= kc('battery', 'cloak');
 	mass += 4 / K(c.cell, 'mass') - 4; speed = Math.round(speed * Math.sqrt(FR.mass / mass) * 1000) / 1000;   /* (what's carried slows: a plate's 6 kg about 3% on a medium frame) */
 	const w = {};
-	for (const [m, base] of [['small', {dmg: 24, mag: 12, reserve: 60, hip: 1.8, ads: 0.5}], ['medium', {dmg: 12, mag: 32, reserve: 192, hip: 2.2, ads: 0.45}]]) { const r = f.mounts[m]; if (!r) continue;
-		const vis = up(kc('visor', 'ads'), 0.35);
-		w[r.id] = {dmg: base.dmg * K(r, 'dmg'), mag: Math.round(base.mag * up(K(r, 'mag'), 0.6)), reserve: Math.round(base.reserve * up(K(r, 'mag'), 0.6) * ammo), hip: base.hip / up(K(r, 'spread'), 0.5), ads: base.ads / up(K(r, 'spread'), 0.5) / vis} }
+	for (const m of ['small', 'medium', 'large']) { const r = f.mounts[m]; if (!r) continue;
+		const base = Ar.base(r.id), vis = up(kc('visor', 'ads'), 0.35);
+		w[r.id] = {dmg: base.dmg * K(r, 'dmg'), mag: Math.round(base.mag * up(K(r, 'mag'), 0.6)), reserve: Math.round(base.reserve * up(K(r, 'mag'), 0.6) * ammo), hip: base.hip / up(K(r, 'spread'), 0.5), ads: base.ads / up(K(r, 'spread'), 0.5) / vis};
+		if (Ar.ARMS[r.id].heat) w[r.id].cool = up(K(r, 'cool'), 0.6) }   /* (how much faster it sheds its heat) */
 	if (draw > cap + 1e-9) errors.push('power');
 	const bq = up(kc('beacon', 'respawn'), 0.35);
 	return {frame: fr.id, size: FR.size, role: FR.role, hp: Math.round(hp), sh: Math.round(sh), regen: FR.regen, rate: 30 * up(kc('battery', 'rate'), 0.6), speed, jump: FR.jump * up(kc('jets', 'jump'), 0.5),
@@ -192,7 +201,7 @@ function derive(f) {
 /* ---------- stock (Part 2c, item 5): {key: copies} ---------- */
 /* the fitting as it can be worn now: each item above Standard with no copy left falls back to Standard */
 function effective(f, stock) {
-	const S = stock || {}, has = r => !r || (r.tier || 'std') == 'std' || (S[key(r)] || 0) >= 1, std = r => r && ref(r.id);
+	const S = stock || {}, has = r => !r || (r.tier || 'std') == 'std' || (S[key(r)] || 0) >= 1, std = r => r && ref(MODS[r.id] && MODS[r.id].found ? ISSUE[MODS[r.id].mount] : r.id);
 	return {name: f.name, frame: has(f.frame) ? f.frame : std(f.frame), cores: Object.fromEntries(CORES.map(c => [c, has(f.cores[c]) ? f.cores[c] : std(f.cores[c])])),
 		internal: f.internal.map(r => has(r) ? r : std(r)), utility: f.utility.map(r => has(r) ? r : std(r)), mounts: Object.fromEntries(['small', 'medium', 'large'].map(m => [m, has(f.mounts[m]) ? f.mounts[m] : std(f.mounts[m])]))};
 }
@@ -249,6 +258,6 @@ function choices(f, slot) {
 }
 /* the names a fitting's screens show (translated by the page) */
 const NAMES = Object.assign({}, ...Object.values(FRAMES).map(x => ({[x.name]: 1})), ...Object.values(MODS).map(x => ({[x.name]: 1, [x.text]: 1})), ...Object.values(ROLES).map(x => ({[x.text]: 1})), ...Object.values(TIERS).map(x => ({[x.name]: 1})));
-const RiftFpGear = {TIERS, TIER_IDS, OPENS, SIZES, ROLES, FRAMES, MODS, CORES, NAMES, byId, makers, maker, makes, variant, ref, key, parseKey, refOk, K, price, opens, stockFit, refs, clean, derive, effective, clones, use, starting, slots, get, put, choices};
+const RiftFpGear = {sold, ISSUE, TIERS, TIER_IDS, OPENS, SIZES, ROLES, FRAMES, MODS, CORES, NAMES, byId, makers, maker, makes, variant, ref, key, parseKey, refOk, K, price, opens, stockFit, refs, clean, derive, effective, clones, use, starting, slots, get, put, choices};
 if (isNode) module.exports = RiftFpGear; else root.RiftFpGear = RiftFpGear;
 })(typeof window != 'undefined' ? window : globalThis);

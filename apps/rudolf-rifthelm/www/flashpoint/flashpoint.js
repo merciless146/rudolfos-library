@@ -16,11 +16,13 @@
    Standard, used up as clones are lost and shown on the pay slip.
    (0.4.0, Stage B item 7's second part, Parts 2c and 2d) The market (fp-market.js, its screens in fp-shop.js): the port a
    mercenary is at, buying Advanced and Prototype gear there, the exchange, and the black market's menu.
+   (0.5.0, Stage B item 8's first part, Parts 3 and 3b) Every weapon (fp-arms.js), the capacitor rifle among them, with
+   their sights.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.4.1'};
-const Gr = window.RiftFpGear, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.5.0'};
+const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const tr = (t, v) => I18.T(t, v);
@@ -187,7 +189,7 @@ function slotName(sl) { const [a, b] = sl.split('.'); if (a == 'core') return tr
 function options(f, sl) {
 	const m = game.m, out = [], [a] = sl.split('.');
 	if (a == 'internal' || a == 'utility') out.push({r: null, n: Infinity});
-	for (const id of Gr.choices(f, sl)) { out.push({r: Gr.ref(id), n: Infinity});
+	for (const id of Gr.choices(f, sl)) { if (Gr.sold(id)) out.push({r: Gr.ref(id), n: Infinity});   /* (a weapon only found has no Standard copy) */
 		for (const [k, n] of Object.entries(m.stock).sort()) { const r = Gr.parseKey(k); if (r && r.id == id && n > 0) out.push({r, n}) } }
 	return out;
 }
@@ -201,7 +203,7 @@ function fitting(c, sel) {
 	const opts = options(f, sel), cur = Gr.get(f, sel);
 	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
 		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
-	const pw = d.power, wpn = id => d.w[id] ? Math.round(d.w[id].dmg * 10) / 10 + ' · ' + d.w[id].mag + ' + ' + d.w[id].reserve : '—';
+	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive'}[A.fam] || 'the same against both')) };
 	const why = raw.errors.map(e => tr({power: 'The modules draw more than the power cell gives.', injector: 'A nanite injector fits light and medium frames only.', cloak: 'A cloak fits light frames only.'}[e])).join(' ');
 	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small" id="fpFrameLine">' + esc(tr(fr.name) + ' · ' + tr(fr.text)) + '</p>'
 		+ '<div class="fp-tabs" id="fpFits">' + tabs + '</div>'
@@ -212,7 +214,7 @@ function fitting(c, sel) {
 		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + d.hp + (d.heal ? ' · ' + esc(tr('mends {n} a second', {n: Math.round(d.heal * 10) / 10})) : '') + '</dd>'
 		+ '<dt>' + esc(tr('Speed · jumps')) + '</dt><dd>×' + d.speed.toFixed(2) + ' · ×' + d.jump.toFixed(2) + ' · ' + d.mass + ' kg</dd>'
 		+ '<dt>' + esc(tr('Power')) + '</dt><dd class="' + (pw.draw > pw.cap ? 'bad' : '') + '"><span class="fp-pbar"><i style="width:' + Math.min(100, pw.draw / pw.cap * 100).toFixed(0) + '%"></i></span> ' + pw.draw + ' / ' + pw.cap + ' W</dd>'
-		+ '<dt>' + esc(tr('Pulse carbine')) + '</dt><dd>' + wpn('carbine') + '</dd><dt>' + esc(tr('Pulse pistol')) + '</dt><dd>' + wpn('pistol') + '</dd>'
+		+ Ar.carried(d.w).map(id => '<dt>' + esc(tr(Ar.ARMS[id].name)) + '</dt><dd>' + wpn(id) + '</dd>').join('')
 		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>' + d.nades + '</dd>'
 		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + (d.inj ? esc(tr('{n} doses · {s} s beside a downed ally', {n: d.inj, s: Bt.REVIVE})) : '—') + '</dd>'
 		+ (d.scan || d.repair || d.hive || d.cloak ? '<dt>' + esc(tr('Utility')) + '</dt><dd>' + esc([d.scan ? tr('scanner {n} m', {n: Math.round(d.scan)}) : '', d.repair ? tr('repairs {n} a second', {n: Math.round(d.repair)}) : '', d.hive ? tr('nanohive every {s} s', {s: Math.round(8 / d.hive * 10) / 10}) : '', d.cloak ? tr('cloak {s} s', {s: Math.round(d.cloak * 10) / 10}) : ''].filter(Boolean).join(' · ')) + '</dd>' : '')
