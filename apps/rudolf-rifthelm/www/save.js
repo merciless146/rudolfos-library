@@ -227,9 +227,10 @@ const WORLD = ['markets', 'mined', 'warEvents', 'colonies'];
 /* (Flashpoint, plan Part 0) the galaxy also holds the mercenaries' six slots (mercs: their summaries, as slots holds the
    pilots'; known by ids m1, m2..., counted by mseq as seq counts the pilots'; mcur the one played last), a revision
    (rev, one more at each save, so a game open beside another can tell that the record moved), and the assaults
-   (world.assaults, plan Part 5; the last 40). A galaxy saved before them loads with none */
+   (world.assaults, plan Part 5; the last 40), and (Flashpoint 0.4.0) the mercenaries' black-market listings
+   (world.listings, flashpoint/fp-market.js). A galaxy saved before them loads with none */
 const newGalaxy = day => ({gv: GV, galaxy: GALAXY, day: num(day) ? day : 0, seq: 0, cur: null, slots: Array(SLOTS).fill(null), mseq: 0, mcur: null, mercs: Array(SLOTS).fill(null), rev: 0,
-	world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}, assaults: []}});
+	world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}, assaults: [], listings: []}});
 /* a slot's summary, shown on the pilots' screen: from the game's state (g as pack() takes it, with the origin's
    names given by the caller) */
 function summary(id, g, names) {
@@ -240,6 +241,11 @@ function summary(id, g, names) {
 const slotOk = x => x === null || (obj(x) && typeof x.id == 'string' && /^p[0-9]{1,6}$/.test(x.id) && typeof x.origin == 'string');
 const mercOk = x => x === null || (obj(x) && typeof x.id == 'string' && /^m[0-9]{1,6}$/.test(x.id) && typeof x.origin == 'string');
 const assaultOk = x => obj(x) && typeof x.id == 'string' && x.id.length <= 64;
+/* (Flashpoint 0.4.0) a black-market listing: whose, what, its price, its days and how it stands */
+const LISTED = ['open', 'sold', 'done'];
+const listingOk = x => obj(x) && typeof x.id == 'string' && /^m[0-9]{1,6}:[0-9]{1,6}$/.test(x.id) && x.by === x.id.split(':')[0] && typeof x.name == 'string' && x.name.length <= 24 && typeof x.key == 'string' && x.key.length <= 64
+	&& num(x.price) && x.price >= 1 && x.price <= 1e9 && typeof x.code == 'string' && x.code.length <= 8 && num(x.day) && num(x.until) && LISTED.includes(x.st);
+const listingsOf = a => Array.isArray(a) ? a.filter(listingOk).slice(-400) : [];
 const cnt = v => Number.isInteger(v) && v >= 0 ? v : 0;
 function unpackGalaxy(raw) {
 	if (!obj(raw) || raw.gv !== GV || raw.galaxy !== GALAXY || !num(raw.day) || !Number.isInteger(raw.seq) || raw.seq < 0 || !Array.isArray(raw.slots) || !obj(raw.world)) return null;
@@ -251,12 +257,12 @@ function unpackGalaxy(raw) {
 		world: {markets: obj(W.markets) ? W.markets : {}, mined: obj(W.mined) ? W.mined : {}, warEvents: Array.isArray(W.warEvents) ? W.warEvents.slice(-200) : [],
 			colonies: Array.isArray(W.colonies) ? W.colonies.filter(c => obj(c) && typeof c.id == 'string' && typeof c.owner == 'string' && obj(c.star) && typeof c.stage == 'string') : [],
 			firsts: {pl: fm(W.firsts && W.firsts.pl), land: fm(W.firsts && W.firsts.land), site: fm(W.firsts && W.firsts.site)}, names: obj(W.names) ? Object.fromEntries(Object.entries(W.names).filter(([k, v]) => typeof v == 'string' && v.length <= 24)) : {},
-				assaults: Array.isArray(W.assaults) ? W.assaults.filter(assaultOk).slice(-40) : []}};
+				assaults: Array.isArray(W.assaults) ? W.assaults.filter(assaultOk).slice(-40) : [], listings: listingsOf(W.listings)}};
 }
 /* the galaxy as saved: the world's part of the pilot playing now (id) put into it; trimmed to the budget */
 function packGalaxy(gal, P, id, day) {
 	const W = gal.world, out = {gv: GV, galaxy: GALAXY, day: Math.max(gal.day || 0, Math.floor(day || 0)), seq: gal.seq, cur: gal.cur, slots: gal.slots,
-		mseq: gal.mseq || 0, mcur: gal.mcur == null ? null : gal.mcur, mercs: gal.mercs || Array(SLOTS).fill(null), rev: gal.rev || 0, world: Object.assign({assaults: []}, W)};
+		mseq: gal.mseq || 0, mcur: gal.mcur == null ? null : gal.mcur, mercs: gal.mercs || Array(SLOTS).fill(null), rev: gal.rev || 0, world: Object.assign({assaults: [], listings: []}, W)};
 	const w = out.world;
 	if (P) {
 		w.markets = P.markets || {}; w.mined = P.mined || {}; w.warEvents = (P.warEvents || []).slice(-200);
@@ -267,7 +273,7 @@ function packGalaxy(gal, P, id, day) {
 	}
 	/* the budget: mined asteroids, then markets, then war events (first discoveries, names and colonies are kept, in
 	   their own records: split). (0.5.8) Measured on the head's part */
-	const size = () => JSON.stringify({gv: out.gv, slots: out.slots, mercs: out.mercs, world: {markets: w.markets, mined: w.mined, warEvents: w.warEvents, assaults: w.assaults}}).length;
+	const size = () => JSON.stringify({gv: out.gv, slots: out.slots, mercs: out.mercs, world: {markets: w.markets, mined: w.mined, warEvents: w.warEvents, assaults: w.assaults, listings: w.listings}}).length;
 	if (size() > BUDGET) w.mined = Object.fromEntries(Object.entries(w.mined).slice(-1000));
 	if (size() > BUDGET) w.markets = Object.fromEntries(Object.entries(w.markets).sort((a, b) => b[1].day - a[1].day).slice(0, 40));
 	if (size() > BUDGET) w.warEvents = w.warEvents.slice(-50);
@@ -362,7 +368,7 @@ function decColony(o) {
 }
 /* a packed galaxy (packGalaxy's) as the head and its parts */
 function split(packed) {
-	const W = packed.world || {}, head = Object.assign({}, packed, {parts: PARTS, world: {markets: W.markets || {}, mined: W.mined || {}, warEvents: W.warEvents || [], assaults: W.assaults || []}});
+	const W = packed.world || {}, head = Object.assign({}, packed, {parts: PARTS, world: {markets: W.markets || {}, mined: W.mined || {}, warEvents: W.warEvents || [], assaults: W.assaults || [], listings: W.listings || []}});
 	const parts = Array.from({length: PARTS}, () => ({gp: 1, colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}}));
 	for (const c of W.colonies || []) parts[regionOf((c.star && c.star.id) || c.id)].colonies.push(encColony(c));
 	for (const t of ['pl', 'land', 'site']) for (const [k, v] of Object.entries((W.firsts || {})[t] || {})) parts[regionOf(k)].firsts[t][k] = v;
@@ -404,6 +410,7 @@ function orphan(gal, id) { for (const c of gal.world.colonies) if (c.owner == id
                 side with more of them holds (events without ids are only ever added), in the order of their days
      assaults   by id; where both have one (Rifthelm 0.9.21, Part 5's assaults): a settled one over one still open, else
                 the one with more of the fighting in its log, theirs on a tie
+     listings   by id (Flashpoint 0.4.0's black market): the one further on (open, sold, done), theirs on a tie
      colonies   by id: the saving pilot's own from mine, everyone else's from theirs (kept from mine if theirs lacks it)
      markets    by port, the one traded later; mined: by asteroid, the more taken
      firsts     the first recorded stands (theirs where both have one); names: both, ours where both named a thing */
@@ -432,6 +439,7 @@ function mergeGalaxy(mine, theirs, me) {
 	const w = out.world = Object.assign({}, B);
 	w.warEvents = mergeEvents(A.warEvents, B.warEvents);
 	{ const m = new Map(); for (const x of A.assaults || []) if (assaultOk(x)) m.set(x.id, x); for (const x of B.assaults || []) if (assaultOk(x)) m.set(x.id, assaultNewer(m.get(x.id), x)); w.assaults = [...m.values()].slice(-40) }
+	{ const m = new Map(listingsOf(A.listings).map(x => [x.id, x])); for (const x of listingsOf(B.listings)) { const y = m.get(x.id); if (!y || LISTED.indexOf(x.st) >= LISTED.indexOf(y.st)) m.set(x.id, x) } w.listings = [...m.values()].slice(-400) }
 	{ const own = c => me.pilot && c.owner == me.pilot, mineCols = (A.colonies || []).filter(obj), theirCols = (B.colonies || []).filter(obj), ids = new Set(theirCols.map(c => c.id));
 	  w.colonies = theirCols.filter(c => !own(c)).concat(mineCols.filter(c => !own(c) && !ids.has(c.id)), mineCols.filter(own)) }
 	w.markets = Object.assign({}, A.markets || {}); for (const [k, v] of Object.entries(B.markets || {})) { const x = w.markets[k]; if (!x || !num(x.day) || (num(v && v.day) && v.day >= x.day)) w.markets[k] = v }

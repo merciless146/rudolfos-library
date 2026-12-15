@@ -8,13 +8,15 @@
    the home currency to start, Part 2d item 8), and the day; (0.1.0) their record and settings; (0.3.0, Parts 2 and 2c)
    their fittings (up to six, fp-gear.js's form; the one worn) and their stock of gear above Standard ({key: copies}),
    starting with a Standard fitting and five clones' worth of an Advanced one from a maker at home (Part 2d, item 8); a
-   mercenary saved before 0.3.0 is given the same when they load. Their contracts come in later parts.
+   mercenary saved before 0.3.0 is given the same when they load; (0.4.0, Parts 2c and 2d) the port they are at (the
+   home capital at first, fp-market.js portOk), and the ids of their black-market listings not yet settled. Their tours
+   and retainers come in later parts.
    unpack() checks everything and gives null for anything it can't trust.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const F = isNode ? require('../factions.js') : root.RiftFactions, R = isNode ? require('../reputation.js') : root.RiftReputation, Ca = isNode ? require('../career.js') : root.RiftCareer, Gr = isNode ? require('./fp-gear.js') : root.RiftFpGear;
+const F = isNode ? require('../factions.js') : root.RiftFactions, R = isNode ? require('../reputation.js') : root.RiftReputation, Ca = isNode ? require('../career.js') : root.RiftCareer, Gr = isNode ? require('./fp-gear.js') : root.RiftFpGear, Mk = isNode ? require('./fp-market.js') : root.RiftFpMarket;
 const MAX_FITS = 6;
 const MV = 1;
 const num = v => typeof v == 'number' && isFinite(v);
@@ -30,7 +32,7 @@ function make(id, originId, o, day) {
 	o = o || {};
 	const P = R.newPlayer(originId);
 	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, start: P.start,
-		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts()}, Gr.starting(P.origin));
+		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0}, Gr.starting(P.origin));
 }
 const pack = m => JSON.parse(JSON.stringify(m));
 function unpack(raw) {
@@ -39,7 +41,8 @@ function unpack(raw) {
 	const gear = Array.isArray(raw.fits) ? gearOf(raw) : Gr.starting(raw.origin);
 	return Object.assign({mv: MV, id: raw.id, name: Ca.cleanName(raw.name), diff: Ca.DIFF[raw.diff] ? raw.diff : 'pilot', origin: raw.origin, species: typeof raw.species == 'string' ? raw.species : '',
 		rep: nums(raw.rep), start: nums(raw.start), wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
-		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {})}, gear);
+		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {}),
+		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0}, gear);
 }
 /* (0.3.0) the fittings and stock from a save: each fitting checked (fp-gear.js clean), at least the Standard one; the
    stock's keys known items, whole copies */

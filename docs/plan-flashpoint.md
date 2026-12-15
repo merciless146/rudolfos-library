@@ -348,8 +348,8 @@ armour, shield and its return, speed and jumps, grenades, injector doses, the we
 clone's wait, the medical kit, the nanohive, the repair tool (Use beside a hurt ally), the motion scanner (moving
 enemies marked through cover) and the cloak (light frames: crouched, still and not firing, seen only within 6 m while
 the battery lasts). Bots still wear the medium assault frame's stock fit (0.1.0's soldier) until the frames' own
-models come (Part 2b). Item 4 (fitting at a port, and from a supply drop) waits for the market and Part 5; the seal's
-reserve waits for toxic air (Part 1, item 3).
+models come (Part 2b). Item 4: a mercenary is at a port since 0.4.0 (Part 2d, item 6), and fits there; from a supply
+drop waits for Part 5. The seal's reserve waits for toxic air (Part 1, item 3).
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
    and power cell, and a stock fit as ships have.
 2. The modules in the table above, in the catalogue form `outfit.js` uses: category, sizes, tier, maker, price, draw
@@ -364,12 +364,13 @@ reserve waits for toxic air (Part 1, item 3).
 ### Part 2c. Tiers, makers and markets
 **Status:** items 1, 2, 4 and 5 built (Stage B, item 7: Flashpoint 0.3.0, `fp-gear.js`), with item 3 from 0.1.0: the four
 tiers on every item's strengths; the makers (each great power, and three corporations a cluster, each based in a
-great power of its cluster); their variants within ±8% a stat, traded; standing opening the tiers (used by the market,
-to come); the stock, counted copies used up as clones are lost (shown on the pay slip), a fitting falling back to
+great power of its cluster); their variants within ±8% a stat, traded; standing opening the tiers; the stock, counted copies used up as clones are lost (shown on the pay slip), a fitting falling back to
 Standard item by item, the fitting screen showing how many clones' worth it has left; a new mercenary's five clones'
-worth of an Advanced fitting from a home maker (Part 2d, item 8), given too to a mercenary saved before 0.3.0. Not
-yet: the market (Part 2d, item 6), the makers' own looks on the models (with Part 2b), Contraband drops (item 6;
-none against bots) and the black market (items 7 and 8).
+worth of an Advanced fitting from a home maker (Part 2d, item 8), given too to a mercenary saved before 0.3.0. The
+market (Flashpoint 0.4.0, `fp-market.js`: Part 2d, item 6), and item 7, the black market's menu, between the mercenaries
+of one galaxy on one computer: listings in the galaxy record, the 2% fee, 30 days, the seller paid when next played. Not
+yet: the makers' own looks on the models (with Part 2b), Contraband drops (item 6: none against bots, so they come with
+Part 6's rooms) and the service between players (item 8, Stage D).
 The owner, 2026-12-13.
 1. **Four tiers,** for every item a mercenary wears or carries (frames, modules, weapons, optics and utility items),
    each better than the one before (*start*: Standard ×1, Advanced ×1.15, Prototype ×1.3, Contraband ×1.45 on the
@@ -423,7 +424,11 @@ power's wars, or at peace the powers that think best of the mercenary: front sys
 currency and in SU), the queue against bots, and the pay slip (base fee, the result, performance at 4 SU a point, the
 objective share, the difficulty), paid into the wallet; standing +20 or −10 with the side fought for, −5 with the
 victims' side for each execution; leaving pays nothing and counts as a loss. Friendly fire is off against bots, so no
-fines yet. The battle's mark on the war (the war effort) is left to Stage C.
+fines yet. The battle's mark on the war (the war effort) is left to Stage C. Items 4 and 6 (Flashpoint 0.4.0,
+`fp-market.js`, `fp-shop.js`): a mercenary is at a port (their home capital at first; after a battle, their side's port
+behind that front; a day takes them to any capital not Hostile to them, or a free port), and buys there at item 6's
+prices; a fitting is restocked at once; the exchange at Rifthelm's spreads, 8% at a free port and 15% on the black
+market. Looks come with Part 2b's models; tours, retainers and security with Stage B's item 9.
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
 1. **Contracts are how a mercenary is hired.** A power's or a faction's contract board (at its ports, and on the war
@@ -870,9 +875,9 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 
 **Stage B: the rest of the ground game:**
 6. Part 1c: the sky, time of day and weather. **Built** (Flashpoint 0.2.0, Rifthelm 0.9.18, PR #177).
-7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones. **Part built**
-   (Flashpoint 0.3.0, Rifthelm 0.9.19, PR #179): frames, modules, fitting, tiers, makers and stock; the market and the black
-   market's menu next.
+7. Parts 2 and 2c in full: frames, modules, tiers and makers, the market, stock used by lost clones. **Built**: frames,
+   modules, fitting, tiers, makers and stock (Flashpoint 0.3.0, Rifthelm 0.9.19, PR #179); the market, the exchange and the
+   black market's menu (Flashpoint 0.4.0, Rifthelm 0.9.22, PR #NNN).
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
@@ -883,6 +888,7 @@ ground battle, the orbital-cover mission, the wrecks, colonies' ground defence.
 **Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
 item 8), Part 7.
 
+## Decided (the owner, 2026-12-09)
 
 1. **A different character:** Flashpoint is a separate game, instanced separately, in the same universe. You play a
    mercenary, not a pilot.
