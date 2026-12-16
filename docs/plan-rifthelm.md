@@ -1501,6 +1501,18 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.25, the orbit's control over an assault (Flashpoint's plan, Part 5, item 5; track R's second PR):** nothing new on
+  screen yet (the assault encounter is track R's next PR). In `assaults.js`, loaded by both games:
+  - **Control** from -1 (the defender holds the orbit) to +1 (the attacker does), 0 as an assault begins. With nobody
+    flying it drifts a tenth of the way each game hour towards a level: half of it how firmly the system is held and by
+    whom (a cut-off holder's counting a third), half the two powers' fleet strength.
+  - **The computer's own pilots** fly war missions there (blockade, strike, orbital cover; only cover for the side that
+    holds the system; none in a truce), about two a day a side, each a step of 0.1 towards their side.
+  - All of it follows from the seed and the war's record as each day began, so it isn't stored, and a later battle never
+    changes a day gone by. What people do there is stored (`push`): summed by the hour and by who did it.
+  - The simulated days of the ground battle are tilted by the day's mean control (they were even before).
+  - Two games' copies of one assault now merge their orbits too: a pilot's fight in orbit and a mercenary's battle below
+    both count. Tested in `tests/rifthelm_assaults_t.js` (51 checks).
 - **0.9.24, Flashpoint 0.5.0: every weapon (Flashpoint plan Parts 3 and 3b; Stage B, item 8's first part):** the rotary
   rifle, the coil marksman, the capacitor rifle and the needle lance beside the carbine and pistol, the rotary cannon and
   the rocket tube for heavy frames (`fp-arms.js`), each with its model, sight, recoil and sound; slugs and rockets that
