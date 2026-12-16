@@ -1,5 +1,5 @@
 /* ===== Rifthelm and Flashpoint: assaults, one battle in space and on the ground (docs/plan-flashpoint.md, Part 5,
-   items 1 to 4; track R's first PR, Rifthelm 0.9.21). Shared by both games: Rifthelm's page and Flashpoint's load it.
+   items 1 to 5; track R's first two PRs, Rifthelm 0.9.21 and 0.9.25). Shared by both games: both pages load it.
    - The war is one record (item 1): a ground battle adds war effort for its side, an event in the galaxy's war events
      as a pilot's missions and kills are, tagged `ground` with the world and carrying an id (so a merge of two games
      open at once counts it once): won +18, lost +4; team deathmatch and Bulwark count nothing.
@@ -16,10 +16,18 @@
    - The capital ships' hull carries over (item 4): each assault has one ship a side, of its power's class; a battle
      starts with their hull where the assault left it, and leaves it where the battle ended. A day nobody fights on is
      fought by the computer: a simulated day of the ground battle, worn by whoever holds the cannon more, which the
-     orbit's control (item 5, 0 for now) tilts.
+     orbit's control over that day (item 5) tilts.
+   - The orbit's control (item 5): from -1 (the defender holds it) to +1 (the attacker does), 0 as the assault begins. With
+     nobody flying it drifts a tenth of the way each game hour towards a level set by the war in that system (who holds
+     it, how firmly, supplied or cut off) and the two powers' fleet strength. The computer's own pilots fly war missions
+     there (blockade, strike, orbital cover), each a step of 0.1 towards their side; none in a truce. All of that follows
+     from the seed and the war's record as it stood when each day began, so nothing of it is stored and a later battle
+     never changes a day gone by. What a person does in orbit is: pushes ({id, t, by, n}: when, how much, how many), summed
+     by the hour and by who made them, so two games open at once merge by putting both games' pushes together.
    An assault as kept: {id, war, system, sysName, world, body, place, attacker, defender, ships: {att: {power, cls},
-   def: {power, cls}}, from, days, orbit, src ('season' or 'merc'), log: [{d, h: [att, def], k}], res}; res, once
-   settled: {winner, how ('sunk' or 'hull'), day, sunk (the power whose ship went down, or null)}.
+   def: {power, cls}}, from, days, orbit: [{id, t, by, n}], src ('season' or 'merc'), log: [{d, h: [att, def], k}], res};
+   res, once
+   settled: {winner, how ('sunk' or 'hull'), day, sunk (the power whose ship went down, or null), h (the hulls then)}.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -30,6 +38,10 @@ const {rng, hashStr} = G;
    its days; how many the record keeps; and the simulated day's wear (DAY_HIT: the share of a ship's hull a day of
    fighting takes from the side holding the cannon for all of it) */
 const AS = {won: 18, lost: 4, sunk: 30, hull: 10, days: 3, keep: 40, DAY_HIT: 0.4, log: 16};
+/* the orbit (item 5): the drift each game hour, a computer's mission's step, what the level is made of (the system's
+   holder and the fleets), how often the computer's pilots fly there (chances a day a side, and each one's odds for a
+   power of middling strength), and how many pushes an assault keeps */
+const ORBIT = {drift: 0.1, step: 0.1, hold: 0.5, fleet: 0.5, sorties: 4, odds: 0.5, pushes: 64};
 const NO_EFFORT = {tdm: true, bulwark: true};
 const SD = F.SEASON_DAYS;
 const num = v => typeof v == 'number' && isFinite(v);
@@ -73,7 +85,7 @@ function make(w, sysId, attacker, from, src, id, at, colonies) {
 	const s = w.systems[i], r = rng(hashStr('assault-world:' + id)), wd = at && at.world ? at : pickWorld(s.star, r, colonies); if (!wd) return null;
 	const defender = attacker == w.a ? w.b : w.a;
 	return {id, war: w.id, system: s.id, sysName: s.name, world: wd.world, body: wd.body || null, place: wd.place || 'base', attacker, defender,
-		ships: {att: {power: attacker, cls: capitalOf(attacker)}, def: {power: defender, cls: capitalOf(defender)}}, from, days: AS.days, orbit: 0, src, log: [], res: null};
+		ships: {att: {power: attacker, cls: capitalOf(attacker)}, def: {power: defender, cls: capitalOf(defender)}}, from, days: AS.days, orbit: [], src, log: [], res: null};
 }
 /* the assaults a war's offensive opens in season S (events: the war events the war is played with) */
 function season(w, S, events, colonies) {
@@ -85,34 +97,85 @@ function season(w, S, events, colonies) {
 	}).filter(Boolean);
 }
 
+/* ---------- the orbit's control (item 5) ---------- */
+/* the war as it stood when a day began (that day's own events come after), each day worked out once */
+function warAt(events) {
+	const seen = new Map();
+	return (id, d) => {
+		const k = id + '@' + d; if (!seen.has(k)) { const w = warById(id); seen.set(k, w ? F.warState(w, d, (events || []).filter(e => e && e.war == id && e.day < d)) : null) }
+		return seen.get(k);
+	};
+}
+const military = id => { const p = F.byId(id); return p && num(p.military) ? p.military : 1 };
+/* the assault's system on a day: {side: +1 held by the attacker, -1 by the defender, 0 by nobody, firm: how firmly (0 to
+   1, a third of it cut off), supplied, truce} */
+function ground(a, d, war) {
+	const st = war(a.war, d), s = st && st.systems.find(x => x.id == a.system); if (!s) return {side: 0, firm: 0, supplied: true, truce: false};
+	return {side: s.holder == a.attacker ? 1 : s.holder == a.defender ? -1 : 0, firm: Math.min(1, Math.abs(s.control)) * (s.supplied ? 1 : F.WAR.cutOff), supplied: s.supplied, truce: st.truce};
+}
+/* the level the orbit drifts towards on a day */
+function levelOn(a, d, war) {
+	const g = ground(a, d, war), x = military(a.attacker), y = military(a.defender);
+	return clamp(ORBIT.hold * g.side * g.firm + ORBIT.fleet * (x * x - y * y) / (x * x + y * y), -1, 1);
+}
+/* the war missions the computer's own pilots fly in an assault's orbit on a day: [{t, side, kind, by}]. The side that holds
+   the system flies cover; the other blockades, strikes or covers. A cut-off holder's pilots seldom get through */
+function sortiesOn(a, d, war) {
+	const g = ground(a, d, war), out = []; if (g.truce) return out;
+	for (const [side, sg] of [[a.attacker, 1], [a.defender, -1]]) {
+		const r = rng(hashStr('assault-sorties:' + a.id + ':' + side + ':' + d)), holds = g.side == sg;
+		const odds = clamp(ORBIT.odds * military(side) * (holds && !g.supplied ? F.WAR.cutOff : 1), 0, 0.95), kinds = holds ? ['cover'] : ['blockade', 'strike', 'cover'];
+		for (let k = 0; k < ORBIT.sorties; k++) { const u = r(), kind = kinds[Math.floor(r() * kinds.length)], t = d + (k + r()) / ORBIT.sorties; if (u < odds) out.push({t, side, kind, by: sg * ORBIT.step}) }
+	}
+	return out.sort((x, y) => x.t - y.t);
+}
+/* the control some game hours on, with nobody flying */
+const drift = (c, level, hours) => level + (c - level) * Math.pow(1 - ORBIT.drift, hours);
+const pushesOf = a => Array.isArray(a.orbit) ? a.orbit : [];
+/* the control from the assault's start to day t: {c, means: each day's mean} */
+function orbitTo(a, t, war) {
+	const end = Math.min(t, endOf(a)), means = [], k = -Math.log(1 - ORBIT.drift); let c = 0;
+	for (let d = a.from; d <= end && d < endOf(a); d++) {
+		const level = levelOn(a, d, war), upto = Math.min(d + 1, end); let at = d, area = 0;
+		const run = to => { const h = (to - at) * 24; if (h > 0) { const n = drift(c, level, h); area += level * h + (c - n) / k; c = n; at = to } };
+		for (const e of sortiesOn(a, d, war).concat(pushesOf(a).filter(x => x.t >= d && x.t < d + 1)).filter(e => e.t <= end).sort((x, y) => x.t - y.t)) { run(e.t); c = clamp(c + e.by, -1, 1) }
+		run(upto); means.push(upto > d ? area / ((upto - d) * 24) : c);
+	}
+	return {c: t < a.from ? 0 : c, means};
+}
+
 /* ---------- an assault's state on a day ---------- */
 /* the computer's day of fighting on the ground: the attacker holds the cannon for a share of it that the orbit tilts,
    and each ship loses its share of DAY_HIT, with a seeded spread */
-function simDay(a, d, h) {
-	const r = rng(hashStr('assault-day:' + a.id + ':' + d)), edge = clamp(0.5 + 0.3 * (num(a.orbit) ? a.orbit : 0), 0.15, 0.85);
+function simDay(a, d, h, orbit) {
+	const r = rng(hashStr('assault-day:' + a.id + ':' + d)), edge = clamp(0.5 + 0.3 * (num(orbit) ? orbit : 0), 0.15, 0.85);
 	return [Math.max(0, h[0] - AS.DAY_HIT * (1 - edge) * (0.6 + 0.8 * r())), Math.max(0, h[1] - AS.DAY_HIT * edge * (0.6 + 0.8 * r()))];
 }
 const endOf = a => a.from + a.days;
-/* the hulls ([attacker's, defender's], 0 to 1) and the result on a day: each whole day from its start replayed, a day
-   fought on taking the hulls its last battle left, a day nobody fought on simulated; a ship at 0 ends it then */
-function stateOf(a, day) {
-	if (a.res) return {h: hullAt(a, a.res.day + 0.5), res: a.res, open: false};
-	return replay(a, day);
+/* the hulls ([attacker's, defender's], 0 to 1), the orbit's control and the result on a day: each whole day from its start
+   replayed, a day fought on taking the hulls its last battle left, a day nobody fought on simulated; a ship at 0 ends it
+   then. events: the war events the war is played with */
+const stateOf = (a, day, events) => stateIn(a, day, warAt(events));
+function stateIn(a, day, war) {
+	if (!a.res) return replay(a, day, war);
+	const st = replay(Object.assign({}, a, {res: null}), a.res.day, war);
+	return {h: a.res.h ? a.res.h.slice() : st.h, orbit: st.orbit, res: a.res, open: false};
 }
-function replay(a, day) {
-	let h = [1, 1]; const log = a.log || [], upto = Math.min(Math.floor(day), endOf(a));
+function replay(a, day, war) {
+	const log = a.log || [], upto = Math.min(Math.floor(day), endOf(a)), orb = orbitTo(a, day, war), lost = h => h[0] <= 0 || h[1] <= 0;
+	const sunk = (h, d) => ({h, orbit: orbitTo(a, d, war).c, res: {winner: h[1] <= 0 ? a.attacker : a.defender, how: 'sunk', day: d, sunk: h[1] <= 0 ? a.defender : a.attacker}, open: false});
+	let h = [1, 1];
 	for (let d = a.from; d < upto; d++) {
 		const fought = log.filter(x => x.d == d);
-		h = fought.length ? fought[fought.length - 1].h.slice() : simDay(a, d, h);
-		if (h[0] <= 0 || h[1] <= 0) return {h, res: {winner: h[1] <= 0 ? a.attacker : a.defender, how: 'sunk', day: d + 1, sunk: h[1] <= 0 ? a.defender : a.attacker}, open: false};
+		h = fought.length ? fought[fought.length - 1].h.slice() : simDay(a, d, h, orb.means[d - a.from]);
+		if (lost(h)) return sunk(h, d + 1);
 	}
 	/* today: a battle fought today already counts */
 	const today = log.filter(x => x.d == Math.floor(day) && x.d < endOf(a));
-	if (today.length) { h = today[today.length - 1].h.slice(); if (h[0] <= 0 || h[1] <= 0) return {h, res: {winner: h[1] <= 0 ? a.attacker : a.defender, how: 'sunk', day: Math.floor(day), sunk: h[1] <= 0 ? a.defender : a.attacker}, open: false} }
-	if (day >= endOf(a)) return {h, res: {winner: h[0] > h[1] ? a.attacker : a.defender, how: 'hull', day: endOf(a), sunk: null}, open: false};
-	return {h, res: null, open: day >= a.from};
+	if (today.length) { h = today[today.length - 1].h.slice(); if (lost(h)) return sunk(h, Math.floor(day)) }
+	if (day >= endOf(a)) return {h, orbit: orb.c, res: {winner: h[0] > h[1] ? a.attacker : a.defender, how: 'hull', day: endOf(a), sunk: null}, open: false};
+	return {h, orbit: orb.c, res: null, open: day >= a.from};
 }
-function hullAt(a, day) { return replay(Object.assign({}, a, {res: null}), day).h }
 
 /* ---------- the record: a kept assault checked, the list kept to its last 40 ---------- */
 const ID = /^[a-z0-9-]{1,48}$/;
@@ -121,9 +184,11 @@ function clean(x) {
 	const w = warById(x.war); if (!w || (x.attacker != w.a && x.attacker != w.b) || !w.systems.some(s => s.id == x.system)) return null;
 	const out = make(w, x.system, x.attacker, x.from, x.src == 'merc' ? 'merc' : 'season', x.id, typeof x.world == 'string' ? {world: x.world, body: typeof x.body == 'string' ? x.body : null, place: ['city', 'colony', 'base', 'camp'].includes(x.place) ? x.place : 'base'} : null);
 	if (!out) return null;
-	out.days = clamp(Math.round(x.days), 1, 30); out.orbit = num(x.orbit) ? clamp(x.orbit, -1, 1) : 0;
+	out.days = clamp(Math.round(x.days), 1, 30); 
+	out.orbit = pushesOf(x).filter(e => e && typeof e.id == 'string' && ID.test(e.id) && num(e.t) && num(e.by)).map(e => ({id: e.id, t: e.t, by: clamp(e.by, -2, 2), n: num(e.n) ? e.n : 1})).slice(-ORBIT.pushes);
 	out.log = Array.isArray(x.log) ? x.log.filter(e => e && num(e.d) && Array.isArray(e.h) && e.h.length == 2 && e.h.every(num)).map(e => ({d: Math.floor(e.d), h: e.h.map(v => clamp(v, 0, 1)), k: typeof e.k == 'string' ? e.k.slice(0, 8) : 'g'})).slice(-AS.log) : [];
 	if (x.res && typeof x.res == 'object' && (x.res.winner == out.attacker || x.res.winner == out.defender) && num(x.res.day)) out.res = {winner: x.res.winner, how: x.res.how == 'sunk' ? 'sunk' : 'hull', day: x.res.day, sunk: x.res.sunk == out.attacker || x.res.sunk == out.defender ? x.res.sunk : null};
+	if (out.res && Array.isArray(x.res.h) && x.res.h.length == 2 && x.res.h.every(num)) out.res.h = x.res.h.map(v => clamp(v, 0, 1));
 	return out;
 }
 /* keep: the list as the record holds it, the ended dropped first once over 40 */
@@ -137,10 +202,10 @@ function trim(list) {
 /* every assault on a day: this season's and the last (so the news can tell of their ends), each as the record keeps it
    where it does, with its state. events: the war events the war is played with; stored: world.assaults */
 function all(day, events, stored, colonies) {
-	const S = F.seasonOf(day), kept = new Map((stored || []).map(clean).filter(Boolean).map(a => [a.id, a])), out = [];
+	const S = F.seasonOf(day), kept = new Map((stored || []).map(clean).filter(Boolean).map(a => [a.id, a])), out = [], war = warAt(events);
 	for (const w of F.wars()) for (const k of [S - 1, S]) for (const a of season(w, k, events, colonies)) if (!kept.has(a.id)) out.push(a);
 	for (const a of kept.values()) out.push(a);
-	return out.map(a => Object.assign(a, {state: stateOf(a, day)}));
+	return out.map(a => Object.assign(a, {state: stateIn(a, day, war)}));
 }
 /* those under way on a day (started, not ended) */
 const active = (day, events, stored, colonies) => all(day, events, stored, colonies).filter(a => a.state.open);
@@ -148,7 +213,9 @@ const active = (day, events, stored, colonies) => all(day, events, stored, colon
 const at = (sysId, world, day, events, stored, colonies) => active(day, events, stored, colonies).find(a => a.system == sysId && (!world || a.world == world)) || null;
 /* the hulls a Flashpoint battle starts with, for the side fought for: {A: its own ship's, B: the enemy's} (fp-battle.js's
    opts.hull) */
-function hulls(a, side, day) { const h = stateOf(a, day).h; return side == a.attacker ? {A: h[0], B: h[1]} : {A: h[1], B: h[0]} }
+function hulls(a, side, day, events) { const h = stateOf(a, day, events).h; return side == a.attacker ? {A: h[0], B: h[1]} : {A: h[1], B: h[0]} }
+/* the orbit's control as a side sees it: + held by that side, - by the other */
+const orbitFor = (a, side, day, events) => (side == a.attacker ? 1 : -1) * stateOf(a, day, events).orbit + 0;
 
 /* a kept copy of an assault put in the record (stored: world.assaults, changed in place); returns the kept one */
 function keep(stored, a) {
@@ -166,7 +233,7 @@ function open(stored, events, o, colonies) {
 	const fw = w.systems.find(s => s.id == o.system), ws = fw ? fpWorlds(fw.star) : [], wd = ws.find(x => x.name == o.world);
 	const a = make(w, o.system, attacker, day, 'merc', 'm' + day + '-' + short(w.id + '|' + o.system + '|' + (o.world || '')), wd ? {world: wd.name, body: wd.body, place: placeOf(wd, colonies, fw.star.id)} : null, colonies);
 	if (!a) return null;
-	const k = keep(stored, a); return Object.assign({}, k, {state: stateOf(k, day)});
+	const k = keep(stored, a); return Object.assign({}, k, {state: stateOf(k, day, events)});
 }
 /* the war effort a ground battle earns (item 1): {won, mode}; 0 for team deathmatch and Bulwark */
 const effortOf = o => NO_EFFORT[o.mode] ? 0 : o.won ? AS.won : AS.lost;
@@ -190,16 +257,27 @@ function battle(stored, events, a, o) {
 	const event = groundEvent({id: o.id, war: k.war, system: k.system, side: o.side, world: k.world, won: o.won, mode: o.mode, day, assault: k.id});
 	if (event && !events.some(e => e && e.id == event.id)) events.push(event);
 	settle(stored, events, day);
-	return {event, assault: Object.assign({}, k, {state: stateOf(k, day)})};
+	return {event, assault: Object.assign({}, k, {state: stateOf(k, day, events)})};
+}
+/* what a person's fight in orbit does to its control (item 5: escorts and fighters destroyed, a ship's generators and
+   turrets put out; Flashpoint's own battles by item 9): by towards a side, at day o.day, kept in the record. Only what it
+   truly moved is kept (nothing past the ends), and what one pilot or mercenary (o.who) does within a game hour as one
+   push. o: {side, by, day, who}. Returns the control after it, the attacker's way; null if the assault isn't under way */
+function push(stored, events, a, o) {
+	const war = warAt(events), was = stored.find(x => x && x.id == a.id) || a, st = stateIn(was, o.day, war); if (!st.open || !num(o.by) || (o.side != was.attacker && o.side != was.defender)) return null;
+	const to = clamp(st.orbit + (o.side == was.attacker ? 1 : -1) * o.by, -1, 1), by = to - st.orbit; if (!by) return st.orbit;
+	const k = keep(stored, a), list = k.orbit = pushesOf(k), id = String(o.who || 'g').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) + '-' + Math.floor(o.day * 24 + 1e-6), e = list.find(x => x.id == id);
+	if (e) { e.by += by; e.n++ } else { list.push({id, t: o.day, by, n: 1}); if (list.length > ORBIT.pushes) list.splice(0, list.length - ORBIT.pushes) }
+	return stateIn(k, o.day, war).orbit;
 }
 /* the kept assaults whose end has come, settled: their result kept, and the winner's war effort (+30 sunk, +10 on hull)
    added to events once (by its id). Returns those settled now */
 function settle(stored, events, day) {
-	const done = [];
+	const done = [], war = warAt(events.slice());
 	for (const k of stored) {
 		if (!k || k.res || !clean(k)) continue;
-		const st = replay(clean(k), day); if (!st.res) continue;
-		k.res = st.res; done.push(k);
+		const st = replay(clean(k), day, war); if (!st.res) continue;
+		k.res = Object.assign(st.res, {h: st.h}); done.push(k);
 		const e = {id: 'ae-' + k.id, war: k.war, system: k.system, side: st.res.winner, effort: st.res.how == 'sunk' ? AS.sunk : AS.hull, day: st.res.day, ground: k.world, assault: k.id};
 		if (!events.some(x => x && x.id == e.id)) events.push(e);
 	}
@@ -213,6 +291,8 @@ function wrecks(sysId, day, events, stored, colonies) {
 	return all(day, events, stored, colonies).filter(a => a.system == sysId && a.state.res && a.state.res.sunk && F.seasonOf(a.state.res.day) == S && a.state.res.day <= day)
 		.map(a => ({assault: a.id, power: a.state.res.sunk, cls: a.ships[a.state.res.sunk == a.attacker ? 'att' : 'def'].cls, world: a.world, day: a.state.res.day}));
 }
-const RiftAssaults = {AS, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, open, effortOf, groundEvent, battle, settle, wrecks};
+/* (for both games' pages and the tests) the level and the computer's missions of a day */
+const level = (a, day, events) => levelOn(a, Math.floor(day), warAt(events)), sorties = (a, day, events) => sortiesOn(a, Math.floor(day), warAt(events));
+const RiftAssaults = {AS, ORBIT, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
 if (isNode) module.exports = RiftAssaults; else root.RiftAssaults = RiftAssaults;
 })(typeof window != 'undefined' ? window : this);

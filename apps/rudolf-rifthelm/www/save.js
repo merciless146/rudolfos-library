@@ -409,7 +409,8 @@ function orphan(gal, id) { for (const c of gal.world.colonies) if (c.owner == id
      warEvents  every event of both: by id where one has an id (a ground battle's), otherwise as many of each as the
                 side with more of them holds (events without ids are only ever added), in the order of their days
      assaults   by id; where both have one (Rifthelm 0.9.21, Part 5's assaults): a settled one over one still open, else
-                the one with more of the fighting in its log, theirs on a tie
+                the one with more of the fighting in its log, theirs on a tie; and while it is open, what both games'
+                people did in its orbit (0.9.25: pushes by id, the one summed from more of them)
      listings   by id (Flashpoint 0.4.0's black market): the one further on (open, sold, done), theirs on a tie
      colonies   by id: the saving pilot's own from mine, everyone else's from theirs (kept from mine if theirs lacks it)
      markets    by port, the one traded later; mined: by asteroid, the more taken
@@ -423,6 +424,13 @@ function mergeEvents(a, b) {
 }
 const logLen = x => Array.isArray(x.log) ? x.log.length : 0;
 const assaultNewer = (mine, theirs) => !mine ? theirs : !!mine.res != !!theirs.res ? (mine.res ? mine : theirs) : logLen(mine) > logLen(theirs) ? mine : theirs;
+const pushes = x => Array.isArray(x.orbit) ? x.orbit.filter(obj) : [];
+function mergeAssault(mine, theirs) {
+	const x = assaultNewer(mine, theirs); if (!mine || x.res || (x === theirs && !pushes(mine).length)) return x;
+	const m = new Map(pushes(theirs).map(e => [e.id, e])); let more = x !== theirs;
+	for (const e of pushes(mine)) { const y = m.get(e.id); if (!y || (e.n || 1) > (y.n || 1)) { m.set(e.id, e); more = true } }
+	return more ? Object.assign({}, x, {orbit: [...m.values()].sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-64)}) : x;
+}
 function mergeGalaxy(mine, theirs, me) {
 	if (!obj(theirs) || !obj(theirs.world)) return mine;
 	if (!obj(mine) || !obj(mine.world)) return theirs;
@@ -438,7 +446,7 @@ function mergeGalaxy(mine, theirs, me) {
 	if (me.merc && out.mcur != null && !(out.mercs[out.mcur] && out.mercs[out.mcur].id == me.merc)) out.mcur = theirs.mcur;
 	const w = out.world = Object.assign({}, B);
 	w.warEvents = mergeEvents(A.warEvents, B.warEvents);
-	{ const m = new Map(); for (const x of A.assaults || []) if (assaultOk(x)) m.set(x.id, x); for (const x of B.assaults || []) if (assaultOk(x)) m.set(x.id, assaultNewer(m.get(x.id), x)); w.assaults = [...m.values()].slice(-40) }
+	{ const m = new Map(); for (const x of A.assaults || []) if (assaultOk(x)) m.set(x.id, x); for (const x of B.assaults || []) if (assaultOk(x)) m.set(x.id, mergeAssault(m.get(x.id), x)); w.assaults = [...m.values()].slice(-40) }
 	{ const m = new Map(listingsOf(A.listings).map(x => [x.id, x])); for (const x of listingsOf(B.listings)) { const y = m.get(x.id); if (!y || LISTED.indexOf(x.st) >= LISTED.indexOf(y.st)) m.set(x.id, x) } w.listings = [...m.values()].slice(-400) }
 	{ const own = c => me.pilot && c.owner == me.pilot, mineCols = (A.colonies || []).filter(obj), theirCols = (B.colonies || []).filter(obj), ids = new Set(theirCols.map(c => c.id));
 	  w.colonies = theirCols.filter(c => !own(c)).concat(mineCols.filter(c => !own(c) && !ids.has(c.id)), mineCols.filter(own)) }
