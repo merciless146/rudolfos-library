@@ -901,7 +901,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    black market's menu (Flashpoint 0.4.0, Rifthelm 0.9.22, PR #182).
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle. **Built:** every
    weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185); the peoples' and frames' bodies
-   (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26). To come: optics as modules, the suit's modules
+   (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187). To come: optics as modules, the suit's modules
    damaged, the voices.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
