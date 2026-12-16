@@ -24,12 +24,17 @@
      fly (stepSlugs): they fall with the world's gravity, slow in its air (opts.air, in bars) and land on the first thing
      they meet. The capacitor rifle heats, and vents when it overheats or surges. A medium frame's bots carry the rotary
      rifle, the coil marksman and the capacitor rifle beside the carbine, the same places on both sides.
+   - (0.7.0, Part 3, item 2) What gets through to the armour also lands on one of the suit's modules (fp-damage.js), which
+     stops working when it's broken: servos, jets, battery, visor, seal, the utility items, the power cell they run on.
+     Where the air can't be breathed (opts.breath false), a broken seal runs the rebreather's reserve down.
+   - (0.7.0, Part 3b, item 2) The sight on each weapon (fp-arms.js OPTICS): the aimed spread is reached as the weapon comes
+     up to the eye (u.raise, 0 to 1, in the sight's own time).
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const Fd = isNode ? require('./fp-field.js') : root.RiftFpField, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
+const Fd = isNode ? require('./fp-field.js') : root.RiftFpField, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, BASE, FWD, COVER, groundAt, topAt, blocked, clearOf, rng} = Fd;
 const DT = 1 / 30, LIMIT = 1500, PULSE = 20, CLIMB = 5.5, HIT = 1 / 30, RESPAWN = 10, DOWN = 20, PHASE = 2, POD = 4, REVIVE = 2;
@@ -55,13 +60,14 @@ const PLAYER = 'A1';
 /* opts: {seed, diff, g (the world's gravity in g), hull {A, B}, bots (true: the player's place taken by a bot too), names,
    wx (fp-sky.js weather: how far one sees, moment by moment), dark (0 day to 1 a moonless night);
    (0.3.0) suit (the player's, fp-gear.js derive), clones (how many clones' worth of its stock there is), suitStd (what
-   the player wears once that runs out); (0.5.0) air (the world's, in bars: 0 none, 1 the usual)} */
+   the player wears once that runs out); (0.5.0) air (the world's, in bars: 0 none, 1 the usual); (0.7.0) breath (false where
+   the air can't be breathed without a seal)} */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const S = {t: 0, seq: 0, R, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const S = {t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
-		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0}};
+		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
 	for (const side of ['A', 'B']) for (let i = 0; i < 8; i++) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
@@ -72,10 +78,14 @@ function make(opts) {
 			pts: {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, dmgBy: {}, pace: 0.9 + R() * 0.2, lane: m * [-36, 0, 36, -18, 18, -48, 48, 0][i], spawnPick: null};
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
 		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
+		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = 0;
 		u.y = groundAt(u.x, u.z); S.units.push(u) }
 	return S;
 }
 const alive = u => u.state == 'alive';
+/* (0.7.0) the rebreather's reserve, in seconds: the suit's (60 in Standard gear) */
+const airOf = suit => suit.reserve || 60;
+const works = Dm.works;
 const live = u => u.state == 'alive' && u.phase <= 0;
 const byId = (S, id) => S.units.find(u => u.id == id);
 const player = S => S.playerId ? byId(S, S.playerId) : null;
@@ -108,9 +118,11 @@ function down(S, u, by, explosive, head) {
    goes through a shield */
 function hurt(S, e, dmg, by, explosive, head, w) {
 	if (!alive(e) || e.phase > 0 || S.over) return false;
-	const K = w && Ar.FAM[WEAPONS[w].fam] || {sh: 1, hp: 1}; let d = dmg, past = 0;
+	const K = w && Ar.FAM[WEAPONS[w].fam] || {sh: 1, hp: 1}, hp0 = e.hp; let d = dmg, past = 0;
 	if (e.sh > 0) { if (K.through) { past = d * K.through; d -= past } const s = Math.min(e.sh, d * K.sh); e.sh -= s; d -= s / K.sh; if (d < 1e-9) d = 0 } e.hp -= (d + past) * K.hp; e.dmgBy[by] = S.t; e.hurtAt = S.t;
-	if (e.hp <= 0) { down(S, e, by, explosive, head); return true } return false }
+	if (e.hp <= 0) { down(S, e, by, explosive, head); return true }
+	if (e.hp < hp0) for (const id of Dm.hit(e, hp0 - e.hp, S.Rm, head, explosive)) { S.stats.broke[id] = (S.stats.broke[id] || 0) + 1; ev(S, 'broke', {id: e.id, mod: id, x: e.x, z: e.z}) }
+	return false }
 function terminateDowned(S, e, by) { e.state = 'dead'; ended(e); e.respawn = Math.max(0, e.suit.respawn - (S.t - e.downAt)); e.termAt = S.t; e.termBy = by; e.termHow = 'executed'; e.fall = Math.max(e.fall, 1); ev(S, 'execute', {id: e.id, by}); const k = byId(S, by); if (k) k.pts.execs++ }
 /* ---------- the player's shot: a ray, with spread, against bodies, heads and the field ---------- */
 function rayHits(o, d, a, b, r) {   /* the nearest t along o + d t (d unit) within r of the segment a-b, or null */
@@ -122,9 +134,12 @@ function rayHits(o, d, a, b, r) {   /* the nearest t along o + d t (d unit) with
 function bodyOf(u) {   /* the body's segment and the head's centre */
 	if (u.state == 'downed') { const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), y = u.y + 0.25; return {a: [u.x - fx * 0.7, y, u.z - fz * 0.7], b: [u.x + fx * 0.5, y, u.z + fz * 0.5], r: 0.32, head: [u.x + fx * 0.85, y, u.z + fz * 0.85]} }
 	const top = u.crouch ? 1.0 : 1.45; return {a: [u.x, u.y + 0.15, u.z], b: [u.x, u.y + top, u.z], r: 0.38, head: [u.x, u.y + top + 0.23, u.z]} }
+/* the spread, in degrees: from the hip (wider moving, narrower crouched) to aimed, as the weapon comes up to the eye;
+   aimed, wider with the visor broken (0.7.0) */
+function spreadOf(u, moving) { const Ws = u.suit.w[u.weapon], hip = Ws.hip * (moving ? 1.5 : 1) * (u.crouch ? 0.7 : 1), r = u.raise; return hip + (Ws.ads * (works(u, 'visor') ? 1 : Dm.K.aim) - hip) * r }
 /* k: a charged shot's share of its damage (1 for the rest) */
-function playerShot(S, u, yaw, pitch, ads, moving, k) {
-	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], R = S.R, spr = (ads ? Ws.ads : Ws.hip * (moving ? 1.5 : 1) * (u.crouch ? 0.7 : 1)) * Math.PI / 180;
+function playerShot(S, u, yaw, pitch, moving, k) {
+	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], R = S.R, spr = spreadOf(u, moving) * Math.PI / 180;
 	const a = R() * 6.283, s = Math.sqrt(R()) * spr, y2 = yaw + Math.cos(a) * s, p2 = pitch + Math.sin(a) * s;
 	const d = [Math.sin(y2) * Math.cos(p2), Math.sin(p2), Math.cos(y2) * Math.cos(p2)], o = [u.x, u.y + eyeH(u), u.z];
 	if (W.slug) { launch(S, u, o, d, yaw, k); return null }
@@ -194,26 +209,28 @@ function stepPlayer(S, u, I) {
 	if (u.state != 'alive') return;
 	u.yaw = I.yaw; u.pitch = Math.max(-1.4, Math.min(1.4, I.pitch));
 	u.crouch = !!I.crouch && u.onGround;
-	const sprint = I.sprint && !I.ads && !u.crouch && I.mz > 0.3 && !I.fire, sp = (u.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * u.suit.speed * (I.ads ? 0.6 : 1) * slow * (u.reviving ? 0 : 1) * (WEAPONS[u.weapon].carry || 1) * (WEAPONS[u.weapon].slow && u.spin > 0.2 ? WEAPONS[u.weapon].slow : 1);
+	const srv = works(u, 'servos'), sprint = I.sprint && srv && !I.ads && !u.crouch && I.mz > 0.3 && !I.fire, sp = (srv ? 1 : Dm.K.slow) * (u.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * u.suit.speed * (I.ads ? 0.6 : 1) * slow * (u.reviving ? 0 : 1) * (WEAPONS[u.weapon].carry || 1) * (WEAPONS[u.weapon].slow && u.spin > 0.2 ? WEAPONS[u.weapon].slow : 1);
 	const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
 	let wx = fx * (I.mz || 0) + rx * (I.mx || 0), wz = fz * (I.mz || 0) + rz * (I.mx || 0);   /* (right: (cos yaw, 0, -sin yaw)) */ const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l }
 	const acc = u.onGround ? 12 : 2.5; u.vx += (wx * sp - u.vx) * Math.min(1, acc * DT); u.vz += (wz * sp - u.vz) * Math.min(1, acc * DT);
 	/* the grids: a step up of 0.4 m; in the air, a mantle onto anything within a metre of the feet (chest-high cover) */
-	const tryMove = (nx, nz) => { const top = topAt(nx, nz); if (top <= u.y + 0.4) return true; if (!u.onGround && top <= u.y + 1.0) { u.y = top; u.vy = 0; u.onGround = true; ev(S, 'mantle', {id: u.id}); return true } return false };
+	const jets = works(u, 'jets'), tryMove = (nx, nz) => { const top = topAt(nx, nz); if (top <= u.y + 0.4) return true; if (!u.onGround && top <= u.y + 1.0) { u.y = top; u.vy = 0; u.onGround = true; ev(S, 'mantle', {id: u.id}); return true } return false };
 	const nx = u.x + u.vx * DT, nz = u.z + u.vz * DT;
 	if (tryMove(nx, u.z)) u.x = nx; else u.vx = 0;
 	if (tryMove(u.x, nz)) u.z = nz; else u.vz = 0;
 	for (const e of S.units) { if (e == u || !alive(e)) continue; const dx = u.x - e.x, dz = u.z - e.z, d = Math.hypot(dx, dz); if (d < 0.7 && d > 0.001) { u.x = e.x + dx / d * 0.7; u.z = e.z + dz / d * 0.7 } }
 	u.x = Math.max(-120, Math.min(120, u.x)); u.z = Math.max(-120, Math.min(120, u.z));
 	const top = topAt(u.x, u.z), floor = top <= u.y + 0.45 ? top : groundAt(u.x, u.z);
-	if (u.onGround && I.jump && !u.crouch) { u.vy = 4.2 * u.suit.jump * slow; u.onGround = false; ev(S, 'jump', {id: u.id}) }
+	if (u.onGround && I.jump && !u.crouch) { u.vy = 4.2 * u.suit.jump * slow * (jets ? 1 : Dm.K.jump); u.onGround = false; ev(S, 'jump', {id: u.id}) }
 	u.vy -= g * DT; u.y += u.vy * DT;
 	if (u.y <= floor) { if (!u.onGround && u.vy < -6) ev(S, 'land', {id: u.id, hard: true}); u.y = floor; u.vy = 0; u.onGround = true } else if (u.y > floor + 0.05) u.onGround = false;
 	u.walk += Math.hypot(u.vx, u.vz) * DT * 1.55;
 	u.phase = Math.max(0, u.phase - DT);
+	/* (0.7.0) the weapon coming up to the eye, or down again, in its sight's own time */
+	u.raise = I.ads && u.swapT <= 0 ? Math.min(1, u.raise + DT / (u.suit.w[u.weapon].raise || 0.2)) : Math.max(0, u.raise - DT / 0.15);
 	/* the weapon: swap, reload, fire */
 	if ((I.swap || I.pick) && u.swapT <= 0) { const has = Ar.carried(u.suit.w), to = I.pick ? has.find(id => WEAPONS[id].mount == I.pick) : has[(has.indexOf(u.weapon) + 1) % has.length];
-		if (to && to != u.weapon) { u.weapon = to; atRest(u); u.swapT = WEAPONS[to].mount == 'large' ? 0.9 : 0.45; u.reload = 0; ev(S, 'swap', {id: u.id, w: u.weapon}) } }
+		if (to && to != u.weapon) { u.weapon = to; atRest(u); u.raise = 0; u.swapT = WEAPONS[to].mount == 'large' ? 0.9 : 0.45; u.reload = 0; ev(S, 'swap', {id: u.id, w: u.weapon}) } }
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], am = u.ammo[u.weapon];
 	if (u.swapT > 0) u.swapT -= DT;
 	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n } }
@@ -221,7 +238,7 @@ function stepPlayer(S, u, I) {
 	u.cd -= DT;
 	cool(S, u);
 	const ready = u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && (am.mag > 0 || !Ws.mag) && !u.reviving && !(W.heat && u.vent > 0);
-	const loose = k => { u.cd = W.rate; if (Ws.mag) am.mag--; u.phase = 0; u.firedAt = S.t; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, I.ads, l > 0.2, k); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k}); if (hit) u.lastHit = S.t };
+	const loose = k => { u.cd = W.rate; if (Ws.mag) am.mag--; u.phase = 0; u.firedAt = S.t; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, l > 0.2, k); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k}); if (hit) u.lastHit = S.t };
 	if (W.charge) holdCharge(S, u, W, I.fire, ready, loose);
 	else {
 		/* (a gatling's barrels: spun up while the trigger is held, and only then firing) */
@@ -230,15 +247,17 @@ function stepPlayer(S, u, I) {
 	u.fireHeld = !!I.fire;
 	if (I.nade && u.nades > 0 && !u.nadeHeld) throwNade(S, u); u.nadeHeld = !!I.nade;
 	/* the injector: held beside a downed ally */
-	if (I.use && u.inj > 0) { let f = null, bd = 2.2; for (const e of S.units) if (e.side == u.side && e.state == 'downed') { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
+	if (I.use && u.inj > 0 && works(u, 'injector')) { let f = null, bd = 2.2; for (const e of S.units) if (e.side == u.side && e.state == 'downed') { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
 		if (f) { if (u.reviving != f.id) { u.reviving = f.id; u.reviveT = 0; ev(S, 'injstart', {id: u.id}) } u.reviveT += DT; if (u.reviveT >= REVIVE) revive(S, u, f) } else { u.reviving = null; u.reviveT = 0 } }
 	else { u.reviving = null; u.reviveT = 0 }
-	/* (0.3.0) the repair tool: Use held beside a hurt ally (not downed) mends their armour */
+	/* (0.3.0) the repair tool: Use held beside a hurt ally (not downed) mends their armour; (0.7.0) then their modules; with
+	   no one beside who needs it, one's own modules */
 	u.repairing = null;
-	if (I.use && !u.reviving && u.suit.repair) { let f = null, bd = 2.2; for (const e of S.units) if (e != u && e.side == u.side && alive(e) && e.hp < e.suit.hp) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
-		if (f) { f.hp = Math.min(f.suit.hp, f.hp + u.suit.repair * DT); u.repairing = f.id; u.pts.repair = (u.pts.repair || 0) + u.suit.repair * DT } }
+	if (I.use && !u.reviving && u.suit.repair && works(u, 'repair')) { let f = null, bd = 2.2; for (const e of S.units) if (e != u && e.side == u.side && alive(e) && (e.hp < e.suit.hp || Dm.damaged(e))) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
+		if (!f && Dm.damaged(u)) f = u;
+		if (f) { let n = u.suit.repair * DT; u.repairing = f.id; if (f != u) { const a = Math.min(n, f.suit.hp - f.hp); f.hp += a; n -= a; u.pts.repair = (u.pts.repair || 0) + u.suit.repair * DT } mendMods(S, f, n) } }
 	/* (0.3.0) the cloak: crouched, still and not firing, while the battery lasts; it comes back at a third of the pace */
-	if (u.suit.cloak) { const still = u.crouch && Math.hypot(u.vx, u.vz) < 0.6 && t - (u.firedAt || -9) > 1.5 && !u.reviving && !u.repairing;
+	if (u.suit.cloak) { const still = works(u, 'cloak') && works(u, 'battery') && u.crouch && Math.hypot(u.vx, u.vz) < 0.6 && t - (u.firedAt || -9) > 1.5 && !u.reviving && !u.repairing;
 		const was = u.cloaked; u.cloaked = still && u.cloakE > 0.05; if (u.cloaked) u.cloakE = Math.max(0, u.cloakE - DT); else u.cloakE = Math.min(u.suit.cloak, u.cloakE + DT / 3);
 		if (u.cloaked != was) ev(S, u.cloaked ? 'cloak' : 'uncloak', {id: u.id}) }
 }
@@ -265,7 +284,9 @@ function cool(S, u) {
 	if (u.vent > 0) { u.vent = Math.max(0, u.vent - DT); u.heat = u.vent / H.vent; return }
 	if (S.t - u.hotAt > H.rest) u.heat = Math.max(0, u.heat - H.cool * (u.suit.w[id].cool || 1) * DT);
 }
-function revive(S, m, f) { f.state = 'alive'; f.hp = f.suit.hp * 0.4; f.sh = 0; f.hurtAt = S.t; f.phase = 0; m.inj--; m.pts.revives++; m.reviving = null; m.reviveT = 0; ev(S, 'revive', {id: f.id, by: m.id}) }
+/* (0.7.0) a soldier's modules mended by n points; what works again is told */
+function mendMods(S, f, n) { for (const id of Dm.mend(f, n)) ev(S, 'mended', {id: f.id, mod: id}) }
+function revive(S, m, f) { for (const id of Dm.patch(f)) ev(S, 'mended', {id: f.id, mod: id}); f.air = airOf(f.suit); f.state = 'alive'; f.hp = f.suit.hp * 0.4; f.sh = 0; f.hurtAt = S.t; f.phase = 0; m.inj--; m.pts.revives++; m.reviving = null; m.reviveT = 0; ev(S, 'revive', {id: f.id, by: m.id}) }
 /* ---------- a bot ---------- */
 function stepBot(S, u) {
 	const R = S.R, t = S.t, D = DIFF[S.diff], W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon];
@@ -273,7 +294,7 @@ function stepBot(S, u) {
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
 	if (t - u.goalAt > 0.5) { u.goalAt = t;
 		const own = S.ring.held == u.side, d0 = Math.hypot(u.x, u.z); u.reviving = null;
-		if (u.medic && u.inj > 0) { let best = null, bd = 38; for (const f of S.units) if (f.side == u.side && f.state == 'downed' && f.downT > 3) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd && !S.units.some(m => m != u && m.reviving == f.id)) { bd = d; best = f } } if (best) { u.reviving = best.id; u.goal = [best.x, best.z] } }
+		if (u.medic && u.inj > 0 && works(u, 'injector')) { let best = null, bd = 38; for (const f of S.units) if (f.side == u.side && f.state == 'downed' && f.downT > 3) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd && !S.units.some(m => m != u && m.reviving == f.id)) { bd = d; best = f } } if (best) { u.reviving = best.id; u.goal = [best.x, best.z] } }
 		if (!u.reviving) {
 			if (own) { const a = (u.i / 8) * 6.283 + (u.side == 'A' ? 0.3 : 0.3 + Math.PI) + Math.sin(t * 0.02 + u.i) * 0.3, rr = u.i % 4 == 0 ? 6 : 17 + (u.i % 2) * 8;
 				let gx = Math.cos(a) * rr, gz = Math.sin(a) * rr + (u.side == 'A' ? -1 : 1) * 4;
@@ -296,7 +317,7 @@ function stepBot(S, u) {
 		if (!best && R() < 0.12) for (const e of S.units) if (e.side != u.side && e.state == 'downed' && Math.hypot(e.x - u.x, e.z - u.z) < 26 && sees(S, u, e)) { terminateDowned(S, e, u.id); S.bolts.push({side: u.side, x0: u.x, y0: u.y + 1.45, z0: u.z, x1: e.x, y1: e.y + 0.3, z1: e.z, t0: t, dur: 0.06, from: u.id, w: u.weapon}); u.firedAt = t; ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); break } }
 	/* moving */
 	const gx = u.goal ? u.goal[0] : u.x, gz = u.goal ? u.goal[1] : u.z, firing = !!u.aim;
-	const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz), sp = SPEED.bot * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing ? 0.45 : 1) * (u.reviving && d < 3 ? 0.4 : 1);
+	const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz), sp = SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing ? 0.45 : 1) * (u.reviving && d < 3 ? 0.4 : 1);
 	if (d > 1.2) { u.vx += (dx / d * sp - u.vx) * 0.12; u.vz += (dz / d * sp - u.vz) * 0.12 } else { u.vx *= 0.85; u.vz *= 0.85 }
 	if (firing) { const sx = -(u.aim.z - u.z), sz = u.aim.x - u.x, n = Math.hypot(sx, sz) || 1, st = Math.sin(t * 1.3 + u.i * 2.1); u.vx += sx / n * st * 0.06; u.vz += sz / n * st * 0.06 }
 	u.x += u.vx * DT; u.z += u.vz * DT; clearOf(u);
@@ -315,7 +336,7 @@ function stepBot(S, u) {
 	if (firing && u.reload <= 0 && (u.cd -= DT) <= 0 && Math.abs(dy) < 0.35) {
 		u.cd = W.bot.a + R() * W.bot.b; u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 		const e = u.aim, dd = Math.hypot(e.x - u.x, e.z - u.z), moving = Math.hypot(e.vx, e.vz) > 2;
-		const pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim);
+		const pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (works(u, 'visor') ? 1 : Dm.K.botAim));
 		const hit = R() < pHit, head = hit && R() < 0.05, x0 = u.x + Math.sin(u.yaw) * 0.6, y0 = u.y + eyeH(u) - 0.15, z0 = u.z + Math.cos(u.yaw) * 0.6;
 		const tx = e.x + (hit ? 0 : (R() - 0.5) * 2.4), tz = e.z + (hit ? 0 : (R() - 0.5) * 2.4), ty = e.y + (hit ? (head ? chestH(e) + 0.45 : chestH(e)) : 0.2 + R() * 1.7);
 		let ok = hit, ex = tx, ey = ty, ez = tz; const bk = blocked(x0, y0, z0, tx, ty, tz);
@@ -342,11 +363,12 @@ function step(S, I) {
 	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } S.t += DT; S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	for (const u of S.units) {
 		/* shields come back 4 s after the last hit */
-		if (alive(u) && t - u.hurtAt > u.suit.regen) u.sh = Math.min(u.suit.sh, u.sh + u.suit.rate * DT);
+		if (alive(u) && t - u.hurtAt > u.suit.regen && works(u, 'battery')) u.sh = Math.min(u.suit.sh, u.sh + u.suit.rate * DT);
 		/* (0.3.0) a medical kit mends armour 6 s after the last hit; a nanohive refills its holder's and those near them a
 		   magazine's worth every 8 s (less at higher tiers) */
-		if (u.suit.heal && alive(u) && t - u.hurtAt > 6 && u.hp < u.suit.hp) u.hp = Math.min(u.suit.hp, u.hp + u.suit.heal * DT);
-		if (u.suit.hive && alive(u) && (u.hiveT = (u.hiveT || 0) + DT) >= 8 / u.suit.hive) { u.hiveT = 0;
+		if (u.suit.heal && alive(u) && t - u.hurtAt > 6 && u.mods.cell.hp > 0) { if (u.hp < u.suit.hp) u.hp = Math.min(u.suit.hp, u.hp + u.suit.heal * DT); else mendMods(S, u, u.suit.heal * DT) }
+		if (alive(u)) breathe(S, u);
+		if (u.suit.hive && alive(u) && works(u, 'nanohive') && (u.hiveT = (u.hiveT || 0) + DT) >= 8 / u.suit.hive) { u.hiveT = 0;
 			for (const f of S.units) if (f.side == u.side && alive(f) && Math.hypot(f.x - u.x, f.z - u.z) < 6) for (const w of Object.keys(f.suit.w)) { const a = f.ammo[w], top = f.suit.w[w].reserve; if (a.res < top) { a.res = Math.min(top, a.res + f.suit.w[w].mag); ev(S, 'hive', {id: f.id, by: u.id}) } } }
 		if (u.state == 'pod') { u.podT -= DT; if (u.podT <= 0) { u.state = 'alive'; u.phase = PHASE; u.y = groundAt(u.x, u.z); u.onGround = true; ev(S, 'land', {id: u.id, pod: true, x: u.x, z: u.z}) } continue }
 		if (u.state == 'dead') { u.fall += DT; if ((u.respawn -= DT) <= 0) respawn(S, u); continue }
@@ -382,11 +404,20 @@ function step(S, I) {
 	if (t >= LIMIT && !S.over) { S.over = t; S.winner = S.hull.A >= S.hull.B ? 'A' : 'B'; S.how = 'time'; say(S, S.winner, 'time') }
 	S.t += DT; trim(S);
 }
+/* (0.7.0) the seal broken where the air can't be breathed: the reserve runs down, then its wearer does (downed, as by any
+   blow that isn't to the head); with the seal whole it fills again in ten seconds */
+function breathe(S, u) {
+	const full = airOf(u.suit);
+	if (S.breath || works(u, 'seal')) { if (u.air < full) u.air = Math.min(full, u.air + full / Dm.K.refill * DT); return }
+	const was = u.air; u.air = Math.max(0, u.air - DT);
+	for (const m of [30, 10]) if (was > m && u.air <= m) ev(S, 'air', {id: u.id, left: m});
+	if (u.air <= 0 && u.phase <= 0) { if (was > 0) ev(S, 'air', {id: u.id, left: 0}); u.hurtAt = S.t; u.hp -= Dm.K.choke * DT; if (u.hp <= 0) { down(S, u, null, false, false); if (u.state == 'dead') u.termHow = 'air' } }
+}
 function respawn(S, u) {
 	const R = S.R, t = S.t, pick = u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
 	/* (0.3.0, Part 2c item 5) the stock runs out: the next clone wears the Standard gear */
 	if (u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
-	const su = u.suit; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
+	const su = u.suit; u.mods = Dm.fit(su); u.air = airOf(su); u.raise = 0; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.heat = u.vent = 0; u.hotAt = -9;
 	if (pick == 'pod') { const [x, z] = spawnPoint(S, u, BASE[u.side]); u.x = x; u.z = z; u.state = 'pod'; u.podT = su.pod; S.pods.push({id: u.id, x, z, t0: t}); if (S.pods.length > 40) S.pods.shift(); ev(S, 'pod', {id: u.id, x, z}) }
 	else { const at = relayFor(S, u.side), [x, z] = spawnPoint(S, u, at); u.x = x; u.z = z; u.y = groundAt(x, z); u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x, z, relay: at == FWD ? 'F' : u.side}) }
@@ -402,6 +433,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]];
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: S.units.slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {sees, sightOf, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {works, spreadOf, airOf, sees, sightOf, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

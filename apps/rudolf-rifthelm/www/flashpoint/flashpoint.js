@@ -18,10 +18,12 @@
    mercenary is at, buying Advanced and Prototype gear there, the exchange, and the black market's menu.
    (0.5.0, Stage B item 8's first part, Parts 3 and 3b) Every weapon (fp-arms.js), the capacitor rifle among them, with
    their sights.
+   (0.7.0, Stage B item 8's third part, Part 3 item 2 and Part 3b item 2) Sights as modules for each weapon's mount, and
+   the suit's modules damaged in a battle (fp-damage.js).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.6.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.7.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -168,7 +170,7 @@ function contracts() {
 const TIER_COL = {std: '#a3a78f', adv: '#7fd88f', pro: '#7fb8ff', cb: '#efc45a'};
 /* where each slot sits on the plan: front (x 90) and back (x 270), in a 360 × 290 box */
 const PLAN_AT = {'core.visor': [90, 34], 'core.seal': [90, 58], 'core.cell': [90, 96], 'core.servos': [90, 166], 'core.jets': [258, 92], 'core.battery': [282, 118], 'core.beacon': [270, 60],
-	'mount.small': [44, 156], 'mount.medium': [146, 128], 'mount.large': [234, 54]};
+	'mount.small': [44, 156], 'mount.medium': [146, 128], 'mount.large': [234, 54], 'optic.small': [44, 130], 'optic.medium': [146, 102]};
 const PLAN_INT = [[72, 88], [108, 88], [76, 206], [104, 206], [90, 126]], PLAN_UTIL = [[256, 156], [284, 156], [270, 180]];
 const planAt = sl => PLAN_AT[sl] || (/^internal/.test(sl) ? PLAN_INT[+sl.split('.')[1]] : /^utility/.test(sl) ? PLAN_UTIL[+sl.split('.')[1]] : sl == 'frame' ? [180, 262] : [180, 140]);
 const itemName = r => r ? tr(Gr.byId(r.id).name) : tr('Empty');
@@ -184,8 +186,8 @@ function plan(f, size, sel) {
 	return '<svg class="fp-plan" viewBox="0 0 360 290" role="img" aria-label="' + esc(tr('The suit, front and back')) + '">' + body(90) + body(270)
 		+ '<text x="90" y="284" text-anchor="middle">' + esc(tr('Front')) + '</text><text x="270" y="284" text-anchor="middle">' + esc(tr('Back')) + '</text>' + dots + '</svg>';
 }
-const SLOT_NAMES = {frame: 'Frame', internal: 'Internal slot {n}', utility: 'Utility slot {n}', small: 'Sidearm', medium: 'Primary weapon', large: 'Heavy weapon'};
-function slotName(sl) { const [a, b] = sl.split('.'); if (a == 'core') return tr(Gr.MODS[b].name); if (a == 'mount') return tr(SLOT_NAMES[b]); if (a == 'frame') return tr('Frame'); return tr(SLOT_NAMES[a], {n: +b + 1}) }
+const SLOT_NAMES = {frame: 'Frame', internal: 'Internal slot {n}', utility: 'Utility slot {n}', small: 'Sidearm', medium: 'Primary weapon', large: 'Heavy weapon', sSmall: 'Sidearm\'s sight', sMedium: 'Primary\'s sight'};
+function slotName(sl) { const [a, b] = sl.split('.'); if (a == 'core') return tr(Gr.MODS[b].name); if (a == 'mount') return tr(SLOT_NAMES[b]); if (a == 'optic') return tr(SLOT_NAMES[b == 'small' ? 'sSmall' : 'sMedium']); if (a == 'frame') return tr('Frame'); return tr(SLOT_NAMES[a], {n: +b + 1}) }
 /* what can go in a slot: empty (internal and utility slots), then each item in Standard and the stock's copies of it */
 function options(f, sl) {
 	const m = game.m, out = [], [a] = sl.split('.');
@@ -205,6 +207,8 @@ function fitting(c, sel) {
 	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
 		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
 	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive'}[A.fam] || 'the same against both')) };
+	/* (0.7.0) the sight on it: how close, how long to the eye, the aimed spread */
+	const n2 = x => (Math.round(x * 100) / 100).toLocaleString(I18.locale()), sightText = w => { const O = Ar.OPTICS[w.sight == 'amber' ? 'reflex' : w.sight]; return O ? '<br><span class="small">' + esc(tr(O.name) + ' · ' + tr('{z}×, {s} s to the eye, {d}° aimed', {z: n1(O.zoom), s: n2(w.raise), d: n2(w.ads)})) + '</span>' : '' };
 	const why = raw.errors.map(e => tr({power: 'The modules draw more than the power cell gives.', injector: 'A nanite injector fits light and medium frames only.', cloak: 'A cloak fits light frames only.'}[e])).join(' ');
 	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small" id="fpFrameLine">' + esc(tr(fr.name) + ' · ' + tr(fr.text)) + '</p>'
 		+ '<div class="fp-tabs" id="fpFits">' + tabs + '</div>'
@@ -215,7 +219,7 @@ function fitting(c, sel) {
 		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + d.hp + (d.heal ? ' · ' + esc(tr('mends {n} a second', {n: Math.round(d.heal * 10) / 10})) : '') + '</dd>'
 		+ '<dt>' + esc(tr('Speed · jumps')) + '</dt><dd>×' + d.speed.toFixed(2) + ' · ×' + d.jump.toFixed(2) + ' · ' + d.mass + ' kg</dd>'
 		+ '<dt>' + esc(tr('Power')) + '</dt><dd class="' + (pw.draw > pw.cap ? 'bad' : '') + '"><span class="fp-pbar"><i style="width:' + Math.min(100, pw.draw / pw.cap * 100).toFixed(0) + '%"></i></span> ' + pw.draw + ' / ' + pw.cap + ' W</dd>'
-		+ Ar.carried(d.w).map(id => '<dt>' + esc(tr(Ar.ARMS[id].name)) + '</dt><dd>' + wpn(id) + '</dd>').join('')
+		+ Ar.carried(d.w).map(id => '<dt>' + esc(tr(Ar.ARMS[id].name)) + '</dt><dd>' + wpn(id) + sightText(d.w[id]) + '</dd>').join('')
 		+ '<dt>' + esc(tr('Grenades')) + '</dt><dd>' + d.nades + '</dd>'
 		+ '<dt>' + esc(tr('Nanite injector')) + '</dt><dd>' + (d.inj ? esc(tr('{n} doses · {s} s beside a downed ally', {n: d.inj, s: Bt.REVIVE})) : '—') + '</dd>'
 		+ (d.scan || d.repair || d.hive || d.cloak ? '<dt>' + esc(tr('Utility')) + '</dt><dd>' + esc([d.scan ? tr('scanner {n} m', {n: Math.round(d.scan)}) : '', d.repair ? tr('repairs {n} a second', {n: Math.round(d.repair)}) : '', d.hive ? tr('nanohive every {s} s', {s: Math.round(8 / d.hive * 10) / 10}) : '', d.cloak ? tr('cloak {s} s', {s: Math.round(d.cloak * 10) / 10}) : ''].filter(Boolean).join(' · ')) + '</dd>' : '')
@@ -261,6 +265,8 @@ async function battle(c, names) {
 	const m = game.m, set = m.opts;
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
 		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({seed: c.seed, diff: m.diff, g: c.g, names,
+			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
+			breath: !c.P || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
 			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null)}, suitOf(m)),
 		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});

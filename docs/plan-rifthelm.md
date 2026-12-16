@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.27, Flashpoint 0.7.0: sights as modules, and the suit's modules damaged (Flashpoint's plan, Part 3b item 2 and Part 3
+  item 2; the build order's Stage B, item 8):** Rifthelm itself is unchanged. `fp-arms.js` has the sights a weapon's mount
+  takes (iron, reflex, 2× optic, 4× scope), `fp-gear.js` makes them modules of a fitting, tiered and sold as the rest, and
+  `fp-models.js` builds each weapon with any of them. `fp-damage.js` is a suit's modules, as `modules.js` is a ship's: hit by
+  what reaches the armour, broken at nothing until repaired, on the HUD as a figure with what is hurt. Tested in
+  `tests/flashpoint_damage_t.js` (33 checks) and `tests/flashpoint_damage_browser_t.js` (9 checks; port 8872).
 - **0.9.26, Flashpoint 0.6.0: the mercenaries' bodies (Flashpoint's plan, Part 2b items 1 to 4 and 8; the build order's
   Stage B, item 8):** Rifthelm itself is unchanged. `flashpoint/fp-body.js` builds every soldier, the bots too, in the
   body of their people (their power's species' build: light, balanced or heavy) and their frame (light, medium,

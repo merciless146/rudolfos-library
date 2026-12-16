@@ -10,6 +10,8 @@
      mounts, from fp-arms.js (0.5.0: every one of Part 3's). A weapon only found (the Precursor needle lance, from ruins)
      has no Standard copy and is never sold: only Contraband copies of it are known, and a fitting that runs out of them
      falls back to the pulse carbine.
+     (0.7.0, Part 3b, item 2) Sights: a module for each weapon's sight mount (fp-arms.js OPTICS), tiered and made like the
+     rest; a weapon comes with its own in Standard, and one it can't take goes back to that (fitted).
      A suit's numbers are derived from its frame and modules (derive), as a ship's are; the modules' draw must stay
      within the cell's watts.
    - Tiers (Part 2c, item 1): Standard ×1, Advanced ×1.15, Prototype ×1.3, Contraband ×1.45 on an item's strengths.
@@ -80,6 +82,9 @@ const MODS = {
 	injector: {cat: 'utility', name: 'Nanite injector', price: 45, draw: 2, vary: ['inj', 'draw'], text: 'Revives the downed (light and medium frames)'},
 	cloak: {cat: 'utility', name: 'Cloak', price: 75, draw: 9, vary: ['cloak', 'draw'], text: 'Crouched and still, you fade (light frames)'}};
 for (const [id, a] of Object.entries(Ar.ARMS)) MODS[id] = {cat: 'weapon', mount: a.mount, name: a.name, price: a.price, draw: 0, vary: a.vary, text: a.text, found: !!a.found};
+/* (0.7.0) the sights: what a maker varies is how steady the aim is and how quickly they come up to the eye */
+for (const [id, o] of Object.entries(Ar.OPTICS)) MODS[id] = {cat: 'optic', name: o.name, price: o.price, draw: 0, vary: ['ads', 'raise'], text: o.text};
+const AIMED = ['medium', 'small'];   /* (the mounts whose weapons take a sight; the heavy ones are braced) */
 const ISSUE = {small: 'pistol', medium: 'carbine', large: 'rotarycannon'};   /* (what a mount carries when nothing else is chosen) */
 const byId = id => FRAMES[id] || MODS[id] || null;
 
@@ -98,10 +103,11 @@ function makers() {
 			const base = home[Math.floor(r() * home.length)], makes = {};
 			/* (a corporation makes about two items in three; every one makes the carbine, its name's thing) */
 			const later = Object.keys(Ar.ARMS).filter(id => id != 'pistol' && id != 'carbine');
-			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) if (!later.includes(id)) makes[id] = id == 'carbine' || r() < 0.66;
+			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) if (!later.includes(id) && !Ar.OPTICS[id]) makes[id] = id == 'carbine' || r() < 0.66;
 			const hue = Math.floor(r() * 360);
 			/* (0.5.0's weapons drawn apart, so that what a corporation made before, and any stock of it, stays as it was) */
 			const r2 = rng(hashStr('corp-arms:' + cl.id + ':' + i)); for (const id of later) makes[id] = r2() < 0.66;
+			const r3 = rng(hashStr('corp-optics:' + cl.id + ':' + i)); for (const id of Object.keys(Ar.OPTICS)) makes[id] = r3() < 0.66;   /* (0.7.0's sights, likewise) */
 			out.push({id: 'c' + cl.id + '-' + i, kind: 'corp', name, power: base.id, cluster: cl.id, hue, makes}) } }
 	return (MAKERS = out);
 }
@@ -142,17 +148,20 @@ function stockFit(frameId, name) {
 	const f = {name: name || '', frame: ref(fr === FRAMES[frameId] ? frameId : 'medium-assault'), cores: Object.fromEntries(CORES.map(c => [c, ref(c)])),
 		internal: Array.from({length: fr.internal}, (_, i) => st.internal[i] && i < (fr.size == 'medium' && fr.role == 'assault' ? 2 : fr.internal) ? ref(st.internal[i]) : null),
 		utility: Array.from({length: fr.utility}, (_, i) => util[i] ? ref(util[i]) : null),
-		mounts: Object.fromEntries(['small', 'medium', 'large'].map(m => [m, fr.mounts.includes(m) ? ref(ISSUE[m]) : null]))};
+		mounts: Object.fromEntries(['small', 'medium', 'large'].map(m => [m, fr.mounts.includes(m) ? ref(ISSUE[m]) : null]))}; f.optics = fitted(f.mounts, null);
 	/* (kept within the cell: the last modules dropped if the stock list would draw too much) */
 	for (let n = 0; n < 8 && derive(f).power.draw > derive(f).power.cap; n++) { const i = f.internal.map((x, j) => x ? j : -1).filter(j => j >= 0).pop(); if (i == null) break; f.internal[i] = null }
 	return f;
 }
+/* the sights for the weapons mounted: each as asked for (want) where its weapon takes it, else the weapon's own; null for a weapon that takes none */
+function fitted(mounts, want) { const out = {}; for (const m of AIMED) { const w = mounts[m], t = w ? Ar.takes(w.id) : [], r = want && want[m]; out[m] = !t.length ? null : r && t.includes(r.id) ? r : ref(Ar.own(w.id)) } return out }
 /* every reference a fitting holds, with where it sits */
 function refs(f) {
 	const out = [['frame', f.frame]];
 	for (const c of CORES) if (f.cores[c]) out.push(['core.' + c, f.cores[c]]);
 	f.internal.forEach((r, i) => r && out.push(['internal.' + i, r])); f.utility.forEach((r, i) => r && out.push(['utility.' + i, r]));
 	for (const m of ['small', 'medium', 'large']) if (f.mounts[m]) out.push(['mount.' + m, f.mounts[m]]);
+	for (const m of AIMED) if (f.optics && f.optics[m]) out.push(['optic.' + m, f.optics[m]]);
 	return out;
 }
 /* a fitting checked from saved data: anything unknown or misplaced dropped, the slots sized to the frame */
@@ -166,6 +175,7 @@ function clean(raw) {
 	f.internal = list(raw.internal, FR.internal, 'internal'); f.utility = list(raw.utility, FR.utility, 'utility');
 	const mo = obj(raw.mounts) ? raw.mounts : {};
 	for (const m of ['small', 'medium', 'large']) { const r = refOk(mo[m]); f.mounts[m] = FR.mounts.includes(m) && r && MODS[r.id].mount == m ? r : FR.mounts.includes(m) ? ref(ISSUE[m]) : null }
+	const op = obj(raw.optics) ? raw.optics : {}; f.optics = fitted(f.mounts, Object.fromEntries(AIMED.map(m => [m, refOk(op[m])])));   /* (a fitting saved before 0.7.0: the weapons' own) */
 	return f;
 }
 /* ---------- a suit's numbers (Part 2, item 2), from its frame and modules ----------
@@ -189,21 +199,25 @@ function derive(f) {
 	mass += 4 / K(c.cell, 'mass') - 4; speed = Math.round(speed * Math.sqrt(FR.mass / mass) * 1000) / 1000;   /* (what's carried slows: a plate's 6 kg about 3% on a medium frame) */
 	const w = {};
 	for (const m of ['small', 'medium', 'large']) { const r = f.mounts[m]; if (!r) continue;
-		const base = Ar.base(r.id), vis = up(kc('visor', 'ads'), 0.35);
-		w[r.id] = {dmg: base.dmg * K(r, 'dmg'), mag: Math.round(base.mag * up(K(r, 'mag'), 0.6)), reserve: Math.round(base.reserve * up(K(r, 'mag'), 0.6) * ammo), hip: base.hip / up(K(r, 'spread'), 0.5), ads: base.ads / up(K(r, 'spread'), 0.5) / vis};
+		const o = f.optics && f.optics[m], base = Ar.base(r.id, o && o.id), vis = up(kc('visor', 'ads'), 0.35) * up(K(o, 'ads'), 0.5);
+		w[r.id] = {dmg: base.dmg * K(r, 'dmg'), mag: Math.round(base.mag * up(K(r, 'mag'), 0.6)), reserve: Math.round(base.reserve * up(K(r, 'mag'), 0.6) * ammo), hip: base.hip / up(K(r, 'spread'), 0.5), ads: base.ads / up(K(r, 'spread'), 0.5) / vis, sight: base.sight, aim: base.aim, raise: base.raise / up(K(o, 'raise'), 0.5)};
 		if (Ar.ARMS[r.id].heat) w[r.id].cool = up(K(r, 'cool'), 0.6) }   /* (how much faster it sheds its heat) */
 	if (draw > cap + 1e-9) errors.push('power');
+	/* (0.7.0, Part 3 item 2) how much more than a Standard one each module takes to break (fp-damage.js): its tier's strength */
+	const tough = {}; for (const r of CORES.map(n => c[n]).concat(f.utility)) if (r) tough[r.id] = TIERS[r.tier || 'std'].k;
 	const bq = up(kc('beacon', 'respawn'), 0.35);
 	return {frame: fr.id, size: FR.size, role: FR.role, hp: Math.round(hp), sh: Math.round(sh), regen: FR.regen, rate: 30 * up(kc('battery', 'rate'), 0.6), speed, jump: FR.jump * up(kc('jets', 'jump'), 0.5),
-		nades, inj, heal, scan, repair, hive, cloak, reserve: Math.round(60 * kc('seal', 'reserve')), respawn: 10 / bq, pod: 4 / bq, w, mass: Math.round(mass), medic: inj > 0,
+		nades, inj, heal, scan, repair, hive, cloak, reserve: Math.round(60 * kc('seal', 'reserve')), respawn: 10 / bq, pod: 4 / bq, w, tough, mass: Math.round(mass), medic: inj > 0,
 		power: {cap: Math.round(cap * 10) / 10, draw: Math.round(draw * 10) / 10}, errors, ok: !errors.length};
 }
 /* ---------- stock (Part 2c, item 5): {key: copies} ---------- */
 /* the fitting as it can be worn now: each item above Standard with no copy left falls back to Standard */
 function effective(f, stock) {
 	const S = stock || {}, has = r => !r || (r.tier || 'std') == 'std' || (S[key(r)] || 0) >= 1, std = r => r && ref(MODS[r.id] && MODS[r.id].found ? ISSUE[MODS[r.id].mount] : r.id);
+	const mounts = Object.fromEntries(['small', 'medium', 'large'].map(m => [m, has(f.mounts[m]) ? f.mounts[m] : std(f.mounts[m])])), op = f.optics || {};
 	return {name: f.name, frame: has(f.frame) ? f.frame : std(f.frame), cores: Object.fromEntries(CORES.map(c => [c, has(f.cores[c]) ? f.cores[c] : std(f.cores[c])])),
-		internal: f.internal.map(r => has(r) ? r : std(r)), utility: f.utility.map(r => has(r) ? r : std(r)), mounts: Object.fromEntries(['small', 'medium', 'large'].map(m => [m, has(f.mounts[m]) ? f.mounts[m] : std(f.mounts[m])]))};
+		internal: f.internal.map(r => has(r) ? r : std(r)), utility: f.utility.map(r => has(r) ? r : std(r)), mounts,
+		optics: fitted(mounts, Object.fromEntries(AIMED.map(m => [m, has(op[m]) ? op[m] : std(op[m])])))};
 }
 /* how many clones' worth the stock holds for a fitting: the fewest copies of any item above Standard it wears (each
    copy worn twice in one fitting counts twice); Infinity for Standard gear alone */
@@ -234,18 +248,21 @@ function slots(f) {
 	for (const c of CORES) out.push({slot: 'core.' + c, cat: 'core', core: c});
 	for (let i = 0; i < FR.internal; i++) out.push({slot: 'internal.' + i, cat: 'internal'});
 	for (let i = 0; i < FR.utility; i++) out.push({slot: 'utility.' + i, cat: 'utility'});
-	for (const m of FR.mounts) out.push({slot: 'mount.' + m, cat: 'weapon', mount: m});
+	for (const m of FR.mounts) { out.push({slot: 'mount.' + m, cat: 'weapon', mount: m}); if (f.optics && f.optics[m]) out.push({slot: 'optic.' + m, cat: 'optic', mount: m}) }
 	return out;
 }
-const get = (f, slot) => { const [a, b] = slot.split('.'); return a == 'frame' ? f.frame : a == 'core' ? f.cores[b] : a == 'internal' ? f.internal[+b] : a == 'utility' ? f.utility[+b] : a == 'mount' ? f.mounts[b] : null };
+const get = (f, slot) => { const [a, b] = slot.split('.'); return a == 'frame' ? f.frame : a == 'core' ? f.cores[b] : a == 'internal' ? f.internal[+b] : a == 'utility' ? f.utility[+b] : a == 'mount' ? f.mounts[b] : a == 'optic' ? (f.optics || {})[b] || null : null };
 /* put an item (a reference, or null to empty an internal or utility slot) in a slot; a new frame keeps what still fits */
 function put(f, slot, r) {
 	const [a, b] = slot.split('.');
 	if (a == 'frame') { if (!r || !FRAMES[r.id]) return f; const g = clean(Object.assign({}, f, {frame: r})); return g || f }
-	const n = Object.assign({}, f, {cores: Object.assign({}, f.cores), internal: f.internal.slice(), utility: f.utility.slice(), mounts: Object.assign({}, f.mounts)});
+	const n = Object.assign({}, f, {cores: Object.assign({}, f.cores), internal: f.internal.slice(), utility: f.utility.slice(), mounts: Object.assign({}, f.mounts), optics: Object.assign({}, f.optics)});
 	if (a == 'core') { if (r && r.id == b) n.cores[b] = r }
 	else if (a == 'internal' || a == 'utility') { if (!r || (MODS[r.id] && MODS[r.id].cat == a)) n[a][+b] = r || null }
-	else if (a == 'mount') { if (r && MODS[r.id] && MODS[r.id].mount == b) n.mounts[b] = r }
+	else if (a == 'mount') { if (r && MODS[r.id] && MODS[r.id].mount == b) { n.mounts[b] = r;
+		/* (another weapon: a Standard sight gives way to its own; one out of the stock moves over if it fits) */
+		const o = n.optics[b], same = f.mounts[b] && f.mounts[b].id == r.id; n.optics = fitted(n.mounts, same || (o && o.tier != 'std') ? n.optics : Object.assign({}, n.optics, {[b]: null})) } }
+	else if (a == 'optic') { if (r && f.mounts[b] && Ar.takes(f.mounts[b].id).includes(r.id)) n.optics[b] = r }
 	return n;
 }
 /* what can go in a slot: the item ids */
@@ -253,6 +270,7 @@ function choices(f, slot) {
 	const [a, b] = slot.split('.');
 	if (a == 'frame') return Object.keys(FRAMES);
 	if (a == 'core') return [b];
+	if (a == 'optic') return f.mounts[b] ? Ar.takes(f.mounts[b].id) : [];
 	if (a == 'mount') return Object.keys(MODS).filter(id => MODS[id].mount == b);
 	return Object.keys(MODS).filter(id => MODS[id].cat == a);
 }

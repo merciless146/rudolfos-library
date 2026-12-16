@@ -2,7 +2,7 @@
    Drawn on a 2D canvas over the battle: the two carriers' hulls and the time at the top, the ring under them (whose,
    how far turned, contested); the shield over the armour, the injector's doses and the grenades at the bottom left;
    the weapon and its rounds (or its heat) at the bottom right; the sights (their spread, each weapon's own aimed, a charge
-   as a ring in its colour, a scope's view for the coil marksman, a mark for each hit, red arcs towards where hits come
+   as a ring in its colour, a scope's view for the coil marksman, a mark for each hit; (0.7.0) the suit's figure with what is hurt or broken; red arcs towards where hits come
    from); the radio's calls and the battle's feed; allies' names and the downed among them, and the
    enemies in sight; the scores (held). Downed and terminated have their own screens (VITAL SIGNS FAILING, VITALS
    TERMINATED), with the clone's choice of where to come back in HTML over this (flashpoint.js).
@@ -10,7 +10,7 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView;
+const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
@@ -23,6 +23,8 @@ function draw(H, S, me, C, g) {
 	const text = (s, x, y, al, col, px, w, f) => { font(px || 14, w, f); cx.textAlign = al || 'left'; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k); cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
 	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
 	const colA = css(H.cols.A), colB = css(H.cols.B);
+	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
+	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
 	const tw = 230 * k, ty = 22 * k;
 	text(mmss(B.LIMIT - t), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700, MONO);
@@ -43,12 +45,22 @@ function draw(H, S, me, C, g) {
 	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
 		const pos = [u.x, u.y + (u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
 		if (u.side == 'A') { if (u.state == 'downed') { const pulse = 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
-			else if (d < 70) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
-		else if (u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
+			else if (d < 70 && marks) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
+		else if (marks && u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
+	/* (0.7.0, Part 3 item 2) the suit's figure when any of its modules is hurt, each where it sits: worn amber, broken red and
+	   flashing, with what each broken one means; the reserve of air while the seal is broken and the air can't be breathed */
+	function suit(bx, by, bw) {
+		if (Dm.damaged(me)) { const h = 92 * k, w = 46 * k, x0 = bx + w / 2, y0 = by - 28 * k, P = (a, b) => [x0 + a * w / 2, y0 - b * h], on = Math.sin(t * 9) > -0.2;
+			cx.fillStyle = 'rgba(10,14,12,.55)'; cx.fillRect(bx - 6 * k, y0 - h - 10 * k, w + 12 * k, h + 16 * k); cx.fillStyle = 'rgba(196,200,184,.28)';
+			const part = (x, y, ww, hh) => { const p = P(x - ww / 2, y + hh / 2); cx.fillRect(p[0], p[1], ww * w / 2, hh * h) }; cx.beginPath(); cx.arc(...P(0, 0.92), 7.5 * k, 0, 6.2832); cx.fill(); part(0, 0.67, 0.9, 0.33); part(-0.66, 0.64, 0.26, 0.38); part(0.66, 0.64, 0.26, 0.38); part(-0.26, 0.24, 0.36, 0.48); part(0.26, 0.24, 0.36, 0.48);
+			for (const m of Dm.MODULES) { const d = me.mods[m.id]; if (!d || d.hp >= d.max) continue; const out = !Dm.works(me, m.id); if (out && !on) continue; cx.fillStyle = out ? '#ff5a48' : d.hp < d.max * 0.5 ? '#f2a33a' : '#d9cf8a'; cx.beginPath(); cx.arc(...P(...m.at), (out ? 4.5 : 3.2) * k, 0, 6.2832); cx.fill() }
+			let y = y0 - h + 2 * k; for (const id of Dm.broken(me).slice(0, 5)) { const m = Dm.BY[id]; text(tr(m.name) + ': ' + tr(Dm.EFFECT[id]), bx + w + 14 * k, y, 'left', m.critical ? '#ff7a5c' : '#f2a33a', 12, 600); y += 17 * k } }
+		const full = B.airOf(me.suit); if (me.air < full - 0.05) { const out = me.air <= 0, c = out || me.air < 15 ? '#ff5a48' : '#9fd0ea'; bar(bx + bw + 16 * k, by, 120 * k, 8 * k, me.air / full, c); text(out ? tr('No air left') : tr('Reserve air: {s} s', {s: Math.ceil(me.air)}), bx + bw + 16 * k, by + 24 * k, 'left', c, 12, 600) }
+	}
 	/* ---- the player's own state ---- */
 	if (me.state == 'alive') {
 		/* the sights: the spread as a ring (wider hip-fired, moving, narrower crouched and aiming) */
-		const Wp = B.WEAPONS[me.weapon], Ws = me.suit.w[me.weapon], spr = (g.ads ? Ws.ads : Ws.hip * (g.moving ? 1.5 : 1) * (me.crouch ? 0.7 : 1)) * Math.PI / 180, fy = 1 / Math.tan(C.fov * Math.PI / 360), r = Math.max(4 * k, Math.tan(spr) * fy * Ht / 2) + (g.bloom || 0) * 10 * k;
+		const Wp = B.WEAPONS[me.weapon], Ws = me.suit.w[me.weapon], spr = B.spreadOf(me, g.moving) * Math.PI / 180, SI = Ws.sight, fy = 1 / Math.tan(C.fov * Math.PI / 360), r = Math.max(4 * k, Math.tan(spr) * fy * Ht / 2) + (g.bloom || 0) * 10 * k;
 		const X = W / 2, Y = Ht / 2, on = Wp.charge ? Math.min(1, me.charge / Wp.charge.full) : 0, venting = Wp.heat && me.vent > 0, rc = venting ? '#ff5a48' : on > 0 && Wp.charge.over ? css(Ar.chargeCol(me.weapon, me.charge)) : 'rgba(230,240,230,.85)';
 		/* (0.5.0) the scope: the world seen through its glass, dark round it, its cross and the marks for a slug's fall */
 		if (C.scope) { const R = Ht * 0.42; cx.fillStyle = '#050605'; cx.beginPath(); cx.rect(0, 0, W, Ht); cx.arc(X, Y, R, 0, 6.2832, true); cx.fill('evenodd'); cx.strokeStyle = '#1b1e1b'; cx.lineWidth = 8 * k; cx.beginPath(); cx.arc(X, Y, R, 0, 6.2832); cx.stroke();
@@ -56,11 +68,11 @@ function draw(H, S, me, C, g) {
 		cx.strokeStyle = rc; cx.lineWidth = (on >= 1 ? 2.5 : 1.5) * k;
 		const dot = (c, q) => { cx.fillStyle = c; cx.beginPath(); cx.arc(X, Y, q * k, 0, 6.2832); cx.fill() }, circle = q => { cx.beginPath(); cx.arc(X, Y, q, 0, 6.2832); cx.stroke() };
 		if (C.scope) {}
-		else if (g.ads && Wp.sight != 'brace' && Wp.sight != 'scope') {
-			if (Wp.sight == 'iron') { if (!C.fp) { cx.beginPath(); cx.moveTo(X - 9 * k, Y + 8 * k); cx.lineTo(X - 9 * k, Y); cx.lineTo(X - 4 * k, Y); cx.moveTo(X + 9 * k, Y + 8 * k); cx.lineTo(X + 9 * k, Y); cx.lineTo(X + 4 * k, Y); cx.stroke() } dot('#b9ffc6', 2) }
-			else if (Wp.sight == 'ring') { cx.strokeStyle = 'rgba(88,240,176,.9)'; if (!C.fp) circle(Math.max(r, 12 * k)); dot('#58f0b0', 1.6) }
-			else if (Wp.sight == 'optic') { circle(Math.max(r, 9 * k)); dot(rc, 1.8) }
-			else { if (!C.fp) circle(Math.max(r, 11 * k)); dot(Wp.sight == 'amber' ? '#ffb63d' : '#ff4a3a', 2.2) } }
+		else if (g.ads && SI != 'brace' && SI != 'scope') {
+			if (SI == 'iron') { if (!C.fp) { cx.beginPath(); cx.moveTo(X - 9 * k, Y + 8 * k); cx.lineTo(X - 9 * k, Y); cx.lineTo(X - 4 * k, Y); cx.moveTo(X + 9 * k, Y + 8 * k); cx.lineTo(X + 9 * k, Y); cx.lineTo(X + 4 * k, Y); cx.stroke() } dot('#b9ffc6', 2) }
+			else if (SI == 'ring') { cx.strokeStyle = 'rgba(88,240,176,.9)'; if (!C.fp) circle(Math.max(r, 12 * k)); dot('#58f0b0', 1.6) }
+			else if (SI == 'optic') { circle(Math.max(r, 9 * k)); dot(rc, 1.8) }
+			else { if (!C.fp) circle(Math.max(r, 11 * k)); dot(SI == 'amber' ? '#ffb63d' : '#ff4a3a', 2.2) } }
 		else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * r, Ht / 2 + dy * r); cx.lineTo(W / 2 + dx * (r + 8 * k), Ht / 2 + dy * (r + 8 * k)); cx.stroke() }
 		/* a charge as a ring filling round the sights; a gatling's barrels coming up to speed */
 		if (on > 0) { const q = (C.scope ? 34 : 24) * k; cx.lineWidth = 3 * k; cx.strokeStyle = 'rgba(0,0,0,.35)'; circle(q); cx.strokeStyle = Wp.charge.over ? rc : on >= 1 ? '#8fd0ff' : '#cfe6ff'; cx.beginPath(); cx.arc(X, Y, q, -Math.PI / 2, -Math.PI / 2 + on * 6.2832); cx.stroke() }
@@ -76,6 +88,7 @@ function draw(H, S, me, C, g) {
 		/* (0.3.0) the cloak's charge, and the cloak on */
 		if (me.suit.cloak) { bar(bx + 120 * k, by + 36 * k, 80 * k, 5 * k, me.cloakE / me.suit.cloak, me.cloaked ? '#b9a6ff' : '#6d6496'); if (me.cloaked) text(tr('Cloaked'), bx + 210 * k, by + 44 * k, 'left', '#b9a6ff', 12) }
 		if (me.cloaked) { cx.fillStyle = 'rgba(150,130,255,.08)'; cx.fillRect(0, 0, W, Ht) }
+		suit(bx, by, bw);
 		/* the weapon */
 		const am = me.ammo[me.weapon];
 		text(tr(Wp.name), W - 24 * k, Ht - 66 * k, 'right', '#c4c8b8', 12);
@@ -88,8 +101,9 @@ function draw(H, S, me, C, g) {
 		/* reviving */
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }
 		else if (g.nearDowned && me.inj > 0) text(g.hint('revive'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
-		else if (me.repairing) text(tr('Repairing…'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		else if (me.repairing) text(tr(me.repairing == me.id ? 'Repairing your suit…' : 'Repairing…'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
 		else if (g.nearHurt) text(g.hint('repair'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		else if (g.ownHurt) text(g.hint('mend'), W / 2, Ht / 2 + 70 * k, 'center', '#c4c8b8', 13)
 		if (me.phase > 0) { cx.fillStyle = 'rgba(120,200,255,' + (0.12 * me.phase / B.PHASE).toFixed(3) + ')'; cx.fillRect(0, 0, W, Ht) }
 		/* hurt: the edges red */
 		const hurt = Math.max(0, 1 - (t - me.hurtAt) / 0.7) * 0.5 + (me.hp < me.suit.hp * 0.35 ? 0.25 + 0.1 * Math.sin(t * 5) : 0);
@@ -104,7 +118,7 @@ function draw(H, S, me, C, g) {
 	} else if (me.state == 'dead' || me.state == 'pod') {
 		if (me.state == 'dead') { cx.fillStyle = 'rgba(10,10,12,.5)'; cx.fillRect(0, 0, W, Ht);
 			text(tr('VITALS TERMINATED'), W / 2, Ht * 0.3, 'center', '#ff5a48', 30, 800);
-			const how = {explosive: 'An explosive', head: 'A shot to the head', twice: 'Downed a second time', executed: 'Finished while downed', bled: 'Bled out', gaveup: 'Gave up'}[me.termHow] || '';
+			const how = {explosive: 'An explosive', head: 'A shot to the head', twice: 'Downed a second time', executed: 'Finished while downed', bled: 'Bled out', gaveup: 'Gave up', air: 'Out of air'}[me.termHow] || '';
 			const by = me.termBy && B.byId(S, me.termBy); text((how ? tr(how) : '') + (by && me.termHow != 'bled' && me.termHow != 'gaveup' ? ' · ' + by.name : ''), W / 2, Ht * 0.3 + 30 * k, 'center', '#c4c8b8', 14);
 			text(tr('Clone ready in {s}', {s: Math.max(0, Math.ceil(me.respawn))}), W / 2, Ht * 0.3 + 62 * k, 'center', '#efc488', 16, 700) }
 		else text(tr('Drop pod falling…'), W / 2, Ht * 0.3, 'center', '#efc488', 20, 700);

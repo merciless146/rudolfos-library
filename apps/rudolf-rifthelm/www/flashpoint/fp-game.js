@@ -11,7 +11,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
+const Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
@@ -42,7 +42,7 @@ function run(o) {
 		const cam = {yaw: me.yaw, pitch: 0, ads: 0, side: set.shoulder || 1, fp: !!set.fp, kick: 0};
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null};
 		const keys = () => IN.last();
-		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, repair: {keys: 'Hold E to repair', pad: 'Hold X to repair', touch: 'Hold Inject to repair'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
+		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, repair: {keys: 'Hold E to repair', pad: 'Hold X to repair', touch: 'Hold Inject to repair'}, mend: {keys: 'Hold E to repair your suit', pad: 'Hold X to repair your suit', touch: 'Hold Inject to repair your suit'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
 		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: d == 'touch' ? ['Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
@@ -84,6 +84,9 @@ function run(o) {
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);
 				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
+				else if (e.type == 'broke' && e.id == me.id) SND.broke();
+				else if (e.type == 'mended' && e.id == me.id) SND.mended();
+				else if (e.type == 'air' && e.id == me.id) SND.air(e.left);
 				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
@@ -93,7 +96,7 @@ function run(o) {
 		/* enemies in sight, looked for four times a second */
 		let spotT = 0;
 		/* (0.3.0) a motion scanner marks enemies on the move within its range, through cover */
-		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
+		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
 		/* the loop */
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0;
 		IN.setActive(true);
@@ -110,7 +113,7 @@ function run(o) {
 			if (In0.view) cam.fp = !cam.fp;
 			if (In0.cycle) { if (cam.fp) { cam.fp = false; cam.side = 1 } else if (cam.side == 1) cam.side = -1; else cam.fp = true }
 			if (In0.shoulder || In0.view || In0.cycle) { set.shoulder = cam.side; set.fp = cam.fp; if (o.onSettings) o.onSettings(set) }
-			g.scores = In0.scores; g.ads = In0.ads && me.state == 'alive' && !In0.sprint; cam.ads += ((g.ads ? 1 : 0) - cam.ads) * Math.min(1, dt * 12);
+			g.scores = In0.scores; g.ads = In0.ads && me.state == 'alive' && !In0.sprint; cam.ads += ((g.ads ? 1 : 0) - cam.ads) * Math.min(1, dt * 2.2 / (g.ads ? me.suit.w[me.weapon].raise || 0.18 : 0.18));   /* (0.7.0: as quick to the eye as its sight is) */
 			const W = B.WEAPONS[me.weapon]; cam.kick *= Math.exp(-W.settle * dt); g.bloom *= Math.exp(-4 * dt);
 			if (me.state != 'alive') cam.ads = 0;
 			/* the shot's direction: from the eye to what the sights are on */
@@ -128,7 +131,8 @@ function run(o) {
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;
 			g.nearDowned = me.state == 'alive' && S.units.some(e => e.side == 'A' && e.state == 'downed' && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
-			g.nearHurt = me.state == 'alive' && !!me.suit.repair && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && e.hp < e.suit.hp && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
+			const tool = me.state == 'alive' && !!me.suit.repair && Dm.works(me, 'repair'); g.ownHurt = tool && Dm.broken(me).length > 0;
+			g.nearHurt = tool && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && (e.hp < e.suit.hp || Dm.damaged(e)) && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
 			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat) }
