@@ -63,6 +63,10 @@ function create(opts) {
 		reload() { if (!ctx) return; const t = t0(); nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
 		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
+		/* (0.7.0) a module breaking: a crack and the suit's falling two tones; one working again: two rising; the reserve's warning */
+		broke() { if (!ctx) return; const t = t0(); nz(0.12, 3400, 1.2, 0.3, 'bandpass'); tone(620, 600, 0.12, 0.14, 'square', 0, t + 0.08); tone(390, 370, 0.22, 0.14, 'square', 0, t + 0.22) },
+		mended() { if (!ctx) return; const t = t0(); tone(440, 440, 0.09, 0.1, 'triangle', 0, t); tone(660, 660, 0.14, 0.1, 'triangle', 0, t + 0.1) },
+		air(left) { if (!ctx) return; const t = t0(); for (let i = 0; i < (left > 0 ? 2 : 4); i++) tone(980, 980, 0.08, 0.12, 'square', 0, t + i * 0.16) },
 		click() { tone(1200, 1200, 0.02, 0.05, 'square') },
 		/* (0.2.0) thunder, rolling, and the weather's own sound: rain, wind, blown snow or dust (looped, its level by how
 		   hard it falls and blows) */

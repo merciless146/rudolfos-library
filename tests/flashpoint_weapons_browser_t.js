@@ -27,6 +27,9 @@ const errs = [];
 	const br = await chromium.launch();
 	try {
 		const ctx = await br.newContext({viewport: {width: 1100, height: 680}});
+		/* (the pointer lock refused: headless Chromium, holding it, floods itself with mouse moves until it stalls or runs out of
+		   memory. The buttons are what is tested here, and they work without the lock: fp-input.js, 0.4.1) */
+		await ctx.addInitScript(() => { HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused for the test')) });
 		const pg = await ctx.newPage();
 		pg.on('console', m => { if (m.type() == 'error' && !/focus-without-user-activation|pointer ?lock/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		const S = () => pg.evaluate(() => JSON.parse(JSON.stringify(SAVES)));
@@ -69,7 +72,7 @@ const errs = [];
 		let g = await until(() => FpBattle.me.weapon == 'rockets' && FpBattle.me.swapT <= 0, 60); await pg.mouse.down(); await sleep(200); await shot('2-rocket'); await pg.mouse.up();
 		g = await until(() => EV.some(e => e.type == 'boom'), 120);
 		ok('5. the 3 key takes the rocket tube; a press fires a rocket, which flies and blows up', !!g && (await evs('shot')).some(e => e.w == 'rockets') && (await evs('boom'))[0].what == 'rocket', await f.evaluate(() => EV));
-		await f.evaluate(() => { arm('capacitor'); TOP.charge = 0; FpBattle.cam.fp = true }); await pg.mouse.down(); await until(() => FpBattle.me.charge >= 1.5, 100);
+		await f.evaluate(() => { arm('capacitor'); TOP.charge = 0; FpBattle.cam.fp = true }); await until(() => FpBattle.me.armed, 60); /* (a charge starts only once the trigger has been seen let go) */ await pg.mouse.down(); await until(() => FpBattle.me.charge >= 1.5, 100);
 		const n0 = (await evs('shot')).filter(e => e.w == 'capacitor').length; await shot('3-charged'); await pg.mouse.up(); await until(() => EV.some(e => e.type == 'shot' && e.w == 'capacitor'), 60);
 		const cs = (await evs('shot')).filter(e => e.w == 'capacitor');
 		ok('6. the capacitor rifle: held, it charges and doesn\'t fire (the blip at full); let go, it fires a full shot and heats', n0 == 0 && (await evs('charged')).length == 1 && cs.length == 1 && cs[0].k == 1 && await f.evaluate(() => FpBattle.me.heat > 0.15), {n0, cs, heat: await f.evaluate(() => FpBattle.me.heat)});

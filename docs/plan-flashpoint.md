@@ -349,7 +349,7 @@ clone's wait, the medical kit, the nanohive, the repair tool (Use beside a hurt 
 enemies marked through cover) and the cloak (light frames: crouched, still and not firing, seen only within 6 m while
 the battery lasts). Bots still wear the medium assault frame's stock fit (0.1.0's soldier) until the frames' own
 models come (Part 2b). Item 4: a mercenary is at a port since 0.4.0 (Part 2d, item 6), and fits there; from a supply
-drop waits for Part 5. The seal's reserve waits for toxic air (Part 1, item 3).
+drop waits for Part 5. The seal's reserve counts since 0.7.0, once the seal is broken (Part 3, item 2).
 1. Frames: light, medium and heavy (*start*: 3 of each, one per role: assault, scout, support), each with its slots, mass
    and power cell, and a stock fit as ships have.
 2. The modules in the table above, in the catalogue form `outfit.js` uses: category, sizes, tier, maker, price, draw
@@ -566,12 +566,18 @@ nothing of Tremulous's is copied.
 **Status:** items 1 and 3 built (Stage B, item 8's first part: Flashpoint 0.5.0, `fp-arms.js`), with grenades, shields
 before armour and the doubled headshot from 0.1.0. The weapons: the pulse pistol; the pulse carbine, the rotary rifle,
 the coil marksman, the capacitor rifle and the needle lance as primaries; the rotary cannon and the rocket tube on heavy
-frames. Their families (*start*, milder than ships'): pulse ×1.15 on shields and ×0.9 on armour, gatlings ×0.75 and ×1.2,
+frames. Item 2 built (Stage B, item 8's third part: Flashpoint 0.7.0, `fp-damage.js`): what reaches the armour also lands on
+one of the suit's modules (a head shot on the visor or the seal, a blast spread over several): the power cell, servos, jump
+jets, battery, visor, seal and the utility items carried. Broken (*start* healths, tougher by tier): servos halve the speed and
+stop sprinting, jets halve jumps, the battery keeps the shield from coming back, the visor loses the marks and widens the aim, the seal
+runs the rebreather's 60 s reserve down where there is no life to have made the air breathable, the power cell takes all but the
+seal with it. Repaired by a repair tool (an ally's, or one's own on oneself), by a medical kit once the armour is whole, to a
+quarter by a revive, and by a new clone. Bots' suits break the same. Their families (*start*, milder than ships'): pulse ×1.15 on shields and ×0.9 on armour, gatlings ×0.75 and ×1.2,
 30% of a needle through a shield, the rest the same against both. Slugs and rockets fall with the world's gravity and
 are slowed by its air; pulses and needles go straight. The needle lance is found only (Contraband copies, never
 sold), so none can be had until drops (Part 6) or ruins (Part 4, item 2) come. Bots carry the rotary rifle, the coil
-marksman and the capacitor rifle beside the carbine. Not yet: the suit's modules damaged (the rest of item 2), and
-turrets and vehicles to take or destroy (item 4; rockets fly unguided until there is something to lock onto).
+marksman and the capacitor rifle beside the carbine. Not yet: turrets
+and vehicles to take or destroy (item 4; rockets fly unguided until there is something to lock onto).
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
    - gatlings and rifles (better against armour);
@@ -589,8 +595,10 @@ up (40% less aiming down the sights), most of it settling back, and drifts it a 
 with quick fire; aiming moves the camera in (1.4 m) and narrows the view (62° to 52°); either shoulder. (0.5.0, Stage B item 8's first part) Items 1, 2
 and 4: each weapon's own kick, seen in the weapon and the shoulders too; each weapon's own sight, the weapon raised to
 the eye on it in first person (iron, reflex, the 4× scope as a scope view from either camera, the needle's ring, the
-capacitor's 2× optic), the heavy ones braced at the hip; the capacitor rifle with item 4's numbers. Not yet: optics as
-modules for a sight mount.
+capacitor's 2× optic), the heavy ones braced at the hip; the capacitor rifle with item 4's numbers. (0.7.0, Stage B item 8's
+third part) Optics are modules for a sight mount: iron sights, a reflex, a 2× optic and a 4× scope, tiered, made and sold as the
+rest; a sidearm takes the first two, a primary any; the closer, the steadier and the slower to the eye (*start*: 0.14 to 0.36 s),
+the aimed spread reached only as the weapon comes up. The needle lance keeps its ring, the heavy weapons stay braced.
 The owner, 2026-12-09: "Give the weapons more visible recoil and the ability to aim with mounted sights and optics. Add a
 weapon called a capacitor rifle that charges with holding left click up to 1.5 seconds, and then fires on release - doing
 more damage the longer it's held."
@@ -901,8 +909,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    black market's menu (Flashpoint 0.4.0, Rifthelm 0.9.22, PR #182).
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle. **Built:** every
    weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185); the peoples' and frames' bodies
-   (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187). To come: optics as modules, the suit's modules
-   damaged, the voices.
+   (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187); optics as modules and the suit's modules
+   damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189). To come: the voices (and Part 2b's first-person arms and melee bash).
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their

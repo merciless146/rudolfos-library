@@ -10,7 +10,7 @@ const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { Fa++; 
 const A = Ar.ARMS, near = (a, b, e) => Math.abs(a - b) <= (e == null ? 1e-6 : e);
 /* a battle with everyone out of the way but the player, armed with `id`, and one foe */
 function duel(id, o) {
-	o = o || {}; const frame = A[id].mount == 'large' ? 'heavy-assault' : 'medium-assault', f = Gr.stockFit(frame); f.mounts[A[id].mount] = id == 'needle' ? Gr.ref('needle', 'cb', F.majors()[0].id) : Gr.ref(id);
+	o = o || {}; const frame = A[id].mount == 'large' ? 'heavy-assault' : 'medium-assault', f = Gr.put(Gr.stockFit(frame), 'mount.' + A[id].mount, id == 'needle' ? Gr.ref('needle', 'cb', F.majors()[0].id) : Gr.ref(id));
 	const suit = Gr.derive(f), S = B.make({seed: 5, g: o.g || 1, air: o.air, suit}), me = B.player(S), foe = S.units.find(u => u.side == 'B');
 	for (const u of S.units) if (u != me) { u.bot = false; u.x = u.side == 'A' ? 90 : -90; u.z = u.side == 'A' ? 100 : -100; u.y = Fd.groundAt(u.x, u.z) }
 	for (const u of S.units) u.bot = u != me; const hold = () => { for (const u of S.units) if (u != me) { u.aim = null; u.aimAt = S.t + 9; u.goalAt = S.t + 9; u.goal = [u.x, u.z]; u.cd = 9; u.vx = u.vz = 0 } };

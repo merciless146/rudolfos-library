@@ -16,6 +16,10 @@
      both settle (settle).
    - Sights: what aiming looks through (sight) and the first-person view's width through it (aimFov, degrees, from 70; 56
      where none is given; the optic's 2x, the scope's 4x); the heavy weapons have none and are braced at the hip.
+   - (0.7.0, Part 3b, item 2) OPTICS: what can sit on a weapon's sight mount. Every weapon comes with its own (its sight);
+     a sidearm takes iron sights or a reflex, a primary those or the 2x optic or the 4x scope (takes). The closer a sight
+     brings things, the steadier the aim and the longer it takes to come up to the eye (ads: the aimed spread, against the
+     others'; raise: seconds). The needle lance's ring is part of it, and the heavy weapons are braced, not aimed.
    Damage, rounds and spread are a Standard copy's; fp-gear.js moves them by tier and maker. All are starting numbers.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -40,8 +44,20 @@ const ARMS = {
 	rockets: {mount: 'large', fam: 'missile', name: 'Rocket tube', text: 'Four rockets, and a blast that leaves no one to revive', price: 200, vary: ['dmg', 'mag'], sight: 'brace', aimFov: 64,
 		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
-/* a Standard copy's numbers, the form a suit carries them in (fp-gear.js derive) */
-const base = id => { const a = ARMS[id]; return {dmg: a.dmg, mag: a.mag, reserve: a.reserve, hip: a.hip, ads: a.ads} };
+const OPTICS = {
+	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
+	reflex: {name: 'Reflex sight', text: 'A lit dot on clear glass', price: 35, zoom: 1.3, ads: 1, raise: 0.18, fov: 56},
+	optic: {name: '2× optic', text: 'Twice as close and steadier, slower to the eye', price: 55, zoom: 2, ads: 0.8, raise: 0.26, fov: 38.6},
+	scope: {name: '4× scope', text: 'Four times as close: the steadiest, and the slowest to the eye', price: 75, zoom: 4, ads: 0.6, raise: 0.36, fov: 19.9}};
+/* the sight a weapon comes with, as one of OPTICS (null: part of the weapon); and the ones its mount takes */
+const own = id => { const t = ARMS[id].sight; return t == 'amber' ? 'reflex' : OPTICS[t] ? t : null };
+const takes = id => !own(id) ? [] : ARMS[id].mount == 'small' ? ['iron', 'reflex'] : Object.keys(OPTICS);
+/* a Standard copy's numbers, the form a suit carries them in (fp-gear.js derive), with a sight (its own if none is named):
+   sight, what it looks like (a rotary rifle's reflex dot is amber); aim, the view's width through it; raise */
+function base(id, optic) {
+	const a = ARMS[id], o0 = own(id), o = optic && takes(id).includes(optic) ? optic : o0, O = OPTICS[o];
+	return {dmg: a.dmg, mag: a.mag, reserve: a.reserve, hip: a.hip, ads: O ? a.ads * O.ads / OPTICS[o0].ads : a.ads, sight: O ? (o == 'reflex' && a.sight == 'amber' ? 'amber' : o) : a.sight, aim: O ? O.fov : a.aimFov, raise: O ? O.raise : a.mount == 'large' ? 0.25 : 0.16};
+}
 /* the weapons a suit carries ({id: numbers}), primary first */
 const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[id].mount == m)).filter(Boolean);
 /* a charged shot's share of its damage, after `held` seconds */
@@ -54,6 +70,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {FAM, ARMS, MOUNTS, base, carried, share, chargeCol};
+const RiftFpArms = {OPTICS, own, takes, FAM, ARMS, MOUNTS, base, carried, share, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);
