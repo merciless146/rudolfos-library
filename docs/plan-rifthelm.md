@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.26, Flashpoint 0.6.0: the mercenaries' bodies (Flashpoint's plan, Part 2b items 1 to 4 and 8; the build order's
+  Stage B, item 8):** Rifthelm itself is unchanged. `flashpoint/fp-body.js` builds every soldier, the bots too, in the
+  body of their people (their power's species' build: light, balanced or heavy) and their frame (light, medium,
+  heavy), poses them with a split body and two-bone arms on the weapon's grips, and draws dirt from the boots up in four
+  steps; the battle keeps each soldier's dirt (looks only). Tested in `tests/flashpoint_body_t.js` (17 checks).
 - **0.9.25, the orbit's control over an assault (Flashpoint's plan, Part 5, item 5; track R's second PR):** nothing new on
   screen yet (the assault encounter is track R's next PR). In `assaults.js`, loaded by both games:
   - **Control** from -1 (the defender holds the orbit) to +1 (the attacker does), 0 as an assault begins. With nobody

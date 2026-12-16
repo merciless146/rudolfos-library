@@ -1,4 +1,4 @@
-/* Rifthelm: Flashpoint 0.5.0's weapons, without a browser (docs/plan-flashpoint.md Parts 3 and 3b; Stage B, item 8):
+/* Rifthelm: Flashpoint 0.6.0's weapons, without a browser (docs/plan-flashpoint.md Parts 3 and 3b; Stage B, item 8):
    the families against shields and armour, what each mount takes, spinning up, charging, the capacitor rifle's charge,
    colours, heat, surge and vent, slugs and rockets falling and slowed by the air, the weapons the bots carry, the needle
    lance that is only found, the models and the sights.

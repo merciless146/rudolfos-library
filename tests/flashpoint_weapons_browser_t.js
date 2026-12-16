@@ -1,4 +1,4 @@
-/* Rifthelm: Flashpoint 0.5.0's weapons in Chromium (Playwright), as the Rudolf OS desktop opens it (docs/plan-flashpoint.md
+/* Rifthelm: Flashpoint 0.6.0's weapons in Chromium (Playwright), as the Rudolf OS desktop opens it (docs/plan-flashpoint.md
    Parts 3 and 3b; Stage B, item 8): chosen in the fitting (the capacitor rifle; a rocket tube on a heavy frame; the
    needle lance not offered), and used in a battle: the mouse held charges and let go fires, the charge's ring on the
    screen, the surge and the vent, the weapon keys, the coil marksman's scope, a rocket's flight and blast.

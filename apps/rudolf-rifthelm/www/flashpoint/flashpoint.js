@@ -21,7 +21,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.5.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.6.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -144,6 +144,7 @@ function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.d
 const hhmm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
 const whenText = c => !c.P ? '' : c.locked ? tr(c.dayLight > 0.5 ? 'Locked world: endless day' : c.dayLight > 0.02 ? 'Locked world: endless dusk' : 'Locked world: endless night') : tr('{h} local', {h: hhmm(c.hour)});
 const wxText = c => c.W ? tr(HUD.WXN[c.W.kind]) + (c.W.next != c.W.kind ? ' → ' + tr(HUD.WXN[c.W.next]) : '') : '';
+const buildOf = id => { const p = F.byId(id); return p && p.species && p.species.build || 'balanced' };
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
 function contracts() {
 	const list = offers(), m = game.m;
@@ -259,7 +260,9 @@ async function battle(c, names) {
 	const emp = F.byId(c.side), foe = F.byId(c.foe), se = Fl.spec(emp), sf = Fl.spec(foe);
 	const m = game.m, set = m.opts;
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
-		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({seed: c.seed, diff: m.diff, g: c.g, names}, suitOf(m)),
+		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({seed: c.seed, diff: m.diff, g: c.g, names,
+			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
+			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null)}, suitOf(m)),
 		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
