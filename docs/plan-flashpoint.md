@@ -493,10 +493,18 @@ and paid in a currency at the day's rate. Numbers marked *start* are tuned in pl
    colony hiring defenders.
 
 ### Part 2b. The mercenaries' models, movement and voices
-**Status:** the least of it (Stage A, item 3: Flashpoint 0.1.0, `fp-models.js`): a medium frame of eleven moving parts
-(walking, running, crouching, aiming, falling, lying downed) in its side's colours, worn as items 7 and 8 have it (the
-finish dulled, the plates scuffed to the metal at their edges, dirt rising from the boots, each soldier a little
-different). The peoples' models and the voices are Stage B's.
+**Status:** items 1 to 4, 7 and 8 built (Stage B, item 8's second part: Flashpoint 0.6.0, `fp-body.js`), every soldier
+on the field, the bots too: the three peoples by their power's species (the light-built taller and slimmer with their
+wings folded down the back, the balanced, the heavy-built shorter and broader) in the three frames (light: the undersuit
+showing; medium: shaped plates and banded waist; heavy: a battlesuit with a boxed helmet, leg braces and a bulky
+pack); the look of item 4 (the flag's stripe and emblem stencilled, the power cell lit, sooted jet nozzles, a lit
+wrist screen, soled boots); a split body (the legs to the movement, backpedalling, stepping round under a standing
+soldier; the upper body and head to the aim); both hands on the weapon's grips by two bones in every pose (the weapon
+drawn in where a grip is out of reach); idle breathing, walking and running, crouching, a jump's tuck and a landing's
+dip, flinches, reloads and swaps, three deaths; dirt kept by the battle per soldier (its kind by the place and
+weather, *start* rate as item 8; a new clone clean, a revive keeping it), drawn from the boots up in four steps. Choices:
+every people's hit boxes are the same (the bodies are looks only, as dirt is); bots wear medium frames, as their stock
+fit is. Not yet: item 5's voices, first-person arms, the melee bash.
 The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
 their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
 nothing of Tremulous's is copied.
@@ -892,8 +900,9 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    modules, fitting, tiers, makers and stock (Flashpoint 0.3.0, Rifthelm 0.9.19, PR #179); the market, the exchange and the
    black market's menu (Flashpoint 0.4.0, Rifthelm 0.9.22, PR #182).
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle. **Built:** every
-   weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185). To come: optics as modules, the
-   suit's modules damaged, the peoples' and frames' models (with the bots in them), dirt, the voices.
+   weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185); the peoples' and frames' bodies
+   (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187). To come: optics as modules, the suit's modules
+   damaged, the voices.
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their

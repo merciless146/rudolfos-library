@@ -59,7 +59,7 @@ const PLAYER = 'A1';
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const S = {t: 0, seq: 0, R, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const S = {t: 0, seq: 0, R, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0}};
 	const names = opts.names || NAMES;
@@ -70,6 +70,8 @@ function make(opts) {
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
 			ammo: fullAmmo(suit), nades: suit.nades, medic: i == 1 || i == 4, inj: suit.inj, reviving: null, reviveT: 0, aim: null, aimAt: -9, goal: null, goalAt: -9, walk: R() * 6, born: 0, fall: 0,
 			pts: {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, dmgBy: {}, pace: 0.9 + R() * 0.2, lane: m * [-36, 0, 36, -18, 18, -48, 48, 0][i], spawnPick: null};
+		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
+		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
 		u.y = groundAt(u.x, u.z); S.units.push(u) }
 	return S;
 }
@@ -169,7 +171,7 @@ function stepSlugs(S) {
 function trail(S, kind, a, b, side) { S.trails.push({kind, a, b, side, t0: S.t, life: kind == 'smoke' ? 1.6 : 0.9}); if (S.trails.length > 240) S.trails.shift() }
 /* an explosion: less with distance, nothing through what stands between; what it kills it terminates */
 function blast(S, x, y, z, radius, dmg, from, side, what) {
-	ev(S, 'boom', {x, y, z, small: true, what}); S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
+	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6) v.dirt = Math.min(1, (v.dirt || 0) + 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
 	for (const v of S.units) { if (v.side == side) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
 		if (blocked(x, y + 0.3, z, v.x, v.y + chestH(v), v.z)) continue;
 		if (v.state == 'downed') { terminateDowned(S, v, from); continue }
@@ -334,6 +336,9 @@ function step(S, I) {
 	/* lamps: bots light theirs on a dark night (all but every third, who fight dark); the player's by the controls */
 	if (S.dark > 0.6) for (const u of S.units) if (u.bot) u.lamp = u.state == 'alive' && u.i % 3 != 0;
 	if (I.lamp != null) { const p = player(S); if (p) p.lamp = !!I.lamp }
+	/* (0.6.0, Part 2b item 8) dirt builds with time alive: the place's rate (1: coated in about eight minutes), half as
+	   much again sprinting, more for going to ground and lying downed; looks only, never seen by bots or in any stat */
+	if (!S.over) { const r0 = S.dirt.rate / 480 * DT; for (const u of S.units) { if (u.state == 'alive') u.dirt = Math.min(1, u.dirt + r0 * (Math.hypot(u.vx, u.vz) > 5.5 ? 1.5 : 1) * (u.crouch ? 1.3 : 1)); else if (u.state == 'downed') u.dirt = Math.min(1, u.dirt + r0 * 2) } }
 	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } S.t += DT; S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	for (const u of S.units) {
 		/* shields come back 4 s after the last hit */
@@ -381,7 +386,7 @@ function respawn(S, u) {
 	const R = S.R, t = S.t, pick = u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
 	/* (0.3.0, Part 2c item 5) the stock runs out: the next clone wears the Standard gear */
 	if (u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
-	const su = u.suit; u.cloakE = su.cloak; u.cloaked = false;
+	const su = u.suit; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.heat = u.vent = 0; u.hotAt = -9;
 	if (pick == 'pod') { const [x, z] = spawnPoint(S, u, BASE[u.side]); u.x = x; u.z = z; u.state = 'pod'; u.podT = su.pod; S.pods.push({id: u.id, x, z, t0: t}); if (S.pods.length > 40) S.pods.shift(); ev(S, 'pod', {id: u.id, x, z}) }
 	else { const at = relayFor(S, u.side), [x, z] = spawnPoint(S, u, at); u.x = x; u.z = z; u.y = groundAt(x, z); u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x, z, relay: at == FWD ? 'F' : u.side}) }
