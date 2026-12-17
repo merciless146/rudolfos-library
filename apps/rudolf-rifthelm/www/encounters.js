@@ -185,6 +185,35 @@ function warWave(fight, wave, alive) {
 	const room = Math.max(0, fight.cap - mine, fight.keep - all);
 	return wave.ships.slice(0, Math.min(wave.ships.length, room));
 }
+/* ---------- (0.9.28) an assault over a world (Flashpoint's plan, Part 5, item 8) ----------
+   Beside the war wings: the two capital ships facing each other over the world, each with its escorts about it, and wings
+   of fighters between them; more drop out of hyperspace as they fall, for as long as both ships stand. Positions (`off`)
+   are metres in the fight's own axes: along the line from the attacker's ship to the defender's, up from the world, and
+   across; play.js puts them over the world (orbit.js spot). Low-power mode has fewer of each. */
+const ASSAULT = {sep: 13000, escorts: 2, fighters: 6, low: {escorts: 1, fighters: 4}, escort: {L: 0.8, XL: 0.2}, mix: {XS: 0.3, S: 0.45, M: 0.25}, spread: 2200, first: 30, every: [35, 60], wave: [2, 3], big: 0.2, cap: 9, lowCap: 6};
+function assaultShip(a, side, ship, off, o) {
+	const own = side == 'att' ? a.attacker : a.defender, sg = side == 'att' ? 1 : -1;
+	return Object.assign({role: 'navy', faction: own, ship, where: 'assault', off, face: [sg, 0, 0], range: 0, ai: 'attack', wing: own, war: a.war, fight: 'assault', asn: {id: a.id, side, ship: false}}, o);
+}
+/* the ships there as a pilot comes to it. cls: the two capital ships' hulls (a.ships) */
+function assaultFleet(a, r, low) {
+	const K = low ? ASSAULT.low : ASSAULT, out = [], hull = id => S.ships().find(x => x.id == id);
+	for (const side of ['att', 'def']) {
+		const sg = side == 'att' ? -1 : 1, x0 = sg * ASSAULT.sep / 2, own = side == 'att' ? a.attacker : a.defender;
+		out.push(assaultShip(a, side, hull(a.ships[side].cls), [x0, 0, 0], {ai: 'hold', asn: {id: a.id, side, ship: true}, cargo: []}));
+		for (let i = 0; i < K.escorts; i++) out.push(assaultShip(a, side, warHull(own, mixPick(ASSAULT.escort, r), r), [x0 - sg * (1400 + 500 * r()), (r() - 0.5) * 900, (i % 2 ? 1 : -1) * (1500 + 600 * r())]));
+		for (let i = 0; i < K.fighters; i++) out.push(assaultShip(a, side, warHull(own, mixPick(ASSAULT.mix, r), r), [sg * (900 + 1400 * r()), (r() - 0.5) * ASSAULT.spread * 0.8, (r() - 0.5) * 2 * ASSAULT.spread]));
+	}
+	return out;
+}
+/* reinforcements: for the side with fewer flying (either, if as many), near its own ship, up to its cap. alive: {att, def}
+   (the capital ships aside). Returns {side, ships} (none: no room) */
+function assaultWave(a, r, alive, low) {
+	const side = alive.att == alive.def ? (r() < 0.5 ? 'att' : 'def') : alive.att < alive.def ? 'att' : 'def', sg = side == 'att' ? -1 : 1, own = side == 'att' ? a.attacker : a.defender;
+	const n = Math.min(between(ASSAULT.wave, r), (low ? ASSAULT.lowCap : ASSAULT.cap) - alive[side]), ships = [];
+	for (let i = 0; i < n; i++) ships.push(assaultShip(a, side, i == 0 && r() < ASSAULT.big ? warHull(own, 'L', r) : warHull(own, mixPick(ASSAULT.mix, r), r), [sg * (ASSAULT.sep / 2 - 2200 - 900 * r()), 500 + 900 * r(), (r() - 0.5) * 3000], {jumped: true}));
+	return {side, ships};
+}
 const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map(x => x / l) };
 
 /* will this ship attack the player? */
@@ -322,6 +351,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle};
+const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);
