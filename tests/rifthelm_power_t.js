@@ -56,6 +56,9 @@ const setPower = (f, v) => f.evaluate(v => { RiftDebug.game.settings.graphics.po
 		console.log('  off: ' + JSON.stringify(off) + '\n  on:  ' + JSON.stringify(on));
 		ok('2. on: the 3D view at the CSS pixels times 0.8 (312 × 675, not the device\'s 1170 × 2532): a fourteenth of the pixels (the automatic resolution aside)', szOn[0] == 312 && szOn[1] == 675 && szOff[0] == 1170 && szOff[1] == 2532, {szOff, szOn});
 		ok('3. with the CPU four times slower (and the automatic resolution on, as it is by default), low-power mode keeps the game running better: more of the browser\'s frames go by (the main thread has room), and the game keeps time at least as well', on.raf > off.raf * 1.2 && on.gameRate >= off.gameRate * 0.95, {off, on});
+		/* the clock itself, for browsers giving any number of frames: never over 30, and not far under when there are enough */
+		const clock = await f.evaluate(() => [20, 31.5, 33, 35, 48, 60, 75, 120, 144].map(hz => { let due = 0, n = 0; for (let i = 0; i < hz * 60; i++) { const d = RiftDebug.drawDue(due, 1000 + i * 1000 / hz); if (d != null) { due = d; n++ } } return [hz, n / 60] }));
+		ok('3b. its clock draws at most 30 frames a second whatever the browser gives (a browser giving 32 to 35 too), and all of them under 30', clock.every(([hz, n]) => n <= 30.1 && n >= Math.min(hz, 30) - 1), clock);
 		/* unthrottled (the browser offering 60 frames a second): 30 drawn, by the clock */
 		const free = await measure(f, 3000);
 		/* (a runner too busy to give the page 45 frames a second can't show the halving: the cap is still checked, and the

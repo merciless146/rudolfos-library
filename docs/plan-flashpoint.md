@@ -802,7 +802,11 @@ over and worn on the days nobody fights, the ends (+30 sunk, +10 on hull) and th
 slip are not joined to them yet (`RiftAssaults.open`, `hulls` and `battle` are there for it). Item 5 built in the record
 (track R's second PR, #186, Rifthelm 0.9.25): each assault's orbit control, its level, its drift and the computer's pilots' war
 missions, tilting the simulated days; `RiftAssaults.push` is there for what a pilot's fight in orbit (item 8) and a
-Flashpoint battle (item 9) do to it. Items 6 to 11 to come.
+Flashpoint battle (item 9) do to it. Item 8's encounter, with items 3, 6 and 7 as Rifthelm shows them, built (track R's third
+PR, #190, Rifthelm 0.9.28, `orbit.js`): the two capital ships, escorts and fighters over the world, the ground battle run beside the
+pilot with its pace set by the orbit, the pulses climbing, stripped shields, the ship going down and its wreck to salvage.
+Of item 8, the orbital-cover mission, the map's marks and the news of the ends are to come. Item 6's numbers are in
+`assaults.js` (`effects`, `hitShare`) for Flashpoint to use. Items 9 to 11 to come.
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -916,7 +920,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
 strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
-ground battle, the orbital-cover mission, the wrecks, colonies' ground defence.
+ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); to come, the orbital-cover mission, the map's marks and the news,
+and colonies' ground defence.
 
 **Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
 item 8), Part 7.
