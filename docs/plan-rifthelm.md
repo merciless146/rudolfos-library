@@ -1502,7 +1502,9 @@ also arms the first ships and adds fire groups:
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
 - **0.9.31, Flashpoint 0.10.0: team deathmatch (Flashpoint's plan, Part 4c; the build order's Stage B, item 9, its first part):**
-  Rifthelm itself is unchanged. Skirmishes on the contract board: eight against eight, a point a kill, first to 75 or ahead at
+  In Rifthelm, choosing mouse flight in the radial menu no longer opens the escape menu now and then: the mouse was asked for twice,
+  and Chromium's "not locked" of a lock never yet held was taken for Esc (`tests/rifthelm_mouselock_browser_t.js`, check 3c).
+  Otherwise Rifthelm is unchanged. Skirmishes on the contract board: eight against eight, a point a kill, first to 75 or ahead at
   ten minutes, half a battle's base pay and standing, nothing for the war. Fought in Drift Shafts, a mining camp on three levels:
   `flashpoint/fp-halls.js` (a place as a list of boxes on a half-metre grid whose solid spans stop feet, heads, sight, shots and
   grenades alike; the bots' ways round, by floors, stairs, doors and drops), `fp-hallview.js` (its meshes from the same spans,
