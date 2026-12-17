@@ -6,12 +6,17 @@
    most of it settling back, and drifts it a little sideways; the sights' spread blooms with quick fire.
    run(opts) resolves when the battle ends ({S, left: false}) or is left ({S, left: true}).
    opts: {host (an element to fill), cols ({A, B}: {field, second, visor}), names ({A, B}: the powers' short names),
-   battle (fp-battle.js make's options), tr, settings ({sens, vol, shoulder}), onSettings, card (flashpoint.js's
-   dialog), sky ({P (fp-sky.js place), day (the battle's start, the galaxy's day), W (its weather)}: 0.2.0)}
+   battle (fp-battle.js make's options), tr, settings (0.9.0: Flashpoint's own, fp-settings.js), onSettings(section) (they
+   changed: kept, and the language applied), osFlash() (Rudolf OS's reduced flashing), card (flashpoint.js's dialog), sky
+   ({P (fp-sky.js place), day (the battle's start, the galaxy's day), W (its weather)}: 0.2.0)}
+   (0.9.0) The pause menu: going on, the settings (the three pages of fp-settings.js, applied at once), or leaving. Presses
+   (jump, reload, a weapon, a grenade, a bash) and a click of the trigger are kept until the battle's next step takes them:
+   the battle steps 30 times a second, and a press seen in a frame between two steps was lost (the owner, 2026-12-17: firing
+   and keys not working properly; at 60 frames a second, five presses in six were lost).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
+const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
@@ -23,29 +28,47 @@ function run(o) {
 		/* (0.2.0) the sky at the start: how dark the night is decides how far soldiers see unlit (fp-battle.js) */
 		const SKY = o.sky, wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null;
 		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
-		const R = Rn.create(gl), V = Vw.create(R, {cols: o.cols}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
-		const starList = SKY ? Sk.stars(SKY.P, R.software ? -5.6 : -6.3) : null;
+		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+		const lowP = () => Fs.lowPower(FS, phone), lite = () => R.software || lowP() || FS.graphics.quality == 'low', noFlash = () => Fs.reduceFlash(FS, o.osFlash ? o.osFlash() : false);
+		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), V = Vw.create(R, {cols: o.cols, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
+		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6, flash = 0, nextBolt = 6 + Math.random() * 12;
-		const set = o.settings, IN = In.create(gl, {sens: () => set.sens, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
-		const SND = Snd.create({volume: () => set.vol});
-		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names};
+		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
+		const SND = Snd.create({volume: c => Fs.vol(FS, c)});
+		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names, opt: null};
 		/* touch's buttons */
 		const coarse = matchMedia('(pointer: coarse)').matches;
 		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
 			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
-		touch.hidden = !coarse;
+		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
+		const touchLook = () => { const T = FS.touch; touch.hidden = T.show == 'off' || (T.show == 'auto' && !coarse); touch.style.opacity = T.opacity / 100; touch.style.zoom = T.size / 100; touch.classList.toggle('lh', T.left) };
+		touchLook();
 		/* the canvases at the screen's size (the GL one at most 1600 pixels across: software renderers) */
-		let scale = 1;
-		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1);
+		/* (0.9.0) and the player's resolution, low quality's three quarters, low-power mode's 60% at most, and automatic resolution's step */
+		let scale = 1, autoK = 1;
+		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 100) / 100;
+			scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1) * res * (FS.graphics.quality == 'low' && !R.software ? 0.75 : 1) * (FS.graphics.autoRes ? autoK : 1);
 			gl.width = Math.round(w * dpr * scale); gl.height = Math.round(h * dpr * scale); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr) };
 		fit(); addEventListener('resize', fit);
-		const cam = {yaw: me.yaw, pitch: 0, ads: 0, side: set.shoulder || 1, fp: !!set.fp, kick: 0};
-		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null};
+		const v0 = Fs.viewOf(FS), cam = {yaw: me.yaw, pitch: 0, ads: 0, side: v0.side, fp: v0.fp, kick: 0, fov: FS.graphics.fov};
+		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null, caps: [], fps: null};
+		hudOpts();
+		/* (0.9.0) the sounds' captions, where they come from (a kind at most every 1.5 s) */
+		const capAt = {};
+		const where = (x, z) => { const a = ((Math.atan2(x - me.x, z - me.z) - cam.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; return Math.abs(a) < 0.6 ? 'ahead' : Math.abs(a) > 2.5 ? 'behind' : a > 0 ? 'to the right' : 'to the left' };
+		const cap = (kind, text, x, z) => { if (!FS.a11y.captions || (capAt[kind] || -9) > S.t - 1.5) return; capAt[kind] = S.t; g.caps.push({t: S.t, text: tr(text, x == null ? null : {d: tr(where(x, z))})}); if (g.caps.length > 3) g.caps.shift() };
 		const keys = () => IN.last();
-		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, repair: {keys: 'Hold E to repair', pad: 'Hold X to repair', touch: 'Hold Inject to repair'}, mend: {keys: 'Hold E to repair your suit', pad: 'Hold X to repair your suit', touch: 'Hold Inject to repair your suit'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
-		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: d == 'touch' ? ['Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'X: bash · L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
+		/* (0.9.0) the keys named as they are bound (fp-settings.js) */
+		const keyOf = a => { const k = Fs.keysOf(FS, a).find(Boolean); return k ? Fs.keyName(k, tr, true) : tr('Unbound') }, padName = a => { const p = Fs.padOf(FS, a); return p == null ? tr('Unbound') : Fs.keyName(p, tr, true) };
+		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
+		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
+			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
+		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr('Take the ring round the cannon and hold it: the cannon fires on their carrier.')]);
+		const hintsFor = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
+			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
+			: d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
+			: d == 'touch' ? [FS.touch.left ? 'Right: move · left: look · the buttons fire, aim, jump and more' : 'Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
+			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C / Z: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'X: bash · L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
 		/* the clone's choice, when terminated */
 		let spawnPick = 'relay';
 		const drawSpawn = () => { const fwd = S.ring.held == 'A';
@@ -53,14 +76,28 @@ function run(o) {
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp]'); if (!b) return; spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
 		let paused = false, done = false;
-		function pause() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false);
-			const ws = () => '<label class="cr-row">' + tr('Turning speed') + ' <input id="fpSens" type="range" min="0.3" max="2.5" step="0.05" value="' + set.sens + '"></label><label class="cr-row">' + tr('Volume') + ' <input id="fpVol" type="range" min="0" max="1" step="0.05" value="' + set.vol + '"></label>';
-			o.card('<h1 id="ovT">' + tr('Paused') + '</h1><p class="small">' + tr('The battle waits while you\'re here.') + '</p>' + ws(), [[tr('Go on'), resume, true, 'fpResume'], [tr('Leave the battle'), leave, false, 'fpLeave']]);
-			const sv = () => { set.sens = +document.getElementById('fpSens').value; set.vol = +document.getElementById('fpVol').value; if (o.onSettings) o.onSettings(set) };
-			document.getElementById('fpSens').oninput = sv; document.getElementById('fpVol').oninput = sv }
-		function resume() { o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
+		let setUI = null;
+		function pause() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
+		function menu() { if (setUI) { setUI.close(); setUI = null }
+			o.card('<h1 id="ovT">' + tr('Paused') + '</h1><p class="small">' + tr('The battle waits while you\'re here.') + '</p>', [[tr('Go on'), resume, true, 'fpResume'], [tr('Settings'), settings, false, 'fpSettings'], [tr('Leave the battle'), leave, false, 'fpLeave']]);
+			const b = document.getElementById('fpResume'); if (b) b.focus() }
+		/* the settings, over the battle: each change applied at once (env.apply) and kept */
+		function settings(tab) { o.card('<h1 id="ovT">' + tr('Settings') + '</h1><div id="fpSet"></div>', [[tr('Back'), menu, true, 'fpSetBack']]);
+			setUI = Fs.open(document.getElementById('fpSet'), FS, {T: tr, tab: typeof tab == 'number' ? tab : 0, langs: o.langs ? o.langs() : null, osName: o.osLangName, apply: a => { apply(a); if (o.onSettings) o.onSettings(a); if (a == 'lang' && setUI) { const t = setUI.tab; settings(t) } }}) }
+		/* Esc: from the settings back to the menu, from the menu back to the battle (a key being bound takes Esc itself) */
+		function pausedKey(e) { if (!paused || e.code != 'Escape' || e.repeat) return; e.preventDefault(); if (setUI) { if (!setUI.busy()) menu() } else resume() }
+		function resume() { if (setUI) { setUI.close(); setUI = null } removeEventListener('keydown', pausedKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
+		/* (0.9.0) a change of the settings in the battle */
+		function apply(a) {
+			if (a == 'controls') { IN.config(); const v = Fs.viewOf(FS); cam.side = v.side; cam.fp = v.fp; g.hints = null }
+			if (a == 'graphics') { cam.fov = FS.graphics.fov; V.lite = lite(); V.fallKind = null; autoK = 1; fit() }
+			if (a == 'touch') touchLook();
+			if (a == 'hud' || a == 'a11y') hudOpts();
+			if (a == 'a11y') { V.setPalette(Fs.PALETTES[FS.a11y.palette] || null); H.cols = {A: V.glow.A, B: V.glow.B} }
+			if (a == 'audio' && SND.weather && wx) SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
+		function hudOpts() { H.opt = Object.assign({}, FS.hud, {contrast: FS.a11y.contrast, noFlash: noFlash()}); g.scale = FS.hud.size / 100; hud.style.opacity = FS.hud.opacity / 100; V.noFlash = noFlash() }
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left) { if (done) return; done = true; IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
+		function finish(left) { if (done) return; done = true; if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
@@ -74,24 +111,24 @@ function run(o) {
 		function events() {
 			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n;
 				speak(DV.on(S, e, me));
-				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k) }
+				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
 				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
 				else if (e.type == 'struck') { if (e.id == me.id && e.loss > 0) SND.hurt() }
-				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id) cam.kick += 0.02 }
+				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id && !FS.a11y.motion) cam.kick += 0.02 }
 				else if (e.type == 'bashed') SND.thud(e.by == me.id || e.id == me.id ? 0 : dist(e), panOf(e.x, e.z))
 				else if (e.type == 'jump' && e.id == me.id) { if (Dm.works(me, 'jets')) SND.jets() }
 				else if (e.type == 'down') { if (e.id == me.id) { SND.down(); spawnPick = 'relay' } else if (e.by == me.id) SND.hit(true) }
 				else if (e.type == 'execute') { if (e.id == me.id) SND.down() }
-				else if (e.type == 'boom') SND.boom(dist(e), panOf(e.x, e.z));
-				else if (e.type == 'cannon') { SND.pulse(Math.hypot(me.x, me.z)) }
+				else if (e.type == 'boom') { SND.boom(dist(e), panOf(e.x, e.z)); cap('boom', 'Explosion {d}', e.x, e.z) }
+				else if (e.type == 'cannon') { SND.pulse(Math.hypot(me.x, me.z)); cap('cannon', 'The cannon fires') }
 				else if (e.type == 'ring') SND.ring(e.held == 'A');
 				else if (e.type == 'phasein') { if (e.id == me.id) SND.phase() }
-				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => SND.pod(dist(e), panOf(e.x, e.z)), 3600) }
+				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
 				else if (e.type == 'reload' && e.id == me.id) SND.reload();
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
-				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); cam.kick += 0.05; g.charged1 = true }
+				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);
 				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
 				else if (e.type == 'broke' && e.id == me.id) SND.broke();
@@ -102,29 +139,36 @@ function run(o) {
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
-			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge() } }
+			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge(); cap('charge', 'The cannon charges') } }
 		}
 		/* enemies in sight, looked for four times a second */
 		let spotT = 0;
 		/* (0.3.0) a motion scanner marks enemies on the move within its range, through cover */
 		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
 		/* the loop */
-		let last = performance.now(), C = null, endAt = null, stepAcc = 0;
+		let last = performance.now(), C = null, endAt = null, stepAcc = 0, pend = {}, ran = 0, fpsT = performance.now(), fpsN = 0;
 		IN.setActive(true);
 		const startAudio = () => { SND.start(); SND.ready(S.units.map(u => u.build)) }; addEventListener('pointerdown', startAudio, {once: true}); addEventListener('keydown', startAudio, {once: true}); addEventListener('touchstart', startAudio, {once: true});
 		function loop(now) {
 			if (done) return; requestAnimationFrame(loop);
+			/* (0.9.0) low-power mode: at most 30 frames a second */
+			if (lowP() && now - ran < 31) return; ran = now;
+			/* the frame rate, shown when asked; automatic resolution's step down under 30, up over 50 (every 2 s) */
+			fpsN++; if (now - fpsT >= 2000) { const fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; g.fpsNow = fps;
+				if (FS.graphics.autoRes && !paused) { const k0 = autoK; if (fps < 30 && autoK > 0.5) autoK = Math.round((autoK - 0.1) * 10) / 10; else if (fps > 50 && autoK < 1) autoK = Math.round((autoK + 0.1) * 10) / 10; if (autoK != k0) fit() } }
+			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null;
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused) { dt = 0 }
 			const In0 = IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }
 			if (!g.hints && In0.dev) { g.hints = hintsFor(In0.dev).map(h => tr(h)) }
 			/* looking (turned at a lower speed aiming down the sights) */
-			const adsK = g.ads ? 0.6 * Math.min(1, (C ? C.fov : 56) / (C && C.fp ? 56 : 52)) : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));
+			const adsK = g.ads ? 0.6 * Math.min(1, (C ? C.fov : 56) / (C && C.fp ? 56 : 52)) * FS.controls.adsSens / 100 : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));
 			if (In0.shoulder) { cam.fp = false; cam.side = -cam.side }
 			if (In0.view) cam.fp = !cam.fp;
 			if (In0.cycle) { if (cam.fp) { cam.fp = false; cam.side = 1 } else if (cam.side == 1) cam.side = -1; else cam.fp = true }
-			if (In0.shoulder || In0.view || In0.cycle) { set.shoulder = cam.side; set.fp = cam.fp; if (o.onSettings) o.onSettings(set) }
-			g.scores = In0.scores; g.ads = In0.ads && me.state == 'alive' && !In0.sprint; cam.ads += ((g.ads ? 1 : 0) - cam.ads) * Math.min(1, dt * 2.2 / (g.ads ? me.suit.w[me.weapon].raise || 0.18 : 0.18));   /* (0.7.0: as quick to the eye as its sight is) */
+			if (In0.shoulder || In0.view || In0.cycle) { FS.controls.view = cam.fp ? 'first' : cam.side == -1 ? 'left' : 'right'; if (o.onSettings) o.onSettings('controls') }
+			/* (0.9.0: aiming stopped only by a sprint that runs: the sprint key held standing still no longer kept the sights down) */
+			g.scores = In0.scores; g.ads = In0.ads && me.state == 'alive' && !(In0.sprint && In0.mz > 0.3); cam.ads += ((g.ads ? 1 : 0) - cam.ads) * Math.min(1, dt * 2.2 / (g.ads ? me.suit.w[me.weapon].raise || 0.18 : 0.18));   /* (0.7.0: as quick to the eye as its sight is) */
 			const W = B.WEAPONS[me.weapon]; cam.kick *= Math.exp(-W.settle * dt); g.bloom *= Math.exp(-4 * dt);
 			if (me.state != 'alive') cam.ads = 0;
 			/* the shot's direction: from the eye to what the sights are on */
@@ -132,12 +176,14 @@ function run(o) {
 			if (C && me.state == 'alive') { const ap = Vw.aimPoint(S, C, me), ex = me.x, ey = me.y + B.eyeH(me), ez = me.z, dx = ap[0] - ex, dy = ap[1] - ey, dz = ap[2] - ez; shotYaw = Math.atan2(dx, dz); shotPitch = Math.atan2(dy, Math.hypot(dx, dz)) }
 			if (me.state == 'dead') { spawnBox.hidden = false; if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
-			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: In0.jump, reload: In0.reload,
-				swap: In0.swap, pick: me.state != 'alive' ? null : In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null, nade: In0.nade, bash: In0.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick};
+			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
+			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
+			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: !!pend.jump, reload: !!pend.reload,
+				swap: !!pend.swap, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
 			stepAcc += dt; let first = true;
-			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? step : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false, bash: false})); first = false; stepT += B.DT;
+			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? Object.assign({}, step, {fire: step.fire || !!pend.fire}) : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false, bash: false})); if (first) pend = {}; first = false; stepT += B.DT;
 				if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;
@@ -149,7 +195,7 @@ function run(o) {
 			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat) }
 			/* (0.2.0) the sky moves on (twice a second), the weather with it; lightning in a storm, its thunder after */
 			if (SKY && (stT -= dt) <= 0) { stT = 0.5; wx = Sk.wxAt(SKY.W, S.t); st = Sk.at(SKY.P, SKY.day, S.t, wx); SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
-			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = 1; const d = 300 + Math.random() * 2500; setTimeout(() => SND.thunder(d), d / 0.343) }
+			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = noFlash() ? 0 : 1; const d = 300 + Math.random() * 2500; setTimeout(() => { SND.thunder(d); cap('thunder', 'Thunder') }, d / 0.343) }
 			flash = Math.max(0, flash - dt * 6);
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */

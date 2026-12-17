@@ -120,7 +120,7 @@ const errs = [];
 		await shot('7-front');
 		ok('13. no errors', errs.length == 0, errs.slice(0, 5));
 		/* on a phone, in German (the longest words) */
-		const sv3 = await S(); sv3.rifthelm = Object.assign({}, sv3.rifthelm, {settings: Object.assign({}, sv3.rifthelm && sv3.rifthelm.settings, {lang: 'de'})});
+		const sv3 = await S(); sv3.rifthelm = Object.assign({}, sv3.rifthelm, {settings: Object.assign({}, sv3.rifthelm && sv3.rifthelm.settings, {lang: 'de'})}); sv3['rifthelm-fp-settings'] = Object.assign({}, sv3['rifthelm-fp-settings'], {lang: 'de'});   /* (0.9.0: Flashpoint's own language) */
 		const ph = await br.newContext({viewport: {width: 390, height: 760}, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
 		const pp = await ph.newPage(); pp.on('pageerror', e => errs.push(String(e)));
 		await pp.goto(`http://127.0.0.1:${PORT}/desk.html`);

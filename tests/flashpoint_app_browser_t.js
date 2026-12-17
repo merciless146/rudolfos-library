@@ -52,7 +52,7 @@ async function frame(pg, name, test, tries) {
 		f = await frame(pg, 'A', () => location.pathname.endsWith('/flashpoint/index.html') && !!document.getElementById('fpSlots'));
 		let sv = await S();
 		const slots = f && await f.evaluate(() => ({rows: document.querySelectorAll('.fp-slot').length, nw: document.querySelectorAll('[data-new]').length, h: document.getElementById('ovT').textContent, build: document.querySelector('.build').textContent}));
-		ok('2. Flashpoint chosen: remembered, and its page opens on the mercenaries\' six slots, with its own version', slots && sv['rifthelm-app'] && sv['rifthelm-app'].game == 'flashpoint' && slots.rows == 6 && slots.nw == 6 && slots.h == 'Your mercenaries' && slots.build == 'Rifthelm: Flashpoint 0.8.0', {slots, app: sv['rifthelm-app']});
+		ok('2. Flashpoint chosen: remembered, and its page opens on the mercenaries\' six slots, with its own version', slots && sv['rifthelm-app'] && sv['rifthelm-app'].game == 'flashpoint' && slots.rows == 6 && slots.nw == 6 && slots.h == 'Your mercenaries' && slots.build == 'Rifthelm: Flashpoint 0.9.0', {slots, app: sv['rifthelm-app']});
 		await shot('2-mercs');
 		await f.click('#ovBody button[data-new="0"]');
 		f = await frame(pg, 'A', () => !!document.querySelector('#ovBody button[data-id]'));
@@ -132,7 +132,8 @@ async function frame(pg, name, test, tries) {
 		ok('14. ?game=flashpoint on Rifthelm\'s page opens Flashpoint and remembers it', fb && sv['rifthelm-app'].game == 'flashpoint');
 		await load('B', 'about:blank');
 		/* 7. in another language: the choice and Flashpoint's screens */
-		await pg.evaluate(() => { SAVES['rifthelm'] = {settingsOnly: true, settings: Object.assign({}, (SAVES['rifthelm'] || {}).settings || {}, {lang: 'de'})}; delete SAVES['rifthelm-app'] });
+		/* (0.9.0: each game has its own language setting: Rifthelm's for the choice, Flashpoint's own for its screens) */
+		await pg.evaluate(() => { SAVES['rifthelm'] = {settingsOnly: true, settings: Object.assign({}, (SAVES['rifthelm'] || {}).settings || {}, {lang: 'de'})}; SAVES['rifthelm-fp-settings'] = Object.assign({}, SAVES['rifthelm-fp-settings'] || {}, {lang: 'de'}); delete SAVES['rifthelm-app'] });
 		await load('A', 'www/index.html');
 		f = await frame(pg, 'A', () => !!document.getElementById('gameChoice'));
 		const de = f && await f.evaluate(() => document.getElementById('gcT').textContent);
@@ -142,7 +143,7 @@ async function frame(pg, name, test, tries) {
 		await f.click('#ovBody button[data-play="0"]');
 		f = await frame(pg, 'A', () => !!document.getElementById('fpWars'));
 		const deH = f && await f.evaluate(() => document.querySelector('.org-h').textContent);
-		ok('15. in German (Rifthelm\'s language setting): the choice and Flashpoint\'s screens', de == 'Wähle ein Spiel' && deS == 'Deine Söldner' && /^Kriege von/.test(deH), {de, deS, deH});
+		ok('15. in German (Rifthelm\'s language setting, and Flashpoint\'s own): the choice and Flashpoint\'s screens', de == 'Wähle ein Spiel' && deS == 'Deine Söldner' && /^Kriege von/.test(deH), {de, deS, deH});
 		await shot('8-german');
 		ok('16. no errors in either game', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }

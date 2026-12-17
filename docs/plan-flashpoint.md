@@ -209,6 +209,11 @@ controller and touch. Buildings, `terrain.js`'s worlds and the rest wait for Sta
    - air (none, thin, thick or toxic; a seal is needed where it can't be breathed);
    - cold, the day and night (city lights at night), and the weather.
 4. Mouse and keyboard, gamepad and touch, and the Settings screen Rifthelm already has.
+   **Built (Flashpoint 0.9.0; the owner, 2026-12-17: "Add graphics/audio/controls settings to Flashpoint's escape menu similar
+   to how they appear in Rifthelm's, but designed for Flashpoint's own gameplay. Keep setting selections for Rifthelm and
+   Flashpoint separate." and "Resolve the existing issues with Flashpoint's firing, aiming, and movement functions"):**
+   `fp-settings.js`, Flashpoint's own three pages in the pause menu and on the mercenary's screen, kept in their own save; every
+   key, mouse button, the wheel and gamepad button rebound; presses and quick clicks no longer lost between the battle's steps.
 5. Low-power mode and the software-renderer rule from the start.
 6. **Line of sight, cover and solid ground** (the owner, 2026-12-10: "it appears at certain points from a person's
    perspective that the NPCs are able to view and fire at each other thru solid objects and the ground itself"):

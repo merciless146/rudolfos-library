@@ -24,9 +24,22 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.8.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.9.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
+/* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
+const Fs = window.RiftFpSettings, LANGS = () => I18.LANGS.map(l => l[0]);
+let fsTimer = 0;
+const saveSettings = () => { clearTimeout(fsTimer); fsTimer = setTimeout(() => { RG.save(JSON.parse(JSON.stringify(game.fs)), 'fp-settings').catch(() => {}) }, 300) };
+const setLang = () => { I18.setLang(I18.resolve(game.fs ? game.fs.lang : 'os', RG.lang, navigator.language)); document.documentElement.lang = I18.lang() };
+const osLangName = () => I18.nameOf(I18.resolve('os', RG.lang, navigator.language));
+const setEnv = (apply, tab) => ({T: (t, v) => tr(t, v), tab, langs: I18.LANGS.map(l => [l[0], l[1]]), osName: osLangName, apply});
+/* the settings from the mercenary's screen; changed, kept at once (a new language: the page again in it) */
+function settings(tab) {
+	clearCard();
+	card('<h1 id="ovT">' + esc(tr('Settings')) + '</h1><div id="fpSet"></div>', [[tr('Back'), () => { ui.close(); home() }, true, 'fpSetBack']]);
+	const ui = Fs.open($('fpSet'), game.fs, setEnv(a => { saveSettings(); if (a == 'lang') { setLang(); ui.close(); settings(ui.tab) } }, tab || 0));
+}
 const $ = id => document.getElementById(id);
 const tr = (t, v) => I18.T(t, v);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -51,6 +64,9 @@ const card = (html, buttons) => {
 	$('ov').hidden = false; $('load').style.display = 'none';
 };
 const hideCard = () => { $('ov').hidden = true };
+/* (0.9.0) the last screen's handlers taken off the card (the deploy screen's stayed on through the battle, and a click in the
+   pause menu's settings reached it) */
+const clearCard = () => { const b = $('ovBody'); b.onclick = b.oninput = b.onchange = null };
 /* (0.4.0) the market's screens (fp-shop.js) */
 const Shop = window.RiftFpShop.make({game, tr, esc, card: (h, b) => card(h, b), money: (c, n) => money(c, n), persist: () => persist(), M, refText: r => refText(r)});
 const diffLabel = d => tr(Ca.DIFF[d] ? Ca.DIFF[d].name : 'Pilot');
@@ -113,7 +129,7 @@ function home() {
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
-		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
+		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Settings'), () => settings(0), false, 'fpSettingsHome'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
 			[tr('Play Rifthelm'), () => Ch.go(RG, 'rifthelm', 'flashpoint'), false, 'playRifthelm']]);
 	$('fpContracts').focus();
 }
@@ -260,17 +276,17 @@ function rosters(c) { const r = (() => { let a = c.seed >>> 0; return () => { a 
 	const A = pool.slice(0, 8), B = pool.slice(8, 16); A[1] = game.m.name || tr('You'); return {A, B} }
 /* ---------- the battle ---------- */
 async function battle(c, names) {
-	hideCard();
+	hideCard(); clearCard();
 	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
 	const emp = F.byId(c.side), foe = F.byId(c.foe), se = Fl.spec(emp), sf = Fl.spec(foe);
-	const m = game.m, set = m.opts;
+	const m = game.m;
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
 		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({seed: c.seed, diff: m.diff, g: c.g, names,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
 			breath: !c.P || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
 			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null)}, suitOf(m)),
-		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: set, onSettings: () => { RG.save(M.pack(m), 'merc-' + (game.slot + 1)) }, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
+		sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }
@@ -316,16 +332,16 @@ async function payout(c, res) {
 async function start() {
 	await RG.init('rifthelm', {formerly: ['ember-reach']});   /* (Rifthelm's own id: one app, one set of saves) */
 	Sv.setMax(RG.maxSave);
-	/* the language: Rifthelm's setting (the game's own record), or Rudolf OS's, or the browser's */
-	let base = null; try { base = await RG.load() } catch (e) { base = null }
-	const lang = base && base.settings && typeof base.settings.lang == 'string' ? base.settings.lang : 'os';
-	const setLang = () => { I18.setLang(I18.resolve(lang, RG.lang, navigator.language)); document.documentElement.lang = I18.lang() };
-	setLang(); RG.on('settings', () => { if (lang == 'os') setLang() });
+	/* (0.9.0) Flashpoint's own settings; the first time, made from the last mercenary's (below) and Rifthelm's language */
+	let fs = null; try { fs = await RG.load('fp-settings') } catch (e) { fs = null }
+	let fresh0 = !fs; if (fs) game.fs = Fs.sanitise(fs, LANGS());
+	else { let base = null; try { base = await RG.load() } catch (e) { base = null } game.fs = Fs.migrate(null, base && base.settings && base.settings.lang, LANGS()) }
+	setLang(); RG.on('settings', () => { if (game.fs.lang == 'os') setLang() });
 	const which = await Ch.pick({RG, Q, here: 'flashpoint'});
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200));
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }
@@ -335,6 +351,7 @@ async function start() {
 		m = M.make(M.nextId(game.gal), origin, c, game.gal.day);
 	} else { const dd = Math.floor(game.gal.day - m.day); if (dd > 0) M.shiftDays(m, dd) }
 	game.slot = slot; game.m = m;
+	if (fresh0) { const lang = game.fs.lang; game.fs = Fs.migrate(m.opts, lang, LANGS()); saveSettings() }
 	if (Q.has('mercs')) try { history.replaceState(null, '', location.pathname + (() => { const u = new URLSearchParams(location.search); u.delete('mercs'); const s = u.toString(); return s ? '?' + s : '' })()) } catch (e) {}
 	Shop.settle();
 	await persist();

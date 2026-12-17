@@ -87,6 +87,29 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 @media (max-width:700px){.fp-ware{grid-template-columns:minmax(0,1fr) auto}.fp-buy,.fp-shutwhy{grid-column:1/-1;justify-content:stretch;max-width:none;text-align:left}.fp-buy button{flex:1;min-width:0}.fp-go label{flex:1 1 200px}}
 .btns button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:600px),(max-height:500px){.card{padding:16px 14px;max-height:94vh}.card h1{font-size:19px}.btns button{padding:0 14px}}
+/* (0.9.0) the settings (fp-settings.js), in Flashpoint's colours */
+.st-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.st-tabs button{min-height:44px;background:#171b14;color:#c4c8b8;border:1px solid #3c4230;padding:7px 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.st-tabs button.on{background:#2a2414;color:#efc488;border-color:#e0a24a}
+.st-page h3{margin:16px 0 6px;font-size:15px;color:#e6e8e0}
+.st-page h4{margin:12px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#a3a78f}
+.st-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:6px 0;border-bottom:1px solid #23281c;font-size:14px}
+.st-row label{color:#c4c8b8}
+.st-row select{min-height:40px;background:#171b14;color:#e6e8e0;border:1px solid #3c4230;padding:5px 8px;font:inherit;max-width:100%}
+.st-r{display:flex;align-items:center;gap:8px}.st-r input{width:160px;accent-color:#e0a24a}
+.st-r output{min-width:46px;text-align:right;font:12px ui-monospace,Menlo,Consolas,monospace;color:#a3a78f}
+.st-keys{width:100%;border-collapse:collapse;table-layout:fixed}.st-keys th:first-child{width:34%}.st-keys .st-key{width:100%;min-width:0}.st-keys th{font:600 11px Inter,system-ui,sans-serif;color:#a3a78f;text-align:left;padding:2px 4px}
+.st-keys td{padding:3px 4px;border-bottom:1px solid #23281c;font-size:13px}.st-keys td.st-none{color:#5d6250;text-align:center}
+.st-key{min-height:36px;min-width:96px;background:#171b14;color:#e6e8e0;border:1px solid #3c4230;padding:4px 8px;font:12px ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
+.st-key.on{border-color:#e0a24a;color:#efc488}
+.st-wait{color:#efc488;font-weight:600}.st-note{color:#a3a78f;font-size:12px;margin:4px 0}
+.st-reset{min-height:44px;background:#2a1a14;color:#ffd0c0;border:1px solid #5c3a2a;padding:6px 12px;cursor:pointer}
+.st-tabs button:focus-visible,.st-key:focus-visible,.st-reset:focus-visible,.st-row select:focus-visible,.st-r input:focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}
+@media (max-width:600px){.st-r input{width:120px}.st-keys,.st-keys tbody{display:block}.st-keys tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 0;border-bottom:1px solid #23281c}
+ .st-keys td{padding:0;border:0}.st-keys td:first-child,.st-keys th:first-child{grid-column:1/-1}.st-keys th:first-child{display:none}.st-key{min-width:0;width:100%}}
+/* (0.9.0) the touch controls left-handed: the buttons on the left, the stick on the right */
+#fpTouch.lh{right:auto;left:max(8px,env(safe-area-inset-left))}
+#fpTouch.lh button[data-tb=fire]{grid-column:1}#fpTouch.lh button[data-tb=ads]{grid-column:2}
 </style>
 </head>
 <body>
@@ -123,6 +146,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="fp-body.js"></script>
 <script src="fp-models.js"></script>
 <script src="fp-view.js"></script>
+<script src="fp-settings.js"></script>
 <script src="fp-input.js"></script>
 <script src="fp-voice.js"></script>
 <script src="fp-sound.js"></script>

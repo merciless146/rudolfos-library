@@ -1501,6 +1501,19 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.30, Flashpoint 0.9.0: Flashpoint's settings, and its controls mended (the owner, 2026-12-17):** Rifthelm itself is
+  unchanged. `flashpoint/fp-settings.js` gives Flashpoint's pause menu (and the mercenary's screen) three pages like Rifthelm's,
+  made for the ground battle: graphics (quality, resolution and automatic resolution, field of view, antialiasing, low-power
+  mode, the frame rate), the sound by what makes it, the HUD (size, opacity, the sights' shape and colour, hit marks, where hits
+  come from, radio lines, kill feed, names, hints); every key, mouse button, the wheel and gamepad button rebound, crouch, aim
+  and sprint held or toggled, mouse, aiming, gamepad and touch sensitivity, inversion, dead zone, touch layout; Flashpoint's own
+  language, reduced flashing and motion, a colour-blind palette, a high-contrast HUD, captions. Kept in their own save
+  (`fp-settings`): Rifthelm's settings and Flashpoint's never change each other. The controls: presses (jump, reload, weapons,
+  grenade, bash) and quick clicks of the trigger were lost between the battle's 30 steps a second (at 60 frames a second, 2
+  jumps of 12, 2 shots of 12 quick clicks, 1 reload of 8); kept now until a step takes them. Crouch moved off Ctrl (Ctrl+W
+  closes a browser's window) to C and Z; the mouse's Back and Forward buttons no longer leave the battle; a fast turn of the
+  mouse is no longer dropped; the sprint key held standing still no longer stops aiming; the hints and prompts name the keys as
+  bound. Tested in `tests/flashpoint_settings_t.js` and `tests/flashpoint_controls_browser_t.js` (port 8882).
 - **0.9.29, Flashpoint 0.8.0: the mercenaries' voices, first-person arms and the bash (Flashpoint's plan, Part 2b items 2, 3, 5
   and 8; the build order's Stage B, item 8, its last part):** Rifthelm itself is unchanged. `flashpoint/fp-voice.js` makes every
   voice from nothing (folds, breath and four moving resonances; no recordings), one for each people, and decides who says
