@@ -48,14 +48,16 @@ function camera(S, u, cam) {
 	const eye = [u.x, u.y + (lying ? 0.6 : B.eyeH(u) * hk + 0.22), u.z];
 	let back2 = lying ? 4.2 : back;
 	/* first person (Part 1, item 1): the camera at the eyes */
-	const Ws = u.suit.w[u.weapon], scope = Ws.sight == 'scope' && ads > 0.6;   /* (0.7.0: the sight on the weapon, fp-arms.js OPTICS) */
-	if ((cam.fp || scope) && !lying) { const e2 = [u.x, u.y + B.eyeH(u) * hk, u.z], w = Ws.aim || 56; return {p: e2, q: quat(r, up, f), f, r, u: up, fov: scope ? w : Ws.sight == 'scope' ? 70 - 14 * ads : 70 - (70 - w) * ads, eye: e2, fp: true, scope} }
+	const Ws = u.suit.w[u.weapon], scope = Ws.sight == 'scope' && ads > 0.6;
+	/* (0.9.0) the player's field of view (fp-settings.js: over the shoulder; first person 8° more) */
+	const sh0 = cam.fov || 62, fp0 = sh0 + 8;   /* (0.7.0: the sight on the weapon, fp-arms.js OPTICS) */
+	if ((cam.fp || scope) && !lying) { const e2 = [u.x, u.y + B.eyeH(u) * hk, u.z], w = Ws.aim || 56; return {p: e2, q: quat(r, up, f), f, r, u: up, fov: scope ? w : Ws.sight == 'scope' ? fp0 - 14 * ads : fp0 - (fp0 - w) * ads, eye: e2, fp: true, scope} }
 	const want = add(add(eye, f.map(x => -x * back2)), r.map(x => x * (lying ? 0 : over)));
 	/* pulled in front of whatever is behind */
 	const bk = Fd.blocked(eye[0], eye[1], eye[2], want[0], want[1], want[2]);
 	let p = want; if (bk) { const k = Math.max(0.15, bk.k - 0.12); p = [eye[0] + (want[0] - eye[0]) * k, eye[1] + (want[1] - eye[1]) * k, eye[2] + (want[2] - eye[2]) * k] }
 	p[1] = Math.max(p[1], Fd.groundAt(p[0], p[2]) + 0.25);
-	return {p, q: quat(r, up, f), f, r, u: up, fov: 62 - (Ws.sight == 'brace' ? 4 : 10) * ads, eye} }
+	return {p, q: quat(r, up, f), f, r, u: up, fov: sh0 - (Ws.sight == 'brace' ? 4 : 10) * ads, eye} }
 /* what the sights are on: the first thing along the camera's centre line (for the shot's direction from the eye) */
 function aimPoint(S, C, me) {
 	const far = add(C.p, C.f.map(x => x * 220)), b = Fd.blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
@@ -64,7 +66,7 @@ function aimPoint(S, C, me) {
 /* ---------- the view ---------- */
 function create(R, opts) {
 	const cols = opts.cols;   /* {A: {field, second, visor}, B: {...}} */
-	const V = {R, cols, partsOf: {}, t0: 0};
+	const V = {R, cols, partsOf: {}, t0: 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
 	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels) }
@@ -72,15 +74,18 @@ function create(R, opts) {
 	V.turn = {};
 	R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
 	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel);
-	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, R.software));
+	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
 	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
 	/* each side's light (visors, beacons, bolts, the HUD's marks): its field colour brightened; the enemy's turned to a
 	   warning red when the two are hard to tell apart */
 	const hex = Mo.hex, bright = c => { const v = hex(c), m = Math.max(...v) || 1; return v.map(x => 0.2 + 0.8 * x / m) };
 	const gA = bright(cols.A.field), gB0 = bright(cols.B.field), apart = Math.hypot(gA[0] - gB0[0], gA[1] - gB0[1], gA[2] - gB0[2]);
-	V.glow = {A: gA, B: apart < 0.6 ? [1, 0.36, 0.3] : gB0, N: [0.85, 0.85, 0.8]};
-	V.boltCol = {A: V.glow.A.map(x => Math.min(1, x * 1.1)), B: V.glow.B.map(x => Math.min(1, x * 1.1))};
-	R.upload('boltA', Mo.bolt(V.boltCol.A.map(x => 0.55 + 0.45 * x))); R.upload('boltB', Mo.bolt(V.boltCol.B.map(x => 0.55 + 0.45 * x)));
+	V.own = {A: gA, B: apart < 0.6 ? [1, 0.36, 0.3] : gB0};
+	/* (0.9.0) the sides' light in a colour-blind palette (fp-settings.js PALETTES), or their own */
+	V.setPalette = P => { V.glow = {A: (P ? P.A : V.own.A).slice(), B: (P ? P.B : V.own.B).slice(), N: [0.85, 0.85, 0.8]};
+		V.boltCol = {A: V.glow.A.map(x => Math.min(1, x * 1.1)), B: V.glow.B.map(x => Math.min(1, x * 1.1))};
+		R.upload('boltA', Mo.bolt(V.boltCol.A.map(x => 0.55 + 0.45 * x))); R.upload('boltB', Mo.bolt(V.boltCol.B.map(x => 0.55 + 0.45 * x))) };
+	V.setPalette(opts.palette || null);
 	R.upload('flash', Mo.flash('#ffd9a0'));
 	return V }
 /* the light: its direction this frame (the sun's, a moon's, or the night's), and the share the ambient takes; their
@@ -144,12 +149,12 @@ function sky(V, st, wx, t, env) {
 	V.fogCol = sk.air > 0 ? mixc(mixc(sk.hor, sk.zen, 0.25), sk.cloudCol, Math.min(1, (wx ? wx.cloud : 0) * 0.8 + (wx && wx.vis < 300 ? 0.5 : 0))) : [0, 0, 0];
 	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day)), 0.6);
 	if (V.skyAt == null || t - V.skyAt > 2 || t < V.skyAt) { V.skyAt = t;
-		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.R.software)) }
+		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.lite)) }
 	if (V.discAt == null || t - V.discAt > 10 || t < V.discAt) { V.discAt = t;
 		st.moons.forEach((m, i) => V.R.upload('moon' + i, Mo.disc(m.col.map(x => x * 0.9 + 0.1), m.sunDir, skyAt(st, m.dir))));
 		if (st.planet) V.R.upload('planetDisc', Mo.disc(st.planet.col, st.planet.sunDir, skyAt(st, st.planet.dir)));
 		st.suns.forEach((x, i) => { if (!V['sun' + i]) { V['sun' + i] = 1; V.R.upload('sun' + i, Mo.sunDisc(x.col)) } }) }
-	const fall = wx && wx.fall; if (fall && V.fallKind != fall) { V.fallKind = fall; V.R.upload('fall', Mo.precip(fall, V.R.software ? 350 : 700)) }
+	const fall = wx && wx.fall; if (fall && V.fallKind != fall) { V.fallKind = fall; V.R.upload('fall', Mo.precip(fall, V.lite ? 350 : 700)) }
 	if (env.stars && !V.starsUp) { V.starsUp = 1; V.R.upload('starsAll', Mo.stars(env.stars, 0)); V.R.upload('starsBright', Mo.stars(env.stars, 0.45, 1.2)) }
 }
 const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -202,7 +207,7 @@ function frame(V, S, me, cam, opts) {
 		else glows.push({pos: tgt, radius: 80, col: [1, 0.7, 0.4], alpha: 1 - (k - 1) / 0.15, scale: 2.5}) }
 	/* the ring's twelve beacons */
 	for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.cos(a) * Fd.RING, z = Math.sin(a) * Fd.RING, y = Fd.height(x, z); items.push({id: 'beacon', pos: [x, y, z], rot: I3, light: LIGHT, amb: AMB});
-		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
+		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 || V.noFlash ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
 		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
 	for (const o of Fd.OBST) if (o.kind == 'relay') { const y = Fd.height(o.x, o.z), side = o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
@@ -238,7 +243,7 @@ function frame(V, S, me, cam, opts) {
 		if (q.w == 'rockets') { items.push({id: 'rocket', pos: p, rot: [...a, ...c, ...dn], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: add(p, dn.map(x => x * -0.36)), radius: 0.28, col: [1, 0.7, 0.35], alpha: 0.9, min: 0.003}) }
 		else { const len = Math.min(q.w == 'coil' ? 4 : 2, q.d), wd = q.w == 'coil' ? 0.035 : 0.028; if (len > 0.05) items.push({id: q.w == 'coil' ? 'trailCoil' : 'bolt' + q.side, pos: add(p, dn.map(x => -x * len)), rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1}); V.lamps.push({pos: p, radius: 0.06, col: q.w == 'coil' ? [0.55, 0.82, 1] : [1, 0.82, 0.5], alpha: 0.8, min: 0.0012}) }
 		if (t - q.t0 < 0.06 && !(C.fp && q.from == me.id)) V.lamps.push({pos: q.mz, radius: (q.w == 'rockets' ? 0.6 : 0.35) * flashK(q.mz), col: [1, 0.85, 0.6], alpha: 0.8, min: 0.002}) }
-	for (const r of V.R.software ? S.trails.slice(-70) : S.trails) { const k = (t - r.t0) / r.life; if (k < 0 || k >= 1) continue; const d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]], L = Math.hypot(...d); if (L < 0.05) continue; const dn = d.map(x => x / L);
+	for (const r of V.lite ? S.trails.slice(-70) : S.trails) { const k = (t - r.t0) / r.life; if (k < 0 || k >= 1) continue; const d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]], L = Math.hypot(...d); if (L < 0.05) continue; const dn = d.map(x => x / L);
 		if (r.kind == 'smoke') items.push({id: 'smoke', pos: add(r.a, [0, k * 0.5, 0]), rot: scl(I3, Math.min(1, Math.max(0, Math.hypot(r.a[0] - C.p[0], r.a[1] - C.p[1], r.a[2] - C.p[2]) - 2.5) / 8) * (0.06 + 0.16 * Math.sqrt(k)) * (k > 0.55 ? (1 - k) / 0.45 : 1)), light: LIGHT, amb: AMB_U});
 		else { const a = norm(Math.abs(dn[1]) < 0.9 ? cross(dn, [0, 1, 0]) : cross(dn, [1, 0, 0])), c = cross(dn, a), wd = 0.022 * (1 - k); items.push({id: 'trailCoil', pos: r.a, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...d], light: LIGHT, amb: 1}) } }
 	for (const h of S.hits) { const k = (t - h.t0) / (h.big ? 0.8 : 0.25); if (k > 1) continue;

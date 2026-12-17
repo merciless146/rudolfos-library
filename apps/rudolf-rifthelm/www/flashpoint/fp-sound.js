@@ -5,13 +5,17 @@
    footfalls, (0.5.0) a gatling's barrels turning, a charge rising, the capacitor rifle's blip at full, its surge and its
    vent, the radio's click before each call; (0.8.0) the mercenaries' voices, made by fp-voice.js a take at a time and kept,
    each from where it is, through the suit of a heavy frame or the radio; the shield's tone when it takes a hit; a bash; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
+   (0.9.0) Each sound at its own volume (fp-settings.js): opts.volume(cat), cat one of arms (the weapons), battle (explosions, the
+   cannon, pods, footsteps, the jets, bashes), voices, radio (its calls and clicks), world (the weather, thunder) and alerts
+   (hits, the ring, the suit's warnings and tones).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 function create(opts) {
 	opts = opts || {};
 	let ctx = null, out = null, noise = null;
-	const vol = () => (opts.volume ? opts.volume() : 0.8);
+	let cat = 'battle';
+	const vol = () => (opts.volume ? opts.volume(cat) : 0.8);
 	function start() { if (ctx) { if (ctx.state == 'suspended') ctx.resume().catch(() => {}); return true }
 		try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return false }
 		out = ctx.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; out.connect(ctx.destination);
@@ -60,9 +64,9 @@ function create(opts) {
 			const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = q.pitch || 1; let at = s; const to = n => { at.connect(n); at = n };
 			for (const [type, f, Q, gain] of (q.suit ? Vo.SUIT : []).concat(q.radio ? Vo.RADIO : [])) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q; if (gain) fl.gain.value = gain; to(fl) }
 			if (!q.radio && q.d > 6) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = Math.max(900, 9000 / (1 + q.d / 8)); to(fl) }   /* (the air takes the edge off a far one) */
-			g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
+			cat = q.radio ? 'radio' : 'voices'; g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
 			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
-			at.connect(out); if (q.radio) nz(0.05, 2000, 2, 0.1, 'bandpass', 0); s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
+			at.connect(out); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
 		/* the takes most wanted made ready, one at a time between frames, from three seconds in, so the first moments aren't slowed
 		   (people: the sides') */
 		ready(people) { if (!ctx || !Vo) return; const list = []; for (const p of new Set(people)) for (const set of [...Vo.PAINS, 'death', ...Vo.CALLS]) Vo.takes(p, set).forEach((_, i) => list.push([p, set, i])); const go = () => { const q = list.shift(); if (!q || !ctx) return; takeOf(...q); setTimeout(go, 120) }; if (!S.readying) { S.readying = true; setTimeout(go, 3000) } },
@@ -98,6 +102,11 @@ function create(opts) {
 				if (!loops[name] && want[name] > 0.003) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; src.connect(fl); fl.connect(g); g.connect(out); src.start(); loops[name] = {src, g, fl} }
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
+	/* (0.9.0) which volume each sound is played at */
+	const CAT = {shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms',
+		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
+		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
+	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }
 	return S }
 const RiftFpSound = {create};
 if (typeof module != 'undefined') module.exports = RiftFpSound; else root.RiftFpSound = RiftFpSound;

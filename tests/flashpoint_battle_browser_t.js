@@ -43,7 +43,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.8.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.8.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint 0.9.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.9.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));
@@ -100,7 +100,7 @@ const errs = [];
 		await f.evaluate(() => FpBattle.pause());
 		f = await until(() => !!document.getElementById('fpLeave'));
 		const t1 = await f.evaluate(() => FpBattle.S.t); await sleep(700); const t2 = await f.evaluate(() => FpBattle.S.t);
-		ok('9. paused: the battle waits (bots too), with the settings and Leave', t1 == t2 && await f.evaluate(() => !!document.getElementById('fpSens') && !!document.getElementById('fpVol')), {t1, t2});
+		ok('9. paused: the battle waits (bots too), with Go on, Settings (0.9.0) and Leave', t1 == t2 && await f.evaluate(() => [...document.querySelectorAll('#ovBtns button')].map(b => b.id).join() == 'fpResume,fpSettings,fpLeave'), {t1, t2});
 		await shot('5-paused');
 		await f.click('#fpLeave'); const sure = await f.evaluate(() => document.getElementById('fpLeave').textContent); await f.click('#fpLeave');
 		f = await until(() => /You left the battle/.test((document.getElementById('ovT') || {}).textContent || ''));
