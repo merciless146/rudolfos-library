@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.29, Flashpoint 0.8.0: the mercenaries' voices, first-person arms and the bash (Flashpoint's plan, Part 2b items 2, 3, 5
+  and 8; the build order's Stage B, item 8, its last part):** Rifthelm itself is unchanged. `flashpoint/fp-voice.js` makes every
+  voice from nothing (folds, breath and four moving resonances; no recordings), one for each people, and decides who says
+  what from the battle's events; `fp-sound.js` plays it from where it is. `fp-body.js` has the wearer's own arms and the
+  bash's swing, `fp-battle.js` the bash. Tested in `tests/flashpoint_voice_t.js` (29 checks) and
+  `tests/flashpoint_voice_browser_t.js` (9 checks; port 8880).
 - **0.9.28, assaults fought from orbit (Flashpoint's plan, Part 5, item 8's encounter, with items 3, 6 and 7 as seen from
   orbit; track R's third PR):** `orbit.js` (the model), `encounters.js` (`assaultFleet`, `assaultWave`), `play.js` (game.as).
   - **The place:** a system under assault says so as you arrive, and its assault is a navigation target over the world,

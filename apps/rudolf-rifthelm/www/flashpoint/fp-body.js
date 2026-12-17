@@ -16,6 +16,9 @@
      look. Both arms reach the weapon's grips (two bones, an elbow out and down), so one weapon model serves every
      pose. Idle breathing, walking and running, crouching and crouch-walking, a jump's tuck and a landing's dip,
      flinching from hits, reloads (the off hand to the magazine) and swaps (the weapon lowered), and three deaths.
+   - (0.8.0) First-person arms (item 2): the same people's and frame's sleeves and gauntlets, with gloved hands that close
+     round the grips (arms, viewArms), and their dirt from the fingers up, the weapon's with it (soil: item 8). The bash
+     (item 3): the weapon's butt swung across and forward, the shoulder behind it (swing).
    Pure: node builds the bodies and poses them (tests/flashpoint_body_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -151,6 +154,51 @@ function body(o) {
 		box(SH, [-sh - 0.012, -K.shin - K.sole * 0.2, -0.09 * l], [sh + 0.012, -K.shin * 0.88, 0.15 * l + 0.02], fin('metal', at(yHip - K.thigh)));   /* (the boot) */
 		box(SH, [-sh - 0.014, -K.shin - K.sole, -0.095 * l], [sh + 0.014, -K.shin - K.sole * 0.2, 0.16 * l + 0.02], fin('sole', at(yHip - K.thigh))) }   /* (its sole) */
 	return P }
+/* (0.8.0) a round sleeve down -y, capped */
+function pipe(m, y0, y1, r0, r1, seg, col) {
+	for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, na = [Math.cos(a), 0, Math.sin(a)], nb = [Math.cos(b), 0, Math.sin(b)], P = (n, r, y) => [n[0] * r, y, n[2] * r], p = [P(na, r0, y0), P(nb, r0, y0), P(nb, r1, y1), P(na, r1, y1)], c = p.map(q => col(q, na));
+		m.tri(p[0], p[2], p[1], [c[0], c[2], c[1]], na, nb, nb).tri(p[0], p[3], p[2], [c[0], c[3], c[2]], na, na, nb);
+		for (const [y, r, n] of [[y0, r0, [0, -1, 0]], [y1, r1, [0, 1, 0]]]) { const o = [0, y, 0], u = P(na, r, y), v = P(nb, r, y); if (n[1] > 0) m.tri(o, v, u, [col(o, n), col(v, n), col(u, n)], n, n, n); else m.tri(o, u, v, [col(o, n), col(u, n), col(v, n)], n, n, n) } }
+	return m }
+/* the arms as their own wearer sees them: {laL, laR (from the elbow, the hand closed round a grip), uaL, uaR}; up the arm is
+   +z (the wrist's screen on it), the hand at -y. Dirt reaches the fingers first, then the wrist, then the elbow */
+function arms(o) {
+	const K = skel(o.build, o.size), fin = finish(o.cols, o.seed || 1, o.dirt, 1.8), l = K.l, la = K.la, heavy = K.size == 'heavy', light = K.size == 'light', P = {}, hAt = p => 0.4 + (p[1] + la) / la * 1.1, F = k => fin(k, hAt);
+	for (const s of ['L', 'R']) { const x = s == 'L' ? -1 : 1, A = P['la' + s] = mesh(), r = 0.047 * l, h = 0.9 + 0.1 * l;
+		pipe(A, -la * 0.84, 0, r * 0.72, r * 1.12, 10, F('under'));
+		for (const q of [0.18, 0.24]) pipe(A, -la * (q + 0.03), -la * q, r * 1.17, r * 1.17, 10, F('band'));                        /* (the sleeve's bands) */
+		/* the gauntlet: a plate over the top, two down the sides, the cuff's rim; braced on a heavy frame */
+		if (!light) box(A, [-r * 0.9, -la * 0.76, r * 0.72], [r * 0.9, -la * 0.3, r * 1.28], F('plate')); else box(A, [-r * 0.7, -la * 0.72, r * 0.8], [r * 0.7, -la * 0.4, r * 1.15], F('plate'));
+		for (const q of [-1, 1]) { box(A, [q * r * 1.08 - 0.006, -la * 0.72, -r * 0.5], [q * r * 1.08 + 0.006, -la * 0.34, r * 0.75], F('plate')); if (heavy) box(A, [q * r * 1.3 - 0.008, -la * 0.86, -0.012], [q * r * 1.3 + 0.008, -la * 0.1, 0.012], F('metal')) }
+		pipe(A, -la * 0.83, -la * 0.78, r * 0.96, r * 0.98, 10, F('metal'));
+		box(A, [-0.022, -la * 0.66, r * 1.28], [0.022, -la * 0.46, r * 1.28 + 0.006], F('metal')); box(A, [-0.018, -la * 0.645, r * 1.28 + 0.006], [0.018, -la * 0.475, r * 1.28 + 0.008], () => [0.03, 0.07, 0.085, 0.6]);
+		for (const [u, w] of [[0.62, 0.013], [0.575, 0.006], [0.53, 0.01], [0.495, 0.004]]) box(A, [-0.013, -la * u, r * 1.28 + 0.008], [-0.013 + w * 2, -la * u + 0.005, r * 1.28 + 0.009], () => [0.3, 0.62, 0.72, 0.9]);   /* (the wrist's screen) */
+		/* the hand: the right closed round the grip, its fingers across to the left; the left under the fore-end, its fingers up the far side */
+		const G = F('under'), B = F('band'), y = -la;
+		if (s == 'R') { box(A, [0.012 * h, y - 0.04 * h, -0.065 * h], [0.042 * h, -la * 0.83, 0.028 * h], G); box(A, [0.04 * h, y - 0.025 * h, -0.045 * h], [0.05 * h, y + 0.03, 0.015 * h], B);
+			for (let i = 0; i < 4; i++) { const z = (-0.066 + i * 0.023) * h, q = (i == 3 ? 0.014 : 0) * h; box(A, [-0.03 * h, y - 0.062 * h - q, z], [0.038 * h, y - 0.038 * h - q, z + 0.02 * h], G); box(A, [-0.046 * h, y - 0.06 * h - q, z], [-0.026 * h, y - 0.012 * h, z + 0.02 * h], G) }
+			box(A, [-0.04 * h, y - 0.03 * h, 0.026 * h], [0.02 * h, y - 0.008 * h, 0.046 * h], G) }
+		else { box(A, [-0.04 * h, y - 0.045 * h, -0.05 * h], [0.04 * h, -la * 0.83, -0.016 * h], G); box(A, [-0.052 * h, y - 0.02 * h, -0.05 * h], [-0.038 * h, y + 0.012 * h, 0.03 * h], G);
+			for (let i = 0; i < 4; i++) { const z = y + (-0.052 + i * 0.024) * h; box(A, [0.038 * h, z, -0.046 * h], [0.054 * h, z + 0.021 * h, 0.022 * h], G); box(A, [0.03 * h, z, 0.016 * h], [0.05 * h, z + 0.021 * h, 0.032 * h], G) } }
+		const U = P['ua' + s] = mesh(), r2 = 0.056 * l; pipe(U, -K.ua, 0, r2 * 0.9, r2 * 1.1, 10, fin('under', () => 1.6)); if (!light) box(U, [-r2 * 1.15 + x * 0.004, -K.ua * 0.72, -r2 * 1.15], [r2 * 1.15 + x * 0.004, -K.ua * 0.15, r2 * 1.15], fin('plate', () => 1.6)) }
+	return P }
+/* where those arms go: to: {R, L}, the grips' places; A: the view's axes {r, u, f}; z: their scale (the weapon's). The elbows
+   are down and out, out of the view's way. Returns [{part, pos, rot (with the scale)}] */
+function viewArms(K, to, A, z) {
+	const out = []; for (const [s, x] of [['R', 1], ['L', -1]]) { const t = to[s], v = (a, b, c) => add(add(scl(A.r, a), scl(A.u, b)), scl(A.f, c));
+		const E = add(t, scl(norm(v(s == 'R' ? 0.42 : -0.5, -0.62, -0.62)), K.la * z)), S = add(E, scl(norm(v(x * 0.25, -0.8, -0.55)), K.ua * z)), k = m => scl9(m, z);
+		out.push({part: 'la' + s, pos: E, rot: k(along(sub(t, E), A.r))}, {part: 'ua' + s, pos: S, rot: k(along(sub(E, S), A.r))}) }
+	return out }
+const scl9 = (m, z) => m.map(x => x * z);
+/* a weapon's copy with the place's dirt on it, in patches from spatters to a coat: the stock, the grips and round the muzzle
+   first; what is lit stays clean */
+function soil(g, kind, step, mz) {
+	const m = mesh(); for (const k of ['p', 'n', 'c']) m[k] = Array.from(g[k]); if (!step) return m; const d = DIRT[kind] || DIRT.mud, cover = [0, 0.22, 0.4, 0.62][step];
+	for (let i = 0; i < m.p.length; i += 9) { const j = i / 3 * 4, c = [0, 1, 2].map(q => (m.p[i + q] + m.p[i + 3 + q] + m.p[i + 6 + q]) / 3), w = c[2] < 0.02 || c[2] > (mz || 0.5) - 0.1 ? 1.25 : c[1] < 0 ? 1.1 : 0.75;
+		for (let q = 0; q < 3; q++) { const a = j + q * 4; if (m.c[a + 3] > 0.1) continue; const p = [m.p[i + q * 3], m.p[i + q * 3 + 1], m.p[i + q * 3 + 2]], n = N(p[0] * 23 + 1, p[1] * 23, p[2] * 17, 13), k = clamp((n - (1 - cover * w)) / 0.22, 0, 0.82) + 0.04 * step; for (let z = 0; z < 3; z++) m.c[a + z] += (d[z] * 0.9 - m.c[a + z]) * Math.min(0.8, k) } }
+	return m }
+/* the bash, by its age in seconds: drawn back a little (below 0), through (1 as it lands, at 0.15 s) and back */
+const swing = a => !(a >= 0 && a < 0.5) ? 0 : a < 0.07 ? -0.35 * a / 0.07 : a < 0.15 ? -0.35 + 1.35 * (a - 0.07) / 0.08 : 1 - (a - 0.15) / 0.35;
 /* ---------- the pose ---------- */
 /* two bones from S to T (lengths a, b), the elbow bending towards pole: the elbow's place */
 function reach(S, T, a, b, pole) {
@@ -193,16 +241,17 @@ function pose(u, st, K, gun, W, t, jp) {
 		put('th' + s, Rth, add(hip, [x, -0.03, 0])); put('sh' + s, mul(Rth, rotX(shn)), knee) }
 	/* the upper body turns to the aim from the hips; it breathes; it rocks back from a hit and a shot */
 	const breathe = stand ? Math.sin(t * 1.7 + u.i) * 0.02 : 0;
-	const Rt = mul(rotY(stand ? twist : 0), rotX(-pitch * 0.45 + 0.12 * crouch + 0.08 * run - (jp || 0) * 0.9 - flinch * 0.25 + breathe + dip * 0.15));
+	const bs = stand ? swing(t - (u.bashAt == null ? -9 : u.bashAt)) : 0;   /* (0.8.0: the bash) */
+	const Rt = mul(rotY(stand ? twist - bs * 0.5 : 0), rotX(bs * 0.18 - pitch * 0.45 + 0.12 * crouch + 0.08 * run - (jp || 0) * 0.9 - flinch * 0.25 + breathe + dip * 0.15));
 	const waist = add(hip, [0, K.waist, 0]); put('torso', Rt, waist);
 	const neck = add(waist, app(Rt, [0, K.chest, 0]));
 	put('head', mul(rotY(stand ? twist : 0), rotX(-pitch * 0.4 - flinch * 0.2)), neck);
 	/* the weapon: in the chest's frame towards the aim (lowered for a swap, tilted for a reload, at the hip for the
 	   heaviest); then each arm reaches its grip */
 	const swap = stand && (u.swapT || 0) > 0 ? Math.min(1, u.swapT / 0.3) : 0, rel = stand && (u.reload || 0) > 0 ? 1 : 0;
-	const Rw = stand ? mul(Rbase, mul(rotY(twist), mul(rotX(-pitch * 0.85 - (jp || 0) * 1.6 + swap * 0.9 + rel * 0.35), rotZ(rel * 0.45)))) : mul(Rbase, rotX(0.8));
+	const Rw = stand ? mul(Rbase, mul(rotY(twist), mul(rotX(-pitch * 0.85 - (jp || 0) * 1.6 + swap * 0.9 + rel * 0.35), mul(rotY(-bs * 1.45), rotZ(rel * 0.45 + bs * 0.25))))) : mul(Rbase, rotX(0.8));
 	const sh0 = add(waist, app(Rt, [0, K.shoulderY, 0])), hold = gun && gun.hip ? [0.2 * K.w, -0.4 * K.h, 0.2] : [0.13 * K.w, -0.17 * K.h, 0.28];
-	let gpos = app(Rbase, add(sh0, app(Rt, [hold[0], hold[1], hold[2] - (jp || 0)])));
+	let gpos = app(Rbase, add(sh0, app(Rt, [hold[0], hold[1], hold[2] - (jp || 0) + bs * 0.16])));
 	const fz = gun ? Math.min(0.34, (gun.mz || 0.4) * 0.55) : 0.3, short = gun && (gun.mz || 0) < 0.3, offL = rel ? [0.0, -0.14, 0.08] : short ? [-0.03, -0.05, 0.02] : [0, -0.04, fz];
 	/* held closer when a grip is out of an arm's reach (aiming far up or down): drawn back along itself, then in towards the chest */
 	if (stand) { const SL = app(Rbase, add(sh0, app(Rt, [-K.shoulderX, 0, 0]))), SR = app(Rbase, add(sh0, app(Rt, [K.shoulderX, 0, 0]))), arm = (K.ua + K.la) * 0.97, gf = app(Rw, [0, 0, 1]);
@@ -231,6 +280,6 @@ function dirtFor(world, wx) {
 	return {kind: 'mud', rate: 0.45} }
 const STEPS = [0.12, 0.4, 0.7];
 const stepOf = v => v < STEPS[0] ? 0 : v < STEPS[1] ? 1 : v < STEPS[2] ? 2 : 3;
-const RiftFpBody = {BUILDS, SIZES, PARTS, DIRT, skel, body, pose, reach, along, finish, dirtFor, stepOf, STEPS};
+const RiftFpBody = {BUILDS, SIZES, PARTS, DIRT, skel, body, arms, viewArms, soil, swing, pose, reach, along, finish, dirtFor, stepOf, STEPS};
 if (isNode) module.exports = RiftFpBody; else root.RiftFpBody = RiftFpBody;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -3,7 +3,8 @@
    (nearer, louder and brighter; a far one a dull crack), bolts cracking past, hits, a grenade's blast, the cannon's
    charge and its pulse, the ring's tones as it turns and is taken, a clone phasing in, a pod's fall, the injector,
    footfalls, (0.5.0) a gatling's barrels turning, a charge rising, the capacitor rifle's blip at full, its surge and its
-   vent, the radio's click before each call; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
+   vent, the radio's click before each call; (0.8.0) the mercenaries' voices, made by fp-voice.js a take at a time and kept,
+   each from where it is, through the suit of a heavy frame or the radio; the shield's tone when it takes a hit; a bash; (0.2.0) the weather (rain, wind, blown snow) and thunder. Quiet until the first touch or key (browsers' rule).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -24,6 +25,9 @@ function create(opts) {
 		const g = ctx.createGain(); env(g, 0.004, peak * vol(), 0, dur, t); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out); o.start(t); o.stop(t + dur + 0.05) }
 	/* the sounds: d the distance in metres, pan -1..1 */
 	const near = d => 1 / (1 + (d || 0) / 12);
+	const Vo = root.RiftFpVoice, takes = {}, talking = {};
+	/* a take as a buffer, made the first time it's wanted */
+	function takeOf(people, set, n) { const k = people + set + n; if (!takes[k]) { const r = Vo.render(people, set, n); if (!r) return null; const b = ctx.createBuffer(1, r.data.length, r.rate); b.getChannelData(0).set(r.data); takes[k] = b } return takes[k] }
 	let lastShot = 0; const loops = {};
 	/* a held tone (made the first time it's wanted): its pitch and level moved as it goes */
 	function held(name, type, f, level, cut) { if (!ctx || (!loops[name] && !level)) return;
@@ -49,6 +53,24 @@ function create(opts) {
 		hum(c, full, over) { const k = Math.min(1, c / full), past = over ? Math.max(0, c - full) : 0; held('hum', 'triangle', 180 + 520 * k + (past ? 40 * Math.sin(c * 42) * Math.min(1, past) : 0), c > 0.12 ? 0.03 + 0.05 * k : 0, 2400) },
 		crack(pan) { nz(0.03, 5200, 2, 0.18, 'highpass', pan) },
 		hit(head) { tone(head ? 2400 : 1700, head ? 2200 : 1500, 0.05, 0.12, 'triangle') },
+		/* (0.8.0) one voice cue (fp-voice.js director): pan from -1 to 1. A soldier says one thing at a time; a call comes after
+		   the radio's click */
+		voice(q, pan) { if (!ctx) return false; const buf = takeOf(q.people, q.set, q.take); if (!buf) return false; const t = t0() + (q.radio ? 0.09 : 0), was = talking[q.id];
+			if (was) { try { was.g.gain.cancelScheduledValues(t0()); was.g.gain.setTargetAtTime(0, t0(), 0.015); was.s.stop(t0() + 0.08) } catch (e) {} }
+			const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = q.pitch || 1; let at = s; const to = n => { at.connect(n); at = n };
+			for (const [type, f, Q, gain] of (q.suit ? Vo.SUIT : []).concat(q.radio ? Vo.RADIO : [])) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q; if (gain) fl.gain.value = gain; to(fl) }
+			if (!q.radio && q.d > 6) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = Math.max(900, 9000 / (1 + q.d / 8)); to(fl) }   /* (the air takes the edge off a far one) */
+			g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
+			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
+			at.connect(out); if (q.radio) nz(0.05, 2000, 2, 0.1, 'bandpass', 0); s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
+		/* the takes most wanted made ready, one at a time between frames, from three seconds in, so the first moments aren't slowed
+		   (people: the sides') */
+		ready(people) { if (!ctx || !Vo) return; const list = []; for (const p of new Set(people)) for (const set of [...Vo.PAINS, 'death', ...Vo.CALLS]) Vo.takes(p, set).forEach((_, i) => list.push([p, set, i])); const go = () => { const q = list.shift(); if (!q || !ctx) return; takeOf(...q); setTimeout(go, 120) }; if (!S.readying) { S.readying = true; setTimeout(go, 3000) } },
+		/* the shield taking a hit: the suit's own tone, nearer its end the lower */
+		shield(d, pan, left) { const k = near(d) * (d ? 0.5 : 1), f = 620 + 520 * (left == null ? 1 : left); tone(f, f * 0.82, 0.1, 0.16 * k, 'triangle', pan); tone(f * 2.02, f * 1.7, 0.06, 0.05 * k, 'sine', pan) },
+		bash(d, pan) { nz(0.16, 700, 0.8, 0.2 * near(d), 'bandpass', pan) },
+		thud(d, pan) { const k = near(d); nz(0.09, 320, 0.9, 0.8 * k, 'lowpass', pan); nz(0.04, 1700, 1.5, 0.35 * k, 'bandpass', pan); tone(150, 60, 0.12, 0.5 * k, 'sine', pan) },
+		jets() { nz(0.22, 900, 0.7, 0.16, 'bandpass'); nz(0.16, 3200, 0.6, 0.07, 'highpass') },
 		hurt() { nz(0.12, 500, 1.2, 0.4, 'lowpass'); tone(160, 90, 0.18, 0.18, 'sine') },
 		boom(d, pan) { const k = near(d * 0.5); nz(0.9, 140, 0.6, 0.9 * k, 'lowpass', pan); nz(0.35, 900, 0.6, 0.45 * k, 'bandpass', pan); tone(90, 35, 0.6, 0.5 * k, 'sine', pan) },
 		charge() { tone(120, 900, 2.8, 0.08, 'sawtooth') },
