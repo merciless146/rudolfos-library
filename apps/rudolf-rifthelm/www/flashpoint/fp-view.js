@@ -10,13 +10,16 @@
    gatling's barrels turning, a charge lighting the cells, steam while it vents; slugs, rockets and what they trail.
    (0.8.0, Part 2b, items 2, 3 and 8) In first person the player's own arms hold the weapon by its grips (fp-body.js arms),
    dirtied with it from the hands up as the battle goes on; and the bash, seen from inside and out.
+   (0.10.0, Part 4c) A confined place (fp-halls.js) drawn by fp-hallview.js's meshes in place of the open field, its cannon and
+   carriers; soldiers in it lit by its lamps; the near plane brought in to 12 cm and the weapon in hand drawn small and close
+   (the same on the screen), so that neither it nor the view goes through a wall; rain and snow only under the open sky.
    y is up here; render.js takes any frame, so the ground's own is used throughout.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const Bd = isNode ? require('./fp-body.js') : root.RiftFpBody;
-const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
+const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage, Hv = isNode ? require('./fp-hallview.js') : root.RiftFpHallView;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
 /* ---------- 3×3 matrices, column-major (render.js's rot) ---------- */
 const mul = (a, b) => { const o = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = a[r] * b[c * 3] + a[3 + r] * b[c * 3 + 1] + a[6 + r] * b[c * 3 + 2]; return o };
@@ -54,26 +57,30 @@ function camera(S, u, cam) {
 	if ((cam.fp || scope) && !lying) { const e2 = [u.x, u.y + B.eyeH(u) * hk, u.z], w = Ws.aim || 56; return {p: e2, q: quat(r, up, f), f, r, u: up, fov: scope ? w : Ws.sight == 'scope' ? fp0 - 14 * ads : fp0 - (fp0 - w) * ads, eye: e2, fp: true, scope} }
 	const want = add(add(eye, f.map(x => -x * back2)), r.map(x => x * (lying ? 0 : over)));
 	/* pulled in front of whatever is behind */
-	const bk = Fd.blocked(eye[0], eye[1], eye[2], want[0], want[1], want[2]);
-	let p = want; if (bk) { const k = Math.max(0.15, bk.k - 0.12); p = [eye[0] + (want[0] - eye[0]) * k, eye[1] + (want[1] - eye[1]) * k, eye[2] + (want[2] - eye[2]) * k] }
-	p[1] = Math.max(p[1], Fd.groundAt(p[0], p[2]) + 0.25);
+	const FL = S.F || Fd; let bk = FL.blocked(eye[0], eye[1], eye[2], want[0], want[1], want[2]);
+	/* (0.10.0: indoors, looked for a little wider than a line, so the view's corner doesn't go into a wall beside it) */
+	if (FL.CLOSE) for (const o of [[0.22, 0], [-0.22, 0], [0, 0.2], [0, -0.2]]) { const q = add(want, add(r.map(x => x * o[0]), up.map(x => x * o[1]))), b2 = FL.blocked(eye[0], eye[1], eye[2], q[0], q[1], q[2]); if (b2 && (!bk || b2.k < bk.k)) bk = b2 }
+	let p = want; if (bk) { const k = Math.max(FL.CLOSE ? 0.04 : 0.15, bk.k - 0.12); p = [eye[0] + (want[0] - eye[0]) * k, eye[1] + (want[1] - eye[1]) * k, eye[2] + (want[2] - eye[2]) * k] }
+	if (!FL.CLOSE) p[1] = Math.max(p[1], Fd.groundAt(p[0], p[2]) + 0.25);
 	return {p, q: quat(r, up, f), f, r, u: up, fov: sh0 - (Ws.sight == 'brace' ? 4 : 10) * ads, eye} }
 /* what the sights are on: the first thing along the camera's centre line (for the shot's direction from the eye) */
 function aimPoint(S, C, me) {
-	const far = add(C.p, C.f.map(x => x * 220)), b = Fd.blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
+	const far = add(C.p, C.f.map(x => x * 220)), b = (S.F || Fd).blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
 	for (const e of S.units) { if (e == me || !(e.state == 'alive' || e.state == 'downed')) continue; const P = B.bodyOf(e), t1 = B.rayHits(C.p, C.f, P.a, P.b, P.r), t2 = B.rayHits(C.p, C.f, P.head, P.head, 0.16); for (const t of [t1, t2]) if (t != null && t < best && t > 1.2) best = t }
 	return add(C.p, C.f.map(x => x * best)) }
 /* ---------- the view ---------- */
 function create(R, opts) {
 	const cols = opts.cols;   /* {A: {field, second, visor}, B: {...}} */
-	const V = {R, cols, partsOf: {}, t0: 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
+	const V = {R, cols, partsOf: {}, t0: 0, night: opts.night || 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
 	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels) }
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade());
 	V.turn = {};
-	R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
-	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel);
+	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
+	if (V.F) { V.hall = Hv.build(V.F, {night: opts.night || 0, lite: V.lite}); for (const p of V.hall) { R.upload(p.id, p.mesh); delete p.mesh } }
+	else { R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
+	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel); }
 	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
 	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
 	/* each side's light (visors, beacons, bolts, the HUD's marks): its field colour brightened; the enemy's turned to a
@@ -126,12 +133,14 @@ function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', 
 function soldierItems(V, S, u, items, t) {
 	if (u.state == 'pod') return;
 	if (u.state == 'dead' && u.termAt != null && t - u.termAt > 6) return;
+	const i0 = items.length;
 	const K = Bd.skel(u.build || 'balanced', (u.suit && u.suit.size) || 'medium'), st = V.st[u.id] || (V.st[u.id] = {});
 	if (u.state == 'alive' && st.deadAt != null) { st.death = null; st.deadAt = null } if (u.state != 'alive' && st.deadAt == null) st.deadAt = t;
 	const gun = Mo.GUNS[u.weapon], jp = u.state == 'alive' ? jump(u, t) * B.WEAPONS[u.weapon].gun : 0, P = Bd.pose(u, st, K, gun, B.WEAPONS[u.weapon], t, jp);
 	const base = [u.x, u.y, u.z], key = bodyId(V, u, Bd.stepOf(u.dirt || 0));
 	for (const q of P.parts) items.push({id: key + q.part, pos: add(base, q.pos), rot: q.rot, light: LIGHT, amb: AMB_U});
 	if (u.state != 'dead') gunItems(V, u, t, add(base, P.gun.pos), P.gun.rot, items, AMB);
+	lit(V, items, i0, u.x, u.y, u.z);
 	/* a clone phasing in: a shimmer round it (render.js has no transparency on parts: a glow does it) */
 	if (u.phase > 0) V.lamps.push({pos: add(base, [0, 1, 0]), radius: 0.7, col: [0.5, 0.85, 1], alpha: 0.35 * u.phase / B.PHASE, min: 0.004});
 	/* (0.7.0) a broken module sparks now and then, where it sits: the knees (servos), the pack (cell, battery, jets), the helmet */
@@ -141,6 +150,8 @@ function soldierItems(V, S, u, items, t) {
 	if (u.state != 'dead' && u != V.me) { const head = P.parts.find(q => q.part == 'head'), vp = add(base, add(head.pos, app(head.rot, [0, 0.13, 0.17]))), fw = app(head.rot, [0, 0, 1]);
 		if (fw[0] * (V.camP[0] - vp[0]) + fw[2] * (V.camP[2] - vp[2]) > 0) V.lamps.push({pos: vp, radius: 0.04, col: V.glow[u.side], alpha: 0.8, min: 0.0015}) }
 }
+/* (0.10.0) items from i on given the light of where they are, in a confined place */
+function lit(V, items, i, x, y, z) { if (!V.F) return; const L = Hv.light(V.F, V, x, y, z, V.sun); if (L) for (; i < items.length; i++) Object.assign(items[i], L) }
 /* ---------- the sky (0.2.0, Part 1c) ----------
    env: {st (fp-sky.js at), wx (its weather now), stars (fp-sky.js stars), nv, flash, t}: the dome again every two seconds
    (the sun moves, the cloud drifts), the moons' discs every ten (their phases), what falls by the weather */
@@ -174,18 +185,12 @@ function skyItems(V, st, wx, C, items, env) {
 		if (cl < 0.8) items.push({id, pos: add(C.p, m.dir.map(v => v * R0 * 0.96)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
 		if (cl > 0.25 && m.phase > 0.2 && LT.day < 0.3) V.lamps.push({pos: add(C.p, m.dir.map(v => v * R0 * 0.9)), radius: r * (2 + 3 * cl), col: [0.7, 0.75, 0.85], alpha: 0.35 * m.phase * cl, min: 0.01, sky: true}) }
 	/* what falls, in tiles round the camera, coming down as time passes (and blown by the wind) */
-	if (wx && wx.fall && (wx.fallK || 0) > 0.05) { const sp = wx.fall == 'rain' ? 9 : wx.fall == 'snow' ? 1.3 : 0.6, dy = ((env.t || 0) * sp) % 18, dx = ((env.t || 0) * (wx.wind || 0) * (wx.fall == 'rain' ? 1.5 : 4)) % 24;
+	if (wx && wx.fall && (wx.fallK || 0) > 0.05 && !(V.F && !V.F.open(C.p[0], C.p[1], C.p[2]))) { const sp = wx.fall == 'rain' ? 9 : wx.fall == 'snow' ? 1.3 : 0.6, dy = ((env.t || 0) * sp) % 18, dx = ((env.t || 0) * (wx.wind || 0) * (wx.fall == 'rain' ? 1.5 : 4)) % 24;
 		const gx = Math.floor(C.p[0] / 24) * 24, gz = Math.floor(C.p[2] / 24) * 24, near = wx.fallK > 0.5 ? 1 : 0;
 		for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { if (!near && (i || j)) continue; for (const k of [0, 1]) items.push({id: 'fall', pos: [gx + i * 24 - dx, C.p[1] - 9 - dy + k * 18, gz + j * 24], rot: I3, light: LIGHT, amb: AMB, nofog: true}) } }
 }
-/* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
-function frame(V, S, me, cam, opts) {
-	opts = opts || {};
-	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = []; V.budget = 2; V.dirtKind = (S.dirt && S.dirt.kind) || 'mud';
-	const env = opts.env, st = env && env.st, wx = env && env.wx, fogK = wx ? 2.6 / wx.vis : 0;
-	if (st) sky(V, st, wx, t, env);
-	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
-	if (st) skyItems(V, st, wx, C, items, env);
+/* the open field (0.1.0; its own function since 0.10.0): the ground, what stands on it, the carriers, the cannon and its ring */
+function openField(V, S, t, wx, items, glows) {
 	items.push({id: 'ground', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'rocks', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
 	/* the carriers, far overhead: A's above its side, B's above its own */
 	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
@@ -209,8 +214,21 @@ function frame(V, S, me, cam, opts) {
 	for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.cos(a) * Fd.RING, z = Math.sin(a) * Fd.RING, y = Fd.height(x, z); items.push({id: 'beacon', pos: [x, y, z], rot: I3, light: LIGHT, amb: AMB});
 		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 || V.noFlash ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
 		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
+}
+/* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
+function frame(V, S, me, cam, opts) {
+	opts = opts || {};
+	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = []; V.budget = 2; V.dirtKind = (S.dirt && S.dirt.kind) || 'mud';
+	const env = opts.env, st = env && env.st, wx = env && env.wx, fogK = wx ? 2.6 / wx.vis : 0;
+	if (st) sky(V, st, wx, t, env);
+	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
+	if (st) skyItems(V, st, wx, C, items, env);
+	V.sun = {col: st ? st.light.col.map(x => x / (1 - AMB)) : [1, 1, 1], amb: st ? st.light.amb.map(x => x / AMB) : [1, 1, 1], dir: LIGHT, night: V.night};
+	if (V.F) for (const p of Hv.ahead(V.hall, C)) items.push({id: p.id, pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
+	else openField(V, S, t, wx, items, glows);
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
-	for (const o of Fd.OBST) if (o.kind == 'relay') { const y = Fd.height(o.x, o.z), side = o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
+	const holder = S.ring.held;
+	for (const o of V.F ? V.F.RELAYS : Fd.OBST) if (V.F || o.kind == 'relay') { const y = V.F ? o.y : Fd.height(o.x, o.z), side = V.F ? o.side : o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
 		const p = [o.x, y + 3.75 + Math.sin(t * 1.4) * 0.08, o.z]; items.push({id: 'relayCore', pos: p, rot: scl(I3, side ? 1 : 0.6), light: LIGHT, amb: AMB}); V.lamps.push({pos: p, radius: 0.6, col: side ? V.glow[side] : V.glow.N, alpha: 0.8, min: 0.003}) }
 	/* drop pods: falling for their 4 s (from 300 m), then standing a while */
 	for (const pd of S.pods) { const k = t - pd.t0; if (k > 40) continue; const y0 = Fd.height(pd.x, pd.z), y = k < 4 ? y0 + 300 * Math.pow(1 - k / 4, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});
@@ -218,6 +236,7 @@ function frame(V, S, me, cam, opts) {
 	/* the soldiers */
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; soldierItems(V, S, u, items, t) }
 	/* in first person, the weapon held low on the right (just past the renderer's near plane), raised to the eye aiming */
+	const i0 = items.length, l0 = V.lamps.length;
 	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;
 		/* (its back just past the renderer's near plane; the line through its sights on the view's centre when aiming; lowered for a swap or a reload) */
 		const off = add(add(C.f.map(x => x * (0.55 + g.back * z + 0.06 - jp * 0.8 + bs * 0.22)), C.r.map(x => x * ((g.hip ? 0.3 : 0.2) * (1 - a) - bs * 0.1))), C.u.map(x => x * ((g.hip ? -0.4 : -0.24) * (1 - a) - gw.sy * z * a - low * 0.35 + bs * 0.08)));
@@ -229,6 +248,9 @@ function frame(V, S, me, cam, opts) {
 			for (const q of Bd.viewArms(K, to, {r: C.r, u: C.u, f: C.f}, z)) items.push({id: key + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U}) }
 		/* (the player's own flash at the muzzle that is drawn) */
 		if (t - (me.firedAt == null ? -9 : me.firedAt) < 0.05 && me.weapon != 'needle') V.lamps.push({pos: add(at, app(Rg, [0, g.hip ? 0 : 0.005, g.mz])), radius: g.hip ? 0.06 : 0.035, col: [1, 0.88, 0.66], alpha: 0.8, min: 0.002}) }
+	/* (0.10.0) in a confined place: lit by where one stands, and drawn at a quarter of its size, four times nearer: the same
+	   on the screen, but nearer than any wall can be */
+	if (V.F && C.fp) { lit(V, items, i0, me.x, me.y, me.z); const q = 0.25, to = p => [C.p[0] + (p[0] - C.p[0]) * q, C.p[1] + (p[1] - C.p[1]) * q, C.p[2] + (p[2] - C.p[2]) * q]; for (let i = i0; i < items.length; i++) { items[i].pos = to(items[i].pos); items[i].rot = scl(items[i].rot, q) } for (let i = l0; i < V.lamps.length; i++) { const l = V.lamps[i]; l.pos = to(l.pos); l.radius *= q } }
 	/* (a flash close to the camera, the player's own, is kept small enough to see past) */
 	const flashK = p => Math.min(1, 0.12 + Math.hypot(p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]) / 12);
 	/* bolts: a streak running along each shot, and a flash at the muzzle */
@@ -255,7 +277,7 @@ function frame(V, S, me, cam, opts) {
 	for (const u of S.units) if (u.lamp && u.state == 'alive' && u != me) { const hp = [u.x + Math.sin(u.yaw) * 0.18, u.y + B.eyeH(u) - 0.05, u.z + Math.cos(u.yaw) * 0.18]; V.lamps.push({pos: hp, radius: 0.1, col: [1, 0.95, 0.82], alpha: 0.95, min: 0.002}) }
 	/* fog and haze dim every lamp with its distance (the sky's own discs aside) */
 	if (fogK) for (const l of V.lamps) { if (l.sky) continue; const d = Math.hypot(l.pos[0] - C.p[0], l.pos[1] - C.p[1], l.pos[2] - C.p[2]); l.alpha = (l.alpha == null ? 1 : l.alpha) * Math.exp(-d * fogK * 0.8) }
-	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps};
+	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps}; if (V.F) F.near = 0.12;
 	if (st) { const fl = env.flash || 0; F.lightCol = st.light.col.map(x => x / (1 - AMB)); F.ambCol = st.light.amb.map(x => (x + 2.4 * fl) / AMB);
 		F.fog = {col: V.fogCol, k: fogK}; F.nightVision = env.nv ? 1 : 0;
 		if (me.lamp && me.state == 'alive') { const e = C.eye || C.p; F.spot = {pos: [me.x, me.y + B.eyeH(me), me.z], dir: dirOf(cam.yaw, cam.pitch), strength: 1.6, cos: 0.86, range: 26} } }

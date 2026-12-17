@@ -8,13 +8,16 @@
    (0.9.0) Each sound at its own volume (fp-settings.js): opts.volume(cat), cat one of arms (the weapons), battle (explosions, the
    cannon, pods, footsteps, the jets, bashes), voices, radio (its calls and clicks), world (the weather, thunder) and alerts
    (hits, the ring, the suit's warnings and tones).
+   (0.10.0, Part 4c item 5) behind(true): what plays next comes through a wall, muffled; others' footsteps near by.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 function create(opts) {
 	opts = opts || {};
 	let ctx = null, out = null, noise = null;
-	let cat = 'battle';
+	let cat = 'battle', wall = null, muffled = false;
+	/* where a sound goes: straight out, or through a wall first (its highs gone and half its level) */
+	const way = () => { if (!muffled) return out; if (!wall) { wall = ctx.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 620; const g = ctx.createGain(); g.gain.value = 0.55; wall.connect(g); g.connect(out) } return wall };
 	const vol = () => (opts.volume ? opts.volume(cat) : 0.8);
 	function start() { if (ctx) { if (ctx.state == 'suspended') ctx.resume().catch(() => {}); return true }
 		try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return false }
@@ -23,10 +26,10 @@ function create(opts) {
 	const t0 = () => ctx.currentTime;
 	function env(g, a, peak, hold, rel, at) { const t = at || t0(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel) }
 	function nz(dur, f, q, peak, type, pan, at) { if (!ctx) return; const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q || 1;
-		const g = ctx.createGain(); env(g, 0.003, peak * vol(), 0, dur, at); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; s.connect(fl); fl.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out);
+		const g = ctx.createGain(); env(g, 0.003, peak * vol(), 0, dur, at); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; s.connect(fl); fl.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(way()) } else g.connect(way());
 		s.start(at || t0(), Math.random()); s.stop((at || t0()) + dur + 0.05); return fl }
 	function tone(f0, f1, dur, peak, type, pan, at) { if (!ctx) return; const o = ctx.createOscillator(); o.type = type || 'sine'; const t = at || t0(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-		const g = ctx.createGain(); env(g, 0.004, peak * vol(), 0, dur, t); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(out) } else g.connect(out); o.start(t); o.stop(t + dur + 0.05) }
+		const g = ctx.createGain(); env(g, 0.004, peak * vol(), 0, dur, t); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(way()) } else g.connect(way()); o.start(t); o.stop(t + dur + 0.05) }
 	/* the sounds: d the distance in metres, pan -1..1 */
 	const near = d => 1 / (1 + (d || 0) / 12);
 	const Vo = root.RiftFpVoice, takes = {}, talking = {};
@@ -66,7 +69,7 @@ function create(opts) {
 			if (!q.radio && q.d > 6) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = Math.max(900, 9000 / (1 + q.d / 8)); to(fl) }   /* (the air takes the edge off a far one) */
 			cat = q.radio ? 'radio' : 'voices'; g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
 			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
-			at.connect(out); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
+			at.connect(q.radio ? out : way()); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
 		/* the takes most wanted made ready, one at a time between frames, from three seconds in, so the first moments aren't slowed
 		   (people: the sides') */
 		ready(people) { if (!ctx || !Vo) return; const list = []; for (const p of new Set(people)) for (const set of [...Vo.PAINS, 'death', ...Vo.CALLS]) Vo.takes(p, set).forEach((_, i) => list.push([p, set, i])); const go = () => { const q = list.shift(); if (!q || !ctx) return; takeOf(...q); setTimeout(go, 120) }; if (!S.readying) { S.readying = true; setTimeout(go, 3000) } },
@@ -85,6 +88,8 @@ function create(opts) {
 		pod(d, pan) { const k = near(d * 0.3); nz(0.5, 300, 0.8, 0.7 * k, 'lowpass', pan); tone(110, 40, 0.5, 0.5 * k, 'sine', pan) },
 		inject() { tone(600, 1200, 0.25, 0.08, 'sine') },
 		revived() { tone(500, 1000, 0.35, 0.14, 'sine') },
+		behind(v) { muffled = !!v },
+		footfall(d, pan) { const k = near(d * 2.2); nz(0.06, 620, 1.4, 0.3 * k, 'bandpass', pan); nz(0.04, 150, 0.8, 0.25 * k, 'lowpass', pan) },
 		step(run) { nz(0.05, run ? 900 : 700, 1.5, run ? 0.07 : 0.05, 'bandpass') },
 		reload() { if (!ctx) return; const t = t0(); nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
@@ -106,7 +111,7 @@ function create(opts) {
 	const CAT = {shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms',
 		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
-	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }
+	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }
 	return S }
 const RiftFpSound = {create};
 if (typeof module != 'undefined') module.exports = RiftFpSound; else root.RiftFpSound = RiftFpSound;

@@ -1,0 +1,221 @@
+/* ===== Rifthelm: Flashpoint: the confined places (docs/plan-flashpoint.md Part 4c, items 2 and 7) =====
+   Team deathmatch's fields: built on more than one level, with doors, stairs, windows and corridors. The same calls as
+   fp-field.js's open ground (groundAt, topAt, blocked, BASE...), so a battle runs on either; CLOSE says which it is.
+   - What stands there is one list of boxes on a half-metre grid (and what is dug out of the ground). Each cell of the grid
+     keeps its solid spans, from below to above, so floors lie over floors: the same spans stop sight, shots, feet and
+     heads, and fp-hallview.js draws exactly them.
+   - Feet: a body 0.6 m across and 1.8 m tall (1.3 m crouched); a step up of 0.45 m (a stair's are 0.25 m); a mantle of a
+     metre from a jump; a fall from any edge.
+   - The bots' way round: every place a soldier can stand, joined to its neighbours along the floor, up and down the stairs,
+     through the doors, and down (never up) off the open edges. The way to a place is worked out once, from everywhere at
+     once, and kept.
+   - Drift Shafts, the first of the four: a mining camp on a frozen world. A crusher hall of two levels in the middle, a
+     sorting shed and a bunkhouse at each end joined to it by conveyor gantries, ice tunnels under both yards with a drift
+     between them under the hall, and shafts in the hall's floor to drop through. The same turned half round, so neither
+     side is favoured. z > 0 is side A's end.
+   Metres; y up. GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const Fd = isNode ? require('./fp-field.js') : root.RiftFpField;
+const GS = 0.5, K = 8, STEP = 0.45, R = 0.3, TALL = 1.8, LOW = 1.3, DEEP = -20;
+/* ---------- a place from its plan ----------
+   P: {id, name, hx, hz (half its size), build(b)}; b: box(material, x0, z0, x1, z1, y0, y1), dig(x0, z0, x1, z1, y0, y1),
+   wall (with its openings), stairs, and both(fn): fn's pieces, and the same turned half round */
+function place(P) {
+	const X0 = -P.hx - 2, Z0 = -P.hz - 2, NX = Math.round((P.hx + 2) * 2 / GS), NZ = Math.round((P.hz + 2) * 2 / GS), N = NX * NZ;
+	/* the spans: for cell c, n[c] of them, lo and hi and what they're made of, never overlapping */
+	const n = new Uint8Array(N), lo = new Float32Array(N * K), hi = new Float32Array(N * K), mt = new Uint8Array(N * K), MATS = [];
+	const matOf = m => { let i = MATS.indexOf(m); if (i < 0) { MATS.push(m); i = MATS.length - 1 } return i };
+	const list = c => { const o = []; for (let i = 0; i < n[c]; i++) o.push([lo[c * K + i], hi[c * K + i], mt[c * K + i]]); return o };
+	const put = (c, L) => { L.sort((a, b) => a[0] - b[0]); const o = []; for (const s of L) { const q = o[o.length - 1]; if (q && q[2] == s[2] && Math.abs(q[1] - s[0]) < 1e-4) q[1] = s[1]; else if (s[1] - s[0] > 1e-4) o.push(s) }
+		if (o.length > K) throw new Error('too many levels in one place'); n[c] = o.length; o.forEach((s, i) => { lo[c * K + i] = s[0]; hi[c * K + i] = s[1]; mt[c * K + i] = s[2] }) };
+	const cells = (x0, z0, x1, z1, fn) => { for (let i = Math.max(0, Math.round((x0 - X0) / GS)); i < Math.min(NX, Math.round((x1 - X0) / GS)); i++) for (let j = Math.max(0, Math.round((z0 - Z0) / GS)); j < Math.min(NZ, Math.round((z1 - Z0) / GS)); j++) fn(i * NZ + j) };
+	const ground = matOf('snow'); for (let c = 0; c < N; c++) put(c, [[DEEP, 0, ground]]);
+	const lamps = [], openings = [], marks = [], posts = [], relays = [], BOXES = [];
+	let turn = 1;
+	const flip = (x0, z0, x1, z1) => turn > 0 ? [x0, z0, x1, z1] : [-x1, -z1, -x0, -z0];
+	const b = {
+		/* a box fills only what is still open there: what was put down first stays */
+		box(m, x0, z0, x1, z1, y0, y1) { const q = flip(x0, z0, x1, z1), k = matOf(m); BOXES.push({m, x0: q[0], z0: q[1], x1: q[2], z1: q[3], y0, y1});
+			cells(...q, c => { let free = [[y0, y1]]; const L = list(c); for (const s of L) free = free.flatMap(f => s[1] <= f[0] || s[0] >= f[1] ? [f] : [[f[0], s[0]], [s[1], f[1]]].filter(g => g[1] - g[0] > 1e-4)); put(c, L.concat(free.map(f => [f[0], f[1], k]))) }) },
+		/* dug out: whatever was solid between y0 and y1 is gone; m: what the sides and floor of the cut are made of */
+		dig(x0, z0, x1, z1, y0, y1, m) { const q = flip(x0, z0, x1, z1), k = m ? matOf(m) : -1; cells(...q, c => { const L = list(c).flatMap(s => s[1] <= y0 || s[0] >= y1 ? [s] : [[s[0], y0, s[2]], [y1, s[1], s[2]]].filter(g => g[1] - g[0] > 1e-4)); put(c, L) });
+			/* the rock round the cut, half a metre into it */
+			if (k >= 0) cells(q[0] - 0.5, q[1] - 0.5, q[2] + 0.5, q[3] + 0.5, c => put(c, list(c).flatMap(s => { if (s[2] != ground && MATS[s[2]] != m) return [s]; const a = Math.max(s[0], y0 - 0.5), e = Math.min(s[1], Math.min(y1 + 0.5, -0.25)); return a >= e ? [s] : [[s[0], a, s[2]], [a, e, k], [e, s[1], s[2]]].filter(g => g[1] - g[0] > 1e-4) }))) },
+		/* a wall from (x0, z0) to (x1, z1), y0 to y1, with openings {a, b (along it, in the plan's own x or z), y0, y1} */
+		wall(m, x0, z0, x1, z1, y0, y1, open) { const along = x1 - x0 > z1 - z0; for (const o of open || []) openings.push({along, a: turn > 0 ? o.a : -o.b, b: turn > 0 ? o.b : -o.a, y0: o.y0, y1: o.y1, t0: turn > 0 ? (along ? z0 : x0) : -(along ? z1 : x1), t1: turn > 0 ? (along ? z1 : x1) : -(along ? z0 : x0), door: o.y0 % 3.5 == 0});
+			const cut = [...new Set([along ? x0 : z0, along ? x1 : z1].concat((open || []).flatMap(o => [o.a, o.b])))].sort((p, q) => p - q);
+			for (let i = 0; i + 1 < cut.length; i++) { const p = cut[i], q = cut[i + 1]; let free = [[y0, y1]]; for (const o of open || []) if (o.a <= p && o.b >= q) free = free.flatMap(f => [[f[0], Math.min(f[1], o.y0)], [Math.max(f[0], o.y1), f[1]]].filter(g => g[1] - g[0] > 1e-4));
+				for (const f of free) along ? b.box(m, p, z0, q, z1, f[0], f[1]) : b.box(m, x0, p, x1, q, f[0], f[1]) } },
+		/* stairs: from (along z) z0 at y0 to z1 at y1, between x0 and x1, a quarter metre a step, solid below (or 'under' thick) */
+		stairs(m, x0, x1, z0, z1, y0, y1, thick) { const s = Math.round(Math.abs(z1 - z0) / GS), d = Math.sign(z1 - z0); for (let i = 0; i < s; i++) { const a = z0 + d * i * GS, y = y0 + (y1 - y0) * (i + 1) / s; b.box(m, x0, Math.min(a, a + d * GS), x1, Math.max(a, a + d * GS), thick ? Math.max(y0, y - thick) : y0, y) } },
+		/* a ramp cut down into the ground, from z0 (the surface) to z1 (y1) */
+		ramp(m, x0, x1, z0, z1, y1) { const s = Math.round(Math.abs(z1 - z0) / GS), d = Math.sign(z1 - z0); for (let i = 0; i < s; i++) { const a = z0 + d * i * GS, y = y1 * (i + 1) / s; b.dig(x0, Math.min(a, a + d * GS), x1, Math.max(a, a + d * GS), y, 0.01, m) } },
+		lamp(x, y, z, o) { lamps.push(Object.assign({x: x * turn, y, z: z * turn, col: [1, 0.82, 0.58], k: 1, along: 'x'}, o)) },
+		/* paint on a floor: hazard stripes round a drop, a side's arrow */
+		mark(kind, x0, z0, x1, z1, y) { const q = flip(x0, z0, x1, z1); marks.push({kind, x0: q[0], z0: q[1], x1: q[2], z1: q[3], y}) },
+		post(x, z, y) { posts.push({x: (x + 0.1) * turn, z: (z + 0.1) * turn, y: y || 0}) },
+		relay(x, z) { relays.push({x: x * turn, z: z * turn, y: 0, side: turn > 0 ? 'A' : 'B'}) },
+		both(fn) { turn = 1; fn(b); turn = -1; fn(b); turn = 1 }};
+	P.build(b);
+	/* ---------- looking things up ---------- */
+	const cell = (x, z) => { const i = Math.floor((x - X0) / GS), j = Math.floor((z - Z0) / GS); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : i * NZ + j };
+	const solid = (x, y, z) => { const c = cell(x, z); if (c < 0) return true; for (let i = c * K, e = i + n[c]; i < e; i++) if (y > lo[i] && y < hi[i]) return true; return false };
+	/* the cells a body's feet are over */
+	const over = (x, z, fn, r) => { r = r == null ? R : r; const i0 = Math.floor((x - r - X0) / GS), i1 = Math.floor((x + r - X0) / GS), j0 = Math.floor((z - r - Z0) / GS), j1 = Math.floor((z + r - Z0) / GS);
+		for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (fn(i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : i * NZ + j) === false) return false; return true };
+	/* whether a body with its feet at y fits there: nothing solid between a step's height and its head */
+	const fits = (x, z, y, tall) => over(x, z, c => { if (c < 0) return false; const a = y + STEP, e = y + (tall || TALL); for (let i = c * K, m = i + n[c]; i < m; i++) if (hi[i] > a + 1e-4 && lo[i] < e) return false; return true });
+	/* the floor under feet at about y: the highest top no more than a step above them */
+	const floorAt = (x, z, y) => { let f = DEEP; over(x, z, c => { if (c < 0) return true; for (let i = c * K, m = i + n[c]; i < m; i++) if (hi[i] <= y + STEP + 1e-4 && hi[i] > f) f = hi[i]; return true }); return f };
+	const topIn = (c, y) => { let f = DEEP; if (c >= 0) for (let i = c * K, m = i + n[c]; i < m; i++) if (hi[i] <= y && hi[i] > f) f = hi[i]; return f };
+	const groundAt = (x, z, y) => topIn(cell(x, z), y == null ? 0.5 : y + STEP);
+	const topAt = (x, z, y) => { const c = cell(x, z); if (c < 0) return 50; return y == null ? hi[c * K + n[c] - 1] : topIn(c, y) };
+	/* open sky over a point */
+	const open = (x, y, z) => { const c = cell(x, z); return c >= 0 && hi[c * K + n[c] - 1] <= y + 0.3 };
+	/* a line from a to b: the first place it meets anything solid ({x, y, z, k}), or null; cell by cell, exactly */
+	function blocked(ax, ay, az, bx, by, bz) {
+		const dx = bx - ax, dy = by - ay, dz = bz - az; let i = Math.floor((ax - X0) / GS), j = Math.floor((az - Z0) / GS), t = 0;
+		const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, ti = dx ? GS / Math.abs(dx) : Infinity, tj = dz ? GS / Math.abs(dz) : Infinity;
+		let ni = dx ? ((i + (dx > 0 ? 1 : 0)) * GS + X0 - ax) / dx : Infinity, nj = dz ? ((j + (dz > 0 ? 1 : 0)) * GS + Z0 - az) / dz : Infinity;
+		for (;;) { const e = Math.min(1, ni, nj);
+			if (i < 0 || j < 0 || i >= NX || j >= NZ) return {x: ax + dx * t, y: ay + dy * t, z: az + dz * t, k: t};
+			const c = i * NZ + j, y0 = ay + dy * t, y1 = ay + dy * e; let hit = Infinity;
+			for (let s = c * K, m = s + n[c]; s < m; s++) { const l = lo[s], h = hi[s]; if (y0 > l && y0 < h) { hit = t; break } if (y0 >= h && y1 < h) hit = Math.min(hit, (h - ay) / dy); else if (y0 <= l && y1 > l) hit = Math.min(hit, (l - ay) / dy) }
+			if (hit < Infinity) return {x: ax + dx * hit, y: ay + dy * hit, z: az + dz * hit, k: hit};
+			if (e >= 1) return null; t = e; if (ni <= nj) { i += si; ni += ti } else { j += sj; nj += tj } } }
+	/* ---------- a body moved ----------
+	   by (dx, dz) with its own rise or fall (u.vy, u.onGround): kept out of what's solid, up and down steps, off edges; while in
+	   the air, up onto what's within a metre of its feet. What happened: 'mantle', 'land' or null */
+	function move(u, dx, dz, dt, g, mantle) {
+		const tall = u.crouch ? LOW : TALL; let what = null;
+		for (const [ax, az] of [[dx, 0], [0, dz]]) { if (!ax && !az) continue; const x = u.x + ax, z = u.z + az;
+			if (fits(x, z, u.y, tall) && (!u.onGround || fits(x, z, Math.max(u.y, floorAt(x, z, u.y)), tall))) { u.x = x; u.z = z; continue }
+			if (mantle && !u.onGround) { let top = -99; over(x, z, c => { const f = topIn(c, u.y + 1); if (f > top) top = f; return true }); if (top > u.y + STEP && fits(x, z, top, tall)) { u.x = x; u.z = z; u.y = top; u.vy = 0; u.onGround = true; what = 'mantle'; continue } }
+			if (ax) u.vx = 0; else u.vz = 0 }
+		const f = floorAt(u.x, u.z, u.y);
+		if (u.onGround && u.vy <= 0 && u.y - f <= STEP + 0.05) { u.y = f; u.vy = 0; return what }
+		if (u.vy > 0 && !over(u.x, u.z, c => { for (let i = c * K, m = i + n[c]; c >= 0 && i < m; i++) if (lo[i] >= u.y + 1 && lo[i] < u.y + tall + u.vy * dt) return false; return true })) u.vy = 0;   /* (a head under a ceiling) */
+		u.onGround = false; u.vy -= g * dt; u.y += u.vy * dt;
+		if (u.y <= f) { if (u.vy < -6) what = 'land'; u.y = f; u.vy = 0; u.onGround = true }
+		return what }
+	/* pushed a little by somebody else: only where there's room */
+	const nudge = (u, x, z) => { if (fits(x, z, u.y, u.crouch ? LOW : TALL)) { u.x = x; u.z = z } };
+	/* ---------- where a soldier can stand, and how to get from one place to another ---------- */
+	const at = new Map(), nx = [], ny = [], nz = [], near = [];
+	const key = (c, y) => c * 64 + Math.round((y + 8) * 4);
+	for (let i = 1; i < NX - 1; i++) for (let j = 1; j < NZ - 1; j++) { const c = i * NZ + j, x = X0 + (i + 0.5) * GS, z = Z0 + (j + 0.5) * GS; for (let s = 0; s < n[c]; s++) { const y = hi[c * K + s]; if (y > 5 || y < -6 || !fits(x, z, y)) continue; at.set(key(c, y), nx.length); nx.push(x); ny.push(y); nz.push(z) } }
+	const M = nx.length, side8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+	/* the place to stand in cell (i, j) nearest to height y, within a step of it */
+	const stand = (i, j, y, down) => { if (i < 0 || j < 0 || i >= NX || j >= NZ) return -1; const c = i * NZ + j; let best = -1, bd = 1e9; for (let s = 0; s < n[c]; s++) { const h = hi[c * K + s], d = Math.abs(h - y); if (down ? h >= y - STEP || y - h > 5 : d > STEP) continue; if (d < bd) { const q = at.get(key(c, h)); if (q != null) { bd = d; best = q } } } return best };
+	const to = new Int32Array(M * 8).fill(-1), drops = [];
+	for (let q = 0; q < M; q++) { const i = Math.floor((nx[q] - X0) / GS), j = Math.floor((nz[q] - Z0) / GS), y = ny[q];
+		side8.forEach(([a, e], d) => { const s = stand(i + a, j + e, y); if (s < 0) { if (d < 4 && fits(nx[q] + a * GS, nz[q] + e * GS, y) && fits(nx[q] + 2 * a * GS, nz[q] + 2 * e * GS, y) && floorAt(nx[q] + 2 * a * GS, nz[q] + 2 * e * GS, y) < y - STEP) { const f = stand(i + 2 * a, j + 2 * e, y, true); if (f >= 0) drops.push([q, f]) } return }
+			if (d > 3 && (stand(i + a, j, y) < 0 || stand(i, j + e, y) < 0)) return; to[q * 8 + d] = s }) }
+	/* a place by a wall costs a little more, so they don't scrape along it */
+	const edge = new Uint8Array(M); for (let q = 0; q < M; q++) { let k = 0; for (let d = 0; d < 8; d++) if (to[q * 8 + d] < 0) k++; edge[q] = k ? 1 : 0 }
+	/* only what can be reached from the relays */
+	/* (who leads to each place, and at what cost, in twentieths of a metre: packed, for wayTo) */
+	const bn = new Int32Array(M + 1); const each = fn => { for (let q = 0; q < M; q++) for (let d = 0; d < 8; d++) { const s = to[q * 8 + d]; if (s >= 0) fn(q, s, (d < 4 ? 10 : 14) + (edge[s] ? (d < 4 ? 5 : 7) : 0)) } for (const [q, s] of drops) fn(q, s, 50) };
+	each((q, s) => bn[s + 1]++); for (let q = 0; q < M; q++) bn[q + 1] += bn[q]; const bq = new Int32Array(bn[M]), bw = new Uint8Array(bn[M]), bf = bn.slice(); each((q, s, w) => { bq[bf[s]] = q; bw[bf[s]++] = w });
+	const dropTo = {}; for (const [q, s] of drops) (dropTo[q] = dropTo[q] || []).push(s);
+	const reach = new Uint8Array(M);
+	/* the nearest place to stand to a point (the same level first) */
+	function nodeAt(x, z, y, any) { const i0 = Math.floor((x - X0) / GS), j0 = Math.floor((z - Z0) / GS); let best = -1, bd = 1e9; for (let r = 0; r < 12 && (best < 0 || r < 3); r++) for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) != r || i < 0 || j < 0 || i >= NX || j >= NZ) continue; const c = i * NZ + j; for (let s = 0; s < n[c]; s++) { const q = at.get(key(c, hi[c * K + s])); if (q == null || (!any && !reach[q])) continue; const d = Math.hypot(nx[q] - x, nz[q] - z) + Math.abs(ny[q] - y) * 4; if (d < bd) { bd = d; best = q } } } return best }
+	{ const q0 = relays.map(r => nodeAt(r.x + (r.side == 'A' ? 1.6 : -1.6), r.z, 0, true)).filter(q => q >= 0), st = q0.slice(); for (const q of st) reach[q] = 1; while (st.length) { const q = st.pop(); for (let d = 0; d < 8; d++) { const s = to[q * 8 + d]; if (s >= 0 && !reach[s]) { reach[s] = 1; st.push(s) } } for (const s of dropTo[q] || []) if (!reach[s]) { reach[s] = 1; st.push(s) } } }
+	/* how far every place is from a goal, along the way there, in metres (kept: the last 240 goals). Worked outwards from the goal
+	   in rings of a twentieth of a metre, no step being longer than 50 of them */
+	const ways = new Map(), FAR = 1e9, rings = Array.from({length: 64}, () => []);
+	function wayTo(g) { let D = ways.get(g); if (D) { ways.delete(g); ways.set(g, D); return D }
+		D = new Float32Array(M).fill(FAR); D[g] = 0; rings[0].push(g); let left = 1;
+		for (let r = 0; left > 0; r++) { const L = rings[r & 63]; for (let i = 0; i < L.length; i++) { const q = L[i]; left--; if (D[q] != r) continue; for (let k = bn[q], e = bn[q + 1]; k < e; k++) { const p = bq[k], d = r + bw[k]; if (d < D[p]) { D[p] = d; rings[d & 63].push(p); left++ } } } L.length = 0 }
+		for (let q = 0; q < M; q++) if (D[q] < FAR) D[q] /= 20;
+		ways.set(g, D); if (ways.size > 240) ways.delete(ways.keys().next().value); return D }
+	const nextOf = (D, q) => { let b2 = -1, d = D[q]; for (let k = 0; k < 8; k++) { const s = to[q * 8 + k]; if (s >= 0 && D[s] < d) { d = D[s]; b2 = s } } for (const s of dropTo[q] || []) if (D[s] + 2.5 < d + 0.01 || (b2 < 0 && D[s] < d)) { d = D[s]; b2 = s } return b2 };
+	/* a straight walk from one point to another along the floor, with no drop deeper than a step */
+	function walkable(x, z, y, x1, z1) { const d = Math.hypot(x1 - x, z1 - z), m = Math.ceil(d / 0.25); for (let i = 1; i <= m; i++) { const a = x + (x1 - x) * i / m, e = z + (z1 - z) * i / m; if (!fits(a, e, y)) return null; const f = floorAt(a, e, y); if (y - f > STEP) return null; y = f } return y }
+	/* the point to walk to next on the way to g from (x, z, y): as far along the way as a straight walk goes (a drop: over the
+	   edge). {x, z, y, left (metres still to go)}, or null when there's no way */
+	function steer(x, z, y, g) { const D = wayTo(g); let q = nodeAt(x, z, y); if (q < 0 || D[q] > 1e8) return null; const left = D[q]; let last = q; if (Math.hypot(nx[q] - x, nz[q] - z) > 0.75 || walkable(x, z, y, nx[q], nz[q]) == null) return {x: nx[q], z: nz[q], y: ny[q], left};
+		const path = []; for (let i = 0; i < 16; i++) { const s = nextOf(D, q); if (s < 0) break; if (ny[q] - ny[s] > STEP) { if (i == 0 || Math.hypot(nx[q] - x, nz[q] - z) < 0.5) return {x: nx[s], z: nz[s], y: ny[s], left, drop: true}; break } q = s; path.push(q) }
+		for (let i = path.length - 1; i >= 0; i = i > 3 ? Math.floor(i * 0.6) : i - 1) if (i == 0 || walkable(x, z, y, nx[path[i]], nz[path[i]]) != null) { last = path[i]; break }
+		return {x: nx[last], z: nz[last], y: ny[last], left} }
+	/* the relays, and where clones come in round each: places within 11 m of it on foot, on its level */
+	relays.forEach((r, i) => { r.i = i; const s = r.side == 'A' ? 1 : -1, g = nodeAt(r.x + 1.6 * s, r.z + 0.1 * s, 0), D = wayTo(g); r.node = g; r.near = []; for (let q = 0; q < M; q++) if (D[q] < 11 && Math.abs(ny[q]) < 0.3 && Math.hypot(nx[q] - r.x, nz[q] - r.z) > 2 && !edge[q]) r.near.push(q) });
+	/* the posts the bots patrol between, each with what kind of place it is */
+	const POSTS = posts.map(p => { const q = nodeAt(p.x, p.z, p.y); return {x: nx[q], z: nz[q], y: ny[q], node: q, level: ny[q] < -1 ? 'under' : ny[q] > 2 ? 'up' : P.inside(nx[q], nz[q]) ? 'in' : 'yard'} }).filter(p => p.node >= 0);
+	/* a doorway or a passage under 2.6 m wide, or a stair: where a heavy frame is slower (item 4) */
+	const tight = (x, z, y) => { const q = nodeAt(x, z, y); if (q < 0) return false; if (edge[q] && Math.abs(ny[q] * 2 - Math.round(ny[q] * 2)) > 0.01) return true; const w = (a, e) => { let k = 0; for (const s of [1, -1]) for (let d = 1; d <= 6; d++) { if (!fits(nx[q] + a * s * d * GS, nz[q] + e * s * d * GS, ny[q])) break; k++ } return k }; return Math.min(w(1, 0), w(0, 1)) <= 3 };
+	const mid = s => { const r = relays.filter(q => q.side == s); return {x: r.reduce((a, q) => a + q.x, 0) / r.length, z: r.reduce((a, q) => a + q.z, 0) / r.length} };
+	return {id: P.id, name: P.name, CLOSE: true, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
+		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
+}
+/* ---------- Drift Shafts ---------- */
+const SHAFTS = {id: 'shafts', name: 'Drift Shafts', hx: 32, hz: 42,
+	inside: (x, z) => Math.abs(x) < 13 && Math.abs(z) < 14 || [1, -1].some(s => x * s > 3 && x * s < 17 && z * s > 20 && z * s < 31 || x * s > -14 && x * s < -4 && z * s > 20 && z * s < 28 || x * s > -22 && x * s < -17 && z * s > 6 && z * s < 11),
+	build(b) {
+		const door = (a, w, y) => ({a, b: a + w, y0: y || 0, y1: (y || 0) + 2.5}), win = (a, w, y) => ({a, b: a + w, y0: (y || 0) + 1.25, y1: (y || 0) + 2.25});
+		/* the ice tunnels, under the yards: each bends at the drift chamber in its middle; the drift between them runs under the
+		   hall, with a shaft down into it on each side of the crusher */
+		b.both(b => {
+			b.dig(20, 5, 23, 20, -4, -1, 'ice'); b.dig(18.5, -5, 27.5, 5, -4, -1, 'ice'); b.dig(24, -20, 27, -5, -4, -1, 'ice');
+			b.ramp('ice', 20, 23, 28, 20, -4); b.ramp('ice', 24, 27, -28, -20, -4);
+			b.dig(0, -1.5, 18.5, 1.5, -4, -1, 'ice');
+			b.dig(4, -1.5, 6.5, 1.5, -1.5, 0.01);
+			b.box('rock', 22, -1, 24, 1, -4, -1); b.box('crate', 19, 3, 20.5, 4.5, -4, -2.75); b.box('crate', 25.5, -4.5, 27, -3, -4, -2.75); b.box('rock', 24, -12.5, 25, -11.5, -4, -1); b.box('rock', 22, 12, 23, 13, -4, -1); b.box('crate', 10.5, 0.5, 11.5, 1.5, -4, -2.75);
+			for (const [x, z] of [[21.5, 17], [21.5, 10], [25.5, -10], [25.5, -16.5], [20.5, 0], [25.5, 2.5], [13, 0], [5.25, 0]]) b.lamp(x, -1, z, {col: [0.62, 0.85, 1], k: 0.75, along: 'z'}) });
+		/* the crusher hall: 26 by 28 m, a walkway all round at 3.5 m with a bridge over the crusher */
+		b.box('machine', -3, -2, 3, 2, 0, 3.25); b.box('deck', -9.5, -1, 9.5, 1, 3.25, 3.5);
+		b.both(b => {
+			b.wall('metal', -13, 13.5, 13, 14, 0, 8, [door(-9, 2), door(4, 2.5), door(8.5, 2, 3.5), door(-10, 2, 3.5), win(-4, 3, 0), win(-4, 4, 3.5), {a: 1, b: 5, y0: 4.75, y1: 5.75}]);
+			b.wall('metal', 12.5, -13.5, 13, 13.5, 0, 8, [door(3, 2), door(-11, 2), win(-6, 3, 0), win(6.5, 3, 0), win(-9, 4, 3.5), win(4, 4, 3.5)]);
+			b.box('deck', -12.5, 10.5, 12.5, 13.5, 3.25, 3.5); b.box('deck', 9.5, -10.5, 12.5, 10.5, 3.25, 3.5);
+			/* its rail, chest high, open at the bridge, at the stairs' head and where one can drop */
+			b.box('rail', -8, 10.5, -1, 11, 3.5, 4.5); b.box('rail', 1.5, 10.5, 9.5, 11, 3.5, 4.5); b.box('rail', 9.5, 3, 10, 10.5, 3.5, 4.5); b.box('rail', 9.5, -10.5, 10, -4, 3.5, 4.5);
+			b.stairs('deck', 7.5, 9.5, -9, -2, 0, 3.5); b.box('deck', 7.5, -2, 9.5, -1, 0, 3.5);
+			b.box('crate', 4, 6, 6, 8, 0, 1.25); b.box('crate', -6.5, 4.5, -5, 7, 0, 1.25); b.box('crate', -2, 6.5, 0, 8, 0, 1.25); b.box('hopper', -12.5, 4, -10.5, 7.5, 0, 2.75); b.box('crate', 10.5, 7, 12, 8.5, 3.5, 4.75); b.box('crate', -3, 12, -1.5, 13.5, 3.5, 4.75);
+			b.box('pillar', 9, 9.5, 9.5, 10.5, 0, 3.25); b.box('pillar', -9.5, 9.5, -9, 10.5, 0, 3.25);
+			b.mark('hazard', 3.5, -2, 7, 2, 0);
+			for (const [x, y, z] of [[0, 8, 7], [8, 8, 7], [-8, 8, 7]]) b.lamp(x, y, z, {k: 2.1}); for (const [x, z] of [[11, 0.5], [11, 8], [0, 12], [-7, 12]]) b.lamp(x, 3.25, z, {k: 0.9}); });
+		b.box('roof', -13.5, -14.5, 13.5, 14.5, 8, 8.5);
+		b.both(b => {
+			/* the sorting shed, two floors, its stairs along the east wall; its conveyor gantry to the hall */
+			b.wall('metal', 3, 30.5, 17, 31, 0, 7, [door(5, 2), win(9, 3), win(5, 3, 3.5), win(10, 4, 3.5)]); b.wall('metal', 3, 20, 17, 20.5, 0, 7, [door(12, 2), win(5, 3), door(8.5, 2, 3.5), win(4, 3, 3.5), win(12, 3, 3.5)]);
+			b.wall('metal', 3, 20.5, 3.5, 30.5, 0, 7, [door(24, 2), win(27, 2, 3.5), win(21.5, 2, 3.5)]); b.wall('metal', 16.5, 20.5, 17, 30.5, 0, 7, [door(20.5, 1.5), win(24, 3, 3.5)]);
+			b.box('deck', 3.5, 20.5, 14.5, 30.5, 3.25, 3.5); b.box('deck', 14.5, 20.5, 16.5, 22, 3.25, 3.5); b.stairs('deck', 14.5, 16.5, 29, 22, 0, 3.5); b.box('roof', 2.5, 19.5, 17.5, 31.5, 7, 7.5);
+			b.box('rail', 14, 24, 14.5, 30.5, 3.5, 4.5); b.box('hopper', 8, 23.5, 11, 25.5, 0, 2.5); b.box('crate', 10, 27, 12, 28.5, 0, 1.25); b.box('crate', 4.5, 21.5, 6, 23, 0, 1.25); b.box('crate', 6, 26, 8, 27.5, 3.5, 4.75); b.box('hopper', 10.5, 23, 12.5, 25.5, 3.5, 5.75);
+			b.box('deck', 8, 14, 11, 20, 3.25, 3.5); b.box('rail', 8, 14, 8.5, 20, 3.5, 4.75); b.box('rail', 10.5, 14, 11, 20, 3.5, 4.75); b.box('roof', 7.5, 14.5, 11.5, 19.5, 6.25, 6.5); for (const z of [14, 16.5, 19.5]) for (const x of [8, 10.5]) b.box('pillar', x, z, x + 0.5, z + 0.5, 4.75, 6.25); for (const x of [8, 10.5]) b.box('pillar', x, 16.5, x + 0.5, 17, 0, 3.25);
+			for (const [x, z] of [[6, 25.5], [13, 25.5]]) { b.lamp(x, 3.25, z, {k: 1}); b.lamp(x, 7, z, {k: 1.3}) } b.lamp(9.5, 6.25, 17, {k: 0.8, along: 'z'});
+			/* the bunkhouse, one floor; stairs outside to its roof, and the open gantry from there to the hall */
+			b.wall('metal', -14, 27.5, -4, 28, 0, 3.25, [door(-10, 2), win(-13, 2), win(-7, 2)]); b.wall('metal', -14, 20, -4, 20.5, 0, 3.25, [door(-7.5, 2), win(-12, 3)]); b.wall('metal', -14, 20.5, -13.5, 27.5, 0, 3.25, []); b.wall('metal', -4.5, 20.5, -4, 27.5, 0, 3.25, [door(23, 2)]);
+			b.box('roof', -14, 20, -4, 28, 3.25, 3.5); b.stairs('deck', -16, -14, 28, 21, 0, 3.5); b.box('deck', -16, 20, -14, 21, 0, 3.5); b.box('rail', -14, 27.5, -6, 28, 3.5, 4.5); b.box('rail', -4.5, 20, -4, 26, 3.5, 4.5); b.box('rail', -8, 20, -4.5, 20.5, 3.5, 4.5); b.box('rail', -14, 20, -10, 20.5, 3.5, 4.5); b.box('hopper', -12, 23, -10, 25, 3.5, 5);
+			b.wall('panel', -9.5, 20.5, -9, 25.5, 0, 3.25, []); b.box('crate', -13.5, 25, -12, 27, 0, 1.25); b.box('crate', -6.5, 25.5, -4.5, 27.5, 0, 1.25); b.box('crate', -13, 21, -11.5, 22, 0, 1.25);
+			b.box('deck', -10.5, 14, -7.5, 20, 3.25, 3.5); b.box('rail', -10.5, 14, -10, 20, 3.5, 4.5); b.box('rail', -8, 14, -7.5, 16, 3.5, 4.5); b.box('rail', -8, 18, -7.5, 20, 3.5, 4.5); for (const x of [-10.5, -8]) b.box('pillar', x, 16.5, x + 0.5, 17, 0, 3.25);
+			for (const [x, z] of [[-11.5, 24], [-6.5, 23.5]]) b.lamp(x, 3.25, z, {k: 0.9});
+			/* the pump house */
+			b.wall('metal', -22, 10.5, -17, 11, 0, 3, [door(-20.5, 2)]); b.wall('metal', -22, 6, -17, 6.5, 0, 3, [door(-19.5, 2)]); b.wall('metal', -22, 6.5, -21.5, 10.5, 0, 3, [win(7.5, 2)]); b.wall('metal', -17.5, 6.5, -17, 10.5, 0, 3, [win(7.5, 2)]); b.box('roof', -22.5, 5.5, -16.5, 11.5, 3, 3.5); b.lamp(-19.5, 3, 8.5, {k: 0.9});
+			/* the yards: containers, crates and ice */
+			b.box('contain', 15, 8, 17.5, 14, 0, 2.5); b.box('contain2', 27, 3, 29.5, 9, 0, 2.5); b.box('crate', 18.5, 15.5, 20, 17, 0, 1.25); b.box('ice', 29, 15, 32, 18.5, 0, 3); b.box('crate', 24.5, 10.5, 26.5, 12, 0, 1.25); b.box('crate', 14.5, 3, 16, 4, 0, 1.25); b.box('crate', 20, 2, 22, 3.5, 0, 1.25); b.box('contain', 25, 21, 31, 23.5, 0, 2.5); b.box('crate', 18, 24, 19, 26, 0, 1.25);
+			b.box('contain2', -31, 2, -28.5, 8, 0, 2.5); b.box('contain', -26, 14, -20, 16.5, 0, 2.5); b.box('crate', -16, 12.5, -14.5, 14, 0, 1.25); b.box('crate', -27, 9.5, -25.5, 11.5, 0, 1.25); b.box('ice', -32, 18, -29, 22, 0, 3.5); b.box('crate', -19, 1, -17, 2.5, 0, 1.25); b.box('crate', -21, 21, -19, 22.5, 0, 1.25); b.box('crate', -15.5, 17, -13.5, 18, 0, 1.25);
+			b.box('hopper', -1.5, 23, 1.5, 25, 0, 2.5); b.box('crate', -3, 16, -1, 17.5, 0, 1.25); b.box('crate', 1.5, 28, 3, 29.5, 0, 1.25); b.box('crate', 4.5, 16, 6, 17.5, 0, 1.25);
+			/* the tunnels' mouths: kerbs beside the ramps */
+			b.box('kerb', 19.5, 20, 20, 27, 0, 1); b.box('kerb', 23, 20, 23.5, 27, 0, 1); b.box('kerb', 19.5, 19.5, 23.5, 20, 0, 1.25); b.box('kerb', -24, 20, -23.5, 27, 0, 1); b.box('kerb', -27.5, 20, -27, 27, 0, 1); b.box('kerb', -27.5, 19.5, -23.5, 20, 0, 1.25);
+			/* the landing yard behind it all: three relays, screened from the front */
+			b.box('contain2', -24, 31.5, -18, 34, 0, 2.5); b.box('contain', -5, 32.5, 1, 35, 0, 2.5); b.box('contain2', 10, 33.5, 16, 36, 0, 2.5); b.box('contain', 22, 31, 28, 33.5, 0, 2.5); b.box('crate', -13, 33, -11, 34.5, 0, 1.25); b.box('crate', 5, 35, 6.5, 36.5, 0, 1.25); b.box('ice', -32, 30, -29.5, 35, 0, 3); b.box('ice', 29.5, 35, 32, 42, 0, 4);
+			for (const x of [-21, -2, 19]) { b.relay(x, 38.5); b.box('relay', x - 1, 37.5, x + 1, 39.5, 0, 0.5); b.box('relay', x - 0.5, 38, x + 0.5, 39, 0.5, 3.5) }
+			for (const [x, z] of [[-13, 36], [8, 37.5], [25, 27.5], [-19, 18.5], [19, 6], [1, 18.5], [-28.5, 27]]) { b.box('pole', x, z, x + 0.5, z + 0.5, 0, 5.5); b.lamp(x + 0.25, 5.5, z + 0.25, {k: 2.6, pole: true}) }
+			for (const p of [[0, 11.5], [-6, 2.5], [7, 11], [3, 4.5], [-11.5, 10], [11, 11.7, 3.5], [11, 5, 3.5], [3, 0, 3.5], [-9, 12, 3.5], [9, 28.5, 3.5], [6, 22, 3.5], [-8, 24, 3.5], [9.5, 17, 3.5], [-9, 17, 3.5], [18.5, 12], [30, 12], [24, 14.5], [14.2, 6], [25, 26.5], [29, 19.8], [18.3, 22],
+				[-19.5, 8.5], [-28, 13], [-15, 5], [-24.5, 6], [-18.5, 19], [-28, 25], [-18, 28], [21.5, 14, -4], [20, -3, -4], [26, 3, -4], [13, 0, -4], [25.5, -14, -4], [-2.5, 20], [2, 21], [-2, 29.5], [5, 25.5], [12.5, 22], [-7, 22.5], [-11, 26], [-8, 31], [8, 32]]) b.post(...p) });
+		/* the cliffs round it, uneven, the same turned half round */
+		const r = Fd.rng(77), cut = (q, h) => b.both(b => b.box('rock', ...q, 0, h));
+		for (let x = -34; x < 34; x += 2) cut([x, 42, x + 2, 44], 8 + Math.round(r() * 8) / 2); for (let z = -44; z < 44; z += 2) cut([32, z, 34, z + 2], 8 + Math.round(r() * 8) / 2);
+		for (let x = -30; x < 30; x += 3) if (r() < 0.5) cut([x, 41, x + 2, 42], 3 + Math.round(r() * 8) / 2); for (let z = -40; z < 40; z += 3) if (r() < 0.5) cut([31, z, 32, z + 2], 3 + Math.round(r() * 8) / 2);
+	}};
+const PLACES = {shafts: SHAFTS}, made = {};
+/* a place, built the first time it's wanted */
+const field = id => PLACES[id] ? made[id] || (made[id] = place(PLACES[id])) : null;
+const RiftFpHalls = {field, place, PLACES, STEP, TALL};
+if (isNode) module.exports = RiftFpHalls; else root.RiftFpHalls = RiftFpHalls;
+})(typeof window != 'undefined' ? window : globalThis);

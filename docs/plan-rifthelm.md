@@ -1501,6 +1501,15 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.31, Flashpoint 0.10.0: team deathmatch (Flashpoint's plan, Part 4c; the build order's Stage B, item 9, its first part):**
+  Rifthelm itself is unchanged. Skirmishes on the contract board: eight against eight, a point a kill, first to 75 or ahead at
+  ten minutes, half a battle's base pay and standing, nothing for the war. Fought in Drift Shafts, a mining camp on three levels:
+  `flashpoint/fp-halls.js` (a place as a list of boxes on a half-metre grid whose solid spans stop feet, heads, sight, shots and
+  grenades alike; the bots' ways round, by floors, stairs, doors and drops), `fp-hallview.js` (its meshes from the same spans,
+  lit by its own lamps), `fp-tdm.js` (the rules, the relays, the bots). The next clone's fitting is chosen on the respawn screen
+  in every battle, and so is where it comes back (that choice was lost before). `render.js` gains a near plane per frame
+  (`near`) and an item's own light (`lc`, `ac`), both unused by Rifthelm. Tested in `tests/flashpoint_tdm_t.js` and
+  `tests/flashpoint_tdm_browser_t.js` (port 8884).
 - **0.9.30, Flashpoint 0.9.0: Flashpoint's settings, and its controls mended (the owner, 2026-12-17):** Rifthelm itself is
   unchanged. `flashpoint/fp-settings.js` gives Flashpoint's pause menu (and the mercenary's screen) three pages like Rifthelm's,
   made for the ground battle: graphics (quality, resolution and automatic resolution, field of view, antialiasing, low-power

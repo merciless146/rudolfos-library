@@ -84,7 +84,7 @@ const errs = [];
 		ok('7. in the battle the player wears the Advanced fitting (on the heavy frame now): its armour and shield, five clones\' worth, the Standard gear behind it', b0.hp == want.suit.hp && b0.sh == want.suit.sh && b0.hp > b0.std && b0.clones == 5 && b0.std == want.suitStd.hp, b0);
 		await shot('4-battle');
 		/* two clones lost, then the battle's end */
-		await f.evaluate(() => { const d = FpBattle; d.me.lost = 2; d.S.over = d.S.t; d.S.winner = 'A'; d.S.how = 'time'; d.finish(false) });
+		await f.evaluate(() => { const d = FpBattle; d.me.lost = 2; d.me.lostBy = {[d.me.fit]: 2}; d.S.over = d.S.t; d.S.winner = 'A'; d.S.how = 'time'; d.finish(false) });
 		f = await until(() => !!document.getElementById('fpSlip'));
 		await sleep(400);
 		const slip = await f.evaluate(() => document.getElementById('fpUsed') && document.getElementById('fpUsed').textContent), sv2 = await S(), st = sv2['rifthelm-merc-1'].stock;

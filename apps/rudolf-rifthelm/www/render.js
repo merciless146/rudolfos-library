@@ -6,6 +6,8 @@
    spot: the ship's forward spotlights, {pos, dir, strength, cos (of the cone's edge), range}; nightVision: 0..1 (the
    image intensified and shown green). (Flashpoint 0.2.0) lightCol and ambCol: the light's and the ambient's colours
    (white when not given); fog: {col, k (per metre)}, on every mesh but an item marked nofog.
+   (Flashpoint 0.10.0) near: the near plane, in metres (NEAR when not given: indoors a wall can be closer than that to the
+   eye); an item's own lc and ac, in place of lightCol and ambCol (a soldier indoors, under the lamps).
    An item with a sprite ({radius, col, glow}) is drawn as one lit quad, not its mesh: the caller decides when
    (play.js: celestial bodies under 48 pixels across, stations beyond 500 km). The Canvas fallback draws planets
    and stars as shaded discs always.
@@ -88,8 +90,8 @@ float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uin
  /* (under the lamps a region's own faint glow: its towns too small to pick out) */
  return mix(lamp + share * 0.07, share * 0.12, far); }\n#endif\n`;
 	/* camera space: x right, y up, w = distance along the view; clip z puts the near plane at w = NEAR */
-	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK;
-vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * ${NEAR.toFixed(2)}, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
+	const proj = `uniform vec3 uR, uU, uF; uniform vec2 uK; uniform float uNear;
+vec4 project(vec3 c) { float w = dot(c, uF); return vec4(dot(c, uR) * uK.x, dot(c, uU) * uK.y, min(w - 2.0 * uNear, w * 0.999), w); }`;   /* (far off, w - 1 rounds to w in floats: keep z inside, the depth is written apart) */
 	let MESH = null;
 	const P = {
 		mesh: (MESH = [head + proj + `
@@ -255,13 +257,14 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 28, 12);
 		gl.bindVertexArray(null); sky = {vao, buf: b, n};
 	}
+	let nearP = NEAR;   /* (Flashpoint 0.10.0: this frame's near plane) */
 	const quadFor = pg => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); const l = gl.getAttribLocation(pg, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); return vao };
 	const quad = quadFor(P.glow), squad = quadFor(P.sprite), lquad = quadFor(P.lamp);
-	function camUniforms(p, B, K) { gl.uniform3fv(U[p].uR, B.r); gl.uniform3fv(U[p].uU, B.u); gl.uniform3fv(U[p].uF, B.f); gl.uniform2fv(U[p].uK, K) }
+	function camUniforms(p, B, K) { gl.uniform1f(U[p].uNear, nearP); gl.uniform3fv(U[p].uR, B.r); gl.uniform3fv(U[p].uU, B.u); gl.uniform3fv(U[p].uF, B.f); gl.uniform2fv(U[p].uK, K) }
 	function frame(F) {
 		const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
 		gl.clearColor(0.004, 0.006, 0.012, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-		const B = basis(F.cam.q), fy = 1 / Math.tan((F.fov || 70) * Math.PI / 360), K = [fy * h / w, fy];
+		const B = basis(F.cam.q), fy = 1 / Math.tan((F.fov || 70) * Math.PI / 360), K = [fy * h / w, fy]; nearP = F.near || NEAR;
 		/* the sky: stars at infinity */
 		gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
 		const nv = F.nightVision || 0;
@@ -298,11 +301,12 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
 			if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0);
 			gl.uniform2f(u.uFade, 0, 0); gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]) } } return u };
-		const faded = [];
+		const faded = []; let own = null;   /* (own: the program last given an item's own light) */
 		for (const it of F.items) {
 			if (it.sprite) continue;
 			if (it.fade) { faded.push(it); continue }
 			const m = meshes[it.id]; if (!m) continue; const u = use(progOf(it));
+			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own == cur && own) { gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]); own = null }
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], it.nofog ? 0 : fog[3]);
 			gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 			gl.uniformMatrix3fv(u.uRot, false, it.rot); gl.uniform3fv(u.uL, it.light || [0, 0, 1]); gl.uniform1f(u.uAmb, it.amb == null ? 0.07 : it.amb);
@@ -327,9 +331,9 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		if (F.lamps && F.lamps.length) {
 			gl.useProgram(P.lamp); gl.uniform1f(U.lamp.uNV, nv); gl.bindVertexArray(lquad); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
 			for (const g of F.lamps) {
-				const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= NEAR) continue;
+				const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
 				const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2);
-				gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, g.alpha == null ? 1 : g.alpha); gl.uniform1f(U.lamp.uW, Math.max(NEAR, z - Math.max(0.3, g.radius * 2.5)));
+				gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, g.alpha == null ? 1 : g.alpha); gl.uniform1f(U.lamp.uW, Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)));
 				gl.drawArrays(gl.TRIANGLES, 0, 6);
 			}
 			gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
