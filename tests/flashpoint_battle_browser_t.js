@@ -43,14 +43,14 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.9.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.9.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint 0.10.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.10.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));
 		const board = await f.evaluate(() => ({n: document.querySelectorAll('.fp-offer').length, first: document.querySelector('.fp-offer') && document.querySelector('.fp-offer').textContent, offers: FpDebug.offers().map(o => ({side: o.side, code: o.code, g: o.g, hour: o.hour, wx: o.W && o.W.kind}))}));
 		const o0 = board.offers[0], code = o0 && o0.code;
 		ok('2. the contract board: offers from the home power\'s wars, each a front system and a world there, king of the hill at Frostgate Crag, its local time and weather, the base pay in the employer\'s currency and in SU',
-			board.n >= 1 && board.n <= 6 && o0.side == h0.m.origin && /King of the hill/.test(board.first) && /(\d\d:\d\d local|Locked world)/.test(board.first) && new RegExp(code).test(board.first) && /600 SU/.test(board.first) && o0.g >= 0.4 && o0.g <= 1.6, board);
+			board.n >= 1 && board.n <= 8 && o0.side == h0.m.origin && /King of the hill/.test(board.first) && /(\d\d:\d\d local|Locked world)/.test(board.first) && new RegExp(code).test(board.first) && /600 SU/.test(board.first) && o0.g >= 0.4 && o0.g <= 1.6, board);
 		await shot('1-contracts');
 		await f.click('.fp-offer');
 		f = await until(() => !!document.getElementById('fpDeploy'));

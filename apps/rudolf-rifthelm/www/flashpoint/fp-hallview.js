@@ -1,0 +1,110 @@
+/* ===== Rifthelm: Flashpoint: what the confined places look like (docs/plan-flashpoint.md Part 4c, item 2) =====
+   One of fp-halls.js's places as meshes for render.js, made from the very spans that stop feet, sight and shots: every face of
+   them that isn't against another is drawn, a metre at a time. Rock and ice are pushed unevenly back into themselves (up to
+   0.2 m), never out. What is added on top lies within 8 cm of a surface: ribs on sheet metal, frames round doors, windows and
+   crates, beams under roofs, lamps, stripes painted round a drop.
+   - The light indoors is the place's own, worked out once at each corner of each face: its lamps, each where nothing stands
+     between, and how much open sky is over it. A face under a roof keeps that light whatever the hour; one in the open takes the
+     sky's (render.js), and the floodlights' pools at night. light() gives the same for a soldier standing anywhere.
+   - In pieces 14 m square, so that only those ahead of the camera are drawn.
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const Me = isNode ? require('../meshes.js') : root.RiftMeshes, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels;
+const N = (x, y, z, s) => Me.noise([x, y, z], 1, s || 0), mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cl = x => Math.max(0, Math.min(1, x));
+const PIECE = 14;
+/* what each is made of: its colour; how much it varies; rough: pushed unevenly back; ribs: their spacing (m) */
+const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74], v: 0.4, rough: 0.2}, rock: {c: [0.36, 0.37, 0.39], v: 0.35, rough: 0.2}, metal: {c: [0.4, 0.43, 0.42], v: 0.22, ribs: 1}, panel: {c: [0.5, 0.49, 0.44], v: 0.2, ribs: 1},
+	deck: {c: [0.25, 0.265, 0.28], v: 0.25}, rail: {c: [0.56, 0.42, 0.16], v: 0.3}, roof: {c: [0.3, 0.31, 0.32], v: 0.2}, machine: {c: [0.33, 0.35, 0.3], v: 0.3}, hopper: {c: [0.45, 0.35, 0.22], v: 0.3}, pillar: {c: [0.3, 0.31, 0.33], v: 0.2}, pole: {c: [0.3, 0.31, 0.33], v: 0.2},
+	crate: {c: [0.42, 0.38, 0.3], v: 0.25}, contain: {c: [0.47, 0.24, 0.16], v: 0.28, ribs: 0.5}, contain2: {c: [0.17, 0.33, 0.37], v: 0.28, ribs: 0.5}, kerb: {c: [0.42, 0.42, 0.4], v: 0.2}, relay: {c: [0.3, 0.31, 0.33], v: 0.2}};
+const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13];
+/* ---------- the light ---------- */
+const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
+/* at p (n: the face's normal, or null for a body), at an hour as dark as night (0 to 1: the floodlights are out by day): {e (the lamps' light), s (the share of open sky), d (towards the strongest lamp)} */
+function lightAt(F, p, n, lite, night) {
+	const q = n ? [p[0] + n[0] * 0.06, p[1] + n[1] * 0.06, p[2] + n[2] * 0.06] : p, e = [0.085, 0.09, 0.1]; let s = 0, best = 0, dir = [0.2, 0.95, 0.2];
+	const rays = lite ? RAYS.slice(0, 3) : RAYS; for (const r of rays) if (!F.blocked(q[0], q[1], q[2], q[0] + r[0] * 16, q[1] + r[1] * 16, q[2] + r[2] * 16)) s++; s = cl(s / rays.length * 1.35);
+	for (const l of F.LAMPS) { if (l.pole && !(night > 0.05)) continue; const ly = l.pole ? l.y + 0.45 : l.y - 0.14, d = [l.x - q[0], ly - q[1], l.z - q[2]], L = Math.hypot(...d), reach = l.pole ? 24 : 11; if (L > reach) continue; const u = d.map(x => x / L), c = n ? 0.25 + 0.75 * (u[0] * n[0] + u[1] * n[1] + u[2] * n[2]) : 0.7; if (c <= 0) continue; if (F.blocked(q[0], q[1], q[2], l.x, ly, l.z)) continue;
+		const k = (l.pole ? night : 1) * l.k * c * (1 - L / reach) * 2.1 / (1 + L * L * (l.pole ? 0.025 : 0.07)); for (let i = 0; i < 3; i++) e[i] += k * l.col[i]; if (k > best) { best = k; dir = u } }
+	/* (right under a lamp no brighter than the eye would let it be) */
+	const m = 1 + 0.3 * Math.max(0, Math.max(...e) - 0.6); return {e: e.map(x => x / m), s, d: dir} }
+/* ---------- the meshes ----------
+   o: {night (0 to 1), lite}; returns [{id, mesh, c (its middle), r (its radius)}] */
+function build(F, o) {
+	o = o || {}; const G = F.grid, {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS} = G, GS = F.GS, pieces = {}, seen = new Map(), night = o.night || 0;
+	const piece = (x, z) => { const i = Math.floor(x / PIECE), j = Math.floor(z / PIECE), k = i + ',' + j; return pieces[k] || (pieces[k] = {m: new Me.Mesh(), i, j}) };
+	/* a point's light, kept: the corners of faces meet */
+	const litAt = (p, nn) => { const k = Math.round(p[0] * 60) + ',' + Math.round(p[1] * 60) + ',' + Math.round(p[2] * 60) + ',' + nn.join(); let v = seen.get(k); if (!v) seen.set(k, v = lightAt(F, p, nn, o.lite, night)); return v };
+	/* a surface colour under that light, as a vertex's colour: the share of it that is the place's own light as its alpha */
+	const under = (c, p, nn, at) => { const l = litAt(at || p, nn), lum = Math.min(0.8, night * 0.75 * (l.e[0] + l.e[1] + l.e[2] - 0.275)), own = [0, 1, 2].map(i => Math.min(1, c[i] * l.e[i] * 1.25)), k = l.s * (1 - 0.5 * lum); const a = Math.max(1 - k, lum * k); return [c[0] * k + own[0] * (1 - k), c[1] * k + own[1] * (1 - k), c[2] * k + own[2] * (1 - k), a] };
+	/* what a place on a surface looks like before its light */
+	const paint = (name, p, nn) => { const M = MAT[name], v1 = N(p[0] * 0.8, p[1] * 0.8, p[2] * 0.8, 3), v2 = N(p[0] * 2.7, p[1] * 2.7, p[2] * 2.7, 9); let c = M.c;
+		if (name == 'snow' || name == 'roof') { if (nn[1] > 0.5) { const sky = F.open(p[0], p[1] + 0.05, p[2]); c = sky ? (name == 'snow' ? mixc(SNOW, [0.5, 0.5, 0.5], cl((v1 - 0.5) * 1.8)) : mixc(SNOW, M.c, cl((v1 - 0.6) * 2))) : FLOOR } else if (name == 'snow') c = MAT.rock.c }
+		else if (nn[1] > 0.5 && name != 'deck' && F.open(p[0], p[1] + 0.05, p[2])) c = mixc(c, SNOW, 0.75 * cl(v1 * 1.6));   /* (snow lies on what faces the sky) */
+		if (name == 'ice') c = mixc(mixc(c, [0.2, 0.32, 0.4], cl((v2 - 0.5) * 2.6)), [0.78, 0.88, 0.93], cl((0.42 - v1) * 3));   /* (dark veins and frosted faces) */
+		c = c.map(x => x * (1 - M.v / 2 + M.v * (0.6 * v1 + 0.4 * v2)));
+		if (!M.rough && name != 'snow' && Math.abs(nn[1]) < 0.5) { const g = p[1] - Math.floor(p[1] / 3.5) * 3.5; c = mixc(c, RUST, 0.45 * cl((v2 - 0.55) * 2.5) + 0.25 * cl(0.5 - g)) }   /* (rust, and dirt at the foot of a wall) */
+		return c };
+	/* rock and ice, pushed back: by the same amount wherever faces meet, none where they meet anything else */
+	const rough = i => i >= 0 && !!MAT[MATS[i]].rough, matIn = (x, y, z) => { const c = F.cell(x, z); if (c < 0) return -2; for (let i = c * K, m = i + n[c]; i < m; i++) if (y > lo[i] && y < hi[i]) return mt[i]; return -1 };
+	const pushed = new Map(), push = p => { const k = p.map(x => Math.round(x * 4)).join(); let v = pushed.get(k); if (v) return v; let go = [0, 0, 0], ok = true, e = 0.12; for (const a of [-e, e]) for (const b of [-e, e]) for (const c of [-e, e]) { const m = matIn(p[0] + a, p[1] + b, p[2] + c); if (m == -1) continue; if (m >= 0 && !rough(m)) ok = false; go = [go[0] + a, go[1] + b, go[2] + c] }
+		const L = Math.hypot(...go); if (!ok || L < 1e-6 || p[1] > 12) v = p; else { const d = 0.2 * N(p[0] * 1.7, p[1] * 1.7, p[2] * 1.7, 41); v = [p[0] + go[0] / L * d, p[1] + go[1] / L * d * 0.6, p[2] + go[2] / L * d] } pushed.set(k, v); return v };
+	const face = (name, P, nn) => { const r = MAT[name].rough, m = piece((P[0][0] + P[2][0]) / 2, (P[0][2] + P[2][2]) / 2).m, mid = [0, 1, 2].map(i => (P[0][i] + P[2][i]) / 2);
+		const at = p => [p[0] + (mid[0] - p[0]) * 0.03, p[1] + (mid[1] - p[1]) * 0.03, p[2] + (mid[2] - p[2]) * 0.03];   /* (looked at from just inside the face: a corner's own edge doesn't shade it) */
+		const c = P.map(p => under(paint(name, p, nn), p, nn, at(p)));
+		if (!r) { m.tri(P[0], P[1], P[2], [c[0], c[1], c[2]], nn, nn, nn).tri(P[0], P[2], P[3], [c[0], c[2], c[3]], nn, nn, nn); return }
+		const q = P.map(push), nor = (a, b, d) => { const u = b.map((x, i) => x - a[i]), w = d.map((x, i) => x - a[i]), k = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...k) || 1, s = k[0] * nn[0] + k[1] * nn[1] + k[2] * nn[2] < 0 ? -1 : 1; return k.map(x => x / l * s) };
+		for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) { const k = nor(q[a], q[b], q[d]), f = 0.5 + 0.95 * cl(0.5 + 0.5 * (k[0] * 0.5 + k[1] * 0.7 + k[2] * 0.3)); m.tri(q[a], q[b], q[d], [a, b, d].map(i => [c[i][0] * f, c[i][1] * f, c[i][2] * f, c[i][3]]), k, k, k) } };
+	/* a small box laid on a surface: its light the surface's own */
+	const trim = (x0, y0, z0, x1, y1, z1, col, glow) => { const m = piece((x0 + x1) / 2, (z0 + z1) / 2).m; Mo.box(m, [x0, y0, z0], [x1, y1, z1], (p, nn) => glow ? [...col, 1] : under(col.map(v => v * (0.85 + 0.3 * N(p[0] * 2, p[1] * 2, p[2] * 2, 5))), p, nn)) };
+	/* every face: tops and undersides in squares of up to a metre, sides a metre high at a time */
+	const spansIn = c => { const a = []; for (let i = c * K, m = i + n[c]; i < m; i++) a.push([lo[i], hi[i], mt[i]]); return a };
+	const lone = (a, b, L) => { let f = [[a, b]]; for (const s of L) f = f.flatMap(g => s[1] <= g[0] || s[0] >= g[1] ? [g] : [[g[0], s[0]], [s[1], g[1]]].filter(h => h[1] - h[0] > 1e-4)); return f };   /* (what of a to b none of L covers) */
+	for (let i = 0; i < NX; i += 2) for (let j = 0; j < NZ; j += 2) {
+		const quad = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => i + a < NX && j + b < NZ ? (i + a) * NZ + j + b : -1);
+		const flat = new Map(); quad.forEach((c, q) => { if (c < 0) return; const L = spansIn(c); L.forEach((s, k) => { if (!(L[k + 1] && L[k + 1][0] - s[1] < 1e-4) && s[1] > -15) { const key = 't' + s[1] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } if (k && !(s[0] - L[k - 1][1] < 1e-4)) { const key = 'b' + s[0] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } }) });
+		const x = X0 + i * GS, z = Z0 + j * GS;
+		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && name == 'rock')) continue;   /* (nobody sees the cliffs' tops) */
+			const put = (a, b, w, h) => face(name, [[a, y, b], [a + w, y, b], [a + w, y, b + h], [a, y, b + h]], nn);
+			if (bits == 15 && !MAT[name].rough) put(x, z, 1, 1); else for (let q = 0; q < 4; q++) if (bits >> q & 1) put(x + (q & 1) * GS, z + (q >> 1) * GS, GS, GS) } }
+	/* (what of a cell's sides shows towards (a, b): [material, from, to], in pieces) */
+	const bare = (i, j, a, b) => { const i2 = i + a, j2 = j + b; if (i >= NX || j >= NZ || i2 < 0 || j2 < 0 || i2 >= NX || j2 >= NZ) return []; const O = spansIn(i2 * NZ + j2), out = []; for (const s of spansIn(i * NZ + j)) if (MATS[s[2]] != 'relay') for (const g of lone(Math.max(-5, s[0]), s[1], O)) if (g[1] - g[0] > 1e-3) out.push([MATS[s[2]], g[0], g[1]]); return out };
+	for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let i = 0; i < NX; i += a ? 1 : 2) for (let j = 0; j < NZ; j += a ? 2 : 1) {
+		const one = bare(i, j, a, b), two = a ? bare(i, j + 1, a, b) : bare(i + 1, j, a, b), same = g => h => h[0] == g[0] && Math.abs(h[1] - g[1]) < 1e-3 && Math.abs(h[2] - g[2]) < 1e-3;
+		const side = (name, g0, g1, k, w) => { const ex = X0 + (i + (a > 0 ? 1 : 0) + (a ? 0 : k)) * GS, ez = Z0 + (j + (b > 0 ? 1 : 0) + (a ? k : 0)) * GS, x1 = a ? ex : ex + w, z1 = a ? ez + w : ez;
+			for (let y = g0; y < g1 - 1e-4;) { const e = Math.min(g1, Math.floor(y + 1 + 1e-4)); face(name == 'snow' ? 'rock' : name, [[ex, y, ez], [x1, y, z1], [x1, e, z1], [ex, e, ez]], [a, 0, b]); y = e }
+			/* sheet metal's ribs */
+			const rib = MAT[name].ribs; if (rib && !o.lite && g1 - g0 > 0.6) for (let q = 0; q < w - 1e-6; q += GS) { const v = (a ? ez : ex) + q; if (Math.abs(v / rib - Math.round(v / rib)) > 1e-6) continue; const t = 0.035, d = 0.05, col = MAT[name].c.map(v => v * 0.82), A = a ? [ex, v - d] : [v - d, ez], Z = a ? [ex + a * t, v + d] : [v + d, ez + b * t];
+				/* (its front and its two flanks; the rest can't be seen) */
+				const R = (P, nn) => { const m = piece(P[0][0], P[0][2]).m, c = P.map(p => under(col, p, nn)); m.tri(P[0], P[1], P[2], [c[0], c[1], c[2]], nn, nn, nn).tri(P[0], P[2], P[3], [c[0], c[2], c[3]], nn, nn, nn) };
+				const up = (x2, z2, x3, z3, nn) => R([[x2, g0, z2], [x3, g0, z3], [x3, g1, z3], [x2, g1, z2]], nn); a ? (up(Z[0], A[1], Z[0], Z[1], [a, 0, 0]), up(A[0], A[1], Z[0], A[1], [0, 0, -1]), up(A[0], Z[1], Z[0], Z[1], [0, 0, 1])) : (up(A[0], Z[1], Z[0], Z[1], [0, 0, b]), up(A[0], A[1], A[0], Z[1], [-1, 0, 0]), up(Z[0], A[1], Z[0], Z[1], [1, 0, 0])) } };
+		for (const g of one) { const t = two.findIndex(same(g)); if (t >= 0 && g[0] != 'snow' && (!MAT[g[0]].rough || g[1] >= -0.01)) { two.splice(t, 1); side(...g, 0, 2 * GS) } else side(...g, 0, GS) } for (const g of two) side(...g, 1, GS) }
+	/* frames round the openings: amber round a door, plain round a window */
+	for (const q of F.OPENINGS) { const col = q.door ? [0.6, 0.43, 0.13] : [0.2, 0.21, 0.22], w = 0.09, t = 0.045; for (const [f0, f1] of [[q.t0 - t, q.t0], [q.t1, q.t1 + t]]) { const put = (a, b, y0, y1) => q.along ? trim(a, y0, f0, b, y1, f1, col) : trim(f0, y0, a, f1, y1, b, col); put(q.a - w, q.a, q.y0, q.y1 + w); put(q.b, q.b + w, q.y0, q.y1 + w); put(q.a, q.b, q.y1, q.y1 + w); if (!q.door) put(q.a, q.b, q.y0 - w, q.y0) } }
+	/* crates, containers and hoppers: their edges framed */
+	if (!o.lite) for (const b of F.BOXES) { if (!['crate', 'contain', 'contain2', 'hopper', 'machine'].includes(b.m)) continue; const col = MAT[b.m].c.map(v => v * (b.m == 'crate' ? 1.25 : 0.7)), w = 0.1, t = 0.03, {x0, x1, z0, z1, y0, y1} = b;
+		for (const x of [x0, x1]) for (const z of [z0, z1]) trim(x == x0 ? x - t : x - w, y0, z == z0 ? z - t : z - w, x == x0 ? x + w : x + t, y1, z == z0 ? z + w : z + t, col);
+		for (const z of [z0, z1]) for (const y of [y0, y1 - w]) trim(x0, y, z == z0 ? z - t : z - 0.001, x1, y + w, z == z0 ? z + 0.001 : z + t, col); for (const x of [x0, x1]) for (const y of [y0, y1 - w]) trim(x == x0 ? x - t : x - 0.001, y, z0, x == x0 ? x + 0.001 : x + t, y + w, z1, col) }
+	/* beams under the roofs and floors they carry */
+	for (const b of F.BOXES) { if (!(b.m == 'roof' || b.m == 'deck') || b.y0 < 2.5 || b.y1 - b.y0 > 0.6) continue; const along = b.x1 - b.x0 > b.z1 - b.z0, L0 = along ? b.x0 : b.z0, L1 = along ? b.x1 : b.z1, w0 = (along ? b.z0 : b.x0) + 0.6, w1 = (along ? b.z1 : b.x1) - 0.6; for (let q = L0 + 1.25; q < L1 - 0.5; q += 2.5) along ? trim(q - 0.07, b.y0 - 0.08, w0, q + 0.07, b.y0, w1, [0.22, 0.23, 0.24]) : trim(w0, b.y0 - 0.08, q - 0.07, w1, b.y0, q + 0.07, [0.22, 0.23, 0.24]) }
+	/* the lamps */
+	for (const l of F.LAMPS) { const c = l.col.map(v => 0.25 + 0.75 * v); if (l.pole) trim(l.x - 0.28, l.y + 0.02, l.z - 0.28, l.x + 0.28, l.y + 0.16, l.z + 0.28, c, true); else { const a = l.along == 'x' ? 0.55 : 0.09, b = l.along == 'x' ? 0.09 : 0.55; trim(l.x - a, l.y - 0.07, l.z - b, l.x + a, l.y - 0.001, l.z + b, c, true) } }
+	/* stripes round a drop: half a metre wide, on the floor there is */
+	for (const k of F.MARKS) for (let x = k.x0; x < k.x1; x += 0.5) for (let z = k.z0; z < k.z1; z += 0.5) { const c = F.cell(x + 0.25, z + 0.25), on = q => Math.abs(F.groundAt(q[0], q[1], k.y) - k.y) < 0.01; if (c < 0 || !on([x + 0.25, z + 0.25]) || F.solid(x + 0.25, k.y + 0.3, z + 0.25) || ![[-0.25, 0.25], [0.75, 0.25], [0.25, -0.25], [0.25, 0.75]].some(([a, b]) => !on([x + a, z + b]))) continue;
+		for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) trim(x + i * 0.25, k.y, z + j * 0.25, x + i * 0.25 + 0.25, k.y + 0.008, z + j * 0.25 + 0.25, (i + j) % 2 ? [0.12, 0.12, 0.12] : [0.75, 0.55, 0.1]) }
+	const out = Object.entries(pieces).map(([k, p]) => { let y0 = 1e9, y1 = -1e9; const P = p.m.p; for (let i = 1; i < P.length; i += 3) { if (P[i] < y0) y0 = P[i]; if (P[i] > y1) y1 = P[i] } return {id: 'hall:' + F.id + ':' + k, mesh: p.m, c: [(p.i + 0.5) * PIECE, (y0 + y1) / 2, (p.j + 0.5) * PIECE], r: Math.hypot(PIECE * 0.7072, (y1 - y0) / 2)} });
+	return out }
+/* ---------- a soldier's light ----------
+   V: where what's been worked out is kept (a metre at a time); sky: {col, amb, dir} of the hour; returns {lc, ac, light, amb} for
+   an item (render.js lc and ac), or null out in the open */
+function light(F, V, x, y, z, sky) {
+	const k = Math.round(x) + ',' + Math.round(y) + ',' + Math.round(z), M = V.probes || (V.probes = new Map()); let q = M.get(k); if (!q) { if (M.size > 4000) M.clear(); q = lightAt(F, [x, y + 1.1, z], null, true, sky.night || 0); M.set(k, q) }
+	if (q.s > 0.95 && !(sky.night > 0.3)) return null; const s = q.s, e = q.e;
+	const lc = [0, 1, 2].map(i => sky.col[i] * s * s + e[i] * 1.5 * (1 - s * 0.6)), ac = [0, 1, 2].map(i => sky.amb[i] * s + e[i] * 0.95 * (1 - s * 0.6));
+	const d = [0, 1, 2].map(i => sky.dir[i] * s + q.d[i] * (1 - s)), l = Math.hypot(...d) || 1; return {lc, ac, light: d.map(v => v / l)} }
+/* the pieces to draw: those not wholly behind the camera, or wholly out of its view */
+function ahead(list, C) { const half = C.fov * Math.PI / 360, wide = Math.atan(Math.tan(half) * 2.4) + 0.05; return list.filter(p => { const d = [p.c[0] - C.p[0], p.c[1] - C.p[1], p.c[2] - C.p[2]], L = Math.hypot(...d); if (L < p.r + 1) return true; const a = Math.acos(Math.max(-1, Math.min(1, (d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]) / L))); return a < wide + Math.asin(Math.min(1, p.r / L)) }) }
+const RiftFpHallView = {build, light, lightAt, ahead, MAT, PIECE};
+if (isNode) module.exports = RiftFpHallView; else root.RiftFpHallView = RiftFpHallView;
+})(typeof window != 'undefined' ? window : globalThis);

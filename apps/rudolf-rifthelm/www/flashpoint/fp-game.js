@@ -13,11 +13,15 @@
    (jump, reload, a weapon, a grenade, a bash) and a click of the trigger are kept until the battle's next step takes them:
    the battle steps 30 times a second, and a press seen in a frame between two steps was lost (the owner, 2026-12-17: firing
    and keys not working properly; at 60 frames a second, five presses in six were lost).
+   (0.10.0, Part 4c) Team deathmatch in a confined place: its radio, its walls between the player and what they hear, the
+   others' footsteps; and, in any battle, the next clone's fitting chosen on the respawn screen (opts.fits: their names; Part 1b,
+   item 11).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
+const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
+	lead: 'We\'ve taken the lead.', behind: 'They\'ve taken the lead.', ten: 'Ten more and it\'s ours.', tenfoe: 'They\'re ten kills from winning.', minute: 'One minute left.', tie: 'All even: one more minute.', wonkills: 'That\'s it. The fight is ours.', lostkills: 'We\'ve lost this one. Fall back.', draw: 'All even. It stands as a draw.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
 	return new Promise(resolve => {
@@ -30,9 +34,9 @@ function run(o) {
 		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 		const lowP = () => Fs.lowPower(FS, phone), lite = () => R.software || lowP() || FS.graphics.quality == 'low', noFlash = () => Fs.reduceFlash(FS, o.osFlash ? o.osFlash() : false);
-		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), V = Vw.create(R, {cols: o.cols, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
+		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) : null, TDM = o.battle.mode == 'tdm', V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
 		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
-		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6, flash = 0, nextBolt = 6 + Math.random() * 12;
+		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !FIELD, flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
 		const SND = Snd.create({volume: c => Fs.vol(FS, c)});
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names, opt: null};
@@ -63,17 +67,21 @@ function run(o) {
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
 		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
 			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
-		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr('Take the ring round the cannon and hold it: the cannon fires on their carrier.')]);
+		const AIM = TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
+		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		const hintsFor = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
 			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
-			: d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: d == 'touch' ? [FS.touch.left ? 'Right: move · left: look · the buttons fire, aim, jump and more' : 'Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C / Z: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'X: bash · L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
+			: d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', AIM]
+			: d == 'touch' ? [FS.touch.left ? 'Right: move · left: look · the buttons fire, aim, jump and more' : 'Left: move · right: look · the buttons fire, aim, jump and more', AIM]
+			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C / Z: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'X: bash · L: lamp · N: night vision', AIM];
 		/* the clone's choice, when terminated */
-		let spawnPick = 'relay';
-		const drawSpawn = () => { const fwd = S.ring.held == 'A';
-			spawnBox.innerHTML = '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
-		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp]'); if (!b) return; spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
+		let spawnPick = 'relay', fitPick = o.battle.fit || 0;
+		const fits = o.fits && o.fits.length > 1 ? o.fits : [], escT = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+		/* (0.10.0) the fitting the next clone wears: 1, 2, 3 in a confined place, where the relay isn't chosen */
+		const drawFits = () => !fits.length ? '' : '<p>' + tr('What your clone wears') + '</p>' + fits.map((f, i) => '<button data-fit="' + f.i + '" class="' + (fitPick == f.i ? 'on' : '') + '">' + (TDM && i < 3 ? (i + 1) + ' · ' : '') + escT(f.name) + '</button>').join('');
+		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
+			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
+		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
 		let paused = false, done = false;
 		let setUI = null;
@@ -108,8 +116,13 @@ function run(o) {
 			SND.voice(q, pan); if (q.set == 'taken') g.caller = (unit(q.id) || {}).name; if (q.text) { const u = unit(q.id); g.radio.push({t: S.t, text: (u ? u.name + ': ' : '') + tr(q.text, q.v)}); if (g.radio.length > 12) g.radio.shift() } } }
 		const dist = e => Math.hypot((e.x == null ? me.x : e.x) - me.x, (e.z == null ? me.z : e.z) - me.z);
 		const panOf = (x, z) => { const a = Math.atan2(x - me.x, z - me.z) - cam.yaw; return Math.sin(a) };
-		function events() {
-			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n;
+		/* (0.10.0, Part 4c item 5) whether something solid stands between the player's ears and what's heard, in a confined place */
+		const walled = q => { if (!S.F.CLOSE) return false; const u = q.id != null ? unit(q.id) : null, x = q.x != null ? q.x : u ? u.x : null, z = q.z != null ? q.z : u ? u.z : null; if (x == null || u == me) return false; return !!S.F.blocked(me.x, me.y + B.eyeH(me), me.z, x, (q.y != null ? q.y + 0.3 : u ? u.y + 1.3 : me.y + 1.3), z) };
+		/* the others' feet, within 14 m: one at a time, the nearest's */
+		function feet() { if (!S.F.CLOSE || me.state != 'alive') return; let best = null, bd = 14; for (const u of S.units) { if (u == me || u.state != 'alive') continue; const n = Math.floor(u.walk / Math.PI); if (u.stepN == null) u.stepN = n; if (n == u.stepN) continue; u.stepN = n; if (u.crouch || Math.hypot(u.vx, u.vz) < 2.5) continue; const d = Math.hypot(u.x - me.x, (u.y - me.y) * 2, u.z - me.z); if (d < bd) { bd = d; best = u } }
+			if (best) { SND.behind(walled({id: best.id})); SND.footfall(bd, panOf(best.x, best.z)); SND.behind(false); if (best.side != me.side) cap('feet', 'Footsteps {d}', best.x, best.z) } }
+		function events() { SND.behind(false); feet();
+			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n; SND.behind(e.type != 'down' && walled(e));
 				speak(DV.on(S, e, me));
 				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
 				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
@@ -122,6 +135,7 @@ function run(o) {
 				else if (e.type == 'boom') { SND.boom(dist(e), panOf(e.x, e.z)); cap('boom', 'Explosion {d}', e.x, e.z) }
 				else if (e.type == 'cannon') { SND.pulse(Math.hypot(me.x, me.z)); cap('cannon', 'The cannon fires') }
 				else if (e.type == 'ring') SND.ring(e.held == 'A');
+				else if (e.type == 'lead') { SND.ring(e.side == 'A') }
 				else if (e.type == 'phasein') { if (e.id == me.id) SND.phase() }
 				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
@@ -136,6 +150,7 @@ function run(o) {
 				else if (e.type == 'air' && e.id == me.id) SND.air(e.left);
 				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
+			SND.behind(false);
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
@@ -144,7 +159,7 @@ function run(o) {
 		/* enemies in sight, looked for four times a second */
 		let spotT = 0;
 		/* (0.3.0) a motion scanner marks enemies on the move within its range, through cover */
-		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!Fd.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
+		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && (!S.F.CLOSE || Math.abs(e.y - me.y) < 2.5) && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!S.F.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
 		/* the loop */
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0, pend = {}, ran = 0, fpsT = performance.now(), fpsN = 0;
 		IN.setActive(true);
@@ -174,12 +189,12 @@ function run(o) {
 			/* the shot's direction: from the eye to what the sights are on */
 			let shotYaw = cam.yaw, shotPitch = cam.pitch + cam.kick;
 			if (C && me.state == 'alive') { const ap = Vw.aimPoint(S, C, me), ex = me.x, ey = me.y + B.eyeH(me), ez = me.z, dx = ap[0] - ex, dy = ap[1] - ey, dz = ap[2] - ez; shotYaw = Math.atan2(dx, dz); shotPitch = Math.atan2(dy, Math.hypot(dx, dz)) }
-			if (me.state == 'dead') { spawnBox.hidden = false; if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
+			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
 			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
 			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: !!pend.jump, reload: !!pend.reload,
-				swap: !!pend.swap, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick};
+				swap: !!pend.swap, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick, fit: fits.length ? fitPick : null};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
 			stepAcc += dt; let first = true;

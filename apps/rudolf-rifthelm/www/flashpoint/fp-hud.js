@@ -9,6 +9,7 @@
    (0.9.0) What the player chose (H.opt, fp-settings.js's hud and a11y): the sights' shape and colour from the hip, the hit
    marks, where hits come from, the radio's lines, the kill feed, allies' names, the hints, a high-contrast HUD, reduced
    flashing; the sounds' captions (g.caps) and the frame rate (g.fps).
+   (0.10.0, Part 4c) Team deathmatch: the two sides' kills against the limit at the top, in place of the hulls and the ring.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -33,7 +34,13 @@ function draw(H, S, me, C, g) {
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
-	const tw = 230 * k, ty = 22 * k;
+	const tw = 230 * k, ty = 22 * k, tdm = S.mode == 'tdm';
+	if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
+		text(mmss(left), W / 2, ty + 10 * k, 'center', last ? '#ff8a6a' : '#efc488', 18, 700, MONO);
+		for (const [s, x, al, col] of [['A', W / 2 - 40 * k - tw, 'right', colA], ['B', W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == 'A') { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
+			text(H.names[s], al == 'right' ? x : x + tw, ty + 26 * k, al == 'right' ? 'left' : 'right', col, 12); text(String(S.score[s]), al == 'right' ? x + tw : x, ty + 34 * k, al, col, 24, 800, MONO) }
+		text(S.extra && !S.over ? tr('A tie: one more minute') : tr('First to {n} kills', {n: S.limit}), W / 2, ty + 50 * k, 'center', S.extra ? '#ff8a6a' : '#c4c8b8', 12) }
+	else {
 	text(mmss(B.LIMIT - t), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700, MONO);
 	bar(W / 2 - 40 * k - tw, ty, tw, 9 * k, S.hull.A, colA); text(H.names.A + ' · ' + Math.round(S.hull.A * 100) + '%', W / 2 - 40 * k - tw, ty + 26 * k, 'left', colA, 12);
 	bar(W / 2 + 40 * k, ty, tw, 9 * k, S.hull.B, colB); text(Math.round(S.hull.B * 100) + '% · ' + H.names.B, W / 2 + 40 * k + tw, ty + 26 * k, 'right', colB, 12);
@@ -47,6 +54,7 @@ function draw(H, S, me, C, g) {
 	if (inRing && me.phase <= 0 && !S.ring.contested && S.ring.held != 'A') text(tr('Taking the ring…'), W / 2, ry + rr + 34 * k, 'center', '#efc488', 12);
 	if (inRing && me.phase > 0) text(tr('Phase-shifted: you can\'t take the ring yet'), W / 2, ry + rr + 34 * k, 'center', '#9fe3ff', 12);
 	if (S.ring.held) { const next = B.PULSE - (t - S.ring.lastShot); if (next < 3.2 && next > 0) text(tr('The cannon fires in {s}', {s: Math.ceil(next)}), W / 2, ry + rr + 50 * k, 'center', S.ring.held == 'A' ? colA : colB, 12) }
+	}
 	/* ---- markers over the field: allies' names, the downed, enemies in sight ---- */
 	const asp = W / Ht;
 	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
@@ -152,14 +160,14 @@ function draw(H, S, me, C, g) {
 	if (g.caps && g.caps.length) { let cy = Ht * 0.72; for (const c of g.caps) { const age = t - c.t; if (age > 3 || age < 0) continue; cx.globalAlpha = Math.min(1, (3 - age) / 0.8); text('[' + c.text + ']', W / 2, cy, 'center', '#f0e6c8', 13, 600); cy += 19 * k } cx.globalAlpha = 1 }
 	if (g.hints && O.hints && t < 14) { let hy = Ht - 120 * k; for (const h of g.hints) { text(h, W / 2, hy, 'center', 'rgba(230,232,224,' + Math.min(1, (14 - t) / 2).toFixed(2) + ')', 13, 500); hy += 18 * k } }
 	/* ---- the scores ---- */
-	if (g.scores) { const rows = s => S.units.filter(u => u.side == s).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.18;
+	if (g.scores) { const rows = s => S.units.filter(u => u.side == s).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.2;
 		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, 410 * k);
-		for (const s of ['A', 'B']) { text(H.names[s], x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
+		for (const s of ['A', 'B']) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
 			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + u.name, x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
-		text(won ? tr('VICTORY') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won ? '#efc488' : '#ff7a5c', 36, 800);
-		text(S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
+		text(tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 }
 const RiftFpHud = {draw, mmss, WXN, RETCOL};

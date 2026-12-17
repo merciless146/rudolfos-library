@@ -55,6 +55,8 @@ async function frame(pg, test, tries, arg) {
 		return {pg, f};
 	};
 	const st = f => f.evaluate(() => { const g = RiftDebug.game, h = document.getElementById('hud'); return {locked: document.pointerLockElement === h, ptr: g.ptr && [Math.round(g.ptr.x), Math.round(g.ptr.y)], mstick: !!g.hudData && !!g.hudData.mstick, radial: !!g.radial, ov: !document.getElementById('ov').hidden, shots: g.shots.filter(x => x.owner == g.pcs.id || x.owner == 'me').length, w: RiftDebug.s.w ? RiftDebug.s.w.map(v => +v.toFixed(3)) : null} });
+	/* (headless Chromium floods itself with moves under a lock, and can be seconds behind in freeing the mouse or giving it: waited for) */
+	const freed = async (f, free) => { for (let i = 0; i < 80 && (await st(f)).locked == free; i++) await sleep(100) };
 	try {
 		const {pg, f} = await launchIn('desk.html');
 		await pg.mouse.move(500, 320);
@@ -78,17 +80,29 @@ async function frame(pg, test, tries, arg) {
 		ok('3. the radial menu frees the mouse; when it goes, the mouse is held again', C.radial && !C.locked && !D.radial && D.locked, {C, D});
 		/* (0.9.14) mouse flight turned on from the radial menu, held longer than the engine's moment after a key: held when the key
 		   is let go, without a click */
-		await f.evaluate(() => { RiftDebug.game.mouseFly = false }); await sleep(400);
+		await f.evaluate(() => { RiftDebug.game.mouseFly = false }); await freed(f, true); await sleep(400);
 		await pg.keyboard.down('Backquote'); await sleep(400);
 		const Rm = await f.evaluate(() => { const g = RiftDebug.game, L = g.hudData && g.hudData.radial ? g.hudData.radial.items : []; const i = L.findIndex(x => /^Mouse flight/.test(x.name)); return {i, n: L.length} });
 		await f.evaluate(() => Object.defineProperty(navigator, 'userActivation', {value: {isActive: false}, configurable: true}));
 		await sleep(1600);
 		/* (the item chosen as the pointer's direction would: the pointer kept still, at the centre) */
 		await f.evaluate(i => { const g = RiftDebug.game; g.ptr = null; if (g.radial) g.radial.sel = i }, Rm.i);
-		await pg.keyboard.up('Backquote'); await sleep(900);
+		await pg.keyboard.up('Backquote'); await sleep(900); await freed(f, false);
 		const Rk = Object.assign(await st(f), {fly: await f.evaluate(() => RiftDebug.game.mouseFly)});
 		await f.evaluate(() => { delete navigator.userActivation });
 		ok('3b. mouse flight chosen in the radial menu (held long, the engine\'s moment after a key past): the mouse is held when the key is let go, no click', Rm.i >= 0 && Rk.fly && Rk.locked && !Rk.radial && Rk.shots == D.shots, {Rm, Rk});
+		/* (0.9.31) what made 3b open the escape menu now and then: the mouse asked for twice (in the key's release, and again as the
+		   menu closed, before the first was answered), and Chromium's 'not locked' of a lock never yet held taken for Esc. Here with
+		   the asking only counted, and that answer given by hand: no lock is taken */
+		await f.evaluate(() => { RiftDebug.game.mouseFly = false }); await freed(f, true); await sleep(400);
+		await pg.keyboard.down('Backquote'); await sleep(400);
+		await f.evaluate(i => { const g = RiftDebug.game, h = document.getElementById('hud'); window.ASKED = 0; h.requestPointerLock = () => { window.ASKED++ };
+			window.addEventListener('keyup', () => { g.ptr = null; if (g.radial) g.radial.sel = i; setTimeout(() => { window.SOON = window.ASKED }, 400) }, {once: true, capture: true}) }, Rm.i);
+		await pg.keyboard.up('Backquote'); await sleep(700);
+		const Rs = await f.evaluate(() => { const g = RiftDebug.game, o = {fly: g.mouseFly, soon: window.SOON}; document.dispatchEvent(new Event('pointerlockchange')); return o }); await sleep(300);
+		Object.assign(Rs, await st(f)); await f.evaluate(() => { delete document.getElementById('hud').requestPointerLock });
+		ok('3c. the release asks for the mouse once; an answer that it isn\'t held, before it ever was, doesn\'t open the escape menu', Rs.fly && Rs.soon == 1 && !Rs.ov, Rs);
+		await pg.mouse.click(500, 320); await sleep(600); await freed(f, false);
 		/* the escape menu */
 		await pg.keyboard.press('Escape'); await sleep(600);
 		const E1 = await st(f);

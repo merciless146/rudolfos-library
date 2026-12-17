@@ -249,7 +249,7 @@ revived. Numbers marked *start* are tuned in play.
      goes with the cannon.
    - **Dreadnought:** the defenders' relays along the road fall to the attackers as the convoy passes each phase; the
      escort carriers carry the attackers' relays with them (lost while a carrier is down).
-   - **Team deathmatch:** relays at each end of the field, fixed (Part 4c's spawn points are these).
+   - **Team deathmatch:** relays at each end of the field, fixed (Part 4c's spawn points are these). **Built** (0.10.0).
    - **Bulwark:** the defenders' relays inside the base; a tear-side relay is the Riftborn's way in and no one's to use.
 3. **A wide spawn radius** round a relay (*start*: 25 m): the clone appears at the point in it farthest from any enemy,
    and out of every enemy's line of sight when there is such a point, so a relay can't be watched to the spot.
@@ -278,7 +278,8 @@ revived. Numbers marked *start* are tuned in play.
     consciousness never ends: at VITALS TERMINATED it transfers to the next available clone. So there is no one-life
     rule and no Hardcore mode for mercenaries, unlike pilots; VITALS TERMINATED only means that body can't be saved.
 11. **The suit:** a clone comes back in the fitting it fell in, or another of its saved fittings, chosen on the respawn
-    screen with where to come back (a relay or a pod point).
+    screen with where to come back (a relay or a pod point). **Built** (0.10.0), in every kind of battle; before it, the place
+    picked on that screen was not taken either.
 12. **The look and sound:** the phase-in as a column of light folding into a body, the pod's fall and the dust it
     raises, the shimmer of phase-shift, a downed body's failing vitals in the HUD; captions and voices in all five
     languages.
@@ -739,6 +740,15 @@ share similarities with the artstyle of their ships and structures. The gameplay
    waves.
 
 ### Part 4c. Team deathmatch
+**Status:** the mode and the first of its four places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
+`fp-halls.js`, `fp-hallview.js`, PR #193): items 1, 3 (the suit changed at a respawn in every kind of battle) and 5 to 8; of item 2,
+Drift Shafts, 64 by 84 m on three levels (a crusher hall with a walkway, a sorting shed and a bunkhouse at each end with conveyor
+gantries to it, ice tunnels under the yards, shafts in the hall's floor), the same turned half round for the two sides; of item 4,
+heavy frames slower in doorways, narrow passages and on stairs (*start*: ×0.75). Battles of bots last 5 to 7 minutes, and side A wins 108 of 200 (54%).
+Choices: a skirmish is offered on the contract board at the coldest world of one of the war's systems, another each day; the
+camp's floodlights mean night doesn't shorten sight there; a win on the clock pays half the bonus (as king of the hill's) and a draw
+moves no standing; bots see only ahead of them there, or within 6 m. Not yet: Night Market, the Galleries and the Habitat
+Ring (with its breached section), and long optics swaying more at close range.
 The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
 1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
    killer's side; the first to the score limit wins (*start*: 75), or whoever leads when time runs out (*start*: 10
@@ -927,7 +937,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187); optics as modules and the suit's modules
    damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189); the voices, first-person arms and the bash (Flashpoint 0.8.0, Rifthelm
    0.9.29, PR #191). **Item 8 is done.**
-9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
+9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
+   deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
