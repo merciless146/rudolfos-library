@@ -409,7 +409,7 @@ function orphan(gal, id) { for (const c of gal.world.colonies) if (c.owner == id
      warEvents  every event of both: by id where one has an id (a ground battle's), otherwise as many of each as the
                 side with more of them holds (events without ids are only ever added), in the order of their days
      assaults   by id; where both have one (Rifthelm 0.9.21, Part 5's assaults): a settled one over one still open, else
-                the one with more of the fighting in its log, theirs on a tie; and while it is open, what both games'
+                the one with more of the fighting in its log (0.9.28: as long, the one worn further), theirs on a tie; and while it is open, what both games'
                 people did in its orbit (0.9.25: pushes by id, the one summed from more of them)
      listings   by id (Flashpoint 0.4.0's black market): the one further on (open, sold, done), theirs on a tie
      colonies   by id: the saving pilot's own from mine, everyone else's from theirs (kept from mine if theirs lacks it)
@@ -423,7 +423,10 @@ function mergeEvents(a, b) {
 	return out.map((e, i) => [e, i]).sort((x, y) => ((x[0].day || 0) - (y[0].day || 0)) || x[1] - y[1]).map(x => x[0]).slice(-200);
 }
 const logLen = x => Array.isArray(x.log) ? x.log.length : 0;
-const assaultNewer = (mine, theirs) => !mine ? theirs : !!mine.res != !!theirs.res ? (mine.res ? mine : theirs) : logLen(mine) > logLen(theirs) ? mine : theirs;
+/* (0.9.28) the hull an assault's log ends with, both ships': a visit's entry is brought up to date in place, and a hull
+   only ever falls, so of two logs as long the one ending lower went on longer */
+const logHull = x => { const e = logLen(x) ? x.log[x.log.length - 1] : null; return e && Array.isArray(e.h) ? e.h.reduce((t, v) => t + (num(v) ? v : 0), 0) : 2 };
+const assaultNewer = (mine, theirs) => !mine ? theirs : !!mine.res != !!theirs.res ? (mine.res ? mine : theirs) : logLen(mine) != logLen(theirs) ? (logLen(mine) > logLen(theirs) ? mine : theirs) : logHull(mine) < logHull(theirs) ? mine : theirs;
 const pushes = x => Array.isArray(x.orbit) ? x.orbit.filter(obj) : [];
 function mergeAssault(mine, theirs) {
 	const x = assaultNewer(mine, theirs); if (!mine || x.res || (x === theirs && !pushes(mine).length)) return x;

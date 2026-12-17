@@ -96,6 +96,37 @@ function duelBar(ctx, W, H, d) {
 	text(ctx, d.dealt, cx, 66, {size: 11, mono: true, align: 'center', col: C.muted});
 	if (d.banner) { text(ctx, d.banner.text, cx, H * 0.3, {size: 30, weight: 700, align: 'center', col: d.banner.col}); if (d.banner.sub) text(ctx, d.banner.sub, cx, H * 0.3 + 28, {size: 15, align: 'center', col: C.text}) }
 }
+/* (0.9.28) an assault's state, at the top right while you fly in it: both capital ships' hulls (and their shields gone), the
+   orbit's control (a needle between the two sides, marked where a side loses its strikes), and who holds the cannon below.
+   On a phone, a strip over the speed panel: the two hulls and the orbit between them */
+function assaultStrip(ctx, x, y, w, a) {
+	box(ctx, x, y, w, 32);
+	a.sides.forEach((q, i) => { let s = q.name.split(' ')[0]; ctx.font = '600 10px ' + SANS; while (s.length > 3 && ctx.measureText(s).width > w / 2 - 50) s = s.slice(0, -1);
+		text(ctx, i ? Math.ceil(q.hull * 100) + '% ' + s : s + ' ' + Math.ceil(q.hull * 100) + '%', i ? x + w - 8 : x + 8, y + 13, {size: 10, weight: 600, align: i ? 'right' : 'left', col: q.lost || q.hull < 0.25 ? C.red : q.stripped ? C.amber : q.hostile ? C.red : C.text}) });
+	const ow = w - 16, m = x + w / 2, k = m - a.control * ow / 2; ctx.fillStyle = '#1a2540'; ctx.fillRect(x + 8, y + 20, ow, 6);
+	ctx.fillStyle = C.cyan; ctx.fillRect(Math.min(m, k), y + 20, Math.abs(k - m), 6); ctx.fillStyle = C.amber; for (const s of [-1, 1]) ctx.fillRect(m + s * a.mark * ow / 2 - 0.5, y + 20, 1, 6);
+	ctx.fillStyle = C.text; ctx.fillRect(k - 1.5, y + 18, 3, 10);
+}
+function assaultPanel(ctx, x, y, w, a) {
+	const h = 104, cw = (w - 34) / 2; box(ctx, x, y, w, h);
+	const fitText = (s, max) => { while (s.length > 3 && ctx.measureText(s).width > max) s = s.slice(0, -2) + '…'; return s.replace(/……$/, '…') };
+	ctx.font = '500 10px ' + MONO; text(ctx, fitText(TT('ASSAULT') + ' · ' + a.world.toUpperCase(), w - 24), x + 12, y + 16, {mono: true, size: 10, col: C.muted});
+	a.sides.forEach((q, i) => {
+		const sx = x + 12 + i * (cw + 10); ctx.font = '600 12px ' + SANS; text(ctx, fitText(q.name, cw - 34), sx, y + 34, {size: 12, weight: 600, col: q.hostile ? C.red : C.text});
+		text(ctx, Math.ceil(q.hull * 100) + '%', sx + cw, y + 34, {mono: true, size: 11, align: 'right', col: q.hull < 0.25 ? C.red : C.muted});
+		bar(ctx, sx, y + 40, cw, 6, q.hull, q.hull < 0.25 ? C.red : q.hull < 0.5 ? C.amber : C.green);
+		if (q.lost || q.stripped) text(ctx, TT(q.lost ? 'LOST' : 'SHIELDS DOWN'), sx, y + 57, {mono: true, size: 9, weight: 700, col: q.lost ? C.red : C.amber});
+	});
+	/* the orbit: the first side to the left holding it fully, the second to the right */
+	ctx.font = '500 10px ' + MONO; const lw = ctx.measureText(TT('ORBIT')).width + 10, ox = x + 12 + lw, ow = w - 24 - lw, oy = y + 68, m = ox + ow / 2;
+	text(ctx, TT('ORBIT'), x + 12, oy + 8, {mono: true, size: 10, col: C.muted});
+	ctx.fillStyle = '#1a2540'; ctx.fillRect(ox, oy, ow, 8); const k = m - a.control * ow / 2;
+	ctx.fillStyle = C.cyan; ctx.fillRect(Math.min(m, k), oy, Math.abs(k - m), 8); ctx.fillStyle = C.muted; ctx.fillRect(m - 0.5, oy - 2, 1, 12);
+	ctx.fillStyle = C.amber; for (const s of [-1, 1]) ctx.fillRect(m + s * a.mark * ow / 2 - 0.5, oy, 1, 8);
+	ctx.fillStyle = C.text; ctx.fillRect(k - 1.5, oy - 3, 3, 14);
+	text(ctx, TT('CANNON'), x + 12, y + 95, {mono: true, size: 10, col: C.muted}); const cl = ctx.measureText(TT('CANNON')).width + 10;
+	ctx.font = '600 12px ' + SANS; text(ctx, fitText(a.held || TT('Nobody'), w - 34 - cl), x + 12 + cl, y + 95, {size: 12, weight: 600, col: a.held ? C.text : C.muted});
+}
 /* ---- a phone's HUD (0.5.3) ----
    the panels' places round the touch controls (touch.js), worked out once for each screen and HUD size */
 const SCAN_PHONE = [100, 30];
@@ -211,7 +242,7 @@ function draw(ctx, W, H, h, t) {
 	const lift = side => h.touchUI && h.touchUI.top ? (h.touchUI.top[side] - 8) / k0 : H - 16;
 	const PL = phone ? phonePlaces(W0, H0, h, k0) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
 	/* sound captions, above the scanner */
-	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
+	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 - (h.assault ? 38 : 0) : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
 	if (h.fps != null) text(ctx, Math.round(h.fps) + ' FPS', W - 16, 14, {mono: true, size: 10, col: C.muted, align: 'right'});
 	/* ---- bottom centre: the scanner ---- */
 	if (h.scanner && (!PL || PL.scanner)) {
@@ -348,9 +379,11 @@ function draw(ctx, W, H, h, t) {
 		msgs.forEach((m, i) => { ctx.globalAlpha = Math.min(1, (MT - (t - m.t)) / 1.5); text(ctx, '> ' + m.text, lx + 10, y + 20 + i * 20, {mono: true, size: 12, col: pal(m.col) || C.green}) });
 		ctx.globalAlpha = 1;
 	}
+	if (h.assault && PL) assaultStrip(ctx, at(PL.flight).x, at(PL.flight).y - 38, at(PL.flight).w, h.assault);
+	else if (h.assault) { const w = small2 ? 230 : 290; assaultPanel(ctx, W - w - 16 - (h.showSystems && h.modules ? 276 : 0), 22, w, h.assault) }   /* (0.9.28) */
 	/* ---- right: the system the next jump goes to (0.3.6): distance, government, superpower, population ---- */
 	if (h.system && h.system.rows && (!PL || !h.target)) {
-		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
+		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, h.assault ? 134 : 0, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
 		box(ctx, x, y0, w, ph);
 		text(ctx, Y.name, x + 12, y0 + 22, {size: 14, weight: 600, col: Y.aligned ? C.green : C.cyan});
 		text(ctx, Y.note, x + w - 12, y0 + 22, {mono: true, size: 11, col: Y.aligned ? C.green : C.muted, align: 'right'});

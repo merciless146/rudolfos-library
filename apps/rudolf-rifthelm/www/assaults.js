@@ -1,5 +1,6 @@
 /* ===== Rifthelm and Flashpoint: assaults, one battle in space and on the ground (docs/plan-flashpoint.md, Part 5,
-   items 1 to 5; track R's first two PRs, Rifthelm 0.9.21 and 0.9.25). Shared by both games: both pages load it.
+   items 1 to 5, and item 6's numbers; track R's first three PRs, Rifthelm 0.9.21, 0.9.25 and 0.9.28). Shared by both
+   games: both pages load it.
    - The war is one record (item 1): a ground battle adds war effort for its side, an event in the galaxy's war events
      as a pilot's missions and kills are, tagged `ground` with the world and carrying an id (so a merge of two games
      open at once counts it once): won +18, lost +4; team deathmatch and Bulwark count nothing.
@@ -24,6 +25,10 @@
      from the seed and the war's record as it stood when each day began, so nothing of it is stored and a later battle
      never changes a day gone by. What a person does in orbit is: pushes ({id, t, by, n}: when, how much, how many), summed
      by the hour and by who made them, so two games open at once merge by putting both games' pushes together.
+   - What the orbit does to the ground (item 6; effects, hitShare): the strikes' wait, whether a side can still call them,
+     its respawns, and what a cannon's shot takes of a ship, half again as much with its shields stripped.
+   - An assault a pilot has come to in Rifthelm (item 8, orbit.js) is kept as one a battle was fought in is: the hulls it
+     was left with that day go into its log (k 'o': orbit; inOrbit), with no ground battle's effort.
    An assault as kept: {id, war, system, sysName, world, body, place, attacker, defender, ships: {att: {power, cls},
    def: {power, cls}}, from, days, orbit: [{id, t, by, n}], src ('season' or 'merc'), log: [{d, h: [att, def], k}], res};
    res, once
@@ -42,6 +47,10 @@ const AS = {won: 18, lost: 4, sunk: 30, hull: 10, days: 3, keep: 40, DAY_HIT: 0.
    holder and the fleets), how often the computer's pilots fly there (chances a day a side, and each one's odds for a
    power of middling strength), and how many pushes an assault keeps */
 const ORBIT = {drift: 0.1, step: 0.1, hold: 0.5, fleet: 0.5, sorties: 4, odds: 0.5, pushes: 64};
+/* what the orbit does to the ground (item 6, *start*): strikes wait 1 - cool x c for the side holding it, 1 + cool x c for the
+   other; past -lost a side calls none, and its pods land farther back (respawn s more); a cannon's shot takes hit of a
+   ship's hull, stripped of one whose shields are down */
+const EFFECT = {cool: 0.5, lost: 0.6, respawn: 3, hit: 1 / 30, stripped: 1 / 20};
 const NO_EFFORT = {tdm: true, bulwark: true};
 const SD = F.SEASON_DAYS;
 const num = v => typeof v == 'number' && isFinite(v);
@@ -217,6 +226,11 @@ function hulls(a, side, day, events) { const h = stateOf(a, day, events).h; retu
 /* the orbit's control as a side sees it: + held by that side, - by the other */
 const orbitFor = (a, side, day, events) => (side == a.attacker ? 1 : -1) * stateOf(a, day, events).orbit + 0;
 
+/* what the orbit does to a side on the ground, the control c as that side sees it (+ held by it): {cool (its strikes' wait,
+   times), strikes (can it call any), respawn (s more)} */
+const effects = c => ({cool: 1 - EFFECT.cool * clamp(c, -1, 1), strikes: c >= -EFFECT.lost, respawn: c < -EFFECT.lost ? EFFECT.respawn : 0});
+const hitShare = stripped => stripped ? EFFECT.stripped : EFFECT.hit;
+
 /* a kept copy of an assault put in the record (stored: world.assaults, changed in place); returns the kept one */
 function keep(stored, a) {
 	let k = stored.find(x => x && x.id == a.id);
@@ -270,6 +284,16 @@ function push(stored, events, a, o) {
 	if (e) { e.by += by; e.n++ } else { list.push({id, t: o.day, by, n: 1}); if (list.length > ORBIT.pushes) list.splice(0, list.length - ORBIT.pushes) }
 	return stateIn(k, o.day, war).orbit;
 }
+/* a pilot's visit to an assault in Rifthelm, recorded: the hulls it has now ([attacker's, defender's]), which that day
+   then keeps, as a battle's are. One entry for a visit, brought up to date as it goes on (a battle fought since starts
+   another). Settled at once if a ship was sunk. Returns the kept assault, with its state; null if it isn't under way */
+function inOrbit(stored, events, a, o) {
+	const day = Math.floor(o.day), was = stored.find(x => x && x.id == a.id) || a; if (was.res || day < was.from || day >= endOf(was) || !o.h.every(num)) return null;
+	const k = keep(stored, a), log = k.log, e = log[log.length - 1], h = o.h.map(v => clamp(v, 0, 1));
+	if (e && e.d == day && e.k == 'o') e.h = h; else { log.push({d: day, h, k: 'o'}); if (log.length > AS.log) log.splice(0, log.length - AS.log) }
+	if (h[0] <= 0 || h[1] <= 0) settle(stored, events, day);
+	return Object.assign({}, k, {state: stateOf(k, o.day, events)});
+}
 /* the kept assaults whose end has come, settled: their result kept, and the winner's war effort (+30 sunk, +10 on hull)
    added to events once (by its id). Returns those settled now */
 function settle(stored, events, day) {
@@ -285,14 +309,14 @@ function settle(stored, events, day) {
 	return done;
 }
 /* the wrecks in a system's orbit on a day (item 3): each capital ship sunk in an assault this season, there to salvage
-   until the season ends. {assault, power, cls, world, day} */
+   until the season ends. {assault, power, cls, world, day, side ('att' or 'def': whose)} */
 function wrecks(sysId, day, events, stored, colonies) {
 	const S = F.seasonOf(day);
 	return all(day, events, stored, colonies).filter(a => a.system == sysId && a.state.res && a.state.res.sunk && F.seasonOf(a.state.res.day) == S && a.state.res.day <= day)
-		.map(a => ({assault: a.id, power: a.state.res.sunk, cls: a.ships[a.state.res.sunk == a.attacker ? 'att' : 'def'].cls, world: a.world, day: a.state.res.day}));
+		.map(a => ({assault: a.id, power: a.state.res.sunk, cls: a.ships[a.state.res.sunk == a.attacker ? 'att' : 'def'].cls, world: a.world, day: a.state.res.day, side: a.state.res.sunk == a.attacker ? 'att' : 'def'}));
 }
 /* (for both games' pages and the tests) the level and the computer's missions of a day */
 const level = (a, day, events) => levelOn(a, Math.floor(day), warAt(events)), sorties = (a, day, events) => sortiesOn(a, Math.floor(day), warAt(events));
-const RiftAssaults = {AS, ORBIT, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
+const RiftAssaults = {AS, ORBIT, EFFECT, effects, hitShare, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
 if (isNode) module.exports = RiftAssaults; else root.RiftAssaults = RiftAssaults;
 })(typeof window != 'undefined' ? window : this);

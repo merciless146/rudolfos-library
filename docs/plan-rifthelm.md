@@ -1506,7 +1506,30 @@ also arms the first ships and adds fire groups:
   voice from nothing (folds, breath and four moving resonances; no recordings), one for each people, and decides who says
   what from the battle's events; `fp-sound.js` plays it from where it is. `fp-body.js` has the wearer's own arms and the
   bash's swing, `fp-battle.js` the bash. Tested in `tests/flashpoint_voice_t.js` (29 checks) and
-  `tests/flashpoint_voice_browser_t.js` (9 checks; port 8880). (0.9.28 is the assault encounter's, PR #190.)
+  `tests/flashpoint_voice_browser_t.js` (9 checks; port 8880).
+- **0.9.28, assaults fought from orbit (Flashpoint's plan, Part 5, item 8's encounter, with items 3, 6 and 7 as seen from
+  orbit; track R's third PR):** `orbit.js` (the model), `encounters.js` (`assaultFleet`, `assaultWave`), `play.js` (game.as).
+  - **The place:** a system under assault says so as you arrive, and its assault is a navigation target over the world,
+    above its lock and air: the two powers' capital ships 13 km apart, two escorts and six fighters a side between them, and
+    more out of hyperspace as they fall (fewer in low-power mode).
+  - **The ground battle beside you:** the computer's sides take and lose the cannon; it fires a pulse every 20 s at the
+    other side's ship, seen climbing for 5.5 s, worth 1/30 of its hull. The orbit's control sets its pace: strikes come
+    sooner to the side holding it and not at all past -0.6, so that side holds the cannon more (about 0.8 of the time at most).
+  - **What you do:** ships destroyed move the orbit (a fighter 0.02, an escort 0.06), and so do a capital ship's shield
+    generator (0.15) and turrets (0.1), sub-targets with 1,500 points each behind 6,000 of shields; its crew has them back after
+    two minutes. Stripped, it loses 1/20 to a hit. While the cannon fires on it, its point defence is on the pulses and it
+    fires half as much at pilots. The computer's ships do a tenth of their damage to a capital ship.
+  - **The end:** a ship sunk, from the ground or by pilots, settles the assault (+30), goes down in small explosions and then
+    a larger one with a ring, and its escorts scatter. Its wreck lies there for the season with 40 t to salvage, a few canisters
+    adrift at a time, counted in the galaxy's record.
+  - **The record:** kept from the moment a pilot comes to it: the orbit as it moves, the hulls at each save (`inOrbit`).
+  - In a wing it is the host's: the others see its ships, pulses and panel. A panel on the HUD, in every language, shows both
+    hulls, the orbit and who holds the cannon.
+  - Over an assault, shots and explosions are drawn over the world below (glows are drawn behind everything solid).
+  - Low-power mode's 30 frames a second are kept by due times: a browser giving 32 a second had every frame drawn, and one
+    giving 35 only every other.
+  - Tested in `tests/rifthelm_orbit_t.js` (29 checks) and `tests/rifthelm_assault_browser_t.js` (13 checks; port 8876) and, in a
+    wing, `tests/rifthelm_assault_wing_browser_t.js` (6 checks; port 8878).
 - **0.9.27, Flashpoint 0.7.0: sights as modules, and the suit's modules damaged (Flashpoint's plan, Part 3b item 2 and Part 3
   item 2; the build order's Stage B, item 8):** Rifthelm itself is unchanged. `fp-arms.js` has the sights a weapon's mount
   takes (iron, reflex, 2× optic, 4× scope), `fp-gear.js` makes them modules of a fitting, tiered and sold as the rest, and
