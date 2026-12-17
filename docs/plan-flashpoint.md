@@ -917,7 +917,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185); the peoples' and frames' bodies
    (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187); optics as modules and the suit's modules
    damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189); the voices, first-person arms and the bash (Flashpoint 0.8.0, Rifthelm
-   0.9.29, PR #NNN). **Item 8 is done.**
+   0.9.29, PR #191). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
