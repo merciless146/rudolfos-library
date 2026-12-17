@@ -20,10 +20,11 @@
    their sights.
    (0.7.0, Stage B item 8's third part, Part 3 item 2 and Part 3b item 2) Sights as modules for each weapon's mount, and
    the suit's modules damaged in a battle (fp-damage.js).
+   (0.8.0, Stage B item 8's last part, Part 2b) The mercenaries' voices (fp-voice.js), first-person arms and the bash.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.7.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.8.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);

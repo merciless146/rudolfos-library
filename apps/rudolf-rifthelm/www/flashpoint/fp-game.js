@@ -11,7 +11,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
+const Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Fd = root.RiftFpField, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
@@ -31,7 +31,7 @@ function run(o) {
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names};
 		/* touch's buttons */
 		const coarse = matchMedia('(pointer: coarse)').matches;
-		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
+		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
 			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
 		touch.hidden = !coarse;
 		/* the canvases at the screen's size (the GL one at most 1600 pixels across: software renderers) */
@@ -43,9 +43,9 @@ function run(o) {
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null};
 		const keys = () => IN.last();
 		g.hint = what => { const d = keys(); return tr({revive: {keys: 'Hold E to inject', pad: 'Hold X to inject', touch: 'Hold Inject'}, repair: {keys: 'Hold E to repair', pad: 'Hold X to repair', touch: 'Hold Inject to repair'}, mend: {keys: 'Hold E to repair your suit', pad: 'Hold X to repair your suit', touch: 'Hold Inject to repair your suit'}, giveup: {keys: 'Hold E to give up', pad: 'Hold X to give up', touch: 'Hold Inject to give up'}}[what][d]) };
-		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
+		const hintsFor = d => d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
 			: d == 'touch' ? ['Left: move · right: look · the buttons fire, aim, jump and more', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.']
-			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
+			: ['W A S D: move · mouse: look · left button: fire · right: aim · Shift: sprint', 'C: crouch · Space: jump · R: reload · Q: weapon · G: grenade · E: inject · V: shoulder · T: first person · Tab: scores', 'X: bash · L: lamp · N: night vision', 'Take the ring round the cannon and hold it: the cannon fires on their carrier.'];
 		/* the clone's choice, when terminated */
 		let spawnPick = 'relay';
 		const drawSpawn = () => { const fwd = S.ring.held == 'A';
@@ -63,13 +63,23 @@ function run(o) {
 		function finish(left) { if (done) return; done = true; IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
+		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
+		   lines with its caller's name */
+		const DV = Vo.director(Math.random), unit = id => B.byId(S, id);
+		function speak(list) { for (const q of list) { const pan = q.d > 0 ? panOf(q.x, q.z) : 0; g.said = (g.said || 0) + 1; g.lastSaid = q;
+			if (q.tone == 'shield') { const u = unit(q.id); SND.shield(q.d, pan, u ? u.sh / (u.suit.sh || 1) : 0); continue }
+			SND.voice(q, pan); if (q.set == 'taken') g.caller = (unit(q.id) || {}).name; if (q.text) { const u = unit(q.id); g.radio.push({t: S.t, text: (u ? u.name + ': ' : '') + tr(q.text, q.v)}); if (g.radio.length > 12) g.radio.shift() } } }
 		const dist = e => Math.hypot((e.x == null ? me.x : e.x) - me.x, (e.z == null ? me.z : e.z) - me.z);
 		const panOf = (x, z) => { const a = Math.atan2(x - me.x, z - me.z) - cam.yaw; return Math.sin(a) };
 		function events() {
 			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n;
-				const u = e.id && B.byId(S, e.id);
+				speak(DV.on(S, e, me));
 				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k) }
-				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift(); SND.hurt() } }
+				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
+				else if (e.type == 'struck') { if (e.id == me.id && e.loss > 0) SND.hurt() }
+				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id) cam.kick += 0.02 }
+				else if (e.type == 'bashed') SND.thud(e.by == me.id || e.id == me.id ? 0 : dist(e), panOf(e.x, e.z))
+				else if (e.type == 'jump' && e.id == me.id) { if (Dm.works(me, 'jets')) SND.jets() }
 				else if (e.type == 'down') { if (e.id == me.id) { SND.down(); spawnPick = 'relay' } else if (e.by == me.id) SND.hit(true) }
 				else if (e.type == 'execute') { if (e.id == me.id) SND.down() }
 				else if (e.type == 'boom') SND.boom(dist(e), panOf(e.x, e.z));
@@ -89,7 +99,8 @@ function run(o) {
 				else if (e.type == 'air' && e.id == me.id) SND.air(e.left);
 				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
-			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
+			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
+			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
 			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge() } }
 		}
@@ -100,7 +111,7 @@ function run(o) {
 		/* the loop */
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0;
 		IN.setActive(true);
-		const startAudio = () => SND.start(); addEventListener('pointerdown', startAudio, {once: true}); addEventListener('keydown', startAudio, {once: true}); addEventListener('touchstart', startAudio, {once: true});
+		const startAudio = () => { SND.start(); SND.ready(S.units.map(u => u.build)) }; addEventListener('pointerdown', startAudio, {once: true}); addEventListener('keydown', startAudio, {once: true}); addEventListener('touchstart', startAudio, {once: true});
 		function loop(now) {
 			if (done) return; requestAnimationFrame(loop);
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused) { dt = 0 }
@@ -122,11 +133,11 @@ function run(o) {
 			if (me.state == 'dead') { spawnBox.hidden = false; if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: In0.jump, reload: In0.reload,
-				swap: In0.swap, pick: me.state != 'alive' ? null : In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null, nade: In0.nade, use: In0.use, giveUp: In0.use, spawn: spawnPick};
+				swap: In0.swap, pick: me.state != 'alive' ? null : In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null, nade: In0.nade, bash: In0.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
 			stepAcc += dt; let first = true;
-			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? step : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false})); first = false; stepT += B.DT;
+			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? step : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false, bash: false})); first = false; stepT += B.DT;
 				if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;

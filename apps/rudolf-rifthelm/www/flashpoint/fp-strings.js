@@ -145,7 +145,7 @@ const RiftFpStrings = {
 	/* (0.2.0) the sky and the weather */
 	'Lamp': {es: 'Lámpara', pt: 'Lanterna', fr: 'Lampe', de: 'Lampe', ru: 'Фонарь', zh: '灯', ja: 'ライト', ko: '조명'},
 	'Night vision': {es: 'Visión nocturna', pt: 'Visão noturna', fr: 'Vision nocturne', de: 'Nachtsicht', ru: 'Ночное зрение', zh: '夜视', ja: '暗視', ko: '야간 투시'},
-	'L: lamp · N: night vision': {es: 'L: lámpara · N: visión nocturna', pt: 'L: lanterna · N: visão noturna', fr: 'L : lampe · N : vision nocturne', de: 'L: Lampe · N: Nachtsicht', ru: 'L: фонарь · N: ночное зрение', zh: 'L：灯 · N：夜视', ja: 'L：ライト · N：暗視', ko: 'L: 조명 · N: 야간 투시'},
+	'X: bash · L: lamp · N: night vision': {es: 'X: culatazo · L: lámpara · N: visión nocturna', pt: 'X: coronhada · L: lanterna · N: visão noturna', fr: 'X : coup de crosse · L : lampe · N : vision nocturne', de: 'X: Kolbenstoß · L: Lampe · N: Nachtsicht', ru: 'X: удар прикладом · L: фонарь · N: ночное зрение', zh: 'X：枪托击打 · L：灯 · N：夜视', ja: 'X：銃床打撃 · L：ライト · N：暗視', ko: 'X: 개머리판 타격 · L: 조명 · N: 야간 투시'},
 	'Locked world': {es: 'Mundo anclado', pt: 'Mundo bloqueado', fr: 'Monde verrouillé', de: 'Gebundene Welt', ru: 'Синхронный мир', zh: '潮汐锁定世界', ja: '潮汐固定の世界', ko: '조석 고정 행성'},
 	'LAMP': {es: 'LÁMPARA', pt: 'LANTERNA', fr: 'LAMPE', de: 'LAMPE', ru: 'ФОНАРЬ', zh: '灯', ja: 'ライト', ko: '조명'},
 	'NIGHT VISION': {es: 'VISIÓN NOCTURNA', pt: 'VISÃO NOTURNA', fr: 'VISION NOCTURNE', de: 'NACHTSICHT', ru: 'НОЧНОЕ ЗРЕНИЕ', zh: '夜视', ja: '暗視', ko: '야간 투시'},
@@ -406,7 +406,12 @@ const RiftFpStrings = {
 	"Repairing your suit…": {es: "Reparando tu traje…", pt: "A reparar o seu fato…", fr: "Réparation de votre combinaison…", de: "Dein Anzug wird repariert…", ru: "Починка костюма…", zh: "正在修理你的战斗服…", ja: "スーツを修理中…", ko: "슈트 수리 중…"},
 	"Hold E to repair your suit": {es: "Mantén E para reparar tu traje", pt: "Mantenha E para reparar o seu fato", fr: "Maintenez E pour réparer votre combinaison", de: "E halten, um deinen Anzug zu reparieren", ru: "Удерживайте E, чтобы починить костюм", zh: "按住 E 修理你的战斗服", ja: "E を押し続けてスーツを修理", ko: "E를 길게 눌러 슈트 수리"},
 	"Hold X to repair your suit": {es: "Mantén X para reparar tu traje", pt: "Mantenha X para reparar o seu fato", fr: "Maintenez X pour réparer votre combinaison", de: "X halten, um deinen Anzug zu reparieren", ru: "Удерживайте X, чтобы починить костюм", zh: "按住 X 修理你的战斗服", ja: "X を押し続けてスーツを修理", ko: "X를 길게 눌러 슈트 수리"},
-	"Hold Inject to repair your suit": {es: "Mantén Inyectar para reparar tu traje", pt: "Mantenha Injetar para reparar o seu fato", fr: "Maintenez Injecter pour réparer votre combinaison", de: "Injizieren halten, um deinen Anzug zu reparieren", ru: "Удерживайте «Инъекция», чтобы починить костюм", zh: "按住“注射”修理你的战斗服", ja: "「注射」を押し続けてスーツを修理", ko: "주입을 길게 눌러 슈트 수리"}
+	"Hold Inject to repair your suit": {es: "Mantén Inyectar para reparar tu traje", pt: "Mantenha Injetar para reparar o seu fato", fr: "Maintenez Injecter pour réparer votre combinaison", de: "Injizieren halten, um deinen Anzug zu reparieren", ru: "Удерживайте «Инъекция», чтобы починить костюм", zh: "按住“注射”修理你的战斗服", ja: "「注射」を押し続けてスーツを修理", ko: "주입을 길게 눌러 슈트 수리"},
+	/* (0.8.0) the bash, and the mercenaries' calls over the radio */
+	'Bash': {es: 'Culatazo', pt: 'Coronhada', fr: 'Crosse', de: 'Kolben', ru: 'Приклад', zh: '击打', ja: '打撃', ko: '타격'},
+	'LB: bash · D-pad up: lamp, down: night vision': {es: 'LB: culatazo · cruceta arriba: lámpara, abajo: visión nocturna', pt: 'LB: coronhada · D-pad cima: lanterna, baixo: visão noturna', fr: 'LB : coup de crosse · croix haut : lampe, bas : vision nocturne', de: 'LB: Kolbenstoß · Steuerkreuz hoch: Lampe, runter: Nachtsicht', ru: 'LB: удар прикладом · крестовина вверх: фонарь, вниз: ночное зрение', zh: 'LB：枪托击打 · 方向键上：灯，下：夜视', ja: 'LB：銃床打撃 · 十字キー上：ライト、下：暗視', ko: 'LB: 개머리판 타격 · 방향 패드 위: 조명, 아래: 야간 투시'},
+	'I need ammo!': {es: '¡Necesito munición!', pt: 'Preciso de munições!', fr: 'Il me faut des munitions !', de: 'Ich brauche Munition!', ru: 'Нужны патроны!', zh: '我需要弹药！', ja: '弾薬が必要だ！', ko: '탄약이 필요하다!'},
+	'Man down! {n}!': {es: '¡Hombre caído! ¡{n}!', pt: 'Homem abatido! {n}!', fr: 'Homme à terre ! {n} !', de: 'Mann am Boden! {n}!', ru: 'Боец ранен! {n}!', zh: '有人倒下了！{n}！', ja: '負傷者だ！{n}！', ko: '아군이 쓰러졌다! {n}!'}
 };
 if (typeof module != 'undefined') module.exports = RiftFpStrings; else root.RiftFpStrings = RiftFpStrings;
 })(typeof window != 'undefined' ? window : globalThis);

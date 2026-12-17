@@ -504,7 +504,13 @@ drawn in where a grip is out of reach); idle breathing, walking and running, cro
 dip, flinches, reloads and swaps, three deaths; dirt kept by the battle per soldier (its kind by the place and
 weather, *start* rate as item 8; a new clone clean, a revive keeping it), drawn from the boots up in four steps. Choices:
 every people's hit boxes are the same (the bodies are looks only, as dirt is); bots wear medium frames, as their stock
-fit is. Not yet: item 5's voices, first-person arms, the melee bash.
+fit is. (Flashpoint 0.8.0, Stage B item 8's last part, `fp-voice.js`) Item 5's voices: made by a worked-out
+throat rather than recorded (no one's voice is in it), one for each people; pain in four sets of three, never the same twice
+in a row; the shield's hit the suit's tone; efforts, three deaths; heavy frames through the suit; calls (the cannon taken,
+rounds wanted, man down) in each people's own tongue, captioned with the caller's name. Items 2 and 8 in first person: the
+wearer's own arms on the grips, dirtied with the weapon from the hands up. Item 3's bash (*start*): 55 damage within 1.9 m,
+every 0.9 s, landing after 0.15 s; what it kills is downed; bots do it too. Not yet: dirt changing with the weather
+(washed off, melted) and each maker's own look.
 The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
 their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
 nothing of Tremulous's is copied.
@@ -910,7 +916,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 8. Parts 2b, 3 and 3b in full: the three peoples' models and voices, every weapon, the capacitor rifle. **Built:** every
    weapon, their sights and the capacitor rifle (Flashpoint 0.5.0, Rifthelm 0.9.24, PR #185); the peoples' and frames' bodies
    (with the bots in them) and dirt (Flashpoint 0.6.0, Rifthelm 0.9.26, PR #187); optics as modules and the suit's modules
-   damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189). To come: the voices (and Part 2b's first-person arms and melee bash).
+   damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189); the voices, first-person arms and the bash (Flashpoint 0.8.0, Rifthelm
+   0.9.29, PR #NNN). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their

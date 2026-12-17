@@ -8,6 +8,8 @@
    ones); the coil marksman's 4x scope as a scope view whichever view is chosen; every weapon jumping with its shots (0.7.0: with whichever
    sight is on it), a
    gatling's barrels turning, a charge lighting the cells, steam while it vents; slugs, rockets and what they trail.
+   (0.8.0, Part 2b, items 2, 3 and 8) In first person the player's own arms hold the weapon by its grips (fp-body.js arms),
+   dirtied with it from the hands up as the battle goes on; and the bash, seen from inside and out.
    y is up here; render.js takes any frame, so the ground's own is used throughout.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -93,9 +95,15 @@ const jump = (u, t) => { const W = B.WEAPONS[u.weapon], age = t - (u.firedAt == 
 /* (0.7.0) the weapon's mesh with the sight on it, built when first seen */
 function gunId(V, u) { const Ws = u.suit.w[u.weapon], o = Ws && (Ws.sight == 'amber' ? 'reflex' : Ws.sight), own = Ar.own(u.weapon); if (!own || !o || o == own || !Ar.OPTICS[o]) return 'gun:' + u.weapon;
 	const id = 'gun:' + u.weapon + ':' + o; if (!V.guns[id]) { V.guns[id] = 1; V.R.upload(id, Mo.gunWith(u.weapon, o).mesh) } return id }
-function gunItems(V, u, t, pos, R, items, amb) {
+/* (0.8.0, item 8) the player's own weapon with the dirt it has gathered, and their arms, built when first seen */
+function ownGun(V, u) { const clean = gunId(V, u), step = Bd.stepOf(u.dirt || 0); if (!step) return clean; const id = clean + ':' + V.dirtKind + step;
+	if (!V.guns[id]) { if (V.budget <= 0) return clean; V.budget--; V.guns[id] = 1; const Ws = u.suit.w[u.weapon], g = Mo.GUNS[u.weapon]; V.R.upload(id, Bd.soil(Mo.gunWith(u.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight).mesh, V.dirtKind, step, g.mz)) } return id }
+function armsId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', key = 'a:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (step ? V.dirtKind + step : '0');
+	if (!V.bodies[key]) { const P = Bd.arms({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7, dirt: step ? {kind: V.dirtKind, step} : null}); for (const n of ['laL', 'laR', 'uaL', 'uaR']) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
+	return key }
+function gunItems(V, u, t, pos, R, items, amb, own) {
 	const g = Mo.GUNS[u.weapon], W = B.WEAPONS[u.weapon], at = p => add(pos, app(R, p)), k = Math.hypot(R[0], R[1], R[2]);
-	items.push({id: gunId(V, u), pos, rot: R, light: LIGHT, amb});
+	items.push({id: own ? ownGun(V, u) : gunId(V, u), pos, rot: R, light: LIGHT, amb});
 	if (g.barrels) { const s = V.turn[u.id] || (V.turn[u.id] = {a: 0, t}); s.a = (s.a + Math.max(0, Math.min(0.1, t - s.t)) * (u.spin || 0) * 32) % 6.2832; s.t = t; items.push({id: 'gun:' + u.weapon + ':b', pos: at([0, g.by, 0]), rot: mul(R, rotZ(s.a)), light: LIGHT, amb}) }
 	if (g.lights && u.state == 'alive') { const on = W.charge && u.charge > 0 ? Math.min(1, u.charge / W.charge.full) : 0, hot = W.heat && u.vent > 0;
 		if (hot) { for (const p of g.lights) V.lamps.push({pos: at(p), radius: 0.009 * k, col: [1, 0.2, 0.1], alpha: 0.7 * Math.min(1, u.vent), min: 0.0008});
@@ -205,10 +213,15 @@ function frame(V, S, me, cam, opts) {
 	/* the soldiers */
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; soldierItems(V, S, u, items, t) }
 	/* in first person, the weapon held low on the right (just past the renderer's near plane), raised to the eye aiming */
-	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;
+	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;
 		/* (its back just past the renderer's near plane; the line through its sights on the view's centre when aiming; lowered for a swap or a reload) */
-		const off = add(add(C.f.map(x => x * (0.55 + g.back * z + 0.06 - jp * 0.8)), C.r.map(x => x * ((g.hip ? 0.3 : 0.2) * (1 - a)))), C.u.map(x => x * ((g.hip ? -0.4 : -0.24) * (1 - a) - gw.sy * z * a - low * 0.35)));
-		const Rg = mul([...C.r, ...C.u, ...C.f].map(x => x * z), rotX(low * 0.5 - jp * 1.3 * (1 - 0.6 * a))), at = add(C.p, off); gunItems(V, me, t, at, Rg, items, AMB_U);
+		const off = add(add(C.f.map(x => x * (0.55 + g.back * z + 0.06 - jp * 0.8 + bs * 0.22)), C.r.map(x => x * ((g.hip ? 0.3 : 0.2) * (1 - a) - bs * 0.1))), C.u.map(x => x * ((g.hip ? -0.4 : -0.24) * (1 - a) - gw.sy * z * a - low * 0.35 + bs * 0.08)));
+		const Rg = mul([...C.r, ...C.u, ...C.f].map(x => x * z), mul(rotX(low * 0.5 - jp * 1.3 * (1 - 0.6 * a)), mul(rotY(-bs * 1.35), rotZ(bs * 0.3)))), at = add(C.p, off); gunItems(V, me, t, at, Rg, items, AMB_U, true);
+		/* (0.8.0, Part 2b item 2) the arms: the right hand at the grip, the left at the foregrip, under a sidearm, or (reloading) at
+		   the magazine */
+		{ const K = Bd.skel(me.build || 'balanced', (me.suit && me.suit.size) || 'medium'), short = g.mz < 0.3, fz = Math.min(0.34, g.mz * 0.55), pull = me.reload > 0 ? Math.sin(Math.min(1, me.reload / W.reload) * Math.PI) : 0, key = armsId(V, me, Bd.stepOf(me.dirt || 0));
+			const L = short ? [-0.02, -0.075, 0] : [0, -0.045, fz], to = {R: add(at, app(Rg, [0, -0.05, -0.02])), L: add(add(at, app(Rg, [L[0], L[1] - 0.1 * pull, L[2] * (1 - 0.6 * pull)])), C.u.map(x => x * -0.1 * pull))};
+			for (const q of Bd.viewArms(K, to, {r: C.r, u: C.u, f: C.f}, z)) items.push({id: key + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U}) }
 		/* (the player's own flash at the muzzle that is drawn) */
 		if (t - (me.firedAt == null ? -9 : me.firedAt) < 0.05 && me.weapon != 'needle') V.lamps.push({pos: add(at, app(Rg, [0, g.hip ? 0 : 0.005, g.mz])), radius: g.hip ? 0.06 : 0.035, col: [1, 0.88, 0.66], alpha: 0.8, min: 0.002}) }
 	/* (a flash close to the camera, the player's own, is kept small enough to see past) */
