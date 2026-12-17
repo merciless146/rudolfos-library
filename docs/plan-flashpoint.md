@@ -741,7 +741,7 @@ share similarities with the artstyle of their ships and structures. The gameplay
 
 ### Part 4c. Team deathmatch
 **Status:** the mode and the first of its four places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
-`fp-halls.js`, `fp-hallview.js`, PR pending): items 1, 3 (the suit changed at a respawn in every kind of battle) and 5 to 8; of item 2,
+`fp-halls.js`, `fp-hallview.js`, PR #193): items 1, 3 (the suit changed at a respawn in every kind of battle) and 5 to 8; of item 2,
 Drift Shafts, 64 by 84 m on three levels (a crusher hall with a walkway, a sorting shed and a bunkhouse at each end with conveyor
 gantries to it, ice tunnels under the yards, shafts in the hall's floor), the same turned half round for the two sides; of item 4,
 heavy frames slower in doorways, narrow passages and on stairs (*start*: ×0.75). Battles of bots last 5 to 7 minutes, and side A wins 108 of 200 (54%).
@@ -938,7 +938,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189); the voices, first-person arms and the bash (Flashpoint 0.8.0, Rifthelm
    0.9.29, PR #191). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
-   deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR pending).
+   deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
