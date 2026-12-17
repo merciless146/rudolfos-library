@@ -1520,6 +1520,8 @@ also arms the first ships and adds fire groups:
   - In a wing it is the host's: the others see its ships, pulses and panel. A panel on the HUD, in every language, shows both
     hulls, the orbit and who holds the cannon.
   - Over an assault, shots and explosions are drawn over the world below (glows are drawn behind everything solid).
+  - Low-power mode's 30 frames a second are kept by due times: a browser giving 32 a second had every frame drawn, and one
+    giving 35 only every other.
   - Tested in `tests/rifthelm_orbit_t.js` (29 checks) and `tests/rifthelm_assault_browser_t.js` (13 checks; port 8876) and, in a
     wing, `tests/rifthelm_assault_wing_browser_t.js` (6 checks; port 8878).
 - **0.9.27, Flashpoint 0.7.0: sights as modules, and the suit's modules damaged (Flashpoint's plan, Part 3b item 2 and Part 3

@@ -2082,7 +2082,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
 if (DEBUG) { Object.assign(window.RiftDebug, {persist: () => persist()}); Object.defineProperty(window.RiftDebug, 'GAL', {get: () => GAL}) }   /* (0.9.15: the galaxy's records, for the two games' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), instList: () => instList(), posOfInst: x => x.s ? x.s.p : posOf(x), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id), radialDo: id => { const r = RADIAL.find(x => x[0] == id); if (r) r[2]() }, jumpRange: () => jumpRange()});   /* (0.7.9: the turrets' test) */
-if (DEBUG) Object.assign(window.RiftDebug, {asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
@@ -2944,6 +2944,9 @@ function adaptRes() {
 	else if (fps > DYN.high && now - D.upAt > DYN.upEvery * 1000 && (t < 1 || k < 1)) { D.upAt = now; if (t < 1) game.dynTer = Math.min(1, t * DYN.up); else next = Math.min(1, k * DYN.up) }
 	if (Math.abs(next - k) > 1e-3) { game.dynRes = next; sizeCanvas() }
 }
+/* (0.9.28) low-power mode's clock: when the next frame is due (ms), or null if this one comes too soon. Kept in step from
+   one due time to the next: counted from the last frame drawn, a browser giving 32 frames a second had every one drawn */
+function drawDue(due, now) { const step = 1000 / LOWPOWER.fps; return due && now < due - 4 ? null : due && now < due + step ? due + step : now + step }
 function draw() {
 	{ const now = performance.now(); LAMPS.dt = Math.min(0.1, Math.max(0, (now - (LAMPS.last || now)) / 1000)); LAMPS.last = now }   /* (0.9.4) */
 	if (!s) return;
@@ -2952,7 +2955,7 @@ function draw() {
 	adaptRes();
 	/* (0.5.3) low-power mode draws at most 30 frames a second, by the clock, whatever the screen's rate (the game itself
 	   still steps 60 times a second; the automatic resolution, above, counts the browser's frames) */
-	if (lowPower()) { const now = performance.now(); if (game.drawAt && now - game.drawAt < 1000 / LOWPOWER.fps - 4) return; game.drawAt = now }
+	if (lowPower()) { const due = drawDue(game.drawAt, performance.now()); if (due == null) return; game.drawAt = due }
 	{ const now = performance.now() / 1000; game.dtDraw = Math.min(0.1, Math.max(0.001, now - (game.armsAt || now - 1 / 60))); game.armsAt = now }   /* (0.8.2: the guns' turning, between frames drawn) */
 	/* the cockpit, or (0.4.3) third person: a little above and behind the ship, looking where it looks */
 	const B = R.basis(s.q), cam = game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
