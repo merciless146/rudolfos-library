@@ -10,18 +10,23 @@
      counts as war effort for the other side.
    - War missions: taken at a port's bulletin (up to 3 at once), done in the mission's system within 10 days, paid
      and played into the war through RiftReputation.warEffort.
+   - (0.9.32) Orbital cover: a power's stations offer cover for its assaults under way (assaults.js coverOffers): its
+     enemy's ships in that assault fight you, and the time you keep the orbit past the mark counts (cover, coverWon).
    Deterministic from (star, day, visit). GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
+const As = () => req('assaults.js', 'RiftAssaults');   /* (0.9.32: asked for when needed: assaults.js is loaded after this) */
 const Ca = req('career.js', 'RiftCareer'), F = req('factions.js', 'RiftFactions'), R = req('reputation.js', 'RiftReputation'), S = req('ships.js', 'RiftShips'), T = req('travel.js', 'RiftTravel'), E = req('economy.js', 'RiftEconomy');
 
 const ENC = {pirateOdds: {unclaimed: 0.5, contested: 0.45, claimed: 0.18, capital: 0.04}, missionDays: 10, maxMissions: 3, kills: 3, reconTime: 30, supplyTons: 5, bountyShare: 0.01, gangHarm: 40};
 const NEEDS = {strike: 'kills', blockade: 'kills', defend: 'kills', escort: 'kills', recon: 'stay', sabotage: 'depot', supply: 'deliver', survey: 'surveyed', ruin: 'surveyed', excavation: 'surveyed',   /* (L4.3: a ruin field surveyed from the ground) */
 	
 	/* (0.3.10) surface work (contracts.js): a delivery to a surface port, a ground survey */
-	delivery: 'deliver', groundsurvey: 'surveyed'};
+	delivery: 'deliver', groundsurvey: 'surveyed',
+	/* (0.9.32) orbital cover for an assault: the orbit held past the mark for a while */
+	cover: 'hold'};
 /* a depot: a target that doesn't fly or shoot */
 const DEPOT = {id: 'depot', name: 'Supply depot', size: 'L', role: 'depot', hull: 6000, shield: 1500, speed: 0, agility: 0, cargo: 0, jump: 0, hard: [0, 0, 0, 0], length: 120, value: 0, who: []};
 
@@ -229,6 +234,8 @@ function hostile(P, npc, ctx) {
 	if (npc.role == 'patrol' || npc.role == 'turret') { const c = currencyOf(npc.faction); if (c && (P.bounties[c] || 0) > 0) return true }   /* (0.3.11: and a forward base's turrets) */
 	/* a war mission against them makes you their enemy in that system */
 	if (npc.mission) return true;
+	/* (0.9.32) and orbital cover, in the assault it covers */
+	if (npc.asn && coverFor(P, npc.asn.id).some(m => m.against == npc.faction)) return true;
 	return false;
 }
 /* is this NPC an enemy of that one? (the player is {player: true}) */
@@ -297,11 +304,14 @@ function provoke(npc, all) {
 }
 
 /* ---------- war missions ---------- */
-function offers(P, port, day) {
+/* (0.9.32) assaults: the ones under way (assaults.js active), for orbital cover; here: the port's place, nearest first.
+   Cover for an assault you already cover isn't offered again */
+function offers(P, port, day, assaults, here) {
 	if (!port || !port.owner || F.byId(port.owner).kind != 'major') return [];
-	const taken = new Set((P.missions || []).map(m => m.id));
+	const taken = new Set((P.missions || []).map(m => m.id)), covered = new Set((P.missions || []).filter(m => m.type == 'cover' && !m.done).map(m => m.assault));
+	const cover = assaults ? As().coverOffers(port.owner, day, assaults, here).filter(m => !taken.has(m.id) && !covered.has(m.assault)) : [];
 	/* the war office quotes in standard units; it pays in its own coin */
-	return F.warMissions(port.owner, day, P.warEvents).filter(m => !taken.has(m.id)).slice(0, 5).map(m => Object.assign({}, m, {reward: Math.round(m.reward * E.rate(m.currency, day))}));
+	return cover.concat(F.warMissions(port.owner, day, P.warEvents).filter(m => !taken.has(m.id)).slice(0, 5)).map(m => Object.assign({}, m, {reward: Math.round(m.reward * E.rate(m.currency, day))}));
 }
 function missionStar(m) { const w = F.wars().find(x => x.id == m.war), s = w && w.systems.find(x => x.id == m.system); return s ? {id: s.id, name: s.name, at: s.at} : null }
 function accept(P, m, day) {
@@ -311,7 +321,7 @@ function accept(P, m, day) {
 	const need = NEEDS[m.type];
 	if (need == 'deliver' && (P.cargo.Munitions || 0) < ENC.supplyTons) return {ok: false, why: 'Load ' + ENC.supplyTons + ' t of Munitions first.'};
 	/* (port: where it ends; null: any port at the star, as munitions deliveries are) */
-	const x = Object.assign({}, m, {star, port: null, accepted: day, due: day + ENC.missionDays, kills: 0, stay: 0, depot: false, done: false});
+	const x = Object.assign({}, m, {star, port: null, accepted: day, due: m.type == 'cover' && Number.isFinite(m.ends) ? Math.min(m.ends, day + ENC.missionDays) : day + ENC.missionDays, kills: 0, stay: 0, depot: false, done: false}, m.type == 'cover' ? {held: 0} : {});
 	P.missions.push(x);
 	return {ok: true, mission: x};
 }
@@ -322,6 +332,7 @@ function need(m) {
 	if (k == 'kills') return Math.max(0, ENC.kills - m.kills) + ' ' + F.byId(m.against).name.replace(/^The /, '') + ' ship' + (ENC.kills - m.kills == 1 ? '' : 's') + ' to destroy at ' + m.star.name;
 	if (k == 'stay') return 'Scan at ' + m.star.name + ': ' + Math.max(0, Math.ceil(ENC.reconTime - m.stay)) + ' s in the system';
 	if (k == 'depot') return 'Destroy the depot at ' + m.star.name;
+	if (k == 'hold') { const C = As().COVER, left = Math.max(0, Math.ceil(C.hold - (m.held || 0))); return 'Hold the orbit over ' + m.world + ' at ' + m.star.name + ' for the ' + F.byId(m.issuer).name.replace(/^The /, '') + ': ' + Math.round(C.mark * 100) + '% of it or more, ' + left + ' s more in the fight' }
 	if (m.type == 'excavation') return 'Excavate the ruin field on ' + m.planet + ' at ' + m.star.name + ': survey three of its structures from the ground and open its vault';
 	if (k == 'surveyed') return 'Survey ' + m.planet + ' at ' + m.star.name + ': fly within 6 radii with it targeted, for 12 s';
 	return 'Deliver ' + ENC.supplyTons + ' t of Munitions to a port at ' + m.star.name;
@@ -334,7 +345,18 @@ function tick(P, starId, dt, docked) {
 		if (NEEDS[m.type] == 'deliver' && docked && (P.cargo.Munitions || 0) >= ENC.supplyTons) { P.cargo.Munitions -= ENC.supplyTons; if (!P.cargo.Munitions) delete P.cargo.Munitions; m.delivered = true }
 	}
 }
-const complete = m => NEEDS[m.type] == 'surveyed' ? !!m.surveyed : NEEDS[m.type] == 'kills' ? m.kills >= ENC.kills : NEEDS[m.type] == 'stay' ? m.stay >= ENC.reconTime : NEEDS[m.type] == 'depot' ? m.depot : !!m.delivered;
+/* (0.9.32) orbital cover: the cover missions in hand for an assault */
+const coverFor = (P, id) => ((P && P.missions) || []).filter(m => m.type == 'cover' && !m.done && m.assault == id);
+/* dt seconds in the assault's fight, the orbit's control c (the attacker's way): each cover mission for it counts them while
+   its side holds the mark. Returns those held long enough now */
+function cover(P, a, c, dt) {
+	const C = As().COVER, out = [];
+	for (const m of coverFor(P, a.id)) { if (As().coverSeen(a, m.issuer, c) < C.mark - 1e-9 || m.held >= C.hold) continue; m.held = Math.min(C.hold, (m.held || 0) + dt); if (m.held >= C.hold) out.push(m) }
+	return out;
+}
+/* the assault won while you fly in it: the winner's cover is held (its orbit is all theirs). Returns those */
+function coverWon(P, a, winner) { const C = As().COVER, out = coverFor(P, a.id).filter(m => m.issuer == winner && (m.held || 0) < C.hold); for (const m of out) m.held = C.hold; return out }
+const complete = m => NEEDS[m.type] == 'hold' ? (m.held || 0) >= As().COVER.hold : NEEDS[m.type] == 'surveyed' ? !!m.surveyed : NEEDS[m.type] == 'kills' ? m.kills >= ENC.kills : NEEDS[m.type] == 'stay' ? m.stay >= ENC.reconTime : NEEDS[m.type] == 'depot' ? m.depot : !!m.delivered;
 /* finished missions pay and play into the war; late ones fail. Returns [{mission, ok, text}] */
 function settle(P, day) {
 	const out = [];
@@ -351,6 +373,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle};
+const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);

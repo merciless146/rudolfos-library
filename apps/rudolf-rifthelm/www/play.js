@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.31'};
+const BUILD = {name: 'Rifthelm', version: '0.9.32'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1498,13 +1498,13 @@ function requestJump(fromAp) {
 	say((leg.kind == 'jump' ? 'Hyperspace: charging for ' : leg.kind == 'long' ? 'Long lane relay: charging for ' : 'Lane beacon: charging for ') + leg.star.name + ' (' + leg.d.toFixed(1) + ' pc)', '#6cc9e8'); Snd.cue('charge');
 }
 function arrive() {
-	const J = game.jump, leg = J.leg, a = leg.kind == 'jump' ? T.arrival(leg.star, Math.random()) : {star: leg.star, misjump: false};
+	const d0 = game.day, J = game.jump, leg = J.leg, a = leg.kind == 'jump' ? T.arrival(leg.star, Math.random()) : {star: leg.star, misjump: false};
 	game.fuelU = Math.max(0, game.fuelU - Fu.legUnits(J.cost, ship)); game.day += leg.kind == 'jump' ? T.TRAVEL.jumpDays : T.TRAVEL.laneDays;
 	game.jump = null;
 	enterSystem(a.star);
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
 	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0;
-	settle(); colonyTurn(); populate();
+	settle(); colonyTurn(); populate(); asReport(d0);   /* (0.9.32: the news of assaults ended on the way) */
 	const o = owner(), who = o ? (game.port && game.port.contested ? 'contested, held by ' : '') + o.name.replace(/^The /, '') : 'unclaimed space';
 	if (a.misjump) say('Misjump! The drive locked onto ' + a.star.name + ', near ' + leg.star.name, '#f2a33a');
 	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + ' at ' + game.port.world : ' · no port'), '#7fd1a8');
@@ -1543,7 +1543,8 @@ function openMap() {
 	if (game.duel) { say('No star map in a duel', '#f2a33a'); return }
 	game.mapOpen = true;
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
-	map.lowPower = lowPower(); map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
+	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
+	map.assaults = asMarks();   /* (0.9.32) */
 	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route;
 	if (!map.opened) { map.opened = true; map.home() }
 	if (!map.ready) { map.charting = 1; setTimeout(() => { T.lanes(); map.ready = true; map.charting = 0; if (game.pendingRoute) { const t = T.starAt(game.pendingRoute.id, game.pendingRoute.p); game.pendingRoute = null; if (t) plot(t, true) } }, 60) }
@@ -2240,6 +2241,8 @@ function asStep(dt) {
 			if (n.cs.hull < 0.5) { n.cs.dead = true; destroyed(n, false) }
 		}
 	}
+	/* (0.9.32) orbital cover: the time the orbit is held past the mark for the mission's side */
+	if (V.on && !V.over) for (const m of En.cover(game.P, V.a, V.c, dt)) { asNews('Orbital cover held over ' + X.nameOf(game.P, game.star.id, V.a.world) + ' for the ' + shortName(m.issuer), '#7fd1a8', 'clearance'); settle() }
 	if (!V.over) ['att', 'def'].forEach((side, i) => { const m = [0.1, 0.25, 0.5, 0.75].find(x => V.h[i] <= x); if (m && m < V.told[i]) { V.told[i] = m; asNews(asName(side) + ' capital ship at ' + Math.ceil(V.h[i] * 100) + '% of its hull', m <= 0.25 ? '#f2a33a' : '#9fb0cc') } });
 	/* its point defence on the pulses climbing to it */
 	if (!V.over) for (const q of V.G.pulses) { const age = V.G.t - q.t0; if (q.landed || age < Ob.GND.climb - 2) continue; const n = asShip(Ob.other(q.side)); if (!n || Math.random() > dt * 14) continue;
@@ -2273,6 +2276,7 @@ function asFell(n, byMe) {
 	V.sink = {side, age: 0, booms: 0, pos: n.s.p.slice(), length: n.ship.length, B: R.basis(n.s.q), liv: liveryOf(n)};
 	for (const o of game.npcs) if (o.asn && o.asn.side == side && o != n && !o.cs.dead) { o.ai.base = o.ai.mode = 'flee'; o.ai.fleeAt = 2; o.home = add(o.s.p, mul(norm(sub(o.s.p, V.S.c)), 1e6)) }
 	V.dirty = true; asRecord(); V.tgt.name = 'Orbit of ' + X.nameOf(game.P, game.star.id, V.a.world);
+	if (!wingGuest() && En.coverWon(game.P, V.a, Ob.powerOf(V.a, foe)).length) settle();   /* (0.9.32: the winner's orbital cover is held) */
 	asNews(asName(foe) + ' has won the assault on ' + X.nameOf(game.P, game.star.id, V.a.world), '#7fd1a8'); say('The wreck stays in orbit for the season', '#9fb0cc');
 	persist();
 }
@@ -2311,7 +2315,8 @@ function asDraw(items, sun, cam) {
 }
 function asHud() {
 	const V = asView(); if (!V) return null;
-	return {world: V.w, control: V.c, mark: As.EFFECT.lost, held: V.held ? shortName(V.p[V.held == 'att' ? 0 : 1]) : null,
+	const cm = game.as && !wingGuest() ? En.coverFor(game.P, game.as.a.id)[0] : null, cov = cm ? {at: As.coverSeen(game.as.a, cm.issuer, As.COVER.mark), left: Math.max(0, Math.ceil(As.COVER.hold - (cm.held || 0))), on: As.coverSeen(game.as.a, cm.issuer, V.c) >= As.COVER.mark - 1e-9} : null;   /* (0.9.32) */
+	return {world: V.w, control: V.c, mark: As.EFFECT.lost, cover: cov, held: V.held ? shortName(V.p[V.held == 'att' ? 0 : 1]) : null,
 		sides: V.p.map((p, i) => ({name: shortName(p), hull: V.h[i], stripped: V.x[i], lost: V.h[i] <= 0, hostile: window.RiftReputation.hostile(game.P, p) || !!(game.as && game.as.angry[i ? 'def' : 'att'])}))};
 }
 function asCard(Tg, target) {
@@ -2319,6 +2324,42 @@ function asCard(Tg, target) {
 	const V = game.as; target.kind = 'assault'; if (!V) return;
 	target.dock = V.over ? {line1: 'The assault is over', col: '#9fb0cc'} : {line1: asName('att') + ' attacks ' + asName('def'), line2: 'Orbit: ' + (Math.abs(V.c) < 0.05 ? 'even' : asName(V.c > 0 ? 'att' : 'def') + ' ' + Math.round(Math.abs(V.c) * 100) + '%'), col: '#f2d36a'};
 }
+/* ---------------- (0.9.32) assaults on the map, the bulletin board and in the news (Flashpoint's plan, Part 5, item 8) ---------------- */
+/* every assault of this season and the last, with its state (assaults.js all), worked out once a day */
+function asList() {
+	if (!game.P || !game.galaxy || wingGuest()) return [];
+	const k = game.day + ':' + asStored().length + ':' + (game.P.warEvents || []).length;
+	if (game.asAll && game.asAll.k == k) return game.asAll.list;
+	game.asAll = {k, list: As.all(game.day, game.P.warEvents || [], asStored(), asColonies())};
+	return game.asAll.list;
+}
+/* what the map marks: those under way, and those ended this season; where each is */
+function asMarks() {
+	const S0 = F.seasonOf(game.day), out = [];
+	for (const a of asList()) {
+		const st = a.state; if (!st.open && !(st.res && F.seasonOf(st.res.day) == S0 && st.res.day <= game.day)) continue;
+		const w = F.wars().find(x => x.id == a.war), sy = w && w.systems.find(x => x.id == a.system); if (!sy) continue;
+		out.push({id: a.id, star: sy.star, at: sy.at, system: a.system, sysName: a.sysName, world: X.nameOf(game.P, a.system, a.world), attacker: a.attacker, defender: a.defender, from: a.from, days: a.days, h: st.h.slice(), orbit: st.orbit, open: st.open, res: st.res ? {winner: st.res.winner, how: st.res.how, day: st.res.day} : null, cover: En.coverFor(game.P, a.id).length > 0});
+	}
+	return out;
+}
+/* the news, on arriving: the assaults that ended since day d0, in the wars of your own power or your commission's, near
+   you (within 25 pc), or that someone took part in (the galaxy's record keeps them); three told, the rest counted */
+const NEWS = {pc: 25, most: 3};
+function asReport(d0) {
+	if (!game.P || !game.galaxy || wingGuest() || !(game.day > d0)) return;
+	const mine = [game.P.origin, game.P.commission].filter(Boolean), kept = new Set(asStored().map(a => a && a.id)), here = [game.star.x, game.star.y, game.star.z];
+	const ends = asList().filter(a => a.state.res && a.state.res.day > d0 && a.state.res.day <= game.day && (kept.has(a.id) || mine.includes(a.attacker) || mine.includes(a.defender) || (sy => sy && T.dist(sy.at, here) <= NEWS.pc)((F.wars().find(x => x.id == a.war) || {systems: []}).systems.find(x => x.id == a.system))))
+		.sort((x, y) => x.state.res.day - y.state.res.day);
+	for (const a of ends.slice(0, NEWS.most)) say('News: ' + asEnd(a), '#f2d36a');
+	if (ends.length > NEWS.most) say('News: ' + (ends.length - NEWS.most) + ' more assault' + (ends.length - NEWS.most == 1 ? '' : 's') + ' ended (the war office at a port lists them)', '#9fb0cc');
+}
+/* how an assault ended, in a line */
+function asEnd(a) {
+	const r = a.state.res, loser = r.winner == a.attacker ? a.defender : a.attacker, cls = (S.ships().find(x => x.id == a.ships[loser == a.attacker ? 'att' : 'def'].cls) || {name: 'capital ship'}).name;
+	return 'the ' + shortName(r.winner) + ' won the assault on ' + X.nameOf(game.P, a.system, a.world) + ' (' + a.sysName + ')' + (r.how == 'sunk' ? ': the ' + shortName(loser) + '\'s ' + cls + ' sunk' : ', with more of its capital ship\'s hull left after ' + a.days + ' days');
+}
+if (DEBUG) Object.assign(window.RiftDebug, {asList: () => asList(), asMarks: () => asMarks(), asReport: d0 => asReport(d0), asEnd: a => asEnd(a)});
 /* a wreck close by: cargo works loose from it, a canister at a time, a few adrift at once; what's scooped is gone from it */
 function wreckStep() {
 	if (wingGuest()) return;
@@ -2505,11 +2546,11 @@ function phaseOut() {
 	let to = null;
 	if (cross) to = G.lookup(game.star.rift ? 'heart' : 'R:heart', [0, 0, 0]);
 	else for (let R0 = 1; !to && R0 < 200; R0 *= 2) to = G.starsNear(sample.x, sample.y, sample.z, R0).find(x => x.kind == 'star' && x.id != game.star.id);
-	game.jump = null; game.day += 1;
+	const d0 = game.day; game.jump = null; game.day += 1;
 	enterSystem(to);
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
 	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.route = null;
-	settle(); colonyTurn(); populate();
+	settle(); colonyTurn(); populate(); asReport(d0);
 	const home = Math.hypot(to.x - game.home.star.x, to.y - game.home.star.y, to.z - game.home.star.z);
 	if (cross && to.rift) {
 		const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++;
@@ -2725,6 +2766,7 @@ function openPort() {
 			game.fuelU = (r.fuel == null ? 1 : r.fuel) * fuelCap(); if (!game.P.combat) game.P.combat = C.refill(ship, {hull: 1});
 			env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist();
 		},
+		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
 	Port.open(env);
 }
@@ -3073,7 +3115,7 @@ function draw() {
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : '';
-	if (game.mapOpen) { const ctx = view.begin(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.draw(ctx, W, Hh, game.t); return }
+	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
 function project(cam, p) {

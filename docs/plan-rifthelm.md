@@ -1501,6 +1501,22 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.32, orbital cover, assaults on the map and in the news (Flashpoint's plan, Part 5, item 8's rest; track R's fourth
+  PR):** `assaults.js` (`COVER`, `coverOffers`), `encounters.js` (the mission: `cover`, `coverWon`), `play.js`, `port.js`,
+  `map.js`, `hud.js`.
+  - **Orbital cover for the assault on a world:** a power's war office offers it, first on its bulletin board, for each of its
+    assaults under way (two at most, the nearest first), +12 war effort and pay ×1.8 of a war mission's base, due the day its
+    assault ends (or in 10 days if sooner). It is held by keeping the orbit's control at 30% or more on the power's side for
+    2 minutes in the fight, the seconds counted while it is held and kept while it isn't; the assault won by that side while you
+    fly it holds it at once. While it is in hand the enemy's ships in that assault turn on you. The HUD's panel marks the 30% on
+    the orbit and counts the time down (COVER, in every language).
+  - **The map:** each assault under way is a diamond over its system in the attacker's colour, crossed, ringed in gold where you
+    fly its cover, named close in; one ended this season a grey cross. A star's panel says how its assault stands (day, hulls,
+    orbit) or how it ended.
+  - **The news:** arriving after a jump, the ends of assaults since you left (in your power's or your commission's wars, within
+    25 pc, or kept in the galaxy's record because someone took part), three told and the rest counted. A port's war office lists
+    its power's assaults under way and ended this season.
+  - Tested in `tests/rifthelm_cover_t.js` (22 checks) and `tests/rifthelm_cover_browser_t.js` (12 checks; port 8886).
 - **0.9.31, Flashpoint 0.10.0: team deathmatch (Flashpoint's plan, Part 4c; the build order's Stage B, item 9, its first part):**
   In Rifthelm, choosing mouse flight in the radial menu no longer opens the escape menu now and then: the mouse was asked for twice,
   and Chromium's "not locked" of a lock never yet held was taken for Esc (`tests/rifthelm_mouselock_browser_t.js`, check 3c).
