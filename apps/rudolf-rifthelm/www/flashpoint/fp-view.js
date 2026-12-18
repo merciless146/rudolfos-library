@@ -79,7 +79,9 @@ function create(R, opts) {
 	V.turn = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
 	/* (0.11.1: each piece made around its own middle, so the renderer also leaves out what is past the screen's edges) */
-	if (V.F) { V.hall = Hv.build(V.F, {night: opts.night || 0, lite: V.lite}); for (const p of V.hall) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id, p.mesh); delete p.mesh } }
+	/* (0.11.2) and each piece again as it is seen from afar (fp-hallview.js far), drawn past 28 m (12 at low quality) */
+	if (V.F) { const up = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
+		V.hall = up(Hv.build(V.F, {night: opts.night || 0, lite: V.lite}), ''); V.hallFar = {}; for (const p of up(Hv.build(V.F, {night: opts.night || 0, lite: true, far: true}), ':far')) V.hallFar[p.id] = p }
 	else { const ob = Mo.obstacles(); R.upload('works', ob.works); tiles(V, R);
 	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel); }
 	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
@@ -245,7 +247,8 @@ function frame(V, S, me, cam, opts) {
 	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
 	if (st) skyItems(V, st, wx, C, items, env);
 	V.sun = {col: st ? st.light.col.map(x => x / (1 - AMB)) : [1, 1, 1], amb: st ? st.light.amb.map(x => x / AMB) : [1, 1, 1], dir: LIGHT, night: V.night};
-	if (V.F) for (const p of Hv.ahead(V.hall, C)) items.push({id: p.id, pos: p.c, rot: I3, light: LIGHT, amb: AMB});
+	if (V.F) { const farD = V.lite ? 12 : 28; for (const p of Hv.ahead(V.hall, C)) { const f = V.hallFar && V.hallFar[p.id], far = f && Math.hypot(p.c[0] - C.p[0], p.c[1] - C.p[1], p.c[2] - C.p[2]) - p.r > farD;
+		items.push(far ? {id: p.id + ':far', pos: f.c, rot: I3, light: LIGHT, amb: AMB} : {id: p.id, pos: p.c, rot: I3, light: LIGHT, amb: AMB}) } }
 	else openField(V, S, t, wx, items, glows);
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
 	const holder = S.ring.held;

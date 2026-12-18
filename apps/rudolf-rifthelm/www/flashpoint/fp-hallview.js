@@ -34,7 +34,10 @@ function lightAt(F, p, n, lite, night) {
 	/* (right under a lamp no brighter than the eye would let it be) */
 	const m = 1 + 0.3 * Math.max(0, Math.max(...e) - 0.6); return {e: e.map(x => x / m), s, d: dir} }
 /* ---------- the meshes ----------
-   o: {night (0 to 1), lite}; returns [{id, mesh, c (its middle), r (its radius)}] */
+   o: {night (0 to 1), lite, far}; returns [{id, mesh, c (its middle), r (its radius)}]
+   (0.11.2) far: each piece as it is seen from afar (the view draws it past 28 m): tops and undersides in squares of 2 m where
+   a 2 m square is all one, sides in one face from foot to top, and none of the small things (ribs, frames, beams, stripes,
+   unlit trims); lit windows and lamps stay. The halls are 240,000 to 310,000 points: most of them far off */
 function build(F, o) {
 	o = o || {}; const G = F.grid, {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS} = G, GS = F.GS, pieces = {}, seen = new Map(), night = o.night || 0;
 	const piece = (x, z) => { const i = Math.floor(x / PIECE), j = Math.floor(z / PIECE), k = i + ',' + j; return pieces[k] || (pieces[k] = {m: new Me.Mesh(), i, j}) };
@@ -62,25 +65,31 @@ function build(F, o) {
 		const q = P.map(push), nor = (a, b, d) => { const u = b.map((x, i) => x - a[i]), w = d.map((x, i) => x - a[i]), k = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...k) || 1, s = k[0] * nn[0] + k[1] * nn[1] + k[2] * nn[2] < 0 ? -1 : 1; return k.map(x => x / l * s) };
 		for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) { const k = nor(q[a], q[b], q[d]), f = 0.5 + 0.95 * cl(0.5 + 0.5 * (k[0] * 0.5 + k[1] * 0.7 + k[2] * 0.3)); m.tri(q[a], q[b], q[d], [a, b, d].map(i => [c[i][0] * f, c[i][1] * f, c[i][2] * f, c[i][3]]), k, k, k) } };
 	/* a small box laid on a surface: its light the surface's own */
-	const trim = (x0, y0, z0, x1, y1, z1, col, glow) => { const m = piece((x0 + x1) / 2, (z0 + z1) / 2).m; Mo.box(m, [x0, y0, z0], [x1, y1, z1], (p, nn) => glow ? [...col, 1] : under(col.map(v => v * (0.85 + 0.3 * N(p[0] * 2, p[1] * 2, p[2] * 2, 5))), p, nn)) };
+	const trim = (x0, y0, z0, x1, y1, z1, col, glow) => { if (o.far && !glow) return; const m = piece((x0 + x1) / 2, (z0 + z1) / 2).m; Mo.box(m, [x0, y0, z0], [x1, y1, z1], (p, nn) => glow ? [...col, 1] : under(col.map(v => v * (0.85 + 0.3 * N(p[0] * 2, p[1] * 2, p[2] * 2, 5))), p, nn)) };
 	/* every face: tops and undersides in squares of up to a metre, sides a metre high at a time */
 	const spansIn = c => { const a = []; for (let i = c * K, m = i + n[c]; i < m; i++) a.push([lo[i], hi[i], mt[i]]); return a };
 	const lone = (a, b, L) => { let f = [[a, b]]; for (const s of L) f = f.flatMap(g => s[1] <= g[0] || s[0] >= g[1] ? [g] : [[g[0], s[0]], [s[1], g[1]]].filter(h => h[1] - h[0] > 1e-4)); return f };   /* (what of a to b none of L covers) */
-	for (let i = 0; i < NX; i += 2) for (let j = 0; j < NZ; j += 2) {
-		const quad = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => i + a < NX && j + b < NZ ? (i + a) * NZ + j + b : -1);
-		const flat = new Map(); quad.forEach((c, q) => { if (c < 0) return; const L = spansIn(c); L.forEach((s, k) => { if (!(L[k + 1] && L[k + 1][0] - s[1] < 1e-4) && s[1] > -15) { const key = 't' + s[1] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } if (k && !(s[0] - L[k - 1][1] < 1e-4)) { const key = 'b' + s[0] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } }) });
-		const x = X0 + i * GS, z = Z0 + j * GS;
+	/* (the tops and undersides of the cells from (i, j), B by B of them: which of them each top or underside covers, as bits) */
+	const flats = (i, j, B) => { const flat = new Map(); for (let a = 0; a < B; a++) for (let b = 0; b < B; b++) { if (i + a >= NX || j + b >= NZ) continue; const c = (i + a) * NZ + j + b, q = a + b * B, L = spansIn(c);
+		L.forEach((s, k) => { if (!(L[k + 1] && L[k + 1][0] - s[1] < 1e-4) && s[1] > -15) { const key = 't' + s[1] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) + 2 ** q) } if (k && !(s[0] - L[k - 1][1] < 1e-4)) { const key = 'b' + s[0] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) + 2 ** q) } }) } return flat };
+	const BIG = o.far ? 4 : 2;
+	for (let i = 0; i < NX; i += BIG) for (let j = 0; j < NZ; j += BIG) {
+		const flat = flats(i, j, BIG);
 		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && (name == 'rock' || name == 'facade'))) continue;   /* (nobody sees the cliffs' tops) */
-			const put = (a, b, w, h) => face(name, [[a, y, b], [a + w, y, b], [a + w, y, b + h], [a, y, b + h]], nn);
-			if (bits == 15 && !MAT[name].rough) put(x, z, 1, 1); else for (let q = 0; q < 4; q++) if (bits >> q & 1) put(x + (q & 1) * GS, z + (q >> 1) * GS, GS, GS) } }
+			const put = (a, b, w, h) => face(name, [[a, y, b], [a + w, y, b], [a + w, y, b + h], [a, y, b + h]], nn), rough = MAT[name].rough;
+			if (BIG == 4 && bits == 65535) { put(X0 + i * GS, Z0 + j * GS, 4 * GS, 4 * GS); continue }
+			/* by squares of two cells: whole (and smooth, or far) in one face, else a cell at a time */
+			for (let sa = 0; sa < BIG; sa += 2) for (let sb = 0; sb < BIG; sb += 2) { let q4 = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) if (Math.floor(bits / 2 ** (sa + a + (sb + b) * BIG)) % 2) q4 |= 1 << (a + b * 2);
+				const x = X0 + (i + sa) * GS, z = Z0 + (j + sb) * GS;
+				if (q4 == 15 && (!rough || o.far)) put(x, z, 2 * GS, 2 * GS); else for (let q = 0; q < 4; q++) if (q4 >> q & 1) put(x + (q & 1) * GS, z + (q >> 1) * GS, GS, GS) } } }
 	/* (what of a cell's sides shows towards (a, b): [material, from, to], in pieces) */
 	const bare = (i, j, a, b) => { const i2 = i + a, j2 = j + b; if (i >= NX || j >= NZ || i2 < 0 || j2 < 0 || i2 >= NX || j2 >= NZ) return []; const O = spansIn(i2 * NZ + j2), out = []; for (const s of spansIn(i * NZ + j)) if (MATS[s[2]] != 'relay') for (const g of lone(Math.max(-5, s[0]), s[1], O)) if (g[1] - g[0] > 1e-3) out.push([MATS[s[2]], g[0], g[1]]); return out };
 	for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let i = 0; i < NX; i += a ? 1 : 2) for (let j = 0; j < NZ; j += a ? 2 : 1) {
 		const one = bare(i, j, a, b), two = a ? bare(i, j + 1, a, b) : bare(i + 1, j, a, b), same = g => h => h[0] == g[0] && Math.abs(h[1] - g[1]) < 1e-3 && Math.abs(h[2] - g[2]) < 1e-3;
 		const side = (name, g0, g1, k, w) => { const ex = X0 + (i + (a > 0 ? 1 : 0) + (a ? 0 : k)) * GS, ez = Z0 + (j + (b > 0 ? 1 : 0) + (a ? k : 0)) * GS, x1 = a ? ex : ex + w, z1 = a ? ez + w : ez;
-			for (let y = g0; y < g1 - 1e-4;) { const e = Math.min(g1, Math.floor(y + 1 + 1e-4)); face(name == G0 ? MAT[G0].side || 'rock' : name, [[ex, y, ez], [x1, y, z1], [x1, e, z1], [ex, e, ez]], [a, 0, b]); y = e }
+			for (let y = g0; y < g1 - 1e-4;) { const e = o.far ? g1 : Math.min(g1, Math.floor(y + 1 + 1e-4)); face(name == G0 ? MAT[G0].side || 'rock' : name, [[ex, y, ez], [x1, y, z1], [x1, e, z1], [ex, e, ez]], [a, 0, b]); y = e }
 			/* sheet metal's ribs */
-			const rib = MAT[name].ribs; if (rib && !o.lite && g1 - g0 > 0.6) for (let q = 0; q < w - 1e-6; q += GS) { const v = (a ? ez : ex) + q; if (Math.abs(v / rib - Math.round(v / rib)) > 1e-6) continue; const t = 0.035, d = 0.05, col = MAT[name].c.map(v => v * 0.82), A = a ? [ex, v - d] : [v - d, ez], Z = a ? [ex + a * t, v + d] : [v + d, ez + b * t];
+			const rib = MAT[name].ribs; if (rib && !o.lite && !o.far && g1 - g0 > 0.6) for (let q = 0; q < w - 1e-6; q += GS) { const v = (a ? ez : ex) + q; if (Math.abs(v / rib - Math.round(v / rib)) > 1e-6) continue; const t = 0.035, d = 0.05, col = MAT[name].c.map(v => v * 0.82), A = a ? [ex, v - d] : [v - d, ez], Z = a ? [ex + a * t, v + d] : [v + d, ez + b * t];
 				/* (its front and its two flanks; the rest can't be seen) */
 				const R = (P, nn) => { const m = piece(P[0][0], P[0][2]).m, c = P.map(p => under(col, p, nn)); m.tri(P[0], P[1], P[2], [c[0], c[1], c[2]], nn, nn, nn).tri(P[0], P[2], P[3], [c[0], c[2], c[3]], nn, nn, nn) };
 				const up = (x2, z2, x3, z3, nn) => R([[x2, g0, z2], [x3, g0, z3], [x3, g1, z3], [x2, g1, z2]], nn); a ? (up(Z[0], A[1], Z[0], Z[1], [a, 0, 0]), up(A[0], A[1], Z[0], A[1], [0, 0, -1]), up(A[0], Z[1], Z[0], Z[1], [0, 0, 1])) : (up(A[0], Z[1], Z[0], Z[1], [0, 0, b]), up(A[0], A[1], A[0], Z[1], [-1, 0, 0]), up(Z[0], A[1], Z[0], Z[1], [1, 0, 0])) } };

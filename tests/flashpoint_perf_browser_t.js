@@ -4,7 +4,8 @@
    - render.js (shared with Rifthelm) leaves out what is wholly off the screen: the picture is the same, pixel for pixel, as
      with everything drawn (F.cull false), on Rifthelm's renderer alone and in both of Flashpoint's battles;
    - the open field's ground and rocks in squares, fine near and coarse far (sooner at low quality): far fewer points drawn;
-   - the voices' takes made a slice at a time between frames (none at once in the battle), said when ready.
+   - the voices' takes made a slice at a time between frames (none at once in the battle), said when ready;
+   - (Flashpoint 0.11.2) the halls' pieces also made as seen from afar, and drawn so past 28 m.
      node tests/flashpoint_perf_browser_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -88,7 +89,14 @@ const errs = [];
 		await sleep(400);
 		const k2 = await same(f);
 		ok('6. the halls (team deathmatch): the frame the same with what is off the screen left out (' + k2.on.culled + ' things)', k2.on.h == k2.off.h && k2.on.culled > 0, k2);
-		ok('7. no errors', !errs.length, errs);
+		/* (0.11.2) the halls' far pieces: each piece also made as seen from afar, drawn past 28 m; fewer points, the near pieces as before */
+		const hf = await f.evaluate(async () => { const B = FpBattle, gl = document.getElementById('fpGL').getContext('webgl2'), da = gl.drawArrays.bind(gl), ids = B.R.ids(), rf = B.R.frame;
+			const count = async () => { let v = 0, used = 0; B.R.frame = F => { used = F.items.filter(i => /:far$/.test(i.id)).length; return rf(F) }; gl.drawArrays = (m, s, c) => { v += c; return da(m, s, c) }; await new Promise(z => requestAnimationFrame(() => requestAnimationFrame(z))); gl.drawArrays = da; B.R.frame = rf; return {v, used} };
+			const out = {pieces: B.V.hall.length, far: ids.filter(x => /^hall:.*:far$/.test(x)).length}; B.cam.yaw = Math.atan2(-B.me.x, -B.me.z);
+			out.withFar = await count(); const keep = B.V.hallFar; B.V.hallFar = null; out.allNear = await count(); B.V.hallFar = keep; return out });
+		ok('7. the halls\' far pieces (0.11.2): every piece also made as seen from afar, drawn past 28 m (' + hf.withFar.used + ' of them here): ' + Math.round(hf.withFar.v / 1000) + 'k points where all near drew ' + Math.round(hf.allNear.v / 1000) + 'k',
+			hf.far >= hf.pieces - 2 && hf.withFar.used > 0 && hf.allNear.used == 0 && hf.withFar.v < hf.allNear.v * 0.85, hf);
+		ok('8. no errors', !errs.length, errs);
 	} catch (e) { F++; console.log('FAIL (error) ' + (e && e.stack || e)) }
 	await br.close(); srv.kill();
 	console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);
