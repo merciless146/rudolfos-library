@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.36, Flashpoint 0.12.0: team deathmatch's third place, the Galleries** (docs/plan-flashpoint.md Part 4c, item 2; Stage B,
+  item 9's third part): a Precursor ruin's halls, 60 by 84 m on three levels, lit by their own circuits, with floors fallen in to
+  drop through (`fp-halls.js`, `fp-hallview.js`); the skirmish's place goes round the three by the day, the Galleries on a world of
+  the war's with ruins, else an airless one. Rifthelm unchanged. Tested in `tests/flashpoint_galleries_t.js` and
+  `tests/flashpoint_galleries_browser_t.js`.
 - **0.9.35, Flashpoint 0.11.2: the halls' far pieces (after 0.9.34's frame work):** the halls (team deathmatch) are 240,000
   to 310,000 points, detailed throughout. Each piece is now also made as it is seen from afar (`fp-hallview.js` far: tops and
   undersides in 2 m squares where all one, sides in one face from foot to top, none of the small things; lit windows and lamps

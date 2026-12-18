@@ -740,7 +740,7 @@ share similarities with the artstyle of their ships and structures. The gameplay
    waves.
 
 ### Part 4c. Team deathmatch
-**Status:** the mode and the first of its four places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
+**Status:** the mode and three of its four places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
 `fp-halls.js`, `fp-hallview.js`, PR #193): items 1, 3 (the suit changed at a respawn in every kind of battle) and 5 to 8; of item 2,
 Drift Shafts, 64 by 84 m on three levels (a crusher hall with a walkway, a sorting shed and a bunkhouse at each end with conveyor
 gantries to it, ice tunnels under the yards, shafts in the hall's floor), the same turned half round for the two sides; of item 4,
@@ -755,8 +755,19 @@ Market on the war's living world with air (else one with air nearest 15 °C, els
 world is locked; half Drift Shafts' dirt (indoors and paved).
 Choices: a skirmish is offered on the contract board at the coldest world of one of the war's systems, another each day; the
 camp's floodlights mean night doesn't shorten sight there (nor do the market's lamps); a win on the clock pays half the bonus (as king of the hill's) and a draw
-moves no standing; bots see only ahead of them there, or within 6 m. Not yet: the Galleries and the Habitat
-Ring (with its breached section), and long optics swaying more at close range.
+moves no standing; bots see only ahead of them there, or within 6 m.
+Item 2's third place built (Stage B, item 9's third part: Flashpoint 0.12.0): **the Galleries**, 60 by 84 m on three levels, a Precursor
+ruin's halls lit by their own circuits (strips of teal light along the walls and round the core, violet in the undercroft, every doorway's
+frame lit): the Great Gallery (25 m square, 9 m high, its core in the middle, a ledge 3.5 m up fallen in on one side of each half, its roof
+fallen in over each half), an undercroft under it reached down a ramp from each court and, one way only, through a floor fallen in on each
+side; the Hall of Circuits across each end, two floors, its upper floor joined to the ledge by a bridge over the court and fallen through
+in one place; a reliquary along each side, its roof walked on, a bridge to it from the ledge; lanes of broken columns; three relays a side
+screened by fallen blocks; cliffs round it. No sightline from end to end longer than 34 m. Battles of bots there last about 5⅓ minutes,
+and side A wins 103 of 200 (51.5%). Choices: the three places go round by the day (with two wars, two of the three); the Galleries on a
+world of the war's systems with ruins (Rifthelm's ruins are the older peoples'; the plan calls this one the Precursors'), else an airless
+one nearest -50 °C (a ruin Rifthelm's charts don't show), by day or night as the contract falls, the circuits lighting it either way;
+dust underfoot, 0.7 of outdoor dirt; at a world's low gravity a runner can clear a fallen gap (down to 0.4 g, a 3 m one).
+Not yet: the Habitat Ring (with its breached section), and long optics swaying more at close range.
 The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
 1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
    killer's side; the first to the score limit wins (*start*: 75), or whoever leads when time runs out (*start*: 10
@@ -948,7 +959,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    0.9.29, PR #191). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
    deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193); its second, the Night Market
-   (Flashpoint 0.11.0, Rifthelm 0.9.33).
+   (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

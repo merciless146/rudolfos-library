@@ -8,6 +8,8 @@
      sky's (render.js), and the floodlights' pools at night. light() gives the same for a soldier standing anywhere.
    - In pieces 14 m square, so that only those ahead of the camera are drawn.
    - (0.11.0) Snow only where the place has it; a city's façades with their windows, some lit, a floor every 3.5 m.
+   - (0.12.0) A place's own frames round its openings, lit themselves where it says (the Galleries' circuits), and lamps that are
+     strips of light along a wall. No rust on the Precursors' stone.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -21,8 +23,11 @@ const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74]
 	crate: {c: [0.42, 0.38, 0.3], v: 0.25}, contain: {c: [0.47, 0.24, 0.16], v: 0.28, ribs: 0.5}, contain2: {c: [0.17, 0.33, 0.37], v: 0.28, ribs: 0.5}, kerb: {c: [0.42, 0.42, 0.4], v: 0.2}, relay: {c: [0.3, 0.31, 0.33], v: 0.2},
 	/* (0.11.0) Night Market's: wet paving, brick, plaster, concrete, the stalls, their awnings, carts, tanks */
 	paving: {c: [0.27, 0.27, 0.29], v: 0.3, side: 'concrete'}, concrete: {c: [0.38, 0.38, 0.37], v: 0.22}, brick: {c: [0.3, 0.21, 0.18], v: 0.24}, facade: {c: [0.25, 0.21, 0.2], v: 0.3}, plaster: {c: [0.44, 0.41, 0.36], v: 0.22},
-	stone: {c: [0.46, 0.45, 0.42], v: 0.2}, parapet: {c: [0.44, 0.42, 0.38], v: 0.2}, stall: {c: [0.42, 0.3, 0.19], v: 0.28}, awning: {c: [0.52, 0.17, 0.14], v: 0.2}, awning2: {c: [0.14, 0.38, 0.33], v: 0.2}, cart: {c: [0.24, 0.29, 0.35], v: 0.25, ribs: 0.5}, tank: {c: [0.36, 0.38, 0.36], v: 0.25, ribs: 0.5}};
-const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13];
+	stone: {c: [0.46, 0.45, 0.42], v: 0.2}, parapet: {c: [0.44, 0.42, 0.38], v: 0.2}, stall: {c: [0.42, 0.3, 0.19], v: 0.28}, awning: {c: [0.52, 0.17, 0.14], v: 0.2}, awning2: {c: [0.14, 0.38, 0.33], v: 0.2}, cart: {c: [0.24, 0.29, 0.35], v: 0.25, ribs: 0.5}, tank: {c: [0.36, 0.38, 0.36], v: 0.25, ribs: 0.5},
+	/* (0.12.0) the Galleries': the Precursors' dark stone, pilastered every 2 m, its slabs, ledges and core; fallen blocks and rubble; dust */
+	grit: {c: [0.4, 0.37, 0.33], v: 0.3, side: 'rubble'}, ruin: {c: [0.25, 0.27, 0.29], v: 0.16, ribs: 2}, slab: {c: [0.29, 0.3, 0.31], v: 0.18}, ledge: {c: [0.22, 0.24, 0.26], v: 0.16}, core: {c: [0.13, 0.15, 0.17], v: 0.12},
+	block: {c: [0.31, 0.31, 0.31], v: 0.3, rough: 0.12}, rubble: {c: [0.35, 0.33, 0.31], v: 0.4, rough: 0.2}};
+const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13], STONE = new Set(['ruin', 'slab', 'ledge', 'core', 'block', 'grit']);
 /* ---------- the light ---------- */
 const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
 /* at p (n: the face's normal, or null for a body), at an hour as dark as night (0 to 1: the floodlights are out by day): {e (the lamps' light), s (the share of open sky), d (towards the strongest lamp)} */
@@ -52,7 +57,7 @@ function build(F, o) {
 		else if (SNOWY && nn[1] > 0.5 && name != 'deck' && F.open(p[0], p[1] + 0.05, p[2])) c = mixc(c, SNOW, 0.75 * cl(v1 * 1.6));   /* (snow lies on what faces the sky) */
 		if (name == 'ice') c = mixc(mixc(c, [0.2, 0.32, 0.4], cl((v2 - 0.5) * 2.6)), [0.78, 0.88, 0.93], cl((0.42 - v1) * 3));   /* (dark veins and frosted faces) */
 		c = c.map(x => x * (1 - M.v / 2 + M.v * (0.6 * v1 + 0.4 * v2)));
-		if (!M.rough && name != 'snow' && Math.abs(nn[1]) < 0.5) { const g = p[1] - Math.floor(p[1] / 3.5) * 3.5; c = mixc(c, RUST, 0.45 * cl((v2 - 0.55) * 2.5) + 0.25 * cl(0.5 - g)) }   /* (rust, and dirt at the foot of a wall) */
+		if (!M.rough && name != 'snow' && !STONE.has(name) && Math.abs(nn[1]) < 0.5) { const g = p[1] - Math.floor(p[1] / 3.5) * 3.5; c = mixc(c, RUST, 0.45 * cl((v2 - 0.55) * 2.5) + 0.25 * cl(0.5 - g)) }   /* (rust, and dirt at the foot of a wall) */
 		return c };
 	/* rock and ice, pushed back: by the same amount wherever faces meet, none where they meet anything else */
 	const rough = i => i >= 0 && !!MAT[MATS[i]].rough, matIn = (x, y, z) => { const c = F.cell(x, z); if (c < 0) return -2; for (let i = c * K, m = i + n[c]; i < m; i++) if (y > lo[i] && y < hi[i]) return mt[i]; return -1 };
@@ -95,7 +100,7 @@ function build(F, o) {
 				const up = (x2, z2, x3, z3, nn) => R([[x2, g0, z2], [x3, g0, z3], [x3, g1, z3], [x2, g1, z2]], nn); a ? (up(Z[0], A[1], Z[0], Z[1], [a, 0, 0]), up(A[0], A[1], Z[0], A[1], [0, 0, -1]), up(A[0], Z[1], Z[0], Z[1], [0, 0, 1])) : (up(A[0], Z[1], Z[0], Z[1], [0, 0, b]), up(A[0], A[1], A[0], Z[1], [-1, 0, 0]), up(Z[0], A[1], Z[0], Z[1], [1, 0, 0])) } };
 		for (const g of one) { const t = two.findIndex(same(g)); if (t >= 0 && g[0] != G0 && (!MAT[g[0]].rough || g[1] >= -0.01)) { two.splice(t, 1); side(...g, 0, 2 * GS) } else side(...g, 0, GS) } for (const g of two) side(...g, 1, GS) }
 	/* frames round the openings: amber round a door, plain round a window */
-	for (const q of F.OPENINGS) { const col = q.door ? [0.6, 0.43, 0.13] : [0.2, 0.21, 0.22], w = 0.09, t = 0.045; for (const [f0, f1] of [[q.t0 - t, q.t0], [q.t1, q.t1 + t]]) { const put = (a, b, y0, y1) => q.along ? trim(a, y0, f0, b, y1, f1, col) : trim(f0, y0, a, f1, y1, b, col); put(q.a - w, q.a, q.y0, q.y1 + w); put(q.b, q.b + w, q.y0, q.y1 + w); put(q.a, q.b, q.y1, q.y1 + w); if (!q.door) put(q.a, q.b, q.y0 - w, q.y0) } }
+	const FR = F.FRAME; for (const q of F.OPENINGS) { const col = q.door ? (FR ? FR.door : [0.6, 0.43, 0.13]) : (FR ? FR.win : [0.2, 0.21, 0.22]), w = 0.09, t = 0.045, lit = !!(FR && FR.glow); for (const [f0, f1] of [[q.t0 - t, q.t0], [q.t1, q.t1 + t]]) { const put = (a, b, y0, y1) => q.along ? trim(a, y0, f0, b, y1, f1, col, lit) : trim(f0, y0, a, f1, y1, b, col, lit); put(q.a - w, q.a, q.y0, q.y1 + w); put(q.b, q.b + w, q.y0, q.y1 + w); put(q.a, q.b, q.y1, q.y1 + w); if (!q.door) put(q.a, q.b, q.y0 - w, q.y0) } }
 	/* crates, containers and hoppers: their edges framed */
 	if (!o.lite) for (const b of F.BOXES) { if (!['crate', 'contain', 'contain2', 'hopper', 'machine', 'cart', 'stall'].includes(b.m)) continue; const col = MAT[b.m].c.map(v => v * (b.m == 'crate' ? 1.25 : 0.7)), w = 0.1, t = 0.03, {x0, x1, z0, z1, y0, y1} = b;
 		for (const x of [x0, x1]) for (const z of [z0, z1]) trim(x == x0 ? x - t : x - w, y0, z == z0 ? z - t : z - w, x == x0 ? x + w : x + t, y1, z == z0 ? z + w : z + t, col);
@@ -109,7 +114,7 @@ function build(F, o) {
 			const col = on ? (warm ? [1, 0.78, 0.48] : [0.62, 0.8, 1]).map(v => v * (0.55 + 0.4 * h)) : [0.05, 0.055, 0.065], w = y0 < 1 ? 1.1 : 0.6, e = 0.03;
 			if (nx) trim(at + (nx > 0 ? 0 : -e), y0, q - w, at + (nx > 0 ? e : 0), y1, q + w, col, on); else trim(q - w, y0, at + (nz > 0 ? 0 : -e), q + w, y1, at + (nz > 0 ? e : 0), col, on) } } }
 	/* the lamps */
-	for (const l of F.LAMPS) { const c = l.col.map(v => 0.25 + 0.75 * v); if (l.pole) trim(l.x - 0.28, l.y + 0.02, l.z - 0.28, l.x + 0.28, l.y + 0.16, l.z + 0.28, c, true); else { const a = l.along == 'x' ? 0.55 : 0.09, b = l.along == 'x' ? 0.09 : 0.55; trim(l.x - a, l.y - 0.07, l.z - b, l.x + a, l.y - 0.001, l.z + b, c, true) } }
+	for (const l of F.LAMPS) { const c = l.col.map(v => 0.25 + 0.75 * v); if (l.strip) { const a = l.along == 'x' ? l.strip / 2 : 0.04, b = l.along == 'x' ? 0.04 : l.strip / 2; trim(l.x - a, l.y - 0.035, l.z - b, l.x + a, l.y + 0.035, l.z + b, c, true) } else if (l.pole) trim(l.x - 0.28, l.y + 0.02, l.z - 0.28, l.x + 0.28, l.y + 0.16, l.z + 0.28, c, true); else { const a = l.along == 'x' ? 0.55 : 0.09, b = l.along == 'x' ? 0.09 : 0.55; trim(l.x - a, l.y - 0.07, l.z - b, l.x + a, l.y - 0.001, l.z + b, c, true) } }
 	/* stripes round a drop: half a metre wide, on the floor there is */
 	for (const k of F.MARKS) for (let x = k.x0; x < k.x1; x += 0.5) for (let z = k.z0; z < k.z1; z += 0.5) { const c = F.cell(x + 0.25, z + 0.25), on = q => Math.abs(F.groundAt(q[0], q[1], k.y) - k.y) < 0.01; if (c < 0 || !on([x + 0.25, z + 0.25]) || F.solid(x + 0.25, k.y + 0.3, z + 0.25) || ![[-0.25, 0.25], [0.75, 0.25], [0.25, -0.25], [0.25, 0.75]].some(([a, b]) => !on([x + a, z + b]))) continue;
 		for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) trim(x + i * 0.25, k.y, z + j * 0.25, x + i * 0.25 + 0.25, k.y + 0.008, z + j * 0.25 + 0.25, (i + j) % 2 ? [0.12, 0.12, 0.12] : [0.75, 0.55, 0.1]) }

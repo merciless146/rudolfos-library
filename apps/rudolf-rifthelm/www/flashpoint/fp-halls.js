@@ -15,6 +15,8 @@
      side is favoured. z > 0 is side A's end.
    - (0.11.0) The Night Market, the second: a city's covered market at night (below). A place has its own ground (snow, or paving),
      snow or none on what faces the sky, whether it is fought at night, and how much dirt it puts on a soldier (DIRT).
+   - (0.12.0) The Galleries, the third: a Precursor ruin (below). A place may light its doorways' frames itself (FRAME), and a lamp
+     may be a strip of light along a wall (its `strip`, in metres) rather than a fitting.
    Metres; y up. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -150,7 +152,7 @@ function place(P) {
 	/* a doorway or a passage under 2.6 m wide, or a stair: where a heavy frame is slower (item 4) */
 	const tight = (x, z, y) => { const q = nodeAt(x, z, y); if (q < 0) return false; if (edge[q] && Math.abs(ny[q] * 2 - Math.round(ny[q] * 2)) > 0.01) return true; const w = (a, e) => { let k = 0; for (const s of [1, -1]) for (let d = 1; d <= 6; d++) { if (!fits(nx[q] + a * s * d * GS, nz[q] + e * s * d * GS, ny[q])) break; k++ } return k }; return Math.min(w(1, 0), w(0, 1)) <= 3 };
 	const mid = s => { const r = relays.filter(q => q.side == s); return {x: r.reduce((a, q) => a + q.x, 0) / r.length, z: r.reduce((a, q) => a + q.z, 0) / r.length} };
-	return {id: P.id, name: P.name, CLOSE: true, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+	return {id: P.id, name: P.name, CLOSE: true, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
 		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
 		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
 }
@@ -287,7 +289,89 @@ const MARKET = {id: 'market', name: 'Night Market', hx: 30, hz: 40, ground: 'pav
 			for (const p of [[0, 4], [-4, 9], [4, 9.5], [-8, 3], [8.5, 0], [3, -2], [8.5, 8, 3.5], [8.5, -6, 3.5], [-3, 5, -3.5], [3, 0, -3.5], [5, 10.5, -3.5], [12.25, -6], [12.25, 9], [17, -6], [17, 4], [17, -2, 3.5], [16, 7, 3.5],
 				[24, -10], [24, 10], [24, 20], [-10, 20], [0, 17], [10, 20], [-16, 14], [-10, 27], [0, 27], [9, 27], [-12, 27, 3.5], [5, 27, 3.5], [18, 26, 3.5], [-10, 33], [6, 34], [24, 32], [-25, 18], [-25, 28]]) b.post(...p) });
 	}};
-const PLACES = {shafts: SHAFTS, market: MARKET}, made = {};
+/* ---------- The Galleries (0.12.0) ----------
+   A Precursor ruin's halls, lit by their own circuits (strips of light along the walls, round the doorways and on the core), with
+   collapsed floors to drop through. The Great Gallery in the middle, 25 m square and 9 m high, its core standing in it, a ledge
+   all round 3.5 m up (fallen in on one side of each half, onto rubble), its roof fallen in over each half; an undercroft beneath
+   it, reached down a ramp from each court and, one way only, through a floor fallen in on each side. A court at each end, and the
+   Hall of Circuits across it, its upper floor joined to the ledge by a bridge over the court, fallen through in one place. A
+   reliquary along each side, its roof walked on, joined to the ledge by a bridge over the lane; the lanes of broken columns
+   along the edges; the landing court behind each hall, its three relays screened by fallen blocks. Cliffs of rock round it all.
+   Dust underfoot, no snow; the same turned half round; z > 0 is side A's end. */
+const GALLERIES = {id: 'galleries', name: 'The Galleries', hx: 30, hz: 42, ground: 'grit', snow: false, dirt: 0.7,
+	frame: {door: [0.14, 0.5, 0.46], win: [0.1, 0.3, 0.34], glow: true},
+	inside: (x, z) => { const ax = Math.abs(x), az = Math.abs(z); return ax < 12 && az < 12 || ax < 13.5 && az > 20.5 && az < 31.5 || ax > 17.5 && ax < 23.5 && az < 7.5 },
+	build(b) {
+		const door = (a, w, y) => ({a, b: a + w, y0: y || 0, y1: (y || 0) + 2.5}), win = (a, w, y) => ({a, b: a + w, y0: (y || 0) + 1.25, y1: (y || 0) + 2.25});
+		const TEAL = [0.32, 0.95, 0.86], VIOLET = [0.66, 0.46, 1], PALE = [0.62, 0.9, 1];
+		/* the undercroft under the Great Gallery, its floor a slab; a ramp down to it from each court */
+		b.dig(-7, -10, 7, 10, -3.5, 0.01, 'ruin');
+		b.both(b => { b.ramp('ruin', -6.5, -3.5, 18, 12.5, -3.5); b.dig(-6.5, 10, -3.5, 12.5, -3.5, -1, 'ruin') });
+		b.box('slab', -7, -10, 7, 10, -0.3, 0);
+		b.both(b => {
+			/* the floor fallen in, onto a heap of rubble: a way down, never up */
+			b.dig(-4.5, -8, -1.5, -5, -0.4, 0.01); b.box('rubble', -4, -7.5, -2, -5.5, -3.5, -2.8);
+			b.box('ruin', 2.5, 2.5, 3.5, 3.5, -3.5, -0.3); b.box('ruin', -3.5, 2.5, -2.5, 3.5, -3.5, -0.3);
+			b.box('block', -6.5, -1, -5, 0.5, -3.5, -2.4); b.box('core', -0.5, 8, 1, 9.5, -3.5, -2.2);
+			b.lamp(-6.85, -1.6, 4, {col: VIOLET, k: 0.8, along: 'z', strip: 5}); b.lamp(6.85, -1.6, -4, {col: VIOLET, k: 0.8, along: 'z', strip: 5}); b.lamp(-5, -1.2, 11.5, {col: VIOLET, k: 0.7, along: 'x', strip: 2.5});
+			/* the ramps' kerbs */
+			b.box('ledge', -7, 13, -6.5, 17.5, 0, 1); b.box('ledge', -3.5, 13, -3, 17.5, 0, 1); b.box('ledge', -7, 12.5, -3, 13, 0, 1) });
+		/* the Great Gallery: 25 by 25 m, 9 m high, its core in the middle */
+		b.box('core', -1.5, -1.5, 1.5, 1.5, 0, 6.5);
+		b.both(b => {
+			b.wall('ruin', -12.5, 12, 12.5, 12.5, 0, 9, [{a: -2.5, b: 2.5, y0: 0, y1: 4}, door(-10, 2), door(6.5, 2), door(9, 2.5, 3.5), win(-7, 2, 3.5), win(4, 2, 3.5), {a: -2, b: 2, y0: 6.5, y1: 7.5}]);
+			b.wall('ruin', 12, -12, 12.5, 12, 0, 9, [door(-3, 2), door(6, 2), door(-7, 2, 3.5), win(1, 2), win(-10, 2), win(1, 3, 3.5), win(8, 2, 3.5)]);
+			/* the ledge 3.5 m up: along the long wall (fallen in at z 2 to 5) and across the end */
+			b.box('slab', 9, -12, 12, 2, 3.25, 3.5); b.box('slab', 9, 5, 12, 12, 3.25, 3.5); b.box('slab', -12, 9.5, 12, 12, 3.25, 3.5);
+			b.box('rubble', 9.5, 2, 12, 5, 0, 0.8); b.box('rubble', 10, 2.5, 11.5, 4.5, 0.8, 1.2);
+			b.box('ledge', 9, 5.5, 9.5, 9.5, 3.5, 4.5); b.box('ledge', 9, -9.5, 9.5, -3, 3.5, 4.5); b.box('ledge', -8, 9.5, -3, 10, 3.5, 4.5); b.box('ledge', 3, 9.5, 8, 10, 3.5, 4.5);
+			b.stairs('slab', 7, 9, -9, -2, 0, 3.5); b.box('slab', 7, -2, 9, -1, 0, 3.5);
+			b.box('pillar', 5, 5, 6, 6, 0, 9); b.box('pillar', -6, 5, -5, 6, 0, 9);
+			/* the roof, fallen in over each half, onto the floor below */
+			b.box('roof', -12.5, 0, -8, 12.5, 9, 9.5); b.box('roof', -3, 0, 12.5, 12.5, 9, 9.5); b.box('roof', -8, 0, -3, 3, 9, 9.5); b.box('roof', -8, 8, -3, 12.5, 9, 9.5);
+			b.box('rubble', -7, 4, -4, 7, 0, 0.6); b.box('block', -6.5, 4.5, -5, 6, 0.6, 1.5); b.box('block', -9.5, -9, -7.5, -7.5, 0, 1.2); b.box('block', 2.5, -7, 4, -5.5, 0, 1.2);
+			/* its circuits: strips along the walls at two heights, round the core, under the ledge */
+			b.lamp(11.85, 2.6, -6, {col: TEAL, k: 0.9, along: 'z', strip: 7}); b.lamp(11.85, 6.6, 6, {col: TEAL, k: 1.2, along: 'z', strip: 9}); b.lamp(-6.5, 6.6, 11.85, {col: TEAL, k: 1.2, along: 'x', strip: 9});
+			b.lamp(0, 5.4, 1.6, {col: PALE, k: 1.4, along: 'x', strip: 2.6}); b.lamp(1.6, 3.2, 0, {col: TEAL, k: 1, along: 'z', strip: 2.6}); b.lamp(10.5, 3.2, 8, {col: TEAL, k: 0.7, along: 'z', strip: 3}); b.lamp(-6, 2.9, 11.85, {col: TEAL, k: 0.7, along: 'x', strip: 4});
+			/* the court beyond: fallen blocks, a column lying across it */
+			b.box('block', 2, 15, 4.5, 16.5, 0, 1.4); b.box('block', -12, 15.5, -8, 16.5, 0, 1); b.box('block', 12.5, 14, 14, 17, 0, 2.2); b.box('rubble', -1.5, 18, 0.5, 19.5, 0, 0.8);
+			/* the bridge from the ledge over the court to the Hall of Circuits' upper floor */
+			b.box('slab', 8.5, 12.5, 12, 20, 3.25, 3.5); b.box('ledge', 8.5, 12.5, 9, 20, 3.5, 4.5); b.box('ledge', 11.5, 12.5, 12, 20, 3.5, 4.5);
+			/* the Hall of Circuits: 28 by 12 m, two floors; its upper floor fallen through in one place, its roof over it too */
+			b.wall('ruin', -14, 20, 14, 20.5, 0, 7.5, [door(-9, 2), door(3, 2), door(9, 2.5, 3.5), win(-4, 2), win(-12, 2, 3.5), win(-4, 3, 3.5), win(4, 2, 3.5)]);
+			b.wall('ruin', -14, 31.5, 14, 32, 0, 7.5, [door(-6, 2), door(7, 2), win(0, 3), win(-10, 2, 3.5), win(4, 3, 3.5)]);
+			b.wall('ruin', -14, 20.5, -13.5, 31.5, 0, 7.5, [door(21, 2), win(27, 2), win(23, 2, 3.5)]); b.wall('ruin', 13.5, 20.5, 14, 31.5, 0, 7.5, [door(27, 2), win(22.5, 2), win(28, 2, 3.5)]);
+			b.box('slab', -13.5, 25, -11, 31.5, 3.25, 3.5); b.box('slab', -11, 28.5, -9, 31.5, 3.25, 3.5); b.box('slab', -9, 25, 13.5, 31.5, 3.25, 3.5); b.box('slab', 8.5, 20.5, 13.5, 25, 3.25, 3.5);
+			b.stairs('slab', -11, -9, 21.5, 28.5, 0, 3.5);
+			b.dig(2, 26, 5.5, 29, 3.2, 3.6); b.box('rubble', 2.5, 26.5, 5, 28.5, 0, 0.7);
+			b.box('ledge', -9, 25, 1, 25.5, 3.5, 4.5); b.box('ledge', 6, 25, 8.5, 25.5, 3.5, 4.5); b.box('ledge', 8.5, 20.5, 9, 23, 3.5, 4.5);
+			b.box('roof', -14, 20, 1, 32, 7.5, 8); b.box('roof', 6.5, 20, 14, 32, 7.5, 8); b.box('roof', 1, 20, 6.5, 25, 7.5, 8); b.box('roof', 1, 30, 6.5, 32, 7.5, 8);
+			b.box('ruin', -6, 23, -2, 24, 0, 1.1); b.box('core', 6, 22, 7, 23, 0, 2); b.box('block', 10.5, 28, 12, 29.5, 0, 1.2); b.box('block', -6, 29, -4.5, 30.5, 3.5, 4.6); b.box('ruin', 9, 29.5, 12, 30.5, 3.5, 4.6);
+			b.lamp(0, 2.6, 20.65, {col: TEAL, k: 0.9, along: 'x', strip: 8}); b.lamp(-4, 6.4, 31.35, {col: TEAL, k: 1.1, along: 'x', strip: 9}); b.lamp(-4, 2.9, 31.35, {col: VIOLET, k: 0.8, along: 'x', strip: 6}); b.lamp(13.35, 6.2, 26, {col: TEAL, k: 0.9, along: 'z', strip: 5}); b.lamp(-13.35, 2.6, 27, {col: TEAL, k: 0.8, along: 'z', strip: 4}); b.lamp(10.5, 2.9, 22.5, {col: PALE, k: 0.7, along: 'x', strip: 3});
+			/* the reliquary beside the gallery: its roof walked on, a bridge to it from the ledge, stairs up its far side */
+			b.wall('ruin', 17, -8, 17.5, 8, 0, 3.25, [door(1, 2), win(-4, 2)]); b.wall('ruin', 23.5, -8, 24, 8, 0, 3.25, [door(-5, 2)]);
+			b.wall('ruin', 17.5, -8, 23.5, -7.5, 0, 3.25, [door(19.5, 2)]); b.wall('ruin', 17.5, 7.5, 23.5, 8, 0, 3.25, [door(20, 2)]); b.box('roof', 17, -8, 24, 8, 3.25, 3.5);
+			b.box('core', 20, -1, 21.5, 1, 0, 1.4); b.box('block', 18, 4, 19.5, 5.5, 0, 1.2);
+			b.box('ledge', 17, -8, 17.5, -7.5, 3.5, 4.5); b.box('ledge', 17, -4.5, 17.5, 8, 3.5, 4.5); b.box('ledge', 23.5, -8, 24, 0, 3.5, 4.5); b.box('ledge', 23.5, 1, 24, 8, 3.5, 4.5); b.box('ledge', 17.5, 7.5, 23.5, 8, 3.5, 4.5); b.box('ledge', 17.5, -8, 23.5, -7.5, 3.5, 4.5);
+			b.box('slab', 12.5, -7.5, 17, -4.5, 3.25, 3.5); b.box('ledge', 12.5, -7.5, 17, -7, 3.5, 4.5); b.box('ledge', 12.5, -5, 17, -4.5, 3.5, 4.5);
+			b.stairs('slab', 24, 26, 8, 1, 0, 3.5); b.box('slab', 24, 0, 26, 1, 0, 3.5);
+			b.lamp(20.5, 3.1, 0, {col: PALE, k: 1, along: 'z', strip: 5}); b.lamp(20.75, 1.6, 1.2, {col: TEAL, k: 0.6, along: 'x', strip: 1.4});
+			/* the lane along the edge: broken columns, fallen blocks */
+			for (const [z, h] of [[-22, 6], [-14, 2.5], [-6, 7], [2, 4], [10, 6.5], [18, 1.6], [26, 5]]) b.box('pillar', 26.5, z, 27.5, z + 1, 0, h);
+			b.box('block', 14, 4, 15.5, 6, 0, 1.3); b.box('block', 24.5, 12, 27, 13.5, 0, 1.1); b.box('rubble', 15, -16, 17, -13.5, 0, 0.9); b.box('block', 20, -22, 22.5, -20.5, 0, 1.6); b.box('block', 18, 18, 19.5, 21, 0, 1.4); b.box('block', 20, 26, 23, 27.5, 0, 1.8); b.box('block', 14, -20, 17, -18.5, 0, 1.8); b.box('block', 25, -30, 26.5, -28, 0, 2); b.box('block', 25.5, 15, 27, 16.5, 0, 2);
+			b.lamp(27, 5.8, 10.5, {col: TEAL, k: 0.6, along: 'z', strip: 0.8});
+			/* the landing court behind: three relays, each screened by fallen blocks */
+			for (const x of [-18, -3, 16]) { b.relay(x, 37); b.box('relay', x - 1, 36, x + 1, 38, 0, 0.5); b.box('relay', x - 0.5, 36.5, x + 0.5, 37.5, 0.5, 3.5); b.box('block', x - 2, 33, x + 1, 34, 0, 2.4) }
+			b.box('block', -26, 30, -23.5, 32, 0, 1.6); b.box('rubble', 22, 33, 24.5, 35, 0, 0.9); b.box('pillar', 8, 38, 9, 39, 0, 4.5); b.box('pillar', -11, 36, -10, 37, 0, 3);
+			for (const p of [[0, 6], [-6.5, 8.5], [6, -8], [-9, -2], [6, 2], [-3, 10.5], [10.5, -6, 3.5], [10.5, 9, 3.5], [-6, 10.75, 3.5], [4.5, -1.5, -3.5], [-5, 5, -3.5], [4.5, -8, -3.5], [-5, 11.5, -3.5], [-9, 14], [5, 18], [-10, 18], [12, 18],
+				[10.25, 16, 3.5], [-6, 22.5], [0, 27], [9, 26], [-12, 24], [11, 23, 3.5], [-6, 28, 3.5], [8, 28, 3.5], [-12, 30, 3.5], [20.5, -4], [20.5, 4], [21, -2, 3.5], [14.75, -6, 3.5], [15, 0], [20, -12], [24, 16], [20, 24],
+				[25, -5], [22, -28], [15, 26], [-20, 28], [-8, 35], [6, 34], [22, 38]]) b.post(...p) });
+		/* the cliffs round it, uneven, the same turned half round */
+		const r = Fd.rng(91), cut = (q, h) => b.both(b => b.box('rock', ...q, 0, h));
+		for (let x = -30; x < 30; x += 2) cut([x, 40, x + 2, 42], 8 + Math.round(r() * 8) / 2); for (let z = -42; z < 42; z += 2) cut([28, z, 30, z + 2], 8 + Math.round(r() * 8) / 2);
+		for (let x = -26; x < 26; x += 3) if (r() < 0.5) cut([x, 39, x + 2, 40], 2 + Math.round(r() * 6) / 2); for (let z = -38; z < 38; z += 3) if (r() < 0.5) cut([27.5, z, 28, z + 2], 2 + Math.round(r() * 6) / 2);
+	}};
+const PLACES = {shafts: SHAFTS, market: MARKET, galleries: GALLERIES}, made = {};
 /* a place, built the first time it's wanted */
 const field = id => PLACES[id] ? made[id] || (made[id] = place(PLACES[id])) : null;
 const RiftFpHalls = {field, place, PLACES, STEP, TALL};
