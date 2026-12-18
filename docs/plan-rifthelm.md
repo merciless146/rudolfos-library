@@ -1506,7 +1506,23 @@ also arms the first ships and adds fire groups:
   alleys, shop roofs, plazas and the houses across each end (`flashpoint/fp-halls.js`); a place now has its own ground, snow or none,
   night and dirt, and `fp-hallview.js` draws the city's façades with lit windows. The contract board offers each war's skirmish at one
   of the two places by the day, on a world that suits it, the market at its local night. Tested in `tests/flashpoint_nightmarket_t.js`
-  and `tests/flashpoint_nightmarket_browser_t.js` (port 8888). (0.9.32 is track R's, in its own pull request.)
+  and `tests/flashpoint_nightmarket_browser_t.js` (port 8888).
+- **0.9.32, orbital cover, assaults on the map and in the news (Flashpoint's plan, Part 5, item 8's rest; track R's fourth
+  PR):** `assaults.js` (`COVER`, `coverOffers`), `encounters.js` (the mission: `cover`, `coverWon`), `play.js`, `port.js`,
+  `map.js`, `hud.js`.
+  - **Orbital cover for the assault on a world:** a power's war office offers it, first on its bulletin board, for each of its
+    assaults under way (two at most, the nearest first), +12 war effort and pay ×1.8 of a war mission's base, due the day its
+    assault ends (or in 10 days if sooner). It is held by keeping the orbit's control at 30% or more on the power's side for
+    2 minutes in the fight, the seconds counted while it is held and kept while it isn't; the assault won by that side while you
+    fly it holds it at once. While it is in hand the enemy's ships in that assault turn on you. The HUD's panel marks the 30% on
+    the orbit and counts the time down (COVER, in every language).
+  - **The map:** each assault under way is a diamond over its system in the attacker's colour, crossed, ringed in gold where you
+    fly its cover, named close in; one ended this season a grey cross. A star's panel says how its assault stands (day, hulls,
+    orbit) or how it ended.
+  - **The news:** arriving after a jump, the ends of assaults since you left (in your power's or your commission's wars, within
+    25 pc, or kept in the galaxy's record because someone took part), three told and the rest counted. A port's war office lists
+    its power's assaults under way and ended this season.
+  - Tested in `tests/rifthelm_cover_t.js` (22 checks) and `tests/rifthelm_cover_browser_t.js` (12 checks; port 8886).
 - **0.9.31, Flashpoint 0.10.0: team deathmatch (Flashpoint's plan, Part 4c; the build order's Stage B, item 9, its first part):**
   In Rifthelm, choosing mouse flight in the radial menu no longer opens the escape menu now and then: the mouse was asked for twice,
   and Chromium's "not locked" of a lock never yet held was taken for Esc (`tests/rifthelm_mouselock_browser_t.js`, check 3c).

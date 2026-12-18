@@ -29,6 +29,10 @@
      its respawns, and what a cannon's shot takes of a ship, half again as much with its shields stripped.
    - An assault a pilot has come to in Rifthelm (item 8, orbit.js) is kept as one a battle was fought in is: the hulls it
      was left with that day go into its log (k 'o': orbit; inOrbit), with no ground battle's effort.
+   - The orbital-cover war mission (item 8; Rifthelm 0.9.32, track R's fourth PR): a power's stations offer, for each of its
+     assaults under way, "orbital cover for the assault on" its world (*start*: +12 war effort, pay x1.8), held by keeping
+     the orbit's control past a mark on the power's side (COVER.mark) for a while in the fight (COVER.hold s), due when the
+     assault ends (coverOffers; encounters.js takes it and counts it, play.js times it).
    An assault as kept: {id, war, system, sysName, world, body, place, attacker, defender, ships: {att: {power, cls},
    def: {power, cls}}, from, days, orbit: [{id, t, by, n}], src ('season' or 'merc'), log: [{d, h: [att, def], k}], res};
    res, once
@@ -52,6 +56,9 @@ const ORBIT = {drift: 0.1, step: 0.1, hold: 0.5, fleet: 0.5, sorties: 4, odds: 0
    ship's hull, stripped of one whose shields are down */
 const EFFECT = {cool: 0.5, lost: 0.6, respawn: 3, hit: 1 / 30, stripped: 1 / 20};
 const NO_EFFORT = {tdm: true, bulwark: true};
+/* the orbital-cover mission (item 8): effort and pay (*start*, the plan's); mark: the control the mission's side must hold
+   (as it sees it), hold: for how many seconds in the fight (not all at once), most: how many a station offers at a time */
+const COVER = {effort: 12, pay: 1.8, mark: 0.3, hold: 120, most: 2, days: 10};
 const SD = F.SEASON_DAYS;
 const num = v => typeof v == 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -315,8 +322,25 @@ function wrecks(sysId, day, events, stored, colonies) {
 	return all(day, events, stored, colonies).filter(a => a.system == sysId && a.state.res && a.state.res.sunk && F.seasonOf(a.state.res.day) == S && a.state.res.day <= day)
 		.map(a => ({assault: a.id, power: a.state.res.sunk, cls: a.ships[a.state.res.sunk == a.attacker ? 'att' : 'def'].cls, world: a.world, day: a.state.res.day, side: a.state.res.sunk == a.attacker ? 'att' : 'def'}));
 }
+/* ---------- the orbital-cover mission (item 8) ---------- */
+/* what a power's stations offer on a day: one for each of its assaults under way (list: active's), at most COVER.most,
+   the nearest to `here` ([x, y, z], if given) first. Each due the day its assault ends, or in 10 days if sooner */
+function coverOffers(powerId, day, list, here) {
+	const d = Math.floor(day), dist = s => here ? Math.hypot(s.at[0] - here[0], s.at[1] - here[1], s.at[2] - here[2]) : 0, out = [];
+	for (const a of list || []) {
+		if (!a || !a.state || !a.state.open || (a.attacker != powerId && a.defender != powerId)) continue;
+		const w = warById(a.war), s = w && w.systems.find(x => x.id == a.system); if (!s || endOf(a) - 1 < d) continue;
+		const p = F.byId(powerId), r = rng(hashStr('cover:' + powerId + ':' + d + ':' + a.id));
+		out.push({id: powerId + ':' + d + ':cover:' + a.id, issuer: powerId, against: a.attacker == powerId ? a.defender : a.attacker, war: a.war, system: a.system, systemName: a.sysName,
+			type: 'cover', assault: a.id, world: a.world, text: 'Orbital cover for the assault on ' + a.world, effort: COVER.effort, reward: Math.round(COVER.pay * (800 + 400 * r())),
+			currency: p && p.currency ? p.currency.code : 'SU', ends: Math.min(endOf(a) - 1, d + COVER.days), dist: dist(s)});
+	}
+	return out.sort((x, y) => x.dist - y.dist || (x.id < y.id ? -1 : 1)).slice(0, COVER.most).map(m => { delete m.dist; return m });
+}
+/* the control as a mission's side sees it (c: the attacker's way) */
+const coverSeen = (a, power, c) => (power == a.attacker ? 1 : -1) * c;
 /* (for both games' pages and the tests) the level and the computer's missions of a day */
 const level = (a, day, events) => levelOn(a, Math.floor(day), warAt(events)), sorties = (a, day, events) => sortiesOn(a, Math.floor(day), warAt(events));
-const RiftAssaults = {AS, ORBIT, EFFECT, effects, hitShare, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
+const RiftAssaults = {AS, ORBIT, EFFECT, COVER, coverOffers, coverSeen, endOf, effects, hitShare, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
 if (isNode) module.exports = RiftAssaults; else root.RiftAssaults = RiftAssaults;
 })(typeof window != 'undefined' ? window : this);
