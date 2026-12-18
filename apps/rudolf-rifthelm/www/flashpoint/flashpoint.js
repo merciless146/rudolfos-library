@@ -24,10 +24,13 @@
    (0.10.0, Stage B item 9's first part, Part 4c) Team deathmatch (fp-tdm.js) in a confined place (fp-halls.js: Drift Shafts):
    skirmishes on the contract board, half a battle's base pay and standing, nothing for the war; and the next clone's fitting
    chosen on the respawn screen in any battle, the stock counted by the fitting each lost clone wore.
+   (0.11.0, Stage B item 9's second part, Part 4c item 2) Team deathmatch's second place, the Night Market: a city's covered market
+   at night. Each war's skirmish is at one of the places by the day (with two wars, both are offered), each on a world that suits it:
+   Drift Shafts on the coldest, the Night Market on a living world with air (else one with air), fought at its night.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.10.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.11.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -160,17 +163,21 @@ function offers() {
 	}
 	return out.slice(0, 6).concat(skirmishes(wars, day, ev));
 }
-/* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, at a mining camp on the coldest world of one of its
-   systems (another each day) */
+/* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, on a world of one of its systems (another each day).
+   (0.11.0) In one of the confined places by the day, the second war's in the next, so that with two wars both are offered; each on
+   the world that suits it best: Drift Shafts, a mining camp, on the coldest; the Night Market, a city's, on a living world with air
+   (else the one with air nearest a mild 15 °C, else the coldest), fought at its local night unless it's a locked world */
+const SKIRMISH = [{field: 'shafts', name: 'Team deathmatch · Drift Shafts', worth: p => -p.Ts, good: p => p.Ts < 230},
+	{field: 'market', name: 'Team deathmatch · Night Market', night: true, worth: p => (p.alive ? 2000 : p.atmo ? 1000 : 0) - Math.abs(p.Ts - 288), good: p => p.alive}];
 function skirmishes(wars, day, ev) {
 	const out = [];
-	for (const {w, side} of wars.slice(0, 2)) { const foe = side == w.a ? w.b : w.a; let best = null;
-		for (let k = 0; k < w.systems.length && !(best && best.p.Ts < 230); k++) { const x = w.systems[(hashStr(w.id) + day + k) % w.systems.length]; let sys = null; try { sys = G.system(x.star) } catch (e) { continue } for (const p of sys.planets) if (!/Gas|Giant/i.test(p.type) && (!best || p.Ts < best.p.Ts)) best = {p, x} }
-		if (!best) continue; const p = best.p, emp = F.byId(side), code = emp.currency.code;
-		const c = {id: w.id + '|tdm', mode: 'tdm', field: 'shafts', war: w.id, system: best.x.id, sysName: best.x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: true, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU / 2, seed: (hashStr(w.id + 'tdm') + day) >>> 0, star: best.x.star};
-		skyOf(c, game.gal.day + 1); if (c.P) out.push(c) }
+	wars.slice(0, 2).forEach(({w, side}, n) => { const foe = side == w.a ? w.b : w.a, pl = SKIRMISH[(day + n) % SKIRMISH.length]; let best = null;
+		for (let k = 0; k < w.systems.length && !(best && pl.good(best.p)); k++) { const x = w.systems[(hashStr(w.id) + day + k) % w.systems.length]; let sys = null; try { sys = G.system(x.star) } catch (e) { continue } for (const p of sys.planets) if (!/Gas|Giant/i.test(p.type) && (!best || pl.worth(p) > best.v)) best = {p, x, v: pl.worth(p)} }
+		if (!best) return; const p = best.p, emp = F.byId(side), code = emp.currency.code;
+		const c = {id: w.id + '|tdm', mode: 'tdm', field: pl.field, war: w.id, system: best.x.id, sysName: best.x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: true, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU / 2, seed: (hashStr(w.id + 'tdm') + day) >>> 0, star: best.x.star};
+		skyOf(c, game.gal.day + 1); if (c.P && pl.night && !c.locked) skyOf(c, Sk.when(c.P, c.day, 22.5)); if (c.P) out.push(c) });
 	return out }
-const placeOf = c => c.mode == 'tdm' ? 'Team deathmatch · Drift Shafts' : 'King of the hill · Frostgate Crag';
+const placeOf = c => c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
 function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.day = day; c.W = Sk.weather(c.P, day); const st = Sk.at(c.P, day, 0, Sk.wxAt(c.W, 0)); c.hour = st.hour; c.locked = st.hour == null; c.dayLight = st.light.day } catch (e) { c.P = null } return c }
@@ -299,11 +306,13 @@ async function battle(c, names) {
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
 			breath: !c.P || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
-			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null)}, suitOf(m)),
+			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: dirtOf(c)}, suitOf(m)),
 		fits: fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }
+/* (0.6.0) dirt by the place and its weather; (0.11.0) less of it in a confined place that is mostly indoors and paved (its DIRT) */
+function dirtOf(c) { const d = window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null), F = c.field && window.RiftFpHalls ? window.RiftFpHalls.field(c.field) : null; if (F) d.rate *= F.DIRT; return d }
 /* (0.3.0) the suit the player wears: the fitting as its stock allows, how many clones' worth there is, and the
    Standard gear once it runs out (fp-battle.js) */
 function suitOf(m) { const f = M.fitting(m), n = Gr.clones(f, m.stock); return {suit: Gr.derive(Gr.effective(f, m.stock)), clones: n == Infinity ? null : n, suitStd: Gr.derive(Gr.effective(f, {}))} }

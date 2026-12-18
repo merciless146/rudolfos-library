@@ -7,6 +7,7 @@
      between, and how much open sky is over it. A face under a roof keeps that light whatever the hour; one in the open takes the
      sky's (render.js), and the floodlights' pools at night. light() gives the same for a soldier standing anywhere.
    - In pieces 14 m square, so that only those ahead of the camera are drawn.
+   - (0.11.0) Snow only where the place has it; a city's façades with their windows, some lit, a floor every 3.5 m.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -17,7 +18,10 @@ const PIECE = 14;
 /* what each is made of: its colour; how much it varies; rough: pushed unevenly back; ribs: their spacing (m) */
 const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74], v: 0.4, rough: 0.2}, rock: {c: [0.36, 0.37, 0.39], v: 0.35, rough: 0.2}, metal: {c: [0.4, 0.43, 0.42], v: 0.22, ribs: 1}, panel: {c: [0.5, 0.49, 0.44], v: 0.2, ribs: 1},
 	deck: {c: [0.25, 0.265, 0.28], v: 0.25}, rail: {c: [0.56, 0.42, 0.16], v: 0.3}, roof: {c: [0.3, 0.31, 0.32], v: 0.2}, machine: {c: [0.33, 0.35, 0.3], v: 0.3}, hopper: {c: [0.45, 0.35, 0.22], v: 0.3}, pillar: {c: [0.3, 0.31, 0.33], v: 0.2}, pole: {c: [0.3, 0.31, 0.33], v: 0.2},
-	crate: {c: [0.42, 0.38, 0.3], v: 0.25}, contain: {c: [0.47, 0.24, 0.16], v: 0.28, ribs: 0.5}, contain2: {c: [0.17, 0.33, 0.37], v: 0.28, ribs: 0.5}, kerb: {c: [0.42, 0.42, 0.4], v: 0.2}, relay: {c: [0.3, 0.31, 0.33], v: 0.2}};
+	crate: {c: [0.42, 0.38, 0.3], v: 0.25}, contain: {c: [0.47, 0.24, 0.16], v: 0.28, ribs: 0.5}, contain2: {c: [0.17, 0.33, 0.37], v: 0.28, ribs: 0.5}, kerb: {c: [0.42, 0.42, 0.4], v: 0.2}, relay: {c: [0.3, 0.31, 0.33], v: 0.2},
+	/* (0.11.0) Night Market's: wet paving, brick, plaster, concrete, the stalls, their awnings, carts, tanks */
+	paving: {c: [0.27, 0.27, 0.29], v: 0.3, side: 'concrete'}, concrete: {c: [0.38, 0.38, 0.37], v: 0.22}, brick: {c: [0.3, 0.21, 0.18], v: 0.24}, facade: {c: [0.25, 0.21, 0.2], v: 0.3}, plaster: {c: [0.44, 0.41, 0.36], v: 0.22},
+	stone: {c: [0.46, 0.45, 0.42], v: 0.2}, parapet: {c: [0.44, 0.42, 0.38], v: 0.2}, stall: {c: [0.42, 0.3, 0.19], v: 0.28}, awning: {c: [0.52, 0.17, 0.14], v: 0.2}, awning2: {c: [0.14, 0.38, 0.33], v: 0.2}, cart: {c: [0.24, 0.29, 0.35], v: 0.25, ribs: 0.5}, tank: {c: [0.36, 0.38, 0.36], v: 0.25, ribs: 0.5}};
 const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13];
 /* ---------- the light ---------- */
 const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
@@ -39,9 +43,10 @@ function build(F, o) {
 	/* a surface colour under that light, as a vertex's colour: the share of it that is the place's own light as its alpha */
 	const under = (c, p, nn, at) => { const l = litAt(at || p, nn), lum = Math.min(0.8, night * 0.75 * (l.e[0] + l.e[1] + l.e[2] - 0.275)), own = [0, 1, 2].map(i => Math.min(1, c[i] * l.e[i] * 1.25)), k = l.s * (1 - 0.5 * lum); const a = Math.max(1 - k, lum * k); return [c[0] * k + own[0] * (1 - k), c[1] * k + own[1] * (1 - k), c[2] * k + own[2] * (1 - k), a] };
 	/* what a place on a surface looks like before its light */
+	const SNOWY = F.SNOW !== false, G0 = F.GROUND || 'snow';
 	const paint = (name, p, nn) => { const M = MAT[name], v1 = N(p[0] * 0.8, p[1] * 0.8, p[2] * 0.8, 3), v2 = N(p[0] * 2.7, p[1] * 2.7, p[2] * 2.7, 9); let c = M.c;
-		if (name == 'snow' || name == 'roof') { if (nn[1] > 0.5) { const sky = F.open(p[0], p[1] + 0.05, p[2]); c = sky ? (name == 'snow' ? mixc(SNOW, [0.5, 0.5, 0.5], cl((v1 - 0.5) * 1.8)) : mixc(SNOW, M.c, cl((v1 - 0.6) * 2))) : FLOOR } else if (name == 'snow') c = MAT.rock.c }
-		else if (nn[1] > 0.5 && name != 'deck' && F.open(p[0], p[1] + 0.05, p[2])) c = mixc(c, SNOW, 0.75 * cl(v1 * 1.6));   /* (snow lies on what faces the sky) */
+		if (SNOWY && (name == 'snow' || name == 'roof')) { if (nn[1] > 0.5) { const sky = F.open(p[0], p[1] + 0.05, p[2]); c = sky ? (name == 'snow' ? mixc(SNOW, [0.5, 0.5, 0.5], cl((v1 - 0.5) * 1.8)) : mixc(SNOW, M.c, cl((v1 - 0.6) * 2))) : FLOOR } else if (name == 'snow') c = MAT.rock.c }
+		else if (SNOWY && nn[1] > 0.5 && name != 'deck' && F.open(p[0], p[1] + 0.05, p[2])) c = mixc(c, SNOW, 0.75 * cl(v1 * 1.6));   /* (snow lies on what faces the sky) */
 		if (name == 'ice') c = mixc(mixc(c, [0.2, 0.32, 0.4], cl((v2 - 0.5) * 2.6)), [0.78, 0.88, 0.93], cl((0.42 - v1) * 3));   /* (dark veins and frosted faces) */
 		c = c.map(x => x * (1 - M.v / 2 + M.v * (0.6 * v1 + 0.4 * v2)));
 		if (!M.rough && name != 'snow' && Math.abs(nn[1]) < 0.5) { const g = p[1] - Math.floor(p[1] / 3.5) * 3.5; c = mixc(c, RUST, 0.45 * cl((v2 - 0.55) * 2.5) + 0.25 * cl(0.5 - g)) }   /* (rust, and dirt at the foot of a wall) */
@@ -65,7 +70,7 @@ function build(F, o) {
 		const quad = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => i + a < NX && j + b < NZ ? (i + a) * NZ + j + b : -1);
 		const flat = new Map(); quad.forEach((c, q) => { if (c < 0) return; const L = spansIn(c); L.forEach((s, k) => { if (!(L[k + 1] && L[k + 1][0] - s[1] < 1e-4) && s[1] > -15) { const key = 't' + s[1] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } if (k && !(s[0] - L[k - 1][1] < 1e-4)) { const key = 'b' + s[0] + ',' + s[2]; flat.set(key, (flat.get(key) || 0) | 1 << q) } }) });
 		const x = X0 + i * GS, z = Z0 + j * GS;
-		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && name == 'rock')) continue;   /* (nobody sees the cliffs' tops) */
+		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && (name == 'rock' || name == 'facade'))) continue;   /* (nobody sees the cliffs' tops) */
 			const put = (a, b, w, h) => face(name, [[a, y, b], [a + w, y, b], [a + w, y, b + h], [a, y, b + h]], nn);
 			if (bits == 15 && !MAT[name].rough) put(x, z, 1, 1); else for (let q = 0; q < 4; q++) if (bits >> q & 1) put(x + (q & 1) * GS, z + (q >> 1) * GS, GS, GS) } }
 	/* (what of a cell's sides shows towards (a, b): [material, from, to], in pieces) */
@@ -73,21 +78,27 @@ function build(F, o) {
 	for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let i = 0; i < NX; i += a ? 1 : 2) for (let j = 0; j < NZ; j += a ? 2 : 1) {
 		const one = bare(i, j, a, b), two = a ? bare(i, j + 1, a, b) : bare(i + 1, j, a, b), same = g => h => h[0] == g[0] && Math.abs(h[1] - g[1]) < 1e-3 && Math.abs(h[2] - g[2]) < 1e-3;
 		const side = (name, g0, g1, k, w) => { const ex = X0 + (i + (a > 0 ? 1 : 0) + (a ? 0 : k)) * GS, ez = Z0 + (j + (b > 0 ? 1 : 0) + (a ? k : 0)) * GS, x1 = a ? ex : ex + w, z1 = a ? ez + w : ez;
-			for (let y = g0; y < g1 - 1e-4;) { const e = Math.min(g1, Math.floor(y + 1 + 1e-4)); face(name == 'snow' ? 'rock' : name, [[ex, y, ez], [x1, y, z1], [x1, e, z1], [ex, e, ez]], [a, 0, b]); y = e }
+			for (let y = g0; y < g1 - 1e-4;) { const e = Math.min(g1, Math.floor(y + 1 + 1e-4)); face(name == G0 ? MAT[G0].side || 'rock' : name, [[ex, y, ez], [x1, y, z1], [x1, e, z1], [ex, e, ez]], [a, 0, b]); y = e }
 			/* sheet metal's ribs */
 			const rib = MAT[name].ribs; if (rib && !o.lite && g1 - g0 > 0.6) for (let q = 0; q < w - 1e-6; q += GS) { const v = (a ? ez : ex) + q; if (Math.abs(v / rib - Math.round(v / rib)) > 1e-6) continue; const t = 0.035, d = 0.05, col = MAT[name].c.map(v => v * 0.82), A = a ? [ex, v - d] : [v - d, ez], Z = a ? [ex + a * t, v + d] : [v + d, ez + b * t];
 				/* (its front and its two flanks; the rest can't be seen) */
 				const R = (P, nn) => { const m = piece(P[0][0], P[0][2]).m, c = P.map(p => under(col, p, nn)); m.tri(P[0], P[1], P[2], [c[0], c[1], c[2]], nn, nn, nn).tri(P[0], P[2], P[3], [c[0], c[2], c[3]], nn, nn, nn) };
 				const up = (x2, z2, x3, z3, nn) => R([[x2, g0, z2], [x3, g0, z3], [x3, g1, z3], [x2, g1, z2]], nn); a ? (up(Z[0], A[1], Z[0], Z[1], [a, 0, 0]), up(A[0], A[1], Z[0], A[1], [0, 0, -1]), up(A[0], Z[1], Z[0], Z[1], [0, 0, 1])) : (up(A[0], Z[1], Z[0], Z[1], [0, 0, b]), up(A[0], A[1], A[0], Z[1], [-1, 0, 0]), up(Z[0], A[1], Z[0], Z[1], [1, 0, 0])) } };
-		for (const g of one) { const t = two.findIndex(same(g)); if (t >= 0 && g[0] != 'snow' && (!MAT[g[0]].rough || g[1] >= -0.01)) { two.splice(t, 1); side(...g, 0, 2 * GS) } else side(...g, 0, GS) } for (const g of two) side(...g, 1, GS) }
+		for (const g of one) { const t = two.findIndex(same(g)); if (t >= 0 && g[0] != G0 && (!MAT[g[0]].rough || g[1] >= -0.01)) { two.splice(t, 1); side(...g, 0, 2 * GS) } else side(...g, 0, GS) } for (const g of two) side(...g, 1, GS) }
 	/* frames round the openings: amber round a door, plain round a window */
 	for (const q of F.OPENINGS) { const col = q.door ? [0.6, 0.43, 0.13] : [0.2, 0.21, 0.22], w = 0.09, t = 0.045; for (const [f0, f1] of [[q.t0 - t, q.t0], [q.t1, q.t1 + t]]) { const put = (a, b, y0, y1) => q.along ? trim(a, y0, f0, b, y1, f1, col) : trim(f0, y0, a, f1, y1, b, col); put(q.a - w, q.a, q.y0, q.y1 + w); put(q.b, q.b + w, q.y0, q.y1 + w); put(q.a, q.b, q.y1, q.y1 + w); if (!q.door) put(q.a, q.b, q.y0 - w, q.y0) } }
 	/* crates, containers and hoppers: their edges framed */
-	if (!o.lite) for (const b of F.BOXES) { if (!['crate', 'contain', 'contain2', 'hopper', 'machine'].includes(b.m)) continue; const col = MAT[b.m].c.map(v => v * (b.m == 'crate' ? 1.25 : 0.7)), w = 0.1, t = 0.03, {x0, x1, z0, z1, y0, y1} = b;
+	if (!o.lite) for (const b of F.BOXES) { if (!['crate', 'contain', 'contain2', 'hopper', 'machine', 'cart', 'stall'].includes(b.m)) continue; const col = MAT[b.m].c.map(v => v * (b.m == 'crate' ? 1.25 : 0.7)), w = 0.1, t = 0.03, {x0, x1, z0, z1, y0, y1} = b;
 		for (const x of [x0, x1]) for (const z of [z0, z1]) trim(x == x0 ? x - t : x - w, y0, z == z0 ? z - t : z - w, x == x0 ? x + w : x + t, y1, z == z0 ? z + w : z + t, col);
 		for (const z of [z0, z1]) for (const y of [y0, y1 - w]) trim(x0, y, z == z0 ? z - t : z - 0.001, x1, y + w, z == z0 ? z + 0.001 : z + t, col); for (const x of [x0, x1]) for (const y of [y0, y1 - w]) trim(x == x0 ? x - t : x - 0.001, y, z0, x == x0 ? x + 0.001 : x + t, y + w, z1, col) }
 	/* beams under the roofs and floors they carry */
 	for (const b of F.BOXES) { if (!(b.m == 'roof' || b.m == 'deck') || b.y0 < 2.5 || b.y1 - b.y0 > 0.6) continue; const along = b.x1 - b.x0 > b.z1 - b.z0, L0 = along ? b.x0 : b.z0, L1 = along ? b.x1 : b.z1, w0 = (along ? b.z0 : b.x0) + 0.6, w1 = (along ? b.z1 : b.x1) - 0.6; for (let q = L0 + 1.25; q < L1 - 0.5; q += 2.5) along ? trim(q - 0.07, b.y0 - 0.08, w0, q + 0.07, b.y0, w1, [0.22, 0.23, 0.24]) : trim(w0, b.y0 - 0.08, q - 0.07, w1, b.y0, q + 0.07, [0.22, 0.23, 0.24]) }
+	/* (0.11.0) a city's façades: their windows, lit or dark, a floor every 3.5 m and one every 3 m along; the ground floor's shop fronts */
+	for (const b of F.BOXES) { if (b.m != 'facade') continue; for (const [nx, nz, at, a0, a1] of [[-1, 0, b.x0, b.z0, b.z1], [1, 0, b.x1, b.z0, b.z1], [0, -1, b.z0, b.x0, b.x1], [0, 1, b.z1, b.x0, b.x1]]) {
+		const ox = nx ? at + nx * 0.3 : (a0 + a1) / 2, oz = nz ? at + nz * 0.3 : (a0 + a1) / 2; if (!F.open(ox, 5, oz) || F.cell(ox, oz) < 0 || Math.abs(ox) > F.HX + 1 || Math.abs(oz) > F.HZ + 1) continue;
+		for (let q = a0 + 1.5; q < a1 - 1; q += 3) for (const [y0, y1] of [[0.7, 2.5], [4.3, 5.7], [7.8, 9.2]]) { if (F.solid(nx ? at + nx * 0.3 : q, y0 + 0.5, nz ? at + nz * 0.3 : q)) continue; const h = N(q * 0.37, y0, at * 0.29, 61), on = y0 < 1 ? h > 0.35 : h > 0.5, warm = N(q, y0 * 3, at, 67) > 0.4;
+			const col = on ? (warm ? [1, 0.78, 0.48] : [0.62, 0.8, 1]).map(v => v * (0.55 + 0.4 * h)) : [0.05, 0.055, 0.065], w = y0 < 1 ? 1.1 : 0.6, e = 0.03;
+			if (nx) trim(at + (nx > 0 ? 0 : -e), y0, q - w, at + (nx > 0 ? e : 0), y1, q + w, col, on); else trim(q - w, y0, at + (nz > 0 ? 0 : -e), q + w, y1, at + (nz > 0 ? e : 0), col, on) } } }
 	/* the lamps */
 	for (const l of F.LAMPS) { const c = l.col.map(v => 0.25 + 0.75 * v); if (l.pole) trim(l.x - 0.28, l.y + 0.02, l.z - 0.28, l.x + 0.28, l.y + 0.16, l.z + 0.28, c, true); else { const a = l.along == 'x' ? 0.55 : 0.09, b = l.along == 'x' ? 0.09 : 0.55; trim(l.x - a, l.y - 0.07, l.z - b, l.x + a, l.y - 0.001, l.z + b, c, true) } }
 	/* stripes round a drop: half a metre wide, on the floor there is */

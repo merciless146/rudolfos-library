@@ -13,6 +13,8 @@
      sorting shed and a bunkhouse at each end joined to it by conveyor gantries, ice tunnels under both yards with a drift
      between them under the hall, and shafts in the hall's floor to drop through. The same turned half round, so neither
      side is favoured. z > 0 is side A's end.
+   - (0.11.0) The Night Market, the second: a city's covered market at night (below). A place has its own ground (snow, or paving),
+     snow or none on what faces the sky, whether it is fought at night, and how much dirt it puts on a soldier (DIRT).
    Metres; y up. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -31,7 +33,7 @@ function place(P) {
 	const put = (c, L) => { L.sort((a, b) => a[0] - b[0]); const o = []; for (const s of L) { const q = o[o.length - 1]; if (q && q[2] == s[2] && Math.abs(q[1] - s[0]) < 1e-4) q[1] = s[1]; else if (s[1] - s[0] > 1e-4) o.push(s) }
 		if (o.length > K) throw new Error('too many levels in one place'); n[c] = o.length; o.forEach((s, i) => { lo[c * K + i] = s[0]; hi[c * K + i] = s[1]; mt[c * K + i] = s[2] }) };
 	const cells = (x0, z0, x1, z1, fn) => { for (let i = Math.max(0, Math.round((x0 - X0) / GS)); i < Math.min(NX, Math.round((x1 - X0) / GS)); i++) for (let j = Math.max(0, Math.round((z0 - Z0) / GS)); j < Math.min(NZ, Math.round((z1 - Z0) / GS)); j++) fn(i * NZ + j) };
-	const ground = matOf('snow'); for (let c = 0; c < N; c++) put(c, [[DEEP, 0, ground]]);
+	const ground = matOf(P.ground || 'snow'); for (let c = 0; c < N; c++) put(c, [[DEEP, 0, ground]]);
 	const lamps = [], openings = [], marks = [], posts = [], relays = [], BOXES = [];
 	let turn = 1;
 	const flip = (x0, z0, x1, z1) => turn > 0 ? [x0, z0, x1, z1] : [-x1, -z1, -x0, -z0];
@@ -148,7 +150,7 @@ function place(P) {
 	/* a doorway or a passage under 2.6 m wide, or a stair: where a heavy frame is slower (item 4) */
 	const tight = (x, z, y) => { const q = nodeAt(x, z, y); if (q < 0) return false; if (edge[q] && Math.abs(ny[q] * 2 - Math.round(ny[q] * 2)) > 0.01) return true; const w = (a, e) => { let k = 0; for (const s of [1, -1]) for (let d = 1; d <= 6; d++) { if (!fits(nx[q] + a * s * d * GS, nz[q] + e * s * d * GS, ny[q])) break; k++ } return k }; return Math.min(w(1, 0), w(0, 1)) <= 3 };
 	const mid = s => { const r = relays.filter(q => q.side == s); return {x: r.reduce((a, q) => a + q.x, 0) / r.length, z: r.reduce((a, q) => a + q.z, 0) / r.length} };
-	return {id: P.id, name: P.name, CLOSE: true, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+	return {id: P.id, name: P.name, CLOSE: true, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
 		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
 		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
 }
@@ -213,7 +215,79 @@ const SHAFTS = {id: 'shafts', name: 'Drift Shafts', hx: 32, hz: 42,
 		for (let x = -34; x < 34; x += 2) cut([x, 42, x + 2, 44], 8 + Math.round(r() * 8) / 2); for (let z = -44; z < 44; z += 2) cut([32, z, 34, z + 2], 8 + Math.round(r() * 8) / 2);
 		for (let x = -30; x < 30; x += 3) if (r() < 0.5) cut([x, 41, x + 2, 42], 3 + Math.round(r() * 8) / 2); for (let z = -40; z < 40; z += 3) if (r() < 0.5) cut([31, z, 32, z + 2], 3 + Math.round(r() * 8) / 2);
 	}};
-const PLACES = {shafts: SHAFTS}, made = {};
+/* ---------- Night Market (0.11.0) ----------
+   A city's covered market at night: the market hall in the middle (stalls on its floor, a gallery along each long side with
+   stairs up to it, a cellar under it with hatches in the floor and a ramp down from each plaza), alleys either side of it and a
+   row of shops beyond each alley whose roofs are walked on (a footbridge from the gallery, stairs from the street), the streets
+   along the edges, a plaza of stalls under awnings at each end, and a row of two-storey houses across each end with an archway
+   through them, screening the relays behind. Paved, wet and lit: string lights, lanterns, signs, street lamps. The same turned
+   half round; z > 0 is side A's end. */
+const MARKET = {id: 'market', name: 'Night Market', hx: 30, hz: 40, ground: 'paving', snow: false, night: true, dirt: 0.5,
+	inside: (x, z) => { const ax = Math.abs(x), az = Math.abs(z); return ax < 10 && az < 12 || ax > 14.5 && ax < 19.5 && az < 9.5 || ax < 19.5 && az > 24.5 && az < 29.5 },
+	build(b) {
+		const door = (a, w, y) => ({a, b: a + w, y0: y || 0, y1: (y || 0) + 2.5}), win = (a, w, y) => ({a, b: a + w, y0: (y || 0) + 1.25, y1: (y || 0) + 2.25});
+		const WARM = [1, 0.74, 0.46], PINK = [1, 0.36, 0.72], CYAN = [0.36, 0.88, 1], GREEN = [0.5, 1, 0.55];
+		/* the cellar under the hall, its floor a slab; a ramp down to it from each plaza, and a hatch in the floor each side */
+		b.dig(-6, -8, 6, 8, -3.5, 0.01, 'concrete');
+		b.both(b => { b.ramp('concrete', 3.5, 6.5, 19, 13, -3.5); b.dig(3.5, 8, 6.5, 13, -3.5, -1, 'concrete') });
+		b.box('concrete', -6, -8, 6, 8, -0.25, 0);
+		b.both(b => {
+			b.dig(2.5, -7, 4.5, -4.5, -0.3, 0.01); b.mark('hazard', 2, -7.5, 4.5, -4, 0);
+			b.box('concrete', 2.5, 2.5, 3.5, 3.5, -3.5, -0.25); b.box('concrete', -3.5, 2.5, -2.5, 3.5, -3.5, -0.25);
+			b.box('crate', 0.5, 5, 2, 6.5, -3.5, -2.25); b.box('crate', -5.5, 0, -4, 1.5, -3.5, -2.25); b.box('crate', 4.3, -1, 5.5, 0.2, -3.5, -2.25);
+			b.lamp(0, -0.25, 4, {col: [1, 0.86, 0.6], k: 0.8}); b.lamp(5, -1, 10.5, {col: [1, 0.86, 0.6], k: 0.7, along: 'z'});
+			/* the ramps' kerbs */
+			b.box('kerb', 3, 13.5, 3.5, 19, 0, 1); b.box('kerb', 6.5, 13.5, 7, 19, 0, 1); b.box('kerb', 3, 12.5, 7, 13, 0, 1) });
+		/* the market hall: 21 by 25 m, 7.5 m to its roof; galleries 3.5 m up along both long walls */
+		b.box('stone', -1.2, -1.2, 1.2, 1.2, 0, 0.9); b.box('stone', -0.35, -0.35, 0.35, 0.35, 0.9, 7.5); b.box('roof', -11, -13, 11, 13, 7.5, 8);
+		b.both(b => {
+			b.wall('brick', -10.5, 12, 10.5, 12.5, 0, 7.5, [{a: -3, b: 3, y0: 0, y1: 3.5}, door(-9, 2), door(7.5, 2), win(-9.5, 2, 3.5), win(7.5, 2, 3.5), win(-5, 2, 3.5), win(3, 2, 3.5)]);
+			b.wall('brick', 10, -12, 10.5, 12, 0, 7.5, [door(-9.5, 2), door(3, 2), win(-5, 3), win(7.5, 2.5), door(5.5, 2, 3.5), win(-6, 3, 3.5), win(0, 3, 3.5)]);
+			b.box('deck', 7, -12, 10, 12, 3.25, 3.5); b.stairs('deck', 4.5, 6.5, -9, -2, 0, 3.5); b.box('deck', 4.5, -2, 7, -1, 0, 3.5);
+			b.box('rail', 7, -0.5, 7.4, 3, 3.5, 4.5); b.box('rail', 7, 5, 7.4, 12, 3.5, 4.5); b.box('rail', 7, -12, 7.4, -2.5, 3.5, 4.5);
+			b.box('stall', 1.5, 2.5, 4.5, 3.5, 0, 1.1); b.box('stall', -3.5, 7, -0.5, 8, 0, 1.1); b.box('stall', 2, 8, 3, 10.5, 0, 1.1); b.box('stall', -4, -8, -1, -7, 0, 1.1); b.box('crate', -9.3, 9, -8.1, 10.2, 0, 1.25); b.box('crate', 9, 9, 10, 10.2, 3.5, 4.75);
+			for (const [x, z] of [[0, 6], [-5, 9], [4, -5]]) b.lamp(x, 7.5, z, {k: 2}); for (const z of [-6, 2, 9]) b.lamp(8.5, 3.25, z, {k: 0.9, along: 'z'}); b.lamp(8.5, 7.5, 0, {k: 1.2, along: 'z'});
+			b.lamp(0, 4.3, 12.6, {col: PINK, k: 1.4}); b.lamp(10.6, 5.6, -3, {col: CYAN, k: 1.1, along: 'z'});
+			/* the alley beside it, a footbridge over it to the shops' roof */
+			b.box('deck', 10.5, 5.5, 14, 7.5, 3.25, 3.5); b.box('crate', 10.6, -4, 11.8, -2.8, 0, 1.25); b.box('cart', 12.5, 1, 13.9, 3.5, 0, 1.3);
+			for (const z of [-8, -1, 10]) b.lamp(12.25, 4.2, z, {col: WARM, k: 1, along: 'z'});
+			/* the row of shops: two, a wall between; their roof walked on, behind a parapet; stairs up from the street */
+			b.wall('plaster', 14, -10, 14.5, 10, 0, 3.5, [door(-8, 1.5), door(3, 1.5), win(-4, 2.5), win(6.5, 2)]);
+			b.wall('plaster', 19.5, -10, 20, 10, 0, 3.5, [door(-6, 2), door(5, 2), win(-1, 3)]);
+			b.wall('plaster', 14.5, 9.5, 19.5, 10, 0, 3.5, [door(16, 1.5)]); b.wall('plaster', 14.5, -10, 19.5, -9.5, 0, 3.5, [win(16, 2)]);
+			b.wall('panel', 14.5, 0, 19.5, 0.5, 0, 3.25, [door(16.5, 1.5)]); b.box('roof', 14, -10, 20, 10, 3.25, 3.5);
+			b.box('parapet', 14, -10, 14.5, 5.5, 3.5, 4.5); b.box('parapet', 14, 7.5, 14.5, 10, 3.5, 4.5); b.box('parapet', 19.5, -0.5, 20, 10, 3.5, 4.5); b.box('parapet', 19.5, -10, 20, -5.5, 3.5, 4.5); b.box('parapet', 19.5, -4, 20, -2.5, 3.5, 4.5);
+			b.box('parapet', 14.5, 9.5, 19.5, 10, 3.5, 4.5); b.box('parapet', 14.5, -10, 19.5, -9.5, 3.5, 4.5);
+			b.box('stall', 15, -8, 16, -4, 0, 1.1); b.box('crate', 18, 2, 19.3, 3.3, 0, 1.25); b.box('stall', 17, 6, 19.4, 7, 0, 1.1); b.box('crate', 16, -6, 17.2, -4.8, 3.5, 4.75); b.box('tank', 17.5, 3, 19, 5, 3.5, 5.5);
+			b.lamp(17, 3.25, -5, {k: 0.9}); b.lamp(17, 3.25, 5, {k: 0.9});
+			b.stairs('deck', 20, 22, -9, -2, 0, 3.5); b.box('deck', 20, -2, 22, -1, 0, 3.5);
+			/* the street along the edge, its façades lit by signs */
+			b.box('cart', 23, 4, 25, 8, 0, 1.6); b.box('crate', 25.5, -6, 27, -4.5, 0, 1.25); b.box('stall', 26.5, 10, 27.8, 14, 0, 1.1); b.box('awning', 26, 9.5, 28, 14.5, 2.4, 2.55); b.box('cart', 24, -16, 26, -12, 0, 1.6); b.box('crate', 21, 14, 22.5, 15.5, 0, 1.25);
+			b.lamp(27.9, 4, -8, {col: CYAN, k: 1.3, along: 'z'}); b.lamp(27.9, 5, 12, {col: PINK, k: 1.3, along: 'z'}); b.lamp(27.9, 3.6, 30, {col: GREEN, k: 1.2, along: 'z'}); b.lamp(27.9, 4.5, -26, {col: WARM, k: 1.2, along: 'z'});
+			/* the plaza: stalls under awnings, string lights over them */
+			for (const [x0, z0, x1, z1] of [[-14, 15, -11, 16], [-7, 18, -4, 19], [10, 15.5, 13, 16.5], [14.5, 19.5, 17.5, 20.5]]) { b.box('stall', x0, z0, x1, z1, 0, 1.1); b.box(x0 < 0 ? 'awning' : 'awning2', x0 - 0.5, z0 - 0.7, x1 + 0.5, z1 + 0.7, 2.4, 2.55) }
+			b.box('crate', -17, 21, -15.5, 22.5, 0, 1.25); b.box('crate', 8, 21, 9.5, 22.5, 0, 1.25); b.box('crate', -2.5, 21, -1, 22.5, 0, 1.25); b.box('cart', -24, 15, -22, 19, 0, 1.6);
+			for (const [x, z] of [[-12, 18.5], [-5, 15], [0, 20], [8, 18.5], [15, 15.5], [-17, 17]]) b.lamp(x, 3.6, z, {col: WARM, k: 1.1});
+			/* the row of houses across the end: an archway through the middle, two floors, stairs inside and out */
+			b.wall('brick', -20, 24, 20, 24.5, 0, 7, [door(-17, 2.5), {a: -2, b: 2, y0: 0, y1: 3}, door(12, 2.5), win(-10, 3), win(6, 3), win(-14, 3, 3.5), win(-6, 2, 3.5), win(2, 2, 3.5), win(10, 3, 3.5)]);
+			b.wall('brick', -20, 29.5, 20, 30, 0, 7, [door(-17, 2.5), {a: -2, b: 2, y0: 0, y1: 3}, door(12, 2.5), win(-9, 3), win(5, 2), win(-13, 3, 3.5), win(4, 3, 3.5)]);
+			b.wall('brick', -20, 24.5, -19.5, 29.5, 0, 7, [door(27.5, 1.5, 3.5)]); b.wall('brick', 19.5, 24.5, 20, 29.5, 0, 7, [door(26, 2), win(26, 2, 3.5)]);
+			b.wall('panel', -2.5, 24.5, -2, 29.5, 0, 3.25, [door(26, 1.5)]); b.wall('panel', 2, 24.5, 2.5, 29.5, 0, 3.25, [door(27, 1.5)]);
+			b.box('deck', -19.5, 24.5, 15, 29.5, 3.25, 3.5); b.box('deck', 17, 24.5, 19.5, 29.5, 3.25, 3.5); b.stairs('deck', 15, 17, 25, 29.5, 0, 3.5);
+			b.box('rail', 14.5, 24.5, 15, 28, 3.5, 4.5); b.box('rail', 17, 24.5, 17.5, 28, 3.5, 4.5); b.box('roof', -20.5, 23.5, 20.5, 30.5, 7, 7.5);
+			b.box('crate', -12, 26, -10.5, 27.5, 0, 1.25); b.box('stall', 5, 25.5, 8, 26.5, 0, 1.1); b.box('crate', -8, 25.5, -6.5, 27, 3.5, 4.75); b.box('crate', 6, 27.5, 7.5, 29, 3.5, 4.75);
+			for (const x of [-10, 8]) { b.lamp(x, 3.25, 27, {k: 0.9}); b.lamp(x, 7, 27, {k: 1.1}) } b.lamp(0, 3.25, 27, {k: 0.8, along: 'z'});
+			b.stairs('deck', -22, -20, 21, 28, 0, 3.5); b.box('deck', -22, 28, -20, 29, 0, 3.5);
+			/* the yard behind: three relays, screened */
+			b.box('cart', -3, 31.5, 3, 33.5, 0, 2.2); b.box('crate', 11, 32, 12.5, 33.5, 0, 1.25); b.box('crate', -18, 32, -16.5, 33.5, 0, 1.25); b.box('contain', -28, 33, -25.5, 38, 0, 2.5); b.box('cart', 23, 26, 25, 30, 0, 1.6); b.box('crate', -26, 25, -24.5, 26.5, 0, 1.25);
+			for (const x of [-19, -6, 13]) { b.relay(x, 35.5); b.box('relay', x - 1, 34.5, x + 1, 36.5, 0, 0.5); b.box('relay', x - 0.5, 35, x + 0.5, 36, 0.5, 3.5) }
+			for (const [x, z] of [[24.5, 0], [24.5, -20], [-19.5, 13], [19.5, 22.5], [-25, 31], [22, 36.5], [-11, 37]]) { b.box('pole', x, z, x + 0.5, z + 0.5, 0, 5.5); b.lamp(x + 0.25, 5.5, z + 0.25, {k: 2.4, pole: true, col: [1, 0.8, 0.55]}) }
+			/* the façades round it all */
+			b.box('facade', 28, -42, 32, 42, 0, 10); b.box('facade', -32, 38, 32, 42, 0, 10);
+			for (const p of [[0, 4], [-4, 9], [4, 9.5], [-8, 3], [8.5, 0], [3, -2], [8.5, 8, 3.5], [8.5, -6, 3.5], [-3, 5, -3.5], [3, 0, -3.5], [5, 10.5, -3.5], [12.25, -6], [12.25, 9], [17, -6], [17, 4], [17, -2, 3.5], [16, 7, 3.5],
+				[24, -10], [24, 10], [24, 20], [-10, 20], [0, 17], [10, 20], [-16, 14], [-10, 27], [0, 27], [9, 27], [-12, 27, 3.5], [5, 27, 3.5], [18, 26, 3.5], [-10, 33], [6, 34], [24, 32], [-25, 18], [-25, 28]]) b.post(...p) });
+	}};
+const PLACES = {shafts: SHAFTS, market: MARKET}, made = {};
 /* a place, built the first time it's wanted */
 const field = id => PLACES[id] ? made[id] || (made[id] = place(PLACES[id])) : null;
 const RiftFpHalls = {field, place, PLACES, STEP, TALL};

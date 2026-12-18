@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.33, Flashpoint 0.11.0: the Night Market (Flashpoint's plan, Part 4c item 2; the build order's Stage B, item 9, its second
+  part):** Rifthelm itself is unchanged. Team deathmatch's second place, a city's covered market hall at night, its gallery, cellar,
+  alleys, shop roofs, plazas and the houses across each end (`flashpoint/fp-halls.js`); a place now has its own ground, snow or none,
+  night and dirt, and `fp-hallview.js` draws the city's façades with lit windows. The contract board offers each war's skirmish at one
+  of the two places by the day, on a world that suits it, the market at its local night. Tested in `tests/flashpoint_nightmarket_t.js`
+  and `tests/flashpoint_nightmarket_browser_t.js` (port 8888).
 - **0.9.32, orbital cover, assaults on the map and in the news (Flashpoint's plan, Part 5, item 8's rest; track R's fourth
   PR):** `assaults.js` (`COVER`, `coverOffers`), `encounters.js` (the mission: `cover`, `coverWon`), `play.js`, `port.js`,
   `map.js`, `hud.js`.
