@@ -78,8 +78,9 @@ function create(R, opts) {
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade());
 	V.turn = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
-	if (V.F) { V.hall = Hv.build(V.F, {night: opts.night || 0, lite: V.lite}); for (const p of V.hall) { R.upload(p.id, p.mesh); delete p.mesh } }
-	else { R.upload('ground', Mo.ground()); const ob = Mo.obstacles(); R.upload('rocks', ob.rocks); R.upload('works', ob.works);
+	/* (0.11.1: each piece made around its own middle, so the renderer also leaves out what is past the screen's edges) */
+	if (V.F) { V.hall = Hv.build(V.F, {night: opts.night || 0, lite: V.lite}); for (const p of V.hall) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id, p.mesh); delete p.mesh } }
+	else { const ob = Mo.obstacles(); R.upload('works', ob.works); tiles(V, R);
 	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel); }
 	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
 	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
@@ -126,7 +127,7 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 const SPARK = {servos: ['thR', [0, -0.45, 0.1]], cell: ['torso', [0, 0.3, -0.3]], battery: ['torso', [0.1, 0.22, -0.3]], jets: ['torso', [-0.1, 0.16, -0.25]], visor: ['head', [0, 0.14, 0.18]], seal: ['head', [0.1, 0.03, 0.1]]};
 /* one soldier's parts as items (0.6.0: the body by people and frame, its pose by fp-body.js) */
 function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', key = 'b:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (u.i % 2) + ':' + (step ? V.dirtKind + step : '0');
-	if (!V.bodies[key]) { if (step && V.budget <= 0) return bodyId(V, u, step - 1);   /* (at most two built a frame; the cleaner one meanwhile) */
+	if (!V.bodies[key]) { if (step && V.budget <= 0) return bodyId(V, u, step - 1);   /* (0.11.1: at most one built every other frame, the cleaner one meanwhile: one is a few milliseconds' work) */
 		V.budget--; const P = Bd.body({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7 + (u.side == 'B' ? 3 : 0), dirt: step ? {kind: V.dirtKind, step} : null});
 		for (const n of Bd.PARTS) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
 	return key }
@@ -191,7 +192,12 @@ function skyItems(V, st, wx, C, items, env) {
 }
 /* the open field (0.1.0; its own function since 0.10.0): the ground, what stands on it, the carriers, the cannon and its ring */
 function openField(V, S, t, wx, items, glows) {
-	items.push({id: 'ground', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'rocks', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB}, {id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
+	/* (0.11.1) the ground and rocks in squares: fine near, coarse further off (sooner at low quality or in low-power mode),
+	   and the renderer leaves out those off the screen */
+	const nearD = V.lite ? 30 : 90;
+	const cp = V.camP || [0, 0, 0]; for (const q of V.tiles || []) { const far = Math.hypot(q.c[0] - cp[0], q.c[2] - cp[2]) - q.half > nearD, k = far ? 'c' : 'f';
+		items.push({id: q.id + ':g' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}); if (q.rocks) items.push({id: q.id + ':r' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}) }
+	items.push({id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
 	/* the carriers, far overhead: A's above its side, B's above its own */
 	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
 		if (!wx || wx.cloud < 0.7) items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
@@ -216,15 +222,30 @@ function openField(V, S, t, wx, items, glows) {
 		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
 }
 /* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
+/* (0.11.1) the open field's ground and rocks as 8 by 8 squares of 40 m, each fine and coarse (the ground's cells 2.5 m and
+   5 m, rocks as before and a quarter as fine; at low quality 5 and 10 m, and a quarter and a sixteenth), made around their
+   own middles so the renderer can tell when one is off the screen. 0.11.0's ground and rocks were one mesh each, 230,000
+   points drawn every frame whatever the settings */
+function tiles(V, R) {
+	const L = 160, n = 8, w = 2 * L / n, centred = (m, cx, cz) => { for (let i = 0; i < m.p.length; i += 3) { m.p[i] -= cx; m.p[i + 2] -= cz } return m };
+	V.tiles = [];
+	for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const box = [-L + i * w, -L + j * w, -L + (i + 1) * w, -L + (j + 1) * w], cx = box[0] + w / 2, cz = box[1] + w / 2, id = 't' + i + '.' + j;
+		R.upload(id + ':gf', centred(Mo.ground(V.lite ? 5 : 2.5, box), cx, cz)); R.upload(id + ':gc', centred(Mo.ground(V.lite ? 10 : 5, box), cx, cz));
+		const rf = Mo.obstacles(box, V.lite ? 1 : 2).rocks, has = rf.p.length > 0;
+		if (has) { R.upload(id + ':rf', centred(rf, cx, cz)); R.upload(id + ':rc', centred(Mo.obstacles(box, V.lite ? 0 : 1).rocks, cx, cz)) }
+		V.tiles.push({id, c: [cx, 0, cz], half: w * 0.71, rocks: has}) }
+}
+/* (0.11.1) every soldier's clean body made before the battle is shown, not as each first comes into view */
+function prepare(V, S) { V.dirtKind = (S.dirt && S.dirt.kind) || 'mud'; for (const u of S.units) bodyId(V, u, 0) }
 function frame(V, S, me, cam, opts) {
 	opts = opts || {};
-	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = []; V.budget = 2; V.dirtKind = (S.dirt && S.dirt.kind) || 'mud';
+	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = []; V.budget = (V.fr = (V.fr || 0) + 1) % 2 ? 1 : 0; V.dirtKind = (S.dirt && S.dirt.kind) || 'mud';
 	const env = opts.env, st = env && env.st, wx = env && env.wx, fogK = wx ? 2.6 / wx.vis : 0;
 	if (st) sky(V, st, wx, t, env);
 	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
 	if (st) skyItems(V, st, wx, C, items, env);
 	V.sun = {col: st ? st.light.col.map(x => x / (1 - AMB)) : [1, 1, 1], amb: st ? st.light.amb.map(x => x / AMB) : [1, 1, 1], dir: LIGHT, night: V.night};
-	if (V.F) for (const p of Hv.ahead(V.hall, C)) items.push({id: p.id, pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
+	if (V.F) for (const p of Hv.ahead(V.hall, C)) items.push({id: p.id, pos: p.c, rot: I3, light: LIGHT, amb: AMB});
 	else openField(V, S, t, wx, items, glows);
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
 	const holder = S.ring.held;
@@ -287,6 +308,6 @@ function frame(V, S, me, cam, opts) {
 function project(C, p, aspect) { const d = [p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]], z = d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]; if (z < 0.3) return null;
 	const fy = 1 / Math.tan(C.fov * Math.PI / 360), x = (d[0] * C.r[0] + d[1] * C.r[1] + d[2] * C.r[2]) * fy / aspect / z, y = (d[0] * C.u[0] + d[1] * C.u[1] + d[2] * C.u[2]) * fy / z;
 	return [0.5 + x / 2, 0.5 - y / 2, z] }
-const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf};
+const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf, prepare};
 if (isNode) module.exports = RiftFpView; else root.RiftFpView = RiftFpView;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -77,13 +77,20 @@ const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0;
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0 };
 /* one opening of the folds (0 to 1 through a cycle): the air's push rising, then cut off sharply, then shut */
 const fold = x => x < 0.42 ? 0.5 * Math.sin(Math.PI * x / 0.42) : x < 0.6 ? -Math.sin(Math.PI * (x - 0.42) / 0.36) : x < 0.66 ? -(0.66 - x) / 0.06 : 0;
-function render(people, set, n) {
+/* (Flashpoint 0.11.1) renderer(): the same take made a slice at a time, step(ms) working for at most about that long and
+   saying whether it's done (its result then); render() makes it at once. A take is 15 to 60 ms of work: made at once
+   during a battle, each one held up a frame (0.8.0 to 0.11.0 made them so, one every 120 ms for the battle's first minute) */
+const now = () => (typeof performance != 'undefined' ? performance.now() : Date.now());
+function render(people, set, n) { const r = renderer(people, set, n); if (!r) return null; r.step(Infinity); return r.result }
+function renderer(people, set, n) {
 	const V = VOICES[people] || VOICES.balanced, all = takes(people, set); if (!all.length) return null; const T = all[((n | 0) % all.length + all.length) % all.length], R = rng(hash(people + set + n));
 	const len = T.reduce((a, s) => a + s.d / V.pace, 0), N = Math.ceil((len + 0.05) * RATE), data = new Float32Array(N), BLOCK = 32;
 	/* four resonances one after another (each y = a x + b y1 + c y2), moved every few samples; and a fifth for a burst */
 	const st = [0, 1, 2, 3, 4].map(() => ({a: 1, b: 0, c: 0, y1: 0, y2: 0})), tune = (s, f, bw) => { const r = Math.exp(-Math.PI * bw / RATE); s.c = -r * r; s.b = 2 * r * Math.cos(2 * Math.PI * Math.min(f, RATE * 0.47) / RATE); s.a = 1 - s.b - s.c }, pass = (s, x) => { const y = s.a * x + s.b * s.y1 + s.c * s.y2; s.y2 = s.y1; s.y1 = y; return y };
 	let ph = R(), ph2 = R(), phU = R(), amp = 0, jit = 0, shim = 1, lowN = 0, k0 = 0, seg = 0, i0 = 0, i1 = Math.round(T[0].d / V.pace * RATE), prev = 0, prevN = 0;
-	for (let i = 0; i < N; i++) {
+	let i = 0, result = null;
+	const step = ms => { if (result) return true; const t0 = now();
+	while (i < N) { const end = Math.min(N, i + 1024); for (; i < end; i++) {
 		while (i >= i1 && seg < T.length - 1) { seg++; i0 = i1; i1 = i0 + Math.max(1, Math.round(T[seg].d / V.pace * RATE)) }
 		const s = T[seg], done = i >= i1, x = done ? 1 : (i - i0) / (i1 - i0);
 		if (i % BLOCK == 0) { const A = VOWEL[s.v], B = VOWEL[s.w]; for (let j = 0; j < 4; j++) tune(st[j], (A[j] + (B[j] - A[j]) * x) * V.tract, BW[j] * (1 + s.h) * (j ? 1 : 1 + s.r)); if (s.c) tune(st[4], s.c[0] * (0.6 + 0.4 * V.tract), s.c[0] * 0.35) }
@@ -99,10 +106,12 @@ function render(people, set, n) {
 		const out = y - 0.88 * prev; prev = y;
 		let burst = 0; if (s.c && !done) { const hn = nz - prevN; burst = pass(st[4], hn) * s.c[1] * Math.sin(Math.PI * Math.min(1, x * 1.02)) * 0.5 } prevN = nz;
 		data[i] = out + burst }
+	if (i < N && now() - t0 >= ms) return false }
 	/* as loud as its loudest segment asks, its ends soft */
 	let peak = 1e-6; for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(data[i])); const loud = 0.5 + 0.45 * Math.min(1, Math.max(...T.map(s => Math.max(s.a, s.b)))), k = loud / peak, e = Math.round(0.004 * RATE), z = Math.round(0.03 * RATE);
 	for (let i = 0; i < N; i++) data[i] *= k * Math.min(1, i / e) * Math.min(1, (N - 1 - i) / z);
-	return {rate: RATE, data};
+	result = {rate: RATE, data}; return true };
+	return {step, get result() { return result }};
 }
 /* ---------- which take: never the one that people last used in that set ---------- */
 function picker(rnd) { const last = {}; return (people, set) => { const n = takes(people, set).length, k = people + set; if (!n) return -1; if (n == 1) return 0;
@@ -145,6 +154,6 @@ function director(rnd) {
 	D.tick = (S, me) => { const Ws = me.suit.w[me.weapon], am = me.ammo[me.weapon]; if (me.state != 'alive' || !Ws || !Ws.mag) return []; const left = am.mag + am.res, low = left <= Ws.mag * 0.5; if (left > Ws.mag) D.low = false;
 		if (!low || D.low) return []; const c = cue(S, me, 'ammo', me, {radio: true, text: CAPTION.ammo}); if (c.length) D.low = true; return c };
 	return D }
-const RiftFpVoice = {RATE, VOICES, SUIT, RADIO, VOWEL, SETS, WORDS, CALLS, PAINS, FAR, CAPTION, takes, render, picker, painSet, director};
+const RiftFpVoice = {RATE, VOICES, SUIT, RADIO, VOWEL, SETS, WORDS, CALLS, PAINS, FAR, CAPTION, takes, render, renderer, picker, painSet, director};
 if (typeof module != 'undefined') module.exports = RiftFpVoice; else root.RiftFpVoice = RiftFpVoice;
 })(typeof window != 'undefined' ? window : globalThis);

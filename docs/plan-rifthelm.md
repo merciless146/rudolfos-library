@@ -1501,6 +1501,19 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.34, Flashpoint 0.11.1: the frame's work cut (the owner, 2026-12-18: "There seems to be severe lag and framerate drops
+  regardless of how I set the settings in Flashpoint. Is this something that can be resolved and can the same issue be resolved
+  or prevented within Rifthelm?"):** what a battle asked of the graphics was the most of it, and no setting lessened it: the
+  open field's ground and rocks were one mesh each, 230,000 points drawn every frame (with software drawing, halving the
+  resolution saved a quarter of the time). Now `render.js` (Rifthelm's renderer too) leaves out whatever is wholly off the
+  screen, each mesh's reach kept as it's uploaded (the picture the same pixel for pixel), and uploads a mesh value by value
+  (0.9.33 made three small arrays a point); the field's ground and rocks are 8 by 8 squares, fine near and coarse far (sooner at
+  low quality or in low-power mode), and the halls' pieces made round their own middles. King of the hill draws 27,000 points
+  where it drew 287,000, and its frame took half as long with software drawing (35 to 18 ms; 12 at low settings). And the
+  stalls: the voices' takes, 15 to 60 ms of work each, were made whole in the battle (one every 120 ms for its first minute):
+  now a slice at a time in each frame's spare 3 ms; the soldiers' clean bodies made before the battle, a dirtier one every
+  other frame. Still to do: the halls (team deathmatch) are detailed throughout, 240,000 to 310,000 points, and want a coarse
+  version for far pieces. Tested in `tests/flashpoint_perf_browser_t.js` (port 8885).
 - **0.9.33, Flashpoint 0.11.0: the Night Market (Flashpoint's plan, Part 4c item 2; the build order's Stage B, item 9, its second
   part):** Rifthelm itself is unchanged. Team deathmatch's second place, a city's covered market hall at night, its gallery, cellar,
   alleys, shop roofs, plazas and the houses across each end (`flashpoint/fp-halls.js`); a place now has its own ground, snow or none,
