@@ -9,6 +9,9 @@
    Pick a star for its details: who holds it, its port, its planets, how far, the misjump risk; plot a route to it.
    (0.9.16) Two tabs, Galaxy and Orrery (orrery.js: one system's stars and the bodies you have found; Tab switches).
    (0.9.20) A star picked in the galaxy is shown in the orrery by its panel's button, or O; the orrery's Course button.
+   (0.9.32) Assaults (assaults.js; Flashpoint's plan, Part 5, item 8): each under way marked over its system, in the
+   attacker's colour, ringed where you fly orbital cover for it; this season's ended ones a small grey cross. Its line in a
+   star's panel. play.js gives the list (M.assaults: asMarks).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -133,6 +136,8 @@ function create() {
 				M.hits.push({x: p[0], y: p[1], kind: 'star', s});
 			}
 		}
+		/* (0.9.32) the assaults */
+		if (!far && !rift && M.assaults && M.assaults.length) marks(ctx, t, D);
 		/* you are here, your range, your route */
 		if (M.here) {
 			const p = proj(at(M.here));
@@ -162,6 +167,23 @@ function create() {
 		chrome(ctx, B);
 		textAt(ctx, scaleText(), 16, B.top + 14, {mono: true, size: 12, col: C.muted});
 		ctx.restore();
+	}
+	/* (0.9.32) an assault under way: a diamond in the attacker's colour, crossed, breathing (still in low-power mode or with
+	   reduced motion), ringed in gold where you fly cover for it; its name close in. One ended this season: a grey cross */
+	function marks(ctx, t, D) {
+		const still = M.lowPower || M.reduceMotion, TT = window.RiftI18n ? window.RiftI18n.T : s => s;
+		for (const a of M.assaults) {
+			const p = proj(a.at); if (!p || p[0] < -20 || p[1] < -20 || p[0] > W + 20 || p[1] > H + 20) continue;
+			const x = p[0], y = p[1] - 22;
+			if (!a.open) { ctx.strokeStyle = 'rgba(159,176,204,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 3.5, y - 3.5); ctx.lineTo(x + 3.5, y + 3.5); ctx.moveTo(x + 3.5, y - 3.5); ctx.lineTo(x - 3.5, y + 3.5); ctx.stroke(); M.hits.push({x, y, kind: 'star', s: a.star}); continue }
+			const k = still ? 1 : 0.8 + 0.2 * Math.sin(t * 3), r = 7 * k;
+			ctx.fillStyle = hue(a.attacker, 0.35); ctx.strokeStyle = hue(a.attacker); ctx.lineWidth = 1.6;
+			ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+			ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke();
+			if (a.cover) { ctx.strokeStyle = '#f2d36a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.stroke() }
+			if (D < 70) { const l = TT('ASSAULT') + ' · ' + a.world; ctx.font = '600 10px ' + SANS; const lw = ctx.measureText(l).width; ctx.fillStyle = 'rgba(2,4,9,0.72)'; ctx.fillRect(x - lw / 2 - 4, y - r - 18, lw + 8, 14); text(ctx, l, x, y - r - 7, {size: 10, weight: 600, col: hue(a.attacker), align: 'center'}) }
+			M.hits.push({x, y, kind: 'star', s: a.star});
+		}
 	}
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
@@ -226,7 +248,7 @@ function create() {
 	}
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -238,6 +260,7 @@ function create() {
 			text(ctx, i.owner, px + 12, y, {size: 12, col: i.ownerCol}); y += 18;
 			text(ctx, i.port, px + 12, y, {size: 12}); y += 18;
 			if (i.surface) { text(ctx, i.surface, px + 12, y, {size: 12}); y += 18 }
+			if (i.assault) { text(ctx, i.assault[0], px + 12, y, {size: 12, weight: 600, col: '#f2d36a'}); y += 18; text(ctx, i.assault[1], px + 12, y, {size: 12, col: C.muted}); y += 18 }   /* (0.9.32) */
 			text(ctx, i.planets, px + 12, y, {size: 12, col: C.muted}); y += 18;
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
@@ -269,7 +292,16 @@ function create() {
 			/* (L4.2b) and the sites you know there: a ruin field, an outlying ruin */
 			surface: (l => l.length ? 'On the ground: ' + l.join(', ') : null)([...ports.filter(q => q.surface && (!q.lone || (M.player && window.RiftExplore && window.RiftExplore.found(M.player, s.id, q.id)))).map(q => q.name),
 				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : [])]),
+			assault: assaultLine(s),
 			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null};
+	}
+	/* (0.9.32) a star's assault, in two lines: the one under way there, else the last ended this season */
+	function assaultLine(s) {
+		const list = (M.assaults || []).filter(a => a.system == s.id); if (!list.length) return null;
+		const a = list.find(x => x.open) || list.sort((x, y) => y.res.day - x.res.day)[0], n = id => F.byId(id).name.replace(/^The /, ''), pc = v => Math.ceil(v * 100) + '%';
+		if (a.open) return ['Assault on ' + a.world + ': the ' + n(a.attacker) + ' attacks' + (a.cover ? ' · your cover' : ''), 'Day ' + (Math.floor(M.day) - a.from + 1) + ' of ' + a.days + ' · hulls ' + pc(a.h[0]) + ' / ' + pc(a.h[1]) + ' · orbit ' + (Math.abs(a.orbit) < 0.05 ? 'even' : n(a.orbit > 0 ? a.attacker : a.defender) + ' ' + pc(Math.abs(a.orbit)))];
+		const r = a.res, lo = r.winner == a.attacker ? a.defender : a.attacker;
+		return ['Assault on ' + a.world + ' ended day ' + r.day, 'Won by the ' + n(r.winner) + (r.how == 'sunk' ? ': the ' + n(lo) + '\'s capital ship sunk' : ', on hull')];
 	}
 	function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
 	function textAt(ctx, s, x, y, o) { return text(ctx, s, x, y, o) }

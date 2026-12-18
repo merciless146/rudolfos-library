@@ -136,17 +136,23 @@ function market() {
 /* the war office's contracts: take one, do it in its system within 10 days, and be paid (up to three at once) */
 const pc = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const HOW = {kills: 'Destroy 3 enemy ships there', stay: 'Stay 30 s in the system', depot: 'Destroy the supply depot', deliver: 'Bring 5 t of Munitions and dock there'};
+/* (0.9.32) orbital cover: what it asks, and the assaults the bulletin and the war office know (env.assaults: all of this
+   season's and the last, with their state) */
+const As = () => window.RiftAssaults;
+const coverHow = () => { const C = As() ? As().COVER : {mark: 0.3, hold: 120}; return 'Hold ' + Math.round(C.mark * 100) + '% of the orbit or more for ' + Math.round(C.hold / 60) + ' min in the fight' };
+const assaultsNow = () => { try { return env.assaults ? env.assaults() || [] : [] } catch (e) { return [] } };
+const offersHere = (me, d) => En.offers(me, env.port, d, assaultsNow().filter(a => a.state && a.state.open), [env.star.x, env.star.y, env.star.z]);
 function bulletin() {
 	const o = holder(), me = P();
 	if (!o) return h1('Bulletin board') + '<section class="pt-card pt-narrow"><p>No great power posts here while the system is fought over.</p></section>';
-	const ms = En.offers(me, env.port, env.day), xs = X.offers(me, env.star, env.port, env.day), ss = Ct.offers(me, env.star, env.port, env.day), held = (me.missions || []).length, here = [env.star.x, env.star.y, env.star.z];
+	const ms = offersHere(me, env.day), xs = X.offers(me, env.star, env.port, env.day), ss = Ct.offers(me, env.star, env.port, env.day), held = (me.missions || []).length, here = [env.star.x, env.star.y, env.star.z];
 	const xad = m => '<div class="pt-ad"><span class="tag">' + (m.type == 'ruin' ? 'ruin' : 'survey') + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc('at ' + m.systemName + ' · ' + m.dist.toFixed(1) + ' pc · due in 20 days') + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
 		+ '<button class="pt-ghost" data-act="acceptx" data-m="' + esc(m.id) + '"' + (held >= En.ENC.maxMissions ? ' disabled' : '') + '>Accept</button></div>';
 	const sad = m => '<div class="pt-ad"><span class="tag">' + (m.type == 'delivery' ? 'delivery' : 'ground') + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc((m.type == 'delivery' ? 'on ' + m.world + ' · ' : 'land and let the ground scan run · ') + (m.dist ? m.dist.toFixed(1) + ' pc' : 'this system') + ' · due in ' + Ct.CONTRACT.days + ' days') + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
 		+ '<button class="pt-ghost" data-act="accepts" data-m="' + esc(m.id) + '"' + (held >= En.ENC.maxMissions ? ' disabled' : '') + '>Accept</button></div>';
-	const ad = m => { const st = En.missionStar(m), d = st ? pc(here, st.at) : 0; return '<div class="pt-ad"><span class="tag">' + esc(m.type) + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc('against the ' + nm(m.against) + ' · ' + d.toFixed(1) + ' pc · ' + HOW[En.NEEDS[m.type]]) + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
+	const ad = m => { const st = En.missionStar(m), d = st ? pc(here, st.at) : 0; return '<div class="pt-ad' + (m.type == 'cover' ? ' pt-cover' : '') + '"><span class="tag">' + esc(m.type == 'cover' ? 'orbital cover' : m.type) + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc((m.type == 'cover' ? 'at ' + m.systemName + ', against the ' : 'against the ') + nm(m.against) + ' · ' + d.toFixed(1) + ' pc · ' + (m.type == 'cover' ? coverHow() + ' · due day ' + Math.min(m.ends, env.day + En.ENC.missionDays) : HOW[En.NEEDS[m.type]])) + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
 		+ '<button class="pt-ghost" data-act="accept" data-m="' + esc(m.id) + '"' + (held >= En.ENC.maxMissions ? ' disabled' : '') + '>Accept</button></div>' };
-	return h1('Bulletin board', 'The ' + nm(o) + '\'s war office') + '<section class="pt-card"><div class="pt-list">' + (ms.length ? ms.map(ad).join('') : '<p class="muted">No war contracts today.</p>') + '</div><h2>Cartographers</h2><div class="pt-list">' + (xs.length ? xs.map(xad).join('') : '<p class="muted">No survey contracts today.</p>') + '</div><h2>Surface work</h2><div class="pt-list">' + (ss.length ? ss.map(sad).join('') : '<p class="muted">No surface contracts today.</p>') + '</div><p class="muted small">Deliveries pay a premium on the goods: bring them in your own hold and dock on one of the port\'s pads. Ground surveys: land on the world and let the scan run.</p><p class="muted small">' + (held ? 'You hold ' + held + ' of ' + En.ENC.maxMissions + ' war missions (Status, F9). ' : '') + 'Missions are due in 10 days; the work counts on the front, double with a commission. Taking one makes its enemy\'s ships fight you there.</p></section>';
+	return h1('Bulletin board', 'The ' + nm(o) + '\'s war office') + '<section class="pt-card"><div class="pt-list">' + (ms.length ? ms.map(ad).join('') : '<p class="muted">No war contracts today.</p>') + '</div><h2>Cartographers</h2><div class="pt-list">' + (xs.length ? xs.map(xad).join('') : '<p class="muted">No survey contracts today.</p>') + '</div><h2>Surface work</h2><div class="pt-list">' + (ss.length ? ss.map(sad).join('') : '<p class="muted">No surface contracts today.</p>') + '</div><p class="muted small">Deliveries pay a premium on the goods: bring them in your own hold and dock on one of the port\'s pads. Ground surveys: land on the world and let the scan run.</p><p class="muted small">' + (held ? 'You hold ' + held + ' of ' + En.ENC.maxMissions + ' war missions (Status, F9). ' : '') + 'Missions are due in 10 days (orbital cover when its assault ends); the work counts on the front, double with a commission. Taking one makes its enemy\'s ships fight you there.</p></section>';
 }
 /* Universal Cartographics: sell the data; name your first discoveries */
 function carto() {
@@ -456,6 +462,7 @@ function contacts() {
 	return h1('Contacts', o ? 'The ' + nm(o) + '\'s authority, war office and exchange' : 'Free traders only')
 		+ '<div class="pt-grid3"><div class="pt-col"><section class="pt-card"><h2>Authority</h2><dl><dt>Legal status</dt><dd>' + (bounty ? 'Wanted' : 'Clean') + '</dd><dt>Standing</dt><dd>' + (o ? R.tier(me.rep[o] || 0) + ' (' + Math.round(me.rep[o] || 0) + ')' : '—') + '</dd><dt>Bounty here</dt><dd>' + (bounty ? money(bounty, F.byId(o).currency.code) : 'none') + '</dd></dl><button class="pt-ghost" data-act="paybounty"' + (!bounty || (me.wallet[F.byId(o).currency.code] || 0) < bounty ? ' disabled' : '') + '>Pay the bounty</button></section>'
 		+ '<section class="pt-card"><h2>War office</h2>' + (o ? fronts.map(w => { const en = w.a == o ? w.b : w.a; return '<div class="pt-front"><span>Front vs ' + esc(nm(en)) + '</span><span class="gold">' + w.systems.length + ' systems</span></div>' }).join('') || '<p class="muted">At peace.</p>' : '<p class="muted">None here.</p>')
+		+ (o ? warAssaults(o, d) : '')
 		+ (o ? '<p class="small">' + (me.commission ? 'Commissioned with the ' + esc(nm(me.commission)) + '.' : 'A commission makes your kills on contested ground count double for this power, and its enemies\' ships fight you on sight.') + '</p><button class="pt-ghost" data-act="enlist"' + (me.commission == o || rel(o) < 0 ? ' disabled' : '') + '>' + (me.commission == o ? 'Commissioned here' : 'Enlist with the ' + esc(nm(o))) + '</button>' : '') + '</section>'
 		+ insurance()
 		+ broker()
@@ -467,6 +474,17 @@ function contacts() {
 		+ '<button class="pt-primary" data-act="exchange"' + (!q || !q.ok || !amt || amt > (me.wallet[ex.from] || 0) ? ' disabled' : '') + '>Change</button></div>'
 		+ '<p class="small">' + (!q ? 'Pick two different currencies.' : !q.ok ? esc(q.why) : 'You receive ' + fmt(amt ? q.amount : 0, 2) + ' ' + ex.to + ' · rate ' + E.crossRate(ex.from, ex.to, d).toFixed(4) + ' · spread ' + (q.spread * 100).toFixed(1) + '%') + '</p>'
 		+ '<div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>' : '<p>Free traders change money at an 8% cut when you buy or sell.</p>') + '</section></div>';
+}
+/* (0.9.32) the war office's news of the power's assaults: those under way, and those ended this season, newest first */
+function warAssaults(o, d) {
+	const S0 = F.seasonOf(d), list = assaultsNow().filter(a => (a.attacker == o || a.defender == o) && a.state && (a.state.open || (a.state.res && F.seasonOf(a.state.res.day) == S0 && a.state.res.day <= d)));
+	if (!list.length) return '';
+	list.sort((x, y) => (y.state.open - x.state.open) || ((y.state.res ? y.state.res.day : 0) - (x.state.res ? x.state.res.day : 0)));
+	const pct = h => Math.ceil(h * 100) + '%';
+	return '<h2>Assaults</h2>' + list.slice(0, 6).map(a => { const st = a.state, r = st.res, us = a.attacker == o ? 0 : 1, them = a.attacker == o ? a.defender : a.attacker;
+		const line = r ? (r.winner == o ? 'Won' : 'Lost') + (r.how == 'sunk' ? ' · ' + (r.sunk == o ? 'our' : 'their') + ' capital ship sunk' : ' · on hull') + ' · day ' + r.day
+			: (a.attacker == o ? 'Attacking' : 'Defending') + ' · day ' + (Math.floor(d) - a.from + 1) + ' of ' + a.days + ' · hulls ' + pct(st.h[us]) + ' / ' + pct(st.h[1 - us]) + ' · orbit ' + (Math.abs(st.orbit) < 0.05 ? 'even' : ((st.orbit > 0) == (a.attacker == o) ? 'ours ' : 'theirs ') + pct(Math.abs(st.orbit)));
+		return '<div class="pt-front"><span>' + esc(X.nameOf(P(), a.system, a.world) + ' (' + a.sysName + ') vs ' + nm(them)) + '<br><span class="muted small">' + esc(line) + '</span></span><span class="' + (r ? (r.winner == o ? 'good' : 'bad') : 'gold') + '">' + (r ? (r.winner == o ? 'won' : 'lost') : 'under way') + '</span></div>' }).join('');
 }
 /* the insurer's desk (insurance.js): your policy, and one from this port's power */
 function insurance() {
@@ -540,7 +558,7 @@ function click(e) {
 		Hg.transfer('ship', x, env.place, d); env.say('Transfer ordered: your ' + (S.hull(x.ship.model) || {name: 'ship'}).name + (q.local ? ' is here now' : ' arrives on day ' + x.ready) + ' (' + money(p.amount, p.code) + ')'); env.cue('clearance');
 	}
 	if (act == 'restock') { const c = restockCost(), r = Tr.pay(me, c.cost, here(), d); if (r.ok) { me.combat = C.refill(env.ship, me.combat); env.say('Restocked: ' + fmt(c.tons, 1) + ' t of munitions for ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to restock') }
-	if (act == 'accept') { const m = En.offers(me, env.port, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }

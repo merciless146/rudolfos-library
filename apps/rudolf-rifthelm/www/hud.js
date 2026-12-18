@@ -106,6 +106,7 @@ function assaultStrip(ctx, x, y, w, a) {
 	const ow = w - 16, m = x + w / 2, k = m - a.control * ow / 2; ctx.fillStyle = '#1a2540'; ctx.fillRect(x + 8, y + 20, ow, 6);
 	ctx.fillStyle = C.cyan; ctx.fillRect(Math.min(m, k), y + 20, Math.abs(k - m), 6); ctx.fillStyle = C.amber; for (const s of [-1, 1]) ctx.fillRect(m + s * a.mark * ow / 2 - 0.5, y + 20, 1, 6);
 	ctx.fillStyle = C.text; ctx.fillRect(k - 1.5, y + 18, 3, 10);
+	if (a.cover) { const cx = m - a.cover.at * ow / 2; ctx.fillStyle = '#f2d36a'; ctx.fillRect(cx - 1, y + 17, 2, 12) }   /* (0.9.32) the cover's mark */
 }
 function assaultPanel(ctx, x, y, w, a) {
 	const h = 104, cw = (w - 34) / 2; box(ctx, x, y, w, h);
@@ -124,8 +125,15 @@ function assaultPanel(ctx, x, y, w, a) {
 	ctx.fillStyle = C.cyan; ctx.fillRect(Math.min(m, k), oy, Math.abs(k - m), 8); ctx.fillStyle = C.muted; ctx.fillRect(m - 0.5, oy - 2, 1, 12);
 	ctx.fillStyle = C.amber; for (const s of [-1, 1]) ctx.fillRect(m + s * a.mark * ow / 2 - 0.5, oy, 1, 8);
 	ctx.fillStyle = C.text; ctx.fillRect(k - 1.5, oy - 3, 3, 14);
-	text(ctx, TT('CANNON'), x + 12, y + 95, {mono: true, size: 10, col: C.muted}); const cl = ctx.measureText(TT('CANNON')).width + 10;
-	ctx.font = '600 12px ' + SANS; text(ctx, fitText(a.held || TT('Nobody'), w - 34 - cl), x + 12 + cl, y + 95, {size: 12, weight: 600, col: a.held ? C.text : C.muted});
+	/* (0.9.32) orbital cover in hand: its mark on the orbit, and the time it still wants, beside the cannon */
+	let cw2 = 0;
+	if (a.cover) {
+		const cx = m - a.cover.at * ow / 2, gold = '#f2d36a'; ctx.fillStyle = gold; ctx.fillRect(cx - 1, oy - 4, 2, 16); ctx.beginPath(); ctx.moveTo(cx - 4, oy - 7); ctx.lineTo(cx + 4, oy - 7); ctx.lineTo(cx, oy - 2); ctx.fill();
+		const s2 = TT('COVER') + ' ' + Math.floor(a.cover.left / 60) + ':' + String(a.cover.left % 60).padStart(2, '0'); ctx.font = '700 10px ' + MONO; cw2 = ctx.measureText(s2).width + 10;
+		text(ctx, s2, x + w - 12, y + 95, {mono: true, size: 10, weight: 700, align: 'right', col: a.cover.left <= 0 ? C.green : a.cover.on ? gold : C.muted});
+	}
+	ctx.font = '500 10px ' + MONO; text(ctx, TT('CANNON'), x + 12, y + 95, {mono: true, size: 10, col: C.muted}); const cl = ctx.measureText(TT('CANNON')).width + 10;
+	ctx.font = '600 12px ' + SANS; text(ctx, fitText(a.held || TT('Nobody'), w - 34 - cl - cw2), x + 12 + cl, y + 95, {size: 12, weight: 600, col: a.held ? C.text : C.muted});
 }
 /* ---- a phone's HUD (0.5.3) ----
    the panels' places round the touch controls (touch.js), worked out once for each screen and HUD size */
