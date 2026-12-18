@@ -745,9 +745,17 @@ share similarities with the artstyle of their ships and structures. The gameplay
 Drift Shafts, 64 by 84 m on three levels (a crusher hall with a walkway, a sorting shed and a bunkhouse at each end with conveyor
 gantries to it, ice tunnels under the yards, shafts in the hall's floor), the same turned half round for the two sides; of item 4,
 heavy frames slower in doorways, narrow passages and on stairs (*start*: ×0.75). Battles of bots last 5 to 7 minutes, and side A wins 108 of 200 (54%).
+Item 2's second place built (Stage B, item 9's second part: Flashpoint 0.11.0): the **Night Market**, 60 by 80 m on three levels, a city's
+covered market hall at night (stalls on its floor, a gallery along each long wall, a cellar under it with a hatch in the floor each side
+and a ramp down from each plaza), alleys and a row of shops whose roofs are walked on (a footbridge from the gallery, stairs from the
+street), plazas of stalls under awnings and string lights, a row of two-storey houses across each end with an archway, screening the
+relays; paved, no snow, the city's façades round it with lit windows, street lamps and signs. Battles of bots there last about 5½ minutes,
+and side A wins 109 of 200 (54.5%). Choices: each war's skirmish is at one of the places by the day (with two wars, both); the Night
+Market on the war's living world with air (else one with air nearest 15 °C, else the coldest), fought at its local night unless the
+world is locked; half Drift Shafts' dirt (indoors and paved).
 Choices: a skirmish is offered on the contract board at the coldest world of one of the war's systems, another each day; the
-camp's floodlights mean night doesn't shorten sight there; a win on the clock pays half the bonus (as king of the hill's) and a draw
-moves no standing; bots see only ahead of them there, or within 6 m. Not yet: Night Market, the Galleries and the Habitat
+camp's floodlights mean night doesn't shorten sight there (nor do the market's lamps); a win on the clock pays half the bonus (as king of the hill's) and a draw
+moves no standing; bots see only ahead of them there, or within 6 m. Not yet: the Galleries and the Habitat
 Ring (with its breached section), and long optics swaying more at close range.
 The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
 1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
@@ -938,7 +946,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    damaged (Flashpoint 0.7.0, Rifthelm 0.9.27, PR #189); the voices, first-person arms and the bash (Flashpoint 0.8.0, Rifthelm
    0.9.29, PR #191). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
-   deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193).
+   deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193); its second, the Night Market
+   (Flashpoint 0.11.0, Rifthelm 0.9.33).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

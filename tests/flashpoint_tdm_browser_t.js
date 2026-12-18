@@ -41,8 +41,9 @@ const errs = [];
 		/* (headless Chromium holding the pointer floods itself with mouse moves: refused here, where only keys are pressed) */
 		await f.evaluate(() => { Element.prototype.requestPointerLock = () => {} });
 		const m0 = await f.evaluate(() => JSON.parse(JSON.stringify(FpDebug.game.m)));
-		const board = async () => { await f.click('#fpContracts'); f = await until(() => !!document.getElementById('fpOffers')); return f.evaluate(() => { const o = FpDebug.offers(), i = o.findIndex(x => x.mode == 'tdm'); return {i, n: o.filter(x => x.mode == 'tdm').length, text: document.querySelectorAll('.fp-offer')[i].textContent, base: o[i].base, Ts: o[i].P.body.src.Ts, koth: o.findIndex(x => x.mode != 'tdm')} }) };
-		let b = await board(); await shot('1-board');
+		const board = async () => { await f.click('#fpContracts'); f = await until(() => !!document.getElementById('fpOffers')); return f.evaluate(() => { const o = FpDebug.offers(), i = o.findIndex(x => x.field == 'shafts'); if (i < 0) return {i, koth: o.findIndex(x => x.mode != 'tdm')}; return {i, n: o.filter(x => x.mode == 'tdm').length, text: document.querySelectorAll('.fp-offer')[i].textContent, base: o[i].base, Ts: o[i].P.body.src.Ts, koth: o.findIndex(x => x.mode != 'tdm')} }) };
+		/* (0.11.0) the skirmish's place goes by the day: a day on at a time until Drift Shafts is offered */
+		let b = await board(); for (let d = 0; b.i < 0 && d < 3; d++) { await f.click('#fpBack'); await f.evaluate(() => { FpDebug.game.gal.day += 1 }); b = await board() } await shot('1-board');
 		ok('1. the contract board offers skirmishes too: team deathmatch at Drift Shafts, on a cold world, half the base pay', b.i > 0 && b.n >= 1 && b.n <= 2 && /Skirmish at/.test(b.text) && /Team deathmatch · Drift Shafts/.test(b.text) && /300 SU/.test(b.text) && b.base == 300 && b.Ts < 275, b);
 		const fight = async i => { await f.click(`.fp-offer[data-i="${i}"]`); f = await until(() => !!document.getElementById('fpDeploy')); await f.click('#fpDeploy'); f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && FpBattle.S.t < 8 && !document.getElementById('fpBattle').hidden) };
 		const warEv0 = await f.evaluate(() => JSON.stringify(FpDebug.game.gal.world.warEvents));
@@ -70,7 +71,7 @@ const errs = [];
 		const slip = await f.evaluate(() => ({t: document.getElementById('ovBody').textContent, dt: [...document.querySelectorAll('#fpSlip dt')].map(x => x.textContent), dd: [...document.querySelectorAll('#fpSlip dd')].map(x => x.textContent), m: JSON.parse(JSON.stringify(FpDebug.game.m)), war: JSON.stringify(FpDebug.game.gal.world.warEvents)}));
 		ok('7. the pay slip: 75 kills to 60, half a battle\'s base, won +100%, no objective share; standing +10; the war where it was', /75 kills to 60/.test(slip.t) && slip.dd[0] == '300 SU' && slip.dd[1] == '300 SU' && !slip.dt.some(x => /Objective/.test(x)) && slip.m.rep[m0.origin] == m0.rep[m0.origin] + 10 && slip.m.rec.wins == 1 && slip.war == warEv0, {t: slip.t, rep: [m0.rep[m0.origin], slip.m.rep[m0.origin]]});
 		/* leaving one */
-		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpContracts')); b = await board(); await fight(b.i);
+		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpContracts')); b = await board(); for (let d = 0; b.i < 0 && d < 3; d++) { await f.click('#fpBack'); await f.evaluate(() => { FpDebug.game.gal.day += 1 }); b = await board() } await fight(b.i);
 		await f.evaluate(() => FpBattle.pause()); f = await until(() => !!document.getElementById('fpLeave')); await f.click('#fpLeave'); await f.click('#fpLeave'); f = await until(() => /You left the battle/.test((document.getElementById('ovT') || {}).textContent || ''));
 		await sleep(400); const sv = (await S())['rifthelm-merc-1']; ok('8. leaving a skirmish: no pay, standing −5', sv.rep[m0.origin] == m0.rep[m0.origin] + 5 && /−5/.test(await f.evaluate(() => document.getElementById('ovBody').textContent)), sv.rep[m0.origin]);
 		/* the open field after it */
