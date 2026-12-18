@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.35, Flashpoint 0.11.2: the halls' far pieces (after 0.9.34's frame work):** the halls (team deathmatch) are 240,000
+  to 310,000 points, detailed throughout. Each piece is now also made as it is seen from afar (`fp-hallview.js` far: tops and
+  undersides in 2 m squares where all one, sides in one face from foot to top, none of the small things; lit windows and lamps
+  kept), a third of the points, and drawn past 28 m (12 at low quality or in low-power mode); the near pieces as before. The
+  heaviest heading in Drift Shafts draws 235,000 points where it drew 348,000. Rifthelm unchanged. Tested in
+  `tests/flashpoint_perf_browser_t.js`.
 - **0.9.34, Flashpoint 0.11.1: the frame's work cut (the owner, 2026-12-18: "There seems to be severe lag and framerate drops
   regardless of how I set the settings in Flashpoint. Is this something that can be resolved and can the same issue be resolved
   or prevented within Rifthelm?"):** what a battle asked of the graphics was the most of it, and no setting lessened it: the
