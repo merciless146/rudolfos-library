@@ -27,10 +27,12 @@
    (0.11.0, Stage B item 9's second part, Part 4c item 2) Team deathmatch's second place, the Night Market: a city's covered market
    at night. Each war's skirmish is at one of the places by the day (with two wars, both are offered), each on a world that suits it:
    Drift Shafts on the coldest, the Night Market on a living world with air (else one with air), fought at its night.
+   (0.12.0, Stage B item 9's third part, Part 4c item 2) Its third place, the Galleries: a Precursor ruin's halls, lit by their own
+   circuits, with collapsed floors to drop through, on a world of the war's with ruins (else an airless one). The three by the day.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.11.2'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.12.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -168,7 +170,9 @@ function offers() {
    the world that suits it best: Drift Shafts, a mining camp, on the coldest; the Night Market, a city's, on a living world with air
    (else the one with air nearest a mild 15 °C, else the coldest), fought at its local night unless it's a locked world */
 const SKIRMISH = [{field: 'shafts', name: 'Team deathmatch · Drift Shafts', worth: p => -p.Ts, good: p => p.Ts < 230},
-	{field: 'market', name: 'Team deathmatch · Night Market', night: true, worth: p => (p.alive ? 2000 : p.atmo ? 1000 : 0) - Math.abs(p.Ts - 288), good: p => p.alive}];
+	{field: 'market', name: 'Team deathmatch · Night Market', night: true, worth: p => (p.alive ? 2000 : p.atmo ? 1000 : 0) - Math.abs(p.Ts - 288), good: p => p.alive},
+	/* (0.12.0) the Galleries: on a world with ruins, else an airless one (the ruin Rifthelm's charts don't show), nearest -50 °C */
+	{field: 'galleries', name: 'Team deathmatch · The Galleries', worth: p => (p.ruins ? 4000 : 0) + (p.atmo ? 0 : 1000) - Math.abs(p.Ts - 223), good: p => p.ruins}];
 function skirmishes(wars, day, ev) {
 	const out = [];
 	wars.slice(0, 2).forEach(({w, side}, n) => { const foe = side == w.a ? w.b : w.a, pl = SKIRMISH[(day + n) % SKIRMISH.length]; let best = null;
