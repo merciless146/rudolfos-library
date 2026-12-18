@@ -76,7 +76,7 @@ const errs = [];
 		await sleep(400); const sv = (await S())['rifthelm-merc-1']; ok('8. leaving a skirmish: no pay, standing −5', sv.rep[m0.origin] == m0.rep[m0.origin] + 5 && /−5/.test(await f.evaluate(() => document.getElementById('ovBody').textContent)), sv.rep[m0.origin]);
 		/* the open field after it */
 		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpContracts')); b = await board(); await fight(b.koth); await sleep(800); await shot('8-koth');
-		const k = await f.evaluate(() => ({mode: FpBattle.S.mode, ids: FpBattle.R.ids(), close: !!FpBattle.S.F.CLOSE})); ok('9. king of the hill after it, on the open field as before', k.mode == 'koth' && !k.close && ['ground', 'rocks', 'works', 'cannonBase', 'carrierA'].every(x => k.ids.includes(x)), k.ids.length);
+		const k = await f.evaluate(() => ({mode: FpBattle.S.mode, ids: FpBattle.R.ids(), close: !!FpBattle.S.F.CLOSE})); ok('9. king of the hill after it, on the open field as before', k.mode == 'koth' && !k.close && ['t0.0:gf', 't0.0:gc', 'works', 'cannonBase', 'carrierA'].every(x => k.ids.includes(x)) && k.ids.some(x => /^t\d\.\d:rf$/.test(x))   /* (0.11.1: the ground and rocks in squares) */, k.ids.length);
 		ok('10. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }

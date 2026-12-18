@@ -219,8 +219,11 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	function clear() { for (const id of Object.keys(meshes)) drop(id) }
 	function upload(id, m) {
 		drop(id);
-		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t;
-		for (let i = 0; i < n; i++) { buf.set(m.p.slice(i * 3, i * 3 + 3), i * 12); buf.set(m.n.slice(i * 3, i * 3 + 3), i * 12 + 3); buf.set(m.c.slice(i * 4, i * 4 + 4), i * 12 + 6); buf[i * 12 + 10] = T ? T[i * 2] : -1; buf[i * 12 + 11] = T ? T[i * 2 + 1] : -1 }
+		/* (Rifthelm 0.9.34) copied value by value (0.9.33 made three small arrays a vertex: a body or a world's ground took
+		   tens of milliseconds); and the mesh's reach from its origin, for leaving it out when it's off the screen */
+		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t, P = m.p, N = m.n, C = m.c; let r2 = 0;
+		for (let i = 0, o = 0; i < n; i++, o += 12) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; buf[o] = x; buf[o + 1] = y; buf[o + 2] = z; buf[o + 3] = N[i * 3]; buf[o + 4] = N[i * 3 + 1]; buf[o + 5] = N[i * 3 + 2];
+			buf[o + 6] = C[i * 4]; buf[o + 7] = C[i * 4 + 1]; buf[o + 8] = C[i * 4 + 2]; buf[o + 9] = C[i * 4 + 3]; buf[o + 10] = T ? T[i * 2] : -1; buf[o + 11] = T ? T[i * 2 + 1] : -1; const d = x * x + y * y + z * z; if (d > r2) r2 = d }
 		const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
 		const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
 		const loc = n2 => ({aP: 0, aN: 1, aC: 2, aT: 3})[n2];   /* (0.9.11: the same places in every mesh program) */
@@ -229,7 +232,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		gl.enableVertexAttribArray(loc('aC')); gl.vertexAttribPointer(loc('aC'), 4, gl.FLOAT, false, 48, 24);
 		gl.enableVertexAttribArray(loc('aT')); gl.vertexAttribPointer(loc('aT'), 2, gl.FLOAT, false, 48, 40);
 		gl.bindVertexArray(null);
-		meshes[id] = {vao, buf: b, n};
+		meshes[id] = {vao, buf: b, n, r: Math.sqrt(r2)};
 	}
 	/* (0.7.7) the skins: one 2048 x 2048 atlas a layer (skins/*.webp), in a texture array; an item's skin is its layer */
 	let skinTex = null, skinN = 0;
@@ -302,10 +305,18 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0);
 			gl.uniform2f(u.uFade, 0, 0); gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]) } } return u };
 		const faded = []; let own = null;   /* (own: the program last given an item's own light) */
+		/* (Rifthelm 0.9.34, Flashpoint 0.11.1) what is wholly off the screen (behind, or past an edge) is not drawn: its
+		   reach from its origin, times its rotation's largest scale, against the view's four sides and the near plane, with
+		   room to spare (a shader that moves a mesh's points moves them a little). F.cull false draws everything. */
+		const kx = Math.sqrt(1 + K[0] * K[0]), ky = Math.sqrt(1 + K[1] * K[1]), culling = F.cull !== false;
+		const off = (it, m) => { if (!culling || !m.r) return false; const q = it.rot, sc = q ? Math.sqrt(Math.max(q[0] * q[0] + q[1] * q[1] + q[2] * q[2], q[3] * q[3] + q[4] * q[4] + q[5] * q[5], q[6] * q[6] + q[7] * q[7] + q[8] * q[8])) : 1;
+			const R = m.r * sc * 1.25 + 0.5, d = [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z < nearP - R) return true;
+			const x = dot(d, B.r), y = dot(d, B.u); return (Math.abs(x) * K[0] - z) / kx > R || (Math.abs(y) * K[1] - z) / ky > R };
+		let culled = 0;
 		for (const it of F.items) {
 			if (it.sprite) continue;
 			if (it.fade) { faded.push(it); continue }
-			const m = meshes[it.id]; if (!m) continue; const u = use(progOf(it));
+			const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue } const u = use(progOf(it));
 			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own == cur && own) { gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]); own = null }
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], it.nofog ? 0 : fog[3]);
 			gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
@@ -317,7 +328,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		if (faded.length) {
 			gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
 			for (const it of faded) {
-				const m = meshes[it.id]; if (!m) continue; const u = use(progOf(Object.assign({}, it, {city: null})));
+				const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue } const u = use(progOf(Object.assign({}, it, {city: null})));
 				gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], it.nofog ? 0 : fog[3]);
 				gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
 				gl.uniformMatrix3fv(u.uRot, false, it.rot); gl.uniform3fv(u.uL, it.light || [0, 0, 1]); gl.uniform1f(u.uAmb, it.amb == null ? 0.07 : it.amb);
@@ -338,9 +349,10 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			}
 			gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
 		}
-		gl.bindVertexArray(null);
+		gl.bindVertexArray(null); stats.culled = culled; stats.items = F.items.length;
 	}
-	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), setSky, setSkins, skins: () => skinN, frame, basis};
+	const stats = {culled: 0, items: 0};
+	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), stats, setSky, setSkins, skins: () => skinN, frame, basis};
 }
 
 /* ---------------- Canvas 2D fallback ---------------- */

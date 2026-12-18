@@ -183,22 +183,31 @@ function puff(c) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 5, () => [
 function grenade() { const m = mesh(); lump(m, [0, 0, 0], [0.05, 0.06, 0.05], 1, 9, () => [0.2, 0.22, 0.18, 0], 0.05); box(m, [-0.012, 0.05, -0.012], [0.012, 0.075, 0.012], () => [1, 0.5, 0.2, 1]); return m }
 /* ---------- the field ---------- */
 const SNOW = [0.74, 0.77, 0.8], ROCK = [0.33, 0.32, 0.31], ICE = [0.55, 0.68, 0.76], GRAVEL = [0.36, 0.35, 0.33];
-function ground(k) {   /* k: the cells' size; the ground in 10 m tiles, as one mesh */
-	const m = mesh(), S = k || 2.5, L = 160, col = (x, z, y, n) => { const slope = 1 - n[1], nz = N(x * 0.08, 0, z * 0.08, 7), nz2 = N(x * 0.6, 0, z * 0.6, 8);
+/* (0.11.1) area [x0, z0, x1, z1]: one square of it (the view draws the ground in squares, each near or far, fine or coarse,
+   and none that is off the screen), with a skirt hanging under its edges so a fine square beside a coarse one shows no gap */
+function ground(k, area) {   /* k: the cells' size; the ground in 10 m tiles, as one mesh */
+	const m = mesh(), S = k || 2.5, L = 160, B = area || [-L, -L, L, L], col = (x, z, y, n) => { const slope = 1 - n[1], nz = N(x * 0.08, 0, z * 0.08, 7), nz2 = N(x * 0.6, 0, z * 0.6, 8);
 		let c = mixc(SNOW, GRAVEL, Math.min(1, Math.max(0, slope * 5 + (nz - 0.55) * 1.6))); c = c.map(v => v * (0.9 + 0.14 * nz2));
 		const d = Math.hypot(x, z); if (d < Fd.RING + 0.3 && d > Fd.RING - 0.3) c = mixc(c, [0.9, 0.6, 0.25], 0.6);   /* the ring's mark */
 		if (d < 22) c = mixc(c, [0.3, 0.29, 0.28], Math.max(0, 0.5 - d / 44));   /* churned by the fighting */
 		return [c[0], c[1], c[2], 0] };
 	const nrm = (x, z) => { const e = 0.5, hx = Fd.height(x + e, z) - Fd.height(x - e, z), hz = Fd.height(x, z + e) - Fd.height(x, z - e), n = [-hx, 2 * e, -hz], l = Math.hypot(...n); return n.map(v => v / l) };
-	for (let x = -L; x < L; x += S) for (let z = -L; z < L; z += S) { const q = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]].map(([a, b]) => [a, Fd.height(a, b), b]), ns = q.map(p => nrm(p[0], p[2]));
+	for (let x = B[0]; x < B[2] - 1e-6; x += S) for (let z = B[1]; z < B[3] - 1e-6; z += S) { const q = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]].map(([a, b]) => [a, Fd.height(a, b), b]), ns = q.map(p => nrm(p[0], p[2]));
 		const cs = q.map((p, i) => col(p[0], p[2], p[1], ns[i]));
 		m.tri(q[0], q[2], q[1], [cs[0], cs[2], cs[1]], ns[0], ns[2], ns[1]).tri(q[0], q[3], q[2], [cs[0], cs[3], cs[2]], ns[0], ns[3], ns[2]) }
+	if (area) { const skirt = (a, b) => { const pa = [a[0], Fd.height(a[0], a[1]), a[1]], pb = [b[0], Fd.height(b[0], b[1]), b[1]], na = nrm(pa[0], pa[2]), nb = nrm(pb[0], pb[2]), ca = col(pa[0], pa[2], pa[1], na), cb = col(pb[0], pb[2], pb[1], nb), da = [pa[0], pa[1] - 1.5, pa[2]], db = [pb[0], pb[1] - 1.5, pb[2]];
+			m.tri(pa, pb, db, [ca, cb, cb], na, nb, nb).tri(pa, db, da, [ca, cb, ca], na, nb, na) };
+		for (let x = B[0]; x < B[2] - 1e-6; x += S) { skirt([x, B[1]], [x + S, B[1]]); skirt([x, B[3]], [x + S, B[3]]) }
+		for (let z = B[1]; z < B[3] - 1e-6; z += S) { skirt([B[0], z], [B[0], z + S]); skirt([B[2], z], [B[2], z + S]) } }
 	return m }
-function obstacles() {   /* rocks and ice; walls and bunkers; the plinth (relays apart: they glow in a side's colour) */
-	const rocks = mesh(), works = mesh();
+/* (0.11.1) area [x0, z0, x1, z1]: only the rocks and ice standing in it, and no works (the view's squares); sub: how finely a
+   rock is made (2 as before; 1 a quarter of the points, 0 a sixteenth) */
+function obstacles(area, sub) {   /* rocks and ice; walls and bunkers; the plinth (relays apart: they glow in a side's colour) */
+	const rocks = mesh(), works = mesh(), fine = sub == null ? 2 : sub;
 	Fd.OBST.forEach((o, i) => { const g = Fd.height(o.x, o.z);
+		if (area && !((o.kind == 'rock' || o.kind == 'ice') && o.x >= area[0] && o.x < area[2] && o.z >= area[1] && o.z < area[3])) return;
 		if (o.kind == 'rock' || o.kind == 'ice') { const base = o.kind == 'ice' ? ICE : ROCK;
-			lump(rocks, [o.x, g + o.h * 0.42, o.z], [o.r, o.h * 0.65, o.r * 0.9], 2, 100 + i, (p, n) => { const nz = N(p[0] * 0.7, p[1] * 0.7, p[2] * 0.7, i); let c = base.map(v => v * (0.8 + 0.35 * nz)); if (n[1] > 0.55) c = mixc(c, SNOW, Math.min(1, (n[1] - 0.55) * 3)); return [c[0], c[1], c[2], 0] }, 0.3) }
+			lump(rocks, [o.x, g + o.h * 0.42, o.z], [o.r, o.h * 0.65, o.r * 0.9], fine, 100 + i, (p, n) => { const nz = N(p[0] * 0.7, p[1] * 0.7, p[2] * 0.7, i); let c = base.map(v => v * (0.8 + 0.35 * nz)); if (n[1] > 0.55) c = mixc(c, SNOW, Math.min(1, (n[1] - 0.55) * 3)); return [c[0], c[1], c[2], 0] }, 0.3) }
 		else if (o.kind == 'wall' || o.kind == 'bunker') { const c = Math.cos(o.ry), s = Math.sin(o.ry), m2 = mesh(), conc = (p, n) => { const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i + 50); let k = [0.43, 0.43, 0.41].map(v => v * (0.82 + 0.3 * nz)); if (p[1] < 0.35) k = mixc(k, DIRT, 0.5); if (n[1] > 0.6) k = mixc(k, SNOW, 0.7); return [k[0], k[1], k[2], 0] };
 			box(m2, [-o.hw, -0.6, -o.hd], [o.hw, o.h, o.hd], conc);
 			if (o.kind == 'bunker') { box(m2, [-o.hw - 0.2, o.h, -o.hd - 0.2], [o.hw + 0.2, o.h + 0.25, o.hd + 0.2], conc) }

@@ -33,8 +33,28 @@ function create(opts) {
 	/* the sounds: d the distance in metres, pan -1..1 */
 	const near = d => 1 / (1 + (d || 0) / 12);
 	const Vo = root.RiftFpVoice, takes = {}, talking = {};
-	/* a take as a buffer, made the first time it's wanted */
-	function takeOf(people, set, n) { const k = people + set + n; if (!takes[k]) { const r = Vo.render(people, set, n); if (!r) return null; const b = ctx.createBuffer(1, r.data.length, r.rate); b.getChannelData(0).set(r.data); takes[k] = b } return takes[k] }
+	/* (0.11.1) a take as a buffer: made a slice at a time by pump(), in the frame's spare time (fp-voice.js renderer); a take
+	   wanted before it's made goes first, and is said when it's ready, if it isn't too late (a call 1.5 s, anything else 0.4 s).
+	   0.8.0 made each take at once, 15 to 60 ms of work: a stall in the frame each time, one every 120 ms for the battle's first
+	   minute while the rest were readied */
+	const jobs = [], making = {}, waiting = [], nowMs = () => performance.now();
+	const keyOf = (people, set, n) => people + '|' + set + '|' + n;
+	function want(people, set, n, first) { const k = keyOf(people, set, n); if (takes[k] || making[k]) { if (first && making[k] && jobs.indexOf(making[k]) > 0) { jobs.splice(jobs.indexOf(making[k]), 1); jobs.unshift(making[k]) } return }
+		const r = Vo.renderer ? Vo.renderer(people, set, n) : null; if (!r) return; const j = making[k] = {k, r}; first ? jobs.unshift(j) : jobs.push(j) }
+	function pump(ms) { if (!ctx || !jobs.length) return; const t0 = nowMs();
+		while (jobs.length && nowMs() - t0 < ms) { const j = jobs[0]; if (!j.r.step(Math.max(0.5, ms - (nowMs() - t0)))) break; jobs.shift(); delete making[j.k]; const r = j.r.result; if (r) { const b = ctx.createBuffer(1, r.data.length, r.rate); b.getChannelData(0).set(r.data); takes[j.k] = b } }
+		/* what was waiting for its take */
+		for (let i = 0; i < waiting.length; i++) { const w = waiting[i], b = takes[keyOf(w.q.people, w.q.set, w.q.take)], late = nowMs() - w.at > (w.q.radio ? 1500 : 400);
+			if (b || late || !making[keyOf(w.q.people, w.q.set, w.q.take)]) { waiting.splice(i--, 1); if (b && !late) say(w.q, w.pan, b) } } }
+	/* a take said (fp-voice.js director's cue q) */
+	function say(q, pan, buf) { const t = t0() + (q.radio ? 0.09 : 0), was = talking[q.id];
+			if (was) { try { was.g.gain.cancelScheduledValues(t0()); was.g.gain.setTargetAtTime(0, t0(), 0.015); was.s.stop(t0() + 0.08) } catch (e) {} }
+			const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = q.pitch || 1; let at = s; const to = n => { at.connect(n); at = n };
+			for (const [type, f, Q, gain] of (q.suit ? Vo.SUIT : []).concat(q.radio ? Vo.RADIO : [])) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q; if (gain) fl.gain.value = gain; to(fl) }
+			if (!q.radio && q.d > 6) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = Math.max(900, 9000 / (1 + q.d / 8)); to(fl) }   /* (the air takes the edge off a far one) */
+			cat = q.radio ? 'radio' : 'voices'; g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
+			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
+			at.connect(q.radio ? out : way()); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true}
 	let lastShot = 0; const loops = {};
 	/* a held tone (made the first time it's wanted): its pitch and level moved as it goes */
 	function held(name, type, f, level, cut) { if (!ctx || (!loops[name] && !level)) return;
@@ -62,17 +82,14 @@ function create(opts) {
 		hit(head) { tone(head ? 2400 : 1700, head ? 2200 : 1500, 0.05, 0.12, 'triangle') },
 		/* (0.8.0) one voice cue (fp-voice.js director): pan from -1 to 1. A soldier says one thing at a time; a call comes after
 		   the radio's click */
-		voice(q, pan) { if (!ctx) return false; const buf = takeOf(q.people, q.set, q.take); if (!buf) return false; const t = t0() + (q.radio ? 0.09 : 0), was = talking[q.id];
-			if (was) { try { was.g.gain.cancelScheduledValues(t0()); was.g.gain.setTargetAtTime(0, t0(), 0.015); was.s.stop(t0() + 0.08) } catch (e) {} }
-			const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = q.pitch || 1; let at = s; const to = n => { at.connect(n); at = n };
-			for (const [type, f, Q, gain] of (q.suit ? Vo.SUIT : []).concat(q.radio ? Vo.RADIO : [])) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q; if (gain) fl.gain.value = gain; to(fl) }
-			if (!q.radio && q.d > 6) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = Math.max(900, 9000 / (1 + q.d / 8)); to(fl) }   /* (the air takes the edge off a far one) */
-			cat = q.radio ? 'radio' : 'voices'; g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
-			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
-			at.connect(q.radio ? out : way()); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true },
-		/* the takes most wanted made ready, one at a time between frames, from three seconds in, so the first moments aren't slowed
-		   (people: the sides') */
-		ready(people) { if (!ctx || !Vo) return; const list = []; for (const p of new Set(people)) for (const set of [...Vo.PAINS, 'death', ...Vo.CALLS]) Vo.takes(p, set).forEach((_, i) => list.push([p, set, i])); const go = () => { const q = list.shift(); if (!q || !ctx) return; takeOf(...q); setTimeout(go, 120) }; if (!S.readying) { S.readying = true; setTimeout(go, 3000) } },
+		voice(q, pan) { if (!ctx || !Vo) return false; const b = takes[keyOf(q.people, q.set, q.take)]; if (b) return say(q, pan, b);
+			want(q.people, q.set, q.take, true); for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].q.id == q.id) waiting.splice(i, 1); waiting.push({q, pan, at: nowMs()}); return true },
+		pump,
+		/* how many takes are still to be made (for the tests) */
+		pending() { return jobs.length },
+
+		/* every take the sides' peoples may say, queued to be made in the frames' spare time (pump) (people: the sides') */
+		ready(people) { if (!ctx || !Vo || S.readying) return; S.readying = true; for (const p of new Set(people)) for (const set of [...Vo.PAINS, 'death', ...Vo.CALLS]) Vo.takes(p, set).forEach((_, i) => want(p, set, i, false)) },
 		/* the shield taking a hit: the suit's own tone, nearer its end the lower */
 		shield(d, pan, left) { const k = near(d) * (d ? 0.5 : 1), f = 620 + 520 * (left == null ? 1 : left); tone(f, f * 0.82, 0.1, 0.16 * k, 'triangle', pan); tone(f * 2.02, f * 1.7, 0.06, 0.05 * k, 'sine', pan) },
 		bash(d, pan) { nz(0.16, 700, 0.8, 0.2 * near(d), 'bandpass', pan) },

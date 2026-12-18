@@ -163,6 +163,7 @@ function run(o) {
 		/* the loop */
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0, pend = {}, ran = 0, fpsT = performance.now(), fpsN = 0;
 		IN.setActive(true);
+		if (Vw.prepare) Vw.prepare(V, S);   /* (0.11.1) the soldiers' bodies made now, not in the battle's first frames */
 		const startAudio = () => { SND.start(); SND.ready(S.units.map(u => u.build)) }; addEventListener('pointerdown', startAudio, {once: true}); addEventListener('keydown', startAudio, {once: true}); addEventListener('touchstart', startAudio, {once: true});
 		function loop(now) {
 			if (done) return; requestAnimationFrame(loop);
@@ -216,11 +217,13 @@ function run(o) {
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
 			C = Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null});
 			Hd.draw(H, S, me, C, g);
+			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
+			if (SND.pump) SND.pump(lowP() ? 2 : 3);
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }
 			if (endAt != null && now - endAt > 5000) finish(false);
 		}
 		requestAnimationFrame(loop);
-		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, sky: () => ({st, wx, dark, lamp, nv})});
+		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, SND, V, sky: () => ({st, wx, dark, lamp, nv})});
 	});
 }
 const RiftFpGame = {run, RADIO};
