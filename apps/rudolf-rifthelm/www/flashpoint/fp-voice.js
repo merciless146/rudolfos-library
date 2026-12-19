@@ -12,8 +12,8 @@
      (RADIO): fp-sound.js sets those filters as it plays them.
    takes(people, set) lists a set's takes; render(people, set, n) makes one ({rate, data: Float32Array}), the same every
    time; picker(rnd) chooses, never the same twice in a row. director(rnd) listens to a battle (fp-battle.js's events) and
-   says who makes which sound and which call is captioned: a hit the shield takes is the suit's tone, not a voice; one
-   on the armour a grunt; no one talks over themselves unless it's worse.
+   says who makes which sound and which call is captioned: a hit the shield takes is the suit's tone, not a voice; (0.19.3,
+   the owner, 2026-12-19) one on the armour no cry at all, the cries kept for going down (the worst pain set) and death.
    Pure, for node and the page. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -137,7 +137,7 @@ function director(rnd) {
 	const at = (S, id) => S.units.find(u => u.id == id);
 	D.on = (S, e, me) => {
 		const u = e.id != null ? at(S, e.id) : null; if (u && u.rift) return [];   /* (0.14.0: the Riftborn have no voices of a people) */
-		if (e.type == 'struck') { if (!u) return []; if (!(e.loss > 0)) { const d = u == me ? 0 : Math.hypot(u.x - me.x, u.z - me.z); return d > 25 ? [] : [{id: u.id, tone: 'shield', d, x: u.x, z: u.z}] } return u.state == 'alive' ? cue(S, u, painSet(e.left), me) : [] }
+		if (e.type == 'struck') { if (!u) return []; if (!(e.loss > 0)) { const d = u == me ? 0 : Math.hypot(u.x - me.x, u.z - me.z); return d > 25 ? [] : [{id: u.id, tone: 'shield', d, x: u.x, z: u.z}] } return [] }   /* (0.19.3, the owner, 2026-12-19: no cry for a hit, only for going down) */
 		if (e.type == 'down') { const out = cue(S, u, e.term ? 'death' : 'pain3', me);
 			/* man down: the nearest of the player's side still up calls it, at most once in eight seconds */
 			if (u && u.side == me.side && !e.term && S.t - D.called > 8) { let m = null, bd = 30; for (const f of S.units) if (f != u && f.side == u.side && f.state == 'alive') { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd) { bd = d; m = f } }

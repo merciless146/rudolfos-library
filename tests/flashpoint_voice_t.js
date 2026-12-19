@@ -33,16 +33,16 @@ const put = (u, x, z, yaw) => { u.x = x; u.z = z; u.y = Fd.groundAt(x, z); if (y
 { const S = stage(2), me = B.player(S), D = Vo.director(Fd.rng(1)), a = S.units[0], foe = S.units[8]; put(me, 0, 80); put(a, 4, 80); put(foe, 0, 60);
 	const hit = (u, loss, left) => D.on(S, {type: 'struck', id: u.id, by: 'B0', loss, left}, me);
 	const sh = hit(me, 0, 1), gr = hit(me, 10, 0.9), again = hit(me, 10, 0.8), worse = hit(me, 30, 0.4), other = hit(a, 20, 0.6);
-	ok('9. a hit the shield takes is the suit\'s tone, not a voice; one on the armour a grunt of the set for what is left', sh.length == 1 && sh[0].tone == 'shield' && !sh[0].set && gr[0].set == 'pain0' && other[0].set == 'pain1' && Math.abs(other[0].d - 4) < 1e-6, {sh, gr, other});
-	ok('10. no one talks over themselves, unless it\'s worse', again.length == 0 && worse.length == 1 && worse[0].set == 'pain2', {again, worse});
-	put(S.units[2], 80, -100); ok('11. one far off isn\'t heard', hit(S.units[2], 20, 0.6).length == 0);
+	ok('9. a hit the shield takes is the suit\'s tone, not a voice; (0.19.3, the owner, 2026-12-19) one on the armour no cry at all', sh.length == 1 && sh[0].tone == 'shield' && !sh[0].set && gr.length == 0 && other.length == 0, {sh, gr, other});
+	ok('10. nor a worse one: the cries are for going down', again.length == 0 && worse.length == 0, {again, worse});
+	put(S.units[2], 80, -100); ok('11. one far off isn\'t heard', hit(S.units[2], 0, 1).length == 0);
 	a.state = 'downed'; const md = D.on(S, {type: 'down', id: a.id, by: 'B0', term: false}, me), call = md.find(q => q.set == 'mandown');
 	ok('12. an ally downed cries out, and the nearest one up calls it over the radio, captioned with the name', md[0].set == 'pain3' && call && call.id == me.id && call.radio && call.text == 'Man down! {n}!' && call.v.n == a.name, md);
 	ok('13. ...but not again within eight seconds; a terminated one only dies', (() => { S.t += 3; put(S.units[3], 2, 82); const b = S.units[3]; b.state = 'downed'; const q = D.on(S, {type: 'down', id: b.id, by: 'B0', term: false}, me); S.t += 9; b.state = 'dead'; const r = D.on(S, {type: 'down', id: b.id, by: 'B0', term: true}, me); return !q.some(x => x.set == 'mandown') && r.length == 1 && r[0].set == 'death' })());
 	S.t += 5; const tk = D.on(S, {type: 'ring', held: 'A'}, me), lost = D.on(S, {type: 'ring', held: 'B'}, me); ok('14. the cannon taken by one\'s own side is called by one of them, not by the enemy', tk.length == 1 && tk[0].set == 'taken' && tk[0].radio && lost.length == 0, tk);
 	S.t += 5; const am = me.ammo[me.weapon]; const full = D.tick(S, me).length; am.mag = 5; am.res = 0; const low = D.tick(S, me); S.t += 5; const still = D.tick(S, me).length; am.res = 90; D.tick(S, me); am.res = 0; S.t += 5; const anew = D.tick(S, me).length;
 	ok('15. rounds low: called once, and again only after they were filled', full == 0 && low.length == 1 && low[0].set == 'ammo' && low[0].text == 'I need ammo!' && still == 0 && anew == 1, {full, low, still, anew});
-	me.suit = Object.assign({}, me.suit, {size: 'heavy'}); S.t += 5; ok('16. a heavy frame\'s wearer is heard through the suit', hit(me, 10, 0.9)[0].suit === true && hit(S.units[4], 0, 1).length == 0) }
+	me.suit = Object.assign({}, me.suit, {size: 'heavy'}); S.t += 5; me.state = 'downed'; const hv = D.on(S, {type: 'down', id: me.id, by: 'B0', term: false}, me); me.state = 'alive'; ok('16. a heavy frame\'s wearer is heard through the suit (going down)', hv[0] && hv[0].suit === true && hit(S.units[4], 0, 1).length == 0, hv) }
 /* the battle's own events drive it */
 { const S = stage(3), me = B.player(S), foe = S.units[8]; put(me, 0, 80, Math.PI); put(foe, 0, 70); me.hp = 100; const ev = () => S.events.filter(e => e.type == 'struck');
 	S.bolts.push({side: 'B', x0: 0, y0: 1, z0: 70, x1: 0, y1: 1, z1: 80, t0: -1, dur: 0, target: me.id, head: false, from: foe.id, dmg: 12}); B.step(S, {yaw: Math.PI, pitch: 0}); const a = ev()[0];
