@@ -28,11 +28,12 @@
    at night. Each war's skirmish is at one of the places by the day (with two wars, both are offered), each on a world that suits it:
    Drift Shafts on the coldest, the Night Market on a living world with air (else one with air), fought at its night.
    (0.12.0, Stage B item 9's third part, Part 4c item 2) Its third place, the Galleries: a Precursor ruin's halls, lit by their own
-   circuits, with collapsed floors to drop through, on a world of the war's with ruins (else an airless one). The three by the day.
+   circuits, with collapsed floors to drop through, on a world of the war's with ruins (else an airless one). (0.13.0) Habitat Ring:
+   a colony's sealed ring, breached on both sides, on an airless world near a standard gravity. The four by the day.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.12.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.13.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -172,7 +173,9 @@ function offers() {
 const SKIRMISH = [{field: 'shafts', name: 'Team deathmatch · Drift Shafts', worth: p => -p.Ts, good: p => p.Ts < 230},
 	{field: 'market', name: 'Team deathmatch · Night Market', night: true, worth: p => (p.alive ? 2000 : p.atmo ? 1000 : 0) - Math.abs(p.Ts - 288), good: p => p.alive},
 	/* (0.12.0) the Galleries: on a world with ruins, else an airless one (the ruin Rifthelm's charts don't show), nearest -50 °C */
-	{field: 'galleries', name: 'Team deathmatch · The Galleries', worth: p => (p.ruins ? 4000 : 0) + (p.atmo ? 0 : 1000) - Math.abs(p.Ts - 223), good: p => p.ruins}];
+	{field: 'galleries', name: 'Team deathmatch · The Galleries', worth: p => (p.ruins ? 4000 : 0) + (p.atmo ? 0 : 1000) - Math.abs(p.Ts - 223), good: p => p.ruins},
+	/* (0.13.0) Habitat Ring, a colony's sealed ring: on a world whose air can't be breathed (none at all best), nearest a standard gravity */
+	{field: 'habitat', name: 'Team deathmatch · Habitat Ring', worth: p => (p.alive ? -4000 : 0) + (p.atmo ? 0 : 2000) - Math.abs((p.g || 1) - 1) * 1000, good: p => !p.atmo && Math.abs((p.g || 1) - 1) < 0.3}];
 function skirmishes(wars, day, ev) {
 	const out = [];
 	wars.slice(0, 2).forEach(({w, side}, n) => { const foe = side == w.a ? w.b : w.a, pl = SKIRMISH[(day + n) % SKIRMISH.length]; let best = null;
@@ -308,7 +311,7 @@ async function battle(c, names) {
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
 		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, fit: m.fit, refit: (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
-			breath: !c.P || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),
+			breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
 			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: dirtOf(c)}, suitOf(m)),
 		fits: fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});

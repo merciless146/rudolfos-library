@@ -17,6 +17,8 @@
      snow or none on what faces the sky, whether it is fought at night, and how much dirt it puts on a soldier (DIRT).
    - (0.12.0) The Galleries, the third: a Precursor ruin (below). A place may light its doorways' frames itself (FRAME), and a lamp
      may be a strip of light along a wall (its `strip`, in metres) rather than a fitting.
+   - (0.13.0) Habitat Ring, the fourth: a colony's pressurised ring (below). A place may have stretches without air (`vacuum`: boxes
+     in its plan's own x and z): there only a whole seal keeps a soldier breathing (fp-battle.js breathe).
    Metres; y up. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -152,7 +154,10 @@ function place(P) {
 	/* a doorway or a passage under 2.6 m wide, or a stair: where a heavy frame is slower (item 4) */
 	const tight = (x, z, y) => { const q = nodeAt(x, z, y); if (q < 0) return false; if (edge[q] && Math.abs(ny[q] * 2 - Math.round(ny[q] * 2)) > 0.01) return true; const w = (a, e) => { let k = 0; for (const s of [1, -1]) for (let d = 1; d <= 6; d++) { if (!fits(nx[q] + a * s * d * GS, nz[q] + e * s * d * GS, ny[q])) break; k++ } return k }; return Math.min(w(1, 0), w(0, 1)) <= 3 };
 	const mid = s => { const r = relays.filter(q => q.side == s); return {x: r.reduce((a, q) => a + q.x, 0) / r.length, z: r.reduce((a, q) => a + q.z, 0) / r.length} };
-	return {id: P.id, name: P.name, CLOSE: true, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+	/* (0.13.0) where there's no air: the plan's boxes, and the same turned half round */
+	const VAC = (P.vacuum || []).flatMap(q => [q, [-q[2], -q[3], -q[0], -q[1]]]);
+	const vacuum = (x, y, z) => VAC.some(q => x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]);
+	return {id: P.id, name: P.name, CLOSE: true, VACUUM: VAC, vacuum, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
 		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
 		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
 }
@@ -371,7 +376,85 @@ const GALLERIES = {id: 'galleries', name: 'The Galleries', hx: 30, hz: 42, groun
 		for (let x = -30; x < 30; x += 2) cut([x, 40, x + 2, 42], 8 + Math.round(r() * 8) / 2); for (let z = -42; z < 42; z += 2) cut([28, z, 30, z + 2], 8 + Math.round(r() * 8) / 2);
 		for (let x = -26; x < 26; x += 3) if (r() < 0.5) cut([x, 39, x + 2, 40], 2 + Math.round(r() * 6) / 2); for (let z = -38; z < 38; z += 3) if (r() < 0.5) cut([27.5, z, 28, z + 2], 2 + Math.round(r() * 6) / 2);
 	}};
-const PLACES = {shafts: SHAFTS, market: MARKET, galleries: GALLERIES}, made = {};
+/* ---------- (0.13.0) Habitat Ring ----------
+   A colony's pressurised ring, sunk in its world: the hydroponics bay in the middle (racks of crops under grow lights, the water
+   tank at its heart, a catwalk 3.5 m up across each end), the ring's corridor round it, and across each end the crew's quarters,
+   two connectors and the docking hall (a mezzanine along its front, three relays under the far wall). Above each end's corridor
+   the control room, looking down into the bay, joins the bay's catwalk to the docking hall's mezzanine; under the bay a
+   maintenance tunnel runs end to end (a stair down from each end's corridor, a hatch in the bay's floor, 3 by 4 m, to drop through). A stretch
+   of each side's corridor is breached, its hull torn open onto the world outside and its air gone: bulkheads either end, red
+   light, and there only a whole seal keeps a soldier breathing. Everything is solid hull but what is cut out of it. */
+const HABITAT = {id: 'habitat', name: 'Habitat Ring', hx: 30, hz: 42, ground: 'deckplate', snow: false, dirt: 0.3,
+	frame: {door: [0.78, 0.6, 0.16], win: [0.3, 0.32, 0.34]},
+	vacuum: [[11.5, -6, 24, 6]],
+	inside: (x, z) => { const ax = Math.abs(x), az = Math.abs(z); return ax < 11 && az < 13 || az > 17.5 },
+	build(b) {
+		const door = (a, w, y) => ({a, b: a + w, y0: y || 0, y1: (y || 0) + 2.5}), win = (a, w, y) => ({a, b: a + w, y0: (y || 0) + 1.25, y1: (y || 0) + 2.25});
+		const WHITE = [0.8, 0.9, 1], GROW = [1, 0.42, 0.86], RED = [1, 0.16, 0.1], WARM = [1, 0.85, 0.62], SCREEN = [0.3, 0.9, 0.82], DIM = [0.45, 1, 0.62];
+		/* the world's rock round each breach, then the hull everywhere, to be cut out */
+		b.both(b => b.box('regolith', 15.5, -6.5, 24.5, 6.5, 0, 7.5));
+		b.box('hull', -30, -42, 30, 42, 0, 7.5);
+		b.both(b => {
+			/* ---- the cuts ---- */
+			b.dig(-11, 0, 11, 13, 0, 7); b.dig(-11.5, 13, 11.5, 13.5, 0, 7); b.dig(11, -13, 11.5, 13, 0, 7);   /* the bay and its walls */
+			b.dig(-15.5, 13.5, 15.5, 17.5, 0, 3.5); b.dig(11.5, -17.5, 15.5, 17.5, 0, 3.5);   /* the corridor: across the end, down the side */
+			b.dig(-6, 13.5, 6, 17.5, 3.75, 6.5); b.dig(-1.5, 17.5, 1.5, 24.5, 3.75, 6.25);   /* the control room over it, the passage to the docking hall */
+			b.dig(7, 17.5, 10, 24, 0, 3.5); b.dig(-10, 17.5, -7, 24, 0, 3.5); b.dig(-7, 17.5, 7, 24, 0, 3);   /* the connectors, the quarters */
+			b.dig(-14, 24, 14, 38, 0, 6.5);   /* the docking hall */
+			b.dig(15.5, -2.5, 16, 2.5, 0.25, 3.2); b.dig(16, -5, 23.5, 5, 0, 7.6);   /* the breach: the hull torn open, the world outside */
+			/* the maintenance tunnel under the bay, a stair down to it from the corridor, a hatch to drop through */
+			b.dig(-3, 0, 3, 13, -2.5, 0.01, 'deckplate'); b.dig(-1.5, 13, 1.5, 13.5, -2.5, 0.01, 'deckplate');
+			b.ramp('deckplate', -1.5, 1.5, 16.5, 13.5, -2.5);
+		});
+		/* (everything cut for both halves before anything is put in either: a cut made for one half would take away what the other had put) */
+		b.both(b => {
+			/* the bay's floor over the tunnel, round the hatch */
+			b.box('deckplate', -3, 0, 3, 7, -0.3, 0); b.box('deckplate', -3, 11, 3, 13, -0.3, 0); b.box('deckplate', -3, 7, -1.5, 11, -0.3, 0); b.box('deckplate', 1.5, 7, 3, 11, -0.3, 0); b.mark('hazard', -2, 6.5, 2, 11.5, 0);
+			b.box('rail', -2, 13.5, -1.5, 16, 0, 1); b.box('rail', 1.5, 13.5, 2, 16, 0, 1);
+			/* ---- the bay ---- */
+			b.wall('hull', -11.5, 13, 11.5, 13.5, 0, 7, [door(-6.5, 2), door(4.5, 2), win(-3, 2), win(1, 2), {a: -2, b: 0, y0: 3.5, y1: 6}, {a: -6, b: -3, y0: 4.5, y1: 5.75}, {a: 2, b: 5, y0: 4.5, y1: 5.75}]);
+			b.wall('hull', 11, -13, 11.5, 13, 0, 7, [door(8, 2), door(-12.5, 2), win(11, 1.5, 3.5), win(-9, 2)]);
+			for (const [x0, x1] of [[-8.5, -7.5], [-4.5, -3.5], [3.5, 4.5], [7.5, 8.5]]) { b.box('planter', x0, 2, x1, 10, 0, 0.9); b.box('leaves', x0, 2.5, x1, 9.5, 0.9, 1.45); b.lamp((x0 + x1) / 2, 4.2, 6, {col: GROW, k: 0.7, along: 'z', strip: 7}) }
+			b.box('grate', -11, 10.5, 11, 13, 3.25, 3.5); b.box('rail', -11, 10.5, -2.5, 11, 3.5, 4.5); b.box('rail', 0.5, 10.5, 11, 11, 3.5, 4.5);
+			b.stairs('grate', -11, -9.5, 3, 10.5, 0, 3.5); b.box('rail', -9.5, 3, -9, 10.5, 0, 1);
+			b.box('crate', 9, 3, 10.5, 4.5, 0, 1.2); b.box('crate', -6, 0.5, -5, 1.5, 0, 1); b.box('tank', -3.5, 11, -2.5, 12.5, 0, 2.2);
+			b.lamp(0, 6.6, 6, {col: WHITE, k: 0.7, along: 'x', strip: 14}); b.lamp(0, 3, 12.6, {col: WHITE, k: 0.6, along: 'x', strip: 10});
+			/* ---- the corridor ---- */
+			b.box('crate', -13.5, 14, -12, 15.5, 0, 1.1); b.box('crate', 4, 16, 5.5, 17.5, 0, 1.2); b.box('crate', 14, 9, 15.5, 10.5, 0, 1.1); b.box('crate', 11.5, -12, 13, -10.5, 0, 1.2);
+			b.lamp(-8, 3.3, 15.5, {col: WHITE, k: 0.8, along: 'x', strip: 6}); b.lamp(8, 3.3, 15.5, {col: WHITE, k: 0.8, along: 'x', strip: 6}); b.lamp(13.5, 3.3, 12, {col: WHITE, k: 0.8, along: 'z', strip: 5}); b.lamp(13.5, 3.3, -12, {col: WHITE, k: 0.8, along: 'z', strip: 5});
+			/* the breach: bulkheads either end (their doors not in line), torn panels, red light */
+			b.wall('bulkhead', 11.5, 6, 15.5, 6.5, 0, 3.5, [door(12, 2)]); b.wall('bulkhead', 11.5, -6.5, 15.5, -6, 0, 3.5, [door(13.5, 2)]);
+			b.mark('hazard', 11.5, 4.75, 15.5, 6, 0); b.mark('hazard', 11.5, -6, 15.5, -4.75, 0);
+			b.box('hull', 12.5, -1.5, 14, 0, 0, 0.5); b.box('hull', 14.5, 3, 15.5, 4.5, 0, 1.2); b.box('hull', 11.5, -4.5, 13, -4, 2.6, 3.5); b.box('hull', 15.5, -3.5, 16, -2.5, 0.25, 2.2);
+			b.lamp(11.65, 2.9, 0, {col: RED, k: 0.6, along: 'z', strip: 4}); b.lamp(15.35, 3.1, 4.5, {col: RED, k: 0.7, along: 'z', strip: 1.5}); b.lamp(15.35, 3.1, -4.5, {col: RED, k: 0.7, along: 'z', strip: 1.5});
+			b.box('regolith', 16, -5, 23.5, 5, 0, 0.25); b.box('regolith', 19, -3.5, 21, -2, 0.25, 1.2); b.box('regolith', 20.5, 2, 22.5, 4, 0.25, 1.6); b.box('hull', 16.5, 0.5, 18, 1, 0.25, 2.2);
+			/* ---- the control room over the corridor, the passage on to the docking hall ---- */
+			b.box('console', -5.5, 16.5, -1.5, 17.5, 3.75, 4.8); b.box('console', 2, 16.5, 5.5, 17.5, 3.75, 4.8); b.box('console', -5.5, 14, -4, 15.5, 3.75, 4.6);
+			b.lamp(0, 6.1, 15.5, {col: SCREEN, k: 0.8, along: 'x', strip: 6}); b.lamp(0, 5.9, 21, {col: WHITE, k: 0.5, along: 'z', strip: 3});
+			/* ---- the connectors and the crew's quarters ---- */
+			b.wall('hull', 7, 17.5, 10, 18, 0, 3.5, [door(7.5, 2)]); b.wall('hull', -10, 17.5, -7, 18, 0, 3.5, [door(-9.5, 2)]);
+			b.wall('hull', -7, 17.5, 7, 18, 0, 3, [door(-4, 2)]); b.wall('hull', 0, 18, 0.5, 24, 0, 3, [door(21, 2)]);
+			b.wall('hull', 6.5, 18, 7, 24, 0, 3, [door(19.5, 2)]); b.wall('hull', -7, 18, -6.5, 24, 0, 3, [door(21.5, 2)]);
+			b.box('bunk', -6, 22.5, -3, 24, 0, 0.75); b.box('bunk', -6.5, 18, -5.5, 19.5, 0, 2); b.box('bunk', 3, 22.5, 6, 24, 0, 0.75); b.box('bunk', 5.5, 18, 6.5, 19.5, 0, 2); b.box('crate', 1.5, 19.5, 2.5, 20.5, 0, 0.9);
+			b.lamp(-3.5, 2.8, 21, {col: WARM, k: 0.7, along: 'z', strip: 3}); b.lamp(3.5, 2.8, 21, {col: WARM, k: 0.7, along: 'z', strip: 3}); b.lamp(8.5, 3.3, 21, {col: WHITE, k: 0.7, along: 'z', strip: 3}); b.lamp(-8.5, 3.3, 21, {col: WHITE, k: 0.7, along: 'z', strip: 3});
+			/* ---- the docking hall: the mezzanine along its front (stairs up at one side), the relays under the far wall ---- */
+			b.wall('hull', -14, 24, 14, 24.5, 0, 6.5, [door(-9.5, 2), door(7.5, 2), door(2, 2), {a: -1.5, b: 1.5, y0: 3.5, y1: 6}]);
+			b.box('grate', -14, 24.5, 14, 27, 3.25, 3.5); b.box('rail', -14, 26.5, 10.5, 27, 3.5, 4.5); b.stairs('grate', 11.5, 13.5, 34, 27, 0, 3.5); b.box('rail', 11, 27, 11.5, 34, 0, 1);
+			b.box('crate', -12, 29, -10.5, 30.5, 0, 1.2); b.box('contain2', 3, 28.5, 6.5, 30, 0, 2.4); b.box('crate', -4, 30, -2.5, 31.5, 0, 1.1); b.box('contain', 7, 31, 8.5, 33.5, 0, 2.4); b.box('crate', -9, 32.5, -7.5, 33.5, 0, 0.9);
+			for (const x of [-8, 0, 8]) { b.relay(x, 36); b.box('relay', x - 1, 35, x + 1, 37, 0, 0.5); b.box('relay', x - 0.5, 35.5, x + 0.5, 36.5, 0.5, 3.5) }
+			b.lamp(0, 6.2, 31, {col: WHITE, k: 1.6, along: 'x', strip: 14}); b.lamp(0, 6.2, 35, {col: WHITE, k: 1, along: 'x', strip: 14}); b.lamp(0, 3, 25.5, {col: WHITE, k: 0.6, along: 'x', strip: 10}); b.lamp(0, 4.5, 37.85, {col: WARM, k: 0.8, along: 'x', strip: 6});
+			/* ---- the tunnel's light ---- */
+			b.lamp(2.85, -1, 6, {col: DIM, k: 0.6, along: 'z', strip: 6}); b.lamp(-2.85, -1, 11, {col: DIM, k: 0.5, along: 'z', strip: 3});
+			/* ---- the bots' posts ---- */
+			for (const p of [[0, 5], [-6, 4], [6, 7], [-9.75, 1.5], [9.5, 1.5], [-2, 12], [2.25, 8], [-6, 11], [6, 11.75],
+				[-8, 11.75, 3.5], [-1, 11.75, 3.5], [8, 11.75, 3.5], [-3, 15.5, 3.75], [3, 15.5, 3.75], [0, 21, 3.75],
+				[-13, 15.5], [-6, 15.5], [6, 15.5], [13, 15.5], [13.5, 11], [13.5, 2], [13.5, -2.5], [13.5, -10], [13.5, -15], [19.5, 0.5, 0.25], [18, -3.5, 0.25],
+				[0, 6, -2.5], [-1.5, 12, -2.5], [1.5, 2, -2.5],
+				[8.5, 21], [-8.5, 21], [-3.5, 20], [3.5, 22], [-10, 29], [0, 30], [10, 29], [-6, 34], [5, 34], [12, 36], [-12, 36],
+				[-8, 25.75, 3.5], [4, 25.75, 3.5], [12, 25.75, 3.5]]) b.post(...p) });
+		b.box('tank', -1.5, -1.5, 1.5, 1.5, 0, 5); b.lamp(0, 5.2, 1.65, {col: [0.4, 0.85, 1], k: 0.9, along: 'x', strip: 2.6});
+	}};
+const PLACES = {shafts: SHAFTS, market: MARKET, galleries: GALLERIES, habitat: HABITAT}, made = {};
 /* a place, built the first time it's wanted */
 const field = id => PLACES[id] ? made[id] || (made[id] = place(PLACES[id])) : null;
 const RiftFpHalls = {field, place, PLACES, STEP, TALL};

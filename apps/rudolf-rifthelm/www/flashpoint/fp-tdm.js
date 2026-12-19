@@ -8,6 +8,8 @@
    - The bots go by the place's ways (fp-halls.js nav). Each has a part of the place it favours; they go where an enemy was
      last seen or heard by any of their side, break off to get their shield back, revive their own, slow down at corners and
      doorways with an enemy about, and see only what's in front of them (or within 6 m, or whoever just hit them).
+   - (0.13.0) Where there's no air (Habitat Ring's breaches), a bot whose seal is broken keeps out, and leaves when its reserve is
+     half gone.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -73,9 +75,12 @@ function think(S, u, api) {
 	let hot = null, hd = 34; for (const id in K) { const k = K[id]; if (t - k.t > STALE) { delete K[id]; continue } const e = api.byId(S, id); if (!e || e.state != 'alive') { delete K[id]; continue } const d = Math.hypot(k.x - u.x, k.z - u.z) + Math.abs(k.y - u.y) * 3 + (t - k.t); if (d < hd) { hd = d; hot = k } }
 	u.alert = !!hot;
 	if (hot && u.hunts) { const q = N.nodeAt(hot.x, hot.z, hot.y); if (q >= 0 && N.wayTo(q)[u.at] < 24) { u.node = q; u.post = null; return } }
-	/* otherwise from post to post: those of the part it likes, and towards the enemy's end more than its own */
+	/* (0.13.0) its seal broken where there's no air, its reserve half gone: out to the nearest post with air */
+	const sealed = !F.vacuum || api.works(u, 'seal'), airless = p => F.vacuum && F.vacuum(p.x, p.y + 1, p.z);
+	if (!sealed && u.vac && u.air < 30) { let best = null, bd = 1e9; for (const p of F.POSTS) { if (airless(p)) continue; const d = N.wayTo(p.node)[u.at]; if (d < bd) { bd = d; best = p } } if (best && u.post != best) { u.post = best; u.node = best.node; u.postT = t + 20; u.hunts = false } return }
+	/* otherwise from post to post: those of the part it likes, and towards the enemy's end more than its own (and none without air, its seal broken) */
 	const there = u.node != null && N.wayTo(u.node)[u.at] < 2;
-	if (u.post == null || there || t > u.postT) { const dir = u.side == 'A' ? -1 : 1, like = LIKES[u.i]; let best = null, bs = -1e9; for (const p of F.POSTS) { if (p.node == u.node) continue; const s = R() * 10 + (partOf(p, u.side) == like ? 11 : 0) - Math.abs(p.z * dir - 5) / 5; if (s > bs) { bs = s; best = p } }
+	if (u.post == null || there || t > u.postT) { const dir = u.side == 'A' ? -1 : 1, like = LIKES[u.i]; let best = null, bs = -1e9; for (const p of F.POSTS) { if (p.node == u.node || (!sealed && airless(p))) continue; const s = R() * 10 + (partOf(p, u.side) == like ? 11 : 0) - Math.abs(p.z * dir - 5) / 5; if (s > bs) { bs = s; best = p } }
 		u.post = best; u.node = best.node; u.postT = t + 20; u.hunts = R() < 0.6 } }
 /* how it moves there (fp-battle.js stepBot): the velocity wanted, as {x, z, sp} */
 function steer(S, u, sp) {

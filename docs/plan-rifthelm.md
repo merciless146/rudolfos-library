@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.37, Flashpoint 0.13.0: team deathmatch's fourth place, Habitat Ring** (docs/plan-flashpoint.md Part 4c, item 2; Stage B,
+  item 9's fourth part): a colony's pressurised decks round its hydroponics bay, 60 by 84 m on three levels, with a maintenance tunnel,
+  a hatch, a control room, a docking hall and a breached section without air on each side (`fp-halls.js`, `fp-hallview.js`; air in
+  `fp-battle.js`, the HUD's NO AIR line, bots keeping out with a broken seal in `fp-tdm.js`). Rifthelm unchanged. Tested in
+  `tests/flashpoint_habitat_t.js` and `tests/flashpoint_habitat_browser_t.js`.
 - **0.9.36, Flashpoint 0.12.0: team deathmatch's third place, the Galleries** (docs/plan-flashpoint.md Part 4c, item 2; Stage B,
   item 9's third part): a Precursor ruin's halls, 60 by 84 m on three levels, lit by their own circuits, with floors fallen in to
   drop through (`fp-halls.js`, `fp-hallview.js`); the skirmish's place goes round the three by the day, the Galleries on a world of

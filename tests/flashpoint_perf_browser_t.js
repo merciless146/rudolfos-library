@@ -84,7 +84,7 @@ const errs = [];
 			await new Promise(r => setTimeout(r, 2500)); V.renderer = rf; V.render = rr;
 			return {left0, left1: SND.pending(), said, whole, slices: sl.length, longest: Math.max(0, ...sl)} });
 		ok('5. the voices\' takes made a slice at a time between frames (' + v1.slices + ' slices, the longest ' + v1.longest.toFixed(1) + ' ms), none at once; a take wanted before it\'s made is said when it is',
-			v1.said === true && v1.whole === 0 && v1.slices > 0 && v1.longest < 12 && v1.left1 < v1.left0, v1);
+			v1.said === true && v1.whole === 0 && v1.slices > 0 && v1.longest < 12 && (v1.left1 < v1.left0 || v1.left0 == 0 && v1.left1 == 0), v1);   /* (0.13.0: on a quick machine every take is made before the check starts) */
 		f = await battle('tdm');
 		await sleep(400);
 		const k2 = await same(f);

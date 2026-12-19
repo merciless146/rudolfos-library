@@ -767,7 +767,18 @@ and side A wins 103 of 200 (51.5%). Choices: the three places go round by the da
 world of the war's systems with ruins (Rifthelm's ruins are the older peoples'; the plan calls this one the Precursors'), else an airless
 one nearest -50 °C (a ruin Rifthelm's charts don't show), by day or night as the contract falls, the circuits lighting it either way;
 dust underfoot, 0.7 of outdoor dirt; at a world's low gravity a runner can clear a fallen gap (down to 0.4 g, a 3 m one).
-Not yet: the Habitat Ring (with its breached section), and long optics swaying more at close range.
+Item 2's fourth place built (Stage B, item 9's fourth part: Flashpoint 0.13.0): **Habitat Ring**, 60 by 84 m on three levels, a colony's
+pressurised decks: the hydroponics bay in the middle (22 by 26 m, 7 m high, planters under pink grow lights, a catwalk 3.5 m up along each
+end, reached by stairs), its far wall with doors and windows; the corridor round it and, over the corridor, a control room looking down
+into the bay; a maintenance tunnel under the bay (green lights) reached by a stair from each corridor and, one way only, by a 3 by 4 m
+hatch in the bay's floor; the crew quarters and a docking hall at each end with a mezzanine, three relays a side under it; and on each
+side a breached section, two bulkheads with their doors out of line, a gash in the hull opening onto the regolith outside: no air there
+(`vacuum` in `fp-halls.js`), so a whole seal holds and a broken one runs on the reserve, shown on the HUD; bots with a broken seal keep
+out of the breach and, short of air there, make for the nearest air. No sightline from end to end longer than 24 m. Battles of bots there
+last about 5⅓ minutes, and side A wins 98 of 200 (49%). Choices: the four places go round by the day (with two wars, two of the four);
+Habitat Ring on the airless world of the war's systems nearest 1 g, its decks breathable whatever the world (only the breach is not);
+deck plates underfoot, 0.3 of outdoor dirt.
+Not yet: long optics swaying more at close range.
 The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
 1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
    killer's side; the first to the score limit wins (*start*: 75), or whoever leads when time runs out (*start*: 10
@@ -959,7 +970,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    0.9.29, PR #191). **Item 8 is done.**
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
    deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193); its second, the Night Market
-   (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36).
+   (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36, PR #198); its fourth, Habitat Ring (Flashpoint 0.13.0,
+   Rifthelm 0.9.37). **Part 4c is done.**
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
