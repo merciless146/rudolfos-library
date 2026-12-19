@@ -19,7 +19,7 @@
 'use strict';
 const V = 1;
 const DEFAULTS = () => ({v: V,
-	graphics: {quality: 'high', res: 100, autoRes: true, fov: 62, aa: 'auto', power: 'auto', fps: false},
+	graphics: {quality: 'high', res: 100, autoRes: true, sharp: 'auto', fov: 62, aa: 'auto', power: 'auto', fps: false},
 	audio: {on: true, master: 80, arms: 80, battle: 80, voices: 90, radio: 90, world: 70, alerts: 90},
 	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, hints: true},
 	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right'},
@@ -54,7 +54,7 @@ function sanitise(x, langs) {
 	const D = DEFAULTS(); if (!obj(x)) return D;
 	const g = obj(x.graphics) ? x.graphics : {}, a = obj(x.audio) ? x.audio : {}, h = obj(x.hud) ? x.hud : {}, c = obj(x.controls) ? x.controls : {}, t = obj(x.touch) ? x.touch : {}, y = obj(x.a11y) ? x.a11y : {};
 	const S = {v: V,
-		graphics: {quality: one(g.quality, ['high', 'low'], 'high'), res: num(g.res, 50, 100, 100), autoRes: bool(g.autoRes, true), fov: num(g.fov, 50, 90, 62), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), power: one(g.power, ['auto', 'on', 'off'], 'auto'), fps: bool(g.fps, false)},
+		graphics: {quality: one(g.quality, ['high', 'low'], 'high'), res: num(g.res, 50, 150, 100), autoRes: bool(g.autoRes, true), sharp: one(g.sharp, ['auto', 'off', 'low', 'high'], 'auto'), fov: num(g.fov, 50, 90, 62), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), power: one(g.power, ['auto', 'on', 'off'], 'auto'), fps: bool(g.fps, false)},
 		audio: {on: bool(a.on, true)},
 		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), reticle: one(h.reticle, ['cross', 'dot', 'circle'], 'cross'), retCol: one(h.retCol, Object.keys(RETCOL), 'white'), hitMarks: bool(h.hitMarks, true), hurtArcs: bool(h.hurtArcs, true),
 			radio: num(h.radio, 0, 8, 4), feed: bool(h.feed, true), names: bool(h.names, true), hints: bool(h.hints, true)},
@@ -135,7 +135,9 @@ function open(el, S, env) {
 	function page0() {
 		const g = S.graphics, a = S.audio, h = S.hud;
 		return head('Graphics') + row('Quality', pick('graphics.quality', g.quality, [['high', T('High')], ['low', T('Low')]])) + noteP('Low draws half the rain and snow, fewer bullet trails and stars, and the battle at three quarters of the resolution.')
-			+ row('Resolution', range('graphics.res', g.res, 50, 100, 5, '%')) + row('Automatic resolution', onOff('graphics.autoRes', g.autoRes)) + noteP('Automatic resolution lowers the resolution while the battle runs under 30 frames a second, and raises it again when there is room.')
+			+ row('Resolution', range('graphics.res', g.res, 50, 150, 5, '%')) + noteP('Over 100%, the battle is drawn larger than the screen and brought down to it: sharper edges, for a faster graphics card.')
+			+ row('Automatic resolution', onOff('graphics.autoRes', g.autoRes)) + noteP('Automatic resolution lowers the resolution while the battle runs under 30 frames a second (to no less than 70% of yours), and raises it again when there is room.')
+			+ row('Sharpening', pick('graphics.sharp', g.sharp, [['auto', T('Auto')], ['off', T('Off')], ['low', T('Low')], ['high', T('High')]])) + noteP('Sharpening keeps edges and small details crisp, most of all when the battle is drawn under the screen\'s size. Auto sharpens more the lower the resolution.')
 			+ row('Field of view', range('graphics.fov', g.fov, 50, 90, 1, '°')) + noteP('Over the shoulder; first person sees 8° more. Sights and scopes narrow it as before.')
 			+ row('Antialiasing', pick('graphics.aa', g.aa, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + noteP('Antialiasing changes from the next battle.')
 			+ row('Low-power mode', pick('graphics.power', g.power, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + noteP('Low-power mode draws at low quality, at most 60% resolution and 30 frames a second. Auto turns it on for phones.')

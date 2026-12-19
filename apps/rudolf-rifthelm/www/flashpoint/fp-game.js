@@ -64,12 +64,19 @@ function run(o) {
 		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
 		const touchLook = () => { const T = FS.touch; touch.hidden = T.show == 'off' || (T.show == 'auto' && !coarse); touch.style.opacity = T.opacity / 100; touch.style.zoom = T.size / 100; touch.classList.toggle('lh', T.left) };
 		touchLook();
-		/* the canvases at the screen's size (the GL one at most 1600 pixels across: software renderers) */
-		/* (0.9.0) and the player's resolution, low quality's three quarters, low-power mode's 60% at most, and automatic resolution's step */
+		/* the canvases at the screen's size; (0.9.0) the player's resolution, low quality's three quarters, low-power mode's 60% at
+		   most, and automatic resolution's step. (0.19.2, the owner's report of 2026-12-19: soft even at 100%) On a graphics card
+		   the GL canvas is the screen's own pixels and the scene is drawn at the resolution's share of them, then sharpened onto
+		   it (render.js F.scale, F.sharpen), where the browser stretched a canvas capped at 1,600 pixels across; over 100%, drawn
+		   larger and brought down. A software renderer keeps the small canvas, stretched (no pass it can afford) */
 		let scale = 1, autoK = 1;
-		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 100) / 100;
-			scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1) * res * (FS.graphics.quality == 'low' && !R.software ? 0.75 : 1) * (FS.graphics.autoRes ? autoK : 1);
-			gl.width = Math.round(w * dpr * scale); gl.height = Math.round(h * dpr * scale); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr) };
+		const SHARP = {off: 0, low: 0.35, high: 0.8};
+		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 150) / 100, auto = FS.graphics.autoRes ? autoK : 1;
+			hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
+			if ((R.software && !/[?&]debug\b.*[?&]gpu\b|[?&]gpu\b.*[?&]debug\b/.test(location.search)) || R.kind != 'webgl') {   /* (the tests: ?debug&gpu, a software renderer taken as a card's) */ scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1) * Math.min(1, res) * auto; gl.width = Math.round(w * dpr * scale); gl.height = Math.round(h * dpr * scale); V.scale = V.sharpen = undefined; return }
+			const cw = Math.min(3840, Math.round(w * dpr)), ch = Math.round(cw * h / w); gl.width = cw; gl.height = ch;
+			scale = Math.min(3840 / cw, res * (FS.graphics.quality == 'low' ? 0.75 : 1) * auto);
+			const sp = FS.graphics.sharp || 'auto'; V.scale = Math.abs(scale - 1) < 0.01 ? 1 : scale; V.sharpen = sp == 'auto' ? (scale < 0.99 ? Math.min(0.8, 0.2 + (1 - scale) * 1.2) : 0.2) : SHARP[sp] };
 		fit(); addEventListener('resize', fit);
 		const v0 = Fs.viewOf(FS), cam = {yaw: me.yaw, pitch: 0, ads: 0, side: v0.side, fp: v0.fp, kick: 0, fov: FS.graphics.fov};
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null, caps: [], fps: null};
@@ -234,8 +241,8 @@ function run(o) {
 			if (lowP() && now - ran < 31) return; ran = now;
 			/* the frame rate, shown when asked; automatic resolution's step down under 30, up over 50 (every 2 s) */
 			fpsN++; if (now - fpsT >= 2000) { const fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; g.fpsNow = fps;
-				if (FS.graphics.autoRes && !paused) { const k0 = autoK; if (fps < 30 && autoK > 0.5) autoK = Math.round((autoK - 0.1) * 10) / 10; else if (fps > 50 && autoK < 1) autoK = Math.round((autoK + 0.1) * 10) / 10; if (autoK != k0) fit() } }
-			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null;
+				if (FS.graphics.autoRes && !paused) { const k0 = autoK; if (fps < 30 && autoK > 0.7) autoK = Math.round((autoK - 0.1) * 10) / 10; else if (fps > 50 && autoK < 1) autoK = Math.round((autoK + 0.1) * 10) / 10; if (autoK != k0) fit() } }
+			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null; g.resNow = Math.round(scale * 100);
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused) { dt = 0 }
 			const In0 = IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }

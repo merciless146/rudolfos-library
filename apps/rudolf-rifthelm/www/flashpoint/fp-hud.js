@@ -202,7 +202,7 @@ function draw(H, S, me, C, g) {
 	/* (0.15.0) stunned by a Harrow's scream: the screen washed white, fading */
 	if (me.stunT > 0 && me.state == 'alive') { cx.fillStyle = 'rgba(230,235,255,' + (Math.min(0.55, me.stunT * 0.2)).toFixed(2) + ')'; cx.fillRect(0, 0, W, Ht); text(tr('Stunned'), W / 2, Ht * 0.42, 'center', '#1a1f24', 22, 800) }
 	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); if (ok && !(S.F.VACUUM && S.F.VACUUM.length)) {} else   /* (0.14.0: "seal holding" only where a place has airless stretches; not all through a battle on an airless world) */ text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
-	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
+	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}) + (g.resNow ? ' · ' + tr('drawn at {p}%', {p: g.resNow}) : ''), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);   /* (0.19.2: and the resolution it's drawn at, automatic resolution's step in it) */
 	/* ---- the radio and the feed ---- */
 	let ly = Ht * 0.42;
 	for (const r of O.radio > 0 ? g.radio.slice(-O.radio) : []) { const age = t - r.t; if (age > 8) continue; cx.globalAlpha = Math.min(1, (8 - age) / 1.5); text('◢ ' + r.text, 24 * k, ly, 'left', '#d9e8c8', 13, 500); ly += 20 * k } cx.globalAlpha = 1;
