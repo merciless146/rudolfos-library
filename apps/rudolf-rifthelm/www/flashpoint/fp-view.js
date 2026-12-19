@@ -102,15 +102,20 @@ function create(R, opts) {
 	V.setPalette(opts.palette || null);
 	R.upload('flash', Mo.flash('#ffd9a0'));
 	/* (0.14.0) Bulwark's: the Riftborn's bolts, the seed, the tear; the Riftborn themselves as each look is first seen */
-	if (V.F && V.F.ANCHOR) { R.upload('boltR', Mo.bolt([0.78, 0.6, 1])); R.upload('seed', Mo.flash('#b48cff')); R.upload('tear', Rf.tear()); V.rift = {} }
+	if (V.F && V.F.ANCHOR) { R.upload('boltR', Mo.bolt([0.78, 0.6, 1])); R.upload('seed', Mo.flash('#b48cff')); R.upload('tear', Rf.tear()); V.rift = {};
+		/* (0.15.0) the Lancer's bolt, the Sporecaster's globs, sentries */ R.upload('boltL', Mo.bolt([1, 0.78, 0.5])); R.upload('glob', Mo.flash('#9a6cff')); const st = Rf.sentry(); R.upload('sentry:base', st.base); R.upload('sentry:top', st.top) }
 	return V }
 /* (0.14.0) one of the Riftborn as items: its parts posed (fp-rift.js), lit where it stands, its veins in its kind's colour; a
    few points of its light so it shows far off */
 function riftItems(V, S, u, items, t) {
 	const look = u.look in Rf.LOOKS ? u.look : 'shardling'; if (!V.rift[look]) { const P = Rf.made(look); for (const k in P) V.R.upload('rift:' + look + ':' + k, P[k]); V.rift[look] = 1 }
 	const K = Bw.KINDS[u.kind] || {}, dead = u.state == 'dead' ? Math.max(0, t - (u.goneAt - (u.kind == 'hivewalker' ? 9 : u.recalled ? 0.6 : 4))) : null, i0 = items.length;
-	const aim = u.aim && u.state == 'alive' ? [u.aim.x, u.aim.y + 1.2, u.aim.z] : null;
-	for (const q of Rf.pose(u, {t, aimAt: aim, seed: u.seed, vein: K.vein, dead})) items.push({id: 'rift:' + look + ':' + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U, vein: q.vein, veinC: q.veinC});
+	const aim = u.aim && u.state == 'alive' ? [u.aim.x, u.aim.y + 1.2, u.aim.z] : null, charge = u.charge != null && dead == null ? Math.min(1, (t - u.charge) / 2) : 0, red = u.surged ? [1, 0.22, 0.16] : null;
+	for (const q of Rf.pose(u, {t, aimAt: aim, seed: u.seed, vein: red || K.vein, dead, charge})) { items.push({id: 'rift:' + look + ':' + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U, vein: q.vein, veinC: q.veinC && !q.lanceTip ? (red || q.veinC) : q.veinC});
+		/* (0.15.0) the lance's tip, glowing brighter as it charges */ if (q.lanceTip && charge) V.lamps.push({pos: q.lanceTip, radius: 0.15 + charge * 0.5, col: [1, 0.7, 0.4], alpha: 0.95, min: 0.003}) }
+	/* what a Pilferer carries, held to its chest; a Harrow bracing, its head alight */
+	if (u.loot && dead == null) { const p = [u.x + Math.sin(u.yaw) * 0.35, u.y + u.h * 0.55, u.z + Math.cos(u.yaw) * 0.35]; if (u.loot.kind == 'sentry') items.push({id: 'sentry:top', pos: p, rot: [0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: p, radius: 0.25, col: [0.35, 1, 0.42], alpha: 0.8, min: 0.003}) }
+	if (u.brace != null && dead == null) V.lamps.push({pos: [u.x, u.y + u.h * 0.95, u.z], radius: 0.6 + 0.5 * Math.min(1, (t - u.brace) / 2), col: [1, 0.25, 0.18], alpha: 0.9, min: 0.004});
 	lit(V, items, i0, u.x, u.y + Math.min(2, u.h * 0.5), u.z);
 	if (dead == null && u != V.me) { const c = K.vein || [0.4, 0.95, 0.85], beat = 0.55 + 0.45 * Math.sin(t * 3 - u.i); V.lamps.push({pos: [u.x, u.y + u.h * 0.8, u.z], radius: Math.max(0.05, u.r * 0.12), col: c, alpha: 0.7 * beat, min: 0.0015}) }
 	if (u.recalled && dead != null) V.lamps.push({pos: [u.x, u.y + 0.3, u.z], radius: u.r * 1.6 * (1 - Math.min(1, dead / 0.6)), col: [0.62, 0.35, 1], alpha: 0.8}) }
@@ -124,6 +129,13 @@ function bulwarkItems(V, S, t, items) {
 	if (sd && sd.state != 'home' && sd.state != 'planted') { const lying = sd.state == 'dropped', y = lying ? sd.y + 0.35 + 0.08 * Math.sin(t * 3) : sd.y + 0.55, k = planting ? 0.3 + 0.25 * sd.plant / Bw.PLANT : 0.3;
 		items.push({id: 'seed', pos: [sd.x, y, sd.z], rot: [k, 0, 0, 0, k, 0, 0, 0, k], light: LIGHT, amb: 1}); V.lamps.push({pos: [sd.x, y, sd.z], radius: 0.6 + 0.2 * Math.sin(t * 5), col: [0.7, 0.45, 1], alpha: 0.85, min: 0.004}) }
 	for (const m of bw.motes) V.lamps.push({pos: [m.x, m.y + 0.1 * Math.sin(t * 4 + m.x), m.z], radius: 0.12, col: [0.62, 0.4, 1], alpha: 0.9, min: 0.002});
+	/* (0.15.0) sentries (the turret turned to its yaw; a flash as it fires; sparks while stunned), globs in flight, what was dropped */
+	for (const st of bw.sentries) { if (st.state != 'alive') continue; const c = Math.cos(st.yaw), sn = Math.sin(st.yaw), i0 = items.length, k = 0.9 + 0.1 * st.tier;
+		items.push({id: 'sentry:base', pos: [st.x, st.y, st.z], rot: [k, 0, 0, 0, k, 0, 0, 0, k], light: LIGHT, amb: AMB_U}, {id: 'sentry:top', pos: [st.x, st.y + 0.75 * k, st.z], rot: [c * k, 0, -sn * k, 0, k, 0, sn * k, 0, c * k], light: LIGHT, amb: AMB_U}); lit(V, items, i0, st.x, st.y + 0.8, st.z);
+		if (t - st.firedAt < 0.06) V.lamps.push({pos: [st.x + sn * 0.9, st.y + 0.9, st.z + c * 0.9], radius: 0.25, col: [1, 0.85, 0.5], alpha: 0.9, min: 0.003});
+		if (st.stunT > 0) V.lamps.push({pos: [st.x, st.y + 1.15 + 0.1 * Math.sin(t * 20), st.z], radius: 0.18, col: [0.7, 0.85, 1], alpha: 0.6 + 0.4 * Math.sin(t * 31), min: 0.003}) }
+	for (const q of bw.globs) { items.push({id: 'glob', pos: [q.x, q.y, q.z], rot: [0.22, 0, 0, 0, 0.22, 0, 0, 0, 0.22], light: LIGHT, amb: 1}); V.lamps.push({pos: [q.x, q.y, q.z], radius: 0.35, col: [0.62, 0.4, 1], alpha: 0.85, min: 0.003}) }
+	for (const L of bw.loot) { const p = [L.x, L.y + 0.3 + 0.08 * Math.sin(t * 3), L.z]; if (L.kind == 'sentry') items.push({id: 'sentry:top', pos: p, rot: [0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: p, radius: 0.3, col: [0.95, 0.75, 0.35], alpha: 0.8, min: 0.003}) }
 	for (const s of bw.shells) { const look = 'plateholder'; if (!V.rift[look]) continue; items.push({id: 'rift:' + look + ':shell', pos: [s.x, s.y + 0.15, s.z], rot: [0.75, 0, 0, 0, 0, 0.75, 0, -0.75, 0], light: LIGHT, amb: AMB_U, vein: [0.5, t, 3, 0.75], veinC: [0.78, 0.96, 1]}) } }
 /* the light: its direction this frame (the sun's, a moon's, or the night's), and the share the ambient takes; their
    colours and strengths go to the renderer as F.lightCol and F.ambCol (0.2.0) */
@@ -309,7 +321,7 @@ function frame(V, S, me, cam, opts) {
 	for (const b of S.bolts) { const k = Math.min(1, (t - b.t0) / Math.max(b.dur, 1e-3)), d = [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0], L = Math.hypot(...d) || 1, dn = d.map(x => x / L);
 		const head = L * k, len = Math.min(2.6, head), p = [b.x0 + dn[0] * (head - len), b.y0 + dn[1] * (head - len), b.z0 + dn[2] * (head - len)];
 		const a = norm(Math.abs(dn[1]) < 0.9 ? cross(dn, [0, 1, 0]) : cross(dn, [1, 0, 0])), c = cross(dn, a), wd = b.w == 'capacitor' ? 0.035 + 0.06 * (b.k || 0) : b.w == 'needle' ? 0.024 : b.w == 'rotary' ? 0.028 : 0.045;
-		if (len > 0.05) items.push({id: 'bolt' + (b.rift ? 'R' : b.side), pos: p, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1});
+		if (len > 0.05) items.push({id: 'bolt' + (b.lance ? 'L' : b.rift ? 'R' : b.side), pos: p, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1});
 		V.lamps.push({pos: [b.x0 + dn[0] * head, b.y0 + dn[1] * head, b.z0 + dn[2] * head], radius: 0.12, col: b.rift ? [0.75, 0.55, 1] : V.boltCol[b.side], alpha: 0.9, min: 0.0015});
 		if (t - b.t0 < 0.05 && b.w != 'needle' && !(C.fp && b.from == me.id)) V.lamps.push({pos: [b.x0, b.y0, b.z0], radius: 0.35 * flashK([b.x0, b.y0, b.z0]), col: [1, 0.9, 0.7], alpha: 0.9, min: 0.002}) }
 	/* (0.5.0) slugs and rockets on their way, and what they leave behind them */

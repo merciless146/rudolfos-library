@@ -10,6 +10,9 @@
    - Skitter: low, six-legged, quick. Shardling: upright on two legs, its open palms forward. Plateholder: heavier, a grown shell
      held before it. Swellback: four-legged, its back swollen. Carapace: a giant, its shoulders plated until they crack.
    Seedbearer: thin, the seed held up over its head. Hivewalker: a body 14 m long on six legs, 22 m high.
+   (0.15.0) Lancer: tall and thin, a spine-lance as long as itself in its right hand, its tip glowing as it charges. Sporecaster:
+   hunched, a swollen sac on its back. Pilferer: lean and quick, low to the ground, what it stole held to its chest. Harrow: 4.5 m,
+   gaunt, its arms long, its horns longer. And Core Security's sentry turret (sentry()): three legs, a turret, a barrel.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -61,6 +64,14 @@ const LOOKS = {
 		legs: [[0.4, 0, 1.0, 1.05, 0.5]], legR: 0.16, arms: [0.62, 0.58, 0.62, 0.15], plates: true, stride: 0.62, lift: 0.24},
 	seedbearer: {L: 0.85, up: true, prof: upright(0.2, 0.14), seg: 3, knuckles: 0.05, hip: 0.85, head: {L: 0.28, w: 0.1, at: 0.52, horns: 0.42},
 		legs: [[0.13, 0, 0.47, 0.47, 0.2]], legR: 0.05, arms: [0.2, 0.3, 0.32, 0.05], raised: true, stride: 0.34, lift: 0.13},
+	lancer: {L: 1.05, up: true, prof: upright(0.24, 0.16), seg: 4, knuckles: 0.07, hip: 1.25, head: {L: 0.36, w: 0.12, at: 0.6, horns: 0.7},
+		legs: [[0.16, 0, 0.68, 0.66, 0.24]], legR: 0.055, arms: [0.26, 0.36, 0.42, 0.055], lance: 2.2, stride: 0.5, lift: 0.18},
+	sporecaster: {L: 0.9, up: true, prof: upright(0.3, 0.22), seg: 3, knuckles: 0.05, hip: 0.95, head: {L: 0.3, w: 0.13, at: 0.55, horns: 0.4},
+		legs: [[0.18, 0, 0.52, 0.52, 0.26]], legR: 0.065, arms: [0.28, 0.3, 0.34, 0.06], sac: 0.42, stride: 0.38, lift: 0.14},
+	pilferer: {L: 0.85, up: true, prof: upright(0.2, 0.14), seg: 3, knuckles: 0.05, hip: 0.92, head: {L: 0.3, w: 0.11, at: 0.55, horns: 0.35},
+		legs: [[0.15, 0, 0.5, 0.52, 0.22]], legR: 0.05, arms: [0.2, 0.3, 0.34, 0.05], hunch: 0.45, stride: 0.5, lift: 0.2},
+	harrow: {L: 1.7, up: true, prof: upright(0.42, 0.26), seg: 5, knuckles: 0.12, hip: 2.1, head: {L: 0.6, w: 0.2, at: 1.2, horns: 1.6},
+		legs: [[0.3, 0, 1.15, 1.15, 0.4]], legR: 0.1, arms: [0.46, 0.95, 1.05, 0.09], palms: true, stride: 0.7, lift: 0.3},
 	hivewalker: {L: 14, prof: t => ({w: 2.6 + 2.2 * Math.sin(Math.min(1, t * 1.1) * Math.PI), h: 1.6 + 1.5 * Math.sin(t * Math.PI), y: 0}), seg: 5, knuckles: 0.9, hip: 13, head: {L: 3, w: 1.3, at: 7.8, horns: 7},
 		legs: [[3.4, 4.5, 9, 11, 6], [3.8, 0, 9.5, 11, 6.5], [3.4, -4.5, 9, 11, 6]], legR: 0.55, stride: 2.6, lift: 1.2, belly: true}};
 /* legs: [hip's x out, hip's z along, upper length, lower length, foot's x out from the hip]; arms: [shoulder's x out, upper, fore, girth] */
@@ -71,6 +82,7 @@ function made(look) { if (MADE[look]) return MADE[look]; const K = LOOKS[look], 
 	const H = K.head; o.head = sweep(H.L, t => ({w: H.w * (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.1 + 0.1) * Math.PI)), h: H.w * 0.8 * Math.sin(Math.min(1, t * 1.2 + 0.05) * Math.PI) + H.w * 0.1, y: 0}), {N: 6, M: 8});
 	horn(o.head, [-H.w * 0.6, H.w * 0.55, -H.L * 0.1], H.horns * 1.1, -1, 0.18); horn(o.head, [H.w * 0.6, H.w * 0.55, -H.L * 0.1], H.horns, 1, 0.2);
 	o.limb = limb(); if (K.palms || K.arms) o.palm = palm(); if (K.shell) o.shell = shell();
+	if (K.sac) o.sac = sweep(K.sac * 2, t => ({w: K.sac * Math.sin(Math.min(1, t * 1.05) * Math.PI) + 0.02, h: K.sac * 0.9 * Math.sin(t * Math.PI) + 0.02, y: 0}), {N: 8, M: 10, knuckles: 0.04, kn: 4});
 	if (K.plates) o.plate = shell();   /* (its shoulder plates: grown shell, curved over each shoulder) */
 	return (MADE[look] = o) }
 /* ---------- the pose ---------- */
@@ -93,7 +105,7 @@ function pose(u, o) {
 	const dead = o.dead, tip = dead == null ? 0 : Math.min(1, dead / (u.r > 2 ? 2.5 : 0.7)), sink = u.recalled && dead != null ? Math.min(1, dead / 0.6) * u.h : 0;
 	const bob = moving && dead == null ? Math.abs(Math.sin(ph)) * K.lift * 0.25 : 0;
 	/* the body's frame: upright kinds' bodies stand (their z along the world's y, leaning into the walk) */
-	const lean = K.up ? 0.18 + (moving ? 0.12 : 0) : 0, roll = tip * 1.4 * (u.i % 2 ? 1 : -1);
+	const lean = K.up ? 0.18 + (moving ? 0.12 : 0) + (K.hunch || 0) + (K.sac ? 0.25 : 0) : 0, roll = tip * 1.4 * (u.i % 2 ? 1 : -1);
 	let bx = Y.x, by = Y.y, bz = Y.z;
 	if (K.up) { const f = Y.z, upv = [0, 1, 0]; bz = norm(add(mul(upv, Math.cos(lean)), mul(f, Math.sin(lean)))); by = norm(add(mul(f, -Math.cos(lean)), mul(upv, Math.sin(lean)))); bx = cross(by, bz) }
 	if (roll) { const c = Math.cos(roll), s = Math.sin(roll), nx = add(mul(bx, c), mul(by, s)), ny = add(mul(by, c), mul(bx, -s)); bx = nx; by = ny }
@@ -125,6 +137,10 @@ function pose(u, o) {
 			const R = reach(s0, hand, ua * k, fa * k, add([0, -0.5, 0], mul(Y.z, -0.8)));
 			out.push(Object.assign(seg(s0, R.knee, g * k, Y.x), {part: 'limb', vein: vein(1, sd + 20 + side), veinC: V}), Object.assign(seg(R.knee, R.foot, g * 0.8 * k, Y.x), {part: 'limb', vein: vein(1, sd + 23 + side), veinC: V}));
 			if (P.palm) { const d = norm(sub(R.foot, R.knee)), x = norm(cross([0, 1, 0], d)), y = cross(d, x); out.push({part: 'palm', pos: R.foot, rot: basis(x, y, d, k * 0.9, k * 0.9, k * 0.9), vein: vein(1, sd + 30), veinC: V}) } } }
+	/* (0.15.0) a Sporecaster's sac, on its back; a Lancer's lance, from its right hand to its aim (glowing as it charges, o.charge 0 to 1) */
+	if (K.sac) out.push({part: 'sac', pos: add(add(root, mul(B.z, K.L * 0.6 * k)), mul(B.y, -K.prof(0.6).h * 1.2 * k)), rot: basis(B.x, B.z, mul(B.y, -1), k, k, k), vein: vein(K.sac * 2, sd + 60), veinC: [0.66, 0.4, 1]});
+	if (K.lance && dead == null) { const hand = add(add(root, mul(B.z, K.L * 0.7 * k)), mul(Y.x, 0.32 * k)), tgt = o.aimAt, dir = tgt ? norm(sub(tgt, hand)) : norm(add(Y.z, [0, 0.9, 0])), tip = add(hand, mul(dir, K.lance * k));
+		out.push(Object.assign(seg(add(hand, mul(dir, -0.4 * k)), tip, 0.045 * k, Y.x), {part: 'limb', vein: [0.6 + (o.charge || 0) * 2.5, t, sd + 70, 0.5], veinC: o.charge ? [1, 0.75, 0.45] : null, lanceTip: tip})) }
 	/* the shell held before it */
 	if (K.shell && u.shell) out.push({part: 'shell', pos: add(add(root, mul(Y.z, 0.62 * k)), [0, 0.45 * k, 0]), rot: basis(Y.x, [0, 1, 0], Y.z, k, k, k), vein: vein(1.5, sd + 40), veinC: [0.78, 0.96, 1]});
 	/* the Carapace's plates over its shoulders, while they hold */
@@ -137,6 +153,15 @@ function tear() { const m = new Me.Mesh(), N = 14, P = []; let w = 0;
 	for (let i = 0; i < N; i++) { const a = P[i], b = P[i + 1], edge = [0.55, 0.3, 1, 1], core = [0.92, 0.84, 1, 1];
 		for (const z of [0.02, -0.02]) { m.quad([a[0], a[1], z], [a[3], a[1], z], [b[3], b[1], z], [b[0], b[1], z], [edge, core, core, edge]); m.quad([a[3], a[1], z], [a[2], a[1], z], [b[2], b[1], z], [b[3], b[1], z], [core, edge, edge, core]) } }
 	return m }
-const RiftFpRift = {LOOKS, made, pose, sweep, limb, palm, shell, tear};
+/* (0.15.0) Core Security's sentry turret: three slate legs, a white turret with an amber band, a dark barrel; its base at y 0,
+   the turret's pivot at 0.75 m, facing +z (the turret and barrel a part of their own, turned to its yaw) */
+function sentry() { const base = new Me.Mesh(), top = new Me.Mesh(), SL = [0.27, 0.3, 0.34, 0], WH = [0.82, 0.82, 0.78, 0], AM = [0.95, 0.62, 0.18, 0], DK = [0.08, 0.08, 0.09, 0];
+	const box = (m, x0, y0, z0, x1, y1, z1, c) => { const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+		for (const [a, b, cc, d] of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]]) m.quad(P[a], P[b], P[cc], P[d], c) };
+	for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * Math.PI, x = Math.sin(a) * 0.5, z = Math.cos(a) * 0.5; base.tri([x * 0.15, 0.72, z * 0.15], [x - 0.04, 0, z], [x + 0.04, 0, z + 0.04], SL); base.tri([x * 0.15, 0.72, z * 0.15], [x + 0.04, 0, z + 0.04], [x - 0.04, 0, z], SL) }
+	box(base, -0.09, 0.55, -0.09, 0.09, 0.75, 0.09, SL);
+	box(top, -0.24, -0.02, -0.28, 0.24, 0.26, 0.24, WH); box(top, -0.245, 0.06, -0.285, 0.245, 0.11, 0.245, AM); box(top, -0.05, 0.08, 0.24, 0.05, 0.16, 0.85, DK); box(top, -0.15, 0.26, -0.15, 0.15, 0.32, 0.1, SL);
+	return {base, top} }
+const RiftFpRift = {LOOKS, made, pose, sweep, limb, palm, shell, tear, sentry};
 if (isNode) module.exports = RiftFpRift; else root.RiftFpRift = RiftFpRift;
 })(typeof window != 'undefined' ? window : globalThis);

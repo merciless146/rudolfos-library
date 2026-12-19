@@ -31,7 +31,7 @@ const pick = (o, keys, lo, hi) => Object.fromEntries(keys.filter(k => num(o[k]))
 function make(id, originId, o, day) {
 	o = o || {};
 	const P = R.newPlayer(originId);
-	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, start: P.start,
+	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, mats: {}, start: P.start,
 		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0}, Gr.starting(P.origin));
 }
 const pack = m => JSON.parse(JSON.stringify(m));
@@ -40,7 +40,7 @@ function unpack(raw) {
 	const nums = o => obj(o) ? Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof k == 'string' && num(v))) : {};
 	const gear = Array.isArray(raw.fits) ? gearOf(raw) : Gr.starting(raw.origin);
 	return Object.assign({mv: MV, id: raw.id, name: Ca.cleanName(raw.name), diff: Ca.DIFF[raw.diff] ? raw.diff : 'pilot', origin: raw.origin, species: typeof raw.species == 'string' ? raw.species : '',
-		rep: nums(raw.rep), start: nums(raw.start), wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
+		rep: nums(raw.rep), mats: nums(raw.mats), start: nums(raw.start),   /* (0.15.0: mats, Bulwark's materials) */ wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
 		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {}),
 		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0}, gear);
 }

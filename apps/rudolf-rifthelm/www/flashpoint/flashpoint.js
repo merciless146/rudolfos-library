@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.14.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.15.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -185,7 +185,8 @@ function skirmishes(wars, day, ev) {
 		skyOf(c, game.gal.day + 1); if (c.P && pl.night && !c.locked) skyOf(c, Sk.when(c.P, c.day, 22.5)); if (c.P) out.push(c) });
 	return out }
 /* (0.14.0, Part 4b) Bulwark: Core Security's contract, one a day, whatever the wars: the squad holds the Core's beacon on a world of a
-   system near the Maw (another each day; the airless ones first, as the Core's grounds are) against the Riftborn. Paid in the
+   system near the Maw (another each day; the one nearest 1 g) against the Riftborn. (0.15.0) Its weather is the mission's condition:
+   fog or haze a haze, a storm, blizzard or dust a storm (condOf). Paid in the
    mercenary's home power's currency, its standing Core Security's own (m.rep.core) */
 const CORE = {id: 'core', name: 'Core Security', cols: {field: '#46515c', second: '#e6e6df', visor: '#f2a33a'}}, RIFT = {id: 'rift', name: 'The Riftborn', cols: {field: '#2c2140', second: '#120f18', visor: '#a77cff'}};
 const coreImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="14" height="10" fill="#46515c"/><path d="M1 5V2h3v3m2 0V2h4v3m2 0V2h3v3" fill="#e6e6df"/><rect x="1" y="10" width="14" height="1.5" fill="#f2a33a"/><rect x="6.5" y="11.5" width="3" height="3.5" fill="#1a1f24"/></svg>';
@@ -196,10 +197,11 @@ const colsOf = o => o.cols ? o.cols : (s => ({field: s.field, second: s.second, 
 function bulwark(day, ev) {
 	const m = game.m; let stars = []; try { stars = G.nearestStars([0, 0, 0], 16).filter(s => !s.heart) } catch (e) { stars = [] } if (!stars.length) return [];
 	let best = null; for (let k = 0; k < stars.length && !best; k++) { const st = stars[(hashStr('core') + day + k) % stars.length]; let sys = null; try { sys = G.system(st) } catch (e) { continue }
-		const rocky = sys.planets.filter(p => !/Gas|Giant/i.test(p.type)).sort((a, b) => (a.atmo ? 1 : 0) - (b.atmo ? 1 : 0) || Math.abs((a.g || 1) - 1) - Math.abs((b.g || 1) - 1)); if (rocky.length) best = {st, p: rocky[0]} }
+		const rocky = sys.planets.filter(p => !/Gas|Giant/i.test(p.type)).sort((a, b) => Math.abs((a.g || 1) - 1) - Math.abs((b.g || 1) - 1));   /* (0.15.0: the nearest 1 g, air or none: its weather is the mission's condition) */ if (rocky.length) best = {st, p: rocky[0]} }
 	if (!best) return []; const p = best.p, code = F.byId(m.origin).currency.code;
 	const c = {id: 'core|bulwark', mode: 'bulwark', field: 'corewatch', side: 'core', foe: 'rift', system: best.st.id, sysName: best.st.name || G.starName(best.st), world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, attack: false, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU * 1.5, seed: (hashStr('bulwark') + day) >>> 0, star: best.st};
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
+const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
 const placeOf = c => c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
@@ -332,7 +334,7 @@ async function battle(c, names) {
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
 		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
-			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null,
+			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
 			breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
@@ -375,6 +377,8 @@ async function payout(c, res) {
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
+	/* (0.15.0) Bulwark's materials, the mercenary's to keep */
+	const mats = bwk ? S.bw.mats : null; if (mats) { m.mats = m.mats || {}; for (const k of ['rift', 'precursor']) if (mats[k]) m.mats[k] = (m.mats[k] || 0) + mats[k] }
 	const dRep = bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	await persist();
@@ -386,6 +390,7 @@ async function payout(c, res) {
 		+ '<dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(m.diff)})) + '</dt><dd>× ' + slip.k + '</dd>'
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
+		+ (mats && (mats.rift || mats.precursor) ? '<dt>' + esc(tr('Materials')) + '</dt><dd>' + esc(tr('Rift {r} · Precursor {p} (kept: {R} · {P})', {r: mats.rift, p: mats.precursor, R: m.mats.rift || 0, P: m.mats.precursor || 0})) + '</dd>' : '')
 		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',
 		[[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
 	$('fpDone').focus();

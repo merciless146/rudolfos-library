@@ -107,6 +107,13 @@ function create(opts) {
 			else if (what == 'crack') { nz(0.22, 1100, 0.7, 0.7 * k, 'bandpass', pan); tone(300, 90, 0.25, 0.35 * k, 'square', pan) }
 			else if (what == 'residue') tone(880, 1320, 0.09, 0.12, 'sine', 0);
 			else if (what == 'horn') { tone(110, 98, 1.4, 0.32, 'sawtooth', 0); tone(165, 147, 1.4, 0.2, 'sawtooth', 0) }
+			/* (0.15.0) a lance charging and loosed; a glob lobbed and landing; the tear's keening; a Harrow's scream */
+			else if (what == 'charge') tone(180, 1100, 2, 0.18 * k, 'sawtooth', pan);
+			else if (what == 'lance') { tone(2200, 300, 0.3, 0.45 * k, 'sawtooth', pan); nz(0.2, 2400, 1.5, 0.4 * k, 'bandpass', pan) }
+			else if (what == 'lob') nz(0.18, 600, 2, 0.4 * k, 'bandpass', pan);
+			else if (what == 'splash') { nz(0.3, 500, 0.8, 0.55 * k, 'lowpass', pan); tone(220, 90, 0.25, 0.25 * k, 'sine', pan) }
+			else if (what == 'keen') { tone(1250, 1650, 2.6, 0.18, 'sine', 0); tone(1320, 1580, 2.6, 0.14, 'sine', 0) }
+			else if (what == 'scream') { const kk = near(d * 0.5); tone(900, 300, 1.1, 0.5 * kk, 'sawtooth', pan); tone(960, 340, 1.0, 0.35 * kk, 'square', pan); nz(1, 2600, 0.6, 0.5 * kk, 'bandpass', pan) }
 			else if (what == 'alarm') { for (let i = 0; i < 3; i++) tone(740, 520, 0.22, 0.3, 'square', 0, t + i * 0.3) } },
 		boom(d, pan) { const k = near(d * 0.5); nz(0.9, 140, 0.6, 0.9 * k, 'lowpass', pan); nz(0.35, 900, 0.6, 0.45 * k, 'bandpass', pan); tone(90, 35, 0.6, 0.5 * k, 'sine', pan) },
 		charge() { tone(120, 900, 2.8, 0.08, 'sawtooth') },

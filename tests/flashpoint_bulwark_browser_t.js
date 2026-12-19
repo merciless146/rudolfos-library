@@ -65,14 +65,14 @@ const errs = [];
 		await sleep(2500); const w1 = f && await f.evaluate(() => { const S = FpBattle.S; return {wave: S.bw.wave, total: S.bw.total, rift: S.units.filter(u => u.rift).map(u => u.kind), seed: S.bw.seed && S.bw.seed.state} });
 		ok('4. Ready brings the first wave out of the tear, the Seedbearer with the seed among them', !!w1 && w1.wave == 0 && w1.total >= 16 && w1.rift.includes('seedbearer') && w1.seed == 'carried', w1);
 		/* each kind, stood before the player for a look, and the field */
-		const kinds = ['skitter', 'shardling', 'plateholder', 'swellback', 'carapace', 'seedbearer', 'runner'];
-		const look = await f.evaluate(ks => { const S = FpBattle.S, B = RiftFpBattle; for (const u of S.units) if (u.rift) { u.state = 'dead'; u.goneAt = 0 } S.bw.queue = [];
+		const kinds = ['skitter', 'shardling', 'plateholder', 'swellback', 'carapace', 'seedbearer', 'runner', 'lancer', 'sporecaster', 'pilferer'];
+		const look = await f.evaluate(ks => { RiftFpBattle.Bw.spawnRift(FpBattle.S, 'harrow', FpBattle.S.api, {x: 0, z: 30, y: 0}).thinkAt = 1e9; const S = FpBattle.S, B = RiftFpBattle; for (const u of S.units) if (u.rift) { u.state = 'dead'; u.goneAt = 0 } S.bw.queue = [];
 			const me = FpBattle.me; me.x = 0; me.z = 6; me.y = 0; me.hp = 1e6; me.suit = Object.assign({}, me.suit, {hp: 1e6});
-			ks.forEach((k, i) => { const u = B.Bw.spawnRift(S, k, S.api, {x: -9 + i * 3, z: 14, y: 0}); u.yaw = Math.PI; u.thinkAt = 1e9; u.pace = 0 }); S.bw.seed.state = 'dropped'; S.bw.seed.x = 6; S.bw.seed.z = 10; S.bw.seed.y = 0; S.bw.seed.t = 1e9;
-			return S.units.filter(u => u.rift && u.state == 'alive').length }, kinds);
+			ks.forEach((k, i) => { const u = B.Bw.spawnRift(S, k, S.api, {x: -13.5 + i * 3, z: 14, y: 0}); u.yaw = Math.PI; u.thinkAt = 1e9; u.pace = 0 }); S.bw.seed.state = 'dropped'; S.bw.seed.x = 6; S.bw.seed.z = 10; S.bw.seed.y = 0; S.bw.seed.t = 1e9;
+			return S.units.filter(u => u.rift && u.state == 'alive' && u.kind != 'harrow').length }, kinds);
 		await at(0, 4, 0, 0, 0.12); await f.evaluate(() => { FpBattle.cam.fp = false }); await sleep(900); await shot('5-kinds');
 		const ids = await f.evaluate(() => FpBattle.R.ids());
-		ok('5. the Riftborn drawn, each look its own: their bodies, heads, limbs, palms and shells made', look == kinds.length && ['skitter', 'shardling', 'plateholder', 'swellback', 'carapace', 'seedbearer'].every(k => ids.includes('rift:' + k + ':body') && ids.includes('rift:' + k + ':head')) && ids.includes('rift:plateholder:shell') && ids.includes('rift:shardling:palm'), look);
+		ok('5. the Riftborn drawn, each look its own: their bodies, heads, limbs, palms, shells and sacs made (0.15.0: the Lancer, the Sporecaster, the Pilferer and the Harrow too)', look == kinds.length && ['skitter', 'shardling', 'plateholder', 'swellback', 'carapace', 'seedbearer', 'lancer', 'sporecaster', 'pilferer', 'harrow'].every(k => ids.includes('rift:' + k + ':body') && ids.includes('rift:' + k + ':head')) && ids.includes('rift:plateholder:shell') && ids.includes('rift:shardling:palm') && ids.includes('rift:sporecaster:sac'), look);
 		/* the pixels: their veins of light and the seed's violet (several colours of tell), against the field */
 		const px = async () => { const png = (await pg.screenshot({type: 'png'})).toString('base64'); return pg.evaluate(async q => { const im = new Image(); im.src = 'data:image/png;base64,' + q; await im.decode(); const o = document.createElement('canvas'); o.width = 100; o.height = 62; const x = o.getContext('2d'); x.drawImage(im, 0, 0, 100, 62); const d = x.getImageData(0, 0, 100, 62).data; let vio = 0, teal = 0, amber = 0, lum = 0;
 			for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; lum += (r + g + b) / 3; if (b > 110 && r > g + 25 && b > g + 40) vio++; if (g > 100 && b > 90 && r < g - 30) teal++; if (r > 150 && g > 90 && b < g - 40 && r > g + 30) amber++ } return {vio, teal, amber, lum: lum / (d.length / 4)} }, png) };
@@ -96,7 +96,13 @@ const errs = [];
 		/* the HUD: the wave, the seed, the waves lost */
 		const hud = await f.evaluate(() => { const S = FpBattle.S; return {phase: S.bw.phase, lost: S.bw.lost, hud: !!document.getElementById('fpHUD')} });
 		ok('9. the HUD for a wave: its number, the Riftborn left, the waves lost and the seed', hud.hud && hud.phase == 'wave', hud);
-		ok('10. no errors', errs.length == 0, errs.slice(0, 5));
+		/* (0.15.0) a sentry: Use away from the console sets it down where the player stands; it fires at the Riftborn */
+		await f.evaluate(() => { const S = FpBattle.S, me = FpBattle.me; me.sentryTier = 1; me.x = -6; me.z = 20; me.y = 0; me.hp = me.suit.hp; FpBattle.cam.yaw = Math.PI; for (const u of S.units) if (u.rift) { u.state = 'dead'; u.goneAt = 0 } const k = RiftFpBattle.Bw.spawnRift(S, 'shardling', S.api, {x: -6, z: 31, y: 0}); k.thinkAt = 1e9; k.pace = 0 });
+		await sleep(300); await pg.keyboard.down('KeyE'); await sleep(200); await pg.keyboard.up('KeyE'); await sleep(1500);
+		const sen = await f.evaluate(() => { const S = FpBattle.S, st = S.bw.sentries[0]; return {n: S.bw.sentries.length, z: st && st.z, ids: FpBattle.R.ids().filter(i => /^sentry/.test(i)), fired: S.bolts.some(b => b.w == 'rotary' && b.from == FpBattle.me.id) || S.events.some(e => e.type == 'sentryshot')} });
+		await at(-3, 22, 0, Math.PI + 0.5, 0.15); await sleep(400); await shot('10-sentry');
+		ok('10. Use, away from the console, sets the player\'s sentry down where they stand; drawn, it fires at the Riftborn', sen.n == 1 && sen.z < 20 && sen.ids.includes('sentry:base') && sen.ids.includes('sentry:top') && sen.fired, sen);
+		ok('11. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

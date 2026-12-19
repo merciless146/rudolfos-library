@@ -695,9 +695,9 @@ explosions waits for Part 5's orbit.
    no Hardcore: a mercenary's consciousness always transfers to a new clone (Part 1b, item 10).
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
-**Status:** the mode and its first part built (Stage B, item 9's fifth part: Flashpoint 0.14.0, `fp-bulwark.js`, `fp-rift.js`):
-items 1 to 3, 5 (the upgrades; not yet the sentries) and 7 (money and standing; not yet the boss waves' materials); of item 4,
-seven of the eleven kinds; of item 6, a squad of one (Part 6 brings the rest). **Corewatch Beacon**, 64 by 110 m: the beacon at the
+**Status:** built (Stage B, item 9's fifth and sixth parts: Flashpoint 0.14.0 and 0.15.0, `fp-bulwark.js`, `fp-rift.js`), but for
+item 6's squads of more than one (Part 6 brings them) and the walls and gates a burst would hurt (the place's grid doesn't change
+in a battle). **Corewatch Beacon**, 64 by 110 m: the beacon at the
 north end with Core Security's three relays and the quartermaster's console behind it; a wall 4 m high and walked on, two gates
 10 m wide and a sally port; a courtyard with a low inner line, a bunker whose roof is walked on and a gantry tower; outside, three
 roads between outcrops of rock (a ruined outpost on one) down to the basin where the tear in the Rift opens; cliffs round it.
@@ -719,8 +719,27 @@ less 5. The contract: on the board every day, at a world of one of the 16 system
 power's currency. The squad's bots (the tests' and the balance's only: none fill a lobby) stand in for people, hitting 1.6 times as
 often and 2.5 times as hard as a war's bots, throwing grenades over shells and shooting the seed's carrier and the Hivewalker
 first. With them, eight missions each: a squad of four held the beacon in all eight, two in five, one alone in three.
-Not yet: the Lancer, Sporecaster, Pilferer and Harrow; the conditions (haze, storm, the Rift surge); sentry turrets; the boss
-waves' materials; walls and gates the Swellbacks' bursts hurt.
+(0.15.0) The rest of the kinds: the **Lancer** (2.6 m; stops within 60 m of a target in sight and charges its lance two seconds,
+its tip glowing and the HUD warning whoever it's aimed at, losing the charge if the target leaves its sight; then one shot of 40,
+sure at all but its longest reach of 75 m; every 4.5 s), the **Sporecaster** (1.8 m, a sac on its back; stops within 38 m of
+the nearest of the squad or a sentry and lobs a glob in a three-second arc over whatever is between, at where its target will
+be: a splash of 2.4 m and 16, every 4.5 s), the **Pilferer** (1.7 m, green-veined; weaves as it comes and leaps aside when one
+of the squad aims at it; makes for a downed mercenary, taking the weapon in their hands (never their last), or a sentry none of
+the squad is within 6 m of; then for the tear: killed on the way it drops what it took, and its owner walks over it to have it
+back; at the tear it's gone for the mission, a sentry bought again) and the **Harrow** (4.5 m, red-veined, only on a surge;
+drifts towards the nearest of the squad, braces two seconds and screams: in a cone of 26° each way and 40 m, the squad is
+stunned three seconds (nothing done, the screen washed white) and its sentries four). The waves have them from the second on.
+**Conditions,** from the world's weather (the world now the system's nearest 1 g, air or none): fog or haze makes a **haze**
+(past 22 m only what is lit or firing is seen, by either side; the HUD rings where the Riftborn are heard), a storm, blizzard or
+dust a **storm** (nobody runs, the Riftborn kept to 4.4 m/s; the squad's spread half as wide again, the Riftborn's aim worse),
+and in waves 2 to 5, one in eight, a **Rift surge** (a keening from the tear; every one of them 30% quicker, their veins red, and
+a Harrow). **Sentry turrets**, the support frames' only: 250 residue at the quartermaster, made better for 300 and 400 (250, 350
+and 480 strong; a gatling's rounds of 5, 7 and 9, eight a second, within 32 m and sight); Use sets one down a step ahead (one
+each) and, beside it, picks it up; wrecked, one can be set down again 15 s later; Swellbacks make for any within 40 m, the
+Riftborn's fire and globs reach them, a burst hurts them three times over. **Materials**: a Rift material from a Carapace, two
+from a Harrow, three and a Precursor find from the Hivewalker, the mercenary's to keep (m.mats; what they buy comes later).
+The squad's bots (one of them, A0, in a support frame, with a sentry), eight missions each: a squad of four held the beacon in
+all eight, two in six, one alone in three; in haze two held it in four of six, in a storm in three of six.
 The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
 core-security forces fighting against the Riftborn in ground combat. The Riftborn are arthropod-like in appearance and
 share similarities with the artstyle of their ships and structures. The gameplay will be closer to that of Team Fortress
@@ -998,7 +1017,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193); its second, the Night Market
    (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36, PR #198); its fourth, Habitat Ring (Flashpoint 0.13.0,
    Rifthelm 0.9.37, PR #199). **Part 4c is done.** Bulwark's first part: the mode at Corewatch Beacon with seven of the
-   Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38).
+   Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38, PR #200); its second, the other
+   four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39). **Part 4b is done** but for Part 6's squads.
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
