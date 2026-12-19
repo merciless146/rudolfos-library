@@ -65,6 +65,29 @@ function draw(H, S, me, C, g) {
 		if (S.units.some(u => u.rift && u.charge != null && u.aim == me && u.state == 'alive')) text(tr('A Lancer is charging at you'), W / 2, Ht * 0.68, 'center', blink(Math.sin(t * 12) > 0) ? '#ffb070' : '#ff5a48', 15, 700);
 		if (bw.cond == 'haze') for (const e of S.events) { if (!(e.type == 'riftshot' || e.type == 'claw' || e.type == 'lob') || t - e.t > 0.9) continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 45 || d < 8) continue; const q = V.project(C, [e.x, me.y + 1, e.z], W / Ht); if (!q) continue;
 			const a = t - e.t; cx.strokeStyle = 'rgba(180,140,255,' + (0.7 * (1 - a / 0.9)).toFixed(2) + ')'; cx.lineWidth = 2 * k; cx.beginPath(); cx.arc(q[0] * W, q[1] * Ht, (8 + a * 40) * k, 0, 7); cx.stroke() } }
+	/* (0.16.0, Part 4d) Dreadnought: the phase and the road gone, the hull and its shield, the strike's charge, the defenders'
+	   respawns, the phase's two beacons; over the field, the Dreadnought, the beacons and the cannon */
+	else if (S.dr) { const dr = S.dr, ours = dr.att == 'A', cAtt = ours ? colA : colB, cDef = ours ? colB : colA, F = S.F, ph = F.PHASES[dr.phase];
+		text(tr(ph.name), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
+		const prog = (dr.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0); bar(W / 2 - tw, ty + 17 * k, tw * 2, 5 * k, prog, cAtt); for (const z of [F.PHASES[0].z1, F.PHASES[1].z1]) { const pt = F.ROAD.pts.find(p => p.z >= z), f = pt ? (pt.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0) : 0; cx.fillStyle = '#efc488'; cx.fillRect(W / 2 - tw + tw * 2 * f - 1, ty + 14 * k, 2, 11 * k) }
+		/* the hull, the shield */
+		bar(W / 2 - tw, ty + 30 * k, tw * 2, 9 * k, dr.hull, dr.shield ? '#7fb2ff' : '#ff7a5c');
+		const win = !dr.shield && !dr.dead ? Math.max(0, dr.window - t) : 0;
+		text(tr('The Dreadnought · hull {p}%', {p: Math.round(dr.hull * 100)}) + ' · ' + (dr.dead ? tr('destroyed') : dr.shield ? tr('shield up') : tr('SHIELD DOWN: {s} s', {s: Math.ceil(win)})), W / 2, ty + 54 * k, 'center', dr.dead ? '#a3a78f' : dr.shield ? '#9fc4ff' : (blink(Math.sin(t * 8) > 0) ? '#ff7a5c' : '#ffd0a0'), 13, 700);
+		/* the strike's charge */
+		const st = dr.strike ? tr('Orbital strike landing in {s} s', {s: Math.ceil(dr.strike.land - t)}) : dr.shield && !dr.dead ? tr('Orbital strike: {p}%', {p: Math.round(dr.charge * 100)}) : '';
+		if (st) { if (!dr.strike) bar(W / 2 - tw / 2, ty + 62 * k, tw, 5 * k, dr.charge, cDef); text(st, W / 2, ty + 82 * k, 'center', cDef, 12, 600) }
+		/* the beacons, each a letter in its holder's colour; the defenders' respawns */
+		const bs = dr.beacons.filter(b => b.phase == dr.phase); bs.forEach((b, i) => { const x = W / 2 + (i ? 1 : -1) * (tw + 30 * k), col = b.contested ? (blink(Math.sin(t * 9) > 0) ? '#ff5a48' : '#a3a78f') : b.held == 'def' ? cDef : b.held == 'att' ? cAtt : '#a3a78f';
+			cx.strokeStyle = col; cx.lineWidth = 3 * k; cx.beginPath(); cx.arc(x, ty + 22 * k, 13 * k, -Math.PI / 2, -Math.PI / 2 + Math.abs(b.p) * 6.283); cx.stroke(); text('ABCDEF'[b.i], x, ty + 27 * k, 'center', col, 14, 800) });
+		text(tr('Reinforcements: {n}', {n: dr.reinf}), W / 2 + tw + 60 * k, ty + 54 * k, 'left', dr.reinf < 20 ? '#ff7a5c' : cDef, 12, 600);
+		/* over the field */
+		const mk = (p, col, label, sz) => { const q = V.project(C, p, W / Ht); if (!q) return; const x = q[0] * W, y = q[1] * Ht; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.arc(x, y, (sz || 7) * k, 0, 6.283); cx.stroke(); text(label + ' · ' + Math.round(q[2]) + ' m', x, y - 12 * k, 'center', col, 11, 600) };
+		if (!dr.dead) mk([dr.x, dr.y + 17, dr.z], dr.shield ? '#9fc4ff' : '#ff7a5c', tr('Dreadnought'), 10);
+		for (const b of bs) mk([b.x, F.height(b.x, b.z) + 6.5, b.z], b.held == 'def' ? cDef : b.held == 'att' ? cAtt : '#c4c8b8', tr('Uplink {b}', {b: 'ABCDEF'[b.i]}));
+		mk([F.CANNON.x, F.CANNON.y + 4, F.CANNON.z], cDef, tr('The cannon'));
+		/* in a window, beside the hull: Use plants a charge */
+		if (!dr.shield && !dr.dead && me.side == dr.def && me.state == 'alive' && !dr.planted[me.id]) { const b = F.DYN.find(x => x.crawler); if (b) { const [lx, lz] = F.local(b, me.x, me.z); if (Math.hypot(Math.max(0, Math.abs(lx) - b.hw), Math.max(0, Math.abs(lz) - b.hd)) < 4) text(tr('{k}: plant a charge on the hull', {k: g.useKey ? g.useKey() : 'E'}), W / 2, Ht * 0.62, 'center', '#ffd0a0', 15, 700) } } }
 	else if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
 		text(mmss(left), W / 2, ty + 10 * k, 'center', last ? '#ff8a6a' : '#efc488', 18, 700, MONO);
 		for (const [s, x, al, col] of [['A', W / 2 - 40 * k - tw, 'right', colA], ['B', W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == 'A') { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
@@ -201,7 +224,7 @@ function draw(H, S, me, C, g) {
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
-		text(bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 }
 const RiftFpHud = {draw, mmss, WXN, RETCOL};

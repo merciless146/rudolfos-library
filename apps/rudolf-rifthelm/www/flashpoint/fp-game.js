@@ -30,6 +30,15 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	lost: 'The beacon is lost. Fall back.', walker: 'A Hivewalker! It can\'t be stopped, only killed.', walkerdown: 'The Hivewalker is down!', planting: 'They\'re planting the seed at the beacon! Stop them!',
 	surge: 'A keening from the tear: a Rift surge! They\'re running, and a Harrow comes with them.', pilfer: 'A Pilferer has taken something: stop it before it reaches the tear!', stolen: 'The Pilferer got away with it.', sentry: 'A sentry is down.',
 	planted: 'The seed is planted.', near: 'The seed is close to the beacon!', dropped: 'The seed is down: keep them from taking it up.', cracked: 'Its plates are cracked: hit it with everything.',
+	/* (0.16.0) Dreadnought's, each side its own */
+	arrived: 'The Dreadnought is at their cannon. The siege gun is firing.', atcannon: 'The Dreadnought has reached the cannon! Bring it down before the siege gun wrecks it!', siege: 'The cannon is hit: {n} more and it\'s gone.',
+	phase: 'The convoy is through: phase {n}.', fallback: 'Fall back to the next line: phase {n}.', uplink: 'Uplink {b} is ours: the strike is charging.', uplinklost: 'They\'ve taken uplink {b}. Shut it down!',
+	shut: 'Uplink {b} is shut.', uplinkshut: 'They\'ve shut uplink {b}. Take it back!', shieldup: 'Its shield is back up.', shieldback: 'Our shield is back up.',
+	window: 'Its shield is down! Heavy weapons and charges on the hull, now!', shielddown: 'Our shield is down! Guard the Dreadnought!', charging: 'The orbital strike is {p}% charged.',
+	strike: 'Orbital strike called! Get ready for the window.', strikecoming: 'An orbital strike is coming down on us!', hull: 'Its hull is at {p}%.', hullours: 'The Dreadnought\'s hull is at {p}%.',
+	carrierkill: 'One of their carriers is down.', carrierlost: 'We\'ve lost a carrier: spawning behind the convoy.', carrierback: 'Our carrier is back in the convoy.',
+	destroyed: 'The Dreadnought is down! It\'s burning!', dreadlost: 'We\'ve lost the Dreadnought.', cannonwrecked: 'Their cannon is wrecked. Well done.', cannonlost: 'The cannon is lost.',
+	spentwon: 'They\'ve no one left. The road is ours.', spent: 'We\'re out of reinforcements.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
 	return new Promise(resolve => {
@@ -42,9 +51,9 @@ function run(o) {
 		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 		const lowP = () => Fs.lowPower(FS, phone), lite = () => R.software || lowP() || FS.graphics.quality == 'low', noFlash = () => Fs.reduceFlash(FS, o.osFlash ? o.osFlash() : false);
-		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) : null, BWK = o.battle.mode == 'bulwark', TDM = o.battle.mode == 'tdm' || BWK, V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
+		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) || (root.RiftFpRoad && root.RiftFpRoad.field(o.battle.field)) : null, BWK = o.battle.mode == 'bulwark', DRD = o.battle.mode == 'dread', TDM = o.battle.mode == 'tdm' || BWK || DRD, V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD && !FIELD.ROAD_FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
 		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
-		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !FIELD, flash = 0, nextBolt = 6 + Math.random() * 12;
+		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !(FIELD && !FIELD.ROAD_FIELD), flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
 		const SND = Snd.create({volume: c => Fs.vol(FS, c)});
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names, opt: null};
@@ -75,7 +84,7 @@ function run(o) {
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
 		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
 			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
-		const AIM = BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
+		const AIM = DRD ? (o.battle.attack ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		const hintsFor = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
 			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
@@ -87,7 +96,7 @@ function run(o) {
 		const fits = o.fits && o.fits.length > 1 ? o.fits : [], escT = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 		/* (0.10.0) the fitting the next clone wears: 1, 2, 3 in a confined place, where the relay isn't chosen */
 		const drawFits = () => !fits.length ? '' : '<p>' + tr('What your clone wears') + '</p>' + fits.map((f, i) => '<button data-fit="' + f.i + '" class="' + (fitPick == f.i ? 'on' : '') + '">' + (TDM && i < 3 ? (i + 1) + ' · ' : '') + escT(f.name) + '</button>').join('');
-		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (BWK) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the relay farthest from the Riftborn.') + '</p>'; return } if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
+		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (DRD) { spawnBox.innerHTML = '<p>' + tr(S.dr.att == 'A' ? 'Your clone comes back at an escort carrier, or behind the convoy.' : 'Your clone comes back ahead of the convoy, while reinforcements last.') + '</p>'; return } if (BWK) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the relay farthest from the Riftborn.') + '</p>'; return } if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
 			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
@@ -193,7 +202,15 @@ function run(o) {
 				else if (e.type == 'scream') SND.rift('scream', dist(e), panOf(e.x, e.z));
 				else if (e.type == 'leap') { if (dist(e) < 30) SND.rift('chitter', dist(e), panOf(e.x, e.z)) }
 				else if (e.type == 'sentryshot') { if (dist(e) < 60) SND.shot('rotary', dist(e), panOf(e.x, e.z)) }
-				else if (e.type == 'sentrydown' || e.type == 'sentryup' || e.type == 'recovered' || e.type == 'lootdrop') SND.click() }
+				else if (e.type == 'sentrydown' || e.type == 'sentryup' || e.type == 'recovered' || e.type == 'lootdrop') SND.click()
+				/* (0.16.0) Dreadnought's */
+				else if (e.type == 'strike') { SND.boom(dist(e) * 0.3, panOf(e.x, e.z)); cap('strike', 'The orbital strike lands {d}', e.x, e.z) }
+				else if (e.type == 'strikecall') SND.rift('horn', 0, 0);
+				else if (e.type == 'siege') { SND.boom(dist(e) * 0.4, panOf(e.x, e.z)); cap('siege', 'The siege gun fires {d}', e.x, e.z) }
+				else if (e.type == 'turret') { if (dist(e) < 120) SND.shot('rotary', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'carrierdown') { SND.boom(dist(e), panOf(e.x, e.z)); cap('carrier', 'A carrier explodes {d}', e.x, e.z) }
+				else if (e.type == 'plant') SND.click();
+				else if (e.type == 'shield') { if (e.up) SND.blip(); else SND.surge() } }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
@@ -238,6 +255,7 @@ function run(o) {
 			if (g.nearQm() && In0.use && !g.useWas && !paused) { g.useWas = true; qm(); return }
 			/* (0.15.0) elsewhere, Use sets your sentry down where you stand, or picks it up again beside it */
 			if (BWK && In0.use && !g.useWas && me.sentryTier && me.state == 'alive' && !g.nearQm()) { if (B.Bw.place(S, me, S.api)) SND.click() }
+			if (DRD && In0.use && !g.useWas && me.state == 'alive') { if (B.Dr.plant(S, me, S.api)) SND.click() }   /* (0.16.0: a charge on the Dreadnought's hull) */
 			g.useWas = !!In0.use;
 			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM && !BWK) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
@@ -269,7 +287,7 @@ function run(o) {
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
 			if (SND.pump) SND.pump(lowP() ? 2 : 3);
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }
-			if (endAt != null && now - endAt > 5000) finish(false);
+			if (endAt != null && now - endAt > (DRD && S.how == 'destroyed' ? 9000 : 5000)) finish(false);   /* (0.16.0: the Dreadnought's cascade, its last blast and its wreck seen) */
 		}
 		requestAnimationFrame(loop);
 		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, SND, V, sky: () => ({st, wx, dark, lamp, nv})});

@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.40, Flashpoint 0.16.0: Dreadnought, the convoy** (docs/plan-flashpoint.md Part 4d; Stage B, item 9's seventh part): the
+  mode on its first field, Hollow Reach, a frozen valley 1.2 km long (`fp-road.js`); the Dreadnought, its turrets and carriers, the
+  uplinks, the orbital strike and its window, charges, the siege gun and the cascade (`fp-dread.js`, `fp-convoy.js`); the HUD, the
+  radio and the board's offer. In every battle a unit is kept within its field's own reach (a road field's is longer than 240 m).
+  Rifthelm unchanged. Tested in `tests/flashpoint_dread_t.js` and `tests/flashpoint_dread_browser_t.js`.
 - **0.9.39, Flashpoint 0.15.0: Bulwark's second part** (docs/plan-flashpoint.md Part 4b; Stage B, item 9's sixth part): the
   Lancer, Sporecaster, Pilferer and Harrow; haze, storm and the Rift surge; sentry turrets for the support frames; Rift and
   Precursor materials (`fp-bulwark.js`, `fp-rift.js`, `merc.js` mats). A bot left with its pistol can fire it (fp-arms.js).
