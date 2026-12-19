@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.38, Flashpoint 0.14.0: Bulwark, Core Security against the Riftborn** (docs/plan-flashpoint.md Part 4b; Stage B, item 9's
+  fifth part): the co-op mode at Corewatch Beacon (`fp-bulwark.js`, `fp-halls.js`), six waves of the Riftborn on foot (`fp-rift.js`:
+  grown like their ships, on jointed legs, their veins in each kind's colour), the Rift seed, residue and the quartermaster. In
+  Rifthelm, only the renderer: a Riftborn's veins may take a colour of their own (render.js uVeinC; Rifthelm's ships keep theirs).
+  In every confined place, a body that lands overlapping what's beside it is put out where it fits; and "seal holding" is shown
+  only in a place with airless stretches, no longer all through a battle on an airless world. Tested in
+  `tests/flashpoint_bulwark_t.js` and `tests/flashpoint_bulwark_browser_t.js`.
 - **0.9.37, Flashpoint 0.13.0: team deathmatch's fourth place, Habitat Ring** (docs/plan-flashpoint.md Part 4c, item 2; Stage B,
   item 9's fourth part): a colony's pressurised decks round its hydroponics bay, 60 by 84 m on three levels, with a maintenance tunnel,
   a hatch, a control room, a docking hall and a breached section without air on each side (`fp-halls.js`, `fp-hallview.js`; air in

@@ -38,13 +38,19 @@
      fp-tdm.js's; and its field (opts.field): the open ground of fp-field.js, or one of fp-halls.js's confined places, where
      feet, heads, shots and grenades meet walls, floors, stairs and ceilings (S.F.CLOSE). (Part 1b, item 11) opts.refit lets the
      player come back in another of their fittings (I.fit).
+   - (0.14.0, Part 4b) 'bulwark': a squad of Core Security (side A, opts.squad, one to six) against the Riftborn (side B), whose
+     waves, kinds, seed and residue are fp-bulwark.js's. The Riftborn are units too (u.rift: their own size, body and steps); they
+     fall dead at once (no clone, no revive) and are taken off the field soon after. The squad's suits come from their fittings
+     (opts.fitting: the player's as worn at the start; the bots', the medium assault frame's stock fit), made better between waves
+     for the mission only; a clone lost still uses the stock (flashpoint.js), but the suit doesn't change in the mission for it.
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const Fd = isNode ? require('./fp-field.js') : root.RiftFpField, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
-const Hl = isNode ? require('./fp-halls.js') : root.RiftFpHalls, Td = isNode ? require('./fp-tdm.js') : root.RiftFpTdm;
+const Hl = isNode ? require('./fp-halls.js') : root.RiftFpHalls, Td = isNode ? require('./fp-tdm.js') : root.RiftFpTdm, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
+const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear;
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const DT = 1 / 30, LIMIT = 1500, PULSE = 20, CLIMB = 5.5, HIT = 1 / 30, RESPAWN = 10, DOWN = 20, PHASE = 2, POD = 4, REVIVE = 2;
@@ -76,18 +82,23 @@ const PLAYER = 'A1';
    the player wears once that runs out); (0.5.0) air (the world's, in bars: 0 none, 1 the usual); (0.7.0) breath (false where
    the air can't be breathed without a seal);
    (0.10.0) mode ('koth' or 'tdm'), field (fp-halls.js's id, for a confined place), refit(i, lost) (the player's fitting i as its
-   stock allows after the clones lost in each, lost[i]: {suit, out (its stock has run out)}), fit (the one worn at first)} */
+   stock allows after the clones lost in each, lost[i]: {suit, out (its stock has run out)}), fit (the one worn at first);
+   (0.14.0) squad (Bulwark's: one to six), fitting (the player's fitting as worn, fp-gear.js effective), quick (Bulwark's breaks
+   cut to 3 s: the tests)} */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const F = opts.field && Hl ? Hl.field(opts.field) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm';
-	const S = {F, mode: tdm ? 'tdm' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const F = opts.field && Hl ? Hl.field(opts.field) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR;
+	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
-	for (const side of ['A', 'B']) for (let i = 0; i < 8; i++) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
+	/* (0.14.0) Bulwark: the squad alone, the player first (A1), then A0, A2...; each with a fitting the suit comes from */
+	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, Math.max(1, Math.min(6, opts.squad || 1))).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
+	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
-		const mine = side == 'A' && i == 1 && !opts.bots, suit = mine ? opts.suit || SUIT0 : BOT_SUITS[BOT_ARMS[i]];
+		const mine = side == 'A' && i == 1 && !opts.bots; let suit = mine ? opts.suit || SUIT0 : BOT_SUITS[BOT_ARMS[i]], fitting = null;
+		if (bwk && Gr()) { const G = Gr(); fitting = mine && opts.fitting ? JSON.parse(JSON.stringify(opts.fitting)) : BOT_ARMS[i] == 'carbine' ? G.stockFit('medium-assault') : G.put(G.stockFit('medium-assault'), 'mount.medium', G.ref(BOT_ARMS[i])); if (!(mine && opts.suit)) suit = G.derive(fitting) }
 		const u = {id: side + i, suit, clones: mine && opts.clones != null ? opts.clones : null, suitStd: mine ? opts.suitStd || null : null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: names[side][i] || side + i, bot: !(side == 'A' && i == 1 && !opts.bots), x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
 			ammo: fullAmmo(suit), nades: suit.nades, medic: i == 1 || i == 4, inj: suit.inj, reviving: null, reviveT: 0, aim: null, aimAt: -9, goal: null, goalAt: -9, walk: R() * 6, born: 0, fall: 0,
@@ -95,8 +106,9 @@ function make(opts) {
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
 		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
 		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = 0; u.bashAt = -9; u.bashing = false;
-		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); S.units.push(u) }
+		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0 } S.units.push(u) }
 	if (tdm) Td.begin(S);
+	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (in a confined place each side starts round its relays) */
 	if (F.CLOSE) for (const u of S.units) { const rs = F.RELAYS.filter(r => r.side == u.side), r = rs[u.i % rs.length], q = r.near[Math.floor(S.R() * r.near.length)]; u.x = F.nav.x[q]; u.z = F.nav.z[q]; u.y = F.nav.y[q] }
 	return S;
@@ -110,8 +122,8 @@ const byId = (S, id) => S.units.find(u => u.id == id);
 const player = S => S.playerId ? byId(S, S.playerId) : null;
 function say(S, side, key, v) { S.radio.push({t: S.t, side, key, v: v || {}}); if (S.radio.length > 60) S.radio.splice(0, S.radio.length - 60) }
 function ev(S, type, o) { S.events.push(Object.assign({t: S.t, type, n: ++S.seq}, o)) }   /* (n: a count that trimming doesn't move, for the sounds and the HUD) */
-const eyeH = u => u.state == 'downed' ? 0.35 : u.crouch ? 1.05 : 1.6;
-const chestH = u => u.state == 'downed' ? 0.3 : u.crouch ? 0.8 : 1.25;
+const eyeH = u => u.rift ? u.h * 0.85 : u.state == 'downed' ? 0.35 : u.crouch ? 1.05 : 1.6;
+const chestH = u => u.rift ? u.h * (u.kind == 'hivewalker' ? 0.6 : 0.55) : u.state == 'downed' ? 0.3 : u.crouch ? 0.8 : 1.25;
 /* (0.2.0, Part 1c items 6 and 7) how far a soldier sees another: 130 m, less in fog, snow, dust and storms (the
    weather's own distance); at night only 30 m (more by moonlight; the owner, 2026-12-14) unless the other shows a lamp or has just fired */
 function sightOf(S, e) { const v = Math.min(130, S.vis || 130); if (e.cloaked) return Math.min(v, 6); if (!S.dark) return v; const lit = e.lamp || S.t - (e.firedAt || -9) < 1.5; return lit ? v : Math.min(v, 30 + (130 - 30) * (1 - S.dark)) }
@@ -119,7 +131,8 @@ function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < sightOf(S, e)
 function relayFor(S, side) { return S.ring.held == side ? FWD : S.F.BASE[side] }
 /* how long a clone takes to come back: the suit's own time, half of it in team deathmatch */
 const backIn = (S, u) => u.suit.respawn * (S.mode == 'tdm' ? Td.BACK : 1);
-const API = {say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a)};   /* (what fp-tdm.js calls) */
+const API = {say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
+	/* (0.14.0: and fp-bulwark.js) */ hurt: (...a) => hurt(...a), finish: (...a) => terminateDowned(...a), sees: (...a) => sees(...a), aimK: S => DIFF[S.diff].aim, respawn: (...a) => respawn(...a), fit: s => Dm.fit(s)};
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
 function spawnPoint(S, u, at) { const R = S.R, {topAt, groundAt, blocked} = S.F; let best = null, bs = -1;
 	for (let k = 0; k < 14; k++) { const a = R() * 6.283, d = 4 + R() * 21, x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d; if (topAt(x, z) > groundAt(x, z) + 0.1 || Math.abs(x) > 118 || Math.abs(z) > 118) continue;
@@ -132,8 +145,10 @@ function down(S, u, by, explosive, head) {
 	atRest(u); u.pts.deaths++; u.hp = 0; u.sh = 0; u.aim = null; u.reviving = null; u.reviveT = 0;
 	const k = byId(S, by); if (k) { k.pts.kills++; for (const id of Object.keys(u.dmgBy)) if (id != by && S.t - u.dmgBy[id] < 10) { const a = byId(S, id); if (a && a.side == k.side) a.pts.assists++ } }
 	if (S.mode == 'tdm') Td.kill(S, k, u, API);
-	u.dmgBy = {}; S.kills.push({t: S.t, by, of: u.id, term}); if (S.kills.length > 40) S.kills.shift();
-	ev(S, 'down', {id: u.id, by, term, explosive: !!explosive, head: !!head, x: u.x, z: u.z});
+	u.dmgBy = {}; S.kills.push({t: S.t, by, of: u.id, term: term || !!u.rift}); if (S.kills.length > 40) S.kills.shift();
+	ev(S, 'down', {id: u.id, by, term: term || !!u.rift, explosive: !!explosive, head: !!head, x: u.x, z: u.z, rift: u.rift ? u.kind : null});
+	/* (0.14.0) one of the Riftborn: dead at once (fp-bulwark.js: its residue, the seed dropped, a burst) */
+	if (u.rift) { if (S.bw) Bw.die(S, u, k, API); return }
 	u.bashing = false;
 	if (term) { u.state = 'dead'; ended(u); u.respawn = backIn(S, u); u.fall = 0; u.termAt = S.t; u.termBy = by; u.termHow = explosive ? 'explosive' : head ? 'head' : 'twice' }
 	else { u.state = 'downed'; u.downs++; u.downT = DOWN; u.fall = 0; u.downAt = S.t }
@@ -142,11 +157,12 @@ function down(S, u, by, explosive, head) {
    goes through a shield */
 function hurt(S, e, dmg, by, explosive, head, w) {
 	if (!alive(e) || e.phase > 0 || S.over) return false;
-	const K = w && Ar.FAM[WEAPONS[w].fam] || {sh: 1, hp: 1}, hp0 = e.hp; let d = dmg, past = 0;
+	if (e.rift && S.bw) { dmg = Bw.taken(S, e, dmg, by, explosive, w, API); if (!(dmg > 0)) return false }   /* (0.14.0: shells and plates) */
+	const K = w && WEAPONS[w] && Ar.FAM[WEAPONS[w].fam] || {sh: 1, hp: 1}, hp0 = e.hp; let d = dmg, past = 0;
 	if (e.sh > 0) { if (K.through) { past = d * K.through; d -= past } const s = Math.min(e.sh, d * K.sh); e.sh -= s; d -= s / K.sh; if (d < 1e-9) d = 0 } e.hp -= (d + past) * K.hp; e.dmgBy[by] = S.t; e.hurtAt = S.t; e.hitBy = by;
 	if (e.hp > 0) ev(S, 'struck', {id: e.id, by, loss: Math.max(0, hp0 - e.hp), left: e.hp / e.suit.hp});
 	if (e.hp <= 0) { down(S, e, by, explosive, head); return true }
-	if (e.hp < hp0) for (const id of Dm.hit(e, hp0 - e.hp, S.Rm, head, explosive)) { S.stats.broke[id] = (S.stats.broke[id] || 0) + 1; ev(S, 'broke', {id: e.id, mod: id, x: e.x, z: e.z}) }
+	if (e.hp < hp0 && !e.rift) for (const id of Dm.hit(e, hp0 - e.hp, S.Rm, head, explosive)) { S.stats.broke[id] = (S.stats.broke[id] || 0) + 1; ev(S, 'broke', {id: e.id, mod: id, x: e.x, z: e.z}) }
 	return false }
 /* (0.8.0) a bash begun, and landing: on the nearest enemy standing in reach and in front, nothing between */
 const canBash = (S, u, every) => S.t - u.bashAt >= every && !u.bashing && !(u.swapT > 0) && !u.reviving;
@@ -156,7 +172,7 @@ function inReach(S, u) { let hit = null, bd = BASH.reach;
 		const off = Math.atan2(dx, dz) - u.yaw; if (d > 0.5 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > BASH.arc) continue; if (S.F.blocked(u.x, u.y + chestH(u), u.z, e.x, e.y + chestH(e), e.z)) continue; bd = d; hit = e }
 	return hit }
 function stepBash(S, u) { if (!u.bashing || S.t - u.bashAt < BASH.land) return; u.bashing = false; const e = inReach(S, u); if (!e) return;
-	const n = Math.hypot(e.x - u.x, e.z - u.z) || 1; e.vx += (e.x - u.x) / n * BASH.push; e.vz += (e.z - u.z) / n * BASH.push;
+	const n = Math.hypot(e.x - u.x, e.z - u.z) || 1, push = e.rift ? BASH.push / Math.max(1, e.r * 2.5) : BASH.push; e.vx += (e.x - u.x) / n * push; e.vz += (e.z - u.z) / n * push; if (e.rift && S.bw) Bw.bashed(S, e, API);
 	ev(S, 'bashed', {id: e.id, by: u.id, x: e.x, z: e.z}); hurt(S, e, BASH.dmg, u.id, false, false); ev(S, 'hit', {id: e.id, by: u.id, head: false}) }
 function terminateDowned(S, e, by) { e.state = 'dead'; ended(e); e.respawn = Math.max(0, backIn(S, e) - (S.t - e.downAt)); e.termAt = S.t; e.termBy = by; e.termHow = 'executed'; e.fall = Math.max(e.fall, 1); ev(S, 'execute', {id: e.id, by}); const k = byId(S, by); if (k) k.pts.execs++ }
 /* ---------- the player's shot: a ray, with spread, against bodies, heads and the field ---------- */
@@ -167,6 +183,10 @@ function rayHits(o, d, a, b, r) {   /* the nearest t along o + d t (d unit) with
 	const p = [o[0] + d[0] * t - a[0] - ab[0] * s, o[1] + d[1] * t - a[1] - ab[1] * s, o[2] + d[2] * t - a[2] - ab[2] * s], dist = Math.hypot(p[0], p[1], p[2]);
 	if (dist > r) return null; return Math.max(0, t - Math.sqrt(r * r - dist * dist)) }
 function bodyOf(u) {   /* the body's segment and the head's centre */
+	/* (0.14.0) one of the Riftborn: by its own size (a Skitter long and low; the Hivewalker's body high on its legs) */
+	if (u.rift) { const h = u.h; if (u.look == 'skitter') { const fx = Math.sin(u.yaw) * 0.45, fz = Math.cos(u.yaw) * 0.45, y = u.y + 0.35; return {a: [u.x - fx, y, u.z - fz], b: [u.x + fx * 0.6, y, u.z + fz * 0.6], r: u.r * 0.7, head: [u.x + fx * 1.05, y + 0.08, u.z + fz * 1.05], hr: 0.16} }
+		if (u.kind == 'hivewalker') return {a: [u.x, u.y + h * 0.42, u.z], b: [u.x, u.y + h * 0.78, u.z], r: u.r, head: [u.x + Math.sin(u.yaw) * u.r * 1.4, u.y + h * 0.66, u.z + Math.cos(u.yaw) * u.r * 1.4], hr: 1.4};
+		return {a: [u.x, u.y + h * 0.08, u.z], b: [u.x, u.y + h * 0.8, u.z], r: u.r, head: [u.x + Math.sin(u.yaw) * u.r * 0.4, u.y + h * 0.9, u.z + Math.cos(u.yaw) * u.r * 0.4], hr: Math.max(0.16, u.r * 0.45)} }
 	if (u.state == 'downed') { const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), y = u.y + 0.25; return {a: [u.x - fx * 0.7, y, u.z - fz * 0.7], b: [u.x + fx * 0.5, y, u.z + fz * 0.5], r: 0.32, head: [u.x + fx * 0.85, y, u.z + fz * 0.85]} }
 	const top = u.crouch ? 1.0 : 1.45; return {a: [u.x, u.y + 0.15, u.z], b: [u.x, u.y + top, u.z], r: 0.38, head: [u.x, u.y + top + 0.23, u.z]} }
 /* the spread, in degrees: from the hip (wider moving, narrower crouched) to aimed, as the weapon comes up to the eye;
@@ -181,7 +201,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 	const far = [o[0] + d[0] * W.range, o[1] + d[1] * W.range, o[2] + d[2] * W.range], wb = S.F.blocked(o[0], o[1], o[2], far[0], far[1], far[2]);
 	let best = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range, hit = null, head = false;
 	for (const e of S.units) { if (e.side == u.side || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 2) continue;
-		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
+		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, B.hr || 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
 		if (th != null && th < best) { best = th; hit = e; head = true } if (tb != null && tb < best - 0.001) { best = tb; hit = e; head = false } }
 	const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], mz = [u.x + Math.sin(yaw) * 0.6, u.y + eyeH(u) - 0.12, u.z + Math.cos(yaw) * 0.6];
 	S.bolts.push({side: u.side, x0: mz[0], y0: mz[1], z0: mz[2], x1: end[0], y1: end[1], z1: end[2], t0: S.t, dur: best / W.speed, target: hit ? hit.id : null, head, from: u.id, dmg: Ws.dmg * k, w: u.weapon, k, ray: true});
@@ -203,7 +223,7 @@ function stepSlugs(S) {
 		/* the first thing on this step's line (looked for a little past it, so that nothing thin falls between two steps) */
 		const wb = S.F.blocked(x0, y0, z0, x0 + n[0] * far, y0 + n[1] * far, z0 + n[2] * far); let best = wb ? wb.k * far : Infinity, hit = null, head = false; if (best > L + 0.5) best = Infinity;
 		for (const e of S.units) { if (e.side == q.side || !(e.state == 'alive' || e.state == 'downed') || e.phase > 0) continue; if (Math.hypot(e.x - x0, e.z - z0) > L + 2) continue;
-			const b = bodyOf(e), th = rayHits([x0, y0, z0], n, b.head, b.head, 0.16), tb = rayHits([x0, y0, z0], n, b.a, b.b, b.r);
+			const b = bodyOf(e), th = rayHits([x0, y0, z0], n, b.head, b.head, b.hr || 0.16), tb = rayHits([x0, y0, z0], n, b.a, b.b, b.r);
 			if (th != null && th <= L && th < best) { best = th; hit = e; head = true } if (tb != null && tb <= L && tb < best - 0.001) { best = tb; hit = e; head = false } }
 		const go = best < Infinity ? best : L; q.x = x0 + n[0] * go; q.y = y0 + n[1] * go; q.z = z0 + n[2] * go;
 		const near = k => Math.max(0, 1 - k / 18), a = near(q.d), b = near(q.d + go);
@@ -241,7 +261,7 @@ function stepNades(S) { const g = 9.81 * S.g, {topAt, solid, CLOSE} = S.F;
 /* (0.10.0, Part 4c item 4) a heavy frame in a doorway, a narrow passage or on a stair is slower (looked at four times a second) */
 function tightK(S, u) { if (!S.F.CLOSE || u.suit.size != 'heavy') return 1; if (S.t - (u.tightAt == null ? -9 : u.tightAt) > 0.25) { u.tightAt = S.t; u.tight = S.F.tight(u.x, u.z, u.y) } return u.tight ? 0.75 : 1 }
 /* two bodies kept 0.7 m apart, without pushing either into a wall; one above the other is no matter */
-function apart(S, u) { for (const e of S.units) { if (e == u || !alive(e) || Math.abs(e.y - u.y) > 1.6) continue; const dx = u.x - e.x, dz = u.z - e.z, d = Math.hypot(dx, dz); if (d < 0.7 && d > 0.001) S.F.nudge(u, e.x + dx / d * 0.7, e.z + dz / d * 0.7) } }
+function apart(S, u) { for (const e of S.units) { if (e == u || !alive(e) || Math.abs(e.y - u.y) > 1.6 || e.kind == 'hivewalker') continue; const need = e.rift ? e.r + 0.3 : 0.7, dx = u.x - e.x, dz = u.z - e.z, d = Math.hypot(dx, dz); if (d < need && d > 0.001) S.F.nudge(u, e.x + dx / d * need, e.z + dz / d * need) } }
 /* ---------- the player, moved by the controls ----------
    input: {mx, mz (-1..1, to the right and ahead), yaw, pitch, shotYaw, shotPitch (the eye to what the sights are on), fire, ads, sprint, crouch, jump, reload, bash, swap (the next weapon), pick (a mount's: 'medium', 'small', 'large'), nade, use, giveUp, spawn ('relay', 'pod')} */
 function stepPlayer(S, u, I) {
@@ -342,6 +362,7 @@ function stepBot(S, u) {
 	u.phase = Math.max(0, u.phase - DT);
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
 	if (S.mode == 'tdm') { if (t - u.goalAt > 0.5) { u.goalAt = t; Td.think(S, u, API) } }
+	else if (S.mode == 'bulwark') { if (t - u.goalAt > 0.5) { u.goalAt = t; Bw.thinkDef(S, u, API) } }
 	else if (t - u.goalAt > 0.5) { u.goalAt = t;
 		const own = S.ring.held == u.side, d0 = Math.hypot(u.x, u.z); u.reviving = null;
 		if (u.medic && u.inj > 0 && works(u, 'injector')) { let best = null, bd = 38; for (const f of S.units) if (f.side == u.side && f.state == 'downed' && f.downT > 3) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd && !S.units.some(m => m != u && m.reviving == f.id)) { bd = d; best = f } } if (best) { u.reviving = best.id; u.goal = [best.x, best.z] } }
@@ -360,7 +381,7 @@ function stepBot(S, u) {
 			if (S.ring.contested && d0 < RING + 4) { let ne = null, nd = 1e9; for (const e of S.units) if (e.side != u.side && live(e) && Math.hypot(e.x, e.z) < RING) { const dd = Math.hypot(e.x - u.x, e.z - u.z); if (dd < nd) { nd = dd; ne = e } } if (ne) u.goal = [ne.x, ne.z] } } }
 	/* targets: the nearest enemy it can see, looked for again after its reaction time */
 	if (t - u.aimAt > react || (u.aim && !live(u.aim))) { u.aimAt = t; let best = null;
-		const cand = []; for (const e of S.units) if (e.side != u.side && live(e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < 70 && (!S.F.CLOSE || Td.aware(S, u, e, d))) cand.push([d, e]) }
+		const cand = []; for (const e of S.units) if (e.side != u.side && live(e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < 70 && (!S.F.CLOSE || Td.aware(S, u, e, d))) cand.push([d - (e.seed ? 30 : e.kind == 'hivewalker' ? 24 : 0), e]) }   /* (0.14.0: the seed's carrier first, then the Hivewalker) */
 		cand.sort((a, b) => a[0] - b[0]); for (const [, e] of cand.slice(0, 4)) if (sees(S, u, e)) { best = e; break }
 		if (best && !u.aim) u.cd = Math.max(u.cd, react * 0.8 + (W.spin || 0) + (W.charge ? W.charge.full : 0));
 		u.aim = best; if (best && S.mode == 'tdm') Td.tell(S, u.side, best);
@@ -391,19 +412,23 @@ function stepBot(S, u) {
 	/* firing: a roll against its aim, along a clear line; a miss lands on what it meets */
 	const am = u.ammo[u.weapon];
 	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) am.mag = Ws.mag }
-	if (firing && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35) {
+	if (firing && u.aim && u.state == 'alive' && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35) {   /* (0.14.0: a burst may have dropped it in this step) */
 		u.cd = W.bot.a + R() * W.bot.b; u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 		const e = u.aim, dd = Math.hypot(e.x - u.x, e.z - u.z), moving = Math.hypot(e.vx, e.vz) > 2;
-		const pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim));
+		/* (0.14.0) Bulwark's squad bots stand in for people (the tests'): they hit surer and harder than a war's bots, about as a player does */
+		const PX = S.bw ? Bw.PROXY : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1));
 		const hit = R() < pHit, head = hit && R() < 0.05, x0 = u.x + Math.sin(u.yaw) * 0.6, y0 = u.y + eyeH(u) - 0.15, z0 = u.z + Math.cos(u.yaw) * 0.6;
 		const tx = e.x + (hit ? 0 : (R() - 0.5) * 2.4), tz = e.z + (hit ? 0 : (R() - 0.5) * 2.4), ty = e.y + (hit ? (head ? chestH(e) + 0.45 : chestH(e)) : 0.2 + R() * 1.7);
 		let ok = hit, ex = tx, ey = ty, ez = tz; const bk = S.F.blocked(x0, y0, z0, tx, ty, tz);
 		if (bk) { ok = false; ex = bk.x; ey = bk.y; ez = bk.z }
 		else if (!hit) { const fx = x0 + (tx - x0) * 1.4, fy = y0 + (ty - y0) * 1.4, fz = z0 + (tz - z0) * 1.4, b2 = S.F.blocked(x0, y0, z0, fx, fy, fz); if (b2) { ex = b2.x; ey = b2.y; ez = b2.z } else { ex = fx; ey = fy; ez = fz } }
-		S.bolts.push({side: u.side, x0, y0, z0, x1: ex, y1: ey, z1: ez, t0: t, dur: Math.hypot(ex - x0, ez - z0) / W.speed, target: ok ? e.id : null, head, from: u.id, dmg: Ws.dmg, w: u.weapon, k: 1});
+		S.bolts.push({side: u.side, x0, y0, z0, x1: ex, y1: ey, z1: ez, t0: t, dur: Math.hypot(ex - x0, ez - z0) / W.speed, target: ok ? e.id : null, head, from: u.id, dmg: Ws.dmg * (PX ? PX.dmg : 1), w: u.weapon, k: 1});
 		if (W.trail) trail(S, W.trail, [x0, y0, z0], [ex, ey, ez], u.side);
 		S.stats.shots++; ev(S, 'shot', {id: u.id, w: u.weapon, x: x0, z: z0, k: 1});
 	}
+	/* (0.14.0) a Bulwark squad bot, as a player would: a grenade over a Plateholder's shell (one every 5 s, within a throw's reach) */
+	if (S.bw && u.aim && u.aim.shell && u.nades > 0 && t - (u.nadeAt == null ? -9 : u.nadeAt) > 5 && u.state == 'alive') { const e = u.aim, d = Math.hypot(e.x - u.x, e.z - u.z), v = GRENADE.speed, k = 9.81 * S.g * d / (v * v);
+		if (k < 1 && d > 6) { u.nadeAt = t; const was = u.pitch; u.yaw = Math.atan2(e.x - u.x, e.z - u.z); u.pitch = 0.5 * Math.asin(k) - 0.35; throwNade(S, u); u.pitch = was } }
 	/* what shows of it: the barrels turning, the charge building before each shot */
 	if (W.spin) u.spin = firing && u.reload <= 0 ? Math.min(1, u.spin + DT / W.spin) : Math.max(0, u.spin - DT / 0.7);
 	if (W.charge) u.charge = firing && u.reload <= 0 ? Math.max(0, Math.min(W.charge.full, W.charge.full - u.cd)) : 0;
@@ -424,6 +449,8 @@ function step(S, I) {
 	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } S.t += DT; S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	/* (0.10.0) in a close fight neither side moves first every time: the sixteen take their turns from one end, then the other */
 	for (const u of S.F.CLOSE && Math.round(t / DT) % 2 ? S.units.slice().reverse() : S.units) {
+		/* (0.14.0) the Riftborn: their own steps (fp-bulwark.js), and falling where they die */
+		if (u.rift) { if (u.state == 'alive') Bw.stepRift(S, u, API); else u.fall += DT; continue }
 		/* whoever falls in the air comes to the floor */
 		if (S.F.CLOSE && (u.state == 'downed' || u.state == 'dead') && u.y > S.F.floorAt(u.x, u.z, u.y) + 0.01) { u.vy = Math.min(0, u.vy) - 9.81 * S.g * DT; u.y = Math.max(S.F.floorAt(u.x, u.z, u.y), u.y + u.vy * DT) }
 		/* shields come back 4 s after the last hit */
@@ -449,7 +476,7 @@ function step(S, I) {
 		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.from, false, b.head, b.w); ev(S, 'hit', {id: e.id, by: b.from, head: b.head}) } }
 	S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8);
 	stepSlugs(S); stepNades(S);
-	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else stepRing(S, t);
+	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else stepRing(S, t);
 	S.t += DT; trim(S);
 }
 function stepRing(S, t) {
@@ -485,12 +512,13 @@ function breathe(S, u) {
 function respawn(S, u) {
 	const R = S.R, t = S.t, tdm = S.mode == 'tdm', pick = tdm ? 'relay' : u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
 	/* (0.3.0, Part 2c item 5) the stock runs out: the next clone wears the Standard gear */
-	if (!S.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
+	if (!S.bw && !S.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
 	/* (0.10.0, Part 1b item 11) another of the player's fittings, as its stock allows after the clones lost in each */
-	if (S.refit && !u.bot) { if (u.fitPick != null) { if (u.fitPick != u.fit) u.outSaid = false; u.fit = u.fitPick } const q = S.refit(u.fit, u.lostBy); if (q) { u.suit = q.suit; if (q.out && !u.outSaid) { u.outSaid = true; ev(S, 'stockout', {id: u.id}) } } }
+	if (S.refit && !u.bot && !S.bw) { if (u.fitPick != null) { if (u.fitPick != u.fit) u.outSaid = false; u.fit = u.fitPick } const q = S.refit(u.fit, u.lostBy); if (q) { u.suit = q.suit; if (q.out && !u.outSaid) { u.outSaid = true; ev(S, 'stockout', {id: u.id}) } } }
 	const su = u.suit; u.mods = Dm.fit(su); u.air = airOf(su); u.raise = 0; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.bashAt = -9; u.bashing = false; u.heat = u.vent = 0; u.hotAt = -9;
 	u.node = null; u.post = null; u.way = null; u.hideT = 0; u.hitBy = null;
+	if (S.bw) { const p = Bw.spawn(S, u); u.x = p.x; u.z = p.z; u.y = p.y; u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: p.x, z: p.z, relay: p.relay.i}); u.yaw = Math.PI; u.pitch = 0; return }
 	if (tdm) { const p = Td.spawn(S, u, API); u.x = p.x; u.z = p.z; u.y = p.y; u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: p.x, z: p.z, relay: p.relay.i}); u.yaw = Math.atan2(-p.x, -p.z); u.pitch = 0; return }
 	if (pick == 'pod') { const [x, z] = spawnPoint(S, u, S.F.BASE[u.side]); u.x = x; u.z = z; u.state = 'pod'; u.podT = su.pod; S.pods.push({id: u.id, x, z, t0: t}); if (S.pods.length > 40) S.pods.shift(); ev(S, 'pod', {id: u.id, x, z}) }
 	else { const at = relayFor(S, u.side), [x, z] = spawnPoint(S, u, at); u.x = x; u.z = z; u.y = S.F.groundAt(x, z); u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x, z, relay: at == FWD ? 'F' : u.side}) }
@@ -504,9 +532,9 @@ const score = u => u.pts.kills * 10 + u.pts.assists * 5 + u.pts.revives * 8 + Ma
 function paySlip(S, side, id, c, diff) {
 	const u = byId(S, id), won = S.winner == side, k = {rookie: 0.75, pilot: 1, admiral: 1.25}[diff] || 1, pts = score(u);
 	const mates = S.units.filter(v => v.side == side), tot = mates.reduce((a, v) => a + score(v), 0) || 1;
-	const lines = [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);
+	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
-	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: S.units.slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {works, spreadOf, airOf, sees, sightOf, BASH, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
+const RiftFpBattle = {Bw, works, spreadOf, airOf, sees, sightOf, BASH, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

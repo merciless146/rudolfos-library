@@ -695,6 +695,32 @@ explosions waits for Part 5's orbit.
    no Hardcore: a mercenary's consciousness always transfers to a new clone (Part 1b, item 10).
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
+**Status:** the mode and its first part built (Stage B, item 9's fifth part: Flashpoint 0.14.0, `fp-bulwark.js`, `fp-rift.js`):
+items 1 to 3, 5 (the upgrades; not yet the sentries) and 7 (money and standing; not yet the boss waves' materials); of item 4,
+seven of the eleven kinds; of item 6, a squad of one (Part 6 brings the rest). **Corewatch Beacon**, 64 by 110 m: the beacon at the
+north end with Core Security's three relays and the quartermaster's console behind it; a wall 4 m high and walked on, two gates
+10 m wide and a sally port; a courtyard with a low inner line, a bunker whose roof is walked on and a gantry tower; outside, three
+roads between outcrops of rock (a ruined outpost on one) down to the basin where the tear in the Rift opens; cliffs round it.
+Waves come out of the tear a few at a time (at most 9 + 3 a squad member about at once) along the roads, the giants by the gates';
+for a squad of one each count is 70% of the table's, and 55% more for each more of the squad (the Hivewalker's strength 40% and
+60% for each). The seed: taken up in 1.5 s beside it, carried at no more than 1.6 m/s, planted in 5 s within 4.5 m of the beacon;
+when its carrier falls the nearest takes it up (never a giant); left 25 s it goes home and a new Seedbearer brings it. A lost wave
+takes back the residue gathered in it and comes again; three lost, or the Hivewalker at the beacon, and the mission is lost. The
+kinds built: Skitters (some red-veined runners), Shardlings, Plateholders (their shell stops shots from in front, not blasts or a
+bash, which knock it loose: they walk back for it), Swellbacks (bursting, 6 m, Riftborn too), the Carapace (pulse fire mostly
+glances off its plates until gatling fire, a slug or a blast cracks them, three times as fast as pulses wear them), the Seedbearer
+and the Hivewalker (1 m/s along a gate's road, nothing slows it; two Skitters from its belly every 12 s, more for a bigger squad).
+Residue drifts to the nearest of the squad within 8 m, and each member gets all of it (and a bonus for each wave held); the
+quartermaster (Use at its console between waves; the battle waits) raises any module worn a tier, Standard to Advanced 110 to 300
+by its slot, Advanced to Prototype twice that, made by Core Security for the mission only (the stock untouched; a clone lost still
+uses it). Breaks: 45 s before the first wave, 30 between, Ready sooner. Pay: the base (900 SU) and a sixth of it for each wave
+held, the base again for holding all six, and the points; standing with Core Security +25 for a mission held, else 2 a wave held
+less 5. The contract: on the board every day, at a world of one of the 16 systems nearest the Maw (airless first), in the home
+power's currency. The squad's bots (the tests' and the balance's only: none fill a lobby) stand in for people, hitting 1.6 times as
+often and 2.5 times as hard as a war's bots, throwing grenades over shells and shooting the seed's carrier and the Hivewalker
+first. With them, eight missions each: a squad of four held the beacon in all eight, two in five, one alone in three.
+Not yet: the Lancer, Sporecaster, Pilferer and Harrow; the conditions (haze, storm, the Rift surge); sentry turrets; the boss
+waves' materials; walls and gates the Swellbacks' bursts hurt.
 The owner, 2026-12-09: "A co-op gamemode called "Bulwark" will be added, which plays from the perspective of the
 core-security forces fighting against the Riftborn in ground combat. The Riftborn are arthropod-like in appearance and
 share similarities with the artstyle of their ships and structures. The gameplay will be closer to that of Team Fortress
@@ -740,7 +766,7 @@ share similarities with the artstyle of their ships and structures. The gameplay
    waves.
 
 ### Part 4c. Team deathmatch
-**Status:** the mode and three of its four places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
+**Status:** the mode and all four of its places built (Stage B, item 9's first part: Flashpoint 0.10.0, `fp-tdm.js`,
 `fp-halls.js`, `fp-hallview.js`, PR #193): items 1, 3 (the suit changed at a respawn in every kind of battle) and 5 to 8; of item 2,
 Drift Shafts, 64 by 84 m on three levels (a crusher hall with a walkway, a sorting shed and a bunkhouse at each end with conveyor
 gantries to it, ice tunnels under the yards, shafts in the hall's floor), the same turned half round for the two sides; of item 4,
@@ -971,7 +997,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 9. Parts 4b, 4c and 4d: Bulwark, team deathmatch, Dreadnought; Part 2d in full (tours, retainers, security). **Built:** team
    deathmatch with the first of its places, Drift Shafts (Flashpoint 0.10.0, Rifthelm 0.9.31, PR #193); its second, the Night Market
    (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36, PR #198); its fourth, Habitat Ring (Flashpoint 0.13.0,
-   Rifthelm 0.9.37). **Part 4c is done.**
+   Rifthelm 0.9.37, PR #199). **Part 4c is done.** Bulwark's first part: the mode at Corewatch Beacon with seven of the
+   Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

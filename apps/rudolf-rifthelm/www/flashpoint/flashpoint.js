@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.13.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.14.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -164,7 +164,7 @@ function offers() {
 			const c = out[out.length - 1]; if (world) skyOf(c, game.gal.day + 1);
 		}
 	}
-	return out.slice(0, 6).concat(skirmishes(wars, day, ev));
+	return out.slice(0, 6).concat(skirmishes(wars, day, ev), bulwark(day, ev));
 }
 /* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, on a world of one of its systems (another each day).
    (0.11.0) In one of the confined places by the day, the second war's in the next, so that with two wars both are offered; each on
@@ -184,7 +184,23 @@ function skirmishes(wars, day, ev) {
 		const c = {id: w.id + '|tdm', mode: 'tdm', field: pl.field, war: w.id, system: best.x.id, sysName: best.x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: true, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU / 2, seed: (hashStr(w.id + 'tdm') + day) >>> 0, star: best.x.star};
 		skyOf(c, game.gal.day + 1); if (c.P && pl.night && !c.locked) skyOf(c, Sk.when(c.P, c.day, 22.5)); if (c.P) out.push(c) });
 	return out }
-const placeOf = c => c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
+/* (0.14.0, Part 4b) Bulwark: Core Security's contract, one a day, whatever the wars: the squad holds the Core's beacon on a world of a
+   system near the Maw (another each day; the airless ones first, as the Core's grounds are) against the Riftborn. Paid in the
+   mercenary's home power's currency, its standing Core Security's own (m.rep.core) */
+const CORE = {id: 'core', name: 'Core Security', cols: {field: '#46515c', second: '#e6e6df', visor: '#f2a33a'}}, RIFT = {id: 'rift', name: 'The Riftborn', cols: {field: '#2c2140', second: '#120f18', visor: '#a77cff'}};
+const coreImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="14" height="10" fill="#46515c"/><path d="M1 5V2h3v3m2 0V2h4v3m2 0V2h3v3" fill="#e6e6df"/><rect x="1" y="10" width="14" height="1.5" fill="#f2a33a"/><rect x="6.5" y="11.5" width="3" height="3.5" fill="#1a1f24"/></svg>';
+const riftImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#120f18"/><path d="M8 1l1.6 4.5L8 8l1.7 3L8 15 6.4 11 8 8 6.2 5.4z" fill="#a77cff"/></svg>';
+const empOf = c => c.side == 'core' ? CORE : F.byId(c.side), foeOf = c => c.foe == 'rift' ? RIFT : F.byId(c.foe);
+const imgOf = (o, px) => o == CORE ? coreImg(px) : o == RIFT ? riftImg(px) : Fl ? Fl.img(o, px) : '';
+const colsOf = o => o.cols ? o.cols : (s => ({field: s.field, second: s.second, visor: s.sun}))(Fl.spec(o));
+function bulwark(day, ev) {
+	const m = game.m; let stars = []; try { stars = G.nearestStars([0, 0, 0], 16).filter(s => !s.heart) } catch (e) { stars = [] } if (!stars.length) return [];
+	let best = null; for (let k = 0; k < stars.length && !best; k++) { const st = stars[(hashStr('core') + day + k) % stars.length]; let sys = null; try { sys = G.system(st) } catch (e) { continue }
+		const rocky = sys.planets.filter(p => !/Gas|Giant/i.test(p.type)).sort((a, b) => (a.atmo ? 1 : 0) - (b.atmo ? 1 : 0) || Math.abs((a.g || 1) - 1) - Math.abs((b.g || 1) - 1)); if (rocky.length) best = {st, p: rocky[0]} }
+	if (!best) return []; const p = best.p, code = F.byId(m.origin).currency.code;
+	const c = {id: 'core|bulwark', mode: 'bulwark', field: 'corewatch', side: 'core', foe: 'rift', system: best.st.id, sysName: best.st.name || G.starName(best.st), world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, attack: false, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU * 1.5, seed: (hashStr('bulwark') + day) >>> 0, star: best.st};
+	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
+const placeOf = c => c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
 function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.day = day; c.W = Sk.weather(c.P, day); const st = Sk.at(c.P, day, 0, Sk.wxAt(c.W, 0)); c.hour = st.hour; c.locked = st.hour == null; c.dayLight = st.light.day } catch (e) { c.P = null } return c }
@@ -195,12 +211,12 @@ const buildOf = id => { const p = F.byId(id); return p && p.species && p.species
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
 function contracts() {
 	const list = offers(), m = game.m;
-	const row = (c, i) => { const emp = F.byId(c.side), foe = F.byId(c.foe);
-		return '<button class="fp-offer" data-i="' + i + '"><b>' + (Fl ? Fl.img(emp, 16) : '') + esc(emp.name.replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b>'
-			+ '<span>' + esc(tr(c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
+	const row = (c, i) => { const emp = empOf(c), foe = foeOf(c);
+		return '<button class="fp-offer" data-i="' + i + '"><b>' + imgOf(emp, 16) + esc(tr(emp.name).replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
+			+ '<span>' + esc(tr(c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>'
-			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr('won: +100%')) + '</span></button>' };
-	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.')) + '</p>'
+			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
+	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.')) + '</p>'
 		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),
 		[[tr('Back'), home, false, 'fpBack']]);
 	$('ovBody').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; $('ovBody').onclick = null; fitting(list[+b.dataset.i]) };
@@ -292,7 +308,12 @@ function fitting(c, sel) {
 }
 /* ---------- the queue: against bots, the battle filled at once ---------- */
 function queue(c) {
-	const emp = F.byId(c.side), foe = F.byId(c.foe), names = rosters(c);
+	const emp = empOf(c), foe = foeOf(c), names = rosters(c);
+	/* (0.14.0) Bulwark: a squad of one until people can join it (Part 6); no bots fill it */
+	if (c.mode == 'bulwark') { card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Core Security\'s squad: you alone for now. The waves are sized to the squad.')) + '</p>'
+		+ '<div class="fp-roster"><div><b>' + coreImg(16) + esc(tr(CORE.name)) + '</b><span class="me">' + esc(names.A[1]) + '</span></div><div><b>' + riftImg(16) + esc(tr(RIFT.name)) + '</b><span>' + esc(tr('Six waves; the last brings a Hivewalker')) + '</span></div></div>'
+		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk2); contracts() }, false, 'fpBack']]);
+		let n2 = 3; const tk2 = setInterval(() => { n2--; const el = $('fpCount'); if (el) el.textContent = String(n2); if (n2 <= 0) { clearInterval(tk2); battle(c, names) } }, Q.has('fast') ? 60 : 800); return }
 	card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Against bots: fifteen soldiers fill the battle with you.')) + '</p>'
 		+ '<div class="fp-roster"><div><b>' + esc(emp.name.replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(foe.name.replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk); contracts() }, false, 'fpBack']]);
@@ -306,15 +327,17 @@ function rosters(c) { const r = (() => { let a = c.seed >>> 0; return () => { a 
 async function battle(c, names) {
 	hideCard(); clearCard();
 	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
-	const emp = F.byId(c.side), foe = F.byId(c.foe), se = Fl.spec(emp), sf = Fl.spec(foe);
+	const emp = empOf(c), foe = foeOf(c), bwk = c.mode == 'bulwark';
 	const m = game.m;
-	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: {field: se.field, second: se.second, visor: se.sun}, B: {field: sf.field, second: sf.second, visor: sf.sun}},
-		names: {A: emp.name.replace(/^The /, ''), B: foe.name.replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, fit: m.fit, refit: (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
+	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
+		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
+			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
+			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
 			breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
-			peoples: {A: buildOf(c.side), B: buildOf(c.foe), me: buildOf(m.origin)}, dirt: dirtOf(c)}, suitOf(m)),
-		fits: fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
+			peoples: {A: bwk ? buildOf(m.origin) : buildOf(c.side), B: bwk ? 'balanced' : buildOf(c.foe), me: buildOf(m.origin)}, dirt: dirtOf(c)}, suitOf(m)),
+		fits: bwk ? [] : fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }
@@ -334,34 +357,36 @@ function useStock(m, lost, by) { const used = {}; for (const k in by || {[m.fit]
 	return n ? '<dt>' + esc(tr('Stock used ({n} clones lost)', {n: lost})) + '</dt><dd id="fpUsed">' + esc(Object.entries(used).map(([k, x]) => { const r = Gr.parseKey(k); return x + ' × ' + itemName(r) + ' (' + tr(Gr.TIERS[r.tier].name) + ')' }).join(', ')) + '</dd>' : '' }
 /* ---------- the pay slip (Part 2d, item 2) ---------- */
 async function payout(c, res) {
-	const m = game.m, S = res.S, me = Bt.player(S), emp = F.byId(c.side), foe = F.byId(c.foe);
+	const m = game.m, S = res.S, me = Bt.player(S), emp = empOf(c), foe = foeOf(c), bwk = c.mode == 'bulwark';
 	/* (Part 0, item 5) a contract takes the mercenary a game day, reaching the battle and fighting it: the galaxy's day
 	   moves on with it, as a jump's time does for a pilot */
 	game.gal.day += 1; m.day = Math.floor(game.gal.day);
 	/* (0.4.0) the transports leave the mercenary at their side's port behind that front */
-	m.port = window.RiftFpMarket.frontPort(c); Shop.settle();
+	if (!bwk) m.port = window.RiftFpMarket.frontPort(c); Shop.settle();   /* (0.14.0: from the Core, back to the port they left from) */
 	m.rec.battles++;
 	m.rec.kills += me.pts.kills; m.rec.revives += me.pts.revives; m.rec.downed += me.pts.deaths;
 	const usedRow = useStock(m, me.lost, me.lostBy), tdm = c.mode == 'tdm', minus = tdm ? 5 : 10;
+	const short = o => tr(o.name).replace(/^The /, '');
 	if (res.left) {
 		m.rep[c.side] = Math.max(-1000, (m.rep[c.side] || 0) - minus); if (me.pts.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * me.pts.execs);
 		await persist();
-		card('<h1 id="ovT">' + esc(tr('You left the battle')) + '</h1><p class="small">' + esc(tr('No pay, and the battle counts as a loss with {p}.', {p: emp.name.replace(/^The /, '')})) + '</p>'
-			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '')) + ' −' + minus + '</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
+		card('<h1 id="ovT">' + esc(tr('You left the battle')) + '</h1><p class="small">' + esc(tr('No pay, and the battle counts as a loss with {p}.', {p: short(emp)})) + '</p>'
+			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp)) + ' −' + minus + '</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
-	const dRep = slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
+	const dRep = bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	await persist();
-	const L = {base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: 'Objective share: the carrier sunk'};
-	const line = (k, v) => '<dt>' + esc(tr(L[k], {p: slip.pts})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
-	card('<h1 id="ovT">' + esc(won ? tr('Victory') : slip.draw ? tr('A draw') : tr('Defeat')) + '</h1><p class="small">' + esc(tdm ? tr('{a} kills to {b}.', {a: S.score.A, b: S.score.B}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.')) + ' ' + esc(tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'
+	const L = {base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
+	const line = (k, v) => '<dt>' + esc(tr(L[k], {p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
+	const said = bwk ? tr(won ? 'The beacon held against all six waves.' : S.how == 'walker' ? 'The Hivewalker reached the beacon.' : 'The seed was planted three times: the beacon is lost.') : tdm ? tr('{a} kills to {b}.', {a: S.score.A, b: S.score.B}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.');
+	card('<h1 id="ovT">' + esc(won ? tr('Victory') : slip.draw ? tr('A draw') : tr('Defeat')) + '</h1><p class="small">' + esc(said) + ' ' + esc(bwk ? tr('{m} min', {m: Math.round(S.over / 60)}) : tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'
 		+ '<h2 class="org-h">' + esc(tr('Pay slip')) + '</h2><dl class="fp-dl" id="fpSlip">' + slip.lines.map(([k, v]) => line(k, v)).join('')
 		+ '<dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(m.diff)})) + '</dt><dd>× ' + slip.k + '</dd>'
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
-		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(emp.name.replace(/^The /, '') + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs ? ' · ' + foe.name.replace(/^The /, '') + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',
+		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',
 		[[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
 	$('fpDone').focus();
 }

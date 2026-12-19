@@ -96,6 +96,18 @@ function create(opts) {
 		thud(d, pan) { const k = near(d); nz(0.09, 320, 0.9, 0.8 * k, 'lowpass', pan); nz(0.04, 1700, 1.5, 0.35 * k, 'bandpass', pan); tone(150, 60, 0.12, 0.5 * k, 'sine', pan) },
 		jets() { nz(0.22, 900, 0.7, 0.16, 'bandpass'); nz(0.16, 3200, 0.6, 0.07, 'highpass') },
 		hurt() { nz(0.12, 500, 1.2, 0.4, 'lowpass'); tone(160, 90, 0.18, 0.18, 'sine') },
+		/* (0.14.0) the Riftborn's: a bolt of light's crackle, a Skitter's chitter, a slam, a giant's screech, a shot glancing off
+		   plate, a shell or plate cracking, residue gathered, the wave's horn and the seed's alarm */
+		rift(what, d, pan) { if (!ctx) return; const k = near(d), t = t0();
+			if (what == 'shot') { tone(1400, 380, 0.16, 0.3 * k, 'sawtooth', pan); nz(0.08, 3200, 2, 0.25 * k, 'bandpass', pan) }
+			else if (what == 'chitter') { for (let i = 0; i < 5; i++) nz(0.025, 2600 + i * 300, 6, 0.35 * k, 'bandpass', pan, t + i * 0.035) }
+			else if (what == 'slam') { nz(0.14, 260, 0.8, 0.8 * k, 'lowpass', pan); tone(120, 50, 0.16, 0.5 * k, 'sine', pan) }
+			else if (what == 'screech') { const kk = near(d * 0.3); tone(620, 210, 1.3, 0.35 * kk, 'sawtooth', pan); tone(655, 240, 1.2, 0.25 * kk, 'sawtooth', pan); nz(1.1, 1300, 1.2, 0.3 * kk, 'bandpass', pan) }
+			else if (what == 'glance') { tone(2400, 1900, 0.09, 0.2 * k, 'triangle', pan); nz(0.05, 5200, 3, 0.18 * k, 'bandpass', pan) }
+			else if (what == 'crack') { nz(0.22, 1100, 0.7, 0.7 * k, 'bandpass', pan); tone(300, 90, 0.25, 0.35 * k, 'square', pan) }
+			else if (what == 'residue') tone(880, 1320, 0.09, 0.12, 'sine', 0);
+			else if (what == 'horn') { tone(110, 98, 1.4, 0.32, 'sawtooth', 0); tone(165, 147, 1.4, 0.2, 'sawtooth', 0) }
+			else if (what == 'alarm') { for (let i = 0; i < 3; i++) tone(740, 520, 0.22, 0.3, 'square', 0, t + i * 0.3) } },
 		boom(d, pan) { const k = near(d * 0.5); nz(0.9, 140, 0.6, 0.9 * k, 'lowpass', pan); nz(0.35, 900, 0.6, 0.45 * k, 'bandpass', pan); tone(90, 35, 0.6, 0.5 * k, 'sine', pan) },
 		charge() { tone(120, 900, 2.8, 0.08, 'sawtooth') },
 		pulse(d) { const k = near(d * 0.15); tone(70, 28, 1.6, 0.9 * k, 'sine'); nz(1.2, 260, 0.5, 0.6 * k, 'lowpass'); tone(2200, 300, 0.6, 0.12 * k, 'square') },

@@ -30,7 +30,9 @@ const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74]
 	/* (0.13.0) Habitat Ring's: the hull's pale panels, the deck plates, bulkheads in safety yellow, grating, the planters and their crops,
 	   consoles, bunks, and the world's own rock where the hull is breached */
 	hull: {c: [0.6, 0.62, 0.64], v: 0.12, ribs: 1}, deckplate: {c: [0.29, 0.3, 0.32], v: 0.2, side: 'hull'}, bulkhead: {c: [0.55, 0.45, 0.2], v: 0.2, ribs: 0.5}, grate: {c: [0.34, 0.36, 0.37], v: 0.25},
-	planter: {c: [0.33, 0.27, 0.2], v: 0.25}, leaves: {c: [0.2, 0.44, 0.18], v: 0.5, rough: 0.2}, console: {c: [0.19, 0.21, 0.24], v: 0.2}, bunk: {c: [0.38, 0.4, 0.45], v: 0.2}, regolith: {c: [0.42, 0.38, 0.34], v: 0.35, rough: 0.2}};
+	planter: {c: [0.33, 0.27, 0.2], v: 0.25}, leaves: {c: [0.2, 0.44, 0.18], v: 0.5, rough: 0.2}, console: {c: [0.19, 0.21, 0.24], v: 0.2}, bunk: {c: [0.38, 0.4, 0.45], v: 0.2}, regolith: {c: [0.42, 0.38, 0.34], v: 0.35, rough: 0.2},
+	/* (0.14.0) Corewatch Beacon's: Core Security's slate walls, its white barricades and plinth (its colours: slate, white and amber) */
+	slate: {c: [0.27, 0.3, 0.34], v: 0.16, ribs: 1}, ward: {c: [0.72, 0.73, 0.71], v: 0.14}};
 const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13], STONE = new Set(['ruin', 'slab', 'ledge', 'core', 'block', 'grit']);
 /* ---------- the light ---------- */
 const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
