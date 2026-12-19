@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.19.3'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.20.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -218,7 +218,7 @@ function offers() {
 	/* (0.18.0, Part 2d item 1) the mercenary's tour: its assault's battle first; else a tour offered for each assault */
 	const t = game.m.tour; if (t) { const k = out.findIndex(c => c.assault == t.a && c.side == t.side); if (k >= 0) { const [c] = out.splice(k, 1); c.tour = true; out.unshift(c) } }
 	const tours = t ? [] : out.filter(c => c.assault).slice(0, 2).map(c => Object.assign({}, c, {mode: 'tour', id: c.id + '|tour', base: TOUR_SU}));
-	return retainerOffer(day, ev).concat(out.slice(0, 6), tours, dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
+	return retainerOffer(day, ev).concat(security(day, ev), out.slice(0, 6), tours, dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
 }
 /* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, on a world of one of its systems (another each day).
    (0.11.0) In one of the confined places by the day, the second war's in the next, so that with two wars both are offered; each on
@@ -243,10 +243,13 @@ function skirmishes(wars, day, ev) {
    fog or haze a haze, a storm, blizzard or dust a storm (condOf). Paid in the
    mercenary's home power's currency, its standing Core Security's own (m.rep.core) */
 const CORE = {id: 'core', name: 'Core Security', cols: {field: '#46515c', second: '#e6e6df', visor: '#f2a33a'}}, RIFT = {id: 'rift', name: 'The Riftborn', cols: {field: '#2c2140', second: '#120f18', visor: '#a77cff'}};
+/* (0.20.0) a raid's pirates: a criminal faction's gang (no flag of their own: a patched black and rust) */
+const RAIDERS = {id: 'raiders', name: 'The raiders', cols: {field: '#3a2a24', second: '#14110f', visor: '#d0472c'}};
 const coreImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="14" height="10" fill="#46515c"/><path d="M1 5V2h3v3m2 0V2h4v3m2 0V2h3v3" fill="#e6e6df"/><rect x="1" y="10" width="14" height="1.5" fill="#f2a33a"/><rect x="6.5" y="11.5" width="3" height="3.5" fill="#1a1f24"/></svg>';
+const raidImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#14110f"/><path d="M3 13L13 3M3 3l10 10" stroke="#d0472c" stroke-width="2"/><circle cx="8" cy="8" r="2.4" fill="#3a2a24" stroke="#d0472c"/></svg>';
 const riftImg = px => '<svg class="fp-emb" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#120f18"/><path d="M8 1l1.6 4.5L8 8l1.7 3L8 15 6.4 11 8 8 6.2 5.4z" fill="#a77cff"/></svg>';
-const empOf = c => c.side == 'core' ? CORE : F.byId(c.side), foeOf = c => c.foe == 'rift' ? RIFT : F.byId(c.foe);
-const imgOf = (o, px) => o == CORE ? coreImg(px) : o == RIFT ? riftImg(px) : Fl ? Fl.img(o, px) : '';
+const empOf = c => c.side == 'core' ? CORE : F.byId(c.side), foeOf = c => c.foe == 'rift' ? RIFT : c.foe == 'raiders' ? RAIDERS : F.byId(c.foe);
+const imgOf = (o, px) => o == CORE ? coreImg(px) : o == RIFT ? riftImg(px) : o == RAIDERS ? raidImg(px) : Fl ? Fl.img(o, px) : '';
 const colsOf = o => o.cols ? o.cols : (s => ({field: s.field, second: s.second, visor: s.sun}))(Fl.spec(o));
 function bulwark(day, ev) {
 	const m = game.m; let stars = []; try { stars = G.nearestStars([0, 0, 0], 16).filter(s => !s.heart) } catch (e) { stars = [] } if (!stars.length) return [];
@@ -270,8 +273,29 @@ function dreadnought(wars, day, ev) {
 	const c = {id: w.id + '|dread', mode: 'dread', field: pl.field, war: w.id, system: x.id, sysName: x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe,
 		attack: x.control * sign < 0 || (x.control == 0 && (hashStr(w.id) + day) % 2 == 0), control: x.control * sign, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU, seed: (hashStr(w.id + 'dread') + day) >>> 0, star};   /* (0.18.0: ×1, as king of the hill, Part 2d item 2; and its objective share) */
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
+/* (0.20.0, Part 2d item 1's security, the owner's choices of 2026-12-19) a colony's defence: each finished colony with a port on
+   its ground, raided that day (raids.js, the same day Rifthelm's pilots find it raided: its port and its security, its ground
+   defences counted), hires defenders through its sponsor, paid from its treasury (colonies.js) in the sponsor's coin: the
+   raid's defence reward (1,500 SU a raider) as the base, at most what the treasury holds; a colony defended today, or one
+   whose treasury can't pay 600 SU, hires no one. This part: raids of two raiders, fought in waves (fp-raid.js); three and four
+   come with the team battle. Independent colonies (their scrip) come later too */
+const Co = window.RiftColonies, Rr = window.RiftRaids;
+const colPort = c => ({id: 'surface:' + c.site.world + ':colony', colony: true, kind: Co.PORTS[c.port].surface});
+function security(day, ev) {
+	if (!Co || !Rr) return []; const W = game.gal.world, out = [];
+	for (const c of W.colonies || []) { try {
+		if (c.stage != 'done' || !c.sponsor || c.independent || !Co.isGround(c.port) || !c.site || day < c.opens) continue;
+		if ((W.defence || []).some(e => e.col == c.id && e.day == day)) continue;
+		const star = Co.starOf(c); if (!star) continue; const q = colPort(c), sec = Co.stats(c, star, W.defence, day).security;
+		if (!Rr.under(c.id, q, day, {security: sec})) continue; const n = Rr.size(q); if (n != 2) continue;
+		const till = Co.treasury(c, W.defence), base = Math.min(Rr.reward(n), till); if (base < BASE_SU) continue;
+		const code = F.byId(c.sponsor).currency.code, wd = Co.worldOf(star, c.site.world);
+		const o = {id: 'sec|' + c.id + '|' + day, mode: 'raid', field: 'colonyport', col: c.id, colName: c.star.name, world: c.site.world, wtype: wd ? wd.type : '', g: wd && wd.g ? Math.max(0.4, Math.min(1.6, wd.g)) : 1,
+			side: c.sponsor, foe: 'raiders', raiders: n, till, code, rate: E.rate(code, day, {events: ev}), base, seed: (hashStr(c.id + ':raid') + day) >>> 0, star, sysName: c.star.name};
+		skyOf(o, game.gal.day + 1); out.push(o) } catch (e) { /* (a colony the galaxy doesn't know any more) */ } }
+	return out.slice(0, 2) }
 const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
-const placeOf = c => c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'dread' ? (DREAD.find(q => q.field == c.field) || DREAD[0]).name : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
+const placeOf = c => c.mode == 'raid' ? tr('Security · {c}', {c: c.colName}) : c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'dread' ? (DREAD.find(q => q.field == c.field) || DREAD[0]).name : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
 function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.day = day; c.W = Sk.weather(c.P, day); const st = Sk.at(c.P, day, 0, Sk.wxAt(c.W, 0)); c.hour = st.hour; c.locked = st.hour == null; c.dayLight = st.light.day } catch (e) { c.P = null } return c }
@@ -294,10 +318,10 @@ function contracts() {
 			+ '<span>' + esc(tr(c.attack ? 'Every battle of the assault on {w}, on the attack, until it ends' : 'Every battle of the defence of {w}, until the assault ends', {w: c.world})) + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Each battle paid as a contract · +{a} ({s} SU) if {p} wins the assault', {a: money(c.code, TOUR_SU * c.rate), s: TOUR_SU.toLocaleString(I18.locale()), p: tr(emp.name).replace(/^The /, '')})) + '</span></button>';
 		return '<button class="fp-offer' + (c.tour ? ' fp-mine' : '') + '" data-i="' + i + '"><b>' + (c.tour ? '<em>' + esc(tr('Your tour')) + '</em> ' : '') + imgOf(emp, 16) + esc(tr(emp.name).replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
-			+ '<span>' + esc(tr(c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
+			+ '<span>' + esc(tr(c.mode == 'raid' ? 'Hold {s}\'s port against a raid' : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
-	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.')) + '</p>'
+	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.') + ' ' + tr('A colony raided on its ground hires defenders for its port, paid from its treasury.')) + '</p>'
 		+ (m.retainer ? '<p class="small fp-tourline" id="fpRet">' + esc(tr('Retained by {p}: +15% on their battles, {a} a week.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, ''), a: money(m.retainer.code, RET_SU * E.rate(m.retainer.code, Math.floor(game.gal.day), {events: game.gal.world.warEvents}))})) + '</p>' : '')
 		+ (t ? '<p class="small fp-tourline" id="fpTour">' + esc(tr('On tour for {p}: the assault on {w} ({b} battles so far). Taking another contract ends the tour, and its bonus with it.', {p: tr(F.byId(t.side).name).replace(/^The /, ''), w: t.world, b: t.n})) + '</p>' : '')
 		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),
@@ -432,7 +456,7 @@ async function battle(c, names) {
 		if (!a && c.mode != 'dread') a = As.open(asStore(), ev, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day: c.fday}, asCol());
 		if (a && a.world == c.world && a.state && a.state.open) { c.asId = a.id; if (c.mode != 'dread') hull = As.hulls(a, c.side, c.fday, ev) } }
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
-		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
+		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
 			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
@@ -443,6 +467,17 @@ async function battle(c, names) {
 	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
 	payout(c, res);
 }
+/* (0.20.0) a colony's defence, settled: the pay held to what its treasury holds (a line of the slip if it couldn't pay it all), the
+   defence in the galaxy's record (world.defence, which Rifthelm reads: the treasury less it, the colony's security), and lost,
+   the raiders' loot taken from the port's stock in the shared markets (raids.js, as Rifthelm takes it) */
+function defence(c, slip, won) {
+	const W = game.gal.world, col = (W.colonies || []).find(x => x.id == c.col); if (!col || !Co) return null; const till = Co.treasury(col, W.defence);
+	if (slip.su > till) { slip.lines.push(['treasury', till - slip.su]); slip.su = till; slip.paid = Math.round(till * c.rate) }
+	const e = {id: game.m.id + '-' + game.m.rec.battles + '-' + c.fday, col: c.col, day: c.fday, n: c.raiders, won, su: Math.max(0, Math.round(slip.su))};
+	W.defence = (W.defence || []).concat([e]).slice(-200);
+	let got = []; if (!won) try { const star = Co.starOf(col), q = colPort(col), Pm = {markets: W.markets, colonies: [], others: W.colonies, warEvents: W.warEvents}, mkt = E.market(star, c.fday, {port: Object.assign({owner: col.sponsor, colony: true}, q), P: Pm, holder: col.sponsor, econ: Co.economy(col, star), people: col.pop || 0, feed: Co.feeds(col, star, c.fday)});   /* (the colony's own market, as Rifthelm's port screen makes it) */
+		got = Rr.loot(mkt, star.id, q, c.fday); for (const g of got) E.record(Pm, mkt, g.good, g.tons, false, c.fday) } catch (err) { got = [] }
+	return {e, got, till} }
 /* (0.18.0) a battle of the war, recorded (assaults.js): in its assault, its war event and the hulls it ended with (king of the
    hill's; a Dreadnought's ships aren't in it); outside one, its war event alone. Team deathmatch and Bulwark count nothing.
    Returns {effort, a (the assault after it), h (its hulls, the side's way)} or null */
@@ -485,6 +520,9 @@ async function payout(c, res) {
 			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp)) + ' −' + minus + '</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
+	/* (0.20.0) a colony's defence: paid from its treasury, at most what it holds; recorded, for its security; lost, the raiders
+	   away with some of the port's stock */
+	const dfn = c.mode == 'raid' ? defence(c, slip, won) : null;
 	/* (0.19.0) a retainer's 15% on a battle for its power */
 	if (m.retainer && m.retainer.p == c.side && slip.su > 0) { const up = Math.round(slip.su * RET_UP); slip.lines.push(['retainer', up]); slip.su += up; slip.paid += Math.round(up * c.rate); m.retainer.n++; m.retainer.su += up }
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
@@ -496,7 +534,7 @@ async function payout(c, res) {
 	const dRep = bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	await persist();
-	const L = {retainer: 'Retainer: +15%', base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
+	const L = {treasury: 'All the colony\'s treasury holds', retainer: 'Retainer: +15%', base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'raid' ? (S.how == 'time' ? 'The raiders gave up: +50%' : 'The raid driven off: +100%') : c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
 	const line = (k, v) => '<dt>' + esc(tr(L[k], {p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
 	const said = c.mode == 'dread' ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed on the road.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? tr(won ? 'The beacon held against all six waves.' : S.how == 'walker' ? 'The Hivewalker reached the beacon.' : 'The seed was planted three times: the beacon is lost.') : tdm ? tr('{a} kills to {b}.', {a: S.score.A, b: S.score.B}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.');
 	card('<h1 id="ovT">' + esc(won ? tr('Victory') : slip.draw ? tr('A draw') : tr('Defeat')) + '</h1><p class="small">' + esc(said) + ' ' + esc(bwk ? tr('{m} min', {m: Math.round(S.over / 60)}) : tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'
@@ -505,6 +543,7 @@ async function payout(c, res) {
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
 		+ (mats && (mats.rift || mats.precursor) ? '<dt>' + esc(tr('Materials')) + '</dt><dd>' + esc(tr('Rift {r} · Precursor {p} (kept: {R} · {P})', {r: mats.rift, p: mats.precursor, R: m.mats.rift || 0, P: m.mats.precursor || 0})) + '</dd>' : '')
+		+ (dfn ? '<dt>' + esc(tr('{c}\'s port', {c: c.colName})) + '</dt><dd id="fpDefence">' + esc(won ? tr('held: its security up for the season') : dfn.got.length ? tr('looted: {g} taken', {g: dfn.got.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('looted')) + '</dd>' : '')
 		+ (war && war.effort ? '<dt>' + esc(tr('War effort')) + '</dt><dd id="fpEffort">' + esc(tr('+{n} for {p}', {n: war.effort, p: short(emp)})) + '</dd>' : '')
 		+ (war && war.a ? '<dt>' + esc(tr('The assault on {w}', {w: war.a.world})) + '</dt><dd id="fpAssault">' + esc(war.a.state.res ? tr(war.a.state.res.winner == c.side ? 'over: won' : 'over: lost') : tr('our ship {a}%, theirs {b}%', {a: Math.round(war.h.A * 100), b: Math.round(war.h.B * 100)})) + (onTour ? ' · ' + tr('your tour: {n} battles', {n: m.tour.n}) : '') + '</dd>' : '')
 		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',

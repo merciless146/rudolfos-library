@@ -67,6 +67,13 @@ function draw(H, S, me, C, g) {
 			const a = t - e.t; cx.strokeStyle = 'rgba(180,140,255,' + (0.7 * (1 - a / 0.9)).toFixed(2) + ')'; cx.lineWidth = 2 * k; cx.beginPath(); cx.arc(q[0] * W, q[1] * Ht, (8 + a * 40) * k, 0, 7); cx.stroke() } }
 	/* (0.16.0, Part 4d) Dreadnought: the phase and the road gone, the hull and its shield, the strike's charge, the defenders'
 	   respawns, the phase's two beacons; over the field, the Dreadnought, the beacons and the cannon */
+	/* (0.20.0) a colony's defence: the wave, the raiders still to come or up, the stockpile loaded; over the field, the stockpile */
+	else if (S.raid) { const rd = S.raid, left = (S.units.filter(u => u.side == 'B' && !u.out).length + rd.waves.slice(rd.wave).reduce((a, b) => a + b, 0)), load = rd.load;
+		text(rd.wave ? tr('Wave {n} of {m}', {n: rd.wave, m: rd.waves.length}) : tr('The raiders are coming'), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
+		text(tr('Raiders left: {n}', {n: left}), W / 2, ty + 30 * k, 'center', colB, 13, 600);
+		bar(W / 2 - tw, ty + 38 * k, tw * 2, 8 * k, load, load > 0.66 ? '#ff5a48' : '#efc488');
+		text(tr('Stockpile loaded: {p}%', {p: Math.round(load * 100)}) + (S.ring.held == 'B' ? ' · ' + tr('they\'re loading it!') : ''), W / 2, ty + 62 * k, 'center', S.ring.held == 'B' ? (blink(Math.sin(t * 8) > 0) ? '#ff7a5c' : '#ffd0a0') : '#c4c8b8', 12, 600);
+		const q = V.project(C, [0, S.F.groundAt(0, 0) + 2.5, 0], W / Ht); if (q) { const x = q[0] * W, y = q[1] * Ht, col = S.ring.held == 'B' ? colB : colA; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.arc(x, y, 9 * k, 0, 6.283); cx.stroke(); text(tr('The stockpile') + ' · ' + Math.round(q[2]) + ' m', x, y - 13 * k, 'center', col, 11, 600) } }
 	else if (S.dr) { const dr = S.dr, ours = dr.att == 'A', cAtt = ours ? colA : colB, cDef = ours ? colB : colA, F = S.F, ph = F.PHASES[dr.phase];
 		text(tr(ph.name), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
 		const prog = (dr.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0); bar(W / 2 - tw, ty + 17 * k, tw * 2, 5 * k, prog, cAtt); for (const z of [F.PHASES[0].z1, F.PHASES[1].z1]) { const pt = F.ROAD.pts.find(p => p.z >= z), f = pt ? (pt.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0) : 0; cx.fillStyle = '#efc488'; cx.fillRect(W / 2 - tw + tw * 2 * f - 1, ty + 14 * k, 2, 11 * k) }
@@ -224,7 +231,7 @@ function draw(H, S, me, C, g) {
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
-		text(S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(S.raid ? tr(S.how == 'looted' ? 'The raiders got away with the stockpile.' : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 	/* (0.19.1) the input readout, F8: top left, over everything */
 	const ro = g.readout && g.readout(); if (ro) { const lh = 15 * k; cx.fillStyle = 'rgba(0,0,0,0.78)'; cx.fillRect(8 * k, 8 * k, 470 * k, (ro.length + 0.6) * lh);

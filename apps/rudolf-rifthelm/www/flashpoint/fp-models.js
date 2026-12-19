@@ -251,6 +251,9 @@ const CITY = {
 		box(m, [-o.hw - 0.3, o.h - 0.3, -o.hd - 0.3], [o.hw + 0.3, o.h, o.hd + 0.3], () => [c[0], c[1], c[2], 0]) },
 	container(m, o, i) { const stack = o.h > 3 ? 2 : 1; for (let k = 0; k < stack; k++) { const c = pick(PAINT, (o.hue + k * 0.37) % 1), y0 = k * 2.6;
 		box(m, [-o.hw, y0 + (k ? 0 : -0.2), -o.hd], [o.hw, y0 + 2.58, o.hd], (p, n) => { const rib = Math.abs(n[1]) < 0.5 ? 0.88 + 0.12 * Math.sign(Math.sin((n[0] ? p[2] : p[0]) * 9)) : 1; const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i + k); return [c[0] * rib * (0.85 + 0.25 * nz), c[1] * rib * (0.85 + 0.25 * nz), c[2] * rib * (0.85 + 0.25 * nz), 0] }) } },
+	/* (0.20.0) a raided port's stockpile: crates on a pallet, banded */
+	crate(m, o, i) { box(m, [-o.hw - 0.1, -0.3, -o.hd - 0.1], [o.hw + 0.1, 0.15, o.hd + 0.1], () => [0.42, 0.33, 0.2, 0]);
+		for (const [x0, z0, h] of [[-1, -1, 1.1], [0.05, -1, 0.75], [-1, 0.05, 0.8], [0.05, 0.05, 1.05]]) box(m, [x0 * o.hw, 0.15, z0 * o.hd], [(x0 + 0.95) * o.hw, 0.15 + h - 0.15, (z0 + 0.95) * o.hd], (p, n) => { const band = Math.abs(n[1]) < 0.5 && Math.abs(((p[1] * 4) % 1) - 0.5) < 0.08; return band ? [0.2, 0.2, 0.22, 0] : [0.55, 0.46, 0.3, 0] }) },
 	crane(m, o, i) { const y = [0.86, 0.6, 0.14], col = (p, n) => { const nz = N(p[0], p[1], p[2], 77); return [y[0] * (0.85 + 0.2 * nz), y[1] * (0.85 + 0.2 * nz), y[2], 0] }, h = o.h;
 		for (const lx of [-5, 5]) for (const lz of [-4, 4]) box(m, [lx - 0.45, -0.3, lz - 0.45], [lx + 0.45, h, lz + 0.45], col);
 		for (const lz of [-4, 4]) box(m, [-5.4, h - 1.6, lz - 0.5], [5.4, h, lz + 0.5], col); for (const lx of [-5, 5]) box(m, [lx - 0.4, h - 1.2, -4], [lx + 0.4, h - 0.4, 4], col);
