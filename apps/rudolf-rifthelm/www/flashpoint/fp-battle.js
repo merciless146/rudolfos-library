@@ -97,7 +97,9 @@ function make(opts) {
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
 	/* (0.14.0) Bulwark: the squad alone, the player first (A1), then A0, A2...; each with a fitting the suit comes from */
-	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, Math.max(1, Math.min(6, opts.squad || 1))).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
+	/* (0.20.2, the owner, 2026-12-19) and Core Security's own soldiers (opts.npc) in the empty slots after them */
+	const sq = Math.max(1, Math.min(6, opts.squad || 1)), npcs = bwk ? Math.max(0, Math.min(6 - sq, opts.npc || 0)) : 0;
+	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, sq + npcs).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
 	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
 		const mine = side == 'A' && i == 1 && !opts.bots; let suit = mine ? opts.suit || SUIT0 : BOT_SUITS[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : BOT_ARMS[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
@@ -109,7 +111,7 @@ function make(opts) {
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
 		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
 		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = 0; u.bashAt = -9; u.bashing = false;
-		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0 } S.units.push(u) }
+		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0; if (S.units.length >= sq) { u.npc = true; u.bot = true; u.name = (opts.npcNames || [])[S.units.length - sq] || u.name } } S.units.push(u) }
 	if (tdm) Td.begin(S);
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
@@ -428,7 +430,7 @@ function stepBot(S, u) {
 		u.cd = W.bot.a + R() * W.bot.b; u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 		const e = u.aim, dd = Math.hypot(e.x - u.x, e.z - u.z), moving = Math.hypot(e.vx, e.vz) > 2;
 		/* (0.14.0) Bulwark's squad bots stand in for people (the tests'): they hit surer and harder than a war's bots, about as a player does */
-		const PX = S.bw ? Bw.PROXY : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) / (u.aimK || 1));
+		const PX = S.bw ? (u.npc ? Bw.NPC : Bw.PROXY) : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) / (u.aimK || 1));
 		const hit = R() < pHit, head = hit && R() < 0.05, x0 = u.x + Math.sin(u.yaw) * 0.6, y0 = u.y + eyeH(u) - 0.15, z0 = u.z + Math.cos(u.yaw) * 0.6;
 		const tx = e.x + (hit ? 0 : (R() - 0.5) * 2.4), tz = e.z + (hit ? 0 : (R() - 0.5) * 2.4), ty = e.y + (hit ? (head ? chestH(e) + 0.45 : chestH(e)) : 0.2 + R() * 1.7);
 		let ok = hit, ex = tx, ey = ty, ez = tz; const bk = S.F.blocked(x0, y0, z0, tx, ty, tz);

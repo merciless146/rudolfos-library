@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.20.1'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.20.2'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -295,6 +295,8 @@ function security(day, ev) {
 		skyOf(o, game.gal.day + 1); out.push(o) } catch (e) { /* (a colony the galaxy doesn't know any more) */ } }
 	return out.slice(0, 2) }
 const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
+/* (0.20.2) Core Security's soldiers filling a Bulwark squad's empty slots: at least three (the owner, 2026-12-19) */
+const NPCS = 3;
 const placeOf = c => c.mode == 'raid' ? tr('Security · {c}', {c: c.colName}) : c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'dread' ? (DREAD.find(q => q.field == c.field) || DREAD[0]).name : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
@@ -428,9 +430,10 @@ function fitting(c, sel) {
 /* ---------- the queue: against bots, the battle filled at once ---------- */
 function queue(c) {
 	const emp = empOf(c), foe = foeOf(c), names = rosters(c);
-	/* (0.14.0) Bulwark: a squad of one until people can join it (Part 6); no bots fill it */
-	if (c.mode == 'bulwark') { card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Core Security\'s squad: you alone for now. The waves are sized to the squad.')) + '</p>'
-		+ '<div class="fp-roster"><div><b>' + coreImg(16) + esc(tr(CORE.name)) + '</b><span class="me">' + esc(names.A[1]) + '</span></div><div><b>' + riftImg(16) + esc(tr(RIFT.name)) + '</b><span>' + esc(tr('Six waves; the last brings a Hivewalker')) + '</span></div></div>'
+	/* (0.14.0) Bulwark: a squad of one until people can join it (Part 6); (0.20.2, the owner, 2026-12-19) Core Security's own
+	   soldiers fill three of its empty slots, to make playing alone feasible */
+	if (c.mode == 'bulwark') { card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Core Security\'s squad: you and three of its soldiers. The waves are sized to the squad.')) + '</p>'
+		+ '<div class="fp-roster"><div><b>' + coreImg(16) + esc(tr(CORE.name)) + '</b><span class="me">' + esc(names.A[1]) + '</span>' + [0, 2, 3].map(i => '<span class="fp-npc">' + esc(tr('{n} (CoreSec)', {n: names.A[i]})) + '</span>').join('') + '</div><div><b>' + riftImg(16) + esc(tr(RIFT.name)) + '</b><span>' + esc(tr('Six waves; the last brings a Hivewalker')) + '</span></div></div>'
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk2); contracts() }, false, 'fpBack']]);
 		let n2 = 3; const tk2 = setInterval(() => { n2--; const el = $('fpCount'); if (el) el.textContent = String(n2); if (n2 <= 0) { clearInterval(tk2); battle(c, names) } }, Q.has('fast') ? 60 : 800); return }
 	card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Against bots: fifteen soldiers fill the battle with you.')) + '</p>'
@@ -458,7 +461,7 @@ async function battle(c, names) {
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
 		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
-			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
+			squad: 1, npc: bwk ? NPCS : 0, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
 			breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
 			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */

@@ -80,6 +80,10 @@ function queueOf(S, w) {
 /* the squad's bots, standing in for people (they're only the tests' and the balance's): a war bot's 14 or so damage a second with
    the carbine is a quarter of a player's; these hit 1.6 times as often and 2.5 times as hard */
 const PROXY = {aim: 1.6, dmg: 2.5};
+/* (0.20.2, the owner, 2026-12-19: solo play made feasible) Core Security's own soldiers, filling empty slots of the squad
+   (opts.npc): standard issue, never upgraded at the quartermaster, a little less sure than a player; the waves grow by NPC_K of
+   a member for each */
+const NPC = {aim: 1.0, dmg: 1.2}, NPC_K = 0.5;
 const NEXT = {std: 'adv', adv: 'pro'};
 const COST = {frame: 300, core: 110, internal: 150, utility: 120, mount: 200};
 const costOf = (slot, to) => Math.round(COST[slot.split('.')[0]] * (to == 'pro' ? 2 : 1));
@@ -109,11 +113,12 @@ function whole(S, u) { const s = u.suit; u.hp = s.hp; u.sh = s.sh; u.ammo = Obje
 /* bots buy what they can, at the break's start: their weapon first, then the frame, their shield and armour, the rest */
 function botsBuy(S, api) {
 	const rank = slot => /^mount\.(medium|large)/.test(slot) ? 0 : slot == 'frame' ? 1 : /internal/.test(slot) ? 2 : /core\.(battery|cell)/.test(slot) ? 3 : 4;
-	for (const u of S.units) { if (u.rift || !u.bot) continue; if (support(u) && (u.sentryTier || 0) < 3 && u.res >= SENTRY.cost[u.sentryTier || 0]) buy(S, u, 'sentry', api); for (let k = 0; k < 12; k++) { const o = offers(u).filter(x => x.cost <= u.res).sort((a, b) => rank(a.slot) - rank(b.slot) || a.cost - b.cost)[0]; if (!o || !buy(S, u, o.slot, api)) break } } }
+	for (const u of S.units) { if (u.rift || !u.bot || u.npc) continue; if (support(u) && (u.sentryTier || 0) < 3 && u.res >= SENTRY.cost[u.sentryTier || 0]) buy(S, u, 'sentry', api); for (let k = 0; k < 12; k++) { const o = offers(u).filter(x => x.cost <= u.res).sort((a, b) => rank(a.slot) - rank(b.slot) || a.cost - b.cost)[0]; if (!o || !buy(S, u, o.slot, api)) break } } }
 /* ---------- the mission ---------- */
 /* opts: {squad (1 to 6)}; the field's ROADS, ANCHOR and QM */
 function begin(S, opts) {
-	S.bw = {squad: Math.max(1, Math.min(6, opts.squad || 1)), wave: 0, phase: 'break', breakT: BREAK0, lost: 0, queue: [], total: 0, fell: 0, releaseT: 0, rid: 0, motes: [], shells: [], seed: null, hive: null, waveAt: 0, ready: {}, said: {}, gathered: 0, wavesWon: 0, quick: !!opts.quick,
+	const players = S.units.filter(u => !u.npc).length, npc = S.units.filter(u => u.npc).length;
+	S.bw = {squad: players + NPC_K * npc, players, npc, wave: 0, phase: 'break', breakT: BREAK0, lost: 0, queue: [], total: 0, fell: 0, releaseT: 0, rid: 0, motes: [], shells: [], seed: null, hive: null, waveAt: 0, ready: {}, said: {}, gathered: 0, wavesWon: 0, quick: !!opts.quick,
 		/* (0.15.0) the condition (from the world's weather), the surge (opts.surge: true for every wave it may come in, a wave's index for that one, false never), sentries, globs in flight, what was stolen and dropped, sentries' hits to come, the materials */
 		cond: COND.includes(opts.cond) ? opts.cond : 'clear', surgeOpt: opts.surge, surge: false, sentries: [], globs: [], loot: [], pend: [], mats: {rift: 0, precursor: 0}, sid: 0};
 	if (S.bw.cond == 'storm') for (const u of S.units) if (!u.rift) u.aimK = STORM_AIM;
@@ -384,6 +389,6 @@ function sentries(S, api) { const bw = S.bw, t = S.t, R = S.R;
 		if (Math.floor(t * 8) != Math.floor((t - DT) * 8)) api.ev(S, 'sentryshot', {x: x0, z: z0}) } }
 /* the pay slip's lines (Part 4b, item 7): the base fee; a sixth of it more for each wave held; the mission's result; the points */
 function slip(S, c, pts) { const bw = S.bw, won = S.winner == 'A'; return [['base', c.base], ['waves', Math.round(c.base * bw.wavesWon / WAVES.length)], ['result', won ? c.base : 0], ['perf', pts * 4]] }
-const RiftFpBulwark = {COND, SENTRY, SURGE, STORM_AIM, support, place, hurtSentry, PROXY, KINDS, WAVES, NEXT, COST, PLANT, CARRY, TAKE, HOME, BREAK0, BREAK, LOSE, MOTE, scaleN, queueOf, offers, costOf, buy, refit, whole, botsBuy, begin, tick, startWave, endWave, spawnRift, taken, bashed, die, stepRift, thinkDef, spawn, slip};
+const RiftFpBulwark = {NPC, NPC_K, COND, SENTRY, SURGE, STORM_AIM, support, place, hurtSentry, PROXY, KINDS, WAVES, NEXT, COST, PLANT, CARRY, TAKE, HOME, BREAK0, BREAK, LOSE, MOTE, scaleN, queueOf, offers, costOf, buy, refit, whole, botsBuy, begin, tick, startWave, endWave, spawnRift, taken, bashed, die, stepRift, thinkDef, spawn, slip};
 if (isNode) module.exports = RiftFpBulwark; else root.RiftFpBulwark = RiftFpBulwark;
 })(typeof window != 'undefined' ? window : globalThis);

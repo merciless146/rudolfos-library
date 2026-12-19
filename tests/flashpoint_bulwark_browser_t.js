@@ -46,9 +46,9 @@ const errs = [];
 		ok('1. Core Security\'s Bulwark contract is on the board: the beacon to hold against the Riftborn, its emblem, a base of 900 SU', b.i >= 0 && /Core Security/.test(b.text) && /Riftborn/.test(b.text) && /Bulwark/.test(b.text) && b.base == 900 && b.emb, b);
 		await f.click(`.fp-offer[data-i="${b.i}"]`); f = await until(() => !!document.getElementById('fpDeploy')); await f.click('#fpDeploy');
 		f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && !document.getElementById('fpBattle').hidden); await sleep(800);
-		const s0 = await f.evaluate(() => { const S = FpBattle.S; return {mode: S.mode, F: S.F.id, units: S.units.length, phase: S.bw.phase, breakT: S.bw.breakT, ids: FpBattle.R.ids(), fit: !!FpBattle.me.fitting, res: FpBattle.me.res} });
+		const s0 = await f.evaluate(() => { const S = FpBattle.S; return {mode: S.mode, F: S.F.id, units: S.units.length, npc: S.units.filter(u => u.npc && u.bot).length, phase: S.bw.phase, breakT: S.bw.breakT, ids: FpBattle.R.ids(), fit: !!FpBattle.me.fitting, res: FpBattle.me.res} });
 		await shot('2-start');
-		ok('2. the mission begins at Corewatch Beacon: the player alone in the squad, the first break counting down, the tear and the seed made ready', s0.mode == 'bulwark' && s0.F == 'corewatch' && s0.units == 1 && s0.phase == 'break' && s0.breakT > 30 && s0.fit && s0.ids.includes('tear') && s0.ids.includes('seed') && s0.ids.includes('boltR'), Object.assign({}, s0, {ids: undefined}));
+		ok('2. the mission begins at Corewatch Beacon: the player in the squad with three CoreSec soldiers (0.20.2), the first break counting down, the tear and the seed made ready', s0.mode == 'bulwark' && s0.F == 'corewatch' && s0.units == 4 && s0.npc == 3 && s0.phase == 'break' && s0.breakT > 30 && s0.fit && s0.ids.includes('tear') && s0.ids.includes('seed') && s0.ids.includes('boltR'), Object.assign({}, s0, {ids: undefined}));
 		const at = (x, z, y, yaw, pitch) => f.evaluate(([x, z, y, yaw, pitch]) => { const u = FpBattle.me; u.x = x; u.z = z; u.y = y; u.vx = u.vz = u.vy = 0; u.onGround = true; FpBattle.cam.yaw = yaw; FpBattle.cam.pitch = pitch || 0 }, [x, z, y, yaw, pitch]);
 		/* the quartermaster: residue given, Use at the console, a module bought (the suit made better), Back */
 		await f.evaluate(() => { FpBattle.me.res = 400 });

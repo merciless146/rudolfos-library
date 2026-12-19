@@ -1080,6 +1080,13 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    and on both sides of the road (11 to 24 m off it), not in the middle of it. With the walk to the hull longer, a strike's
    window is 30 s (from 25): the bots' eight battles in `tests/flashpoint_dread_t.js` come out 3 to 5 (2 to 6 before the
    change; 7 to 1 with the new ground and the old window).
+   Bulwark's CoreSec soldiers (Flashpoint 0.20.2, Rifthelm 0.9.49; the owner, 2026-12-19: "Bulwark battles need NPC CoreSec
+   soldiers that fill at least three empty player slots in order to make solo play more feasible"): three of Core Security's
+   own soldiers fill the squad's empty slots after its players (`opts.npc`, flashpoint.js's NPCS). They wear the stock fittings
+   (one a support frame, for its sentry), are never upgraded at the quartermaster, and aim and hit a little less surely than a
+   player (fp-bulwark.js's NPC: 1.1 and 1.5 times a war bot, against 1.6 and 2.5 for a player's stand-in); the waves grow by
+   half a member for each (NPC_K). In the bots' missions a lone member with them held the beacon in 5 of 6 (3 of 6 alone);
+   the soldiers with the player standing idle lost all 4.
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
