@@ -26,7 +26,11 @@ const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74]
 	stone: {c: [0.46, 0.45, 0.42], v: 0.2}, parapet: {c: [0.44, 0.42, 0.38], v: 0.2}, stall: {c: [0.42, 0.3, 0.19], v: 0.28}, awning: {c: [0.52, 0.17, 0.14], v: 0.2}, awning2: {c: [0.14, 0.38, 0.33], v: 0.2}, cart: {c: [0.24, 0.29, 0.35], v: 0.25, ribs: 0.5}, tank: {c: [0.36, 0.38, 0.36], v: 0.25, ribs: 0.5},
 	/* (0.12.0) the Galleries': the Precursors' dark stone, pilastered every 2 m, its slabs, ledges and core; fallen blocks and rubble; dust */
 	grit: {c: [0.4, 0.37, 0.33], v: 0.3, side: 'rubble'}, ruin: {c: [0.25, 0.27, 0.29], v: 0.16, ribs: 2}, slab: {c: [0.29, 0.3, 0.31], v: 0.18}, ledge: {c: [0.22, 0.24, 0.26], v: 0.16}, core: {c: [0.13, 0.15, 0.17], v: 0.12},
-	block: {c: [0.31, 0.31, 0.31], v: 0.3, rough: 0.12}, rubble: {c: [0.35, 0.33, 0.31], v: 0.4, rough: 0.2}};
+	block: {c: [0.31, 0.31, 0.31], v: 0.3, rough: 0.12}, rubble: {c: [0.35, 0.33, 0.31], v: 0.4, rough: 0.2},
+	/* (0.13.0) Habitat Ring's: the hull's pale panels, the deck plates, bulkheads in safety yellow, grating, the planters and their crops,
+	   consoles, bunks, and the world's own rock where the hull is breached */
+	hull: {c: [0.6, 0.62, 0.64], v: 0.12, ribs: 1}, deckplate: {c: [0.29, 0.3, 0.32], v: 0.2, side: 'hull'}, bulkhead: {c: [0.55, 0.45, 0.2], v: 0.2, ribs: 0.5}, grate: {c: [0.34, 0.36, 0.37], v: 0.25},
+	planter: {c: [0.33, 0.27, 0.2], v: 0.25}, leaves: {c: [0.2, 0.44, 0.18], v: 0.5, rough: 0.2}, console: {c: [0.19, 0.21, 0.24], v: 0.2}, bunk: {c: [0.38, 0.4, 0.45], v: 0.2}, regolith: {c: [0.42, 0.38, 0.34], v: 0.35, rough: 0.2}};
 const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13], STONE = new Set(['ruin', 'slab', 'ledge', 'core', 'block', 'grit']);
 /* ---------- the light ---------- */
 const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
@@ -80,7 +84,7 @@ function build(F, o) {
 	const BIG = o.far ? 4 : 2;
 	for (let i = 0; i < NX; i += BIG) for (let j = 0; j < NZ; j += BIG) {
 		const flat = flats(i, j, BIG);
-		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && (name == 'rock' || name == 'facade'))) continue;   /* (nobody sees the cliffs' tops) */
+		for (const [key, bits] of flat) { const [y, m] = key.slice(1).split(',').map(Number), up = key[0] == 't', nn = [0, up ? 1 : -1, 0], name = MATS[m]; if (name == 'relay' || (up && y > 5.6 && (name == 'rock' || name == 'facade')) || (up && y > 7.4 && (name == 'hull' || name == 'regolith'))) continue;   /* (nobody sees the cliffs' tops, nor the habitat's roof) */
 			const put = (a, b, w, h) => face(name, [[a, y, b], [a + w, y, b], [a + w, y, b + h], [a, y, b + h]], nn), rough = MAT[name].rough;
 			if (BIG == 4 && bits == 65535) { put(X0 + i * GS, Z0 + j * GS, 4 * GS, 4 * GS); continue }
 			/* by squares of two cells: whole (and smooth, or far) in one face, else a cell at a time */

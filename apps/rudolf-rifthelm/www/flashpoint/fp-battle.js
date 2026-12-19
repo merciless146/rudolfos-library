@@ -475,7 +475,9 @@ function stepRing(S, t) {
    blow that isn't to the head); with the seal whole it fills again in ten seconds */
 function breathe(S, u) {
 	const full = airOf(u.suit);
-	if (S.breath || works(u, 'seal')) { if (u.air < full) u.air = Math.min(full, u.air + full / Dm.K.refill * DT); return }
+	/* (0.13.0) and where a place has lost its air (Habitat Ring's breaches: fp-halls.js vacuum), whatever the world's */
+	const here = S.breath && !(S.F && S.F.vacuum && S.F.vacuum(u.x, u.y, u.z)); u.vac = !here;
+	if (here || works(u, 'seal')) { if (u.air < full) u.air = Math.min(full, u.air + full / Dm.K.refill * DT); return }
 	const was = u.air; u.air = Math.max(0, u.air - DT);
 	for (const m of [30, 10]) if (was > m && u.air <= m) ev(S, 'air', {id: u.id, left: m});
 	if (u.air <= 0 && u.phase <= 0) { if (was > 0) ev(S, 'air', {id: u.id, left: 0}); u.hurtAt = S.t; u.hp -= Dm.K.choke * DT; if (u.hp <= 0) { down(S, u, null, false, false); if (u.state == 'dead') u.termHow = 'air' } }

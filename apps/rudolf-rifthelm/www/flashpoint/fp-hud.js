@@ -145,6 +145,8 @@ function draw(H, S, me, C, g) {
 	if (g.sky) { const hh = g.sky.hour == null ? tr('Locked world') : String(Math.floor(g.sky.hour)).padStart(2, '0') + ':' + String(Math.floor(g.sky.hour % 1 * 60)).padStart(2, '0');
 		text(hh + ' · ' + tr(WXN[g.sky.wx] || g.sky.wx), 24 * k, 30 * k, 'left', '#c4c8b8', 12, 600);
 		const tags = [g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean).join('  '); if (tags) text(tags, 24 * k, 48 * k, 'left', '#9ff5bf', 11, 700) }
+	/* (0.13.0) where there's no air (Habitat Ring's breaches): whether the seal holds */
+	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
 	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
 	/* ---- the radio and the feed ---- */
 	let ly = Ht * 0.42;
