@@ -63,5 +63,13 @@ try {
 	const old = JSON.parse(JSON.stringify(Sv.pack(Object.assign({}, g, {settings: Object.assign({}, g.settings || {}, {lang: 'de'})})))); delete old.galaxy;
 	const ob = Sv.unpack(old, known);
 	ok('18. a save from before 0.2.0\'s galaxy starts a new game, keeping its settings', ob && ob.oldGalaxy && !ob.ship && ob.settings && ob.settings.lang == 'de' && Sv.unpack(JSON.parse(json), known).ship && JSON.parse(json).galaxy == Sv.GALAXY, ob && Object.keys(ob).join());
+	/* (0.9.46) the colonies' ground defences: kept, checked, merged by id, read into a pilot, not saved with one */
+	{ const SvG = require(require('path').join(__dirname, '..', 'apps/rudolf-rifthelm/www/save.js')), g1 = SvG.newGalaxy(300), g2 = SvG.newGalaxy(300);
+	  const e1 = {id: 'm1-3-300', col: 'c1', day: 300, n: 2, won: true, su: 1200}, e2 = {id: 'm2-1-301', col: 'c1', day: 301, n: 3, won: false, su: 500};
+	  g1.world.defence = [e1]; g2.world.defence = [e1, e2, {id: 'bad', col: 'c1', day: 'x'}];
+	  const m = SvG.mergeGalaxy(g1, g2, {}), u = SvG.unpackGalaxy(JSON.parse(JSON.stringify(SvG.packGalaxy(m, null, null, 301)))), PJ = {};
+	  SvG.joinGalaxy(PJ, u, 'p1');
+	  ok('D1. ground defences merged by id, a bad one dropped, kept through a save, read into a pilot', m.world.defence.length == 2 && u.world.defence.map(e => e.id).join() == 'm1-3-300,m2-1-301' && PJ.defence.length == 2, JSON.stringify(m.world.defence));
+	  ok('D2. a galaxy saved before them loads with none', SvG.unpackGalaxy(Object.assign(JSON.parse(JSON.stringify(SvG.packGalaxy(SvG.newGalaxy(5), null, null, 5))), {})).world.defence.length == 0) }
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

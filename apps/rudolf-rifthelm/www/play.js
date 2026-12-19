@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.45'};
+const BUILD = {name: 'Rifthelm', version: '0.9.46'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1217,7 +1217,7 @@ function wardenFell(n) {
    its turrets and you. Driven off with your help, a defence reward and standing with its holder; not driven off in
    three minutes, or left to it, the port is looted. No landing clearance while it's on */
 function raidCtx(q) {
-	if (q.colony) { const c = Co.colonyAt(game.P, game.star.id); return {security: c ? Co.stats(c, game.star).security : null} }
+	if (q.colony) { const c = Co.colonyAt(game.P, game.star.id); return {security: c ? Co.stats(c, game.star, game.P.defence, game.day).security : null} }   /* (0.9.46: its ground defences counted) */
 	return {capital: !!(game.port && game.port.capital)};
 }
 const raidOn = portId => Object.values(game.raids || {}).some(r => r.on && r.port == portId && r.star == game.star.id);

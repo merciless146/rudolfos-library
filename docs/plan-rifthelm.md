@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.46: colonies' treasuries and ground defence** (docs/plan-flashpoint.md Part 2d's security, its first part, the owner's
+  choice of 2026-12-19: a treasury, loot and security): a finished colony opens with 3,000 SU in its treasury and puts a share of
+  each season's trade into it (15%; an independent colony 25%) (`colonies.js` treasury). Flashpoint's security contracts (the
+  next part) pay a colony's ground defenders from it, each defence a record in the galaxy's `world.defence` (appended by
+  Flashpoint, merged by id, read here: neither game overwrites the other's). A ground defence counts towards the colony's
+  security for a season (+5% held, -5% lost, 15% at most either way), raid odds included; the colony panel shows the treasury and
+  the season's ground defences. Tested in `tests/rifthelm_colonies_t.js` (T1 to T3) and `tests/rifthelm_save_t.js` (D1, D2).
 - **0.9.45, Flashpoint 0.19.2: a sharper battle** (the owner's report of 2026-12-19: soft even at 100% resolution): on a
   graphics card the battle's canvas is the screen's own pixels (it was capped at 1,600 across and stretched by the browser), the
   scene drawn at the resolution's share of them in a frame of its own (multisampled as the canvas is) and brought to the canvas

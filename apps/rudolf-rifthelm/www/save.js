@@ -222,7 +222,7 @@ function restoreModules(fit, saved) {
    and the galaxy's day. Everything else is the pilot's. A pilot is known by an id (p1, p2...), never by its slot, so
    a new pilot in an old one's slot doesn't inherit what the old one left in the galaxy. */
 const SLOTS = 6, GV = 1;
-const WORLD = ['markets', 'mined', 'warEvents', 'colonies'];
+const WORLD = ['markets', 'mined', 'warEvents', 'colonies', 'defence'];
 /* a new galaxy */
 /* (Flashpoint, plan Part 0) the galaxy also holds the mercenaries' six slots (mercs: their summaries, as slots holds the
    pilots'; known by ids m1, m2..., counted by mseq as seq counts the pilots'; mcur the one played last), a revision
@@ -230,7 +230,7 @@ const WORLD = ['markets', 'mined', 'warEvents', 'colonies'];
    (world.assaults, plan Part 5; the last 40), and (Flashpoint 0.4.0) the mercenaries' black-market listings
    (world.listings, flashpoint/fp-market.js). A galaxy saved before them loads with none */
 const newGalaxy = day => ({gv: GV, galaxy: GALAXY, day: num(day) ? day : 0, seq: 0, cur: null, slots: Array(SLOTS).fill(null), mseq: 0, mcur: null, mercs: Array(SLOTS).fill(null), rev: 0,
-	world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}, assaults: [], listings: []}});
+	world: {markets: {}, mined: {}, warEvents: [], colonies: [], firsts: {pl: {}, land: {}, site: {}}, names: {}, assaults: [], listings: [], defence: []}});
 /* a slot's summary, shown on the pilots' screen: from the game's state (g as pack() takes it, with the origin's
    names given by the caller) */
 function summary(id, g, names) {
@@ -247,6 +247,10 @@ const listingOk = x => obj(x) && typeof x.id == 'string' && /^m[0-9]{1,6}:[0-9]{
 	&& num(x.price) && x.price >= 1 && x.price <= 1e9 && typeof x.code == 'string' && x.code.length <= 8 && num(x.day) && num(x.until) && LISTED.includes(x.st);
 const listingsOf = a => Array.isArray(a) ? a.filter(listingOk).slice(-400) : [];
 const cnt = v => Number.isInteger(v) && v >= 0 ? v : 0;
+/* (0.9.46) the colonies' ground defences (Flashpoint's security contracts, colonies.js treasury): each {id, col (the colony),
+   day, n (raiders), won, su (paid from its treasury)}, appended by Flashpoint, merged by id; the last 200 */
+const defenceOk = e => obj(e) && typeof e.id == 'string' && e.id.length <= 64 && typeof e.col == 'string' && e.col.length <= 64 && num(e.day) && num(e.n) && typeof e.won == 'boolean' && num(e.su) && e.su >= 0;
+const defenceOf = x => Array.isArray(x) ? x.filter(defenceOk).slice(-200) : [];
 function unpackGalaxy(raw) {
 	if (!obj(raw) || raw.gv !== GV || raw.galaxy !== GALAXY || !num(raw.day) || !Number.isInteger(raw.seq) || raw.seq < 0 || !Array.isArray(raw.slots) || !obj(raw.world)) return null;
 	const W = raw.world, slots = Array(SLOTS).fill(null).map((_, i) => slotOk(raw.slots[i]) ? raw.slots[i] : null);
@@ -257,12 +261,12 @@ function unpackGalaxy(raw) {
 		world: {markets: obj(W.markets) ? W.markets : {}, mined: obj(W.mined) ? W.mined : {}, warEvents: Array.isArray(W.warEvents) ? W.warEvents.slice(-200) : [],
 			colonies: Array.isArray(W.colonies) ? W.colonies.filter(c => obj(c) && typeof c.id == 'string' && typeof c.owner == 'string' && obj(c.star) && typeof c.stage == 'string') : [],
 			firsts: {pl: fm(W.firsts && W.firsts.pl), land: fm(W.firsts && W.firsts.land), site: fm(W.firsts && W.firsts.site)}, names: obj(W.names) ? Object.fromEntries(Object.entries(W.names).filter(([k, v]) => typeof v == 'string' && v.length <= 24)) : {},
-				assaults: Array.isArray(W.assaults) ? W.assaults.filter(assaultOk).slice(-40) : [], listings: listingsOf(W.listings)}};
+				assaults: Array.isArray(W.assaults) ? W.assaults.filter(assaultOk).slice(-40) : [], listings: listingsOf(W.listings), defence: defenceOf(W.defence)}};
 }
 /* the galaxy as saved: the world's part of the pilot playing now (id) put into it; trimmed to the budget */
 function packGalaxy(gal, P, id, day) {
 	const W = gal.world, out = {gv: GV, galaxy: GALAXY, day: Math.max(gal.day || 0, Math.floor(day || 0)), seq: gal.seq, cur: gal.cur, slots: gal.slots,
-		mseq: gal.mseq || 0, mcur: gal.mcur == null ? null : gal.mcur, mercs: gal.mercs || Array(SLOTS).fill(null), rev: gal.rev || 0, world: Object.assign({assaults: [], listings: []}, W)};
+		mseq: gal.mseq || 0, mcur: gal.mcur == null ? null : gal.mcur, mercs: gal.mercs || Array(SLOTS).fill(null), rev: gal.rev || 0, world: Object.assign({assaults: [], listings: [], defence: []}, W)};
 	const w = out.world;
 	if (P) {
 		w.markets = P.markets || {}; w.mined = P.mined || {}; w.warEvents = (P.warEvents || []).slice(-200);
@@ -291,7 +295,7 @@ function pilotOnly(packed) {
    and landings aren't this pilot's to have), and every name given */
 function joinGalaxy(P, gal, id) {
 	const W = gal.world;
-	P.markets = W.markets; P.mined = W.mined; P.warEvents = W.warEvents.slice();
+	P.markets = W.markets; P.mined = W.mined; P.warEvents = W.warEvents.slice(); P.defence = (W.defence || []).slice();   /* (0.9.46: read only: Flashpoint writes them) */
 	P.colonies = W.colonies.filter(c => c.owner == id).map(c => { const x = Object.assign({}, c); delete x.owner; return x });
 	P.others = W.colonies.filter(c => c.owner != id).map(c => Object.assign({}, c, {foreign: true}));
 	const X = P.explore = P.explore || {sys: {}, pl: {}, sold: {}, names: {}};   /* (explore.js record()'s shape) */
@@ -450,6 +454,7 @@ function mergeGalaxy(mine, theirs, me) {
 	const w = out.world = Object.assign({}, B);
 	w.warEvents = mergeEvents(A.warEvents, B.warEvents);
 	{ const m = new Map(); for (const x of A.assaults || []) if (assaultOk(x)) m.set(x.id, x); for (const x of B.assaults || []) if (assaultOk(x)) m.set(x.id, mergeAssault(m.get(x.id), x)); w.assaults = [...m.values()].slice(-40) }
+	{ const m = new Map(defenceOf(A.defence).map(x => [x.id, x])); for (const x of defenceOf(B.defence)) if (!m.has(x.id)) m.set(x.id, x); w.defence = [...m.values()].sort((a, b) => a.day - b.day).slice(-200) }
 	{ const m = new Map(listingsOf(A.listings).map(x => [x.id, x])); for (const x of listingsOf(B.listings)) { const y = m.get(x.id); if (!y || LISTED.indexOf(x.st) >= LISTED.indexOf(y.st)) m.set(x.id, x) } w.listings = [...m.values()].slice(-400) }
 	{ const own = c => me.pilot && c.owner == me.pilot, mineCols = (A.colonies || []).filter(obj), theirCols = (B.colonies || []).filter(obj), ids = new Set(theirCols.map(c => c.id));
 	  w.colonies = theirCols.filter(c => !own(c)).concat(mineCols.filter(c => !own(c) && !ids.has(c.id)), mineCols.filter(own)) }

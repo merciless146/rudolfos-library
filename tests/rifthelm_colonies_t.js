@@ -89,6 +89,13 @@ try {
 	const w1 = pl.wallet[cur], news2 = Co.turn(pl, c.opens + 31);
 	ok('30. population grows towards its cap, and each season the colony pays its architect in the sponsor\'s coin', c.pop > 0 && c.pop < Co.popCap(c, s1) && pl.wallet[cur] > w1 && news2.some(n => /pays its architect/.test(n.text)));
 	ok('31. a season\'s pay is 5-10% of its trade', (() => { const st = Co.stats(c, s1), tr = c.pop * 2 + 5000 * (1 + st.facilities), pay = Co.payment(c, s1); return pay >= tr * 0.05 - 1 && pay <= tr * 0.1 + 1 })());
+	/* (0.9.46) the treasury and ground defence (Flashpoint's security contracts) */
+	const tr0 = Co.tradeOf(c, Co.stats(c, s1));
+	ok('T1. a colony opens with 3,000 SU in its treasury, and each season puts 15% of its trade into it', c.treas > 3000 && c.treas <= 3000 + Math.round(tr0 * 0.15) + 1 && Co.treasury(c, []) == c.treas, c.treas + ' (trade ' + tr0 + ')');
+	const dd = c.opens + 31, dfn = [{id: 'd1', col: c.id, day: dd, n: 2, won: true, su: 1200}, {id: 'd2', col: 'elsewhere', day: dd, n: 2, won: true, su: 900}];
+	ok('T2. what its ground defenders were paid comes out of it (another colony\'s not)', Co.treasury(c, dfn) == c.treas - 1200 && Co.treasury(c, [{id: 'x', col: c.id, day: dd, n: 3, won: false, su: 1e9}]) == 0);
+	const sec0 = Co.stats(c, s1).security, sec1 = Co.stats(c, s1, dfn, dd).security, lost4 = Array.from({length: 4}, (_, k) => ({id: 'l' + k, col: c.id, day: dd - k, n: 2, won: false, su: 0}));
+	ok('T3. a raid held on its ground: +5% security for a season; four lost: -15% at most; a defence a season old, nothing', Math.abs(sec1 - sec0 - 0.05) < 1e-9 && Math.abs(Co.groundSecurity(c, lost4, dd) + 0.15) < 1e-9 && Co.groundSecurity(c, [{id: 'o', col: c.id, day: dd - 31, n: 2, won: true, su: 0}], dd) == 0, [sec0, sec1]);
 	/* haulage to a build */
 	const b2 = Co.startBuild(c, s1, 'habitat', sl.find(x => x.orbit > Co.used(c, x.body, 'orbit')).body, 'orbit', c.opens + 31);
 	const hb = b2.ok && Co.postHaul(pl, office, mkt, c, Object.keys(b2.build.need)[0], 50, c.opens + 31, b2.build.id);

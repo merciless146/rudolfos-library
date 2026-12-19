@@ -212,7 +212,7 @@ const econText = e => Object.entries(e).sort((a, b) => b[1] - a[1]).map(([k, v])
 /* a finished colony: its numbers, its builds, and planning the next */
 function buildOut(c, office) {
 	const me = P(), d = env.day, star = Co.starOf(c); if (!star) return '';
-	const st = Co.stats(c, star), here = env.star.id == c.id && env.port.colony, sl = Co.colonySlots(c, star), pk = pick[c.id] || (pick[c.id] = {fac: 'mining', at: ''});
+	const st = Co.stats(c, star, me.defence, d), here = env.star.id == c.id && env.port.colony, sl = Co.colonySlots(c, star), pk = pick[c.id] || (pick[c.id] = {fac: 'mining', at: ''});
 	/* (0.4.9) a surface mine goes at a deposit the ground scan found on one of the colony's worlds */
 	const isMine = !!Co.FAC[pk.fac].deposit, deps = isMine ? Co.openDeposits(me, c) : [], isUp = !!Co.FAC[pk.fac].upgrade;
 	const opts = isMine ? deps.map(dp => [dp.body + '|surface|' + dp.id, dp.body + ' · ' + dp.res + ' deposit · ' + fmt(dp.tons) + ' t'])
@@ -229,6 +229,9 @@ function buildOut(c, office) {
 	const haul = active.length && mkt.currency != 'SU' ? active.slice(0, 2).map(b => Object.entries(Co.left(b)).filter(([g, t]) => t - ((b.coming || {})[g] || 0) > 0).slice(0, 6).map(([g, t]) => { const n = t - ((b.coming || {})[g] || 0), q = Co.haulQuote(office, mkt, c, g, n, d); return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-j="' + esc(b.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('')).join('') : '';
 	const rent = active.length ? carrierRow(c) : '';
 	return '<dl><dt>Population</dt><dd>' + fmt(c.pop || 0) + ' of ' + fmt(st.cap) + '</dd><dt>Security · wealth · tech</dt><dd>' + pct(st.security) + ' · ' + pct(st.wealth) + ' · ' + pct(st.tech) + '</dd><dt>Economy</dt><dd>' + esc(econText(st.econ)) + '</dd>'
+		+ (() => { const t = Co.treasury(c, me.defence), g = Co.defencesOf(c, me.defence, d), won = g.filter(e => e.won).length, lost = g.length - won, gs = Co.groundSecurity(c, me.defence, d);   /* (0.9.46) */
+			return '<dt>Treasury</dt><dd id="ptTreas">about ' + money(t * E.rate(payCode(c), d), payCode(c)) + ' (' + fmt(t) + ' SU) · pays its ground defenders</dd>'
+				+ (g.length ? '<dt>Ground defence</dt><dd id="ptGround">this season: ' + won + ' raid' + (won == 1 ? '' : 's') + ' held, ' + lost + ' lost · security ' + (gs < 0 ? '−' : '+') + pct(Math.abs(gs)) + '</dd>' : '') })()
 		+ '<dt>Points</dt><dd>tier 2: ' + c.points.t2 + ' · tier 3: ' + c.points.t3 + '</dd><dt>Next pay</dt><dd>day ' + (c.paid + Co.COL.seasonDays) + ' · about ' + money(Co.payment(c, star) * E.rate(payCode(c), d), payCode(c)) + (c.independent ? ' (its own scrip)' : '') + '</dd></dl>'
 		+ groundPlans(c, star, pk)
 		+ (builds ? '<h3>Facilities</h3><div class="pt-table">' + builds + '</div>' : '')
