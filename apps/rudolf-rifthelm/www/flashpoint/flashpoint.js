@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.18.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.19.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -128,6 +128,7 @@ function chooseCareer(home) {
 /* the mercenary's own screen: who they are, their money and standing, their home power's wars as the galaxy has them */
 function home() {
 	{ const ended = tourCheck(); if (ended) { tourEnd(ended, home); return } }
+	{ const x = retainerCheck(); if (x) { retainerNote(x, home); return } }
 	const m = game.m, o = F.byId(m.origin), code = o.currency.code, day = Math.floor(game.gal.day);
 	const wars = F.wars().filter(w => w.a == o.id || w.b == o.id), ev = game.gal.world.warEvents;
 	const warRows = wars.map(w => { const st = F.warState(w, day, ev), foe = F.byId(w.a == o.id ? w.b : w.a), n = w.systems.length;
@@ -137,6 +138,7 @@ function home() {
 		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd>'
 		+ '<dt>' + esc(tr('At')) + '</dt><dd id="fpWhere">' + esc(Shop.where()) + '</dd></dl>'
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
+		+ (m.retainer ? '<p class="small" id="fpRetHome">' + esc(tr('Retained by {p}.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, '')})) + '</p>' : '')
 		+ (m.tour ? '<p class="small" id="fpTourHome">' + esc(tr('On tour for {p}: the assault on {w}.', {p: tr(F.byId(m.tour.side).name).replace(/^The /, ''), w: m.tour.world})) + '</p>' : '')
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
@@ -152,6 +154,24 @@ function home() {
 const BASE_SU = 600;
 /* (0.18.0) the assaults (assaults.js), kept in the galaxy record both games share (world.assaults) */
 const As = window.RiftAssaults || null, TOUR_SU = 1500;
+/* (0.19.0, Part 2d item 1) a retainer: offered at Allied standing (500), a stipend each game week and 15% more on every battle
+   for that power; a contract for a power at war with it ends it, as does the standing falling below Allied */
+const RET_SU = 300, RET_UP = 0.15, ALLIED = 500;
+const foesOf = p => F.wars().filter(w => w.a == p || w.b == p).map(w => w.a == p ? w.b : w.a);
+/* the stipend owed for the weeks gone since it was last paid, and a retainer's lapse; returns what happened, or null */
+function retainerCheck() {
+	const m = game.m, r = m.retainer; if (!r) return null; const day = Math.floor(game.gal.day), ev = game.gal.world.warEvents, rate = E.rate(r.code, day, {events: ev});
+	const weeks = Math.max(0, Math.floor((day - r.paid) / 7)), su = weeks * RET_SU, paid = Math.round(su * rate);
+	if (weeks) { r.paid += weeks * 7; m.wallet[r.code] = (m.wallet[r.code] || 0) + paid; m.rec.paidSU += su; r.su += su }
+	const lapsed = (m.rep[r.p] || 0) < ALLIED; if (lapsed) m.retainer = null;
+	return weeks || lapsed ? {r, weeks, su, paid, lapsed} : null }
+async function retainerNote(x, next) { await persist(); const p = tr(F.byId(x.r.p).name).replace(/^The /, '');
+	card('<h1 id="ovT">' + esc(tr('Your retainer')) + '</h1>' + (x.weeks ? '<p class="small" id="fpStipend">' + esc(tr(x.weeks == 1 ? '{p} paid your stipend: {a} ({s} SU) for the week.' : '{p} paid your stipend: {a} ({s} SU) for {n} weeks.', {p, a: money(x.r.code, x.paid), s: x.su.toLocaleString(I18.locale()), n: x.weeks})) + '</p>' : '')
+		+ (x.lapsed ? '<p class="small" id="fpLapsed">' + esc(tr('Your standing with {p} is below Allied: the retainer has lapsed.', {p})) + '</p>' : ''), [[tr('Done'), next, true, 'fpDone']]); $('fpDone').focus() }
+/* the board's retainer offer: from the power the mercenary stands best with, at Allied and over, while none is held */
+function retainerOffer(day, ev) { const m = game.m; if (m.retainer) return [];
+	const best = F.majors().concat(F.minors()).filter(o => o.kind != 'core' && (m.rep[o.id] || 0) >= ALLIED).sort((a, b) => (m.rep[b.id] || 0) - (m.rep[a.id] || 0))[0]; if (!best) return [];
+	const code = best.currency.code; return [{id: best.id + '|retainer', mode: 'retainer', side: best.id, foe: (foesOf(best.id)[0] || best.id), code, rate: E.rate(code, day, {events: ev}), base: RET_SU, world: '', sysName: ''}] }
 const asStore = () => game.gal.world.assaults || (game.gal.world.assaults = []), asCol = () => game.gal.world.colonies || [];
 const asAll = day => As ? As.all(day, game.gal.world.warEvents, asStore(), asCol()) : [];
 /* (0.18.0, Part 2d items 1 and 5) a tour's end: when its assault is over, the completion bonus (TOUR_SU) if it ended in the
@@ -198,7 +218,7 @@ function offers() {
 	/* (0.18.0, Part 2d item 1) the mercenary's tour: its assault's battle first; else a tour offered for each assault */
 	const t = game.m.tour; if (t) { const k = out.findIndex(c => c.assault == t.a && c.side == t.side); if (k >= 0) { const [c] = out.splice(k, 1); c.tour = true; out.unshift(c) } }
 	const tours = t ? [] : out.filter(c => c.assault).slice(0, 2).map(c => Object.assign({}, c, {mode: 'tour', id: c.id + '|tour', base: TOUR_SU}));
-	return out.slice(0, 6).concat(tours, dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
+	return retainerOffer(day, ev).concat(out.slice(0, 6), tours, dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
 }
 /* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, on a world of one of its systems (another each day).
    (0.11.0) In one of the confined places by the day, the second war's in the next, so that with two wars both are offered; each on
@@ -262,10 +282,14 @@ const buildOf = id => { const p = F.byId(id); return p && p.species && p.species
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
 function contracts() {
 	const ended = tourCheck(); if (ended) { tourEnd(ended, contracts); return }
+	{ const x = retainerCheck(); if (x) { retainerNote(x, contracts); return } }
 	const list = offers(), m = game.m, t = m.tour;
 	/* (0.18.0) an assault's battle: its day and the two ships' hulls; a tour: what it is and its bonus */
 	const asLine = c => c.assault ? '<span class="fp-as">' + esc(tr('Assault on {w}: day {d} of {n} · our ship {a}%, theirs {b}%', {w: c.world, d: c.asDay, n: c.asDays, a: Math.round(c.hull.A * 100), b: Math.round(c.hull.B * 100)})) + '</span>' : '';
 	const row = (c, i) => { const emp = empOf(c), foe = foeOf(c);
+		if (c.mode == 'retainer') return '<button class="fp-offer fp-ret" data-i="' + i + '"><b>' + imgOf(emp, 16) + esc(tr('A retainer from {p}', {p: tr(emp.name).replace(/^The /, '')})) + '</b>'
+			+ '<span>' + esc(tr('For your standing with them (Allied): a stipend each week, and more on every battle you fight for them. A contract for one of their enemies ends it.')) + '</span>'
+			+ '<span class="pay">' + esc(tr('{a} ({s} SU) a week · +15% on every battle for {p}', {a: money(c.code, RET_SU * c.rate), s: RET_SU, p: tr(emp.name).replace(/^The /, '')})) + '</span></button>';
 		if (c.mode == 'tour') return '<button class="fp-offer fp-tour" data-i="' + i + '"><b>' + imgOf(emp, 16) + esc(tr('A tour for {p}', {p: tr(emp.name).replace(/^The /, '')})) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
 			+ '<span>' + esc(tr(c.attack ? 'Every battle of the assault on {w}, on the attack, until it ends' : 'Every battle of the defence of {w}, until the assault ends', {w: c.world})) + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Each battle paid as a contract · +{a} ({s} SU) if {p} wins the assault', {a: money(c.code, TOUR_SU * c.rate), s: TOUR_SU.toLocaleString(I18.locale()), p: tr(emp.name).replace(/^The /, '')})) + '</span></button>';
@@ -274,15 +298,19 @@ function contracts() {
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
 	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.')) + '</p>'
+		+ (m.retainer ? '<p class="small fp-tourline" id="fpRet">' + esc(tr('Retained by {p}: +15% on their battles, {a} a week.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, ''), a: money(m.retainer.code, RET_SU * E.rate(m.retainer.code, Math.floor(game.gal.day), {events: game.gal.world.warEvents}))})) + '</p>' : '')
 		+ (t ? '<p class="small fp-tourline" id="fpTour">' + esc(tr('On tour for {p}: the assault on {w} ({b} battles so far). Taking another contract ends the tour, and its bonus with it.', {p: tr(F.byId(t.side).name).replace(/^The /, ''), w: t.world, b: t.n})) + '</p>' : '')
 		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),
-		[[tr('Back'), home, false, 'fpBack']].concat(t ? [[tr('Leave the tour'), () => sure(tr('Leave the tour? The battles fought are paid; the completion bonus is lost.'), () => { m.tour = null; persist().then(contracts) }), false, 'fpLeaveTour']] : []));
+		[[tr('Back'), home, false, 'fpBack']].concat(m.retainer ? [[tr('End the retainer'), () => sure(tr('End your retainer with {p}? Its stipend and its 15% end with it.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, '')}), () => { m.retainer = null; persist().then(contracts) }, tr('End the retainer')), false, 'fpEndRet']] : [], t ? [[tr('Leave the tour'), () => sure(tr('Leave the tour? The battles fought are paid; the completion bonus is lost.'), () => { m.tour = null; persist().then(contracts) }), false, 'fpLeaveTour']] : []));
 	$('ovBody').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; $('ovBody').onclick = null; take(list[+b.dataset.i]) };
 	const f = $('ovBody').querySelector('button[data-i]'); (f || $('fpBack')).focus();
 }
 /* (0.18.0) taking an offer: a tour asks first, then fits for its first battle; another contract while on a tour asks
    whether to end it */
-function take(c) { const m = game.m, t = m.tour;
+function take(c) { const m = game.m, t = m.tour, r = m.retainer;
+	if (c.mode == 'retainer') { const p = tr(empOf(c).name).replace(/^The /, ''); sure(tr('Take a retainer from {p}? {a} a week, and 15% more on every battle for them, until you take a contract for one of their enemies or your standing falls below Allied.', {p, a: money(c.code, RET_SU * c.rate)}),
+		() => { m.retainer = {p: c.side, code: c.code, from: Math.floor(game.gal.day), paid: Math.floor(game.gal.day), n: 0, su: 0}; persist().then(contracts) }, tr('Take the retainer')); return }
+	if (r && c.side != r.p && foesOf(r.p).includes(c.side) && !c.retOk) { sure(tr('{e} is at war with {p}: taking this contract ends your retainer.', {e: tr(empOf(c).name).replace(/^The /, ''), p: tr(F.byId(r.p).name).replace(/^The /, '')}), () => { m.retainer = null; persist().then(() => take(Object.assign(c, {retOk: true}))) }, tr('End the retainer')); return }
 	if (c.mode == 'tour') { sure(tr('Take the tour? You fight every battle of the assault on {w} for {p} until it ends, each paid as a contract; if {p} wins the assault, {a} more.', {w: c.world, p: tr(empOf(c).name).replace(/^The /, ''), a: money(c.code, TOUR_SU * c.rate)}),
 		() => { m.tour = {a: c.assault, war: c.war, system: c.system, world: c.world, side: c.side, code: c.code, from: Math.floor(game.gal.day), n: 0, su: 0}; persist().then(() => fitting(Object.assign({}, c, {mode: undefined, id: c.id.replace(/\|tour$/, ''), base: BASE_SU, tour: true}))) }, tr('Take the tour')); return }
 	if (t && !c.tour) { sure(tr('Taking this contract ends your tour for {p}: its completion bonus is lost.', {p: tr(F.byId(t.side).name).replace(/^The /, '')}), () => { m.tour = null; persist().then(() => fitting(c)) }, tr('End the tour')); return }
@@ -457,6 +485,8 @@ async function payout(c, res) {
 			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp)) + ' −' + minus + '</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, 'A', me.id, {base: c.base, rate: c.rate, code: c.code}, m.diff), won = slip.won;
+	/* (0.19.0) a retainer's 15% on a battle for its power */
+	if (m.retainer && m.retainer.p == c.side && slip.su > 0) { const up = Math.round(slip.su * RET_UP); slip.lines.push(['retainer', up]); slip.su += up; slip.paid += Math.round(up * c.rate); m.retainer.n++; m.retainer.su += up }
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
 	/* (0.15.0) Bulwark's materials, the mercenary's to keep */
 	const mats = bwk ? S.bw.mats : null; if (mats) { m.mats = m.mats || {}; for (const k of ['rift', 'precursor']) if (mats[k]) m.mats[k] = (m.mats[k] || 0) + mats[k] }
@@ -466,7 +496,7 @@ async function payout(c, res) {
 	const dRep = bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	await persist();
-	const L = {base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
+	const L = {retainer: 'Retainer: +15%', base: 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
 	const line = (k, v) => '<dt>' + esc(tr(L[k], {p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
 	const said = c.mode == 'dread' ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed on the road.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? tr(won ? 'The beacon held against all six waves.' : S.how == 'walker' ? 'The Hivewalker reached the beacon.' : 'The seed was planted three times: the beacon is lost.') : tdm ? tr('{a} kills to {b}.', {a: S.score.A, b: S.score.B}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.');
 	card('<h1 id="ovT">' + esc(won ? tr('Victory') : slip.draw ? tr('A draw') : tr('Defeat')) + '</h1><p class="small">' + esc(said) + ' ' + esc(bwk ? tr('{m} min', {m: Math.round(S.over / 60)}) : tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'

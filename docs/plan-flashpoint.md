@@ -444,7 +444,12 @@ slip. A tour of each assault is offered beside its battle: taken (asked first), 
 as a contract; when the assault ends, the completion bonus (1,500 SU in the employer's currency at the day's rate) if the
 employer won it, shown at the next visit home or to the board; another contract, or Leave the tour, ends it (asked first) and
 the bonus with it. Item 2: a Dreadnought's base ×1 (600 SU, it was 900) and its objective share (the Dreadnought destroyed, or
-the cannon wrecked), as a carrier sunk's. Not yet: retainers and security; hazard pay (with orbit, Part 5 item 6); fines
+the cannon wrecked), as a carrier sunk's.
+(Flashpoint 0.19.0, Stage B item 9's tenth part) Item 1's **retainers**: at Allied standing (500) the board offers one from the
+power the mercenary stands best with, while none is held; taken (asked first), 300 SU a game week in its currency (paid, and
+said, at the next visit home or to the board) and 15% more on every battle for it (a line of the slip); a contract for a
+power at war with it ends it (asked first), as does Ending it on the board, and it lapses when the standing falls below Allied.
+Kept in the mercenary's save. Not yet: security; hazard pay (with orbit, Part 5 item 6); fines
 (friendly fire is off against bots); the bonus waiting at the employer's port (paid wherever the mercenary is).
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
@@ -1049,7 +1054,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39, PR #201). **Part 4b is done** but for Part 6's squads.
    Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40, PR #202); its second, Harbourgate (Flashpoint
    0.17.0, Rifthelm 0.9.41, PR #203). **Part 4d is done** but for Part 5's pilot (its war effort came with 0.18.0).
-   Part 2d's tours, with the contracts joined to the assaults (Flashpoint 0.18.0, Rifthelm 0.9.42).
+   Part 2d's tours, with the contracts joined to the assaults (Flashpoint 0.18.0, Rifthelm 0.9.42, PR #205); its retainers
+   (Flashpoint 0.19.0, Rifthelm 0.9.43).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
