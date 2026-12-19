@@ -265,8 +265,43 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	const quadFor = pg => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); const l = gl.getAttribLocation(pg, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); return vao };
 	const quad = quadFor(P.glow), squad = quadFor(P.sprite), lquad = quadFor(P.lamp);
 	function camUniforms(p, B, K) { gl.uniform1f(U[p].uNear, nearP); gl.uniform3fv(U[p].uR, B.r); gl.uniform3fv(U[p].uU, B.u); gl.uniform3fv(U[p].uF, B.f); gl.uniform2fv(U[p].uK, K) }
+	/* (Flashpoint 0.19.2, the owner's report of 2026-12-19: a battle soft even at 100% resolution) F.scale: the scene drawn at
+	   that share of the canvas (under 1 for speed, over 1 to draw more than the screen shows) in a frame of its own (multisampled
+	   as the canvas is), then brought to the canvas's own size through a contrast-adaptive sharpening pass (F.sharpen, 0 to 1):
+	   where the browser stretched a small canvas, softly, the battle is now at the screen's own pixels, its edges kept. Without
+	   F.scale or F.sharpen, as before, straight onto the canvas */
+	let ofs = null, up = null, upVao = null;
+	function offscreen(w, h) {
+		if (ofs && ofs.w == w && ofs.h == h) return ofs;
+		if (ofs) { gl.deleteFramebuffer(ofs.fb); gl.deleteTexture(ofs.tex); if (ofs.depth) gl.deleteRenderbuffer(ofs.depth); if (ofs.ms) { gl.deleteFramebuffer(ofs.ms); gl.deleteRenderbuffer(ofs.msC); gl.deleteRenderbuffer(ofs.msD) } }
+		const o = {w, h, fb: gl.createFramebuffer(), tex: gl.createTexture()}, at = gl.getContextAttributes(), n = at && at.antialias ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0) : 0;
+		gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.tex, 0);
+		const rb = (fmt, samples) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); if (samples) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, fmt, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, fmt, w, h); return r };
+		if (n > 1) { o.ms = gl.createFramebuffer(); o.msC = rb(gl.RGBA8, n); o.msD = rb(gl.DEPTH_COMPONENT24, n); gl.bindFramebuffer(gl.FRAMEBUFFER, o.ms);
+			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.msD) }
+		else { o.depth = rb(gl.DEPTH_COMPONENT24, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.depth) }
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); return (ofs = o) }
+	/* the pass: AMD's contrast-adaptive sharpening, its small form (a pixel's four neighbours; the sharpening eased where the
+	   contrast is already high, so edges don't ring); a picture drawn larger than the canvas is sampled at four points */
+	function toCanvas(o, W, H, k) {
+		if (!up) { up = prog(`#version 300 es
+out vec2 vUv; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
+precision mediump float; uniform sampler2D uT; uniform vec2 uPx; uniform float uS, uBig; in vec2 vUv; out vec4 o;
+vec3 at(vec2 q) { if (uBig > 0.5) { vec2 d = uPx * 0.25; return 0.25 * (texture(uT, q + vec2(-d.x, -d.y)).rgb + texture(uT, q + vec2(d.x, -d.y)).rgb + texture(uT, q + vec2(-d.x, d.y)).rgb + texture(uT, q + vec2(d.x, d.y)).rgb); } return texture(uT, q).rgb; }
+void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec2(0.0, uPx.y)), e = at(vUv + vec2(uPx.x, 0.0)), w = at(vUv - vec2(uPx.x, 0.0));
+ vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+ vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0)), wt = -amp / mix(8.0, 5.0, uS);
+ vec3 r = uS > 0.0 ? (c + (n + s + e + w) * wt) / (1.0 + 4.0 * wt) : c; o = vec4(clamp(r, 0.0, 1.0), 1.0); }`); upVao = gl.createVertexArray() }
+		if (o.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.fb); gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.COLOR_BUFFER_BIT, gl.NEAREST) }
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(up);
+		gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniform1i(gl.getUniformLocation(up, 'uT'), 1);
+		const big = o.w > W * 1.1; gl.uniform2f(gl.getUniformLocation(up, 'uPx'), big ? 1 / W : 1 / o.w, big ? 1 / H : 1 / o.h); gl.uniform1f(gl.getUniformLocation(up, 'uS'), k); gl.uniform1f(gl.getUniformLocation(up, 'uBig'), big ? 1 : 0);
+		gl.bindVertexArray(upVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST) }
 	function frame(F) {
-		const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
+		const W0 = cv.width, H0 = cv.height, sc = F.scale > 0 ? F.scale : 1, O = sc != 1 || F.sharpen > 0 ? offscreen(Math.max(1, Math.round(W0 * sc)), Math.max(1, Math.round(H0 * sc))) : null;
+		const w = O ? O.w : W0, h = O ? O.h : H0; if (O) gl.bindFramebuffer(gl.FRAMEBUFFER, O.ms || O.fb); gl.viewport(0, 0, w, h);
 		gl.clearColor(0.004, 0.006, 0.012, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		const B = basis(F.cam.q), fy = 1 / Math.tan((F.fov || 70) * Math.PI / 360), K = [fy * h / w, fy]; nearP = F.near || NEAR;
 		/* the sky: stars at infinity */
@@ -351,6 +386,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
 		}
 		gl.bindVertexArray(null); stats.culled = culled; stats.items = F.items.length;
+		if (O) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)));
 	}
 	const stats = {culled: 0, items: 0};
 	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), stats, setSky, setSkins, skins: () => skinN, frame, basis};

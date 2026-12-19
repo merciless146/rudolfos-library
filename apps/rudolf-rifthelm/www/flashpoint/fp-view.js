@@ -380,7 +380,7 @@ function frame(V, S, me, cam, opts) {
 	for (const u of S.units) if (u.lamp && u.state == 'alive' && u != me) { const hp = [u.x + Math.sin(u.yaw) * 0.18, u.y + B.eyeH(u) - 0.05, u.z + Math.cos(u.yaw) * 0.18]; V.lamps.push({pos: hp, radius: 0.1, col: [1, 0.95, 0.82], alpha: 0.95, min: 0.002}) }
 	/* fog and haze dim every lamp with its distance (the sky's own discs aside) */
 	if (fogK) for (const l of V.lamps) { if (l.sky) continue; const d = Math.hypot(l.pos[0] - C.p[0], l.pos[1] - C.p[1], l.pos[2] - C.p[2]); l.alpha = (l.alpha == null ? 1 : l.alpha) * Math.exp(-d * fogK * 0.8) }
-	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps}; if (V.F) F.near = 0.12;
+	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps, scale: V.scale, sharpen: V.sharpen}; if (V.F) F.near = 0.12;   /* (0.19.2: drawn at the resolution's share of the screen, sharpened onto it) */
 	if (st) { const fl = env.flash || 0; F.lightCol = st.light.col.map(x => x / (1 - AMB)); F.ambCol = st.light.amb.map(x => (x + 2.4 * fl) / AMB);
 		F.fog = {col: V.fogCol, k: fogK}; F.nightVision = env.nv ? 1 : 0;
 		if (me.lamp && me.state == 'alive') { const e = C.eye || C.p; F.spot = {pos: [me.x, me.y + B.eyeH(me), me.z], dir: dirOf(cam.yaw, cam.pitch), strength: 1.6, cos: 0.86, range: 26} } }

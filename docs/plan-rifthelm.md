@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.45, Flashpoint 0.19.2: a sharper battle** (the owner's report of 2026-12-19: soft even at 100% resolution): on a
+  graphics card the battle's canvas is the screen's own pixels (it was capped at 1,600 across and stretched by the browser), the
+  scene drawn at the resolution's share of them in a frame of its own (multisampled as the canvas is) and brought to the canvas
+  through a contrast-adaptive sharpening pass (`render.js` F.scale and F.sharpen; Rifthelm, passing neither, draws as before).
+  The resolution goes to 150% (drawn larger, brought down); automatic resolution never goes under 70% of the player's (it went
+  to 50%); Settings' Sharpening (Auto, Off, Low, High); the frame rate shown with the resolution drawn at. A software renderer
+  keeps its small canvas. Tested in `tests/flashpoint_sharp_browser_t.js`.
 - **0.9.44, Flashpoint 0.19.1: an input readout** (the owner's report of 2026-12-19, again: on the Chromium desktop, aiming
   with the right button still stopped the movement keys until Esc): F8 in a battle shows whether the game has the keyboard,
   the keys it holds, what it reads (and how the mercenary moves), any touch stick or gamepad, and its last input events,
