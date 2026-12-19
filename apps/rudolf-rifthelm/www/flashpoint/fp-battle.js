@@ -114,7 +114,7 @@ function make(opts) {
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
 	if (rdd) { S.api = API; Ra.begin(S, opts) }   /* (0.20.0) */
-	if (drd) { S.api = API; Dr.begin(S, opts); for (const u of S.units) { const b = S.F.BASE[u.side]; u.x = b.x + (u.i - 3.5) * 3; u.z = b.z + (u.i % 2 ? 3 : -3); u.y = S.F.groundAt(u.x, u.z); u.yaw = u.side == S.dr.att ? 0 : Math.PI } }
+	if (drd) { S.api = API; Dr.begin(S, opts); for (const u of S.units) { const b = S.F.BASE[u.side]; if (u.side == S.dr.def) { const p = Dr.defAt(S, u); u.x = p.x; u.z = p.z; S.F.clearOf(u) } else { u.x = b.x + (u.i - 3.5) * 3; u.z = b.z + (u.i % 2 ? 3 : -3) } u.y = S.F.groundAt(u.x, u.z); u.yaw = u.side == S.dr.att ? 0 : Math.PI } }
 	/* (in a confined place each side starts round its relays) */
 	if (F.CLOSE) for (const u of S.units) { const rs = F.RELAYS.filter(r => r.side == u.side), r = rs[u.i % rs.length], q = r.near[Math.floor(S.R() * r.near.length)]; u.x = F.nav.x[q]; u.z = F.nav.z[q]; u.y = F.nav.y[q] }
 	return S;

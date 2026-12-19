@@ -1501,6 +1501,8 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.48: Flashpoint 0.20.1, Dreadnought's ground** (the owner, 2026-12-19): each phase's uplinks nearer the defenders'
+  end, the defenders' spawn further back and on both sides of the road, and a strike's window 30 s. Rifthelm's own code unchanged.
 - **0.9.47: Flashpoint 0.20.0, security contracts** (docs/plan-flashpoint.md Part 2d's security, its second part): a
   sponsored colony's ground defence, on a day `raids.js` has its port raided, is offered on Flashpoint's contract board, paid from
   its treasury (0.9.46). Rifthelm's own code is unchanged; the package carries Flashpoint 0.19.3 and 0.20.0.

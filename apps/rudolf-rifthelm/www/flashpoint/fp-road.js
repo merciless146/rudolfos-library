@@ -48,7 +48,7 @@ function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P
 	const len = pts[pts.length - 1].s, s0 = pts.find(p => p.z >= P.start).s;
 	const at = sv => { sv = Math.max(0, Math.min(len, sv)); let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].s <= sv) lo = m; else hi = m } const a = pts[lo], b = pts[hi], k = (sv - a.s) / Math.max(1e-6, b.s - a.s); return {x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + (b.yaw - a.yaw) * k, s: sv} };
 	/* the ground: rolling, the valley's sides rising to cliffs, the ends banked; the road flattened */
-	const BZ = P.raid ? [] : P.phases.flatMap((ph, i) => { const zc = i == 0 ? -380 : i == 1 ? 0 : 380; return [[zc - 38, -1, i], [zc + 38, 1, i]] });
+	const BZ = P.raid ? [] : P.phases.flatMap((ph, i) => [[ph.z1 - 120, -1, i], [ph.z1 - 70, 1, i]]);   /* (0.20.1, the owner, 2026-12-19: each phase's uplinks towards its far end, the defenders' side) */
 	/* (0.17.0) a city's: the street's front on each side (side -1 or 1), a square of 18 m opening off it at each uplink */
 	const SQ = 18, square = (z, side) => BZ.some(([bz, sd]) => sd == side && Math.abs(z - bz) < 15) ? SQ : 0, front = (z, side) => P.halfW(z) + (P.city ? square(z, side) : 0);
 	const raw = P.city ? (x, z) => { const rx = P.roadX(z), d = x - rx, W = front(z, Math.sign(d) || 1);
@@ -118,7 +118,7 @@ function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P
 		if (d < 0.15 && Math.floor(z / 4) % 2) return [0.7, 0.7, 0.66]; if (d < W - 4.5) return [0.21 * n, 0.21 * n, 0.22 * n]; if (d < W - 4) return [0.55, 0.55, 0.53];
 		return (Math.floor(x / 1.2) + Math.floor(z / 1.2)) % 2 ? [0.47 * n, 0.45 * n, 0.42 * n] : [0.43 * n, 0.41 * n, 0.38 * n] }
 		: (x, z, c) => { const d = roadDist(x, z); return d < 5.5 ? [0.36, 0.34, 0.31] : d < 8 ? c.map((v, i) => v * 0.55 + [0.38, 0.36, 0.33][i] * 0.45) : c };
-	return (MADE[id] = {id, name: P.name, ROAD_FIELD: true, CITY: !!P.city, SNOWY: !P.city, DIRT: P.city ? 0.5 : 1, HX, HZ, EXT: [-HX, -HZ, HX, HZ], GS, height, groundAt, topAt, blocked, clearOf, inBox, cell, rng, local, world, OBST, COVER, BASE, DYN, BEACONS, PHASES: P.phases, phaseAt, tint, roadDist,
+	return (MADE[id] = {id, name: P.name, halfW: P.halfW, ROAD_FIELD: true, CITY: !!P.city, SNOWY: !P.city, DIRT: P.city ? 0.5 : 1, HX, HZ, EXT: [-HX, -HZ, HX, HZ], GS, height, groundAt, topAt, blocked, clearOf, inBox, cell, rng, local, world, OBST, COVER, BASE, DYN, BEACONS, PHASES: P.phases, phaseAt, tint, roadDist,
 		ROAD: {x: P.roadX, pts, len, s0, at, stop: pts.find(p => p.z >= P.stop - 0.01) ? pts.find(p => p.z >= P.stop - 0.01).s : len}, CANNON: P.raid ? null : {x: cx, z: P.cannon, y: height(cx, P.cannon) + 2.2}, RING: P.raid ? 12 : 10, RAID: !!P.raid}) }
 /* (0.17.0) a city's things: the buildings along both fronts (a square left open at each uplink), and in the street what there is
    to hide behind: planters, kiosks and abandoned cars on the boulevard; stalls, cars and barriers in the old town; on the quay,

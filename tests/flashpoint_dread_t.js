@@ -116,4 +116,11 @@ const want = ['Dreadnought · Hollow Reach', 'Hollow Reach', 'The outskirts', 'T
 ok('37. its words in all nine languages, and used', want.every(k => STR[k] && ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'].every(l => STR[k][l]) && src.includes(k.replace(/'/g, '\\\''))), want.filter(k => !STR[k] || !src.includes(k.replace(/'/g, '\\\''))));
 ok('38. nothing of another game\'s names', !/walker|AT-AT|rebel|empire|imperial|snowspeeder|hoth/i.test(fs.readFileSync(W + '/fp-dread.js', 'utf8') + fs.readFileSync(W + '/fp-convoy.js', 'utf8') + fs.readFileSync(W + '/fp-road.js', 'utf8')));
 
+/* ---- (0.20.1, the owner, 2026-12-19) the uplinks nearer the defenders' end of each phase; their ground behind them, either side of the road ---- */
+{ const Fh = Rd.field('hollow'), Sx = make({bots: false}), b = Sx.F.BASE[Sx.dr.def], ph = Fh.PHASES[0];
+  ok('0.20.1a. each phase\'s uplinks in its far half, towards the defenders', Fh.BEACONS.every(x => x.z > (Fh.PHASES[x.phase].z0 + Fh.PHASES[x.phase].z1) / 2 + 40), Fh.BEACONS.map(x => x.z));
+  ok('0.20.1b. the defenders\' ground at the back of the phase, behind its uplinks, a spot on each side of the road', b.z > Math.max(...Fh.BEACONS.filter(x => x.phase == 0).map(x => x.z)) + 30 && b.z > ph.z1 - 20 && b.sides.length == 2 && b.sides.every(c => Math.abs(c.x - Fh.ROAD.x(c.z)) > 10) && (b.sides[0].x - Fh.ROAD.x(b.z)) * (b.sides[1].x - Fh.ROAD.x(b.z)) < 0, b);
+  const ds = Sx.units.filter(u => u.side == Sx.dr.def), off = ds.map(u => u.x - Fh.ROAD.x(u.z));
+  ok('0.20.1c. the defenders start on both sides of the road, none on it', off.every(o => Math.abs(o) > 6) && off.some(o => o < 0) && off.some(o => o > 0), off.map(Math.round)); }
+
 console.log('\n' + P + ' passed, ' + Fa + ' failed'); process.exit(Fa ? 1 : 0);

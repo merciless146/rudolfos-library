@@ -919,7 +919,7 @@ Item 11's war effort came with Flashpoint 0.18.0 (Part 2d's tours). Not yet: a R
    have two uplink beacons near the road. A beacon is taken as the cannon's ring is (Part 4, item 1) and charges an
    orbital strike while held; with both held it charges twice as fast.
 4. **The strike and the window:** when the charge is full, the defenders' ship in orbit (or a Rifthelm pilot in the
-   lobby, Part 5) fires on the convoy and knocks down the Dreadnought's shield for a window (*start*: 25 s). Only in
+   lobby, Part 5) fires on the convoy and knocks down the Dreadnought's shield for a window (*start*: 25 s; 30 s since Flashpoint 0.20.1). Only in
    that window can its hull be hurt, by heavy weapons (the rocket tube, the coil gun, charges planted on its tracks)
    and by bots' heavy weapons. Its hull is tuned so that it takes three good windows to destroy, and the defenders win
    about half of bot-only matches.
@@ -1074,6 +1074,12 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Part 2d's tours, with the contracts joined to the assaults (Flashpoint 0.18.0, Rifthelm 0.9.42, PR #205); its retainers
    (Flashpoint 0.19.0, Rifthelm 0.9.43); its security, the colonies' treasuries (Rifthelm 0.9.46, PR #209) and the
    wave defence of a colony's port (Flashpoint 0.20.0, Rifthelm 0.9.47); the three-point battle for big raids next.
+   Dreadnought's ground (Flashpoint 0.20.1, Rifthelm 0.9.48; the owner, 2026-12-19): each phase's two uplinks moved towards
+   its far end, the defenders' side (120 and 70 m from it, from 38 m either side of its middle); the defenders' ground at the
+   back of their phase (15 m from its end; the last phase's behind the cannon), no longer following 80 m ahead of the convoy,
+   and on both sides of the road (11 to 24 m off it), not in the middle of it. With the walk to the hull longer, a strike's
+   window is 30 s (from 25): the bots' eight battles in `tests/flashpoint_dread_t.js` come out 3 to 5 (2 to 6 before the
+   change; 7 to 1 with the new ground and the old window).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

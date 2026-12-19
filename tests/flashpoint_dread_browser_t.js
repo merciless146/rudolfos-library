@@ -66,7 +66,7 @@ const errs = [];
 		await look(dr.x + 60 * Math.cos(dr.yaw), dr.z - 60 * Math.sin(dr.yaw), -Math.PI / 2 + dr.yaw, 0.35); await until(() => FpBattle.S.dr.strike && FpBattle.S.dr.strike.land - FpBattle.S.t < 2.5, 120); await shot('5-strike');
 		await until(() => !FpBattle.S.dr.shield, 60); await sleep(400); await shot('6-window');
 		const win = await f.evaluate(() => { const d = FpBattle.S.dr; return {shield: d.shield, windows: d.windows, left: d.window - FpBattle.S.t} });
-		ok('5. the strike lands and opens the window: the shield down for 25 s', !win.shield && win.windows == 1 && win.left > 20, win);
+		ok('5. the strike lands and opens the window: the shield down for 30 s', !win.shield && win.windows == 1 && win.left > 25, win);
 		/* beside the hull, Use plants a charge (the player made a defender for it if they attack) */
 		await f.evaluate(() => { const S = FpBattle.S; S.dr.window = S.t + 25 });
 		const pl = await f.evaluate(() => { const S = FpBattle.S, me = FpBattle.me, d = S.dr; if (me.side != d.def) { d.att = me.side == 'A' ? 'B' : 'A'; d.def = me.side } const b = S.F.DYN.find(x => x.crawler), [x, z] = S.F.world(b, b.hw + 2.2, 0); me.x = x; me.z = z; me.y = S.F.groundAt(x, z); me.state = 'alive'; FpBattle.cam.yaw = Math.atan2(b.x - x, b.z - z); return d.charges.length });
