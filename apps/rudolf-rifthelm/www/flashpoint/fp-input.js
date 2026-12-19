@@ -20,21 +20,21 @@
 const Fs = typeof module != 'undefined' ? require('./fp-settings.js') : root.RiftFpSettings;
 /* the settings' actions as this module knows them; the held ones (the rest count once a press) */
 const INT = {forward: 'f', back: 'b', left: 'l', right: 'r'};
-const HELD = new Set(['f', 'b', 'l', 'r', 'sprint', 'crouch', 'fire', 'ads', 'use', 'scores']);
+const HELD = new Set(['f', 'b', 'l', 'r', 'sprint', 'crouch', 'fire', 'ads', 'use', 'scores']), MOVE = new Set(['f', 'b', 'l', 'r']);
 function create(canvas, opts) {
 	opts = opts || {};
 	const cfg = () => opts.cfg ? opts.cfg() : Fs.DEFAULTS();
 	let keyMap = {}, padMap = {};
 	/* the keys and buttons read from the settings again (when they change) */
 	function config() { const S = cfg(), km = Fs.keyMap(S); keyMap = {}; for (const c in km) keyMap[c] = INT[km[c]] || km[c]; padMap = Fs.padMap(S) }
-	const K = new Set(), P = {}, I = {dyaw: 0, dpitch: 0, tog: {}, last: typeof matchMedia != 'undefined' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', touch: {move: null, look: null, btn: {}}, padPrev: {}};
+	const K = new Set(), P = {}, I = {dyaw: 0, dpitch: 0, tog: {}, last: typeof matchMedia != 'undefined' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', touch: {move: null, look: null, btn: {}}, padPrev: {}, at: {}};
 	const press = k => { P[k] = true };
 	const SENS = () => cfg().controls.mouseSens / 100 * 0.0022, inv = d => d == 'pad' ? (cfg().controls.invertPad ? -1 : 1) : d == 'mouse' ? (cfg().controls.invertMouse ? -1 : 1) : 1;
 	const onKey = (e, down) => { const k = keyMap[e.code]; if (!k || !I.active) return; if (k != 'pause') e.preventDefault(); I.last = 'keys';
-		if (down) { if (!K.has(k) && !e.repeat) press(k); K.add(k); if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
+		if (down) { if (!K.has(k) && !e.repeat) { press(k); I.at[k] = performance.now() } K.add(k); if (MOVE.has(k)) T.move = null; if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
 	addEventListener('keydown', kd); addEventListener('keyup', ku);
-	addEventListener('blur', () => { K.clear() });
+	addEventListener('blur', () => { K.clear() }); document.addEventListener('visibilitychange', () => { if (document.hidden) K.clear() });
 	/* the mouse, held by pointer lock. (0.4.1, the owner's report on Rudolf OS's native desktop, 2026-12-15: the mouse
 	   was never taken) The lock is asked for on mousedown, as Rifthelm asks for it (play.js mouseLock): WebKit, the
 	   native desktop's engine, grants it only within a click or a key, and pointerdown didn't count there. Clicks fire
@@ -64,14 +64,14 @@ function create(canvas, opts) {
 	canvas.addEventListener('mousedown', md); addEventListener('mouseup', mu); addEventListener('mousemove', mm); canvas.addEventListener('wheel', wh, {passive: false});
 	document.addEventListener('pointerlockerror', () => { I.refused = (I.refused || 0) + 1 });
 	canvas.addEventListener('contextmenu', e => e.preventDefault());
-	document.addEventListener('pointerlockchange', () => { if (locked()) I.lockedAt = performance.now(); if (!locked() && I.active && I.wasLocked && opts.onUnlock) opts.onUnlock(); I.wasLocked = locked() });
+	document.addEventListener('pointerlockchange', () => { if (locked()) I.lockedAt = performance.now(); else K.clear(); if (!locked() && I.active && I.wasLocked && opts.onUnlock) opts.onUnlock(); I.wasLocked = locked() });
 	/* touch: the left half a stick, the right half looking; the buttons (fp-hud draws them) by their own handlers */
 	const T = I.touch;
 	const ts = e => { if (!I.active) return; I.last = 'touch'; I.lastTouch = performance.now(); for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('[data-tb]')) continue; const left = cfg().touch.left ? t.clientX > innerWidth * 0.58 : t.clientX < innerWidth * 0.42;   /* (0.9.0: the stick on the right, left-handed) */
 		if (left && !T.move) T.move = {id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY}; else if (!left && !T.look) T.look = {id: t.identifier, x: t.clientX, y: t.clientY} } e.preventDefault() };
 	const tm = e => { for (const t of e.changedTouches) { if (T.move && t.identifier == T.move.id) { T.move.x = t.clientX; T.move.y = t.clientY }
 		if (T.look && t.identifier == T.look.id) { const k = cfg().touch.sens / 100 * 0.0055; I.dyaw += (t.clientX - T.look.x) * k; I.dpitch -= (t.clientY - T.look.y) * k; T.look.x = t.clientX; T.look.y = t.clientY } } if (I.active) e.preventDefault() };
-	const te = e => { for (const t of e.changedTouches) { if (T.move && t.identifier == T.move.id) T.move = null; if (T.look && t.identifier == T.look.id) T.look = null } };
+	const te = e => { for (const t of e.changedTouches) { if (T.move && t.identifier == T.move.id) T.move = null; if (T.look && t.identifier == T.look.id) T.look = null } if (!e.touches || !e.touches.length) T.move = T.look = null };
 	canvas.addEventListener('touchstart', ts, {passive: false}); addEventListener('touchmove', tm, {passive: false}); addEventListener('touchend', te); addEventListener('touchcancel', te);
 	/* a touch button: down holds it; a press counts once */
 	function button(el, k) { const dn = e => { e.preventDefault(); e.stopPropagation(); I.last = 'touch'; if (!T.btn[k]) press(k); T.btn[k] = true; el.classList.add('on') }, up = e => { e.preventDefault(); T.btn[k] = false; el.classList.remove('on') };
@@ -97,9 +97,15 @@ function create(canvas, opts) {
 		return st }
 	function read(dt) {
 		const g = pad(dt || 1 / 60), out = {mx: 0, mz: 0};
-		out.mz = (K.has('f') ? 1 : 0) - (K.has('b') ? 1 : 0); out.mx = (K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0);
-		if (T.move) { const dx = (T.move.x - T.move.x0) / 55, dy = (T.move.y - T.move.y0) / 55, l = Math.hypot(dx, dy); out.mx = Math.max(-1, Math.min(1, dx)); out.mz = Math.max(-1, Math.min(1, -dy)); if (l > 1) { out.mx /= l; out.mz /= l } }
-		if (g && (Math.abs(g.mx) > 0 || Math.abs(g.mz) > 0)) { out.mx = g.mx; out.mz = g.mz }
+		/* (the owner's report of 2026-12-19: after aiming, W A S D and the arrows moved nothing until the Escape menu,
+		   on the Chromium desktop, while looking and the other keys went on working) A movement key pressed always moves: of two
+		   opposite keys both held (one of them perhaps never seen let go) the later pressed wins, where they cancelled before;
+		   and a touch stick or a gamepad's stick takes over only while no movement key is held, where either took it over
+		   whenever it read anything (a stick still held from a touch whose end was never seen, a pad resting off centre) */
+		const ax = (p, n) => K.has(p) && K.has(n) ? ((I.at[p] || 0) >= (I.at[n] || 0) ? 1 : -1) : K.has(p) ? 1 : K.has(n) ? -1 : 0;
+		out.mz = ax('f', 'b'); out.mx = ax('r', 'l'); const keyed = !!(out.mz || out.mx);
+		if (T.move && !keyed) { const dx = (T.move.x - T.move.x0) / 55, dy = (T.move.y - T.move.y0) / 55, l = Math.hypot(dx, dy); out.mx = Math.max(-1, Math.min(1, dx)); out.mz = Math.max(-1, Math.min(1, -dy)); if (l > 1) { out.mx /= l; out.mz /= l } }
+		if (g && !keyed && (Math.abs(g.mx) > 0 || Math.abs(g.mz) > 0)) { out.mx = g.mx; out.mz = g.mz }
 		const tb = T.btn, C = cfg().controls;
 		out.fire = K.has('fire') || !!tb.fire || !!(g && g.fire);
 		/* (0.9.0) held, or toggled by a press: aiming, crouching and sprinting (a toggled sprint stops when you stop going forward or aim) */
