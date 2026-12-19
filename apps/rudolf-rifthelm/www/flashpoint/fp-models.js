@@ -16,7 +16,9 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const Me = isNode ? require('../meshes.js') : root.RiftMeshes, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField;
+const Me = isNode ? require('../meshes.js') : root.RiftMeshes, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd0 = isNode ? require('./fp-field.js') : root.RiftFpField;
+/* (0.16.0) the open field drawn: Frostgate Crag, or the battle's own (a Dreadnought road, fp-road.js), set by use() */
+let Fd = Fd0; const use = F => { Fd = F && !F.CLOSE ? F : Fd0 };
 const hex = h => { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255] };
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const N = (x, y, z, s) => Me.noise([x, y, z], 1, s || 0);
@@ -188,6 +190,7 @@ const SNOW = [0.74, 0.77, 0.8], ROCK = [0.33, 0.32, 0.31], ICE = [0.55, 0.68, 0.
 function ground(k, area) {   /* k: the cells' size; the ground in 10 m tiles, as one mesh */
 	const m = mesh(), S = k || 2.5, L = 160, B = area || [-L, -L, L, L], col = (x, z, y, n) => { const slope = 1 - n[1], nz = N(x * 0.08, 0, z * 0.08, 7), nz2 = N(x * 0.6, 0, z * 0.6, 8);
 		let c = mixc(SNOW, GRAVEL, Math.min(1, Math.max(0, slope * 5 + (nz - 0.55) * 1.6))); c = c.map(v => v * (0.9 + 0.14 * nz2));
+		if (Fd.tint) return (c => [c[0], c[1], c[2], 0])(Fd.tint(x, z, c));   /* (0.16.0: a road field's own: its road) */
 		const d = Math.hypot(x, z); if (d < Fd.RING + 0.3 && d > Fd.RING - 0.3) c = mixc(c, [0.9, 0.6, 0.25], 0.6);   /* the ring's mark */
 		if (d < 22) c = mixc(c, [0.3, 0.29, 0.28], Math.max(0, 0.5 - d / 44));   /* churned by the fighting */
 		return [c[0], c[1], c[2], 0] };
@@ -284,6 +287,6 @@ function carrier(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4,
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

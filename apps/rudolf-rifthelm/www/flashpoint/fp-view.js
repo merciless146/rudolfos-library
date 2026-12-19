@@ -23,6 +23,7 @@
 const isNode = typeof module != 'undefined';
 const Bd = isNode ? require('./fp-body.js') : root.RiftFpBody;
 const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage, Hv = isNode ? require('./fp-hallview.js') : root.RiftFpHallView;
+const Cv = isNode ? require('./fp-convoy.js') : root.RiftFpConvoy;   /* (0.16.0) */
 const Rf = isNode ? require('./fp-rift.js') : root.RiftFpRift, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
 /* ---------- 3×3 matrices, column-major (render.js's rot) ---------- */
@@ -65,7 +66,7 @@ function camera(S, u, cam) {
 	/* (0.10.0: indoors, looked for a little wider than a line, so the view's corner doesn't go into a wall beside it) */
 	if (FL.CLOSE) for (const o of [[0.22, 0], [-0.22, 0], [0, 0.2], [0, -0.2]]) { const q = add(want, add(r.map(x => x * o[0]), up.map(x => x * o[1]))), b2 = FL.blocked(eye[0], eye[1], eye[2], q[0], q[1], q[2]); if (b2 && (!bk || b2.k < bk.k)) bk = b2 }
 	let p = want; if (bk) { const k = Math.max(FL.CLOSE ? 0.04 : 0.15, bk.k - 0.12); p = [eye[0] + (want[0] - eye[0]) * k, eye[1] + (want[1] - eye[1]) * k, eye[2] + (want[2] - eye[2]) * k] }
-	if (!FL.CLOSE) p[1] = Math.max(p[1], Fd.groundAt(p[0], p[2]) + 0.25);
+	if (!FL.CLOSE) p[1] = Math.max(p[1], FL.groundAt(p[0], p[2]) + 0.25);
 	return {p, q: quat(r, up, f), f, r, u: up, fov: sh0 - (Ws.sight == 'brace' ? 4 : 10) * ads, eye} }
 /* what the sights are on: the first thing along the camera's centre line (for the shot's direction from the eye) */
 function aimPoint(S, C, me) {
@@ -82,6 +83,9 @@ function create(R, opts) {
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade());
 	V.turn = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
+	/* (0.16.0) a Dreadnought road: its ground and what stands on it drawn as the open field's are; the convoy in each side's colours */
+	V.road = opts.field && opts.field.ROAD_FIELD ? opts.field : null; Mo.use(V.road);
+	if (V.road) { for (const sd of ['A', 'B']) { R.upload('crawler' + sd, Cv.crawler(cols[sd])); R.upload('turret' + sd, Cv.turret(cols[sd])); R.upload('convoyCarrier' + sd, Cv.carrier(cols[sd])) } R.upload('wreck', Cv.crawler(cols.A, true)); R.upload('uplink', Cv.uplink()) }
 	/* (0.11.1: each piece made around its own middle, so the renderer also leaves out what is past the screen's edges) */
 	/* (0.11.2) and each piece again as it is seen from afar (fp-hallview.js far), drawn past 28 m (12 at low quality) */
 	if (V.F) { const up = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
@@ -239,6 +243,7 @@ function openField(V, S, t, wx, items, glows) {
 	const cp = V.camP || [0, 0, 0]; for (const q of V.tiles || []) { const far = Math.hypot(q.c[0] - cp[0], q.c[2] - cp[2]) - q.half > nearD, k = far ? 'c' : 'f';
 		items.push({id: q.id + ':g' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}); if (q.rocks) items.push({id: q.id + ':r' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}) }
 	items.push({id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
+	if (V.road) { dreadItems(V, S, t, items, glows); return }
 	/* the carriers, far overhead: A's above its side, B's above its own */
 	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
 		if (!wx || wx.cloud < 0.7) items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
@@ -262,15 +267,49 @@ function openField(V, S, t, wx, items, glows) {
 		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 || V.noFlash ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
 		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
 }
+/* (0.16.0) Dreadnought: the cannon at the road's end (turned to the convoy; wrecked by the siege gun), the Dreadnought (its turrets
+   turned to their aim, its shield shimmering while up, burning as its hull goes; after its last blast, its wreck), the escort
+   carriers (a fire where one has fallen), the phase's uplink beacons (lit in their holder's colour), charges, the strike coming
+   down and the siege gun's shots */
+function dreadItems(V, S, t, items, glows) {
+	const dr = S.dr, F = V.road; if (!dr) return; const att = dr.att, def = dr.def, rotY2 = a => rotY(a);
+	/* the cannon */
+	const C0 = F.CANNON, cy = F.height(C0.x, C0.z) + 2.2, yaw = Math.atan2(dr.x - C0.x, dr.z - C0.z), wrecked = dr.cannon <= 0;
+	items.push({id: 'cannonBase', pos: [C0.x, cy + 0.5, C0.z], rot: rotY(yaw), light: LIGHT, amb: AMB});
+	items.push({id: 'cannonBarrel', pos: [C0.x, cy + 2.2 - (wrecked ? 1.2 : 0), C0.z], rot: mul(mul(rotY(yaw), rotX(wrecked ? 0.5 : -0.25)), rotX(Math.PI / 2)), light: LIGHT, amb: AMB});
+	if (dr.cannon < 1) V.lamps.push({pos: [C0.x, cy + 2.5, C0.z], radius: 1.5 + (1 - dr.cannon) * 3 + 0.4 * Math.sin(t * 9), col: [1, 0.5, 0.2], alpha: 0.85, min: 0.005});
+	/* the siege gun's last shot, a line of light to the cannon for half a second */
+	const shotAt = dr.siege.shots ? dr.siege.next - B.Dr.SIEGE : -99; if (t - shotAt < 0.5) { const m = F.world(dr, 0, 30); for (let k = 0; k <= 8; k++) { const f = k / 8; V.lamps.push({pos: [m[0] + (C0.x - m[0]) * f, dr.y + 13.6 + (cy + 2 - dr.y - 13.6) * f, m[1] + (C0.z - m[1]) * f], radius: 1.2, col: [1, 0.8, 0.5], alpha: 1 - (t - shotAt) * 2, min: 0.006}) } }
+	/* the Dreadnought, or its wreck */
+	const gone = dr.dead && t > dr.dead.t + 6; items.push({id: gone ? 'wreck' : 'crawler' + att, pos: [dr.x, dr.y - (gone ? 1.2 : 0), dr.z], rot: gone ? mul(rotY(dr.yaw), rotX(0.04)) : rotY(dr.yaw), light: LIGHT, amb: AMB});
+	if (!gone) { for (const tu of dr.turrets) if (tu.x != null) items.push({id: 'turret' + att, pos: [tu.x, tu.y, tu.z], rot: rotY(tu.aim ? tu.yaw : dr.yaw), light: LIGHT, amb: AMB});
+		for (const sx of [-1, 1]) for (const z of [-13.4, -3.4, 6.6]) { const p = F.world(dr, sx * 5.9, z); V.lamps.push({pos: [p[0], dr.y + 7.45, p[1]], radius: 0.25, col: V.glow[att], alpha: 0.85, min: 0.002}) }
+		/* the shield: a shimmer over its hull while it holds; struck, a flash */
+		if (dr.shield && !dr.dead) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832 + t * 0.6, p = F.world(dr, Math.cos(a) * 9, Math.sin(a) * 20); V.lamps.push({pos: [p[0], dr.y + 6 + 5 * Math.sin(t * 1.3 + i), p[1]], radius: 1.6, col: [0.55, 0.75, 1], alpha: 0.18 + 0.08 * Math.sin(t * 5 + i), min: 0.004}) }
+		/* burning as its hull goes */
+		const burn = 1 - dr.hull; for (let i = 0; i < Math.floor(burn * 8); i++) { const p = F.world(dr, ((i * 5) % 9) - 4, -14 + i * 4); V.lamps.push({pos: [p[0], dr.y + 9 + (i % 3), p[1]], radius: 1 + 0.4 * Math.sin(t * 7 + i), col: [1, 0.5, 0.18], alpha: 0.8, min: 0.004}) } }
+	else for (let i = 0; i < 5; i++) { const p = F.world(dr, ((i * 3) % 7) - 3, -12 + i * 6); V.lamps.push({pos: [p[0], dr.y + 6, p[1]], radius: 1.4 + 0.5 * Math.sin(t * 5 + i), col: [1, 0.45, 0.15], alpha: 0.7, min: 0.004}) }
+	/* the carriers */
+	for (const c of dr.carriers) { if (c.down <= 0 && !dr.dead) items.push({id: 'convoyCarrier' + att, pos: [c.x, c.y, c.z], rot: rotY(c.yaw), light: LIGHT, amb: AMB}); else if (c.down < 1e8) V.lamps.push({pos: [c.x, c.y + 1.5, c.z], radius: 1.8 + 0.5 * Math.sin(t * 6 + c.i), col: [1, 0.45, 0.15], alpha: 0.75, min: 0.004}) }
+	/* the uplink beacons: the phase's lit, its holder's colour; contested, flashing */
+	for (const b of dr.beacons) { const y = F.height(b.x, b.z); items.push({id: 'uplink', pos: [b.x, y, b.z], rot: I3, light: LIGHT, amb: AMB}); if (b.phase != dr.phase) continue;
+		const col = b.contested ? (Math.floor(t * 4) % 2 || V.noFlash ? [1, 0.25, 0.2] : V.glow.N) : b.held == 'def' ? V.glow[def] : b.held == 'att' ? V.glow[att] : V.glow.N;
+		V.lamps.push({pos: [b.x, y + 5.6, b.z], radius: 0.45 + Math.abs(b.p) * 0.4, col, alpha: 0.95, min: 0.003}) }
+	/* charges on the hull, blinking faster as they go */
+	for (const q of dr.charges) { const k = (t - q.t0) / B.Dr.FUSE; if (Math.sin(t * (8 + k * 30)) > 0) V.lamps.push({pos: [q.x, q.y, q.z], radius: 0.22, col: [1, 0.2, 0.15], alpha: 1, min: 0.003}) }
+	/* the strike: a point of light falling from orbit through its 6 s; landing, a column and a flash */
+	if (dr.strike) { const k = (t - dr.strike.t0) / B.Dr.LAND; V.lamps.push({pos: [dr.x, dr.y + 900 * (1 - k), dr.z], radius: 4 + k * 10, col: V.glow[def], alpha: 0.9, min: 0.006}) }
+	const landed = dr.window ? dr.window - B.Dr.WINDOW : -99; if (t - landed < 1.4) { const a = 1 - (t - landed) / 1.4; for (let k = 0; k < 10; k++) V.lamps.push({pos: [dr.x, dr.y + k * 30, dr.z], radius: 6 * a + 2, col: [1, 0.95, 0.85], alpha: a, min: 0.008}); glows.push({pos: [dr.x, dr.y + 10, dr.z], radius: 60, col: [1, 0.9, 0.7], alpha: a, scale: 2}) } }
 /* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
 /* (0.11.1) the open field's ground and rocks as 8 by 8 squares of 40 m, each fine and coarse (the ground's cells 2.5 m and
    5 m, rocks as before and a quarter as fine; at low quality 5 and 10 m, and a quarter and a sixteenth), made around their
    own middles so the renderer can tell when one is off the screen. 0.11.0's ground and rocks were one mesh each, 230,000
    points drawn every frame whatever the settings */
 function tiles(V, R) {
-	const L = 160, n = 8, w = 2 * L / n, centred = (m, cx, cz) => { for (let i = 0; i < m.p.length; i += 3) { m.p[i] -= cx; m.p[i + 2] -= cz } return m };
+	/* (0.16.0) a road field's whole length, in the same 40 m squares */
+	const E = V.road ? V.road.EXT : [-160, -160, 160, 160], w = 40, ni = Math.ceil((E[2] - E[0]) / w), nj = Math.ceil((E[3] - E[1]) / w), centred = (m, cx, cz) => { for (let i = 0; i < m.p.length; i += 3) { m.p[i] -= cx; m.p[i + 2] -= cz } return m };
 	V.tiles = [];
-	for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const box = [-L + i * w, -L + j * w, -L + (i + 1) * w, -L + (j + 1) * w], cx = box[0] + w / 2, cz = box[1] + w / 2, id = 't' + i + '.' + j;
+	for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const box = [E[0] + i * w, E[1] + j * w, E[0] + (i + 1) * w, E[1] + (j + 1) * w], cx = box[0] + w / 2, cz = box[1] + w / 2, id = 't' + i + '.' + j;
 		R.upload(id + ':gf', centred(Mo.ground(V.lite ? 5 : 2.5, box), cx, cz)); R.upload(id + ':gc', centred(Mo.ground(V.lite ? 10 : 5, box), cx, cz));
 		const rf = Mo.obstacles(box, V.lite ? 1 : 2).rocks, has = rf.p.length > 0;
 		if (has) { R.upload(id + ':rf', centred(rf, cx, cz)); R.upload(id + ':rc', centred(Mo.obstacles(box, V.lite ? 0 : 1).rocks, cx, cz)) }
@@ -291,10 +330,10 @@ function frame(V, S, me, cam, opts) {
 	else openField(V, S, t, wx, items, glows);
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
 	const holder = S.ring.held;
-	for (const o of V.F ? V.F.RELAYS : Fd.OBST) if ((V.F && !(S.bw && o.side == 'B')) || (!V.F && o.kind == 'relay')) { const y = V.F ? o.y : Fd.height(o.x, o.z), side = V.F ? o.side : o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
+	for (const o of V.F ? V.F.RELAYS : V.road ? [] : Fd.OBST) if ((V.F && !(S.bw && o.side == 'B')) || (!V.F && o.kind == 'relay')) { const y = V.F ? o.y : Fd.height(o.x, o.z), side = V.F ? o.side : o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
 		const p = [o.x, y + 3.75 + Math.sin(t * 1.4) * 0.08, o.z]; items.push({id: 'relayCore', pos: p, rot: scl(I3, side ? 1 : 0.6), light: LIGHT, amb: AMB}); V.lamps.push({pos: p, radius: 0.6, col: side ? V.glow[side] : V.glow.N, alpha: 0.8, min: 0.003}) }
 	/* drop pods: falling for their 4 s (from 300 m), then standing a while */
-	for (const pd of S.pods) { const k = t - pd.t0; if (k > 40) continue; const y0 = Fd.height(pd.x, pd.z), y = k < 4 ? y0 + 300 * Math.pow(1 - k / 4, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});
+	for (const pd of S.pods) { const k = t - pd.t0; if (k > 40) continue; const y0 = (V.road || Fd).height(pd.x, pd.z), y = k < 4 ? y0 + 300 * Math.pow(1 - k / 4, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});
 		if (k < 4) V.lamps.push({pos: [pd.x, y + 3.2, pd.z], radius: 1.4, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003}); else if (k < 4.6) V.lamps.push({pos: [pd.x, y0 + 0.5, pd.z], radius: 5 * (1 - (k - 4) / 0.6), col: [1, 0.85, 0.6], alpha: 1}) }
 	/* the soldiers */
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; if (u.rift) { if (V.rift) riftItems(V, S, u, items, t) } else soldierItems(V, S, u, items, t) }

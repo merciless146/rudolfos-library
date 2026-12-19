@@ -51,8 +51,10 @@ const isNode = typeof module != 'undefined';
 const Fd = isNode ? require('./fp-field.js') : root.RiftFpField, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const Hl = isNode ? require('./fp-halls.js') : root.RiftFpHalls, Td = isNode ? require('./fp-tdm.js') : root.RiftFpTdm, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear;
+const Rd = isNode ? require('./fp-road.js') : root.RiftFpRoad, Dr = isNode ? require('./fp-dread.js') : root.RiftFpDread;   /* (0.16.0: Dreadnought's fields and rules) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
+const EXT0 = [-120, -120, 120, 120];
 const DT = 1 / 30, LIMIT = 1500, PULSE = 20, CLIMB = 5.5, HIT = 1 / 30, RESPAWN = 10, DOWN = 20, PHASE = 2, POD = 4, REVIVE = 2;
 const FRAME = {hp: 100, sh: 60, regen: 4, rate: 30};
 /* (0.3.0, Part 2) a soldier's suit: its numbers from fp-gear.js's derive; SUIT0 is the medium assault frame's stock fit in
@@ -88,8 +90,8 @@ const PLAYER = 'A1';
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const F = opts.field && Hl ? Hl.field(opts.field) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR;
-	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD;
+	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
@@ -97,7 +99,7 @@ function make(opts) {
 	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, Math.max(1, Math.min(6, opts.squad || 1))).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
 	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
-		const mine = side == 'A' && i == 1 && !opts.bots; let suit = mine ? opts.suit || SUIT0 : BOT_SUITS[BOT_ARMS[i]], fitting = null;
+		const mine = side == 'A' && i == 1 && !opts.bots; let suit = mine ? opts.suit || SUIT0 : BOT_SUITS[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : BOT_ARMS[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
 		if (bwk && Gr()) { const G = Gr(); const fr = i == 0 ? 'medium-support' : 'medium-assault'; fitting = mine && opts.fitting ? JSON.parse(JSON.stringify(opts.fitting)) : BOT_ARMS[i] == 'carbine' ? G.stockFit(fr) : G.put(G.stockFit(fr), 'mount.medium', G.ref(BOT_ARMS[i]));   /* (0.15.0: A0 a support frame, for sentries) */ if (!(mine && opts.suit)) suit = G.derive(fitting) }
 		const u = {id: side + i, suit, clones: mine && opts.clones != null ? opts.clones : null, suitStd: mine ? opts.suitStd || null : null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: names[side][i] || side + i, bot: !(side == 'A' && i == 1 && !opts.bots), x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
@@ -109,6 +111,8 @@ function make(opts) {
 		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0 } S.units.push(u) }
 	if (tdm) Td.begin(S);
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
+	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
+	if (drd) { S.api = API; Dr.begin(S, opts); for (const u of S.units) { const b = S.F.BASE[u.side]; u.x = b.x + (u.i - 3.5) * 3; u.z = b.z + (u.i % 2 ? 3 : -3); u.y = S.F.groundAt(u.x, u.z); u.yaw = u.side == S.dr.att ? 0 : Math.PI } }
 	/* (in a confined place each side starts round its relays) */
 	if (F.CLOSE) for (const u of S.units) { const rs = F.RELAYS.filter(r => r.side == u.side), r = rs[u.i % rs.length], q = r.near[Math.floor(S.R() * r.near.length)]; u.x = F.nav.x[q]; u.z = F.nav.z[q]; u.y = F.nav.y[q] }
 	return S;
@@ -206,6 +210,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 		if (th != null && th < best) { best = th; hit = e; head = true } if (tb != null && tb < best - 0.001) { best = tb; hit = e; head = false } }
 	const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], mz = [u.x + Math.sin(yaw) * 0.6, u.y + eyeH(u) - 0.12, u.z + Math.cos(yaw) * 0.6];
 	S.bolts.push({side: u.side, x0: mz[0], y0: mz[1], z0: mz[2], x1: end[0], y1: end[1], z1: end[2], t0: S.t, dur: best / W.speed, target: hit ? hit.id : null, head, from: u.id, dmg: Ws.dmg * k, w: u.weapon, k, ray: true});
+	if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, u.weapon, Ws.dmg * k, u.id, API);   /* (0.16.0: the convoy hit) */
 	S.stats.shots++;
 	return hit }
 /* ---------- slugs and rockets (0.5.0, Part 3, item 3): they leave the eye towards what the sights are on, and are drawn
@@ -232,7 +237,7 @@ function stepSlugs(S) {
 		q.d += go;
 		if (best < Infinity) { q.done = true;
 			if (W.blast) { blast(S, q.x - n[0] * 0.5, q.y - n[1] * 0.5, q.z - n[2] * 0.5, W.blast, q.dmg, q.from, q.side, 'rocket') }
-			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit});
+			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit}); if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, q.w, q.dmg, q.from, API);
 				if (hit) { if (hit.state == 'downed') { if (head) terminateDowned(S, hit, q.from) } else hurt(S, hit, q.dmg * (head ? 2 : 1), q.from, false, head, q.w); ev(S, 'hit', {id: hit.id, by: q.from, head}) } } }
 		else if (q.d > W.range || S.t - q.t0 > 8) { q.done = true; if (W.blast) blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, 'rocket') }
 	}
@@ -243,6 +248,7 @@ function trail(S, kind, a, b, side) { S.trails.push({kind, a, b, side, t0: S.t, 
 /* an explosion: less with distance, nothing through what stands between; what it kills it terminates */
 function blast(S, x, y, z, radius, dmg, from, side, what) {
 	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6) v.dirt = Math.min(1, (v.dirt || 0) + 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
+	if (S.dr) Dr.blast(S, x, y, z, radius, dmg, from, side, what, API);   /* (0.16.0: the convoy in its reach) */
 	for (const v of S.units) { if (v.side == side) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
 		if (S.F.blocked(x, y + 0.3, z, v.x, v.y + chestH(v), v.z)) continue;
 		if (v.state == 'downed') { terminateDowned(S, v, from); continue }
@@ -286,7 +292,7 @@ function stepPlayer(S, u, I) {
 	if (tryMove(nx, u.z)) u.x = nx; else u.vx = 0;
 	if (tryMove(u.x, nz)) u.z = nz; else u.vz = 0;
 	for (const e of S.units) { if (e == u || !alive(e)) continue; const dx = u.x - e.x, dz = u.z - e.z, d = Math.hypot(dx, dz); if (d < 0.7 && d > 0.001) { u.x = e.x + dx / d * 0.7; u.z = e.z + dz / d * 0.7 } }
-	u.x = Math.max(-120, Math.min(120, u.x)); u.z = Math.max(-120, Math.min(120, u.z));
+	const E = S.F.EXT || EXT0; u.x = Math.max(E[0], Math.min(E[2], u.x)); u.z = Math.max(E[1], Math.min(E[3], u.z));   /* (0.16.0: a road field's own reach) */
 	const top = topAt(u.x, u.z), floor = top <= u.y + 0.45 ? top : groundAt(u.x, u.z);
 	if (u.onGround && I.jump && !u.crouch) { u.vy = 4.2 * u.suit.jump * slow * (jets ? 1 : Dm.K.jump); u.onGround = false; ev(S, 'jump', {id: u.id}) }
 	u.vy -= g * DT; u.y += u.vy * DT;
@@ -364,6 +370,7 @@ function stepBot(S, u) {
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
 	if (S.mode == 'tdm') { if (t - u.goalAt > 0.5) { u.goalAt = t; Td.think(S, u, API) } }
 	else if (S.mode == 'bulwark') { if (t - u.goalAt > 0.5) { u.goalAt = t; Bw.thinkDef(S, u, API) } }
+	else if (S.mode == 'dread') { if (t - u.goalAt > 0.5) { u.goalAt = t; Dr.think(S, u, API) } if (u.hullAim && Dr.botHull(S, u, API)) u.cd = Math.max(u.cd, 0.4) }
 	else if (t - u.goalAt > 0.5) { u.goalAt = t;
 		const own = S.ring.held == u.side, d0 = Math.hypot(u.x, u.z); u.reviving = null;
 		if (u.medic && u.inj > 0 && works(u, 'injector')) { let best = null, bd = 38; for (const f of S.units) if (f.side == u.side && f.state == 'downed' && f.downT > 3) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd && !S.units.some(m => m != u && m.reviving == f.id)) { bd = d; best = f } } if (best) { u.reviving = best.id; u.goal = [best.x, best.z] } }
@@ -389,7 +396,7 @@ function stepBot(S, u) {
 		if (!best && R() < 0.12) for (const e of S.units) if (e.side != u.side && e.state == 'downed' && Math.hypot(e.x - u.x, e.z - u.z) < 26 && sees(S, u, e)) { terminateDowned(S, e, u.id); S.bolts.push({side: u.side, x0: u.x, y0: u.y + 1.45, z0: u.z, x1: e.x, y1: e.y + 0.3, z1: e.z, t0: t, dur: 0.06, from: u.id, w: u.weapon}); u.firedAt = t; ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); break } }
 	/* moving */
 	const gx = u.goal ? u.goal[0] : u.x, gz = u.goal ? u.goal[1] : u.z, firing = !!u.aim;
-	const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz), sp = SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing ? 0.45 : 1) * (u.reviving && d < 3 ? 0.4 : 1);
+	const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz), sp = SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing && !u.rush ? 0.45 : 1) * (u.reviving && d < 3 ? 0.4 : 1);   /* (0.16.0: rushing the Dreadnought's hull, nothing slows it) */
 	const way = S.F.CLOSE ? Td.steer(S, u, SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing && !u.hideT ? 0.4 : 1) * tightK(S, u)) : null;
 	if (way) { u.vx += (way.x * way.sp - u.vx) * 0.2; u.vz += (way.z * way.sp - u.vz) * 0.2 }
 	else if (d > 1.2) { u.vx += (dx / d * sp - u.vx) * 0.12; u.vz += (dz / d * sp - u.vz) * 0.12 } else { u.vx *= 0.85; u.vz *= 0.85 }
@@ -447,7 +454,7 @@ function step(S, I) {
 	/* (0.6.0, Part 2b item 8) dirt builds with time alive: the place's rate (1: coated in about eight minutes), half as
 	   much again sprinting, more for going to ground and lying downed; looks only, never seen by bots or in any stat */
 	if (!S.over) { const r0 = S.dirt.rate / 480 * DT; for (const u of S.units) { if (u.state == 'alive') u.dirt = Math.min(1, u.dirt + r0 * (Math.hypot(u.vx, u.vz) > 5.5 ? 1.5 : 1) * (u.crouch ? 1.3 : 1)); else if (u.state == 'downed') u.dirt = Math.min(1, u.dirt + r0 * 2) } }
-	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } S.t += DT; S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
+	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } if (S.dr) Dr.tick(S, API); S.t += DT;   /* (0.16.0: the Dreadnought's cascade, after) */ S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	/* (0.10.0) in a close fight neither side moves first every time: the sixteen take their turns from one end, then the other */
 	for (const u of S.F.CLOSE && Math.round(t / DT) % 2 ? S.units.slice().reverse() : S.units) {
 		/* (0.14.0) the Riftborn: their own steps (fp-bulwark.js), and falling where they die */
@@ -479,7 +486,7 @@ function step(S, I) {
 		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.from, false, b.head, b.w); ev(S, 'hit', {id: e.id, by: b.from, head: b.head}) } }
 	S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8);
 	stepSlugs(S); stepNades(S);
-	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else stepRing(S, t);
+	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else stepRing(S, t);
 	S.t += DT; trim(S);
 }
 function stepRing(S, t) {
@@ -522,6 +529,7 @@ function respawn(S, u) {
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.bashAt = -9; u.bashing = false; u.heat = u.vent = 0; u.hotAt = -9;
 	u.node = null; u.post = null; u.way = null; u.hideT = 0; u.hitBy = null;
 	if (S.bw) { const p = Bw.spawn(S, u); u.x = p.x; u.z = p.z; u.y = p.y; u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: p.x, z: p.z, relay: p.relay.i}); u.yaw = Math.PI; u.pitch = 0; return }
+	if (S.dr) { const p = Dr.spawnAt(S, u); if (!p) { u.state = 'dead'; u.respawn = 1e9; u.out = true; return } u.x = p.x; u.z = p.z; S.F.clearOf(u); u.y = S.F.groundAt(u.x, u.z); u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: u.x, z: u.z, relay: p.carrier != null ? 'C' : u.side}); u.yaw = u.side == S.dr.att ? 0 : Math.PI; u.pitch = 0; return }   /* (0.16.0: no more respawns left: out) */
 	if (tdm) { const p = Td.spawn(S, u, API); u.x = p.x; u.z = p.z; u.y = p.y; u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: p.x, z: p.z, relay: p.relay.i}); u.yaw = Math.atan2(-p.x, -p.z); u.pitch = 0; return }
 	if (pick == 'pod') { const [x, z] = spawnPoint(S, u, S.F.BASE[u.side]); u.x = x; u.z = z; u.state = 'pod'; u.podT = su.pod; S.pods.push({id: u.id, x, z, t0: t}); if (S.pods.length > 40) S.pods.shift(); ev(S, 'pod', {id: u.id, x, z}) }
 	else { const at = relayFor(S, u.side), [x, z] = spawnPoint(S, u, at); u.x = x; u.z = z; u.y = S.F.groundAt(x, z); u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x, z, relay: at == FWD ? 'F' : u.side}) }
@@ -535,9 +543,9 @@ const score = u => u.pts.kills * 10 + u.pts.assists * 5 + u.pts.revives * 8 + Ma
 function paySlip(S, side, id, c, diff) {
 	const u = byId(S, id), won = S.winner == side, k = {rookie: 0.75, pilot: 1, admiral: 1.25}[diff] || 1, pts = score(u);
 	const mates = S.units.filter(v => v.side == side), tot = mates.reduce((a, v) => a + score(v), 0) || 1;
-	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);
+	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && S.how == 'sunk' ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' || S.mode == 'dread' ? 3 : 4);
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {Bw, works, spreadOf, airOf, sees, sightOf, BASH, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

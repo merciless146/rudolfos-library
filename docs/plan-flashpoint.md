@@ -858,6 +858,18 @@ The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually tak
 The owner, 2026-12-10: "another focusing on defending or attacking a slowly moving vehicle convoy similar to the Star
 Wars Battlegrounds "Walker Assault" mode. Call the latter mode "Dreadnought"." Its rules follow Walker Assault (Star
 Wars Battlefront, 2015); nothing of Star Wars (names, vehicles, art or sound) is used.
+**Status:** the first part built (Stage B, item 9's seventh part: Flashpoint 0.16.0, `fp-road.js`, `fp-dread.js`,
+`fp-convoy.js`): items 1 to 9 on the first field, **Hollow Reach**, a frozen valley (1,165 m of road from the drop zone to the
+cannon; the outskirts 62 m wide, the pass 28, the cannon's ground 58), with rocks, ice, walls, bunkers and the two uplink masts of
+each phase walled about. One Dreadnought contract a day on the board, from the first of the home power's wars, in the system
+nearest to changing hands: the mercenary escorts it when their side is behind there, else defends (900 SU base). Figures as tuned:
+the hull 10,500 (heavy weapons in full, a rocket's blast at half, the gatling at 15%, anything else nothing; a charge 650, one a
+defender each window, 3 s fuse); the strike charged in 140 s by one uplink, 70 by both, landing 6 s after it's called; the turrets
+42 m, 7 a hit; carriers 1,400 (light fire a quarter); the siege gun every 10 s. Bots: the defenders at the hull from the strike's
+call (one with the coil gun from 32 m, the rest planting charges), else at the uplinks; five attackers in eight at the uplinks, the
+rest with the convoy. Of 16 bot battles the defenders win 8, in 8 to 16 minutes, each with three or four windows.
+Not yet: the second field (a city's boulevards to its docks); war effort for the winner (item 11: no contract moves a war yet,
+Part 5); a Rifthelm pilot firing the strike (Part 5).
 1. **The convoy:** the attackers' Dreadnought, a siege crawler of their power's (*start*: 34 m long, 15 m tall, on six
    tracks, with a siege gun along its spine), and two escort carriers (10 m) beside it. It drives a fixed road across a
    long map (*start*: 1.2 km) at walking pace (*start*: 1.2 m/s, about 17 minutes end to end), and nothing stops it:
@@ -1018,7 +1030,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    (Flashpoint 0.11.0, Rifthelm 0.9.33, PR #195); its third, the Galleries (Flashpoint 0.12.0, Rifthelm 0.9.36, PR #198); its fourth, Habitat Ring (Flashpoint 0.13.0,
    Rifthelm 0.9.37, PR #199). **Part 4c is done.** Bulwark's first part: the mode at Corewatch Beacon with seven of the
    Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38, PR #200); its second, the other
-   four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39). **Part 4b is done** but for Part 6's squads.
+   four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39, PR #201). **Part 4b is done** but for Part 6's squads.
+   Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
