@@ -31,7 +31,7 @@ const pick = (o, keys, lo, hi) => Object.fromEntries(keys.filter(k => num(o[k]))
 function make(id, originId, o, day) {
 	o = o || {};
 	const P = R.newPlayer(originId);
-	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, mats: {}, tour: null, start: P.start,
+	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, mats: {}, tour: null, retainer: null, start: P.start,
 		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0}, Gr.starting(P.origin));
 }
 const pack = m => JSON.parse(JSON.stringify(m));
@@ -40,7 +40,7 @@ function unpack(raw) {
 	const nums = o => obj(o) ? Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof k == 'string' && num(v))) : {};
 	const gear = Array.isArray(raw.fits) ? gearOf(raw) : Gr.starting(raw.origin);
 	return Object.assign({mv: MV, id: raw.id, name: Ca.cleanName(raw.name), diff: Ca.DIFF[raw.diff] ? raw.diff : 'pilot', origin: raw.origin, species: typeof raw.species == 'string' ? raw.species : '',
-		rep: nums(raw.rep), mats: nums(raw.mats), tour: tourOf(raw.tour), start: nums(raw.start),   /* (0.15.0: mats, Bulwark's materials) */ wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
+		rep: nums(raw.rep), mats: nums(raw.mats), tour: tourOf(raw.tour), retainer: retOf(raw.retainer), start: nums(raw.start),   /* (0.15.0: mats, Bulwark's materials) */ wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
 		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {}),
 		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0}, gear);
 }
@@ -49,6 +49,10 @@ function unpack(raw) {
 function tourOf(t) { const str = (v, n) => typeof v == 'string' && v.length > 0 && v.length <= n;
 	if (!obj(t) || !str(t.a, 48) || !str(t.war, 64) || !str(t.system, 64) || !str(t.world, 64) || !str(t.side, 32) || !F.byId(t.side) || !str(t.code, 8) || !num(t.from)) return null;
 	return {a: t.a, war: t.war, system: t.system, world: t.world, side: t.side, code: t.code, from: Math.floor(t.from), n: num(t.n) ? Math.max(0, Math.floor(t.n)) : 0, su: num(t.su) ? Math.max(0, Math.round(t.su)) : 0} }
+/* (0.19.0, Part 2d item 1) a retainer held: its power and currency, from when, the day its stipend was last paid to, the battles
+   fought for it and their 15% in SU; null if none or not sound */
+function retOf(r) { if (!obj(r) || typeof r.p != 'string' || !F.byId(r.p) || typeof r.code != 'string' || r.code.length > 8 || !num(r.from) || !num(r.paid)) return null;
+	return {p: r.p, code: r.code, from: Math.floor(r.from), paid: Math.floor(r.paid), n: num(r.n) ? Math.max(0, Math.floor(r.n)) : 0, su: num(r.su) ? Math.max(0, Math.round(r.su)) : 0} }
 /* (0.3.0) the fittings and stock from a save: each fitting checked (fp-gear.js clean), at least the Standard one; the
    stock's keys known items, whole copies */
 function gearOf(raw) {
