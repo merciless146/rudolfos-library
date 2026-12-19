@@ -16,12 +16,19 @@
    (0.10.0, Part 4c) Team deathmatch in a confined place: its radio, its walls between the player and what they hear, the
    others' footsteps; and, in any battle, the next clone's fitting chosen on the respawn screen (opts.fits: their names; Part 1b,
    item 11).
+   (0.14.0, Part 4b) Bulwark: its radio and sounds, the Riftborn's captions, and the quartermaster: at its console between waves, Use
+   opens it (the battle waits): the fitting's modules one tier up for the mission, for Rift residue, and Ready to bring the next wave.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	lead: 'We\'ve taken the lead.', behind: 'They\'ve taken the lead.', ten: 'Ten more and it\'s ours.', tenfoe: 'They\'re ten kills from winning.', minute: 'One minute left.', tie: 'All even: one more minute.', wonkills: 'That\'s it. The fight is ours.', lostkills: 'We\'ve lost this one. Fall back.', draw: 'All even. It stands as a draw.',
+	/* (0.14.0) Bulwark's */
+	wave: 'Wave {n} of {of}: the Riftborn are coming.', boss: 'The last wave: a Hivewalker is coming. Bring it down before it reaches the beacon.', carapace: 'A Carapace leads this wave: gatlings, slugs and blasts crack its plates.',
+	held: 'Wave {n} held. Spend your residue at the quartermaster.', again: 'The seed is planted: we\'ve lost the wave. Regroup: it comes again ({left} more and the beacon is lost).', won: 'The beacon holds. The Riftborn are beaten back.',
+	lost: 'The beacon is lost. Fall back.', walker: 'A Hivewalker! It can\'t be stopped, only killed.', walkerdown: 'The Hivewalker is down!', planting: 'They\'re planting the seed at the beacon! Stop them!',
+	planted: 'The seed is planted.', near: 'The seed is close to the beacon!', dropped: 'The seed is down: keep them from taking it up.', cracked: 'Its plates are cracked: hit it with everything.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
 	return new Promise(resolve => {
@@ -34,7 +41,7 @@ function run(o) {
 		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 		const lowP = () => Fs.lowPower(FS, phone), lite = () => R.software || lowP() || FS.graphics.quality == 'low', noFlash = () => Fs.reduceFlash(FS, o.osFlash ? o.osFlash() : false);
-		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) : null, TDM = o.battle.mode == 'tdm', V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
+		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) : null, BWK = o.battle.mode == 'bulwark', TDM = o.battle.mode == 'tdm' || BWK, V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
 		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !FIELD, flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
@@ -67,7 +74,7 @@ function run(o) {
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
 		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
 			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
-		const AIM = TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
+		const AIM = BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		const hintsFor = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
 			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
@@ -79,7 +86,7 @@ function run(o) {
 		const fits = o.fits && o.fits.length > 1 ? o.fits : [], escT = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 		/* (0.10.0) the fitting the next clone wears: 1, 2, 3 in a confined place, where the relay isn't chosen */
 		const drawFits = () => !fits.length ? '' : '<p>' + tr('What your clone wears') + '</p>' + fits.map((f, i) => '<button data-fit="' + f.i + '" class="' + (fitPick == f.i ? 'on' : '') + '">' + (TDM && i < 3 ? (i + 1) + ' · ' : '') + escT(f.name) + '</button>').join('');
-		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
+		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (BWK) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the relay farthest from the Riftborn.') + '</p>'; return } if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
 			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
@@ -104,6 +111,20 @@ function run(o) {
 			if (a == 'a11y') { V.setPalette(Fs.PALETTES[FS.a11y.palette] || null); H.cols = {A: V.glow.A, B: V.glow.B} }
 			if (a == 'audio' && SND.weather && wx) SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
 		function hudOpts() { H.opt = Object.assign({}, FS.hud, {contrast: FS.a11y.contrast, noFlash: noFlash()}); g.scale = FS.hud.size / 100; hud.style.opacity = FS.hud.opacity / 100; V.noFlash = noFlash() }
+		/* (0.14.0) the quartermaster: the fitting's modules, each one tier up for its price in residue; Ready; Back. The battle waits */
+		const QMN = {frame: 'Frame', core: 'Core', internal: 'Internal', utility: 'Utility', mount: 'Weapon'};
+		function qm() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false); pend = {}; addEventListener('keydown', qmKey); qmCard() }
+		function qmCard() { const G = root.RiftFpGear, list = B.Bw.offers(me), name = id => { const it = G && G.byId(id); return it ? tr(it.name) : id };
+			o.card('<h1 id="ovT">' + tr('Quartermaster') + '</h1><p class="small">' + tr('Rift residue: {n}. What you buy here is for this mission only.', {n: Math.floor(me.res)}) + '</p><div class="fp-qm" id="fpQm">'
+				+ list.map(x => '<button data-slot="' + escT(x.slot) + '"' + (x.cost > me.res ? ' disabled' : '') + '><b>' + escT(name(x.id)) + '</b> <span>' + escT(tr(QMN[x.slot.split('.')[0]])) + ' · ' + escT(tr(G.TIERS[x.tier].name)) + ' → ' + escT(tr(G.TIERS[x.to].name)) + '</span> <span class="pay">' + x.cost + '</span></button>').join('')
+				+ (list.length ? '' : '<p class="small">' + tr('Everything you wear is Prototype already.') + '</p>') + '</div>',
+				[[tr('Ready: bring the next wave'), () => { S.bw.ready[me.id] = true; qmClose() }, true, 'fpReady'], [tr('Back'), qmClose, false, 'fpQmBack']]);
+			const box = document.getElementById('fpQm'); if (box) box.onclick = e => { const b = e.target.closest('button[data-slot]'); if (!b || b.disabled) return; if (B.Bw.buy(S, me, b.dataset.slot, S.api)) { SND.click(); qmCard() } };
+			const f = document.getElementById('fpReady'); if (f) f.focus() }
+		function qmKey(e) { if (e.code == 'Escape' && !e.repeat) { e.preventDefault(); qmClose() } }
+		function qmClose() { removeEventListener('keydown', qmKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
+		g.useKey = () => injName(keys());
+		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
 		function finish(left) { if (done) return; done = true; if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
 		/* sounds and the HUD's marks from the battle's events */
@@ -149,7 +170,18 @@ function run(o) {
 				else if (e.type == 'mended' && e.id == me.id) SND.mended();
 				else if (e.type == 'air' && e.id == me.id) SND.air(e.left);
 				else if ((e.type == 'cloak' || e.type == 'uncloak') && e.id == me.id) SND.click();
-				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true) }
+				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true)
+				/* (0.14.0) Bulwark's */
+				else if (e.type == 'riftshot') { SND.rift('shot', dist(e), panOf(e.x, e.z)); if (dist(e) < 60) cap('riftshot', 'Riftborn fire {d}', e.x, e.z) }
+				else if (e.type == 'claw') { if (dist(e) < 30) SND.rift(e.kind == 'skitter' || e.kind == 'runner' ? 'chitter' : 'slam', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'riftin') { if (e.kind == 'carapace' || e.kind == 'hivewalker') { SND.rift('screech', dist(e), panOf(e.x, e.z)); cap('giant', e.kind == 'hivewalker' ? 'A Hivewalker screams {d}' : 'A Carapace roars {d}', e.x, e.z) } }
+				else if (e.type == 'burst') { SND.boom(dist(e), panOf(e.x, e.z)); cap('burst', 'A Swellback bursts {d}', e.x, e.z) }
+				else if (e.type == 'deflect' || e.type == 'glance') { if (dist(e) < 50) SND.rift('glance', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'shell' || e.type == 'cracked') SND.rift('crack', dist(e), panOf(e.x, e.z));
+				else if (e.type == 'residue' && e.id == me.id) SND.rift('residue', 0, 0);
+				else if (e.type == 'wave' || e.type == 'planting' || e.type == 'seeddrop') { SND.rift(e.type == 'planting' ? 'alarm' : 'horn', 0, 0); if (e.type == 'planting') cap('planting', 'The seed is being planted') }
+				else if (e.type == 'brood') cap('brood', 'Skitters drop from the Hivewalker {d}', e.x, e.z);
+				else if (e.type == 'upgrade' && e.id == me.id) SND.mended() }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
@@ -190,7 +222,9 @@ function run(o) {
 			/* the shot's direction: from the eye to what the sights are on */
 			let shotYaw = cam.yaw, shotPitch = cam.pitch + cam.kick;
 			if (C && me.state == 'alive') { const ap = Vw.aimPoint(S, C, me), ex = me.x, ey = me.y + B.eyeH(me), ez = me.z, dx = ap[0] - ex, dy = ap[1] - ey, dz = ap[2] - ez; shotYaw = Math.atan2(dx, dz); shotPitch = Math.atan2(dy, Math.hypot(dx, dz)) }
-			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
+			/* (0.14.0) Use at the quartermaster's console, between waves */
+			if (g.nearQm() && In0.use && !g.useWas && !paused) { g.useWas = true; qm(); return } g.useWas = !!In0.use;
+			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM && !BWK) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
 			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
 			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};

@@ -19,6 +19,8 @@
      may be a strip of light along a wall (its `strip`, in metres) rather than a fitting.
    - (0.13.0) Habitat Ring, the fourth: a colony's pressurised ring (below). A place may have stretches without air (`vacuum`: boxes
      in its plan's own x and z): there only a whole seal keeps a soldier breathing (fp-battle.js breathe).
+   - (0.14.0) Corewatch Beacon, Bulwark's ground (Part 4b): not the same for two sides, but a squad's against the Rift (below). A place
+     may name its anchor, its quartermaster and the Riftborn's roads (ROADS: lists of points from the tear to the anchor).
    Metres; y up. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -62,7 +64,7 @@ function place(P) {
 		/* paint on a floor: hazard stripes round a drop, a side's arrow */
 		mark(kind, x0, z0, x1, z1, y) { const q = flip(x0, z0, x1, z1); marks.push({kind, x0: q[0], z0: q[1], x1: q[2], z1: q[3], y}) },
 		post(x, z, y) { posts.push({x: (x + 0.1) * turn, z: (z + 0.1) * turn, y: y || 0}) },
-		relay(x, z) { relays.push({x: x * turn, z: z * turn, y: 0, side: turn > 0 ? 'A' : 'B'}) },
+		relay(x, z, side) { relays.push({x: x * turn, z: z * turn, y: 0, side: side || (turn > 0 ? 'A' : 'B')}) },   /* (0.14.0: a side named, where a place has no halves) */
 		both(fn) { turn = 1; fn(b); turn = -1; fn(b); turn = 1 }};
 	P.build(b);
 	/* ---------- looking things up ---------- */
@@ -104,7 +106,9 @@ function place(P) {
 		if (u.onGround && u.vy <= 0 && u.y - f <= STEP + 0.05) { u.y = f; u.vy = 0; return what }
 		if (u.vy > 0 && !over(u.x, u.z, c => { for (let i = c * K, m = i + n[c]; c >= 0 && i < m; i++) if (lo[i] >= u.y + 1 && lo[i] < u.y + tall + u.vy * dt) return false; return true })) u.vy = 0;   /* (a head under a ceiling) */
 		u.onGround = false; u.vy -= g * dt; u.y += u.vy * dt;
-		if (u.y <= f) { if (u.vy < -6) what = 'land'; u.y = f; u.vy = 0; u.onGround = true }
+		if (u.y <= f) { if (u.vy < -6) what = 'land'; u.y = f; u.vy = 0; u.onGround = true;
+			/* (0.14.0) landed overlapping something beside it (a fall down a stair's open side): out to the nearest place it fits, within 0.4 m */
+			if (!fits(u.x, u.z, u.y, tall)) for (let r = 0.1; r <= 0.41; r += 0.1) { let done = false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = u.x + Math.cos(a) * r, z = u.z + Math.sin(a) * r; if (fits(x, z, u.y, tall) && Math.abs(floorAt(x, z, u.y) - u.y) < 0.05) { u.x = x; u.z = z; done = true; break } } if (done) break } }
 		return what }
 	/* pushed a little by somebody else: only where there's room */
 	const nudge = (u, x, z) => { if (fits(x, z, u.y, u.crouch ? LOW : TALL)) { u.x = x; u.z = z } };
@@ -157,7 +161,7 @@ function place(P) {
 	/* (0.13.0) where there's no air: the plan's boxes, and the same turned half round */
 	const VAC = (P.vacuum || []).flatMap(q => [q, [-q[2], -q[3], -q[0], -q[1]]]);
 	const vacuum = (x, y, z) => VAC.some(q => x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]);
-	return {id: P.id, name: P.name, CLOSE: true, VACUUM: VAC, vacuum, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+	return {id: P.id, name: P.name, CLOSE: true, ROADS: P.roads || null, ANCHOR: P.anchor || null, QM: P.qm || null, VACUUM: VAC, vacuum, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
 		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
 		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
 }
@@ -454,7 +458,81 @@ const HABITAT = {id: 'habitat', name: 'Habitat Ring', hx: 30, hz: 42, ground: 'd
 				[-8, 25.75, 3.5], [4, 25.75, 3.5], [12, 25.75, 3.5]]) b.post(...p) });
 		b.box('tank', -1.5, -1.5, 1.5, 1.5, 0, 5); b.lamp(0, 5.2, 1.65, {col: [0.4, 0.85, 1], k: 0.9, along: 'x', strip: 2.6});
 	}};
-const PLACES = {shafts: SHAFTS, market: MARKET, galleries: GALLERIES, habitat: HABITAT}, made = {};
+/* ---------- Corewatch Beacon (0.14.0, Part 4b): Bulwark's ground ----------
+   Not a place for two sides but for one squad and what comes out of the Rift: the Core's beacon (the anchor) at the north end
+   (z > 0), Core Security's three relays behind it and the quartermaster's console beside them; a wall across the middle, 4 m
+   high and walked on, broken by two gates 10 m wide and a sally port between them; a courtyard inside with a low inner line, a
+   bunker whose roof is walked on and a gantry tower; and outside, the approach: three roads between outcrops of rock, down to the
+   basin where the tear in the Rift opens (the one relay of the other "side", z < 0, where the Riftborn come in). Cliffs round it.
+   The roads are the Riftborn's (fp-bulwark.js): the giants keep to the gates', the rest go by any of the three. 64 by 110 m. */
+const COREWATCH = {id: 'corewatch', name: 'Corewatch Beacon', hx: 32, hz: 55, ground: 'grit', snow: false, dirt: 0.6,
+	frame: {door: [0.95, 0.62, 0.18], win: [0.3, 0.32, 0.34]},
+	inside: (x, z) => x > -26 && x < -14 && z > 18 && z < 30,
+	anchor: {x: 0, z: 36, r: 4.5}, qm: {x: 6, z: 50.5},
+	roads: {left: [[-10, -38], [-19, -22], [-19, -2], [-17, 12], [-8, 27], [0, 32]], right: [[10, -38], [19, -22], [19, -2], [17, 12], [8, 27], [0, 32]],
+		mid: [[0, -36], [0, -14], [0, -2], [0, 10], [0, 31]]},
+	build(b) {
+		const door = (a, w) => ({a, b: a + w, y0: 0, y1: 2.5}), win = (a, w) => ({a, b: a + w, y0: 1.25, y1: 2.25});
+		const AMBER = [1, 0.7, 0.3], WHITE = [0.85, 0.9, 1], VIOLET = [0.62, 0.35, 1];
+		/* the cliffs round it, uneven */
+		const cliff = [[-34, -57, -30, 57, 8], [30, -57, 34, 57, 8.5], [-34, 53, 34, 57, 9], [-34, -57, 34, -53, 9], [-30, -53, -27, -40, 6.5], [27, -53, 30, -36, 7], [-30, -20, -28, -8, 5.5], [28, -28, 30, -14, 6], [-30, 40, -27, 53, 7], [27, 44, 30, 53, 7.5], [-27, -53, -22, -49, 6], [22, -53, 26, -48, 6.5]];
+		for (const [x0, z0, x1, z1, h] of cliff) b.box('rock', x0, z0, x1, z1, 0, h);
+		/* ---- the approach ---- */
+		/* the basin round the tear, a little below the ground */
+		b.dig(-9, -52, 9, -42, -0.4, 0.01, 'grit');
+		for (const [x0, z0, x1, z1, h] of [[-12, -46, -9.5, -43, 1.5], [9.5, -47, 12, -44, 1.5], [-3, -53, 3, -52, 2]]) b.box('rock', x0, z0, x1, z1, 0, h);
+		/* the outcrops between the roads: tall, then low cover nearer the wall */
+		for (const [x0, z0, x1, z1, h] of [[-8, -32, -3.5, -16, 5], [3.5, -30, 8, -15, 4.5], [-6.5, -16, -3.5, -10, 2.5], [3.5, -15, 6, -10, 2], [-29, -40, -24, -28, 3], [24, -40, 29, -30, 3.5], [-14, -30, -11.5, -26, 1.5], [11.5, -27, 14, -23, 1.25], [-25, -14, -23, -11, 1.25], [23, -12, 25, -9, 1.25]]) b.box('rock', x0, z0, x1, z1, 0, h);
+		/* a ruined outpost on the left road: its walls broken, a stair to its roof */
+		b.wall('concrete', -27, -26, -22, -25.5, 0, 3, [door(-25.5, 2)]); b.wall('concrete', -27, -21.5, -23.5, -21, 0, 3, [win(-26, 2)]); b.wall('concrete', -27, -25.5, -26.5, -21.5, 0, 3);
+		b.box('concrete', -27, -26, -23.5, -21, 3, 3.25); b.stairs('concrete', -23.5, -22, -22, -25.5, 0, 3);
+		/* craters and rubble */
+		for (const [x0, z0, x1, z1] of [[13, -38, 16, -35], [-17, -10, -14.5, -7.5], [9, -8, 11.5, -6]]) b.dig(x0, z0, x1, z1, -0.4, 0.01, 'grit');
+		for (const [x, z] of [[-15, -33], [15, -18], [-21, -16], [21, -8], [-2, -40], [2, -22], [-12, -6], [12, -12]]) b.box('rubble', x, z, x + 1, z + 1, 0, 0.75);
+		/* ---- the wall: 4 m high and 2 m thick, walked on, a parapet on its outer edge; two gates and a sally port ---- */
+		const segs = [[-30, -24], [-14, -1.5], [1.5, 14], [24, 30]];
+		for (const [x0, x1] of segs) { b.box('slate', x0, -5, x1, -3, 0, 4); b.box('parapet', x0, -5, x1, -4.5, 4, 5.25);
+			/* crenels in the parapet, every 4 m */
+			for (let x = x0 + 1.5; x + 1 <= x1 - 0.5; x += 4) b.dig(x, -5, x + 1, -4.5, 4.75, 5.25) }
+		b.box('grate', -1.5, -5, 1.5, -3, 3.75, 4); b.box('parapet', -1.5, -5, 1.5, -4.5, 4, 5.25);   /* (the walkway carried over the sally port) */
+		/* the gates' posts, amber-striped */
+		for (const x of [-24.5, -14, 14, 24]) b.box('bulkhead', x, -5.5, x + 0.5, -2.5, 0, 4.5);
+		/* stairs up from the courtyard: two to the middle stretch, one each to the ends */
+		b.stairs('grate', -10, -8.5, 5, -3, 0, 4); b.stairs('grate', 8.5, 10, 5, -3, 0, 4); b.stairs('grate', -30, -28.5, 5, -3, 0, 4); b.stairs('grate', 28.5, 30, 5, -3, 0, 4);
+		/* ---- the courtyard ---- */
+		/* the inner line: low walls to crouch behind, with gaps for the roads */
+		for (const [x0, x1] of [[-30, -20], [-13, -3], [3, 13], [20, 30]]) b.box('concrete', x0, 15.5, x1, 16, 0, 1.1);
+		/* barricades and crates */
+		for (const [x0, z0, x1, z1, h] of [[-22, 4, -19, 4.5, 1.1], [19, 6, 22, 6.5, 1.1], [-6, 8, -3, 8.5, 1.1], [3, 4, 6, 4.5, 1.1], [-12, 24, -9, 24.5, 1.1], [9, 22, 12, 22.5, 1.1], [-5, 26, -2.5, 26.5, 1.1], [2.5, 28, 5, 28.5, 1.1]]) b.box('ward', x0, z0, x1, z1, 0, h);
+		for (const [x, z, h] of [[-25, 9, 1.5], [24, 11, 1.5], [-14, 8, 1], [13, 9, 1.5], [-20, 38, 1.5], [18, 36, 1], [-8, 44, 1.5], [12, 44, 1]]) b.box('crate', x, z, x + 1.5, z + 1.5, 0, h);
+		/* the bunker: walls, a door to the courtyard and one to the north, windows facing the wall; its roof walked on */
+		b.wall('slate', -26, 18, -14, 18.5, 0, 3.5, [win(-24, 2), door(-21, 2), win(-17, 2)]); b.wall('slate', -26, 29.5, -14, 30, 0, 3.5, [door(-17, 2)]);
+		b.wall('slate', -26, 18.5, -25.5, 29.5, 0, 3.5, [win(22, 2)]); b.wall('slate', -14.5, 18.5, -14, 29.5, 0, 3.5, [win(21, 2), win(25, 2)]);
+		b.box('slate', -26, 18, -14, 30, 3.5, 3.75); b.box('parapet', -26, 18, -14, 18.5, 3.75, 4.75); b.stairs('grate', -13.5, -12, 30, 22, 0, 3.75); b.box('grate', -14, 22, -13.5, 24, 3.5, 3.75);   /* (the stair's top, over to the roof) */
+		b.box('crate', -24.5, 26, -23, 28, 0, 1); b.box('console', -18, 28, -16, 29, 0, 1);
+		/* the gantry tower: four legs, a deck 3.5 m up with a rail, a stair */
+		for (const [x, z] of [[16, 20], [21.5, 20], [16, 25.5], [21.5, 25.5]]) b.box('slate', x, z, x + 0.5, z + 0.5, 0, 3.25);
+		b.box('grate', 16, 20, 22, 26, 3.25, 3.5); b.box('bulkhead', 16, 20, 22, 20.5, 3.5, 4.6); b.box('bulkhead', 21.5, 20.5, 22, 26, 3.5, 4.6); b.box('bulkhead', 16, 20.5, 16.5, 23, 3.5, 4.6);
+		b.stairs('grate', 16.5, 18, 33, 26, 0, 3.5);
+		/* ---- the anchor: the beacon on its plinth, the relays behind it, the quartermaster's console ---- */
+		b.box('ward', -3, 33, 3, 39, 0, 0.4); b.box('slate', -1, 35, 1, 37, 0.4, 9.5); b.mark('hazard', -4.5, 31.5, 4.5, 40.5, 0);
+		b.box('console', 5, 50, 7, 51, 0, 1.2); b.mark('hazard', 4, 49, 8, 52, 0);
+		b.relay(-10, 49); b.relay(0, 50); b.relay(10, 49);
+		/* the tear: the one relay of the Riftborn's "side" (where they come in) */
+		b.relay(0, -47, 'B');
+		/* ---- the lamps: the beacon's bands, the wall's poles (lit at night), the bunker's and the tower's ---- */
+		for (const y of [3, 5.5, 8]) b.lamp(0, y, 36, {col: AMBER, k: 1.1, along: 'x', strip: 2.2});
+		for (const x of [-27, -18, -8, 8, 18, 27]) b.lamp(x, 6.2, -2.6, {col: WHITE, k: 1.2, pole: true});
+		for (const [x, z] of [[-20, 10], [20, 10], [-14, 40], [14, 40]]) b.lamp(x, 5.5, z, {col: WHITE, k: 1, pole: true});
+		b.lamp(-20, 3.2, 24, {col: [1, 0.86, 0.64], k: 1, along: 'x', strip: 8}); b.lamp(19, 3.1, 23, {col: AMBER, k: 0.8, along: 'x', strip: 4});
+		b.lamp(0, 2.2, -47, {col: VIOLET, k: 1.6, along: 'x', strip: 6});
+		/* ---- posts: where the squad stands (fp-bulwark.js picks among them) ---- */
+		for (const p of [[-27, -3.75, 4], [-20, -1], [-11.5, -3.75, 4], [-5, -3.75, 4], [0, -3.75, 4], [5, -3.75, 4], [11.5, -3.75, 4], [20, -1], [27, -3.75, 4],
+			[-22, 6], [-8, 10], [8, 10], [22, 8], [-16, 14], [16, 14], [-5, 17], [5, 17], [-24, 17], [24, 17],
+			[-20, 21, 3.75], [-16, 26, 3.75], [-22, 24], [19, 23, 3.5], [18, 28], [-6, 30], [6, 30], [-12, 34], [12, 34], [0, 44], [-6, 41], [6, 41],
+			[-16, -20], [16, -20], [-24, -23.5, 3.25], [0, -12], [-12, -15], [12, -15]]) b.post(...p);
+	}};
+const PLACES = {shafts: SHAFTS, market: MARKET, galleries: GALLERIES, habitat: HABITAT, corewatch: COREWATCH}, made = {};
 /* a place, built the first time it's wanted */
 const field = id => PLACES[id] ? made[id] || (made[id] = place(PLACES[id])) : null;
 const RiftFpHalls = {field, place, PLACES, STEP, TALL};

@@ -136,7 +136,7 @@ function director(rnd) {
 		return [Object.assign({id: u.id, people, set, take: pick(people, set), pitch: pitchOf(u), suit: !!(u.suit && u.suit.size == 'heavy'), d, x: u.x, z: u.z, radio}, x)] }
 	const at = (S, id) => S.units.find(u => u.id == id);
 	D.on = (S, e, me) => {
-		const u = e.id != null ? at(S, e.id) : null;
+		const u = e.id != null ? at(S, e.id) : null; if (u && u.rift) return [];   /* (0.14.0: the Riftborn have no voices of a people) */
 		if (e.type == 'struck') { if (!u) return []; if (!(e.loss > 0)) { const d = u == me ? 0 : Math.hypot(u.x - me.x, u.z - me.z); return d > 25 ? [] : [{id: u.id, tone: 'shield', d, x: u.x, z: u.z}] } return u.state == 'alive' ? cue(S, u, painSet(e.left), me) : [] }
 		if (e.type == 'down') { const out = cue(S, u, e.term ? 'death' : 'pain3', me);
 			/* man down: the nearest of the player's side still up calls it, at most once in eight seconds */

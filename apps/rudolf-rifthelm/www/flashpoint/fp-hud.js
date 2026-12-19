@@ -16,6 +16,7 @@
 const isNode = typeof module != 'undefined';
 const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
+const Bw = () => isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;   /* (0.14.0) */
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
 const OPT0 = {reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, hints: true, contrast: false, noFlash: false};
@@ -34,8 +35,25 @@ function draw(H, S, me, C, g) {
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
-	const tw = 230 * k, ty = 22 * k, tdm = S.mode == 'tdm';
-	if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
+	const tw = 230 * k, ty = 22 * k, tdm = S.mode == 'tdm', bwk = !!S.bw;
+	/* (0.14.0, Part 4b) Bulwark: the wave and what's left of it, the waves lost, the residue, the seed; between waves, the clock */
+	if (bwk) { const bw = S.bw, n = Bw().WAVES.length, VIO = '#b48cff';
+		if (bw.phase == 'break') { text(tr('Wave {n} of {of} in {t}', {n: bw.wave + 1, of: n, t: mmss(bw.breakT)}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
+			text(g.nearQm && g.nearQm() ? tr('{k}: the quartermaster (residue {r})', {k: g.useKey ? g.useKey() : 'E', r: Math.floor(me.res || 0)}) : tr('Between waves: the quartermaster\'s console, behind the beacon (residue {r})', {r: Math.floor(me.res || 0)}), W / 2, ty + 32 * k, 'center', VIO, 13, 600) }
+		else { const left = bw.total ? Math.max(0, bw.total - bw.fell) / bw.total : 0; text(tr('Wave {n} of {of}', {n: bw.wave + 1, of: n}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
+			bar(W / 2 - tw / 2, ty + 18 * k, tw, 7 * k, left, VIO); text(tr('Riftborn left: {n}', {n: Math.max(0, bw.total - bw.fell)}) + ' · ' + tr('residue {r}', {r: Math.floor(me.res || 0)}), W / 2, ty + 40 * k, 'center', '#c4c8b8', 12) }
+		/* the waves lost: three marks, red for each */
+		for (let i = 0; i < Bw().LOSE; i++) { cx.fillStyle = i < bw.lost ? '#ff5a48' : 'rgba(196,200,184,.35)'; cx.fillRect(W / 2 + tw / 2 + 16 * k + i * 14 * k, ty, 10 * k, 10 * k) }
+		text(tr('Waves lost'), W / 2 + tw / 2 + 16 * k, ty + 24 * k, 'left', '#a3a78f', 11);
+		const sd = bw.seed, A = S.F.ANCHOR; if (sd && sd.state != 'home' && !S.over) { const d = Math.round(Math.hypot(sd.x - A.x, sd.z - A.z));
+			const st = sd.state == 'planting' ? tr('The seed is being planted: {p}%', {p: Math.round(sd.plant / Bw().PLANT * 100)}) : sd.state == 'dropped' ? tr('The seed is down, {d} m from the beacon', {d}) : tr('The seed is carried, {d} m from the beacon', {d});
+			text(st, W / 2, ty + 58 * k, 'center', sd.state == 'planting' ? (blink(Math.sin(t * 9) > 0) ? '#ff5a48' : VIO) : VIO, 13, 700) }
+		/* the Hivewalker's strength */
+		const hw = bw.hive && B.byId(S, bw.hive); if (hw && hw.state == 'alive') { bar(W / 2 - tw, ty + 72 * k, tw * 2, 9 * k, hw.hp / hw.suit.hp, '#ff7a5c'); text(tr('Hivewalker'), W / 2, ty + 96 * k, 'center', '#ff9a7c', 12, 700) }
+		/* the seed and the beacon over the field */
+		const mark = (p, col, label) => { const q = V.project(C, p, W / Ht); if (!q) return; const x = q[0] * W, y = q[1] * Ht; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.moveTo(x, y - 8 * k); cx.lineTo(x + 7 * k, y); cx.lineTo(x, y + 8 * k); cx.lineTo(x - 7 * k, y); cx.closePath(); cx.stroke(); text(label + ' · ' + Math.round(q[2]) + ' m', x, y - 14 * k, 'center', col, 11, 600) };
+		mark([A.x, 10.5, A.z], '#f2a33a', tr('Beacon')); if (sd && sd.state != 'home' && sd.state != 'planted') mark([sd.x, sd.y + 1, sd.z], VIO, tr('Seed')) }
+	else if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
 		text(mmss(left), W / 2, ty + 10 * k, 'center', last ? '#ff8a6a' : '#efc488', 18, 700, MONO);
 		for (const [s, x, al, col] of [['A', W / 2 - 40 * k - tw, 'right', colA], ['B', W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == 'A') { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
 			text(H.names[s], al == 'right' ? x : x + tw, ty + 26 * k, al == 'right' ? 'left' : 'right', col, 12); text(String(S.score[s]), al == 'right' ? x + tw : x, ty + 34 * k, al, col, 24, 800, MONO) }
@@ -58,7 +76,7 @@ function draw(H, S, me, C, g) {
 	/* ---- markers over the field: allies' names, the downed, enemies in sight ---- */
 	const asp = W / Ht;
 	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
-		const pos = [u.x, u.y + (u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
+		const pos = [u.x, u.y + (u.rift ? u.h + 0.3 : u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
 		if (u.side == 'A') { if (u.state == 'downed') { const pulse = O.noFlash ? 0.9 : 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
 			else if (d < 70 && marks) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30 && O.names) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
 		else if (marks && u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
@@ -146,7 +164,7 @@ function draw(H, S, me, C, g) {
 		text(hh + ' · ' + tr(WXN[g.sky.wx] || g.sky.wx), 24 * k, 30 * k, 'left', '#c4c8b8', 12, 600);
 		const tags = [g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean).join('  '); if (tags) text(tags, 24 * k, 48 * k, 'left', '#9ff5bf', 11, 700) }
 	/* (0.13.0) where there's no air (Habitat Ring's breaches): whether the seal holds */
-	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
+	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); if (ok && !(S.F.VACUUM && S.F.VACUUM.length)) {} else   /* (0.14.0: "seal holding" only where a place has airless stretches; not all through a battle on an airless world) */ text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
 	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
 	/* ---- the radio and the feed ---- */
 	let ly = Ht * 0.42;
@@ -162,14 +180,14 @@ function draw(H, S, me, C, g) {
 	if (g.caps && g.caps.length) { let cy = Ht * 0.72; for (const c of g.caps) { const age = t - c.t; if (age > 3 || age < 0) continue; cx.globalAlpha = Math.min(1, (3 - age) / 0.8); text('[' + c.text + ']', W / 2, cy, 'center', '#f0e6c8', 13, 600); cy += 19 * k } cx.globalAlpha = 1 }
 	if (g.hints && O.hints && t < 14) { let hy = Ht - 120 * k; for (const h of g.hints) { text(h, W / 2, hy, 'center', 'rgba(230,232,224,' + Math.min(1, (14 - t) / 2).toFixed(2) + ')', 13, 500); hy += 18 * k } }
 	/* ---- the scores ---- */
-	if (g.scores) { const rows = s => S.units.filter(u => u.side == s).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.2;
-		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, 410 * k);
-		for (const s of ['A', 'B']) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
+	if (g.scores) { const rows = s => S.units.filter(u => u.side == s && !u.rift).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.2;
+		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, bwk ? 200 * k : 410 * k);
+		for (const s of bwk ? ['A'] : ['A', 'B']) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
 			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + u.name, x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
-		text(tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 }
 const RiftFpHud = {draw, mmss, WXN, RETCOL};
