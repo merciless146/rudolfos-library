@@ -134,6 +134,8 @@ function run(o) {
 		function qmKey(e) { if (e.code == 'Escape' && !e.repeat) { e.preventDefault(); qmClose() } }
 		function qmClose() { removeEventListener('keydown', qmKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
 		g.useKey = () => injName(keys());
+		/* (0.19.1) the input readout (F8): the input module's lines, with how the mercenary is moving */
+		g.readout = () => { const r = IN.readout(); if (!r) return null; const me = B.player(S); return me ? r.slice(0, 3).concat(['moving ' + Math.hypot(me.vx, me.vz).toFixed(1) + ' m/s · ' + me.state + (me.onGround ? '' : ' · in the air')], r.slice(3)) : r };
 		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
 		function finish(left) { if (done) return; done = true; if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }

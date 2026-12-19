@@ -34,6 +34,16 @@ function create(canvas, opts) {
 		if (down) { if (!K.has(k) && !e.repeat) { press(k); I.at[k] = performance.now() } K.add(k); if (MOVE.has(k)) T.move = null; if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
 	addEventListener('keydown', kd); addEventListener('keyup', ku);
+	/* (0.19.1, the owner's report of 2026-12-19, again: aiming still stopped the movement keys on the Chromium desktop) An input
+	   readout, F8 in a battle: what the game is given (the last events, trusted or made by the desktop's mouse capture), what it
+	   holds and what it reads, so what happens on the owner's computer can be seen */
+	const LOG = [], note = (t, e, x) => { LOG.push({t: performance.now(), s: t + (x != null ? ' ' + x : '') + (e && e.isTrusted === false ? ' (relayed)' : '') + (e && e.repeat ? ' rep' : '')}); if (LOG.length > 12) LOG.shift() };
+	const logEv = e => { const t = e.type; note(t, e, t.startsWith('key') ? e.code : t == 'mousedown' || t == 'mouseup' || t == 'contextmenu' ? 'b' + e.button : null) };
+	const LOGGED = ['keydown', 'keyup', 'mousedown', 'mouseup', 'contextmenu', 'touchstart', 'touchend'];
+	for (const t of LOGGED) addEventListener(t, logEv, true);
+	const lb = () => note('window blur'), lf = () => note('window focus'); addEventListener('blur', lb); addEventListener('focus', lf);
+	document.addEventListener('pointerlockchange', () => note('lock ' + (locked() ? 'on' : 'off'))); document.addEventListener('visibilitychange', () => note('hidden ' + document.hidden));
+	const f8 = e => { if (e.code == 'F8' && !e.repeat) { I.readout = !I.readout; e.preventDefault() } }; addEventListener('keydown', f8, true);
 	addEventListener('blur', () => { K.clear() }); document.addEventListener('visibilitychange', () => { if (document.hidden) K.clear() });
 	/* the mouse, held by pointer lock. (0.4.1, the owner's report on Rudolf OS's native desktop, 2026-12-15: the mouse
 	   was never taken) The lock is asked for on mousedown, as Rifthelm asks for it (play.js mouseLock): WebKit, the
@@ -123,11 +133,17 @@ function create(canvas, opts) {
 		if (I.active && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = cfg().controls.mouseSens / 100 * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;
 			I.dyaw += e(I.px, 0.06) * k; I.dpitch -= e(I.py, 0.06) * k * 0.6 * inv('mouse') }
 		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last; out.locked = locked();
-		return out }
+		I.lastOut = out; return out }
 	function setActive(on) { I.active = on; if (!on) { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
-	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
+	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', f8, true); removeEventListener('blur', lb); removeEventListener('focus', lf); for (const t of LOGGED) removeEventListener(t, logEv, true); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
 	config();
-	return {read, button, setActive, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && !I.asked};   /* (the hint until the first ask: after that, locked or looking without it) */
+	/* the readout's lines */
+	function readout() { if (!I.readout) return null; const g = I.lastOut || {}, pads = typeof navigator != 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], now = performance.now();
+		return ['input (F8): ' + (document.hasFocus() ? 'focused' : 'NOT FOCUSED') + ' · mouse ' + (locked() ? 'held' : 'free') + ' · last ' + I.last,
+			'held: ' + ([...K].join(' ') || '-') + ' · reads mx ' + (g.mx || 0).toFixed(2) + ' mz ' + (g.mz || 0).toFixed(2) + (g.ads ? ' · aiming' : '') + (g.sprint ? ' · sprint' : '') + (g.crouch ? ' · crouch' : ''),
+			'touch stick: ' + (T.move ? 'held' : '-') + ' · pads: ' + (pads.map(p => (p.id || '?').slice(0, 24) + ' [' + p.axes.slice(0, 4).map(v => v.toFixed(2)).join(' ') + ']').join(', ') || '-')]
+			.concat(LOG.slice().reverse().map(l => ((now - l.t) / 1000).toFixed(1) + ' s  ' + l.s)) }
+	return {readout, read, button, setActive, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && !I.asked};   /* (the hint until the first ask: after that, locked or looking without it) */
 }
 const RiftFpInput = {create};
 if (typeof module != 'undefined') module.exports = RiftFpInput; else root.RiftFpInput = RiftFpInput;
