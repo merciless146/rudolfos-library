@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.42, Flashpoint 0.18.0: contracts joined to the assaults, and tours** (docs/plan-flashpoint.md Part 2d item 1; Part 5 items 1,
+  2 and 4; Stage B, item 9's ninth part): the board's battles in the assaults under way, a battle opening one on a contested world,
+  the hulls carried in and out, the war effort of every battle of the war; tours and their completion bonus (`flashpoint.js`,
+  `merc.js` tour). A Dreadnought paid ×1 with its objective share. Rifthelm unchanged; the assaults' record (`assaults.js`) is the
+  one it keeps. Tested in `tests/flashpoint_tours_t.js` and `tests/flashpoint_tours_browser_t.js`.
 - **0.9.41, Flashpoint 0.17.0: Dreadnought's second field, Harbourgate** (docs/plan-flashpoint.md Part 4d, item 10; Stage B, item 9's
   eighth part): a city's boulevard, old town and docks (`fp-road.js` city, `fp-models.js` its buildings, cars, kiosks, planters,
   containers and cranes); the board's Dreadnought between the two fields by the day. The open fields' turned walls drawn where they
