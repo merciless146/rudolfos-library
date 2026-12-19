@@ -435,6 +435,17 @@ fines yet. The battle's mark on the war (the war effort) is left to Stage C. Ite
 behind that front; a day takes them to any capital not Hostile to them, or a free port), and buys there at item 6's
 prices; a fitting is restocked at once; the exchange at Rifthelm's spreads, 8% at a free port and 15% on the black
 market. Looks come with Part 2b's models; tours, retainers and security with Stage B's item 9.
+(Flashpoint 0.18.0, Stage B item 9's ninth part) Contracts joined to the assaults (Part 5, items 1, 2 and 4) and item 1's
+**tours**: the board offers a battle in each assault under way in the mercenary's wars (its day, and both capital ships' hulls
+where the assault left them), and the front's systems with none on a world a ship can't land on, where taking one opens an
+assault (`RiftAssaults.open`); a king of the hill battle starts with the assault's hulls and leaves them where it ended
+(`RiftAssaults.battle`), and every battle of the war, a Dreadnought's too, adds its war effort (+18 won, +4 lost), shown on the
+slip. A tour of each assault is offered beside its battle: taken (asked first), its battle comes first on the board, each paid
+as a contract; when the assault ends, the completion bonus (1,500 SU in the employer's currency at the day's rate) if the
+employer won it, shown at the next visit home or to the board; another contract, or Leave the tour, ends it (asked first) and
+the bonus with it. Item 2: a Dreadnought's base ×1 (600 SU, it was 900) and its objective share (the Dreadnought destroyed, or
+the cannon wrecked), as a carrier sunk's. Not yet: retainers and security; hazard pay (with orbit, Part 5 item 6); fines
+(friendly fire is off against bots); the bonus waiting at the employer's port (paid wherever the mercenary is).
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
 1. **Contracts are how a mercenary is hired.** A power's or a faction's contract board (at its ports, and on the war
@@ -874,7 +885,7 @@ containers stacked one or two high, gantry cranes, warehouses), buildings of 8 t
 square opening off the street. The board's Dreadnought goes between the two fields by the day, Harbourgate on the system's world
 with life (else air) nearest 15 °C. Of 16 bot battles there the defenders win 9, in 10 to 16 minutes, with three to six windows.
 Also: the open fields' turned walls are drawn where they block (they were drawn turned the other way).
-Not yet: war effort for the winner (item 11: no contract moves a war yet, Part 5); a Rifthelm pilot firing the strike (Part 5).
+Item 11's war effort came with Flashpoint 0.18.0 (Part 2d's tours). Not yet: a Rifthelm pilot firing the strike (Part 5).
 1. **The convoy:** the attackers' Dreadnought, a siege crawler of their power's (*start*: 34 m long, 15 m tall, on six
    tracks, with a siege gun along its spine), and two escort carriers (10 m) beside it. It drives a fixed road across a
    long map (*start*: 1.2 km) at walking pace (*start*: 1.2 m/s, about 17 minutes end to end), and nothing stops it:
@@ -912,7 +923,7 @@ Not yet: war effort for the winner (item 11: no contract moves a war yet, Part 5
 **Status:** items 1 to 4 built in the galaxy record (track R's first PR, Rifthelm 0.9.21, `assaults.js`): the
 offensives' assaults (3 days each, on a world Flashpoint can be fought on), ground battles' war events, the hull carried
 over and worn on the days nobody fights, the ends (+30 sunk, +10 on hull) and the wrecks. Flashpoint's contracts and pay
-slip are not joined to them yet (`RiftAssaults.open`, `hulls` and `battle` are there for it). Item 5 built in the record
+slip are joined to them in Flashpoint 0.18.0 (Part 2d's tours: the board, the hulls a battle starts and ends with, the war effort). Item 5 built in the record
 (track R's second PR, #186, Rifthelm 0.9.25): each assault's orbit control, its level, its drift and the computer's pilots' war
 missions, tilting the simulated days; `RiftAssaults.push` is there for what a pilot's fight in orbit (item 8) and a
 Flashpoint battle (item 9) do to it. Item 8's encounter, with items 3, 6 and 7 as Rifthelm shows them, built (track R's third
@@ -1037,7 +1048,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38, PR #200); its second, the other
    four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39, PR #201). **Part 4b is done** but for Part 6's squads.
    Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40, PR #202); its second, Harbourgate (Flashpoint
-   0.17.0, Rifthelm 0.9.41). **Part 4d is done** but for item 11's war effort and Part 5's pilot.
+   0.17.0, Rifthelm 0.9.41, PR #203). **Part 4d is done** but for Part 5's pilot (its war effort came with 0.18.0).
+   Part 2d's tours, with the contracts joined to the assaults (Flashpoint 0.18.0, Rifthelm 0.9.42).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

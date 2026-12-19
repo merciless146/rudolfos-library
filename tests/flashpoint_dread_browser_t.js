@@ -42,7 +42,7 @@ const errs = [];
 		await f.click('#fpContracts'); f = await until(() => !!document.getElementById('fpOffers'));
 		const b = await f.evaluate(() => { const o = FpDebug.offers(), i = o.findIndex(x => x.mode == 'dread'), c = o[i]; return {i, base: c && c.base, field: c && c.field, attack: c && c.attack, text: i >= 0 ? document.querySelector('.fp-offer[data-i="' + i + '"]').textContent : ''} });
 		await shot('1-board');
-		ok('1. a Dreadnought contract is on the board: at Hollow Reach, to escort or stop it, a base of 900 SU', b.i >= 0 && b.field == 'hollow' && b.base == 900 && /Dreadnought · Hollow Reach/.test(b.text) && (b.attack ? /Escort the Dreadnought/ : /Stop the Dreadnought/).test(b.text), b);
+		ok('1. a Dreadnought contract is on the board: at Hollow Reach, to escort or stop it, a base of 600 SU', b.i >= 0 && b.field == 'hollow' && b.base == 600 && /Dreadnought · Hollow Reach/.test(b.text) && (b.attack ? /Escort the Dreadnought/ : /Stop the Dreadnought/).test(b.text), b);
 		await f.click(`.fp-offer[data-i="${b.i}"]`); f = await until(() => !!document.getElementById('fpDeploy')); await f.click('#fpDeploy');
 		f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && !document.getElementById('fpBattle').hidden); await sleep(1200);
 		const s0 = await f.evaluate(() => { const S = FpBattle.S; return {mode: S.mode, F: S.F.id, n: S.units.length, att: S.dr.att, side: FpBattle.me.side, ids: FpBattle.R.ids(), z: FpBattle.me.z, dz: S.dr.z} });
