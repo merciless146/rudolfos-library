@@ -55,6 +55,13 @@
      3,000 t), and a settlement into a surface starport (tier 3, 20,000 t, tier 3 points as for any tier 3 build;
      then it counts as a great port: 500,000 more people), with its heavy landing field. Not in the Rift, which has
      no surface ports.
+   The treasury and ground defence (0.9.46, Flashpoint plan Part 2d's security): each season a finished colony puts a share of
+     its trade into its treasury (15%; an independent colony's 25%, in its scrip), from 3,000 SU at its opening (c.treas, in
+     SU). Flashpoint's security contracts pay the mercenaries who hold it against a raid on its ground out of it: each such
+     defence is a record in the galaxy's world.defence (its colony, day, raiders, won or not, the SU paid), appended by
+     Flashpoint and only read here, so neither game overwrites the other's; the treasury is c.treas less what those records
+     paid. A ground defence counts towards the colony's security for a season: +5% for each held, -5% for each lost (at
+     most 15% either way).
    The record (P.colonies, P.hauls, P.deposits) is plain data, kept in the save. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -73,7 +80,7 @@ const PORTS = {
 	ssettle: {name: 'Surface settlement', cls: 'bloom', surface: 'settlement', fee: 300000, goods: {Iron: 1800, Aluminum: 1400, Titanium: 700, Machinery: 1100, Electronics: 600, Food: 700, Water: 600, Fuel: 300}},
 	/* (0.5.1 L3.5 step 3) only grown from a settlement (FAC ustarport), never claimed outright: no fee, no goods of its own */
 	sstarport: {name: 'Surface starport', cls: 'lantern', surface: 'starport', fee: 0, goods: {}, grown: true}};
-const COL = {claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
+const COL = {treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
 	raid: {unclaimed: 0.10, claimed: 0.05}, baseEffort: 5, rent: {fee: 40000, cut: 0.3}, scrip: {drift: 0.15}, takeover: 2, indep: {share: [0.10, 0.15], security: -0.15},
 	mine: {rate: 25, metals: 1.2, keep: 400},
 	haul: {over: [0.10, 0.25], perPc: 0.004, fleet: [{ship: 'Aurochs', t: 600, jump: 5}, {ship: 'Woolly-Rhino', t: 3000, jump: 6}, {ship: 'Brontosaur', t: 30000, jump: 6}]}};
@@ -288,7 +295,7 @@ function deliver(P, c, day) {
 }
 function finish(P, c, day) {
 	if (c.stage == 'building' && !Object.keys(left(c)).length) {
-		c.stage = 'done'; c.opens = Math.floor(day) + 1; c.paid = c.opens; c.last = c.opens; c.pop = 0; c.builds = c.builds || [];
+		c.stage = 'done'; c.opens = Math.floor(day) + 1; c.paid = c.opens; c.last = c.opens; c.pop = 0; c.builds = c.builds || []; c.treas = COL.treasury.seed;
 		c.points = {t2: PORT_TIER[c.port] == 1 ? 1 : 0, t3: PORT_TIER[c.port] == 2 ? 1 : 0};
 		if (c.sponsor) R.act(P, 'mission', c.sponsor, {amount: COL.finishRep / R.ACTIONS.mission.rep}); return true;
 	}
@@ -538,13 +545,20 @@ function rent(P, c, minorId, day, currency) {
 	c.carrier = {id: m.id, name: m.name, until: Math.floor(day) + COL.seasonDays};
 	return {ok: true, carrier: c.carrier, fee, code};
 }
-function stats(c, star) {
+/* (0.9.46) the colony's ground defences in the season to the day (world.defence's records for it), and what they did to
+   its security */
+const defencesOf = (c, defence, day) => (Array.isArray(defence) ? defence : []).filter(e => e && e.col == c.id && (day == null || (e.day <= day && e.day > day - COL.seasonDays)));
+function groundSecurity(c, defence, day) { const k = defencesOf(c, defence, day).reduce((t, e) => t + (e.won ? 1 : -1), 0) * COL.ground.each; return Math.max(-COL.ground.most, Math.min(COL.ground.most, k)) }
+/* the treasury, in SU: what the seasons put in, less what the ground defences were paid from it */
+function treasury(c, defence) { return Math.max(0, Math.round((c.treas == null ? COL.treasury.seed : c.treas) - (Array.isArray(defence) ? defence : []).filter(e => e && e.col == c.id).reduce((t, e) => t + (e.su > 0 ? e.su : 0), 0))) }
+function stats(c, star, defence, day) {
 	const done = (c.builds || []).filter(b => b.done).map(b => FAC[b.fac]), add = k => done.reduce((t, f) => t + (f[k] || 0), 0), cl = v => Math.max(0, Math.min(1, v));
-	return {security: cl(0.35 + add('security') + 0.1 * ((PORT_TIER[c.port] || 1) - 1) + (c.independent ? COL.indep.security : 0) + (PORTS[c.port].base ? 0.25 : 0)), wealth: cl(0.3 + add('wealth') + 0.02 * done.length), tech: cl(0.3 + add('tech') + 0.1 * (PORT_TIER[c.port] - 1)),
+	return {security: cl(0.35 + (defence ? groundSecurity(c, defence, day) : 0) + add('security') + 0.1 * ((PORT_TIER[c.port] || 1) - 1) + (c.independent ? COL.indep.security : 0) + (PORTS[c.port].base ? 0.25 : 0)), wealth: cl(0.3 + add('wealth') + 0.02 * done.length), tech: cl(0.3 + add('tech') + 0.1 * (PORT_TIER[c.port] - 1)),
 		cap: popCap(c, star), econ: economy(c, star), facilities: done.length};
 }
 /* a season's trade, in SU, and the architect's share (5-10% by wealth) */
-function payment(c, star) { const st = stats(c, star), trade = (c.pop || 0) * 2 + 5000 * (1 + st.facilities), sh = c.independent ? COL.indep.share : [0.05, 0.10]; return Math.round(trade * (sh[0] + (sh[1] - sh[0]) * st.wealth)) }
+const tradeOf = (c, st) => (c.pop || 0) * 2 + 5000 * (1 + st.facilities);
+function payment(c, star) { const st = stats(c, star), trade = tradeOf(c, st), sh = c.independent ? COL.indep.share : [0.05, 0.10]; return Math.round(trade * (sh[0] + (sh[1] - sh[0]) * st.wealth)) }
 /* the days since the last turn: population grows towards its cap (about 30% of the gap a season); each full season
    since opening pays the architect */
 function grow(P, c, day) {
@@ -553,7 +567,9 @@ function grow(P, c, day) {
 	if (days) { const cap = popCap(c, star); c.pop = Math.round(cap - (cap - (c.pop || 0)) * Math.pow(0.7, days / COL.seasonDays)) }
 	while (day - c.paid >= COL.seasonDays && c.stage == 'done') {
 		c.paid += COL.seasonDays;
-		const st = stats(c, star);
+		const st = stats(c, star, P.defence, c.paid);
+		/* (0.9.46) the season's share of its trade into the treasury */
+		c.treas = Math.round((c.treas == null ? COL.treasury.seed : c.treas) + tradeOf(c, st) * (c.independent ? COL.treasury.indep : COL.treasury.share));
 		/* a forward base: its side's war effort while it holds; lost if the enemy takes the system */
 		if (PORTS[c.port].base) {
 			const h = F.contestedHolder(c.star.at, c.paid, P.warEvents);
@@ -579,6 +595,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);

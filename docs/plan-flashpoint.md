@@ -449,7 +449,12 @@ the cannon wrecked), as a carrier sunk's.
 power the mercenary stands best with, while none is held; taken (asked first), 300 SU a game week in its currency (paid, and
 said, at the next visit home or to the board) and 15% more on every battle for it (a line of the slip); a contract for a
 power at war with it ends it (asked first), as does Ending it on the board, and it lapses when the standing falls below Allied.
-Kept in the mercenary's save. Not yet: security; hazard pay (with orbit, Part 5 item 6); fines
+Kept in the mercenary's save.
+Item 1's **security**, the owner's choices of 2026-12-19: both kinds of battle (waves at the colony's port for a raid of two
+raiders, a team battle over three points for three or four), loot and security (lost: the port's stock looted, as Rifthelm's
+raids do; either way the colony's security counts it), and a colony treasury paying the defenders. Its first part, Rifthelm
+0.9.46: the treasury (a share of each season's trade) and the galaxy's record of ground defences (`world.defence`), counted
+towards the colony's security. Not yet: security's contracts and battles; hazard pay (with orbit, Part 5 item 6); fines
 (friendly fire is off against bots); the bonus waiting at the employer's port (paid wherever the mercenary is).
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
