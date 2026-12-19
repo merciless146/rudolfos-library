@@ -211,14 +211,51 @@ function obstacles(area, sub) {   /* rocks and ice; walls and bunkers; the plint
 		if (area && !((o.kind == 'rock' || o.kind == 'ice') && o.x >= area[0] && o.x < area[2] && o.z >= area[1] && o.z < area[3])) return;
 		if (o.kind == 'rock' || o.kind == 'ice') { const base = o.kind == 'ice' ? ICE : ROCK;
 			lump(rocks, [o.x, g + o.h * 0.42, o.z], [o.r, o.h * 0.65, o.r * 0.9], fine, 100 + i, (p, n) => { const nz = N(p[0] * 0.7, p[1] * 0.7, p[2] * 0.7, i); let c = base.map(v => v * (0.8 + 0.35 * nz)); if (n[1] > 0.55) c = mixc(c, SNOW, Math.min(1, (n[1] - 0.55) * 3)); return [c[0], c[1], c[2], 0] }, 0.3) }
-		else if (o.kind == 'wall' || o.kind == 'bunker') { const c = Math.cos(o.ry), s = Math.sin(o.ry), m2 = mesh(), conc = (p, n) => { const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i + 50); let k = [0.43, 0.43, 0.41].map(v => v * (0.82 + 0.3 * nz)); if (p[1] < 0.35) k = mixc(k, DIRT, 0.5); if (n[1] > 0.6) k = mixc(k, SNOW, 0.7); return [k[0], k[1], k[2], 0] };
+		else if (o.kind == 'wall' || o.kind == 'bunker') { const c = Math.cos(o.ry), s = Math.sin(o.ry), m2 = mesh(), conc = (p, n) => { const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i + 50); let k = [0.43, 0.43, 0.41].map(v => v * (0.82 + 0.3 * nz)); if (p[1] < 0.35) k = mixc(k, DIRT, 0.5); if (n[1] > 0.6 && Fd.SNOWY !== false) k = mixc(k, SNOW, 0.7); return [k[0], k[1], k[2], 0] };
 			box(m2, [-o.hw, -0.6, -o.hd], [o.hw, o.h, o.hd], conc);
 			if (o.kind == 'bunker') { box(m2, [-o.hw - 0.2, o.h, -o.hd - 0.2], [o.hw + 0.2, o.h + 0.25, o.hd + 0.2], conc) }
-			for (let k = 0; k < m2.p.length; k += 3) { const x = m2.p[k], y = m2.p[k + 1], z = m2.p[k + 2]; works.p.push(o.x + x * c + z * s, g + y, o.z - x * s + z * c); const nx = m2.n[k], ny = m2.n[k + 1], nz = m2.n[k + 2]; works.n.push(nx * c + nz * s, ny, -nx * s + nz * c) }
+			for (let k = 0; k < m2.p.length; k += 3) { const x = m2.p[k], y = m2.p[k + 1], z = m2.p[k + 2]; works.p.push(o.x + x * c - z * s, g + y, o.z + x * s + z * c); const nx = m2.n[k], ny = m2.n[k + 1], nz = m2.n[k + 2]; works.n.push(nx * c - nz * s, ny, nx * s + nz * c) }   /* (0.17.0: turned as the fields' inBox turns it, so what's drawn is what blocks) */
+			works.c.push(...m2.c) }
+		else if (CITY[o.kind]) { const m2 = mesh(); CITY[o.kind](m2, o, i); const c = Math.cos(o.ry), s = Math.sin(o.ry);
+			for (let k = 0; k < m2.p.length; k += 3) { const x = m2.p[k], y = m2.p[k + 1], z = m2.p[k + 2]; works.p.push(o.x + x * c - z * s, g + y, o.z + x * s + z * c); const nx = m2.n[k], ny = m2.n[k + 1], nz = m2.n[k + 2]; works.n.push(nx * c - nz * s, ny, nx * s + nz * c) }
 			works.c.push(...m2.c) }
 		else if (o.kind == 'plinth') { const st = (p, n) => { const nz = N(p[0], p[1] * 3, p[2], 61); const k = [0.36, 0.37, 0.38].map(v => v * (0.85 + 0.25 * nz)); return [k[0], k[1], k[2], 0] };
 			cyl(works, 0, 0, o.r + 0.5, o.r, g - 1, g + o.h, 10, st); cyl(works, 0, 0, o.r * 0.55, o.r * 0.45, g + o.h, g + o.h + 0.5, 10, st) } });
 	return {rocks, works} }
+/* (0.17.0) a city's things (fp-road.js Harbourgate), each in its own frame (x across the street, z along it, y up from the
+   ground); a building's face to the street is at x = -side * hw, its windows in rows there and along its ends, a few lit */
+const FACADE = {tower: [[0.56, 0.53, 0.48], [0.47, 0.5, 0.53], [0.61, 0.56, 0.47], [0.41, 0.43, 0.45], [0.52, 0.47, 0.43]], old: [[0.66, 0.55, 0.38], [0.6, 0.42, 0.33], [0.7, 0.64, 0.52], [0.55, 0.5, 0.42]], warehouse: [[0.42, 0.45, 0.47], [0.36, 0.4, 0.44], [0.5, 0.46, 0.4]]};
+const PAINT = [[0.62, 0.16, 0.12], [0.16, 0.3, 0.52], [0.2, 0.42, 0.3], [0.72, 0.55, 0.16], [0.5, 0.5, 0.48], [0.18, 0.18, 0.2], [0.72, 0.72, 0.7]];
+const pick = (a, h) => a[Math.floor(h * a.length) % a.length];
+/* a flat pane on a face: at x (normal nx) from (y0, z0) to (y1, z1), or (axis 'z') at z (normal nz) from (y0, x0) to (y1, x1) */
+function pane(m, axis, at, nn, y0, y1, a0, a1, col) { const n = axis == 'x' ? [nn, 0, 0] : [0, 0, nn], P = (y, a) => axis == 'x' ? [at, y, a] : [a, y, at], C = [col, col, col];
+	if ((axis == 'x') == (nn > 0)) m.tri(P(y0, a0), P(y1, a0), P(y1, a1), C, n, n, n).tri(P(y0, a0), P(y1, a1), P(y0, a1), C, n, n, n); else m.tri(P(y0, a1), P(y1, a1), P(y1, a0), C, n, n, n).tri(P(y0, a1), P(y1, a0), P(y0, a0), C, n, n, n) }
+const CITY = {
+	building(m, o, i) { const base = pick(FACADE[o.look], o.hue), hw = o.hw, hd = o.hd, h = o.h, f = -o.side * hw, out = -o.side, wh = o.look == 'warehouse';
+		const wall = (p, n) => { const nz = N(p[0] * 0.3, p[1] * 0.5, p[2] * 0.3, i + 7); let k = base.map(v => v * (0.86 + 0.2 * nz)); if (p[1] < 0.7) k = k.map(v => v * 0.7); return [k[0], k[1], k[2], 0] };
+		box(m, [-hw, -0.8, -hd], [hw, h, hd], wall); box(m, [-hw - 0.25, h, -hd - 0.25], [hw + 0.25, h + 0.45, hd + 0.25], (p, n) => (k => [k[0], k[1], k[2], 0])(base.map(v => v * 0.75)));
+		const glass = [0.13, 0.15, 0.18, 0], lit = [0.95, 0.78, 0.48, 1], r = Fd.rng(9000 + i);
+		if (wh) { pane(m, 'x', f + out * 0.04, out, 0, 5.2, -3, 3, [0.2, 0.21, 0.22, 0]); for (let z = -hd + 3; z < hd - 2; z += 4.5) if (Math.abs(z) > 4.2) pane(m, 'x', f + out * 0.04, out, h - 2.2, h - 1.2, z - 1.2, z + 1.2, r() < 0.15 ? lit : glass); return }
+		const dz = o.look == 'old' ? 3 : 2.6, dy = o.look == 'old' ? 3.4 : 3.2, ww = o.look == 'old' ? 0.6 : 0.75;
+		for (let y = 3.6; y < h - 1.3; y += dy) { for (let z = -hd + dz * 0.75; z < hd - dz * 0.5; z += dz) pane(m, 'x', f + out * 0.04, out, y, y + 1.6, z - ww, z + ww, r() < 0.12 ? lit : glass);
+			for (const e of [-1, 1]) for (let x = -hw + 2; x < hw - 1.5; x += dz) pane(m, 'z', e * (hd + 0.04), e, y, y + 1.6, x - ww, x + ww, r() < 0.08 ? lit : glass) }
+		/* at the street, a shop's window and its awning, or a door */
+		for (let z = -hd + 3; z < hd - 2.5; z += 7) { pane(m, 'x', f + out * 0.04, out, 0.5, 2.6, z - 2, z + 2, r() < 0.3 ? [0.9, 0.82, 0.62, 1] : glass);
+			if (r() < 0.6) { const aw = pick(PAINT, r()); box(m, [Math.min(f, f + out * 1.4), 2.8, z - 2.2], [Math.max(f, f + out * 1.4), 2.95, z + 2.2], () => [aw[0], aw[1], aw[2], 0]) } } },
+	planter(m, o, i) { const st = () => [0.5, 0.49, 0.46, 0]; box(m, [-o.hw, -0.4, -o.hd], [o.hw, o.h, o.hd], st);
+		lump(m, [0, o.h + 0.5, 0], [o.hw * 0.9, 0.6, o.hd * 0.9], 1, 300 + i, (p, n) => { const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i); return [0.2 + 0.1 * nz, 0.32 + 0.12 * nz, 0.16, 0] }, 0.35) },
+	car(m, o, i) { const c = pick(PAINT, o.hue), dull = c.map(v => v * 0.6 + 0.08), body = (p, n) => { const nz = N(p[0] * 3, p[1] * 3, p[2] * 3, i); return [dull[0] * (0.85 + 0.3 * nz), dull[1] * (0.85 + 0.3 * nz), dull[2] * (0.85 + 0.3 * nz), 0] };
+		box(m, [-o.hw, 0.3, -o.hd], [o.hw, 0.85, o.hd], body); box(m, [-o.hw * 0.85, 0.85, -o.hd * 0.45], [o.hw * 0.85, 1.4, o.hd * 0.4], (p, n) => n[1] > 0.5 ? body(p, n) : [0.12, 0.13, 0.15, 0]);
+		for (const x of [-o.hw + 0.05, o.hw - 0.25]) for (const z of [-o.hd * 0.65, o.hd * 0.65]) box(m, [x, 0, z - 0.32], [x + 0.2, 0.62, z + 0.32], () => [0.08, 0.08, 0.08, 0]) },
+	kiosk(m, o, i) { const c = pick(PAINT, o.hue); box(m, [-o.hw, -0.3, -o.hd], [o.hw, o.h - 0.3, o.hd], (p, n) => p[1] > 1.1 && p[1] < 2 && Math.abs(n[1]) < 0.5 ? [0.15, 0.16, 0.18, 0] : [0.55, 0.54, 0.5, 0]);
+		box(m, [-o.hw - 0.3, o.h - 0.3, -o.hd - 0.3], [o.hw + 0.3, o.h, o.hd + 0.3], () => [c[0], c[1], c[2], 0]) },
+	container(m, o, i) { const stack = o.h > 3 ? 2 : 1; for (let k = 0; k < stack; k++) { const c = pick(PAINT, (o.hue + k * 0.37) % 1), y0 = k * 2.6;
+		box(m, [-o.hw, y0 + (k ? 0 : -0.2), -o.hd], [o.hw, y0 + 2.58, o.hd], (p, n) => { const rib = Math.abs(n[1]) < 0.5 ? 0.88 + 0.12 * Math.sign(Math.sin((n[0] ? p[2] : p[0]) * 9)) : 1; const nz = N(p[0] * 2, p[1] * 2, p[2] * 2, i + k); return [c[0] * rib * (0.85 + 0.25 * nz), c[1] * rib * (0.85 + 0.25 * nz), c[2] * rib * (0.85 + 0.25 * nz), 0] }) } },
+	crane(m, o, i) { const y = [0.86, 0.6, 0.14], col = (p, n) => { const nz = N(p[0], p[1], p[2], 77); return [y[0] * (0.85 + 0.2 * nz), y[1] * (0.85 + 0.2 * nz), y[2], 0] }, h = o.h;
+		for (const lx of [-5, 5]) for (const lz of [-4, 4]) box(m, [lx - 0.45, -0.3, lz - 0.45], [lx + 0.45, h, lz + 0.45], col);
+		for (const lz of [-4, 4]) box(m, [-5.4, h - 1.6, lz - 0.5], [5.4, h, lz + 0.5], col); for (const lx of [-5, 5]) box(m, [lx - 0.4, h - 1.2, -4], [lx + 0.4, h - 0.4, 4], col);
+		box(m, [-18, h, -1.1], [18, h + 1.2, 1.1], col); box(m, [-3, h + 1.2, -1.6], [-0.4, h + 3.4, 1.6], (p, n) => n[1] < 0.5 && Math.abs(n[0]) > 0.5 && p[1] > h + 2.2 ? [0.15, 0.17, 0.2, 0] : col(p, n));
+		box(m, [-0.6, h - 9, -0.08], [0.6, h, 0.08], () => [0.2, 0.2, 0.2, 0]); box(m, [6, h + 1.2, -0.3], [6.6, h + 1.5, 0.3], () => [1, 0.3, 0.2, 1]) }};
 /* the cannon (its pivot at the top of the plinth): the turret turns on y, the barrel climbs on x; sideCol null when
    no one holds it */
 function cannon() { const base = mesh(), barrel = mesh(), mt = (p, n) => { const nz = N(p[0] * 3, p[1] * 3, p[2] * 3, 71); const k = [0.38, 0.39, 0.41].map(v => v * (0.8 + 0.3 * nz)); return [k[0], k[1], k[2], 0] };

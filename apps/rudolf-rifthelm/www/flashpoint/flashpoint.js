@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.16.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.17.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -203,17 +203,21 @@ function bulwark(day, ev) {
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
 /* (0.16.0, Part 4d) Dreadnought: one a day, from the first of those wars, in the system nearest to changing hands: the side
    behind there escorts its Dreadnought down Hollow Reach to the other's cannon (the mercenary attacks); else the mercenary
-   defends. On a cold world, Hollow Reach being a frozen valley: the one of the system's rocky worlds nearest -30 °C */
+   defends. On a cold world, Hollow Reach being a frozen valley: the one of the system's rocky worlds nearest -30 °C.
+   (0.17.0) Its two fields by the day: Hollow Reach, then Harbourgate, a city's, on the system's world with life (else air)
+   nearest a mild 15 °C */
+const DREAD = [{field: 'hollow', name: 'Dreadnought · Hollow Reach', worth: p => -Math.abs((p.Ts || 243) - 243)},
+	{field: 'harbour', name: 'Dreadnought · Harbourgate', worth: p => (p.alive ? 2000 : p.atmo ? 1000 : 0) - Math.abs((p.Ts || 288) - 288)}];
 function dreadnought(wars, day, ev) {
 	if (!wars.length) return []; const {w, side} = wars[0], foe = side == w.a ? w.b : w.a, sign = side == w.a ? 1 : -1, st = F.warState(w, day, ev);
 	const x = st.systems.slice().sort((a, b) => Math.abs(a.control) - Math.abs(b.control))[0]; if (!x) return [];
-	const star = w.systems[st.systems.indexOf(x)].star; let p = null; try { p = G.system(star).planets.filter(q => !/Gas|Giant/i.test(q.type)).sort((a, b) => Math.abs((a.Ts || 243) - 243) - Math.abs((b.Ts || 243) - 243))[0] || null } catch (e) { p = null }
+	const star = w.systems[st.systems.indexOf(x)].star, pl = DREAD[day % DREAD.length]; let p = null; try { p = G.system(star).planets.filter(q => !/Gas|Giant/i.test(q.type)).sort((a, b) => pl.worth(b) - pl.worth(a))[0] || null } catch (e) { p = null }
 	if (!p) return []; const code = F.byId(side).currency.code;
-	const c = {id: w.id + '|dread', mode: 'dread', field: 'hollow', war: w.id, system: x.id, sysName: x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe,
+	const c = {id: w.id + '|dread', mode: 'dread', field: pl.field, war: w.id, system: x.id, sysName: x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe,
 		attack: x.control * sign < 0 || (x.control == 0 && (hashStr(w.id) + day) % 2 == 0), control: x.control * sign, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU * 1.5, seed: (hashStr(w.id + 'dread') + day) >>> 0, star};
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
 const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
-const placeOf = c => c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'dread' ? 'Dreadnought · Hollow Reach' : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
+const placeOf = c => c.mode == 'bulwark' ? 'Bulwark · Corewatch Beacon' : c.mode == 'dread' ? (DREAD.find(q => q.field == c.field) || DREAD[0]).name : c.mode == 'tdm' ? (SKIRMISH.find(q => q.field == c.field) || SKIRMISH[0]).name : 'King of the hill · Frostgate Crag';
 /* (0.2.0, Part 1c item 8) the battle's place, local time and weather, shown before the contract is taken; the battle is
    fought a day on (the contract's day: Part 0, item 5) */
 function skyOf(c, day) { try { c.P = Sk.place(c.star, c.world, c.seed, day); c.day = day; c.W = Sk.weather(c.P, day); const st = Sk.at(c.P, day, 0, Sk.wxAt(c.W, 0)); c.hour = st.hour; c.locked = st.hour == null; c.dayLight = st.light.day } catch (e) { c.P = null } return c }
@@ -355,7 +359,7 @@ async function battle(c, names) {
 	payout(c, res);
 }
 /* (0.6.0) dirt by the place and its weather; (0.11.0) less of it in a confined place that is mostly indoors and paved (its DIRT) */
-function dirtOf(c) { const d = window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null), F = c.field && window.RiftFpHalls ? window.RiftFpHalls.field(c.field) : null; if (F) d.rate *= F.DIRT; return d }
+function dirtOf(c) { const d = window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null), F = c.field && window.RiftFpHalls ? window.RiftFpHalls.field(c.field) || (window.RiftFpRoad && window.RiftFpRoad.field(c.field)) : null; if (F && F.DIRT) d.rate *= F.DIRT; return d }
 /* (0.3.0) the suit the player wears: the fitting as its stock allows, how many clones' worth there is, and the
    Standard gear once it runs out (fp-battle.js) */
 function suitOf(m) { const f = M.fitting(m), n = Gr.clones(f, m.stock); return {suit: Gr.derive(Gr.effective(f, m.stock)), clones: n == Infinity ? null : n, suitStd: Gr.derive(Gr.effective(f, {}))} }
