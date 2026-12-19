@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.39, Flashpoint 0.15.0: Bulwark's second part** (docs/plan-flashpoint.md Part 4b; Stage B, item 9's sixth part): the
+  Lancer, Sporecaster, Pilferer and Harrow; haze, storm and the Rift surge; sentry turrets for the support frames; Rift and
+  Precursor materials (`fp-bulwark.js`, `fp-rift.js`, `merc.js` mats). A bot left with its pistol can fire it (fp-arms.js).
+  Rifthelm unchanged. Tested in `tests/flashpoint_bulwark2_t.js` and `tests/flashpoint_bulwark_browser_t.js`.
 - **0.9.38, Flashpoint 0.14.0: Bulwark, Core Security against the Riftborn** (docs/plan-flashpoint.md Part 4b; Stage B, item 9's
   fifth part): the co-op mode at Corewatch Beacon (`fp-bulwark.js`, `fp-halls.js`), six waves of the Riftborn on foot (`fp-rift.js`:
   grown like their ships, on jointed legs, their veins in each kind's colour), the Rift seed, residue and the quartermaster. In

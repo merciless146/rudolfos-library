@@ -52,7 +52,19 @@ function draw(H, S, me, C, g) {
 		const hw = bw.hive && B.byId(S, bw.hive); if (hw && hw.state == 'alive') { bar(W / 2 - tw, ty + 72 * k, tw * 2, 9 * k, hw.hp / hw.suit.hp, '#ff7a5c'); text(tr('Hivewalker'), W / 2, ty + 96 * k, 'center', '#ff9a7c', 12, 700) }
 		/* the seed and the beacon over the field */
 		const mark = (p, col, label) => { const q = V.project(C, p, W / Ht); if (!q) return; const x = q[0] * W, y = q[1] * Ht; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.moveTo(x, y - 8 * k); cx.lineTo(x + 7 * k, y); cx.lineTo(x, y + 8 * k); cx.lineTo(x - 7 * k, y); cx.closePath(); cx.stroke(); text(label + ' · ' + Math.round(q[2]) + ' m', x, y - 14 * k, 'center', col, 11, 600) };
-		mark([A.x, 10.5, A.z], '#f2a33a', tr('Beacon')); if (sd && sd.state != 'home' && sd.state != 'planted') mark([sd.x, sd.y + 1, sd.z], VIO, tr('Seed')) }
+		mark([A.x, 10.5, A.z], '#f2a33a', tr('Beacon')); if (sd && sd.state != 'home' && sd.state != 'planted') mark([sd.x, sd.y + 1, sd.z], VIO, tr('Seed'));
+		/* (0.15.0) the condition, under the wave's line; a Rift surge in red */
+		const cond = bw.surge && bw.phase == 'wave' ? [tr('Rift surge'), '#ff5a48'] : bw.cond == 'haze' ? [tr('Haze: past 22 m, only what is lit or firing is seen'), '#a3a78f'] : bw.cond == 'storm' ? [tr('Storm: nobody runs, and aim suffers'), '#a3a78f'] : null;
+		if (cond) text(cond[0], W / 2 - tw / 2 - 16 * k, ty + 10 * k, 'right', cond[1], 12, 700);
+		/* your sentry: its strength, or how to set it down */
+		if (me.sentryTier) { const st = bw.sentries.find(x => x.owner == me.id), y = Ht - 150 * k;
+			if (st && st.state == 'alive') { bar(W - 230 * k, y, 200 * k, 6 * k, st.hp / st.max, st.stunT > 0 ? '#9fd0ea' : '#f2a33a'); text(tr('Sentry {n}', {n: st.tier}) + (st.stunT > 0 ? ' · ' + tr('stunned') : ''), W - 230 * k, y - 6 * k, 'left', '#efc488', 12, 600); mark([st.x, st.y + 1.6, st.z], '#f2a33a', tr('Sentry')) }
+			else if (!st && t >= (me.sentryReady || 0)) text(tr('{k}: set your sentry down where you stand', {k: g.useKey ? g.useKey() : 'E'}), W - 30 * k, y, 'right', '#efc488', 12, 600);
+			else if (!st) text(tr('Sentry wrecked: ready again in {s} s', {s: Math.ceil(me.sentryReady - t)}), W - 30 * k, y, 'right', '#ff9a7c', 12, 600) }
+		/* a Lancer charging at you: a warning; a haze: ripples where the Riftborn are heard */
+		if (S.units.some(u => u.rift && u.charge != null && u.aim == me && u.state == 'alive')) text(tr('A Lancer is charging at you'), W / 2, Ht * 0.68, 'center', blink(Math.sin(t * 12) > 0) ? '#ffb070' : '#ff5a48', 15, 700);
+		if (bw.cond == 'haze') for (const e of S.events) { if (!(e.type == 'riftshot' || e.type == 'claw' || e.type == 'lob') || t - e.t > 0.9) continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 45 || d < 8) continue; const q = V.project(C, [e.x, me.y + 1, e.z], W / Ht); if (!q) continue;
+			const a = t - e.t; cx.strokeStyle = 'rgba(180,140,255,' + (0.7 * (1 - a / 0.9)).toFixed(2) + ')'; cx.lineWidth = 2 * k; cx.beginPath(); cx.arc(q[0] * W, q[1] * Ht, (8 + a * 40) * k, 0, 7); cx.stroke() } }
 	else if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
 		text(mmss(left), W / 2, ty + 10 * k, 'center', last ? '#ff8a6a' : '#efc488', 18, 700, MONO);
 		for (const [s, x, al, col] of [['A', W / 2 - 40 * k - tw, 'right', colA], ['B', W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == 'A') { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
@@ -164,6 +176,8 @@ function draw(H, S, me, C, g) {
 		text(hh + ' · ' + tr(WXN[g.sky.wx] || g.sky.wx), 24 * k, 30 * k, 'left', '#c4c8b8', 12, 600);
 		const tags = [g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean).join('  '); if (tags) text(tags, 24 * k, 48 * k, 'left', '#9ff5bf', 11, 700) }
 	/* (0.13.0) where there's no air (Habitat Ring's breaches): whether the seal holds */
+	/* (0.15.0) stunned by a Harrow's scream: the screen washed white, fading */
+	if (me.stunT > 0 && me.state == 'alive') { cx.fillStyle = 'rgba(230,235,255,' + (Math.min(0.55, me.stunT * 0.2)).toFixed(2) + ')'; cx.fillRect(0, 0, W, Ht); text(tr('Stunned'), W / 2, Ht * 0.42, 'center', '#1a1f24', 22, 800) }
 	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); if (ok && !(S.F.VACUUM && S.F.VACUUM.length)) {} else   /* (0.14.0: "seal holding" only where a place has airless stretches; not all through a battle on an airless world) */ text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
 	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
 	/* ---- the radio and the feed ---- */

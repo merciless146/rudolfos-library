@@ -27,7 +27,7 @@
 const FAM = {pulse: {sh: 1.15, hp: 0.9}, gatling: {sh: 0.75, hp: 1.2}, driver: {sh: 1, hp: 1}, capacitor: {sh: 1, hp: 1}, needle: {sh: 1, hp: 1, through: 0.3}, missile: {sh: 1, hp: 1}};
 /* bot: how a bot fires it: a to a + b seconds between shots, and how its aim falls off with distance (reach, m) */
 const ARMS = {
-	pistol: {mount: 'small', fam: 'pulse', name: 'Pulse pistol', text: 'A sidearm: hard hits, a short magazine', price: 40, vary: ['dmg', 'mag', 'spread'], sight: 'iron',
+	pistol: {mount: 'small', fam: 'pulse', name: 'Pulse pistol', text: 'A sidearm: hard hits, a short magazine', price: 40, vary: ['dmg', 'mag', 'spread'], sight: 'iron', bot: {a: 0.3, b: 0.35, reach: 90},   /* (0.15.0: a bot left with its sidearm, its primary stolen) */
 		auto: false, rate: 0.26, dmg: 24, mag: 12, reserve: 60, reload: 1.6, hip: 1.8, ads: 0.5, range: 120, speed: 160, kick: 0.03, kickAds: 0.018, drift: 0.006, settle: 10, gun: 0.05, bloom: 0.25},
 	carbine: {mount: 'medium', fam: 'pulse', name: 'Pulse carbine', text: 'Automatic, steady, the soldier\'s primary', price: 120, vary: ['dmg', 'mag', 'spread'], sight: 'reflex',
 		auto: true, rate: 0.11, dmg: 12, mag: 32, reserve: 192, reload: 2.1, hip: 2.2, ads: 0.45, range: 200, speed: 170, kick: 0.012, kickAds: 0.0072, drift: 0.004, settle: 7, gun: 0.025, bloom: 0.12, bot: {a: 0.154, b: 0.088, reach: 180}},
