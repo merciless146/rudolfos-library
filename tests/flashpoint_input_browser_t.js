@@ -43,10 +43,11 @@ const errs = [];
 		f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && !document.getElementById('fpBattle').hidden); await sleep(5000);
 		await f.evaluate(() => { const S = FpBattle.S; for (const u of S.units) if (u != FpBattle.me) { u.bot = false; u.state = 'dead'; u.goneAt = 1e9 } });
 		await pg.mouse.click(500, 300); await sleep(300);
-		const heal = () => f.evaluate(() => { const me = FpBattle.me; me.hp = me.suit.hp = 1e6; me.state = 'alive' });
+		/* (each walk from the same open ground, south of the ring, facing north: a wall met would read as the keys failing) */
+		const heal = () => f.evaluate(() => { const me = FpBattle.me, F = FpBattle.S.F; me.hp = me.suit.hp = 1e6; me.state = 'alive'; me.x = 0; me.z = 30; me.y = F.groundAt(0, 30); me.vx = me.vz = 0; me.yaw = Math.PI; FpBattle.cam.yaw = Math.PI });
 		/* how far a key held 0.8 s takes the mercenary, and which way in their own frame (ahead +, right +) */
-		const walk = async key => { await heal(); const a = await f.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z, yaw: FpBattle.me.yaw})); await pg.keyboard.down(key); await sleep(800); await pg.keyboard.up(key); await sleep(250);
-			const b = await f.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z})), dx = b.x - a.x, dz = b.z - a.z; return {d: +Math.hypot(dx, dz).toFixed(2), ahead: +(dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)).toFixed(2), right: +(dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw)).toFixed(2)} };
+		const walk = async key => { await heal(); const a = await f.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z, yaw: FpBattle.me.yaw})); const t0 = await f.evaluate(() => FpBattle.S.t); await pg.keyboard.down(key); for (let n = 0; n < 100 && await f.evaluate(t0 => FpBattle.S.t < t0 + 0.8, t0); n++) await sleep(50);   /* (held 0.8 s of the battle's own time: a slow machine's frames don't read as the keys failing) */
+			const b = await f.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z})); await pg.keyboard.up(key); await sleep(250); const dx = b.x - a.x, dz = b.z - a.z; return {d: +Math.hypot(dx, dz).toFixed(2), ahead: +(dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)).toFixed(2), right: +(dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw)).toFixed(2)} };
 		const w0 = await walk('KeyW');
 		ok('1. W walks ahead', w0.ahead > 1.5, w0);
 		/* aiming, letting go, then each movement key */
@@ -65,7 +66,12 @@ const errs = [];
 		await f.evaluate(() => { const pad = {connected: true, axes: [0.6, 0.6, 0, 0], buttons: Array.from({length: 17}, () => ({pressed: false, value: 0}))}; navigator.getGamepads = () => [pad] });
 		const pad = await walk('KeyW'); await f.evaluate(() => { navigator.getGamepads = () => [] }); await sleep(200);
 		ok('5. a gamepad resting off centre doesn\'t take the keys over: W walks ahead', pad.ahead > 1.5, pad);
-		ok('6. no errors', errs.length == 0, errs.slice(0, 5));
+		/* (0.19.1) the input readout, F8: on, it shows what's held and read, and the last events; F8 again, off */
+		await pg.keyboard.press('F8'); await sleep(200); await pg.keyboard.down('KeyW'); await sleep(300);
+		const ro = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout()); await shot('readout'); await pg.keyboard.up('KeyW'); await sleep(100); await pg.keyboard.press('F8'); await sleep(200);
+		const ro2 = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout());
+		ok('6. F8 shows the input readout (held W, reading mz 1, moving, the key-down logged) and hides it again', ro && /held: f/.test(ro[1]) && /mz 1\.00/.test(ro[1]) && /moving [1-9]/.test(ro[3]) && ro.some(l => /keydown KeyW/.test(l)) && ro2 == null, ro);
+		ok('7. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

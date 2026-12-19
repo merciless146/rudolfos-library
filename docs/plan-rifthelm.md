@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.44, Flashpoint 0.19.1: an input readout** (the owner's report of 2026-12-19, again: on the Chromium desktop, aiming
+  with the right button still stopped the movement keys until Esc): F8 in a battle shows whether the game has the keyboard,
+  the keys it holds, what it reads (and how the mercenary moves), any touch stick or gamepad, and its last input events,
+  trusted or relayed by the desktop's mouse capture. Rudolf OS's shell stops Chromium's own right-click menu during a game's
+  capture (RudolfOS PR #1362). Tested in `tests/flashpoint_input_browser_t.js` (its walks now timed by the battle's clock).
 - **0.9.43, Flashpoint 0.19.0: retainers** (docs/plan-flashpoint.md Part 2d item 1; Stage B, item 9's tenth part): offered at
   Allied standing, a stipend each game week and 15% more on every battle for the power, ended by a contract for its enemy or by
   the standing falling (`flashpoint.js`, `merc.js` retainer). Rifthelm unchanged. Tested in `tests/flashpoint_retainer_t.js` and
