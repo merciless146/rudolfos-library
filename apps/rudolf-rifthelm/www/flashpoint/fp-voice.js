@@ -148,7 +148,7 @@ function director(rnd) {
 		if (e.type == 'land' && e.hard) return cue(S, u, 'land', me);
 		if (e.type == 'bash') return cue(S, u, 'bash', me);
 		/* the cannon taken: one of those in the ring says so */
-		if (e.type == 'ring' && e.held == me.side) { const on = S.units.filter(f => f.side == me.side && f.state == 'alive').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; return cue(S, on, 'taken', me, {radio: true}) }
+		if (e.type == 'ring' && e.held == me.side && !S.raid) {   /* (0.20.0: a raid's stockpile cleared isn't the cannon taken) */ const on = S.units.filter(f => f.side == me.side && f.state == 'alive').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; return cue(S, on, 'taken', me, {radio: true}) }
 		return [] };
 	/* the player's rounds: the weapon in hand has a magazine or less left in all; said once, until it's been filled again */
 	D.tick = (S, me) => { const Ws = me.suit.w[me.weapon], am = me.ammo[me.weapon]; if (me.state != 'alive' || !Ws || !Ws.mag) return []; const left = am.mag + am.res, low = left <= Ws.mag * 0.5; if (left > Ws.mag) D.low = false;

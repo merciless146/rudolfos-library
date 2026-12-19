@@ -435,6 +435,17 @@ fines yet. The battle's mark on the war (the war effort) is left to Stage C. Ite
 behind that front; a day takes them to any capital not Hostile to them, or a free port), and buys there at item 6's
 prices; a fitting is restocked at once; the exchange at Rifthelm's spreads, 8% at a free port and 15% on the black
 market. Looks come with Part 2b's models; tours, retainers and security with Stage B's item 9.
+(Flashpoint 0.20.0, Stage B item 9) **Security** (the owner's choices of 2026-12-19: both kinds of battle, loot and
+security, a colony treasury): on a day `raids.js` has a sponsored ground colony's port raided (its odds from the colony's
+security, now counting its ground defences), the board offers its defence through the sponsor, the base the defence reward for
+the raiders' number, no more than the colony's treasury holds. A small raid (two raiders) is fought at the colony's port
+(`colonyport`, `fp-raid.js`): the militia hold the stockpile while the raiders come down by pod in waves (3, 5 and 8 of them),
+a fallen raider staying down; raiders at the stockpile with no militia there load it (about 110 s, faster with more of them).
+Every wave down drives the raid off (+100%); the battle's limit reached, the raiders give up (+50%); fully loaded, they get
+away with it. Each defence is a record in the galaxy's `world.defence` (won or lost, its pay taken from the treasury); held,
+the colony's security is up for the season; lost, the port's stock is looted as a raid in Rifthelm loots it (`Rr.loot` from
+the colony's own market). Raids of three or four raiders, a three-point team battle, and independent colonies come next.
+Tested in `tests/flashpoint_raid_t.js` (15 checks) and `tests/flashpoint_security_browser_t.js` (7 checks; port 8904).
 (Flashpoint 0.18.0, Stage B item 9's ninth part) Contracts joined to the assaults (Part 5, items 1, 2 and 4) and item 1's
 **tours**: the board offers a battle in each assault under way in the mercenary's wars (its day, and both capital ships' hulls
 where the assault left them), and the front's systems with none on a world a ship can't land on, where taking one opens an
@@ -1061,7 +1072,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40, PR #202); its second, Harbourgate (Flashpoint
    0.17.0, Rifthelm 0.9.41, PR #203). **Part 4d is done** but for Part 5's pilot (its war effort came with 0.18.0).
    Part 2d's tours, with the contracts joined to the assaults (Flashpoint 0.18.0, Rifthelm 0.9.42, PR #205); its retainers
-   (Flashpoint 0.19.0, Rifthelm 0.9.43).
+   (Flashpoint 0.19.0, Rifthelm 0.9.43); its security, the colonies' treasuries (Rifthelm 0.9.46, PR #209) and the
+   wave defence of a colony's port (Flashpoint 0.20.0, Rifthelm 0.9.47); the three-point battle for big raids next.
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

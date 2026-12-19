@@ -1,0 +1,77 @@
+/* ===== Flashpoint: a colony's defence against a raid (docs/plan-flashpoint.md Part 2d's security, the owner's choices of
+   2026-12-19). The mercenary is hired by a colony whose surface port pirates raid that day (raids.js decides the day, as it
+   does for Rifthelm's pilots), and fights with the colony's militia (side A) at the port (fp-road.js colonyport):
+   - the raiders (side B, a criminal faction's) come down on the landing field in waves, as many as the raid's size says
+     (raids.js size: two raiders' ships, three waves; three, four waves; four, five), each wave a few more soldiers than
+     the last; a raider killed stays dead; the next wave lands when the last is down, or after 75 s, whichever is first;
+   - what they're after is the stockpile in the middle of the yard (F.RING across): while raiders stand there with no
+     militia, they load it (faster the more of them), and loaded in full, they're off with it: the raid is lost;
+   - the militia come back by pod from the colony's buildings, as often as they fall;
+   - every wave down: the raid is driven off. Not loaded by 25 minutes (the battle's limit): driven off too.
+   The bots go about it as king of the hill's do: the raiders at the stockpile in waves, the militia holding it from cover
+   (fp-battle.js's own goals, with S.ring kept as the stockpile's); only the cannon and its capital ships are not here.
+   Pure, for node and the page. GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const DT = 1 / 30;
+/* the waves by the raid's size; the soldiers in each wave; how long a wave is given before the next lands */
+const WAVES = {2: [3, 5, 8], 3: [3, 5, 6, 8], 4: [3, 4, 6, 7, 8]}, NEXT = 75, GAP = 6;
+/* loading: one raider alone takes about 110 s to load it all, each more 15% faster */
+const LOAD = 1 / 110, MORE = 0.15;
+
+function begin(S, opts) {
+	const n = Math.max(2, Math.min(4, Math.round(opts.raiders || 2))), waves = WAVES[n];
+	S.raid = {n, waves, wave: 0, landAt: 4, waveAt: 0, load: 0, said: {}, down: 0, total: waves.reduce((a, b) => a + b, 0)};
+	/* the raiders all start out of the battle: each wave brings some of them in */
+	for (const u of S.units) if (u.side == 'B') { u.state = 'dead'; u.out = true; u.respawn = 1e9; u.hp = 0; u.x = 0; u.z = -200 }
+	S.ring = {p: 1, held: 'A', heldAt: 0, contested: false, lastShot: 1e9, lastSide: 'A'};
+}
+/* a soldier's return: the militia by pod from their buildings; a raider never */
+function spawnAt(S, u) { if (u.side == 'B') return false; const b = S.F.BASE.A; return {x: b.x + (S.R() - 0.5) * 20, z: b.z + (S.R() - 0.5) * 8} }
+function tick(S, api) {
+	const rd = S.raid, F = S.F, t = S.t, RING = F.RING || 12; if (S.over) return;
+	/* a wave lands */
+	const alive = S.units.filter(u => u.side == 'B' && !u.out);
+	if (rd.wave < rd.waves.length && t >= rd.landAt && (rd.wave == 0 || !alive.length || t - rd.waveAt >= NEXT)) {
+		const k = rd.waves[rd.wave], free = S.units.filter(u => u.side == 'B' && u.out).slice(0, k);
+		for (const u of free) { u.out = false; u.state = 'dead'; u.respawn = 0 }   /* (fp-battle.js's respawn brings each down by pod on the landing field) */
+		rd.wave++; rd.waveAt = t; rd.landAt = 1e9; api.ev(S, 'wave', {wave: rd.wave, of: rd.waves.length, k: free.length});
+		api.say(S, 'A', rd.wave == 1 ? 'raidin' : rd.wave == rd.waves.length ? 'lastwave' : 'wave', {n: rd.wave, of: rd.waves.length}); api.say(S, 'B', 'landed', {n: rd.wave}) }
+	/* a raider down stays down; the wave's end gives the next a few seconds' pause */
+	for (const u of S.units) if (u.side == 'B' && !u.out) { if (u.state == 'alive' || u.state == 'pod') u.landed = true; else if (u.state == 'dead' && u.landed) { u.out = true; u.landed = false; u.respawn = 1e9; rd.down++ } }
+	const up = S.units.filter(u => u.side == 'B' && !u.out);
+	if (rd.wave > 0 && !up.length && rd.landAt == 1e9) {
+		if (rd.wave >= rd.waves.length) { end(S, 'A', 'driven', api); return }
+		rd.landAt = t + GAP; api.say(S, 'A', 'wavedown', {n: rd.wave}) }
+	if (up.length && rd.landAt == 1e9 && t - rd.waveAt >= NEXT && rd.wave < rd.waves.length) rd.landAt = t;
+	/* the stockpile: raiders there with no militia load it; the ring's state kept for the bots */
+	const live = u => u.state == 'alive' && !(u.phase > 0), inA = S.units.filter(u => u.side == 'A' && live(u) && Math.hypot(u.x, u.z) < RING), inB = up.filter(u => live(u) && Math.hypot(u.x, u.z) < RING);
+	for (const u of inA.concat(inB)) u.pts.obj += DT;
+	const rg = S.ring, was = rg.held; rg.contested = inA.length > 0 && inB.length > 0; rg.held = inB.length && !inA.length ? 'B' : 'A'; rg.p = rg.held == 'A' ? 1 : -1;
+	if (rg.held != was) { rg.heldAt = t; api.ev(S, 'ring', {held: rg.held, was}); if (rg.held == 'B') { api.say(S, 'A', 'loading'); api.say(S, 'B', 'atstock') } }
+	if (rg.held == 'B') { rd.load = Math.min(1, rd.load + DT * LOAD * (1 + MORE * (inB.length - 1)));
+		for (const m of [25, 50, 75]) if (rd.load * 100 >= m && !rd.said[m]) { rd.said[m] = 1; api.say(S, 'A', 'loaded', {p: m}); api.say(S, 'B', 'loadedus', {p: m}) }
+		if (rd.load >= 1) { end(S, 'B', 'looted', api); return } }
+	if (t >= api.LIMIT) end(S, 'A', 'time', api);
+}
+function end(S, who, how, api) { if (S.over) return; S.over = S.t; S.winner = who; S.how = how;
+	if (who == 'A') { api.say(S, 'A', how == 'time' ? 'heldout' : 'driven'); api.say(S, 'B', 'beaten') } else { api.say(S, 'A', 'looted'); api.say(S, 'B', 'away') }
+	api.ev(S, 'ended', {winner: who, how}) }
+/* a raider, every half second: straight for the stockpile (no waiting for numbers, as king of the hill's attackers do), each
+   from its own side of it; at it, round to the nearest militia there. Raiders don't stop to revive one another */
+function think(S, u) { const d0 = Math.hypot(u.x, u.z), RING = S.F.RING || 12, a = (u.i / 8) * Math.PI + Math.PI * 1.25; u.reviving = null;
+	if (d0 > RING + 6) { const k = Math.min(1, (d0 - RING) / 50); u.goal = [Math.cos(a) * 9 * (1 - k) + (u.lane || 0) * 0.5 * k, Math.sin(a) * 5 * (1 - k) - (d0 - 6) * k * 0.6] }
+	else u.goal = [Math.cos(a + S.t * 0.05) * 5, Math.sin(a + S.t * 0.05) * 5];
+	if (S.ring.contested && d0 < RING + 4) { let ne = null, nd = 1e9; for (const e of S.units) if (e.side == 'A' && e.state == 'alive' && Math.hypot(e.x, e.z) < RING) { const dd = Math.hypot(e.x - u.x, e.z - u.z); if (dd < nd) { nd = dd; ne = e } } if (ne) u.goal = [ne.x, ne.z] } }
+/* a bot that wants to go somewhere and hasn't, for a second and a half (a container, a car, a building's corner across its
+   straight line): two seconds' detour to one side of it, the side by turns, then on again */
+function unstick(S, u) { const t = S.t, g = u.goal; if (!g || u.state != 'alive') return;
+	if (u.detour && t < u.detour.until) { u.goal = [u.detour.x, u.detour.z]; return } if (u.detour) { u.goal = u.detour.back; u.detour = null }
+	const far = Math.hypot(g[0] - u.x, g[1] - u.z) > 2.5; if (!u.chk || t - u.chk.t >= 1.5) { const moved = u.chk ? Math.hypot(u.x - u.chk.x, u.z - u.chk.z) : 9; u.chk = {t, x: u.x, z: u.z};
+		if (far && moved < 0.8 && !u.aim) { u.turn = -(u.turn || 1); const dx = g[0] - u.x, dz = g[1] - u.z, n = Math.hypot(dx, dz) || 1; u.detour = {until: t + 2, x: u.x - dz / n * 7 * u.turn - dx / n * 2, z: u.z + dx / n * 7 * u.turn - dz / n * 2, back: g}; u.goal = [u.detour.x, u.detour.z] } } }
+/* how many raiders are left to come or still up */
+const left = S => { const rd = S.raid; return S.units.filter(u => u.side == 'B' && !u.out).length + rd.waves.slice(rd.wave).reduce((a, b) => a + b, 0) };
+const RiftFpRaid = {WAVES, NEXT, GAP, LOAD, MORE, begin, spawnAt, tick, end, left, think, unstick};
+if (isNode) module.exports = RiftFpRaid; else root.RiftFpRaid = RiftFpRaid;
+})(typeof window != 'undefined' ? window : globalThis);

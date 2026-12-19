@@ -52,6 +52,7 @@ const Fd = isNode ? require('./fp-field.js') : root.RiftFpField, Ar = isNode ? r
 const Hl = isNode ? require('./fp-halls.js') : root.RiftFpHalls, Td = isNode ? require('./fp-tdm.js') : root.RiftFpTdm, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear;
 const Rd = isNode ? require('./fp-road.js') : root.RiftFpRoad, Dr = isNode ? require('./fp-dread.js') : root.RiftFpDread;   /* (0.16.0: Dreadnought's fields and rules) */
+const Ra = isNode ? require('./fp-raid.js') : root.RiftFpRaid;   /* (0.20.0: a colony's defence against a raid) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const EXT0 = [-120, -120, 120, 120];
@@ -90,8 +91,8 @@ const PLAYER = 'A1';
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
-	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD;
-	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD, rdd = opts.mode == 'raid' && !!F.RAID;
+	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
@@ -112,6 +113,7 @@ function make(opts) {
 	if (tdm) Td.begin(S);
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
+	if (rdd) { S.api = API; Ra.begin(S, opts) }   /* (0.20.0) */
 	if (drd) { S.api = API; Dr.begin(S, opts); for (const u of S.units) { const b = S.F.BASE[u.side]; u.x = b.x + (u.i - 3.5) * 3; u.z = b.z + (u.i % 2 ? 3 : -3); u.y = S.F.groundAt(u.x, u.z); u.yaw = u.side == S.dr.att ? 0 : Math.PI } }
 	/* (in a confined place each side starts round its relays) */
 	if (F.CLOSE) for (const u of S.units) { const rs = F.RELAYS.filter(r => r.side == u.side), r = rs[u.i % rs.length], q = r.near[Math.floor(S.R() * r.near.length)]; u.x = F.nav.x[q]; u.z = F.nav.z[q]; u.y = F.nav.y[q] }
@@ -133,10 +135,10 @@ const chestH = u => u.rift ? u.h * (u.kind == 'hivewalker' ? 0.6 : 0.55) : u.sta
 function sightOf(S, e) { let v = Math.min(130, S.vis || 130); if (e.cloaked) return Math.min(v, 6);
 	if (S.bw && S.bw.cond == 'haze') v = Math.min(v, e.lamp || S.t - (e.firedAt || -9) < 1.5 ? 60 : 22);   /* (0.15.0) Bulwark's haze: past 22 m, only what is lit or firing */ if (!S.dark) return v; const lit = e.lamp || S.t - (e.firedAt || -9) < 1.5; return lit ? v : Math.min(v, 30 + (130 - 30) * (1 - S.dark)) }
 function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < sightOf(S, e) && !S.F.blocked(u.x, u.y + eyeH(u), u.z, e.x, e.y + chestH(e), e.z) }
-function relayFor(S, side) { return S.ring.held == side ? FWD : S.F.BASE[side] }
+function relayFor(S, side) { return S.ring.held == side && !S.raid ? FWD : S.F.BASE[side] }   /* (0.20.0: a raid's stockpile is no relay) */
 /* how long a clone takes to come back: the suit's own time, half of it in team deathmatch */
 const backIn = (S, u) => u.suit.respawn * (S.mode == 'tdm' ? Td.BACK : 1);
-const API = {say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
+const API = {LIMIT, say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
 	/* (0.14.0: and fp-bulwark.js) */ hurt: (...a) => hurt(...a), finish: (...a) => terminateDowned(...a), sees: (...a) => sees(...a), aimK: S => DIFF[S.diff].aim, respawn: (...a) => respawn(...a), fit: s => Dm.fit(s)};
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
 function spawnPoint(S, u, at) { const R = S.R, {topAt, groundAt, blocked} = S.F; let best = null, bs = -1;
@@ -370,9 +372,10 @@ function stepBot(S, u) {
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
 	if (S.mode == 'tdm') { if (t - u.goalAt > 0.5) { u.goalAt = t; Td.think(S, u, API) } }
 	else if (S.mode == 'bulwark') { if (t - u.goalAt > 0.5) { u.goalAt = t; Bw.thinkDef(S, u, API) } }
+	else if (S.mode == 'raid' && u.side == 'B') { if (t - u.goalAt > 0.5) { u.goalAt = t; Ra.think(S, u) } }   /* (0.20.0: raiders make straight for the stockpile) */
 	else if (S.mode == 'dread') { if (t - u.goalAt > 0.5) { u.goalAt = t; Dr.think(S, u, API) } if (u.hullAim && Dr.botHull(S, u, API)) u.cd = Math.max(u.cd, 0.4) }
 	else if (t - u.goalAt > 0.5) { u.goalAt = t;
-		const own = S.ring.held == u.side, d0 = Math.hypot(u.x, u.z); u.reviving = null;
+		const own = S.ring.held == u.side || (S.raid && u.side == 'A'), d0 = Math.hypot(u.x, u.z); u.reviving = null;   /* (0.20.0: a raid's militia always hold the stockpile) */
 		if (u.medic && u.inj > 0 && works(u, 'injector')) { let best = null, bd = 38; for (const f of S.units) if (f.side == u.side && f.state == 'downed' && f.downT > 3) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd && !S.units.some(m => m != u && m.reviving == f.id)) { bd = d; best = f } } if (best) { u.reviving = best.id; u.goal = [best.x, best.z] } }
 		if (!u.reviving) {
 			if (own) { const a = (u.i / 8) * 6.283 + (u.side == 'A' ? 0.3 : 0.3 + Math.PI) + Math.sin(t * 0.02 + u.i) * 0.3, rr = u.i % 4 == 0 ? 6 : 17 + (u.i % 2) * 8;
@@ -395,6 +398,7 @@ function stepBot(S, u) {
 		u.aim = best; if (best && S.mode == 'tdm') Td.tell(S, u.side, best);
 		if (!best && R() < 0.12) for (const e of S.units) if (e.side != u.side && e.state == 'downed' && Math.hypot(e.x - u.x, e.z - u.z) < 26 && sees(S, u, e)) { terminateDowned(S, e, u.id); S.bolts.push({side: u.side, x0: u.x, y0: u.y + 1.45, z0: u.z, x1: e.x, y1: e.y + 0.3, z1: e.z, t0: t, dur: 0.06, from: u.id, w: u.weapon}); u.firedAt = t; ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); break } }
 	/* moving */
+	if (S.raid) Ra.unstick(S, u);   /* (0.20.0: round what's in the way, in the port's crowded yard) */
 	const gx = u.goal ? u.goal[0] : u.x, gz = u.goal ? u.goal[1] : u.z, firing = !!u.aim;
 	const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz), sp = SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing && !u.rush ? 0.45 : 1) * (u.reviving && d < 3 ? 0.4 : 1);   /* (0.16.0: rushing the Dreadnought's hull, nothing slows it) */
 	const way = S.F.CLOSE ? Td.steer(S, u, SPEED.bot * (works(u, 'servos') ? 1 : Dm.K.slow) * u.pace * Math.pow(1 / Math.max(0.4, S.g), 0.25) * (firing && !u.hideT ? 0.4 : 1) * tightK(S, u)) : null;
@@ -486,7 +490,7 @@ function step(S, I) {
 		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.from, false, b.head, b.w); ev(S, 'hit', {id: e.id, by: b.from, head: b.head}) } }
 	S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8);
 	stepSlugs(S); stepNades(S);
-	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else stepRing(S, t);
+	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else if (S.mode == 'raid') Ra.tick(S, API); else stepRing(S, t);
 	S.t += DT; trim(S);
 }
 function stepRing(S, t) {
@@ -520,7 +524,10 @@ function breathe(S, u) {
 	if (u.air <= 0 && u.phase <= 0) { if (was > 0) ev(S, 'air', {id: u.id, left: 0}); u.hurtAt = S.t; u.hp -= Dm.K.choke * DT; if (u.hp <= 0) { down(S, u, null, false, false); if (u.state == 'dead') u.termHow = 'air' } }
 }
 function respawn(S, u) {
-	const R = S.R, t = S.t, tdm = S.mode == 'tdm', pick = tdm ? 'relay' : u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
+	/* (0.20.0) a raid: a raider down stays down (fp-raid.js brings each wave in, out of the dead it keeps); the militia come
+	   back by pod at their buildings, or at their relay there */
+	if (S.raid && u.side == 'B' && u.out) { u.respawn = 1e9; return }
+	const R = S.R, t = S.t, tdm = S.mode == 'tdm', pick = tdm ? 'relay' : S.raid && u.side == 'B' ? 'pod' : u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
 	/* (0.3.0, Part 2c item 5) the stock runs out: the next clone wears the Standard gear */
 	if (!S.bw && !S.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
 	/* (0.10.0, Part 1b item 11) another of the player's fittings, as its stock allows after the clones lost in each */

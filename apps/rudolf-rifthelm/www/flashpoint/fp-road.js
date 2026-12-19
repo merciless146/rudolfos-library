@@ -32,7 +32,12 @@ const PLACES = {
 		/* the street's half width, front to front: the boulevard, the old town's street, the quay */
 		halfW: z => z < -230 ? 22 : z < -170 ? 22 - (z + 230) / 60 * 6 : z < 170 ? 16 : z < 230 ? 16 + (z - 170) / 60 * 26 : 42,
 		phases: [{name: 'The boulevards', z0: -620, z1: -200}, {name: 'The old town', z0: -200, z1: 200}, {name: 'The docks', z0: 200, z1: 620}],
-		start: -560, cannon: 588, stop: 556}};
+		start: -560, cannon: 588, stop: 556},
+	/* (0.20.0, Part 2d's security) a colony's surface port, raided: its yard 68 m between the buildings' fronts, the landing
+	   field at its south end (where the raiders come down), the colony's own buildings to the north (its militia's), and in the
+	   middle the stockpile the raiders are after, ringed by containers */
+	colonyport: {id: 'colonyport', name: 'The colony\'s port', HX: 100, HZ: 125, seed: 9137, ground: 'city', city: true, raid: true,
+		roadX: z => 0, halfW: z => 34, phases: [{name: 'The port', z0: -125, z1: 125}], start: -100, cannon: 110, stop: 100}};
 /* the field: built once for each place */
 const MADE = {};
 function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P) return null; const r = rng(P.seed), HX = P.HX, HZ = P.HZ;
@@ -43,7 +48,7 @@ function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P
 	const len = pts[pts.length - 1].s, s0 = pts.find(p => p.z >= P.start).s;
 	const at = sv => { sv = Math.max(0, Math.min(len, sv)); let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].s <= sv) lo = m; else hi = m } const a = pts[lo], b = pts[hi], k = (sv - a.s) / Math.max(1e-6, b.s - a.s); return {x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + (b.yaw - a.yaw) * k, s: sv} };
 	/* the ground: rolling, the valley's sides rising to cliffs, the ends banked; the road flattened */
-	const BZ = P.phases.flatMap((ph, i) => { const zc = i == 0 ? -380 : i == 1 ? 0 : 380; return [[zc - 38, -1, i], [zc + 38, 1, i]] });
+	const BZ = P.raid ? [] : P.phases.flatMap((ph, i) => { const zc = i == 0 ? -380 : i == 1 ? 0 : 380; return [[zc - 38, -1, i], [zc + 38, 1, i]] });
 	/* (0.17.0) a city's: the street's front on each side (side -1 or 1), a square of 18 m opening off it at each uplink */
 	const SQ = 18, square = (z, side) => BZ.some(([bz, sd]) => sd == side && Math.abs(z - bz) < 15) ? SQ : 0, front = (z, side) => P.halfW(z) + (P.city ? square(z, side) : 0);
 	const raw = P.city ? (x, z) => { const rx = P.roadX(z), d = x - rx, W = front(z, Math.sign(d) || 1);
@@ -61,7 +66,10 @@ function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P
 		BEACONS.push({i: BEACONS.length, phase: i, x, z}); OBST.push({kind: 'uplink', x, z, r: 0.9, h: 5.5});
 		/* walls round it, on its three outer sides */
 		for (const [dx, dz, ry] of [[side * 6, 0, Math.PI / 2], [0, 7, 0], [0, -7, 0]]) OBST.push({kind: 'wall', x: x + dx, z: z + dz, hw: 3, hd: 0.45, h: 1.35, ry}) }
-	const cx = P.roadX(P.cannon); OBST.push({kind: 'plinth', x: cx, z: P.cannon, r: 4.2, h: 2.2});
+	const cx = P.roadX(P.cannon); if (!P.raid) OBST.push({kind: 'plinth', x: cx, z: P.cannon, r: 4.2, h: 2.2});
+	/* (0.20.0) a raided port's stockpile: crates in the middle, low enough to fight over, and container stacks round it */
+	if (P.raid) { OBST.push({kind: 'crate', x: 0, z: 0, hw: 1.3, hd: 1.3, h: 1.1, ry: 0, hue: 0.3});
+		for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.5, two = k % 2 == 0; OBST.push({kind: 'container', x: Math.cos(a) * 16, z: Math.sin(a) * 16, hw: 1.25, hd: 3.05, h: two ? 5.2 : 2.6, ry: -a, hue: (k * 0.37) % 1}) } }
 	const free = (x, z, R) => roadDist(x, z) > 9 + R && Math.abs(x) < HX - 4 && Math.abs(z) < HZ - 14 && !OBST.some(o => Math.hypot(o.x - x, o.z - z) < (o.r || Math.max(o.hw, o.hd)) + R + 2) && !BEACONS.some(b => Math.hypot(b.x - x, b.z - z) < 10) && Math.hypot(x - cx, z - P.cannon) > 16;
 	if (P.city) city(P, r, OBST, BEACONS, front, height, cx, HZ);
 	else for (let n = 0; n < 900 && OBST.length < 420; n++) { const z = -HZ + 30 + r() * (2 * HZ - 60), W = P.halfW(z), x = P.roadX(z) + (r() < 0.5 ? -1 : 1) * (9 + r() * (W + 6)), s1 = 1 + r() * 1.7, kind = r();
@@ -95,17 +103,23 @@ function field(id) { if (MADE[id]) return MADE[id]; const P = PLACES[id]; if (!P
 		u.x = Math.max(-HX + 2, Math.min(HX - 2, u.x)); u.z = Math.max(-HZ + 2, Math.min(HZ - 2, u.z)) }
 	function push(o, u, ry, pad) { const c = Math.cos(-ry), sn = Math.sin(-ry), dx = u.x - o.x, dz = u.z - o.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; let nx = lx, nz = lz; if (o.hw + pad - Math.abs(lx) < o.hd + pad - Math.abs(lz)) nx = Math.sign(lx || 1) * (o.hw + pad + 0.01); else nz = Math.sign(lz || 1) * (o.hd + pad + 0.01); const c2 = Math.cos(ry), s2 = Math.sin(ry); u.x = o.x + nx * c2 - nz * s2; u.z = o.z + nx * s2 + nz * c2 }
 	const COVER = []; for (const o of OBST) { if (o.kind == 'uplink' || o.kind == 'plinth' || o.ghost || o.big || o.kind == 'post') continue; const R = (o.r || Math.max(o.hw, o.hd)) + 1.1; for (const a of [0, 1.57, 3.14, 4.71]) COVER.push({x: o.x + Math.cos(a) * R, z: o.z + Math.sin(a) * R, o}) }
-	const sp = at(s0), BASE = {A: {x: sp.x, z: P.start - 30}, B: {x: P.roadX(P.cannon + 20), z: P.cannon + 20}};
+	const sp = at(s0), BASE = P.raid ? {A: {x: 0, z: 92}, B: {x: 0, z: -92}} : {A: {x: sp.x, z: P.start - 30}, B: {x: P.roadX(P.cannon + 20), z: P.cannon + 20}};   /* (a raided port: the colony's militia north, the raiders' landing field south, as king of the hill's bases) */
 	const phaseAt = z => P.phases.findIndex(ph => z >= ph.z0 && z < ph.z1);
 	/* the ground's look (fp-models.js ground): the road's packed gravel, worn tundra beside it, snow up the sides */
 	const tint = P.city ? (x, z) => { const d = roadDist(x, z), W = P.halfW(z), n = 0.94 + 0.06 * Math.sin(x * 1.7) * Math.sin(z * 1.3);
+		/* (0.20.0) a raided port: the landing field's concrete and its pads' yellow rings to the south, the yard's paving, the
+		   stockpile's hatched square */
+		if (P.raid) { const rp = Math.hypot(x - 0, z + 92), pad = Math.abs(rp - 11) < 0.35 || Math.abs(Math.hypot(x - 20, z + 70) - 7) < 0.3 || Math.abs(Math.hypot(x + 20, z + 70) - 7) < 0.3;
+			if (pad) return [0.66, 0.55, 0.16]; if (z < -55) return [0.43 * n, 0.43 * n, 0.41 * n];
+			if (Math.max(Math.abs(x), Math.abs(z)) < 12 && Math.max(Math.abs(x), Math.abs(z)) > 11.4) return [0.66, 0.55, 0.16];
+			if (Math.max(Math.abs(x), Math.abs(z)) < 11.4 && Math.floor((x + z) / 1.5) % 2 == 0) return [0.36 * n, 0.33 * n, 0.2 * n] }
 		/* the asphalt, its middle line's dashes; the kerb and the pavement's slabs; the quay's concrete with its yellow line */
 		if (z > 215) return d > 3.6 && d < 4 && Math.floor(z / 6) % 2 ? [0.62, 0.52, 0.16] : [0.44 * n, 0.44 * n, 0.42 * n];
 		if (d < 0.15 && Math.floor(z / 4) % 2) return [0.7, 0.7, 0.66]; if (d < W - 4.5) return [0.21 * n, 0.21 * n, 0.22 * n]; if (d < W - 4) return [0.55, 0.55, 0.53];
 		return (Math.floor(x / 1.2) + Math.floor(z / 1.2)) % 2 ? [0.47 * n, 0.45 * n, 0.42 * n] : [0.43 * n, 0.41 * n, 0.38 * n] }
 		: (x, z, c) => { const d = roadDist(x, z); return d < 5.5 ? [0.36, 0.34, 0.31] : d < 8 ? c.map((v, i) => v * 0.55 + [0.38, 0.36, 0.33][i] * 0.45) : c };
 	return (MADE[id] = {id, name: P.name, ROAD_FIELD: true, CITY: !!P.city, SNOWY: !P.city, DIRT: P.city ? 0.5 : 1, HX, HZ, EXT: [-HX, -HZ, HX, HZ], GS, height, groundAt, topAt, blocked, clearOf, inBox, cell, rng, local, world, OBST, COVER, BASE, DYN, BEACONS, PHASES: P.phases, phaseAt, tint, roadDist,
-		ROAD: {x: P.roadX, pts, len, s0, at, stop: pts.find(p => p.z >= P.stop - 0.01) ? pts.find(p => p.z >= P.stop - 0.01).s : len}, CANNON: {x: cx, z: P.cannon, y: height(cx, P.cannon) + 2.2}, RING: 10}) }
+		ROAD: {x: P.roadX, pts, len, s0, at, stop: pts.find(p => p.z >= P.stop - 0.01) ? pts.find(p => p.z >= P.stop - 0.01).s : len}, CANNON: P.raid ? null : {x: cx, z: P.cannon, y: height(cx, P.cannon) + 2.2}, RING: P.raid ? 12 : 10, RAID: !!P.raid}) }
 /* (0.17.0) a city's things: the buildings along both fronts (a square left open at each uplink), and in the street what there is
    to hide behind: planters, kiosks and abandoned cars on the boulevard; stalls, cars and barriers in the old town; on the quay,
    containers stacked one or two high, gantry cranes (their legs solid, the rest overhead) and the warehouses' fronts.
@@ -119,7 +133,7 @@ function city(P, r, OBST, BEACONS, front, height, cx, HZ) {
 		const zc = z + L / 2, dock = zc > 210, old = zc > -200 && zc < 200, depth = dock ? 22 + r() * 6 : 12 + r() * 6, fr = front(zc, side), p = at(zc, side * (fr + depth / 2));
 		const h = dock ? 8 + r() * 4 : old ? 9 + r() * 6 : 14 + r() * 12;
 		OBST.push({kind: 'building', x: p.x, z: p.z, hw: depth / 2, hd: L / 2 + 0.15, h, ry: p.ry, big: 30, look: dock ? 'warehouse' : old ? 'old' : 'tower', hue: r(), side}); z += L } }
-	const W = P.halfW, ok = (x, z, R) => { const rx = P.roadX(z), d = Math.abs(x - rx), sd = Math.sign(x - rx) || 1; return d > 9 + R && d < front(z, sd) - R - 1.5 && Math.abs(z) < HZ - 20 && Math.hypot(x - cx, z - P.cannon) > 18
+	const W = P.halfW, ok = (x, z, R) => { const rx = P.roadX(z), d = Math.abs(x - rx), sd = Math.sign(x - rx) || 1; if (P.raid && (Math.hypot(x, z) < 21 + R || Math.hypot(x, z - 92) < 12 + R || Math.hypot(x, z + 92) < 16 + R)) return false; return (P.raid ? d > 3 + R : d > 9 + R) && d < front(z, sd) - R - 1.5 && Math.abs(z) < HZ - 20 && Math.hypot(x - cx, z - P.cannon) > 18
 		&& !BEACONS.some(b => Math.hypot(b.x - x, b.z - z) < 11) && !OBST.some(o => o.kind != 'building' && Math.hypot(o.x - x, o.z - z) < (o.r || Math.max(o.hw, o.hd)) + R + 1.5) };
 	const put = (o, R) => { if (!ok(o.x, o.z, R)) return false; OBST.push(o); return true };
 	/* the quay's cranes: astride a lane each side of the road, their legs solid */
@@ -127,8 +141,8 @@ function city(P, r, OBST, BEACONS, front, height, cx, HZ) {
 		for (const lx of [-5, 5]) for (const lz of [-4, 4]) { const q = {x: c.x + lx * Math.cos(c.ry) - lz * Math.sin(c.ry), z: c.z + lx * Math.sin(c.ry) + lz * Math.cos(c.ry)}; OBST.push({kind: 'post', x: q.x, z: q.z, hw: 0.45, hd: 0.45, h: 22, ry: c.ry}) } }
 	/* the boulevard: planters along both kerbs, kiosks, cars */
 	for (let z = -HZ + 30; z < -205; z += 16 + r() * 6) for (const side of [-1, 1]) { const p = at(z, side * (W(z) - 6)); put({kind: 'planter', x: p.x, z: p.z, hw: 1, hd: 3, h: 0.9, ry: p.ry, hue: r()}, 3) }
-	for (let n = 0, k = 0, nd = 0; n < 2400 && k < 160; n++) { const z = -HZ + 30 + r() * (2 * HZ - 60), sd = r() < 0.5 ? -1 : 1, d = 9 + r() * (W(z) - 10), p = at(z, sd * d), kind = r();
-		if (z > 215) { if (kind < 0.8 && nd < 75) { const two = r() < 0.4; nd += put({kind: 'container', x: p.x, z: p.z, hw: 1.25, hd: 3.05, h: two ? 5.2 : 2.6, ry: p.ry + (r() < 0.3 ? Math.PI / 2 : 0), hue: r()}, 3.4) ? 1 : 0 } }
+	for (let n = 0, k = 0, nd = 0; n < 2400 && k < (P.raid ? 60 : 160); n++) { const z = -HZ + 30 + r() * (2 * HZ - 60), sd = r() < 0.5 ? -1 : 1, d = 9 + r() * (W(z) - 10), p = at(z, sd * d), kind = r();
+		if (z > 215 || (P.raid && z < -55)) { if (kind < 0.8 && nd < (P.raid ? 14 : 75)) { const two = r() < 0.4; nd += put({kind: 'container', x: p.x, z: p.z, hw: 1.25, hd: 3.05, h: two ? 5.2 : 2.6, ry: p.ry + (r() < 0.3 ? Math.PI / 2 : 0), hue: r()}, 3.4) ? 1 : 0 } }
 		else if (kind < 0.45) k += put({kind: 'car', x: p.x, z: p.z, hw: 0.95, hd: 2.2, h: 1.45, ry: p.ry + (r() - 0.5) * 1.4, hue: r()}, 2.5) ? 1 : 0;
 		else if (kind < 0.7) k += put({kind: 'kiosk', x: p.x, z: p.z, hw: 1.5, hd: 1.5, h: 2.6, ry: p.ry, hue: r()}, 2.2) ? 1 : 0;
 		else k += put({kind: 'wall', x: p.x, z: p.z, hw: 2.5, hd: 0.4, h: 1.1, ry: p.ry + Math.PI / 2 + (r() - 0.5) * 0.6}, 2.6) ? 1 : 0 }
