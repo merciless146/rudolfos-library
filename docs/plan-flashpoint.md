@@ -868,8 +868,13 @@ defender each window, 3 s fuse); the strike charged in 140 s by one uplink, 70 b
 42 m, 7 a hit; carriers 1,400 (light fire a quarter); the siege gun every 10 s. Bots: the defenders at the hull from the strike's
 call (one with the coil gun from 32 m, the rest planting charges), else at the uplinks; five attackers in eight at the uplinks, the
 rest with the convoy. Of 16 bot battles the defenders win 8, in 8 to 16 minutes, each with three or four windows.
-Not yet: the second field (a city's boulevards to its docks); war effort for the winner (item 11: no contract moves a war yet,
-Part 5); a Rifthelm pilot firing the strike (Part 5).
+The second part (Flashpoint 0.17.0): item 10's second field, **Harbourgate**, a city's: the boulevard (44 m between its
+buildings' fronts, planters, kiosks, cars), the old town's street (32 m, kiosks, cars, barriers) and the docks (84 m of quay,
+containers stacked one or two high, gantry cranes, warehouses), buildings of 8 to 26 m lining it all, each phase's uplinks in a
+square opening off the street. The board's Dreadnought goes between the two fields by the day, Harbourgate on the system's world
+with life (else air) nearest 15 °C. Of 16 bot battles there the defenders win 9, in 10 to 16 minutes, with three to six windows.
+Also: the open fields' turned walls are drawn where they block (they were drawn turned the other way).
+Not yet: war effort for the winner (item 11: no contract moves a war yet, Part 5); a Rifthelm pilot firing the strike (Part 5).
 1. **The convoy:** the attackers' Dreadnought, a siege crawler of their power's (*start*: 34 m long, 15 m tall, on six
    tracks, with a siege gun along its spine), and two escort carriers (10 m) beside it. It drives a fixed road across a
    long map (*start*: 1.2 km) at walking pace (*start*: 1.2 m/s, about 17 minutes end to end), and nothing stops it:
@@ -1031,7 +1036,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Rifthelm 0.9.37, PR #199). **Part 4c is done.** Bulwark's first part: the mode at Corewatch Beacon with seven of the
    Riftborn's kinds, the seed, residue and the quartermaster (Flashpoint 0.14.0, Rifthelm 0.9.38, PR #200); its second, the other
    four kinds, the conditions, sentries and materials (Flashpoint 0.15.0, Rifthelm 0.9.39, PR #201). **Part 4b is done** but for Part 6's squads.
-   Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40).
+   Dreadnought's first part, at Hollow Reach (Flashpoint 0.16.0, Rifthelm 0.9.40, PR #202); its second, Harbourgate (Flashpoint
+   0.17.0, Rifthelm 0.9.41). **Part 4d is done** but for item 11's war effort and Part 5's pilot.
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

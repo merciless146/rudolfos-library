@@ -3,6 +3,12 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.17.0) Dreadnought's second field, Harbourgate */
+	'Dreadnought · Harbourgate': {es: 'Dreadnought · Harbourgate', pt: 'Dreadnought · Harbourgate', fr: 'Dreadnought · Harbourgate', de: 'Dreadnought · Harbourgate', ru: 'Дредноут · Harbourgate', zh: '无畏舰 · Harbourgate', ja: 'ドレッドノート · Harbourgate', ko: '드레드노트 · Harbourgate'},
+	'Harbourgate': {es: 'Harbourgate', pt: 'Harbourgate', fr: 'Harbourgate', de: 'Harbourgate', ru: 'Harbourgate', zh: 'Harbourgate', ja: 'Harbourgate', ko: 'Harbourgate'},
+	'The boulevards': {es: 'Los bulevares', pt: 'As avenidas', fr: 'Les boulevards', de: 'Die Boulevards', ru: 'Бульвары', zh: '林荫大道', ja: '大通り', ko: '대로'},
+	'The old town': {es: 'El casco antiguo', pt: 'A cidade velha', fr: 'La vieille ville', de: 'Die Altstadt', ru: 'Старый город', zh: '老城区', ja: '旧市街', ko: '구시가지'},
+	'The docks': {es: 'Los muelles', pt: 'As docas', fr: 'Les docks', de: 'Die Docks', ru: 'Доки', zh: '码头', ja: '波止場', ko: '부두'},
 	/* (0.16.0, Part 4d) Dreadnought: Hollow Reach, the convoy, the uplinks and the orbital strike, the HUD, the offer */
 	'Dreadnought · Hollow Reach': {es: 'Dreadnought · Hollow Reach', pt: 'Dreadnought · Hollow Reach', fr: 'Dreadnought · Hollow Reach', de: 'Dreadnought · Hollow Reach', ru: 'Дредноут · Hollow Reach', zh: '无畏舰 · Hollow Reach', ja: 'ドレッドノート · Hollow Reach', ko: '드레드노트 · Hollow Reach'},
 	'Hollow Reach': {es: 'Hollow Reach', pt: 'Hollow Reach', fr: 'Hollow Reach', de: 'Hollow Reach', ru: 'Hollow Reach', zh: 'Hollow Reach', ja: 'Hollow Reach', ko: 'Hollow Reach'},
