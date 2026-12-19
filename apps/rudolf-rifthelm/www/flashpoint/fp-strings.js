@@ -3,6 +3,9 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.20.2) Bulwark's CoreSec soldiers */
+	'Core Security\'s squad: you and three of its soldiers. The waves are sized to the squad.': {es: 'El escuadrón de Seguridad del Núcleo: tú y tres de sus soldados. Las oleadas se ajustan al escuadrón.', pt: 'O esquadrão da Segurança do Núcleo: tu e três dos seus soldados. As vagas ajustam-se ao esquadrão.', fr: 'L\'escouade de la Sécurité du Noyau : vous et trois de ses soldats. Les vagues sont à la taille de l\'escouade.', de: 'Der Trupp der Kernsicherheit: du und drei ihrer Soldaten. Die Wellen richten sich nach dem Trupp.', ru: 'Отряд Службы безопасности Ядра: вы и трое её солдат. Волны рассчитаны на отряд.', zh: '核心安保小队：你和三名安保士兵。敌潮规模按小队而定。', ja: 'コア警備隊の分隊：あなたと警備隊の兵士3名。波の規模は分隊に合わせる。', ko: '코어 경비대 분대: 당신과 경비대 병사 세 명. 공세는 분대 규모에 맞춰진다.'},
+	'{n} (CoreSec)': {es: '{n} (SegNúcleo)', pt: '{n} (SegNúcleo)', fr: '{n} (SécuNoyau)', de: '{n} (KernSich)', ru: '{n} (СБЯ)', zh: '{n}（核心安保）', ja: '{n}（コア警備）', ko: '{n} (코어경비)'},
 	/* (0.20.0) security: a colony's defence against a raid */
 	'The colony\'s port': {es: 'El puerto de la colonia', pt: 'O porto da colónia', fr: 'Le port de la colonie', de: 'Der Hafen der Kolonie', ru: 'Порт колонии', zh: '殖民地港口', ja: '植民地の港', ko: '식민지의 항구'},
 	'Security · {c}': {es: 'Seguridad · {c}', pt: 'Segurança · {c}', fr: 'Sécurité · {c}', de: 'Sicherheit · {c}', ru: 'Охрана · {c}', zh: '安保 · {c}', ja: '警備 · {c}', ko: '경비 · {c}'},

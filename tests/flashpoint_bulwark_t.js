@@ -80,6 +80,13 @@ const many = (n, seeds) => seeds.map(sd => { const T = make({squad: n, seed: sd}
 const fast = !!process.env.FAST, M4 = many(4, fast ? [10, 11] : [10, 11, 12, 13]), M1 = many(1, fast ? [10] : [10, 11, 12, 13]);
 ok('27. missions of the squad\'s bots end, won or lost, in 6 to 30 minutes, nobody of the squad standing in a wall, their residue spent between waves', M4.concat(M1).every(r => r.w && r.min > 6 && r.min < 30 && r.inWall == 0 && r.buys > 0), {M4, M1});
 ok('28. a squad of four holds the beacon more often than not, and gets further than one alone', M4.filter(r => r.w == 'A').length >= M4.length / 2 && M4.reduce((a, r) => a + r.won, 0) / M4.length >= M1.reduce((a, r) => a + r.won, 0) / M1.length, {four: M4.map(r => r.won), one: M1.map(r => r.won)});
+/* ---- (0.20.2, the owner, 2026-12-19) Core Security's soldiers in the empty slots, to make playing alone feasible ---- */
+{ const N = make({squad: 1, npc: 3, bots: false}), npcs = N.units.filter(u => u.npc), me = N.units[0];
+  ok('29a. three CoreSec soldiers after the player (bots, in stock fittings, one a support frame), no more than the six slots hold', N.units.length == 4 && npcs.length == 3 && !me.npc && npcs.every(u => u.bot && u.fitting) && npcs.some(u => Bw.support(u)) && make({squad: 5, npc: 3}).units.length == 6);
+  ok('29b. the waves grow by half a member for each of them', N.bw.squad == 1 + 3 * Bw.NPC_K && Bw.queueOf(N, 1).length > Bw.queueOf(make({squad: 1}), 1).length && Bw.queueOf(N, 1).length < Bw.queueOf(make({squad: 4}), 1).length);
+  const run1 = (npc, sd, idle) => { const T = make({squad: 1, npc, seed: sd}); if (idle) { T.units[0].bot = false; T.units[0].x = 0; T.units[0].z = 95 } let k = 0; while (!T.over && k < 30 * 60 * 45) { B.step(T); k++ } return {w: T.winner, won: T.bw.wavesWon, buys: T.units.filter(u => u.npc).reduce((a, u) => a + (u.bought || []).length, 0)} };
+  const W3 = [10, 11].map(sd => run1(3, sd)), I3 = [10, 11].map(sd => run1(3, sd, true));
+  ok('29c. with them a lone member holds the beacon; never upgraded; on their own (the player idle), they lose', W3.every(r => r.w == 'A' && r.buys == 0) && I3.every(r => r.w == 'B'), {W3, I3}); }
 /* ---- the pay slip ---- */
 const T = make({squad: 1}); T.bw.wavesWon = 3; T.over = 1; T.winner = 'B'; const slip = B.paySlip(T, 'A', T.units[0].id, {base: 900, rate: 1, code: 'X'}, 'pilot');
 ok('29. the pay slip: the base, a sixth more for each wave held, the result, the points', slip.lines.map(l => l[0]).join() == 'base,waves,result,perf' && slip.lines[1][1] == 450 && slip.lines[2][1] == 0 && slip.rank == 1, slip.lines);
