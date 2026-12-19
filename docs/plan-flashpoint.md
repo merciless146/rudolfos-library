@@ -558,7 +558,8 @@ nothing of Tremulous's is copied.
 5. **Voices, original, recorded for each people:**
    - pain by health in four sets (above 75%, 50 to 75, 25 to 50, below 25), several takes each, never the same twice
      in a row;
-   - a shield hit is the suit's tone, not a voice; an armour hit, a grunt;
+   - a shield hit is the suit's tone, not a voice; an armour hit, a grunt (removed in Flashpoint 0.19.3, the owner, 2026-12-19:
+     no cry for a hit, only for going down and for death);
    - effort: jump-jet bursts, hard landings, falls; three deaths;
    - each people a voice of its own (the winged lighter and quicker, the mountain's deep); heavy frames through a suit
      filter;
