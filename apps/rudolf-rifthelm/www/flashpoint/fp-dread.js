@@ -27,7 +27,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
-const DT = 1 / 30, SPEED = 1.2, HULL = 10500, WINDOW = 25, LAND = 6, CHARGE = 140, BEACON_R = 8, REINF = 150, CARRIER = 1400, BACK = 60, SIEGE = 10, CHARGE_DMG = 650, FUSE = 3, TURRET = {reach: 42, every: 0.4, dmg: 7};
+const DT = 1 / 30, SPEED = 1.2, HULL = 10500, WINDOW = 30, LAND = 6, CHARGE = 140, BEACON_R = 8, REINF = 150, CARRIER = 1400, BACK = 60, SIEGE = 10, CHARGE_DMG = 650, FUSE = 3, TURRET = {reach: 42, every: 0.4, dmg: 7};
 /* the convoy's shapes, in its own frame (x right, z ahead): the crawler's body and superstructure, a carrier */
 const CRAWLER = [{x: 0, z: 0, hw: 6, hd: 17, y0: 0.4, y1: 9}, {x: 0, z: -2, hw: 3.6, hd: 10, y0: 9, y1: 15}], CARRIERS = [{dx: -11, ds: -16}, {dx: 11, ds: -16}], CARR = {hw: 2.6, hd: 5, y0: 0.3, y1: 5};
 const TURRETS = [[-6.3, 7.5, 9], [6.3, 7.5, 9], [-6.3, 7.5, -9], [6.3, 7.5, -9]];
@@ -46,13 +46,17 @@ function place(S) { const dr = S.dr, F = S.F, p = F.ROAD.at(dr.s), c = Math.cos(
 	const cb = dr.carriers.map(cr => ({x: cr.x, z: cr.z, hw: CARR.hw, hd: CARR.hd, y0: cr.y + CARR.y0, y1: cr.y + CARR.y1, yaw: cr.yaw, carrier: cr.i, off: cr.down > 0}));
 	F.DYN.length = 0; F.DYN.push(...boxes, ...cb) }
 /* the sides' spawns: the attackers at the drop zone behind the convoy (fp-battle.js's BASE; the carriers in spawnAt), the
-   defenders ahead of it, at their phase's ground */
-function base(S) { const dr = S.dr, F = S.F, back = F.ROAD.at(dr.s - 55), end = F.PHASES[dr.phase].z1 - 8, ahead = F.ROAD.at(dr.s + 80), z = Math.min(ahead.z, end, F.CANNON.z + 18), x = F.ROAD.x(z);
-	F.BASE[dr.att] = {x: back.x, z: back.z}; F.BASE[dr.def] = {x, z} }
+   defenders ahead of it, at their phase's ground
+   (0.20.1, the owner, 2026-12-19: the defenders' ground at the back of their phase, behind its uplinks, and on both sides of
+   the road, not in the middle of it) */
+function base(S) { const dr = S.dr, F = S.F, back = F.ROAD.at(dr.s - 55), last = dr.phase == F.PHASES.length - 1, z = last ? F.CANNON.z + 18 : F.PHASES[dr.phase].z1 - 15, x = F.ROAD.x(z), off = Math.max(11, Math.min(24, F.halfW(z) - 6));
+	F.BASE[dr.att] = {x: back.x, z: back.z}; F.BASE[dr.def] = {x, z, sides: [{x: x - off, z}, {x: x + off, z}]} }
+/* a defender's spot: their ground's side by their number, spread a little */
+function defAt(S, u) { const b = S.F.BASE[S.dr.def], c = b.sides[u.i % 2], R = S.R; return {x: c.x + (R() - 0.5) * 8, z: c.z + (R() - 0.5) * 10} }
 /* where one comes back (fp-battle.js respawn): an attacker at a carrier standing (else behind the convoy); a defender at their
    ground, if any respawns are left (false: none) */
 function spawnAt(S, u) { const dr = S.dr, R = S.R;
-	if (u.side == dr.def) { if (dr.reinf <= 0) return false; dr.reinf--; const b = S.F.BASE[dr.def]; return {x: b.x + (R() - 0.5) * 18, z: b.z + (R() - 0.5) * 10} }
+	if (u.side == dr.def) { if (dr.reinf <= 0) return false; dr.reinf--; return defAt(S, u) }
 	const up = dr.carriers.filter(c => c.down <= 0 && !dr.dead); if (up.length) { const c = up[Math.floor(R() * up.length)], side = c.dx < 0 ? -1 : 1, [x, z] = S.F.world(c, side * (CARR.hw + 1.5), (R() - 0.5) * 6); return {x, z, carrier: c.i} }
 	const b = S.F.BASE[dr.att]; return {x: b.x + (R() - 0.5) * 16, z: b.z + (R() - 0.5) * 8} }
 /* ---------- each step ---------- */
@@ -150,6 +154,6 @@ function botHull(S, u, api) { const dr = S.dr; if (dr.shield || dr.dead || u.sid
 	S.slugs.push({mz: [u.x, u.y + 1.4, u.z], w: u.weapon, side: u.side, from: u.id, x: u.x, y: u.y + 1.5, z: u.z, vx: (bk.x - u.x) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, vy: (bk.y - u.y - 1.5) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, vz: (bk.z - u.z) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, off: [0, 0, 0], d: 0, t0: S.t, dmg: Ws.dmg, k: 1});
 	api.ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); return true }
 /* the pay slip's lines: as a battle's (base, the result, the points) */
-const RiftFpDread = {SPEED, HULL, WINDOW, LAND, CHARGE, BEACON_R, REINF, CARRIER, BACK, SIEGE, CHARGE_DMG, FUSE, TURRET, CRAWLER, CARRIERS, CARR, TURRETS, heavy, begin, place, spawnAt, tick, hurtHull, struck, blast, plant, think, botHull, end};
+const RiftFpDread = {defAt, SPEED, HULL, WINDOW, LAND, CHARGE, BEACON_R, REINF, CARRIER, BACK, SIEGE, CHARGE_DMG, FUSE, TURRET, CRAWLER, CARRIERS, CARR, TURRETS, heavy, begin, place, spawnAt, tick, hurtHull, struck, blast, plant, think, botHull, end};
 if (isNode) module.exports = RiftFpDread; else root.RiftFpDread = RiftFpDread;
 })(typeof window != 'undefined' ? window : globalThis);
