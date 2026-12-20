@@ -68,6 +68,14 @@ function draw(H, S, me, C, g) {
 	/* (0.16.0, Part 4d) Dreadnought: the phase and the road gone, the hull and its shield, the strike's charge, the defenders'
 	   respawns, the phase's two beacons; over the field, the Dreadnought, the beacons and the cannon */
 	/* (0.20.0) a colony's defence: the wave, the raiders still to come or up, the stockpile loaded; over the field, the stockpile */
+	/* (0.21.0) a big raid: the two scores and their goals, the three points over the field */
+	else if (S.raid && S.raid.kind == 'points') { const rd = S.raid, cOf = h => h == 'A' ? colA : h == 'B' ? colB : '#c4c8b8';
+		text(tr('The port\'s three points'), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
+		bar(W / 2 - tw, ty + 18 * k, tw * 2, 7 * k, rd.score.A / rd.goal.A, colA); bar(W / 2 - tw, ty + 28 * k, tw * 2, 7 * k, rd.score.B / rd.goal.B, colB);
+		text(tr('Militia {a} of {ga} · Raiders {b} of {gb}', {a: Math.floor(rd.score.A), ga: rd.goal.A, b: Math.floor(rd.score.B), gb: rd.goal.B}), W / 2, ty + 50 * k, 'center', '#c4c8b8', 12, 600);
+		rd.pts.forEach((p, j) => { const x0 = W / 2 + (j - 1) * 46 * k, col = cOf(p.held); cx.fillStyle = col; cx.globalAlpha = p.contested && blink(Math.sin(t * 8) > 0) ? 0.4 : 1; cx.fillRect(x0 - 16 * k, ty + 58 * k, 32 * k, 14 * k); cx.globalAlpha = 1; text('ABC'[j], x0, ty + 69 * k, 'center', '#111', 11, 700) });
+		for (const p of rd.pts) { const q = V.project(C, [p.x, S.F.groundAt(p.x, p.z) + 2.5, p.z], W / Ht); if (!q) continue; const x = q[0] * W, y = q[1] * Ht, col = cOf(p.held); cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.arc(x, y, 9 * k, 0, 6.283); cx.stroke();
+			text('ABC'[p.i] + ' · ' + tr(p.name) + ' · ' + Math.round(q[2]) + ' m', x, y - 13 * k, 'center', col, 11, 600) } }
 	else if (S.raid) { const rd = S.raid, left = (S.units.filter(u => u.side == 'B' && !u.out).length + rd.waves.slice(rd.wave).reduce((a, b) => a + b, 0)), load = rd.load;
 		text(rd.wave ? tr('Wave {n} of {m}', {n: rd.wave, m: rd.waves.length}) : tr('The raiders are coming'), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
 		text(tr('Raiders left: {n}', {n: left}), W / 2, ty + 30 * k, 'center', colB, 13, 600);
@@ -231,7 +239,7 @@ function draw(H, S, me, C, g) {
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
-		text(S.raid ? tr(S.how == 'looted' ? 'The raiders got away with the stockpile.' : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(S.raid ? tr(S.how == 'looted' ? (S.raid.kind == 'points' ? 'The raiders stripped the port.' : 'The raiders got away with the stockpile.') : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 	/* (0.19.1) the input readout, F8: top left, over everything */
 	const ro = g.readout && g.readout(); if (ro) { const lh = 15 * k; cx.fillStyle = 'rgba(0,0,0,0.78)'; cx.fillRect(8 * k, 8 * k, 470 * k, (ro.length + 0.6) * lh);

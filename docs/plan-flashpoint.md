@@ -444,8 +444,17 @@ a fallen raider staying down; raiders at the stockpile with no militia there loa
 Every wave down drives the raid off (+100%); the battle's limit reached, the raiders give up (+50%); fully loaded, they get
 away with it. Each defence is a record in the galaxy's `world.defence` (won or lost, its pay taken from the treasury); held,
 the colony's security is up for the season; lost, the port's stock is looted as a raid in Rifthelm loots it (`Rr.loot` from
-the colony's own market). Raids of three or four raiders, a three-point team battle, and independent colonies come next.
-Tested in `tests/flashpoint_raid_t.js` (15 checks) and `tests/flashpoint_security_browser_t.js` (7 checks; port 8904).
+the colony's own market). (Flashpoint 0.21.0, Rifthelm 0.9.50) A raid of three or four ships is a team battle over the port's
+three points (`F.POINTS`: the landing control by the raiders' field, the stockpile, the warehouse by the colony's buildings;
+the first the raiders' at the start, the others the militia's). A side alone at a point turns it its way (10 s from the
+other's to its own, faster with more of them; both there, nobody turns it); each point held scores a point a second. The
+militia drive the raid off at 600; the raiders strip the port at 600 (540 for four ships). Both sides come back as often as
+they fall, the militia at their buildings, the raiders by pod on the landing field; at the battle's limit the side nearer
+its goal wins. The offer says the ships (`Hold {s}'s port against a big raid ({n} ships)`), its base the bigger reward
+(1,500 SU a ship, as ever no more than the treasury holds). In the bots' battles, about six minutes each with the points
+changing hands ten to twenty times, the militia won 3 of 6 against three ships and 2 of 6 against four. Independent colonies
+(their scrip) come next.
+Tested in `tests/flashpoint_raid_t.js` (22 checks) and `tests/flashpoint_security_browser_t.js` (10 checks; port 8904).
 (Flashpoint 0.18.0, Stage B item 9's ninth part) Contracts joined to the assaults (Part 5, items 1, 2 and 4) and item 1's
 **tours**: the board offers a battle in each assault under way in the mercenary's wars (its day, and both capital ships' hulls
 where the assault left them), and the front's systems with none on a world a ship can't land on, where taking one opens an
@@ -1087,6 +1096,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    player (fp-bulwark.js's NPC: 1.1 and 1.5 times a war bot, against 1.6 and 2.5 for a player's stand-in); the waves grow by
    half a member for each (NPC_K). In the bots' missions a lone member with them held the beacon in 5 of 6 (3 of 6 alone);
    the soldiers with the player standing idle lost all 4.
+   Part 2d's security done but for independent colonies: big raids, the three-point battle (Flashpoint 0.21.0, Rifthelm 0.9.50).
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,

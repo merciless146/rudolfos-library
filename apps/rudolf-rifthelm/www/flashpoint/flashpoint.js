@@ -33,7 +33,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.20.2'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.21.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -277,8 +277,8 @@ function dreadnought(wars, day, ev) {
    its ground, raided that day (raids.js, the same day Rifthelm's pilots find it raided: its port and its security, its ground
    defences counted), hires defenders through its sponsor, paid from its treasury (colonies.js) in the sponsor's coin: the
    raid's defence reward (1,500 SU a raider) as the base, at most what the treasury holds; a colony defended today, or one
-   whose treasury can't pay 600 SU, hires no one. This part: raids of two raiders, fought in waves (fp-raid.js); three and four
-   come with the team battle. Independent colonies (their scrip) come later too */
+   whose treasury can't pay 600 SU, hires no one. Raids of two raiders are fought in waves (fp-raid.js); (0.21.0) of three and
+   four, a team battle over the port's three points. Independent colonies (their scrip) come later */
 const Co = window.RiftColonies, Rr = window.RiftRaids;
 const colPort = c => ({id: 'surface:' + c.site.world + ':colony', colony: true, kind: Co.PORTS[c.port].surface});
 function security(day, ev) {
@@ -287,7 +287,7 @@ function security(day, ev) {
 		if (c.stage != 'done' || !c.sponsor || c.independent || !Co.isGround(c.port) || !c.site || day < c.opens) continue;
 		if ((W.defence || []).some(e => e.col == c.id && e.day == day)) continue;
 		const star = Co.starOf(c); if (!star) continue; const q = colPort(c), sec = Co.stats(c, star, W.defence, day).security;
-		if (!Rr.under(c.id, q, day, {security: sec})) continue; const n = Rr.size(q); if (n != 2) continue;
+		if (!Rr.under(c.id, q, day, {security: sec})) continue; const n = Rr.size(q); if (n < 2 || n > 4) continue;
 		const till = Co.treasury(c, W.defence), base = Math.min(Rr.reward(n), till); if (base < BASE_SU) continue;
 		const code = F.byId(c.sponsor).currency.code, wd = Co.worldOf(star, c.site.world);
 		const o = {id: 'sec|' + c.id + '|' + day, mode: 'raid', field: 'colonyport', col: c.id, colName: c.star.name, world: c.site.world, wtype: wd ? wd.type : '', g: wd && wd.g ? Math.max(0.4, Math.min(1.6, wd.g)) : 1,
@@ -320,7 +320,7 @@ function contracts() {
 			+ '<span>' + esc(tr(c.attack ? 'Every battle of the assault on {w}, on the attack, until it ends' : 'Every battle of the defence of {w}, until the assault ends', {w: c.world})) + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Each battle paid as a contract · +{a} ({s} SU) if {p} wins the assault', {a: money(c.code, TOUR_SU * c.rate), s: TOUR_SU.toLocaleString(I18.locale()), p: tr(emp.name).replace(/^The /, '')})) + '</span></button>';
 		return '<button class="fp-offer' + (c.tour ? ' fp-mine' : '') + '" data-i="' + i + '"><b>' + (c.tour ? '<em>' + esc(tr('Your tour')) + '</em> ' : '') + imgOf(emp, 16) + esc(tr(emp.name).replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
-			+ '<span>' + esc(tr(c.mode == 'raid' ? 'Hold {s}\'s port against a raid' : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
+			+ '<span>' + esc(tr(c.mode == 'raid' ? (c.raiders >= 3 ? 'Hold {s}\'s port against a big raid ({n} ships)' : 'Hold {s}\'s port against a raid') : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName, n: c.raiders})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
 	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.') + ' ' + tr('A colony raided on its ground hires defenders for its port, paid from its treasury.')) + '</p>'

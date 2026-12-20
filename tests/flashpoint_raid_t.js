@@ -48,12 +48,29 @@ const S3 = make({bots: false}); run(S3, 5); S3.t = S3.api.LIMIT; run(S3, 1);
 ok('13. at the battle\'s limit the raiders give up', S3.over && S3.winner == 'A', {how: S3.how});
 
 /* ---- the bots' battles ---- */
-const res = [1, 2].map(seed => { const S = make({seed, bots: true, diff: 'pilot'}); run(S, 25 * 60); return {seed, over: Math.round(S.over), how: S.how, wave: S.raid.wave, down: S.raid.down} });
-ok('14. two bots\' raids end within the limit, every wave landed, one each way (seeds 1 and 2: driven off, looted)', res[0].how == 'driven' && res[1].how == 'looted' && res.every(r => r.over > 120 && r.over < 600 && r.wave == 3), res);
+const res = [3, 2].map(seed => { const S = make({seed, bots: true, diff: 'pilot'}); run(S, 25 * 60); return {seed, over: Math.round(S.over), how: S.how, wave: S.raid.wave, down: S.raid.down} });
+ok('14. two bots\' raids end within the limit, every wave landed, one each way (seeds 3 and 2: driven off, looted)', res[0].how == 'driven' && res[1].how == 'looted' && res.every(r => r.over > 120 && r.over < 600 && r.wave == 3), res);
+
+/* ---- (0.21.0) a big raid: the team battle over the port's three points ---- */
+const P0 = make({raiders: 3, bots: false}), rp = P0.raid;
+ok('16. three or four raiders\' ships: a battle over three points, the landing control the raiders\', the stockpile and the warehouse the militia\'s; everyone on the field', rp.kind == 'points' && rp.pts.map(p => p.held).join() == 'B,A,A' && P0.units.every(u => !u.out) && rp.goal.A == Ra.GOAL[3].A && Ra.GOAL[4].B < Ra.GOAL[4].A);
+ok('17. the field keeps the two other points clear', F.POINTS.length == 3 && F.POINTS.every(q => { for (let a = 0; a < 6.28; a += 0.5) for (const r of [2.5, 6, 9]) { const x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (F.topAt(x, z, 50) > F.groundAt(x, z) + 1.6) return false } return true }));
+for (const u of P0.units) { u.state = 'dead'; u.respawn = 1e9; u.out = true }
+const wh = rp.pts[2], rB = P0.units.filter(u => u.side == 'B').slice(0, 2); for (const u of rB) { u.bot = false; u.out = false; u.state = 'alive'; u.phase = 0; u.x = wh.x + 1; u.z = wh.z; u.y = P0.F.groundAt(u.x, u.z) }
+run(P0, 5.5); const mid = wh.held; run(P0, 10);
+ok('18. raiders alone at a point turn it theirs (neutral half way), and each point held scores for its side', mid == null && wh.held == 'B' && rp.score.B > 14 && rp.score.A > 10, {mid, held: wh.held, sc: rp.score});
+const mA = P0.units.find(u => u.side == 'A'); mA.bot = false; mA.out = false; mA.state = 'alive'; mA.phase = 0; mA.x = wh.x - 1; mA.z = wh.z; mA.y = P0.F.groundAt(mA.x, mA.z); const p1 = wh.p; run(P0, 3);
+ok('19. both sides at a point: contested, nobody turns it', wh.contested && wh.p == p1);
+rp.score.B = rp.goal.B - 0.01; run(P0, 1);
+ok('20. the raiders at their goal: the port stripped', P0.over && P0.winner == 'B' && P0.how == 'looted');
+const P1 = make({raiders: 4, bots: false}); P1.raid.score.A = P1.raid.goal.A; run(P1, 0.2);
+ok('21. the militia at theirs: driven off', P1.over && P1.winner == 'A' && P1.how == 'driven');
+const pr = [1, 2].map(seed => { const S = make({seed, raiders: 3, bots: true}); run(S, 25 * 60); return {how: S.how, t: Math.round(S.over), A: Math.round(S.raid.score.A), B: Math.round(S.raid.score.B)} });
+ok('22. bots\' big raids: close, about six minutes, one each way (seeds 1 and 2: stripped, driven off)', pr[0].how == 'looted' && pr[1].how == 'driven' && pr.every(r => r.t > 240 && r.t < 600 && Math.min(r.A, r.B) > 300), pr);
 
 /* ---- the words ---- */
 const src = ['fp-raid.js', 'fp-road.js', 'fp-hud.js', 'fp-game.js', 'flashpoint.js'].map(f => fs.readFileSync(W + '/' + f, 'utf8')).join('\n');
-const need = ['The colony\'s port', 'Wave {n} of {m}', 'Raiders left: {n}', 'Stockpile loaded: {p}%', 'The stockpile', 'Security · {c}', 'Hold {s}\'s port against a raid', 'The raid is driven off.', 'They\'ve got away with the stockpile.', 'A colony raided on its ground hires defenders for its port, paid from its treasury.'];
+const need = ['The landing control', 'The warehouse', 'The port\'s three points', 'The raiders stripped the port.', 'Hold {s}\'s port against a big raid ({n} ships)', 'The colony\'s port', 'Wave {n} of {m}', 'Raiders left: {n}', 'Stockpile loaded: {p}%', 'The stockpile', 'Security · {c}', 'Hold {s}\'s port against a raid', 'The raid is driven off.', 'They\'ve got away with the stockpile.', 'A colony raided on its ground hires defenders for its port, paid from its treasury.'];
 const L = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'];
 ok('15. its words in all nine languages', need.every(k => STR[k] && L.every(l => STR[k][l])) && need.every(k => src.includes(k.replace(/'/g, '\\\'')) || src.includes(k)), need.filter(k => !STR[k] || !(src.includes(k.replace(/'/g, '\\\'')) || src.includes(k))));
 

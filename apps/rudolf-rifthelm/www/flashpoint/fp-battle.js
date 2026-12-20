@@ -374,6 +374,7 @@ function stepBot(S, u) {
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
 	if (S.mode == 'tdm') { if (t - u.goalAt > 0.5) { u.goalAt = t; Td.think(S, u, API) } }
 	else if (S.mode == 'bulwark') { if (t - u.goalAt > 0.5) { u.goalAt = t; Bw.thinkDef(S, u, API) } }
+	else if (S.mode == 'raid' && S.raid.kind == 'points') { if (t - u.goalAt > 0.5) { u.goalAt = t; Ra.thinkPts(S, u) } }   /* (0.21.0: a big raid's three points) */
 	else if (S.mode == 'raid' && u.side == 'B') { if (t - u.goalAt > 0.5) { u.goalAt = t; Ra.think(S, u) } }   /* (0.20.0: raiders make straight for the stockpile) */
 	else if (S.mode == 'dread') { if (t - u.goalAt > 0.5) { u.goalAt = t; Dr.think(S, u, API) } if (u.hullAim && Dr.botHull(S, u, API)) u.cd = Math.max(u.cd, 0.4) }
 	else if (t - u.goalAt > 0.5) { u.goalAt = t;

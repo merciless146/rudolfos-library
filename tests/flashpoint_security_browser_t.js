@@ -69,7 +69,21 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpSlip'), 400);
 		const sl2 = await f.evaluate(id => { const W = FpDebug.game.gal.world; return {how: FpBattle.S.how, d: (document.getElementById('fpDefence') || {}).textContent, def: W.defence.filter(e => e.col == id).map(e => e.won)} }, COL.id);
 		ok('6. lost: the raiders away with the stockpile, the defence recorded as lost, the port\'s stock looted (goods taken from its market)', sl2.how == 'looted' && /looted: .* t .*taken/.test(sl2.d || '') && sl2.def.join() == 'true,false', sl2);
-		ok('7. no errors', errs.length == 0, errs.slice(0, 5));
+		/* (0.21.0) a big raid (three ships) on the next raid day: the team battle over the port's three points */
+		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpContracts'));
+		await f.evaluate(() => { const Rr = window.RiftRaids; Rr._size = Rr._size || Rr.size; Rr._under = Rr._under || Rr.under; Rr.size = () => 3; Rr.under = () => true; FpDebug.game.gal.world.colonies[0].treas = 50000; FpDebug.game.gal.day = 128 }); const b4 = await board();
+		ok('7. a big raid on the board: three ships, its base the bigger reward', b4.i >= 0 && b4.c.raiders == 3 && /big raid \(3 ships\)/.test(b4.text) && b4.c.base > b1.c.base, b4);
+		await f.click(`.fp-offer[data-i="${b4.i}"]`); f = await until(() => !!document.getElementById('fpDeploy')); await f.click('#fpDeploy');
+		f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && !document.getElementById('fpBattle').hidden); await sleep(1500);
+		await f.evaluate(() => { const me = FpBattle.me, S = FpBattle.S; me.hp = me.suit.hp = 1e6; me.x = 6; me.z = 30; me.y = S.F.groundAt(6, 30); FpBattle.cam.yaw = Math.PI + 0.25; FpBattle.cam.pitch = 0.05 }); await sleep(2500); await shot('2-points');
+		const p0 = await f.evaluate(() => { const S = FpBattle.S, rd = S.raid; return {kind: rd.kind, held: rd.pts.map(p => p.held).join(), out: S.units.filter(u => u.out).length, A: rd.score.A} });
+		ok('8. the battle over the port\'s three points: the landing control the raiders\', the other two the militia\'s, scoring', p0.kind == 'points' && p0.held == 'B,A,A' && p0.out == 0 && p0.A > 0, p0);
+		await f.evaluate(() => { const rd = FpBattle.S.raid; rd.score.B = rd.goal.B });
+		f = await until(() => !!document.getElementById('fpSlip'), 400);
+		const sl3 = await f.evaluate(id => ({how: FpBattle.S.how, d: (document.getElementById('fpDefence') || {}).textContent, def: FpDebug.game.gal.world.defence.filter(e => e.col == id).map(e => e.n)}), COL.id);
+		ok('9. the raiders at their goal: the port stripped, recorded as a three-ship raid', sl3.how == 'looted' && /looted/.test(sl3.d || '') && sl3.def.join() == '2,2,3', sl3);
+		await f.evaluate(() => { const Rr = window.RiftRaids; Rr.size = Rr._size; Rr.under = Rr._under });
+		ok('10. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

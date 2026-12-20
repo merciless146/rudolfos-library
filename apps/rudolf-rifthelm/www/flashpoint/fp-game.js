@@ -44,6 +44,8 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	wavedown: 'Wave {n} is down. More coming.', loading: 'They\'re at the stockpile! Get them off it!', atstock: 'At the stockpile. Load it up!', loaded: 'They\'ve loaded {p}% of the stockpile!',
 	loadedus: '{p}% loaded. Keep going!', heldout: 'They\'ve given up. The stockpile is safe.', driven: 'That\'s the last of them. The raid is driven off!', beaten: 'Pull out! We\'re beaten!',
 	looted: 'They\'ve got away with the stockpile.', away: 'Loaded. We\'re away!',
+	/* (0.21.0) a big raid's three points */
+	ptours: '{pt} is ours.', ptlost: 'We\'ve lost {pt}!', ptgoing: 'They\'re taking {pt}!', ptnear: 'We\'re {p}% of the way to driving them off.', ptthem: 'They\'ve stripped {p}% of what they came for!',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
 	return new Promise(resolve => {
@@ -96,7 +98,7 @@ function run(o) {
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
 		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
 			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
-		const AIM = RAD ? 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.' : DRD ? (o.battle.attack ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
+		const AIM = RAD ? (o.battle.raiders >= 3 ? 'Hold the port\'s three points with the colony\'s militia: each held adds to our score, and at its goal the raid is driven off.' : 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.') : DRD ? (o.battle.attack ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		const hintsFor = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
 			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
@@ -227,7 +229,7 @@ function run(o) {
 				else if (e.type == 'wave') SND.rift('horn', 0, 0);   /* (0.20.0: a raid's wave landing) */
 				else if (e.type == 'shield') { if (e.up) SND.blip(); else SND.surge() } }
 			SND.behind(false);
-			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
+			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
 			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge(); cap('charge', 'The cannon charges') } }
