@@ -1,0 +1,30 @@
+/* Rifthelm's paints (0.9.59; docs/plan-rifthelm-paint.md, Part 1), in node: the catalogue (paintlist.js) holds every
+   faction's paints and the yards', each sold where the plan says, each with its sheet; the sheet's areas fit and don't
+   overlap; and powers at war look apart in both their service and their fleet colours.
+     node tests/rifthelm_paints_t.js */
+const fs = require('fs'), path = require('path');
+const DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www'), req = n => require(path.join(DIR, n));
+const L = req('paintlist.js'), F = req('factions.js'), J = require(path.join(__dirname, '..', 'tools/rifthelm-skins/paints.json'));
+let P = 0, N = 0;
+const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d).slice(0, 600) : '')) } };
+try {
+	F.relations(); const by = {}; for (const p of L.paints) by[p.id] = p; const n = k => L.paints.filter(p => p.kind == k).length;
+	ok('1. 44 paints: 12 service, 12 fleet, 12 minor factions\', 2 pirates\', 6 yards\'', L.paints.length == 44 && n('service') == 12 && n('fleet') == 12 && n('minor') == 12 && n('pirate') == 2 && n('yard') == 6, L.paints.length);
+	ok('2. every great power has its service and fleet colours, every minor faction its own', F.majors().every(m => by['service-' + m.id] && by['fleet-' + m.id] && by['service-' + m.id].faction == m.id) && F.minors().every(f => by['minor-' + f.id] && by['minor-' + f.id].faction == f.id));
+	const sold = L.paints.every(p => p.kind == 'service' || p.kind == 'pirate' ? p.sold == 'never' && p.share == 0 : p.kind == 'yard' ? p.sold == 'any' && p.share == 0.02 : p.sold == 'faction' && (p.kind == 'fleet' ? p.share == 0.03 : p.share == (p.type == 'criminal' ? 0.04 : 0.025)));
+	ok('3. sold as the plan says: service colours and pirates\' never; fleet colours (3%) and minor factions\' (2.5%, a criminal group\'s 4%) at their own ports; the yards\' (2%) anywhere', sold);
+	const files = L.paints.map(p => [p.id, path.join(DIR, 'paints', p.id + '.js')]), bad = files.filter(([id, f]) => !fs.existsSync(f) || !new RegExp("\\['" + id + "'\\] = 'data:image/webp;base64,").test(fs.readFileSync(f, 'utf8')));
+	ok('4. every paint has its sheet (paints/<id>.js, a WebP as data)', bad.length == 0, bad.map(b => b[0]));
+	const size = files.reduce((a, [, f]) => a + (fs.existsSync(f) ? fs.statSync(f).size : 0), 0);
+	ok('5. the sheets come to under 2 MB in all', size < 2 * 1048576, size);
+	const A = L.areas, ks = Object.keys(A), m8 = 8 / 512, box = k => [A[k][0] - m8, A[k][1] - m8, A[k][0] + A[k][2] + m8, A[k][1] + A[k][3] + m8];
+	const over = []; for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const a = box(ks[i]), b = box(ks[j]); if (a[0] < b[2] - 1e-9 && b[0] < a[2] - 1e-9 && a[1] < b[3] - 1e-9 && b[1] < a[3] - 1e-9) over.push([ks[i], ks[j]]) }
+	ok('6. the sheet\'s five areas (light, dark, trim, engine, insignia) fit on it with their margins and don\'t overlap', ks.sort().join() == 'dark,engine,insignia,light,trim' && ks.every(k => box(k)[0] >= -1e-9 && box(k)[1] >= -1e-9 && box(k)[2] <= 1 + 1e-9 && box(k)[3] <= 1 + 1e-9) && over.length == 0, over);
+	const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), near = [];
+	for (const w of F.wars()) for (const k of ['service', 'fleet']) { const d = dE(by[k + '-' + w.a].look, by[k + '-' + w.b].look); if (d < 20) near.push([k, w.a, w.b, +d.toFixed(1)]) }
+	ok('7. powers at war look apart: their service colours, and their fleet colours, at least 20 apart (CIE Lab)', near.length == 0, near);
+	ok('8. the catalogue is paints.json\'s, in its order (made by the tool, not by hand)', J.paints.map(p => p.id).join() == L.paints.map(p => p.id).join());
+	const fac = new Set([...F.majors(), ...F.minors()].map(f => f.id));
+	ok('9. every paint\'s faction is a faction of the galaxy (none for pirates\' and the yards\')', L.paints.every(p => (p.kind == 'pirate' || p.kind == 'yard') ? p.faction == null : fac.has(p.faction)));
+} catch (e) { ok('the test ran', false, String(e.stack || e)) }
+console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);
