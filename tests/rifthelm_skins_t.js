@@ -20,7 +20,7 @@ try {
 	const kinds = Object.keys(Sf.KIND), ports = kinds.flatMap(k => [1, 2, 3].map(sd => Sf.layout(k, sd * 104729)));
 	const cov = ports.map(L => cover(Sf.meshes(L, 'hi'))), low = ports.map(L => cover(Sf.meshes(L, 'lo')));
 	ok('3. surface ports: their buildings and pads skinned at full detail (all but the degenerate tops of domes), nothing at low', cov.every(c => c > 0.9) && low.every(c => c == 0), {cov: cov.map(c => +c.toFixed(3))});
-	ok('4. the table holds only the ship (the rest go by shape)', Object.keys(U).join() == 'ship', Object.keys(U));
+	ok('4. the table holds only the ship, and (0.9.57) where the plating lies for the hulls of other shapes (the rest go by shape)', Object.keys(U).sort().join() == 'plates,ship' && ['light', 'dark'].every(k => U.plates[k] && U.plates[k].length == 4 && U.plates[k].every(v => v >= 0 && v <= 0.25)), Object.keys(U));
 	/* a cylinder: its side's u goes round, its v along it (top at the top of the square), its ends in the cap square */
 	const cy = Me.paint(Me.cylinder(10, 0, 100, 12, Me.COL.hull), 'hull', 'cyl', {r: 10, z0: 0, z1: 100}), sq = Me.MAT.hull, X0 = (sq % 4) * 512 / 2048, Y1 = 1 - Math.floor(sq / 4) * 512 / 2048;
 	let along = true, caps = true;

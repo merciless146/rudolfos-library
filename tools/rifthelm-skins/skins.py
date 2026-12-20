@@ -93,6 +93,27 @@ def tile(k, cands, a, S):
         xi = np.clip(Xr[:, 0].astype(int), 0, S - 1); yi = np.clip(Xr[:, 1].astype(int), 0, S - 1)
         out[ys, xs] = src[yi, xi]; tex = Image.fromarray(out)
     return tex
+def plates(k, tex, hull):
+    """(0.9.57) Plating for the hulls of other shapes (meshes.js hullMesh): from the skin's own hull plating (hull, its
+    material's 512 px square), the plain boxes spec.json "plates" names ([x, y, w, h, turn]: no emblem, number, stripe or
+    rust), turned so the panels' seams run along a ship's length; the underside's the same darkened, where the spec names no dark box of
+    its own. Each is made to tile without a seam (crossed with itself half a tile round: the art at its middle, the moved
+    copy at its edges) and set in the ship's square's empty corner (PLATES), with a margin of itself all round, so the
+    game can repeat it over a face of any size and its blurred, far-off copies (mipmaps) see the same plating past its
+    edges."""
+    P_ = spec['plates'][k]
+    for name, (x0, y0, w, h) in PLATES.items():
+        box = P_.get(name) or P_['light']; x, y, bw, bh, rot = box
+        P = np.asarray(hull.crop((x, y, x + bw, y + bh)).rotate(rot, expand=True).resize((w, h), Image.LANCZOS)).astype(np.float32)
+        if name == 'dark' and not P_.get('dark'): P = P * 0.42 + np.array([4, 6, 10], np.float32)
+        Sft = np.roll(P, (h // 2, w // 2), (0, 1))
+        wy = 1 - np.abs(np.linspace(-1, 1, h))[:, None]; wx = 1 - np.abs(np.linspace(-1, 1, w))[None, :]; m = np.clip(np.minimum(wy, wx) * 3, 0, 1)[..., None]
+        Tl = (P * m + Sft * (1 - m)).clip(0, 255).astype(np.uint8)
+        g = np.asarray(tex)[y0 - 4:y0 + h + 4, x0 - 4:x0 + w + 4]
+        assert (np.abs(g.astype(int) - (120, 122, 128)).max(2) <= 2).all(), f'{k}: the corner for the {name} plating is not empty'
+        tex.paste(Image.fromarray(np.pad(Tl, ((4, 4), (4, 4), (0, 0)), mode='wrap')), (x0 - 4, y0 - 4))
+# (0.9.57) where the plating goes in the ship's square, [x, y, w, h] in its 512 px (meshes.js reads skinuv.js plates)
+PLATES = {'light': (300, 290, 204, 100), 'dark': (300, 404, 204, 100)}
 K = json.load(open(f'{OUT}/uvkeys.json')); A = 2048
 MAT = ['ship', 'hull', 'truss', 'radiator', 'pod', 'ring', 'dock', 'pad', 'hab', 'silo', 'tank', 'plant', 'hangar', 'solar', 'dome', 'greenhouse']   # meshes.js MAT
 REG = {'side': (0, 0, 1, 0.75), 'end': (0, 0.75, 0.25, 1), 'full': (0, 0, 1, 1)}
@@ -141,6 +162,7 @@ for sk in SKINS:
     for slot, name in enumerate(MAT):
         if name in M[sk]: material(sk, name, M[sk][name], slot, atlas)
         elif name in M['kit']: material('civic', name, M['kit'][name], slot, atlas)
+    shp = atlas.crop((0, 0, 512, 512)); plates(sk, shp, atlas.crop((512, 0, 1024, 512))); atlas.paste(shp, (0, 0))
     atlas.save(os.path.join(OUT, 'atlas-' + sk + '.png'))
     buf = io.BytesIO(); atlas.save(buf, 'WEBP', quality=84, method=6); b = base64.b64encode(buf.getvalue()).decode()
     open(os.path.join(WWW, 'skins', sk + '.js'), 'w').write("/* Rifthelm's %s skin (0.7.7): a 2048 x 2048 WebP atlas, as data (an image fetched by URL can't reach WebGL from the game's sandboxed frame). The owner's art (tools/rifthelm-skins): the ship's pieces fitted to its template, and a 512 px square for each material (meshes.js MAT); GPL-2.0-or-later. */\n(window.RiftSkinData = window.RiftSkinData || {})[%r] = 'data:image/webp;base64,%s';\n" % (sk, sk, b))
@@ -149,11 +171,14 @@ for t in K['ship']['uv']: flat += [-1] * 6 if t is None else [round(t[i] * 0.25 
 open(os.path.join(WWW, 'skinuv.js'), 'w').write('''/* ===== Rifthelm: where the ship's triangles fall on a skin (0.7.7) =====
    Made by tools/rifthelm-skins from the game's own ship model: six numbers a triangle (u, v of its three corners) on
    a skin's 2048 x 2048 atlas (skins/*.js; the ship's 512 px square at its top left), in the order meshes.js ship()
-   makes them. Every hull is that one shape, scaled. (Everything else takes its skin by its shape: meshes.js paint.)
+   makes them: the old wedge's hull. (0.9.57) "plates": where the light and dark plating that the hulls of other shapes
+   repeat over their faces lie on the atlas ([x, y, w, h] as fractions of it, rows down). (Everything else takes its
+   skin by its shape: meshes.js paint.)
    Generated, not edited by hand. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const RiftSkinUV = {
+\t"plates": ''' + json.dumps({k: [round(x / A, 6), round(y / A, 6), round(w / A, 6), round(h / A, 6)] for k, (x, y, w, h) in PLATES.items()}) + ''',
 \t"ship": [''' + ','.join('%g' % v for v in flat) + ''']
 };
 if (typeof module != 'undefined') module.exports = RiftSkinUV; else root.RiftSkinUV = RiftSkinUV;

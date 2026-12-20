@@ -695,5 +695,51 @@
     ]
    }
   }
+ },
+ "plates": {
+  "_": "(0.9.57) plain boxes [x, y, w, h, turn in degrees] of each skin's hull plating (its material's 512 px square) for the hulls of other shapes, turned so the panels' seams run along a ship's length: light for their tops and sides, dark for their undersides (the light darkened where none is named)",
+  "military": {
+   "light": [
+    180,
+    30,
+    200,
+    100,
+    0
+   ]
+  },
+  "trade": {
+   "light": [
+    80,
+    20,
+    100,
+    200,
+    90
+   ]
+  },
+  "civic": {
+   "light": [
+    5,
+    205,
+    110,
+    54,
+    0
+   ],
+   "dark": [
+    300,
+    130,
+    120,
+    160,
+    90
+   ]
+  },
+  "own": {
+   "light": [
+    80,
+    20,
+    100,
+    200,
+    90
+   ]
+  }
  }
 }

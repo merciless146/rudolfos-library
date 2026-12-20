@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.56'};
+const BUILD = {name: 'Rifthelm', version: '0.9.57'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1785,8 +1785,11 @@ function liveryOf(n) {
 	if (!n.faction || n.member != null || n.role == 'pirate' || skinOfShip(n) == -1) return null;
 	const m = F.byId(n.faction); if (!m || m.kind != 'major' || !window.RiftFlags) return null;
 	const c = LIVERY[m.id] || (LIVERY[m.id] = (() => { const S = window.RiftFlags.spec(m), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return {a: rgb(S.field), b: rgb(S.second)} })());
-	return {a: c.a, b: c.b, L: n.ship.length / 2};
+	return {a: c.a, b: c.b, L: n.ship.length / 2, g: liveryShape(n.ship)};
 }
+/* (0.9.57) where a hull of its own shape wears its colours (meshes.js liveryFit; render.js uLivG); the wedge, its own */
+const liveryShapes = {};
+const liveryShape = h => { if (!h || !h.role) return null; const k = (h.id || h.name) + ':' + h.length; return liveryShapes[k] || (liveryShapes[k] = Me.ship(h.length, 'high', h).livery || null) };
 function skinOfShip(n) {
 	if (n.ship && (n.ship.precursor || n.ship.maker == 'precursor') || n.role == 'riftborn' || n.role == 'sentinel' || n.rift) return -1;
 	if (n.member != null) return SKIN.own;

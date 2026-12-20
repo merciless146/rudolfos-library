@@ -93,11 +93,23 @@ function loadout(ship) {
 /* (0.4.3) where each gun is mounted on the ship (body axes, m: +x right, +y up, +z the nose), on the hull's own
    shape (meshes.js ship): one gun under the nose; more in pairs under the wings, left then right, each pair further
    out and further back. Shots leave from there, not from the cockpit */
+/* (0.9.57) a hull of its own shape (meshes.js hullMesh) has its mounts brought to rest on it: each where the old
+   wedge's rule puts it, then moved to the nearest point of the hull's own surface (meshes.js onHull), so its guns are
+   drawn on it and fire from it (they had hung in the air beside a narrow nose or a wing, up to 6% of its length off) */
+const Me = () => typeof window != 'undefined' ? root.RiftMeshes : (() => { try { return require('./meshes.js') } catch (e) { return null } })();
+const MOUNTS = new Map();
 function mounts(ship, n, faces) {
+	const at = wedgeMounts(ship, n, faces), M = ship && ship.role && Me();
+	if (!M || !M.onHull) return at;
+	const k = (ship.id || ship.name) + ':' + ship.length + ':' + n + ':' + (faces || []).join(','); let v = MOUNTS.get(k);
+	if (!v) { v = M.onHull(ship, ship.length || 20, at); if (MOUNTS.size > 500) MOUNTS.clear(); MOUNTS.set(k, v) }
+	return v.map(p => p && p.slice());
+}
+function wedgeMounts(ship, n, faces) {
 	const len = ship.length || 20, D = HS && ship.role ? HS.dims(ship) : [0.36, 0.14], W = len * D[0], H = len * D[1], L = len / 2;   /* (0.9.55: its family's width and height) */
 	/* (0.7.9) hardpoints facing elsewhere than ahead: on that side of the hull, spread along it */
 	if (faces && faces.some(f => f && f != 'fwd')) {
-		const fwd = faces.map((f, i) => (!f || f == 'fwd') ? i : -1).filter(i => i >= 0), at = mounts(ship, fwd.length), out = [], seen = {};
+		const fwd = faces.map((f, i) => (!f || f == 'fwd') ? i : -1).filter(i => i >= 0), at = wedgeMounts(ship, fwd.length), out = [], seen = {};
 		fwd.forEach((i, k) => { out[i] = at[k] });
 		const count = {}; faces.forEach(f => { if (f && f != 'fwd') count[f] = (count[f] || 0) + 1 });
 		faces.forEach((f, i) => {
