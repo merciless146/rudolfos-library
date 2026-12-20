@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.53: the shipyard's size profiles** (docs/plan-rifthelm-roles.md Part 2; the owner, 2026-12-20): the card's Role profile
+  and Size profile tabs; the size profile draws the ship for sale (gold) and yours (blue, dashed) as wireframes from the
+  ships' own meshes, with a reference object in green for scale (`sizeview.js`: ten of them, Automatic choosing), their sizes
+  in x, y and z, turned and zoomed by mouse, touch, keys or a controller. The tab and reference kept in the settings (`yard`).
 - **0.9.52: the shipyard's role profiles** (docs/plan-rifthelm-roles.md Part 1; the owner, 2026-12-20): `roles.js` rates every
   ship's combat, trade and exploration within its size class; the shipyard's card shows the ship for sale's triangle in gold
   over yours as a dashed blue outline, with its three ratings and what each gains or loses; a small triangle before each

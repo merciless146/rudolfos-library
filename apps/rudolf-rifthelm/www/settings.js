@@ -25,7 +25,8 @@ const DEFAULTS = () => ({
 	controls: {keys: {}, mice: 1, mouseSens: 100, mouseRoll: false, invertMouse: false, invertPad: false, deadzone: 12, scheme: 'simple', autoGear: true, autoLights: true, landAssist: true, autoRoute: true},
 	lang: 'os',   /* follow Rudolf OS (or the browser) */
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
-	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false}});
+	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
+	yard: {tab: 'role', ref: 'auto'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
 /* the actions on the Controls page, in groups (the debug keys aren't listed) */
 const GROUPS = [
@@ -88,7 +89,8 @@ function sanitise(x, actions, langs) {
 		})(),
 		touch: Tc.sanitise(x.touch),
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
-		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)}};
+		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
+		yard: (yd => ({tab: one(yd.tab, ['role', 'size'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto'}))(x.yard || {})};
 }
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) { const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice(); return out }

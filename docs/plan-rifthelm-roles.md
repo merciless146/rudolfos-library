@@ -93,7 +93,10 @@ class, so the concept's numbers hold (a Griffin 0.77, 0.22, 0.42); the words in 
    - The pictures looked at before the PR.
 
 ### Part 2. The size profile
-**Status:** not built.
+**Status:** built (Rifthelm 0.9.53): `sizeview.js`, the tabs and the size profile in `port.js`, the settings' `yard` (tab,
+ref), `tests/rifthelm_sizeview_t.js` (10 checks) and `tests/rifthelm_sizeview_browser_t.js` (12 checks; port 8606). As
+built: the view framed to fit what it holds (about 70% of the canvas), the wireframes at about 170 px tall on the card; on
+phones and touch screens the tabs and controls 44 px tall; the words in English with the rest of the starport (as Part 1).
 1. **The tabs:** the panel's heading becomes two tabs, **Role profile** and **Size profile** (a tab list: the arrow keys
    move between them, Enter or a click chooses, the chosen one marked for screen readers). Role profile is first and the
    default; the tab last chosen is kept while the pilot is in the shipyard and in the save's interface settings
