@@ -138,7 +138,7 @@ function create(canvas, opts) {
 	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', f8, true); removeEventListener('blur', lb); removeEventListener('focus', lf); for (const t of LOGGED) removeEventListener(t, logEv, true); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
 	config();
 	/* the readout's lines */
-	function readout() { if (!I.readout) return null; const g = I.lastOut || {}, pads = typeof navigator != 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], now = performance.now();
+	function readout() { if (!I.readout && !cfg().controls.readout) return null;   /* (0.21.1: or always, by the setting) */ const g = I.lastOut || {}, pads = typeof navigator != 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], now = performance.now();
 		return ['input (F8): ' + (document.hasFocus() ? 'focused' : 'NOT FOCUSED') + ' · mouse ' + (locked() ? 'held' : 'free') + ' · last ' + I.last,
 			'held: ' + ([...K].join(' ') || '-') + ' · reads mx ' + (g.mx || 0).toFixed(2) + ' mz ' + (g.mz || 0).toFixed(2) + (g.ads ? ' · aiming' : '') + (g.sprint ? ' · sprint' : '') + (g.crouch ? ' · crouch' : ''),
 			'touch stick: ' + (T.move ? 'held' : '-') + ' · pads: ' + (pads.map(p => (p.id || '?').slice(0, 24) + ' [' + p.axes.slice(0, 4).map(v => v.toFixed(2)).join(' ') + ']').join(', ') || '-')]

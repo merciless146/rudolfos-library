@@ -22,7 +22,7 @@ const DEFAULTS = () => ({v: V,
 	graphics: {quality: 'high', res: 100, autoRes: true, sharp: 'auto', fov: 62, aa: 'auto', power: 'auto', fps: false},
 	audio: {on: true, master: 80, arms: 80, battle: 80, voices: 90, radio: 90, world: 70, alerts: 90},
 	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, hints: true},
-	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right'},
+	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right', readout: false},
 	touch: {show: 'auto', size: 100, opacity: 100, left: false, sens: 100},
 	lang: 'os',
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false}});
@@ -59,7 +59,7 @@ function sanitise(x, langs) {
 		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), reticle: one(h.reticle, ['cross', 'dot', 'circle'], 'cross'), retCol: one(h.retCol, Object.keys(RETCOL), 'white'), hitMarks: bool(h.hitMarks, true), hurtArcs: bool(h.hurtArcs, true),
 			radio: num(h.radio, 0, 8, 4), feed: bool(h.feed, true), names: bool(h.names, true), hints: bool(h.hints, true)},
 		controls: {keys: {}, pad: {}, mouseSens: num(c.mouseSens, 25, 300, 100), adsSens: num(c.adsSens, 40, 150, 100), invertMouse: bool(c.invertMouse, false), padSens: num(c.padSens, 25, 300, 100), invertPad: bool(c.invertPad, false), deadzone: num(c.deadzone, 0, 40, 15),
-			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right')},
+			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right'), readout: bool(c.readout, false)},
 		touch: {show: one(t.show, ['auto', 'on', 'off'], 'auto'), size: num(t.size, 75, 150, 100), opacity: num(t.opacity, 20, 100, 100), left: bool(t.left, false), sens: num(t.sens, 25, 300, 100)},
 		lang: typeof x.lang == 'string' && (x.lang == 'os' || (langs || []).includes(x.lang)) ? x.lang : 'os',
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)}};
@@ -166,6 +166,7 @@ function open(el, S, env) {
 		return out + noteP('The gamepad\'s left stick moves and its right stick looks. Its reload button, held, injects and repairs while Inject and repair has no button of its own.')
 			+ head('Mouse') + row('Mouse sensitivity', range('controls.mouseSens', c.mouseSens, 25, 300, 5, '%')) + row('Aiming sensitivity', range('controls.adsSens', c.adsSens, 40, 150, 5, '%')) + noteP('Aiming sensitivity: how quickly the view turns while aiming down the sights, on every device.')
 			+ row('Invert mouse pitch', onOff('controls.invertMouse', c.invertMouse))
+			+ row('Show the input readout (F8)', onOff('controls.readout', c.readout))   /* (0.21.1: the readout on for every battle, where F8 doesn't reach the page) */
 			+ head('Gamepad') + row('Gamepad look speed', range('controls.padSens', c.padSens, 25, 300, 5, '%')) + row('Invert gamepad pitch', onOff('controls.invertPad', c.invertPad)) + row('Gamepad dead zone', range('controls.deadzone', c.deadzone, 0, 40, 1, '%'))
 			+ head('Touch controls') + row('Show touch controls', pick('touch.show', S.touch.show, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + noteP('Auto shows them on a touch screen.')
 			+ row('Touch control size', range('touch.size', S.touch.size, 75, 150, 5, '%')) + row('Touch control opacity', range('touch.opacity', S.touch.opacity, 20, 100, 5, '%')) + row('Left-handed layout', onOff('touch.left', S.touch.left))
