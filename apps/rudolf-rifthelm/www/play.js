@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.54'};
+const BUILD = {name: 'Rifthelm', version: '0.9.55'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -269,7 +269,7 @@ function meshes() {
 	TILES.world = null; TILES.built.clear(); TILES.used.clear();
 	for (const b of scene.bodies) { R.upload(b.name, b.kind == 'star' ? Me.star(b.T, quality) : Me.planet(b, quality)); if (b.ring) R.upload(b.name + ':rings', Me.rings(b.ring, b.seed, quality)) }
 	if (st) for (const det of ['hi', 'lo']) Me.station(st.def, st.parts, det).forEach(g => R.upload('station:' + det + ':' + g.spin, g.mesh));
-	R.upload('ship', Me.ship(ship.length, quality));
+	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
 	R.upload('constructor', Me.ship(600, quality));
 	R.upload('ore', Me.rock(1.6, 5, 'rocky'));
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
@@ -1795,7 +1795,9 @@ function skinOfShip(n) {
 	return skinOfFaction(n.faction);
 }
 function skinOfPort(p) { if (!p) return SKIN.civic; if (p.maw) return SKIN.military; if (p.anchorage || (game.star && game.star.rift)) return -1; if (p.colony || p.player) return SKIN.own; return skinOfFaction(p.owner) }
-function npcMesh(n) { const k = 'npc:' + n.ship.length; if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality)) }
+/* (0.9.55) a ship's mesh by its hull (each its own shape) */
+const npcKey = n => 'npc:' + (n.ship.id || '') + ':' + n.ship.length;
+function npcMesh(n) { const k = npcKey(n); if (!game.npcMeshes.has(k)) { game.npcMeshes.add(k); R.upload(k, Me.ship(n.ship.length, quality, n.ship)) }
 	/* (0.9.6) a Riftborn hull has a shape of its own */
 	if (n.role == 'riftborn') { const r = 'rift:' + n.ship.length; if (!game.npcMeshes.has(r)) { game.npcMeshes.add(r); R.upload(r, Me.riftborn(n.ship.length, quality)) } } }
 /* the system's cast, placed: around the port, or ahead of where you are */
@@ -2711,7 +2713,7 @@ function lost(how) {
 	if (c.starter) {
 		say(c.why == 'uninsured' ? 'Not insured: you start again at ' + game.home.star.name + ' in a starter ship' : 'Insurance: ' + Math.round(c.short).toLocaleString('en-US') + ' ' + c.code + ' short of what the policy is owed. You start again at ' + game.home.star.name + ' in a starter ship, with the starter\'s cover.', '#e5484d');
 		/* (0.4.4: a starter ship comes with an Autopilot Computer; the gimballed guns are a new pilot's only) */
-		baseShip = S.hull(c.model); game.P.ship.fit = O.starter(baseShip, {gimbal: false}); ship = O.derive(baseShip, game.P.ship.fit); R.upload('ship', Me.ship(ship.length, quality));
+		baseShip = S.hull(c.model); game.P.ship.fit = O.starter(baseShip, {gimbal: false}); ship = O.derive(baseShip, game.P.ship.fit); R.upload('ship', Me.ship(ship.length, quality, baseShip));
 	} else {
 		for (const x of c.changed) say('The exchange changed ' + Math.round(x.amount).toLocaleString('en-US') + ' ' + x.from + ' into ' + Math.round(x.got).toLocaleString('en-US') + ' ' + c.code + ' for your policy', '#9fb0cc');
 		say('Insurance: a new ' + ship.name + ', fitted as before' + (c.paid > 0 ? ', once ' + Math.round(c.paid).toLocaleString('en-US') + ' ' + c.code + ' owed was settled' : '') + '.', '#f2a33a');
@@ -2766,7 +2768,7 @@ function openPort() {
 			baseShip = S.hull(game.P.ship.model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
 			ship = O.derive(baseShip, game.P.ship.fit); fit = Sv.restoreModules(M.fit(ship), r.modules || {}); if (r.o2 != null) fit.o2 = Math.min(fit.o2Max, r.o2);
 			game.fuelU = (r.fuel == null ? 1 : r.fuel) * fuelCap(); if (!game.P.combat) game.P.combat = C.refill(ship, {hull: 1});
-			env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist();
+			env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality, baseShip)); openPortAgain(); persist();
 		},
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
@@ -2901,7 +2903,9 @@ function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
 	}
 }
 const lampCache = {};
-const shipLamps = (length, rift) => lampCache[(rift ? 'r' : 's') + length] || (lampCache[(rift ? 'r' : 's') + length] = rift ? Sb.riftborn(length, Me.riftPoints(length)) : Sb.ship(length));
+/* (0.9.55) a hull of its own shape has its lights where its own wingtips and top are (meshes.js m.lamps) */
+const shipLamps = (length, rift, hull) => { const k = (rift ? 'r' : 's') + length + (hull && !rift ? ':' + hull.id : '');
+	return lampCache[k] || (lampCache[k] = rift ? Sb.riftborn(length, Me.riftPoints(length)) : Sb.ship(length, hull && hull.role ? Me.ship(length, 'high', hull).lamps : null)) };
 /* (0.9.2) a world's city lights for the renderer: [how thick, its seed], or null (lights.js; counted again each game
    day, as a colony grows) */
 function cityOf(b) {
@@ -3075,7 +3079,7 @@ function draw() {
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
 	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
-	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
+	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
 	if (game.chase && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
 	for (const n of game.npcs) {
@@ -3084,11 +3088,11 @@ function draw() {
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
 		const rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
-		items.push(Object.assign({id: (rift ? 'rift:' : 'npc:') + n.ship.length, pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		items.push(Object.assign({id: rift ? 'rift:' + n.ship.length : npcKey(n), pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
 		if (quality != 'low' && !rift && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
 		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
-			if (!pre) lampsOf(shipLamps(n.ship.length, rb), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }
+			if (!pre) lampsOf(shipLamps(n.ship.length, rb, n.ship), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }
 	}
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') items.push({id: 'constructor', pos: game.site.pos, rot: mat3([1, 0, 0], [0, 1, 0], [0, 0, 1]), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;
@@ -3337,7 +3341,7 @@ const duelLive = () => !game.duel.m || game.duel.m.phase == 'fight' || game.duel
 /* the two ships at their starts: fresh, repaired, rearmed */
 function duelPlace() {
 	const D = game.duel, A = D.A, at = i => (j => ({p: add(D.c, A.starts[j].p), q: Sc.lookRotation(A.starts[j].face, [0, 0, 1]), v: [0, 0, 0]}))(duelSide(i));
-	if (D.m) { const b = Du.build(D.m.ships[0]); baseShip = b.hull; game.P.ship.model = b.hull.id; game.P.ship.fit = b.fit; ship = b.ship; R.upload('ship', Me.ship(ship.length, quality)) }
+	if (D.m) { const b = Du.build(D.m.ships[0]); baseShip = b.hull; game.P.ship.model = b.hull.id; game.P.ship.fit = b.fit; ship = b.ship; R.upload('ship', Me.ship(ship.length, quality, baseShip)) }
 	s = Fl.create(ship, at(0)); s.radius = Math.max(2, ship.length / 2); s.mass = ship.mass;
 	fit = M.fit(ship); pilot = Pi.create(); M.apply(fit, s); game.pcs = C.state(ship, fit); game.pcs.id = 'me'; game.cloak = Cl.state();
 	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.ap = null; game.jump = null; game.tgt = null; game.nav = null;

@@ -20,6 +20,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
+const HS = typeof module != 'undefined' && module.exports && typeof window == 'undefined' ? require('./hullshape.js') : root.RiftHullShape;   /* (0.9.55) hull outlines */
 const D2R = Math.PI / 180;
 /* tuning: how ship size sets the thrusters (seconds, scaled by (length/10 m)^0.3) */
 const TUNE = {
@@ -68,7 +69,7 @@ function spec(ship) {
 function create(ship, o) {
 	o = o || {};
 	return {spec: spec(ship), p: (o.p || [0, 0, 0]).slice(), v: (o.v || [0, 0, 0]).slice(), q: (o.q || [1, 0, 0, 0]).slice(),
-		w: (o.w || [0, 0, 0]).slice(), fa: o.fa !== false, t: 0};
+		w: (o.w || [0, 0, 0]).slice(), fa: o.fa !== false, t: 0, env: HS ? HS.outlineOf(ship) : null};   /* (0.9.55: a large ship's own outline) */
 }
 function setAssist(s, on) { s.fa = !!on }
 const forward = s => toWorld(s.q, [0, 0, 1]);

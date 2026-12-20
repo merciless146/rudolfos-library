@@ -16,6 +16,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
+const HS = req('hullshape.js', 'RiftHullShape');   /* (0.9.55) hull outlines */
 const S = req('ships.js', 'RiftShips'), O = req('outfit.js', 'RiftOutfit'), Fl = req('flight.js', 'RiftFlight'), C = req('combat.js', 'RiftCombat'), G = req('galaxy.js', 'RiftGalaxy');
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.sqrt(dot(a, a));
@@ -105,8 +106,10 @@ const big = length => length >= HULL.min;
 function hullNear(h, length, p) {
 	/* across: widening from the nose to the stern; below: down to the stern's keel; above: up to the ridge's peak, 55%
 	   of the way back from the middle, and level from there */
-	const L = length / 2, c = Fl.toBody(h.q, sub(p, h.p)), z = clamp(c[2], -L, L), k = (L - z) / (2 * L), w = HULL.W * length * k;
-	const lo = -HULL.H * length * k, hi = HULL.H * length * Math.min(1, (L - z) / (HULL.ridge * L));
+	const L = length / 2, c = Fl.toBody(h.q, sub(p, h.p)), z = clamp(c[2], -L, L);
+	/* (0.9.55) a ship's own outline (hullshape.js), or the wedge */
+	const A = HS && h.env ? HS.at(h.env, length, z) : null, k = (L - z) / (2 * L);
+	const w = A ? A.w : HULL.W * length * k, lo = A ? A.lo : -HULL.H * length * k, hi = A ? A.hi : HULL.H * length * Math.min(1, (L - z) / (HULL.ridge * L));
 	const q = [clamp(c[0], -w, w), clamp(c[1], lo, hi), z];
 	if (q[0] != c[0] || q[1] != c[1] || q[2] != c[2]) return {p: add(h.p, Fl.toWorld(h.q, q)), inside: false};
 	/* inside: out through the nearest face */

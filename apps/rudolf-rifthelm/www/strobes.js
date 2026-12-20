@@ -34,8 +34,12 @@ function level(kind, t, ph) {
 	return 0;
 }
 /* a ship's lights, in its own frame (nose +z, right +x, up +y: meshes.js ship(), whose corners these are) */
-function ship(length) {
+function ship(length, at) {
 	const L = length / 2, W = length * 0.36, H = length * 0.14, r = Math.max(0.22, length * 0.011);
+	/* (0.9.55) a hull of its own shape: at its own port and starboard extremes, top and stern (meshes.js m.lamps) */
+	if (at) return [{p: at.port.slice(), col: COL.red, kind: 'nav', ph: 0, r, what: 'port'}, {p: at.starboard.slice(), col: COL.green, kind: 'nav', ph: 0, r, what: 'starboard'},
+		{p: [at.top[0], at.top[1] + r * 0.5, at.top[2]], col: COL.white, kind: 'strobe', ph: 0.4, r: r * 1.1, what: 'strobe'},
+		{p: at.comms[0].slice(), col: COL.comms, kind: 'comms', ph: 0, r: r * 0.7, what: 'comms'}, {p: at.comms[1].slice(), col: COL.comms, kind: 'comms', ph: 0.5, r: r * 0.7, what: 'comms'}];
 	return [
 		{p: [-W, H * 0.2, -L], col: COL.red, kind: 'nav', ph: 0, r, what: 'port'},
 		{p: [W, H * 0.2, -L], col: COL.green, kind: 'nav', ph: 0, r, what: 'starboard'},

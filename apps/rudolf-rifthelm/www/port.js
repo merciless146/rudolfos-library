@@ -474,13 +474,13 @@ function profiles(s, mine) {
 }
 const SV = {view: {yaw: 0.61, pitch: 0.35, zoom: 1}, to: null, key: '', sc: null, edges: {}, raf: 0, pad: 0};
 const SV0 = {yaw: 0.61, pitch: 0.35, zoom: 1};
-const shipLines = len => SV.edges[len] || (SV.edges[len] = Sz.edges(Me.ship(len, 'high')));
+const shipLines = (len, h) => { const k = (h && h.id || '') + ':' + len; return SV.edges[k] || (SV.edges[k] = Sz.edges(Me.ship(len, 'high', h))) };   /* (0.9.55: its own shape) */
 const refName = r => r.name.replace(/^(A|An) /, '').replace(/^./, c => c.toUpperCase());
 function sizeItems(s, mine) {
 	const own = s.id == mine.id, pref = yardPrefs().ref, refs = pref == 'none' ? [] : pref == 'auto' ? Sz.auto(s.length, mine.length) : [Sz.refById(pref) || Sz.REFS[0]];
-	const it = [{name: s.name, col: Sz.COL.gold, lines: shipLines(s.length), kind: 'sale'}];
-	const pin = pinned(s, mine); if (pin) it.push({name: pin.name, col: ROLE.lav, lines: shipLines(pin.length), kind: 'pin'});
-	if (!own) it.push({name: mine.name, col: Sz.COL.blue, dash: true, lines: shipLines(mine.length), kind: 'mine'});
+	const it = [{name: s.name, col: Sz.COL.gold, lines: shipLines(s.length, s), kind: 'sale'}];
+	const pin = pinned(s, mine); if (pin) it.push({name: pin.name, col: ROLE.lav, lines: shipLines(pin.length, pin), kind: 'pin'});
+	if (!own) it.push({name: mine.name, col: Sz.COL.blue, dash: true, lines: shipLines(mine.length, mine), kind: 'mine'});
 	for (const r of refs) it.push({name: refName(r), col: Sz.COL.green, lines: r.make(), kind: 'ref', ref: r});
 	if (own) it[0].col = Sz.COL.blue;
 	return {it, refs, own};
