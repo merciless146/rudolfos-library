@@ -29,6 +29,16 @@ const OUTLINE = {
 	colony: {W: 0.32, H: 0.15, ridge: 1.0, b: 0.45, bl: 0.55, bt: 0.55},
 	explorer: {W: 0.32, H: 0.1, ridge: 1.2, b: 0.15, bl: 0.3, bt: 0.2},
 	precursor: {W: 0.33, H: 0.1, ridge: 1.4, b: 0.05, bl: 0.2, bt: 0.1}};
+/* (0.9.56) the warships whose shapes still looked alike have outlines of their own, by role: the dreadnought a tall,
+   blunt brick; the battleship low and broad at the bow for its three prows; the destroyer a narrow dagger; the raider
+   broad-jawed and low; the battlecruiser lean, its stern as broad as its engine pods; the frigate compact and blunt */
+const ROLE_OUTLINE = {
+	dreadnought: {W: 0.33, H: 0.16, ridge: 0.7, b: 0.7, bl: 0.6, bt: 0.5},
+	battleship: {W: 0.28, H: 0.1, ridge: 1.4, b: 0.55, bl: 0.5, bt: 0.25},
+	destroyer: {W: 0.22, H: 0.13, ridge: 0.9, b: 0.15, bl: 0.2, bt: 0.2},
+	raider: {W: 0.3, H: 0.1, ridge: 1.6, b: 0.5, bl: 0.6, bt: 0.2},
+	battlecruiser: {W: 0.26, H: 0.12, ridge: 1.2, b: 0.3, bl: 0.5, bt: 0.25},
+	frigate: {W: 0.32, H: 0.14, ridge: 1.0, b: 0.5, bl: 0.55, bt: 0.35}};
 const BIG = 100;
 /* (for weapons' mounts, combat.js) a small ship's half width and height at its widest, by family, as shares of its length;
    a large one's from its outline */
@@ -37,7 +47,7 @@ const familyOf = h => !h ? null : h.precursor || /^precursor/.test(h.role || '')
 /* the family a large ship is drawn and outlined as */
 function bigFamily(h) { const f = familyOf(h); return f == 'hauler' ? 'freighter' : ['warship', 'freighter', 'carrier', 'colony', 'explorer', 'precursor'].includes(f) ? f : 'warship' }
 /* a ship's outline: its family's for a large ship of a family, else null (a ball if small, the wedge if large) */
-function outlineOf(h, length) { const L = length != null ? length : h && h.length; if (!h || !h.role || !(L >= BIG)) return null; return OUTLINE[bigFamily(h)] }
+function outlineOf(h, length) { const L = length != null ? length : h && h.length; if (!h || !h.role || !(L >= BIG)) return null; const f = bigFamily(h); return (f == 'warship' && ROLE_OUTLINE[h.role]) || OUTLINE[f] }
 /* the outline's half width, bottom and top at z, for a hull of `length` (z from −length/2 at the stern to +length/2) */
 function at(o, length, z) {
 	o = o || WEDGE; const L = length / 2, zz = Math.max(-L, Math.min(L, z)), k = (L - zz) / (2 * L), r = Math.min(1, 2 * k / o.ridge);
@@ -50,6 +60,6 @@ function planes(o, L) {
 		[[0, 1, t], 2 * H * L * o.bt + t * L], [[0, 1, 0], 2 * H * L], [[0, 0, 1], L], [[0, 0, -1], L]];
 }
 function dims(h) { const o = outlineOf(h); if (o) return [o.W, o.H]; const f = familyOf(h); return (f && DIMS[f]) || [WEDGE.W, WEDGE.H] }
-const RiftHullShape = {WEDGE, FAMILY, OUTLINE, BIG, DIMS, familyOf, bigFamily, outlineOf, at, planes, dims};
+const RiftHullShape = {WEDGE, FAMILY, OUTLINE, ROLE_OUTLINE, BIG, DIMS, familyOf, bigFamily, outlineOf, at, planes, dims};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftHullShape; else root.RiftHullShape = RiftHullShape;
 })(typeof window != 'undefined' ? window : globalThis);

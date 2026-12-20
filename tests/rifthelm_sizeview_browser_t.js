@@ -72,7 +72,7 @@ async function frame(pg, test, tries, arg) {
 		const scr = await f.evaluate(() => document.querySelector('[data-screen].on, [data-screen][aria-current="page"]').dataset.screen);
 		ok('6. the keys: an arrow turns it, 0 resets it, and they stay in the view (still the shipyard)', k.url != a.url && k0.url == a.url && scr == 'shipyard', scr);
 		await pick('tyrant'); await sleep(400); const e = await px();
-		ok('7. another ship: its wireframe and sizes, a skyscraper and a car for scale (244 times the Dodo\'s length)', /^KrakenX 1\.27 km/.test(e.rows[0]) && e.rows.some(r => /^Supertall skyscraper830 m tall/.test(r)) && e.rows.some(r => /^Car/.test(r)) && /244 times/.test(await f.evaluate(() => document.querySelector('.pt-size-rows p').textContent)), e.rows);
+		ok('7. another ship: its wireframe and sizes, a skyscraper and a car for scale (244 times the Dodo\'s length)', /^KrakenX 1\.43 km/.test(e.rows[0]) && e.rows.some(r => /^Supertall skyscraper830 m tall/.test(r)) && e.rows.some(r => /^Car/.test(r)) && /244 times/.test(await f.evaluate(() => document.querySelector('.pt-size-rows p').textContent)), e.rows);
 		await f.selectOption('[data-yref]', 'whale'); await sleep(400); const w = await px();
 		ok('8. a reference chosen from the drop-down: a blue whale, kept in the settings', w.rows.some(r => /^Blue whale30\.0 m long/.test(r)) && await f.evaluate(() => RiftDebug.game.settings.yard.ref) == 'whale', w.rows);
 		await f.selectOption('[data-yref]', 'auto'); await pick('wren'); await sleep(400); const o = await px();

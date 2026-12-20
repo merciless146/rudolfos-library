@@ -356,8 +356,64 @@ function warp(p) {
 /* the engines' glow: a lit panel on each nozzle's back face */
 function glow(m, x, y, w, h, z, at) { const P = [[x - w, y - h, z], [x + w, y - h, z], [x + w, y + h, z], [x - w, y + h, z]].map(p => at ? at(p) : p); m.tri(P[2], P[1], P[0], COL.engine).tri(P[3], P[2], P[0], COL.engine); return m }
 
+/* (0.9.56) the small fighters, which had all been one delta, each a planform of its own: the interceptor's needle nose,
+   canards and forward-swept wings; the racer's two great engine nacelles with tall fins like ears; the heavy fighter's
+   twin booms, straight wings and two cannon under its nose like fangs; the strike craft's gull wings and the missile
+   pods under them. The plain fighter keeps the delta */
+const wing = (m, s, x0, zb0, zf0, y0, t0, x1, zb1, zf1, y1, t1, col) => hexa(m, [[s * x0, y0 - t0, zb0], [s * x0, y0 - t0, zf0], [s * x0, y0 + t0, zf0], [s * x0, y0 + t0, zb0], [s * x1, y1 - t1, zb1], [s * x1, y1 - t1, zf1], [s * x1, y1 + t1, zf1], [s * x1, y1 + t1, zb1]], col);
+const FIGHTERS = {
+	interceptor(m, h, R, hi) {
+		block(m, 0.12, 0.5, ends(0, 0.045, -0.04, 0.045), ends(0, 0.004, -0.003, 0.003), HC.hull);
+		block(m, -0.44, 0.12, ends(0, 0.055, -0.05, 0.05), ends(0, 0.045, -0.04, 0.045), HC.mid);
+		block(m, 0.02, 0.22, ends(0, 0.03, 0.04, 0.08), ends(0, 0.012, 0.04, 0.05), HC.glass);
+		for (const s of [-1, 1]) {
+			wing(m, s, 0.05, -0.34, -0.12, 0, 0.01, 0.3, -0.1, -0.02, -0.01, 0.005, HC.hull);
+			wing(m, s, 0.04, 0.2, 0.3, 0.01, 0.006, 0.13, 0.19, 0.23, 0.01, 0.003, HC.mid);
+		}
+		hexa(m, [[-0.006, 0.04, -0.44], [0.006, 0.04, -0.44], [0.004, 0.06, -0.44], [-0.004, 0.06, -0.44], [-0.006, 0.04, -0.2], [0.006, 0.04, -0.2], [0.003, 0.2, -0.38], [-0.003, 0.2, -0.38]], HC.dark);
+		block(m, -0.5, -0.44, ends(0, 0.05, -0.04, 0.04), ends(0, 0.045, -0.035, 0.035), HC.dark); glow(m, 0, 0, 0.04, 0.032, -0.501);
+	},
+	racer(m, h, R, hi) {
+		block(m, 0.1, 0.5, ends(0, 0.035, -0.03, 0.035), ends(0, 0.004, -0.003, 0.003), HC.hull);
+		block(m, -0.32, 0.1, ends(0, 0.04, -0.035, 0.04), ends(0, 0.035, -0.03, 0.035), HC.mid);
+		block(m, -0.02, 0.18, ends(0, 0.025, 0.035, 0.07), ends(0, 0.01, 0.035, 0.045), HC.glass);
+		for (const s of [-1, 1]) {
+			tube(m, s * 0.17, 0, [0.05, 0.05], [0.04, 0.04], -0.5, 0.06, 8, HC.mid, null, HC.dark);
+			tube(m, s * 0.17, 0, [0.04, 0.04], [0.015, 0.015], 0.06, 0.16, 8, HC.dark);
+			block(m, -0.28, -0.1, ends(s * 0.1, 0.07, -0.006, 0.006), ends(s * 0.1, 0.07, -0.004, 0.004), HC.dark);
+			hexa(m, [[s * 0.165, 0.04, -0.48], [s * 0.175, 0.04, -0.48], [s * 0.175, 0.05, -0.48], [s * 0.165, 0.05, -0.48], [s * 0.165, 0.04, -0.3], [s * 0.175, 0.04, -0.3], [s * 0.172, 0.24, -0.46], [s * 0.168, 0.24, -0.46]], HC.hull);
+			glow(m, s * 0.17, 0, 0.035, 0.035, -0.501);
+		}
+	},
+	'heavy fighter'(m, h, R, hi) {
+		block(m, 0.2, 0.5, ends(0, 0.08, -0.06, 0.06), ends(0, 0.02, -0.015, 0.012), HC.hull);
+		block(m, -0.22, 0.2, ends(0, 0.09, -0.07, 0.07), ends(0, 0.08, -0.06, 0.06), HC.mid);
+		block(m, 0.08, 0.3, ends(0, 0.05, 0.06, 0.11), ends(0, 0.02, 0.05, 0.065), HC.glass);
+		for (const s of [-1, 1]) {
+			wing(m, s, 0.09, -0.16, 0.06, 0, 0.012, 0.4, -0.12, 0.0, 0, 0.008, HC.hull);
+			block(m, -0.5, 0.02, ends(s * 0.22, 0.025, -0.03, 0.03), ends(s * 0.22, 0.02, -0.025, 0.025), HC.mid);
+			hexa(m, [[s * 0.215, 0.03, -0.5], [s * 0.225, 0.03, -0.5], [s * 0.225, 0.03, -0.38], [s * 0.215, 0.03, -0.38], [s * 0.216, 0.15, -0.5], [s * 0.224, 0.15, -0.5], [s * 0.224, 0.15, -0.45], [s * 0.216, 0.15, -0.45]], HC.dark);
+			tube(m, s * 0.045, -0.07, [0.016, 0.016], [0.004, 0.004], 0.15, 0.44, 6, HC.dark);
+			glow(m, s * 0.045, 0, 0.03, 0.04, -0.221);
+		}
+		block(m, -0.5, -0.43, ends(0, 0.22, 0.02, 0.032), null, HC.hull);
+	},
+	'strike craft'(m, h, R, hi) {
+		block(m, 0.1, 0.5, ends(0, 0.08, -0.06, 0.07), ends(0, 0.012, -0.01, 0.006), HC.hull);
+		block(m, -0.46, 0.1, ends(0, 0.09, -0.07, 0.07), ends(0, 0.08, -0.06, 0.07), HC.mid);
+		block(m, -0.3, 0.05, ends(0, 0.06, 0.07, 0.12), ends(0, 0.04, 0.07, 0.1), HC.hull);
+		block(m, 0.08, 0.26, ends(0, 0.045, 0.06, 0.1), ends(0, 0.015, 0.055, 0.065), HC.glass);
+		for (const s of [-1, 1]) {
+			wing(m, s, 0.08, -0.3, 0.02, -0.01, 0.01, 0.18, -0.26, -0.04, -0.08, 0.008, HC.hull);
+			wing(m, s, 0.18, -0.26, -0.04, -0.08, 0.008, 0.34, -0.3, -0.18, -0.01, 0.005, HC.hull);
+			block(m, -0.3, 0.12, ends(s * 0.18, 0.025, -0.13, -0.085), ends(s * 0.18, 0.012, -0.115, -0.1), HC.dark);
+			block(m, -0.5, -0.46, ends(s * 0.05, 0.035, -0.05, 0.05), null, HC.dark); glow(m, s * 0.05, 0, 0.03, 0.04, -0.501);
+		}
+	},
+};
 const HULLS = {
 	fighter(m, h, R, hi) {
+		if (FIGHTERS[h.role]) return FIGHTERS[h.role](m, h, R, hi);
 		const heavy = h.role == 'heavy fighter', racer = h.role == 'racer', icp = h.role == 'interceptor', strike = h.role == 'strike craft';
 		const bw = racer ? 0.045 : heavy ? 0.085 : 0.065, nz = 0.5;
 		block(m, 0.08, nz, ends(0, bw, -0.045, 0.055), ends(0, 0.008, -0.004, 0.004), HC.hull);
@@ -471,12 +527,52 @@ const HULLS = {
 		const turret = (z, x, y, big) => { const w = big ? 0.16 : 0.1; block(m, z - 0.05, z, ends(x, w, y, y + (big ? 0.16 : 0.1)), null, HC.dark, A); block(m, z - 0.01, z + (big ? 0.1 : 0.07), ends(x - w * 0.3, 0.02, y + 0.04, y + 0.08), null, HC.dark, A); block(m, z - 0.01, z + (big ? 0.1 : 0.07), ends(x + w * 0.3, 0.02, y + 0.04, y + 0.08), null, HC.dark, A) };
 		const bridge = (z, x, y0, y1, w) => { block(m, z, z + 0.16, ends(x, w, y0, y1), ends(x, w * 0.75, y0, y1 - 0.06), HC.hull, A); block(m, z + 0.04, z + 0.12, ends(x, w * 1.02, y1 - 0.14, y1 - 0.08), null, COL.window, A) };
 		const engines = n => { for (let i = 0; i < n; i++) glow(m, (i - (n - 1) / 2) * (1.6 / n), -0.45, 0.6 / n, 0.22, -0.501, A) };
-		if (role == 'destroyer' || role == 'raider') {
-			/* two hulls side by side, a bridge between them; a raider's prongs run out in front */
-			for (const sx of [-1, 1]) { block(m, -0.5, 0.5, ends(sx * 0.55, 0.42, -1, 0.2), ends(sx * 0.55, 0.42, -0.9, 0.1), HC.mid, A); block(m, -0.45, 0.3, ends(sx * 0.55, 0.3, 0.2, 0.5), ends(sx * 0.55, 0.22, 0.1, 0.35), HC.hull, A) }
-			block(m, -0.4, 0.05, ends(0, 0.2, -0.4, 0.4), null, HC.dark, A); bridge(-0.42, 0, 0.4, 0.95, 0.16);
+		const glows = (xs, ys, w, hgt) => { for (const x of xs) for (const y of ys) glow(m, x, y, w, hgt, -0.501, A) };
+		if (role == 'raider') {
+			/* two hulls side by side like open jaws, a bridge between them, a shark's dorsal fin */
+			for (const sx of [-1, 1]) { block(m, -0.5, 0.5, ends(sx * 0.55, 0.42, -1, 0.2), ends(sx * 0.6, 0.35, -0.9, 0.1), HC.mid, A); block(m, -0.45, 0.3, ends(sx * 0.55, 0.3, 0.2, 0.5), ends(sx * 0.55, 0.22, 0.1, 0.35), HC.hull, A);
+				for (let g = 0; g < 3; g++) block(m, 0.05 + g * 0.06, 0.08 + g * 0.06, ends(sx * 0.97, 0.03, -0.6, 0.0), null, HC.dark, A) }
+			block(m, -0.4, 0.05, ends(0, 0.2, -0.4, 0.4), null, HC.dark, A);
+			hexa(m, [[-0.06, 0.4, -0.42], [0.06, 0.4, -0.42], [0.04, 0.6, -0.42], [-0.04, 0.6, -0.42], [-0.05, 0.4, 0.02], [0.05, 0.4, 0.02], [0.01, 1, -0.24], [-0.01, 1, -0.24]].map(A), HC.hull);
 			for (let i = 0; i < Math.min(6, 2 + guns / 4); i++) turret(0.2 - i * 0.12, (i % 2 ? 1 : -1) * 0.55, 0.5, false);
 			engines(4); return }
+		if (role == 'destroyer') {
+			/* a narrow dagger: a tall spine like a blade's back, missile cells down both sides of it, swept fins at the stern */
+			block(m, -0.5, 0.5, ends(0, 1, -1, 0.0), ends(0, 0.6, -0.7, -0.2), HC.mid, A);
+			block(m, -0.45, 0.25, ends(0, 0.18, 0, 1), ends(0, 0.1, 0, 0.3), HC.hull, A);
+			for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) block(m, -0.4 + i * 0.1, -0.33 + i * 0.1, ends(sx * 0.45, 0.2, 0, 0.12), null, i % 2 ? HC.dark : HC.mid, A);
+			for (const sx of [-1, 1]) block(m, -0.5, -0.3, ends(sx * 0.85, 0.15, -0.5, -0.1), ends(sx * 0.7, 0.1, -0.4, -0.2), HC.hull, A);
+			turret(0.4, 0, 0, true); turret(0.3, 0, 0.1, false); bridge(0.05, 0, 0.3, 0.8, 0.13);
+			glows([-0.4, 0.4], [-0.45], 0.28, 0.35); return }
+		if (role == 'dreadnought') {
+			/* a tall, blunt brick: a city of towers aft, three great turrets rising one behind the other at the bow, sponsons
+			   down both flanks, engines in two rows */
+			block(m, -0.5, 0.5, ends(0, 1, -1, -0.1), ends(0, 0.95, -1, -0.2), HC.dark, A);
+			block(m, -0.5, 0.45, ends(0, 0.9, -0.1, 0.2), ends(0, 0.8, -0.2, 0.1), HC.mid, A);
+			for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 0.36, z0 = -0.48 + Math.floor(i / 3) * 0.15; block(m, z0, z0 + 0.12, ends(x, 0.15, 0.2, 0.45 + R() * 0.4), null, i % 2 ? HC.hull : HC.mid, A) }
+			bridge(-0.3, 0, 0.2, 1, 0.24);
+			block(m, 0.2, 0.32, ends(0, 0.3, 0.2, 0.4), null, HC.hull, A); block(m, 0.05, 0.17, ends(0, 0.3, 0.2, 0.6), null, HC.hull, A);
+			turret(0.44, 0, 0.2, true); turret(0.3, 0, 0.4, true); turret(0.15, 0, 0.6, true); turret(-0.06, 0, 0.2, true);
+			for (let j = 0; j < 5; j++) for (const sx of [-1, 1]) block(m, -0.42 + j * 0.17, -0.3 + j * 0.17, ends(sx * 0.95, 0.05, -0.6, -0.15), null, HC.hull, A);
+			glows([-0.6, -0.2, 0.2, 0.6], [-0.7, -0.25], 0.14, 0.17); return }
+		if (role == 'battleship') {
+			/* low and wide: three prows, a central hull and two outriggers joined by cross-spars, each prow with its turrets */
+			block(m, -0.5, 0.5, ends(0, 0.32, -1, 0.2), ends(0, 0.2, -0.8, 0.0), HC.mid, A);
+			block(m, -0.45, 0.1, ends(0, 0.22, 0.2, 0.5), ends(0, 0.15, 0.2, 0.35), HC.hull, A);
+			for (const sx of [-1, 1]) { block(m, -0.45, 0.5, ends(sx * 0.75, 0.25, -0.8, 0.1), ends(sx * 0.8, 0.15, -0.6, -0.05), HC.mid, A); turret(0.35, sx * 0.75, 0.1, false); turret(0.2, sx * 0.75, 0.1, false); turret(-0.1, sx * 0.75, 0.1, false) }
+			block(m, -0.35, -0.22, ends(0, 0.9, -0.5, -0.1), null, HC.dark, A); block(m, 0.0, 0.1, ends(0, 0.9, -0.5, -0.15), null, HC.dark, A);
+			turret(0.38, 0, 0.2, true); turret(0.25, 0, 0.2, true); bridge(-0.42, 0, 0.5, 1, 0.16);
+			glows([-0.75, 0, 0.75], [-0.4], 0.18, 0.3); return }
+		if (role == 'battlecruiser') {
+			/* three beasts in one: a broad head with a collar like a mane, a body of turrets, a tail boom between two engine pods */
+			block(m, 0.15, 0.5, ends(0, 0.8, -0.9, 0.2), ends(0, 0.35, -0.6, 0.0), HC.mid, A);
+			block(m, 0.08, 0.16, ends(0, 1, -1, 0.45), null, HC.dark, A);
+			block(m, -0.15, 0.08, ends(0, 0.6, -0.9, 0.3), ends(0, 0.65, -0.9, 0.3), HC.mid, A);
+			turret(0.04, 0, 0.3, true); turret(-0.1, 0, 0.3, true); for (const sx of [-1, 1]) turret(-0.02, sx * 0.5, 0.3, false);
+			bridge(-0.15, 0, 0.3, 0.95, 0.14);
+			block(m, -0.5, -0.15, ends(0, 0.18, -0.5, 0.1), null, HC.hull, A);
+			for (const sx of [-1, 1]) { block(m, -0.5, -0.2, ends(sx * 0.75, 0.22, -0.7, -0.1), ends(sx * 0.7, 0.15, -0.6, -0.2), HC.mid, A); block(m, -0.42, -0.3, ends(sx * 0.42, 0.3, -0.45, -0.35), null, HC.dark, A) }
+			glows([-0.75, 0, 0.75], [-0.4], 0.15, 0.2); return }
 		if (role == 'battleship' || role == 'dreadnought') {
 			/* broad and stepped: three decks, great turrets on the centreline, a bridge tower aft, sponsons down the sides */
 			block(m, -0.5, 0.5, ends(0, 0.98, -1, -0.2), ends(0, 0.9, -1, -0.3), HC.dark, A);
@@ -486,7 +582,7 @@ const HULLS = {
 			bridge(-0.46, 0, 0.55, 1, role == 'dreadnought' ? 0.3 : 0.22); if (role == 'dreadnought') bridge(-0.3, 0, 0.55, 0.85, 0.14);
 			for (let j = 0; j < 3; j++) for (const sx of [-1, 1]) block(m, -0.45 + j * 0.25, -0.3 + j * 0.25, ends(sx * 0.88, 0.1, -0.5, 0.0), null, HC.dark, A);
 			engines(role == 'dreadnought' ? 6 : 5); return }
-		if (role == 'battlecruiser' || role == 'patrol cruiser') {
+		if (role == 'patrol cruiser') {
 			/* long and lean: a narrow hull with a raised spine and a forward hammerhead */
 			block(m, -0.5, 0.5, ends(0, 0.55, -1, 0.0), ends(0, 0.4, -0.8, -0.2), HC.mid, A);
 			block(m, -0.5, 0.25, ends(0, 0.3, 0.0, 0.45), ends(0, 0.2, -0.2, 0.25), HC.hull, A);
@@ -557,7 +653,7 @@ const HULLS = {
 const looseFrame = p => [p[0] * 0.33 * 0.9, p[1] * 0.12, p[2]];
 function hullMesh(h, length, quality) {
 	const fam = familyOf(h), R = seedOf(h.id || h.name || 'x'), hi = quality != 'low', m = new Mesh(), big = length >= HS.BIG;
-	if (big) { const bf = HS.bigFamily(h); OUT = HS.OUTLINE[bf];
+	if (big) { const bf = HS.bigFamily(h); OUT = HS.outlineOf(h, length) || HS.OUTLINE[bf];
 		if (bf == 'explorer') HULLS.explorer(m, h, R, hi, p => warp([p[0] / 0.2, p[1] / 0.07 - 0.2, p[2]]));
 		else if (bf == 'precursor') HULLS.precursor(m, h, R, hi, warp);
 		else HULLS[bf](m, h, R, hi);
