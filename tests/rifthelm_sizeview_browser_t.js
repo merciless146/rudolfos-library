@@ -61,7 +61,7 @@ async function frame(pg, test, tries, arg) {
 			for (let i = 0; i < d.length; i += 4) { if (near(i, 246, 194, 122)) n.gold++; else if (near(i, 111, 195, 232)) n.blue++; else if (near(i, 127, 209, 168)) n.green++ }
 			return Object.assign(n, {url: c.toDataURL(), label: c.getAttribute('aria-label'), rows: [...document.querySelectorAll('.pt-size-row')].map(r => r.textContent), ref: document.querySelector('[data-yref]').selectedOptions[0].textContent}) });
 		const a = await px();
-		ok('3. the Griffin in gold, the Dodo in blue, a city bus in green for scale, with their sizes', a.gold > 200 && a.blue > 5 && a.green > 5 && a.rows.join('|') == 'GriffinX 39.6 m · Y 15.4 m · Z 55.0 m|Dodo (yours)X 6.5 m · Y 2.5 m · Z 9.1 m|City bus12.0 m long' && a.ref == 'Automatic: a city bus' && /^Wireframes: Griffin \(X 39\.6 m/.test(a.label), {g: a.gold, b: a.blue, gr: a.green, rows: a.rows, ref: a.ref});
+		ok('3. the Griffin in gold, the Dodo in blue, a city bus in green for scale, with their sizes', a.gold > 200 && a.blue > 5 && a.green > 5 && a.rows.join('|') == 'GriffinX 47.7 m · Y 22.6 m · Z 55.1 m|Dodo (yours)X 3.6 m · Y 3.5 m · Z 9.0 m|City bus12.0 m long' && a.ref == 'Automatic: a city bus' && /^Wireframes: Griffin \(X 47\.7 m/.test(a.label), {g: a.gold, b: a.blue, gr: a.green, rows: a.rows, ref: a.ref});
 		const box = await (await f.$('.pt-size-cv')).boundingBox();
 		await pg.mouse.move(box.x + 150, box.y + 80); await pg.mouse.down(); await pg.mouse.move(box.x + 230, box.y + 60, {steps: 5}); await pg.mouse.up(); await sleep(200); const b = await px();
 		await pg.mouse.move(box.x + 150, box.y + 80); await pg.mouse.wheel(0, -400); await sleep(200); const c = await px();
@@ -72,7 +72,7 @@ async function frame(pg, test, tries, arg) {
 		const scr = await f.evaluate(() => document.querySelector('[data-screen].on, [data-screen][aria-current="page"]').dataset.screen);
 		ok('6. the keys: an arrow turns it, 0 resets it, and they stay in the view (still the shipyard)', k.url != a.url && k0.url == a.url && scr == 'shipyard', scr);
 		await pick('tyrant'); await sleep(400); const e = await px();
-		ok('7. another ship: its wireframe and sizes, a skyscraper and a car for scale (244 times the Dodo\'s length)', /^KrakenX 1\.58 km/.test(e.rows[0]) && e.rows.some(r => /^Supertall skyscraper830 m tall/.test(r)) && e.rows.some(r => /^Car/.test(r)) && /244 times/.test(await f.evaluate(() => document.querySelector('.pt-size-rows p').textContent)), e.rows);
+		ok('7. another ship: its wireframe and sizes, a skyscraper and a car for scale (244 times the Dodo\'s length)', /^KrakenX 1\.27 km/.test(e.rows[0]) && e.rows.some(r => /^Supertall skyscraper830 m tall/.test(r)) && e.rows.some(r => /^Car/.test(r)) && /244 times/.test(await f.evaluate(() => document.querySelector('.pt-size-rows p').textContent)), e.rows);
 		await f.selectOption('[data-yref]', 'whale'); await sleep(400); const w = await px();
 		ok('8. a reference chosen from the drop-down: a blue whale, kept in the settings', w.rows.some(r => /^Blue whale30\.0 m long/.test(r)) && await f.evaluate(() => RiftDebug.game.settings.yard.ref) == 'whale', w.rows);
 		await f.selectOption('[data-yref]', 'auto'); await pick('wren'); await sleep(400); const o = await px();

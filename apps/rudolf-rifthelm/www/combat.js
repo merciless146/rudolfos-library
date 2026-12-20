@@ -22,6 +22,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
+const HS = typeof module != 'undefined' && module.exports && typeof window == 'undefined' ? require('./hullshape.js') : root.RiftHullShape;   /* (0.9.55) hull outlines */
 const isNode = typeof module != 'undefined';
 const Fl = isNode ? require('./flight.js') : root.RiftFlight, M = isNode ? require('./modules.js') : root.RiftModules;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -93,7 +94,7 @@ function loadout(ship) {
    shape (meshes.js ship): one gun under the nose; more in pairs under the wings, left then right, each pair further
    out and further back. Shots leave from there, not from the cockpit */
 function mounts(ship, n, faces) {
-	const len = ship.length || 20, W = len * 0.36, H = len * 0.14, L = len / 2;
+	const len = ship.length || 20, D = HS && ship.role ? HS.dims(ship) : [0.36, 0.14], W = len * D[0], H = len * D[1], L = len / 2;   /* (0.9.55: its family's width and height) */
 	/* (0.7.9) hardpoints facing elsewhere than ahead: on that side of the hull, spread along it */
 	if (faces && faces.some(f => f && f != 'fwd')) {
 		const fwd = faces.map((f, i) => (!f || f == 'fwd') ? i : -1).filter(i => i >= 0), at = mounts(ship, fwd.length), out = [], seen = {};
@@ -358,7 +359,7 @@ function hullPlanes(L) { const W = HULLSHAPE.W, H = HULLSHAPE.H, t = 2 * H / HUL
 /* where along a ray from p (unit dir) between s0 and s1 it enters ship s's hull, or null */
 function hullRay(s, p, dir, s0, s1) {
 	const L = s.radius, o = Fl.toBody(s.q, sub(p, s.p)), d = Fl.toBody(s.q, dir);
-	for (const [n, c] of hullPlanes(L)) {
+	for (const [n, c] of (HS && s.env ? HS.planes(s.env, L) : hullPlanes(L))) {   /* (0.9.55: its own outline, or the wedge) */
 		const num = c - dot(n, o), den = dot(n, d);
 		if (Math.abs(den) < 1e-12) { if (num < 0) return null; continue }
 		const k = num / den; if (den < 0) s0 = Math.max(s0, k); else s1 = Math.min(s1, k);

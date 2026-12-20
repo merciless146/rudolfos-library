@@ -54,7 +54,7 @@ async function frame(pg, test, tries, arg) {
 		ok('1. Compare pins a ship: the Griffin selected, the Quagga pinned in lavender, the Dodo as yours, all three in its text', a.pin && /Pinned: Quagga/.test(a.leg) && /Yours: Dodo/.test(a.leg) && /; pinned, Quagga: combat/.test(a.label) && /Pinned to compare: Quagga/.test(a.row), a);
 		await f.click('[data-ytab="size"]'); await sleep(300);
 		const rows = await f.evaluate(() => [...document.querySelectorAll('.pt-size-row')].map(r => r.textContent));
-		ok('2. the size profile shows the pinned ship too', rows.some(r => /^Quagga \(pinned\)X 20\.2 m/.test(r)) && rows.length == 4, rows);
+		ok('2. the size profile shows the pinned ship too', rows.some(r => /^Quagga \(pinned\)X 7\.8 m/.test(r)) && rows.length == 4, rows);
 		await f.click('[data-ytab="role"]'); await f.click('[data-act="unpin"]'); await sleep(200); const b = await role();
 		ok('3. Unpin: the pinned ship gone', !b.pin && !/Pinned/.test(b.leg) && /Compare/.test(b.row), b);
 		await f.click('[data-act="pin"]'); await f.click('[data-screen="market"]'); await sleep(200); await f.click('[data-screen="shipyard"]'); await sleep(300); const c = await role();

@@ -51,9 +51,11 @@ try {
 	const laser = (y, z) => { const L = [{ray: true, p: [3000, y, z], dir: [-1, 0, 0], range: 5000, owner: 'me', kind: 'pulse', dmg: 1}]; const h = C.stepProjectiles(L, ships, 1 / 30, []); return h.length ? h[0].proj.p : null };
 	const round = (y, z) => { const L = [{p: [3000, y, z], v: [-6000, 0, 0], ttl: 2, owner: 'me', kind: 'driver', dmg: 1}]; let h = []; for (let i = 0; i < 30 && !h.length && L.length; i++) h = C.stepProjectiles(L, ships, 1 / 30, []); return h.length ? h[0].proj.p : null };
 	const mid = laser(0, 0), over = laser(400, 0), stern = laser(0, -Lh * 0.98), nearNose = laser(0, Lh * 0.9);
-	ok('10. a laser at its middle hits its hull\'s side (0.36 of its length out), not the ball 1 km out', mid && Math.abs(mid[0] - 0.36 * Lh) < 2, mid);
-	ok('11. one 400 m above its middle (inside the old ball) passes over the hull; near the nose it meets the narrow hull there', !over && (!nearNose || Math.abs(nearNose[0]) < 0.36 * Lh * 0.1 + 2), {over, nearNose});
-	ok('12. its stern\'s broad corners, beyond the old ball, are hit', stern && Math.abs(stern[0] - 0.36 * Lh * 1.98) < 5, stern);
+	/* (0.9.55) the dreadnought has its warship outline (hullshape.js): its half width at the middle, the nose and the stern */
+	const HS = req('hullshape.js'), O9 = tgt.s.env, wAt = z => HS.at(O9, T.length, z).w;
+	ok('10. a laser at its middle hits its hull\'s side (its outline\'s half width there), not the ball 1 km out', O9 && mid && Math.abs(mid[0] - wAt(0)) < 2, {mid, w: O9 && wAt(0)});
+	ok('11. one 400 m above its middle (inside the old ball) passes over the hull; near the nose it meets the narrower hull there', !over && (!nearNose || Math.abs(nearNose[0] - wAt(nearNose[2])) < 3), {over, nearNose});
+	ok('12. its stern\'s broad corners, beyond the old ball, are hit', stern && Math.abs(stern[0] - wAt(stern[2])) < 5, {stern, w: wAt(stern ? stern[2] : 0)});
 	const rm = round(0, 0), ro = round(400, 0);
 	ok('13. rounds too: one at its middle hits, one over it flies on', rm && !ro, {rm, ro});
 	const sm = st('shrike', [0, 0, 0]), small = [{id: 's', s: sm.s, cs: C.state(O.derive(hull('shrike')))}], sh = r => C.stepProjectiles([{ray: true, p: [3000, r, 0], dir: [-1, 0, 0], range: 5000, owner: 'me', kind: 'pulse', dmg: 1}], small, 1 / 30, []).length;

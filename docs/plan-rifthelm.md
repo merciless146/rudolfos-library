@@ -1501,6 +1501,18 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.55: ships of their own shapes** (the owner, 2026-12-20: "The shapes of Rifthelm's ships seem to be almost
+  identical in some cases. More variety is needed"; the owner chose families with variation): every ship's hull is built
+  by meshes.js's hullMesh from its family (fighter, gunship, hauler, industrial, explorer, passenger, warship, freighter,
+  carrier, colony, Precursor: eleven, by its role and size) and varied within it from its own numbers (its id, length,
+  cargo, hardpoints, crew): a bomber's flying wing, a gunship's twin pods, a raider's prongs, a miner's hopper and drills,
+  a tanker's tubes, a refinery's towers, a carrier's deck and island, a colony ship's ring, a battleship's stepped decks
+  and great turrets, a Precursor's blades. No two ships share a shape, and each is exactly as long as before. A large
+  ship (100 m and up) has its family's outline (hullshape.js), which its collisions (duel.js), the weapons' rays
+  (combat.js) and its weapon mounts use, so you meet its hull where it is drawn; small ships keep their ball. Running
+  lights sit at each hull's own extremes (strobes.js). The shipyard's size profile measures the new shapes. Tests:
+  rifthelm_hullshapes_t.js (12), and rifthelm_hulls_t.js, the size profile's and the compare tests measure the new
+  outlines.
 - **0.9.54: comparing ships more ways** (docs/plan-rifthelm-roles.md Part 3): a ship pinned to compare (from the yard's list or
   your stored ships) in lavender in both profile tabs; the ratings against all ships on a log scale as a choice (`yard.scale`);
   your ship's role profile as fitted on Status and as a chip on Outfitting.
