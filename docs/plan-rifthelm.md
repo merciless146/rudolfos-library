@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.58: Flashpoint 0.22.0, security for independent colonies** (docs/plan-flashpoint.md "The next items" entry 1, Part
+  2d): an independent colony raided on its ground hires its own defence, under its own name, paid in its scrip from its
+  treasury; the mercenary's standing with the colony (+20 held, −10 lost); the scrip at Flashpoint's exchange at 8%.
+  Rifthelm's own code unchanged.
 - **0.9.57: the skins fitted to the new hulls** (the owner, 2026-12-20, after a look at how the skins and lights sat on
   the new hulls: "Go ahead with the fixes"). The new hulls had worn pieces of the old wedge's painting: its top down
   every hull, its cockpit and "07" on every face looking ahead or astern, its engines' glow gone to whatever art fell

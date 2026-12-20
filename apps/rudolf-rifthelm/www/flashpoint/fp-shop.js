@@ -19,7 +19,11 @@ function make(env) {
 	const {game, tr, esc, card, money, persist, M, refText} = env, $ = id => document.getElementById(id);
 	const ui = {tab: 'gear', cat: 'weapon', id: 'carbine', tier: 'adv', from: null, to: null, amount: ''};
 	const day = () => Math.floor(game.gal.day), ctx = () => ({events: game.gal.world.warEvents}), L = () => game.gal.world.listings;
-	const nm = id => F.byId(id).name.replace(/^The /, ''), coins = F.majors().map(m => m.currency.code);
+	const nm = id => F.byId(id).name.replace(/^The /, ''), majors = F.majors().map(m => m.currency.code);
+	/* (0.22.0) the coins the exchange deals in: the powers', then the independent colonies' scrips the galaxy knows and any held */
+	const scripNames = () => root.RiftFpColony ? root.RiftFpColony.scrips(game.gal.world.colonies) : {};
+	const coins = () => { const sn = scripNames(), held = Object.keys((game.m && game.m.wallet) || {}).filter(c => Mk.isScrip(c) && !sn[c]); return majors.concat(Object.keys(sn), held) };
+	const coinName = c => { const o = F.majors().find(x => x.currency.code == c); return o ? o.currency.name : tr('{c} scrip', {c: scripNames()[c] || c}) };
 	const flag = (id, n) => Fl && F.byId(id).kind == 'major' ? Fl.img(F.byId(id), n || 16) : '';
 	const price = (code, n) => code == 'SU' ? Math.round(n).toLocaleString(I18.locale()) + ' SU' : money(code, n);
 	/* the port in a line; and in the list of places to go */
@@ -39,9 +43,9 @@ function make(env) {
 	function open(contract, back) {
 		const m = game.m, S = {say: '', bad: false};
 		const st = () => Mk.station(m.port);
-		const own = Object.keys(m.wallet).filter(c => m.wallet[c] > 0.5 && coins.includes(c));
-		if (!own.includes(ui.from)) ui.from = own[0] || coins[0];
-		if (!ui.to || ui.to == ui.from) ui.to = st().code != 'SU' && st().code != ui.from ? st().code : coins.find(c => c != ui.from);
+		const own = Object.keys(m.wallet).filter(c => m.wallet[c] > 0.5 && coins().includes(c));
+		if (!own.includes(ui.from)) ui.from = own[0] || coins()[0];
+		if (!ui.to || ui.to == ui.from) ui.to = st().code != 'SU' && st().code != ui.from ? st().code : coins().find(c => c != ui.from);
 		const say = (t, bad) => { S.say = t; S.bad = !!bad };
 		/* ---- gear ---- */
 		function gear(s, rate) {
@@ -66,11 +70,11 @@ function make(env) {
 				+ (s.holder ? '<p class="small">' + esc(tr('Makers of powers at war with this port\'s don\'t sell here.')) + '</p>' : '');
 		}
 		/* ---- the exchange ---- */
-		const opt = (c, on) => '<option value="' + c + '"' + (c == on ? ' selected' : '') + '>' + esc(c + ' · ' + F.majors().find(x => x.currency.code == c).currency.name) + '</option>';
-		const held = () => Object.keys(m.wallet).filter(c => m.wallet[c] > 0.5 && coins.includes(c));
+		const opt = (c, on) => '<option value="' + c + '"' + (c == on ? ' selected' : '') + '>' + esc(c + ' · ' + coinName(c)) + '</option>';
+		const held = () => Object.keys(m.wallet).filter(c => m.wallet[c] > 0.5 && coins().includes(c));
 		function exch(s) {
-			return '<p class="small">' + esc(s.holder ? tr('This port changes its own coin at 1.5%, an ally\'s at 3%, others\' at 5%, and refuses an enemy\'s.') : tr('A free port changes any coin for any other at 8%.')) + ' ' + esc(tr('The black market takes any coin, at 15%.')) + '</p>'
-				+ '<div class="fp-ex"><label>' + esc(tr('Amount')) + ' <input id="fpExN" type="number" min="1" step="1" inputmode="numeric" value="' + esc(ui.amount) + '"></label><label>' + esc(tr('From')) + ' <select id="fpExFrom">' + (held().length ? held() : [ui.from]).map(c => opt(c, ui.from)).join('') + '</select></label><label>' + esc(tr('To')) + ' <select id="fpExTo">' + coins.filter(c => c != ui.from).map(c => opt(c, ui.to)).join('') + '</select></label></div>'
+			return '<p class="small">' + esc(s.holder ? tr('This port changes its own coin at 1.5%, an ally\'s at 3%, others\' at 5%, and refuses an enemy\'s.') : tr('A free port changes any coin for any other at 8%.')) + ' ' + esc(tr('The black market takes any coin, at 15%.')) + ' ' + esc(tr('A colony\'s scrip is changed at 8% anywhere.')) + '</p>'
+				+ '<div class="fp-ex"><label>' + esc(tr('Amount')) + ' <input id="fpExN" type="number" min="1" step="1" inputmode="numeric" value="' + esc(ui.amount) + '"></label><label>' + esc(tr('From')) + ' <select id="fpExFrom">' + (held().length ? held() : [ui.from]).map(c => opt(c, ui.from)).join('') + '</select></label><label>' + esc(tr('To')) + ' <select id="fpExTo">' + coins().filter(c => c != ui.from).map(c => opt(c, ui.to)).join('') + '</select></label></div>'
 				+ '<div class="fp-tabs" id="fpExGo"><button data-exall="1">' + esc(tr('All of it')) + '</button><button data-ex="port" id="fpExPort"></button><button data-ex="black" id="fpExBlack"></button></div>';
 		}
 		function exLabels() {
@@ -85,7 +89,7 @@ function make(env) {
 			return '<p class="small">' + esc(tr('Contraband, the top tier, is never sold on the market. The mercenaries of one galaxy on this computer can trade it with each other here. Winning it in battles against other people, and trading with them, come with the game\'s online play.')) + '</p>'
 				+ '<h2 class="org-h">' + esc(tr('For sale')) + '</h2><div class="fp-shelf" id="fpBlack">' + (others.map(x => '<div class="fp-ware"><div class="fp-who">' + ware(x) + '<span>' + esc(tr('Listed by {n}', {n: x.name || tr('Mercenary')})) + ' · ' + esc(left(x)) + '</span></div><div class="fp-buy"><button data-take="' + esc(x.id) + '"' + ((m.wallet[x.code] || 0) >= x.price ? '' : ' disabled title="' + esc(why({why: 'money', code: x.code, need: x.price, have: m.wallet[x.code] || 0})) + '"') + '><span>' + esc(tr('Buy')) + '</span><b>' + esc(money(x.code, x.price)) + '</b></button></div></div>').join('') || '<p class="small">' + esc(tr('Nobody is selling anything.')) + '</p>') + '</div>'
 				+ '<h2 class="org-h">' + esc(tr('Your listings')) + '</h2><div class="fp-shelf" id="fpMine">' + (my.map(x => '<div class="fp-ware"><div class="fp-who">' + ware(x) + '<span>' + esc(money(x.code, x.price)) + ' · ' + esc(left(x)) + '</span></div></div>').join('') || '<p class="small">' + esc(tr('None.')) + '</p>') + '</div>'
-				+ '<h2 class="org-h">' + esc(tr('Your Contraband')) + '</h2>' + (cb.length ? '<div class="fp-ex" id="fpSell"><label>' + esc(tr('Item')) + ' <select id="fpSellKey">' + cb.map(([k, n]) => '<option value="' + esc(k) + '">' + esc(refText(Gr.parseKey(k)) + ' × ' + n) + '</option>').join('') + '</select></label><label>' + esc(tr('Asking price')) + ' <input id="fpSellN" type="number" min="1" step="1" inputmode="numeric"></label><label>' + esc(tr('Currency')) + ' <select id="fpSellCode">' + coins.map(c => opt(c, code)).join('') + '</select></label></div>'
+				+ '<h2 class="org-h">' + esc(tr('Your Contraband')) + '</h2>' + (cb.length ? '<div class="fp-ex" id="fpSell"><label>' + esc(tr('Item')) + ' <select id="fpSellKey">' + cb.map(([k, n]) => '<option value="' + esc(k) + '">' + esc(refText(Gr.parseKey(k)) + ' × ' + n) + '</option>').join('') + '</select></label><label>' + esc(tr('Asking price')) + ' <input id="fpSellN" type="number" min="1" step="1" inputmode="numeric"></label><label>' + esc(tr('Currency')) + ' <select id="fpSellCode">' + majors.map(c => opt(c, code)).join('') + '</select></label></div>'
 					+ '<p class="small" id="fpFee"></p><div class="fp-tabs"><button data-list="1" id="fpList">' + esc(tr('List it')) + '</button></div>' : '<p class="small">' + esc(tr('You have none.')) + '</p>')
 				+ '<p class="small">' + esc(tr('Listing costs 2% of the asking price, kept whatever happens. After 30 days unsold, the item comes back to you.')) + '</p>';
 		}
@@ -112,7 +116,7 @@ function make(env) {
 			B.oninput = e => {
 				const t = e.target;
 				if (t.id == 'fpExN') { ui.amount = t.value; exLabels() } else if (t.id == 'fpExTo') { ui.to = t.value; exLabels() }
-				else if (t.id == 'fpExFrom') { ui.from = t.value; if (ui.to == ui.from) ui.to = coins.find(c => c != ui.from); draw('#fpExFrom') }
+				else if (t.id == 'fpExFrom') { ui.from = t.value; if (ui.to == ui.from) ui.to = coins().find(c => c != ui.from); draw('#fpExFrom') }
 				else if (t.id == 'fpSellN' || t.id == 'fpSellCode') feeLine();
 			};
 			B.onclick = async e => {

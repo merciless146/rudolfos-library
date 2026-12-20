@@ -11,7 +11,8 @@
      more of one item, 15% off fifty. Standard is issued and Contraband is never sold here.
    - Restocking: what a fitting still needs for so many clones, bought together.
    - The exchange: Rifthelm's spreads at a power's port (an enemy's coin refused), 8% at a free port, and the black
-     market's 15% anywhere, any coin for any other.
+     market's 15% anywhere, any coin for any other. (0.22.0) An independent colony's scrip (fp-colony.js) is changed at a
+     free port's 8% wherever it is changed, 15% on the black market.
    - The black market: Contraband only, between the mercenaries of one galaxy on this computer (the service that lets
      players trade with each other comes later: Part 2c, item 8). A listing is kept in the galaxy record
      (world.listings, save.js): {id, by, name, key, price, code, day, until, st, buyer}; st 'open', then 'sold',
@@ -118,9 +119,11 @@ function restock(m, f, clones, st, day, ctx) {
 
 /* ---------- the exchange (Part 2d, item 4) ---------- */
 /* what `amount` of one coin gives of another at a port, or (black) on its black market: {ok, amount, cut} or why not */
+const isScrip = c => typeof c == 'string' && /^X[A-HJ-NP-Z]{2}$/.test(c);   /* (0.22.0: as fp-colony.js reads colonies.js scripCode) */
+const coinOk = c => isScrip(c) || F.majors().some(m => m.currency.code == c);
 function change(amount, from, to, st, day, ctx, black) {
-	if (!(amount > 0) || from == to || !F.majors().some(m => m.currency.code == from) || !F.majors().some(m => m.currency.code == to)) return {ok: false, why: 'amount'};
-	if (black || !st.holder) { const cut = black ? K.blackCut : K.freeCut; return {ok: true, amount: E.exchangeAnywhere(amount, from, to, day, cut, ctx), cut} }
+	if (!(amount > 0) || from == to || !coinOk(from) || !coinOk(to)) return {ok: false, why: 'amount'};
+	if (black || !st.holder || isScrip(from) || isScrip(to)) { const cut = black ? K.blackCut : K.freeCut; return {ok: true, amount: E.exchangeAnywhere(amount, from, to, day, cut, ctx), cut} }
 	const r = E.exchange(amount, from, to, day, st.holder, ctx); return r.ok ? {ok: true, amount: r.amount, cut: r.spread} : {ok: false, why: 'enemy'};
 }
 function exchange(m, amount, from, to, st, day, ctx, black) {
@@ -173,6 +176,6 @@ function settle(m, L, day) {
    goes when it is sold or its time is up */
 function tidy(L, ids, day) { return L.filter(x => x.st == 'done' ? day < x.until + K.keep : ids.includes(x.by) || (x.st == 'open' && day < x.until)) }
 
-const RiftFpMarket = {K, capital, portOk, frontPort, station, places, factor, bulk, rateOf, quote, buy, pay, shelf, needs, restock, change, exchange, fee, mine, list, forSale, take, settle, tidy, freeports};
+const RiftFpMarket = {K, capital, portOk, frontPort, station, places, factor, bulk, rateOf, quote, buy, pay, shelf, needs, restock, change, exchange, isScrip, fee, mine, list, forSale, take, settle, tidy, freeports};
 if (isNode) module.exports = RiftFpMarket; else root.RiftFpMarket = RiftFpMarket;
 })(typeof window != 'undefined' ? window : globalThis);
