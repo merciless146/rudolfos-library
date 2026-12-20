@@ -22,7 +22,7 @@ try {
 	ok('4. a large ship wholly inside its own outline (what it collides with): every vertex', out.length == 0, out);
 	ok('5. Fl.create gives a large ship its outline, a small one none (a ball)', big.every(h => Fl.create(h).env) && all.filter(h => h.length < 100).every(h => Fl.create(h).env == null));
 	/* the outline's planes (weapons) and its sizes (collisions) agree */
-	const agree = Object.keys(HS.OUTLINE).every(f => { const o = HS.OUTLINE[f], Lh = 500; for (const z of [-480, -200, 0, 200, 450]) { const A = HS.at(o, 2 * Lh, z);
+	const agree = Object.values(HS.OUTLINE).concat(Object.values(HS.ROLE_OUTLINE)).every(o => { const Lh = 500; for (const z of [-480, -200, 0, 200, 450]) { const A = HS.at(o, 2 * Lh, z);
 		for (const [p, inside] of [[[A.w * 0.98, (A.lo + A.hi) / 2, z], true], [[A.w * 1.03 + 1, (A.lo + A.hi) / 2, z], false], [[0, A.hi * 0.98 + A.lo * 0.02, z], true], [[0, A.hi + 2, z], false], [[0, A.lo - 2, z], false]]) {
 			const ins = HS.planes(o, Lh).every(([n, c]) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] <= c + 1e-6); if (ins != inside) return false } } return true });
 	ok('6. the outline\'s planes (combat.js) and its sizes (duel.js) are the same shape', agree);
@@ -39,5 +39,13 @@ try {
 	ok('11. a ship of no family keeps the old wedge (0.72 by 0.28 of its length)', Math.abs((wb.hi[0] - wb.lo[0]) / 1000 - 0.72) < 0.01 && !w.family);
 	const mb = all.filter(h => { const D = HS.dims(h), mt = C.mounts(h, 4); return mt.some(p => Math.abs(p[0]) > D[0] * h.length * 1.01 || Math.abs(p[1]) > D[1] * h.length * 2) });
 	ok('12. its weapons mounted within its own width and height', mb.length == 0, mb.map(h => h.id));
+	/* 0.9.56: the ships that still looked alike (the owner, 2026-12-20: "do the follow-up work on those particular ships"):
+	   their planforms (their width along their length, seen from above) and side views differ by a tenth of their length
+	   somewhere */
+	const prof = h => { const m = M[h.id], W = Array(10).fill(0), H = Array(10).fill(0); for (let i = 0; i < m.p.length; i += 3) { const k = Math.min(9, Math.floor((m.p[i + 2] / h.length + 0.5) * 10)); W[k] = Math.max(W[k], Math.abs(m.p[i]) / h.length); H[k] = Math.max(H[k], m.p[i + 1] / h.length) } return W.concat(H) };
+	const groups = [['tyrant', 'monolith', 'citadel', 'reaver', 'sovereign', 'warden', 'bulwark'], ['kestrel', 'dart', 'gnat', 'shrike', 'lancet']], near = [];
+	for (const g of groups) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const a = prof(S.hull(g[i])), b = prof(S.hull(g[j])), d = Math.max(...a.map((v, k) => Math.abs(v - b[k]))); if (d < 0.1) near.push([g[i], g[j], +d.toFixed(3)]) }
+	ok('13. the warships and the fighters that looked alike each have a shape of their own (a tenth of their length apart somewhere)', near.length == 0, near);
+	ok('14. the dreadnought, battleship, destroyer, raider and battlecruiser each their own outline', ['tyrant', 'monolith', 'citadel', 'reaver', 'sovereign'].map(id => Fl.create(S.hull(id)).env).every((o, i, A) => o && A.indexOf(o) == i && o != HS.OUTLINE.warship));
 } catch (e) { ok('the test ran', false, String(e.stack || e)) }
 console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);

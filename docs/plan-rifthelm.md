@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.56: the lookalikes set apart** (the owner, 2026-12-20, after 0.9.55: "do the follow-up work on those particular
+  ships"): the warships that still shared a silhouette each have an outline and a layout of their own (hullshape.js
+  ROLE_OUTLINE): the Kraken (dreadnought) a tall, blunt brick with a city of towers aft and three great turrets rising at
+  its bow; the Hydra (battleship) low, with three prows (a central hull and two outriggers on cross-spars); the
+  Tyrannosaur (destroyer) a narrow dagger with a tall spine and missile cells; the Megalodon (raider) twin jaws with gill
+  slits and a dorsal fin; the Chimera (battlecruiser) a head with a mane-like collar, a body of turrets and a tail boom
+  between two engine pods; the Basilisk (frigate) compact and blunt. The small fighters, all one delta before, each have
+  a planform: the Microraptor (interceptor) forward-swept wings and canards; the Jackalope (racer) two great nacelles with
+  tall fins like ears; the Smilodon (heavy fighter) twin booms and two cannon under its nose like fangs; the Hyaenodon
+  (strike craft) gull wings with missile pods. The Thylacine keeps the delta. Tests: rifthelm_hullshapes_t.js 13 and 14
+  (each a tenth of its length from the others somewhere; each its own outline).
 - **0.9.55: ships of their own shapes** (the owner, 2026-12-20: "The shapes of Rifthelm's ships seem to be almost
   identical in some cases. More variety is needed"; the owner chose families with variation): every ship's hull is built
   by meshes.js's hullMesh from its family (fighter, gunship, hauler, industrial, explorer, passenger, warship, freighter,

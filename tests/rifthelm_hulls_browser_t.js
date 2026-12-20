@@ -59,10 +59,10 @@ async function frame(pg, test, tries, arg) {
 		const B = await f.evaluate(() => { const D = RiftDebug, g = D.game, c = g.npcs[0]; return {said: g.msgs.map(m => m.text).filter(t => /^Collision/.test(t)), v: D.s.v.slice(), hp: g.pcs.hull + g.pcs.shield} });
 		ok('1. 700 m off a capital ship\'s side (inside its old ' + Math.round(A.radius) + ' m ball): clear, no collision', !B.said.length && Math.abs(B.v[0]) < 1 && B.hp == (await f.evaluate(() => HT.hull0)), B);
 		/* now straight into its side at 60 m/s */
-		await f.evaluate(() => { const D = RiftDebug, g = D.game, c = g.npcs[0]; D.s.p = c.s.p.map((v, i) => v + (i == 0 ? 450 : 0)); D.s.v = [-60, 0, 0]; g.msgs.length = 0; HT.x0 = D.s.p[0] - c.s.p[0] });
+		await f.evaluate(() => { const D = RiftDebug, g = D.game, c = g.npcs[0]; D.s.p = c.s.p.map((v, i) => v + (i == 0 ? 650 : 0)); D.s.v = [-60, 0, 0]; g.msgs.length = 0; HT.x0 = D.s.p[0] - c.s.p[0] });
 		await sleep(2500);
 		const C1 = await f.evaluate(() => { const D = RiftDebug, g = D.game, c = g.npcs[0]; return {said: g.msgs.map(m => m.text).filter(t => /^Collision with/.test(t)), x: D.s.p[0] - c.s.p[0], v: D.s.v.slice(), hp: g.pcs.hull + g.pcs.shield} });
-		ok('2. into its side at 60 m/s: a collision, and you stop at its hull (its warship outline, 469 m out at its middle: not 1 km out, nor inside)', C1.said.length >= 1 && C1.x > 469 && C1.x < 530 && C1.v[0] >= -1, C1);
+		ok('2. into its side at 60 m/s: a collision, and you stop at its hull (the dreadnought\'s own outline, 617 m out at its middle: not 1 km out, nor inside)', C1.said.length >= 1 && C1.x > 617 && C1.x < 680 && C1.v[0] >= -1, C1);
 		/* a fighter flying at it */
 		await f.evaluate(() => { const D = RiftDebug, g = D.game, S = RiftShips, c = g.npcs[0];
 			D.s.p = c.s.p.map((v, i) => v + (i == 1 ? 3000 : 0));
