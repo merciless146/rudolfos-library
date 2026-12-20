@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.52: the shipyard's role profiles** (docs/plan-rifthelm-roles.md Part 1; the owner, 2026-12-20): `roles.js` rates every
+  ship's combat, trade and exploration within its size class; the shipyard's card shows the ship for sale's triangle in gold
+  over yours as a dashed blue outline, with its three ratings and what each gains or loses; a small triangle before each
+  ship's name in the list.
 - **0.9.51: Flashpoint 0.21.1, the input readout as a setting** (the owner, 2026-12-19: F8 didn't open it on their laptop):
   Settings, Controls, "Show the input readout (F8)" keeps it on in every battle. Rifthelm's own code unchanged.
 - **0.9.50: Flashpoint 0.21.0, big raids** (docs/plan-flashpoint.md Part 2d's security, its third part): a colony's raid of

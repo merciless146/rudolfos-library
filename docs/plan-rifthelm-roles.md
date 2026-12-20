@@ -41,14 +41,17 @@ version as the others do (PKGINFO, play.js's BUILD, a note in plan-rifthelm.md).
 ## Parts
 
 ### Part 1. The ratings and the shipyard's panel
-**Status:** not built.
+**Status:** built (Rifthelm 0.9.52): `roles.js`, the panel and the list's triangles in `port.js`, `tests/rifthelm_roles_t.js`
+(7 checks) and `tests/rifthelm_roles_browser_t.js` (8 checks; port 8604). Rated against the best ship *sold* in each size
+class, so the concept's numbers hold (a Griffin 0.77, 0.22, 0.42); the words in English with the rest of the starport (item 6).
 1. **`roles.js`** (new, a plain classic script requireable in node, as the others are), `RiftRoles`:
    - `raw(ship)`:
      - combat: the square root of firepower × (hull + shields), times (0.75 + 0.25 × agility / 120, at most 1); firepower is
        the hardpoints weighted small 1, medium 3, large 8, huge 20, plus 2 a fighter in the hangar;
      - trade: the hold × (0.85 + 0.15 × jump range / 20);
      - exploration: the jump range × (0.7 + 0.15 × sensors' tech / 6 + 0.15 × speed / 420).
-   - `rate(ship)`: each of the three divided by the best of its size class (the Precursor ships with theirs), at least
+   - `rate(ship)`: each of the three divided by the best ship sold in its size class (a Precursor ship against its
+     size's, at most 1, so they don't shrink the ships the yards sell), at least
      0.06 so a triangle never folds flat; cached per galaxy.
    - The formula's numbers are *start* values, as the plan's others are.
 2. **The panel** (`port.js`'s `shipyard()`):
@@ -69,8 +72,10 @@ version as the others do (PKGINFO, play.js's BUILD, a note in plan-rifthelm.md).
    - The three boxes are real text, so a screen reader, the zoom and the game's own text size reach them.
    - Touch and keyboard: nothing new to press; the panel follows the selected row as the card does.
    - Narrow screens (the port's 600 px layout): the triangle above the legend, the three boxes in a row.
-6. **Words:** "Role profile", "rated within its size class", "Combat", "Trade", "Exploration", "Your ship", "Yours: {s}"
-   in `i18n.js` in all nine languages.
+6. **Words:** "Role profile", "rated within its size class", "Combat", "Trade", "Exploration", "Your ship", "Yours: {s}".
+   The starport isn't translated yet (`i18n.js`: its menus, HUD and controls are; the starport and the flight messages
+   aren't), so these are English like the rest of the shipyard, and join `i18n.js` in all nine languages when the
+   starport is translated. (Built so in 0.9.52.)
 7. **Tests:**
    - `tests/rifthelm_roles_t.js`:
      - every ship rated, each value in 0.06–1;

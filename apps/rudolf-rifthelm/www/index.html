@@ -59,6 +59,10 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 .pt-big{font:600 24px "Space Grotesk",Inter,system-ui,sans-serif}
 .pt-card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}.pt-card dt{color:#9fb0cc}.pt-card dd{margin:0}
 .pt-label{font-size:11px;color:#9fb0cc;text-transform:uppercase;letter-spacing:.06em}
+.pt-rmini{vertical-align:-3px;margin-right:8px;flex:none}.pt-role{border-top:1px solid rgba(159,176,204,.18);padding-top:12px}.pt-role-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px}
+.pt-role-b{display:flex;gap:10px;align-items:center;margin-top:4px}.pt-role-tri{flex:none}.pt-role-leg{flex:1;min-width:0;font-size:12.5px;line-height:1.5}.pt-role-leg>div{display:flex;align-items:center;gap:6px}.pt-role-sw{flex:none;width:14px;height:0}
+.pt-role-n{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;font-size:12px}.pt-role-n>div{background:rgba(159,176,204,.07);padding:5px 7px;display:flex;flex-direction:column}.pt-role-n .num{text-align:left}.pt-role-n .muted{font-size:11px}
+@media (max-width:600px){.pt-role-b{flex-direction:column;align-items:flex-start}}
 .pt-btns{display:flex;flex-wrap:wrap;gap:8px}
 .pt-primary,.pt-ghost{min-height:44px;padding:0 16px;font-weight:600}.pt-primary{background:#f2a33a;color:#1a1205!important;border:0}.pt-ghost{background:transparent;border:1px solid #f2a33a;color:#f6c27a!important}
 .pt-chips{display:flex;flex-wrap:wrap;gap:6px}.pt-chips span{padding:4px 10px;font-size:12px;background:#15213a;border:1px solid #243352}.pt-chips span.on{color:#f6c27a;border-color:#6b4a17;background:#2a2213}
@@ -153,6 +157,7 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 <script src="factions.js"></script>
 <script src="economy.js"></script>
 <script src="ships.js"></script>
+<script src="roles.js"></script>
 <script src="fuel.js"></script>
 <script src="outfit.js"></script>
 <script src="hangar.js"></script>
