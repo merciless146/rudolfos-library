@@ -173,7 +173,15 @@ phones and touch screens the tabs and controls 44 px tall; the words in English 
     - The pictures looked at before the PR (a still of each size class, and the tabs).
 
 ### Part 3. Comparing more ways
-**Status:** not built.
+**Status:** built (Rifthelm 0.9.54): all five items; `tests/rifthelm_roles_t.js` (now 10 checks) and
+`tests/rifthelm_compare_browser_t.js` (11 checks; port 8608). As built:
+- the pin is in **lavender** (`#c9a2f5`), a "Compare" button under the panel (and on each stored ship), "Unpin" to clear;
+- **against all ships** is on a **logarithmic** scale (log(1 + v) / log(1 + best)): the ships run from a 4 t hold to a
+  60,000 t one, and on a straight scale all but the capital ships sat at the floor;
+- **as fitted** takes its firepower from the weapons carried (by their size, so an empty hardpoint counts nothing) and the
+  rest from the fitted ship's numbers; on Status a triangle over the stock one's dashed outline with what each gains or loses,
+  on Outfitting a chip ("Role C 0.77 · T 0.23 · E 0.42"); both follow the yard's scale choice;
+- the words in English with the rest of the starport (as Parts 1 and 2).
 1. **Pin a ship to compare:** a "Compare" button on the card pins the selected ship. The panel then shows three
    triangles (and, on the size profile, three wireframes): yours dashed, the pinned one in a second colour, the selected one
    in gold. The pin clears on leaving the shipyard.
