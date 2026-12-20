@@ -3,6 +3,8 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.21.1) */
+	'Show the input readout (F8)': {es: 'Mostrar el registro de controles (F8)', pt: 'Mostrar o registo dos controlos (F8)', fr: 'Afficher le relevé des commandes (F8)', de: 'Eingabeanzeige einblenden (F8)', ru: 'Показывать сводку ввода (F8)', zh: '显示输入读数（F8）', ja: '入力の表示を出す（F8）', ko: '입력 표시 보기 (F8)'},
 	/* (0.21.0) a big raid's three points */
 	'The landing control': {es: 'El control de aterrizaje', pt: 'O controlo de aterragem', fr: 'Le contrôle d\'atterrissage', de: 'Die Landekontrolle', ru: 'Посадочный пункт', zh: '着陆控制站', ja: '着陸管制所', ko: '착륙 관제소'},
 	'The warehouse': {es: 'El almacén', pt: 'O armazém', fr: 'L\'entrepôt', de: 'Das Lagerhaus', ru: 'Склад', zh: '仓库', ja: '倉庫', ko: '창고'},

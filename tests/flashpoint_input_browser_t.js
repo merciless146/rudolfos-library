@@ -71,6 +71,11 @@ const errs = [];
 		const ro = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout()); await shot('readout'); await pg.keyboard.up('KeyW'); await sleep(100); await pg.keyboard.press('F8'); await sleep(200);
 		const ro2 = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout());
 		ok('6. F8 shows the input readout (held W, reading mz 1, moving, the key-down logged) and hides it again', ro && /held: f/.test(ro[1]) && /mz 1\.00/.test(ro[1]) && /moving [1-9]/.test(ro[3]) && ro.some(l => /keydown KeyW/.test(l)) && ro2 == null, ro);
+		/* (0.21.1, the owner's report of 2026-12-19: F8 didn't reach the page on their laptop) the readout kept on by a setting */
+		await f.evaluate(() => { FpDebug.game.fs.controls.readout = true }); await sleep(200);
+		const ro3 = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout()); await f.evaluate(() => { FpDebug.game.fs.controls.readout = false });
+		const lbl = await f.evaluate(() => window.RiftFpSettings && RiftFpSettings.DEFAULTS().controls.readout === false);
+		ok('6b. Settings\' "Show the input readout" keeps it on without F8 (off by default)', ro3 && /^input \(F8\)/.test(ro3[0]) && lbl, {ro3: ro3 && ro3[0], lbl});
 		ok('7. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
