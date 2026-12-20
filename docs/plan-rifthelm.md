@@ -1501,6 +1501,20 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.59: the factions' paints** (docs/plan-rifthelm-paint.md, Part 1; the owner, 2026-12-20): 44 paint sheets,
+  made by tools/rifthelm-skins (paintspec.js, paints.py) as original art.
+  - **Great powers:** each has its service colours (its security forces': panelled, chevroned trim) and its fleet
+    colours (a stripe of its second colour). Both are made from its flag's colours and carry its emblem (flags.js).
+    Their lightness follows the flag, so powers at war stay apart: the closest enemies are 22 apart in CIE Lab.
+  - **Minor factions:** each has a paint of its kind. Nomads' is patchwork, criminal groups' scarred charcoal,
+    prospectors' high-visibility with hazard stripes, and free ports' checks. Each has a mark drawn from its kind.
+  - **Others:** two pirates' paints and six yard paints.
+  - **Each sheet:** light and dark plating from the owner's own (repeating without a seam), a trim strip, the owner's
+    engine art in the paint's glow, and an insignia.
+  - **Files:** www/paints/*.js (about 1 MB in all) and www/paintlist.js. Each sheet has a template for painting by
+    hand.
+  - Ships don't wear the paints yet (Part 2).
+  - Tests: rifthelm_paints_t.js (9) and rifthelm_paints_browser_t.js (7).
 - **0.9.58: Flashpoint 0.22.0, security for independent colonies** (docs/plan-flashpoint.md "The next items" entry 1, Part
   2d): an independent colony raided on its ground hires its own defence, under its own name, paid in its scrip from its
   treasury; the mercenary's standing with the colony (+20 held, −10 lost); the scrip at Flashpoint's exchange at 8%.
