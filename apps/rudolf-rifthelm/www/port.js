@@ -48,7 +48,7 @@ function open(e) {
 	render();
 	const b = root.querySelector('[data-screen="station"]'); if (b) b.focus();
 }
-function close() { root.hidden = true; root.innerHTML = ''; env = null }
+function close() { root.hidden = true; root.innerHTML = ''; env = null; ROLE.pin = null }
 const P = () => env.P;
 const holder = () => mkt.holder;
 const here = () => mkt.currency;
@@ -375,7 +375,7 @@ function outfitting() {
 			+ '<h3>For sale here</h3>' + (offers.length ? offers.map((o, j) => { const ck = O.install(env.hullShip, me.ship.fit, ofSlot, o); return '<div class="pt-claim"><div><b>' + esc(gname(o)) + '</b><span class="muted small">' + esc(effect(o)) + ' · ' + fmt(O.drawOf(o), 1) + ' MW</span></div><button class="pt-ghost" data-act="ofbuy" data-j="' + j + '"' + (ck.ok ? '' : ' disabled title="' + esc(ck.why) + '"') + '>Buy and fit · ' + money(o.price * rate, cur) + '</button>' + (ck.ok ? '' : '<span class="bad small">' + esc(ck.why) + '</span>') + '</div>' }).join('') : '<p class="muted small">Nothing for this slot here.</p>');
 	}
 	return h1('Outfitting', sh.name + ' · power ' + pw.draw.toFixed(1) + ' / ' + pw.out.toFixed(1) + ' MW')
-		+ '<div class="pt-chips"><span>Hold ' + fmt(sh.cargo) + ' t</span><span>Fuel ' + fmt(sh.cells || 0) + ' cells</span>' + (sh.scoop ? '<span>Scoop ' + sh.scoop.toFixed(2) + '/s</span>' : '') + '<span>Shields ' + fmt(sh.shield) + '</span><span>Hull ' + fmt(sh.hull) + '</span><span>Jump ' + (sh.jump ? sh.jump.toFixed(1) + ' pc' : 'none') + '</span><span>Tank ×' + sh.tank.toFixed(2) + '</span><span>' + (sh.guns.length ? sh.guns.length + ' weapons' : 'unarmed') + '</span>' + (sh.langs.length ? '<span>Speaks ' + sh.langs.map(O.langName).join(', ') + '</span>' : '') + '</div>'
+		+ '<div class="pt-chips">' + fittedChip() + '<span>Hold ' + fmt(sh.cargo) + ' t</span><span>Fuel ' + fmt(sh.cells || 0) + ' cells</span>' + (sh.scoop ? '<span>Scoop ' + sh.scoop.toFixed(2) + '/s</span>' : '') + '<span>Shields ' + fmt(sh.shield) + '</span><span>Hull ' + fmt(sh.hull) + '</span><span>Jump ' + (sh.jump ? sh.jump.toFixed(1) + ' pc' : 'none') + '</span><span>Tank ×' + sh.tank.toFixed(2) + '</span><span>' + (sh.guns.length ? sh.guns.length + ' weapons' : 'unarmed') + '</span>' + (sh.langs.length ? '<span>Speaks ' + sh.langs.map(O.langName).join(', ') + '</span>' : '') + '</div>'
 		+ tabs + '<div class="pt-split"><div class="pt-col"><section class="pt-card pt-table" role="list">' + list + '</section>' + shipPlan() + '</div><aside class="pt-card pt-side">' + side + '</aside></div>';
 }
 /* (0.4.5) the ship's plan: where each slot is on the hull, from the side or from above; a marker picks its slot */
@@ -409,23 +409,55 @@ function outfittingOld() {
    pilot's own ship as a dashed blue outline, its three ratings with what each gains or loses; a small one before each
    ship's name in the list. Moving between ships, the triangle eases from the last shape (0.45 s), but not with reduced
    motion, reduced flashing or in low-power mode. ---- */
-const ROLE = {gold: '#f6c27a', blue: '#6fc3e8', grid: 'rgba(159,176,204,0.22)', axis: 'rgba(159,176,204,0.45)', ms: 450, shown: null, anim: 0};
+const ROLE = {pin: null, lav: '#c9a2f5', gold: '#f6c27a', blue: '#6fc3e8', grid: 'rgba(159,176,204,0.22)', axis: 'rgba(159,176,204,0.45)', ms: 450, shown: null, anim: 0};
 const roleAng = [-90, 150, 30].map(a => a * Math.PI / 180);
 const rolePts = (cx, cy, r, v) => v.map((x, k) => (cx + Math.cos(roleAng[k]) * r * x).toFixed(1) + ',' + (cy + Math.sin(roleAng[k]) * r * x).toFixed(1)).join(' ');
 function roleMini(id) {
-	const v = Ro && Ro.rate(id); if (!v) return '';
+	const v = Ro && Ro.rate(id, env && roleOpts()); if (!v) return '';
 	return '<svg class="pt-rmini" width="20" height="18" viewBox="0 0 18 17" aria-hidden="true"><polygon points="' + rolePts(9, 10, 8, [1, 1, 1]) + '" fill="none" stroke="' + ROLE.axis + '" stroke-width="0.8"/><polygon points="' + rolePts(9, 10, 8, v) + '" fill="currentColor" fill-opacity="0.55" stroke="currentColor" stroke-width="1"/></svg>';
 }
 function roleSay(n, v) { return esc(n) + ': ' + Ro.AXES.map((a, k) => a.toLowerCase() + ' ' + v[k].toFixed(2)).join(', ') }
 function rolePanel(s, mine) {
-	const v = Ro && Ro.rate(s.id); if (!v) return '';
-	const me = Ro.rate(mine.id), own = s.id == mine.id, delta = (a, b) => { const x = Math.round((a - b) * 100) / 100; return x > 0.04 ? '<span class="good">+' + x.toFixed(2) + '</span>' : x < -0.04 ? '<span class="bad">' + x.toFixed(2) + '</span>' : '<span class="muted">±0</span>' };
-	const label = roleSay(s.name, v) + (own ? ' (your ship)' : me ? '; yours, ' + roleSay(mine.name, me) : '');
-	return '<div class="pt-role-h"><span class="muted">rated within its size class</span></div>'
-		+ '<div class="pt-role-b"><svg class="pt-role-tri" width="176" height="150" viewBox="0 0 176 150" role="img" aria-label="' + esc(label) + '" data-to="' + v.join(',') + '" data-me="' + (own || !me ? '' : me.join(',')) + '" data-own="' + (own ? 1 : 0) + '" data-id="' + s.id + '"></svg>'
+	const o = roleOpts(), v = Ro && Ro.rate(s.id, o); if (!v) return '';
+	const me = Ro.rate(mine.id, o), own = s.id == mine.id, pin = pinned(s, mine), pv = pin && Ro.rate(pin.id, o), delta = (a, b) => { const x = Math.round((a - b) * 100) / 100; return x > 0.04 ? '<span class="good">+' + x.toFixed(2) + '</span>' : x < -0.04 ? '<span class="bad">' + x.toFixed(2) + '</span>' : '<span class="muted">±0</span>' };
+	const label = roleSay(s.name, v) + (own ? ' (your ship)' : me ? '; yours, ' + roleSay(mine.name, me) : '') + (pv ? '; pinned, ' + roleSay(pin.name, pv) : '');
+	const sc = b => '<button class="pt-yscale' + ((o.all ? 'all' : 'class') == b[0] ? ' on' : '') + '" data-yscale="' + b[0] + '" aria-pressed="' + ((o.all ? 'all' : 'class') == b[0]) + '">' + b[1] + '</button>';
+	return '<div class="pt-role-h"><span class="muted">Rated against</span><span class="pt-yscales">' + sc(['class', 'its size class']) + sc(['all', 'all ships']) + '</span></div>'
+		+ '<div class="pt-role-b"><svg class="pt-role-tri" width="176" height="150" viewBox="0 0 176 150" role="img" aria-label="' + esc(label) + '" data-to="' + v.join(',') + '" data-me="' + (own || !me ? '' : me.join(',')) + '" data-pin="' + (pv ? pv.join(',') : '') + '" data-own="' + (own ? 1 : 0) + '" data-id="' + s.id + '|' + (o.all ? 'all' : 'class') + '"></svg>'
 		+ '<div class="pt-role-leg"><div><span class="pt-role-sw" style="border-top:2px solid ' + (own ? ROLE.blue : ROLE.gold) + '"></span><b>' + esc(s.name) + '</b></div>'
+		+ (pv ? '<div><span class="pt-role-sw" style="border-top:2px solid ' + ROLE.lav + '"></span><span>Pinned: ' + esc(pin.name) + '</span></div>' : '')
 		+ (own ? '<div class="muted">Your ship</div>' : me ? '<div><span class="pt-role-sw" style="border-top:2px dashed ' + ROLE.blue + '"></span><span class="muted">Yours: ' + esc(mine.name) + '</span></div>' : '') + '</div></div>'
 		+ '<div class="pt-role-n">' + Ro.AXES.map((a, k) => '<div><span class="muted">' + a + '</span><span class="num">' + v[k].toFixed(2) + (own || !me ? '' : ' ' + delta(v[k], me[k])) + '</span></div>').join('') + '</div>';
+}
+/* ---- (0.9.54) the pilot's ship as fitted: its role profile from the modules it carries (roles.js's fitted), over the hull's
+   stock profile as a faint dashed outline, so what a fit does can be seen; on Status, and as a chip on Outfitting ---- */
+function fittedNow() { const h = env.hullShip || env.ship, me = P(); return Ro && Ro.fitted && h ? {v: Ro.fitted(env.ship, me.ship && me.ship.fit, roleOpts()), st: Ro.rate(h.id, roleOpts()), name: h.name} : null }
+function fittedSvg(f, size) {
+	const s = size / 176, cx = 88, cy = 88, r = 62;
+	let h = '<svg class="pt-fit-tri" width="' + Math.round(176 * s) + '" height="' + Math.round(150 * s) + '" viewBox="0 0 176 150" role="img" aria-label="' + esc('Your ' + f.name + ' as fitted: ' + Ro.AXES.map((a, k) => a.toLowerCase() + ' ' + f.v[k].toFixed(2) + ' (stock ' + f.st[k].toFixed(2) + ')').join(', ')) + '">';
+	for (const q of [0.5, 1]) h += '<polygon points="' + rolePts(cx, cy, r, [q, q, q]) + '" fill="none" stroke="' + (q == 1 ? ROLE.axis : ROLE.grid) + '"/>';
+	h += '<polygon points="' + rolePts(cx, cy, r, f.st) + '" fill="none" stroke="' + ROLE.blue + '" stroke-opacity="0.55" stroke-width="1.4" stroke-dasharray="4 3"/>';
+	h += '<polygon class="pt-fit-it" points="' + rolePts(cx, cy, r, f.v) + '" fill="' + ROLE.blue + '" fill-opacity="0.25" stroke="' + ROLE.blue + '" stroke-width="2.2" stroke-linejoin="round"/>';
+	if (size > 60) [[cx, 12, 'middle'], [6, 140, 'start'], [170, 140, 'end']].forEach((p, k) => { h += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="' + p[2] + '" fill="#9fb0cc" font-size="11">' + Ro.AXES[k].toUpperCase() + '</text>' });
+	return h + '</svg>';
+}
+function fittedBlock() {
+	const f = fittedNow(); if (!f) return '';
+	return '<div class="pt-fit"><div>' + fittedSvg(f, 150) + '</div><div class="small"><span class="pt-label">Role profile as fitted</span><div class="muted">rated against ' + (roleOpts().all ? 'all ships' : 'its size class') + '</div>'
+		+ Ro.AXES.map((a, k) => { const d = Math.round((f.v[k] - f.st[k]) * 100) / 100; return '<div class="pt-fit-r"><span class="muted">' + a + '</span><span class="num">' + f.v[k].toFixed(2) + (Math.abs(d) >= 0.01 ? ' <span class="' + (d > 0 ? 'good' : 'bad') + '">' + (d > 0 ? '+' : '') + d.toFixed(2) + '</span>' : '') + '</span></div>' }).join('')
+		+ '<p class="muted small">The dashed outline is the ' + esc(f.name) + ' as sold, every hardpoint armed.</p></div></div>';
+}
+function fittedChip() { const f = fittedNow(); return f ? '<span class="pt-fit-chip">' + fittedSvg(f, 28) + 'Role ' + Ro.AXES.map((a, k) => a[0] + ' ' + f.v[k].toFixed(2)).join(' · ') + '</span>' : '' }
+/* ---- (0.9.54, docs/plan-rifthelm-roles.md Part 3) comparing more ways: a ship pinned (from the yard's list or the stored
+   ships) drawn in lavender in both tabs beside the one selected and the pilot's own, cleared on leaving the shipyard;
+   the ratings against the ship's size class or all ships (the settings' yard.scale) ---- */
+const roleOpts = () => ({all: yardPrefs().scale == 'all'});
+function pinned(s, mine) { const id = ROLE.pin; if (!id || id == s.id || id == mine.id) return null; return S.hull(id) || null }
+function pinBtn(s, mine) {
+	const p = ROLE.pin && S.hull(ROLE.pin);
+	if (p && ROLE.pin != s.id) return '<div class="pt-pinrow"><span class="small">Pinned to compare: <b>' + esc(p.name) + '</b></span><button class="pt-ghost pt-small" data-act="unpin">Unpin</button></div>';
+	if (s.id == mine.id) return '';
+	return '<div class="pt-pinrow"><span class="muted small">' + (p ? 'Pinned to compare' : 'Keep this one in view while you look at others') + '</span><button class="pt-ghost pt-small" data-act="' + (p ? 'unpin' : 'pin') + '" data-pin="' + s.id + '">' + (p ? 'Unpin' : 'Compare') + '</button></div>';
 }
 /* ---- (0.9.53, docs/plan-rifthelm-roles.md Part 2; the owner, 2026-12-20) the card's two tabs, Role profile and Size profile
    (the one last chosen kept in the settings' yard.tab), and the size profile: the ship for sale (gold) and the pilot's
@@ -433,12 +465,12 @@ function rolePanel(s, mine) {
    (the settings' yard.ref: auto, none or one of sizeview.js's), their sizes in x, y and z; turned by dragging, a finger,
    the arrow keys or a controller's right stick, zoomed by the wheel, a pinch, + and − or its triggers; 0, a double click
    or Reset view puts it back. Drawn only when the view changes. ---- */
-const yardPrefs = () => (env.yard && env.yard()) || {tab: 'role', ref: 'auto'};
+const yardPrefs = () => (env && env.yard && env.yard()) || {tab: 'role', ref: 'auto', scale: 'class'};
 function profiles(s, mine) {
 	const tab = yardPrefs().tab == 'size' && Sz && Me ? 'size' : 'role';
 	const t = (id, label) => '<button role="tab" class="pt-ytab' + (tab == id ? ' on' : '') + '" id="ptTab-' + id + '" aria-controls="ptPanel" aria-selected="' + (tab == id) + '" tabindex="' + (tab == id ? 0 : -1) + '" data-ytab="' + id + '">' + label + '</button>';
 	return '<div class="pt-role"><div class="pt-ytabs" role="tablist" aria-label="Ship profile">' + t('role', 'Role profile') + (Sz && Me ? t('size', 'Size profile') : '') + '</div>'
-		+ '<div id="ptPanel" class="pt-ypanel" role="tabpanel" aria-labelledby="ptTab-' + tab + '">' + (tab == 'size' ? sizePanel(s, mine) : rolePanel(s, mine)) + '</div></div>';
+		+ '<div id="ptPanel" class="pt-ypanel" role="tabpanel" aria-labelledby="ptTab-' + tab + '">' + (tab == 'size' ? sizePanel(s, mine) : rolePanel(s, mine)) + '</div>' + pinBtn(s, mine) + '</div>';
 }
 const SV = {view: {yaw: 0.61, pitch: 0.35, zoom: 1}, to: null, key: '', sc: null, edges: {}, raf: 0, pad: 0};
 const SV0 = {yaw: 0.61, pitch: 0.35, zoom: 1};
@@ -447,6 +479,7 @@ const refName = r => r.name.replace(/^(A|An) /, '').replace(/^./, c => c.toUpper
 function sizeItems(s, mine) {
 	const own = s.id == mine.id, pref = yardPrefs().ref, refs = pref == 'none' ? [] : pref == 'auto' ? Sz.auto(s.length, mine.length) : [Sz.refById(pref) || Sz.REFS[0]];
 	const it = [{name: s.name, col: Sz.COL.gold, lines: shipLines(s.length), kind: 'sale'}];
+	const pin = pinned(s, mine); if (pin) it.push({name: pin.name, col: ROLE.lav, lines: shipLines(pin.length), kind: 'pin'});
 	if (!own) it.push({name: mine.name, col: Sz.COL.blue, dash: true, lines: shipLines(mine.length), kind: 'mine'});
 	for (const r of refs) it.push({name: refName(r), col: Sz.COL.green, lines: r.make(), kind: 'ref', ref: r});
 	if (own) it[0].col = Sz.COL.blue;
@@ -454,11 +487,11 @@ function sizeItems(s, mine) {
 }
 function sizePanel(s, mine) {
 	const {it, refs, own} = sizeItems(s, mine), pref = yardPrefs().ref;
-	const row = x => { const b = Sz.bounds(x.lines).size; return '<div class="pt-size-row"><span class="pt-role-sw" style="border-top:2px ' + (x.dash ? 'dashed' : 'solid') + ' ' + x.col + '"></span><b>' + esc(x.name) + (x.kind == 'mine' || (own && x.kind == 'sale') ? ' <span class="muted">(yours)</span>' : '') + '</b><span class="num">' + (x.kind == 'ref' ? esc(Sz.refText(x.ref)) : Sz.sizeText(b)) + '</span></div>' };
-	const label = 'Wireframes: ' + it.map(x => x.kind == 'ref' ? 'for scale, ' + x.name.toLowerCase() + ' (' + Sz.refText(x.ref) + ')' : x.name + (x.kind == 'mine' || own ? ' (yours)' : '') + ' (' + Sz.sizeText(Sz.bounds(x.lines).size) + ')').join('; ');
+	const row = x => { const b = Sz.bounds(x.lines).size; return '<div class="pt-size-row"><span class="pt-role-sw" style="border-top:2px ' + (x.dash ? 'dashed' : 'solid') + ' ' + x.col + '"></span><b>' + esc(x.name) + (x.kind == 'mine' || (own && x.kind == 'sale') ? ' <span class="muted">(yours)</span>' : x.kind == 'pin' ? ' <span class="muted">(pinned)</span>' : '') + '</b><span class="num">' + (x.kind == 'ref' ? esc(Sz.refText(x.ref)) : Sz.sizeText(b)) + '</span></div>' };
+	const label = 'Wireframes: ' + it.map(x => x.kind == 'ref' ? 'for scale, ' + x.name.toLowerCase() + ' (' + Sz.refText(x.ref) + ')' : x.name + (x.kind == 'mine' || own ? ' (yours)' : x.kind == 'pin' ? ' (pinned)' : '') + ' (' + Sz.sizeText(Sz.bounds(x.lines).size) + ')').join('; ');
 	const opt = (v, l) => '<option value="' + v + '"' + (pref == v ? ' selected' : '') + '>' + esc(l) + '</option>';
 	return '<div class="pt-role-h"><span class="muted">drag to turn · wheel or pinch to zoom</span></div>'
-		+ '<canvas class="pt-size-cv" tabindex="0" role="img" aria-label="' + esc(label) + '" data-key="' + s.id + '|' + mine.id + '|' + pref + '"></canvas>'
+		+ '<canvas class="pt-size-cv" tabindex="0" role="img" aria-label="' + esc(label) + '" data-key="' + s.id + '|' + mine.id + '|' + pref + '|' + (ROLE.pin || '') + '"></canvas>'
 		+ '<div class="pt-size-ctl"><label class="small">Size reference <select data-yref>' + opt('auto', 'Automatic' + (pref == 'auto' && refs.length ? ': ' + refs.map(r => r.name.toLowerCase()).join(', ') : '')) + opt('none', 'None') + Sz.REFS.map(r => opt(r.id, r.name)).join('') + '</select></label>'
 		+ '<button class="pt-ghost pt-small" data-act="sizereset">Reset view</button></div>'
 		+ '<div class="pt-size-rows">' + it.map(row).join('') + (own ? '' : '<p class="small muted">' + esc(Sz.ratioText(s.name, s.length, mine.name, mine.length)) + '</p>') + '</div>';
@@ -508,6 +541,8 @@ function roleSvg(el, v) {
 	for (let k = 0; k < 3; k++) h += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + Math.cos(roleAng[k]) * r).toFixed(1) + '" y2="' + (cy + Math.sin(roleAng[k]) * r).toFixed(1) + '" stroke="' + ROLE.grid + '"/>';
 	[[cx, 12, 'middle'], [6, 140, 'start'], [170, 140, 'end']].forEach((p, k) => { h += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="' + p[2] + '" fill="#9fb0cc" font-size="11" letter-spacing=".04em">' + Ro.AXES[k].toUpperCase() + '</text>' });
 	if (me) h += '<polygon points="' + rolePts(cx, cy, r, me) + '" fill="' + ROLE.blue + '" fill-opacity="0.10" stroke="' + ROLE.blue + '" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>';
+	const pv = el.dataset.pin ? el.dataset.pin.split(',').map(Number) : null;
+	if (pv) h += '<polygon class="pt-role-pin" points="' + rolePts(cx, cy, r, pv) + '" fill="' + ROLE.lav + '" fill-opacity="0.08" stroke="' + ROLE.lav + '" stroke-width="1.6" stroke-linejoin="round"/>';
 	h += '<polygon class="pt-role-it" points="' + rolePts(cx, cy, r, v) + '" fill="' + col + '" fill-opacity="0.2" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/>';
 	v.forEach((x, k) => { h += '<circle cx="' + (cx + Math.cos(roleAng[k]) * r * x).toFixed(1) + '" cy="' + (cy + Math.sin(roleAng[k]) * r * x).toFixed(1) + '" r="3.4" fill="' + col + '" stroke="#101a2d" stroke-width="1.5"/>' });
 	el.innerHTML = h;
@@ -555,7 +590,8 @@ function hangarList() {
 		else if (!ok) act = '<span class="muted small">Arrives ' + (here0 ? 'here' : 'at ' + esc(x.at.name)) + ' on day ' + x.ready + '</span>';
 		else if (!svc.storage) act = '<span class="muted small">No storage at this port</span>';
 		else { const q = Hg.quote('ship', x, env.place, d); act = q.ok ? '<button class="pt-ghost" data-act="hgsend" data-id="' + x.id + '">Transfer here · ' + esc(transferText(q)) + '</button>' : '<span class="muted small">' + esc(q.why) + '</span>' }
-		return '<div class="pt-claim"><div><b>' + esc(h ? h.name : x.ship.model) + '</b><span class="muted small">' + esc((h ? h.size + ' ' + h.role : '') + ' · ' + (here0 ? 'here' : 'at ' + x.at.name) + (hold ? ' · ' + hold + ' t aboard' : '') + ' · fuel ' + Math.round((x.fuel == null ? 1 : x.fuel) * 100) + '%') + '</span></div><span>' + act + '</span></div>';
+		act += (h && h.id != (env.hullShip || env.ship).id ? ' <button class="pt-ghost" data-act="' + (ROLE.pin == h.id ? 'unpin' : 'pin') + '" data-pin="' + h.id + '" data-from="hangar" aria-pressed="' + (ROLE.pin == h.id) + '">' + (ROLE.pin == h.id ? 'Unpin' : 'Compare') + '</button>' : '');   /* (0.9.54) */
+		return '<div class="pt-claim"><div><b>' + (h ? roleMini(h.id) : '') + esc(h ? h.name : x.ship.model) + '</b><span class="muted small">' + esc((h ? h.size + ' ' + h.role : '') + ' · ' + (here0 ? 'here' : 'at ' + x.at.name) + (hold ? ' · ' + hold + ' t aboard' : '') + ' · fuel ' + Math.round((x.fuel == null ? 1 : x.fuel) * 100) + '%') + '</span></div><span>' + act + '</span></div>';
 	}).join('');
 }
 function shipyard() {
@@ -632,7 +668,7 @@ function status() {
 	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + ' · ' + esc(me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
 		+ '<h2>Wallet</h2><div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>'
 		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + (Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') || '<span class="muted">empty</span>') + '</div>'
-		+ '<h2>Ship</h2><dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
+		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
@@ -646,13 +682,15 @@ function click(e) {
 	const t = e.target.closest('button'); if (!t || t.disabled) return;
 	if (t.dataset.ofview) { ofView = t.dataset.ofview; render(); const b = root.querySelector('[data-ofview="' + ofView + '"]'); if (b) b.focus(); return }
 	if (t.dataset.act == 'menu') { if (env.onMenu) env.onMenu(); return }
-	if (t.dataset.screen) { screen = t.dataset.screen; env.cue('tick'); if (screen == 'launch') {} render(); focusScreen(); return }
+	if (t.dataset.screen) { screen = t.dataset.screen; if (screen != 'shipyard') ROLE.pin = null; env.cue('tick'); if (screen == 'launch') {} render(); focusScreen(); return }
 	if (t.dataset.good) { sel.good = t.dataset.good; render(); const b = root.querySelector('[data-good="' + sel.good + '"]'); if (b) b.focus(); return }
 	if (t.dataset.oftab) { ofTab = t.dataset.oftab; ofSlot = null; render(); const b = root.querySelector('[data-oftab="' + ofTab + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ofslot != null) { const v = t.dataset.ofslot; ofSlot = ofTab == 'core' ? {cat: 'core', key: v} : {cat: ofTab, i: +v}; render(); const b = root.querySelector('[data-ofslot="' + v + '"]'); if (b) b.focus(); return }
 	if (t.dataset.col) { colSel = t.dataset.col; render(); const b = root.querySelector('[data-col="' + colSel + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ytab) { const y = yardPrefs(); y.tab = t.dataset.ytab; if (env.savePrefs) env.savePrefs(); render(); const b = root.querySelector('[data-ytab="' + y.tab + '"]'); if (b) b.focus(); return }   /* (0.9.53) */
 	if (t.dataset.act == 'sizereset') { if (SV.reset) SV.reset(); return }
+	if (t.dataset.act == 'pin' || t.dataset.act == 'unpin') { ROLE.pin = t.dataset.act == 'pin' ? t.dataset.pin : null; const at = t.dataset.act == 'pin' && t.dataset.from == 'hangar' ? '[data-from="hangar"][data-pin="' + ROLE.pin + '"]' : null; render(); const b = root.querySelector(at || '[data-act="unpin"], [data-act="pin"]'); if (b) b.focus(); return }   /* (0.9.54) */
+	if (t.dataset.yscale) { const y = yardPrefs(); y.scale = t.dataset.yscale; if (env.savePrefs) env.savePrefs(); render(); const b = root.querySelector('[data-yscale="' + y.scale + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ship) { sel.ship = t.dataset.ship; render(); const b = root.querySelector('[data-ship="' + sel.ship + '"]'); if (b) b.focus(); return }
 	const me = P(), act = t.dataset.act, d = env.day;
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
@@ -808,7 +846,7 @@ function key(e) {
 	if (e.target.tagName == 'INPUT' || e.target.tagName == 'SELECT') return;
 	if ((e.key == 'Enter' || e.key == ' ') && e.target.closest && e.target.closest('[data-ofpick]')) { e.preventDefault(); click(e); return }
 	const n = /^F([1-9])$/.exec(e.key) || /^([1-9])$/.exec(e.key);
-	if (n) { e.preventDefault(); screen = SCREENS[+n[1] - 1][0]; render(); focusScreen() }
+	if (n) { e.preventDefault(); screen = SCREENS[+n[1] - 1][0]; if (screen != 'shipyard') ROLE.pin = null; render(); focusScreen() }
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 

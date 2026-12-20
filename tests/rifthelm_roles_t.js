@@ -16,5 +16,13 @@ try {
 	ok('5. a Precursor ship measured against the ships sold of its size, kept at 1 at most (the Anomalocaris leads M combat)', r('anomalocaris')[0] == 1 && pre.every(s => A[s.id].every(v => v <= 1)));
 	ok('6. a ship with no hold, no guns or no jump drive sits at the floor on that axis, never folded flat', r('kestrel')[1] == Ro.FLOOR && r('kestrel')[2] == Ro.FLOOR && r('mote')[0] == Ro.FLOOR);
 	ok('7. the same each time (cached, and worked out again the same)', JSON.stringify(Ro.all()) == JSON.stringify(A));
+	/* (0.9.54, Part 3) all ships, and as fitted */
+	const O = require(path.join(DIR, 'outfit.js')), all = id => Ro.rate(id, {all: true});
+	ok('8. against all ships (log scale): a larger ship\'s triangle larger, the values in 0.06–1, a capital ship at 1 on combat', all('tyrant')[0] == 1 && all('wren')[0] < all('corsair')[0] && all('corsair')[0] < all('warden')[0] && all('packet')[1] < all('caravel')[1] && Object.values(Ro.all({all: true})).every(v => v.every(x => x >= Ro.FLOOR && x <= 1)), [all('wren'), all('corsair'), all('tyrant')]);
+	const same = stock.filter(s => { const f = O.stock(s), d = O.derive(s, f); return Math.abs(Ro.fitted(d, f)[0] - Ro.rate(s.id)[0]) > 0.02 || Math.abs(Ro.fitted(d, f)[2] - Ro.rate(s.id)[2]) > 0.05 });
+	ok('9. a ship as fitted with its stock fit rates (nearly) as sold: combat the same, exploration within 0.05', same.length == 0, same.map(s => s.id));
+	const b = S.hull('corsair'), f0 = O.stock(b), f1 = JSON.parse(JSON.stringify(f0)); f1.external = f1.external.map(() => null);
+	const f2 = JSON.parse(JSON.stringify(f0)); f2.external[4] = null;
+	ok('10. as fitted: weapons taken off lower combat (none: the floor), the rest unchanged', Ro.fitted(O.derive(b, f1), f1)[0] == Ro.FLOOR && Ro.fitted(O.derive(b, f2), f2)[0] < Ro.fitted(O.derive(b, f0), f0)[0] && Ro.fitted(O.derive(b, f1), f1)[1] == Ro.fitted(O.derive(b, f0), f0)[1]);
 } catch (e) { ok('the test ran', false, String(e.stack || e)) }
 console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);
