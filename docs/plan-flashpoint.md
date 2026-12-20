@@ -1107,6 +1107,56 @@ ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-
 **Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
 item 8), Part 7.
 
+## The next items (the owner, 2026-12-20: "Create a plan for the next items to build")
+What is left, in the order it is built: one pull request an entry, each marking its part's status above and bumping
+Flashpoint's and Rifthelm's versions. Entries 1 to 7 finish Stages B and C offline against bots; entry 8 starts Stage D,
+which gets a plan of its own before any of it is built.
+
+1. **Security for independent colonies** (Part 2d, Stage B item 9's last): an independent colony (`colonies.js`'s
+   `independent`, no sponsor) hires its own defence. The offer comes from the colony itself, not a power: on the board
+   under its name, paid in its scrip (`c.scrip`, at `scripRate`'s day rate), from its treasury (25% of its trade). The
+   mercenary needs no standing with any power for it; a held defence gives +20 standing with the colony (kept in the
+   mercenary's record, shown on the board), a loss −10. The scrip is a currency like any other in the wallet and at the
+   exchange (Part 2d, item 4), at a free port's 8% spread. Tests: the offer, the scrip pay, the treasury, the standing.
+2. **The orbit overhead** (Part 5, item 9's first half): on a battle joined to an assault (Part 2d's tours, and every
+   Dreadnought and king-of-the-hill battle on an assaulted world), the orbit is simulated from the assault's record: its
+   control `c` (−1 to +1), drifting by item 5's rules and moved by the battle (each cannon hit +0.02 for its side). In the
+   sky (`fp-sky.js`), the two capital ships at their places over the field, their escorts, tracer fire and fighters'
+   trails between them, more on the side holding orbit; a ship's shields shown while up. The HUD shows the control as a
+   bar beside the hull. No effects on the ground yet. Low-power: the ships as silhouettes, no fighters.
+3. **What orbit does to the ground** (Part 5, item 6, and the strikes): each side's squad leader (the player when they
+   lead, else a bot) calls an **orbital strike** on a marked point (a 12 m circle, 3 s of warning on the ground, then a
+   lance from the ship: lethal inside 6 m, falling off to 12 m; *start* cooldown 120 s) and a **supply drop** (a pod with
+   ammunition, a shield charge and one nanite injector; *start* cooldown 90 s). Cooldowns × (1 − 0.5c) for the holder,
+   × (1 + 0.5c) for the other; past −0.6 a side calls no strikes and its pods land 3 s later. Stripped shields (from the
+   assault's record) make each cannon pulse 1/20 of the hull, not 1/30. Dreadnought's defenders' strike charges faster
+   with orbit; the attackers holding orbit delay it up to 10 s. Bots call strikes on enemy clusters. Balanced against the
+   bots' battles at each control level (−0.8, 0, +0.8), as Part 4's were.
+4. **Strafing runs and the ship going down** (Part 5, items 6 and 7, and Part 4's waiting cascade): the side holding orbit
+   past +0.4 gets a **strafing run** (a fighter's pass along a line the leader marks: *start* 40 m, 2 s, every 180 s). A
+   carrier sunk from the ground goes down in the sky over the field as it does in Rifthelm: the cascade of small
+   explosions, the larger ringed one, its escorts scattering, before the slip. In Rifthelm, a ground battle's pulses climb
+   to the ship (item 7), from the record the battle leaves.
+5. **Raids from both sides** (Part 5, item 11): a colony's raid in Rifthelm can be fought from the air (`raids.js`'s
+   encounter) and, the same day, on the ground in Flashpoint (security, entry 1 and Part 2d): the raid's record keeps
+   both. A raid beaten in the air sends half as many raiders to the ground (rounded down; none, no ground battle); a port
+   held on the ground cuts the loot of a raid lost in the air by half. Rifthelm's colony panel shows the ground defence.
+6. **Makers' looks** (Part 2c, Part 2b item 4): each great power's and corporation's items worn with their own look: a
+   maker's colour band and stencilled mark on plates, packs and weapons (from Rifthelm's liveries, original shapes only),
+   tiers by finish (Standard plain, Advanced trimmed, Prototype with lit seams, Contraband scuffed and unmarked). The
+   fitting screen shows them. No new hit boxes.
+7. **Bulwark's walls and gates** (Part 4b, item 6's last): the gates and the wall's two weakest stretches take damage
+   from the Riftborn's giants and bursts (*start*: a gate 4,000, a stretch 6,000), shown in three steps of wear; broken,
+   they open (the grid changes in the battle for the first time: `fp-field.js` gains a cell list to clear). The
+   quartermaster repairs them between waves for residue (*start*: 1 residue a 50 points).
+8. **Stage D's plan** (Parts 6 and 7, Part 2c items 6 and 8, Part 5 item 10): written and agreed with the owner before
+   building: the relay's messages for rooms of 16 (on Rifthelm's relay and the duel service), the host's state and what is
+   sent a second, the measurements of item 3, the pilots in orbit, the black market's service, Contraband drops, and
+   Part 7's finish.
+
+Who builds them (AGENTS.md, the owner, 2026-11-29): entries 1 to 7 are long, well-defined building, for track F's
+scheduled task or a free agent; entry 3's and 5's balance and entry 8's plan for Claude, with the owner.
+
 ## Decided (the owner, 2026-12-09)
 
 1. **A different character:** Flashpoint is a separate game, instanced separately, in the same universe. You play a
