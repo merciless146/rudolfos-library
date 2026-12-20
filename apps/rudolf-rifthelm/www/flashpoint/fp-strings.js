@@ -3,6 +3,10 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.22.0) independent colonies' security, and their scrips */
+	'An independent colony, paying in its own scrip · your standing with {c}: {n} (held +20, lost −10)': {es: 'Una colonia independiente, que paga en su propio vale · tu reputación con {c}: {n} (defendida +20, perdida −10)', pt: 'Uma colónia independente, que paga na sua própria moeda local · a tua reputação com {c}: {n} (defendida +20, perdida −10)', fr: 'Une colonie indépendante, qui paie dans sa propre monnaie locale · votre réputation auprès de {c} : {n} (tenue +20, perdue −10)', de: 'Eine unabhängige Kolonie, die in ihrem eigenen Kolonialgeld zahlt · dein Ansehen bei {c}: {n} (gehalten +20, verloren −10)', ru: 'Независимая колония, платит своими расписками · ваша репутация у {c}: {n} (удержали +20, потеряли −10)', zh: '独立殖民地，以自己的代币支付 · 你在{c}的声望：{n}（守住 +20，失守 −10）', ja: '独立植民地、自前の地域通貨で支払う · {c}での評判：{n}（防衛成功 +20、失敗 −10）', ko: '독립 식민지, 자체 지역 화폐로 지급 · {c}에서의 평판: {n} (방어 성공 +20, 실패 −10)'},
+	'{c} scrip': {es: 'vale de {c}', pt: 'moeda local de {c}', fr: 'monnaie locale de {c}', de: 'Kolonialgeld von {c}', ru: 'расписки {c}', zh: '{c}代币', ja: '{c}地域通貨', ko: '{c} 지역 화폐'},
+	'A colony\'s scrip is changed at 8% anywhere.': {es: 'El vale de una colonia se cambia al 8 % en cualquier parte.', pt: 'A moeda local de uma colónia troca-se a 8% em qualquer lado.', fr: 'La monnaie locale d\'une colonie se change à 8 % partout.', de: 'Das Kolonialgeld einer Kolonie wird überall zu 8 % getauscht.', ru: 'Расписки колонии меняются под 8% где угодно.', zh: '殖民地代币在任何地方都按 8% 兑换。', ja: '植民地の地域通貨はどこでも8%で両替される。', ko: '식민지 지역 화폐는 어디서나 8%로 환전된다.'},
 	/* (0.21.1) */
 	'Show the input readout (F8)': {es: 'Mostrar el registro de controles (F8)', pt: 'Mostrar o registo dos controlos (F8)', fr: 'Afficher le relevé des commandes (F8)', de: 'Eingabeanzeige einblenden (F8)', ru: 'Показывать сводку ввода (F8)', zh: '显示输入读数（F8）', ja: '入力の表示を出す（F8）', ko: '입력 표시 보기 (F8)'},
 	/* (0.21.0) a big raid's three points */

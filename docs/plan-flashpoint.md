@@ -452,8 +452,16 @@ militia drive the raid off at 600; the raiders strip the port at 600 (540 for fo
 they fall, the militia at their buildings, the raiders by pod on the landing field; at the battle's limit the side nearer
 its goal wins. The offer says the ships (`Hold {s}'s port against a big raid ({n} ships)`), its base the bigger reward
 (1,500 SU a ship, as ever no more than the treasury holds). In the bots' battles, about six minutes each with the points
-changing hands ten to twenty times, the militia won 3 of 6 against three ships and 2 of 6 against four. Independent colonies
-(their scrip) come next.
+changing hands ten to twenty times, the militia won 3 of 6 against three ships and 2 of 6 against four. (Flashpoint 0.22.0,
+Rifthelm 0.9.58, "The next items" entry 1) **Independent colonies:** an independent colony (no sponsor) raided on its ground hires
+its own defence: the offer under the colony's own name (its militia in work colours of their own, a dome for an emblem), paid
+in its scrip (`c.scrip`, at colonies.js `scripRate`'s day rate; Flashpoint registers the galaxy's scrips with the economy) from
+its treasury (25% of its trade), with no power's standing asked or moved. A held defence gives +20 standing with the colony, a
+loss or leaving −10, kept in the mercenary's record (`m.cols`, `fp-colony.js`; up to 200 colonies, within ±1,000) and shown on
+the board's offer. The mercenary stays at the port they left from (no power's transports). The scrip is a currency like any
+other in the wallet and at the exchange, at a free port's 8% wherever it is changed (15% on the black market), listed under
+its colony's name. **Part 2d's security is done.** Tested in `tests/flashpoint_colony_t.js` (14 checks) and
+`tests/flashpoint_indep_browser_t.js` (10 checks; port 8905).
 Tested in `tests/flashpoint_raid_t.js` (22 checks) and `tests/flashpoint_security_browser_t.js` (10 checks; port 8904).
 (Flashpoint 0.18.0, Stage B item 9's ninth part) Contracts joined to the assaults (Part 5, items 1, 2 and 4) and item 1's
 **tours**: the board offers a battle in each assault under way in the mercenary's wars (its day, and both capital ships' hulls
@@ -1097,12 +1105,13 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    half a member for each (NPC_K). In the bots' missions a lone member with them held the beacon in 5 of 6 (3 of 6 alone);
    the soldiers with the player standing idle lost all 4.
    Part 2d's security done but for independent colonies: big raids, the three-point battle (Flashpoint 0.21.0, Rifthelm 0.9.50).
+   Independent colonies' security, in their scrip (Flashpoint 0.22.0, Rifthelm 0.9.58). **Item 9 and Stage B are done.**
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
 strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
-(**built**: Rifthelm 0.9.32); to come, colonies' ground defence (once Flashpoint has a mode to fight it in).
+(**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
 
 **Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
 item 8), Part 7.
@@ -1112,7 +1121,7 @@ What is left, in the order it is built: one pull request an entry, each marking 
 Flashpoint's and Rifthelm's versions. Entries 1 to 7 finish Stages B and C offline against bots; entry 8 starts Stage D,
 which gets a plan of its own before any of it is built.
 
-1. **Security for independent colonies** (Part 2d, Stage B item 9's last): an independent colony (`colonies.js`'s
+1. **Security for independent colonies** (Part 2d, Stage B item 9's last; **built**: Flashpoint 0.22.0, Rifthelm 0.9.58): an independent colony (`colonies.js`'s
    `independent`, no sponsor) hires its own defence. The offer comes from the colony itself, not a power: on the board
    under its name, paid in its scrip (`c.scrip`, at `scripRate`'s day rate), from its treasury (25% of its trade). The
    mercenary needs no standing with any power for it; a held defence gives +20 standing with the colony (kept in the
