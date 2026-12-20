@@ -1501,6 +1501,20 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.57: the skins fitted to the new hulls** (the owner, 2026-12-20, after a look at how the skins and lights sat on
+  the new hulls: "Go ahead with the fixes"). The new hulls had worn pieces of the old wedge's painting: its top down
+  every hull, its cockpit and "07" on every face looking ahead or astern, its engines' glow gone to whatever art fell
+  on them. Now a hull of its own shape wears its skin's plating (meshes.js plate): a light and a dark plate cut by
+  tools/rifthelm-skins from each skin's own plain hull plating (spec.json "plates": no emblem, number or rust), made
+  to tile and set in the ship square's empty corner (skinuv.js plates); repeated by the shader over every face at a
+  size of its own (6 to 30 times along a hull), its seams along the ship, light over it and dark under it. Its engines
+  take the skin's engine art again, its glass and lights their own colours. Its power's colours follow its own shape
+  (meshes.js liveryFit, render.js uLivG): its outer parts, about half of it, and a stripe where its stern has the most
+  to show (they had covered 12-71% by the wedge's rule, and missed 15 sterns). Its weapons rest on its own hull
+  (combat.js mounts, meshes.js onHull: they had hung up to 6% of its length off it). The Mokele-Mbembe's booms and
+  dish are fitted to its outline by its own size (120 of its triangles had been squashed flat). The running lights
+  were already right. The four skins' atlases were rebuilt by the tool (re-encoded: every pixel within a few levels of
+  before). Tests: rifthelm_hullshapes_t.js 8 and 15-18.
 - **0.9.56: the lookalikes set apart** (the owner, 2026-12-20, after 0.9.55: "do the follow-up work on those particular
   ships"): the warships that still shared a silhouette each have an outline and a layout of their own (hullshape.js
   ROLE_OUTLINE): the Kraken (dreadnought) a tall, blunt brick with a city of towers aft and three great turrets rising at

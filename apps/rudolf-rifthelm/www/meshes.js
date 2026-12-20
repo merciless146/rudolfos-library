@@ -649,12 +649,103 @@ const HULLS = {
 		glow(m, 0, 0, 0.18, 0.2, -0.501, A);
 	}
 };
+/* (0.9.57) a hull of its own shape takes its skin as plating, not as pieces of the old wedge's painting (which put the
+   wedge's top down every hull, and its cockpit and number on every face that looked ahead or astern): the skin's light
+   plating repeated over its tops and sides and its dark plating under it (skinuv.js plates; tools/rifthelm-skins
+   makes them from each skin's own plain hull plating), at a size of its own in metres, its panels running along the
+   ship; the shader (render.js) repeats the plating within its place on the atlas. Its engines take the skin's engine
+   art, as the wedge's did (the wedge's own engine's corners on the atlas, so the art stands the same way up), and its
+   glass and anything else that shines keeps its own colour.
+   In the skin coordinates (t): a light plate's corner as (2 + u, v), a dark one's as (-2 - u, v), u and v counted in
+   plates from the hull's own corner; -1 for none; anything else a place on the atlas. */
+let ENGINE_UV;
+function engineUV() {
+	if (ENGINE_UV !== undefined) return ENGINE_UV;
+	const U = UVT(), w = U && U.ship ? ship(10, 'high') : null; ENGINE_UV = null; if (!w || !w.t) return null;
+	for (let i = 0; i < w.p.length / 9; i++) { const k = i * 12; if (w.c[k + 3] >= 0.99 && Math.abs(w.c[k] - COL.engine[0]) < 1e-6) {
+		/* the wedge's first engine: its quad (a, b, c, d) made as (a, b, c) then (a, c, d) */
+		const t = w.t; ENGINE_UV = [[t[i * 6], t[i * 6 + 1]], [t[i * 6 + 2], t[i * 6 + 3]], [t[i * 6 + 4], t[i * 6 + 5]], [t[(i + 1) * 6 + 4], t[(i + 1) * 6 + 5]]]; break } }
+	return ENGINE_UV;
+}
+const plateSize = L => L <= 100 ? 0.16 * L : 16 * Math.sqrt(L / 100);
+function plate(m, length, lo, hi) {
+	const n = m.p.length / 9, t = new Array(n * 6).fill(-1), T = plateSize(length), E = engineUV(), dark = HC.dark;
+	for (let i = 0; i < n; i++) {
+		const k = i * 12, a = m.c[k + 3], V = [0, 1, 2].map(j => [m.p[i * 9 + j * 3], m.p[i * 9 + j * 3 + 1], m.p[i * 9 + j * 3 + 2]]);
+		if (a >= 0.99 && Math.abs(m.c[k] - COL.engine[0]) < 1e-6 && E && i + 1 < n) {
+			/* glow(): (P2, P1, P0) then (P3, P2, P0), P0 its bottom left as seen from astern, round to P3 its top left: the
+			   wedge's engine (a, b, c, d) the same way round */
+			const Q = [E[2], E[1], E[0]]; for (let j = 0; j < 6; j++) t[i * 6 + j] = Q[j >> 1][j & 1];
+			const Q2 = [E[3], E[2], E[0]]; for (let j = 0; j < 3; j++) { t[(i + 1) * 6 + j * 2] = Q2[j][0]; t[(i + 1) * 6 + j * 2 + 1] = Q2[j][1] }
+			i++; continue }
+		if (a > 0) continue;   /* glass, a Precursor's veins: their own colours */
+		const e1 = V[1].map((v, j) => v - V[0][j]), e2 = V[2].map((v, j) => v - V[0][j]), N = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], nl = Math.hypot(...N) || 1;
+		const f = [0, 1, 2].reduce((b, j) => Math.abs(N[j]) > Math.abs(N[b]) ? j : b, 0);
+		const under = N[1] / nl < -0.35 || (Math.abs(m.c[k] - dark[0]) < 1e-6 && Math.abs(m.c[k + 1] - dark[1]) < 1e-6);
+		for (let j = 0; j < 3; j++) { const v = V[j];
+			/* along the ship (z) where the face allows, so the panels' seams run nose to stern; up the face down the plate */
+			const u = f == 2 ? (v[0] - lo[0]) / T : (v[2] - lo[2]) / T, w = f == 1 ? (v[0] - lo[0]) / T : (hi[1] - v[1]) / T;
+			t[i * 6 + j * 2] = under ? -2 - u : 2 + u; t[i * 6 + j * 2 + 1] = w }
+	}
+	m.t = t; return m;
+}
+/* (0.9.57) a hull's livery (render.js): its field on its outer parts, as the wedge's was on its wings' outer halves, and
+   its second colour in a band across its stern. Measured on this hull: the outer edge followed from its own width near
+   the nose and near the stern, drawn in until about half of it takes the field, and the band where its stern has the
+   most to show (widened until it shows on a twentieth of the hull). [the width at the nose, at the stern (as shares of half its length), the band's two ends (as shares of
+   half its length from the middle)]; the wedge's own: [0, 0.72, -0.82, -0.74] */
+function liveryFit(m, length) {
+	const Lh = length / 2, S = [];
+	for (let i = 0; i < m.p.length / 9; i++) { if (m.c[i * 12 + 3] > 0) continue;
+		const V = [0, 1, 2].map(j => [m.p[i * 9 + j * 3], m.p[i * 9 + j * 3 + 1], m.p[i * 9 + j * 3 + 2]]), e1 = V[1].map((v, j) => v - V[0][j]), e2 = V[2].map((v, j) => v - V[0][j]);
+		/* its area measured at the middles of 36 equal small triangles (not at its corners and edges, which bunch up where
+		   blocks end) */
+		const A = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2 / 36;
+		for (let a = 0; a < 6; a++) for (let b = 0; a + b < 6; b++) for (const up of [0, 1]) { if (up && a + b == 5) continue; const w0 = (a + (up ? 2 : 1) / 3) / 6, w1 = (b + (up ? 2 : 1) / 3) / 6, q = [0, 1, 2].map(j => V[0][j] + e1[j] * w0 + e2[j] * w1); S.push([Math.abs(q[0]) / Lh, q[2] / Lh, A]) } }
+	let wn = 0.02, ws = 0.02; for (const [x, z] of S) { if (z > 0.3) wn = Math.max(wn, x); if (z < -0.3) ws = Math.max(ws, x) }
+	/* the band: where the stern (from 0.55 of the way back) has the most of the hull, 0.08 wide as the wedge's was, or
+	   wider (to 0.2) until it shows on a twentieth of it at least */
+	const all = S.reduce((a, q) => a + q[2], 0); let band = [-0.82, -0.74];
+	for (let bw = 0.08; bw <= 0.2001; bw += 0.02) { let most = -1; for (let b0 = -0.95; b0 + bw <= -0.5; b0 += 0.01) { let a = 0; for (const [, z, A] of S) if (z > b0 && z < b0 + bw) a += A; if (a > most + 1e-12) { most = a; band = [b0, b0 + bw] } } if (most >= all * 0.05) break }
+	const share = k => { let f = 0; for (const [x, z, A] of S) { if (z > band[0] && z < band[1]) continue; const w = Math.max(k * (wn * (1 + z) / 2 + ws * (1 - z) / 2), 0.001); if (z <= band[0] || x / w > 0.5) f += A } return f / all };
+	let a = 0.05, b = 4; for (let it = 0; it < 30; it++) { const k = (a + b) / 2; if (share(k) > 0.5) a = k; else b = k }
+	const k = (a + b) / 2; return [+(k * wn).toFixed(4), +(k * ws).toFixed(4), +band[0].toFixed(3), +band[1].toFixed(3)];
+}
+/* (0.9.57) a point on a hull of its own shape: the nearest point of its surface to p (none of its lit parts), stood
+   off it by a little along that face. A ship's weapon mounts (combat.js mounts) come to rest on its own hull so */
+const HULL_SURF = new Map();
+function onHull(h, length, pts) {
+	const key = (h.id || h.name) + ':' + length; let F = HULL_SURF.get(key);
+	if (!F) { const m = ship(length, 'high', h); F = [];
+		for (let i = 0; i < m.p.length / 9; i++) { if (m.c[i * 12 + 3] > 0) continue; const V = [0, 1, 2].map(j => [m.p[i * 9 + j * 3], m.p[i * 9 + j * 3 + 1], m.p[i * 9 + j * 3 + 2]]);
+			const e1 = V[1].map((v, j) => v - V[0][j]), e2 = V[2].map((v, j) => v - V[0][j]), N = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], nl = Math.hypot(...N);
+			if (nl > 1e-9) F.push([V, N.map(x => x / nl)]) }
+		if (HULL_SURF.size > 200) HULL_SURF.clear(); HULL_SURF.set(key, F) }
+	const off = length * 0.002;
+	return pts.map(p => { if (!p) return p; let best = null;
+		for (const [V, N] of F) { const q = nearestOnTri(p, V[0], V[1], V[2]), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (!best || d < best[0]) best = [d, q, N] }
+		if (!best) return p; const q = best[1].map((v, j) => v + best[2][j] * off); if (p[0] == 0) q[0] = 0; return q });   /* (a hull is the same both sides: one on its middle stays there) */
+}
+function nearestOnTri(p, a, b, c) {   /* (Ericson, Real-Time Collision Detection, 5.1.5) */
+	const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]], dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2], at = (o, d, s) => [o[0] + d[0] * s, o[1] + d[1] * s, o[2] + d[2] * s];
+	const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return a;
+	const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return b;
+	const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(a, ab, d1 / (d1 - d3));
+	const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return c;
+	const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(a, ac, d2 / (d2 - d6));
+	const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return at(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+	const den = 1 / (va + vb + vc), v = vb * den, w = vc * den; return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+}
 /* the small and medium Precursor hulls aren't bound to an outline: their frame is a plain box */
 const looseFrame = p => [p[0] * 0.33 * 0.9, p[1] * 0.12, p[2]];
 function hullMesh(h, length, quality) {
 	const fam = familyOf(h), R = seedOf(h.id || h.name || 'x'), hi = quality != 'low', m = new Mesh(), big = length >= HS.BIG;
 	if (big) { const bf = HS.bigFamily(h); OUT = HS.outlineOf(h, length) || HS.OUTLINE[bf];
-		if (bf == 'explorer') HULLS.explorer(m, h, R, hi, p => warp([p[0] / 0.2, p[1] / 0.07 - 0.2, p[2]]));
+		/* (0.9.57) the big explorer's own model is fitted to its outline by its own extents (it had been by fixed ones,
+		   which squashed its booms and its dish flat against the outline: 120 triangles of no size) */
+		if (bf == 'explorer') { const raw = new Mesh(); HULLS.explorer(raw, h, seedOf(h.id || h.name || 'x'), hi, p => p); let xm = 1e-6, y0 = 1e9, y1 = -1e9;
+			for (let i = 0; i < raw.p.length; i += 3) { xm = Math.max(xm, Math.abs(raw.p[i])); y0 = Math.min(y0, raw.p[i + 1]); y1 = Math.max(y1, raw.p[i + 1]) }
+			const ym = (y0 + y1) / 2, yh = Math.max(1e-6, (y1 - y0) / 2); HULLS.explorer(m, h, R, hi, p => warp([p[0] / xm, (p[1] - ym) / yh, p[2]])) }
 		else if (bf == 'precursor') HULLS.precursor(m, h, R, hi, warp);
 		else HULLS[bf](m, h, R, hi);
 		OUT = null }
@@ -663,8 +754,8 @@ function hullMesh(h, length, quality) {
 	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
 	let lo = [1e9, 1e9, 1e9], hiB = [-1e9, -1e9, -1e9];
 	for (let i = 0; i < m.p.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.p[i + k]); hiB[k] = Math.max(hiB[k], m.p[i + k]) }
-	const c = lo.map((v, k) => (v + hiB[k]) / 2), hb = lo.map((v, k) => Math.max(1e-3, (hiB[k] - v) / 2));
-	paint(m, 'ship', 'box', {c, h: hb});
+	plate(m, length, lo, hiB);
+	m.livery = liveryFit(m, length);
 	/* the running lights: port and starboard at its widest, a strobe at its top, two comms at its stern's top */
 	let port = null, stb = null, top = null;
 	for (let i = 0; i < m.p.length; i += 3) { const v = [m.p[i], m.p[i + 1], m.p[i + 2]]; if (!port || v[0] < port[0]) port = v; if (!stb || v[0] > stb[0]) stb = v; if (!top || v[1] > top[1]) top = v }
@@ -756,6 +847,6 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {hullMesh, familyOf, HULLS, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
