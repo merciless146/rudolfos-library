@@ -19,7 +19,7 @@
 const Fl = window.RiftFlags;   /* (0.9.6) the great powers' flags */
 const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S = window.RiftShips, M = window.RiftModules, R = window.RiftReputation, Tr = window.RiftTrade,
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
-const Ro = window.RiftRoles;   /* (0.9.52) ships' role profiles */
+const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = (n, d) => (+n).toLocaleString('en-US', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0});
 const money = (n, c) => c + ' ' + fmt(n, n < 100 ? 1 : 0);
@@ -70,7 +70,7 @@ function render() {
 		+ svcBtn('restock', 'Restock', !C.loadout(ship).guns.length ? 'No weapons fitted' : stock.tons > 0.001 ? money(stock.cost, cur == 'SU' ? 'SU' : cur) + ' · ' + fmt(stock.tons, 1) + ' t munitions' : 'Magazines full', stock.tons <= 0.001) + '<div class="pt-fill"></div><span class="pt-ship">Docked · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
 	const bar = '<nav class="pt-bar" aria-label="Starport">' + SCREENS.map(([k, label], i) => '<button data-screen="' + k + '" class="' + (k == screen ? 'on' : '') + '"' + (k == screen ? ' aria-current="page"' : '') + '><small>F' + (i + 1) + '</small>' + svg(k) + '<span>' + label + '</span></button>').join('') + '</nav>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + body() + '</main>' + bar + '</div>';
-	roleDraw();
+	roleDraw(); sizeHook();
 }
 const hull = () => P().combat && typeof P().combat.hull == 'number' ? P().combat.hull : 1;
 /* munitions at this market's price (or a war-time premium on the standard price where it has none) */
@@ -421,11 +421,86 @@ function rolePanel(s, mine) {
 	const v = Ro && Ro.rate(s.id); if (!v) return '';
 	const me = Ro.rate(mine.id), own = s.id == mine.id, delta = (a, b) => { const x = Math.round((a - b) * 100) / 100; return x > 0.04 ? '<span class="good">+' + x.toFixed(2) + '</span>' : x < -0.04 ? '<span class="bad">' + x.toFixed(2) + '</span>' : '<span class="muted">±0</span>' };
 	const label = roleSay(s.name, v) + (own ? ' (your ship)' : me ? '; yours, ' + roleSay(mine.name, me) : '');
-	return '<div class="pt-role"><div class="pt-role-h"><span class="pt-label">Role profile</span><span class="muted">rated within its size class</span></div>'
+	return '<div class="pt-role-h"><span class="muted">rated within its size class</span></div>'
 		+ '<div class="pt-role-b"><svg class="pt-role-tri" width="176" height="150" viewBox="0 0 176 150" role="img" aria-label="' + esc(label) + '" data-to="' + v.join(',') + '" data-me="' + (own || !me ? '' : me.join(',')) + '" data-own="' + (own ? 1 : 0) + '" data-id="' + s.id + '"></svg>'
 		+ '<div class="pt-role-leg"><div><span class="pt-role-sw" style="border-top:2px solid ' + (own ? ROLE.blue : ROLE.gold) + '"></span><b>' + esc(s.name) + '</b></div>'
 		+ (own ? '<div class="muted">Your ship</div>' : me ? '<div><span class="pt-role-sw" style="border-top:2px dashed ' + ROLE.blue + '"></span><span class="muted">Yours: ' + esc(mine.name) + '</span></div>' : '') + '</div></div>'
-		+ '<div class="pt-role-n">' + Ro.AXES.map((a, k) => '<div><span class="muted">' + a + '</span><span class="num">' + v[k].toFixed(2) + (own || !me ? '' : ' ' + delta(v[k], me[k])) + '</span></div>').join('') + '</div></div>';
+		+ '<div class="pt-role-n">' + Ro.AXES.map((a, k) => '<div><span class="muted">' + a + '</span><span class="num">' + v[k].toFixed(2) + (own || !me ? '' : ' ' + delta(v[k], me[k])) + '</span></div>').join('') + '</div>';
+}
+/* ---- (0.9.53, docs/plan-rifthelm-roles.md Part 2; the owner, 2026-12-20) the card's two tabs, Role profile and Size profile
+   (the one last chosen kept in the settings' yard.tab), and the size profile: the ship for sale (gold) and the pilot's
+   own (blue, dashed) as wireframes from meshes.js's own ship(), side by side, a reference object in green for scale
+   (the settings' yard.ref: auto, none or one of sizeview.js's), their sizes in x, y and z; turned by dragging, a finger,
+   the arrow keys or a controller's right stick, zoomed by the wheel, a pinch, + and − or its triggers; 0, a double click
+   or Reset view puts it back. Drawn only when the view changes. ---- */
+const yardPrefs = () => (env.yard && env.yard()) || {tab: 'role', ref: 'auto'};
+function profiles(s, mine) {
+	const tab = yardPrefs().tab == 'size' && Sz && Me ? 'size' : 'role';
+	const t = (id, label) => '<button role="tab" class="pt-ytab' + (tab == id ? ' on' : '') + '" id="ptTab-' + id + '" aria-controls="ptPanel" aria-selected="' + (tab == id) + '" tabindex="' + (tab == id ? 0 : -1) + '" data-ytab="' + id + '">' + label + '</button>';
+	return '<div class="pt-role"><div class="pt-ytabs" role="tablist" aria-label="Ship profile">' + t('role', 'Role profile') + (Sz && Me ? t('size', 'Size profile') : '') + '</div>'
+		+ '<div id="ptPanel" class="pt-ypanel" role="tabpanel" aria-labelledby="ptTab-' + tab + '">' + (tab == 'size' ? sizePanel(s, mine) : rolePanel(s, mine)) + '</div></div>';
+}
+const SV = {view: {yaw: 0.61, pitch: 0.35, zoom: 1}, to: null, key: '', sc: null, edges: {}, raf: 0, pad: 0};
+const SV0 = {yaw: 0.61, pitch: 0.35, zoom: 1};
+const shipLines = len => SV.edges[len] || (SV.edges[len] = Sz.edges(Me.ship(len, 'high')));
+const refName = r => r.name.replace(/^(A|An) /, '').replace(/^./, c => c.toUpperCase());
+function sizeItems(s, mine) {
+	const own = s.id == mine.id, pref = yardPrefs().ref, refs = pref == 'none' ? [] : pref == 'auto' ? Sz.auto(s.length, mine.length) : [Sz.refById(pref) || Sz.REFS[0]];
+	const it = [{name: s.name, col: Sz.COL.gold, lines: shipLines(s.length), kind: 'sale'}];
+	if (!own) it.push({name: mine.name, col: Sz.COL.blue, dash: true, lines: shipLines(mine.length), kind: 'mine'});
+	for (const r of refs) it.push({name: refName(r), col: Sz.COL.green, lines: r.make(), kind: 'ref', ref: r});
+	if (own) it[0].col = Sz.COL.blue;
+	return {it, refs, own};
+}
+function sizePanel(s, mine) {
+	const {it, refs, own} = sizeItems(s, mine), pref = yardPrefs().ref;
+	const row = x => { const b = Sz.bounds(x.lines).size; return '<div class="pt-size-row"><span class="pt-role-sw" style="border-top:2px ' + (x.dash ? 'dashed' : 'solid') + ' ' + x.col + '"></span><b>' + esc(x.name) + (x.kind == 'mine' || (own && x.kind == 'sale') ? ' <span class="muted">(yours)</span>' : '') + '</b><span class="num">' + (x.kind == 'ref' ? esc(Sz.refText(x.ref)) : Sz.sizeText(b)) + '</span></div>' };
+	const label = 'Wireframes: ' + it.map(x => x.kind == 'ref' ? 'for scale, ' + x.name.toLowerCase() + ' (' + Sz.refText(x.ref) + ')' : x.name + (x.kind == 'mine' || own ? ' (yours)' : '') + ' (' + Sz.sizeText(Sz.bounds(x.lines).size) + ')').join('; ');
+	const opt = (v, l) => '<option value="' + v + '"' + (pref == v ? ' selected' : '') + '>' + esc(l) + '</option>';
+	return '<div class="pt-role-h"><span class="muted">drag to turn · wheel or pinch to zoom</span></div>'
+		+ '<canvas class="pt-size-cv" tabindex="0" role="img" aria-label="' + esc(label) + '" data-key="' + s.id + '|' + mine.id + '|' + pref + '"></canvas>'
+		+ '<div class="pt-size-ctl"><label class="small">Size reference <select data-yref>' + opt('auto', 'Automatic' + (pref == 'auto' && refs.length ? ': ' + refs.map(r => r.name.toLowerCase()).join(', ') : '')) + opt('none', 'None') + Sz.REFS.map(r => opt(r.id, r.name)).join('') + '</select></label>'
+		+ '<button class="pt-ghost pt-small" data-act="sizereset">Reset view</button></div>'
+		+ '<div class="pt-size-rows">' + it.map(row).join('') + (own ? '' : '<p class="small muted">' + esc(Sz.ratioText(s.name, s.length, mine.name, mine.length)) + '</p>') + '</div>';
+}
+function sizeHook() {
+	cancelAnimationFrame(SV.raf); cancelAnimationFrame(SV.pad);
+	const cv = root.querySelector('.pt-size-cv'); if (!cv) { SV.sc = null; return }
+	const list = Tr.yard(env.port, env.star, env.day), sale = (list.find(y => y.ship.id == sel.ship) || {}).ship, mine = env.hullShip || env.ship;
+	if (!sale) return;
+	const {it} = sizeItems(sale, mine); SV.sc = Sz.scene(it);
+	const w = cv.clientWidth || 300, h = cv.clientHeight || 170, framed = Sz.fit(SV.sc, SV.view, w, h), changed = SV.key != cv.dataset.key;
+	SV.key = cv.dataset.key;
+	const still = () => (env.reduceMotion && env.reduceMotion()) || (env.lowPower && env.lowPower());
+	const paint = () => { if (cv.isConnected && SV.sc) Sz.draw(cv, SV.sc, SV.view) };
+	const ease = () => { SV.raf = 0; if (!SV.to || !cv.isConnected) return; const v = SV.view, t = SV.to; let done = true;
+		for (const k of ['yaw', 'pitch', 'zoom']) { const d = t[k] - v[k]; if (Math.abs(d) > 1e-3) { v[k] += still() ? d : d * 0.25; done = false } else v[k] = t[k] }
+		paint(); if (!done) SV.raf = requestAnimationFrame(ease); else SV.to = null };
+	const goTo = t => { SV.to = Object.assign({}, SV.view, t); SV.to.pitch = Math.max(-0.17, Math.min(1.4, SV.to.pitch)); SV.to.zoom = Math.max(0.6, Math.min(10, SV.to.zoom)); if (!SV.raf) SV.raf = requestAnimationFrame(ease) };
+	const setNow = t => { Object.assign(SV.view, t); SV.view.pitch = Math.max(-0.17, Math.min(1.4, SV.view.pitch)); SV.view.zoom = Math.max(0.6, Math.min(10, SV.view.zoom)); SV.to = null; paint() };
+	SV.reset = () => goTo(Object.assign({}, SV0, {zoom: Sz.fit(SV.sc, SV0, w, h)}));
+	if (changed) { if (SV.view.zoom == 1 && !SV.framed) { SV.view.zoom = framed; SV.framed = true; paint() } else { paint(); goTo({zoom: framed}) } }   /* (another ship or reference: framed again, the turn kept) */
+	else paint();
+	const pts = new Map(); let pinch = 0;
+	cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size == 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]) } };
+	cv.onpointermove = e => { const p = pts.get(e.pointerId); if (!p) return;
+		if (pts.size == 1) setNow({yaw: SV.view.yaw + (e.clientX - p[0]) * 0.01, pitch: SV.view.pitch + (e.clientY - p[1]) * 0.01});
+		pts.set(e.pointerId, [e.clientX, e.clientY]);
+		if (pts.size == 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) setNow({zoom: SV.view.zoom * d / pinch}); pinch = d } };
+	cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0 };
+	cv.onwheel = e => { e.preventDefault(); setNow({zoom: SV.view.zoom * Math.exp(-e.deltaY * 0.0015)}) };
+	cv.ondblclick = () => SV.reset();
+	cv.onkeydown = e => { const k = e.key, v = SV.to || SV.view, step = 0.17;
+		const m = {ArrowLeft: {yaw: v.yaw - step}, ArrowRight: {yaw: v.yaw + step}, ArrowUp: {pitch: v.pitch + step}, ArrowDown: {pitch: v.pitch - step}, '+': {zoom: v.zoom * 1.2}, '=': {zoom: v.zoom * 1.2}, '-': {zoom: v.zoom / 1.2}}[k];
+		if (m || k == '0') { e.preventDefault(); e.stopPropagation(); if (m) goTo(m); else SV.reset() } };
+	/* a controller while the view has the keyboard: the right stick turns it, the triggers zoom */
+	const padLoop = () => { SV.pad = 0; if (document.activeElement !== cv || !navigator.getGamepads) return;
+		for (const g of navigator.getGamepads()) { if (!g) continue; const ax = g.axes[2] || 0, ay = g.axes[3] || 0, zi = (g.buttons[7] ? g.buttons[7].value : 0) - (g.buttons[6] ? g.buttons[6].value : 0), dz = 0.15;
+			if (Math.abs(ax) > dz || Math.abs(ay) > dz || Math.abs(zi) > 0.1) setNow({yaw: SV.view.yaw + (Math.abs(ax) > dz ? ax * 0.04 : 0), pitch: SV.view.pitch - (Math.abs(ay) > dz ? ay * 0.04 : 0), zoom: SV.view.zoom * Math.exp(zi * 0.03)}) }
+		SV.pad = requestAnimationFrame(padLoop) };
+	cv.onfocus = () => { if (!SV.pad) SV.pad = requestAnimationFrame(padLoop) };
+	const tl = root.querySelector('.pt-ytabs');
+	if (tl) tl.onkeydown = e => { if (e.key != 'ArrowLeft' && e.key != 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); const tabs = [...tl.querySelectorAll('[role="tab"]')], i = tabs.indexOf(document.activeElement), n = tabs[(i + (e.key == 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; if (n) n.click() };
 }
 function roleSvg(el, v) {
 	const cx = 88, cy = 88, r = 62, own = el.dataset.own == '1', me = el.dataset.me ? el.dataset.me.split(',').map(Number) : null, col = own ? ROLE.blue : ROLE.gold;
@@ -439,6 +514,8 @@ function roleSvg(el, v) {
 }
 function roleDraw() {
 	cancelAnimationFrame(ROLE.anim);
+	const tl = root.querySelector('.pt-ytabs');
+	if (tl) tl.onkeydown = e => { if (e.key != 'ArrowLeft' && e.key != 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); const tabs = [...tl.querySelectorAll('[role="tab"]')], i = tabs.indexOf(document.activeElement), n = tabs[(i + (e.key == 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; if (n) n.click() };
 	const el = root.querySelector('.pt-role-tri'); if (!el) { ROLE.shown = null; return }
 	const to = el.dataset.to.split(',').map(Number), from = ROLE.shown && ROLE.shown.id != el.dataset.id ? ROLE.shown.v : null;
 	const still = !from || (env.reduceMotion && env.reduceMotion()) || (env.lowPower && env.lowPower());
@@ -492,7 +569,7 @@ function shipyard() {
 	if (x) {
 		const s = x.ship, mid = (x.price.low + x.price.high) / 2, cost = mid - (ti.currency == x.price.currency ? ti.amount : 0), owned = s.id == env.ship.id, tooBig = Tr.held(P()) > s.cargo, purse = P().wallet[x.price.currency] || 0;
 		side = '<span class="pt-label">' + esc(s.size + ' ' + s.role) + '</span><div class="pt-big">' + esc(s.name) + '</div><dl><dt>Yard</dt><dd>' + esc(s.makerName) + '</dd><dt>Quote</dt><dd>' + fmt(x.price.low) + ' – ' + fmt(x.price.high) + ' ' + x.price.currency + '</dd><dt>Hull / shields</dt><dd>' + fmt(s.hull) + ' / ' + fmt(s.shield) + '</dd><dt>Hold</dt><dd>' + fmt(s.cargo) + ' t</dd><dt>Jump</dt><dd>' + (s.jump ? s.jump.toFixed(1) + ' pc' : 'none') + '</dd></dl>'
-			+ rolePanel(s, env.hullShip || env.ship)
+			+ profiles(s, env.hullShip || env.ship)
 			+ '<p class="small">' + (owned ? 'This is your ship.' : tooBig ? 'Your ' + Tr.held(P()) + ' t of cargo won\'t fit its hold.' : 'Trading yours in, you pay ' + fmt(Math.max(0, cost)) + ' ' + x.price.currency + (cost < 0 ? ' (you get ' + fmt(-cost) + ' back)' : '') + '; keeping yours here in storage, ' + fmt(mid) + '.') + '</p>'
 			+ '<div class="pt-btns"><button class="pt-primary" data-act="buyship"' + (owned || tooBig || (cost > 0 && purse < cost) ? ' disabled' : '') + '>Buy, trading yours in</button>'
 			+ (svc.storage ? '<button class="pt-ghost" data-act="buystore"' + (owned || tooBig || purse < mid ? ' disabled' : '') + '>Buy, and store yours here</button>' : '') + '</div>';
@@ -574,6 +651,8 @@ function click(e) {
 	if (t.dataset.oftab) { ofTab = t.dataset.oftab; ofSlot = null; render(); const b = root.querySelector('[data-oftab="' + ofTab + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ofslot != null) { const v = t.dataset.ofslot; ofSlot = ofTab == 'core' ? {cat: 'core', key: v} : {cat: ofTab, i: +v}; render(); const b = root.querySelector('[data-ofslot="' + v + '"]'); if (b) b.focus(); return }
 	if (t.dataset.col) { colSel = t.dataset.col; render(); const b = root.querySelector('[data-col="' + colSel + '"]'); if (b) b.focus(); return }
+	if (t.dataset.ytab) { const y = yardPrefs(); y.tab = t.dataset.ytab; if (env.savePrefs) env.savePrefs(); render(); const b = root.querySelector('[data-ytab="' + y.tab + '"]'); if (b) b.focus(); return }   /* (0.9.53) */
+	if (t.dataset.act == 'sizereset') { if (SV.reset) SV.reset(); return }
 	if (t.dataset.ship) { sel.ship = t.dataset.ship; render(); const b = root.querySelector('[data-ship="' + sel.ship + '"]'); if (b) b.focus(); return }
 	const me = P(), act = t.dataset.act, d = env.day;
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
@@ -717,6 +796,7 @@ function outfitAct(act, t, me, d) {
 }
 function input(e) {
 	if (e.target.dataset.oflang) { ofLang = e.target.value; return }
+	if (e.target.dataset.yref != null) { const y = yardPrefs(); y.ref = e.target.value; if (env.savePrefs) env.savePrefs(); render(); const s = root.querySelector('[data-yref]'); if (s) s.focus(); return }   /* (0.9.53) */
 	if (e.target.dataset.pick) { const id = e.target.dataset.c, k = e.target.dataset.pick; pick[id] = pick[id] || {}; pick[id][k] = e.target.value; render(); const el = root.querySelector('[data-pick="' + k + '"][data-c="' + id + '"]'); if (el) el.focus(); return }
 	if (e.target.dataset.name) { naming[e.target.dataset.name] = e.target.value; return }
 	const k = e.target.dataset.ex; if (!k) return;
