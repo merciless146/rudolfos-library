@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.51'};
+const BUILD = {name: 'Rifthelm', version: '0.9.52'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -2752,7 +2752,8 @@ function docked() {
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
-	const env = {P: game.P, ship, hullShip: baseShip, fit, fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, day: game.day,
+	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
+		fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, day: game.day,
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
 		onRefit: () => { const old = fit; ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); for (const m of fit.modules) { const o = old.modules.find(x => x.id == m.id); if (o) m.hp = Math.min(m.max, o.hp / o.max * m.max) } env.ship = ship; arm(); persist() },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },

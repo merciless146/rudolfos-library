@@ -19,6 +19,7 @@
 const Fl = window.RiftFlags;   /* (0.9.6) the great powers' flags */
 const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S = window.RiftShips, M = window.RiftModules, R = window.RiftReputation, Tr = window.RiftTrade,
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
+const Ro = window.RiftRoles;   /* (0.9.52) ships' role profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = (n, d) => (+n).toLocaleString('en-US', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0});
 const money = (n, c) => c + ' ' + fmt(n, n < 100 ? 1 : 0);
@@ -69,6 +70,7 @@ function render() {
 		+ svcBtn('restock', 'Restock', !C.loadout(ship).guns.length ? 'No weapons fitted' : stock.tons > 0.001 ? money(stock.cost, cur == 'SU' ? 'SU' : cur) + ' · ' + fmt(stock.tons, 1) + ' t munitions' : 'Magazines full', stock.tons <= 0.001) + '<div class="pt-fill"></div><span class="pt-ship">Docked · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
 	const bar = '<nav class="pt-bar" aria-label="Starport">' + SCREENS.map(([k, label], i) => '<button data-screen="' + k + '" class="' + (k == screen ? 'on' : '') + '"' + (k == screen ? ' aria-current="page"' : '') + '><small>F' + (i + 1) + '</small>' + svg(k) + '<span>' + label + '</span></button>').join('') + '</nav>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + body() + '</main>' + bar + '</div>';
+	roleDraw();
 }
 const hull = () => P().combat && typeof P().combat.hull == 'number' ? P().combat.hull : 1;
 /* munitions at this market's price (or a war-time premium on the standard price where it has none) */
@@ -402,6 +404,51 @@ function outfittingOld() {
 		+ '<section class="pt-card"><h2>Fittings</h2><p>Every hardpoint carries its size\'s standard weapon: pulse lasers (small), mass drivers with a missile pylon (medium), heavy lasers (large), torpedo racks (huge). Swapping modules arrives with the module catalogue.</p></section></div>';
 }
 
+/* ---- (0.9.52, docs/plan-rifthelm-roles.md Part 1; the owner, 2026-12-20) a ship's role profile: its combat, trade and
+   exploration as a triangle (roles.js, rated within its size class), the ship for sale in the selection's gold over the
+   pilot's own ship as a dashed blue outline, its three ratings with what each gains or loses; a small one before each
+   ship's name in the list. Moving between ships, the triangle eases from the last shape (0.45 s), but not with reduced
+   motion, reduced flashing or in low-power mode. ---- */
+const ROLE = {gold: '#f6c27a', blue: '#6fc3e8', grid: 'rgba(159,176,204,0.22)', axis: 'rgba(159,176,204,0.45)', ms: 450, shown: null, anim: 0};
+const roleAng = [-90, 150, 30].map(a => a * Math.PI / 180);
+const rolePts = (cx, cy, r, v) => v.map((x, k) => (cx + Math.cos(roleAng[k]) * r * x).toFixed(1) + ',' + (cy + Math.sin(roleAng[k]) * r * x).toFixed(1)).join(' ');
+function roleMini(id) {
+	const v = Ro && Ro.rate(id); if (!v) return '';
+	return '<svg class="pt-rmini" width="20" height="18" viewBox="0 0 18 17" aria-hidden="true"><polygon points="' + rolePts(9, 10, 8, [1, 1, 1]) + '" fill="none" stroke="' + ROLE.axis + '" stroke-width="0.8"/><polygon points="' + rolePts(9, 10, 8, v) + '" fill="currentColor" fill-opacity="0.55" stroke="currentColor" stroke-width="1"/></svg>';
+}
+function roleSay(n, v) { return esc(n) + ': ' + Ro.AXES.map((a, k) => a.toLowerCase() + ' ' + v[k].toFixed(2)).join(', ') }
+function rolePanel(s, mine) {
+	const v = Ro && Ro.rate(s.id); if (!v) return '';
+	const me = Ro.rate(mine.id), own = s.id == mine.id, delta = (a, b) => { const x = Math.round((a - b) * 100) / 100; return x > 0.04 ? '<span class="good">+' + x.toFixed(2) + '</span>' : x < -0.04 ? '<span class="bad">' + x.toFixed(2) + '</span>' : '<span class="muted">±0</span>' };
+	const label = roleSay(s.name, v) + (own ? ' (your ship)' : me ? '; yours, ' + roleSay(mine.name, me) : '');
+	return '<div class="pt-role"><div class="pt-role-h"><span class="pt-label">Role profile</span><span class="muted">rated within its size class</span></div>'
+		+ '<div class="pt-role-b"><svg class="pt-role-tri" width="176" height="150" viewBox="0 0 176 150" role="img" aria-label="' + esc(label) + '" data-to="' + v.join(',') + '" data-me="' + (own || !me ? '' : me.join(',')) + '" data-own="' + (own ? 1 : 0) + '" data-id="' + s.id + '"></svg>'
+		+ '<div class="pt-role-leg"><div><span class="pt-role-sw" style="border-top:2px solid ' + (own ? ROLE.blue : ROLE.gold) + '"></span><b>' + esc(s.name) + '</b></div>'
+		+ (own ? '<div class="muted">Your ship</div>' : me ? '<div><span class="pt-role-sw" style="border-top:2px dashed ' + ROLE.blue + '"></span><span class="muted">Yours: ' + esc(mine.name) + '</span></div>' : '') + '</div></div>'
+		+ '<div class="pt-role-n">' + Ro.AXES.map((a, k) => '<div><span class="muted">' + a + '</span><span class="num">' + v[k].toFixed(2) + (own || !me ? '' : ' ' + delta(v[k], me[k])) + '</span></div>').join('') + '</div></div>';
+}
+function roleSvg(el, v) {
+	const cx = 88, cy = 88, r = 62, own = el.dataset.own == '1', me = el.dataset.me ? el.dataset.me.split(',').map(Number) : null, col = own ? ROLE.blue : ROLE.gold;
+	let h = ''; for (const q of [0.25, 0.5, 0.75, 1]) h += '<polygon points="' + rolePts(cx, cy, r, [q, q, q]) + '" fill="none" stroke="' + (q == 1 ? ROLE.axis : ROLE.grid) + '" stroke-width="1"/>';
+	for (let k = 0; k < 3; k++) h += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + Math.cos(roleAng[k]) * r).toFixed(1) + '" y2="' + (cy + Math.sin(roleAng[k]) * r).toFixed(1) + '" stroke="' + ROLE.grid + '"/>';
+	[[cx, 12, 'middle'], [6, 140, 'start'], [170, 140, 'end']].forEach((p, k) => { h += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="' + p[2] + '" fill="#9fb0cc" font-size="11" letter-spacing=".04em">' + Ro.AXES[k].toUpperCase() + '</text>' });
+	if (me) h += '<polygon points="' + rolePts(cx, cy, r, me) + '" fill="' + ROLE.blue + '" fill-opacity="0.10" stroke="' + ROLE.blue + '" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>';
+	h += '<polygon class="pt-role-it" points="' + rolePts(cx, cy, r, v) + '" fill="' + col + '" fill-opacity="0.2" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/>';
+	v.forEach((x, k) => { h += '<circle cx="' + (cx + Math.cos(roleAng[k]) * r * x).toFixed(1) + '" cy="' + (cy + Math.sin(roleAng[k]) * r * x).toFixed(1) + '" r="3.4" fill="' + col + '" stroke="#101a2d" stroke-width="1.5"/>' });
+	el.innerHTML = h;
+}
+function roleDraw() {
+	cancelAnimationFrame(ROLE.anim);
+	const el = root.querySelector('.pt-role-tri'); if (!el) { ROLE.shown = null; return }
+	const to = el.dataset.to.split(',').map(Number), from = ROLE.shown && ROLE.shown.id != el.dataset.id ? ROLE.shown.v : null;
+	const still = !from || (env.reduceMotion && env.reduceMotion()) || (env.lowPower && env.lowPower());
+	ROLE.shown = {id: el.dataset.id, v: to};
+	if (still) { roleSvg(el, to); return }
+	const t0 = performance.now(), step = () => { const k = Math.min(1, (performance.now() - t0) / ROLE.ms), e = 1 - Math.pow(1 - k, 3);
+		if (!el.isConnected) return; roleSvg(el, to.map((x, i) => from[i] + (x - from[i]) * e)); if (k < 1) ROLE.anim = requestAnimationFrame(step) };
+	step();
+}
+
 /* ---- the shipyard (0.3.8: hangar.js): ships for sale by the port's size, and your stored ships, here and elsewhere ---- */
 const kept = (m) => Object.assign(m, {at: Object.assign({}, env.place), ready: 0});
 /* (0.5.7) a ship leaving you (traded in, sold from storage): its contraband stays yours, in storage here (contraband.js
@@ -440,11 +487,12 @@ function shipyard() {
 	const list = Tr.yard(env.port, env.star, env.day), cur = list[0] ? list[0].price.currency : here();
 	if (!sel.ship || !list.some(x => x.ship.id == sel.ship)) sel.ship = (list.find(x => x.ship.id != env.ship.id) || list[0] || {ship: {}}).ship.id;
 	const x = list.find(y => y.ship.id == sel.ship), ti = Tr.tradeIn(env.ship, env.star, env.day);
-	const rows = list.map(y => '<button class="pt-row pt-row4' + (y.ship.id == sel.ship ? ' on' : '') + '" data-ship="' + y.ship.id + '"><b>' + esc(y.ship.name) + '</b><span>' + y.ship.size + ' ' + esc(y.ship.role) + '</span><span class="muted">' + esc(y.ship.makerName) + '</span><span class="num">' + fmt(y.price.low) + '</span></button>').join('');
+	const rows = list.map(y => '<button class="pt-row pt-row4' + (y.ship.id == sel.ship ? ' on' : '') + '" data-ship="' + y.ship.id + '"><b>' + roleMini(y.ship.id) + esc(y.ship.name) + '</b><span>' + y.ship.size + ' ' + esc(y.ship.role) + '</span><span class="muted">' + esc(y.ship.makerName) + '</span><span class="num">' + fmt(y.price.low) + '</span></button>').join('');
 	let side = '<p class="muted">' + (svc.yard ? 'Nothing for sale.' : 'No ships for sale at an outpost station: it keeps your ships and modules in storage, and sends for them.') + '</p>';
 	if (x) {
 		const s = x.ship, mid = (x.price.low + x.price.high) / 2, cost = mid - (ti.currency == x.price.currency ? ti.amount : 0), owned = s.id == env.ship.id, tooBig = Tr.held(P()) > s.cargo, purse = P().wallet[x.price.currency] || 0;
 		side = '<span class="pt-label">' + esc(s.size + ' ' + s.role) + '</span><div class="pt-big">' + esc(s.name) + '</div><dl><dt>Yard</dt><dd>' + esc(s.makerName) + '</dd><dt>Quote</dt><dd>' + fmt(x.price.low) + ' – ' + fmt(x.price.high) + ' ' + x.price.currency + '</dd><dt>Hull / shields</dt><dd>' + fmt(s.hull) + ' / ' + fmt(s.shield) + '</dd><dt>Hold</dt><dd>' + fmt(s.cargo) + ' t</dd><dt>Jump</dt><dd>' + (s.jump ? s.jump.toFixed(1) + ' pc' : 'none') + '</dd></dl>'
+			+ rolePanel(s, env.hullShip || env.ship)
 			+ '<p class="small">' + (owned ? 'This is your ship.' : tooBig ? 'Your ' + Tr.held(P()) + ' t of cargo won\'t fit its hold.' : 'Trading yours in, you pay ' + fmt(Math.max(0, cost)) + ' ' + x.price.currency + (cost < 0 ? ' (you get ' + fmt(-cost) + ' back)' : '') + '; keeping yours here in storage, ' + fmt(mid) + '.') + '</p>'
 			+ '<div class="pt-btns"><button class="pt-primary" data-act="buyship"' + (owned || tooBig || (cost > 0 && purse < cost) ? ' disabled' : '') + '>Buy, trading yours in</button>'
 			+ (svc.storage ? '<button class="pt-ghost" data-act="buystore"' + (owned || tooBig || purse < mid ? ' disabled' : '') + '>Buy, and store yours here</button>' : '') + '</div>';
