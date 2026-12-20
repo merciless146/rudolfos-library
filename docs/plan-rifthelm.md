@@ -1501,6 +1501,18 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.60: ships wear their paints** (docs/plan-rifthelm-paint.md, Part 2).
+  - **Who wears what** (paints.js): a great power's marshals, patrols, flagships and navy wear its service colours,
+    and its other ships its fleet colours. A minor faction's ships wear its own paint, a criminal group's raiders
+    included. A pirate of no gang wears one of the pirates' two paints. Your wing wears your paint.
+  - **What a painted ship shows** (render.js): its plating from its paint's plates, the band across its stern from its
+    trim, its engines from its engine art, and its insignia. A painted ship no longer gets the two-colour overlay,
+    since its colours are its paint's.
+  - **Insignia** (meshes.js insignia): once on each side near the bow and once on top, on the largest face there.
+    They read the right way round from outside, and there are none on an unpainted ship.
+  - **Loading:** the 44 sheets load as a second texture array, at 256 px on low power.
+  - **Tests:** rifthelm_paints_t.js 10-15; rifthelm_paints_game_browser_t.js (8): in the game, two powers' navies are
+    told apart, and a navy from its traders.
 - **0.9.59: the factions' paints** (docs/plan-rifthelm-paint.md, Part 1; the owner, 2026-12-20): 44 paint sheets,
   made by tools/rifthelm-skins (paintspec.js, paints.py) as original art.
   - **Great powers:** each has its service colours (its security forces': panelled, chevroned trim) and its fleet
