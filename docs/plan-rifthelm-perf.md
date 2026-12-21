@@ -165,6 +165,23 @@ by its numbers.
 
     The station is the slowest scene with the fewest draws, so its cost is in whatever covers the whole screen (the sky,
     the glow, the world behind). Part 2 looks there first.
+- **Part 3:** Rifthelm 0.9.66, Flashpoint 0.23.3.
+  - **The versions:** `render.js` builds the solid items' shader with one `#define` per feature: `F_SKIN`, `F_PAINT`,
+    `F_LIV`, `F_CITY` (and `F_CITY_GLOW`, low power's glow-only city lights), `F_ATMO`, `F_SPOT`, `F_FADE`; and
+    `F_PREC`, `F_VEIN` as before.
+  - **Compiled once:** the versions the games use (the plain one, each feature alone, the combinations ships, worlds,
+    stations, rings and cloaked hulls make with and without the spotlights, and all features together) are compiled at
+    `create()`, each with its own uniform locations. Nothing compiles mid-battle. Any other combination draws with
+    the smallest compiled version that has all its features (the extras off through their uniforms).
+  - **Each item:** its version has only the features it uses (`skinOf`, `paintOf`, `it.liv`, `it.city`, `it.atmo`,
+    `F.spot`, `it.fade`; `it.prec`, `it.vein`); a rock, a wall or debris gets the plain version.
+  - **Drawing:** the solid items are grouped by version, nearest the camera first within each group (Part 2's order:
+    a stable sort on lists of its own, `F.items` unchanged; `F.order === false` keeps the order given); the faded
+    items last, as before. The canvas 2D fallback is untouched.
+  - **The check:** `tests/rifthelm_shaders_browser_t.js` (17 checks; port 8943): `render.js` alone with one item per
+    feature and one with all of them; the bench's five scenes; each frame compared pixel for pixel against the same
+    frame drawn with every feature switch on (`F.allFeatures`); the order within each version group (nearest first,
+    `F.order` false the given order).
   - **Item 4 (the owner's computers), for the hardware session:**
     1. In each game, Settings ▸ Graphics: read the "Drawn by" line on the Dell and the Vivobook.
     2. Turn on "Show frame rate". Hold still for ten seconds by a station, in an assault, low over a world, and in
