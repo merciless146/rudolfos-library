@@ -97,7 +97,8 @@ function make(env) {
 		/* ---- the screen ---- */
 		function draw(focus) {
 			const s = st(), rate = Mk.rateOf(s.code, day(), ctx()), from = $('ovBody').closest('.card'), y = from ? from.scrollTop : 0, was = focus && $('ovBody').querySelector(focus), top = was && was.getBoundingClientRect().top;
-			const go = contract ? '' : '<div class="fp-go"><label>' + esc(tr('Go to')) + ' <select id="fpGo">' + Mk.places(m).map((p, i) => '<option value="' + i + '">' + esc(where(p)) + '</option>').join('') + '</select></label><button data-go="1" id="fpTravel">' + esc(tr('Go: a day')) + '</button></div>';
+			/* (0.23.0, the owner, 2026-12-20) going elsewhere is its own screen now: Travel (flashpoint.js travel) */
+			const go = contract || !env.travel ? '' : '<div class="fp-go"><button data-travel="1" id="fpToTravel">' + esc(tr('Travel')) + '</button></div>';
 			card('<h1 id="ovT">' + esc(tr('Market')) + '</h1><p id="fpAt"><b>' + (s.holder ? flag(s.holder) : '') + esc(where(m.port)) + '</b><br><span class="small">' + esc(about(s)) + '</span></p>' + go
 				+ '<dl class="fp-dl"><dt>' + esc(tr('Money')) + '</dt><dd id="fpPurse">' + esc(Object.entries(m.wallet).filter(([, n]) => n > 0.5).map(([c, n]) => money(c, n)).join(', ') || '0') + '</dd></dl>'
 				+ '<div class="fp-tabs" id="fpTab">' + [['gear', 'Gear'], ['exch', 'Exchange'], ['black', 'Black market']].map(([k, l]) => '<button data-tab="' + k + '" class="' + (ui.tab == k ? 'on' : '') + '">' + esc(tr(l)) + '</button>').join('') + '</div>'
@@ -133,12 +134,15 @@ function make(env) {
 				/* (the black market is the galaxy's: what another window did is taken in before anything is bought) */
 				else if (d.take) { S.busy = true; try { await persist() } finally { S.busy = false } await done(Mk.take(m, L(), d.take, day()), r => tr('Bought {n} × {i} for {a}.', {n: 1, i: refText(Gr.parseKey(r.listing.key)), a: money(r.listing.code, r.listing.price)}), '#fpTab .on') }
 				else if (d.list) { const k = $('fpSellKey').value, n = +$('fpSellN').value || 0, c = $('fpSellCode').value; await done(Mk.list(m, L(), k, n, c, day()), r => tr('Listed: {i}, for {a}. Fee paid: {f}.', {i: refText(Gr.parseKey(k)), a: money(c, r.listing.price), f: money(c, r.fee)}), '#fpTab .on') }
-				else if (d.go) { const p = Mk.places(m)[+$('fpGo').value]; if (!p) return; m.port = p; game.gal.day += 1; m.day = day(); settle(); say(tr('Arrived at {p}. Day {d}.', {p: where(p), d: day()})); S.busy = true; try { await persist() } finally { S.busy = false } draw('#fpGo') }
+				else if (d.travel) { env.travel(() => open(contract, back)); return }
 			};
 		}
 		draw();
 	}
-	return {open, settle, news, where: () => where(game.m.port), ui};
+	/* (0.23.0) going to a port: a game day's way (no fare: the mercenary rides with the transports); the black market's
+	   returns settled there, and saved */
+	async function go(p) { const m = game.m; m.port = p; game.gal.day += 1; m.day = day(); settle(); await persist(); return tr('Arrived at {p}. Day {d}.', {p: where(p), d: day()}) }
+	return {open, settle, news, where: p => where(p || game.m.port), go, ui};
 }
 const RiftFpShop = {make, STAT, CATS};
 root.RiftFpShop = RiftFpShop;

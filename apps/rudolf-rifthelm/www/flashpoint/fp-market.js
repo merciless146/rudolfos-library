@@ -59,6 +59,34 @@ function places(m) {
 	return caps.concat(freeports().map(o => ({k: 'free', id: o.id}))).filter(p => !same(p));
 }
 
+/* ---------- (0.23.0) travel: who hires at a port ----------
+   The owner, 2026-12-20: going to a port lets a mercenary "view and take contracts offered by the controlling
+   superpower/faction as well. Powers and factions allied to the owning group or in proximity of the port also offer
+   contracts but at a lower number". At a port, then:
+   - its holder (a great power's capital, or its port behind a front) offers its contracts in full (flashpoint.js offers);
+   - its allies, then the powers nearest it (the two nearest within NEAR parsecs, not its enemies), offer up to OTHER
+     each, OTHER_ALL in all, none against the holder;
+   - at a free port, which no power holds, only the nearest powers;
+   - none from a power the mercenary is Hostile with (it wouldn't let them in).
+   Where a port is: a capital at its power's home; a port behind the front at that front's system; a free port where it
+   lies that day. */
+const NEAR = 20, OTHER = 2, OTHER_ALL = 4;
+function placeOf(p, day) {
+	const o = F.byId(p.id); if (!o) return null;
+	if (p.k == 'free') { const w = F.whereIs ? F.whereIs(o, day || 0) : null; return (w && w.site && w.site.at) || (o.sites && o.sites[0] && o.sites[0].at) || null }
+	if (p.k == 'front') { for (const w of F.wars()) if (w.a == o.id || w.b == o.id) { const x = w.systems.find(y => y.name == p.name); if (x) return x.at } }
+	return o.at || null;
+}
+function hosts(p, m, day) {
+	const st = station(p), H = st.holder, here = placeOf(p, day), out = [], seen = new Set(), ok = id => ((m.rep || {})[id] || 0) > K.hostile;
+	if (H && ok(H)) { out.push({id: H, role: 'owner', n: null}); seen.add(H) }
+	const add = (id, role) => { if (seen.has(id) || !ok(id) || (H && F.relation(id, H) < 0)) return; seen.add(id); out.push({id, role, n: OTHER}) };
+	if (H) for (const o of F.majors()) if (o.id != H && F.relation(o.id, H) > 0) add(o.id, 'ally');
+	if (here) F.majors().filter(o => !seen.has(o.id) && o.at).map(o => ({o, d: Math.hypot(o.at[0] - here[0], o.at[1] - here[1], o.at[2] - here[2])})).filter(x => x.d <= NEAR)
+		.sort((a, b) => a.d - b.d).filter(x => !(H && F.relation(x.o.id, H) < 0) && ok(x.o.id)).slice(0, 2).forEach(x => add(x.o.id, 'near'));
+	return out;
+}
+
 /* ---------- the market ---------- */
 /* what a maker's gear costs at a port against its list: null where it isn't sold */
 function factor(makerId, st) {
@@ -176,6 +204,6 @@ function settle(m, L, day) {
    goes when it is sold or its time is up */
 function tidy(L, ids, day) { return L.filter(x => x.st == 'done' ? day < x.until + K.keep : ids.includes(x.by) || (x.st == 'open' && day < x.until)) }
 
-const RiftFpMarket = {K, capital, portOk, frontPort, station, places, factor, bulk, rateOf, quote, buy, pay, shelf, needs, restock, change, exchange, isScrip, fee, mine, list, forSale, take, settle, tidy, freeports};
+const RiftFpMarket = {K, NEAR, OTHER, OTHER_ALL, placeOf, hosts, capital, portOk, frontPort, station, places, factor, bulk, rateOf, quote, buy, pay, shelf, needs, restock, change, exchange, isScrip, fee, mine, list, forSale, take, settle, tidy, freeports};
 if (isNode) module.exports = RiftFpMarket; else root.RiftFpMarket = RiftFpMarket;
 })(typeof window != 'undefined' ? window : globalThis);

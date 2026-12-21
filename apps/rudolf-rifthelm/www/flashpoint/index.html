@@ -8,7 +8,17 @@
 /* Flashpoint's screens: Rifthelm's cards, in the ground game's colours (graphite, olive and a worn amber) */
 html,body{margin:0;height:100%;color:#e6e8e0;font-family:Inter,system-ui,sans-serif;overflow:hidden;
 	background:linear-gradient(180deg,#05070a 0%,#0d1114 46%,#1a1d16 46.2%,#11140e 100%)}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(224,162,74,.10) 0,rgba(0,0,0,0) 55%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 46%,var(--fp-glow,rgba(224,162,74,.10)) 0,rgba(0,0,0,0) 55%)}
+/* (0.23.0) the port's look (flashpoint.js portLook): its holder's paint as the walls and floor, its trim at the horizon, its emblem */
+#fpPortBg{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .6s}#fpPortBg.on{opacity:1}
+#fpPortBg .w,#fpPortBg .f,#fpPortBg .b,#fpPortBg .e{position:absolute;left:0;right:0}
+#fpPortBg .w{top:0;height:46%;background-repeat:repeat;background-size:276px 132px;filter:brightness(.78)}
+#fpPortBg .w::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,10,.5) 0%,rgba(5,7,10,.1) 75%,rgba(5,7,10,0) 100%)}
+#fpPortBg .b{top:calc(46% - 18px);height:18px;background-repeat:repeat-x;background-size:auto 18px}
+#fpPortBg .f{top:46%;bottom:0;background-repeat:repeat;background-size:368px 176px;filter:brightness(.7)}
+#fpPortBg .f::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,10,.1) 0%,rgba(5,7,10,.7) 100%)}
+#fpPortBg .e{top:6%;height:40%;background-repeat:no-repeat;background-position:4% 50%,96% 50%;background-size:min(16vw,30vh) auto;opacity:.6}
+@media (prefers-reduced-motion:reduce){#fpPortBg{transition:none}}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:500 14px ui-monospace,Menlo,Consolas,monospace;color:#a3a78f}
 #ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(4,5,4,.55)}
 #ov[hidden]{display:none}
@@ -137,6 +147,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="../chooser.js"></script>
 <script src="../hullshape.js"></script>
 <script src="../meshes.js"></script>
+<script src="../paintlist.js"></script>
 <script src="../render.js"></script>
 <script src="../scene.js"></script>
 <script src="../landing.js"></script>
