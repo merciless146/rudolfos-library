@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.69'};
+const BUILD = {name: 'Rifthelm', version: '0.9.70'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -2263,7 +2263,7 @@ function asSay() {
 /* what it has come to, into the galaxy's record */
 function asRecord() {
 	const V = game.as; if (!V || !V.dirty || !game.P || wingGuest()) return;
-	V.dirty = false; As.inOrbit(asStored(), game.P.warEvents, V.a, {day: game.day, h: V.h});
+	V.dirty = false; As.inOrbit(asStored(), game.P.warEvents, V.a, {day: game.day, h: V.h, x: ['att', 'def'].map(q => !!V.shown[q])});   /* (0.9.70: and whose shields are stripped, for Flashpoint's cannon) */
 }
 function asLeave() { asRecord(); game.as = null }
 const asShip = side => game.npcs.find(n => n.asn && n.asn.ship && n.asn.side == side && !n.cs.dead) || null;
@@ -2288,7 +2288,7 @@ function asStep(dt) {
 			if (e.out) { asNews(n.name + ': ' + (e.id == 'shields' ? 'shield generator' : 'turrets') + ' out', '#f2d36a', 'boom'); asPush(Ob.other(side), Ob.ORB.worth[e.id]) }
 			else asNews(n.name + ': its crew has the ' + (e.id == 'shields' ? 'shield generator' : 'turrets') + ' working again', '#9fb0cc');
 		}
-		const x = Ob.stripped(n.cs); if (x && !V.shown[side]) asNews(n.name + ': shields down, open to the cannon', '#f2d36a'); V.shown[side] = x;
+		const x = Ob.stripped(n.cs); if (x && !V.shown[side]) asNews(n.name + ': shields down, open to the cannon', '#f2d36a'); if (!!V.shown[side] != x) V.dirty = true; V.shown[side] = x;
 	}
 	/* the ground below */
 	for (const e of Ob.groundStep(V.G, dt, V.c, V.over)) {

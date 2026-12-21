@@ -202,7 +202,7 @@ function clean(x) {
 	if (!out) return null;
 	out.days = clamp(Math.round(x.days), 1, 30); 
 	out.orbit = pushesOf(x).filter(e => e && typeof e.id == 'string' && ID.test(e.id) && num(e.t) && num(e.by)).map(e => ({id: e.id, t: e.t, by: clamp(e.by, -2, 2), n: num(e.n) ? e.n : 1})).slice(-ORBIT.pushes);
-	out.log = Array.isArray(x.log) ? x.log.filter(e => e && num(e.d) && Array.isArray(e.h) && e.h.length == 2 && e.h.every(num)).map(e => ({d: Math.floor(e.d), h: e.h.map(v => clamp(v, 0, 1)), k: typeof e.k == 'string' ? e.k.slice(0, 8) : 'g'})).slice(-AS.log) : [];
+	out.log = Array.isArray(x.log) ? x.log.filter(e => e && num(e.d) && Array.isArray(e.h) && e.h.length == 2 && e.h.every(num)).map(e => Object.assign({d: Math.floor(e.d), h: e.h.map(v => clamp(v, 0, 1)), k: typeof e.k == 'string' ? e.k.slice(0, 8) : 'g'}, Array.isArray(e.x) && e.x.length == 2 ? {x: e.x.map(v => !!v)} : {})).slice(-AS.log) : [];
 	if (x.res && typeof x.res == 'object' && (x.res.winner == out.attacker || x.res.winner == out.defender) && num(x.res.day)) out.res = {winner: x.res.winner, how: x.res.how == 'sunk' ? 'sunk' : 'hull', day: x.res.day, sunk: x.res.sunk == out.attacker || x.res.sunk == out.defender ? x.res.sunk : null};
 	if (out.res && Array.isArray(x.res.h) && x.res.h.length == 2 && x.res.h.every(num)) out.res.h = x.res.h.map(v => clamp(v, 0, 1));
 	return out;
@@ -237,6 +237,11 @@ const orbitFor = (a, side, day, events) => (side == a.attacker ? 1 : -1) * state
    times), strikes (can it call any), respawn (s more)} */
 const effects = c => ({cool: 1 - EFFECT.cool * clamp(c, -1, 1), strikes: c >= -EFFECT.lost, respawn: c < -EFFECT.lost ? EFFECT.respawn : 0});
 const hitShare = stripped => stripped ? EFFECT.stripped : EFFECT.hit;
+/* (Flashpoint 0.25.0) whose capital ship has its shields stripped on a day, as a pilot's visit in orbit last left them in the record
+   (its log's x: [the attacker's, the defender's]); a ground battle since (or no visit that day) leaves them up. For a side:
+   {A: its own ship's, B: the enemy's} (fp-battle.js's opts.stripped) */
+function stripped(a, side, day) { const d = Math.floor(day), log = Array.isArray(a && a.log) ? a.log : [], e = log[log.length - 1];
+	const x = e && e.d == d && e.k == 'o' && Array.isArray(e.x) ? e.x : [false, false]; return side == a.attacker ? {A: !!x[0], B: !!x[1]} : {A: !!x[1], B: !!x[0]} }
 
 /* a kept copy of an assault put in the record (stored: world.assaults, changed in place); returns the kept one */
 function keep(stored, a) {
@@ -292,12 +297,12 @@ function push(stored, events, a, o) {
 	return stateIn(k, o.day, war).orbit;
 }
 /* a pilot's visit to an assault in Rifthelm, recorded: the hulls it has now ([attacker's, defender's]), which that day
-   then keeps, as a battle's are. One entry for a visit, brought up to date as it goes on (a battle fought since starts
+   then keeps, as a battle's are, and (o.x, Flashpoint 0.25.0) whose shields are stripped now ([attacker's, defender's]). One entry for a visit, brought up to date as it goes on (a battle fought since starts
    another). Settled at once if a ship was sunk. Returns the kept assault, with its state; null if it isn't under way */
 function inOrbit(stored, events, a, o) {
 	const day = Math.floor(o.day), was = stored.find(x => x && x.id == a.id) || a; if (was.res || day < was.from || day >= endOf(was) || !o.h.every(num)) return null;
-	const k = keep(stored, a), log = k.log, e = log[log.length - 1], h = o.h.map(v => clamp(v, 0, 1));
-	if (e && e.d == day && e.k == 'o') e.h = h; else { log.push({d: day, h, k: 'o'}); if (log.length > AS.log) log.splice(0, log.length - AS.log) }
+	const k = keep(stored, a), log = k.log, e = log[log.length - 1], h = o.h.map(v => clamp(v, 0, 1)), x = Array.isArray(o.x) && o.x.length == 2 ? o.x.map(v => !!v) : null;
+	if (e && e.d == day && e.k == 'o') { e.h = h; if (x) e.x = x; else delete e.x } else { log.push(Object.assign({d: day, h, k: 'o'}, x ? {x} : {})); if (log.length > AS.log) log.splice(0, log.length - AS.log) }
 	if (h[0] <= 0 || h[1] <= 0) settle(stored, events, day);
 	return Object.assign({}, k, {state: stateOf(k, o.day, events)});
 }
@@ -341,6 +346,6 @@ function coverOffers(powerId, day, list, here) {
 const coverSeen = (a, power, c) => (power == a.attacker ? 1 : -1) * c;
 /* (for both games' pages and the tests) the level and the computer's missions of a day */
 const level = (a, day, events) => levelOn(a, Math.floor(day), warAt(events)), sorties = (a, day, events) => sortiesOn(a, Math.floor(day), warAt(events));
-const RiftAssaults = {AS, ORBIT, EFFECT, COVER, coverOffers, coverSeen, endOf, effects, hitShare, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
+const RiftAssaults = {AS, ORBIT, EFFECT, COVER, coverOffers, coverSeen, endOf, effects, hitShare, stripped, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
 if (isNode) module.exports = RiftAssaults; else root.RiftAssaults = RiftAssaults;
 })(typeof window != 'undefined' ? window : this);

@@ -1501,6 +1501,18 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.70: Flashpoint 0.25.0, what orbit does to the ground** (docs/plan-flashpoint.md, "The next items" entry 3; Part 5, item 6).
+  - In a battle under an assault's orbit (king of the hill and Dreadnought), each side's squad leader (the player on their
+    side; else the lowest-numbered bot standing) calls an orbital strike on a marked point (a 12 m circle shown for 3 s, then a
+    lance lethal inside 6 m, falling off to 12 m; 120 s) and a supply drop (a pod with ammunition, a shield charge and one
+    injector dose; 90 s), on B and H (the D-pad's left and right; touch buttons); `flashpoint/fp-strike.js`.
+  - The orbit weighs on them (`assaults.js` effects): cooldowns x (1 - 0.5c) for the holder, x (1 + 0.5c) for the other; past
+    -0.6 no strikes and the pods 3 s later. The Dreadnought defenders' own strike charges with their orbit and lands up to
+    10 s later under the attackers'.
+  - Rifthelm's side: a pilot's visit to an assault now keeps whose shields are stripped (`inOrbit`'s `x`, `assaults.js`
+    `stripped`), so a Flashpoint battle that day finds that ship open to the cannon (1/20 of its hull a pulse, not 1/30).
+  - Tested in `tests/flashpoint_strikes_t.js` (37 checks, with the bots' battles at -0.8, 0 and +0.8) and, in the game,
+    `tests/flashpoint_strikes_browser_t.js` (12 checks; port 8957).
 - **0.9.69: Flashpoint 0.24.1, repeated things in one draw** (docs/plan-rifthelm-perf.md, Part 5).
   - Running lights in one instanced draw; items that share a mesh id and need no per-item extras (bullets, debris, rocks,
     relays) drawn instanced from a buffer of offset, rotation, light and ambient; the solid items keep their order.

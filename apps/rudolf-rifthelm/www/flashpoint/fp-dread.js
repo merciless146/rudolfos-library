@@ -27,6 +27,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
+const Sr = () => isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0: what orbit does to the strike) */
 const DT = 1 / 30, SPEED = 1.2, HULL = 10500, WINDOW = 30, LAND = 6, CHARGE = 140, BEACON_R = 8, REINF = 150, CARRIER = 1400, BACK = 60, SIEGE = 10, CHARGE_DMG = 650, FUSE = 3, TURRET = {reach: 42, every: 0.4, dmg: 7};
 /* the convoy's shapes, in its own frame (x right, z ahead): the crawler's body and superstructure, a carrier */
 const CRAWLER = [{x: 0, z: 0, hw: 6, hd: 17, y0: 0.4, y1: 9}, {x: 0, z: -2, hw: 3.6, hd: 10, y0: 9, y1: 15}], CARRIERS = [{dx: -11, ds: -16}, {dx: 11, ds: -16}], CARR = {hw: 2.6, hd: 5, y0: 0.3, y1: 5};
@@ -87,9 +88,12 @@ function beacons(S, api) { const dr = S.dr, t = S.t;
 function strike(S, api) { const dr = S.dr, t = S.t;
 	if (dr.window > t) return; if (dr.window && !dr.shield) { dr.shield = true; api.say(S, dr.def, 'shieldup'); api.say(S, dr.att, 'shieldback'); api.ev(S, 'shield', {up: true}) }
 	if (dr.strike) { if (t >= dr.strike.land) { dr.strike = null; dr.shield = false; dr.window = t + WINDOW; dr.windows++; dr.planted = {}; api.say(S, dr.def, 'window'); api.say(S, dr.att, 'shielddown'); api.ev(S, 'strike', {x: dr.x, z: dr.z}) } return }
-	const held = dr.beacons.filter(b => b.phase == dr.phase && b.held == 'def').length; if (!held || dr.dead) return; dr.charge = Math.min(1, dr.charge + DT * held / CHARGE);
+	/* (0.25.0, "The next items" entry 3) in an assault, the charge runs faster with the orbit held, slower with it lost; the
+	   attackers holding it delay the strike's landing up to 10 s (fp-strike.js dread) */
+	const ok = S.orbit && Sr() ? Sr().dread(S) : {rate: 1, delay: 0};
+	const held = dr.beacons.filter(b => b.phase == dr.phase && b.held == 'def').length; if (!held || dr.dead) return; dr.charge = Math.min(1, dr.charge + DT * held / CHARGE * ok.rate);
 	for (const m of [0.5]) if (dr.charge >= m && !dr.said['c' + dr.windows + m]) { dr.said['c' + dr.windows + m] = 1; api.say(S, dr.def, 'charging', {p: Math.round(m * 100)}) }
-	if (dr.charge >= 1) { dr.charge = 0; dr.strike = {t0: t, land: t + LAND}; api.say(S, dr.def, 'strike'); api.say(S, dr.att, 'strikecoming'); api.ev(S, 'strikecall', {}) } }
+	if (dr.charge >= 1) { dr.charge = 0; dr.strike = {t0: t, land: t + LAND + ok.delay, delay: ok.delay}; api.say(S, dr.def, 'strike'); api.say(S, dr.att, 'strikecoming'); api.ev(S, 'strikecall', {}) } }
 /* the hull hurt (only in a window): dmg as dealt, what: 'heavy' (coil, rocket), 'gatling', 'charge', 'blast' */
 function hurtHull(S, dmg, by, what, api) { const dr = S.dr; if (dr.dead || dr.shield) return 0; const k = what == 'gatling' ? 0.15 : what == 'blast' ? 0.5 : what == 'heavy' || what == 'charge' ? 1 : 0, d = dmg * k; if (d <= 0) return 0;
 	dr.hp = Math.max(0, dr.hp - d); dr.hull = dr.hp / HULL; const u = by && api.byId(S, by); if (u) u.pts.obj += d / 40;

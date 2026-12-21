@@ -9,7 +9,8 @@
    (0.9.0) What the player chose (H.opt, fp-settings.js's hud and a11y): the sights' shape and colour from the hip, the hit
    marks, where hits come from, the radio's lines, the kill feed, allies' names, the hints, a high-contrast HUD, reduced
    flashing; the sounds' captions (g.caps) and the frame rate (g.fps).
-   (0.24.0) In a battle joined to an assault, the orbit's control as a bar beside the hull.
+   (0.24.0) In a battle joined to an assault, the orbit's control as a bar beside the hull. (0.25.0) Under it, a ship stripped of its
+   shields, and the squad leader's calls (ready, or how long); in an enemy's marked strike, the warning with the seconds left.
    (0.10.0, Part 4c) Team deathmatch: the two sides' kills against the limit at the top, in place of the hulls and the ring.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -18,6 +19,7 @@ const isNode = typeof module != 'undefined';
 const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const Bw = () => isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;   /* (0.14.0) */
+const Sr = () => isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0) */
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 const MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'Inter,system-ui,sans-serif';
 const OPT0 = {reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, hints: true, contrast: false, noFlash: false};
@@ -38,7 +40,12 @@ function draw(H, S, me, C, g) {
 	const orbitBar = (x, y) => { const Orb = S.orbit; if (!Orb) return; const w = 120 * k, c = Math.max(-1, Math.min(1, Orb.c)), mid = x + w / 2, f = Math.abs(c), h = 7 * k;
 		cx.fillStyle = O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); cx.fillStyle = c >= 0 ? colA : colB; if (c >= 0) cx.fillRect(mid - w / 2 * f, y, w / 2 * f, h); else cx.fillRect(mid, y, w / 2 * f, h);
 		cx.fillStyle = '#efc488'; cx.fillRect(mid - 1, y - 2 * k, 2, h + 4 * k);
-		const p = Math.round(f * 100); text(c > 0.1 ? tr('Orbit: ours ({p}%)', {p}) : c < -0.1 ? tr('Orbit: theirs ({p}%)', {p}) : tr('Orbit: contested'), x, y + h + 14 * k, 'left', c > 0.1 ? colA : c < -0.1 ? colB : '#c4c8b8', 11, 600) };
+		const p = Math.round(f * 100); text(c > 0.1 ? tr('Orbit: ours ({p}%)', {p}) : c < -0.1 ? tr('Orbit: theirs ({p}%)', {p}) : tr('Orbit: contested'), x, y + h + 14 * k, 'left', c > 0.1 ? colA : c < -0.1 ? colB : '#c4c8b8', 11, 600);
+		/* (0.25.0, "The next items" entry 3) a ship stripped of its shields; the squad leader's calls, ready or how long to wait */
+		let ly = y + h + 30 * k; for (const s of ['B', 'A']) if (S.stripped && S.stripped[s]) { text(tr(s == 'B' ? 'Their ship\'s shields are down' : 'Our ship\'s shields are down'), x, ly, 'left', s == 'B' ? colA : '#ff7a5c', 11, 600); ly += 15 * k }
+		const st = S.calls && Sr() ? Sr().status(S, me.side) : null; if (!st || !st.lead) return;
+		const line = (q, ready, wait, col) => { text(q.ok ? tr(ready) : q.why == 'lost' ? tr('No orbital strikes: orbit lost') : tr(wait, {s: Math.ceil(q.s || 0)}), x, ly, 'left', q.ok ? col : '#a3a78f', 11, q.ok ? 700 : 600); ly += 15 * k };
+		line(st.strike, 'Orbital strike ready', 'Orbital strike in {s} s', '#ffd27a'); line(st.drop, 'Supply drop ready', 'Supply drop in {s} s', '#9fe0a8') };
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
@@ -235,6 +242,8 @@ function draw(H, S, me, C, g) {
 		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = b.name, na = a.name, mark = f.term ? '  ✖  ' : '  ↓  ';
 		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == 'A' ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == 'A' ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
 	/* ---- (0.4.1) the mouse not held: a click takes it ---- */
+	/* (0.25.0) standing in an enemy's marked strike: the seconds left to get out */
+	if (S.calls && me.state == 'alive') { const q = S.calls.strikes.find(q => !q.done && q.side != me.side && Math.hypot(me.x - q.x, me.z - q.z) < Sr().CALL.R); if (q) text(tr('Orbital strike! Get out of the circle: {s} s', {s: Math.max(0, q.land - t).toFixed(1)}), W / 2, Ht * 0.3, 'center', blink(Math.sin(t * 10) > 0) ? '#ff5a48' : '#ffd0a0', 18, 800) }
 	if (g.needClick) { font(15, 700); const msg = tr('Click to take the mouse'), w = cx.measureText(msg).width + 28 * k; cx.fillStyle = 'rgba(8,10,8,.72)'; cx.fillRect(W / 2 - w / 2, Ht * 0.62 - 20 * k, w, 30 * k); text(msg, W / 2, Ht * 0.62, 'center', '#efc488', 15, 700) }
 	/* ---- the hints, for the first moments ---- */
 	/* ---- (0.9.0) the sounds' captions ---- */
