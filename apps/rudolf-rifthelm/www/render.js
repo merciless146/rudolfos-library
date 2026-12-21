@@ -11,6 +11,8 @@
    An item with a sprite ({radius, col, glow}) is drawn as one lit quad, not its mesh: the caller decides when
    (play.js: celestial bodies under 48 pixels across, stations beyond 500 km). The Canvas fallback draws planets
    and stars as shaded discs always.
+   (Rifthelm 0.9.65, docs/plan-rifthelm-perf.md Part 2) order: the solid items are drawn grouped by program, nearest
+   the camera first within each group (a copy is sorted; F.items is not changed). F.order false keeps the given order.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -386,6 +388,21 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0);
 			gl.uniform2f(u.uFade, 0, 0); gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]) } } return u };
 		const faded = []; let own = null;   /* (own: the program last given an item's own light) */
+		/* (Rifthelm 0.9.65, Flashpoint 0.23.2; docs/plan-rifthelm-perf.md Part 2) the solid items grouped by program,
+		   nearest the camera first within each group, so a covered pixel is rejected before its colouring runs. A copy
+		   is sorted (the caller's F.items is never changed), and a stable sort keeps coplanar pieces in their given
+		   order. F.order false draws them in the order given, as before. */
+		const order = F.order === false ? null : (() => {
+			const groups = new Map();
+			for (const it of F.items) { if (it.sprite || it.fade) continue; const k = progOf(it); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(it) }
+			const out = [];
+			for (const g of groups.values()) {
+				g.sort((a, b) => { const ax = a.pos[0] - F.cam.p[0], ay = a.pos[1] - F.cam.p[1], az = a.pos[2] - F.cam.p[2], bx = b.pos[0] - F.cam.p[0], by = b.pos[1] - F.cam.p[1], bz = b.pos[2] - F.cam.p[2]; return ax * ax + ay * ay + az * az - (bx * bx + by * by + bz * bz) });
+				for (const it of g) out.push(it);
+			}
+			return out;
+		})();
+		if (order) for (const it of F.items) if (!it.sprite && it.fade) faded.push(it);
 		/* (Rifthelm 0.9.34, Flashpoint 0.11.1) what is wholly off the screen (behind, or past an edge) is not drawn: its
 		   reach from its origin, times its rotation's largest scale, against the view's four sides and the near plane, with
 		   room to spare (a shader that moves a mesh's points moves them a little). F.cull false draws everything. */
@@ -394,7 +411,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			const R = m.r * sc * 1.25 + 0.5, d = [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z < nearP - R) return true;
 			const x = dot(d, B.r), y = dot(d, B.u); return (Math.abs(x) * K[0] - z) / kx > R || (Math.abs(y) * K[1] - z) / ky > R };
 		let culled = 0;
-		for (const it of F.items) {
+		for (const it of order || F.items) {
 			if (it.sprite) continue;
 			if (it.fade) { faded.push(it); continue }
 			const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue } const u = use(progOf(it));
