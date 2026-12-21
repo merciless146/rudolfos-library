@@ -234,6 +234,36 @@ by its numbers.
     | Flashpoint, team deathmatch | 98 / 101 | 122k / 124k |
 
     (Draws and points differ a little between runs as traffic and terrain streaming differ; both runs passed all 8 checks.)
+- **Part 5:** Rifthelm 0.9.65, Flashpoint 0.23.2.
+  - **`render.js`:**
+    - `F.lamps` in one `drawArraysInstanced`; each light's centre, size, colour, alpha and depth in an instance buffer.
+    - Solid items that share a mesh id and need none of the per-item extras (`lc/ac`, `liv`, `city`, `paint`, `atmo`,
+      `prec`, `vein`, `fade`; the same skin and fog) draw in one `drawArraysInstanced` per batch: each copy's offset,
+      rotation, light and ambient in an instance buffer, the copies nearest first, the batch drawn where its first copy
+      stood. The caller's order of solid items is kept (Parts 2-3's grouping and nearest-first order when they are in).
+    - `F.batch false` draws every item and every lamp on its own as before, for the picture check.
+  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery's pieces 14 m → 42 m square, merged by area into 8 meshes
+    (one plain shader version), still culled by area (`Hv.ahead`), the far versions kept and drawn past 28 m.
+  - **The test:** `tests/rifthelm_batch_browser_t.js` (9 checks; port 8947): the bench's five scenes from its three views
+    each, batching off and on, the same picture pixel for pixel on every view; draws and settings before and after; the
+    halls; the 2D-canvas fallback.
+  - **Before and after** (bench, software drawing, this workspace; frame rates there mean nothing):
+
+    | Scene | Draws | Settings | Points |
+    | --- | --- | --- | --- |
+    | Rifthelm, by the station | 12 → 11 | 143 → 125 | 25k → 24k |
+    | Rifthelm, an assault | 217 → 26 | 1,190 → 235 | 26k → 26k |
+    | Rifthelm, over a surface | 42 → 39 | 504 → 512 | 61k → 66k |
+    | Flashpoint, king of the hill | 103 → 65 | 1,385 → 787 | 29k → 29k |
+    | Flashpoint, team deathmatch | 100 → 64 | 1,410 → 982 | 123k → 215k |
+
+    The new test's own run (live game, the same three views): station 12 → 12 draws; assault 211 → 25; surface 38 → 34;
+    king of the hill 100 → 66; team deathmatch 78 → 59.
+  - **What is left:** team deathmatch falls from 100 to 64 draws a frame, not to a few dozen: in the halls' front view the
+    remaining draws are the soldiers' parts, each with its own light (`lc/ac`) and per-unit extras, which item 1 leaves
+    out of the batches by its rule. Its points rise (123k → 215k) because the 42 m merged areas are farther from the
+    camera before their far versions take over (28 m from the piece's edge). The hall piece-count checks in the tests were
+    written for the old 14 m pieces (over 20 a place); they now accept the few large area meshes (4 to 12 a place).
 
 ## For the owner to look at
 

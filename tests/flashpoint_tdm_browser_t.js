@@ -49,7 +49,7 @@ const errs = [];
 		const warEv0 = await f.evaluate(() => JSON.stringify(FpDebug.game.gal.world.warEvents));
 		await fight(b.i); await sleep(1200);
 		const s0 = await f.evaluate(() => ({mode: FpBattle.S.mode, F: FpBattle.S.F.id, ids: FpBattle.R.ids(), y: FpBattle.me.y, fits: FpBattle.S.F.fits(FpBattle.me.x, FpBattle.me.z, FpBattle.me.y)})); await shot('2-start');
-		ok('2. the battle is fought in Drift Shafts: its pieces drawn, none of the open field\'s, its cannon\'s or its carriers\'', s0.mode == 'tdm' && s0.F == 'shafts' && s0.fits && s0.ids.filter(x => /^hall:shafts/.test(x)).length > 20 && !s0.ids.some(x => /^(ground|rocks|works|cannon)/.test(x)), {n: s0.ids.length, y: s0.y});
+		ok('2. the battle is fought in Drift Shafts: its pieces drawn, none of the open field\'s, its cannon\'s or its carriers\'', s0.mode == 'tdm' && s0.F == 'shafts' && s0.fits && s0.ids.filter(x => /^hall:shafts/.test(x)).length > 8 && !s0.ids.some(x => /^(ground|rocks|works|cannon)/.test(x)), {n: s0.ids.length, y: s0.y});
 		/* alone with the place: everyone else out of it */
 		await f.evaluate(() => { const S = FpBattle.S; for (const u of S.units) if (u != FpBattle.me) { u.state = 'pod'; u.podT = 1e9 } const u = FpBattle.me; u.x = 8.5; u.z = -10; u.y = 0; u.vx = u.vz = 0; FpBattle.cam.yaw = 0; FpBattle.cam.pitch = 0; FpBattle.cam.fp = true });
 		await f.evaluate(() => { window.focus() }); await pg.keyboard.down('KeyW'); const up = await until(() => FpBattle.me.y > 3.4, 60); await pg.keyboard.up('KeyW'); await shot('3-up');

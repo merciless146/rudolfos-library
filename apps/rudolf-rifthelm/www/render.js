@@ -17,6 +17,11 @@
    and stars as shaded discs always.
    (Rifthelm 0.9.65, docs/plan-rifthelm-perf.md Part 2) order: the solid items are drawn grouped by program, nearest
    the camera first within each group (a copy is sorted; F.items is not changed). F.order false keeps the given order.
+   (Rifthelm 0.9.69, Flashpoint 0.24.1, docs/plan-rifthelm-perf.md Part 5) F.lamps draw in one instanced call; solid
+   items that share a mesh id and need none of the per-item extras (lc/ac, liv, city, paint, atmo, prec, vein, fade;
+   and the same skin and fog) draw instanced too, in the caller's order of the solid items (Parts 2-3's grouping and
+   nearest-first order kept), each batch where its first copy stood and its copies nearest first. F.batch false draws
+   each item and each lamp on its own, as before (Part 5's check compares the pictures).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -50,7 +55,9 @@ function webgl(cv, gl, opts) {
 	   corners saves at least 30% of them; opts.index false (for the tests) uploads every corner, drawn with drawArrays */
 	const indexing = !opts || opts.index !== false;
 	const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s };
-	const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['aP', 'aN', 'aC', 'aT'].forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
+	const prog = (vs, fs, binds) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+		for (const [n, l] of binds || [['aP', 0], ['aN', 1], ['aC', 2], ['aT', 3]]) gl.bindAttribLocation(p, l, n);
+		gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
 	const head = '#version 300 es\nprecision highp float;\n';
 	/* (0.9.57) a hull of its own shape wears its skin's plating (meshes.js plate): its skin coordinates 2 + u (light) or
 	   -2 - u (dark), and v, counted in plates; repeated within the plate's place on the atlas (skinuv.js plates: x, y, w,
@@ -126,7 +133,7 @@ in vec3 aP, aN; in vec4 aC; in vec2 aT; uniform vec3 uOff; uniform mat3 uRot; ou
 #ifdef F_CITY_GLOW
 ` + CITY_NOISE + `uniform vec3 uCity; out float vRegion;
 #endif
-void main() { vec3 c = uOff + uRot * aP; gl_Position = project(c); vW = gl_Position.w; vN = normalize(uRot * aN); vC = aC; vPos = c; vT = aT; vObj = aP;
+void main() { vec3 rX = uRot[0], rY = uRot[1], rZ = uRot[2]; vec3 c = uOff + rX * aP.x + rY * aP.y + rZ * aP.z; gl_Position = project(c); vW = gl_Position.w; vN = normalize(rX * aN.x + rY * aN.y + rZ * aN.z); vC = aC; vPos = c; vT = aT; vObj = aP;
 #ifdef F_CITY_GLOW
  vec3 dn = normalize(aP); uint s = uint(uCity.y); vRegion = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
 #endif
@@ -308,12 +315,29 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	for (let k = 0; k < 1024; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
 	const variant = fx => { const defs = FXD.filter(([b]) => fx & b).map(([, n]) => '#define ' + n + '\n').join(''); return MESH.map(src => src.replace('#version 300 es\n', '#version 300 es\n' + defs)) };   /* (both shaders: 0.9.12's glow works at the vertices) */
 	for (const v of VERSIONS) P[v] = prog(...variant(v));
+	/* (0.9.69, Part 5) the plain mesh shader with each copy's offset, rotation, light and ambient in an instance buffer
+	   (aP..aT from the mesh at 0..3, iOff 4, the rotation's three columns 5..7, iL 8, iAmb 9); only the plain version
+	   has instanced items (an item with any other version has an extra the buffer does not carry) */
+	const instOf = v => variant(v).map((src, i) => i ? src.replace('in vec3 vN; in vec4 vC; in float vW;', 'in vec3 vN; in vec4 vC; in float vW; flat in vec3 vL; flat in float vAmb;')
+		.replace('uniform vec3 uL; uniform float uAmb; ', '').replace(/\buL\b/g, 'vL').replace(/\buAmb\b/g, 'vAmb')
+		: src.replace('uniform vec3 uOff; uniform mat3 uRot;', 'in vec3 iOff; in vec3 iRx; in vec3 iRy; in vec3 iRz; in vec3 iL; in float iAmb; flat out vec3 vL; flat out float vAmb;')
+		.replace('vec3 rX = uRot[0], rY = uRot[1], rZ = uRot[2];', 'vec3 rX = iRx, rY = iRy, rZ = iRz;')
+		.replace('vec3 c = uOff + rX * aP.x', 'vec3 c = iOff + rX * aP.x')
+		.replace('vObj = aP;', 'vObj = aP; vL = iL; vAmb = iAmb;'));
+	/* (with Part 3) one instanced program for each version a pooled item can have: plain, skinned, and each with the
+	   spotlights; drawn as 'i' + its version */
+	const INST = [0, FX.skin, FX.spot, FX.skin | FX.spot];
+	for (const v of INST) { const src = instOf(v); P['i' + v] = prog(src[0], src[1], [['aP', 0], ['aN', 1], ['aC', 2], ['aT', 3], ['iOff', 4], ['iRx', 5], ['iRy', 6], ['iRz', 7], ['iL', 8], ['iAmb', 9]]) }
+	/* (0.9.69, Part 5) the running light's shader with each light's centre, size, colour, alpha and depth in one buffer */
+	P.lampI = prog(head + `in vec2 aP; in vec2 iC; in vec2 iS; in vec4 iCol; in float iW; out vec2 vQ; flat out vec3 vCol; flat out float vA, vW;\nvoid main() { vQ = aP; vCol = iCol.rgb; vA = iCol.a; vW = iW; gl_Position = vec4(iC + aP * iS, 0.0, 1.0); }`,
+		head + NV + `in vec2 vQ; flat in vec3 vCol; flat in float vA, vW; out vec4 o;\nvoid main() { float r = length(vQ); if (r > 1.0) discard; float a = vA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.5, 0.15, r)); o = vec4(nightVision(mix(vCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`,
+		[['aP', 0], ['iC', 1], ['iS', 2], ['iCol', 3], ['iW', 4]]);
 	const U = {}; for (const k in P) { U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } }
 	const meshes = {};
 	/* a mesh's GPU memory goes when it's replaced or the system is left (before 0.1.2 every system's meshes were kept, about
 	   10 MB of memory and 8 MB of graphics memory a jump) */
 	const upInfo = {};
-	const drop = id => { const o = meshes[id]; delete upInfo[id]; if (!o) return; gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.buf); if (o.ibuf) gl.deleteBuffer(o.ibuf); delete meshes[id] };
+	const drop = id => { const o = meshes[id]; delete upInfo[id]; if (!o) return; gl.deleteVertexArray(o.vao); if (o.ivao) gl.deleteVertexArray(o.ivao); gl.deleteBuffer(o.buf); if (o.ibuf) gl.deleteBuffer(o.ibuf); delete meshes[id] };
 	function clear() { for (const id of Object.keys(meshes)) drop(id) }
 	/* (0.9.67, Part 4) the corners of a mesh's Float32 records (12 numbers: position, normal, colour, texture point),
 	   merged when all 48 bytes match: first[i] is the unique corner corner i uses; returns the unique corner's count */
@@ -405,6 +429,31 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	let nearP = NEAR;   /* (Flashpoint 0.10.0: this frame's near plane) */
 	const quadFor = pg => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); const l = gl.getAttribLocation(pg, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); return vao };
 	const quad = quadFor(P.glow), squad = quadFor(P.sprite), lquad = quadFor(P.lamp);
+	/* (0.9.69, Part 5) the buffers the repeated copies go in: one for mesh instances (offset, rotation, light,
+	   ambient: 16 floats each) and one for the running lights (centre, size, colour, alpha, depth: 9 each) */
+	const instBuf = gl.createBuffer(), lampBuf = gl.createBuffer();
+	let instData = new Float32Array(1024), lampData = new Float32Array(1024), lampVaoI = null;
+	function instancedVao(m) {
+		if (m.ivao) return m.ivao;
+		const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+		gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0);
+		gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 48, 12);
+		gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 48, 24);
+		gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 48, 40);
+		if (m.ibuf) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibuf);   /* (Part 4: an indexed mesh's copies drawn from its indices) */
+		gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+		for (const [l, n, o] of [[4, 3, 0], [5, 3, 12], [6, 3, 24], [7, 3, 36], [8, 3, 48], [9, 1, 60]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 64, o); gl.vertexAttribDivisor(l, 1) }
+		gl.bindVertexArray(null); return (m.ivao = v);
+	}
+	function lampVao() {
+		if (lampVaoI) return lampVaoI;
+		const v = gl.createVertexArray(); gl.bindVertexArray(v);
+		const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+		gl.bindBuffer(gl.ARRAY_BUFFER, lampBuf);
+		for (const [l, n, o] of [[1, 2, 0], [2, 2, 8], [3, 4, 16], [4, 1, 32]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 36, o); gl.vertexAttribDivisor(l, 1) }
+		gl.bindVertexArray(null); return (lampVaoI = v);
+	}
 	function camUniforms(p, B, K) { gl.uniform1f(U[p].uNear, nearP); gl.uniform3fv(U[p].uR, B.r); gl.uniform3fv(U[p].uU, B.u); gl.uniform3fv(U[p].uF, B.f); gl.uniform2fv(U[p].uK, K) }
 	/* (Flashpoint 0.19.2, the owner's report of 2026-12-19: a battle soft even at 100% resolution) F.scale: the scene drawn at
 	   that share of the canvas (under 1 for speed, over 1 to draw more than the screen shows) in a frame of its own (multisampled
@@ -524,13 +573,40 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		}
 		const ordered = F.order !== false;
 		if (ordered) for (const g of groups.values()) g.sort((a, b) => { const ax = a.pos[0] - F.cam.p[0], ay = a.pos[1] - F.cam.p[1], az = a.pos[2] - F.cam.p[2], bx = b.pos[0] - F.cam.p[0], by = b.pos[1] - F.cam.p[1], bz = b.pos[2] - F.cam.p[2]; return ax * ax + ay * ay + az * az - (bx * bx + by * by + bz * bz) });
-		const drawSolid = it => {
-			const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return }
+		const drawSolid = it => { const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return } drawSolidIn(it) };
+		const drawSolidIn = it => { const m = meshes[it.id];
 			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]); own = null }
 			itemU(u, it, false);
 			gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		};
-		if (ordered) for (const [k, g] of groups) { u = use(progOf(k)); for (const it of g) drawSolid(it) }
+		/* (0.9.69, docs/plan-rifthelm-perf.md Part 5) within a group whose version an instanced program has (plain or
+		   skinned, with or without the spotlights), items of one mesh id, skin and fog that need none of the per-item
+		   extras (pooled) make a batch: drawn once, where the first of them stood in the group's nearest-first order, its
+		   copies nearest first, each copy's offset, rotation, light and ambient in the instance buffer. F.batch false draws
+		   each item on its own (the check compares the pictures). */
+		const batch = F.batch !== false && !all;
+		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC;
+		const drawBatch = (k, b) => { const m = meshes[b.id], n = b.list.length; u = use('i' + k);
+			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], b.nofog ? 0 : fog[3]); if (u.uSkin) gl.uniform1f(u.uSkin, b.skin);
+			if (n * 16 > instData.length) instData = new Float32Array(n * 32);
+			for (let i = 0; i < n; i++) { const it = b.list[i], o = i * 16, p = it.pos, R = it.rot, L = it.light || [0, 0, 1];
+				instData[o] = p[0] - F.cam.p[0]; instData[o + 1] = p[1] - F.cam.p[1]; instData[o + 2] = p[2] - F.cam.p[2];
+				for (let j = 0; j < 9; j++) instData[o + 3 + j] = R[j];
+				instData[o + 12] = L[0]; instData[o + 13] = L[1]; instData[o + 14] = L[2]; instData[o + 15] = it.amb == null ? 0.07 : it.amb }
+			gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, instData.subarray(0, n * 16), gl.DYNAMIC_DRAW);
+			gl.bindVertexArray(instancedVao(m)); if (m.ibuf) gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, n); else gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n) };
+		if (ordered) for (const [k, g] of groups) {
+			if (!batch || !INST.includes(k)) { u = use(progOf(k)); for (const it of g) drawSolid(it); continue }
+			const entries = [], batches = new Map();
+			for (const it of g) {
+				const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue }
+				if (!pooled(it)) { entries.push(it); continue }
+				const key = it.id + '|' + skinOf(it) + '|' + (it.nofog ? 1 : 0); let b = batches.get(key);
+				if (!b) { b = {id: it.id, skin: skinOf(it), nofog: !!it.nofog, list: []}; batches.set(key, b); entries.push(b) }
+				b.list.push(it);
+			}
+			for (let e of entries) { if (e.list) { if (e.list.length > 1) { drawBatch(k, e); continue } e = e.list[0] } u = use(progOf(k)); drawSolidIn(e) }
+		}
 		else for (const it of F.items) { if (it.sprite || it.fade) continue; u = use(progOf(verOf(it))); drawSolid(it) }
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
 		if (faded.length) {
@@ -545,14 +621,32 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		/* (0.9.4) running lights (F.lamps: pos, radius, col, alpha, min): added over the scene, tested against its depth
 		   (a little nearer than they are, so one on a hull's skin isn't lost in it), writing none */
 		if (F.lamps && F.lamps.length) {
-			gl.useProgram(P.lamp); gl.uniform1f(U.lamp.uNV, nv); gl.bindVertexArray(lquad); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-			for (const g of F.lamps) {
-				const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
-				const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2);
-				gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, g.alpha == null ? 1 : g.alpha); gl.uniform1f(U.lamp.uW, Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)));
-				gl.drawArrays(gl.TRIANGLES, 0, 6);
+			if (batch) {
+				/* (0.9.65, Part 5) every running light in one instanced draw */
+				let n = 0; if (F.lamps.length * 9 > lampData.length) lampData = new Float32Array(F.lamps.length * 18);
+				for (const g of F.lamps) {
+					const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
+					const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2), o = n * 9;
+					lampData[o] = sx; lampData[o + 1] = sy; lampData[o + 2] = s * h / w; lampData[o + 3] = s;
+					lampData[o + 4] = g.col[0]; lampData[o + 5] = g.col[1]; lampData[o + 6] = g.col[2]; lampData[o + 7] = g.alpha == null ? 1 : g.alpha;
+					lampData[o + 8] = Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)); n++;
+				}
+				if (n) {
+					gl.useProgram(P.lampI); gl.uniform1f(U.lampI.uNV, nv); gl.bindVertexArray(lampVao()); gl.bindBuffer(gl.ARRAY_BUFFER, lampBuf); gl.bufferData(gl.ARRAY_BUFFER, lampData.subarray(0, n * 9), gl.DYNAMIC_DRAW);
+					gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+					gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+					gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+				}
+			} else {
+				gl.useProgram(P.lamp); gl.uniform1f(U.lamp.uNV, nv); gl.bindVertexArray(lquad); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+				for (const g of F.lamps) {
+					const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
+					const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2);
+					gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, g.alpha == null ? 1 : g.alpha); gl.uniform1f(U.lamp.uW, Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)));
+					gl.drawArrays(gl.TRIANGLES, 0, 6);
+				}
+				gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
 			}
-			gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
 		}
 		gl.bindVertexArray(null); stats.culled = culled; stats.items = F.items.length;
 		if (O) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)));
