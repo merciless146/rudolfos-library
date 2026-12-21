@@ -53,6 +53,7 @@ const Hl = isNode ? require('./fp-halls.js') : root.RiftFpHalls, Td = isNode ? r
 const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear;
 const Rd = isNode ? require('./fp-road.js') : root.RiftFpRoad, Dr = isNode ? require('./fp-dread.js') : root.RiftFpDread;   /* (0.16.0: Dreadnought's fields and rules) */
 const Ra = isNode ? require('./fp-raid.js') : root.RiftFpRaid;   /* (0.20.0: a colony's defence against a raid) */
+const Or = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0: the war overhead, in a battle joined to an assault) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const EXT0 = [-120, -120, 120, 120];
@@ -87,7 +88,9 @@ const PLAYER = 'A1';
    (0.10.0) mode ('koth' or 'tdm'), field (fp-halls.js's id, for a confined place), refit(i, lost) (the player's fitting i as its
    stock allows after the clones lost in each, lost[i]: {suit, out (its stock has run out)}), fit (the one worn at first);
    (0.14.0) squad (Bulwark's: one to six), fitting (the player's fitting as worn, fp-gear.js effective), quick (Bulwark's breaks
-   cut to 3 s: the tests)} */
+   cut to 3 s: the tests)};
+   (0.24.0) orbit (in a battle joined to an assault: {c, level}, the control on its day and what it drifts towards, side A's way;
+   fp-orbit.js) */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
@@ -112,6 +115,7 @@ function make(opts) {
 		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
 		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = 0; u.bashAt = -9; u.bashing = false;
 		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0; if (S.units.length >= sq) { u.npc = true; u.bot = true; u.name = (opts.npcNames || [])[S.units.length - sq] || u.name } } S.units.push(u) }
+	S.orbit = opts.orbit && Or ? Or.begin(Object.assign({seed: opts.seed}, opts.orbit)) : null;   /* (0.24.0) */
 	if (tdm) Td.begin(S);
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
@@ -493,6 +497,7 @@ function step(S, I) {
 		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.from, false, b.head, b.w); ev(S, 'hit', {id: e.id, by: b.from, head: b.head}) } }
 	S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8);
 	stepSlugs(S); stepNades(S);
+	if (S.orbit) Or.step(S.orbit, DT);   /* (0.24.0: the orbit drifts as the battle goes on) */
 	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else if (S.mode == 'raid') Ra.tick(S, API); else stepRing(S, t);
 	S.t += DT; trim(S);
 }
@@ -508,7 +513,7 @@ function stepRing(S, t) {
 		ev(S, 'ring', {held: rg.held, was}) }
 	/* the cannon: a pulse every 20 s while held; it lands 5.5 s later on the enemy's carrier */
 	if (rg.held && t - rg.heldAt > 1.8 && (!rg.lastShot || t - rg.lastShot >= PULSE || rg.lastSide != rg.held)) { rg.lastShot = t; rg.lastSide = rg.held; S.pulses.push({side: rg.held, t0: t}); S.shots[rg.held]++; ev(S, 'cannon', {side: rg.held}) }
-	for (const q of S.pulses) if (!q.landed && t >= q.t0 + CLIMB) { q.landed = true; const foe = q.side == 'A' ? 'B' : 'A'; S.hull[foe] = Math.max(0, S.hull[foe] - HIT); ev(S, 'pulsehit', {side: q.side});
+	for (const q of S.pulses) if (!q.landed && t >= q.t0 + CLIMB) { q.landed = true; const foe = q.side == 'A' ? 'B' : 'A'; S.hull[foe] = Math.max(0, S.hull[foe] - HIT); ev(S, 'pulsehit', {side: q.side}); if (S.orbit) Or.hit(S.orbit, q.side);
 		const p = Math.round(S.hull[foe] * 100); say(S, q.side, 'hit', {p}); say(S, foe, 'struck', {p});
 		for (const m of [75, 50, 25, 10]) if (p <= m && !S.said[foe + m]) { S.said[foe + m] = 1; say(S, q.side, 'theirs', {p: m}); say(S, foe, 'ours', {p: m}) }
 		if (S.hull[foe] <= 1e-6) { S.hull[foe] = 0; S.over = t; S.winner = q.side; S.how = 'sunk'; say(S, q.side, 'sunk'); say(S, foe, 'gone'); ev(S, 'sunk', {side: foe}) } }

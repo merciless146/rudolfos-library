@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.68: Flashpoint 0.24.0, the orbit overhead** (docs/plan-flashpoint.md, "The next items" entry 2; Part 5, item 9's first
+  half; 0.9.65 to 0.9.67 are taken by the frame-rate plan's open pull requests).
+  - A Flashpoint battle in an assault simulates its orbit from the assault's record (`flashpoint/fp-orbit.js`): the control on
+    the battle's day, drifting by item 5's rules, each landed cannon pulse +0.02 for its side; what the pulses moved goes back
+    into the record at the battle's end (`assaults.js` push), as a pilot's fight does.
+  - The sky shows it: both capital ships, their escorts, tracer fire and fighters' trails, more on the side holding orbit; the
+    shields shimmering. Low-power and software drawing: silhouettes, no fighters. The HUD's orbit bar beside the hull.
 - **0.9.64: Flashpoint 0.23.1, the bench** (docs/plan-rifthelm-perf.md, Part 1).
   - `bench.js` (RiftBench), shared by both games: frame times and their slowest 1%, and a meter that counts what a frame
     asks of the graphics chip.
