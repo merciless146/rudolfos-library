@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.59'};
+const BUILD = {name: 'Rifthelm', version: '0.9.60'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -192,6 +192,7 @@ async function start() {
 	/* renderer, then the system */
 	R = Re.create(gl, {canvas2d: Q.has('canvas'), antialias: game.settings.graphics.aa});
 	loadSkins();   /* (0.7.7) */
+	loadPaints();   /* (0.9.60) */
 	enterSystem(duel ? duelStar() : here || game.home.star);
 	view = RG.fit(hud, (w, h) => ({w, h}));
 	/* (the 3D view's resolution: the screen's, times the Resolution setting) */
@@ -1772,6 +1773,24 @@ function loadSkins() {
 	Promise.all(SKINS.map(k => script(k).then(() => image(k))))
 		.then(ims => { R.setSkins(ims); game.skinsLoaded = true; for (const k of SKINS) delete window.RiftSkinData[k] }).catch(e => { game.skinsLoaded = false; game.skinsErr = String(e && (e.message || e.type) || e) });
 }
+/* (0.9.60) the paints (docs/plan-rifthelm-paint.md): every paint's sheet a script holding it as data (paints/*.js, as
+   the skins are), a layer of the renderer's paints in the catalogue's order; on low power each drawn at half its size
+   (256 px: about 15 MB on the graphics card rather than 58) */
+function loadPaints() {
+	const L = window.RiftPaintList; if (!R || !R.setPaints || Q.has('noskins') || !L) return;
+	const script = k => new Promise((ok, no) => { if ((window.RiftPaintData || {})[k]) return ok(); const el = document.createElement('script'); el.src = 'paints/' + k + '.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el) });
+	const image = k => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = window.RiftPaintData[k] });
+	const half = im => { if (!lowPower()) return im; const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(im, 0, 0, 256, 256); return c };
+	Promise.all(L.paints.map(p => script(p.id).then(() => image(p.id))))
+		.then(ims => { R.setPaints(ims.map(half)); game.paintsLoaded = true; for (const p of L.paints) delete window.RiftPaintData[p.id] }).catch(e => { game.paintsLoaded = false; game.paintsErr = String(e && (e.message || e.type) || e) });
+}
+/* a ship's paint for the renderer: its layer, and the band across its stern its trim is drawn in (its hull's own,
+   meshes.js liveryFit); none for a ship that wears none (paints.js) */
+function paintItem(h, id) {
+	const k = id && window.RiftPaints ? RiftPaints.index(id) : -1; if (k < 0) return null;
+	const g = liveryShape(h); return {paint: k, paintB: g ? [g[2], g[3], h.length / 2] : null};
+}
+const paintOf = n => window.RiftPaints ? RiftPaints.forShip(n, game.P && game.P.paint) : null;
 function skinOfFaction(id) {
 	const f = id && F.byId(id); if (!f) return SKIN.civic;
 	if (f.kind == 'minor') return f.type == 'nomad' ? SKIN.own : f.type == 'criminal' || f.type == 'freeport' || f.type == 'prospector' ? SKIN.trade : SKIN.civic;
@@ -3081,7 +3100,7 @@ function draw() {
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
-	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
+	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
 	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
 	if (game.chase && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
@@ -3091,7 +3110,7 @@ function draw() {
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
 		const rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
-		items.push(Object.assign({id: rift ? 'rift:' + n.ship.length : npcKey(n), pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		items.push(Object.assign({id: rift ? 'rift:' + n.ship.length : npcKey(n), pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
 		if (quality != 'low' && !rift && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
 		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);

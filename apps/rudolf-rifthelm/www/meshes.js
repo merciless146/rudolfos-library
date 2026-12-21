@@ -689,6 +689,34 @@ function plate(m, length, lo, hi) {
 	}
 	m.t = t; return m;
 }
+/* (0.9.60) a paint's insignia (docs/plan-rifthelm-paint.md, Part 2): once on each side near the bow and once on top,
+   each a square on the largest face there that looks straight out that way (as big as the face's widest circle
+   allows, at most a sixth of the hull's length), stood just off it; seen from outside it reads the right way round
+   and, on top, with its head toward the nose. Its skin coordinates are 1000 + u, v over the paint's insignia (u
+   across, v down it): the shader draws it from the ship's paint, its clear parts let through, and not at all on a
+   ship with no paint. The sides are the same both ways, the starboard's face mirrored to port. */
+function insignia(m, length) {
+	const n = m.p.length / 9, L = length, best = {side: null, top: null};
+	for (let i = 0; i < n; i++) { if (m.c[i * 12 + 3] > 0) continue;
+		const A = [m.p[i * 9], m.p[i * 9 + 1], m.p[i * 9 + 2]], B = [m.p[i * 9 + 3], m.p[i * 9 + 4], m.p[i * 9 + 5]], C = [m.p[i * 9 + 6], m.p[i * 9 + 7], m.p[i * 9 + 8]];
+		const u = B.map((v, j) => v - A[j]), w = C.map((v, j) => v - A[j]), N = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], nl = Math.hypot(...N); if (nl < 1e-9) continue;
+		const a = Math.hypot(...C.map((v, j) => v - B[j])), b = Math.hypot(...w), c = Math.hypot(...u), per = a + b + c, r = nl / per;   /* (the widest circle in it) */
+		const I = [0, 1, 2].map(j => (a * A[j] + b * B[j] + c * C[j]) / per), k = N.map(v => v / nl);
+		if (k[0] > 0.85 && I[2] > -0.15 * L && (!best.side || r > best.side.r)) best.side = {r, I};
+		if (k[1] > 0.85 && I[2] > -0.3 * L && I[2] < 0.35 * L && Math.abs(I[0]) < 0.05 * L && (!best.top || r > best.top.r)) best.top = {r, I} }
+	const off = 0.0025 * L, put = (I, right, up, out, h) => {
+		const c = I.map((v, j) => v + out[j] * off), P = (x, y) => c.map((v, j) => v + right[j] * x * h + up[j] * y * h);
+		const col = [0.5, 0.5, 0.5, 0], i0 = m.p.length / 9;
+		m.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), col);
+		const T = [[1000, 1], [1001, 1], [1001, 0], [1000, 1], [1001, 0], [1000, 0]];   /* (quad: a, b, c then a, c, d) */
+		if (!m.t) m.t = new Array(i0 * 6).fill(-1);
+		for (const q of T) m.t.push(q[0], q[1]) };
+	const fit = r => Math.min(r * 0.85, L / 12);
+	if (best.side && fit(best.side.r) > 0.012 * L) { const h = fit(best.side.r), I = best.side.I;
+		put(I, [0, 0, -1], [0, 1, 0], [1, 0, 0], h); put([-I[0], I[1], I[2]], [0, 0, 1], [0, 1, 0], [-1, 0, 0], h) }
+	if (best.top && fit(best.top.r) > 0.012 * L) put([0, best.top.I[1], best.top.I[2]], [-1, 0, 0], [0, 0, 1], [0, 1, 0], fit(best.top.r));
+	return m;
+}
 /* (0.9.57) a hull's livery (render.js): its field on its outer parts, as the wedge's was on its wings' outer halves, and
    its second colour in a band across its stern. Measured on this hull: the outer edge followed from its own width near
    the nose and near the stern, drawn in until about half of it takes the field, and the band where its stern has the
@@ -756,6 +784,7 @@ function hullMesh(h, length, quality) {
 	for (let i = 0; i < m.p.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.p[i + k]); hiB[k] = Math.max(hiB[k], m.p[i + k]) }
 	plate(m, length, lo, hiB);
 	m.livery = liveryFit(m, length);
+	insignia(m, length);
 	/* the running lights: port and starboard at its widest, a strobe at its top, two comms at its stern's top */
 	let port = null, stb = null, top = null;
 	for (let i = 0; i < m.p.length; i += 3) { const v = [m.p[i], m.p[i + 1], m.p[i + 2]]; if (!port || v[0] < port[0]) port = v; if (!stb || v[0] > stb[0]) stb = v; if (!top || v[1] > top[1]) top = v }

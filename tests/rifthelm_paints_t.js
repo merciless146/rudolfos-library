@@ -1,6 +1,7 @@
 /* Rifthelm's paints (0.9.59; docs/plan-rifthelm-paint.md, Part 1), in node: the catalogue (paintlist.js) holds every
    faction's paints and the yards', each sold where the plan says, each with its sheet; the sheet's areas fit and don't
-   overlap; and powers at war look apart in both their service and their fleet colours.
+   overlap; and powers at war look apart in both their service and their fleet colours. (0.9.60) Who wears which
+   (paints.js), and every hull's insignia.
      node tests/rifthelm_paints_t.js */
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www'), req = n => require(path.join(DIR, n));
@@ -26,5 +27,18 @@ try {
 	ok('8. the catalogue is paints.json\'s, in its order (made by the tool, not by hand)', J.paints.map(p => p.id).join() == L.paints.map(p => p.id).join());
 	const fac = new Set([...F.majors(), ...F.minors()].map(f => f.id));
 	ok('9. every paint\'s faction is a faction of the galaxy (none for pirates\' and the yards\')', L.paints.every(p => (p.kind == 'pirate' || p.kind == 'yard') ? p.faction == null : fac.has(p.faction)));
+	/* 0.9.60 (Part 2): who wears which paint (paints.js), and the insignia on each hull (meshes.js) */
+	const Pa = req('paints.js'), S = req('ships.js'), Me = req('meshes.js'), h = S.hull('kestrel'), M0 = F.majors()[0].id, crim = F.minors().find(f => f.type == 'criminal').id, nom = F.minors().find(f => f.type == 'nomad').id;
+	const w = (role, faction, extra) => Pa.forShip(Object.assign({role, faction, ship: h, id: 'x' + role}, extra || {}));
+	ok('10. a great power\'s marshals, patrols, flagships and navy wear its service colours; its traders its fleet colours', ['marshal', 'patrol', 'flagship', 'navy'].every(r => w(r, M0) == 'service-' + M0) && w('trader', M0) == 'fleet-' + M0 && w('duelist', M0) == 'fleet-' + M0);
+	ok('11. a minor faction\'s ships its own paint (a criminal group\'s raiders theirs); a pirate of no gang one of the two pirates\', the same each time', w('trader', nom) == 'minor-' + nom && w('pirate', crim) == 'minor-' + crim && /^pirate-[01]$/.test(w('pirate', null)) && w('pirate', null) == w('pirate', null));
+	ok('12. your wing wears your paint (none if you wear none); Precursors, Riftborn, sentinels and hulls of no shape of their own none', w('wing', M0, {member: 1}) == null && Pa.forShip({role: 'wing', member: 1, ship: h}, 'yard-racing') == 'yard-racing' && w('trader', M0, {ship: S.precursors()[0]}) == null && w('riftborn', null) == null && w('sentinel', 'ancients') == null && Pa.forShip({role: 'trader', faction: M0, ship: {length: 20}}) == null);
+	ok('13. a paint\'s layer is its place in the catalogue; an unknown paint has none', L.paints.every((p, i) => Pa.index(p.id) == i) && Pa.index('nope') == -1);
+	const all = S.ships().concat(S.precursors()), few = [], off = [];
+	for (const hh of all) { const m = Me.ship(hh.length, 'high', hh), d = []; for (let i = 0; i < m.t.length / 6; i++) if (m.t[i * 6] >= 1000) d.push(i); if (d.length < 2) few.push(hh.id);
+		const pts = d.flatMap(i => [0, 1, 2].map(j => [m.p[i * 9 + j * 3], m.p[i * 9 + j * 3 + 1], m.p[i * 9 + j * 3 + 2]])), back = Me.onHull(hh, hh.length, pts);
+		pts.forEach((q, k) => { const dd = Math.hypot(...q.map((v, j) => v - back[k][j])) / hh.length; if (dd > 0.006) off.push([hh.id, +dd.toFixed(4)]) }) }
+	ok('14. every hull of its own shape wears its paint\'s insignia (on each side at least; on top where it has a face for it), each on its hull', few.length == 0 && off.length == 0, {few, off: off.slice(0, 6)});
+	ok('15. the shader finds the engines\' art where the skins have it (paintlist.js engineFrom: the old wedge\'s engine)', L.engineFrom && L.engineFrom.length == 4 && L.engineFrom.every(v => v >= 0 && v < 0.25));
 } catch (e) { ok('the test ran', false, String(e.stack || e)) }
 console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);

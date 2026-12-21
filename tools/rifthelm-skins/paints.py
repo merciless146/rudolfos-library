@@ -173,10 +173,13 @@ for i, p in enumerate(SPEC['paints']):
     if p.get('type'): e['type'] = p['type']
     e['look'] = mean_lab(im, 'light'); cat.append(e)
 A = {k: [round(v / S, 6) for v in a] for k, a in AREAS.items()}
+EB = SPEC['engineBox']; EF = [round(v / 2048, 6) for v in EB]   # the owner's engine art on a skin's atlas (rows down): the shader moves it to the paint's
 open(os.path.join(WWW, 'paintlist.js'), 'w').write('''/* ===== Rifthelm: the paints (0.9.59; docs/plan-rifthelm-paint.md) =====
    Made by tools/rifthelm-skins (paintspec.js, then paints.py): do not edit by hand.
    - areas: where each part lies on every paint's 512 px sheet (x, y, w, h as fractions of it, rows down): the light
      and dark plating and the trim repeat; the engine art and the insignia (with its own transparency) don't.
+   - engineFrom: where the engines' art lies on a skin's atlas (x, y, w, h, rows down), which a painted ship's
+     engines take from its paint's engine area instead (0.9.60).
    - paints: each paint: its id (its sheet, paints/<id>.js), name, kind (service: a great power's security forces';
      fleet: its other ships'; minor: a minor faction's; pirate; yard: neutral), faction, where it is sold (never, at
      its faction's ports, or at any shipyard), its price as a share of the hull's, and look: its light plating's mean
@@ -185,6 +188,7 @@ open(os.path.join(WWW, 'paintlist.js'), 'w').write('''/* ===== Rifthelm: the pai
 (function (root) {
 const RiftPaintList = {
 	areas: ''' + json.dumps(A) + ''',
+	engineFrom: ''' + json.dumps(EF) + ''',
 	paints: [
 ''' + ',\n'.join('\t\t' + json.dumps(e) for e in cat) + '''
 	]};

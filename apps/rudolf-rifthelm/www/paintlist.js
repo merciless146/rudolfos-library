@@ -2,6 +2,8 @@
    Made by tools/rifthelm-skins (paintspec.js, then paints.py): do not edit by hand.
    - areas: where each part lies on every paint's 512 px sheet (x, y, w, h as fractions of it, rows down): the light
      and dark plating and the trim repeat; the engine art and the insignia (with its own transparency) don't.
+   - engineFrom: where the engines' art lies on a skin's atlas (x, y, w, h, rows down), which a painted ship's
+     engines take from its paint's engine area instead (0.9.60).
    - paints: each paint: its id (its sheet, paints/<id>.js), name, kind (service: a great power's security forces';
      fleet: its other ships'; minor: a minor faction's; pirate; yard: neutral), faction, where it is sold (never, at
      its faction's ports, or at any shipyard), its price as a share of the hull's, and look: its light plating's mean
@@ -10,6 +12,7 @@
 (function (root) {
 const RiftPaintList = {
 	areas: {"light": [0.015625, 0.015625, 0.71875, 0.34375], "dark": [0.015625, 0.390625, 0.71875, 0.34375], "trim": [0.015625, 0.765625, 0.71875, 0.09375], "engine": [0.015625, 0.890625, 0.09375, 0.09375], "insignia": [0.765625, 0.015625, 0.21875, 0.21875]},
+	engineFrom: [0.166016, 0.003418, 0.016602, 0.01123],
 	paints: [
 		{"id": "service-major0", "name": "Nyarmos Hegemony service colours", "kind": "service", "faction": "major0", "sold": "never", "share": 0, "look": [61.7, -5.4, -14.8]},
 		{"id": "fleet-major0", "name": "Nyarmos Hegemony fleet colours", "kind": "fleet", "faction": "major0", "sold": "faction", "share": 0.03, "look": [72.1, -4.7, -12.7]},
