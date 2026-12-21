@@ -1,4 +1,4 @@
-/* Rifthelm 0.9.65, Flashpoint 0.23.2: repeated things in one draw (docs/plan-rifthelm-perf.md, Part 5), in Chromium
+/* Rifthelm 0.9.69, Flashpoint 0.24.1: repeated things in one draw (docs/plan-rifthelm-perf.md, Part 5), in Chromium
    (Playwright): the bench's five scenes, from the bench's three views each, every frame drawn twice: with F.batch false
    (every item and every lamp on its own, as before) and with batching on (F.lamps in one drawArraysInstanced; items
    that share a mesh id and need no per-item extras in one drawArraysInstanced per batch, each copy's offset, rotation,

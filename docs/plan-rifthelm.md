@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.65: Flashpoint 0.23.2, repeated things in one draw** (docs/plan-rifthelm-perf.md, Part 5).
+- **0.9.69: Flashpoint 0.24.1, repeated things in one draw** (docs/plan-rifthelm-perf.md, Part 5).
   - Running lights in one instanced draw; items that share a mesh id and need no per-item extras (bullets, debris, rocks,
     relays) drawn instanced from a buffer of offset, rotation, light and ambient; the solid items keep their order.
   - Flashpoint's halls' fixed scenery in 42 m pieces: a few large meshes, far versions past 28 m and culling by area kept.

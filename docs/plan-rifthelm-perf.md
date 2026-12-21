@@ -234,7 +234,7 @@ by its numbers.
     | Flashpoint, team deathmatch | 98 / 101 | 122k / 124k |
 
     (Draws and points differ a little between runs as traffic and terrain streaming differ; both runs passed all 8 checks.)
-- **Part 5:** Rifthelm 0.9.65, Flashpoint 0.23.2.
+- **Part 5:** Rifthelm 0.9.69, Flashpoint 0.24.1.
   - **`render.js`:**
     - `F.lamps` in one `drawArraysInstanced`; each light's centre, size, colour, alpha and depth in an instance buffer.
     - Solid items that share a mesh id and need none of the per-item extras (`lc/ac`, `liv`, `city`, `paint`, `atmo`,

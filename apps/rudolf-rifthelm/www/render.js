@@ -622,7 +622,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		   (a little nearer than they are, so one on a hull's skin isn't lost in it), writing none */
 		if (F.lamps && F.lamps.length) {
 			if (batch) {
-				/* (0.9.65, Part 5) every running light in one instanced draw */
+				/* (0.9.69, Part 5) every running light in one instanced draw */
 				let n = 0; if (F.lamps.length * 9 > lampData.length) lampData = new Float32Array(F.lamps.length * 18);
 				for (const g of F.lamps) {
 					const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
