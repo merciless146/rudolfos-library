@@ -494,6 +494,9 @@ function canvas2d(cv) {
 	return {kind: 'canvas', upload: (id, m) => { meshes[id] = m }, clear: () => { for (const id of Object.keys(meshes)) delete meshes[id] }, drop: id => { delete meshes[id] }, ids: () => Object.keys(meshes), setSky: a => { sky = a }, frame, basis};
 }
 
-const RiftRender = {create, basis, NEAR, FAR};
+/* (0.9.64, docs/plan-rifthelm-perf.md Part 1) the renderer's name, and whether it draws in software, found once */
+let probed = null;
+const probe = () => probed || (probed = typeof document != 'undefined' ? software() : {software: false, renderer: ''});
+const RiftRender = {create, basis, NEAR, FAR, probe};
 if (typeof module != 'undefined') module.exports = RiftRender; else root.RiftRender = RiftRender;
 })(typeof window != 'undefined' ? window : this);

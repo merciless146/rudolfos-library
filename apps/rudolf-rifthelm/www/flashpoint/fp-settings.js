@@ -131,6 +131,9 @@ function open(el, S, env) {
 	const pick = (path, v, opts) => '<select data-set="' + path + '">' + opts.map(([k, l]) => '<option value="' + k + '"' + (k == v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
 	const row = (label, ctl) => '<div class="st-row"><label>' + esc(T(label)) + '</label>' + ctl + '</div>';
 	const head = t => '<h3>' + esc(T(t)) + '</h3>', noteP = t => '<p class="st-note">' + esc(T(t)) + '</p>';
+	/* (0.23.1, docs/plan-rifthelm-perf.md Part 1) what draws the game (bench.js): the graphics chip's name, or that it is drawn in software */
+	const drawnBy = () => { const B = typeof window != 'undefined' && window.RiftBench, r = B && B.renderer(); if (!r || !r.renderer) return '';
+		return '<p class="st-note" id="fpRenderer">' + esc(T('Drawn by: {r}', {r: B.shortName(r.renderer)})) + (r.software ? ' <b>' + esc(T('That is drawing in software, without the graphics chip: expect a low frame rate.')) + '</b>' : '') + '</p>' };
 	const hold = path => pick(path, path.split('.').reduce((o, k) => o[k], S), [['hold', T('Hold')], ['toggle', T('Toggle')]]);
 	function page0() {
 		const g = S.graphics, a = S.audio, h = S.hud;
@@ -141,7 +144,7 @@ function open(el, S, env) {
 			+ row('Field of view', range('graphics.fov', g.fov, 50, 90, 1, '°')) + noteP('Over the shoulder; first person sees 8° more. Sights and scopes narrow it as before.')
 			+ row('Antialiasing', pick('graphics.aa', g.aa, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + noteP('Antialiasing changes from the next battle.')
 			+ row('Low-power mode', pick('graphics.power', g.power, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + noteP('Low-power mode draws at low quality, at most 60% resolution and 30 frames a second. Auto turns it on for phones.')
-			+ row('Show frame rate', onOff('graphics.fps', g.fps))
+			+ row('Show frame rate', onOff('graphics.fps', g.fps)) + drawnBy()
 			+ head('Audio') + row('Sound', onOff('audio.on', a.on)) + row('Master volume', range('audio.master', a.master, 0, 100, 5, '%')) + row('Weapons', range('audio.arms', a.arms, 0, 100, 5, '%'))
 			+ row('Explosions, the cannon and footsteps', range('audio.battle', a.battle, 0, 100, 5, '%')) + row('Voices', range('audio.voices', a.voices, 0, 100, 5, '%')) + row('Radio', range('audio.radio', a.radio, 0, 100, 5, '%'))
 			+ row('Weather and thunder', range('audio.world', a.world, 0, 100, 5, '%')) + row('Alerts: hits, the ring and the suit', range('audio.alerts', a.alerts, 0, 100, 5, '%'))

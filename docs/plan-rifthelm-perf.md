@@ -86,8 +86,8 @@ by its numbers.
    - the renderer's name.
 
    It writes JSON, so two runs can be compared.
-3. Rifthelm gets Flashpoint's "Show frame rate" setting, with the renderer's name in Settings: what `software()`
-   already finds, shown so the owner can see it.
+3. Both games show the slowest 1% beside their frame rate ("Show frame rate"), and the renderer's name in Settings: what
+   `software()` already finds, shown so the owner can see it.
 4. **The owner's computers** (hardware session):
    - Run the bench on the Dell and the Vivobook, in Rudolf OS's Chromium.
    - Record the renderer each one uses. If either uses software rendering (SwiftShader or llvmpipe), finding out why
@@ -139,7 +139,38 @@ by its numbers.
 
 ## Built
 
-(Nothing yet.)
+- **Part 1:** Rifthelm 0.9.64, Flashpoint 0.23.1.
+  - **The meter:** `www/bench.js` (RiftBench), shared by both games and the bench:
+    - frame times, and their median and slowest 1%;
+    - a meter that counts what each frame asks of the graphics chip;
+    - the renderer's name (`render.js` `probe`).
+  - **The bench:** `tests/rifthelm_bench_browser_t.js` (8 checks; port 8890).
+    - Five scenes, at 1280×720, from three views each (a second to settle, three measured).
+    - The open field is king of the hill's, so Flashpoint has two scenes, not three.
+    - Flashpoint runs with `?gpu`: on a software renderer it would otherwise draw at 60% of the size.
+    - A second argument writes the numbers as JSON. `CHROME=/path/to/chromium` runs it in that browser, in a window, on
+      the graphics chip.
+  - **In the games (item 3):** Rifthelm already had "Show frame rate", so item 3 became:
+    - both games show the slowest 1% of the last 300 frames beside the frame rate;
+    - both games' Settings name the renderer under it, and say when it draws in software.
+  - **The first numbers** (this workspace, software drawing, so for comparing only):
+
+    | Scene | Frames a second | Slowest 1% | Draws | Points |
+    | --- | --- | --- | --- | --- |
+    | Rifthelm, by the station | 10.5 | 200 ms | 11 | 24k |
+    | Rifthelm, an assault | 44 | 50 ms | 225 | 26k |
+    | Rifthelm, over a surface | 28 | 50 ms | 44 | 66k |
+    | Flashpoint, king of the hill | 14 | 100 ms | 111 | 31k |
+    | Flashpoint, team deathmatch | 12 | 133 ms | 95 | 120k |
+
+    The station is the slowest scene with the fewest draws, so its cost is in whatever covers the whole screen (the sky,
+    the glow, the world behind). Part 2 looks there first.
+  - **Item 4 (the owner's computers), for the hardware session:**
+    1. In each game, Settings ▸ Graphics: read the "Drawn by" line on the Dell and the Vivobook.
+    2. Turn on "Show frame rate". Hold still for ten seconds by a station, in an assault, low over a world, and in
+       Flashpoint's two battles, and read the frame rate and the slowest 1%.
+    3. Where Node and Playwright are installed: `CHROME=<Rudolf OS's Chromium> node tests/rifthelm_bench_browser_t.js
+       8890 bench-<machine>.json`, for the exact numbers.
 
 ## For the owner to look at
 

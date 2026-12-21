@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.64: Flashpoint 0.23.1, the bench** (docs/plan-rifthelm-perf.md, Part 1).
+  - `bench.js` (RiftBench), shared by both games: frame times and their slowest 1%, and a meter that counts what a frame
+    asks of the graphics chip.
+  - Both games show the slowest 1% beside the frame rate, and Settings name the renderer, saying when it draws in
+    software.
+  - The bench itself: `tests/rifthelm_bench_browser_t.js` (8 checks; port 8890).
 - **0.9.63: Flashpoint 0.23.0, travel** (docs/plan-flashpoint.md, "Built outside this list"; the owner, 2026-12-20).
   - Flashpoint's market go-to is now its own Travel screen.
   - A port's board is its holder's contracts, with a few from its allies and the powers near it (only the nearest powers

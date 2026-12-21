@@ -116,12 +116,16 @@ function open(el, S, env) {
 	const pick = (path, v, opts) => '<select data-set="' + path + '">' + opts.map(([k, l]) => '<option value="' + k + '"' + (k == v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
 	const row = (label, ctl, id) => '<div class="st-row"' + (id ? ' id="' + id + '"' : '') + '><label>' + esc(T(label)) + '</label>' + ctl + '</div>';
 	const head = t => '<h3>' + esc(T(t)) + '</h3>';
+	/* (0.9.64, docs/plan-rifthelm-perf.md Part 1) what draws the game (bench.js): the graphics chip's name, or that it is drawn in
+	   software, which no setting makes fast */
+	const drawnBy = () => { const B = root.RiftBench, r = B && B.renderer(); if (!r || !r.renderer) return '';
+		return '<p class="st-note" id="stRenderer">' + esc(T('Drawn by: {r}', {r: B.shortName(r.renderer)})) + (r.software ? ' <span class="st-wait">' + esc(T('That is drawing in software, without the graphics chip: expect a low frame rate.')) + '</span>' : '') + '</p>' };
 	function page0() {
 		const g = S.graphics, a = S.audio, h = S.hud;
 		return head('Graphics') + row('Quality', pick('graphics.quality', g.quality, [['high', T('High')], ['low', T('Low')]])) + row('Resolution', range('graphics.res', g.res, 50, 100, 5, '%')) + row('Field of view', range('graphics.fov', g.fov, 50, 100, 1, '°'))
 			+ row('Automatic resolution', onOff('graphics.autoRes', g.autoRes)) + row('Antialiasing', pick('graphics.aa', g.aa, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Automatic resolution lowers the resolution while the frame rate is under 30, and raises it again when there is room. Antialiasing changes take effect when the game next starts.')) + '</p>'
 			+ row('Low-power mode', pick('graphics.power', g.power, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Low-power mode draws fewer pixels and frames, low-detail models, nearer asteroids and less distant terrain detail. Auto turns it on for phones.')) + '</p>'
-			+ row('Glow effects', onOff('graphics.glow', g.glow)) + row('Show frame rate', onOff('graphics.fps', g.fps))
+			+ row('Glow effects', onOff('graphics.glow', g.glow)) + row('Show frame rate', onOff('graphics.fps', g.fps)) + drawnBy()
 			+ head('Audio') + row('Sound', onOff('audio.on', a.on)) + row('Master volume', range('audio.master', a.master, 0, 100, 5, '%')) + row('Engines and ambience', range('audio.engines', a.engines, 0, 100, 5, '%'))
 			+ row('Effects', range('audio.effects', a.effects, 0, 100, 5, '%')) + row('Alerts and warnings', range('audio.alerts', a.alerts, 0, 100, 5, '%'))
 			+ row('3D sound', pick('audio.space', a.space, [['headphones', T('Headphones (all round)')], ['speakers', T('Speakers (left and right)')], ['off', T('Off')]]))
