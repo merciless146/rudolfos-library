@@ -6,11 +6,11 @@
      C or Z crouches (held; 0.9.0: no longer Ctrl), Space jumps (and mantles onto cover); R reloads, Q changes weapon (1 the primary, 2 the sidearm, 3 a heavy frame's heavy weapon), G throws a grenade,
      X (or the middle button) bashes with the weapon; E held revives a downed ally with the injector (and, held while downed, gives up); V changes shoulder, T changes
      to first person and back; L the suit's lamp, N night vision; (0.25.0) B calls an orbital strike and H a supply drop on the point
-     the sights are on, in a battle under an assault's orbit; Tab shows the scores; Esc pauses.
+     the sights are on, in a battle under an assault's orbit, (0.26.0) and J a strafing run along the way the view faces; Tab shows the scores; Esc pauses.
      Gamepad: the left stick moves, the right looks; right trigger fires, left aims; A jumps, B crouches, X reloads (held:
      revives or gives up), Y changes weapon, right bumper throws, left bumper bashes, left stick's click sprints, right stick's click changes
      the view (right shoulder, left shoulder, first person); the D-pad's up the suit's lamp, its down night vision, its left a strike and its right a supply drop;
-     View shows the scores; Menu pauses.
+     (0.26.0) the D-pad's left while aiming down the sights a strafing run; View shows the scores; Menu pauses.
    (0.9.0) Those are the defaults: every key, mouse button, the wheel and gamepad button is the player's to rebind
    (fp-settings.js, opts.cfg() the settings), and crouching, aiming and sprinting held or toggled; mouse, aiming, gamepad and
    touch sensitivity, either pitch inverted, the gamepad's dead zone and a left-handed touch layout. Esc always pauses.
@@ -96,7 +96,8 @@ function create(canvas, opts) {
 		const pb = a => padMap[a] != null && b(padMap[a]), own = padMap.use != null;
 		const st = {fire: pb('fire'), ads: pb('ads'), jump: pb('jump'), crouch: pb('crouch'), x: pb('reload'), use: own && pb('use'), swap: pb('swap'), nade: pb('nade'), bash: pb('bash'), sprint: pb('sprint'), shoulder: pb('view'), scores: pb('scores'), pause: pb('pause'), lamp: pb('lamp'), nv: pb('nv'), strike: pb('strike'), drop: pb('drop'), mx: ax(0), mz: -ax(1), lx: ax(2), ly: ax(3)};
 		const any = Object.entries(st).some(([k, v]) => v === true || (typeof v == 'number' && Math.abs(v) > 0.2)); if (any) I.last = 'pad';
-		for (const k of ['jump', 'swap', 'nade', 'bash', 'pause', 'lamp', 'nv', 'strike', 'drop', 'fire', 'ads', 'crouch', 'sprint']) if (st[k] && !I.padPrev[k]) press(k);
+		st.strafe = pb('strafe');   /* (0.26.0: a strafing run's own button, if one is bound; else the strike's while aiming down the sights) */
+		for (const k of ['jump', 'swap', 'nade', 'bash', 'pause', 'lamp', 'nv', 'strike', 'drop', 'strafe', 'fire', 'ads', 'crouch', 'sprint']) if (st[k] && !I.padPrev[k]) press(k == 'strike' && st.ads && padMap.strafe == null ? 'strafe' : k);
 		if (st.shoulder && !I.padPrev.shoulder) press('cycle');   /* (the right stick's click: right shoulder, left, first person) */
 		if (own) { if (st.x && !I.padPrev.x) press('reload') }
 		else { if (st.x && !I.padPrev.x) { I.padXt = 0 } if (st.x) I.padXt = (I.padXt || 0) + dt; if (!st.x && I.padPrev.x && (I.padXt || 0) < 0.3) press('reload') }
@@ -128,7 +129,7 @@ function create(canvas, opts) {
 		if (C.sprint == 'toggle' && I.tog.sprint && (out.mz < 0.3 || out.ads)) { I.tog.sprint = false; if (I.last != 'touch' || out.mz <= 0.92) out.sprint = false }
 		if (C.aim == 'toggle' && I.tog.ads && out.sprint) { I.tog.ads = false; out.ads = false }
 		out.use = K.has('use') || !!tb.use || !!(g && (g.use || g.held)); out.scores = K.has('scores') || !!tb.scores || !!(g && g.scores);
-		for (const k of ['jump', 'reload', 'swap', 'nade', 'bash', 'shoulder', 'view', 'cycle', 'pause', 'w1', 'w2', 'w3', 'lamp', 'nv', 'strike', 'drop']) { out[k] = !!P[k]; P[k] = false }
+		for (const k of ['jump', 'reload', 'swap', 'nade', 'bash', 'shoulder', 'view', 'cycle', 'pause', 'w1', 'w2', 'w3', 'lamp', 'nv', 'strike', 'drop', 'strafe']) { out[k] = !!P[k]; P[k] = false }
 		out.firePress = !!P.fire; P.fire = false;   /* (0.9.0: a click quicker than the battle's step still fires) */
 		/* (0.4.1) unlocked, the pointer held at a window's edge: the view keeps turning that way, faster nearer the edge */
 		if (I.active && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = cfg().controls.mouseSens / 100 * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;

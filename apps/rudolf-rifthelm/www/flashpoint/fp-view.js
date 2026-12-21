@@ -248,8 +248,10 @@ function openField(V, S, t, wx, items, glows) {
 	/* (0.24.0) in a battle joined to an assault, the war overhead in their place */
 	if (S.orbit) orbitItems(V, S, t, wx, items, glows);
 	/* the carriers, far overhead: A's above its side, B's above its own */
-	else for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
-		if (!wx || wx.cloud < 0.7) items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
+	else for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z], yaw = side == 'A' ? Math.PI : 0, clear = !wx || wx.cloud < 0.7;
+		const d = S.sinking && S.sinking.side == side ? t - S.sinking.t : -1;   /* (0.26.0: sunk, it goes down; past its cascade, gone) */
+		if (clear && d >= 0) sinking(V, p, yaw, d, (S.seed || 1) + side, 1 - (wx ? wx.cloud : 0) * 0.8); if (d >= B.SINK.CASCADE) continue;
+		if (clear) items.push({id: 'carrier' + side, pos: p, rot: rotY(yaw), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
 		if (S.hull[side] < 0.5) glows.push({pos: add(p, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[side]) * 1.6, scale: 3}) }
 	/* the cannon: turned to the holder's foe's carrier, the barrel climbing; its rings lit in the holder's colour */
 	const g = Fd.height(0, 0) + 2.2, holder = S.ring.held, foe = holder == 'A' ? 'B' : 'A';
@@ -276,12 +278,20 @@ function openField(V, S, t, wx, items, glows) {
    dimmed by thinner cloud. Lite (low quality, low-power mode, a software renderer): the ships as silhouettes against the sky,
    no fighters, half the tracers */
 const SIL = {lc: [0, 0, 0], ac: [0.025, 0.028, 0.035]};
+/* (0.26.0, "The next items" entry 4) a carrier sunk from the ground goes down overhead as Rifthelm draws it (orbit.js sinkFx, the
+   same model): small blasts racing over its hull for 2.6 s, then the larger blast and its ring spreading; d: s since it was sunk */
+const ROrb = () => { if (!isNode) return root.RiftOrbit; try { return require('../orbit.js') } catch (e) { return null } };
+const CARRIER = {len: 640, mid: -60};   /* (fp-models.js carrier: its length and its middle along it, m) */
+function sinking(V, pos, yaw, d, seed, see) { const Ro = ROrb(); if (!Ro || d < 0 || d > B.SINK.CASCADE + B.SINK.BLAST) return; const R = rotY(yaw);
+	/* (seen from the ground, 2.6 km below, the cascade's blasts drawn twice Rifthelm's size; its ring as it is) */
+	for (const f of Ro.sinkFx(d, CARRIER.len, String(seed), V.lite, false)) V.lamps.push({pos: add(pos, app(R, [f.p[0], f.p[1], f.p[2] + CARRIER.mid])), radius: f.r * (f.col[0] == 1 ? 2 : 1), col: f.col, alpha: f.a * see, min: 0.002, sky: true}) }
 function orbitItems(V, S, t, wx, items, glows) {
 	const cl = wx ? wx.cloud : 0; if (cl >= 0.7) return; const see = 1 - cl * 0.8;
 	if (!V.escorts) { V.R.upload('escortA', Mo.escort(V.cols.A)); V.R.upload('escortB', Mo.escort(V.cols.B)); V.escorts = true }
 	const lay = Ob.layout(V.road, S.dr), O = Ob.scene(S.orbit, t, lay, V.lite), sil = V.lite ? SIL : null;
 	const it = (id, pos, yaw) => items.push(Object.assign({id, pos, rot: rotY(yaw), light: LIGHT, amb: 0.35, nofog: true}, sil || {}));
-	for (const sh of O.ships) { it('carrier' + sh.side, sh.pos, sh.yaw);
+	for (const sh of O.ships) { if (sh.sinking >= 0) sinking(V, sh.pos, sh.yaw, sh.sinking, S.orbit.seed + sh.side, see); if (sh.gone) continue;   /* (0.26.0: going down, then gone) */
+		it('carrier' + sh.side, sh.pos, sh.yaw);
 		if (!V.road && S.hull[sh.side] < 0.5) glows.push({pos: add(sh.pos, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[sh.side]) * 1.6, scale: 3});
 		/* its shield: a faint shimmer over the hull while up */
 		if (sh.shield && !V.lite) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 + t * 0.15, c = Math.cos(sh.yaw), sn = Math.sin(sh.yaw), lx = Math.cos(a) * 95, lz = Math.sin(a) * 360;
@@ -314,7 +324,20 @@ function callItems(V, S, t, items, glows) {
 	for (const q of C.drops) { const y0 = H(q.x, q.z), k = (t - q.t0) / q.fall, y = k < 1 ? y0 + 300 * Math.pow(1 - k, 2) : y0, open = q.landed && t < q.land + K.OPEN; if (k >= 1 && !open) continue;
 		items.push({id: 'pod', pos: [q.x, y, q.z], rot: scl(I3, 0.7), light: LIGHT, amb: AMB});
 		if (k < 1) V.lamps.push({pos: [q.x, y + 2.3, q.z], radius: 1.1, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003});
-		else V.lamps.push({pos: [q.x, y0 + 2.4, q.z], radius: 0.45 + 0.15 * Math.sin(t * 4), col: V.glow[q.side], alpha: 0.95, min: 0.003}) } }
+		else V.lamps.push({pos: [q.x, y0 + 2.4, q.z], radius: 0.45 + 0.15 * Math.sin(t * 4), col: V.glow[q.side], alpha: 0.95, min: 0.003}) }
+	/* (0.26.0, entry 4) a strafing run: its line marked on the ground in the caller's colour, an arrowhead at its far end, the marks
+	   going out as the fire passes; the fighter diving along it, its engines lit, its rounds a streak to where they land */
+	if (C.runs.length && !V.fighters) { V.R.upload('fighterA', Mo.fighter(V.cols.A)); V.R.upload('fighterB', Mo.fighter(V.cols.B)); V.fighters = true }
+	for (const q of C.runs) { const col = V.glow[q.side], gy = H(q.x, q.z), f = Sr.front(q, t), m = V.lite ? 10 : 20, at = (a, w) => { const x = q.x + q.dx * a + q.dz * w, z = q.z + q.dz * a - q.dx * w; return [x, H(x, z) + 0.3, z] };
+		if (t < q.end) { const pulse = 0.6 + 0.4 * Math.sin(t * 10);
+			for (let i = 0; i <= m; i++) { const a = -K.LEN / 2 + K.LEN * i / m; if (t >= q.start && a < f) continue; V.lamps.push({pos: at(a, 0), radius: 0.3, col, alpha: 0.85 * pulse, min: 0.002}) }
+			for (const sg of [-1, 1]) for (let j = 1; j <= 3; j++) V.lamps.push({pos: at(K.LEN / 2 - j * 1.3, sg * j * 1.1), radius: 0.28, col, alpha: 0.85 * pulse, min: 0.002}) }
+		const fg = Sr.fighter(q, t, gy); if (!fg) continue; const rot = mul(rotY(fg.yaw), rotX(fg.pitch)), nose = app(rot, [0, 0, 1]);
+		items.push({id: 'fighter' + q.side, pos: fg.pos, rot, light: LIGHT, amb: 0.3});
+		V.lamps.push({pos: add(fg.pos, nose.map(v => v * -7.6)), radius: 1.1, col: [1, 0.72, 0.4], alpha: 0.9, min: 0.003});
+		if (fg.fire) { const hit = [fg.fire[0], H(fg.fire[0], fg.fire[2]) + 0.4, fg.fire[2]], from = add(fg.pos, nose.map(v => v * 8)), n2 = V.lite ? 3 : 6, flick = Math.floor(t * 30) % 2;
+			for (let k = 0; k < n2; k++) { const u = ((k + flick * 0.5) / n2); V.lamps.push({pos: [from[0] + (hit[0] - from[0]) * u, from[1] + (hit[1] - from[1]) * u, from[2] + (hit[2] - from[2]) * u], radius: 0.45, col: V.boltCol[q.side].map(x => 0.5 + 0.5 * x), alpha: 0.9, min: 0.002}) }
+			glows.push({pos: hit, radius: 2.2, col: [1, 0.8, 0.5], alpha: 0.7 + 0.3 * flick, scale: 1}) } } }
 function dreadItems(V, S, t, items, glows) {
 	const dr = S.dr, F = V.road; if (!dr) return; const att = dr.att, def = dr.def, rotY2 = a => rotY(a);
 	/* the cannon */

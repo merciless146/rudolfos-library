@@ -329,9 +329,16 @@ function escort(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4, 
 	box(m, [-13, -7, -70], [13, 7, 52], c); box(m, [-7, -4, 52], [7, 4, 74], c); box(m, [-8, 7, -50], [8, 15, -10], c); box(m, [-34, -3, -62], [-13, 3, -30], c); box(m, [13, -3, -62], [34, 3, -30], c);
 	for (const x of [-24, 0, 24]) box(m, [x - 5, -3, -76], [x + 5, 3, -70], () => [0.5, 0.8, 1, 1]);
 	return m }
+/* (0.26.0) a strafing run's fighter: a short delta of the side's colours, 15 m from nose (+z) to tail, its engines lit */
+function fighter(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.42, 0.44, 0.46], 0.45).map(v => v * 0.6), trim = [...hex(sideCol.second || sideCol.field).map(v => v * 0.8), 0], c = (p) => { const k = 0.85 + 0.3 * N(p[0] * 0.3, p[1] * 0.3, p[2] * 0.3, 41); return [f[0] * k, f[1] * k, f[2] * k, 0] };
+	box(m, [-1, -0.8, -7], [1, 0.8, 5.5], c); box(m, [-0.6, -0.5, 5.5], [0.6, 0.4, 8], c); box(m, [-0.55, 0.8, 1.5], [0.55, 1.3, 4.5], () => [0.12, 0.16, 0.2, 0]);
+	box(m, [-6.5, -0.15, -5], [-1, 0.15, -1], c); box(m, [1, -0.15, -5], [6.5, 0.15, -1], c); box(m, [-4, -0.12, -1], [-1, 0.12, 1.5], c); box(m, [1, -0.12, -1], [4, 0.12, 1.5], c);
+	box(m, [-7, -0.2, -5], [-6.5, 0.2, -2.5], () => trim); box(m, [6.5, -0.2, -5], [7, 0.2, -2.5], () => trim); box(m, [-0.15, 0.8, -7], [0.15, 3.2, -4.2], () => trim);
+	for (const x of [-0.5, 0.5]) box(m, [x - 0.35, -0.45, -7.25], [x + 0.35, 0.25, -7], () => [1, 0.7, 0.35, 1]);
+	return m }
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, fighter, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

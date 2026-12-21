@@ -994,8 +994,22 @@ and, while the attackers hold orbit, lands 10 s x their control later. The bots'
 see (three or more within 9 m of one) and drops beside three or more of its own when one is short (its shield under half, a reserve under
 half, a grenade spent); a bot inside an enemy's marked circle notices it half the time and runs; a bot so short goes to its side's open pod
 within 30 m. The bots' battles (six seeds a level, `tests/flashpoint_strikes_t.js`): at +0.8 the side holding orbit won 6 of 6, at -0.8 the
-other 6 of 6, even 2 to 4, 12.6 to 13.5 minutes on average (18.2 before, with no calls: the strikes' kills turn the ring sooner). Items
-10 and 11, and item 7 in Flashpoint (strafing runs and the ship going down, entry 4), to come.
+other 6 of 6, even 2 to 4, 12.6 to 13.5 minutes on average (18.2 before, with no calls: the strikes' kills turn the ring sooner). Item 6's strafing run and
+item 7 in Flashpoint built (Flashpoint 0.26.0, Rifthelm 0.9.71, `fp-strike.js`; "The next items" entry 4's first part): the side holding
+the orbit past +0.4 (as it sees it) has a strafing run (J; on a gamepad the strike's button while aiming down the sights; a touch button):
+a 40 m line centred on the point the sights are on and running the way the caller faces, marked on the ground in its colour with an
+arrowhead at its far end; a fighter comes in for 2 s, then dives along it 25° down while its fire walks the line's length in 2 s, each
+soldier of the other side within 3 m of it hit once as the fire passes (120 on the line, 60 at 3 m; rounds, so what it fells is downed,
+not terminated; its own side spared); every 180 s, charging only while the orbit is held so and not hastened by more of it. A bots'
+leader strafes the line through the most enemies its side sees (two or more); a bot on an enemy's marked line, ahead of the fire,
+notices it half the time and steps off sideways. The HUD gives its charge (or "hold more of the orbit") and warns a soldier on an
+enemy's line. A carrier sunk from the ground (king of the hill, with or without an assault) goes down overhead as in Rifthelm: `orbit.js`'s
+own `sinkFx` (loaded by Flashpoint's page), its cascade of blasts over the hull for 2.6 s (drawn at twice Rifthelm's size, seen from
+2.6 km below), then the larger blast and its ring, the ship gone; its escorts scatter outward and away from it, it and they fall silent
+and nothing fires at it once gone (the fighters fight on); the sounds and captions; the pay slip waits 8 s for it (5 before). The bots'
+battles with the runs (`tests/flashpoint_strikes_t.js`): still 6 of 6 for the side holding orbit at ±0.8, 12.3 to 14.1 minutes on average.
+Items 10 and 11, and item 7's other half (Rifthelm showing a ground battle's pulses from the record it leaves, entry 4's second part),
+to come.
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -1134,7 +1148,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit (**built**: Flashpoint 0.24.0,
-Rifthelm 0.9.68), strikes and supply drops (**built**: Flashpoint 0.25.0, Rifthelm 0.9.70), strafing runs and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
+Rifthelm 0.9.68), strikes and supply drops (**built**: Flashpoint 0.25.0, Rifthelm 0.9.70), strafing runs and the ship going down
+overhead (**built**: Flashpoint 0.26.0, Rifthelm 0.9.71), the ground's pulses shown in Rifthelm, and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
 (**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
 
@@ -1179,7 +1194,8 @@ Built outside this list:
    assault's record) make each cannon pulse 1/20 of the hull, not 1/30. Dreadnought's defenders' strike charges faster
    with orbit; the attackers holding orbit delay it up to 10 s. Bots call strikes on enemy clusters. Balanced against the
    bots' battles at each control level (−0.8, 0, +0.8), as Part 4's were.
-4. **Strafing runs and the ship going down** (Part 5, items 6 and 7, and Part 4's waiting cascade): the side holding orbit
+4. **Strafing runs and the ship going down** (Part 5, items 6 and 7, and Part 4's waiting cascade; the first part **built**: Flashpoint
+   0.26.0, Rifthelm 0.9.71, the strafing runs and the ship going down over the field; the second, Rifthelm's pulses from the record, next): the side holding orbit
    past +0.4 gets a **strafing run** (a fighter's pass along a line the leader marks: *start* 40 m, 2 s, every 180 s). A
    carrier sunk from the ground goes down in the sky over the field as it does in Rifthelm: the cascade of small
    explosions, the larger ringed one, its escorts scattering, before the slip. In Rifthelm, a ground battle's pulses climb

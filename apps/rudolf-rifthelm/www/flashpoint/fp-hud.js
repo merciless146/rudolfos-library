@@ -45,7 +45,9 @@ function draw(H, S, me, C, g) {
 		let ly = y + h + 30 * k; for (const s of ['B', 'A']) if (S.stripped && S.stripped[s]) { text(tr(s == 'B' ? 'Their ship\'s shields are down' : 'Our ship\'s shields are down'), x, ly, 'left', s == 'B' ? colA : '#ff7a5c', 11, 600); ly += 15 * k }
 		const st = S.calls && Sr() ? Sr().status(S, me.side) : null; if (!st || !st.lead) return;
 		const line = (q, ready, wait, col) => { text(q.ok ? tr(ready) : q.why == 'lost' ? tr('No orbital strikes: orbit lost') : tr(wait, {s: Math.ceil(q.s || 0)}), x, ly, 'left', q.ok ? col : '#a3a78f', 11, q.ok ? 700 : 600); ly += 15 * k };
-		line(st.strike, 'Orbital strike ready', 'Orbital strike in {s} s', '#ffd27a'); line(st.drop, 'Supply drop ready', 'Supply drop in {s} s', '#9fe0a8') };
+		line(st.strike, 'Orbital strike ready', 'Orbital strike in {s} s', '#ffd27a'); line(st.drop, 'Supply drop ready', 'Supply drop in {s} s', '#9fe0a8');
+		/* (0.26.0) the strafing run: ready, how long, or the orbit to hold first */
+		if (st.strafe) { if (st.strafe.why == 'orbit') { text(tr('Strafing run: hold more of the orbit'), x, ly, 'left', '#a3a78f', 11, 600); ly += 15 * k } else line(st.strafe, 'Strafing run ready', 'Strafing run in {s} s', '#9fd8ff') } };
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
@@ -244,6 +246,9 @@ function draw(H, S, me, C, g) {
 	/* ---- (0.4.1) the mouse not held: a click takes it ---- */
 	/* (0.25.0) standing in an enemy's marked strike: the seconds left to get out */
 	if (S.calls && me.state == 'alive') { const q = S.calls.strikes.find(q => !q.done && q.side != me.side && Math.hypot(me.x - q.x, me.z - q.z) < Sr().CALL.R); if (q) text(tr('Orbital strike! Get out of the circle: {s} s', {s: Math.max(0, q.land - t).toFixed(1)}), W / 2, Ht * 0.3, 'center', blink(Math.sin(t * 10) > 0) ? '#ff5a48' : '#ffd0a0', 18, 800) }
+	/* (0.26.0) standing on an enemy's strafing line before its fire has passed */
+	if (S.calls && S.calls.runs && me.state == 'alive') { const K = Sr().CALL, q = S.calls.runs.find(q => { if (q.done || q.side == me.side) return false; const p = Sr().against(q, me.x, me.z); return p.off < K.WIDE + 1 && Math.abs(p.along) < K.LEN / 2 + 1 && p.along >= Sr().front(q, t) });
+		if (q) text(tr('Strafing run! Get off the line'), W / 2, Ht * 0.3 + 24 * k, 'center', blink(Math.sin(t * 10) > 0) ? '#ff5a48' : '#ffd0a0', 18, 800) }
 	if (g.needClick) { font(15, 700); const msg = tr('Click to take the mouse'), w = cx.measureText(msg).width + 28 * k; cx.fillStyle = 'rgba(8,10,8,.72)'; cx.fillRect(W / 2 - w / 2, Ht * 0.62 - 20 * k, w, 30 * k); text(msg, W / 2, Ht * 0.62, 'center', '#efc488', 15, 700) }
 	/* ---- the hints, for the first moments ---- */
 	/* ---- (0.9.0) the sounds' captions ---- */
