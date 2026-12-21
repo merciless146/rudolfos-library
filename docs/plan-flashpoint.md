@@ -704,6 +704,154 @@ more damage the longer it's held."
 5. Concept films: `flashpoint-recoil-capacitor` (with sound: the shots, the blip, the surge and the vent) and
    `flashpoint-over-the-shoulder`.
 
+### Part 3c. Five new weapons
+**Status:** planned (2026-12-21), not built.
+
+The owner, 2026-12-21: "Design a few new weapons for Flashpoint - a three-round burst rifle w/ 24 rounds per magazine, a
+6-round rotary grenade-launcher, a magnum revolver with a 5-shot cylinder, a 6-shot lever-action shotgun that loads
+individual rounds thru the breech, and for the heavy weaponry a single-shot neutron lancer that takes 4 seconds to reload
+but kills almost anything in a single hit and penetrates thru multiple enemies and shields."
+
+Every new weapon is a row of `fp-arms.js`' ARMS, in the same terms as today's: mount, family, how it is fired, what
+flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. Tiers and makers move them as
+`fp-gear.js` moves the rest, and the market sells them as the rest (the neutron lancer as the rocket tube is).
+
+**For comparison, today's targets:**
+- A light suit has 55 health and 40 shield; a medium 72 and 38; a heavy 125 and 40.
+- A head shot does double.
+- Today's weapons: the pulse carbine does 12 a round, 0.11 s apart; the pulse pistol 24; the coil marksman 90 charged;
+  the rocket tube 185 in a 5 m blast.
+
+1. **Burst rifle** (`burst`; a primary, medium mount; family `driver`, the same against shields and armour):
+   - Three rounds a pull of the trigger (*start*: 0.07 s apart), then 0.42 s before the next burst. Holding the trigger
+     doesn't fire again: each burst is its own pull.
+   - Magazine 24: eight bursts, each counted on the HUD as a group of three. Reserve 144; reload 2.3 s.
+   - 17 a round, so 51 a burst: two bursts end a light suit, three a medium, four a heavy. It deals a little less damage a
+     second than the carbine (about 91 against 109), and is steadier for it.
+   - Slugs (speed 400 m/s, falling and slowed as the rotary rifle's are); reach 230 m.
+   - Recoil climbs within a burst and settles between them (*start*: kick 0.016 a round, settle 8). Its spread is
+     tighter than the carbine's (hip 1.9, aimed 0.35).
+   - A reflex sight; takes any optic.
+   - Bots fire it in bursts, at 160 m or less.
+2. **Rotary grenade launcher** (`launcher`; a primary, medium mount; family `missile`):
+   - A six-round cylinder turned by a spring, as the rotary cannon's barrels are turned by a motor.
+   - One grenade a pull (*start*: 0.6 s apart).
+   - Reload: one round at a time through the loading gate, 0.55 s each, the cylinder turned a click each time (item 7
+     below). Reserve 18.
+   - The grenade flies in an arc: speed 38 m/s, the world's whole gravity, a little drag. It arms after 6 m:
+     - armed, it bursts on striking anything;
+     - before that, it bounces like a hand grenade and bursts 1.5 s after firing, so a shot into a wall at your feet
+       isn't certain death.
+   - Its blast: 3.5 m and 85 at the middle, less to the edge, and cover between stops it, as a hand grenade's does.
+     Half the rocket tube's, so a heavy suit lives through one; two at a light suit's feet end it.
+   - Reach about 120 m before it falls. A flip-up ladder sight marked at 25, 50 and 75 m: the only weapon whose sight
+     shows where the arc lands. No other optic fits it.
+   - Bots fire it at groups of two or more, and at anyone behind cover, from 15 to 90 m. Never closer than its blast.
+3. **Magnum revolver** (`magnum`; a sidearm, small mount; family `driver`):
+   - A five-shot cylinder, one shot a pull (*start*: 0.42 s apart).
+   - 48 a shot: two body shots end a light suit, and so does one head shot (96 against its 40 and 55). Twice the
+     pulse pistol's damage, at less than half its rate and five rounds against twelve.
+   - Reload: all five at once with a speedloader (*start*: 2.2 s). Unlike the shotgun, a half-spent cylinder is
+     emptied and filled whole: what was left goes back to the reserve, so no rounds are lost. Reserve 30.
+   - A heavy kick (*start*: 0.06, settle 5): the muzzle flips up and comes back down. Slugs at 380 m/s; reach 140 m.
+   - Iron sights (a notch and a gold bead); takes a reflex.
+   - Bots: one shot at a time, at 70 m or less.
+4. **Lever-action shotgun** (`lever`; a primary, medium mount; family `gatling`, a little better against armour):
+   - Six shells in a tube. Each pull fires one shell, and the lever is worked before the next (*start*: 0.75 s, seen
+     and heard: the lever swings down and up, the spent hull ejects).
+   - A shell is 8 pellets of 11 each, in a 4.5° cone (2.5° aimed): 88 if all land.
+     - Up close, a light suit's shield and most of its armour in one shell.
+     - Each pellet's damage falls off from 12 m to a quarter at 32 m. The pellets are slugs (300 m/s, heavy drag), and
+       reach no further than 40 m.
+   - **Loading through the breech, one shell at a time:**
+     - the action opens (0.3 s), then each shell goes in through the breech (0.5 s);
+     - a pull of the trigger stops the loading after the shell in hand and fires;
+     - the HUD shows the six shells, filled one by one.
+   - Iron sights (a ghost ring); takes a reflex only.
+   - Bots carry it in the halls (team deathmatch, raids), fire at 20 m or less, and close the distance.
+5. **Neutron lancer** (`neutron`; heavy weaponry, large mount, heavy frames only; a family of its own, `neutron`):
+   - **One shot, 4 s to load the next.** One round in the chamber, a reserve of five cells.
+   - The shot is a straight beam of light (as pulses are: no fall), out to 260 m, seen as a white-violet line that hangs
+     in the air for 0.4 s with a faint ionised trail.
+   - **400 damage.**
+     - It ends any soldier with one hit (a heavy suit's 125 and 40 many times over), and every Riftborn up to the
+       swellback: a plateholder's 170, a lancer's 140, a sporecaster's 150.
+     - The swellback (520), harrow (900), carapace (1,600), hivewalker and the Dreadnought's convoy take it as a heavy
+       blow, not an end: "almost anything".
+   - **Through shields:** none of it is held by a personal shield. All of it goes to the armour, and the shield is left
+     as it was. It also goes through Riftborn shells and plates (`fp-bulwark.js`' `taken`) without being reduced.
+   - **Through enemies:** the beam doesn't stop at the first body. It goes on through up to four, each keeping 85% of
+     what reached the one before (400, 340, 289, 246): all four lethal to any soldier.
+     - Allies in its line are hurt only as other friendly fire is (today: not at all).
+   - **Not through walls:** the beam stops at the first wall, floor, rock or hull it meets, as every other shot does.
+     That's a choice for the owner to overrule. Through walls too, it would reach players who can't see the shooter.
+   - **Carrying it:** braced at the hip; it slows its carrier as the rotary cannon does (*start*: carry 0.85).
+     - It fires as the trigger is pressed. The coils along its barrel glow and whine, rising through the 4 s reload,
+       so everyone near hears it's ready.
+     - Very heavy kick (0.14), seen in the suit's shoulders. It can't be fired while sprinting, or in the air on jump
+       jets.
+   - **Bots** carry it only on heavy frames, rarely (*start*: one bot in eight that carries a heavy weapon). They fire
+     when two or more enemies are in line, or at a target with 300 or more health. Never at a lone light suit beyond
+     60 m, so it isn't a sniper rifle.
+   - Price as the rocket tube's or a little above (*start*: 240); sold only in a Standard tier and up.
+
+**What's new to build for them** (each named in `fp-arms.js` and read where shots are fired, in `fp-battle.js`):
+6. **Bursts:** a burst count and gap (`burst: {n, gap}`). One pull fires n rounds; the next pull waits for the burst
+   and the rate.
+7. **Loading a round at a time** (`load: {open, each}`):
+   - the lever shotgun and the grenade launcher fill one round per `each` seconds after `open`;
+   - firing stops the loading after the round in hand;
+   - switching weapons or sprinting stops it, keeping what's in;
+   - the revolver's speedloader is today's whole-magazine reload.
+8. **Pellets** (`pellets: {n, cone, coneAds, near, far, min}`): one shell, n slugs, each its own hit and its own fall-off.
+   The hit marker and the voice's "hit" counted once a shell.
+9. **Grenades from a launcher** (`arm: {d, fuse}`): today's rocket flight with the world's whole gravity and bounces
+   before arming. The blast is today's `blast()` (cover stops it), at the launcher's radius and damage.
+10. **Piercing** (`pierce: {n, keep}`) and the `neutron` family (`FAM.neutron = {sh: 1, hp: 1, through: 1}`). `hurt`'s
+    `through` (the needle's 30%) already sends that share past the shield without draining it, so at 1 the whole
+    shot does. The beam is traced once through every body in its line, up to the first wall.
+11. **The HUD:**
+    - bursts in threes;
+    - shells and grenades as a row of rounds that fills as each is loaded;
+    - the revolver's cylinder as five chambers;
+    - the lancer's charge as a bar filling over the 4 s, white when ready.
+12. **Models** (`fp-models.js` GUNS, original shapes in the house style, nothing copied from any real or known
+    weapon's design):
+    - the burst rifle: a bullpup body with a short reflex;
+    - the launcher: a fat six-chamber drum ahead of the grip, its ladder sight folded on top;
+    - the revolver: a long-barrelled frame with an exposed cylinder that swings out to load;
+    - the shotgun: a long tube under the barrel, a lever loop under the grip, a side loading gate;
+    - the neutron lancer: a long slab of a barrel ringed with coils that light, carried on a sling across the heavy
+      suit.
+
+    Each weapon's own sounds (`fp-sound.js`, made in code as the rest are):
+    - the burst's triple crack;
+    - the launcher's hollow thump and the cylinder's click;
+    - the revolver's boom and the cylinder's spin;
+    - the shotgun's blast, the lever's two clacks and each shell's push;
+    - the lancer's rising whine, the shot's deep crack and hiss.
+13. **Words** in all nine languages (`fp-strings.js`): each weapon's name and line, and the HUD's.
+14. **Tests:**
+    - **node** (`tests/flashpoint_arms2_t.js`), each weapon's rules in `fp-battle.js`:
+      - a burst is three rounds a pull;
+      - one shell is loaded at a time and a shot interrupts it;
+      - a pellet's fall-off;
+      - a grenade bounces before it arms and bursts after;
+      - the revolver's reload loses nothing;
+      - the lancer skips shields, goes through four bodies keeping 85% each and stops at a wall, and a heavy suit dies
+        to one hit while a swellback doesn't;
+      - the bots use each as described.
+    - **browser** (`tests/flashpoint_arms2_browser_t.js`): each weapon's model, HUD and sounds, in first and third
+      person.
+    - **Concept film** `flashpoint-new-arms`: each weapon fired, loaded and seen from both views.
+
+**Choices for the owner to overrule:**
+- which mount each goes on (the launcher and the shotgun as primaries, not heavy weapons);
+- the families (the burst rifle and revolver even, the shotgun anti-armour, the lancer its own);
+- the lancer stopping at walls;
+- grenades not arming within 6 m;
+- every *start* number.
+
 ### Part 4. Battles
 **Status:** item 1, king of the hill at Frostgate Crag, against bots (Stage A, item 4: Flashpoint 0.1.0): the ring
 (10 s from unheld for one soldier, faster with more, contested stops it), the cannon (a pulse every 20 s while held,
