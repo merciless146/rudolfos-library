@@ -42,9 +42,9 @@ const items = [
 const gl = document.getElementById('c').getContext('webgl2'), da = gl.drawArrays.bind(gl), locs = new Map(); let seq = [];
 gl.drawArrays = (m, s, c) => { const pr = gl.getParameter(gl.CURRENT_PROGRAM); let L = locs.get(pr);
   if (L === undefined) { L = null; const n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) if (gl.getActiveUniform(pr, i).name == 'uOff') L = gl.getUniformLocation(pr, 'uOff'); locs.set(pr, L) }
-  const o = L ? gl.getUniform(pr, L) : null; seq.push(o ? Math.round(o[2] * 100) / 100 : null); return da(m, s, c) };
+  const o = L ? gl.getUniform(pr, L) : null; seq.push(o ? Math.round(o[2] * 100) / 100 : null); return da(m, s, c) }; { const de = gl.drawElements.bind(gl), wa = gl.drawArrays; gl.drawElements = (m, c, t, o) => { wa.call(gl, m, 0, 0); return de(m, c, t, o) } };   /* (Part 4: an indexed draw recorded as the plain one is) */
 window.shot = order => { seq = []; const given = items.map(i => i.pos[2]).join();
-  R.frame({cam: {p: [0, 0, 2], q: [0, 0, 0, 1]}, fov: 70, items, order});
+  R.frame({cam: {p: [0, 0, 2], q: [0, 0, 0, 1]}, fov: 70, items, order, batch: false});
   const px = new Uint8Array(320 * 200 * 4); gl.readPixels(0, 0, 320, 200, gl.RGBA, gl.UNSIGNED_BYTE, px); let h = 0; for (let i = 0; i < px.length; i++) h = (h * 31 + px[i]) >>> 0;
   return {h, seq: seq.slice(), draws: seq.length, culled: R.stats.culled, items: R.stats.items, given, after: items.map(i => i.pos[2]).join()} };
 </script>`);
@@ -84,9 +84,9 @@ const errs = [];
 			const da = gl.drawArrays.bind(gl), locs = new Map(); let seq = [], draws = 0, verts = 0;
 			gl.drawArrays = (m, s, c) => { draws++; verts += c; const pr = gl.getParameter(gl.CURRENT_PROGRAM); let L = locs.get(pr);
 				if (L === undefined) { L = null; const n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) if (gl.getActiveUniform(pr, i).name == 'uOff') L = gl.getUniformLocation(pr, 'uOff'); locs.set(pr, L) }
-				const o = L ? gl.getUniform(pr, L) : null; seq.push(o ? Math.round(o[2] * 100) / 100 : null); return da(m, s, c) };
+				const o = L ? gl.getUniform(pr, L) : null; seq.push(o ? Math.round(o[2] * 100) / 100 : null); return da(m, s, c) }; { const de = gl.drawElements.bind(gl), wa = gl.drawArrays; gl.drawElements = (m, c, t, o) => { wa.call(gl, m, 0, 0); return de(m, c, t, o) } };   /* (Part 4: an indexed draw recorded as the plain one is) */
 			const given = k.items.map(i => i.id).join();
-			const pic = order => { draws = 0; verts = 0; seq = []; R.frame(Object.assign({}, k, {order}));
+			const pic = order => { draws = 0; verts = 0; seq = []; R.frame(Object.assign({}, k, {order, batch: false}));
 				const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); let x = 0; for (let i = 0; i < px.length; i++) x = (x * 31 + px[i]) >>> 0;
 				return {h: x, draws, verts, seq: seq.join(), culled: R.stats.culled} };
 			const on = pic(true), off = pic(false); gl.drawArrays = da;
