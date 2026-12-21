@@ -100,7 +100,20 @@ function enlist(P, powerId) {
 	if (P.commission && F.relation(P.commission, powerId) < 0) return {ok: false, why: 'You already hold a commission with its enemy.'};
 	if (P.rep[powerId] < 100) return {ok: false, why: 'The ' + p.name.replace(/^The /, '') + ' will commission only pilots it counts as Friendly.'};
 	P.commission = powerId;
+	/* (0.9.62, docs/plan-rifthelm-paint.md Part 4) its colours: its fleet colours yours to keep, and its service colours
+	   yours to wear while you hold its commission (paints.js owns) */
+	P.paints = P.paints || []; if (!P.paints.includes('fleet-' + powerId)) P.paints.push('fleet-' + powerId);
 	return {ok: true};
+}
+/* (0.9.62) flying your commission's colours (its service or its fleet colours, while you hold it): every mission you
+   complete and every battle you win earns its power a further tenth of the reputation it earned (with the mission's
+   issuer, or a war mission's worth for a battle won for it, which earns none of its own). Returns {power, rep}, or null */
+const PAINT_BONUS = 0.1;
+function wearsColours(P) { const c = P && P.commission, p = P && P.ship && P.ship.paint; return !!c && (p == 'service-' + c || p == 'fleet-' + c) }
+function paintBonus(P, earned) {
+	if (!wearsColours(P) || !(earned > 0)) return null;
+	const c = P.commission, v = Math.round(earned * PAINT_BONUS * 10) / 10; P.rep[c] = clamp((P.rep[c] || 0) + v);
+	return {power: c, rep: v};
 }
 /* standing drifts back towards the start: 5% of the gap per season */
 function age(P, days) {
@@ -119,6 +132,6 @@ function alignment(P) {
 /* will a faction's ships shoot? */
 function hostile(P, factionId) { return P.rep[factionId] <= -500 || (P.commission && F.relation(P.commission, factionId) < 0) }
 
-const RiftReputation = {TIERS, tier, ACTIONS, newPlayer, act, warEffort, warKill, enlist, age, alignment, hostile};
+const RiftReputation = {TIERS, tier, ACTIONS, newPlayer, act, warEffort, warKill, enlist, age, alignment, hostile, PAINT_BONUS, wearsColours, paintBonus};
 if (isNode) module.exports = RiftReputation; else root.RiftReputation = RiftReputation;
 })(typeof window != 'undefined' ? window : this);

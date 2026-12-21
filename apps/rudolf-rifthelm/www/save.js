@@ -127,7 +127,7 @@ function unpackPlayer0(x) {
 	if (Object.values(x.wallet).some(v => v < 0) || Object.values(x.cargo).some(v => v < 0 || !Number.isInteger(v))) return null;
 	return {v: 1, origin: x.origin, species: x.species || '', wallet: Object.assign({}, x.wallet), cargo: Object.assign({}, x.cargo), cost: numMap(x.cost) ? Object.assign({}, x.cost) : {}, rep: Object.assign({}, x.rep),
 		start: numMap(x.start) ? Object.assign({}, x.start) : {}, lawful: num(x.lawful) ? x.lawful : 0, bounties: numMap(x.bounties) ? Object.assign({}, x.bounties) : {}, commission: typeof x.commission == 'string' ? x.commission : null,
-		warEvents: Array.isArray(x.warEvents) ? x.warEvents : [], ship: {model: x.ship.model, build: x.ship.build, sensors: x.ship.sensors, fit: shipFit(x.ship), paint: typeof x.ship.paint == 'string' && /^[a-z0-9-]{1,40}$/.test(x.ship.paint) ? x.ship.paint : undefined},
+		warEvents: Array.isArray(x.warEvents) ? x.warEvents : [], ship: {model: x.ship.model, build: x.ship.build, sensors: x.ship.sensors, fit: shipFit(x.ship), paint: typeof x.ship.paint == 'string' && /^[a-z0-9-]{1,40}$/.test(x.ship.paint) ? x.ship.paint : undefined, paintPrev: typeof x.ship.paintPrev == 'string' && /^[a-z0-9-]{1,40}$/.test(x.ship.paintPrev) ? x.ship.paintPrev : undefined},
 		paints: Array.isArray(x.paints) ? x.paints.filter(s => typeof s == 'string' && /^[a-z0-9-]{1,40}$/.test(s)).slice(0, 100) : [], day: num(x.day) ? x.day : 0, at: {},
 		/* mining: tonnes taken from each asteroid, and the refinery's bins */
 		mined: obj(x.mined) ? Object.fromEntries(Object.entries(x.mined).filter(([k, v]) => num(v) && v >= 0).slice(-3000)) : {},

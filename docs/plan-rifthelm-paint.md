@@ -172,6 +172,14 @@ This plan is built here, part by part, unless the owner gives a part to another 
    - none without the commission, none in other colours, and none on a mission that earns nothing;
    - the service colours go when the commission ends.
 
+## Built
+
+- **Part 1:** Rifthelm 0.9.59 (#226). **Part 2:** 0.9.60 (#227). **Part 3:** 0.9.61 (#228). **Part 4:** 0.9.62.
+- **A battle won (Decided 8), as built:** an assault in orbit that you take part in, won for your commission's side,
+  counts as a war mission's worth (+4.5 with the 10%). Two reasons:
+  - An assault earns war effort, not reputation, so there was no amount of its own to take a tenth of.
+  - Flashpoint's ground battles are fought by its mercenary, who has a standing of their own and no ship to paint.
+
 ## For the owner to look at
 
 - The sheets the tool makes, before Part 2 puts them on ships. Part 1's PR comes with a picture of every paint.

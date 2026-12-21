@@ -364,8 +364,10 @@ function settle(P, day) {
 		if (m.done) continue;
 		if (complete(m)) {
 			/* war missions play into the front; exploration contracts are paid and please the issuer */
-			const paid = Ca.reward(P, m.reward); if (m.war) R.warEffort(P, m, day); else { R.act(P, 'mission', m.issuer); P.wallet[m.currency] = (P.wallet[m.currency] || 0) + paid }
-			m.done = true; out.push({mission: m, ok: true, text: 'Mission complete: ' + m.text + '. Paid ' + paid.toLocaleString('en') + ' ' + m.currency});
+			const paid = Ca.reward(P, m.reward); let got; if (m.war) got = R.warEffort(P, m, day).rep; else { got = R.act(P, 'mission', m.issuer); P.wallet[m.currency] = (P.wallet[m.currency] || 0) + paid }
+			/* (0.9.62) flying your commission's colours: a tenth more, with its power */
+			const pb = R.paintBonus && R.paintBonus(P, (got || {})[m.issuer] || 0), pn = pb && F.byId(pb.power);
+			m.done = true; out.push({mission: m, ok: true, text: 'Mission complete: ' + m.text + '. Paid ' + paid.toLocaleString('en') + ' ' + m.currency + (pb ? '. +' + pb.rep + ' with the ' + pn.name.replace(/^The /, '') + ' for flying its colours' : ''), paintBonus: pb || undefined});
 		}
 		else if (day > m.due) { R.act(P, 'missionFailed', m.issuer); m.done = true; out.push({mission: m, ok: false, text: 'Mission failed: ' + m.text}) }
 	}
