@@ -1501,6 +1501,15 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.66: Flashpoint 0.23.3, simpler shading for plain items** (docs/plan-rifthelm-perf.md, Part 3).
+  - `render.js` builds the solid items' shader with a `#define` for each feature (skin, paint, livery, city lights,
+    atmosphere, spotlight, fade; Precursor stone and veins as before) and compiles the versions it uses once, at
+    `create()`, each with its own uniform locations: nothing compiles mid-battle.
+  - Each item draws with the version that has only its features; a rock, a wall or debris draws the plain one.
+  - The solid items are grouped by version (the program changes once a group), nearest the camera first within each
+    group (Part 2's order, a stable sort on lists of its own; `F.order` false keeps the order given); the faded items
+    last, as before.
+  - The 2D-canvas fallback is unchanged. The check: `tests/rifthelm_shaders_browser_t.js` (17 checks; port 8943).
 - **0.9.64: Flashpoint 0.23.1, the bench** (docs/plan-rifthelm-perf.md, Part 1).
   - `bench.js` (RiftBench), shared by both games: frame times and their slowest 1%, and a meter that counts what a frame
     asks of the graphics chip.
