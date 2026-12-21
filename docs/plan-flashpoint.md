@@ -970,7 +970,15 @@ PR, #190, Rifthelm 0.9.28, `orbit.js`): the two capital ships, escorts and fight
 pilot with its pace set by the orbit, the pulses climbing, stripped shields, the ship going down and its wreck to salvage.
 The rest of item 8 built (track R's fourth PR, Rifthelm 0.9.32): the orbital-cover mission (`assaults.js` `COVER`,
 `coverOffers`; `encounters.js`), the map's marks, and the news of the ends on arriving and in the war office. Item 6's numbers are in
-`assaults.js` (`effects`, `hitShare`) for Flashpoint to use. Items 9 to 11 to come.
+`assaults.js` (`effects`, `hitShare`) for Flashpoint to use. Item 9's first half built (Flashpoint 0.24.0, Rifthelm 0.9.68,
+`flashpoint/fp-orbit.js`; "The next items" entry 2): a king-of-the-hill or Dreadnought battle in an assault simulates its orbit from the
+record (the control on its day, side A's way; item 5's drift towards that day's level, a battle's second the world's; each landed pulse
++0.02 for the side that fired), and gives what its pulses moved back to the record at its end (`push`, as the mercenary). The sky shows
+both capital ships at their places (king of the hill's carriers'; on a Dreadnought road over each end, the defenders' over the cannon),
+1 to 4 escorts and 2 to 10 fighters a side by its share of the orbit, tracer fire in bursts (more from the side holding it) flashing on
+the shields, the fighters in chasing pairs with their trails, the shields' shimmer; behind thick cloud none of it, as the carriers. The
+HUD's orbit bar beside the hull. Low-power, low quality and software drawing: silhouettes, no fighters, half the tracers. No effects on
+the ground (entry 3); shields always up until entry 3 reads stripped ones from the record. Items 10 and 11, and item 9's effects, to come.
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -1108,7 +1116,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
    Independent colonies' security, in their scrip (Flashpoint 0.22.0, Rifthelm 0.9.58). **Item 9 and Stage B are done.**
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
-orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit, strikes,
+orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit (**built**: Flashpoint 0.24.0,
+Rifthelm 0.9.68), strikes,
 strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
 (**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
@@ -1140,7 +1149,7 @@ Built outside this list:
    mercenary needs no standing with any power for it; a held defence gives +20 standing with the colony (kept in the
    mercenary's record, shown on the board), a loss −10. The scrip is a currency like any other in the wallet and at the
    exchange (Part 2d, item 4), at a free port's 8% spread. Tests: the offer, the scrip pay, the treasury, the standing.
-2. **The orbit overhead** (Part 5, item 9's first half): on a battle joined to an assault (Part 2d's tours, and every
+2. **The orbit overhead** (Part 5, item 9's first half; **built**: Flashpoint 0.24.0, Rifthelm 0.9.68, `fp-orbit.js`): on a battle joined to an assault (Part 2d's tours, and every
    Dreadnought and king-of-the-hill battle on an assaulted world), the orbit is simulated from the assault's record: its
    control `c` (−1 to +1), drifting by item 5's rules and moved by the battle (each cannon hit +0.02 for its side). In the
    sky (`fp-sky.js`), the two capital ships at their places over the field, their escorts, tracer fire and fighters'

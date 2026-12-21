@@ -1501,6 +1501,36 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.69: Flashpoint 0.24.1, repeated things in one draw** (docs/plan-rifthelm-perf.md, Part 5).
+  - Running lights in one instanced draw; items that share a mesh id and need no per-item extras (bullets, debris, rocks,
+    relays) drawn instanced from a buffer of offset, rotation, light and ambient; the solid items keep their order.
+  - Flashpoint's halls' fixed scenery in 42 m pieces: a few large meshes, far versions past 28 m and culling by area kept.
+  - The 2D-canvas fallback unchanged; `tests/rifthelm_batch_browser_t.js` (9 checks; port 8947): the same picture pixel
+    for pixel on the bench's five scenes.
+- **0.9.68: Flashpoint 0.24.0, the orbit overhead** (docs/plan-flashpoint.md, "The next items" entry 2; Part 5, item 9's first
+  half; 0.9.66 and 0.9.67 are taken by the frame-rate plan's open pull requests).
+  - A Flashpoint battle in an assault simulates its orbit from the assault's record (`flashpoint/fp-orbit.js`): the control on
+    the battle's day, drifting by item 5's rules, each landed cannon pulse +0.02 for its side; what the pulses moved goes back
+    into the record at the battle's end (`assaults.js` push), as a pilot's fight does.
+  - The sky shows it: both capital ships, their escorts, tracer fire and fighters' trails, more on the side holding orbit; the
+    shields shimmering. Low-power and software drawing: silhouettes, no fighters. The HUD's orbit bar beside the hull.
+- **0.9.67: Flashpoint 0.23.4, shared corners on the graphics chip** (docs/plan-rifthelm-perf.md, Part 4).
+  - `render.js` `upload` merges a mesh's corners whose position, normal, colour and texture point are byte-equal. A mesh
+    is indexed and drawn with `drawElements` when merging saves at least 30% of its corners, with Uint16 indices under
+    65,536 unique corners and Uint32 above; otherwise it stays `drawArrays`. Flat-sided hulls mostly stay as they are.
+    The canvas 2D fallback is unchanged. `create`'s `index` option turns indexing off for the test.
+  - New test `tests/rifthelm_index_browser_t.js` (11 checks; port 8945): the same picture pixel for pixel with indexing
+    on and off on render.js alone (a sphere, a box, a hull) and on the bench's five scenes; unique corners uploaded before
+    and after for planets, terrain, ground, bodies and hulls; `upload()` timed for the open field and the halls.
+- **0.9.66: Flashpoint 0.23.3, simpler shading for plain items** (docs/plan-rifthelm-perf.md, Part 3).
+  - `render.js` builds the solid items' shader with a `#define` for each feature (skin, paint, livery, city lights,
+    atmosphere, spotlight, fade; Precursor stone and veins as before) and compiles the versions it uses once, at
+    `create()`, each with its own uniform locations: nothing compiles mid-battle.
+  - Each item draws with the version that has only its features; a rock, a wall or debris draws the plain one.
+  - The solid items are grouped by version (the program changes once a group), nearest the camera first within each
+    group (Part 2's order, a stable sort on lists of its own; `F.order` false keeps the order given); the faded items
+    last, as before.
+  - The 2D-canvas fallback is unchanged. The check: `tests/rifthelm_shaders_browser_t.js` (17 checks; port 8943).
 - **0.9.65: Flashpoint 0.23.2, the nearest drawn first** (docs/plan-rifthelm-perf.md, Part 2).
   - `render.js` `frame` draws the solid items grouped by program, nearest the camera first within each group
     (squared distance from `F.cam.p`), sorting a copy; the faded items stay last, and `F.order` false keeps the

@@ -24,6 +24,7 @@ const isNode = typeof module != 'undefined';
 const Bd = isNode ? require('./fp-body.js') : root.RiftFpBody;
 const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage, Hv = isNode ? require('./fp-hallview.js') : root.RiftFpHallView;
 const Cv = isNode ? require('./fp-convoy.js') : root.RiftFpConvoy;   /* (0.16.0) */
+const Ob = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0) */
 const Rf = isNode ? require('./fp-rift.js') : root.RiftFpRift, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
 /* ---------- 3×3 matrices, column-major (render.js's rot) ---------- */
@@ -243,9 +244,11 @@ function openField(V, S, t, wx, items, glows) {
 	const cp = V.camP || [0, 0, 0]; for (const q of V.tiles || []) { const far = Math.hypot(q.c[0] - cp[0], q.c[2] - cp[2]) - q.half > nearD, k = far ? 'c' : 'f';
 		items.push({id: q.id + ':g' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}); if (q.rocks) items.push({id: q.id + ':r' + k, pos: q.c, rot: I3, light: LIGHT, amb: AMB}) }
 	items.push({id: 'works', pos: [0, 0, 0], rot: I3, light: LIGHT, amb: AMB});
-	if (V.road) { dreadItems(V, S, t, items, glows); return }
+	if (V.road) { dreadItems(V, S, t, items, glows); if (S.orbit) orbitItems(V, S, t, wx, items, glows); return }
+	/* (0.24.0) in a battle joined to an assault, the war overhead in their place */
+	if (S.orbit) orbitItems(V, S, t, wx, items, glows);
 	/* the carriers, far overhead: A's above its side, B's above its own */
-	for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
+	else for (const side of ['A', 'B']) { const z = side == 'A' ? 1400 : -1400, p = [side == 'A' ? 300 : -300, 2600, z];
 		if (!wx || wx.cloud < 0.7) items.push({id: 'carrier' + side, pos: p, rot: rotY(side == 'A' ? Math.PI : 0), light: LIGHT, amb: 0.35, nofog: true});   /* (above the weather: hidden behind thick cloud) */
 		if (S.hull[side] < 0.5) glows.push({pos: add(p, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[side]) * 1.6, scale: 3}) }
 	/* the cannon: turned to the holder's foe's carrier, the barrel climbing; its rings lit in the holder's colour */
@@ -266,6 +269,31 @@ function openField(V, S, t, wx, items, glows) {
 	for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.cos(a) * Fd.RING, z = Math.sin(a) * Fd.RING, y = Fd.height(x, z); items.push({id: 'beacon', pos: [x, y, z], rot: I3, light: LIGHT, amb: AMB});
 		const lit = S.ring.contested ? (Math.floor(t * 4) % 2 || V.noFlash ? [1, 0.25, 0.2] : ringCol) : Math.abs(S.ring.p) * 12 > i || holder ? (S.ring.p >= 0 ? V.glow.A : V.glow.B) : V.glow.N;
 		V.lamps.push({pos: [x, y + 1.28, z], radius: 0.18, col: lit, alpha: 0.95, min: 0.002}) }
+}
+/* (0.24.0, "The next items" entry 2) the war overhead in a battle joined to an assault (fp-orbit.js): the two capital ships at their
+   places, their escorts, the tracer fire between them and the fighters' trails, more on the side holding orbit; each capital
+   ship's shield shimmering, flashing where fire lands. Above the weather: hidden behind thick cloud, as the carriers are, and
+   dimmed by thinner cloud. Lite (low quality, low-power mode, a software renderer): the ships as silhouettes against the sky,
+   no fighters, half the tracers */
+const SIL = {lc: [0, 0, 0], ac: [0.025, 0.028, 0.035]};
+function orbitItems(V, S, t, wx, items, glows) {
+	const cl = wx ? wx.cloud : 0; if (cl >= 0.7) return; const see = 1 - cl * 0.8;
+	if (!V.escorts) { V.R.upload('escortA', Mo.escort(V.cols.A)); V.R.upload('escortB', Mo.escort(V.cols.B)); V.escorts = true }
+	const lay = Ob.layout(V.road, S.dr), O = Ob.scene(S.orbit, t, lay, V.lite), sil = V.lite ? SIL : null;
+	const it = (id, pos, yaw) => items.push(Object.assign({id, pos, rot: rotY(yaw), light: LIGHT, amb: 0.35, nofog: true}, sil || {}));
+	for (const sh of O.ships) { it('carrier' + sh.side, sh.pos, sh.yaw);
+		if (!V.road && S.hull[sh.side] < 0.5) glows.push({pos: add(sh.pos, [40, 10, 60]), radius: 40, col: [1, 0.45, 0.15], alpha: (0.5 - S.hull[sh.side]) * 1.6, scale: 3});
+		/* its shield: a faint shimmer over the hull while up */
+		if (sh.shield && !V.lite) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 + t * 0.15, c = Math.cos(sh.yaw), sn = Math.sin(sh.yaw), lx = Math.cos(a) * 95, lz = Math.sin(a) * 360;
+			V.lamps.push({pos: [sh.pos[0] + lx * c + lz * sn, sh.pos[1] + 30 * Math.sin(t * 0.7 + i), sh.pos[2] - lx * sn + lz * c], radius: 70, col: Ob.ORB.SHIELD, alpha: (0.07 + 0.04 * Math.sin(t * 2 + i)) * see, min: 0.004, sky: true}) } }
+	for (const e of O.escorts) { it('escort' + e.side, e.pos, e.yaw); V.lamps.push({pos: add(e.pos, [0, 0, 0]), radius: 6, col: V.glow[e.side], alpha: 0.6 * see, min: 0.0015, sky: true}) }
+	/* tracers: a streak of three points in the side's colour; where they land on a shield, a flash of it */
+	for (const q of O.tracers) { const col = V.boltCol[q.side].map(x => 0.5 + 0.5 * x);
+		for (let k = 0; k <= 2; k++) V.lamps.push({pos: [q.a[0] + (q.b[0] - q.a[0]) * k / 2, q.a[1] + (q.b[1] - q.a[1]) * k / 2, q.a[2] + (q.b[2] - q.a[2]) * k / 2], radius: q.small ? 2 : 4, col, alpha: (1 - k * 0.3) * see, min: 0.0012, sky: true}) }
+	for (const f of O.flashes) V.lamps.push({pos: f.pos, radius: f.ship ? 45 : 18, col: Ob.ORB.SHIELD, alpha: 0.5 * see, min: 0.003, sky: true});
+	/* fighters: a bright point and a fading trail behind it */
+	for (const f of O.fighters) { V.lamps.push({pos: f.pos, radius: 5, col: V.glow[f.side], alpha: 0.95 * see, min: 0.0016, sky: true});
+		f.trail.forEach((p, k) => V.lamps.push({pos: p, radius: 4 - k * 0.5, col: [0.82, 0.84, 0.88], alpha: (0.45 - k * 0.08) * see, min: 0.001, sky: true})) }
 }
 /* (0.16.0) Dreadnought: the cannon at the road's end (turned to the convoy; wrecked by the siege gun), the Dreadnought (its turrets
    turned to their aim, its shield shimmering while up, burning as its hull goes; after its last blast, its wreck), the escort

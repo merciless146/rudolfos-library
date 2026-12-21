@@ -6,7 +6,9 @@
    - The light indoors is the place's own, worked out once at each corner of each face: its lamps, each where nothing stands
      between, and how much open sky is over it. A face under a roof keeps that light whatever the hour; one in the open takes the
      sky's (render.js), and the floodlights' pools at night. light() gives the same for a soldier standing anywhere.
-   - In pieces 14 m square, so that only those ahead of the camera are drawn.
+   - (0.9.69, docs/plan-rifthelm-perf.md Part 5) In pieces 42 m square (was 14 m), merged by area so the fixed scenery
+     is a few large meshes (8 a place, 4 in the market; each one its plain shader version's), still drawn only where
+     ahead of the camera and still with its far version past 28 m.
    - (0.11.0) Snow only where the place has it; a city's façades with their windows, some lit, a floor every 3.5 m.
    - (0.12.0) A place's own frames round its openings, lit themselves where it says (the Galleries' circuits), and lamps that are
      strips of light along a wall. No rust on the Precursors' stone.
@@ -16,7 +18,7 @@
 const isNode = typeof module != 'undefined';
 const Me = isNode ? require('../meshes.js') : root.RiftMeshes, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels;
 const N = (x, y, z, s) => Me.noise([x, y, z], 1, s || 0), mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cl = x => Math.max(0, Math.min(1, x));
-const PIECE = 14;
+const PIECE = 42;   /* (0.9.69, docs/plan-rifthelm-perf.md Part 5: was 14 m; a few large meshes by area, still culled by area) */
 /* what each is made of: its colour; how much it varies; rough: pushed unevenly back; ribs: their spacing (m) */
 const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74], v: 0.4, rough: 0.2}, rock: {c: [0.36, 0.37, 0.39], v: 0.35, rough: 0.2}, metal: {c: [0.4, 0.43, 0.42], v: 0.22, ribs: 1}, panel: {c: [0.5, 0.49, 0.44], v: 0.2, ribs: 1},
 	deck: {c: [0.25, 0.265, 0.28], v: 0.25}, rail: {c: [0.56, 0.42, 0.16], v: 0.3}, roof: {c: [0.3, 0.31, 0.32], v: 0.2}, machine: {c: [0.33, 0.35, 0.3], v: 0.3}, hopper: {c: [0.45, 0.35, 0.22], v: 0.3}, pillar: {c: [0.3, 0.31, 0.33], v: 0.2}, pole: {c: [0.3, 0.31, 0.33], v: 0.2},

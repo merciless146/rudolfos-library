@@ -36,7 +36,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.23.2'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.24.1'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -513,13 +513,16 @@ async function battle(c, names) {
 	const m = game.m;
 	/* (0.18.0, Part 5 items 2 and 4) a battle of the war in its assault: the one under way at that world, or (king of the hill on a
 	   contested world) one opened by taking it; the ships start with the hulls it has left them */
-	c.fday = Math.floor(game.gal.day); c.asId = null; let hull = null;
+	c.fday = Math.floor(game.gal.day); c.bday = game.gal.day; c.asId = null; let hull = null, orbit = null;
 	if (As && c.war && !c.free && (!c.mode || c.mode == 'koth' || c.mode == 'dread')) { const ev = game.gal.world.warEvents;
 		let a = c.assault ? asAll(c.fday).find(x => x.id == c.assault && x.state.open) : As.at(c.system, c.world, c.fday, ev, asStore(), asCol());
 		if (!a && c.mode != 'dread') a = As.open(asStore(), ev, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day: c.fday}, asCol());
-		if (a && a.world == c.world && a.state && a.state.open) { c.asId = a.id; if (c.mode != 'dread') hull = As.hulls(a, c.side, c.fday, ev) } }
+		if (a && a.world == c.world && a.state && a.state.open) { c.asId = a.id; if (c.mode != 'dread') hull = As.hulls(a, c.side, c.fday, ev);
+			/* (0.24.0, "The next items" entry 2) the orbit overhead: its control on the battle's day and the level it drifts towards,
+			   as the side fought for sees them (fp-orbit.js) */
+			orbit = {c: As.orbitFor(a, c.side, c.bday, ev), level: (c.side == a.attacker ? 1 : -1) * As.level(a, c.bday, ev)} } }
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
-		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, diff: m.diff, g: c.g, names,
+		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, orbit, diff: m.diff, g: c.g, names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
 			squad: 1, npc: bwk ? NPCS : 0, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
@@ -546,7 +549,10 @@ function defence(c, slip, won) {
    Returns {effort, a (the assault after it), h (its hulls, the side's way)} or null */
 function warRecord(c, S, won) {
 	if (!As || !c.war || (c.mode && c.mode != 'koth' && c.mode != 'dread')) return null; const ev = game.gal.world.warEvents, m = game.m, id = m.id + '-' + m.rec.battles + '-' + c.fday, mode = c.mode || 'koth';
-	if (c.asId) { const a = asAll(c.fday).find(x => x.id == c.asId); if (a) { const r = As.battle(asStore(), ev, a, {id, side: c.side, won, mode, hull: mode == 'koth' ? {A: S.hull.A, B: S.hull.B} : null, day: c.fday});
+	if (c.asId) { const a = asAll(c.fday).find(x => x.id == c.asId); if (a) {
+		/* (0.24.0) what the battle's pulses moved of the orbit, back into the assault's record (assaults.js push), as of the battle's end */
+		const bk = S.orbit && window.RiftFpOrbit ? window.RiftFpOrbit.back(S.orbit, c.side, c.side == a.attacker ? a.defender : a.attacker) : null; if (bk) As.push(asStore(), ev, a, {side: bk.side, by: bk.by, day: Math.min(c.fday + 0.999, c.bday + S.t / 86400), who: m.id});
+		const r = As.battle(asStore(), ev, a, {id, side: c.side, won, mode, hull: mode == 'koth' ? {A: S.hull.A, B: S.hull.B} : null, day: c.fday});
 		return {effort: r.event ? r.event.effort : 0, a: r.assault, h: As.hulls(r.assault, c.side, c.fday, ev)} } }
 	const e = As.groundEvent({id, war: c.war, system: c.system, side: c.side, world: c.world, won, mode, day: c.fday}); if (e && !ev.some(x => x && x.id == e.id)) ev.push(e);
 	return {effort: e ? e.effort : 0, a: null} }

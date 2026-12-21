@@ -74,13 +74,13 @@ ok('26. nobody in a wall, no shot that hits goes through one, the bots use all t
 
 /* ---- the picture ---- */
 const L = Hv.build(F, {lite: true}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0), Lf = Hv.build(F, {lite: true, far: true}), vf = Lf.reduce((x, p) => x + p.mesh.p.length / 3, 0);
-ok('27. the place as meshes, in pieces, all of it sound; under 350,000 corners, its far pieces under half that', L.length > 20 && v > 50000 && v < 350000 && vf < v / 2 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {pieces: L.length, v, vf});
+ok('27. the place as meshes, in pieces, all of it sound; under 350,000 corners, its far pieces under half that', L.length >= 4 && L.length <= 12 && v > 50000 && v < 350000 && vf < v / 2 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {pieces: L.length, v, vf});
 let snowy = false; for (const p of L) { const c = p.mesh.c; for (let i = 0; i < c.length; i += 4) if (c[i] > 0.7 && c[i + 1] > 0.72 && c[i + 2] > 0.75 && c[i + 3] < 1 && p.mesh.n[i / 4 * 3 + 1] > 0.5) snowy = true }
 ok('28. no snow lies anywhere in it', !snowy);
 const bay = Hv.lightAt(F, [0, 1.2, 6], null), breach = Hv.lightAt(F, [13.5, 1.2, 0], null), tunnel = Hv.lightAt(F, [0, -1.5, 6], null), out = Hv.lightAt(F, [20, 1.2, 0], null), dock = Hv.lightAt(F, [0, 1.2, 31], null);
 ok('29. the bay under its grow lights (pink), the breach red, the tunnel green, the docking hall white; the sky only outside the gash', bay.e[0] > bay.e[1] + 0.1 && bay.e[2] > bay.e[1] + 0.1 && bay.s == 0 && breach.e[0] > breach.e[1] * 2.5 && tunnel.e[1] > tunnel.e[0] && dock.e[2] > 0.3 && out.s > 0.3, {bay, breach, tunnel, out: out.s});
 const others = ['shafts', 'market', 'galleries'].map(id => Hv.build(H.field(id), {lite: true}).length);
-ok('30. Drift Shafts, the Night Market and the Galleries as they were, with no air missing in any', others.every(n => n > 20) && ['shafts', 'market', 'galleries'].every(id => H.field(id).VACUUM.length == 0 && !H.field(id).vacuum(0, 1, 0)), others);
+ok('30. Drift Shafts, the Night Market and the Galleries as they were, with no air missing in any', others.every(n => n >= 4 && n <= 12) && ['shafts', 'market', 'galleries'].every(id => H.field(id).VACUUM.length == 0 && !H.field(id).vacuum(0, 1, 0)), others);
 /* ---- the words ---- */
 const src = require('fs').readFileSync(W + '/flashpoint.js', 'utf8'), hud = require('fs').readFileSync(W + '/fp-hud.js', 'utf8'), want = ['Team deathmatch · Habitat Ring', 'NO AIR · seal holding', 'NO AIR · seal broken: on your reserve'];
 ok('31. its name and the HUD\'s air in all nine languages', want.every(k => STR[k] && ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'].every(l => STR[k][l]) && (src.includes(k) || hud.includes(k))), want.filter(k => !STR[k]));

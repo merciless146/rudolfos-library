@@ -54,7 +54,7 @@ ok('19. battles of bots there end by 75 kills or ten minutes, about 4 to 8 minut
 ok('20. nobody in a wall, no shot that hits goes through one, and the bots use all three levels', badFit == 0 && through == 0 && shots > 400 && lvs.size == 3, {badFit, through, shots, lv: [...lvs]});
 
 /* ---- the picture ---- */
-const L = Hv.build(F, {lite: true, night: 1}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('21. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length > 20 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {n: L.length, v});
+const L = Hv.build(F, {lite: true, night: 1}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('21. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length >= 4 && L.length <= 12 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {n: L.length, v});
 const snowy = L.some(p => { const c = p.mesh.c; for (let i = 0; i < c.length; i += 4) if (c[i] > 0.7 && c[i + 1] > 0.72 && c[i + 2] > 0.75) return true; return false });
 ok('22. no snow lies anywhere in it', !snowy);
 const hall = Hv.lightAt(F, [0, 1.2, 6], null), cel = Hv.lightAt(F, [0, -2.3, 4], null), pl = Hv.lightAt(F, [-10, 1.2, 18], null, false, 1), plDay = Hv.lightAt(F, [-10, 1.2, 18], null, false, 0);

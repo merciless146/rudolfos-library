@@ -165,6 +165,23 @@ by its numbers.
 
     The station is the slowest scene with the fewest draws, so its cost is in whatever covers the whole screen (the sky,
     the glow, the world behind). Part 2 looks there first.
+- **Part 3:** Rifthelm 0.9.66, Flashpoint 0.23.3.
+  - **The versions:** `render.js` builds the solid items' shader with one `#define` per feature: `F_SKIN`, `F_PAINT`,
+    `F_LIV`, `F_CITY` (and `F_CITY_GLOW`, low power's glow-only city lights), `F_ATMO`, `F_SPOT`, `F_FADE`; and
+    `F_PREC`, `F_VEIN` as before.
+  - **Compiled once:** the versions the games use (the plain one, each feature alone, the combinations ships, worlds,
+    stations, rings and cloaked hulls make with and without the spotlights, and all features together) are compiled at
+    `create()`, each with its own uniform locations. Nothing compiles mid-battle. Any other combination draws with
+    the smallest compiled version that has all its features (the extras off through their uniforms).
+  - **Each item:** its version has only the features it uses (`skinOf`, `paintOf`, `it.liv`, `it.city`, `it.atmo`,
+    `F.spot`, `it.fade`; `it.prec`, `it.vein`); a rock, a wall or debris gets the plain version.
+  - **Drawing:** the solid items are grouped by version, nearest the camera first within each group (Part 2's order:
+    a stable sort on lists of its own, `F.items` unchanged; `F.order === false` keeps the order given); the faded
+    items last, as before. The canvas 2D fallback is untouched.
+  - **The check:** `tests/rifthelm_shaders_browser_t.js` (17 checks; port 8943): `render.js` alone with one item per
+    feature and one with all of them; the bench's five scenes; each frame compared pixel for pixel against the same
+    frame drawn with every feature switch on (`F.allFeatures`); the order within each version group (nearest first,
+    `F.order` false the given order).
   - **Item 4 (the owner's computers), for the hardware session:**
     1. In each game, Settings ▸ Graphics: read the "Drawn by" line on the Dell and the Vivobook.
     2. Turn on "Show frame rate". Hold still for ten seconds by a station, in an assault, low over a world, and in
@@ -183,6 +200,84 @@ by its numbers.
     with the sort on and off, and the draws per frame unchanged.
     - `render.js` alone, with overlapping boxes given far-first.
     - Flashpoint's king of the hill and team deathmatch, each frame drawn twice with `preserveDrawingBuffer`.
+- **Part 4:** Rifthelm 0.9.67, Flashpoint 0.23.4.
+  - **The merge** (`render.js` `upload`): corners whose 48 bytes are equal (position, normal, colour, texture point) are
+    merged; a mesh is indexed when that saves at least 30% of its corners, drawn with `drawElements` (Uint16 under
+    65,536 corners, else Uint32), otherwise `drawArrays` as before. `create`'s `index` option is the test's switch
+    (off uploads every corner). The canvas 2D fallback is unchanged.
+  - **The test:** `tests/rifthelm_index_browser_t.js` (11 checks; port 8945). render.js alone with a sphere, a box and a
+    hull: the same picture pixel for pixel with indexing on and off; the sphere merges 15,360 -> 2,562 corners, the
+    box and the hull stay `drawArrays`; 66,000 unique corners use Uint32 indices. On the bench's five scenes every frame
+    is the same picture pixel for pixel with indexing on and off (48, 82, 49, 35 and 27 frames).
+  - **Unique corners uploaded, before (every corner) and after (merged corners)** (one run; the tiles and traffic
+    streamed differ a little from run to run):
+
+    | Meshes | Before | After | Saved |
+    | --- | --- | --- | --- |
+    | Planets (17) | 249,216 | 44,116 | 82% |
+    | Terrain (49) | 94,080 | 17,297 | 82% |
+    | Ground (128) | 49,152 | 9,856 | 80% |
+    | Bodies (88) | 16,608 | 12,064 | 27% |
+    | Hulls (21) | 13,110 | 13,110 | 0% |
+
+  - **Upload time:** the open field 278 uploads, 63.8 ms in all, slowest 7.6 ms; the halls 171 uploads, 82.3 ms in all,
+    slowest 4.0 ms.
+  - **The bench, before and after** (this workspace, software drawing, so for comparing only; points count indices,
+    so they do not fall):
+
+    | Scene | Draws before / after | Points before / after |
+    | --- | --- | --- |
+    | Rifthelm, by the station | 11 / 11 | 25k / 24k |
+    | Rifthelm, an assault | 201 / 154 | 26k / 26k |
+    | Rifthelm, over a surface | 45 / 42 | 67k / 62k |
+    | Flashpoint, king of the hill | 117 / 113 | 32k / 31k |
+    | Flashpoint, team deathmatch | 98 / 101 | 122k / 124k |
+
+    (Draws and points differ a little between runs as traffic and terrain streaming differ; both runs passed all 8 checks.)
+- **Parts 3-5 put together** (the owner, 2026-12-21: "Do it all in one pass"). Parts 3, 4 and 5 were built at once,
+  each from main as it was after Part 1, so each lacked Part 2 and the others. One pull request merged them, and
+  Flashpoint 0.24.0's orbit overhead, onto main in order:
+  - Part 3's versions keep Part 2's nearest-first order, so Part 2's own sort went (it would have sorted twice).
+  - Part 4's indexed meshes are drawn with `drawElements` in every version, and their instanced copies with
+    `drawElementsInstanced`.
+  - Part 5's batches now come from Part 3's groups. A batch is made only in a group whose version has an instanced
+    program: plain or skinned, with or without the spotlights (`'i' + version`). Elsewhere each item draws on its own.
+  - Part 5 took Rifthelm 0.9.69 and Flashpoint 0.24.1, after the orbit overhead's 0.9.68 and 0.24.0.
+  - Parts 2 and 3's tests count indexed draws too, and leave Part 5's batching off (`batch: false`), since they check
+    the order.
+  - **The bench after all of it** (software drawing, this workspace): draws per frame 11, 27, 39, 66 and 60 (Part 1's
+    11, 225, 44, 111 and 95). Team deathmatch now draws 208k points, against 120k, because the halls' larger pieces are
+    culled less. Its frame rate here held, but the owner's computers will say whether that trade is right.
+- **Part 5:** Rifthelm 0.9.69, Flashpoint 0.24.1.
+  - **`render.js`:**
+    - `F.lamps` in one `drawArraysInstanced`; each light's centre, size, colour, alpha and depth in an instance buffer.
+    - Solid items that share a mesh id and need none of the per-item extras (`lc/ac`, `liv`, `city`, `paint`, `atmo`,
+      `prec`, `vein`, `fade`; the same skin and fog) draw in one `drawArraysInstanced` per batch: each copy's offset,
+      rotation, light and ambient in an instance buffer, the copies nearest first, the batch drawn where its first copy
+      stood. The caller's order of solid items is kept (Parts 2-3's grouping and nearest-first order when they are in).
+    - `F.batch false` draws every item and every lamp on its own as before, for the picture check.
+  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery's pieces 14 m → 42 m square, merged by area into 8 meshes
+    (one plain shader version), still culled by area (`Hv.ahead`), the far versions kept and drawn past 28 m.
+  - **The test:** `tests/rifthelm_batch_browser_t.js` (9 checks; port 8947): the bench's five scenes from its three views
+    each, batching off and on, the same picture pixel for pixel on every view; draws and settings before and after; the
+    halls; the 2D-canvas fallback.
+  - **Before and after** (bench, software drawing, this workspace; frame rates there mean nothing):
+
+    | Scene | Draws | Settings | Points |
+    | --- | --- | --- | --- |
+    | Rifthelm, by the station | 12 → 11 | 143 → 125 | 25k → 24k |
+    | Rifthelm, an assault | 217 → 26 | 1,190 → 235 | 26k → 26k |
+    | Rifthelm, over a surface | 42 → 39 | 504 → 512 | 61k → 66k |
+    | Flashpoint, king of the hill | 103 → 65 | 1,385 → 787 | 29k → 29k |
+    | Flashpoint, team deathmatch | 100 → 64 | 1,410 → 982 | 123k → 215k |
+
+    The new test's own run (live game, the same three views): station 12 → 12 draws; assault 211 → 25; surface 38 → 34;
+    king of the hill 100 → 66; team deathmatch 78 → 59.
+  - **What is left:** team deathmatch falls from 100 to 64 draws a frame, not to a few dozen: in the halls' front view the
+    remaining draws are the soldiers' parts, each with its own light (`lc/ac`) and per-unit extras, which item 1 leaves
+    out of the batches by its rule. Its points rise (123k → 215k) because the 42 m merged areas are farther from the
+    camera before their far versions take over (28 m from the piece's edge). The hall piece-count checks in the tests were
+    written for the old 14 m pieces (over 20 a place); they now accept the few large area meshes (4 to 12 a place).
 
 ## For the owner to look at
 

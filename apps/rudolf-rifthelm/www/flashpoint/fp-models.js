@@ -324,9 +324,14 @@ function carrier(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4,
 	for (const x of [-80, -30, 30, 80]) box(m, [x - 14, -10, -392], [x + 14, 10, -380], () => [0.5, 0.8, 1, 1]);
 	for (let i = 0; i < 18; i++) box(m, [61, -4, -350 + i * 34], [61.5, -2, -340 + i * 34], () => [1, 0.85, 0.55, 1]);
 	return m }
+/* (0.24.0) an assault's escort: a frigate of the capital ship's side, a fifth of its length (its nose +z) */
+function escort(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.4, 0.42, 0.45], 0.45).map(v => v * 0.62), c = (p) => { const k = 0.8 + 0.4 * N(p[0] * 0.08, p[1] * 0.08, p[2] * 0.08, 37); return [f[0] * k, f[1] * k, f[2] * k, 0] };
+	box(m, [-13, -7, -70], [13, 7, 52], c); box(m, [-7, -4, 52], [7, 4, 74], c); box(m, [-8, 7, -50], [8, 15, -10], c); box(m, [-34, -3, -62], [-13, 3, -30], c); box(m, [13, -3, -62], [34, 3, -30], c);
+	for (const x of [-24, 0, 24]) box(m, [x - 5, -3, -76], [x + 5, 3, -70], () => [0.5, 0.8, 1, 1]);
+	return m }
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

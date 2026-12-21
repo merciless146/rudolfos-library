@@ -96,7 +96,7 @@ const looks = Object.keys(Rf.LOOKS), bad = []; for (const k of looks) { const P2
 	for (const dead of [null, 1]) for (const q of Rf.pose(u, {t: 1, aimAt: [3, 1, 3], vein: K.vein, dead})) if (!q.pos.every(Number.isFinite) || !q.rot.every(Number.isFinite)) bad.push(k + ':pose:' + q.part) }
 ok('30. each look\'s parts made, and posed walking, aiming and dying, all sound; the Plateholder with its shell, the Carapace with its plates, the Shardling with its palms', !bad.length && Rf.made('plateholder').shell && Rf.made('carapace').plate && Rf.made('shardling').palm, bad);
 const L = Hv.build(F, {lite: true}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0);
-ok('31. Corewatch Beacon as meshes, in pieces, sound, under 350,000 corners', L.length > 20 && v > 40000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite)), v);
+ok('31. Corewatch Beacon as meshes, in pieces, sound, under 350,000 corners', L.length >= 4 && L.length <= 12 && v > 40000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite)), v);
 /* ---- the words ---- */
 const want = ['Core Security', 'The Riftborn', 'Bulwark · Corewatch Beacon', 'Quartermaster', 'Wave {n} of {of}: the Riftborn are coming.', 'The seed is down: keep them from taking it up.', 'Hivewalker', 'Waves held: {w} of {n}', 'Rift residue: {n}. What you buy here is for this mission only.', 'The seed is being planted: {p}%'];
 const src = ['flashpoint.js', 'fp-game.js', 'fp-hud.js'].map(f => fs.readFileSync(path.join(W, f), 'utf8')).join('\n');
