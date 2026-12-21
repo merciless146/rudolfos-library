@@ -36,7 +36,10 @@ function forShip(n, mine) {
 const index = id => has(id) ? INDEX[id] : -1;
 const byId = id => has(id) ? L.paints[INDEX[id]] : null;
 const MIN = 400, NEUTRAL = -100;
-const owns = (P, id) => id == null || ((P && P.paints) || []).includes(id);
+/* (0.9.62, Part 4) your commission's service and fleet colours are yours while you hold it (its fleet colours yours
+   to keep: reputation.js enlist) */
+const owns = (P, id) => id == null || ((P && P.paints) || []).includes(id) || (!!(P && P.commission) && (id == 'service-' + P.commission || id == 'fleet-' + P.commission));
+const ownList = P => { const o = ((P && P.paints) || []).filter(id => byId(id)); if (P && P.commission) for (const id of ['service-' + P.commission, 'fleet-' + P.commission]) if (byId(id) && !o.includes(id)) o.push(id); return o };
 /* is it sold at a port its owner holds? (owner: the port's faction's id) */
 function sold(id, owner, P) {
 	const p = byId(id); if (!p) return false;
@@ -62,7 +65,19 @@ function buy(P, id, hull, owner, code, day) {
 	return {ok: true, amount: q.amount, currency: q.currency};
 }
 /* put on one you own (or none: your own colours), free */
-function wear(P, id) { if (id != null && !byId(id)) return false; if (!owns(P, id)) return false; P.ship.paint = id || null; return true }
-const RiftPaints = {SECURITY, MIN, forShip, index, byId, ids: () => L ? L.paints.map(p => p.id) : [], owns, sold, forSale, price, buy, wear};
+function wear(P, id) {
+	if (id != null && !byId(id)) return false; if (!owns(P, id)) return false;
+	const was = P.ship.paint || null; if (was && !/^service-/.test(was)) P.ship.paintPrev = was; else if (!was) delete P.ship.paintPrev;   /* (what to go back to, should service colours go) */
+	P.ship.paint = id || null; return true;
+}
+/* (0.9.62) at a dock: a ship wearing colours that are no longer yours (a commission's service colours, once it has
+   ended) goes back to the paint it wore before them, if that is still yours, else to its own colours. Your ships in
+   storage too. Returns how many were put back */
+function settle(P) {
+	let n = 0; for (const sh of [P && P.ship, ...((P && P.hangar) || []).map(h => h && h.ship)]) { if (!sh || !sh.paint || owns(P, sh.paint)) continue;
+		sh.paint = sh.paintPrev && owns(P, sh.paintPrev) ? sh.paintPrev : null; delete sh.paintPrev; n++ }
+	return n;
+}
+const RiftPaints = {SECURITY, MIN, forShip, index, byId, ids: () => L ? L.paints.map(p => p.id) : [], owns, ownList, sold, forSale, price, buy, wear, settle};
 if (typeof module != 'undefined') module.exports = RiftPaints; else root.RiftPaints = RiftPaints;
 })(typeof window != 'undefined' ? window : this);

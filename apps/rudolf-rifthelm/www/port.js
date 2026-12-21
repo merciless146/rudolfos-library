@@ -481,11 +481,11 @@ const PAINT = {sel: undefined};
 function paintKind(p) {
 	if (p.kind == 'yard') return 'Yard paint · sold at any shipyard';
 	const f = p.faction && F.byId(p.faction), n = f ? f.name.replace(/^The /, '') : '';
-	return p.kind == 'fleet' ? n + '\'s fleet colours · at its ports, to a pilot Neutral or better with it' : p.kind == 'service' ? n + '\'s service colours · its security forces\'; never sold'
+	return p.kind == 'fleet' ? n + '\'s fleet colours · at its ports, to a pilot Neutral or better with it' + (P().commission == p.faction ? '; flown on your commission, a tenth more standing with it for each mission and battle won' : '') : p.kind == 'service' ? n + '\'s service colours · its security forces\'; yours while you hold its commission, and a tenth more standing with it for each mission and battle won in its colours'
 		: p.kind == 'minor' ? n + '\'s colours · at its own ports' : 'A pirates\' paint';
 }
 function paintPanel() {
-	const me = P(), cur = me.ship.paint || null, sale = Pa.forSale(holder(), me), mine = me.paints || [];
+	const me = P(), cur = me.ship.paint || null, sale = Pa.forSale(holder(), me), mine = Pa.ownList(me);   /* (0.9.62: your commission's colours with them) */
 	const ids = [null, ...mine.filter(id => Pa.byId(id)), ...sale.filter(id => !mine.includes(id))];
 	const sel = PAINT.sel !== undefined && ids.includes(PAINT.sel) ? PAINT.sel : cur; PAINT.sel = sel;
 	const st = id => id == cur ? 'Wearing' : Pa.owns(me, id) ? 'Owned' : (q => money(q.amount, q.currency))(Pa.price(id, env.hullShip, here(), env.day));

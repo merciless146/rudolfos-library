@@ -1,7 +1,8 @@
 /* Rifthelm's paint shop, in Chromium (Playwright) (0.9.61; docs/plan-rifthelm-paint.md, Part 3): the shipyard's
    third tab, Paint: your own colours and what this port sells, each with its swatch and price; Up and Down move
    through them as a list box; the chosen one drawn on your ship in the panel; Buy and wear takes the port's coin;
-   Wear puts back your own colours, free; the tab is remembered; nothing errs.
+   Wear puts back your own colours, free; the tab is remembered; (0.9.62) a commission's colours yours, free, its
+   service colours gone at the next dock when it ends; nothing errs.
      node tests/rifthelm_paintshop_browser_t.js [PORT] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -60,6 +61,15 @@ async function frame(pg, test, tries, arg) {
 		const C = await f.evaluate(() => ({paint: RiftDebug.game.P.ship.paint, wallet: Object.assign({}, RiftDebug.game.P.wallet), tab: RiftDebug.game.settings.yard.tab}));
 		ok('6. Wear puts your own colours back, free', C.paint == null && Object.keys(C.wallet).every(c => Math.abs((C.wallet[c] || 0) - (B.wallet[c] || 0)) < 0.01), C);
 		ok('7. the tab is remembered', C.tab == 'paint', C.tab);
+		/* (0.9.62, Part 4) a commission: its colours yours, free; its service colours gone at the next dock when it ends */
+		const D = await f.evaluate(async () => { const g = RiftDebug.game, P = g.P, h = g.own && g.own.owner || (g.port && g.port.owner); P.rep[h] = 300; const r = RiftReputation.enlist(P, h);
+			document.querySelector('[data-screen="station"]').click(); await new Promise(r => setTimeout(r, 150)); document.querySelector('[data-screen="shipyard"]').click(); await new Promise(r => setTimeout(r, 400));
+			const row = document.querySelector('.pt-prow[data-paint="service-' + h + '"]'); return {h, ok: r.ok, row: row && row.querySelector('.pt-pst').textContent, wallet: Object.assign({}, P.wallet)} });
+		await f.click('.pt-prow[data-paint="service-' + D.h + '"]'); await sleep(300); await f.click('[data-act="paintwear"]'); await sleep(300);
+		const E = await f.evaluate(() => ({paint: RiftDebug.game.P.ship.paint, wallet: Object.assign({}, RiftDebug.game.P.wallet), kind: document.querySelector('.pt-pside .muted').textContent}));
+		ok('9. enlisted, its service colours are yours: listed as owned, worn free, the panel saying what they earn', D.ok && D.row == 'Owned' && E.paint == 'service-' + D.h && JSON.stringify(E.wallet) == JSON.stringify(D.wallet) && /a tenth more standing/.test(E.kind), {D, E});
+		const G = await f.evaluate(() => { const g = RiftDebug.game; g.P.commission = null; const n = RiftPaints.settle(g.P); return {n, paint: g.P.ship.paint, fleet: RiftPaints.owns(g.P, 'fleet-' + RiftDebug.game.own.owner)} });
+		ok('10. its commission ended, the next dock puts back the paint worn before (its fleet colours still yours)', G.n == 1 && G.paint == null && G.fleet, G);
 		ok('8. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e.stack || e)) }
 	await br.close(); srv.kill();

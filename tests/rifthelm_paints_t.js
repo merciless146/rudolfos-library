@@ -57,5 +57,27 @@ try {
 	const kept = base && Sv.unpackPlayer(Sv.packPlayer(Object.assign(base, {paints: ['yard-white', 'fleet-' + M0], ship: Object.assign(base.ship, {paint: 'fleet-' + M0})})));
 	const odd = base && Sv.unpackPlayer(Object.assign(Sv.packPlayer(base), {paints: ['ok-one', 5, '<x>'], ship: Object.assign({}, Sv.packPlayer(base).ship, {paint: '<b>'})}));
 	ok('22. the save keeps the paints you own and the one your ship wears (nothing else in their place)', kept && kept.paints.join() == 'yard-white,fleet-' + M0 && kept.ship.paint == 'fleet-' + M0 && odd && odd.paints.join() == 'ok-one' && odd.ship.paint === undefined, [kept && kept.paints, kept && kept.ship, odd && odd.paints, odd && odd.ship]);
+	/* 0.9.62 (Part 4): a commission's colours, and the tenth more standing for flying them (reputation.js, paints.js) */
+	const Rep = req('reputation.js'), En = req('encounters.js'), war = F.wars()[0], A0 = war.a, B0 = war.b;
+	const mk = () => { const P = Object.assign(pilot(), {lawful: 0, bounties: {}, warEvents: [], day: 10, start: {}}); for (const f of [...F.majors(), ...F.minors()]) P.rep[f.id] = 0; P.rep[A0] = 200; return P };
+	const Q1 = mk(), en = Rep.enlist(Q1, A0);
+	ok('23. enlisting gives you its fleet colours to keep and its service colours to wear while you hold the commission, both free', en.ok && Q1.paints.includes('fleet-' + A0) && !Q1.paints.includes('service-' + A0) && Pa.owns(Q1, 'service-' + A0) && Pa.wear(Q1, 'service-' + A0) && Q1.ship.paint == 'service-' + A0 && Pa.ownList(Q1).includes('service-' + A0) && !Pa.forSale(A0, Q1).includes('service-' + A0));
+	const r0 = Q1.rep[A0], g1 = Rep.act(Q1, 'mission', A0), pb1 = Rep.paintBonus(Q1, g1[A0]);
+	ok('24. a mission for the power, in its colours: +30 and a tenth more (+3)', g1[A0] == 30 && pb1 && pb1.power == A0 && pb1.rep == 3 && Math.abs(Q1.rep[A0] - r0 - 33) < 1e-9, [g1[A0], pb1, Q1.rep[A0] - r0]);
+	const other = F.minors().find(f => f.type == 'freeport').id, rA = Q1.rep[A0], g2 = Rep.act(Q1, 'mission', other), pb2 = Rep.paintBonus(Q1, g2[other]), spread = g2[A0] || 0;
+	ok('25. a mission for someone else (+30 with them) earns your power +3 as well', pb2 && pb2.power == A0 && pb2.rep == 3 && Math.abs(Q1.rep[A0] - rA - spread - 3) < 1e-9, [pb2, spread]);
+	ok('26. a war mission (+45) earns it +4.5; a battle won for it counts as one (+4.5)', (Rep.paintBonus(Object.assign(mk(), {commission: A0, ship: {paint: 'fleet-' + A0}}), 45) || {}).rep == 4.5 && Rep.ACTIONS.warMission.rep == 45);
+	const Q2 = mk(); Rep.enlist(Q2, A0); Q2.ship.paint = 'yard-white'; Q2.paints.push('yard-white'); const Q3 = mk(); Q3.ship.paint = 'fleet-' + A0; Q3.paints.push('fleet-' + A0);
+	ok('27. none in other colours, none without the commission, none on what earns nothing', Rep.paintBonus(Q2, 30) == null && Rep.paintBonus(Q3, 30) == null && Rep.paintBonus(Q1, 0) == null && Rep.paintBonus(Q1, -20) == null);
+	const Q4 = mk(); Q4.paints.push('yard-racing'); Q4.ship.paint = 'yard-racing'; Rep.enlist(Q4, A0); Pa.wear(Q4, 'service-' + A0); Q4.hangar = [{ship: {model: 'wren', paint: 'service-' + A0}}];
+	const keepS = Pa.settle(Q4); Q4.commission = null; const n4 = Pa.settle(Q4);
+	ok('28. when the commission ends, its service colours go at the next dock (each ship back to the paint it wore before, or its own colours); its fleet colours stay yours', keepS == 0 && n4 == 2 && Q4.ship.paint == 'yard-racing' && Q4.hangar[0].ship.paint == null && Pa.owns(Q4, 'fleet-' + A0) && !Pa.owns(Q4, 'service-' + A0), [keepS, n4, Q4.ship, Q4.hangar[0].ship]);
+	/* a mission completed (encounters.js settle) says what the colours earned */
+	const Q5 = mk(); Rep.enlist(Q5, A0); Pa.wear(Q5, 'service-' + A0); Q5.missions = [{id: 'm1', type: 'survey', surveyed: true, issuer: A0, text: 'Survey a world', reward: 100, currency: 'SU', due: 99, done: false}];
+	const r5 = Q5.rep[A0], o5 = En.settle(Q5, 10), t5 = o5[0] && o5[0].text || '';
+	ok('29. a mission completed in your commission\'s colours: its message says what they earned (+3 with the power), and the standing has it', /\+3 with the .+ for flying its colours$/.test(t5) && Math.abs(Q5.rep[A0] - r5 - 33) < 1e-9, [t5, Q5.rep[A0] - r5]);
+	const Q6 = mk(); Q6.missions = [{id: 'm2', type: 'survey', surveyed: true, issuer: A0, text: 'Survey a world', reward: 100, currency: 'SU', due: 99, done: false}];
+	const o6 = En.settle(Q6, 10);
+	ok('30. without the commission the message is as before', o6[0] && !/colours/.test(o6[0].text), o6[0] && o6[0].text);
 } catch (e) { ok('the test ran', false, String(e.stack || e)) }
 console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);

@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.61'};
+const BUILD = {name: 'Rifthelm', version: '0.9.62'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1537,7 +1537,8 @@ function plot(toStar, quiet) {
 
 /* (0.9.16) docked at a port (a new pilot's first port too), its system is known whole, as its nav beacon's data
    (the orrery shows it; charting it, for the cartographers, is still the sweep's or the beacon's on arrival) */
-function portSeen() { if (game.P && game.star && game.ports && game.ports.length && X.seenOf(game.P, game.star.id) != 'all') X.seeAll(game.P, game.star) }
+function portSeen() { if (game.P && game.star && game.ports && game.ports.length && X.seenOf(game.P, game.star.id) != 'all') X.seeAll(game.P, game.star);
+	if (game.P && window.RiftPaints && RiftPaints.settle(game.P)) say('Back in your own paint: the service colours went with your commission', '#9fb0cc') }   /* (0.9.62) */
 
 /* ---------------- the map ---------------- */
 function openMap() {
@@ -2335,6 +2336,8 @@ function asFell(n, byMe) {
 	V.dirty = true; asRecord(); V.tgt.name = 'Orbit of ' + X.nameOf(game.P, game.star.id, V.a.world);
 	if (!wingGuest() && En.coverWon(game.P, V.a, Ob.powerOf(V.a, foe)).length) settle();   /* (0.9.32: the winner's orbital cover is held) */
 	asNews(asName(foe) + ' has won the assault on ' + X.nameOf(game.P, game.star.id, V.a.world), '#7fd1a8'); say('The wreck stays in orbit for the season', '#9fb0cc');
+	/* (0.9.62) a battle won for your commission, you in it and in its colours: a tenth of a war mission's worth more with it */
+	const won = Ob.powerOf(V.a, foe); if (V.on && !wingGuest() && game.P.commission == won && window.RiftReputation.paintBonus) { const Rp = window.RiftReputation, pb = Rp.paintBonus(game.P, Rp.ACTIONS.warMission.rep); if (pb) say('+' + pb.rep + ' with the ' + shortName(pb.power) + ' for flying its colours', '#7fd1a8') }
 	persist();
 }
 /* where a pulse is, `age` s after it was fired: up from the ground to the ship */

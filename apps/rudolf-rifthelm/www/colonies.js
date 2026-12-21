@@ -297,7 +297,7 @@ function finish(P, c, day) {
 	if (c.stage == 'building' && !Object.keys(left(c)).length) {
 		c.stage = 'done'; c.opens = Math.floor(day) + 1; c.paid = c.opens; c.last = c.opens; c.pop = 0; c.builds = c.builds || []; c.treas = COL.treasury.seed;
 		c.points = {t2: PORT_TIER[c.port] == 1 ? 1 : 0, t3: PORT_TIER[c.port] == 2 ? 1 : 0};
-		if (c.sponsor) R.act(P, 'mission', c.sponsor, {amount: COL.finishRep / R.ACTIONS.mission.rep}); return true;
+		if (c.sponsor) { const got = R.act(P, 'mission', c.sponsor, {amount: COL.finishRep / R.ACTIONS.mission.rep}); if (R.paintBonus) R.paintBonus(P, got[c.sponsor] || 0) } return true;   /* (0.9.62: and your commission's colours' tenth) */
 	}
 	return false;
 }

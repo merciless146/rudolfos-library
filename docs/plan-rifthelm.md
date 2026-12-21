@@ -1501,6 +1501,18 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.62: a commission's colours** (docs/plan-rifthelm-paint.md, Part 4: the plan done).
+  - **What enlisting gives** (reputation.js enlist): the power's fleet colours, yours to keep, and its service colours,
+    yours to wear while you hold its commission (paints.js owns). Both are free, and the shop lists them as owned.
+  - **The bonus** (reputation.js paintBonus): flying either of them, every mission you complete earns the power a
+    further tenth of the reputation it earned. That is +33 for one of its own (+30 and +3), +3 for someone else's, and
+    +4.5 for a war mission. A colony finished for a sponsor counts too.
+    - A **battle won** is an assault you take part in that is won for your commission's side. It counts as a war
+      mission's worth (+4.5), as an assault earns war effort and no reputation of its own.
+    - The mission's message says what the colours earned.
+  - **When the commission ends,** its service colours go at the next dock (play.js portSeen, paints.js settle). Each
+    of your ships goes back to the paint it wore before them, or to its own colours, and the save keeps that paint.
+  - **Tests:** rifthelm_paints_t.js 23-30; rifthelm_paintshop_browser_t.js 9-10.
 - **0.9.61: the paint shop** (docs/plan-rifthelm-paint.md, Part 3).
   - **The tab:** the shipyard's third tab, Paint, is for your own ship. It lists your own colours, the paints you own
     and the ones this port sells, each with its swatch and price.
