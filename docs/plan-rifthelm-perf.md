@@ -234,6 +234,20 @@ by its numbers.
     | Flashpoint, team deathmatch | 98 / 101 | 122k / 124k |
 
     (Draws and points differ a little between runs as traffic and terrain streaming differ; both runs passed all 8 checks.)
+- **Parts 3-5 put together** (the owner, 2026-12-21: "Do it all in one pass"). Parts 3, 4 and 5 were built at once,
+  each from main as it was after Part 1, so each lacked Part 2 and the others. One pull request merged them, and
+  Flashpoint 0.24.0's orbit overhead, onto main in order:
+  - Part 3's versions keep Part 2's nearest-first order, so Part 2's own sort went (it would have sorted twice).
+  - Part 4's indexed meshes are drawn with `drawElements` in every version, and their instanced copies with
+    `drawElementsInstanced`.
+  - Part 5's batches now come from Part 3's groups. A batch is made only in a group whose version has an instanced
+    program: plain or skinned, with or without the spotlights (`'i' + version`). Elsewhere each item draws on its own.
+  - Part 5 took Rifthelm 0.9.69 and Flashpoint 0.24.1, after the orbit overhead's 0.9.68 and 0.24.0.
+  - Parts 2 and 3's tests count indexed draws too, and leave Part 5's batching off (`batch: false`), since they check
+    the order.
+  - **The bench after all of it** (software drawing, this workspace): draws per frame 11, 27, 39, 66 and 60 (Part 1's
+    11, 225, 44, 111 and 95). Team deathmatch now draws 208k points, against 120k, because the halls' larger pieces are
+    culled less. Its frame rate here held, but the owner's computers will say whether that trade is right.
 - **Part 5:** Rifthelm 0.9.69, Flashpoint 0.24.1.
   - **`render.js`:**
     - `F.lamps` in one `drawArraysInstanced`; each light's centre, size, colour, alpha and depth in an instance buffer.
