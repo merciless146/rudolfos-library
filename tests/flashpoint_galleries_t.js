@@ -59,13 +59,13 @@ ok('22. battles of bots there end by 75 kills or ten minutes, about 4 to 8 minut
 ok('23. nobody in a wall, no shot that hits goes through one, and the bots use all three levels', badFit == 0 && through == 0 && shots > 400 && lvs.size == 3, {badFit, through, shots, lv: [...lvs]});
 
 /* ---- the picture ---- */
-const L = Hv.build(F, {lite: true, night: 1}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('24. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length > 20 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {n: L.length, v});
+const L = Hv.build(F, {lite: true, night: 1}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('24. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length >= 4 && L.length <= 12 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite)), {n: L.length, v});
 let snowy = false, teal = 0; for (const p of L) { const c = p.mesh.c; for (let i = 0; i < c.length; i += 4) { if (c[i] > 0.7 && c[i + 1] > 0.72 && c[i + 2] > 0.75 && c[i + 3] < 1) snowy = true; if (c[i + 3] == 1 && c[i + 1] > c[i] * 2 && c[i + 2] > c[i] * 2) teal++ } }
 ok('25. no snow lies anywhere in it; its circuits and doorways glow teal', !snowy && teal > 2000, {snowy, teal});
 const hall = Hv.lightAt(F, [0, 1.2, 6], null), crypt = Hv.lightAt(F, [0, -2.3, 4], null), wing = Hv.lightAt(F, [0, 1.2, 26], null), lane = Hv.lightAt(F, [22, 1.2, -16], null);
 ok('26. the gallery and the hall lit by their circuits (teal), the undercroft violet, the lanes by the sky', hall.e[1] > hall.e[0] + 0.05 && hall.e[1] > 0.25 && wing.s == 0 && wing.e[1] > 0.25 && crypt.s == 0 && crypt.e[2] > crypt.e[1] && crypt.e[2] > 0.25 && lane.s > 0.5, {hall: hall.e, crypt: crypt.e, wing: wing.e, lane: lane.s});
 const sh = Hv.build(H.field('shafts'), {lite: true}), mk = Hv.build(H.field('market'), {lite: true, night: 1});
-ok('27. Drift Shafts and the Night Market as they were: amber doorways, snow only in the camp', sh.length > 20 && mk.length > 20 && sh.some(p => { const c = p.mesh.c; for (let i = 0; i < c.length; i += 4) if (c[i] > 0.7 && c[i + 1] > 0.72 && c[i + 2] > 0.75) return true; return false }));
+ok('27. Drift Shafts and the Night Market as they were: amber doorways, snow only in the camp', sh.length >= 4 && sh.length <= 12 && mk.length >= 4 && mk.length <= 12 && sh.some(p => { const c = p.mesh.c; for (let i = 0; i < c.length; i += 4) if (c[i] > 0.7 && c[i + 1] > 0.72 && c[i + 2] > 0.75) return true; return false }));
 /* ---- the words ---- */
 const src = require('fs').readFileSync(W + '/flashpoint.js', 'utf8'), want = ['Team deathmatch · The Galleries', 'Team deathmatch · Night Market', 'Team deathmatch · Drift Shafts'];
 ok('28. its name in all nine languages', want.every(k => STR[k] && ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'].every(l => STR[k][l]) && src.includes(k)), want.filter(k => !STR[k] || !src.includes(k)));

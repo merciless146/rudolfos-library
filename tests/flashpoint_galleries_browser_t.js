@@ -46,7 +46,7 @@ const errs = [];
 		await f.click(`.fp-offer[data-i="${b.i}"]`); f = await until(() => !!document.getElementById('fpDeploy')); await f.click('#fpDeploy');
 		f = await until(() => window.FpBattle && FpBattle.S.t > 0.3 && FpBattle.S.t < 8 && !document.getElementById('fpBattle').hidden); await sleep(1200);
 		const s0 = await f.evaluate(() => ({mode: FpBattle.S.mode, F: FpBattle.S.F.id, ids: FpBattle.R.ids(), fits: FpBattle.S.F.fits(FpBattle.me.x, FpBattle.me.z, FpBattle.me.y), dirt: FpBattle.S.dirt})); await shot('2-start');
-		ok('2. the battle is fought in the Galleries: its pieces drawn, nothing of the open field\'s or the other places\'; less dirt than outdoors', s0.mode == 'tdm' && s0.F == 'galleries' && s0.fits && s0.ids.filter(x => /^hall:galleries/.test(x)).length > 20 && !s0.ids.some(x => /^(ground|rocks|works|cannon|hall:shafts|hall:market)/.test(x)), {n: s0.ids.length, F: s0.F, dirt: s0.dirt});
+		ok('2. the battle is fought in the Galleries: its pieces drawn, nothing of the open field\'s or the other places\'; less dirt than outdoors', s0.mode == 'tdm' && s0.F == 'galleries' && s0.fits && s0.ids.filter(x => /^hall:galleries/.test(x)).length > 8 && !s0.ids.some(x => /^(ground|rocks|works|cannon|hall:shafts|hall:market)/.test(x)), {n: s0.ids.length, F: s0.F, dirt: s0.dirt});
 		/* alone with the place */
 		await f.evaluate(() => { const S = FpBattle.S; for (const u of S.units) if (u != FpBattle.me) { u.state = 'pod'; u.podT = 1e9 } });
 		const at = (x, z, y, yaw, pitch) => f.evaluate(([x, z, y, yaw, pitch]) => { const u = FpBattle.me; u.x = x; u.z = z; u.y = y; u.vx = u.vz = u.vy = 0; u.onGround = true; FpBattle.cam.yaw = yaw; FpBattle.cam.pitch = pitch || 0; FpBattle.cam.fp = true }, [x, z, y, yaw, pitch]);

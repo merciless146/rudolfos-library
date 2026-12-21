@@ -86,7 +86,7 @@ S = make(); me = B.player(S); me.pts.kills = 9; S.over = 300; S.winner = 'A'; S.
 ok('33. the pay slip: the base, +100% won by kills, +50% on the clock, nothing more for a draw; no objective share', s1.su == 300 + 300 + 360 && s2.su == 300 + 150 + 360 && s3.su == 660 && s3.draw && !s1.draw && s1.lines.length == 3, [s1.su, s2.su, s3.su]);
 
 /* ---- the picture ---- */
-const L = Hv.build(F, {lite: true}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('34. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length > 20 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite) && p.mesh.c.length == p.mesh.p.length / 3 * 4), {n: L.length, v});
+const L = Hv.build(F, {lite: true}), v = L.reduce((x, p) => x + p.mesh.p.length / 3, 0); ok('34. the place as meshes, in pieces, all of it sound; under 350,000 corners', L.length >= 4 && L.length <= 12 && v > 50000 && v < 350000 && L.every(p => p.mesh.p.every(Number.isFinite) && p.mesh.c.every(Number.isFinite) && p.mesh.c.length == p.mesh.p.length / 3 * 4), {n: L.length, v});
 const inn = Hv.lightAt(F, [0, 1.2, 8], null), out = Hv.lightAt(F, [-28, 1.2, 12], null), tun = Hv.lightAt(F, [21.5, -2.8, 11], null);
 ok('35. lit from its lamps under the roof, by the sky in the yard, blue in the ice', inn.s == 0 && inn.e[0] > 0.3 && out.s > 0.8 && tun.s == 0 && tun.e[2] > tun.e[0], {inn, out, tun});
 const C = {p: [0, 1.6, 20], f: [0, 0, 1], fov: 70}; ok('36. only the pieces ahead are drawn', Hv.ahead(L, C).length < L.length * 0.7 && Hv.ahead(L, C).length > 3, Hv.ahead(L, C).length);

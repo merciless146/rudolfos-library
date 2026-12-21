@@ -64,16 +64,17 @@ const errs = [];
 		/* the same frame drawn with and without leaving anything out, the battle held still; the points drawn counted */
 		const same = f => f.evaluate(async () => { const B = FpBattle, R = B.R, gl = document.getElementById('fpGL').getContext('webgl2'), rf = R.frame; let k = null;
 			await new Promise(r => { R.frame = F => { k = F; R.frame = rf; rf(F); r() } });
-			const n0 = {}; let verts = 0; const da = gl.drawArrays.bind(gl); gl.drawArrays = (m, s, c) => { verts += c; return da(m, s, c) };
+			let verts = 0; const da = gl.drawArrays.bind(gl), di = gl.drawArraysInstanced.bind(gl); /* (0.9.65, Part 5: instanced copies count as their points too) */
+			gl.drawArrays = (m, s, c) => { verts += c; return da(m, s, c) }; gl.drawArraysInstanced = (m, s, c, n) => { verts += c * n; return di(m, s, c, n) };
 			const pic = cull => { verts = 0; R.frame(Object.assign({}, k, {cull})); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); let x = 0; for (let i = 0; i < px.length; i++) x = (x * 31 + px[i]) >>> 0; return {h: x, verts, culled: R.stats.culled} };
-			const on = pic(true), off = pic(false); gl.drawArrays = da; return {on, off} });
+			const on = pic(true), off = pic(false); gl.drawArrays = da; gl.drawArraysInstanced = di; return {on, off} });
 		let f = await battle('koth');
 		await f.evaluate(() => { FpBattle.cam.yaw = 0.7; FpBattle.cam.pitch = -0.05 }); await sleep(400);
 		const k1 = await same(f);
 		ok('2. king of the hill: the frame the same with what is off the screen left out (' + k1.on.culled + ' things), ' + Math.round(k1.on.verts / 1000) + 'k points drawn of ' + Math.round(k1.off.verts / 1000) + 'k', k1.on.h == k1.off.h && k1.on.culled > 20 && k1.on.verts < k1.off.verts * 0.6, k1);
 		const ids = await f.evaluate(() => FpBattle.R.ids());
 		ok('3. the open field\'s ground and rocks in 8 by 8 squares, each fine and coarse (no longer one mesh each)', ['t0.0:gf', 't0.0:gc', 't7.7:gf', 't7.7:gc'].every(x => ids.includes(x)) && ids.some(x => /:rf$/.test(x)) && !ids.includes('ground') && !ids.includes('rocks'), ids.length);
-		const lo = await f.evaluate(async () => { const B = FpBattle, R = B.R, gl = document.getElementById('fpGL').getContext('webgl2'); let v = 0; const da = gl.drawArrays.bind(gl), count = async () => { v = 0; gl.drawArrays = (m, s, c) => { v += c; return da(m, s, c) }; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); gl.drawArrays = da; return v };
+		const lo = await f.evaluate(async () => { const B = FpBattle, R = B.R, gl = document.getElementById('fpGL').getContext('webgl2'); let v = 0; const da = gl.drawArrays.bind(gl), di = gl.drawArraysInstanced.bind(gl), count = async () => { v = 0; gl.drawArrays = (m, s, c) => { v += c; return da(m, s, c) }; gl.drawArraysInstanced = (m, s, c, n) => { v += c * n; return di(m, s, c, n) }; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); gl.drawArrays = da; gl.drawArraysInstanced = di; return v };
 			const hi = await count(); B.V.lite = true; const low = await count(); B.V.lite = false; return {hi, low} });
 		ok('4. low quality (or low-power mode) in a battle draws fewer points: the squares coarse sooner (' + Math.round(lo.hi / 1000) + 'k to ' + Math.round(lo.low / 1000) + 'k)', lo.low < lo.hi, lo);
 		/* the voices */
@@ -91,7 +92,7 @@ const errs = [];
 		ok('6. the halls (team deathmatch): the frame the same with what is off the screen left out (' + k2.on.culled + ' things)', k2.on.h == k2.off.h && k2.on.culled > 0, k2);
 		/* (0.11.2) the halls' far pieces: each piece also made as seen from afar, drawn past 28 m; fewer points, the near pieces as before */
 		const hf = await f.evaluate(async () => { const B = FpBattle, gl = document.getElementById('fpGL').getContext('webgl2'), da = gl.drawArrays.bind(gl), ids = B.R.ids(), rf = B.R.frame;
-			const count = async () => { let v = 0, used = 0; B.R.frame = F => { used = F.items.filter(i => /:far$/.test(i.id)).length; return rf(F) }; gl.drawArrays = (m, s, c) => { v += c; return da(m, s, c) }; await new Promise(z => requestAnimationFrame(() => requestAnimationFrame(z))); gl.drawArrays = da; B.R.frame = rf; return {v, used} };
+			const di = gl.drawArraysInstanced.bind(gl), count = async () => { let v = 0, used = 0; B.R.frame = F => { used = F.items.filter(i => /:far$/.test(i.id)).length; return rf(F) }; gl.drawArrays = (m, s, c) => { v += c; return da(m, s, c) }; gl.drawArraysInstanced = (m, s, c, n) => { v += c * n; return di(m, s, c, n) }; await new Promise(z => requestAnimationFrame(() => requestAnimationFrame(z))); gl.drawArrays = da; gl.drawArraysInstanced = di; B.R.frame = rf; return {v, used} };
 			const out = {pieces: B.V.hall.length, far: ids.filter(x => /^hall:.*:far$/.test(x)).length}; B.cam.yaw = Math.atan2(-B.me.x, -B.me.z);
 			out.withFar = await count(); const keep = B.V.hallFar; B.V.hallFar = null; out.allNear = await count(); B.V.hallFar = keep; return out });
 		ok('7. the halls\' far pieces (0.11.2): every piece also made as seen from afar, drawn past 28 m (' + hf.withFar.used + ' of them here): ' + Math.round(hf.withFar.v / 1000) + 'k points where all near drew ' + Math.round(hf.allNear.v / 1000) + 'k',
