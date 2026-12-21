@@ -40,5 +40,22 @@ try {
 		pts.forEach((q, k) => { const dd = Math.hypot(...q.map((v, j) => v - back[k][j])) / hh.length; if (dd > 0.006) off.push([hh.id, +dd.toFixed(4)]) }) }
 	ok('14. every hull of its own shape wears its paint\'s insignia (on each side at least; on top where it has a face for it), each on its hull', few.length == 0 && off.length == 0, {few, off: off.slice(0, 6)});
 	ok('15. the shader finds the engines\' art where the skins have it (paintlist.js engineFrom: the old wedge\'s engine)', L.engineFrom && L.engineFrom.length == 4 && L.engineFrom.every(v => v >= 0 && v < 0.25));
+	/* 0.9.61 (Part 3): the paint shop (paints.js), and the save keeping what you own and what each ship wears */
+	const Ec = req('economy.js'), Sv = req('save.js'), crimPort = crim, k2 = S.hull('tyrant');
+	const pilot = rep => ({wallet: {SU: 5e8}, rep: rep || {}, paints: [], ship: {model: 'kestrel'}});
+	const sale = (o, P) => Pa.forSale(o, P), yards = L.paints.filter(p => p.kind == 'yard').map(p => p.id);
+	ok('16. a great power\'s port sells the yards\' paints and its fleet colours (to a pilot Neutral or better with it), never its service colours', sale(M0, pilot()).sort().join() == [...yards, 'fleet-' + M0].sort().join() && sale(M0, pilot({[M0]: -400})).sort().join() == yards.slice().sort().join() && !sale(M0, pilot({[M0]: 900})).includes('service-' + M0));
+	ok('17. a criminal group\'s paint only at its own ports; a nomads\' at theirs; no faction\'s elsewhere; pirates\' nowhere', sale(crimPort, pilot()).includes('minor-' + crimPort) && !sale(M0, pilot()).includes('minor-' + crimPort) && sale(nom, pilot()).includes('minor-' + nom) && !sale(nom, pilot()).includes('minor-' + crimPort) && L.paints.filter(p => p.kind == 'pirate').every(p => !Pa.sold(p.id, null, pilot()) && !Pa.sold(p.id, crimPort, pilot())));
+	const day = 40, code = F.byId(M0).currency.code, q1 = Pa.price('yard-white', h, 'SU', day), q2 = Pa.price('fleet-' + M0, k2, 'SU', day), q3 = Pa.price('fleet-' + M0, k2, code, day);
+	ok('18. a paint\'s price is its share of the hull\'s value, at least 400 SU, in the port\'s coin at its rate', q1.amount == Math.round(Math.max(400, 0.02 * S.value(h))) && q2.amount == Math.round(0.03 * S.value(k2)) && q3.currency == code && Math.abs(q3.amount - q2.amount * Ec.rate(code, day)) <= 1, [q1, q2, q3]);
+	const P1 = pilot(); P1.wallet[code] = 1e9; const b1 = Pa.buy(P1, 'fleet-' + M0, k2, M0, code, day);
+	ok('19. buying takes the price from the port\'s coin, and you own it and wear it', b1.ok && P1.paints.includes('fleet-' + M0) && P1.ship.paint == 'fleet-' + M0 && Math.abs(1e9 - P1.wallet[code] - q3.amount) < 1, b1);
+	const P2 = pilot(); P2.wallet = {[code]: 10};
+	ok('20. you can\'t buy what isn\'t sold here, what you can\'t pay for, or what you own', !Pa.buy(P2, 'fleet-' + M0, k2, M0, code, day).ok && !Pa.buy(P1, 'service-' + M0, k2, M0, code, day).ok && !Pa.buy(P1, 'fleet-' + M0, k2, M0, code, day).ok && P2.paints.length == 0);
+	ok('21. wearing is free: one you own, or your own colours; never one you don\'t own', Pa.wear(P1, null) && P1.ship.paint == null && Pa.wear(P1, 'fleet-' + M0) && P1.ship.paint == 'fleet-' + M0 && !Pa.wear(P1, 'yard-matte') && P1.ship.paint == 'fleet-' + M0 && P1.wallet[code] == 1e9 - q3.amount);
+	const base = Sv.unpackPlayer(Sv.packPlayer(Object.assign(pilot(), {origin: 'x', cargo: {}, ship: {model: 'kestrel', fit: null}})));
+	const kept = base && Sv.unpackPlayer(Sv.packPlayer(Object.assign(base, {paints: ['yard-white', 'fleet-' + M0], ship: Object.assign(base.ship, {paint: 'fleet-' + M0})})));
+	const odd = base && Sv.unpackPlayer(Object.assign(Sv.packPlayer(base), {paints: ['ok-one', 5, '<x>'], ship: Object.assign({}, Sv.packPlayer(base).ship, {paint: '<b>'})}));
+	ok('22. the save keeps the paints you own and the one your ship wears (nothing else in their place)', kept && kept.paints.join() == 'yard-white,fleet-' + M0 && kept.ship.paint == 'fleet-' + M0 && odd && odd.paints.join() == 'ok-one' && odd.ship.paint === undefined, [kept && kept.paints, kept && kept.ship, odd && odd.paints, odd && odd.ship]);
 } catch (e) { ok('the test ran', false, String(e.stack || e)) }
 console.log(`\n${P} passed, ${N} failed`); process.exit(N ? 1 : 0);

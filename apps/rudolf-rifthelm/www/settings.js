@@ -90,7 +90,7 @@ function sanitise(x, actions, langs) {
 		touch: Tc.sanitise(x.touch),
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
-		yard: (yd => ({tab: one(yd.tab, ['role', 'size'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
+		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) { const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice(); return out }

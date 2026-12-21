@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.60'};
+const BUILD = {name: 'Rifthelm', version: '0.9.61'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1771,7 +1771,7 @@ function loadSkins() {
 	const script = k => new Promise((ok, no) => { if ((window.RiftSkinData || {})[k]) return ok(); const el = document.createElement('script'); el.src = 'skins/' + k + '.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el) });
 	const image = k => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = window.RiftSkinData[k] });
 	Promise.all(SKINS.map(k => script(k).then(() => image(k))))
-		.then(ims => { R.setSkins(ims); game.skinsLoaded = true; for (const k of SKINS) delete window.RiftSkinData[k] }).catch(e => { game.skinsLoaded = false; game.skinsErr = String(e && (e.message || e.type) || e) });
+		.then(ims => { R.setSkins(ims); game.skinsLoaded = true; for (const k of SKINS) if (k != 'own') delete window.RiftSkinData[k] }).catch(e => { game.skinsLoaded = false; game.skinsErr = String(e && (e.message || e.type) || e) });
 }
 /* (0.9.60) the paints (docs/plan-rifthelm-paint.md): every paint's sheet a script holding it as data (paints/*.js, as
    the skins are), a layer of the renderer's paints in the catalogue's order; on low power each drawn at half its size
@@ -1782,7 +1782,40 @@ function loadPaints() {
 	const image = k => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = window.RiftPaintData[k] });
 	const half = im => { if (!lowPower()) return im; const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(im, 0, 0, 256, 256); return c };
 	Promise.all(L.paints.map(p => script(p.id).then(() => image(p.id))))
-		.then(ims => { R.setPaints(ims.map(half)); game.paintsLoaded = true; for (const p of L.paints) delete window.RiftPaintData[p.id] }).catch(e => { game.paintsLoaded = false; game.paintsErr = String(e && (e.message || e.type) || e) });
+		.then(ims => { R.setPaints(ims.map(half)); game.paintsLoaded = true; game.paintThumbs = Object.fromEntries(L.paints.map((p, i) => [p.id, thumb(ims[i], L.areas)])) }).catch(e => { game.paintsLoaded = false; game.paintsErr = String(e && (e.message || e.type) || e) });
+}
+/* (0.9.61) a paint's swatch for the shop: its light plating, its trim and its insignia, side by side (its sheet's data
+   is kept, as the shop's preview draws your ship in the paint you look at) */
+function thumb(im, A) {
+	const c = document.createElement('canvas'); c.width = 120; c.height = 40; const g = c.getContext('2d'), S = im.width, cut = (k, x, w) => { const a = A[k]; g.drawImage(im, a[0] * S, a[1] * S, a[2] * S * 0.5, a[3] * S, x, 0, w, 40) };
+	cut('light', 0, 56); cut('trim', 56, 24); const a = A.insignia; g.drawImage(im, a[0] * S, a[1] * S, a[2] * S, a[3] * S, 82, 1, 38, 38);
+	try { return c.toDataURL() } catch (e) { return '' }
+}
+/* (0.9.61) the shop's preview: your ship turning slowly in a paint (or your own colours), drawn by a renderer of its
+   own on a canvas the port's panel holds (one kept for the visit and moved into each new panel); the ship's model,
+   your own skin and that one paint its only textures. Still where motion is reduced or power is low; it stops when
+   the panel goes. */
+const PV = {cv: null, R: null, key: '', paint: undefined, raf: 0, yaw: 0.7, t: 0, skin: false};
+function paintPreview(host, id) {
+	if (PV.raf) { cancelAnimationFrame(PV.raf); PV.raf = 0 }
+	if (!host || !window.RiftRender || !baseShip) return;
+	if (!PV.cv) { PV.cv = document.createElement('canvas'); PV.cv.className = 'pt-pcanvas'; PV.cv.setAttribute('aria-hidden', 'true');
+		try { PV.R = RiftRender.create(PV.cv, {}) } catch (e) { PV.R = null }
+		if (!PV.R || PV.R.kind != 'webgl') { PV.cv = PV.R = null; host.textContent = 'No preview on this device.'; return } }   /* (the starport's words aren't translated) */
+	host.appendChild(PV.cv); const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(160, host.clientWidth || 320), h = Math.max(120, host.clientHeight || 200);
+	PV.cv.width = Math.round(w * dpr); PV.cv.height = Math.round(h * dpr); PV.cv.style.width = w + 'px'; PV.cv.style.height = h + 'px';
+	const L = baseShip.length, key = baseShip.id + ':' + L;
+	if (PV.key != key) { PV.R.upload('me', Me.ship(L, 'high', baseShip)); PV.key = key }
+	const pic = d => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = d });
+	if (!PV.skin && (window.RiftSkinData || {}).own) { PV.skin = true; pic(window.RiftSkinData.own).then(im => PV.R.setSkins([im])).catch(() => {}) }
+	const want = id && window.RiftPaintData && window.RiftPaintData[id] ? id : null;
+	if (want != PV.paint) { PV.paint = want; if (want) pic(window.RiftPaintData[want]).then(im => { if (PV.paint == want) PV.R.setPaints([im]) }).catch(() => {}) }
+	const still = !!game.settings.a11y.motion || lowPower(), g = liveryShape(baseShip);
+	const draw = ts => { if (!PV.cv.isConnected) { PV.raf = 0; return } if (!still && PV.t) PV.yaw += Math.min(0.1, (ts - PV.t) / 1000) * 0.35; PV.t = ts;
+		const c = Math.cos(PV.yaw), sn = Math.sin(PV.yaw), dir = [0.62, -0.42, -0.66], dl = Math.hypot(...dir), d = dir.map(v => v / dl), cam = {p: d.map(v => -v * L * 1.45), q: RiftScene.lookRotation(d, [0, 1, 0])};
+		PV.R.frame({cam, fov: 38, items: [{id: 'me', pos: [0, 0, 0], rot: [c, 0, -sn, 0, 1, 0, sn, 0, c], light: norm([0.4, 0.75, -0.5]), amb: 0.42, skin: 0, paint: PV.paint ? 0 : -1, paintB: g ? [g[2], g[3], L / 2] : null}], glows: [], lamps: []});
+		if (!still) PV.raf = requestAnimationFrame(draw) };
+	PV.raf = requestAnimationFrame(draw);
 }
 /* a ship's paint for the renderer: its layer, and the band across its stern its trim is drawn in (its hull's own,
    meshes.js liveryFit); none for a ship that wears none (paints.js) */
@@ -1790,7 +1823,7 @@ function paintItem(h, id) {
 	const k = id && window.RiftPaints ? RiftPaints.index(id) : -1; if (k < 0) return null;
 	const g = liveryShape(h); return {paint: k, paintB: g ? [g[2], g[3], h.length / 2] : null};
 }
-const paintOf = n => window.RiftPaints ? RiftPaints.forShip(n, game.P && game.P.paint) : null;
+const paintOf = n => window.RiftPaints ? RiftPaints.forShip(n, game.P && game.P.ship && game.P.ship.paint) : null;   /* (your wing in yours) */
 function skinOfFaction(id) {
 	const f = id && F.byId(id); if (!f) return SKIN.civic;
 	if (f.kind == 'minor') return f.type == 'nomad' ? SKIN.own : f.type == 'criminal' || f.type == 'freeport' || f.type == 'prospector' ? SKIN.trade : SKIN.civic;
@@ -2778,6 +2811,7 @@ function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
 	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
+		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
 		fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, day: game.day,
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
 		onRefit: () => { const old = fit; ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); for (const m of fit.modules) { const o = old.modules.find(x => x.id == m.id); if (o) m.hp = Math.min(m.max, o.hp / o.max * m.max) } env.ship = ship; arm(); persist() },
@@ -3100,7 +3134,7 @@ function draw() {
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
-	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
+	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.ship && game.P.ship.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
 	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
 	if (game.chase && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */

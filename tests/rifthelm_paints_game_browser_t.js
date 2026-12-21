@@ -1,5 +1,5 @@
 /* Rifthelm's paints in the game, in Chromium (Playwright) (0.9.60; docs/plan-rifthelm-paint.md, Part 2): the 44
-   sheets load from their data scripts into the renderer (and their data is let go); and a ship drawn before you wears
+   sheets load from their data scripts into the renderer (0.9.61: their data kept for the shop's preview); and a ship drawn before you wears
    its paint: two powers' navies are told apart, a power's navy from its traders, a painted ship from an unpainted one;
    with ?noskins none load and nothing errs.
      node tests/rifthelm_paints_game_browser_t.js [PORT] */
@@ -44,8 +44,8 @@ async function frame(pg, test, tries, arg) {
 			return {pg, f};
 		};
 		const A = await start('debug');
-		const st = await A.f.evaluate(() => ({loaded: RiftDebug.game.paintsLoaded, err: RiftDebug.game.paintsErr || null, left: Object.keys(window.RiftPaintData || {}).length}));
-		ok('1. the 44 paints load from their data scripts into the renderer (and their data is let go)', st.loaded === true && !st.err && st.left == 0, st);
+		const st = await A.f.evaluate(() => ({loaded: RiftDebug.game.paintsLoaded, err: RiftDebug.game.paintsErr || null, left: Object.keys(window.RiftPaintData || {}).length, thumbs: Object.keys(RiftDebug.game.paintThumbs || {}).length}));
+		ok('1. the 44 paints load from their data scripts into the renderer (their data kept, 0.9.61, for the shop\'s preview, and a swatch of each made)', st.loaded === true && !st.err && st.left == 44 && st.thumbs == 44, st);
 		/* a ship of this system put before you (its own hull, so its model is already the renderer's), dressed as each side */
 		await A.f.evaluate(() => { document.querySelectorAll('body > *').forEach(e => { if (e.id != 'gl' && e.tagName != 'SCRIPT') e.style.visibility = 'hidden' });
 			const D = RiftDebug, n = D.game.npcs.find(x => x.ship && x.ship.role && x.s && !x.rift && !(x.ship.precursor)); window.SHOWN = n; D.game.npcs.length = 0; D.game.npcs.push(n); D.game.chase = false });

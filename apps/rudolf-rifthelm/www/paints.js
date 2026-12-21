@@ -6,10 +6,18 @@
      the two pirates' paints, by its own number;
    - your wing wears the paint of the ship you fly, and you yours (none until you choose one: your own skin);
    - Precursors, Riftborn, the ancients' sentinels and anything with no hull of its own shape wear none.
-   A paint is its id; its layer in the renderer's paints is its place in the catalogue. */
+   A paint is its id; its layer in the renderer's paints is its place in the catalogue.
+   (0.9.61, Part 3) The paint shop, at a port's shipyard:
+   - what it sells: the yards' paints anywhere; a great power's fleet colours at its ports, to a pilot Neutral or
+     better with it; a minor faction's paint at its own ports (a criminal group's only there, as every minor
+     faction's); never service colours, nor pirates';
+   - a paint's price: its share of the hull's value (ships.js value), at least 400 SU, in the port's own coin;
+   - what you own (P.paints) you may wear on any of your ships, at no cost, at any shipyard; each ship keeps its own
+     paint (P.ship.paint; a stored ship's with it); none is your own colours. */
 'use strict';
 (function (root) {
-const L = typeof module != 'undefined' ? require('./paintlist.js') : root.RiftPaintList;
+const isNode = typeof module != 'undefined', req = (n, g) => isNode ? require('./' + n) : root[g];
+const L = req('paintlist.js', 'RiftPaintList'), S = req('ships.js', 'RiftShips'), E = req('economy.js', 'RiftEconomy');
 const SECURITY = new Set(['marshal', 'patrol', 'flagship', 'navy']);
 const INDEX = {}; (L ? L.paints : []).forEach((p, i) => { INDEX[p.id] = i });
 const has = id => id != null && INDEX[id] != null;
@@ -27,6 +35,34 @@ function forShip(n, mine) {
 }
 const index = id => has(id) ? INDEX[id] : -1;
 const byId = id => has(id) ? L.paints[INDEX[id]] : null;
-const RiftPaints = {SECURITY, forShip, index, byId, ids: () => L ? L.paints.map(p => p.id) : []};
+const MIN = 400, NEUTRAL = -100;
+const owns = (P, id) => id == null || ((P && P.paints) || []).includes(id);
+/* is it sold at a port its owner holds? (owner: the port's faction's id) */
+function sold(id, owner, P) {
+	const p = byId(id); if (!p) return false;
+	if (p.sold == 'any') return true;
+	if (p.sold != 'faction' || !owner || p.faction != owner) return false;
+	return p.kind != 'fleet' || (((P && P.rep) || {})[owner] || 0) >= NEUTRAL;
+}
+const forSale = (owner, P) => (L ? L.paints : []).filter(p => sold(p.id, owner, P)).map(p => p.id);
+/* its price for this hull, in this coin (SU, or a power's at its rate that day) */
+function price(id, hull, code, day) {
+	const p = byId(id); if (!p || !hull) return null;
+	const su = Math.max(MIN, (p.share || 0) * S.value(hull)), k = !code || code == 'SU' ? 1 : E.rate(code, day);
+	return {amount: Math.round(su * k), currency: code || 'SU'};
+}
+/* buy it here and put it on: {ok, amount, currency} or {ok: false, why} */
+function buy(P, id, hull, owner, code, day) {
+	if (!byId(id)) return {ok: false, why: 'No such paint.'};
+	if (owns(P, id)) return {ok: false, why: 'You own it already.'};
+	if (!sold(id, owner, P)) return {ok: false, why: 'It isn\'t sold here.'};
+	const q = price(id, hull, code, day), have = (P.wallet || {})[q.currency] || 0;
+	if (have < q.amount) return {ok: false, why: 'You haven\'t ' + q.amount + ' ' + q.currency + '.'};
+	P.wallet[q.currency] = have - q.amount; (P.paints = P.paints || []).push(id); P.ship.paint = id;
+	return {ok: true, amount: q.amount, currency: q.currency};
+}
+/* put on one you own (or none: your own colours), free */
+function wear(P, id) { if (id != null && !byId(id)) return false; if (!owns(P, id)) return false; P.ship.paint = id || null; return true }
+const RiftPaints = {SECURITY, MIN, forShip, index, byId, ids: () => L ? L.paints.map(p => p.id) : [], owns, sold, forSale, price, buy, wear};
 if (typeof module != 'undefined') module.exports = RiftPaints; else root.RiftPaints = RiftPaints;
 })(typeof window != 'undefined' ? window : this);
