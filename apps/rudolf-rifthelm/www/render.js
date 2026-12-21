@@ -40,12 +40,15 @@ function create(canvas, opts) {
 	let gl = null;
 	const sw = opts.canvas2d ? {software: false, renderer: ''} : software(), aa = opts.antialias == 'on' || (opts.antialias != 'off' && !sw.software);
 	if (!opts.canvas2d) try { gl = canvas.getContext('webgl2', {antialias: aa, alpha: false}) } catch (e) { gl = null }
-	const R = gl ? webgl(canvas, gl) : canvas2d(canvas);
+	const R = gl ? webgl(canvas, gl, opts) : canvas2d(canvas);
 	return Object.assign(R, {antialias: !!gl && aa, software: sw.software, renderer: sw.renderer});
 }
 
 /* ---------------- WebGL 2 ---------------- */
-function webgl(cv, gl) {
+function webgl(cv, gl, opts) {
+	/* (Rifthelm 0.9.67, Flashpoint 0.23.4; docs/plan-rifthelm-perf.md, Part 4) index a mesh when merging its repeated
+	   corners saves at least 30% of them; opts.index false (for the tests) uploads every corner, drawn with drawArrays */
+	const indexing = !opts || opts.index !== false;
 	const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s };
 	const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['aP', 'aN', 'aC', 'aT'].forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
 	const head = '#version 300 es\nprecision highp float;\n';
@@ -309,8 +312,23 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	const meshes = {};
 	/* a mesh's GPU memory goes when it's replaced or the system is left (before 0.1.2 every system's meshes were kept, about
 	   10 MB of memory and 8 MB of graphics memory a jump) */
-	const drop = id => { const o = meshes[id]; if (!o) return; gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.buf); delete meshes[id] };
+	const upInfo = {};
+	const drop = id => { const o = meshes[id]; delete upInfo[id]; if (!o) return; gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.buf); if (o.ibuf) gl.deleteBuffer(o.ibuf); delete meshes[id] };
 	function clear() { for (const id of Object.keys(meshes)) drop(id) }
+	/* (0.9.67, Part 4) the corners of a mesh's Float32 records (12 numbers: position, normal, colour, texture point),
+	   merged when all 48 bytes match: first[i] is the unique corner corner i uses; returns the unique corner's count */
+	function mergeCorners(buf, n) {
+		const u = new Uint32Array(buf.buffer, buf.byteOffset, n * 12), first = new Uint32Array(n); let size = 16; while (size < n * 2) size <<= 1;
+		const table = new Int32Array(size).fill(-1), vbuf = new Float32Array(n * 12), vu = new Uint32Array(vbuf.buffer); let un = 0;
+		for (let i = 0; i < n; i++) {
+			const o = i * 12; let h = 2166136261;
+			for (let k = 0; k < 12; k++) h = Math.imul(h ^ u[o + k], 16777619);
+			let s = h & (size - 1), j;
+			while ((j = table[s]) >= 0) { const q = j * 12; let eq = true; for (let k = 0; k < 12; k++) if (u[o + k] !== u[q + k]) { eq = false; break } if (eq) break; s = (s + 1) & (size - 1) }
+			if (j < 0) { table[s] = i; first[i] = un; vu.set(u.subarray(o, o + 12), un * 12); un++ } else first[i] = first[j];
+		}
+		return {unique: un, first, vbuf};
+	}
 	function upload(id, m) {
 		drop(id);
 		/* (Rifthelm 0.9.34) copied value by value (0.9.33 made three small arrays a vertex: a body or a world's ground took
@@ -318,15 +336,26 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t, P = m.p, N = m.n, C = m.c; let r2 = 0;
 		for (let i = 0, o = 0; i < n; i++, o += 12) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; buf[o] = x; buf[o + 1] = y; buf[o + 2] = z; buf[o + 3] = N[i * 3]; buf[o + 4] = N[i * 3 + 1]; buf[o + 5] = N[i * 3 + 2];
 			buf[o + 6] = C[i * 4]; buf[o + 7] = C[i * 4 + 1]; buf[o + 8] = C[i * 4 + 2]; buf[o + 9] = C[i * 4 + 3]; buf[o + 10] = T ? T[i * 2] : -1; buf[o + 11] = T ? T[i * 2 + 1] : -1; const d = x * x + y * y + z * z; if (d > r2) r2 = d }
+		/* (0.9.67, Part 4) repeated corners merged: indexed when at least 30% of the corners go */
+		const mc = mergeCorners(buf, n), un = mc.unique, useIdx = indexing && n > 0 && n % 3 == 0 && (n - un) >= 0.3 * n;
+		const data = useIdx ? mc.vbuf.subarray(0, un * 12) : buf;
 		const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-		const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+		const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
 		const loc = n2 => ({aP: 0, aN: 1, aC: 2, aT: 3})[n2];   /* (0.9.11: the same places in every mesh program) */
 		gl.enableVertexAttribArray(loc('aP')); gl.vertexAttribPointer(loc('aP'), 3, gl.FLOAT, false, 48, 0);
 		gl.enableVertexAttribArray(loc('aN')); gl.vertexAttribPointer(loc('aN'), 3, gl.FLOAT, false, 48, 12);
 		gl.enableVertexAttribArray(loc('aC')); gl.vertexAttribPointer(loc('aC'), 4, gl.FLOAT, false, 48, 24);
 		gl.enableVertexAttribArray(loc('aT')); gl.vertexAttribPointer(loc('aT'), 2, gl.FLOAT, false, 48, 40);
+		let ibuf = null, itype = 0;
+		if (useIdx) {
+			itype = un < 65536 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+			const ia = itype == gl.UNSIGNED_SHORT ? new Uint16Array(n) : new Uint32Array(n);
+			for (let i = 0; i < n; i++) ia[i] = mc.first[i];
+			ibuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ia, gl.STATIC_DRAW);
+		}
 		gl.bindVertexArray(null);
-		meshes[id] = {vao, buf: b, n, r: Math.sqrt(r2)};
+		meshes[id] = {vao, buf: b, ibuf, n, type: itype, r: Math.sqrt(r2)};
+		upInfo[id] = {corners: n, unique: un, uploaded: useIdx ? un : n, indexed: useIdx, width: useIdx ? (un < 65536 ? 16 : 32) : 0};
 	}
 	/* (0.7.7) the skins: one 2048 x 2048 atlas a layer (skins/*.webp), in a texture array; an item's skin is its layer */
 	let skinTex = null, skinN = 0;
@@ -499,7 +528,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return }
 			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]); own = null }
 			itemU(u, it, false);
-			gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
+			gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		};
 		if (ordered) for (const [k, g] of groups) { u = use(progOf(k)); for (const it of g) drawSolid(it) }
 		else for (const it of F.items) { if (it.sprite || it.fade) continue; u = use(progOf(verOf(it))); drawSolid(it) }
@@ -509,7 +538,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			for (const it of faded) {
 				const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue } u = use(progOf(verOf(Object.assign({}, it, {city: null}))));
 				itemU(u, it, true);
-				gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n);
+				gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			if (u.uFade) gl.uniform2f(u.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
 		}
@@ -529,7 +558,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		if (O) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)));
 	}
 	const stats = {culled: 0, items: 0};
-	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), stats, setSky, setSkins, skins: () => skinN, setPaints, paints: () => paintN, frame, basis};
+	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), uploadInfo: id => upInfo[id] ? Object.assign({}, upInfo[id]) : null, stats, setSky, setSkins, skins: () => skinN, setPaints, paints: () => paintN, frame, basis};
 }
 
 /* ---------------- Canvas 2D fallback ---------------- */

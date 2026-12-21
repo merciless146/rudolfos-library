@@ -200,6 +200,40 @@ by its numbers.
     with the sort on and off, and the draws per frame unchanged.
     - `render.js` alone, with overlapping boxes given far-first.
     - Flashpoint's king of the hill and team deathmatch, each frame drawn twice with `preserveDrawingBuffer`.
+- **Part 4:** Rifthelm 0.9.67, Flashpoint 0.23.4.
+  - **The merge** (`render.js` `upload`): corners whose 48 bytes are equal (position, normal, colour, texture point) are
+    merged; a mesh is indexed when that saves at least 30% of its corners, drawn with `drawElements` (Uint16 under
+    65,536 corners, else Uint32), otherwise `drawArrays` as before. `create`'s `index` option is the test's switch
+    (off uploads every corner). The canvas 2D fallback is unchanged.
+  - **The test:** `tests/rifthelm_index_browser_t.js` (11 checks; port 8945). render.js alone with a sphere, a box and a
+    hull: the same picture pixel for pixel with indexing on and off; the sphere merges 15,360 -> 2,562 corners, the
+    box and the hull stay `drawArrays`; 66,000 unique corners use Uint32 indices. On the bench's five scenes every frame
+    is the same picture pixel for pixel with indexing on and off (48, 82, 49, 35 and 27 frames).
+  - **Unique corners uploaded, before (every corner) and after (merged corners)** (one run; the tiles and traffic
+    streamed differ a little from run to run):
+
+    | Meshes | Before | After | Saved |
+    | --- | --- | --- | --- |
+    | Planets (17) | 249,216 | 44,116 | 82% |
+    | Terrain (49) | 94,080 | 17,297 | 82% |
+    | Ground (128) | 49,152 | 9,856 | 80% |
+    | Bodies (88) | 16,608 | 12,064 | 27% |
+    | Hulls (21) | 13,110 | 13,110 | 0% |
+
+  - **Upload time:** the open field 278 uploads, 63.8 ms in all, slowest 7.6 ms; the halls 171 uploads, 82.3 ms in all,
+    slowest 4.0 ms.
+  - **The bench, before and after** (this workspace, software drawing, so for comparing only; points count indices,
+    so they do not fall):
+
+    | Scene | Draws before / after | Points before / after |
+    | --- | --- | --- |
+    | Rifthelm, by the station | 11 / 11 | 25k / 24k |
+    | Rifthelm, an assault | 201 / 154 | 26k / 26k |
+    | Rifthelm, over a surface | 45 / 42 | 67k / 62k |
+    | Flashpoint, king of the hill | 117 / 113 | 32k / 31k |
+    | Flashpoint, team deathmatch | 98 / 101 | 122k / 124k |
+
+    (Draws and points differ a little between runs as traffic and terrain streaming differ; both runs passed all 8 checks.)
 
 ## For the owner to look at
 
