@@ -279,6 +279,24 @@ by its numbers.
     camera before their far versions take over (28 m from the piece's edge). The hall piece-count checks in the tests were
     written for the old 14 m pieces (over 20 a place); they now accept the few large area meshes (4 to 12 a place).
 
+- **Parts 6 and 7: measured, and not built** (2026-12-21). By the plan's second decision, a part that gains nothing is
+  closed. Both were measured first, and neither has anything to gain.
+  - **Part 6 (simpler distant ships):**
+    - A hull's low version is nearly the high one: the 40 stock hulls have 30,708 corners high and 30,168 low (2% fewer).
+      The big hulls (bulwark, citadel, leviathan, sovereign, ark) are the same in both.
+    - Only the Riftborn hull (1,980 → 510) and a few others (pilgrim 1,086 → 870) differ.
+    - After Parts 3-5 an assault draws about 27k points in 27 draws, so the ships' corners aren't what costs. Making
+      truly simpler distant hulls would change how ships look, for no measured gain.
+  - **Part 7 (the HUD only when it changes):**
+    - Rifthelm's HUD takes 0.59 ms a frame and Flashpoint's 0.46 ms.
+    - Neither HUD was the same two frames running: Rifthelm 0 of 176 frames sitting still and 0 of 178 moving,
+      Flashpoint 0 of 63 in a battle. Their clocks, blinks, radar and markers move every frame.
+    - Redrawing only on change would never skip a frame, and caching the text could save at most part of half a
+      millisecond.
+  - **Where the time is:** Part 1's station scene. It is the slowest scene (about 10 frames a second here) with the
+    fewest draws (11) and points (24k), so its cost is in what fills the screen: the sky, the glow and the sharpening
+    passes, and the planet behind. Finding which is the next step, on the owner's computers' numbers.
+
 ## For the owner to look at
 
 - Part 1's numbers from the Dell and the Vivobook, and which renderer each uses.
