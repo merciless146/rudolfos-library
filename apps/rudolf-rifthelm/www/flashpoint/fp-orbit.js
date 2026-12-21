@@ -11,6 +11,9 @@
      software renderer (lite): the ships as silhouettes, no fighters and half the tracers.
    (0.25.0, entry 3) What it does on the ground is fp-strike.js's: the strikes, the supply drops and the pods' delay; a ship whose
    shields pilots have stripped (O.stripped, from the assault's record) flies without its shield's shimmer.
+   (0.26.0, entry 4) A capital ship sunk from the ground (O.sunk: {side, t}, fp-battle.js) goes down as it does in Rifthelm: its
+   guns fall silent, its cascade of small blasts (the view's, Rifthelm's orbit.js sinkFx) and then the ringed one, after which it
+   is gone (SINK s); its escorts scatter from it, outward and away, and fire no more.
    Pure and deterministic from the battle's seed and its clock: node runs it (tests/flashpoint_orbit_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -25,7 +28,10 @@ const hash = (s, i) => { let h = (s >>> 0) ^ Math.imul(i + 1, 0x9E3779B1); h = M
 /* *start* values: HIT, a landed pulse's move of the control; DRIFT, the drift each game hour (assaults.js's, when it is
    loaded); ESC and FTR, each side's escorts and fighters from none of the orbit to all of it; GUNS, a capital ship's own
    guns firing; ALT, the ships' height over the field (m) */
-const ORB = {HIT: 0.02, DRIFT: 0.1, ESC: [1, 4], FTR: [2, 10], GUNS: 2, ALT: 2600, SHIELD: [0.55, 0.75, 1]};
+const ORB = {HIT: 0.02, DRIFT: 0.1, ESC: [1, 4], FTR: [2, 10], GUNS: 2, ALT: 2600, SHIELD: [0.55, 0.75, 1],
+	/* (0.26.0) a sunk ship: SINK, its cascade before the last blast (s, Rifthelm's orbit.js ORB.sink); SCATTER, its escorts'
+	   flight from it (m/s) */
+	SINK: 2.6, SCATTER: 70};
 const other = s => s == 'A' ? 'B' : 'A';
 /* ---------- the control ---------- */
 /* o: {c (the control on the battle's day, A's way), level (what it drifts towards, A's way), seed} */
@@ -59,17 +65,20 @@ function scene(O, t, lay, lite) {
 	const out = {ships: [], escorts: [], fighters: [], tracers: [], flashes: []}; if (!O || !lay) return out;
 	const n = counts(O), up = [0, 1, 0], sd = O.seed;
 	const yawTo = (p, q) => Math.atan2(q[0] - p[0], q[2] - p[2]);
-	for (const s of ['A', 'B']) out.ships.push({side: s, pos: lay[s], yaw: yawTo(lay[s], lay[other(s)]), shield: !(O.stripped && O.stripped[s])});   /* (0.25.0: down where pilots have stripped it) */
+	const sk = O.sunk, down = s => sk && sk.side == s && t >= sk.t ? t - sk.t : -1;   /* (0.26.0: s since it was sunk, or -1) */
+	for (const s of ['A', 'B']) { const d = down(s); out.ships.push({side: s, pos: lay[s], yaw: yawTo(lay[s], lay[other(s)]), shield: !(O.stripped && O.stripped[s]) && d < 0, sinking: d, gone: d >= ORB.SINK}) }   /* (0.25.0: down where pilots have stripped it) */
 	/* escorts: in a loose screen ahead of their capital ship, towards the enemy, drifting slowly */
 	for (const s of ['A', 'B']) { const p = lay[s], q = lay[other(s)], f = norm(sub(q, p)), r = norm(cross(up, f));
 		for (let i = 0; i < n[s].escorts; i++) { const k = i - 1.5, w = 0.04 + 0.02 * hash(sd, i + (s == 'A' ? 0 : 9));
 			const pos = add(add(add(p, mul(f, 420 + 140 * (i % 2) + 40 * Math.sin(t * w + i))), mul(r, k * 260 + 30 * Math.cos(t * w * 0.7 + i))), [0, -120 + 90 * (i % 3) + 25 * Math.sin(t * w * 1.3 + 2 * i), 0]);
+			const d = down(s); if (d > 0) { const away = norm(add(sub(pos, p), [0, (hash(sd, 70 + i) - 0.5) * 200, 0])), k = ORB.SCATTER * d * (0.6 + 0.4 * Math.min(1, d / 2));   /* (0.26.0: scattering from it) */
+				out.escorts.push({side: s, pos: add(pos, mul(away, k)), yaw: yawTo(p, q) + (hash(sd, 80 + i) - 0.5) * Math.min(1.2, d * 0.4), i, scatter: d}); continue }
 			out.escorts.push({side: s, pos, yaw: yawTo(p, q), i}) } }
 	/* the guns: each capital ship's own and its escorts', firing in bursts at the other side's ships; three rounds in flight
 	   along each line, the burst's share of the time the side's share of the orbit (more fire from the side holding it) */
 	const guns = s => [{pos: lay[s]}].concat(new Array(ORB.GUNS - 1).fill(0).map(() => ({pos: lay[s]}))).concat(out.escorts.filter(e => e.side == s));
-	const marks = s => [lay[s]].concat(out.escorts.filter(e => e.side == s).map(e => e.pos));
-	for (const s of ['A', 'B']) { const g = guns(s), tg = marks(other(s)), on = 0.25 + 0.6 * share(O, s);
+	const marks = s => (down(s) >= ORB.SINK ? [] : [lay[s]]).concat(out.escorts.filter(e => e.side == s && !e.scatter).map(e => e.pos));   /* (0.26.0: nothing fires at what is gone or fleeing) */
+	for (const s of ['A', 'B']) { const g = guns(s), tg = marks(other(s)), on = 0.25 + 0.6 * share(O, s); if (down(s) >= 0 || !tg.length) continue;   /* (0.26.0: a sunk ship's side fires no more) */
 		g.forEach((gun, j) => { if (lite && j % 2) return; const h = hash(sd, 40 + j + (s == 'A' ? 0 : 20)), burst = frac(t / (3 + 2 * h) + h); if (burst > on) return;
 			const to = tg[Math.floor(hash(sd, Math.floor(t / 6) * 7 + j) * tg.length)], a0 = add(gun.pos, [0, 12, 0]), b0 = add(to, [(h - 0.5) * 120, 10, (hash(sd, j + 3) - 0.5) * 120]), d = sub(b0, a0), L = len(d), u = mul(d, 1 / (L || 1));
 			for (let m = 0; m < 3; m++) { const k = frac(t * 900 / L + m / 3 + h); const p = add(a0, mul(d, k)); out.tracers.push({side: s, a: p, b: add(p, mul(u, -70))});

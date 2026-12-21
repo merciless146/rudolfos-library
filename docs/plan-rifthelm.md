@@ -1501,6 +1501,16 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.71: Flashpoint 0.26.0, strafing runs and the ship going down** (docs/plan-flashpoint.md, "The next items" entry 4's
+  first part; Part 5, items 6 and 7).
+  - In a battle under an assault's orbit, the side holding it past +0.4 gets a strafing run (J; on a gamepad the strike's
+    button while aiming; a touch button): a fighter diving along a 40 m line its leader marks, its fire walking the line in 2 s,
+    120 to each enemy on it (60 at 3 m off it); every 180 s, charging only while the orbit is held so; `flashpoint/fp-strike.js`.
+  - A carrier sunk from the ground goes down overhead as in Rifthelm (`orbit.js` `sinkFx`, now loaded by Flashpoint's page):
+    the cascade, the larger ringed blast, the ship gone; its escorts scatter. The pay slip waits for it (8 s).
+  - Rifthelm's side, a ground battle's pulses climbing to the ship in Rifthelm from the record the battle leaves, is the
+    entry's second part, still to come.
+  - Tested in `tests/flashpoint_strafe_t.js` and, in the game, `tests/flashpoint_strafe_browser_t.js` (port 8959).
 - **0.9.70: Flashpoint 0.25.0, what orbit does to the ground** (docs/plan-flashpoint.md, "The next items" entry 3; Part 5, item 6).
   - In a battle under an assault's orbit (king of the hill and Dreadnought), each side's squad leader (the player on their
     side; else the lowest-numbered bot standing) calls an orbital strike on a marked point (a 12 m circle shown for 3 s, then a

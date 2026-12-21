@@ -115,6 +115,8 @@ function create(opts) {
 			else if (what == 'keen') { tone(1250, 1650, 2.6, 0.18, 'sine', 0); tone(1320, 1580, 2.6, 0.14, 'sine', 0) }
 			else if (what == 'scream') { const kk = near(d * 0.5); tone(900, 300, 1.1, 0.5 * kk, 'sawtooth', pan); tone(960, 340, 1.0, 0.35 * kk, 'square', pan); nz(1, 2600, 0.6, 0.5 * kk, 'bandpass', pan) }
 			else if (what == 'alarm') { for (let i = 0; i < 3; i++) tone(740, 520, 0.22, 0.3, 'square', 0, t + i * 0.3) } },
+		/* (0.26.0) a fighter's strafing pass: its roar rising and its guns' rattle */
+		flyby(d, pan) { const k = near(d * 0.25); nz(2.4, 520, 0.5, 0.55 * k, 'bandpass', pan); nz(1.8, 2600, 0.6, 0.22 * k, 'highpass', pan); tone(150, 70, 2.2, 0.12 * k, 'sawtooth', pan); for (let i = 0; i < 4; i++) nz(0.5, 1500 + 300 * i, 1.2, 0.15 * k, 'bandpass', pan) },
 		boom(d, pan) { const k = near(d * 0.5); nz(0.9, 140, 0.6, 0.9 * k, 'lowpass', pan); nz(0.35, 900, 0.6, 0.45 * k, 'bandpass', pan); tone(90, 35, 0.6, 0.5 * k, 'sine', pan) },
 		charge() { tone(120, 900, 2.8, 0.08, 'sawtooth') },
 		pulse(d) { const k = near(d * 0.15); tone(70, 28, 1.6, 0.9 * k, 'sine'); nz(1.2, 260, 0.5, 0.6 * k, 'lowpass'); tone(2200, 300, 0.6, 0.12 * k, 'square') },

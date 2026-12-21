@@ -49,6 +49,8 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	ptours: '{pt} is ours.', ptlost: 'We\'ve lost {pt}!', ptgoing: 'They\'re taking {pt}!', ptnear: 'We\'re {p}% of the way to driving them off.', ptthem: 'They\'ve stripped {p}% of what they came for!',
 	/* (0.25.0) the squad leaders' calls under an assault's orbit (fp-strike.js), each side its own */
 	ostrike: 'Orbital strike marked. It lands in three seconds.', ostrikefoe: 'They\'ve called an orbital strike! Get out of the circle!', odrop: 'Supply drop on its way.',
+	/* (0.26.0) the strafing runs, for the side holding the orbit */
+	ostrafe: 'Strafing run on the marked line. Fighter inbound.', ostrafefoe: 'Fighter on a strafing run! Get off the line!',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 function run(o) {
 	return new Promise(resolve => {
@@ -72,7 +74,7 @@ function run(o) {
 		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
 			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
 		/* (0.25.0) under an assault's orbit, the squad leader's calls */
-		if (S.calls) for (const [k, label] of [['strike', 'Strike'], ['drop', 'Drop']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(k == 'strike' ? 'Orbital strike' : 'Supply drop')); touch.appendChild(b); IN.button(b, k) }
+		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
 		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
 		const touchLook = () => { const T = FS.touch; touch.hidden = T.show == 'off' || (T.show == 'auto' && !coarse); touch.style.opacity = T.opacity / 100; touch.style.zoom = T.size / 100; touch.classList.toggle('lh', T.left) };
 		touchLook();
@@ -106,7 +108,7 @@ function run(o) {
 		const AIM = RAD ? (o.battle.raiders >= 3 ? 'Hold the port\'s three points with the colony\'s militia: each held adds to our score, and at its goal the raid is driven off.' : 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.') : DRD ? (o.battle.attack ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		/* (0.25.0) under an assault's orbit, a line for the squad leader's calls before the aim */
-		const hintsFor = d => { const h = hintsFor0(d); if (S.calls && d != 'touch') h.splice(h.length - 1, 0, [['strike', 'Orbital strike'], ['drop', 'Supply drop']].map(([a, n]) => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(n)).join(' · ') + ' · ' + tr('on the point your sights are on')); return h };
+		const hintsFor = d => { const h = hintsFor0(d); if (S.calls && d != 'touch') h.splice(h.length - 1, 0, [['strike', 'Orbital strike'], ['drop', 'Supply drop'], ['strafe', 'Strafing run']].map(([a, n]) => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(n)).join(' · ') + ' · ' + tr('on the point your sights are on')); return h };
 		const hintsFor0 = d => d == 'pad' && Object.keys(FS.controls.pad).length ? listed('pad', [['fire', 'ads', 'jump', 'crouch', 'reload'], ['swap', 'nade', 'bash', 'sprint', 'view'], ['lamp', 'nv', 'scores', 'pause']])
 			: d == 'keys' && Object.keys(FS.controls.keys).length ? listed('keys', [['forward', 'left', 'back', 'right', 'sprint', 'fire', 'ads'], ['crouch', 'jump', 'reload', 'swap', 'nade', 'use', 'bash'], ['shoulder', 'view', 'lamp', 'nv', 'scores']])
 			: d == 'pad' ? ['Left stick: move · right stick: look · RT: fire · LT: aim', 'A: jump · B: crouch · X: reload (hold: inject) · Y: weapon · RB: grenade', 'LB: bash · D-pad up: lamp, down: night vision', AIM]
@@ -240,7 +242,12 @@ function run(o) {
 				else if (e.type == 'orbstrike') { SND.boom(dist(e) * 0.3, panOf(e.x, e.z)); if (dist(e) < 45 && !FS.a11y.motion) cam.kick += 0.03; cap('orbstrike', 'An orbital strike lands {d}', e.x, e.z) }
 				else if (e.type == 'dropland') { SND.pod(dist(e), panOf(e.x, e.z)); cap('dropland', 'A supply pod lands {d}', e.x, e.z) }
 				else if (e.type == 'resupply' && e.id == me.id) { SND.mended(); g.radio.push({t: S.t, text: tr(e.inj ? 'Resupplied: ammunition, a shield charge and an injector dose.' : 'Resupplied: ammunition and a shield charge.')}) }
-				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
+				/* (0.26.0) the strafing runs, and a carrier going down overhead */
+				else if (e.type == 'strafemark') { if (e.side == me.side) SND.blip(); else if (me.state == 'alive' && Sr.against(Object.assign({}, e), me.x, me.z).off < Sr.CALL.WIDE + 6) SND.rift('alarm', 0, 0); cap('strafemark', 'A strafing run is marked {d}', e.x, e.z) }
+				else if (e.type == 'strafe') { SND.flyby(dist(e), panOf(e.x, e.z)); cap('strafe', 'A fighter strafes {d}', e.x, e.z) }
+				else if (e.type == 'sunk') { SND.boom(400, 0); cap('sunk', e.side == me.side ? 'Our carrier is breaking up overhead' : 'Their carrier is breaking up overhead') }
+				else if (e.type == 'shipblast') { SND.boom(250, 0); if (!FS.a11y.motion) cam.kick += 0.02; cap('shipblast', 'The carrier explodes overhead') }
+				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
@@ -295,8 +302,8 @@ function run(o) {
 			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM && !BWK) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
 			/* (0.25.0) a strike or a supply drop called on the ground the sights are on (none in reach: said so) */
-			if (S.calls && (In0.strike || In0.drop) && me.state == 'alive' && !S.over) { const kind = In0.strike ? 'strike' : 'drop', at = markAt();
-				if (at) pend.call = {kind, x: at[0], z: at[1]}; else { SND.click(); g.radio.push({t: S.t, text: tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE})}) } }
+			if (S.calls && (In0.strike || In0.drop || In0.strafe) && me.state == 'alive' && !S.over) { const kind = In0.strafe ? 'strafe' : In0.strike ? 'strike' : 'drop', at = markAt();   /* (0.26.0: a strafing run along the way the view faces) */
+				if (at) pend.call = {kind, x: at[0], z: at[1], yaw: cam.yaw}; else { SND.click(); g.radio.push({t: S.t, text: tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE})}) } }
 			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
 			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: !!pend.jump, reload: !!pend.reload,
@@ -325,7 +332,7 @@ function run(o) {
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
 			if (SND.pump) SND.pump(lowP() ? 2 : 3);
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }
-			if (endAt != null && now - endAt > (DRD && S.how == 'destroyed' ? 9000 : 5000)) finish(false);   /* (0.16.0: the Dreadnought's cascade, its last blast and its wreck seen) */
+			if (endAt != null && now - endAt > (DRD && S.how == 'destroyed' ? 9000 : S.how == 'sunk' ? 8000 : 5000)) finish(false);   /* (0.16.0: the Dreadnought's cascade, its last blast and its wreck seen; 0.26.0: a carrier's going down overhead) */
 		}
 		requestAnimationFrame(loop);
 		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, SND, V, sky: () => ({st, wx, dark, lamp, nv})});

@@ -77,8 +77,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;bac
 #fpTouch button[data-tb=lamp],#fpTouch button[data-tb=nv]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
 #fpTouch button[data-tb=lamp]{left:calc(max(8px,env(safe-area-inset-left)) + 132px)}#fpTouch button[data-tb=nv]{left:calc(max(8px,env(safe-area-inset-left)) + 198px)}
 /* (0.25.0) the squad leader's calls under an assault's orbit, beside the lamp's */
-#fpTouch button[data-tb=strike],#fpTouch button[data-tb=drop]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
-#fpTouch button[data-tb=strike]{left:calc(max(8px,env(safe-area-inset-left)) + 264px)}#fpTouch button[data-tb=drop]{left:calc(max(8px,env(safe-area-inset-left)) + 330px)}
+#fpTouch button[data-tb=strike],#fpTouch button[data-tb=drop],#fpTouch button[data-tb=strafe]{position:fixed;top:max(8px,env(safe-area-inset-top));height:44px;width:60px}
+#fpTouch button[data-tb=strike]{left:calc(max(8px,env(safe-area-inset-left)) + 264px)}#fpTouch button[data-tb=drop]{left:calc(max(8px,env(safe-area-inset-left)) + 330px)}#fpTouch button[data-tb=strafe]{left:calc(max(8px,env(safe-area-inset-left)) + 396px)}
 body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 .fp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.fp-tabs button{min-height:36px;padding:0 12px;border:1px solid #3c4230;background:#171b14;color:#c4c8b8;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}.fp-tabs button.on{border-color:#e0a24a;color:#efc488}
 .fp-fit{display:grid;grid-template-columns:minmax(0,360px) 1fr;gap:12px;align-items:start}@media (max-width:700px){.fp-fit{grid-template-columns:1fr}}
@@ -160,6 +160,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="../travel.js"></script>
 <script src="../colonies.js"></script>
 <script src="../raids.js"></script>
+<script src="../orbit.js"></script>
 <script src="fp-arms.js"></script>
 <script src="fp-damage.js"></script>
 <script src="fp-gear.js"></script>

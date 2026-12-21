@@ -46,6 +46,9 @@
    - (0.25.0, "The next items" entry 3) Under an assault's orbit (king of the hill and Dreadnought), the squad leaders' orbital
      strikes and supply drops (fp-strike.js: S.calls, the player's I.call), their pods 3 s later for a side that has lost the orbit
      badly, and a capital ship stripped of its shields in the record taking 1/20 of its hull a pulse (S.hitK).
+   - (0.26.0, "The next items" entry 4) The side holding the orbit past +0.4 calls strafing runs too (fp-strike.js; I.call's yaw
+     the line's way). A carrier sunk from the ground goes down overhead as it does in Rifthelm (S.sinking: its cascade of small
+     blasts for SINK.CASCADE s, then the larger ringed one; the escorts of its side scattering, fp-orbit.js), before the pay slip.
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -78,6 +81,8 @@ const ended = u => { u.lost = (u.lost || 0) + 1; if (u.lostBy) u.lostBy[u.fit] =
 const WEAPONS = Ar.ARMS;
 /* (0.8.0) the bash: dmg, how far from body to body (m) and to either side (radians), when it lands, how long until the next,
    how long the weapon can't fire, and the push (m/s). *start* */
+/* (0.26.0) a carrier going down overhead (Rifthelm's orbit.js ORB: sink, blast): its cascade, then the ringed blast (s) */
+const SINK = {CASCADE: 2.6, BLAST: 3};
 const BASH = {dmg: 55, reach: 1.9, arc: 0.75, land: 0.15, every: 0.9, hold: 0.5, push: 3, bot: 2.2};
 const GRENADE = {fuse: 2.5, radius: 4.5, dmg: 140, speed: 16};
 const DIFF = {rookie: {aim: 0.7, react: 0.55}, pilot: {aim: 1, react: 0.35}, admiral: {aim: 1.25, react: 0.22}};
@@ -477,11 +482,13 @@ function step(S, I) {
 	   screen was lost) */
 	{ const p = player(S); if (p) { if (I.spawn) p.spawnPick = I.spawn; if (I.fit != null) p.fitPick = I.fit } }
 	/* (0.25.0) the player, leading side A, calls a strike or a supply drop on the point they mark (I.call: {kind, x, z}) */
-	if (S.calls && I.call && !S.over) { const p = player(S); if (p && p.state == 'alive') { const r = Sr.call(S, 'A', I.call.kind, I.call.x, I.call.z, p.id, API); if (!r.ok) ev(S, 'callno', {id: p.id, kind: I.call.kind, why: r.why, s: r.s}) } }
+	if (S.calls && I.call && !S.over) { const p = player(S); if (p && p.state == 'alive') { const r = Sr.call(S, 'A', I.call.kind, I.call.x, I.call.z, p.id, API, I.call.yaw); if (!r.ok) ev(S, 'callno', {id: p.id, kind: I.call.kind, why: r.why, s: r.s}) } }
 	/* (0.6.0, Part 2b item 8) dirt builds with time alive: the place's rate (1: coated in about eight minutes), half as
 	   much again sprinting, more for going to ground and lying downed; looks only, never seen by bots or in any stat */
 	if (!S.over) { const r0 = S.dirt.rate / 480 * DT; for (const u of S.units) { if (u.state == 'alive') u.dirt = Math.min(1, u.dirt + r0 * (Math.hypot(u.vx, u.vz) > 5.5 ? 1.5 : 1) * (u.crouch ? 1.3 : 1)); else if (u.state == 'downed') u.dirt = Math.min(1, u.dirt + r0 * 2) } }
-	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } if (S.dr) Dr.tick(S, API); S.t += DT;   /* (0.16.0: the Dreadnought's cascade, after) */ S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
+	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } if (S.dr) Dr.tick(S, API);
+		/* (0.26.0) the sunk carrier's cascade, then its last blast */ const sk = S.sinking; if (sk && !sk.blast && t >= sk.t + SINK.CASCADE) { sk.blast = true; ev(S, 'shipblast', {side: sk.side}) }
+		S.t += DT;   /* (0.16.0: the Dreadnought's cascade, after) */ S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
 	/* (0.10.0) in a close fight neither side moves first every time: the sixteen take their turns from one end, then the other */
 	for (const u of S.F.CLOSE && Math.round(t / DT) % 2 ? S.units.slice().reverse() : S.units) {
 		/* (0.14.0) the Riftborn: their own steps (fp-bulwark.js), and falling where they die */
@@ -533,7 +540,8 @@ function stepRing(S, t) {
 	for (const q of S.pulses) if (!q.landed && t >= q.t0 + CLIMB) { q.landed = true; const foe = q.side == 'A' ? 'B' : 'A'; S.hull[foe] = Math.max(0, S.hull[foe] - (S.hitK ? S.hitK[foe] : HIT)); ev(S, 'pulsehit', {side: q.side}); if (S.orbit) Or.hit(S.orbit, q.side);
 		const p = Math.round(S.hull[foe] * 100); say(S, q.side, 'hit', {p}); say(S, foe, 'struck', {p});
 		for (const m of [75, 50, 25, 10]) if (p <= m && !S.said[foe + m]) { S.said[foe + m] = 1; say(S, q.side, 'theirs', {p: m}); say(S, foe, 'ours', {p: m}) }
-		if (S.hull[foe] <= 1e-6) { S.hull[foe] = 0; S.over = t; S.winner = q.side; S.how = 'sunk'; say(S, q.side, 'sunk'); say(S, foe, 'gone'); ev(S, 'sunk', {side: foe}) } }
+		if (S.hull[foe] <= 1e-6) { S.hull[foe] = 0; S.over = t; S.winner = q.side; S.how = 'sunk'; say(S, q.side, 'sunk'); say(S, foe, 'gone'); ev(S, 'sunk', {side: foe});
+			S.sinking = {side: foe, t, blast: false}; if (S.orbit) S.orbit.sunk = {side: foe, t} } }   /* (0.26.0: it goes down overhead) */
 	S.pulses = S.pulses.filter(q => t - q.t0 < 30);
 	if (t >= LIMIT && !S.over) { S.over = t; S.winner = S.hull.A >= S.hull.B ? 'A' : 'B'; S.how = 'time'; say(S, S.winner, 'time') }
 }
@@ -578,6 +586,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);
