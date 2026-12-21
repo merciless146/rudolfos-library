@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.65: Flashpoint 0.23.2, the nearest drawn first** (docs/plan-rifthelm-perf.md, Part 2).
+  - `render.js` `frame` draws the solid items grouped by program, nearest the camera first within each group
+    (squared distance from `F.cam.p`), sorting a copy; the faded items stay last, and `F.order` false keeps the
+    given order.
+  - Tested in `tests/rifthelm_order_browser_t.js` (4 checks; port 8941): the same picture pixel for pixel with the
+    sort on and off, and draws unchanged.
 - **0.9.64: Flashpoint 0.23.1, the bench** (docs/plan-rifthelm-perf.md, Part 1).
   - `bench.js` (RiftBench), shared by both games: frame times and their slowest 1%, and a meter that counts what a frame
     asks of the graphics chip.
