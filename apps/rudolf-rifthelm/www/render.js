@@ -40,7 +40,7 @@ function create(canvas, opts) {
 
 /* ---------------- WebGL 2 ---------------- */
 function webgl(cv, gl, opts) {
-	/* (Rifthelm 0.9.65, Flashpoint 0.23.2; docs/plan-rifthelm-perf.md, Part 4) index a mesh when merging its repeated
+	/* (Rifthelm 0.9.67, Flashpoint 0.23.4; docs/plan-rifthelm-perf.md, Part 4) index a mesh when merging its repeated
 	   corners saves at least 30% of them; opts.index false (for the tests) uploads every corner, drawn with drawArrays */
 	const indexing = !opts || opts.index !== false;
 	const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s };
@@ -245,7 +245,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	const upInfo = {};
 	const drop = id => { const o = meshes[id]; delete upInfo[id]; if (!o) return; gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.buf); if (o.ibuf) gl.deleteBuffer(o.ibuf); delete meshes[id] };
 	function clear() { for (const id of Object.keys(meshes)) drop(id) }
-	/* (0.9.65, Part 4) the corners of a mesh's Float32 records (12 numbers: position, normal, colour, texture point),
+	/* (0.9.67, Part 4) the corners of a mesh's Float32 records (12 numbers: position, normal, colour, texture point),
 	   merged when all 48 bytes match: first[i] is the unique corner corner i uses; returns the unique corner's count */
 	function mergeCorners(buf, n) {
 		const u = new Uint32Array(buf.buffer, buf.byteOffset, n * 12), first = new Uint32Array(n); let size = 16; while (size < n * 2) size <<= 1;
@@ -266,7 +266,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t, P = m.p, N = m.n, C = m.c; let r2 = 0;
 		for (let i = 0, o = 0; i < n; i++, o += 12) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; buf[o] = x; buf[o + 1] = y; buf[o + 2] = z; buf[o + 3] = N[i * 3]; buf[o + 4] = N[i * 3 + 1]; buf[o + 5] = N[i * 3 + 2];
 			buf[o + 6] = C[i * 4]; buf[o + 7] = C[i * 4 + 1]; buf[o + 8] = C[i * 4 + 2]; buf[o + 9] = C[i * 4 + 3]; buf[o + 10] = T ? T[i * 2] : -1; buf[o + 11] = T ? T[i * 2 + 1] : -1; const d = x * x + y * y + z * z; if (d > r2) r2 = d }
-		/* (0.9.65, Part 4) repeated corners merged: indexed when at least 30% of the corners go */
+		/* (0.9.67, Part 4) repeated corners merged: indexed when at least 30% of the corners go */
 		const mc = mergeCorners(buf, n), un = mc.unique, useIdx = indexing && n > 0 && n % 3 == 0 && (n - un) >= 0.3 * n;
 		const data = useIdx ? mc.vbuf.subarray(0, un * 12) : buf;
 		const vao = gl.createVertexArray(); gl.bindVertexArray(vao);

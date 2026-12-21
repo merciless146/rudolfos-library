@@ -1,4 +1,4 @@
-/* Rifthelm 0.9.65 / Flashpoint 0.23.2: corners shared between triangles (docs/plan-rifthelm-perf.md, Part 4), in
+/* Rifthelm 0.9.67 / Flashpoint 0.23.4: corners shared between triangles (docs/plan-rifthelm-perf.md, Part 4), in
    Chromium (Playwright):
    - render.js alone with a sphere, a box and a hull, drawn with indexing on and off (create's index option): the same
      picture pixel for pixel; indexed only when merging saves at least 30% of the corners; Uint16 under 65,536 unique

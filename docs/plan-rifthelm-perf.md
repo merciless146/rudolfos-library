@@ -172,7 +172,7 @@ by its numbers.
     3. Where Node and Playwright are installed: `CHROME=<Rudolf OS's Chromium> node tests/rifthelm_bench_browser_t.js
        8890 bench-<machine>.json`, for the exact numbers.
 
-- **Part 4:** Rifthelm 0.9.65, Flashpoint 0.23.2.
+- **Part 4:** Rifthelm 0.9.67, Flashpoint 0.23.4.
   - **The merge** (`render.js` `upload`): corners whose 48 bytes are equal (position, normal, colour, texture point) are
     merged; a mesh is indexed when that saves at least 30% of its corners, drawn with `drawElements` (Uint16 under
     65,536 corners, else Uint32), otherwise `drawArrays` as before. `create`'s `index` option is the test's switch

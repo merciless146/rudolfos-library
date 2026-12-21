@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.65: Flashpoint 0.23.2, shared corners on the graphics chip** (docs/plan-rifthelm-perf.md, Part 4).
+- **0.9.67: Flashpoint 0.23.4, shared corners on the graphics chip** (docs/plan-rifthelm-perf.md, Part 4).
   - `render.js` `upload` merges a mesh's corners whose position, normal, colour and texture point are byte-equal. A mesh
     is indexed and drawn with `drawElements` when merging saves at least 30% of its corners, with Uint16 indices under
     65,536 unique corners and Uint32 above; otherwise it stays `drawArrays`. Flat-sided hulls mostly stay as they are.
