@@ -1121,6 +1121,19 @@ What is left, in the order it is built: one pull request an entry, each marking 
 Flashpoint's and Rifthelm's versions. Entries 1 to 7 finish Stages B and C offline against bots; entry 8 starts Stage D,
 which gets a plan of its own before any of it is built.
 
+Built outside this list:
+- **Travel** (the owner, 2026-12-20; Flashpoint 0.23.0, Rifthelm 0.9.63). The market's go-to is now a screen of its own,
+  Travel, which lists the ports a mercenary can go to and who hires at each. Going takes a day, as before.
+  - **A port's contracts** (`fp-market.js` hosts): the board is the port's own. Its holder offers its contracts in full.
+    Its allies, then the powers nearest it (the two nearest within 20 pc), offer up to 2 each, 4 in all, none against
+    the holder and none from a power the mercenary is Hostile with. At a free port, which no power holds, only the
+    nearest powers hire. A tour or a retainer the mercenary holds is theirs wherever they are. The board says whose it
+    is and tags the others' contracts.
+  - **The background:** the screens behind the cards take the holder's look, from Rifthelm's paints: its fleet colours
+    (a free port, its own paint) as the walls and the floor, its trim along the horizon, its emblem or mark either side
+    as banners, and the light in its flag's colour.
+  - **Tests:** flashpoint_travel_t.js (8) and flashpoint_travel_browser_t.js (9).
+
 1. **Security for independent colonies** (Part 2d, Stage B item 9's last; **built**: Flashpoint 0.22.0, Rifthelm 0.9.58): an independent colony (`colonies.js`'s
    `independent`, no sponsor) hires its own defence. The offer comes from the colony itself, not a power: on the board
    under its name, paid in its scrip (`c.scrip`, at `scripRate`'s day rate), from its treasury (25% of its trade). The

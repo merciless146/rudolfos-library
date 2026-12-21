@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.63: Flashpoint 0.23.0, travel** (docs/plan-flashpoint.md, "Built outside this list"; the owner, 2026-12-20).
+  - Flashpoint's market go-to is now its own Travel screen.
+  - A port's board is its holder's contracts, with a few from its allies and the powers near it (only the nearest powers
+    at a free port).
+  - The screens' background takes the port holder's paint, trim and emblem.
 - **0.9.62: a commission's colours** (docs/plan-rifthelm-paint.md, Part 4: the plan done).
   - **What enlisting gives** (reputation.js enlist): the power's fleet colours, yours to keep, and its service colours,
     yours to wear while you hold its commission (paints.js owns). Both are free, and the shop lists them as owned.

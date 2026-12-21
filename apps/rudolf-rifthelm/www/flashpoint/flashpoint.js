@@ -36,11 +36,12 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.22.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.23.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
 const Fs = window.RiftFpSettings, LANGS = () => I18.LANGS.map(l => l[0]);
+const Mk = window.RiftFpMarket;   /* (0.23.0) travel: who hires at a port */
 let fsTimer = 0;
 const saveSettings = () => { clearTimeout(fsTimer); fsTimer = setTimeout(() => { RG.save(JSON.parse(JSON.stringify(game.fs)), 'fp-settings').catch(() => {}) }, 300) };
 const setLang = () => { I18.setLang(I18.resolve(game.fs ? game.fs.lang : 'os', RG.lang, navigator.language)); document.documentElement.lang = I18.lang() };
@@ -80,7 +81,7 @@ const hideCard = () => { $('ov').hidden = true };
    pause menu's settings reached it) */
 const clearCard = () => { const b = $('ovBody'); b.onclick = b.oninput = b.onchange = null };
 /* (0.4.0) the market's screens (fp-shop.js) */
-const Shop = window.RiftFpShop.make({game, tr, esc, card: (h, b) => card(h, b), money: (c, n) => money(c, n), persist: () => persist(), M, refText: r => refText(r)});
+const Shop = window.RiftFpShop.make({game, tr, esc, card: (h, b) => card(h, b), money: (c, n) => money(c, n), persist: () => persist(), M, refText: r => refText(r), travel: back => travel(back)});
 const diffLabel = d => tr(Ca.DIFF[d] ? Ca.DIFF[d].name : 'Pilot');
 const money = (code, n) => Math.round(n || 0).toLocaleString(I18.locale()) + ' ' + code;
 /* the mercenaries' screen: resolves to {slot, fresh} */
@@ -136,7 +137,7 @@ function home() {
 	const wars = F.wars().filter(w => w.a == o.id || w.b == o.id), ev = game.gal.world.warEvents;
 	const warRows = wars.map(w => { const st = F.warState(w, day, ev), foe = F.byId(w.a == o.id ? w.b : w.a), n = w.systems.length;
 		return '<div class="fp-war"><b>' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b><span>' + esc(tr('{a} hold {n} of the front\'s {t} systems', {a: o.name.replace(/^The /, ''), n: st.held[o.id] || 0, t: n})) + '</span></div>' }).join('');
-	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>' + Shop.news()
+	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>' + (arrived ? '<p class="fp-news" id="fpArrived" role="status">' + esc(arrived) + '</p>' : '') + Shop.news()
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Money')) + '</dt><dd id="fpMoney">' + esc(Object.entries(m.wallet).filter(([, n]) => n > 0).map(([c, n]) => money(c, n)).join(', ') || money(code, 0)) + '</dd>'
 		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd>'
 		+ '<dt>' + esc(tr('At')) + '</dt><dd id="fpWhere">' + esc(Shop.where()) + '</dd></dl>'
@@ -145,9 +146,48 @@ function home() {
 		+ (m.tour ? '<p class="small" id="fpTourHome">' + esc(tr('On tour for {p}: the assault on {w}.', {p: tr(F.byId(m.tour.side).name).replace(/^The /, ''), w: m.tour.world})) + '</p>' : '')
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
-		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Settings'), () => settings(0), false, 'fpSettingsHome'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
+		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Travel'), () => travel(home), false, 'fpTravelHome'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Settings'), () => settings(0), false, 'fpSettingsHome'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
 			[tr('Play Rifthelm'), () => Ch.go(RG, 'rifthelm', 'flashpoint'), false, 'playRifthelm']]);
-	$('fpContracts').focus();
+	arrived = ''; $('fpContracts').focus(); portLook();
+}
+/* ---------- (0.23.0) travel (the owner, 2026-12-20: the market's go-to "expanded on as its own travel function") ----------
+   The ports a mercenary can go to (fp-market.js places: every capital whose power will let them in, and the free ports),
+   each with who hires there (fp-market.js hosts): its holder's contracts, and a few of its allies' and neighbours'. Going
+   takes a game day (fp-shop.js go); there the board (offers), the market and the background (portLook) are the port's */
+let arrived = '';
+/* the port's look (the owner, 2026-12-20: "The background screen for Flashpoint changes to reflect the colors and
+   patterns of the owning group of the port traveled to"): its holder's paint (Rifthelm's, paintlist.js and paints/*.js:
+   a great power's fleet colours, a free port's own) as the walls and the floor, its trim along the horizon, its emblem or
+   mark large and faint above it, and the light in its flag's colour. Each port's look made once; the plain amber room
+   where there is no paint */
+const LOOKS = {}; let lookKey = '';
+function portLook() {
+	const m = game.m, L = window.RiftPaintList; if (!m || !m.port || !L) return;
+	const st = Mk.station(m.port), id = st.holder ? 'fleet-' + st.holder : 'minor-' + m.port.id, key = id; if (key == lookKey) return; lookKey = key;
+	const back = document.getElementById('fpPortBg') || (() => { const d = document.createElement('div'); d.id = 'fpPortBg'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<div class="w"></div><div class="f"></div><div class="b"></div><div class="e"></div>'; document.body.insertBefore(d, document.body.firstChild); return d })();
+	const show = k => { if (k.id != lookKey) return; const q = c => back.querySelector(c); q('.w').style.backgroundImage = 'url(' + k.light + ')'; q('.f').style.backgroundImage = 'url(' + k.dark + ')'; q('.b').style.backgroundImage = 'url(' + k.trim + ')'; q('.e').style.backgroundImage = 'url(' + k.mark + '), url(' + k.mark + ')';   /* (either side of the card, as banners) */
+		document.body.style.setProperty('--fp-glow', k.glow); back.dataset.paint = k.id; back.classList.add('on') };
+	if (LOOKS[id]) return show(LOOKS[id]);
+	if (!L.paints.some(p => p.id == id)) { back.classList.remove('on'); document.body.style.removeProperty('--fp-glow'); return }
+	const load = () => new Promise((ok, no) => { if ((window.RiftPaintData || {})[id]) return ok(); const el = document.createElement('script'); el.src = '../paints/' + id + '.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el) });
+	load().then(() => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = window.RiftPaintData[id] })).then(im => {
+		const S = im.width, A = L.areas, cut = k => { const a = A[k], c = document.createElement('canvas'); c.width = Math.round(a[2] * S); c.height = Math.round(a[3] * S); c.getContext('2d').drawImage(im, a[0] * S, a[1] * S, a[2] * S, a[3] * S, 0, 0, c.width, c.height); return c };
+		const tc = cut('trim'), d = tc.getContext('2d').getImageData(0, Math.floor(tc.height / 2), tc.width, 1).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2] } const n = d.length / 4;
+		const pal = st.holder && Fl && Fl.palettes ? Fl.palettes()[st.holder] : null, hex = pal && pal.second, rgb = hex ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) : [r / n, g / n, b / n];
+		const k = {id, light: cut('light').toDataURL(), dark: cut('dark').toDataURL(), trim: tc.toDataURL(), mark: cut('insignia').toDataURL(), glow: 'rgba(' + rgb.map(v => Math.round(Math.min(255, v * 1.4))).join(',') + ',.16)'};
+		LOOKS[id] = k; delete window.RiftPaintData[id]; show(k) }).catch(() => { if (lookKey == id) { back.classList.remove('on'); lookKey = '' } });
+}
+function travel(back) {
+	const m = game.m, day = Math.floor(game.gal.day), places = Mk.places(m), nm = id => tr(F.byId(id).name).replace(/^The /, '');
+	const who = p => { const H = Mk.hosts(p, m, day), own = H.find(h => h.role == 'owner'), rest = H.filter(h => h.role != 'owner');
+		return (own ? tr('{p} hires here', {p: nm(own.id)}) : tr('No power holds it')) + (rest.length ? ' · ' + tr('a few contracts from {l}', {l: rest.map(h => nm(h.id)).join(', ')}) : '') };
+	const pic = p => { const st = Mk.station(p), o = F.byId(st.holder || p.id); return o && o.kind == 'major' ? imgOf(o, 16) : '' };
+	card('<h1 id="ovT">' + esc(tr('Travel')) + '</h1><p class="small">' + esc(tr('Going to another port takes a day. Its holder offers its contracts there, and its allies and the powers near it a few of theirs; its market is there too.')) + '</p>'
+		+ '<p id="fpHere"><b>' + pic(m.port) + esc(tr('You are at {p}', {p: Shop.where()})) + '</b><br><span class="small">' + esc(who(m.port)) + '</span></p>'
+		+ '<div class="fp-offers" id="fpPlaces">' + places.map((p, i) => '<button class="fp-offer fp-place" data-p="' + i + '"><b>' + pic(p) + esc(Shop.where(p)) + '</b><span>' + esc(who(p)) + '</span><span class="pay">' + esc(tr('Go: a day')) + '</span></button>').join('') + '</div>',
+		[[tr('Back'), back || home, false, 'fpBack']]);
+	$('ovBody').onclick = async e => { const b = e.target.closest('button[data-p]'); if (!b) return; $('ovBody').onclick = null; arrived = await Shop.go(places[+b.dataset.p]); home() };
+	const f = $('ovBody').querySelector('button[data-p]'); (f || $('fpBack')).focus();
 }
 /* ---------- the contract board (Part 2d, item 1, at its least) ----------
    Offers from the wars of the mercenary's home power (or, at peace, of the powers that think best of them): each a
@@ -191,12 +231,10 @@ async function tourEnd(r, next) { await persist(); const emp = F.byId(r.t.side),
 	card('<h1 id="ovT">' + esc(tr('Your tour is over')) + '</h1><p class="small">' + esc(tr(r.won ? (r.how == 'sunk' ? 'The assault on {w} is won: the enemy\'s capital ship went down.' : 'The assault on {w} is won: our ship came through it in better shape.') : 'The assault on {w} is lost.', {w: r.t.world})) + '</p>'
 		+ '<dl class="fp-dl" id="fpTourEnd"><dt>' + esc(tr('Battles on the tour')) + '</dt><dd>' + r.t.n + ' · ' + r.t.su.toLocaleString(I18.locale()) + ' SU</dd><dt>' + esc(tr('Completion bonus')) + '</dt><dd>' + esc(r.won ? money(r.t.code, r.paid) + ' (' + TOUR_SU.toLocaleString(I18.locale()) + ' SU)' : tr('none: {p} lost the assault', {p: short})) + '</dd></dl>',
 		[[tr('Done'), next, true, 'fpDone']]); $('fpDone').focus() }
-function offers() {
-	const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents, out = [];
-	let wars = F.wars().filter(w => w.a == m.origin || w.b == m.origin).map(w => ({w, side: m.origin}));
-	if (!wars.length) wars = F.wars().map(w => ({w, side: (m.rep[w.a] || 0) >= (m.rep[w.b] || 0) ? w.a : w.b})).sort((x, y) => (m.rep[y.side] || 0) - (m.rep[x.side] || 0)).slice(0, 3);
-	const live = As ? asAll(day).filter(a => a.state.open) : [];
-	for (const {w, side} of wars) {
+/* (0.23.0) one war's contracts for a side: a battle in each assault under way, and the front's systems nearest to changing
+   hands with no assault there */
+function warOffers(w, side, day, ev, live) {
+	const out = [];
 		const st = F.warState(w, day, ev), foe = side == w.a ? w.b : w.a, sign = side == w.a ? 1 : -1, emp = F.byId(side), code = emp.currency.code, rate = E.rate(code, day, {events: ev});
 		const ctl = id => { const x = st.systems.find(y => y.id == id); return x ? x.control * sign : 0 };
 		/* (0.18.0, Part 5 items 2 and 4) the assaults under way in this war: a battle in each, at its world, its ships' hulls where
@@ -217,11 +255,22 @@ function offers() {
 				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: (hashStr(w.id + x.id) + day) >>> 0, star, free});
 			const c = out[out.length - 1]; if (world) skyOf(c, game.gal.day + 1);
 		}
-	}
-	/* (0.18.0, Part 2d item 1) the mercenary's tour: its assault's battle first; else a tour offered for each assault */
-	const t = game.m.tour; if (t) { const k = out.findIndex(c => c.assault == t.a && c.side == t.side); if (k >= 0) { const [c] = out.splice(k, 1); c.tour = true; out.unshift(c) } }
+		return out;
+}
+function offers() {
+	const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents;
+	/* (0.23.0) a port's contracts (fp-market.js hosts): its holder's in full; its allies' and its neighbours' a few each,
+	   none against it. A tour or a retainer the mercenary holds is theirs wherever they are */
+	const H = Mk.hosts(m.port, m, day), own = H.find(h => h.role == 'owner'), warsOf = id => F.wars().filter(w => w.a == id || w.b == id).map(w => ({w, side: id}));
+	const wars = own ? warsOf(own.id) : [], live = As ? asAll(day).filter(a => a.state.open) : [], out = [];
+	for (const {w, side} of wars) out.push(...warOffers(w, side, day, ev, live));
+	const others = []; for (const h of H.filter(x => x.role != 'owner')) { const got = []; for (const {w, side} of warsOf(h.id)) if (!own || (w.a != own.id && w.b != own.id)) got.push(...warOffers(w, side, day, ev, live));
+		others.push(...got.slice(0, h.n).map(c => Object.assign(c, {via: h.role, host: own ? own.id : null}))) }
+	/* (0.18.0, Part 2d item 1) the mercenary's tour: its assault's battle first, wherever they are; else a tour offered for each assault */
+	const t = game.m.tour; if (t) { let k = out.findIndex(c => c.assault == t.a && c.side == t.side); if (k < 0) { const w = F.wars().find(x => x.id == t.war || x.a == t.side || x.b == t.side), got = w ? warOffers(w, t.side, day, ev, live).filter(c => c.assault == t.a) : []; if (got.length) { out.unshift(got[0]); k = 0 } }
+		if (k >= 0) { const [c] = out.splice(k, 1); c.tour = true; out.unshift(c) } }
 	const tours = t ? [] : out.filter(c => c.assault).slice(0, 2).map(c => Object.assign({}, c, {mode: 'tour', id: c.id + '|tour', base: TOUR_SU}));
-	return retainerOffer(day, ev).concat(security(day, ev), out.slice(0, 6), tours, dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
+	return retainerOffer(day, ev).concat(security(day, ev), out.slice(0, 6), tours, others.slice(0, Mk.OTHER_ALL), dreadnought(wars, day, ev), skirmishes(wars, day, ev), bulwark(day, ev));
 }
 /* (0.10.0, Part 4c) team deathmatch: one for each of up to two of those wars, on a world of one of its systems (another each day).
    (0.11.0) In one of the confined places by the day, the second war's in the next, so that with two wars both are offered; each on
@@ -329,9 +378,12 @@ function contracts() {
 		return '<button class="fp-offer' + (c.tour ? ' fp-mine' : '') + '" data-i="' + i + '"><b>' + (c.tour ? '<em>' + esc(tr('Your tour')) + '</em> ' : '') + imgOf(emp, 16) + esc(tr(emp.name).replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
 			+ '<span>' + esc(tr(c.mode == 'raid' ? (c.raiders >= 3 ? 'Hold {s}\'s port against a big raid ({n} ships)' : 'Hold {s}\'s port against a raid') : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName, n: c.raiders})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
+			+ (c.via ? '<span class="fp-as fp-via">' + esc(tr(c.via == 'ally' ? 'Offered here as an ally of {h}' : 'Offered here: {p} is near this port', {h: c.host ? tr(F.byId(c.host).name).replace(/^The /, '') : '', p: tr(emp.name).replace(/^The /, '')})) + '</span>' : '')
 			+ (c.indep ? '<span class="fp-as fp-colstand">' + esc(tr('An independent colony, paying in its own scrip · your standing with {c}: {n} (held +20, lost −10)', {c: c.colName, n: Fc.standing(m, c.col)})) + '</span>' : '')
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
-	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1><p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.') + ' ' + tr('A colony raided on its ground hires defenders for its port, paid from its treasury.')) + '</p>'
+	/* (0.23.0) whose board it is: the port's */
+	const at = '<p class="small fp-tourline" id="fpBoardAt">' + esc(Mk.station(m.port).holder ? tr('At {p}: its holder\'s contracts, and a few from its allies and the powers near it.', {p: Shop.where()}) : tr('At {p}, which no power holds: a few contracts from the powers near it.', {p: Shop.where()})) + '</p>';
+	card('<h1 id="ovT">' + esc(tr('Contracts')) + '</h1>' + at + '<p class="small">' + esc(tr('Each pays its base for fighting to the end, double if your side wins, and more by your points. Leaving early pays nothing.') + ' ' + tr('A skirmish is shorter, in a confined place: half the base and half the standing, and it doesn\'t move the war.') + ' ' + tr('Bulwark is Core Security\'s: six waves of the Riftborn against your squad, at the beacon they make for.') + ' ' + tr('A tour takes every battle of an assault, with a bonus if it\'s won.') + ' ' + tr('A colony raided on its ground hires defenders for its port, paid from its treasury.')) + '</p>'
 		+ (m.retainer ? '<p class="small fp-tourline" id="fpRet">' + esc(tr('Retained by {p}: +15% on their battles, {a} a week.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, ''), a: money(m.retainer.code, RET_SU * E.rate(m.retainer.code, Math.floor(game.gal.day), {events: game.gal.world.warEvents}))})) + '</p>' : '')
 		+ (t ? '<p class="small fp-tourline" id="fpTour">' + esc(tr('On tour for {p}: the assault on {w} ({b} battles so far). Taking another contract ends the tour, and its bonus with it.', {p: tr(F.byId(t.side).name).replace(/^The /, ''), w: t.world, b: t.n})) + '</p>' : '')
 		+ (list.length ? '<div class="fp-offers" id="fpOffers">' + list.map(row).join('') + '</div>' : '<p class="small">' + esc(tr('No one is hiring today.')) + '</p>'),

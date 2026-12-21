@@ -85,7 +85,10 @@ const errs = [];
 		ok('7. the exchange: an enemy\'s coin refused at the port but not on the black market; an ally\'s changed at the port', e0.port && /refused/.test(e0.t) && !e0.black && Math.round(w0[code] - w1[code]) == 1000 && w1[to.ally] > 0, {e0, w1});
 		/* to a free port */
 		const d0 = (await look(f)).day;
-		await f.evaluate(() => { const s = document.getElementById('fpGo'); s.value = String(s.options.length - 1) }); await f.click('#fpTravel'); f = await until(() => /^Arrived/.test(document.getElementById('fpMsg').textContent));
+		/* (0.23.0) going elsewhere is the Travel screen's: from the market, the last place (a free port), then back to the market */
+		await f.click('#fpToTravel'); f = await until(() => !!document.getElementById('fpPlaces'));
+		await f.evaluate(() => { const b = [...document.querySelectorAll('#fpPlaces button[data-p]')]; b[b.length - 1].click() }); f = await until(() => /^Arrived/.test((document.getElementById('fpArrived') || {}).textContent || ''));
+		await f.click('#fpMarket'); f = await until(() => !!document.getElementById('fpTab'));
 		await f.click('#fpTab [data-tab="gear"]'); f = await until(() => !!document.getElementById('fpShelf')); await sleep(300);
 		const t1 = await look(f), svg = await S();
 		ok('8. a day\'s way to a free port: prices in SU, the galaxy\'s day moved on, saved', t1.day == d0 + 1 && t1.m.port.k == 'free' && /free port/.test(t1.at) && / SU/.test(await f.evaluate(() => document.querySelector('.fp-buy').textContent)) && svg['rifthelm-merc-1'].port.k == 'free' && svg['rifthelm-galaxy'].day == d0 + 1, t1.at);
@@ -111,7 +114,7 @@ const errs = [];
 		ok('11. the seller, next played, is paid and told', Math.round(s1.m.wallet[code] - own0) == 2000 && /Sold on the black market: Pulse carbine · Contraband/.test(news || '') && s1.list[0].st == 'done' && s1.m.lists.length == 0, {news, l: s1.list});
 		/* a battle leaves the mercenary behind that front */
 		await f.click('#fpContracts'); f = await until(() => !!document.querySelector('.fp-offer')); await f.click('.fp-offer'); f = await until(() => !!document.getElementById('fpDeploy'));
-		await f.click('#fpMarket'); f = await until(() => !!document.getElementById('fpTab')); const noGo = await f.evaluate(() => !document.getElementById('fpGo')); await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpDeploy'));
+		await f.click('#fpMarket'); f = await until(() => !!document.getElementById('fpTab')); const noGo = await f.evaluate(() => !document.getElementById('fpToTravel')); await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpDeploy'));
 		await f.click('#fpDeploy'); f = await until(() => window.FpBattle && !document.getElementById('fpBattle').hidden); await sleep(500);
 		await f.evaluate(() => { const d = FpBattle; d.S.over = d.S.t; d.S.winner = 'A'; d.S.how = 'time'; d.finish(false) }); f = await until(() => !!document.getElementById('fpSlip')); await sleep(300);
 		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpMarket')); await f.click('#fpMarket'); f = await until(() => !!document.getElementById('fpAt')); await f.click('#fpTab [data-tab="gear"]'); f = await until(() => !!document.getElementById('fpShelf'));
