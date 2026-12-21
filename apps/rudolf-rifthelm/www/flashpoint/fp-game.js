@@ -250,7 +250,9 @@ function run(o) {
 			/* the frame rate, shown when asked; automatic resolution's step down under 30, up over 50 (every 2 s) */
 			fpsN++; if (now - fpsT >= 2000) { const fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; g.fpsNow = fps;
 				if (FS.graphics.autoRes && !paused) { const k0 = autoK; if (fps < 30 && autoK > 0.7) autoK = Math.round((autoK - 0.1) * 10) / 10; else if (fps > 50 && autoK < 1) autoK = Math.round((autoK + 0.1) * 10) / 10; if (autoK != k0) fit() } }
-			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null; g.resNow = Math.round(scale * 100);
+			/* (0.23.1, docs/plan-rifthelm-perf.md Part 1) and the slowest 1% of the last 300 frames' times (bench.js), not while paused */
+			if (FS.graphics.fps && root.RiftBench && !paused) { const r = g.ring || (g.ring = root.RiftBench.ring(300)); r.tick(now); if (fpsN == 1) { const st = r.stats(); g.slowNow = st && st.n >= 30 ? Math.round(st.slow) : null } } else if (g.ring) g.ring.gap();
+			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null; g.slow = FS.graphics.fps ? (g.slowNow || null) : null; g.resNow = Math.round(scale * 100);
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused) { dt = 0 }
 			const In0 = IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }

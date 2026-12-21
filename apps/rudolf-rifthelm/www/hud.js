@@ -251,7 +251,7 @@ function draw(ctx, W, H, h, t) {
 	const PL = phone ? phonePlaces(W0, H0, h, k0) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
 	/* sound captions, above the scanner */
 	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 - (h.assault ? 38 : 0) : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
-	if (h.fps != null) text(ctx, Math.round(h.fps) + ' FPS', W - 16, 14, {mono: true, size: 10, col: C.muted, align: 'right'});
+	if (h.fps != null) text(ctx, Math.round(h.fps) + ' FPS' + (h.fpsSlow != null ? ' · 1% ' + Math.round(h.fpsSlow) + ' MS' : ''), W - 16, 14, {mono: true, size: 10, col: C.muted, align: 'right'});
 	/* ---- bottom centre: the scanner ---- */
 	if (h.scanner && (!PL || PL.scanner)) {
 		const sc = h.scanner, rw = PL ? SCAN_PHONE[0] : small2 ? 110 : 150, rh = PL ? SCAN_PHONE[1] : small2 ? 38 : 50, sx = PL ? at(PL.scanner).x + rw : cxk, sy = PL ? at(PL.scanner).y + rh : H - rh - (h.touch ? H - lift('all') + 12 : 26), R = sc.range;
