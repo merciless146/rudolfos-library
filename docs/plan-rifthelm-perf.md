@@ -172,6 +172,18 @@ by its numbers.
     3. Where Node and Playwright are installed: `CHROME=<Rudolf OS's Chromium> node tests/rifthelm_bench_browser_t.js
        8890 bench-<machine>.json`, for the exact numbers.
 
+- **Part 2:** Rifthelm 0.9.65, Flashpoint 0.23.2.
+  - **The order:** `www/render.js` `frame` sorts the solid items before drawing them into groups by program
+    (`progOf`), nearest the camera first within each group by squared distance from `F.cam.p`. The faded items
+    stay last, as before.
+    - The sort works on a copy: the caller's `F.items` is never changed.
+    - It is a stable sort, so coplanar pieces (equal distance) keep their given order.
+    - `F.order === false` keeps today's order, for the test (like `F.cull`).
+  - **The check:** `tests/rifthelm_order_browser_t.js` (4 checks; port 8941): the same picture pixel for pixel
+    with the sort on and off, and the draws per frame unchanged.
+    - `render.js` alone, with overlapping boxes given far-first.
+    - Flashpoint's king of the hill and team deathmatch, each frame drawn twice with `preserveDrawingBuffer`.
+
 ## For the owner to look at
 
 - Part 1's numbers from the Dell and the Vivobook, and which renderer each uses.
