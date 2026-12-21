@@ -1,7 +1,8 @@
 /* Rifthelm: Flashpoint 0.24.0's orbit overhead, in node (docs/plan-flashpoint.md, "The next items" entry 2; Part 5, item 9's
    first half): the control from the assault's record, its drift by item 5's rules, each landed pulse's +0.02 for its side, what
    goes back into the record, the escorts and fighters (more on the side holding orbit), the sky's scene (deterministic, above the
-   field; lite without fighters), the Dreadnought's ships over the road's ends, no effect on the ground, and the strings.
+   field; lite without fighters), the Dreadnought's ships over the road's ends, no effect on the ground of its own (0.25.0's strikes
+   and supply drops are flashpoint_strikes_t.js's), and the strings.
      node tests/flashpoint_orbit_t.js */
 'use strict';
 const W = __dirname + '/../apps/rudolf-rifthelm/www';
@@ -45,13 +46,13 @@ const Fr = Rd.field('hollow'), Sd = B.make({seed: 2, mode: 'dread', field: 'holl
 ok('16. a Dreadnought road: the defenders\' ship over the cannon\'s end, the attackers\' over the road\'s start', ld[Sd.dr.def][2] > Fr.CANNON.z && ld[Sd.dr.att][2] < Fr.ROAD.pts[0].z && ld.A[1] == 2600);
 /* ---- in a battle ---- */
 const run = (S, secs) => { for (let i = 0; i < secs * 30 && !S.over; i++) B.step(S) };
-const S0 = B.make({seed: 9, bots: true}), S1 = B.make({seed: 9, bots: true, orbit: {c: -0.3, level: 0.5}});
+const S0 = B.make({seed: 9, bots: true}), S1 = B.make({seed: 9, bots: true, orbit: {c: -0.3, level: 0.5}, calls: false});   /* (0.25.0: the calls off, to see the orbit alone) */
 ok('17. a battle outside any assault has no orbit; one joined to an assault starts from the record\'s control', S0.orbit === null && S1.orbit && S1.orbit.c == -0.3);
 run(S0, 420); run(S1, 420);
 const hits = S1.orbit.hits.A + S1.orbit.hits.B;
 ok('18. the battle\'s landed pulses moved the orbit, 0.02 each for its side', hits > 0 && near(S1.orbit.moved, 0.02 * (S1.orbit.hits.A - S1.orbit.hits.B), 1e-9) && near(S1.hull.B, 1 - S1.orbit.hits.A * B.HIT, 1e-9) && near(S1.hull.A, 1 - S1.orbit.hits.B * B.HIT, 1e-9), S1.orbit);
 ok('19. and it drifted towards the level over the battle\'s minutes besides', S1.orbit.c > -0.3 + S1.orbit.moved + 1e-4, {c: S1.orbit.c, moved: S1.orbit.moved});
-ok('20. no effect on the ground yet: the same battle, shot for shot, with the orbit as without', S0.t == S1.t && S0.hull.A == S1.hull.A && S0.hull.B == S1.hull.B && S0.units.every((u, i) => u.x == S1.units[i].x && u.pts.kills == S1.units[i].pts.kills));
+ok('20. the orbit alone (the strikes and drops turned off: flashpoint_strikes_t.js has them) changes nothing on the ground: the same battle, shot for shot', S0.t == S1.t && S0.hull.A == S1.hull.A && S0.hull.B == S1.hull.B && S0.units.every((u, i) => u.x == S1.units[i].x && u.pts.kills == S1.units[i].pts.kills));
 /* ---- back into the record ---- */
 const w = F.wars()[0], day = 300, ev = [], st = [], sys = w.systems.find(s => As.fpWorlds(s.star).length), wd = As.fpWorlds(sys.star)[0];
 const a = As.open(st, ev, {war: w.id, system: sys.id, world: wd.name, side: w.a, attack: true, day}, []);

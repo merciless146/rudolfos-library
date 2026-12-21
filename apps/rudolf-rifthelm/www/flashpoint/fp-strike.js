@@ -1,0 +1,117 @@
+/* ===== Rifthelm: Flashpoint: what orbit does to the ground (docs/plan-flashpoint.md, "The next items" entry 3; Part 5, item 6) =====
+   In a battle joined to an assault (fp-orbit.js: king of the hill and Dreadnought), each side's squad leader calls down what its
+   capital ship overhead can send:
+   - An orbital strike on a marked point: a 12 m circle shown on the ground for 3 s, then a lance from the ship, lethal inside 6 m
+     and falling off to nothing at 12 m (an explosive: what it kills it terminates, and the downed in it are finished). It spares
+     its own side, as a grenade does. *start* cooldown 120 s.
+   - A supply drop: a pod that lands where it's marked 4 s later and stands open for 45 s; each soldier of the side who comes to it
+     takes ammunition (the magazines, the reserves and the grenades topped up) and a shield charge (the shield full) once, and the
+     first who carries an injector its one nanite injector dose. *start* cooldown 90 s.
+   - The orbit weighs on both (assaults.js effects, item 6): the cooldowns times 1 - 0.5c for the side holding it and 1 + 0.5c for
+     the other (c, the control as that side sees it); past -0.6 a side calls no strikes at all (its strike doesn't charge while it
+     is so) and its pods, a clone's and a supply drop's, land 3 s later.
+   - Who calls: the player when they lead (side A, while alive); on a side of bots, its leader, the lowest-numbered of its bots
+     standing. The bots' leader calls a strike on the thickest knot of enemies its side can see (three or more within the circle),
+     and a drop beside a knot of three or more of its own when one of them is short (its shield under half, or its ammunition). A bot
+     inside an enemy's marked circle notices it half the time and runs; a bot so short goes to its side's open pod nearby.
+   - (Dreadnought) The defenders' own strike, the one that drops the convoy's shield (fp-dread.js), charges faster with orbit (its
+     charge's rate over the defenders' cooldown factor) and, when the attackers hold orbit, lands up to 10 s later (10 s times the
+     attackers' control).
+   Pure and deterministic from the battle's seed (its own draws, S.Rc): node runs it (tests/flashpoint_strikes_t.js).
+   GPL-2.0-or-later. ===== */
+(function (root) {
+'use strict';
+const isNode = typeof module != 'undefined';
+const As = () => { try { return isNode ? require('../assaults.js') : root.RiftAssaults } catch (e) { return null } };
+const DT = 1 / 30;
+/* *start* values: STRIKE and DROP, the cooldowns (s); R, the strike's circle and KILL its lethal core (m); WARN, the warning
+   on the ground (s); DMG, the lance's harm at KILL, falling to nothing at R; POD, a drop pod's fall (s); OPEN, how long it stands
+   open; TAKE, how near to take from it (m); RANGE, how far off the player can mark a point (m); FIRST, the charge each call starts
+   the battle with (half a cooldown); DELAY, the Dreadnought's strike's most delay (s); KNOT, the enemies a bots' leader strikes;
+   GROUP, its own soldiers a drop goes to; NOTICE, the odds a bot in a marked circle sees it */
+const CALL = {STRIKE: 120, DROP: 90, R: 12, KILL: 6, WARN: 3, DMG: 400, POD: 4, OPEN: 45, TAKE: 2.5, RANGE: 150, FIRST: 0.5, DELAY: 10, KNOT: 3, GROUP: 3, NOTICE: 0.5, THINK: 1};
+/* assaults.js's EFFECT, should it not be loaded */
+const EFFECT0 = {cool: 0.5, lost: 0.6, respawn: 3};
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const other = s => s == 'A' ? 'B' : 'A';
+const live = u => u.state == 'alive' && u.phase <= 0;
+/* the control as a side sees it (+ held by it); what the orbit does to that side (assaults.js effects) */
+const seen = (S, side) => !S.orbit ? 0 : side == 'A' ? S.orbit.c : -S.orbit.c;
+function fx(S, side) { const c = seen(S, side), A = As(); if (A && A.effects) return A.effects(c);
+	return {cool: 1 - EFFECT0.cool * clamp(c, -1, 1), strikes: c >= -EFFECT0.lost, respawn: c < -EFFECT0.lost ? EFFECT0.respawn : 0} }
+/* what a cannon pulse takes of a capital ship's hull: 1/20 with its shields stripped, else 1/30 (assaults.js hitShare) */
+const hitShare = stripped => { const A = As(); return A && A.hitShare ? A.hitShare(!!stripped) : stripped ? 1 / 20 : 1 / 30 };
+/* how much later a side's pods land (s): its clones' (fp-battle.js respawn) and its supply drops */
+const late = (S, side) => S.orbit ? fx(S, side).respawn : 0;
+/* the calls begin with a battle joined to an assault (opts.calls false: none, for the tests) */
+function begin(S, opts) {
+	if (!S.orbit || (S.mode != 'koth' && S.mode != 'dread') || (opts && opts.calls === false)) { S.calls = null; return null }
+	const side = () => ({strike: CALL.FIRST, drop: CALL.FIRST, n: {strike: 0, drop: 0}});
+	S.calls = {A: side(), B: side(), strikes: [], drops: [], n: 0, thought: -9}; return S.calls }
+/* the side's squad leader: the player for side A while they're in the battle (null while they're not standing), else the side's
+   lowest-numbered bot standing */
+function leader(S, side) {
+	if (side == 'A' && S.playerId) { const p = S.units.find(u => u.id == S.playerId); return p && p.state == 'alive' ? p : null }
+	let best = null; for (const u of S.units) if (u.side == side && u.bot && !u.rift && u.state == 'alive' && (!best || u.i < best.i)) best = u; return best }
+/* whether a side may call one now ('strike' or 'drop'), and if not, why: 'wait' (still charging; s: how long at the rate now),
+   'lost' (no strikes: the orbit lost past -0.6) */
+function can(S, side, kind) { const C = S.calls; if (!C) return {ok: false, why: 'none'}; const f = fx(S, side);
+	if (kind == 'strike' && !f.strikes) return {ok: false, why: 'lost'};
+	const q = C[side][kind]; if (q >= 1) return {ok: true};
+	return {ok: false, why: 'wait', s: (1 - q) * (kind == 'strike' ? CALL.STRIKE : CALL.DROP) * f.cool} }
+/* a call made by `by` (a unit's id) at x, z; returns {ok, why}. api: fp-battle.js's (ev, say) */
+function call(S, side, kind, x, z, by, api) {
+	const C = S.calls, ok = can(S, side, kind); if (!ok.ok) return ok; if (!isFinite(x) || !isFinite(z)) return {ok: false, why: 'range'};
+	const u = by && S.units.find(v => v.id == by); if (u && Math.hypot(x - u.x, z - u.z) > CALL.RANGE) return {ok: false, why: 'range'};
+	C[side][kind] = 0; C[side].n[kind]++; const n = ++C.n;
+	if (kind == 'strike') { C.strikes.push({n, side, x, z, by, t0: S.t, land: S.t + CALL.WARN, done: false, seen: {}}); api.ev(S, 'orbmark', {side, x, z, by}); api.say(S, side, 'ostrike'); api.say(S, other(side), 'ostrikefoe') }
+	else { const fall = CALL.POD + late(S, side); C.drops.push({n, side, x, z, by, t0: S.t, fall, land: S.t + fall, landed: false, inj: 1, took: {}}); api.ev(S, 'dropcall', {side, x, z, by}); api.say(S, side, 'odrop') }
+	return {ok: true} }
+/* the lance lands: everyone of the other side within the circle hurt, the core's killed, the downed finished */
+function lance(S, q, api) { q.done = true; const gy = S.F.groundAt(q.x, q.z);
+	api.ev(S, 'orbstrike', {side: q.side, x: q.x, y: gy, z: q.z, by: q.by}); S.hits.push({x: q.x, y: gy + 1, z: q.z, t0: S.t, big: true});
+	for (const v of S.units) { if (v.side == q.side || v.rift || v.state == 'dead' || v.state == 'pod') continue; const d = Math.hypot(v.x - q.x, v.z - q.z); if (d >= CALL.R) continue;
+		v.dirt = Math.min(1, (v.dirt || 0) + 0.15);
+		if (v.state == 'downed') { api.finish(S, v, q.by); continue }
+		const was = live(v), dmg = d < CALL.KILL ? 1e4 : CALL.DMG * (CALL.R - d) / (CALL.R - CALL.KILL); api.hurt(S, v, dmg, q.by, true, false); if (was) api.ev(S, 'hit', {id: v.id, by: q.by, head: false}) } }
+/* a soldier wanting a drop's goods: its shield under half, a weapon's reserve under half, or a grenade spent */
+const short = u => u.sh < u.suit.sh * 0.5 || u.nades < u.suit.nades || Object.keys(u.suit.w).some(w => u.ammo[w] && u.suit.w[w].reserve > 0 && u.ammo[w].res < u.suit.w[w].reserve * 0.5);
+/* taking from an open pod: ammunition, a shield charge, and its one injector dose to the first who carries an injector */
+function take(S, q, u, api) { q.took[u.id] = true;
+	for (const w of Object.keys(u.suit.w)) u.ammo[w] = {mag: u.suit.w[w].mag, res: u.suit.w[w].reserve};
+	u.nades = u.suit.nades; u.sh = u.suit.sh; let inj = false; if (q.inj && u.suit.inj > 0 && u.inj < u.suit.inj) { u.inj++; q.inj = 0; inj = true }
+	api.ev(S, 'resupply', {id: u.id, by: q.by, inj}) }
+/* each step: the charges, the strikes landing, the pods landing and taken from, the bots' leaders' calls */
+function tick(S, api) { const C = S.calls; if (!C || S.over) return; const t = S.t;
+	for (const side of ['A', 'B']) { const f = fx(S, side), c = C[side];
+		if (f.strikes) c.strike = Math.min(1, c.strike + DT / (CALL.STRIKE * f.cool)); c.drop = Math.min(1, c.drop + DT / (CALL.DROP * f.cool)) }
+	for (const q of C.strikes) if (!q.done && t >= q.land) lance(S, q, api);
+	for (const q of C.drops) { if (!q.landed && t >= q.land) { q.landed = true; api.ev(S, 'dropland', {side: q.side, x: q.x, z: q.z}) }
+		if (q.landed && t < q.land + CALL.OPEN) for (const u of S.units) if (u.side == q.side && u.state == 'alive' && !u.rift && !q.took[u.id] && Math.hypot(u.x - q.x, u.z - q.z) < CALL.TAKE) take(S, q, u, api) }
+	C.strikes = C.strikes.filter(q => t - q.land < 3); C.drops = C.drops.filter(q => t - q.land < CALL.OPEN + 1);
+	if (t - C.thought >= CALL.THINK) { C.thought = t; for (const side of ['A', 'B']) { const L = leader(S, side); if (L && L.bot) think(S, side, L, api) } } }
+/* a bots' leader's calls: a strike on the thickest knot of enemies its side sees; a drop beside a knot of its own, one of them short */
+function think(S, side, L, api) { const C = S.calls;
+	if (can(S, side, 'strike').ok) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift), foes = S.units.filter(e => e.side != side && live(e) && !e.rift);
+		const known = foes.filter(e => mates.some(m => Math.hypot(e.x - m.x, e.z - m.z) < 130 && api.sees(S, m, e)));
+		let best = null, bn = CALL.KNOT - 1; for (const e of known) { const knot = known.filter(o => Math.hypot(o.x - e.x, o.z - e.z) < CALL.R * 0.75); if (knot.length > bn) { bn = knot.length; best = knot } }
+		if (best) { const x = best.reduce((a, o) => a + o.x, 0) / best.length, z = best.reduce((a, o) => a + o.z, 0) / best.length;
+			if (!C.strikes.some(q => q.side == side && !q.done && Math.hypot(q.x - x, q.z - z) < CALL.R * 2)) call(S, side, 'strike', x, z, L.id, api) } }
+	if (can(S, side, 'drop').ok && !C.drops.some(q => q.side == side && S.t < q.land + CALL.OPEN * 0.5)) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift);
+		let best = null, bn = CALL.GROUP - 1; for (const m of mates) { const g = mates.filter(o => Math.hypot(o.x - m.x, o.z - m.z) < 15); if (g.length > bn && g.some(short)) { bn = g.length; best = m } }
+		if (best) { const b = S.F.BASE[side], d = Math.hypot(b.x - best.x, b.z - best.z) || 1; call(S, side, 'drop', best.x + (b.x - best.x) / d * 4, best.z + (b.z - best.z) / d * 4, L.id, api) } } }
+/* a bot's goal, once its mode has chosen one (fp-battle.js stepBot, every half second): out of an enemy's marked circle if it has
+   noticed it; else to its side's open pod nearby when short of ammunition */
+function botGoal(S, u) { const C = S.calls; if (!C || u.rift) return;
+	for (const q of C.strikes) { if (q.done || q.side == u.side) continue; const dx = u.x - q.x, dz = u.z - q.z, d = Math.hypot(dx, dz); if (d > CALL.R + 1) continue;
+		if (q.seen[u.id] == null) q.seen[u.id] = S.Rc() < CALL.NOTICE; if (!q.seen[u.id]) continue;
+		const k = (CALL.R + 5) / (d || 1); u.goal = d > 0.1 ? [q.x + dx * k, q.z + dz * k] : [q.x + CALL.R + 5, q.z]; u.reviving = null; return }
+	if (u.reviving || !short(u)) return;
+	for (const q of C.drops) if (q.side == u.side && !q.took[u.id] && S.t < q.land + CALL.OPEN - 3 && Math.hypot(u.x - q.x, u.z - q.z) < 30) { u.goal = [q.x, q.z]; return } }
+/* (Dreadnought) the defenders' own strike: its charge's rate (times), and how long it lands later (s) */
+function dread(S) { if (!S.orbit || !S.dr) return {rate: 1, delay: 0}; const f = fx(S, S.dr.def); return {rate: 1 / f.cool, delay: CALL.DELAY * Math.max(0, seen(S, S.dr.att))} }
+/* the player's state of the calls, for the HUD: {lead (they call), strike, drop: can()'s} */
+function status(S, side) { if (!S.calls) return null; const L = leader(S, side); return {lead: !!L && !L.bot, strike: can(S, side, 'strike'), drop: can(S, side, 'drop')} }
+const RiftFpStrike = {CALL, hitShare, fx, seen, late, begin, leader, can, call, lance, short, take, tick, think, botGoal, dread, status};
+if (isNode) module.exports = RiftFpStrike; else root.RiftFpStrike = RiftFpStrike;
+})(typeof window != 'undefined' ? window : globalThis);

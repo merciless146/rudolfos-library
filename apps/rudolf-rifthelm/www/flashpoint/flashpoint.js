@@ -36,7 +36,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.24.1'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.25.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -513,16 +513,18 @@ async function battle(c, names) {
 	const m = game.m;
 	/* (0.18.0, Part 5 items 2 and 4) a battle of the war in its assault: the one under way at that world, or (king of the hill on a
 	   contested world) one opened by taking it; the ships start with the hulls it has left them */
-	c.fday = Math.floor(game.gal.day); c.bday = game.gal.day; c.asId = null; let hull = null, orbit = null;
+	c.fday = Math.floor(game.gal.day); c.bday = game.gal.day; c.asId = null; let hull = null, orbit = null, stripped = null;
 	if (As && c.war && !c.free && (!c.mode || c.mode == 'koth' || c.mode == 'dread')) { const ev = game.gal.world.warEvents;
 		let a = c.assault ? asAll(c.fday).find(x => x.id == c.assault && x.state.open) : As.at(c.system, c.world, c.fday, ev, asStore(), asCol());
 		if (!a && c.mode != 'dread') a = As.open(asStore(), ev, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day: c.fday}, asCol());
 		if (a && a.world == c.world && a.state && a.state.open) { c.asId = a.id; if (c.mode != 'dread') hull = As.hulls(a, c.side, c.fday, ev);
 			/* (0.24.0, "The next items" entry 2) the orbit overhead: its control on the battle's day and the level it drifts towards,
 			   as the side fought for sees them (fp-orbit.js) */
-			orbit = {c: As.orbitFor(a, c.side, c.bday, ev), level: (c.side == a.attacker ? 1 : -1) * As.level(a, c.bday, ev)} } }
+			orbit = {c: As.orbitFor(a, c.side, c.bday, ev), level: (c.side == a.attacker ? 1 : -1) * As.level(a, c.bday, ev)};
+			/* (0.25.0, entry 3) whose shields pilots in orbit have stripped that day, as the record has it: a pulse takes 1/20 of that ship */
+			if (c.mode != 'dread' && As.stripped) stripped = As.stripped(asStore().find(x => x.id == a.id) || a, c.side, c.fday) } }
 	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
-		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, orbit, diff: m.diff, g: c.g, names,
+		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, orbit, stripped, diff: m.diff, g: c.g, names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
 			squad: 1, npc: bwk ? NPCS : 0, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
 			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */

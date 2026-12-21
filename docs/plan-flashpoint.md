@@ -977,8 +977,25 @@ record (the control on its day, side A's way; item 5's drift towards that day's 
 both capital ships at their places (king of the hill's carriers'; on a Dreadnought road over each end, the defenders' over the cannon),
 1 to 4 escorts and 2 to 10 fighters a side by its share of the orbit, tracer fire in bursts (more from the side holding it) flashing on
 the shields, the fighters in chasing pairs with their trails, the shields' shimmer; behind thick cloud none of it, as the carriers. The
-HUD's orbit bar beside the hull. Low-power, low quality and software drawing: silhouettes, no fighters, half the tracers. No effects on
-the ground (entry 3); shields always up until entry 3 reads stripped ones from the record. Items 10 and 11, and item 9's effects, to come.
+HUD's orbit bar beside the hull. Low-power, low quality and software drawing: silhouettes, no fighters, half the tracers. Item 6 built
+(Flashpoint 0.25.0, Rifthelm 0.9.70, `flashpoint/fp-strike.js`; "The next items" entry 3), in king of the hill and Dreadnought battles under
+an assault's orbit: each side's squad leader (the player on their side, while standing; on a side of bots, its lowest-numbered bot standing)
+calls an orbital strike on a marked point (B, the D-pad's left, a touch button; on the ground the sights are on, within 150 m: a 12 m circle
+in the caller's colour for 3 s, its 6 m core in red, the lance's light falling, then a column of light: lethal inside 6 m, falling off to
+nothing at 12 m, 400 at 6 m; an explosive, so what it kills is terminated and the downed in it are finished; its own side spared, as a
+grenade spares it; 120 s) and a supply drop (H, the D-pad's right: a pod that lands 4 s later and stands open 45 s; each soldier of the side
+takes from it once: the magazines, reserves and grenades topped up and the shield full; its one injector dose to the first who carries an
+injector; 90 s). Each side starts with half of each charged. The cooldowns run x (1 - 0.5c) for the side holding orbit and x (1 + 0.5c) for
+the other (`assaults.js` effects); past -0.6 a side's strike neither charges nor can be called, and its pods (its clones' and its drops)
+land 3 s later. A capital ship whose shields pilots have stripped (Rifthelm's encounter now keeps it in the record: `inOrbit`'s `x`; read
+for the battle's day by `assaults.js` `stripped`, as the last entry of that day, a pilot's visit) takes 1/20 of its hull a pulse, flies without
+its shimmer and is named on the HUD. In Dreadnought the defenders' own strike charges at 1 / (1 - 0.5c) of its rate with their control c
+and, while the attackers hold orbit, lands 10 s x their control later. The bots' leader strikes the thickest knot of enemies its side can
+see (three or more within 9 m of one) and drops beside three or more of its own when one is short (its shield under half, a reserve under
+half, a grenade spent); a bot inside an enemy's marked circle notices it half the time and runs; a bot so short goes to its side's open pod
+within 30 m. The bots' battles (six seeds a level, `tests/flashpoint_strikes_t.js`): at +0.8 the side holding orbit won 6 of 6, at -0.8 the
+other 6 of 6, even 2 to 4, 12.6 to 13.5 minutes on average (18.2 before, with no calls: the strikes' kills turn the ring sooner). Items
+10 and 11, and item 7 in Flashpoint (strafing runs and the ship going down, entry 4), to come.
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -1117,8 +1134,7 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit (**built**: Flashpoint 0.24.0,
-Rifthelm 0.9.68), strikes,
-strafing runs, supply drops and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
+Rifthelm 0.9.68), strikes and supply drops (**built**: Flashpoint 0.25.0, Rifthelm 0.9.70), strafing runs and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
 (**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
 
@@ -1155,7 +1171,7 @@ Built outside this list:
    sky (`fp-sky.js`), the two capital ships at their places over the field, their escorts, tracer fire and fighters'
    trails between them, more on the side holding orbit; a ship's shields shown while up. The HUD shows the control as a
    bar beside the hull. No effects on the ground yet. Low-power: the ships as silhouettes, no fighters.
-3. **What orbit does to the ground** (Part 5, item 6, and the strikes): each side's squad leader (the player when they
+3. **What orbit does to the ground** (Part 5, item 6, and the strikes; **built**: Flashpoint 0.25.0, Rifthelm 0.9.70, `fp-strike.js`): each side's squad leader (the player when they
    lead, else a bot) calls an **orbital strike** on a marked point (a 12 m circle, 3 s of warning on the ground, then a
    lance from the ship: lethal inside 6 m, falling off to 12 m; *start* cooldown 120 s) and a **supply drop** (a pod with
    ammunition, a shield charge and one nanite injector; *start* cooldown 90 s). Cooldowns × (1 − 0.5c) for the holder,

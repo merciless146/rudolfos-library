@@ -9,7 +9,8 @@
      tracer fire between them and the fighters' trails in a dogfight between the ships, more of both on the side holding
      orbit; each capital ship's shield, shimmering while up and flashing where fire lands on it. Low-power mode and the
      software renderer (lite): the ships as silhouettes, no fighters and half the tracers.
-   No effects on the ground yet (entry 3 brings the strikes, supply drops and stripped shields).
+   (0.25.0, entry 3) What it does on the ground is fp-strike.js's: the strikes, the supply drops and the pods' delay; a ship whose
+   shields pilots have stripped (O.stripped, from the assault's record) flies without its shield's shimmer.
    Pure and deterministic from the battle's seed and its clock: node runs it (tests/flashpoint_orbit_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -58,7 +59,7 @@ function scene(O, t, lay, lite) {
 	const out = {ships: [], escorts: [], fighters: [], tracers: [], flashes: []}; if (!O || !lay) return out;
 	const n = counts(O), up = [0, 1, 0], sd = O.seed;
 	const yawTo = (p, q) => Math.atan2(q[0] - p[0], q[2] - p[2]);
-	for (const s of ['A', 'B']) out.ships.push({side: s, pos: lay[s], yaw: yawTo(lay[s], lay[other(s)]), shield: true});
+	for (const s of ['A', 'B']) out.ships.push({side: s, pos: lay[s], yaw: yawTo(lay[s], lay[other(s)]), shield: !(O.stripped && O.stripped[s])});   /* (0.25.0: down where pilots have stripped it) */
 	/* escorts: in a loose screen ahead of their capital ship, towards the enemy, drifting slowly */
 	for (const s of ['A', 'B']) { const p = lay[s], q = lay[other(s)], f = norm(sub(q, p)), r = norm(cross(up, f));
 		for (let i = 0; i < n[s].escorts; i++) { const k = i - 1.5, w = 0.04 + 0.02 * hash(sd, i + (s == 'A' ? 0 : 9));

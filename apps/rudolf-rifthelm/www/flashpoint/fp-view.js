@@ -299,6 +299,22 @@ function orbitItems(V, S, t, wx, items, glows) {
    turned to their aim, its shield shimmering while up, burning as its hull goes; after its last blast, its wreck), the escort
    carriers (a fire where one has fallen), the phase's uplink beacons (lit in their holder's colour), charges, the strike coming
    down and the siege gun's shots */
+/* (0.25.0, "The next items" entry 3) what the squad leaders call from orbit (fp-strike.js): a strike's circle marked on the ground in
+   the caller's colour, its deadly core within in red, and the lance's light falling from the ship through its 3 s; landing, a
+   column of light and a flash. A supply pod falling as a clone's does, smaller, then standing open with a light in its side's colour */
+function callItems(V, S, t, items, glows) {
+	const C = S.calls, Sr = isNode ? require('./fp-strike.js') : root.RiftFpStrike, K = Sr.CALL, H = (x, z) => (V.road || Fd).height(x, z), n = V.lite ? 12 : 24;
+	for (const q of C.strikes) { const y0 = H(q.x, q.z), col = V.glow[q.side];
+		if (!q.done) { const k = Math.min(1, (t - q.t0) / (q.land - q.t0)), pulse = 0.6 + 0.4 * Math.sin(t * 12);
+			for (let i = 0; i < n; i++) { const a = i / n * 6.2832 + t * 0.4, x = q.x + Math.cos(a) * K.R, z = q.z + Math.sin(a) * K.R; V.lamps.push({pos: [x, H(x, z) + 0.3, z], radius: 0.35, col, alpha: 0.9 * pulse, min: 0.002}) }
+			for (let i = 0; i < n / 2; i++) { const a = i / (n / 2) * 6.2832 - t * 0.6, x = q.x + Math.cos(a) * K.KILL, z = q.z + Math.sin(a) * K.KILL; V.lamps.push({pos: [x, H(x, z) + 0.3, z], radius: 0.3, col: [1, 0.3, 0.18], alpha: 0.9 * pulse, min: 0.002}) }
+			V.lamps.push({pos: [q.x, y0 + 20 + 900 * (1 - k), q.z], radius: 3 + k * 6, col, alpha: 0.9, min: 0.006}) }
+		else { const a = 1 - (t - q.land) / 1.4; if (a > 0) { for (let j = 0; j < 14; j++) V.lamps.push({pos: [q.x, y0 + j * 45, q.z], radius: (j ? 5 : 9) * a + 1.5, col: [1, 0.92, 0.75], alpha: a, min: 0.004});
+			glows.push({pos: [q.x, y0 + 4, q.z], radius: 16, col: [1, 0.75, 0.45], alpha: a, scale: 1.5}) } } }
+	for (const q of C.drops) { const y0 = H(q.x, q.z), k = (t - q.t0) / q.fall, y = k < 1 ? y0 + 300 * Math.pow(1 - k, 2) : y0, open = q.landed && t < q.land + K.OPEN; if (k >= 1 && !open) continue;
+		items.push({id: 'pod', pos: [q.x, y, q.z], rot: scl(I3, 0.7), light: LIGHT, amb: AMB});
+		if (k < 1) V.lamps.push({pos: [q.x, y + 2.3, q.z], radius: 1.1, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003});
+		else V.lamps.push({pos: [q.x, y0 + 2.4, q.z], radius: 0.45 + 0.15 * Math.sin(t * 4), col: V.glow[q.side], alpha: 0.95, min: 0.003}) } }
 function dreadItems(V, S, t, items, glows) {
 	const dr = S.dr, F = V.road; if (!dr) return; const att = dr.att, def = dr.def, rotY2 = a => rotY(a);
 	/* the cannon */
@@ -326,7 +342,7 @@ function dreadItems(V, S, t, items, glows) {
 	/* charges on the hull, blinking faster as they go */
 	for (const q of dr.charges) { const k = (t - q.t0) / B.Dr.FUSE; if (Math.sin(t * (8 + k * 30)) > 0) V.lamps.push({pos: [q.x, q.y, q.z], radius: 0.22, col: [1, 0.2, 0.15], alpha: 1, min: 0.003}) }
 	/* the strike: a point of light falling from orbit through its 6 s; landing, a column and a flash */
-	if (dr.strike) { const k = (t - dr.strike.t0) / B.Dr.LAND; V.lamps.push({pos: [dr.x, dr.y + 900 * (1 - k), dr.z], radius: 4 + k * 10, col: V.glow[def], alpha: 0.9, min: 0.006}) }
+	if (dr.strike) { const k = (t - dr.strike.t0) / (dr.strike.land - dr.strike.t0);   /* (0.25.0: a strike the orbit delays) */ V.lamps.push({pos: [dr.x, dr.y + 900 * (1 - k), dr.z], radius: 4 + k * 10, col: V.glow[def], alpha: 0.9, min: 0.006}) }
 	const landed = dr.window ? dr.window - B.Dr.WINDOW : -99; if (t - landed < 1.4) { const a = 1 - (t - landed) / 1.4; for (let k = 0; k < 10; k++) V.lamps.push({pos: [dr.x, dr.y + k * 30, dr.z], radius: 6 * a + 2, col: [1, 0.95, 0.85], alpha: a, min: 0.008}); glows.push({pos: [dr.x, dr.y + 10, dr.z], radius: 60, col: [1, 0.9, 0.7], alpha: a, scale: 2}) } }
 /* the whole frame: S the battle, cam as for camera(), me the player's soldier; opts.env: the sky and weather (0.2.0) */
 /* (0.11.1) the open field's ground and rocks as 8 by 8 squares of 40 m, each fine and coarse (the ground's cells 2.5 m and
@@ -361,8 +377,9 @@ function frame(V, S, me, cam, opts) {
 	for (const o of V.F ? V.F.RELAYS : V.road ? [] : Fd.OBST) if ((V.F && !(S.bw && o.side == 'B')) || (!V.F && o.kind == 'relay')) { const y = V.F ? o.y : Fd.height(o.x, o.z), side = V.F ? o.side : o.of == 'F' ? holder : o.of; items.push({id: 'relay', pos: [o.x, y, o.z], rot: I3, light: LIGHT, amb: AMB});
 		const p = [o.x, y + 3.75 + Math.sin(t * 1.4) * 0.08, o.z]; items.push({id: 'relayCore', pos: p, rot: scl(I3, side ? 1 : 0.6), light: LIGHT, amb: AMB}); V.lamps.push({pos: p, radius: 0.6, col: side ? V.glow[side] : V.glow.N, alpha: 0.8, min: 0.003}) }
 	/* drop pods: falling for their 4 s (from 300 m), then standing a while */
-	for (const pd of S.pods) { const k = t - pd.t0; if (k > 40) continue; const y0 = (V.road || Fd).height(pd.x, pd.z), y = k < 4 ? y0 + 300 * Math.pow(1 - k / 4, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});
-		if (k < 4) V.lamps.push({pos: [pd.x, y + 3.2, pd.z], radius: 1.4, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003}); else if (k < 4.6) V.lamps.push({pos: [pd.x, y0 + 0.5, pd.z], radius: 5 * (1 - (k - 4) / 0.6), col: [1, 0.85, 0.6], alpha: 1}) }
+	for (const pd of S.pods) { const k = t - pd.t0, fall = pd.dur || 4; if (k > 40) continue; const y0 = (V.road || Fd).height(pd.x, pd.z), y = k < fall ? y0 + 300 * Math.pow(1 - k / fall, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});   /* (0.25.0: a pod the orbit delays falls longer) */
+		if (k < fall) V.lamps.push({pos: [pd.x, y + 3.2, pd.z], radius: 1.4, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003}); else if (k < fall + 0.6) V.lamps.push({pos: [pd.x, y0 + 0.5, pd.z], radius: 5 * (1 - (k - fall) / 0.6), col: [1, 0.85, 0.6], alpha: 1}) }
+	if (S.calls) callItems(V, S, t, items, glows);
 	/* the soldiers */
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; if (u.rift) { if (V.rift) riftItems(V, S, u, items, t) } else soldierItems(V, S, u, items, t) }
 	if (V.rift) bulwarkItems(V, S, t, items);
