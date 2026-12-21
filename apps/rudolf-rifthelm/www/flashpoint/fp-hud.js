@@ -9,6 +9,7 @@
    (0.9.0) What the player chose (H.opt, fp-settings.js's hud and a11y): the sights' shape and colour from the hip, the hit
    marks, where hits come from, the radio's lines, the kill feed, allies' names, the hints, a high-contrast HUD, reduced
    flashing; the sounds' captions (g.caps) and the frame rate (g.fps).
+   (0.24.0) In a battle joined to an assault, the orbit's control as a bar beside the hull.
    (0.10.0, Part 4c) Team deathmatch: the two sides' kills against the limit at the top, in place of the hulls and the ring.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -32,6 +33,12 @@ function draw(H, S, me, C, g) {
 		if (O.contrast) { cx.lineJoin = 'round'; cx.lineWidth = 3.5 * k; cx.strokeStyle = 'rgba(0,0,0,.95)'; cx.strokeText(s, x, y) } else { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k) } cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
 	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || (O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'); if (O.contrast) cx.fillRect(x - 1.5 * k, y - 1.5 * k, w + 3 * k, h + 3 * k); cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
 	const colA = css(H.cols.A), colB = css(H.cols.B);
+	/* (0.24.0, "The next items" entry 2) in a battle joined to an assault, the orbit's control beside the hull: a bar from its middle
+	   towards our side's colour (left, as our hull) or theirs, and who holds it */
+	const orbitBar = (x, y) => { const Orb = S.orbit; if (!Orb) return; const w = 120 * k, c = Math.max(-1, Math.min(1, Orb.c)), mid = x + w / 2, f = Math.abs(c), h = 7 * k;
+		cx.fillStyle = O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); cx.fillStyle = c >= 0 ? colA : colB; if (c >= 0) cx.fillRect(mid - w / 2 * f, y, w / 2 * f, h); else cx.fillRect(mid, y, w / 2 * f, h);
+		cx.fillStyle = '#efc488'; cx.fillRect(mid - 1, y - 2 * k, 2, h + 4 * k);
+		const p = Math.round(f * 100); text(c > 0.1 ? tr('Orbit: ours ({p}%)', {p}) : c < -0.1 ? tr('Orbit: theirs ({p}%)', {p}) : tr('Orbit: contested'), x, y + h + 14 * k, 'left', c > 0.1 ? colA : c < -0.1 ? colB : '#c4c8b8', 11, 600) };
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the top: hulls and time ---- */
@@ -96,6 +103,7 @@ function draw(H, S, me, C, g) {
 		const bs = dr.beacons.filter(b => b.phase == dr.phase); bs.forEach((b, i) => { const x = W / 2 + (i ? 1 : -1) * (tw + 30 * k), col = b.contested ? (blink(Math.sin(t * 9) > 0) ? '#ff5a48' : '#a3a78f') : b.held == 'def' ? cDef : b.held == 'att' ? cAtt : '#a3a78f';
 			cx.strokeStyle = col; cx.lineWidth = 3 * k; cx.beginPath(); cx.arc(x, ty + 22 * k, 13 * k, -Math.PI / 2, -Math.PI / 2 + Math.abs(b.p) * 6.283); cx.stroke(); text('ABCDEF'[b.i], x, ty + 27 * k, 'center', col, 14, 800) });
 		text(tr('Reinforcements: {n}', {n: dr.reinf}), W / 2 + tw + 60 * k, ty + 54 * k, 'left', dr.reinf < 20 ? '#ff7a5c' : cDef, 12, 600);
+		orbitBar(W / 2 + tw + 60 * k, ty + 14 * k);   /* (0.24.0) */
 		/* over the field */
 		const mk = (p, col, label, sz) => { const q = V.project(C, p, W / Ht); if (!q) return; const x = q[0] * W, y = q[1] * Ht; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.arc(x, y, (sz || 7) * k, 0, 6.283); cx.stroke(); text(label + ' · ' + Math.round(q[2]) + ' m', x, y - 12 * k, 'center', col, 11, 600) };
 		if (!dr.dead) mk([dr.x, dr.y + 17, dr.z], dr.shield ? '#9fc4ff' : '#ff7a5c', tr('Dreadnought'), 10);
@@ -112,6 +120,7 @@ function draw(H, S, me, C, g) {
 	text(mmss(B.LIMIT - t), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700, MONO);
 	bar(W / 2 - 40 * k - tw, ty, tw, 9 * k, S.hull.A, colA); text(H.names.A + ' · ' + Math.round(S.hull.A * 100) + '%', W / 2 - 40 * k - tw, ty + 26 * k, 'left', colA, 12);
 	bar(W / 2 + 40 * k, ty, tw, 9 * k, S.hull.B, colB); text(Math.round(S.hull.B * 100) + '% · ' + H.names.B, W / 2 + 40 * k + tw, ty + 26 * k, 'right', colB, 12);
+	orbitBar(W / 2 + 40 * k + tw + 22 * k, ty + 1 * k);   /* (0.24.0) */
 	/* ---- the ring ---- */
 	const rr = 17 * k, ry = ty + 52 * k, p = S.ring.p;
 	cx.lineWidth = 5 * k; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.arc(W / 2, ry, rr, 0, 6.283); cx.stroke();
