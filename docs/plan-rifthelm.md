@@ -1501,6 +1501,21 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.61: the paint shop** (docs/plan-rifthelm-paint.md, Part 3).
+  - **The tab:** the shipyard's third tab, Paint, is for your own ship. It lists your own colours, the paints you own
+    and the ones this port sells, each with its swatch and price.
+  - **What a port sells** (paints.js): the yards' paints anywhere; a great power's fleet colours at its ports, to a
+    pilot Neutral or better with it; a minor faction's paint at its own ports. Service colours and the pirates' paints
+    are never sold.
+  - **Prices:** a paint's share of the hull's value (2%; fleet colours 3%; a minor faction's 2.5%; a criminal group's
+    4%), at least 400 SU, in the port's coin.
+  - **Buying and wearing:** "Buy and wear" takes the price from the port's coin. Wearing a paint you own is free, on any
+    ship, at any shipyard. Each ship keeps its own paint (P.ship.paint), and the save keeps the paints you own
+    (P.paints).
+  - **The preview:** the paint you choose is drawn on your ship, turning, by a renderer of its own in the panel (still
+    where motion is reduced or power is low).
+  - **The list** works by keyboard (Up, Down, Home, End) and on touch screens.
+  - **Tests:** rifthelm_paints_t.js 16-22; rifthelm_paintshop_browser_t.js (8).
 - **0.9.60: ships wear their paints** (docs/plan-rifthelm-paint.md, Part 2).
   - **Who wears what** (paints.js): a great power's marshals, patrols, flagships and navy wear its service colours,
     and its other ships its fleet colours. A minor faction's ships wear its own paint, a criminal group's raiders

@@ -115,7 +115,9 @@ function packPlayer(P) {
 		/* (0.3.8) ships kept in storage, where and in what state (hangar.js) */
 		hangar: P.hangar && P.hangar.length ? P.hangar : undefined, hangarSeq: P.hangarSeq || undefined,
 		/* (0.5.6) the pilot's name, difficulty and Hardcore (career.js) */
-		name: P.name || undefined, diff: P.diff || undefined, hc: P.hc || undefined};
+		name: P.name || undefined, diff: P.diff || undefined, hc: P.hc || undefined,
+		/* (0.9.61) the paints you own (paints.js; each ship's own paint is on it: ship.paint) */
+		paints: P.paints && P.paints.length ? P.paints : undefined};
 }
 /* a place things are kept (hangar.js placeOf) */
 const place = a => obj(a) && typeof a.star == 'string' && Array.isArray(a.p) && a.p.length == 3 && a.p.every(num) && typeof a.port == 'string' && typeof a.name == 'string';
@@ -125,7 +127,8 @@ function unpackPlayer0(x) {
 	if (Object.values(x.wallet).some(v => v < 0) || Object.values(x.cargo).some(v => v < 0 || !Number.isInteger(v))) return null;
 	return {v: 1, origin: x.origin, species: x.species || '', wallet: Object.assign({}, x.wallet), cargo: Object.assign({}, x.cargo), cost: numMap(x.cost) ? Object.assign({}, x.cost) : {}, rep: Object.assign({}, x.rep),
 		start: numMap(x.start) ? Object.assign({}, x.start) : {}, lawful: num(x.lawful) ? x.lawful : 0, bounties: numMap(x.bounties) ? Object.assign({}, x.bounties) : {}, commission: typeof x.commission == 'string' ? x.commission : null,
-		warEvents: Array.isArray(x.warEvents) ? x.warEvents : [], ship: {model: x.ship.model, build: x.ship.build, sensors: x.ship.sensors, fit: shipFit(x.ship)}, day: num(x.day) ? x.day : 0, at: {},
+		warEvents: Array.isArray(x.warEvents) ? x.warEvents : [], ship: {model: x.ship.model, build: x.ship.build, sensors: x.ship.sensors, fit: shipFit(x.ship), paint: typeof x.ship.paint == 'string' && /^[a-z0-9-]{1,40}$/.test(x.ship.paint) ? x.ship.paint : undefined},
+		paints: Array.isArray(x.paints) ? x.paints.filter(s => typeof s == 'string' && /^[a-z0-9-]{1,40}$/.test(s)).slice(0, 100) : [], day: num(x.day) ? x.day : 0, at: {},
 		/* mining: tonnes taken from each asteroid, and the refinery's bins */
 		mined: obj(x.mined) ? Object.fromEntries(Object.entries(x.mined).filter(([k, v]) => num(v) && v >= 0).slice(-3000)) : {},
 		refinery: obj(x.refinery) ? Object.fromEntries(Object.entries(x.refinery).filter(([k, v]) => num(v) && v > 0 && v < 1)) : {},

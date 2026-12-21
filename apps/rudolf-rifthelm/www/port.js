@@ -19,7 +19,8 @@
 const Fl = window.RiftFlags;   /* (0.9.6) the great powers' flags */
 const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S = window.RiftShips, M = window.RiftModules, R = window.RiftReputation, Tr = window.RiftTrade,
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
-const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
+const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes, Pa = window.RiftPaints;   /* (0.9.61) the paint shop */
+const Ro_ = null;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = (n, d) => (+n).toLocaleString('en-US', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0});
 const money = (n, c) => c + ' ' + fmt(n, n < 100 ? 1 : 0);
@@ -70,7 +71,7 @@ function render() {
 		+ svcBtn('restock', 'Restock', !C.loadout(ship).guns.length ? 'No weapons fitted' : stock.tons > 0.001 ? money(stock.cost, cur == 'SU' ? 'SU' : cur) + ' · ' + fmt(stock.tons, 1) + ' t munitions' : 'Magazines full', stock.tons <= 0.001) + '<div class="pt-fill"></div><span class="pt-ship">Docked · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
 	const bar = '<nav class="pt-bar" aria-label="Starport">' + SCREENS.map(([k, label], i) => '<button data-screen="' + k + '" class="' + (k == screen ? 'on' : '') + '"' + (k == screen ? ' aria-current="page"' : '') + '><small>F' + (i + 1) + '</small>' + svg(k) + '<span>' + label + '</span></button>').join('') + '</nav>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + body() + '</main>' + bar + '</div>';
-	roleDraw(); sizeHook();
+	roleDraw(); sizeHook(); paintHook();
 }
 const hull = () => P().combat && typeof P().combat.hull == 'number' ? P().combat.hull : 1;
 /* munitions at this market's price (or a war-time premium on the standard price where it has none) */
@@ -467,10 +468,46 @@ function pinBtn(s, mine) {
    or Reset view puts it back. Drawn only when the view changes. ---- */
 const yardPrefs = () => (env && env.yard && env.yard()) || {tab: 'role', ref: 'auto', scale: 'class'};
 function profiles(s, mine) {
-	const tab = yardPrefs().tab == 'size' && Sz && Me ? 'size' : 'role';
+	const shop = !!(Pa && env.paintPreview && Hg.services(env.port).yard), want = yardPrefs().tab, tab = want == 'size' && Sz && Me ? 'size' : want == 'paint' && shop ? 'paint' : 'role';
 	const t = (id, label) => '<button role="tab" class="pt-ytab' + (tab == id ? ' on' : '') + '" id="ptTab-' + id + '" aria-controls="ptPanel" aria-selected="' + (tab == id) + '" tabindex="' + (tab == id ? 0 : -1) + '" data-ytab="' + id + '">' + label + '</button>';
-	return '<div class="pt-role"><div class="pt-ytabs" role="tablist" aria-label="Ship profile">' + t('role', 'Role profile') + (Sz && Me ? t('size', 'Size profile') : '') + '</div>'
-		+ '<div id="ptPanel" class="pt-ypanel" role="tabpanel" aria-labelledby="ptTab-' + tab + '">' + (tab == 'size' ? sizePanel(s, mine) : rolePanel(s, mine)) + '</div>' + pinBtn(s, mine) + '</div>';
+	return '<div class="pt-role"><div class="pt-ytabs" role="tablist" aria-label="Ship profile">' + t('role', 'Role profile') + (Sz && Me ? t('size', 'Size profile') : '') + (shop ? t('paint', 'Paint') : '') + '</div>'
+		+ '<div id="ptPanel" class="pt-ypanel" role="tabpanel" aria-labelledby="ptTab-' + tab + '">' + (tab == 'size' ? sizePanel(s, mine) : tab == 'paint' ? paintPanel() : rolePanel(s, mine)) + '</div>' + (tab == 'paint' ? '' : pinBtn(s, mine)) + '</div>';
+}
+/* ---- (0.9.61, docs/plan-rifthelm-paint.md Part 3) the paint shop: the third tab, for your own ship (whichever ship the
+   card shows). Your own colours, the paints you own and the ones this port sells, each with its swatch, what it is and
+   its price (or Owned, or Wearing); the one chosen drawn on your ship, turning (play.js paintPreview), with Buy and
+   wear (from this port's coin) or Wear (free). What a port sells: paints.js. ---- */
+const PAINT = {sel: undefined};
+function paintKind(p) {
+	if (p.kind == 'yard') return 'Yard paint · sold at any shipyard';
+	const f = p.faction && F.byId(p.faction), n = f ? f.name.replace(/^The /, '') : '';
+	return p.kind == 'fleet' ? n + '\'s fleet colours · at its ports, to a pilot Neutral or better with it' : p.kind == 'service' ? n + '\'s service colours · its security forces\'; never sold'
+		: p.kind == 'minor' ? n + '\'s colours · at its own ports' : 'A pirates\' paint';
+}
+function paintPanel() {
+	const me = P(), cur = me.ship.paint || null, sale = Pa.forSale(holder(), me), mine = me.paints || [];
+	const ids = [null, ...mine.filter(id => Pa.byId(id)), ...sale.filter(id => !mine.includes(id))];
+	const sel = PAINT.sel !== undefined && ids.includes(PAINT.sel) ? PAINT.sel : cur; PAINT.sel = sel;
+	const st = id => id == cur ? 'Wearing' : Pa.owns(me, id) ? 'Owned' : (q => money(q.amount, q.currency))(Pa.price(id, env.hullShip, here(), env.day));
+	const sw = id => id ? '<img class="pt-psw" alt="" src="' + esc(env.paintThumb ? env.paintThumb(id) : '') + '">' : '<span class="pt-psw pt-pown" aria-hidden="true"></span>';
+	const rows = ids.map(id => { const p = id && Pa.byId(id); return '<button class="pt-prow' + (id == sel ? ' on' : '') + '" role="option" aria-selected="' + (id == sel) + '" data-paint="' + (id || '') + '">' + sw(id)
+		+ '<span class="pt-pname">' + esc(p ? p.name : 'Your own colours') + '</span><span class="pt-pst">' + esc(st(id)) + '</span></button>' }).join('');
+	const p = sel && Pa.byId(sel), q = p && !Pa.owns(me, sel) ? Pa.price(sel, env.hullShip, here(), env.day) : null, purse = q ? me.wallet[q.currency] || 0 : 0;
+	const act = sel == cur ? '<button class="pt-ghost" disabled>Wearing</button>' : Pa.owns(me, sel) ? '<button class="pt-primary" data-act="paintwear">Wear' + (p ? '' : ' your own colours') + '</button>'
+		: '<button class="pt-primary" data-act="paintbuy"' + (purse < q.amount ? ' disabled' : '') + '>Buy and wear · ' + esc(money(q.amount, q.currency)) + '</button>' + (purse < q.amount ? '<p class="small">You have ' + esc(money(purse, q.currency)) + '.</p>' : '');
+	return '<div class="pt-paint"><div class="pt-pview" id="ptPaintView" role="img" aria-label="' + esc('Your ' + env.hullShip.name + ' in ' + (p ? p.name : 'your own colours')) + '"></div>'
+		+ '<div class="pt-pside"><span class="pt-label">Your ' + esc(env.hullShip.name) + '</span><div class="pt-big">' + esc(p ? p.name : 'Your own colours') + '</div><p class="muted small">' + esc(p ? paintKind(p) : 'Your ship\'s own skin; free') + '</p><div class="pt-btns">' + act + '</div>'
+		+ '<p class="muted small">A paint you own goes on any of your ships, free, at any shipyard; each ship keeps its own.</p></div>'
+		+ '<div class="pt-plist" role="listbox" aria-label="Paints">' + rows + '</div></div>';
+}
+function paintHook() {
+	if (!env.paintPreview) return;
+	const el = screen == 'shipyard' && root.querySelector('#ptPaintView'); env.paintPreview(el || null, el ? PAINT.sel : null);
+	/* the list: Up and Down (or Home and End) move to another paint and show it, as a list box does */
+	const ls = root.querySelector('.pt-plist');
+	if (ls) ls.onkeydown = e => { const k = {ArrowUp: -1, ArrowDown: 1, Home: -1e9, End: 1e9}[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation();
+		const rows = [...ls.querySelectorAll('.pt-prow')], i = rows.findIndex(r => r.classList.contains('on')), n = rows[Math.max(0, Math.min(rows.length - 1, i + k))];
+		if (n) { PAINT.sel = n.dataset.paint || null; render(); const b = root.querySelector('.pt-prow[data-paint="' + (PAINT.sel || '') + '"]'); if (b) { b.focus(); b.scrollIntoView({block: 'nearest'}) } } };
 }
 const SV = {view: {yaw: 0.61, pitch: 0.35, zoom: 1}, to: null, key: '', sc: null, edges: {}, raf: 0, pad: 0};
 const SV0 = {yaw: 0.61, pitch: 0.35, zoom: 1};
@@ -687,6 +724,7 @@ function click(e) {
 	if (t.dataset.oftab) { ofTab = t.dataset.oftab; ofSlot = null; render(); const b = root.querySelector('[data-oftab="' + ofTab + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ofslot != null) { const v = t.dataset.ofslot; ofSlot = ofTab == 'core' ? {cat: 'core', key: v} : {cat: ofTab, i: +v}; render(); const b = root.querySelector('[data-ofslot="' + v + '"]'); if (b) b.focus(); return }
 	if (t.dataset.col) { colSel = t.dataset.col; render(); const b = root.querySelector('[data-col="' + colSel + '"]'); if (b) b.focus(); return }
+	if (t.dataset.paint != null && t.classList.contains('pt-prow')) { PAINT.sel = t.dataset.paint || null; env.cue('tick'); render(); const b = root.querySelector('.pt-prow[data-paint="' + (PAINT.sel || '') + '"]'); if (b) b.focus(); return }
 	if (t.dataset.ytab) { const y = yardPrefs(); y.tab = t.dataset.ytab; if (env.savePrefs) env.savePrefs(); render(); const b = root.querySelector('[data-ytab="' + y.tab + '"]'); if (b) b.focus(); return }   /* (0.9.53) */
 	if (t.dataset.act == 'sizereset') { if (SV.reset) SV.reset(); return }
 	if (t.dataset.act == 'pin' || t.dataset.act == 'unpin') { ROLE.pin = t.dataset.act == 'pin' ? t.dataset.pin : null; const at = t.dataset.act == 'pin' && t.dataset.from == 'hangar' ? '[data-from="hangar"][data-pin="' + ROLE.pin + '"]' : null; render(); const b = root.querySelector(at || '[data-act="unpin"], [data-act="pin"]'); if (b) b.focus(); return }   /* (0.9.54) */
@@ -700,6 +738,8 @@ function click(e) {
 	if (act == 'repair') { const c = Tr.repairCost(env.ship, env.fit, mkt, d, hull()), r = Tr.pay(me, c, here(), d); if (r.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); env.say('Repaired: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to repair') }
 	if (act == 'buy') { const n = t.dataset.n == 'max' ? Tr.canBuy(me, env.ship, mkt, sel.good, d) : 1, r = Tr.buy(me, env.ship, mkt, sel.good, n, d); if (r.ok) { env.say('Bought ' + r.qty + ' t ' + sel.good + ' for ' + money(r.paid.amount, r.paid.code)); env.cue('tick') } }
 	if (act == 'sell') { const n = t.dataset.n == 'all' ? Tr.canSell(me, mkt, sel.good) : 1, r = Tr.sell(me, mkt, sel.good, n, d); if (r.ok) { env.say('Sold ' + r.qty + ' t ' + sel.good + ' for ' + money(r.got.amount, r.got.code) + (Math.abs(r.profit) > 0.5 ? ' (' + (r.profit > 0 ? '+' : '') + fmt(r.profit) + ' SU)' : '')); env.cue('tick') } }
+	if (act == 'paintbuy') { const r = Pa.buy(me, PAINT.sel, env.hullShip, holder(), here(), d); if (r.ok) { env.say('Painted in ' + Pa.byId(PAINT.sel).name + ': paid ' + money(r.amount, r.currency)); env.cue('clearance') } else env.say(r.why); render(); return }
+	if (act == 'paintwear') { if (Pa.wear(me, PAINT.sel)) { env.say(PAINT.sel ? 'Wearing ' + Pa.byId(PAINT.sel).name : 'Back in your own colours'); env.cue('clearance') } render(); return }
 	if (act == 'buyship') { const extra = O.extra(env.hullShip, me.ship.fit), fit0 = me.ship.fit && JSON.parse(JSON.stringify(me.ship.fit)), r = Tr.buyShip(me, env.ship.id, sel.ship, env.star, d); if (r.ok) { if (extra > 0) Tr.receive(me, extra * 0.8 * rateHere(), here(), d); const kc = keepContraband(fit0); env.onShip(sel.ship); env.say('Bought a ' + env.ship.name + ': paid ' + fmt(Math.max(0, r.cost)) + ' ' + r.currency + kc); env.cue('docked') } else env.say(r.why == 'hold' ? 'Your cargo won\'t fit its hold' : 'Not enough ' + (r.code || '') + ' for that ship') }
 	/* (0.3.8) buying and keeping the old ship here; flying a stored one; selling one; sending for one */
 	if (act == 'buystore') {

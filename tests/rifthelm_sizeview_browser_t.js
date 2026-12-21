@@ -52,7 +52,7 @@ async function frame(pg, test, tries, arg) {
 		const pick = id => f.evaluate(id => document.querySelector('#port [data-ship="' + id + '"]').click(), id);
 		await pick('corsair'); await sleep(300);
 		const t0 = await f.evaluate(() => ({tabs: [...document.querySelectorAll('[role="tab"]')].map(t => t.textContent + ':' + t.getAttribute('aria-selected')), tri: !!document.querySelector('.pt-role-tri'), cv: !!document.querySelector('.pt-size-cv')}));
-		ok('1. the card\'s two tabs, Role profile chosen at first (the triangle shown)', t0.tabs.join() == 'Role profile:true,Size profile:false' && t0.tri && !t0.cv, t0);
+		ok('1. the card\'s tabs (0.9.61: Paint the third), Role profile chosen at first (the triangle shown)', t0.tabs.join() == 'Role profile:true,Size profile:false,Paint:false' && t0.tri && !t0.cv, t0);
 		await f.focus('[data-ytab="role"]'); await pg.keyboard.press('ArrowRight'); await sleep(300);
 		const t1 = await f.evaluate(() => ({sel: document.querySelector('[role="tab"][aria-selected="true"]').dataset.ytab, focus: document.activeElement.dataset.ytab, cv: !!document.querySelector('.pt-size-cv'), saved: RiftDebug.game.settings.yard.tab}));
 		ok('2. the arrow key moves to Size profile: its view shown, the tab focused, the choice in the settings', t1.sel == 'size' && t1.focus == 'size' && t1.cv && t1.saved == 'size', t1);
@@ -81,7 +81,7 @@ async function frame(pg, test, tries, arg) {
 		ok('10. leaving and coming back: still on Size profile', await f.evaluate(() => !!document.querySelector('.pt-size-cv') && document.querySelector('[aria-selected="true"]').dataset.ytab == 'size'));
 		await pg.setViewportSize({width: 560, height: 900}); await pick('corsair'); await sleep(400);
 		const nar = await f.evaluate(() => { const c = document.querySelector('.pt-size-cv').getBoundingClientRect(), k = document.querySelector('.pt-size-cv').closest('.pt-card').getBoundingClientRect(); return {w: c.width, inside: c.left >= k.left - 1 && c.right <= k.right + 1, taps: [...document.querySelectorAll('.pt-ytab, .pt-size-ctl .pt-ghost, .pt-size-ctl select')].map(e => Math.round(e.getBoundingClientRect().height))} });
-		ok('11. the narrow layout: the view the card\'s width, the tabs and controls 44 px or more to tap', nar.inside && nar.w > 200 && nar.taps.length == 4 && nar.taps.every(h => h >= 44), nar);
+		ok('11. the narrow layout: the view the card\'s width, the tabs (three, 0.9.61) and controls 44 px or more to tap', nar.inside && nar.w > 200 && nar.taps.length == 5 && nar.taps.every(h => h >= 44), nar);
 		/* (play.js's focus at docking logs a permissions-policy notice in a headless Chromium without a person's click; it is
 		   not this panel's, and shows in the other Rifthelm browser tests here on main too) */
 		const real = errs.filter(e => !/focus-without-user-activation/.test(e));
