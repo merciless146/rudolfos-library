@@ -4,8 +4,9 @@ Cruise becomes a space of its own, ships leave wakes that can be followed, and a
 cruise through a contest between the two pilots. Asked for by the owner on 2026-12-22, in four pages of handwritten
 notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** planned (2026-12-22), not built. Numbers marked *start* are starting values, to be tuned in play. Lines
-marked *chosen* are this plan's own, where the notes leave something open: each is for the owner to overrule.
+**Status:** planned (2026-12-22), not built; scheduled track CB builds it. Numbers marked *start* are starting values,
+to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
+owner to overrule.
 
 ## The owner's notes
 
@@ -56,8 +57,8 @@ safety which prevents/allows this."
 - **Which of the computer's pilots hunt and which are hunted** is the owner's (Part 2); how many of each, and how
   often they carry a cruisebreaker, are this plan's.
 - **"Similar speed" is a ratio** (confirmed by the owner). Cruise speeds run from 2 km/s to 200 c, so a difference in
-  km/s would mean nothing. There are two of them, and this plan reads the owner's answer as about the second:
-  - *to see each other* (note 2): the faster no more than 3 times the slower (*start*), the same for every ship;
+  km/s would mean nothing. It moves with the module and the two ships in both its uses (the owner, 2026-12-22):
+  - *to see another cruising ship* (note 2): item 4a's sight ratio;
   - *to use a cruisebreaker* (note 7): a ratio that moves with the module and the two ships (item 26a).
 - **How late a defender may yield, and what being thrown is made of** (items 34 and 34a): the owner's rule, this
   plan's numbers.
@@ -76,16 +77,35 @@ safety which prevents/allows this."
    - Rings, surfaces and ports still stop cruise, as today: they are places, not ships.
 4. **Other cruising ships** are seen when both hold:
    - within sensor reach (*start*: 30 seconds of flight at your own speed, never less than 500 km);
-   - speeds similar: the faster no more than 3 times the slower (*start*).
+   - speeds similar: you are going no more than your **sight ratio** times as fast as the other ship (item 4a).
+4a. **Slowing down hides you** (the owner, 2026-12-22: "dropping to the lowest cruise speed reduces your profile under
+   what can be detected by ships going sufficiently faster"). The ratio moves as the cruisebreaker's does (item 26a),
+   so sight is each pilot's own and need not go both ways:
+   - your sight ratio is 3 (*start*) times the same mass factor as item 26a's, and, with a cruisebreaker fitted, times
+     its number for grade and size (1.10 to 1.60). Never under 1.5, never over 6;
+   - a ship going slower than your speed divided by that ratio **does not show to you at all**: no hull, no marker, no
+     streak, nothing on the scanner or the orrery;
+   - so a pilot who cuts to the lowest cruise speed (2% of the local limit, today's `cruiseStep`) is hidden from
+     everyone at ordinary cruise speeds. A hunter who slows down to look can find them, and loses the lanes meanwhile;
+   - **a targeted ship that slows out of sight** is held for 3 seconds (*start*), then the target is lost: "Contact
+     lost". It leaves no low wake, since it has not left cruise;
+   - it is no way out of a contest: the throttles are held while one runs (item 30);
+   - the HUD shows "Low profile" while your own speed is low enough to hide you from a ship like yours at the local
+     limit;
+   - the computer's pilots use it: smugglers often, assassination targets when hunted, traders rarely. Hunters that
+     lose a target slow down to look for 20 seconds (*start*), then give up.
 5. **A cruising ship in sight** is drawn as its hull with a drive trail, has a HUD marker with its name and speed, and
    can be targeted with the ship-target keys.
-   - One out of the speed band but within reach shows as a faint, unnamed streak that cannot be targeted. It tells
-     you someone is there, and whether to speed up or slow down to see them.
+   - One going too much **faster** than you (by the same ratio) but within reach shows as a faint, unnamed streak that
+     cannot be targeted. It tells you someone is there, and that you must speed up to see them. One too much slower
+     shows nothing (item 4a).
 6. **Targeting a cruising ship** gives the prompt "Shown in the orrery (O)". Opening the orrery while it is targeted
    highlights where it is, with its heading. The map does not open by itself.
 7. **The scanner** in cruise lists cruising ships only.
-8. Tests: a normal-space ship is neither drawn nor targetable from cruise, and the reverse; two cruising ships at
-   2.9 times and 3.1 times each other's speed; the streak; the orrery's highlight.
+8. Tests: a normal-space ship is neither drawn nor targetable from cruise, and the reverse; sight just inside and
+   just outside the ratio, for a light and a heavy ship and with and without the module; a ship at the lowest speed
+   hidden from a faster one and found by a slow one; a target lost after 3 seconds, with no wake; the streak for a
+   faster ship only; the orrery's highlight.
 
 ## Part 2. The computer's ships cruise
 
@@ -283,14 +303,16 @@ safety which prevents/allows this."
       the red pulsing crosshair, the meter on both;
     - the pirate forcing it: both dropping and tumbling, thrown, then steadying;
     - the merchant turning to fight with its guns and turrets, and the battle to its end.
-46. The owner is sent the video in a conversation; it is not put in the repository.
+46. Track CB makes it in a run of its own and sends it to the owner in that run's conversation, with a notification.
+    It is not put in the repository.
 
 ## Order, and who builds
 
 - Parts 1 to 8 in order, **one pull request a part**; Part 2 may take two (the hunted first, then the hunters).
 - Each part changes Rifthelm's version and its notes in `docs/plan-rifthelm.md`.
-- It is long, well-defined building from this plan: a free agent's work, or a scheduled track's. Part 7 is read by
-  Claude before the owner merges it, since it changes what the wing's host accepts from a guest.
+- **A scheduled track builds it** (the owner, 2026-12-22: track CB). Part 7's pull request says at its top that it needs
+  a review by another Claude session before the owner merges it, since it changes what the wing's host accepts from a
+  guest.
 
 ## Open questions for the owner
 
@@ -298,5 +320,5 @@ All answered on 2026-12-22: the computer's pilots take part; a high wake leads o
 which both pilots must have off; the contest's three endings; the yield's notch at three quarters; and that similar
 speed is a ratio moving with the module and the ships' mass.
 
-One reading to confirm: item 26a applies the moving ratio to the cruisebreaker's use. The band within which cruising
-ships *see* each other (Part 1, item 4) stays one ratio, 3 times, for every ship.
+And that the moving ratio also decides which cruising ships are seen, so that a pilot at the lowest cruise speed is
+hidden from much faster ships (item 4a). **To be built by a scheduled track** (track CB).
