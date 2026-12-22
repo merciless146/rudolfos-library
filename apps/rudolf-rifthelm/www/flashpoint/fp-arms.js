@@ -2,7 +2,7 @@
    Every infantry weapon in one table, in the families Rifthelm's ships carry (combat.js), read by the fitting
    (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
      sidearm   pulse pistol, magnum revolver (0.27.0)
-     primary   pulse carbine, burst rifle (0.27.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
+     primary   pulse carbine, burst rifle (0.27.0), lever-action shotgun (0.28.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
      heavy     rotary cannon (gatling), rocket tube (missiles): heavy frames only
    - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
      on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
@@ -52,7 +52,13 @@ const ARMS = {
 	burst: {arms2: true, mount: 'medium', fam: 'driver', name: 'Burst rifle', text: 'Three rounds a pull of the trigger: steadier than the carbine', price: 150, vary: ['dmg', 'mag', 'spread'], sight: 'reflex',
 		auto: false, rate: 0.42, burst: {n: 3, gap: 0.07}, dmg: 17, mag: 24, reserve: 144, reload: 2.3, hip: 1.9, ads: 0.35, range: 230, slug: true, speed: 400, fall: 1, drag: 0.35, kick: 0.016, kickAds: 0.0096, drift: 0.004, settle: 8, gun: 0.03, bloom: 0.1, bot: {a: 0.5, b: 0.35, reach: 220, max: 160}},
 	magnum: {arms2: true, mount: 'small', fam: 'driver', name: 'Magnum revolver', text: 'Five heavy rounds: two to the body or one to the head end a light suit', price: 70, vary: ['dmg', 'mag', 'spread'], sight: 'iron',
-		auto: false, rate: 0.42, dump: true, dmg: 48, mag: 5, reserve: 30, reload: 2.2, hip: 2.4, ads: 0.4, range: 140, slug: true, speed: 380, fall: 1, drag: 0.3, kick: 0.06, kickAds: 0.036, drift: 0.012, settle: 5, gun: 0.14, bloom: 0.45, bot: {a: 0.5, b: 0.4, reach: 140, max: 70}}};
+		auto: false, rate: 0.42, dump: true, dmg: 48, mag: 5, reserve: 30, reload: 2.2, hip: 2.4, ads: 0.4, range: 140, slug: true, speed: 380, fall: 1, drag: 0.3, kick: 0.06, kickAds: 0.036, drift: 0.012, settle: 5, gun: 0.14, bloom: 0.45, bot: {a: 0.5, b: 0.4, reach: 140, max: 70}},
+	/* (0.28.0, Part 3c, items 4, 7 and 8) the lever-action shotgun: six shells in a tube, the lever worked between shots (rate). A shell
+	   is eight pellets (pellets.n), each a slug of its own inside the weapon's spread (hip, ads: the cone), its damage whole to
+	   `near` m and falling to `min` of it at `far`. Loaded a shell at a time through the breech (load: the action opened, then
+	   `each` seconds a shell); a pull of the trigger stops that after the shell in hand, and fires. Takes a reflex, no more (optics) */
+	lever: {arms2: true, mount: 'medium', fam: 'gatling', name: 'Lever-action shotgun', text: 'Six shells, eight pellets each, loaded one at a time: the weapon for the halls', price: 130, vary: ['dmg', 'mag', 'spread'], sight: 'iron', ghost: true, optics: ['iron', 'reflex'],
+		auto: false, rate: 0.75, pellets: {n: 8, near: 12, far: 32, min: 0.25}, load: {open: 0.3, each: 0.5, close: 0.2}, dmg: 11, mag: 6, reserve: 30, reload: 3.3, hip: 4.5, ads: 2.5, range: 40, slug: true, speed: 300, fall: 1, drag: 1.6, kick: 0.062, kickAds: 0.0372, drift: 0.014, settle: 4.5, gun: 0.16, bloom: 0, bot: {a: 0.8, b: 0.3, reach: 60, max: 20, close: 8}}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
@@ -61,7 +67,7 @@ const OPTICS = {
 	scope: {name: '4× scope', text: 'Four times as close: the steadiest, and the slowest to the eye', price: 75, zoom: 4, ads: 0.6, raise: 0.36, fov: 19.9}};
 /* the sight a weapon comes with, as one of OPTICS (null: part of the weapon); and the ones its mount takes */
 const own = id => { const t = ARMS[id].sight; return t == 'amber' ? 'reflex' : OPTICS[t] ? t : null };
-const takes = id => !own(id) ? [] : ARMS[id].mount == 'small' ? ['iron', 'reflex'] : Object.keys(OPTICS);
+const takes = id => !own(id) ? [] : ARMS[id].optics || (ARMS[id].mount == 'small' ? ['iron', 'reflex'] : Object.keys(OPTICS));   /* (0.28.0: a weapon's own list, the shotgun's) */
 /* a Standard copy's numbers, the form a suit carries them in (fp-gear.js derive), with a sight (its own if none is named):
    sight, what it looks like (a rotary rifle's reflex dot is amber); aim, the view's width through it; raise */
 function base(id, optic) {
@@ -70,6 +76,8 @@ function base(id, optic) {
 }
 /* the weapons a suit carries ({id: numbers}), primary first */
 const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[id].mount == m)).filter(Boolean);
+/* (0.28.0) a pellet's share of its damage after d metres: whole to `near`, down to `min` at `far` and beyond */
+const pelletShare = (id, d) => { const p = ARMS[id].pellets; return !p ? 1 : d <= p.near ? 1 : d >= p.far ? p.min : 1 - (1 - p.min) * (d - p.near) / (p.far - p.near) };
 /* a charged shot's share of its damage, after `held` seconds */
 const share = (id, held) => { const c = ARMS[id].charge; return c ? c.low + (1 - c.low) * Math.min(1, Math.max(0, held) / c.full) : 1 };
 /* the charge's colour (Part 3b, item 4): white, yellow at once at full; where it can be held too long, slowly from
@@ -80,6 +88,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {OPTICS, own, takes, FAM, ARMS, MOUNTS, base, carried, share, chargeCol};
+const RiftFpArms = {OPTICS, own, takes, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);

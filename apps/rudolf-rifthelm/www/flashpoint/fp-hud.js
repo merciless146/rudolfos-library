@@ -170,7 +170,8 @@ function draw(H, S, me, C, g) {
 		const dot = (c, q) => { cx.fillStyle = c; cx.beginPath(); cx.arc(X, Y, q * k, 0, 6.2832); cx.fill() }, circle = q => { cx.beginPath(); cx.arc(X, Y, q, 0, 6.2832); cx.stroke() };
 		if (C.scope) {}
 		else if (g.ads && SI != 'brace' && SI != 'scope') {
-			if (SI == 'iron') { if (!C.fp) { cx.beginPath(); cx.moveTo(X - 9 * k, Y + 8 * k); cx.lineTo(X - 9 * k, Y); cx.lineTo(X - 4 * k, Y); cx.moveTo(X + 9 * k, Y + 8 * k); cx.lineTo(X + 9 * k, Y); cx.lineTo(X + 4 * k, Y); cx.stroke() } dot('#b9ffc6', 2) }
+			if (SI == 'iron' && Wp.ghost) { if (!C.fp) circle(13 * k); dot('#f4efe2', 2) }   /* (0.28.0: a ghost ring and its bead) */
+			else if (SI == 'iron') { if (!C.fp) { cx.beginPath(); cx.moveTo(X - 9 * k, Y + 8 * k); cx.lineTo(X - 9 * k, Y); cx.lineTo(X - 4 * k, Y); cx.moveTo(X + 9 * k, Y + 8 * k); cx.lineTo(X + 9 * k, Y); cx.lineTo(X + 4 * k, Y); cx.stroke() } dot('#b9ffc6', 2) }
 			else if (SI == 'ring') { cx.strokeStyle = 'rgba(88,240,176,.9)'; if (!C.fp) circle(Math.max(r, 12 * k)); dot('#58f0b0', 1.6) }
 			else if (SI == 'optic') { circle(Math.max(r, 9 * k)); dot(rc, 1.8) }
 			else { if (!C.fp) circle(Math.max(r, 11 * k)); dot(SI == 'amber' ? '#ffb63d' : '#ff4a3a', 2.2) } }
@@ -209,6 +210,10 @@ function draw(H, S, me, C, g) {
 			cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.arc(X0, Y0, R0 + 6 * k, 0, 6.2832); cx.fill();
 			for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 6.2832 / n, full = i < am.mag; cx.beginPath(); cx.arc(X0 + Math.cos(a) * R0, Y0 + Math.sin(a) * R0, 4.5 * k, 0, 6.2832); cx.fillStyle = full ? '#efc488' : 'rgba(20,20,20,.9)'; cx.fill(); cx.lineWidth = 1 * k; cx.strokeStyle = '#c4c8b8'; cx.stroke() }
 			g.rounds = {kind: 'cylinder', chambers: n, left: am.mag} }
+		/* (0.28.0) a weapon loaded a round at a time: its rounds in a row, each filled as it goes in (the shotgun's six shells) */
+		else if (Wp.load && Ws.mag) { const n = Ws.mag, w = 7 * k, h = 15 * k, gap = 3 * k, x1 = W - 24 * k, y = Ht - 108 * k;
+			for (let i = 0; i < n; i++) { const x = x1 - (n - i) * (w + gap), full = i < am.mag; cx.fillStyle = full ? '#c8553a' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); if (full) { cx.fillStyle = '#d9b45a'; cx.fillRect(x, y + h - 4 * k, w, 4 * k) } cx.lineWidth = 1 * k; cx.strokeStyle = 'rgba(200,204,190,.7)'; cx.strokeRect(x, y, w, h) }
+			g.rounds = {kind: 'shells', n, left: am.mag, loading: !!me.loading} }
 		if (Wp.heat) {}
 		else if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);

@@ -1,6 +1,8 @@
 /* Rifthelm: Flashpoint's new weapons, without a browser (docs/plan-flashpoint.md Part 3c, item 14), a part at a time:
    (0.27.0) the burst rifle (three rounds a pull, the next pull waiting for the burst and the rate) and the magnum revolver
    (five heavy rounds, a speedloader that loses nothing); how bots fire them; their models, makers, market and words.
+   (0.28.0) the lever-action shotgun: a shell's eight pellets and their fall-off, the lever between shots, loading a shell at a
+   time (stopped by a pull, a sprint or a swap), the bot that carries it in the halls.
      node tests/flashpoint_arms2_t.js */
 const path = require('path'), W = path.join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint');
 const Ar = require(W + '/fp-arms.js'), B = require(W + '/fp-battle.js'), Gr = require(W + '/fp-gear.js'), Mk = require(W + '/fp-market.js'), Mo = require(W + '/fp-models.js'), Fd = require(W + '/fp-field.js'), F = require(W + '/../factions.js');
@@ -88,4 +90,53 @@ const fit = Gr.put(Gr.put(Gr.stockFit('light-scout'), 'mount.medium', Gr.ref('bu
 ok('25. in a fitting: an Advanced burst rifle hits harder than a Standard one, and the magnum takes a reflex', dv.w.burst.dmg > 17 && dv.w.magnum.dmg == 48 && Gr.put(fit, 'optic.small', Gr.ref('reflex')).optics.small.id == 'reflex', dv.w);
 const langs = I.LANGS.slice(1).map(l => l[0]), words = ['burst', 'magnum'].flatMap(id => [A[id].name, A[id].text]), gaps2 = words.filter(en => !FS[en] || langs.some(l => !FS[en][l]));
 ok('26. their names and lines in Rudolf OS\'s nine languages', !gaps2.length, gaps2);
+
+/* ================= (0.28.0) the lever-action shotgun: Part 3c items 4, 7 and 8 ================= */
+const LV = A.lever;
+ok('27. the lever-action shotgun: a primary of the gatling family; six shells, 30 more; 0.75 s between shots (the lever); eight pellets of 11, in a cone of 4.5 degrees (2.5 aimed), reaching 40 m', LV.mount == 'medium' && LV.fam == 'gatling' && !LV.auto && LV.rate == 0.75 && LV.mag == 6 && LV.reserve == 30 && LV.pellets.n == 8 && LV.dmg == 11 && LV.hip == 4.5 && LV.ads == 2.5 && LV.range == 40 && LV.slug && LV.speed == 300);
+ok('28. a pellet\'s damage: whole to 12 m, a quarter from 32 m, evenly between', Ar.pelletShare('lever', 5) == 1 && Ar.pelletShare('lever', 12) == 1 && near(Ar.pelletShare('lever', 22), 0.625) && Ar.pelletShare('lever', 32) == 0.25 && Ar.pelletShare('lever', 39) == 0.25 && Ar.pelletShare('carbine', 30) == 1);
+ok('29. loaded through the breech: the action opened in 0.3 s, then 0.5 s a shell; iron sights (a ghost ring), and it takes a reflex and no more', LV.load.open == 0.3 && LV.load.each == 0.5 && Ar.own('lever') == 'iron' && LV.ghost && Ar.takes('lever').join() == 'iron,reflex');
+{ /* a shell */
+	const d = duel('lever'), s0 = d.S.stats.shots; d.run(0.04, {fire: true});
+	const one = shots(d).length, pel = d.S.slugs.filter(q => q.w == 'lever').length, sids = new Set(d.S.slugs.map(q => q.sid)).size, dirs = d.S.slugs.map(q => { const l = Math.hypot(q.vx, q.vy, q.vz); return Math.acos(Math.min(1, -q.vz / l)) * 180 / Math.PI });
+	ok('30. a pull fires one shell: one shot, eight pellets in the air, each on a line of its own inside the cone, one round gone', one == 1 && pel == 8 && sids == 1 && d.S.stats.shots == s0 + 1 && d.me.ammo.lever.mag == 5 && Math.max(...dirs) <= 4.5 * 1.6 && new Set(dirs.map(x => x.toFixed(3))).size >= 7, {one, pel, sids, mag: d.me.ammo.lever.mag, dirs: dirs.map(x => +x.toFixed(2))});
+	d.run(0.5, {fire: true}); d.run(0.1, {}); d.run(0.1, {fire: true}); const early = shots(d).length; d.run(0.1, {}); d.run(0.06, {fire: true});
+	ok('31. the lever is worked before the next: held, it fires no more; a new pull 0.6 s on does nothing, one after 0.75 s fires', early == 1 && shots(d).length == 2 && near(shots(d)[1].t - shots(d)[0].t, 0.75, 0.2), {early, n: shots(d).length, gap: shots(d).length > 1 ? shots(d)[1].t - shots(d)[0].t : null});
+}
+{ /* what a shell does */
+	const hitsOn = dz => { const d = duel('lever'), aim = target(d, 5000, 0, dz), n0 = d.S.events.length; d.run(0.04, Object.assign({fire: true}, aim)); d.run(0.6, aim); return {loss: 5000 - d.foe.hp, hit: d.S.events.filter(e => e.type == 'hit' && e.by == d.me.id).length} };
+	const c = hitsOn(6), m = hitsOn(22), f = hitsOn(36), x = hitsOn(48);
+	ok('32. at 6 m all eight land: 88, and a fifth more on armour (the gatling family); the hit told once for the shell', near(c.loss, 88 * 1.2, 0.01) && c.hit == 1, c);
+	ok('33. further off each pellet does less: at 22 m five eighths, at 36 m a quarter; past 40 m they are spent', near(m.loss, 88 * 1.2 * 0.625, 4) && near(f.loss, 88 * 1.2 * 0.25, 2) && x.loss == 0 && x.hit == 0, {m, f, x});
+	const d = duel('lever'), aim = target(d, 55, 40, 6); d.run(0.04, Object.assign({fire: true}, aim)); d.run(0.4, aim);
+	ok('34. up close one shell takes a light suit\'s shield and most of its armour (40 and 55: 66 on the shield\'s side of the count, then armour)', d.foe.sh == 0 && d.foe.hp < 55 * 0.75 && d.foe.hp > 0, {sh: d.foe.sh, hp: d.foe.hp});
+}
+{ /* loading, a shell at a time */
+	const d = duel('lever'), am = d.me.ammo.lever, ev = t => d.S.events.filter(e => e.type == t && e.id == d.me.id);
+	am.mag = 2; const r0 = am.res; d.run(0.04, {reload: true}); const started = d.me.loading; d.run(0.7, {}); const at07 = am.mag; d.run(0.14, {}); const at08 = am.mag; d.run(0.5, {}); const at13 = am.mag; d.run(1.2, {});
+	ok('35. loading: the first shell in 0.8 s after the press (the action, then the shell), one more each 0.5 s, until it is full; the reserve down by what went in', started && at07 == 2 && at08 == 3 && at13 == 4 && am.mag == 6 && am.res == r0 - 4 && ev('round').length == 4 && ev('loaded').length == 1 && !d.me.loading, {started, at07, at08, at13, mag: am.mag, res: am.res, rounds: ev('round').length});
+	/* a pull of the trigger stops it after the shell in hand, and fires */
+	const e = duel('lever'), bm = e.me.ammo.lever; bm.mag = 1; e.run(0.04, {reload: true}); e.run(1.0, {}); const before = bm.mag; e.run(0.04, {fire: true}); e.run(0.36, {}); const mid = bm.mag, firedYet = shots(e).length; e.run(0.5, {});
+	ok('36. a pull while loading: the shell in hand still goes in, no more after it, and the shot follows once the action has shut', before == 2 && mid == 3 && firedYet == 0 && shots(e).length == 1 && bm.mag == 2 && !e.me.loading, {before, mid, firedYet, n: shots(e).length, mag: bm.mag});
+	/* a sprint or a swap stops it where it is */
+	const f = duel('lever'), cm = f.me.ammo.lever; cm.mag = 1; f.run(0.04, {reload: true}); f.run(1.0, {}); f.run(0.1, {sprint: true, mz: 1}); const afterSprint = [cm.mag, f.me.loading]; f.run(1.5, {});
+	const h = duel('lever'), dm = h.me.ammo.lever; dm.mag = 1; h.run(0.04, {reload: true}); h.run(1.0, {}); h.run(0.04, {swap: true}); const sw = [dm.mag, h.me.loading, h.me.weapon]; h.run(1.5, {});
+	ok('37. a sprint stops the loading, and so does changing weapon: what is in stays in, and no more goes in', afterSprint[0] == 2 && !afterSprint[1] && cm.mag == 2 && sw[0] == 2 && !sw[1] && sw[2] != 'lever' && dm.mag == 2, {afterSprint, end: cm.mag, sw, end2: dm.mag});
+	/* empty: a pull starts the loading; a held trigger does not; a reserve of one loads one */
+	const j = duel('lever'), em = j.me.ammo.lever; em.mag = 1; j.run(0.04, {fire: true}); j.run(1.2, {fire: true}); const held = j.me.loading; j.run(0.1, {}); j.run(0.04, {fire: true}); const pulled = j.me.loading; em.res = 1; j.run(3, {});
+	ok('38. empty: a held trigger loads nothing, a new pull starts the loading; with one shell left in reserve, one goes in and it stops', !held && pulled && em.mag == 1 && em.res == 0 && !j.me.loading, {held, pulled, mag: em.mag, res: em.res});
+}
+{ /* bots */
+	ok('39. in the halls each side\'s fifth carries it, in the carbine\'s place; elsewhere the sides are as they were', B.TDM_ARMS[4] == 'lever' && B.TDM_ARMS.filter(x => x == 'lever').length == 1 && !B.BOT_ARMS.includes('lever') && !B.OLD_ARMS.includes('lever') && B.BOT_SUITS.lever && B.BOT_SUITS.lever.w.lever.mag == 6);
+	const bot = (dz, o) => { const S = B.make({seed: 9, bots: true}), u = S.units.find(x => x.side == 'A' && x.i == 4), e = S.units.find(x => x.side == 'B'); u.suit = B.BOT_SUITS.lever; u.weapon = 'lever'; u.ammo = B.fullAmmo(u.suit);
+		for (const v of S.units) if (v != u && v != e) { v.state = 'dead'; v.respawn = 1e9 } const log = []; let n = 0; e.suit = Object.assign({}, e.suit, {hp: 1e6, sh: 0}); e.hp = 1e6; e.sh = 0; let loss = 0;
+		for (let k = 0; k < 30 * 16; k++) { u.x = 0; u.z = 30; e.x = 0; e.z = 30 - dz; for (const v of [u, e]) v.y = Fd.groundAt(v.x, v.z); e.vx = e.vz = 0; e.phase = 0; e.aim = null; e.aimAt = S.t + 9; e.cd = 9; e.sh = 0; e.hurtAt = S.t; u.goal = [u.x, u.z]; u.goalAt = S.t; u.aim = e; u.aimAt = S.t + 9; const h0 = e.hp; B.step(S); if (e.hp < h0) loss = Math.max(loss, h0 - e.hp); for (const v of S.events) if (v.n > n) { n = v.n; if (v.id == u.id && v.type == 'shot') log.push(S.t) } }
+		return {log, loss} };
+	const b8 = bot(8), b25 = bot(25), gp = b8.log.slice(1).map((x, i) => x - b8.log[i]);
+	ok('40. a bot fires it at 20 m or less, never sooner than the lever allows; a shell that lands at 8 m is seven of its eight pellets (a bot\'s shell is one bolt); at 25 m it holds its fire', b8.log.length >= 3 && gp.every(g => g >= 0.75) && near(b8.loss, 7 * 11 * 1.2, 0.5) && b25.log.length == 0, {n: b8.log.length, gp: gp.map(g => +g.toFixed(2)), loss: b8.loss, far: b25.log.length});
+}
+ok('41. its model, with each sight it takes, and its lever apart, to swing', okM(Mo.GUNS.lever.mesh) && okM(Mo.GUNS.lever.lev) && Mo.GUNS.lever.lvc.length == 3 && Ar.takes('lever').every(o => okM(Mo.gunWith('lever', o).mesh) && Mo.gunWith('lever', o).sy > 0.05) && Mo.GUNS.lever.mz == 0.64);
+ok('42. sold as the rest are: Standard issued, Advanced at the market, dearer; some corporations make it; in a fitting it takes a reflex and refuses the 2x optic', Gr.sold('lever') && Gr.price(Gr.ref('lever', 'adv', home)) > Gr.price(Gr.ref('lever')) && corps.some(x => x.makes.lever) && corps.some(x => !x.makes.lever)
+	&& Gr.put(Gr.put(Gr.stockFit('medium-assault'), 'mount.medium', Gr.ref('lever')), 'optic.medium', Gr.ref('reflex')).optics.medium.id == 'reflex' && Gr.derive(Gr.put(Gr.put(Gr.stockFit('medium-assault'), 'mount.medium', Gr.ref('lever')), 'optic.medium', Gr.ref('optic'))).w.lever.sight == 'iron');
+{ const w = [LV.name, LV.text], gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l])); ok('43. its name and line in Rudolf OS\'s nine languages', !gp.length, gp) }
 console.log(`\n${P} passed, ${Fa} failed`); process.exit(Fa ? 1 : 0);

@@ -706,8 +706,19 @@ more damage the longer it's held."
 
 ### Part 3c. Five new weapons
 **Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
-rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Still to come: the lever-action shotgun (items 4,
-7 and 8), the rotary grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the concept film.
+rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Built (Flashpoint 0.28.0, Rifthelm 0.9.75, in a
+conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Still to come: the rotary
+grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the concept film.
+- *The shotgun as built, for the owner to overrule:*
+  - its cone is the weapon's own spread (4.5° from the hip, 2.5° aimed, a little less through a reflex), and moving widens it
+    as it does every weapon's;
+  - its recoil: 0.062 a shell (under the coil marksman's 0.07, the primaries' largest), settling at 4.5;
+  - closing the action after loading takes 0.2 s before it can fire;
+  - a bot's shell is one bolt carrying the pellets that would land at that distance (all eight within 4.5 m, seven at 8 m,
+    four at 20 m), each with its fall-off; a bot reloads the whole tube in 3.3 s;
+  - bots carry it in team deathmatch only, the fifth of each side. A colony's raids keep 0.26's weapons, as 0.27.0 left them,
+    until their sides are weighed again;
+  - price 130; the wood on its stock and fore-end is the first on a Flashpoint weapon.
 - *As built, for the owner to overrule:* bots carry them in king of the hill and team deathmatch only (the last of each side's
   eight the burst rifle; the marksman's sidearm the magnum, drawn for an enemy within 20 m and put away past 30 m).
   Dreadnought's and a colony's defence keep 0.26's bots: a different weapon in any one bot's hands turned their weighed

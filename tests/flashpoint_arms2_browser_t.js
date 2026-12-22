@@ -92,7 +92,31 @@ const errs = [];
 		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0 }); await sleep(500); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(250);
 		s = await state(); await shot('6-magnum-tp');
 		ok('10. over the shoulder: the revolver and its cylinder in the soldier\'s hand', s.ids.some(i => i.startsWith('gun:magnum')) && s.ids.includes('gun:magnum:c') && s.ev.some(e => e.type == 'shot' && e.w == 'magnum'), s.ids);
-		ok('11. no errors', errs.length == 0, errs.slice(0, 5));
+		/* ================= (0.28.0) the lever-action shotgun ================= */
+		await f.evaluate(() => { const {me, SND, R} = FpBattle; me.suit.w = Object.assign({}, me.suit.w, {lever: RiftFpArms.base('lever')});
+			for (const k of ['round', 'shut']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k}); return f0.apply(this, a) } }
+			const fr1 = R.frame; R.frame = Fr => { const l = Fr.items.find(i => i.id == 'gun:lever:l'); window.LEV = l ? Array.from(l.rot) : null; return fr1(Fr) };
+			arm('lever'); FpBattle.cam.fp = true }); await sleep(900);
+		const rest = await f.evaluate(() => window.LEV);
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 40); const pel = await f.evaluate(() => FpBattle.S.slugs.filter(q => q.w == 'lever').length + 0);
+		await until(() => FpBattle.S.t - FpBattle.me.firedAt > 0.3, 40); const swung = await f.evaluate(() => window.LEV); await shot('7-lever-fp'); await sleep(600);
+		s = await state(); const back = await f.evaluate(() => window.LEV);
+		/* (the angle between two of the lever's rotations; the first-person weapon is drawn scaled, so by its own size) */
+		const dot9 = (a, b) => a.reduce((x, v, i) => x + v * b[i], 0), turn = (a, b) => a && b ? Math.acos(Math.max(-1, Math.min(1, (dot9(a, b) / Math.sqrt(dot9(a, a) * dot9(b, b)) * 3 - 1) / 2))) : -1;
+		ok('11. a click of the shotgun: one shell, its blast, five left of the six shells on the HUD', s.ev.filter(e => e.type == 'shot' && e.w == 'lever').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'lever') && s.rounds && s.rounds.kind == 'shells' && s.rounds.n == 6 && s.rounds.left == 5, {ev: s.ev, r: s.rounds, pel});
+		ok('12. drawn in first person with its lever apart; the lever swings down after the shot and comes back', s.ids.some(i => i.startsWith('gun:lever')) && s.ids.includes('gun:lever:l') && turn(rest, swung) > 0.4 && turn(rest, back) < 0.05, {ids: s.ids, swung: turn(rest, swung), back: turn(rest, back)});
+		/* R: a shell at a time */
+		await f.evaluate(() => { FpBattle.me.ammo.lever.mag = 2; EV.length = 0; SNDS.length = 0 });
+		await f.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyR'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyR'})) });
+		await until(() => FpBattle.me.ammo.lever.mag == 4, 60); s = await state(); const open = await f.evaluate(() => window.LEV); await shot('8-lever-load');
+		ok('13. R: the action opened (the lever held down), and shells go in one at a time, each with its sound, the HUD\'s row filling', s.ev.some(e => e.type == 'reload' && e.w == 'lever') && s.ev.filter(e => e.type == 'round').length == 2 && s.snd.filter(x => x.k == 'round').length == 2 && s.rounds.left == 4 && s.rounds.loading && turn(rest, open) > 0.6, {ev: s.ev, snd: s.snd, r: s.rounds, open: turn(rest, open)});
+		/* a click stops it after the shell in hand, and fires */
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 60); s = await state();
+		ok('14. a click while loading: the shell in hand goes in, the action shuts, and it fires (five in, then four)', s.ev.filter(e => e.type == 'round').length == 3 && s.ev.some(e => e.type == 'loaded') && s.snd.some(x => x.k == 'shut') && s.ev.filter(e => e.type == 'shot').length == 1 && s.am.mag == 4 && !s.rounds.loading, {ev: s.ev, am: s.am});
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(300);
+		s = await state(); await shot('9-lever-tp');
+		ok('15. over the shoulder: the shotgun and its lever in the soldier\'s hands', s.ids.some(i => i.startsWith('gun:lever')) && s.ids.includes('gun:lever:l') && s.ev.some(e => e.type == 'shot' && e.w == 'lever'), s.ids);
+		ok('16. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

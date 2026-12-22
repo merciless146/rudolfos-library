@@ -71,6 +71,9 @@ function create(opts) {
 			/* (0.27.0, Part 3c item 12) the burst rifle's sharp crack (three to a pull); the magnum's boom, low and long */
 			else if (w == 'burst') { tone(2300, 600, 0.05, 0.22 * k, 'square', pan); nz(0.05, 3000 - 1400 * (1 - k), 1.1, 0.5 * k, 'bandpass', pan); nz(0.1, 300, 0.7, 0.32 * k * k, 'lowpass', pan) }
 			else if (w == 'magnum') { tone(520, 70, 0.22, 0.42 * k, 'triangle', pan); nz(0.07, 1900, 0.7, 0.62 * k, 'bandpass', pan); nz(0.45, 150, 0.6, 0.6 * k, 'lowpass', pan) }
+			/* (0.28.0) the shotgun's blast, broad and short, then (one's own) the lever's two clacks as it is worked */
+			else if (w == 'lever') { nz(0.09, 900, 0.5, 0.8 * k, 'bandpass', pan); nz(0.3, 180, 0.6, 0.62 * k, 'lowpass', pan); tone(260, 60, 0.12, 0.3 * k, 'triangle', pan);
+				if (mine) { nz(0.035, 2100, 4, 0.2, 'bandpass', 0, t + 0.2); nz(0.02, 5200, 5, 0.07, 'bandpass', 0, t + 0.3); nz(0.04, 1500, 4, 0.24, 'bandpass', 0, t + 0.52) } }
 			else if (w == 'needle') { tone(2600, 1900, 0.06, 0.07 * k, 'sine', pan) }
 			else if (w == 'rockets') { nz(0.5, 420, 0.6, 0.7 * k, 'lowpass', pan); nz(0.9, 1300, 0.6, 0.3 * k, 'bandpass', pan); tone(140, 60, 0.25, 0.4 * k, 'sine', pan) }
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
@@ -134,8 +137,12 @@ function create(opts) {
 		step(run) { nz(0.05, run ? 900 : 700, 1.5, run ? 0.07 : 0.05, 'bandpass') },
 		reload(w) { if (!ctx) return; const t = t0();
 			/* (0.27.0) the revolver: the cylinder swung out, the empties dropped, the speedloader's push, its spin (a run of clicks) and the snap shut */
+			if (w == 'lever') { nz(0.04, 1900, 4, 0.2, 'bandpass', 0, t + 0.05); return }   /* (0.28.0: its action opened; each shell is round()) */
 			if (w == 'magnum') { nz(0.04, 2200, 3, 0.2, 'bandpass', 0, t); for (let i = 0; i < 4; i++) nz(0.03, 3400, 4, 0.08, 'bandpass', 0, t + 0.3 + i * 0.04); nz(0.06, 1300, 3, 0.22, 'bandpass', 0, t + 1.1); for (let i = 0; i < 7; i++) nz(0.012, 4200, 6, 0.1 * (1 - i / 9), 'bandpass', 0, t + 1.6 + i * 0.035); nz(0.05, 1800, 3, 0.26, 'bandpass', 0, t + 2.0); return }
 			nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
+		/* (0.28.0) a shell pushed in through the breech: a slide and a click; and the action shut again */
+		round() { if (!ctx) return; const t = t0(); nz(0.05, 1100, 2.5, 0.16, 'bandpass', 0, t); nz(0.018, 3600, 6, 0.14, 'bandpass', 0, t + 0.06) },
+		shut() { if (!ctx) return; nz(0.04, 1500, 4, 0.24, 'bandpass', 0, t0()) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
 		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
 		/* (0.7.0) a module breaking: a crack and the suit's falling two tones; one working again: two rising; the reserve's warning */
@@ -152,7 +159,7 @@ function create(opts) {
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	/* (0.9.0) which volume each sound is played at */
-	const CAT = {shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms',
+	const CAT = {shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', shut: 'arms',
 		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
 	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }
