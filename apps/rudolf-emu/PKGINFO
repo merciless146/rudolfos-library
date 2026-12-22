@@ -1,10 +1,10 @@
 name = rudolf-emu
-version = 1.1.0
+version = 1.2.0
 kind = addon
 title = Emu
-summary = Plays Nintendo DS, Super Nintendo, Genesis / Mega Drive and PlayStation games you own, from the Games folder
+summary = Plays Nintendo DS, Super Nintendo, NES, Genesis / Mega Drive and PlayStation games you own, from the Games folder
 icon = 🕹️
-license = GPL-2.0-or-later (DeSmuME, PCSX-ReARMed), MIT (LakeSnes), AGPL-3.0-or-later (ClownMDEmu)
+license = GPL-2.0-or-later (DeSmuME, PCSX-ReARMed, FCEUmm), MIT (LakeSnes), AGPL-3.0-or-later (ClownMDEmu)
 homepage = https://github.com/merciless146/rudolfos-library/tree/main/apps/rudolf-emu
 category = Games
-description = The emulator cores of Rudolf OS's Emu: DeSmuME for the Nintendo DS, LakeSnes for the Super Nintendo, and (1.1.0) ClownMDEmu for the Sega Genesis / Mega Drive and PCSX-ReARMed for the PlayStation, as WebAssembly. No games, BIOS files or keys are included: play your own copies from the game library. Their source is published next to the package (rudolf-emu-src.tar.xz; rudolf-emu-lr-src.tar.xz for the Genesis and PlayStation cores).
+description = The emulator cores of Rudolf OS's Emu: DeSmuME for the Nintendo DS, LakeSnes for the Super Nintendo, and (1.1.0) ClownMDEmu for the Sega Genesis / Mega Drive and PCSX-ReARMed for the PlayStation, and (1.2.0) FCEUmm for the NES, as WebAssembly. No games, BIOS files or keys are included: play your own copies from the game library. Their source is published next to the package (rudolf-emu-src.tar.xz; rudolf-emu-lr-src.tar.xz for the Genesis and PlayStation cores, rudolf-emu-nes-src.tar.xz for the NES core).
