@@ -708,8 +708,22 @@ more damage the longer it's held."
 **Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
 rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Built (Flashpoint 0.28.0, Rifthelm 0.9.75, in a
 conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Built (Flashpoint 0.29.0,
-Rifthelm 0.9.78): the rotary grenade launcher (items 2 and 9; its parts of 11 to 14). Still to come: the neutron lancer (items 5
-and 10), the concept film.
+Rifthelm 0.9.78): the rotary grenade launcher (items 2 and 9; its parts of 11 to 14). Built (Flashpoint 0.30.0, Rifthelm 0.9.80): the
+neutron lancer (items 5 and 10; its parts of 11 to 14). Still to come: the concept film.
+- *The neutron lancer as built, for the owner to overrule:*
+  - after a shot it loads the next cell at once (no key to press); a swap before the round is in loses the charge, and a pull
+    with none in starts it again;
+  - price 200, the rocket tube's (the plan's "as the rocket tube's or a little above"); kept off 240 so that no weapon is dearer
+    than the rest's 40 to 200 SU;
+  - its beam is instant (traced the moment it fires, not flown), 1.6° from the hip, 0.5° braced and still; a body's head in its
+    line takes double, as every head does; a downed enemy in its line is finished, and counts as one of its four;
+  - a Carapace's plates are neither worn nor stop it (the shield likewise);
+  - bots carry it in **team deathmatch**, not king of the hill: each side's seventh (a carbine there) on a heavy frame (125 and 40)
+    with a carbine beside it. King of the hill, Bulwark, Dreadnought and raids keep their bots: their old checks hold every bot of
+    a king-of-the-hill battle to the medium frame, and their battles were weighed with it. A lancer bot draws it for two or more
+    enemies in its line (within 0.25 m of the beam past each body), or one with 300 or more health, never past 260 m nor at a lone
+    light suit past 60 m; it puts it away 0.5 s after firing, and its coils charge while the carbine is in hand;
+  - the HUD's charge: a bar in six parts, violet filling, white with "Ready"; "Feet on the ground to fire" when it is braced in vain.
 - *The grenade launcher as built, for the owner to overrule:*
   - the gate opens in 0.25 s before the first round (0.55 s each after), and shuts in 0.15 s before it can fire; a bot reloads
     all six in 3.6 s;

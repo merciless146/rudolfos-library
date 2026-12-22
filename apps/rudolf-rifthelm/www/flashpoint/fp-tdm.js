@@ -88,7 +88,7 @@ function steer(S, u, sp) {
 	const F = S.F, N = F.nav, t = S.t; if (u.node == null || u.node < 0) return {x: 0, z: 0, sp: 0};
 	if (u.way == null || t - u.wayAt > 0.2 || Math.hypot(u.way.x - u.x, u.way.z - u.z) < 0.25) { u.way = N.steer(u.x, u.z, u.y, u.node); u.wayAt = t;
 		/* stood still for a second with somewhere to go: another way */
-		if (u.way && u.way.left > 1.5 && !u.aim) { if (u.lastAt && Math.hypot(u.lastAt[0] - u.x, u.lastAt[1] - u.z) < 0.5) { if (t - u.lastAt[2] > 1.5) { u.post = null; u.node = null; u.lastAt = null; const q = N.nodeAt(u.x + (S.R() - 0.5) * 3, u.z + (S.R() - 0.5) * 3, u.y); if (q >= 0) { u.x += (N.x[q] - u.x) * 0.2; u.z += (N.z[q] - u.z) * 0.2 } return {x: 0, z: 0, sp: 0} } } else u.lastAt = [u.x, u.z, t] } else u.lastAt = null }
+		if (u.way && u.way.left > 1.5 && !u.aim) { if (u.lastAt && Math.hypot(u.lastAt[0] - u.x, u.lastAt[1] - u.z) < 0.5) { if (t - u.lastAt[2] > 1.5) { u.post = null; u.node = null; u.lastAt = null; const q = N.nodeAt(u.x + (S.R() - 0.5) * 3, u.z + (S.R() - 0.5) * 3, u.y); if (q >= 0) { const x = u.x + (N.x[q] - u.x) * 0.2, z = u.z + (N.z[q] - u.z) * 0.2; if (F.fits(x, z, u.y, 1.8) && F.fits(x, z, Math.max(u.y, F.floorAt(x, z, u.y)), 1.8)) { u.x = x; u.z = z } } return {x: 0, z: 0, sp: 0} }   /* (0.30.0: only to where it fits, on the floor it would stand on: it could put a body in a wall) */ } else u.lastAt = [u.x, u.z, t] } else u.lastAt = null }
 	const w = u.way; if (!w || (w.left < 0.8 && !w.drop)) return {x: 0, z: 0, sp: 0};
 	const dx = w.x - u.x, dz = w.z - u.z, d = Math.hypot(dx, dz) || 1;
 	/* a corner or a doorway with an enemy about: taken slowly */

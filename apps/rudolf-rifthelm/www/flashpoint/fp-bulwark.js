@@ -199,6 +199,8 @@ function spawnRift(S, kind, api, p) {
 /* a hit on one of them (fp-battle.js hurt): what gets through. by: the attacker; w: its weapon's id */
 function taken(S, e, dmg, by, explosive, w, api) {
 	const a = by && api.byId(S, by), fam = w && Ar.ARMS[w] ? Ar.ARMS[w].fam : null;
+	/* (0.30.0, Part 3c item 5) a neutron beam goes through a shell and plates whole, and leaves them as they were */
+	if (fam == 'neutron') return dmg;
 	/* a Plateholder's shell: shots from in front of it stop there; a blast knocks it loose */
 	if (e.shell) { if (explosive) { loose(S, e, api); return dmg * 0.5 } if (a) { let off = Math.atan2(a.x - e.x, a.z - e.z) - e.yaw; off = Math.atan2(Math.sin(off), Math.cos(off)); if (Math.abs(off) < KINDS.plateholder.shell) { if (S.R() < 0.3) api.ev(S, 'deflect', {id: e.id, x: e.x, y: e.y + 1.2, z: e.z}); return 0 } } }
 	/* the Carapace's plates: cracked by gatlings, slugs and blasts; pulses, needles and charges mostly glance off while they hold,

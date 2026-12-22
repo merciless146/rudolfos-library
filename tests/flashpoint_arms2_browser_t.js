@@ -4,6 +4,8 @@
    sounds played, its rounds on the HUD (bursts in threes, five chambers), the revolver's speedloader with its own sound.
    (0.28.0) the lever-action shotgun; (0.29.0) the rotary grenade launcher: its drum turned a click a shot, its ladder flipped up
    when aimed and its marks on the HUD, its grenades in a row, loaded one at a time through its gate, each with its sound.
+   (0.30.0) the neutron lancer: its beam drawn hanging in the air, its crack, its charge on the HUD filling over 4 s with the coils'
+   whine and a chime when ready; not fired while sprinting.
      node tests/flashpoint_arms2_browser_t.js [PORT] [SHOTDIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -143,7 +145,31 @@ const errs = [];
 		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(300);
 		s = await state(); await shot('13-launcher-tp');
 		ok('21. over the shoulder: the launcher, its drum and ladder in the soldier\'s hands, its thump', s.ids.includes('gun:launcher') && s.ids.includes('gun:launcher:d') && s.ids.includes('gun:launcher:s') && s.ev.some(e => e.type == 'shot' && e.w == 'launcher') && s.snd.some(x => x.k == 'shot' && x.w == 'launcher'), s.ids);
-		ok('22. no errors', errs.length == 0, errs.slice(0, 5));
+		/* ================= (0.30.0) the neutron lancer ================= */
+		await f.evaluate(() => { const {me, SND, R, S} = FpBattle; me.suit.w = Object.assign({}, me.suit.w, {neutron: RiftFpArms.base('neutron')}); window.WH = [];
+			for (const k of ['coiled']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k, w: a[0]}); return f0.apply(this, a) } }
+			{ const f0 = SND.whine; SND.whine = function (k, ready) { WH.push([+k.toFixed(3), !!ready]); if (WH.length > 400) WH.shift(); return f0.apply(this, arguments) } }
+			const fr3 = R.frame; R.frame = Fr => { window.BEAM = Fr.items.some(i => i.id == 'beamN'); return fr3(Fr) };
+			arm('neutron'); FpBattle.cam.fp = true; FpBattle.cam.pitch = 0 }); await sleep(1200);
+		const r0 = await f.evaluate(() => FpBattle.g.rounds);
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(80); const bm = await f.evaluate(() => ({beam: window.BEAM, tr: FpBattle.S.trails.filter(r => r.kind == 'neutron').length})); await shot('14-neutron-fp');
+		await sleep(400); const gone = await f.evaluate(() => window.BEAM);
+		s = await state();
+		ok('23. the neutron lancer ready (its charge full and white on the HUD); a click: one beam, its crack, drawn hanging in the air and gone after 0.4 s', r0 && r0.kind == 'charge' && r0.ready && r0.k == 1 && s.ev.filter(e => e.type == 'shot' && e.w == 'neutron').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'neutron') && bm.beam && bm.tr == 1 && !gone, {r0, ev: s.ev, bm, gone});
+		ok('24. drawn in first person; at once the next cell going in: its sound, the charge empty and filling', s.ids.includes('gun:neutron') && s.ev.some(e => e.type == 'reload' && e.w == 'neutron') && s.snd.some(x => x.k == 'reload' && x.w == 'neutron') && s.rounds.kind == 'charge' && !s.rounds.ready && s.rounds.k > 0 && s.rounds.k < 0.5, {ids: s.ids, r: s.rounds});
+		await until(() => FpBattle.g.rounds && FpBattle.g.rounds.k > 0.45, 40); const half = await f.evaluate(() => ({r: FpBattle.g.rounds, wh: WH.slice(-3)})); await shot('15-neutron-charging');
+		await until(() => FpBattle.g.rounds && FpBattle.g.rounds.ready, 60); await sleep(200); s = await state(); const wh = await f.evaluate(() => WH.slice());
+		const rising = wh.filter(x => !x[1]).map(x => x[0]), up = rising.length > 10 && rising.slice(1).every((x, i) => x >= rising[i] - 1e-9);
+		ok('25. the coils charge over 4 s (half way at 2 s), their whine rising with them; then a chime, a round in, the charge white', half.r.k > 0.45 && half.r.k < 0.75 && up && wh[wh.length - 1][1] && s.ev.some(e => e.type == 'coiled') && s.snd.some(x => x.k == 'coiled') && s.am.mag == 1 && s.rounds.ready, {half, n: rising.length, up, last: wh.slice(-2), am: s.am});
+		/* sprinting: no shot */
+		await f.evaluate(() => { EV.length = 0; SNDS.length = 0; dispatchEvent(new KeyboardEvent('keydown', {code: 'ShiftLeft'})); dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyW'})) }); await sleep(300);
+		await click(); await sleep(400); const spr = await f.evaluate(() => ({ev: EV.slice(), r: FpBattle.g.rounds}));
+		await f.evaluate(() => { dispatchEvent(new KeyboardEvent('keyup', {code: 'ShiftLeft'})); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyW'})) }); await sleep(300);
+		ok('26. sprinting, a click fires nothing, and the HUD says why', !spr.ev.some(e => e.type == 'shot') && spr.r && spr.r.unbraced && spr.r.ready, spr);
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(60);
+		s = await state(); const bt = await f.evaluate(() => window.BEAM); await shot('16-neutron-tp');
+		ok('27. over the shoulder: the lancer braced at the soldier\'s hip, its beam and its crack', s.ids.includes('gun:neutron') && bt && s.ev.some(e => e.type == 'shot' && e.w == 'neutron') && s.snd.some(x => x.k == 'shot' && x.w == 'neutron'), {ids: s.ids, bt});
+		ok('28. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

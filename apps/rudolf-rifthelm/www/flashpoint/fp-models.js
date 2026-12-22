@@ -245,7 +245,25 @@ const GUNS = {
 		   the line of sight runs through (sy) with the bead on the post: the marks hang below it, where the HUD draws them */
 		box(ld, [-0.016, 0, -0.006], [0.016, 0.008, 0.006], d); for (const x of [-0.016, 0.012]) box(ld, [x, 0, -0.003], [x + 0.004, 0.066, 0.003], d);
 		for (const y of [0.026, 0.04, 0.054]) box(ld, [-0.012, y, -0.002], [0.012, y + 0.0025, 0.002], lit([0.9, 0.95, 0.7], 0.6)); box(ld, [-0.016, 0.064, -0.003], [0.016, 0.07, 0.003], d);
-		return {mesh: m, drum: dr, dc: [0, -0.008, 0.19], gate: gt, gc: [0.031, 0.0, 0.09], ladder: ld, lc: [0, 0.07, -0.01], sy: 0.137, mz: 0.54, back: 0.385} })()};
+		return {mesh: m, drum: dr, dc: [0, -0.008, 0.19], gate: gt, gc: [0.031, 0.0, 0.09], ladder: ld, lc: [0, 0.07, -0.01], sy: 0.137, mz: 0.54, back: 0.385} })(),
+	/* (0.30.0, Part 3c item 12) the neutron lancer, braced at the hip: a squat power block behind the grip with a carry handle over it, and
+	   ahead of it a long flat slab of a barrel ringed by six coils (dark until they charge: coils, where each glows, rear to front, three
+	   points round each), a brace grip under the slab, a split emitter at its end lit white-violet, and a sling from the block's back
+	   to the slab's front, hanging below, by which a heavy suit carries it */
+	neutron: (() => { const m = mesh(), g = worn(GUNMETAL, 0.62), d = worn(GUNDARK), k = worn(GUNBARE, 0.62), cu = worn([0.3, 0.2, 0.15]), V = lit([0.82, 0.72, 1], 0.9), coils = [];
+		box(m, [-0.085, -0.085, -0.36], [0.085, 0.095, 0.1], g); box(m, [-0.09, -0.05, -0.32], [0.09, 0.06, 0.06], d);   /* (the block, its side plates) */
+		for (let i = 0; i < 4; i++) box(m, [-0.0905, -0.035 + i * 0.022, -0.3], [0.0905, -0.026 + i * 0.022, -0.02], k);   /* (its cooling fins) */
+		box(m, [-0.02, 0.095, -0.24], [0.02, 0.16, -0.21], d); box(m, [-0.02, 0.095, 0.0], [0.02, 0.16, 0.03], d); box(m, [-0.018, 0.15, -0.25], [0.018, 0.172, 0.04], d);   /* (the carry handle) */
+		box(m, [-0.022, -0.21, -0.04], [0.022, -0.085, 0.03], d); box(m, [-0.024, -0.218, -0.045], [0.024, -0.206, 0.035], k);   /* (the grip) */
+		box(m, [-0.05, -0.045, 0.1], [0.05, 0.055, 0.96], g); box(m, [-0.052, 0.04, 0.12], [0.052, 0.058, 0.94], d); box(m, [-0.052, -0.048, 0.12], [0.052, -0.03, 0.94], d);   /* (the slab, its top and bottom rails) */
+		for (const x of [-0.0525, 0.0515]) box(m, [x, -0.004, 0.12], [x + 0.001, 0.008, 0.94], V);   /* (a lit seam along each side) */
+		box(m, [-0.018, -0.17, 0.44], [0.018, -0.045, 0.49], d); box(m, [-0.02, -0.178, 0.435], [0.02, -0.165, 0.495], k);   /* (the brace grip) */
+		for (let i = 0; i < 6; i++) { const z = 0.2 + i * 0.12; tube(m, 0, 0.005, 0.074, 0.074, z, z + 0.034, 14, cu); tube(m, 0, 0.005, 0.078, 0.078, z + 0.012, z + 0.022, 14, d);
+			for (const [x, y] of [[0, 0.083], [0.08, 0.005], [-0.08, 0.005]]) coils.push([x, y, z + 0.017]) }
+		box(m, [-0.05, 0.012, 0.96], [0.05, 0.055, 1.02], d); box(m, [-0.05, -0.045, 0.96], [0.05, -0.002, 1.02], d); box(m, [-0.036, -0.002, 0.97], [0.036, 0.012, 1.015], V);   /* (the split emitter, lit between its jaws) */
+		/* the sling: from the block's back, down below the grip, and up to the slab's front */
+		const st = worn([0.12, 0.115, 0.1]); box(m, [-0.012, -0.09, -0.37], [0.012, -0.08, -0.33], st); box(m, [-0.012, -0.3, -0.35], [0.012, -0.29, 0.62], st); box(m, [-0.012, -0.3, -0.37], [0.012, -0.08, -0.36], st); box(m, [-0.012, -0.3, 0.62], [0.012, -0.045, 0.63], st);
+		return {mesh: m, coils, sy: 0.17, mz: 1.0, back: 0.36, hip: true} })()};
 /* a weapon with a sight on it: {mesh, sy (how high the line through it runs)}, kept once made; with none named, or one it
    doesn't take, its own. A weapon with no rail is as it is */
 function gunWith(id, optic) {

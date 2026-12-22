@@ -222,7 +222,16 @@ function draw(H, S, me, C, g) {
 		else if (Wp.load && Ws.mag) { const gr = !!Wp.arm, n = Ws.mag, w = (gr ? 10 : 7) * k, h = 15 * k, gap = 3 * k, x1 = W - 24 * k, y = Ht - 108 * k;
 			for (let i = 0; i < n; i++) { const x = x1 - (n - i) * (w + gap), full = i < am.mag; cx.fillStyle = full ? (gr ? '#6f7d45' : '#c8553a') : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); if (full) { cx.fillStyle = '#d9b45a'; cx.fillRect(x, y + h - 4 * k, w, 4 * k); if (gr) { cx.fillStyle = '#ffa040'; cx.fillRect(x, y + 4 * k, w, 2 * k) } } cx.lineWidth = 1 * k; cx.strokeStyle = 'rgba(200,204,190,.7)'; cx.strokeRect(x, y, w, h) }
 			g.rounds = {kind: gr ? 'grenades' : 'shells', n, left: am.mag, loading: !!me.loading} }
+		/* (0.30.0, Part 3c item 11) a neutron lancer's charge: a bar filling violet over its 4 s, white once a round is in; and, braced
+		   as it is, a word when it can't fire (sprinting, or off the ground) */
+		else if (Wp.pierce && Ws.mag) { const ck = B.coilK(me), ready = ck >= 1, bw = 150 * k, x0 = W - 24 * k - bw, y = Ht - 106 * k, h = 9 * k;
+			cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(x0 - 2 * k, y - 2 * k, bw + 4 * k, h + 4 * k); cx.fillStyle = ready ? '#f4f0ff' : '#9a6cff'; cx.fillRect(x0, y, bw * ck, h);
+			for (let i = 1; i < 6; i++) { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(x0 + bw * i / 6 - 0.5 * k, y, 1 * k, h) }
+			text(tr(ready ? 'Ready' : am.res > 0 || me.reload > 0 ? 'Charging' : 'Out of rounds'), x0 - 8 * k, y + h, 'right', ready ? '#f4f0ff' : '#b89cff', 11, 600);
+			if (me.unbraced && ready) text(tr('Feet on the ground to fire'), W / 2, Ht / 2 + 52 * k, 'center', '#d8ccff', 12);
+			g.rounds = {kind: 'charge', k: ck, ready, unbraced: !!me.unbraced} }
 		if (Wp.heat) {}
+		else if (Wp.pierce) {}
 		else if (me.reload > 0) { if (!Wp.load) bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / (Wp.reload / (Ws.quick || 1)), '#efc488');   /* (0.28.0: a tier that loads faster; shells are shown going in) */ text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
 		/* reviving */

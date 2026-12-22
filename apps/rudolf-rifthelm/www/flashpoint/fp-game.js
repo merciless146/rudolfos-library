@@ -201,6 +201,7 @@ function run(o) {
 				else if (e.type == 'bounce') SND.clink(dist(e), panOf(e.x, e.z));   /* (0.29.0: a launched grenade, not yet armed, bouncing) */   /* (0.28.0: a shell in through the breech; the action shut) */
 				else if (e.type == 'loaded' && e.id == me.id) SND.shut();
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
+				else if (e.type == 'coiled') { if (e.id == me.id || dist(e) < 70) SND.coiled(e.id == me.id ? 0 : dist(e), e.id == me.id ? 0 : panOf(e.x, e.z)) }   /* (0.30.0: a neutron lancer charged, heard near by) */
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);
 				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
@@ -323,7 +324,8 @@ function run(o) {
 			g.nearHurt = tool && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && (e.hp < e.suit.hp || Dm.damaged(e)) && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
-			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat) }
+			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat);
+				const ck = up && W2.pierce ? B.coilK(me) : 0; SND.whine(ck >= 1 ? 0 : ck, up && W2.pierce && ck >= 1) }   /* (0.30.0: the lancer's coils) */
 			/* (0.2.0) the sky moves on (twice a second), the weather with it; lightning in a storm, its thunder after */
 			if (SKY && (stT -= dt) <= 0) { stT = 0.5; wx = Sk.wxAt(SKY.W, S.t); st = Sk.at(SKY.P, SKY.day, S.t, wx); SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
 			if (wx && wx.lightning && !paused && (nextBolt -= dt) <= 0) { nextBolt = 7 + Math.random() * 18; flash = noFlash() ? 0 : 1; const d = 300 + Math.random() * 2500; setTimeout(() => { SND.thunder(d); cap('thunder', 'Thunder') }, d / 0.343) }

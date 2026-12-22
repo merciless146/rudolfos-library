@@ -77,6 +77,8 @@ function create(opts) {
 			/* (0.29.0) the grenade launcher's hollow thump, and (one's own) the drum's click as its spring turns the next round up */
 			else if (w == 'launcher') { tone(170, 55, 0.2, 0.55 * k, 'triangle', pan); nz(0.12, 520, 1.2, 0.5 * k, 'bandpass', pan); nz(0.22, 160, 0.7, 0.4 * k, 'lowpass', pan);
 				if (mine) { nz(0.018, 3900, 6, 0.16, 'bandpass', 0, t + 0.22); nz(0.012, 5200, 7, 0.07, 'bandpass', 0, t + 0.25) } }
+			/* (0.30.0) the neutron lancer's shot: a deep crack, a sub-bass drop and the beam's long hiss */
+			else if (w == 'neutron') { const kk = near(d * 0.5); nz(0.06, 2600, 0.7, 0.7 * kk, 'bandpass', pan); tone(95, 32, 0.5, 0.7 * kk, 'sine', pan); tone(1900, 240, 0.22, 0.22 * kk, 'sawtooth', pan); nz(0.9, 6200, 0.5, 0.22 * kk, 'highpass', pan, t + 0.03) }
 			else if (w == 'needle') { tone(2600, 1900, 0.06, 0.07 * k, 'sine', pan) }
 			else if (w == 'rockets') { nz(0.5, 420, 0.6, 0.7 * k, 'lowpass', pan); nz(0.9, 1300, 0.6, 0.3 * k, 'bandpass', pan); tone(140, 60, 0.25, 0.4 * k, 'sine', pan) }
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
@@ -87,6 +89,10 @@ function create(opts) {
 		/* the barrels' whirr by their speed (0 to 1), and a charge's hum rising to full and, past it, wavering */
 		whirr(v, big) { held('whirr', 'sawtooth', (big ? 46 : 70) + (big ? 90 : 150) * v, v > 0.02 ? 0.035 + 0.05 * v : 0, 900) },
 		hum(c, full, over) { const k = Math.min(1, c / full), past = over ? Math.max(0, c - full) : 0; held('hum', 'triangle', 180 + 520 * k + (past ? 40 * Math.sin(c * 42) * Math.min(1, past) : 0), c > 0.12 ? 0.03 + 0.05 * k : 0, 2400) },
+		/* (0.30.0) a neutron lancer's coils: one's own whine rising as they charge (k, 0 to 1), a faint high note held once charged;
+		   anyone's ready, a two-note chime from where they stand */
+		whine(k, ready) { held('whine', 'sawtooth', ready ? 1760 : 160 + 1250 * k * k, ready ? 0.008 : k > 0.01 ? 0.012 + 0.05 * k : 0, ready ? 5000 : 900 + 2600 * k) },
+		coiled(d, pan) { if (!ctx) return; const k = near(d * 0.6), t = t0(); tone(1320, 1320, 0.09, 0.12 * k, 'triangle', pan, t); tone(1980, 1980, 0.16, 0.1 * k, 'sine', pan, t + 0.08) },
 		crack(pan) { nz(0.03, 5200, 2, 0.18, 'highpass', pan) },
 		hit(head) { tone(head ? 2400 : 1700, head ? 2200 : 1500, 0.05, 0.12, 'triangle') },
 		/* (0.8.0) one voice cue (fp-voice.js director): pan from -1 to 1. A soldier says one thing at a time; a call comes after
@@ -141,6 +147,7 @@ function create(opts) {
 		reload(w) { if (!ctx) return; const t = t0();
 			/* (0.27.0) the revolver: the cylinder swung out, the empties dropped, the speedloader's push, its spin (a run of clicks) and the snap shut */
 			if (w == 'lever') { nz(0.04, 1900, 4, 0.2, 'bandpass', 0, t + 0.05); return }   /* (0.28.0: its action opened; each shell is round()) */
+			if (w == 'neutron') { nz(0.05, 900, 2, 0.16, 'bandpass', 0, t); tone(120, 160, 0.3, 0.06, 'triangle', 0, t + 0.02); return }   /* (0.30.0: the spent cell out; the coils' whine is whine()) */
 			if (w == 'launcher') { nz(0.05, 1300, 3, 0.2, 'bandpass', 0, t + 0.04); tone(900, 700, 0.06, 0.05, 'triangle', 0, t + 0.06); return }   /* (0.29.0: the gate swung open; each grenade is round(w)) */
 			if (w == 'magnum') { nz(0.04, 2200, 3, 0.2, 'bandpass', 0, t); for (let i = 0; i < 4; i++) nz(0.03, 3400, 4, 0.08, 'bandpass', 0, t + 0.3 + i * 0.04); nz(0.06, 1300, 3, 0.22, 'bandpass', 0, t + 1.1); for (let i = 0; i < 7; i++) nz(0.012, 4200, 6, 0.1 * (1 - i / 9), 'bandpass', 0, t + 1.6 + i * 0.035); nz(0.05, 1800, 3, 0.26, 'bandpass', 0, t + 2.0); return }
 			nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
@@ -166,7 +173,7 @@ function create(opts) {
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	/* (0.9.0) which volume each sound is played at */
-	const CAT = {shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms',
+	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms',
 		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
 	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }

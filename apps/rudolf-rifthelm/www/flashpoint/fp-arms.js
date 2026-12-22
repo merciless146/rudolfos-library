@@ -3,7 +3,7 @@
    (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
      sidearm   pulse pistol, magnum revolver (0.27.0)
      primary   pulse carbine, burst rifle (0.27.0), lever-action shotgun (0.28.0), rotary grenade launcher (0.29.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
-     heavy     rotary cannon (gatling), rocket tube (missiles): heavy frames only
+     heavy     rotary cannon (gatling), rocket tube (missiles), neutron lancer (0.30.0, a family of its own): heavy frames only
    - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
      on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
      the same against either; a share of a needle's damage goes through a shield.
@@ -27,7 +27,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const FAM = {pulse: {sh: 1.15, hp: 0.9}, gatling: {sh: 0.75, hp: 1.2}, driver: {sh: 1, hp: 1}, capacitor: {sh: 1, hp: 1}, needle: {sh: 1, hp: 1, through: 0.3}, missile: {sh: 1, hp: 1}};
+const FAM = {pulse: {sh: 1.15, hp: 0.9}, gatling: {sh: 0.75, hp: 1.2}, driver: {sh: 1, hp: 1}, capacitor: {sh: 1, hp: 1}, needle: {sh: 1, hp: 1, through: 0.3}, missile: {sh: 1, hp: 1}, neutron: {sh: 1, hp: 1, through: 1}};   /* (0.30.0: none of a neutron beam is held by a shield) */
 /* bot: how a bot fires it: a to a + b seconds between shots, and how its aim falls off with distance (reach, m) */
 const ARMS = {
 	pistol: {mount: 'small', fam: 'pulse', name: 'Pulse pistol', text: 'A sidearm: hard hits, a short magazine', price: 40, vary: ['dmg', 'mag', 'spread'], sight: 'iron', bot: {a: 0.3, b: 0.35, reach: 90},   /* (0.15.0: a bot left with its sidearm, its primary stolen) */
@@ -70,7 +70,15 @@ const ARMS = {
 	   stops it. Its sight is a flip-up ladder marked at `ladder` m (ladderOf below); no other sight fits it. A bot fires it from
 	   bot.min to bot.max m, at two or more together or at one behind cover */
 	launcher: {arms2: true, mount: 'medium', fam: 'missile', name: 'Rotary grenade launcher', text: 'Six grenades in a turning drum, lobbed in an arc: they arm after 6 m', price: 160, feed: 'cylinder', vary: ['dmg', 'reload', 'spread'], sight: 'ladder', aimFov: 50,
-		auto: false, rate: 0.6, dmg: 85, blast: 3.5, arm: {d: 6, fuse: 1.5}, load: {open: 0.25, each: 0.55, close: 0.15}, mag: 6, reserve: 18, reload: 3.6, hip: 2.4, ads: 0.9, range: 120, slug: true, speed: 38, fall: 1, drag: 0.06, ladder: [25, 50, 75], kick: 0.05, kickAds: 0.03, drift: 0.01, settle: 4.5, gun: 0.12, bloom: 0.4, bot: {a: 0.9, b: 0.6, reach: 120, min: 15, max: 90}}};
+		auto: false, rate: 0.6, dmg: 85, blast: 3.5, arm: {d: 6, fuse: 1.5}, load: {open: 0.25, each: 0.55, close: 0.15}, mag: 6, reserve: 18, reload: 3.6, hip: 2.4, ads: 0.9, range: 120, slug: true, speed: 38, fall: 1, drag: 0.06, ladder: [25, 50, 75], kick: 0.05, kickAds: 0.03, drift: 0.01, settle: 4.5, gun: 0.12, bloom: 0.4, bot: {a: 0.9, b: 0.6, reach: 120, min: 15, max: 90}},
+	/* (0.30.0, Part 3c items 5 and 10) the neutron lancer: one round in the chamber and five cells besides (feed 'single': a better tier
+	   loads faster, never holds more), loaded again at once after each shot, 4 s (reload) while its coils rise. The shot is a straight
+	   beam, out to `range` m, that none of a shield holds (FAM.neutron) and Riftborn shells and plates don't stop (fp-bulwark.js taken);
+	   it goes through up to pierce.n bodies, each taking `keep` of what reached the one before, and stops at the first wall. It hangs in
+	   the air `beam` s. Braced at the hip, it slows its carrier (carry), and can't be fired sprinting or off the ground (still).
+	   A bot fires it at two or more in its line, or at one with `big` or more health; never at a lone light suit past `lone` m */
+	neutron: {arms2: true, mount: 'large', fam: 'neutron', name: 'Neutron lancer', text: 'One beam, then four seconds to load the next: it goes through shields and four bodies', price: 200, feed: 'single', vary: ['dmg', 'reload', 'spread'], sight: 'brace', aimFov: 64,
+		auto: false, rate: 0.5, dmg: 400, pierce: {n: 4, keep: 0.85}, beam: 0.4, still: true, carry: 0.85, mag: 1, reserve: 5, reload: 4, hip: 1.6, ads: 0.5, range: 260, speed: 3000, kick: 0.14, kickAds: 0.084, drift: 0.02, settle: 2.5, gun: 0.16, bloom: 0.7, bot: {a: 0.8, b: 0.5, reach: 300, max: 260, big: 300, lone: 60}}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
@@ -91,6 +99,9 @@ const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[
 /* (0.28.0) whether a weapon's rounds are in a magazine (so a better tier holds more of them), or it is loaded some other way */
 const fed = id => !ARMS[id].feed;
 /* (0.28.0) a pellet's share of its damage after d metres: whole to `near`, down to `min` at `far` and beyond */
+/* (0.30.0, Part 3c item 10) what a piercing shot does to the i-th body in its line (0 the first): its whole damage, then `keep` of
+   what reached the one before (400, 340, 289, 246); nothing past its pierce.n-th */
+const pierceShare = (id, i) => { const p = ARMS[id].pierce; return !p ? (i ? 0 : 1) : i >= p.n ? 0 : Math.pow(p.keep, i) };
 const pelletShare = (id, d) => { const p = ARMS[id].pellets; return !p ? 1 : d <= p.near ? 1 : d >= p.far ? p.min : 1 - (1 - p.min) * (d - p.near) / (p.far - p.near) };
 /* (0.29.0, Part 3c item 9) a launched grenade's flight, stepped as fp-battle.js steps every slug (DT): fired at `pitch` from `drop` m
    above the ground it comes down on, how far off it lands and when ({d, t}; null if it doesn't within 12 s). o: {g, air}, the world's */
@@ -121,6 +132,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {flight, longest, aimFor, ladderOf, OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
+const RiftFpArms = {pierceShare, flight, longest, aimFor, ladderOf, OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);
