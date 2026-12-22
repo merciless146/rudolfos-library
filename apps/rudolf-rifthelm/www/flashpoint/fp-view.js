@@ -82,7 +82,7 @@ function create(R, opts) {
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
 	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder']]) if (g[part]) R.upload('gun:' + id + ':' + k, g[part]) }
-	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade()); R.upload('lgren', Mo.lgrenade());
+	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade()); R.upload('lgren', Mo.lgrenade()); R.upload('beamN', Mo.bolt([0.9, 0.84, 1]));
 	V.turn = {}; V.drum = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
 	/* (0.16.0) a Dreadnought road: its ground and what stands on it drawn as the open field's are; the convoy in each side's colours */
@@ -181,6 +181,10 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 		items.push({id: 'gun:' + u.weapon + ':g', pos: at(g.gc), rot: mul(R, rotY(-1.2 * s.g)), light: LIGHT, amb});
 		const up = u.bot ? (u.aim ? 1 : 0) : Math.min(1, (u.raise || 0) * 1.6); s.l = (s.l == null ? up : s.l) + (up - (s.l == null ? up : s.l)) * 0.35;
 		items.push({id: 'gun:' + u.weapon + ':s', pos: at(g.lc), rot: mul(R, rotX(1.5708 * (1 - s.l))), light: LIGHT, amb}) }
+	/* (0.30.0) a neutron lancer's coils, rear to front, lit as they charge (white-violet); once charged, all of them, breathing a little */
+	if (g.coils && u.state == 'alive') { const on = B.coilK(u), n = g.coils.length / 3;
+		for (let i = 0; i < g.coils.length; i++) { const r = Math.floor(i / 3), b = on >= 1 ? 0.8 + 0.2 * Math.sin(t * 5 + r) : Math.max(0, Math.min(1, on * n - r)); if (b > 0.02) V.lamps.push({pos: at(g.coils[i]), radius: (on >= 1 ? 0.014 : 0.01) * k, col: on >= 1 ? [0.92, 0.9, 1] : [0.62, 0.42, 1], alpha: 0.75 * b, min: 0.0008}) }
+		if (on >= 1) V.lamps.push({pos: at([0, 0.005, g.mz]), radius: 0.02 * k, col: [0.85, 0.78, 1], alpha: 0.7, min: 0.001}) }
 	/* (0.28.0) a pip lit for each shell in the tube */
 	if (g.pips && u.state == 'alive') { const am = u.ammo && u.ammo[u.weapon], n = am ? am.mag : g.pips.length; for (let i = 0; i < Math.min(n, g.pips.length); i++) V.lamps.push({pos: at(g.pips[i]), radius: 0.0055 * k, col: [1, 0.72, 0.3], alpha: 0.85, min: 0.0007}) }
 	if (g.lights && u.state == 'alive') { const on = W.charge && u.charge > 0 ? Math.min(1, u.charge / W.charge.full) : 0, hot = W.heat && u.vent > 0;
@@ -426,21 +430,21 @@ function frame(V, S, me, cam, opts) {
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; if (u.rift) { if (V.rift) riftItems(V, S, u, items, t) } else soldierItems(V, S, u, items, t) }
 	if (V.rift) bulwarkItems(V, S, t, items);
 	/* in first person, the weapon held low on the right (just past the renderer's near plane), raised to the eye aiming */
-	const i0 = items.length, l0 = V.lamps.length;
-	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;
+	const i0 = items.length, l0 = V.lamps.length; V.fpMz = null;
+	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 && W.feed != 'single' ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;   /* (0.30.0: a lancer's coils charge in place) */
 		/* (its back just past the renderer's near plane; the line through its sights on the view's centre when aiming; lowered for a swap or a reload) */
 		const off = add(add(C.f.map(x => x * (0.55 + g.back * z + 0.06 - jp * 0.8 + bs * 0.22)), C.r.map(x => x * ((g.hip ? 0.3 : 0.2) * (1 - a) - bs * 0.1))), C.u.map(x => x * ((g.hip ? -0.4 : -0.24) * (1 - a) - gw.sy * z * a - low * 0.35 + bs * 0.08)));
-		const Rg = mul([...C.r, ...C.u, ...C.f].map(x => x * z), mul(rotX(low * 0.5 - jp * 1.3 * (1 - 0.6 * a)), mul(rotY(-bs * 1.35), rotZ(bs * 0.3)))), at = add(C.p, off); gunItems(V, me, t, at, Rg, items, AMB_U, true);
+		const Rg = mul([...C.r, ...C.u, ...C.f].map(x => x * z), mul(rotX(low * 0.5 - jp * 1.3 * (1 - 0.6 * a)), mul(rotY(-bs * 1.35), rotZ(bs * 0.3)))), at = add(C.p, off); gunItems(V, me, t, at, Rg, items, AMB_U, true); V.fpMz = add(at, app(Rg, [0, 0, g.mz]));   /* (0.30.0: where one's own beam is drawn from) */
 		/* (0.8.0, Part 2b item 2) the arms: the right hand at the grip, the left at the foregrip, under a sidearm, or (reloading) at
 		   the magazine */
-		{ const K = Bd.skel(me.build || 'balanced', (me.suit && me.suit.size) || 'medium'), short = g.mz < 0.3, fz = Math.min(0.34, g.mz * 0.55), pull = me.reload > 0 ? Math.sin(Math.min(1, me.reload / W.reload) * Math.PI) : 0, key = armsId(V, me, Bd.stepOf(me.dirt || 0));
+		{ const K = Bd.skel(me.build || 'balanced', (me.suit && me.suit.size) || 'medium'), short = g.mz < 0.3, fz = Math.min(0.34, g.mz * 0.55), pull = me.reload > 0 && W.feed != 'single' ? Math.sin(Math.min(1, me.reload / W.reload) * Math.PI) : 0, key = armsId(V, me, Bd.stepOf(me.dirt || 0));
 			const L = short ? [-0.02, -0.075, 0] : [0, -0.045, fz], to = {R: add(at, app(Rg, [0, -0.05, -0.02])), L: add(add(at, app(Rg, [L[0], L[1] - 0.1 * pull, L[2] * (1 - 0.6 * pull)])), C.u.map(x => x * -0.1 * pull))};
 			for (const q of Bd.viewArms(K, to, {r: C.r, u: C.u, f: C.f}, z)) items.push({id: key + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U}) }
 		/* (the player's own flash at the muzzle that is drawn) */
-		if (t - (me.firedAt == null ? -9 : me.firedAt) < 0.05 && me.weapon != 'needle') V.lamps.push({pos: add(at, app(Rg, [0, g.hip ? 0 : 0.005, g.mz])), radius: g.hip ? 0.06 : 0.035, col: [1, 0.88, 0.66], alpha: 0.8, min: 0.002}) }
+		if (t - (me.firedAt == null ? -9 : me.firedAt) < 0.05 && me.weapon != 'needle') V.lamps.push({pos: add(at, app(Rg, [0, g.hip ? 0 : 0.005, g.mz])), radius: g.hip ? 0.06 : 0.035, col: g.coils ? [0.86, 0.76, 1] : [1, 0.88, 0.66], alpha: 0.8, min: 0.002}) }   /* (0.30.0: a lancer's flash white-violet) */
 	/* (0.10.0) in a confined place: lit by where one stands, and drawn at a quarter of its size, four times nearer: the same
 	   on the screen, but nearer than any wall can be */
-	if (V.F && C.fp) { lit(V, items, i0, me.x, me.y, me.z); const q = 0.25, to = p => [C.p[0] + (p[0] - C.p[0]) * q, C.p[1] + (p[1] - C.p[1]) * q, C.p[2] + (p[2] - C.p[2]) * q]; for (let i = i0; i < items.length; i++) { items[i].pos = to(items[i].pos); items[i].rot = scl(items[i].rot, q) } for (let i = l0; i < V.lamps.length; i++) { const l = V.lamps[i]; l.pos = to(l.pos); l.radius *= q } }
+	if (V.F && C.fp) { lit(V, items, i0, me.x, me.y, me.z); const q = 0.25, to = p => [C.p[0] + (p[0] - C.p[0]) * q, C.p[1] + (p[1] - C.p[1]) * q, C.p[2] + (p[2] - C.p[2]) * q]; if (V.fpMz) V.fpMz = to(V.fpMz); for (let i = i0; i < items.length; i++) { items[i].pos = to(items[i].pos); items[i].rot = scl(items[i].rot, q) } for (let i = l0; i < V.lamps.length; i++) { const l = V.lamps[i]; l.pos = to(l.pos); l.radius *= q } }
 	/* (a flash close to the camera, the player's own, is kept small enough to see past) */
 	const flashK = p => Math.min(1, 0.12 + Math.hypot(p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]) / 12);
 	/* bolts: a streak running along each shot, and a flash at the muzzle */
@@ -456,8 +460,13 @@ function frame(V, S, me, cam, opts) {
 		else if (q.w == 'rockets') { items.push({id: 'rocket', pos: p, rot: [...a, ...c, ...dn], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: add(p, dn.map(x => x * -0.36)), radius: 0.28, col: [1, 0.7, 0.35], alpha: 0.9, min: 0.003}) }
 		else { const len = Math.min(q.w == 'coil' ? 4 : 2, q.d), wd = q.w == 'coil' ? 0.035 : 0.028; if (len > 0.05) items.push({id: q.w == 'coil' ? 'trailCoil' : 'bolt' + q.side, pos: add(p, dn.map(x => -x * len)), rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1}); V.lamps.push({pos: p, radius: 0.06, col: q.w == 'coil' ? [0.55, 0.82, 1] : [1, 0.82, 0.5], alpha: 0.8, min: 0.0012}) }
 		if (t - q.t0 < 0.06 && !(C.fp && q.from == me.id)) V.lamps.push({pos: q.mz, radius: (q.w == 'rockets' ? 0.6 : 0.35) * flashK(q.mz), col: [1, 0.85, 0.6], alpha: 0.8, min: 0.002}) }
-	for (const r of V.lite ? S.trails.slice(-70) : S.trails) { const k = (t - r.t0) / r.life; if (k < 0 || k >= 1) continue; const d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]], L = Math.hypot(...d); if (L < 0.05) continue; const dn = d.map(x => x / L);
-		if (r.kind == 'smoke') items.push({id: 'smoke', pos: add(r.a, [0, k * 0.5, 0]), rot: scl(I3, Math.min(1, Math.max(0, Math.hypot(r.a[0] - C.p[0], r.a[1] - C.p[1], r.a[2] - C.p[2]) - 2.5) / 8) * (0.06 + 0.16 * Math.sqrt(k)) * (k > 0.55 ? (1 - k) / 0.45 : 1)), light: LIGHT, amb: AMB_U});
+	for (let r of V.lite ? S.trails.slice(-70) : S.trails) { if (r.kind == 'neutron' && C.fp && r.from == me.id && V.fpMz) r = Object.assign({}, r, {a: V.fpMz});   /* (0.30.0: one's own beam from the muzzle drawn in first person) */
+		const k = (t - r.t0) / r.life; if (k < 0 || k >= 1) continue; const d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]], L = Math.hypot(...d); if (L < 0.05) continue; const dn = d.map(x => x / L);
+		/* (0.30.0) a neutron beam: a white-violet line hanging 0.4 s, thinning as it fades, and a faint ionised glow along it */
+		if (r.kind == 'neutron') { const a = norm(Math.abs(dn[1]) < 0.9 ? cross(dn, [0, 1, 0]) : cross(dn, [1, 0, 0])), c = cross(dn, a), wd = 0.07 * (1 - k) + 0.012; items.push({id: 'beamN', pos: r.a, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...d], light: LIGHT, amb: 1});
+			for (let s = 4; s < L; s += 7) V.lamps.push({pos: [r.a[0] + dn[0] * s + Math.sin(s * 1.7 + r.t0 * 9) * 0.06 * k, r.a[1] + dn[1] * s + 0.08 * k, r.a[2] + dn[2] * s], radius: 0.16 * (1 - k) + 0.05, col: [0.72, 0.55, 1], alpha: 0.55 * (1 - k), min: 0.0015})
+			if (t - r.t0 < 0.06 && !(C.fp && Math.hypot(r.a[0] - C.p[0], r.a[1] - C.p[1], r.a[2] - C.p[2]) < 1.6)) V.lamps.push({pos: r.a, radius: 0.5 * flashK(r.a), col: [0.86, 0.76, 1], alpha: 0.9, min: 0.002}) }
+		else if (r.kind == 'smoke') items.push({id: 'smoke', pos: add(r.a, [0, k * 0.5, 0]), rot: scl(I3, Math.min(1, Math.max(0, Math.hypot(r.a[0] - C.p[0], r.a[1] - C.p[1], r.a[2] - C.p[2]) - 2.5) / 8) * (0.06 + 0.16 * Math.sqrt(k)) * (k > 0.55 ? (1 - k) / 0.45 : 1)), light: LIGHT, amb: AMB_U});
 		else { const a = norm(Math.abs(dn[1]) < 0.9 ? cross(dn, [0, 1, 0]) : cross(dn, [1, 0, 0])), c = cross(dn, a), wd = 0.022 * (1 - k); items.push({id: 'trailCoil', pos: r.a, rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...d], light: LIGHT, amb: 1}) } }
 	for (const h of S.hits) { const k = (t - h.t0) / (h.big ? 0.8 : 0.25); if (k > 1) continue;
 		if (h.big) { items.push({id: 'flash', pos: [h.x, h.y, h.z], rot: scl(I3, 0.4 + 2.6 * k), light: LIGHT, amb: 1}); V.lamps.push({pos: [h.x, h.y, h.z], radius: 4 * (1 - k), col: [1, 0.6, 0.25], alpha: 1 - k}) }

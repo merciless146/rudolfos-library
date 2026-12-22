@@ -1501,6 +1501,22 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.80: Flashpoint 0.30.0, the neutron lancer** (docs/plan-flashpoint.md Part 3c, items 5, 10 and 11 to 14 for it).
+  - The lancer (a heavy weapon, heavy frames only, a family of its own, `neutron`): one round in the chamber and five cells
+    besides; after each shot it loads the next at once, 4 s while its six coils light and whine rising, then chime. No
+    magazine (`feed: 'single'`), so its better tiers charge faster. Braced at the hip, it slows its carrier to 0.85, kicks
+    hard (0.14, seen in the suit's shoulders), and can't be fired sprinting or off the ground on jump jets.
+  - Its shot (`fp-battle.js` `beam`): a straight beam traced at once to the first wall, floor, rock or hull, or 260 m, that
+    hangs 0.4 s, white-violet with a faint ionised glow. 400 a hit, none of it held by a shield (`FAM.neutron`, `through: 1`:
+    the shield left as it was), through Riftborn shells and plates whole (`fp-bulwark.js` `taken`), and through up to four
+    bodies, each taking 85% of what reached the one before (400, 340, 289, 246). Allies in its line are passed unhurt; a
+    downed enemy in it is finished. Against the Dreadnought's convoy it is a heavy weapon.
+  - In the halls (team deathmatch) each side's seventh bot wears a heavy frame and carries it beside its carbine: drawn for
+    two or more enemies in its line, or one with 300 or more health, never at a lone light suit past 60 m; its coils charge
+    in the background.
+  - `fp-tdm.js`: a bot stuck in the halls is moved toward another way only to where it fits (the old move could put a body in
+    a wall; a lancer's path on the habitat found it).
+  - Tested in `tests/flashpoint_arms2_t.js` (checks 69 to 89) and `tests/flashpoint_arms2_browser_t.js` (checks 23 to 27).
 - **0.9.79: Flashpoint 0.29.1, a ground battle's pulses in Rifthelm** (docs/plan-flashpoint.md, "The next items" entry 4's
   second part; Part 5, item 7's other half).
   - A king-of-the-hill battle in an assault keeps its cannon's story (`fp-battle.js` `S.story`: who holds it from when, each

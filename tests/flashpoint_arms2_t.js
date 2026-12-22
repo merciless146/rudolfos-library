@@ -5,9 +5,11 @@
    time (stopped by a pull, a sprint or a swap), the bot that carries it in the halls.
    (0.29.0) the rotary grenade launcher: grenades in an arc with the world's gravity, bouncing until they arm at 6 m and bursting on
    their fuse if they never do, then on whatever they strike; the blast and cover; the ladder; loading a round at a time; its bots.
+   (0.30.0) the neutron lancer: a beam none of a shield holds, through four bodies at 85% each and stopped by a wall; through Riftborn
+   shells and plates; one hit for a heavy suit and not for a swellback; 4 s to load the next; not sprinting or off the ground; its bots.
      node tests/flashpoint_arms2_t.js */
 const path = require('path'), W = path.join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint');
-const Ar = require(W + '/fp-arms.js'), B = require(W + '/fp-battle.js'), Gr = require(W + '/fp-gear.js'), Mk = require(W + '/fp-market.js'), Mo = require(W + '/fp-models.js'), Fd = require(W + '/fp-field.js'), F = require(W + '/../factions.js');
+const Bw = require(W + '/fp-bulwark.js'), Ar = require(W + '/fp-arms.js'), B = require(W + '/fp-battle.js'), Gr = require(W + '/fp-gear.js'), Mk = require(W + '/fp-market.js'), Mo = require(W + '/fp-models.js'), Fd = require(W + '/fp-field.js'), F = require(W + '/../factions.js');
 const I = require(W + '/../i18n.js'), FS = require(W + '/fp-strings.js');
 let P = 0, Fa = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { Fa++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d) : '')) } };
@@ -230,4 +232,80 @@ ok('67. sold as the rest are: Standard issued, Advanced at the market, dearer; s
 	&& Gr.derive(Gr.put(Gr.put(Gr.stockFit('medium-assault'), 'mount.medium', Gr.ref('launcher')), 'optic.medium', Gr.ref('optic'))).w.launcher.sight == 'ladder');
 { const w = [GL.name, GL.text], gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l])); ok('68. its name and line in Rudolf OS\'s nine languages', !gp.length, gp) }
 
+/* ================= (0.30.0) the neutron lancer: Part 3c items 5 and 10 ================= */
+const NL = A.neutron, hv = {frame: 'heavy-assault'};
+ok('69. the neutron lancer: a heavy weapon of a family of its own (none of it held by a shield); one round, five cells more, loaded again in 4 s (no magazine: better tiers load faster); 400 a hit; a beam out to 260 m that hangs 0.4 s; through four bodies at 85% each',
+	NL.mount == 'large' && NL.fam == 'neutron' && Ar.FAM.neutron.through == 1 && Ar.FAM.neutron.sh == 1 && Ar.FAM.neutron.hp == 1 && NL.feed == 'single' && !Ar.fed('neutron') && NL.vary.join() == 'dmg,reload,spread' && NL.mag == 1 && NL.reserve == 5 && NL.reload == 4 && NL.dmg == 400 && !NL.slug && NL.range == 260 && NL.beam == 0.4 && NL.pierce.n == 4 && NL.pierce.keep == 0.85
+	&& [0, 1, 2, 3, 4].map(i => Math.round(400 * Ar.pierceShare('neutron', i))).join() == '400,340,289,246,0' && Ar.pierceShare('carbine', 1) == 0);
+ok('70. braced at the hip (no sight fits it), slowing its carrier to 0.85; a very heavy kick (0.14); never fired sprinting or off the ground; priced as the rocket tube (200)',
+	NL.sight == 'brace' && Ar.takes('neutron').length == 0 && NL.carry == 0.85 && NL.kick == 0.14 && NL.still && NL.price == 200 && NL.price == A.rockets.price);
+ok('71. heavy frames only: a medium frame has nowhere to put it (its fitting cleaned of it), a heavy frame takes it as its heavy weapon', Gr.clean(Gr.put(Gr.stockFit('medium-assault'), 'mount.large', Gr.ref('neutron'))).mounts.large == null && Gr.put(Gr.stockFit('heavy-assault'), 'mount.large', Gr.ref('neutron')).mounts.large.id == 'neutron');
+/* bodies stood in a line in front of the player, `gaps` m apart from 12 m, each with hp and sh; one beam fired straight along it */
+function lance(bodies, o) { o = o || {}; const d = duel('neutron', hv), foes = d.S.units.filter(u => u.side == 'B').slice(0, bodies.length); d.me.suit.w.neutron.hip = 0;
+	foes.forEach((e, i) => { e.x = d.me.x + (bodies[i].dx || 0); e.z = d.me.z - (bodies[i].dz != null ? bodies[i].dz : 12 + i * 3); e.y = Fd.groundAt(e.x, e.z); e.phase = 0; e.hp = bodies[i].hp; e.sh = bodies[i].sh; e.suit = Object.assign({}, e.suit, {hp: bodies[i].hp, sh: bodies[i].sh}); e.hurtAt = d.S.t });
+	const ey = d.me.y + B.eyeH(d.me); d.run(1 / 30, Object.assign({fire: true, shotYaw: Math.PI, shotPitch: Math.atan2(foes[0].y + 1.0 - ey, 12)}, o.I || {})); d.run(o.after || 0.1, {});
+	return {d, foes, loss: foes.map((e, i) => Math.round(bodies[i].hp - e.hp)), sh: foes.map(e => e.sh), st: foes.map(e => e.state), hits: d.S.events.filter(e => e.type == 'hit' && e.by == d.me.id).length} }
+{ const L5 = lance([0, 1, 2, 3, 4].map(() => ({hp: 2000, sh: 40})));
+	ok('72. one beam through five in a line: 400, 340, 289 and 246 to the first four, nothing to the fifth; every shield left as it was; a hit told for each', L5.loss.join() == '400,340,289,246,0' && L5.sh.every(x => x == 40) && L5.hits == 4 && L5.d.S.trails.some(r => r.kind == 'neutron' && r.life == 0.4), L5);
+	const H4 = lance([0, 1, 2, 3].map(() => ({hp: 125, sh: 40})));
+	ok('73. four heavy suits in its line (125 and 40 each): all four down to the one beam', H4.st.every(x => x != 'alive'), H4.st);
+	const N1 = lance([{hp: 1000, sh: 60}]), F1 = (() => { const d = duel('neutron', hv), e = d.foe; e.hp = 1000; e.sh = 60; e.suit = Object.assign({}, e.suit, {hp: 1000, sh: 60}); B.API.hurt(d.S, e, 400, d.me.id, false, false, 'carbine'); return 1000 - e.hp })();
+	ok('74. a full shield holds none of it (400 off the armour, the shield at 60), where a pulse of 400 is mostly spent on the shield first', N1.loss[0] == 400 && N1.sh[0] == 60 && F1 < 400, {N1: [N1.loss, N1.sh], pulse: F1});
+	const AL = (() => { const d = duel('neutron', hv), mate = d.S.units.find(u => u.side == 'A' && u != d.me), e = d.foe; d.me.suit.w.neutron.hip = 0; mate.x = d.me.x; mate.z = d.me.z - 8; mate.y = Fd.groundAt(mate.x, mate.z); const h0 = mate.hp;
+		e.x = d.me.x; e.z = d.me.z - 14; e.y = Fd.groundAt(e.x, e.z); e.phase = 0; e.hp = 2000; e.sh = 0; e.suit = Object.assign({}, e.suit, {hp: 2000, sh: 0}); const ey = d.me.y + B.eyeH(d.me);
+		d.run(1 / 30, {fire: true, shotYaw: Math.PI, shotPitch: Math.atan2(e.y + 1.0 - ey, 14)}); d.run(0.1, {}); return {mate: h0 - mate.hp, foe: 2000 - e.hp} })();
+	ok('75. an ally in its line is passed through unhurt (friendly fire does nothing), and the enemy past them takes all 400', AL.mate == 0 && AL.foe == 400, AL) }
+if (WS) { const d = duel('neutron', hv), f = d.foe, f2 = d.S.units.filter(u => u.side == 'B')[1]; d.me.suit.w.neutron.hip = 0; d.me.x = WS.px; d.me.z = WS.pz; d.me.y = Fd.groundAt(WS.px, WS.pz);
+	const fr = [WS.o.x + WS.nx * (WS.o.hd + 3), WS.o.z + WS.nz * (WS.o.hd + 3)];
+	for (const [e, p] of [[f, [WS.fx, WS.fz]], [f2, fr]]) { e.x = p[0]; e.z = p[1]; e.y = Fd.groundAt(e.x, e.z); e.phase = 0; e.hp = 2000; e.sh = 0; e.suit = Object.assign({}, e.suit, {hp: 2000, sh: 0}) }
+	const eye = d.me.y + B.eyeH(d.me), yaw = Math.atan2(WS.fx - WS.px, WS.fz - WS.pz), pitch = Math.atan2(f.y + 1.0 - eye, Math.hypot(WS.fx - WS.px, WS.fz - WS.pz));
+	for (let i = 0; i < 6; i++) { for (const [e, p] of [[f, [WS.fx, WS.fz]], [f2, fr]]) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.aim = null; e.cd = 9 } d.me.x = WS.px; d.me.z = WS.pz; B.step(d.S, Object.assign({yaw, pitch: 0, shotYaw: yaw, shotPitch: pitch}, i == 0 ? {fire: true} : {})) }
+	const bm = d.S.events.find(e => e.type == 'beam' && e.id == d.me.id);
+	ok('76. it stops at the first wall: the foe in front of the wall struck, the one 1 m behind it untouched, the beam ending at the wall\'s face', f2.hp < 2000 && f.hp == 2000 && bm && bm.bodies == 1 && Math.abs(bm.len - Math.hypot(WS.px - (WS.o.x + WS.nx * WS.o.hd), WS.pz - (WS.o.z + WS.nz * WS.o.hd))) < 1.2, {front: 2000 - f2.hp, behind: 2000 - f.hp, bm}) }
+{ /* the Riftborn (Bulwark) */
+	const S = B.make({seed: 1, mode: 'bulwark', field: 'corewatch', bots: false, squad: 1, quick: true, surge: false}), me = S.units[0]; for (let i = 0; i < 30; i++) B.step(S, {yaw: 0});
+	const sp = k => { const u = Bw.spawnRift(S, k, S.api, {x: 4, z: 14, y: 0}); u.thinkAt = 1e9; u.pace = 0; u.yaw = Math.PI; u.phase = 0; return u };
+	me.x = 4; me.z = 6; const ph = sp('plateholder'), ca = sp('carapace'), p0 = ca.plates;
+	const thru = [Bw.taken(S, ph, 400, me.id, false, 'neutron', S.api), Bw.taken(S, ph, 20, me.id, false, 'carbine', S.api), Bw.taken(S, ca, 400, me.id, false, 'neutron', S.api), Bw.taken(S, ca, 400, me.id, false, 'carbine', S.api)];
+	ok('77. through a Plateholder\'s shell from the front and a Carapace\'s plates, whole (a pulse is stopped or glances); the plates left as they were', thru[0] == 400 && thru[1] == 0 && thru[2] == 400 && thru[3] < 400 && ca.plates < p0 && (() => { const c2 = sp('carapace'), q = c2.plates; Bw.taken(S, c2, 400, me.id, false, 'neutron', S.api); return c2.plates == q })(), thru);
+	const one = k => { const u = sp(k); S.api.hurt(S, u, 400, me.id, false, false, 'neutron'); return {k, st: u.state, left: Math.round(u.hp)} }, R6 = ['plateholder', 'lancer', 'sporecaster', 'swellback', 'harrow', 'carapace'].map(one);
+	ok('78. one hit ends a Plateholder (170), a Lancer (140) and a Sporecaster (150); a Swellback (520), a Harrow and a Carapace take it as a heavy blow and live', R6.slice(0, 3).every(x => x.st != 'alive') && R6.slice(3).every(x => x.st == 'alive' && x.left > 0) && R6[3].left == 120, R6) }
+{ const dr = require(W + '/fp-dread.js'); ok('79. against the Dreadnought\'s convoy it is a heavy weapon, as the coil and the rockets are', dr.heavy('neutron') && dr.heavy('rockets') && !dr.heavy('carbine')) }
+{ /* firing and loading it */
+	const d = duel('neutron', hv), am = d.me.ammo.neutron, r0 = am.res; d.run(0.04, {fire: true}); const one = shots(d).length, rel = d.me.reload, ck0 = B.coilK(d.me); d.run(2, {fire: true}); const mid = [B.coilK(d.me), shots(d).length]; d.run(2.1, {});
+	const back = [am.mag, am.res, d.S.events.filter(e => e.type == 'coiled' && e.id == d.me.id).length, B.coilK(d.me)];
+	ok('80. a pull fires it and it loads the next at once: 4 s, its coils charging (half way at 2 s), nothing fired meanwhile, then a round in and a cell gone', one == 1 && near(rel, 4, 0.04) && ck0 < 0.02 && near(mid[0], 0.5, 0.03) && mid[1] == 1 && back[0] == 1 && back[1] == r0 - 1 && back[2] == 1 && back[3] == 1, {one, rel, ck0, mid, back});
+	const e = duel('neutron', hv); e.run(0.3, {sprint: true, mz: 1}); e.run(0.04, {sprint: true, mz: 1, fire: true}); const sp = [shots(e).length, e.me.unbraced, Math.hypot(e.me.vx, e.me.vz)]; e.run(0.3, {});
+	e.run(0.04, {jump: true}); e.run(0.1, {}); const air = !e.me.onGround; e.run(0.04, {fire: true}); const inAir = shots(e).length; e.run(1.5, {}); e.run(0.04, {fire: true});
+	ok('81. not while sprinting (the sprint goes on), nor in the air on its jets; feet on the ground, it fires', sp[0] == 0 && sp[1] && sp[2] > 4.2 && air && inAir == 0 && shots(e).length == 1, {sp, air, inAir, n: shots(e).length});
+	const g = duel('neutron', hv); g.run(0.04, {fire: true}); g.run(1, {}); g.run(0.04, {pick: 'medium'}); g.run(1, {}); g.run(0.04, {pick: 'large'}); g.run(1.2, {}); const sw = [g.me.ammo.neutron.mag, g.me.reload]; g.run(0.04, {fire: true}); const rl = g.me.reload; g.run(4.1, {});
+	ok('82. a swap away loses the charge (a round not yet in), and a pull with none in starts it again', sw[0] == 0 && sw[1] == 0 && near(rl, 4, 0.1) && g.me.ammo.neutron.mag == 1, {sw, rl, mag: g.me.ammo.neutron.mag});
+	const fitOf = tier => Gr.derive(Gr.put(Gr.stockFit('heavy-assault'), 'mount.large', Gr.ref('neutron', tier, tier ? home : undefined))).w.neutron, T4 = ['adv', 'pro', 'cb'].map(fitOf), s0 = fitOf();
+	ok('83. better copies hold one round as a Standard one does, and charge faster', T4.every(w => w.mag == 1) && s0.quick == 1 && T4[0].quick > 1.03 && T4[2].quick > T4[1].quick && T4[1].quick > T4[0].quick && (() => { const h = duel('neutron', hv); h.me.suit.w.neutron.quick = T4[2].quick; h.run(0.04, {fire: true}); return h.me.reload < 3.4 })(), T4.map(w => [w.mag, +w.quick.toFixed(3)])) }
+{ /* bots */
+	const K0 = B.make({seed: 3, bots: true, mode: 'tdm', field: 'galleries'}), L0 = K0.units.filter(u => u.i == B.LANCER);
+	ok('84. in the halls (team deathmatch) the seventh of each side\'s eight (a carbine there) wears a heavy frame and carries the lancer beside its carbine (one bot in eight, the same on both sides); king of the hill, Bulwark and Dreadnought without it',
+		B.LANCER == 6 && B.TDM_ARMS[6] == 'carbine' && L0.length == 2 && L0.every(u => u.suit.size == 'heavy' && u.suit.hp == 125 && u.suit.sh == 40 && u.suit.w.neutron && u.suit.w.carbine && u.weapon == 'carbine' && !u.medic) && K0.units.filter(u => u.suit.w.neutron).length == 2
+		&& [B.make({seed: 3, bots: true}), B.make({seed: 2, bots: true, mode: 'dread', field: 'hollow'}), B.make({seed: 1, mode: 'bulwark', field: 'corewatch', bots: true, squad: 4, quick: true})].every(S => S.units.every(u => !u.suit.w.neutron)), L0.map(u => [u.suit.size, Object.keys(u.suit.w)]));
+	/* a lancer bot (A6, in the halls' suit) on open ground, held at (30, 30) (clear of the plinth), enemies stood about the points given ([x, z,
+	   health (100), size]), the rest out of the battle */
+	const lb = (spots, o) => { o = o || {}; const S = B.make({seed: 9, bots: true}), u = S.units.find(x => x.side == 'A' && x.i == B.LANCER), foes = S.units.filter(x => x.side == 'B').slice(0, spots.length);
+		u.suit = B.BOT_SUITS.lancer; u.ammo = B.fullAmmo(u.suit); u.hp = u.suit.hp; u.sh = u.suit.sh; u.weapon = 'carbine'; u.nload = 0;
+		for (const v of S.units) if (v != u && !foes.includes(v)) { v.state = 'dead'; v.respawn = 1e9 } foes.forEach((e, i) => { const hp = spots[i][2] || 100; e.suit = Object.assign({}, e.suit, {hp, sh: 0}, spots[i][3] ? {size: spots[i][3]} : {}); e.hp = hp; e.sh = 0 });
+		const log = []; let n = 0;
+		for (let k = 0; k < 30 * (o.s || 12); k++) { u.x = 30; u.z = 30; foes.forEach((e, i) => { e.x = spots[i][0]; e.z = spots[i][1]; e.y = Fd.groundAt(e.x, e.z); e.vx = e.vz = 0; e.phase = 0; e.aim = null; e.aimAt = S.t + 9; e.cd = 9; e.goal = [e.x, e.z]; e.goalAt = S.t + 9; if (e.state == 'alive') e.hp = spots[i][2] || 100 });   /* (kept standing: its health as given, every step) */
+			u.y = Fd.groundAt(u.x, u.z); u.goal = [u.x, u.z]; u.goalAt = S.t; if (o.vis) S.vis = o.vis; B.step(S); for (const v of S.events) if (v.n > n) { n = v.n; if (v.id == u.id && (v.type == 'shot' || v.type == 'swap')) log.push({t: S.t, type: v.type, w: v.w}) } }
+		return {u, log, ln: log.filter(x => x.type == 'shot' && x.w == 'neutron'), cb: log.filter(x => x.type == 'shot' && x.w == 'carbine'), foes} };
+	const two = lb([[30, -10], [30.4, -16]]), gg = two.ln.slice(1).map((x, i) => x.t - two.ln[i].t);
+	ok('85. at two in its line 40 m off it draws the lancer and fires, a beam each 4 s or more (its coils), its carbine between', two.ln.length >= 2 && gg.every(g => g >= 4) && two.log.some(x => x.type == 'swap' && x.w == 'neutron') && two.cb.length >= 1, {ln: two.ln.length, gg: gg.map(g => +g.toFixed(2)), cb: two.cb.length});
+	const lone = lb([[30, -10]]), big = lb([[30, -10, 600]]), far = lb([[30, -35, 600, 'light']], {vis: 200}), lt50 = lb([[30, -20, 600, 'light']]);
+	/* and in a battle in the halls, left to itself */
+	{ const S = B.make({seed: 4, bots: true, mode: 'tdm', field: 'galleries'}); let n = 0; const beams = []; for (let k = 0; k < 30 * 120 && !S.over; k++) { B.step(S); for (const v of S.events) if (v.n > n) { n = v.n; if (v.type == 'beam') beams.push(v) } }
+		ok('86a. in the halls, left to fight, the lancers (and only they) fire beams (a team deathmatch\'s first 120 s)', beams.length >= 2 && beams.every(v => /^[AB]6$/.test(v.id)), beams.map(v => [v.id, +v.t.toFixed(1), v.bodies])) }
+	ok('86. at one suit alone (100 health), only the carbine; at one with 600, the lancer; at a lone light suit, even with 600, never past 60 m (at 65 m the carbine, at 50 m the lancer)', lone.ln.length == 0 && lone.cb.length >= 3 && big.ln.length >= 1 && far.ln.length == 0 && far.cb.length >= 3 && lt50.ln.length >= 1 && NL.bot.lone == 60 && NL.bot.big == 300, {lone: [lone.ln.length, lone.cb.length], big: big.ln.length, far: [far.ln.length, far.cb.length], lt50: lt50.ln.length}) }
+{ /* the look, the market, the words */
+	const g = Mo.GUNS.neutron;
+	ok('87. its model: a long slab ringed by six coils (three glowing points each, rear to front), braced at the hip, its muzzle a metre out', okM(g.mesh) && g.coils.length == 18 && g.coils.every(p => p.length == 3) && g.coils[0][2] < g.coils[17][2] && g.hip && g.mz >= 0.9 && Mo.gunWith('neutron', 'scope') === g);
+	ok('88. sold as the rest are: Standard issued, Advanced at the market, dearer; some corporations make it', Gr.sold('neutron') && Gr.price(Gr.ref('neutron', 'adv', home)) > Gr.price(Gr.ref('neutron')) && corps.some(x => x.makes.neutron) && corps.some(x => !x.makes.neutron) && Mk.quote(Gr.ref('neutron', 'adv', home), 1, st, 1).su > 0);
+	const w = [NL.name, NL.text, 'Charging', 'Ready', 'Feet on the ground to fire', 'through shields and bodies'], gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l])); ok('89. its name and line, and its words on the HUD and in the fitting, in Rudolf OS\'s nine languages', !gp.length, gp) }
 console.log(`\n${P} passed, ${Fa} failed`); process.exit(Fa ? 1 : 0);

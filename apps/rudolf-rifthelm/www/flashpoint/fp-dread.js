@@ -32,7 +32,7 @@ const DT = 1 / 30, SPEED = 1.2, HULL = 10500, WINDOW = 30, LAND = 6, CHARGE = 14
 /* the convoy's shapes, in its own frame (x right, z ahead): the crawler's body and superstructure, a carrier */
 const CRAWLER = [{x: 0, z: 0, hw: 6, hd: 17, y0: 0.4, y1: 9}, {x: 0, z: -2, hw: 3.6, hd: 10, y0: 9, y1: 15}], CARRIERS = [{dx: -11, ds: -16}, {dx: 11, ds: -16}], CARR = {hw: 2.6, hd: 5, y0: 0.3, y1: 5};
 const TURRETS = [[-6.3, 7.5, 9], [6.3, 7.5, 9], [-6.3, 7.5, -9], [6.3, 7.5, -9]];
-const heavy = w => { const W = w && Ar.ARMS[w]; return !!W && (W.fam == 'driver' || W.fam == 'missile') };
+const heavy = w => { const W = w && Ar.ARMS[w]; return !!W && (W.fam == 'driver' || W.fam == 'missile' || W.fam == 'neutron') };   /* (0.30.0: and a neutron beam) */
 /* opts: {attack (the player's side attacks)} */
 function begin(S, opts) {
 	const F = S.F, att = opts.attack ? 'A' : 'B', def = att == 'A' ? 'B' : 'A';
