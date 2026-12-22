@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.76: Flashpoint 0.28.1, the shotgun's look, and weapons with no magazine** (the owner, 2026-12-21; #249 was merged
+  before this reached it).
+  - The lever-action shotgun looks more of the setting: a vented shroud and ported brake, lit strips, a ribbed fore-end, a
+    skeleton stock, and a pip lit for each shell in the tube. Still lever-action; the wood is gone.
+  - Weapons with no magazine (`fp-arms.js` `feed`: the revolver's cylinder, the shotgun's tube): their Advanced, Prototype
+    and Contraband copies hold no more rounds and load faster instead (`fp-gear.js` `quick`; `vary` 'reload').
+  - Tested: `flashpoint_arms2_t.js` (47 checks).
 - **0.9.75: Flashpoint 0.28.0, the lever-action shotgun** (docs/plan-flashpoint.md Part 3c, items 4, 7, 8 and 11 to 14 for it).
   - The shotgun (a primary): six shells, each eight pellets of 11 that fall off from 12 m to a quarter at 32 m; the lever
     worked for 0.75 s between shots; a ghost-ring sight, and a reflex at most.

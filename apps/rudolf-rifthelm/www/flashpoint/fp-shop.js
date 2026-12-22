@@ -14,7 +14,7 @@ const Mk = root.RiftFpMarket, Gr = root.RiftFpGear, F = root.RiftFactions, Fl = 
 const CATS = [['frame', 'Frames'], ['weapon', 'Weapons'], ['core', 'Core'], ['internal', 'Internal'], ['utility', 'Utility'], ['optic', 'Sights']];
 /* a variant's strengths as a buyer reads them: [its name, whether less of it is better] */
 const STAT = {hp: ['armour'], sh: ['shield'], speed: ['speed'], power: ['power'], mass: ['weight', 1], draw: ['power drawn', 1], jump: ['jump height'], respawn: ['clone\'s wait', 1], reserve: ['reserve'], rate: ['shield recharge'], cloak: ['cloak time'],
-	ads: ['aimed steadiness'], ammo: ['rounds carried'], heal: ['mending'], scan: ['range'], nades: ['grenade count'], repair: ['repair rate'], hive: ['refill rate'], inj: ['doses'], dmg: ['damage'], mag: ['magazine'], spread: ['shot spread', 1], cool: ['cooling'], raise: ['quickness to the eye']};
+	ads: ['aimed steadiness'], ammo: ['rounds carried'], heal: ['mending'], scan: ['range'], nades: ['grenade count'], repair: ['repair rate'], hive: ['refill rate'], inj: ['doses'], dmg: ['damage'], mag: ['magazine'], reload: ['reload speed'], spread: ['shot spread', 1], cool: ['cooling'], raise: ['quickness to the eye']};
 function make(env) {
 	const {game, tr, esc, card, money, persist, M, refText} = env, $ = id => document.getElementById(id);
 	const ui = {tab: 'gear', cat: 'weapon', id: 'carbine', tier: 'adv', from: null, to: null, amount: ''};

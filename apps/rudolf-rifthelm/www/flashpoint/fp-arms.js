@@ -46,18 +46,22 @@ const ARMS = {
 		auto: true, rate: 0.065, spin: 1.1, slow: 0.6, carry: 0.88, dmg: 14, mag: 200, reserve: 400, reload: 5, hip: 3.4, ads: 1.7, range: 220, slug: true, speed: 320, fall: 1, drag: 0.3, kick: 0.009, kickAds: 0.0054, drift: 0.007, settle: 6, gun: 0.02, bloom: 0.04},
 	rockets: {mount: 'large', fam: 'missile', name: 'Rocket tube', text: 'Four rockets, and a blast that leaves no one to revive', price: 200, vary: ['dmg', 'mag'], sight: 'brace', aimFov: 64,
 		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'},
+	/* (0.28.1, the owner, 2026-12-21: "for weapons with cylinder/tubular/single-shot ammo feeding (non-magazine), the magazine size
+	   enhancements on advanced/prototype/contraband versions should be replaced with reload speed instead") feed: what holds a
+	   weapon's rounds when it isn't a magazine ('cylinder', 'tube', 'single'). Such a weapon's better tiers hold no more rounds:
+	   they load faster (vary: 'reload' where the others have 'mag'; fp-gear.js derive's `quick`) */
 	/* (0.27.0, Part 3c, items 1, 3 and 6) the burst rifle: three rounds a pull, 0.07 s apart, then 0.42 s (rate) before the next
 	   burst; a bot fires it in bursts too, never past 160 m (bot.max). The magnum revolver: one heavy round a pull; its
 	   speedloader empties the cylinder into the reserve and fills it whole (dump), so nothing is lost */
 	burst: {arms2: true, mount: 'medium', fam: 'driver', name: 'Burst rifle', text: 'Three rounds a pull of the trigger: steadier than the carbine', price: 150, vary: ['dmg', 'mag', 'spread'], sight: 'reflex',
 		auto: false, rate: 0.42, burst: {n: 3, gap: 0.07}, dmg: 17, mag: 24, reserve: 144, reload: 2.3, hip: 1.9, ads: 0.35, range: 230, slug: true, speed: 400, fall: 1, drag: 0.35, kick: 0.016, kickAds: 0.0096, drift: 0.004, settle: 8, gun: 0.03, bloom: 0.1, bot: {a: 0.5, b: 0.35, reach: 220, max: 160}},
-	magnum: {arms2: true, mount: 'small', fam: 'driver', name: 'Magnum revolver', text: 'Five heavy rounds: two to the body or one to the head end a light suit', price: 70, vary: ['dmg', 'mag', 'spread'], sight: 'iron',
+	magnum: {arms2: true, mount: 'small', fam: 'driver', name: 'Magnum revolver', text: 'Five heavy rounds: two to the body or one to the head end a light suit', price: 70, feed: 'cylinder', vary: ['dmg', 'reload', 'spread'], sight: 'iron',
 		auto: false, rate: 0.42, dump: true, dmg: 48, mag: 5, reserve: 30, reload: 2.2, hip: 2.4, ads: 0.4, range: 140, slug: true, speed: 380, fall: 1, drag: 0.3, kick: 0.06, kickAds: 0.036, drift: 0.012, settle: 5, gun: 0.14, bloom: 0.45, bot: {a: 0.5, b: 0.4, reach: 140, max: 70}},
 	/* (0.28.0, Part 3c, items 4, 7 and 8) the lever-action shotgun: six shells in a tube, the lever worked between shots (rate). A shell
 	   is eight pellets (pellets.n), each a slug of its own inside the weapon's spread (hip, ads: the cone), its damage whole to
 	   `near` m and falling to `min` of it at `far`. Loaded a shell at a time through the breech (load: the action opened, then
 	   `each` seconds a shell); a pull of the trigger stops that after the shell in hand, and fires. Takes a reflex, no more (optics) */
-	lever: {arms2: true, mount: 'medium', fam: 'gatling', name: 'Lever-action shotgun', text: 'Six shells, eight pellets each, loaded one at a time: the weapon for the halls', price: 130, vary: ['dmg', 'mag', 'spread'], sight: 'iron', ghost: true, optics: ['iron', 'reflex'],
+	lever: {arms2: true, mount: 'medium', fam: 'gatling', name: 'Lever-action shotgun', text: 'Six shells, eight pellets each, loaded one at a time: the weapon for the halls', price: 130, feed: 'tube', vary: ['dmg', 'reload', 'spread'], sight: 'iron', ghost: true, optics: ['iron', 'reflex'],
 		auto: false, rate: 0.75, pellets: {n: 8, near: 12, far: 32, min: 0.25}, load: {open: 0.3, each: 0.5, close: 0.2}, dmg: 11, mag: 6, reserve: 30, reload: 3.3, hip: 4.5, ads: 2.5, range: 40, slug: true, speed: 300, fall: 1, drag: 1.6, kick: 0.062, kickAds: 0.0372, drift: 0.014, settle: 4.5, gun: 0.16, bloom: 0, bot: {a: 0.8, b: 0.3, reach: 60, max: 20, close: 8}}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
@@ -76,6 +80,8 @@ function base(id, optic) {
 }
 /* the weapons a suit carries ({id: numbers}), primary first */
 const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[id].mount == m)).filter(Boolean);
+/* (0.28.0) whether a weapon's rounds are in a magazine (so a better tier holds more of them), or it is loaded some other way */
+const fed = id => !ARMS[id].feed;
 /* (0.28.0) a pellet's share of its damage after d metres: whole to `near`, down to `min` at `far` and beyond */
 const pelletShare = (id, d) => { const p = ARMS[id].pellets; return !p ? 1 : d <= p.near ? 1 : d >= p.far ? p.min : 1 - (1 - p.min) * (d - p.near) / (p.far - p.near) };
 /* a charged shot's share of its damage, after `held` seconds */
@@ -88,6 +94,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {OPTICS, own, takes, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
+const RiftFpArms = {OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);

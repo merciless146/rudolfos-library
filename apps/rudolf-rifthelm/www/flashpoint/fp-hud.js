@@ -215,7 +215,7 @@ function draw(H, S, me, C, g) {
 			for (let i = 0; i < n; i++) { const x = x1 - (n - i) * (w + gap), full = i < am.mag; cx.fillStyle = full ? '#c8553a' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); if (full) { cx.fillStyle = '#d9b45a'; cx.fillRect(x, y + h - 4 * k, w, 4 * k) } cx.lineWidth = 1 * k; cx.strokeStyle = 'rgba(200,204,190,.7)'; cx.strokeRect(x, y, w, h) }
 			g.rounds = {kind: 'shells', n, left: am.mag, loading: !!me.loading} }
 		if (Wp.heat) {}
-		else if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
+		else if (me.reload > 0) { if (!Wp.load) bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / (Wp.reload / (Ws.quick || 1)), '#efc488');   /* (0.28.0: a tier that loads faster; shells are shown going in) */ text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
 		/* reviving */
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }

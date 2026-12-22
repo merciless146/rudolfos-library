@@ -349,7 +349,7 @@ function stepPlayer(S, u, I) {
 	/* the weapon: swap, reload, fire */
 	if ((I.swap || I.pick) && u.swapT <= 0) { const has = Ar.carried(u.suit.w), to = I.pick ? has.find(id => WEAPONS[id].mount == I.pick) : has[(has.indexOf(u.weapon) + 1) % has.length];
 		if (to && to != u.weapon) { u.weapon = to; atRest(u); u.raise = 0; u.swapT = WEAPONS[to].mount == 'large' ? 0.9 : 0.45; u.reload = 0; ev(S, 'swap', {id: u.id, w: u.weapon}) } }
-	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], am = u.ammo[u.weapon];
+	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], am = u.ammo[u.weapon], qk = Ws.quick || 1;   /* (0.28.0: how many times faster its tier loads it) */
 	if (u.swapT > 0) u.swapT -= DT;
 	/* (0.28.0, Part 3c item 7) a weapon loaded a round at a time (W.load): the action opened, then a round every `each` seconds until
 	   it's full or the reserve is spent. A new pull of the trigger stops it after the round in hand and fires (u.pull, once the
@@ -357,10 +357,10 @@ function stepPlayer(S, u, I) {
 	if (u.loading) { if (I.fire && !u.fireHeld) u.pull = true;
 		if (sprint) { u.loading = false; u.reload = 0; ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag, cut: true}) }
 		else if ((u.reload -= DT) <= 0) { am.mag++; am.res--; ev(S, 'round', {id: u.id, w: u.weapon, mag: am.mag});
-			if (am.mag < Ws.mag && am.res > 0 && !u.pull) u.reload += W.load.each; else { u.loading = false; u.reload = 0; u.cd = Math.max(u.cd, W.load.close); ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag}) } } }
-	else if (W.load && u.reload <= 0 && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && !u.fireHeld && am.mag <= 0 && am.res > 0))) { u.loading = true; u.pull = false; u.reload = W.load.open + W.load.each; ev(S, 'reload', {id: u.id, w: u.weapon}) }
+			if (am.mag < Ws.mag && am.res > 0 && !u.pull) u.reload += W.load.each / qk; else { u.loading = false; u.reload = 0; u.cd = Math.max(u.cd, W.load.close); ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag}) } } }
+	else if (W.load && u.reload <= 0 && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && !u.fireHeld && am.mag <= 0 && am.res > 0))) { u.loading = true; u.pull = false; u.reload = (W.load.open + W.load.each) / qk; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 	else if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n } }
-	else if (!W.load && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0))) { u.reload = W.reload; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
+	else if (!W.load && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0))) { u.reload = W.reload / qk; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
 	u.cd -= DT;
 	cool(S, u);
 	const ready = u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && (am.mag > 0 || !Ws.mag) && !u.reviving && t - u.bashAt >= BASH.hold && !(W.heat && u.vent > 0);
@@ -487,7 +487,7 @@ function stepBot(S, u) {
 	if (firing && u.aim && u.state == 'alive' && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35 && !(W.bot.max && reach > W.bot.max)) {   /* (0.14.0: a burst may have dropped it in this step; 0.27.0: never past its weapon's reach) */
 		/* (0.27.0) a burst rifle's three rounds a gap apart, then the bot's own wait after the rate */
 		if (W.burst) { u.burst = (u.burst > 0 ? u.burst : W.burst.n) - 1; u.cd = u.burst > 0 ? W.burst.gap : W.rate + W.bot.a + R() * W.bot.b } else u.cd = W.bot.a + R() * W.bot.b;
-		u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload; u.burst = 0; ev(S, 'reload', {id: u.id, w: u.weapon}) }
+		u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload / (Ws.quick || 1); u.burst = 0; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 		const e = u.aim, dd = reach, moving = Math.hypot(e.vx, e.vz) > 2;
 		/* (0.14.0) Bulwark's squad bots stand in for people (the tests'): they hit surer and harder than a war's bots, about as a player does */
 		const PX = S.bw ? (u.npc ? Bw.NPC : Bw.PROXY) : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) / (u.aimK || 1));
