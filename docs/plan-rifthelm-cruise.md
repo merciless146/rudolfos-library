@@ -208,7 +208,8 @@ safety which prevents/allows this."
       attacker's end. Both pilots see that point as a notch on the meter, and the defender sees "Hold <key> to
       yield" until the mark passes it.
     - Past the notch it is too late to yield: the contest is played out, and losing it is a forced drop.
-    - A yield is clean for both ships, the attacker's included: it is the reason to give in early.
+    - A yield is clean for both ships, the attacker's included (the owner, 2026-12-22: "A yielded drop results in both
+      ships avoiding the brief loss of control/orientation"): it is the reason to give in early.
 34a. **Thrown** (*start*: 4 seconds; "similar to a pilot's over-g effects", `pilot.js`):
     - the ship arrives tumbling, at a spin of 40° to 90° a second about a random axis, off its heading;
     - the controls do not answer: stick, throttle, weapons and the drive. The stick goes neutral, as in a blackout;
