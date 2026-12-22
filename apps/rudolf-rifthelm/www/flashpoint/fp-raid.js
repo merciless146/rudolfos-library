@@ -2,7 +2,7 @@
    2026-12-19). The mercenary is hired by a colony whose surface port pirates raid that day (raids.js decides the day, as it
    does for Rifthelm's pilots), and fights with the colony's militia (side A) at the port (fp-road.js colonyport):
    - the raiders (side B, a criminal faction's) come down on the landing field in waves, as many as the raid's size says
-     (raids.js size: two raiders' ships, three waves; three, four waves; four, five), each wave a few more soldiers than
+     (raids.js size: two raiders' ships, three waves; three, four waves; four, five; (0.31.0) one, what is left of a raid beaten in the air, two), each wave a few more soldiers than
      the last; a raider killed stays dead; the next wave lands when the last is down, or after 75 s, whichever is first;
    - what they're after is the stockpile in the middle of the yard (F.RING across): while raiders stand there with no
      militia, they load it (faster the more of them), and loaded in full, they're off with it: the raid is lost;
@@ -17,7 +17,7 @@
 const isNode = typeof module != 'undefined';
 const DT = 1 / 30;
 /* the waves by the raid's size; the soldiers in each wave; how long a wave is given before the next lands */
-const WAVES = {2: [3, 5, 8], 3: [3, 5, 6, 8], 4: [3, 4, 6, 7, 8]}, NEXT = 75, GAP = 6;
+const WAVES = {1: [3, 5], 2: [3, 5, 8], 3: [3, 5, 6, 8], 4: [3, 4, 6, 7, 8]}, NEXT = 75, GAP = 6;
 /* loading: one raider alone takes about 110 s to load it all, each more 15% faster */
 const LOAD = 1 / 110, MORE = 0.15;
 /* (0.21.0) a big raid (three or four raiders' ships): a team battle over the port's three points (F.POINTS). A side alone at a
@@ -28,7 +28,7 @@ const LOAD = 1 / 110, MORE = 0.15;
 const PT_R = 12, CAP = 10, GOAL = {3: {A: 600, B: 600}, 4: {A: 600, B: 540}};
 
 function begin(S, opts) {
-	const n = Math.max(2, Math.min(4, Math.round(opts.raiders || 2))), waves = WAVES[n];
+	const n = Math.max(1, Math.min(4, Math.round(opts.raiders || 2))), waves = WAVES[n];
 	S.raid = {n, waves, wave: 0, landAt: 4, waveAt: 0, load: 0, said: {}, down: 0, total: waves.reduce((a, b) => a + b, 0)};
 	S.ring = {p: 1, held: 'A', heldAt: 0, contested: false, lastShot: 1e9, lastSide: 'A'};
 	/* (0.21.0) a big raid: the three points, the landing control the raiders', the other two the militia's; everyone on the field */
