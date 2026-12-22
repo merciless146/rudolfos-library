@@ -147,6 +147,19 @@ Part 1's station scene is the slowest (about 10 frames a second in software) wit
 5. Check: `tests/rifthelm_fill_browser_t.js` (port 8953): the same picture with every switch false as with none, each
    switch taking out its own piece, and the shares measured.
 
+### Part 9. The halls' culling
+The owner, 2026-12-21: "Set scheduled tasks to finish the remaining optimization work on Rifthelm and Flashpoint."
+Part 5 merged the halls' fixed scenery into 42 m pieces: team deathmatch went from about 120k points a frame to 208k,
+because a larger piece is drawn whole where only a corner of it is on the screen, and is near for longer.
+1. Split the merged pieces into smaller squares (`fp-hallview.js` `PIECE`), so culling leaves out more of what is off the
+   screen, while the draws stay low.
+2. Near or far is still chosen by the 42 m area each piece lies in, as Part 5 chose it, so the picture stays the same.
+   Choosing it by each smaller piece would recover more points but change the picture: measured, offered, not built.
+3. Several sizes measured (21, 14, 10.5 and 7 m) with the bench and a frame drawn again with each size; the size with
+   the best frame time built, or, if none beats Part 5's 42 m, recorded as measured and not built (the second decision).
+4. Check: `tests/rifthelm_hallcull_browser_t.js` (port 8955): every size the same picture, pixel for pixel, as the 42 m
+   pieces, in three views of team deathmatch; the points, draws and time of each.
+
 ## Not in this plan
 
 - Moving the game's code to a worker: it is about a tenth of the frame.
@@ -360,9 +373,45 @@ Part 1's station scene is the slowest (about 10 frames a second in software) wit
       front (today a stray speck of the far side shows there; culled, the near side does). Found on the soldier's own
       body in Flashpoint and on a station's rim in Rifthelm.
 
+- **Part 9: measured, and not built** (2026-12-22). Smaller pieces draw the same picture with far fewer points, but no
+  faster here, so by the plan's second decision the part is closed. The code is kept, unmerged, on the branch
+  `perf-hallcull-measured`, for the hardware session.
+  - **How it was made the same picture:**
+    - Each smaller piece's corners are given round its 42 m area's middle, the very numbers Part 5's pieces had.
+      Pieces made round their own middles differed by 26 to 91 pixels a frame, from the corners' rounding.
+    - Near or far is chosen by that area, as before.
+    - `render.js` keeps a second, tighter reach for culling, from the middle of each mesh's box. A mesh is off the screen
+      when either reach says so, since both hold every point.
+  - **The check:** `tests/rifthelm_hallcull_browser_t.js` (8 checks; port 8955; on the branch). In three views of team
+    deathmatch (the shafts), a frame captured from the live game is drawn again with the halls in each size. Every size
+    is the same picture as the 42 m pieces, pixel for pixel; the 2D-canvas fallback draws them.
+  - **Each size** (this workspace, software drawing; points a frame, the three views' mean; draws in the three views;
+    the frame drawn and read back, the three views' medians added, 25 rounds, two runs):
+
+    | Pieces | Meshes | Points | Draws | Frame, run 1 | Frame, run 2 |
+    | --- | --- | --- | --- | --- | --- |
+    | 42 m (Part 5, today) | 8 | 212k | 184 / 22 / 22 | 200 ms | 207 ms |
+    | 21 m | 24 | 169k | 198 / 23 / 26 | 199 ms | 201 ms |
+    | 14 m | 48 | 150k | 218 / 26 / 29 | 201 ms | 200 ms |
+    | 10.5 m | 79 | 145k | 243 / 29 / 36 | 202 ms | 198 ms |
+    | 7 m | 140 | 142k | 297 / 34 / 45 | 200 ms | 204 ms |
+
+    In the second view the points fall from 191k to 89k at 14 m; the frame's time stays within about 3%, run to run.
+  - **The bench, team deathmatch** (whole game; main and 14 m pieces run in turn): main 11.9, 12.7, 12.6 and 12.7 frames a
+    second at about 210k points and 62 draws; 14 m pieces 11.2, 13.9, 14.0, 13.2 and 11.8 at about 130k points and 73
+    draws. The difference is within the bench's own spread.
+  - **Why nothing is gained here:** software drawing spends its time colouring pixels, not on points (Part 8: the solid
+    items' colouring is most of the frame). A graphics chip that is held back by points might gain, so the hardware
+    session can run the test from the branch: `CHROME=<Rudolf OS's Chromium> node tests/rifthelm_hallcull_browser_t.js`.
+  - **Not built, changes the picture:** near or far chosen by each 10.5 m piece itself. It draws about 125k points
+    against 212k, changes 60,000 to 99,000 pixels a frame (the far versions' plainer walls, nearer the camera), and
+    gains about 2 to 8% of the frame (the most in the widest view).
+
 ## For the owner to look at
 
 - Part 1's numbers from the Dell and the Vivobook, and which renderer each uses.
 - Which parts go to Freebuff.
 - Part 8: whether to build the faces turned away (above), which changes 0 to 4 pixels a frame for up to half the
   station scene's time.
+- Part 9: whether the hardware session's numbers make the smaller hall pieces worth building (the branch
+  `perf-hallcull-measured`; the same picture, about 30% fewer points, no gain in software).
