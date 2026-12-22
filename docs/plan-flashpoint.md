@@ -1419,7 +1419,18 @@ assault that day, before any visit since, sees that battle below from its start 
 with, the console saying so, the cannon taken and lost and its pulses fired when they were and climbing, each landing pulse taking its share
 of what the battle took of that ship (what it took, shared among the pulses that landed before it ended), so the hulls end where the battle
 left them; then the computer's battle goes on from there, the console saying so. The record is never given back hull: a visit's entry is the
-hulls less what the story still owes (`orbit.js` `owed`), so leaving half-way records the battle's ends. Items 10 and 11 to come.
+hulls less what the story still owes (`orbit.js` `owed`), so leaving half-way records the battle's ends. Item 11 built (Rifthelm 0.9.81,
+Flashpoint 0.31.0, `raids.js` `both`; "The next items" entry 5): a colony's raid is one raid on its day, fought from the air in Rifthelm and on
+its ground in Flashpoint, and the galaxy record keeps both sides: the air's in `world.raids` (one record a colony's raid day, `{id, col, day, n,
+won, got}`, written by Rifthelm's flight screen when its pilot fights a raid on a colony's own port, beaten when every raider is down or gone,
+lost when it loots the port or the pilot leaves it to them; merged by id, the first of a day kept), the ground's in `world.defence` as before.
+Both games roll the day on the colony's security as it stood before that day, so a defence that day changes neither's answer (Rifthelm now
+counts anyone's colony, as Flashpoint does). Beaten in the air, half as many raiders' ships come down (rounded down: two or three ships leave
+one, four leave two; none, no offer), the board saying so, and a raid of one ship is fought in two waves (3 and 5). Lost in the air, the board
+says the port was looted; held on the ground after it, half of what the air's raiders took goes back to the port's stock (on the record as the
+defence's `back` and on the slip); lost on the ground after it, nothing more is taken. In Rifthelm, a raid lost in the air after the port was
+held on the ground takes half the loot, and after it was lost there, none (the port is looted once). The colony panel shows its ground
+defence (or that none was fought) and its last three raid days from both sides. Item 10 to come (Stage D).
 The owner, 2026-12-13: Rifthelm's battles in space and Flashpoint's on the ground are one war and, over a world under
 assault, one battle. Decided: one app sharing one galaxy (Part 0); pilots fly a real orbital battle, not only support;
 orbit weighs strongly on the ground; and assaults happen in Rifthelm on their own, playable from orbit without
@@ -1562,7 +1573,7 @@ Rifthelm 0.9.68), strikes and supply drops (**built**: Flashpoint 0.25.0, Rifthe
 overhead (**built**: Flashpoint 0.26.0, Rifthelm 0.9.71), the ground's pulses shown in Rifthelm (**built**: Flashpoint 0.29.1, Rifthelm
 0.9.79), and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
-(**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
+(**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0); raids from both sides (**built** by track F: Flashpoint 0.31.0, Rifthelm 0.9.81).
 
 **Stage D: together and finished:** Part 6 (rooms of 16 and up to 8 pilots), the black market's service (Part 2c,
 item 8), Part 7.
@@ -1611,7 +1622,7 @@ Built outside this list:
    carrier sunk from the ground goes down in the sky over the field as it does in Rifthelm: the cascade of small
    explosions, the larger ringed one, its escorts scattering, before the slip. In Rifthelm, a ground battle's pulses climb
    to the ship (item 7), from the record the battle leaves.
-5. **Raids from both sides** (Part 5, item 11): a colony's raid in Rifthelm can be fought from the air (`raids.js`'s
+5. **Raids from both sides** (Part 5, item 11; **built**: Flashpoint 0.31.0, Rifthelm 0.9.81, `raids.js` `both`): a colony's raid in Rifthelm can be fought from the air (`raids.js`'s
    encounter) and, the same day, on the ground in Flashpoint (security, entry 1 and Part 2d): the raid's record keeps
    both. A raid beaten in the air sends half as many raiders to the ground (rounded down; none, no ground battle); a port
    held on the ground cuts the loot of a raid lost in the air by half. Rifthelm's colony panel shows the ground defence.

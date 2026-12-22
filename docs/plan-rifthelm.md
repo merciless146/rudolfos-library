@@ -1501,6 +1501,21 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.81: Flashpoint 0.31.0, raids from both sides** (docs/plan-flashpoint.md Part 5 item 11, "The next items" entry 5).
+  - A colony's raid is one raid on its day, fought from the air here and on its ground in Flashpoint. The galaxy record keeps
+    both: the air's side in `world.raids` (`raids.js` `keep`; `{id, col, day, n, won, got}`, one a colony's raid day, the first
+    kept; merged by id, read by Flashpoint, the last 200; joined into the pilot as `P.raids` and kept out of the pilot's own
+    save), the ground's in `world.defence` as before. A merge now also brings the other game's ground defences into the pilot.
+  - A raid on a colony's own port, beaten in the air (every raider down or gone, with or without the pilot's help), is
+    recorded as won; looted, or left to the raiders, as lost with what it took. Lost in the air after the port was held on the
+    ground, it takes half the loot; after the port was lost on the ground, nothing (a port is looted once a raid).
+  - The day's roll counts the colony's ground defences of the days before it, as Flashpoint's does, and anyone's colony.
+  - In Flashpoint: beaten in the air, half as many raiders' ships come down (rounded down; a raid of one ship is fought in two
+    waves, 3 and 5); lost in the air, the board says the port was looted, a defence held gives half the air's loot back to
+    the port's stock, one lost takes nothing more.
+  - The colony panel: its ground defence (or that none was fought this season) and its last three raid days from both sides.
+  - Tested in `tests/flashpoint_bothraids_t.js` (23 checks), `tests/flashpoint_bothraids_browser_t.js` (7 checks; port 8963)
+    and `tests/rifthelm_bothraids_browser_t.js` (7 checks; port 8965).
 - **0.9.80: Flashpoint 0.30.0, the neutron lancer** (docs/plan-flashpoint.md Part 3c, items 5, 10 and 11 to 14 for it).
   - The lancer (a heavy weapon, heavy frames only, a family of its own, `neutron`): one round in the chamber and five cells
     besides; after each shot it loads the next at once, 4 s while its six coils light and whine rising, then chime. No

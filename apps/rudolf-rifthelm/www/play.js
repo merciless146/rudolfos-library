@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.80'};
+const BUILD = {name: 'Rifthelm', version: '0.9.81'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1218,7 +1218,7 @@ function wardenFell(n) {
    its turrets and you. Driven off with your help, a defence reward and standing with its holder; not driven off in
    three minutes, or left to it, the port is looted. No landing clearance while it's on */
 function raidCtx(q) {
-	if (q.colony) { const c = Co.colonyAt(game.P, game.star.id); return {security: c ? Co.stats(c, game.star, game.P.defence, game.day).security : null} }   /* (0.9.46: its ground defences counted) */
+	if (q.colony) { const c = Co.worldColonyAt(game.P, game.star.id); return {security: c ? Co.stats(c, game.star, Rd.before(game.P.defence, game.day), game.day).security : null} }   /* (0.9.46: its ground defences counted; 0.9.81: those of the days before, as Flashpoint rolls it; anyone's colony, as Flashpoint's are) */
 	return {capital: !!(game.port && game.port.capital)};
 }
 const raidOn = portId => Object.values(game.raids || {}).some(r => r.on && r.port == portId && r.star == game.star.id);
@@ -1260,9 +1260,21 @@ function raidStart(key, sp) {
 	/* a clearance there already given is held back */
 	const cl = game.clearance; if (cl && cl.port == q.id) { const C0 = game.atc && game.atc[cl.port]; if (C0) Atc.release(C0, 'me'); game.clearance = null }
 }
+/* (0.9.81, Flashpoint plan Part 5 item 11) a colony's own port: its raid is one raid with the one Flashpoint's mercenaries fight on
+   its ground that day. The air side kept in the galaxy's record (world.raids, raids.js keep), and the ground side read from it */
+const raidCol = (r, sp) => sp && sp.q.colony && !sp.q.of ? Co.worldColonyAt(game.P, r.star) : null;
+const raidGround = (c, day) => c ? Rd.both({defence: game.P.defence}, c.id, day).ground : null;
+function raidRecord(c, r, won, got) {
+	const day = Math.floor(game.day), e = {id: Rd.airId(c.id, day), col: c.id, day, n: r.n || 0, won, got: (got || []).map(g => ({good: g.good, tons: g.tons}))};
+	game.P.raids = Rd.keep(game.P.raids, e);
+	const W = game.galaxy && game.galaxy.world; if (W) W.raids = Rd.keep(W.raids, e);
+	return e;
+}
 function raidOver(r, sp) {
 	r.on = false;
-	if (!r.helped) { say('The raid on ' + r.name + ' was beaten off by its defences', '#9fb0cc'); return }
+	const col = raidCol(r, sp); if (col) { raidRecord(col, r, true, []); const n = Rd.groundSize(r.n, {won: true}), g = raidGround(col, game.day);
+		if (!g) say(n ? 'Beaten in the air: only ' + n + ' of the raiders\' ships can put soldiers down on ' + r.name + '\'s ground' : 'Beaten in the air: none of the raiders will reach ' + r.name + '\'s ground', '#9fb0cc') }
+	if (!r.helped) { say('The raid on ' + r.name + ' was beaten off by its defences', '#9fb0cc'); if (col) persist(); return }
 	const P = game.P, cur = id => { const f = id && F.byId(id); return f && f.kind == 'major' && f.currency ? f.currency.code : null }, code = cur(r.owner) || cur(P.origin) || 'SU';   /* (its holder's coin; a minor's or an independent port's thanks, in yours) */
 	const amount = Cr.reward(P, Math.round(Rd.reward(r.n) * E.rate(code, game.day)));
 	P.wallet[code] = (P.wallet[code] || 0) + amount;
@@ -1273,9 +1285,12 @@ function raidLooted(r, sp, alive) {
 	r.on = false;
 	for (const n of alive) { n.gone = true; if (game.tgt == n) game.tgt = null }
 	if (!sp) return;
-	const mkt = E.market(game.star, game.day, {port: sp.q, P: game.P}), got = Rd.loot(mkt, game.star.id, sp.q, game.day);
+	const mkt = E.market(game.star, game.day, {port: sp.q, P: game.P}), col = raidCol(r, sp), ground = raidGround(col, game.day), all = Rd.loot(mkt, game.star.id, sp.q, game.day), got = Rd.airLoot(all, ground);
 	for (const g of got) E.record(game.P, mkt, g.good, g.tons, false, game.day);   /* (taken from its stock, as if bought) */
-	say('Raiders looted ' + r.name + (got.length ? ': ' + got.map(g => g.tons.toLocaleString('en') + ' t of ' + g.good).join(' and ') + ' taken' : '') + ', and left', '#e5484d');
+	if (col) { raidRecord(col, r, false, got); persist() }
+	/* (0.9.81) its ground's side that day: held, half the loot; lost, the port already stripped */
+	if (ground && !ground.won) { say('Raiders left ' + r.name + ': its stock was already taken on the ground', '#e5484d'); return }
+	say('Raiders looted ' + r.name + (got.length ? ': ' + got.map(g => g.tons.toLocaleString('en') + ' t of ' + g.good).join(' and ') + ' taken' : '') + (ground ? ' (half: its port was held on the ground)' : '') + ', and left', '#e5484d');
 }
 function atcOf(port) {
 	game.atc = game.atc || {};

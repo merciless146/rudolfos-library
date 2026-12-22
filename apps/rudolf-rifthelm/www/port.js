@@ -212,6 +212,15 @@ let colSel = null, pick = {};
 const pct = v => Math.round(v * 100) + '%';
 const ECON_NAME = {extraction: 'extraction', refinery: 'refinery', agriculture: 'agriculture', industrial: 'industrial', hightech: 'high tech', military: 'military', tourism: 'tourism', contraband: 'contraband'};
 const econText = e => Object.entries(e).sort((a, b) => b[1] - a[1]).map(([k, v]) => ECON_NAME[k] + ' ' + pct(v)).join(', ') || 'none yet: the plain market';
+/* (0.9.81, Flashpoint plan Part 5 item 11) a colony's raids this season, from both sides: in the air (pilots, world.raids) and on its
+   ground (Flashpoint's mercenaries, world.defence), the last three days */
+function raidRows(c, me, d) {
+	const Rr = window.RiftRaids; if (!Rr || !Rr.days) return '';
+	const list = Rr.days({raids: me.raids, defence: me.defence}, c.id, d - Co.COL.seasonDays + 1, d).slice(0, 3); if (!list.length) return '';
+	const air = a => !a ? 'not fought in the air' : a.won ? 'beaten in the air' : 'lost in the air' + (a.got && a.got.length ? ' (' + a.got.map(x => fmt(x.tons) + ' t ' + x.good).join(', ') + ' taken)' : '');
+	const ground = (g, a) => !g ? (a && a.won ? 'half of them left for the ground' : 'not fought on the ground') : (g.won ? 'held on the ground' : 'lost on the ground') + ' (' + g.n + ' ship' + (g.n == 1 ? '' : 's') + ')';
+	return '<dt>Raids</dt><dd id="ptRaids">' + list.map(x => esc('day ' + x.day + ': ' + air(x.air) + ', ' + ground(x.ground, x.air))).join('<br>') + '</dd>';
+}
 /* a finished colony: its numbers, its builds, and planning the next */
 function buildOut(c, office) {
 	const me = P(), d = env.day, star = Co.starOf(c); if (!star) return '';
@@ -234,7 +243,9 @@ function buildOut(c, office) {
 	return '<dl><dt>Population</dt><dd>' + fmt(c.pop || 0) + ' of ' + fmt(st.cap) + '</dd><dt>Security · wealth · tech</dt><dd>' + pct(st.security) + ' · ' + pct(st.wealth) + ' · ' + pct(st.tech) + '</dd><dt>Economy</dt><dd>' + esc(econText(st.econ)) + '</dd>'
 		+ (() => { const t = Co.treasury(c, me.defence), g = Co.defencesOf(c, me.defence, d), won = g.filter(e => e.won).length, lost = g.length - won, gs = Co.groundSecurity(c, me.defence, d);   /* (0.9.46) */
 			return '<dt>Treasury</dt><dd id="ptTreas">about ' + money(t * E.rate(payCode(c), d), payCode(c)) + ' (' + fmt(t) + ' SU) · pays its ground defenders</dd>'
-				+ (g.length ? '<dt>Ground defence</dt><dd id="ptGround">this season: ' + won + ' raid' + (won == 1 ? '' : 's') + ' held, ' + lost + ' lost · security ' + (gs < 0 ? '−' : '+') + pct(Math.abs(gs)) + '</dd>' : '') })()
+				+ (g.length ? '<dt>Ground defence</dt><dd id="ptGround">this season: ' + won + ' raid' + (won == 1 ? '' : 's') + ' held, ' + lost + ' lost · security ' + (gs < 0 ? '−' : '+') + pct(Math.abs(gs)) + '</dd>'
+					: Co.isGround(c.port) ? '<dt>Ground defence</dt><dd id="ptGround">no raid fought on its ground this season</dd>' : '')
+				+ raidRows(c, me, d) })()
 		+ '<dt>Points</dt><dd>tier 2: ' + c.points.t2 + ' · tier 3: ' + c.points.t3 + '</dd><dt>Next pay</dt><dd>day ' + (c.paid + Co.COL.seasonDays) + ' · about ' + money(Co.payment(c, star) * E.rate(payCode(c), d), payCode(c)) + (c.independent ? ' (its own scrip)' : '') + '</dd></dl>'
 		+ groundPlans(c, star, pk)
 		+ (builds ? '<h3>Facilities</h3><div class="pt-table">' + builds + '</div>' : '')

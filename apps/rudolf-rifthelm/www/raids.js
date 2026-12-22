@@ -12,7 +12,17 @@
    - Not driven off in three minutes, or left to it (you more than 25 km away), the raiders loot the port: some of its
      stock of two goods taken (its market short of them, prices up) and they leave.
    - While a raid is on, the port gives no landing clearance.
-   The flight screen (play.js) places the raiders and keeps the raid; this file decides. */
+   The flight screen (play.js) places the raiders and keeps the raid; this file decides.
+   (0.9.81, Flashpoint plan Part 5 item 11, "The next items" entry 5) Raids from both sides: a colony's raid is one raid on its
+   day, fought from the air here and on the ground in Flashpoint (its security contracts). The galaxy record keeps both: the air
+   side in world.raids (each {id, col, day, n, won, got: the loot taken}, written here, read by Flashpoint), the ground side in
+   world.defence (written by Flashpoint). Whether the port is raided that day is rolled on the colony's security as it stood
+   before the day (a defence that day changes neither game's answer). Each side weighs on the other:
+   - beaten in the air (every raider down or gone), half as many raiders come down on the ground (rounded down; none, no
+     ground battle);
+   - held on the ground, a raid lost in the air takes half the loot: when the air is lost after the ground was held, half is
+     taken; when the ground is held after the air was lost, half of what was taken goes back to the port's stock;
+   - a port is looted once a raid: lost on both sides, the second loss takes nothing more. */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
@@ -47,6 +57,40 @@ function loot(mkt, starId, q, day) {
 /* the defence reward (before the pilot's multiplier), in SU: by the raiders' number */
 function reward(n) { return RAID.pay * Math.max(1, n) }
 
-const RiftRaids = {RAID, odds, under, size, loot, reward};
+/* ---- (0.9.81) raids from both sides ---- */
+const BOTH = {half: 0.5, cut: 0.5, keep: 200};
+const num = v => typeof v == 'number' && isFinite(v);
+const airId = (col, day) => 'air:' + col + ':' + Math.floor(day);
+/* an air record as it may come from a save: {id, col, day, n, won, got: [{good, tons}]} */
+const airOk = e => !!e && typeof e == 'object' && !Array.isArray(e) && typeof e.id == 'string' && e.id.length <= 80 && typeof e.col == 'string' && e.col.length <= 64 && num(e.day) && num(e.n) && e.n >= 0 && e.n <= 8
+	&& typeof e.won == 'boolean' && (e.got === undefined || (Array.isArray(e.got) && e.got.length <= 4 && e.got.every(g => g && typeof g.good == 'string' && g.good.length <= 40 && num(g.tons) && g.tons >= 0)));
+const airsOf = x => Array.isArray(x) ? x.filter(airOk).slice(-BOTH.keep) : [];
+/* a record list with e added (the first kept for its id: one air record a colony's raid day), by day, the last 200 */
+function keep(list, e) { const out = airsOf(list); if (!airOk(e) || out.some(x => x.id == e.id)) return out; return out.concat([e]).sort((a, b) => a.day - b.day).slice(-BOTH.keep) }
+/* two lists merged by id (the first of each id kept) */
+function merge(a, b) { const m = new Map(airsOf(a).map(x => [x.id, x])); for (const x of airsOf(b)) if (!m.has(x.id)) m.set(x.id, x); return [...m.values()].sort((x, y) => x.day - y.day).slice(-BOTH.keep) }
+/* a colony's raid on a day, both sides: rec {raids (the air), defence (the ground)}; each the first record of that day, or null */
+function both(rec, col, day) {
+	const d = Math.floor(day), of = l => (Array.isArray(l) ? l : []).find(e => e && e.col == col && Math.floor(e.day) == d) || null;
+	return {air: of(rec && rec.raids), ground: of(rec && rec.defence)};
+}
+/* the defences counted for a day's roll: those of the days before it */
+const before = (defence, day) => (Array.isArray(defence) ? defence : []).filter(e => e && num(e.day) && e.day < Math.floor(day));
+/* how many raiders' ships come down on the ground: half (rounded down) when the raid was beaten in the air */
+const groundSize = (n, air) => air && air.won ? Math.floor(n * BOTH.half) : n;
+const halve = got => (Array.isArray(got) ? got : []).map(g => ({good: g.good, tons: Math.floor(g.tons * BOTH.cut)})).filter(g => g.tons > 0);
+/* what a raid lost in the air takes, the ground's side known: held, half; lost, nothing more (the port already looted) */
+const airLoot = (got, ground) => !ground ? got : ground.won ? halve(got) : [];
+/* what a raid lost on the ground takes, the air's side known: lost there too, nothing more */
+const groundLoot = (got, air) => air && !air.won ? [] : got;
+/* the ground held after the air was lost: what goes back to the port's stock (half of what the air's raiders took) */
+const giveBack = air => air && !air.won ? halve(air.got) : [];
+/* a colony's raids from both sides, newest first, the days from `from` to `to`: [{day, air, ground}] */
+function days(rec, col, from, to) {
+	const ds = new Set(); for (const l of [rec && rec.raids, rec && rec.defence]) for (const e of Array.isArray(l) ? l : []) if (e && e.col == col && num(e.day) && e.day >= from && e.day <= to) ds.add(Math.floor(e.day));
+	return [...ds].sort((a, b) => b - a).map(d => Object.assign({day: d}, both(rec, col, d)));
+}
+
+const RiftRaids = {RAID, odds, under, size, loot, reward, BOTH, airId, airOk, airsOf, keep, merge, both, before, groundSize, halve, airLoot, groundLoot, giveBack, days};
 if (isNode) module.exports = RiftRaids; else root.RiftRaids = RiftRaids;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -33,10 +33,15 @@
    (0.22.0, "The next items" entry 1, Part 2d's security) Independent colonies hire their own defence: the offer under the
    colony's name, paid in its scrip from its treasury, no power's standing asked; held +20 standing with the colony, lost −10
    (fp-colony.js, kept in the mercenary's record and shown on the board); the scrip changed at a free port's 8%.
+   (0.31.0, "The next items" entry 5, Part 5 item 11) Raids from both sides: a colony's raid is fought from the air in Rifthelm and
+   on its ground here, the same day, one raid in the galaxy's record (raids.js both: world.raids, the air's; world.defence, the
+   ground's). Beaten in the air, half as many raiders' ships come down (rounded down; none, no offer), the board saying so;
+   lost in the air, the board says the port was looted, a defence lost here takes nothing more, and one held gives half the
+   air's loot back to the port's stock.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.30.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.31.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -342,12 +347,14 @@ function security(day, ev) {
 	for (const c of W.colonies || []) { try {
 		const who = Fc.payer(c, F); if (c.stage != 'done' || !who || !Co.isGround(c.port) || !c.site || day < c.opens) continue;
 		if ((W.defence || []).some(e => e.col == c.id && e.day == day)) continue;
-		const star = Co.starOf(c); if (!star) continue; const q = colPort(c), sec = Co.stats(c, star, W.defence, day).security;
-		if (!Rr.under(c.id, q, day, {security: sec})) continue; const n = Rr.size(q); if (n < 2 || n > 4) continue;
+		const star = Co.starOf(c); if (!star) continue; const q = colPort(c), sec = Co.stats(c, star, Rr.before ? Rr.before(W.defence, day) : W.defence, day).security;
+		if (!Rr.under(c.id, q, day, {security: sec})) continue; const full = Rr.size(q); if (full < 2 || full > 4) continue;
+		/* (0.31.0, Part 5 item 11) the raid's air side that day, from Rifthelm's pilots: beaten there, half as many come down */
+		const air = Rr.both ? Rr.both({raids: W.raids}, c.id, day).air : null, n = Rr.groundSize ? Rr.groundSize(full, air) : full; if (n < 1) continue;
 		const till = Co.treasury(c, W.defence), base = Math.min(Rr.reward(n), till); if (base < BASE_SU) continue;
 		const code = who.code, wd = Co.worldOf(star, c.site.world);
 		const o = {id: 'sec|' + c.id + '|' + day, mode: 'raid', field: 'colonyport', col: c.id, colName: c.star.name, world: c.site.world, wtype: wd ? wd.type : '', g: wd && wd.g ? Math.max(0.4, Math.min(1.6, wd.g)) : 1,
-			side: who.side, indep: who.indep, mil: who.indep ? Fc.militia(c) : null, foe: 'raiders', raiders: n, till, code, rate: E.rate(code, day, {events: ev}), base, seed: (hashStr(c.id + ':raid') + day) >>> 0, star, sysName: c.star.name};
+			side: who.side, indep: who.indep, mil: who.indep ? Fc.militia(c) : null, foe: 'raiders', raiders: n, full, air: air ? {won: air.won, n: air.n} : null, till, code, rate: E.rate(code, day, {events: ev}), base, seed: (hashStr(c.id + ':raid') + day) >>> 0, star, sysName: c.star.name};
 		skyOf(o, game.gal.day + 1); out.push(o) } catch (e) { /* (a colony the galaxy doesn't know any more) */ } }
 	return out.slice(0, 2) }
 const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
@@ -379,6 +386,7 @@ function contracts() {
 			+ '<span>' + esc(tr(c.mode == 'raid' ? (c.raiders >= 3 ? 'Hold {s}\'s port against a big raid ({n} ships)' : 'Hold {s}\'s port against a raid') : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName, n: c.raiders})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
 			+ (c.via ? '<span class="fp-as fp-via">' + esc(tr(c.via == 'ally' ? 'Offered here as an ally of {h}' : 'Offered here: {p} is near this port', {h: c.host ? tr(F.byId(c.host).name).replace(/^The /, '') : '', p: tr(emp.name).replace(/^The /, '')})) + '</span>' : '')
+			+ (c.mode == 'raid' && c.air ? '<span class="fp-as fp-air">' + esc(tr(c.air.won ? 'Beaten in the air by pilots today: {n} of the raid\'s {m} ships come down' : 'Lost in the air today: the port was looted from above. Hold it, and half the loot comes back', {n: c.raiders, m: c.full})) + '</span>' : '')
 			+ (c.indep ? '<span class="fp-as fp-colstand">' + esc(tr('An independent colony, paying in its own scrip · your standing with {c}: {n} (held +20, lost −10)', {c: c.colName, n: Fc.standing(m, c.col)})) + '</span>' : '')
 			+ '<span class="pay">' + esc(tr('Base pay {a} ({s} SU)', {a: money(c.code, c.base * c.rate), s: c.base})) + ' · ' + esc(tr(c.mode == 'bulwark' ? 'each wave held: +⅙; held to the end: +100%' : 'won: +100%')) + '</span></button>' };
 	/* (0.23.0) whose board it is: the port's */
@@ -543,9 +551,13 @@ function defence(c, slip, won) {
 	if (slip.su > till) { slip.lines.push(['treasury', till - slip.su]); slip.su = till; slip.paid = Math.round(till * c.rate) }
 	const e = {id: game.m.id + '-' + game.m.rec.battles + '-' + c.fday, col: c.col, day: c.fday, n: c.raiders, won, su: Math.max(0, Math.round(slip.su))};
 	W.defence = (W.defence || []).concat([e]).slice(-200);
-	let got = []; if (!won) try { const star = Co.starOf(col), q = colPort(col), Pm = {markets: W.markets, colonies: [], others: W.colonies, warEvents: W.warEvents}, mkt = E.market(star, c.fday, {port: Object.assign({owner: col.sponsor, colony: true}, q), P: Pm, holder: col.sponsor, econ: Co.economy(col, star), people: col.pop || 0, feed: Co.feeds(col, star, c.fday)});   /* (the colony's own market, as Rifthelm's port screen makes it) */
-		got = Rr.loot(mkt, star.id, q, c.fday); for (const g of got) E.record(Pm, mkt, g.good, g.tons, false, c.fday) } catch (err) { got = [] }
-	return {e, got, till} }
+	/* (0.31.0, Part 5 item 11) the raid's air side that day: lost there too, the port was already looted; held here after it was
+	   lost there, half its loot goes back to the port's stock (raids.js) */
+	const air = Rr.both ? Rr.both({raids: W.raids}, c.col, c.fday).air : null;
+	let got = [], back = []; if (!won || (air && !air.won)) try { const star = Co.starOf(col), q = colPort(col), Pm = {markets: W.markets, colonies: [], others: W.colonies, warEvents: W.warEvents}, mkt = E.market(star, c.fday, {port: Object.assign({owner: col.sponsor, colony: true}, q), P: Pm, holder: col.sponsor, econ: Co.economy(col, star), people: col.pop || 0, feed: Co.feeds(col, star, c.fday)});   /* (the colony's own market, as Rifthelm's port screen makes it) */
+		if (!won) { got = Rr.loot(mkt, star.id, q, c.fday); if (Rr.groundLoot) got = Rr.groundLoot(got, air); for (const g of got) E.record(Pm, mkt, g.good, g.tons, false, c.fday) }
+		else { back = Rr.giveBack(air); for (const g of back) E.record(Pm, mkt, g.good, -g.tons, false, c.fday); if (back.length) e.back = back } } catch (err) { got = []; back = [] }
+	return {e, got, till, air, back} }
 /* (0.18.0) a battle of the war, recorded (assaults.js): in its assault, its war event and the hulls it ended with (king of the
    hill's; a Dreadnought's ships aren't in it); outside one, its war event alone. Team deathmatch and Bulwark count nothing.
    Returns {effort, a (the assault after it), h (its hulls, the side's way)} or null */
@@ -616,7 +628,7 @@ async function payout(c, res) {
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
 		+ (mats && (mats.rift || mats.precursor) ? '<dt>' + esc(tr('Materials')) + '</dt><dd>' + esc(tr('Rift {r} · Precursor {p} (kept: {R} · {P})', {r: mats.rift, p: mats.precursor, R: m.mats.rift || 0, P: m.mats.precursor || 0})) + '</dd>' : '')
-		+ (dfn ? '<dt>' + esc(tr('{c}\'s port', {c: c.colName})) + '</dt><dd id="fpDefence">' + esc(won ? tr('held: its security up for the season') : dfn.got.length ? tr('looted: {g} taken', {g: dfn.got.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('looted')) + '</dd>' : '')
+		+ (dfn ? '<dt>' + esc(tr('{c}\'s port', {c: c.colName})) + '</dt><dd id="fpDefence">' + esc(won ? (dfn.back.length ? tr('held: half the air raid\'s loot back ({g})', {g: dfn.back.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('held: its security up for the season')) : dfn.air && !dfn.air.won ? tr('looted already from the air: nothing more taken') : dfn.got.length ? tr('looted: {g} taken', {g: dfn.got.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('looted')) + '</dd>' : '')
 		+ (war && war.effort ? '<dt>' + esc(tr('War effort')) + '</dt><dd id="fpEffort">' + esc(tr('+{n} for {p}', {n: war.effort, p: short(emp)})) + '</dd>' : '')
 		+ (war && war.a ? '<dt>' + esc(tr('The assault on {w}', {w: war.a.world})) + '</dt><dd id="fpAssault">' + esc(war.a.state.res ? tr(war.a.state.res.winner == c.side ? 'over: won' : 'over: lost') : tr('our ship {a}%, theirs {b}%', {a: Math.round(war.h.A * 100), b: Math.round(war.h.B * 100)})) + (onTour ? ' · ' + tr('your tour: {n} battles', {n: m.tour.n}) : '') + '</dd>' : '')
 		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + usedRow + '</dl>',
