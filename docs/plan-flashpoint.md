@@ -917,61 +917,100 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 - every *start* number.
 
 ### Part 3d. A sixth weapon: the owner's rifle
-**Status:** planned (2026-12-21), not built.
+**Status:** planned (2026-12-21; its action re-read on 2026-12-22 from the owner's description), not built.
 
 The owner, 2026-12-21, with a blueprint: "This is a blueprint for a concept weapon I'd drawn for a fictional setting more
 than a decade ago. I would like a thorough analysis of how it would operate as a semi/full automatic rifle, with that
 function being applied to its firing animations as a sixth new weapon for Flashpoint. The weapon's standard magazine
 capacity will be 28 rounds."
 
+The owner, 2026-12-22, correcting this part's first reading (a one-piece carrier on a long-stroke piston, with the gray
+bar over the magazine as its charging handle): "Re-assess the weapon's action. The rear bolt assembly has the firing
+pin and is pushed back by the forward bolt assembly. Both of the pieces create a hybrid between a short and long-stroke
+system (a mid-stroke, if you will). The ejector is on the forward bolt assembly and the weapon charges by pulling back
+on the rugged rear sight assembly, which reciprocates with each shot as part of the front bolt assembly. The gray
+reciprocating rod is connected to a spring housed within the rear bolt assembly's upper section, which dampens the felt
+recoil caused by the action. It's stylistically similar to a cross between an STG-44 and an AK-107, but the internals
+are much more intricate."
+
 The blueprint is the owner's own drawing, kept as `docs/flashpoint-arms/rifle-blueprint.png`. The same drawing with its
 parts numbered as this part reads them is `docs/flashpoint-arms/rifle-blueprint-labelled.png`. The numbers below are
-that picture's. Its working name here is the **long-stroke rifle** (`longstroke`): the owner names it.
+that picture's. Its working name here is the **mid-stroke rifle** (`midstroke`): the owner names it.
 
-**What the drawing shows** (a cutaway from the right side, muzzle to the right):
-- **The stock (1, 2):** a zigzag return spring lies inside the top of the stock, pinned at its back end on a pivot (1)
-  and pressing forward on the bolt carrier (2). The grip is part of the stock, with an open loop behind it.
-- **The bolt carrier (3):** the black mass over the grip, stepped underneath, with a lug that reaches down towards the
-  hammer. It is drawn at the back of its travel. A grey guide rod runs under it, from the stock forward.
-- **The operating rod (12):** one grey rod runs from the carrier's front, over the barrel and through the top of the
-  handguard, to an arrowhead inside the front sight's block (14). Fixed to the carrier and ending at the muzzle, it is a
-  long-stroke gas piston: gas is tapped at the block, and the rod and carrier move together for the whole stroke.
-- **The charging handle (10):** the grey bar in a black slot above the magazine, riding with the rod.
+**What the drawing shows** (a cutaway from the right side, muzzle to the right). Lines marked *(the owner)* are the
+owner's own words above; the rest is this part's reading:
+- **The forward bolt assembly (16, with 10 and 11)** *(the owner)*: the long black piece along the top of the receiver,
+  from the rear sight to the wedge over the handguard. The rear sight (11) is part of it and moves with it at every
+  shot; pulling the rear sight back charges the weapon. It carries the ejector.
+  - Read here: the black block under it, over the round (10), is part of this assembly, and the gray bar in it is the
+    ejector.
+- **The rear bolt assembly (3)** *(the owner)*: the black mass over the grip. It holds the firing pin, and the forward
+  assembly pushes it back. Its upper section houses a spring that the gray rod is connected to.
+  - Read here: its stepped lower part is the bolt itself, with the extractor, and the hammer (4) strikes the firing pin
+    at its back.
+- **The reciprocating rod (12)** *(the owner)*: the gray rod from the gas block (14) back over the barrel into the rear
+  assembly's upper section, where its spring softens what the shooter feels of the action.
+  - Read here: the rod is the gas piston, its arrowhead the piston's head in the block, and it moves with the forward
+    assembly.
+- **The return spring (1, 2):** the zigzag spring inside the top of the stock, pinned at its back end (1) and pressing
+  forward on the rear assembly. A gray guide rod runs under it.
 - **The firing parts (4, 5, 6):** a hammer on a pivot (4), cocked, above a curved trigger (5), with a small spring and
   a sear between them (6).
-- **The magazine (7, 8):** curved forward and ribbed, held by a lever at its back (7). A catch there means the magazine
-  hooks in at the front and rocks back to lock.
-- **The rounds (9):** a large round sits on the line of the bore just behind the barrel, with the next under it.
-- **The sights (11, 14):** a peep on the top cover, and a hooded post on the gas block.
+- **The magazine (7, 8):** curved forward and ribbed, held by a lever at its back (7): it hooks in at the front and
+  rocks back to lock.
+- **The rounds (9):** one on the line of the bore behind the barrel, the next under it.
+- **The front sight (14):** a hooded post on the gas block.
 - **The barrel and handguard (13, 15):** the barrel runs the length of the fore-end under a stepped top shroud, with
   open struts near the muzzle where the rod can be seen.
 
+**The moment drawn** (changed from the first reading, which took the action to be fully back): the rifle is at rest and
+ready to fire. The rod's head is forward in the gas block, the return spring is long, the two assemblies sit one behind
+the other, the hammer is cocked under the firing pin, and the top round is in the chamber with the next in the magazine
+under it.
+
+**Why "mid-stroke":**
+- In a long-stroke action the piston and the bolt's carrier are one piece and travel the whole way together. In a
+  short-stroke one the piston gives the carrier a short knock and stops.
+- Here the piston's rod and the forward assembly travel together for about half the action's travel, pushing the rear
+  assembly ahead of them. Then they stop, and the rear assembly goes the rest of the way on its own.
+- The push is never metal on metal at first: the rod's end bears on the spring inside the rear assembly, so the gas's
+  blow is spread over a few milliseconds. The same spring catches the rear assembly when it comes forward again. Both
+  blows that a one-piece carrier gives the shooter are softened.
+
 **What the drawing leaves open, and what this part chooses** (each for the owner to overrule):
-- **How the bolt locks.** The drawing shows no locking lugs. Chosen: a rotating bolt head carried in the front of the
-  carrier and turned by a cam, the usual partner of a long-stroke piston.
-- **The moment drawn.** The carrier is back, the hammer cocked and a round waiting. Chosen: it fires from a closed
-  bolt by its hammer, and the drawing shows the instant of full recoil. (Firing from an open bolt would need no hammer.)
+- **How the bolt locks.** No lugs are drawn. Chosen: the forward assembly locks the rear one. At rest a cam on its
+  underside holds the bolt shut. Its first centimetre of travel, before it meets the rear assembly solidly, frees it.
+  That free centimetre is the gap drawn between the two.
+- **Where the forward assembly stops.** Chosen: against a shoulder in the receiver, at a little over half the rear
+  assembly's travel. Pulled by hand, the rear sight pushes the rear assembly far enough to pick up a round.
+- **How the case leaves.** Chosen: the rear assembly's extractor draws the case back under the forward assembly, which
+  has stopped. The case's rim meets the ejector on it and the case is thrown out to the right.
+- **What brings the forward assembly home.** Chosen: the rear assembly, coming forward under the return spring, gathers
+  it through the spring in its upper section, and they close together.
 - **The selector.** None is drawn. Chosen: a lever above the grip on the right, with safe, single and automatic.
-- **The size of the round.** If the rifle is about 95 cm long, the rounds as drawn are about 12 cm, and the magazine
-  as drawn holds about nine. Chosen: the drawing is a diagram with its rounds enlarged. The model's round is 60% of
-  that, in two columns, so 28 fit the magazine's drawn depth.
+- **The scale.** The stock's spring leaves the rear assembly about 5 cm of travel, and the rounds as drawn are about
+  12 cm. Chosen: the drawing is a diagram with its rounds enlarged. The model's round is short enough to clear in that
+  travel, in two columns, so 28 fit the magazine's drawn depth.
 - **The last round.** No hold-open is drawn. Chosen: the bolt closes on an empty chamber, so an empty reload ends with
-  a pull of the charging handle.
+  a pull of the rear sight.
+- **Optics.** The top cover moves, so nothing is mounted on it. Chosen: its own iron sights, or a reflex on the fixed
+  shroud ahead of the cover; no magnified optic.
 
 **How it works, a shot at a time** (the cycle the animations follow):
-1. **Fire.** The trigger lets the hammer go. It swings up and forward onto the firing pin in the bolt.
-2. **Gas.** As the bullet passes the port at the gas block, just short of the muzzle, gas drives the piston head back.
-   Because the port is at the muzzle, the pressure in the barrel has already fallen when the bolt starts to open.
-3. **Unlock.** The rod and carrier move back together. In their first centimetre the carrier's cam turns the bolt and
-   frees it.
-4. **Extract and eject.** The bolt draws the spent case back out of the chamber and throws it out to the right,
-   through the port above the magazine.
-5. **Cock.** The carrier's lug rides over the hammer and pushes it down onto the sear.
-6. **Recoil.** The carrier runs back over the grip, squeezing the return spring into the stock. The spring's rear end
-   turns on its pin as the stock drops away from the bore's line. The carrier stops against the back of the receiver.
-7. **Return and feed.** The spring drives the carrier forward. The bolt's lower edge pushes the waiting round straight
-   ahead into the chamber. The round sits on the bore's line, so it barely tilts. The next round rises under it.
-8. **Lock.** The bolt turns shut. The carrier's last movement trips the automatic sear.
+1. **Fire.** The trigger lets the hammer go. It strikes the firing pin in the rear assembly.
+2. **Gas.** As the bullet passes the port at the gas block, gas drives the rod's head back. The rod and the forward
+   assembly start back together, and the rear sight with them.
+3. **Cushion and unlock.** The rod's end squeezes the spring in the rear assembly's upper section, and the forward
+   assembly's cam frees the bolt.
+4. **Push.** The forward assembly meets the rear one and pushes it back. The rear assembly rides over the hammer and
+   cocks it, drawing the spent case with it.
+5. **Part.** The forward assembly stops at its shoulder. The rear assembly carries on alone against the return spring,
+   and the spring in its upper section, now stretched, slows it.
+6. **Eject.** The case's rim meets the ejector on the forward assembly, and the case is thrown out to the right.
+7. **Return and feed.** The return spring drives the rear assembly forward. The next round has risen, and the bolt
+   pushes it into the chamber.
+8. **Gather and lock.** The rear assembly meets the forward one through the spring, and both close. The forward
+   assembly's cam locks the bolt, and its last movement trips the automatic sear.
 9. **Single shots or automatic:**
    - **Single:** the disconnector holds the hammer until the trigger is let go and pulled again.
    - **Automatic:** the automatic sear lets the hammer go as soon as the bolt has locked, for as long as the trigger is
@@ -980,22 +1019,24 @@ that picture's. Its working name here is the **long-stroke rifle** (`longstroke`
 **In the game** (a primary, medium mount; family `gatling`, as rifles are: ×0.75 on shields, ×1.2 on armour; all *start*):
 1. **Two ways to fire,** changed with a key (*start*: B; the D-pad's left on a gamepad; a touch button), with the HUD
    showing which. A new mechanic: `modes: ['auto', 'semi']`.
-   - **Automatic:** 0.135 s a shot (about 445 a minute). Slow for an automatic, as a long, heavy carrier makes it.
+   - **Automatic:** 0.135 s a shot (about 445 a minute). Slow for an automatic, as two assemblies in turn make it.
    - **Single:** a shot a pull, no quicker than the cycle allows; tighter (aimed 0.3 against 0.5), with less kick.
-2. **28 rounds;** reserve 140. 19 a round, so about 141 a second on automatic against the pulse carbine's 109. It pays
-   for that with the heaviest kick of the automatic primaries, and with the family: against shields it does 14.
+2. **28 rounds;** reserve 140. 19 a round, so about 141 a second on automatic against the pulse carbine's 109. Against
+   shields it does 14.
    - Three shots end a light suit once its shield is down (23 each to its 55); a magazine holds 532 damage against
      the carbine's 384.
 3. **Slugs:** 520 m/s, falling and slowed as the rotary rifle's; reach 260 m.
-4. **Recoil in two beats,** from the mechanism: the shot's kick (*start*: 0.022, the carbine's is 0.012), then 45 ms
-   later a smaller second push as the carrier stops against the back of the receiver (*start*: a third of the first),
-   and a slight dip of the muzzle as it closes. On automatic the two beats run together into a slow, heavy rhythm.
-5. **Sights:** its own peep and hooded post (a new iron sight picture: the post inside a ring inside the peep). The
-   top cover takes a reflex or the 2× optic, not the 4× scope.
+4. **A soft, rolling recoil,** from the mechanism: a kick little above the carbine's (*start*: 0.014; the carbine's is
+   0.012), rising over 20 ms instead of all at once, and a faint second push 45 ms later as the rear assembly stops.
+   On automatic it is the steadiest of the rifles to hold on a target.
+5. **What it pays for that: its sight moves.** The rear sight rides back about 4 cm towards the eye and forward again
+   at every shot. Aimed down its own sights, the peep blurs and steadies once a shot; on automatic it never quite
+   settles (*start*: aimed spread grows by a fifth while firing automatic through the irons). A reflex on the fixed
+   shroud does not move, and has no such cost.
 6. **Reloading** (*start*):
    - with a round still chambered, 2.4 s: the catch pressed, the magazine rocked forward and out, the new one hooked in
      at the front and rocked back until it clicks;
-   - from empty, 2.9 s: the same, then the right hand pulls the charging handle back and lets it fly forward.
+   - from empty, 2.9 s: the same, then the hand takes the rear sight, pulls it back and lets it fly forward.
 7. **Bots** carry it as they carry the carbine. They fire single shots beyond 80 m and automatic inside it.
 8. Price 150; tiers and makers as the other primaries.
 
@@ -1005,26 +1046,30 @@ that picture's. Its working name here is the **long-stroke rifle** (`longstroke`
    | Time | What moves |
    | --- | --- |
    | 0 ms | The muzzle flash, and a small puff of gas from the block under the front sight. |
-   | 0 to 45 ms | The charging handle runs back along its slot, and the rod slides back behind the handguard's struts. |
-   | about 35 ms | The spent case flies out to the right, turning, with a wisp of smoke, and lands and rolls. |
-   | 45 ms | The handle stops at the back of its slot: the second beat of the recoil. |
-   | 45 to 105 ms | The handle and rod run forward again. |
-   | 105 ms | The handle stops forward: the muzzle's slight dip. |
+   | 6 to 30 ms | The top cover and rear sight slide back about 4 cm; the rod slides back behind the handguard's struts. |
+   | 30 ms | The cover stops. |
+   | about 42 ms | The spent case flies out to the right from under the cover, turning, with a wisp of smoke. |
+   | 52 ms | The rear assembly stops in the stock: the faint second push. |
+   | 82 to 112 ms | The cover and rear sight run forward again and close. |
 
 10. **Single shots:** the trigger finger lets go and takes up again between shots, with the disconnector's small click.
 11. **The selector:** the right thumb moves the lever, with a click, and the HUD's mark changes.
-12. **The last round:** the handle closes on nothing, and the next pull gives the hammer's dry click.
-13. **The reloads** of item 6, the magazine's rock-in seen and heard, the handle's pull and release as one movement.
+12. **The last round:** the cover closes on nothing, and the next pull gives the hammer's dry click.
+13. **The reloads** of item 6, the magazine's rock-in seen and heard, and the rear sight pulled back and let go as one
+    movement.
 14. **The inside, in the armoury:** the fitting screen's turning view gets a "cutaway" switch for this weapon. It
-    shows the blueprint's own section with the cycle running slowly: the hammer, the carrier and its lug, the spring
-    in the stock turning on its pin, the rounds rising. It is the owner's drawing brought to life.
-15. **Sounds:** a deeper crack than the carbine's, with the carrier's clack-clack under each shot (heard as a
-    mechanical rattle on automatic); the case's ring on the ground; the magazine's rock and click; the handle.
-16. **The model** follows the blueprint: the looped stock and grip in one piece, the stepped top shroud, the open
-    struts by the muzzle, the hooded front post, the peep, and the ribbed magazine curving forward.
+    shows the blueprint's own section with the cycle running slowly: the hammer, the two assemblies meeting and
+    parting, the rod and its spring, the return spring in the stock, the rounds rising. It is the owner's drawing
+    brought to life.
+15. **Sounds:** a deeper crack than the carbine's, then two softer knocks a moment apart (the cover stopping, the rear
+    assembly stopping) and a third as they close; on automatic a rolling, sewing-machine rattle. The case's ring on
+    the ground; the magazine's rock and click; the rear sight's pull and release.
+16. **The model** follows the blueprint: the looped stock and grip in one piece, the moving top cover with its rugged
+    rear sight, the stepped shroud ahead of it, the open struts by the muzzle, the hooded front post, and the ribbed
+    magazine curving forward.
 17. **Words** in all nine languages; **tests** as Part 3c's (`flashpoint_arms2_t.js`: the two ways of firing, the two
-    reloads, the two-beat recoil's numbers, the bots' choice; the browser test: the handle, the case and the
-    selector seen to move, the cutaway view).
+    reloads, the recoil's numbers, the moving sight's cost and the reflex's freedom from it, the bots' choice; the
+    browser test: the cover and rear sight, the case and the selector seen to move, the cutaway view).
 
 ### Part 4. Battles
 **Status:** item 1, king of the hill at Frostgate Crag, against bots (Stage A, item 4: Flashpoint 0.1.0): the ring
