@@ -271,6 +271,20 @@ safety which prevents/allows this."
 41. The game's help on cruise, on wakes and on the cruisebreaker; a first-time hint for each.
 42. Sounds: a wake's low hum when targeted; the contest's rising tone as the mark moves; each ending's drop.
 
+## Part 9. The video
+
+43. Asked for by the owner on 2026-12-22: "Once the feature is built, make a video showing a pirate cruisebreaking an
+    armed merchant resulting in a battle between the two." Made after Parts 1, 2, 5 and 6 are merged.
+44. **Filmed from the game itself,** its own ships, HUD and effects, not drawn separately. Both ships are the
+    computer's; a seeded scene, so it can be filmed again the same.
+45. *Chosen,* the scenes (about 60 to 90 seconds):
+    - the merchant cruising between two ports, and the pirate matching its speed behind it;
+    - the three lights coming on, and the contest from both sides: the pirate's ring, then the merchant's HUD with
+      the red pulsing crosshair, the meter on both;
+    - the pirate forcing it: both dropping and tumbling, thrown, then steadying;
+    - the merchant turning to fight with its guns and turrets, and the battle to its end.
+46. The owner is sent the video in a conversation; it is not put in the repository.
+
 ## Order, and who builds
 
 - Parts 1 to 8 in order, **one pull request a part**; Part 2 may take two (the hunted first, then the hunters).
