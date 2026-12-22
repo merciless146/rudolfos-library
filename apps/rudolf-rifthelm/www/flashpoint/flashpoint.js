@@ -36,7 +36,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.29.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.29.1'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -554,7 +554,8 @@ function warRecord(c, S, won) {
 	if (c.asId) { const a = asAll(c.fday).find(x => x.id == c.asId); if (a) {
 		/* (0.24.0) what the battle's pulses moved of the orbit, back into the assault's record (assaults.js push), as of the battle's end */
 		const bk = S.orbit && window.RiftFpOrbit ? window.RiftFpOrbit.back(S.orbit, c.side, c.side == a.attacker ? a.defender : a.attacker) : null; if (bk) As.push(asStore(), ev, a, {side: bk.side, by: bk.by, day: Math.min(c.fday + 0.999, c.bday + S.t / 86400), who: m.id});
-		const r = As.battle(asStore(), ev, a, {id, side: c.side, won, mode, hull: mode == 'koth' ? {A: S.hull.A, B: S.hull.B} : null, day: c.fday});
+		const r = As.battle(asStore(), ev, a, {id, side: c.side, won, mode, hull: mode == 'koth' ? {A: S.hull.A, B: S.hull.B} : null, day: c.fday,
+			story: mode == 'koth' && S.h0 ? {h0: S.h0, s: S.over || S.t, e: S.story} : null});   /* (0.29.1: its cannon's story, for Rifthelm to show) */
 		return {effort: r.event ? r.event.effort : 0, a: r.assault, h: As.hulls(r.assault, c.side, c.fday, ev)} } }
 	const e = As.groundEvent({id, war: c.war, system: c.system, side: c.side, world: c.world, won, mode, day: c.fday}); if (e && !ev.some(x => x && x.id == e.id)) ev.push(e);
 	return {effort: e ? e.effort : 0, a: null} }
