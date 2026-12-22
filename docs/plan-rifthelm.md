@@ -1512,6 +1512,14 @@ also arms the first ships and adds fire groups:
     past 160 m) and the marksman a magnum, drawn for an enemy within 20 m (fired a shot at a time, never past 70 m).
     Dreadnought and a colony's defence keep 0.26's bots until their sides are weighed again.
   - Tested in `tests/flashpoint_arms2_t.js` and, in the game, `tests/flashpoint_arms2_browser_t.js` (port 8957).
+- **0.9.72: Flashpoint 0.26.1, what fills the screen** (docs/plan-rifthelm-perf.md, Part 8).
+  - `render.js`'s `F.debugOff` switches (for measuring only) leave out one piece of a frame at a time: the clear, the sky,
+    the glows, the sprites, the solid items, the faded items, the running lights, the sharpening pass, the multisampled
+    frame. No game sets them; the picture is unchanged.
+  - Measured on the bench's five scenes: the solid items are 51% to 94% of the frame, Flashpoint's sharpening pass 16% to
+    45%, the sky, glows and clear a few per cent. Nothing that keeps the same picture gained; the faces turned away (up to
+    half the station's frame, 0 to 4 pixels changed) wait on the owner's choice.
+  - `tests/rifthelm_fill_browser_t.js` (10 checks; port 8953).
 - **0.9.71: Flashpoint 0.26.0, strafing runs and the ship going down** (docs/plan-flashpoint.md, "The next items" entry 4's
   first part; Part 5, items 6 and 7).
   - In a battle under an assault's orbit, the side holding it past +0.4 gets a strafing run (J; on a gamepad the strike's
