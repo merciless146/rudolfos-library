@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.73: Flashpoint 0.26.2, the game kit 1.7.1: a battle keeps its keys** (the owner's third report, 2026-12-21:
+  aiming stopped the movement keys again on the Chromium desktop).
+  - The kit's `RG.wantKeys(on)` asks the desktop to send on each key that lands outside the game's frame; the kit makes
+    the `keydown` or `keyup` in the game (`relayedKey`). Rudolf OS's side is RudolfOS #1418.
+  - Flashpoint asks for its keys for as long as a battle's controls are on (`fp-input.js` `setActive`).
+  - The input readout marks such keys "(sent on)".
+  - Tested: `flashpoint_input_browser_t.js` check 6c (9 checks).
 - **0.9.72: Flashpoint 0.26.1, what fills the screen** (docs/plan-rifthelm-perf.md, Part 8).
   - `render.js`'s `F.debugOff` switches (for measuring only) leave out one piece of a frame at a time: the clear, the sky,
     the glows, the sprites, the solid items, the faded items, the running lights, the sharpening pass, the multisampled

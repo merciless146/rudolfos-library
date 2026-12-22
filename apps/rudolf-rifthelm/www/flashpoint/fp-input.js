@@ -38,7 +38,7 @@ function create(canvas, opts) {
 	/* (0.19.1, the owner's report of 2026-12-19, again: aiming still stopped the movement keys on the Chromium desktop) An input
 	   readout, F8 in a battle: what the game is given (the last events, trusted or made by the desktop's mouse capture), what it
 	   holds and what it reads, so what happens on the owner's computer can be seen */
-	const LOG = [], note = (t, e, x) => { LOG.push({t: performance.now(), s: t + (x != null ? ' ' + x : '') + (e && e.isTrusted === false ? ' (relayed)' : '') + (e && e.repeat ? ' rep' : '')}); if (LOG.length > 12) LOG.shift() };
+	const LOG = [], note = (t, e, x) => { LOG.push({t: performance.now(), s: t + (x != null ? ' ' + x : '') + (e && e.relayed ? ' (sent on)' : e && e.isTrusted === false ? ' (relayed)' : '') + (e && e.repeat ? ' rep' : '')}); if (LOG.length > 12) LOG.shift() };
 	const logEv = e => { const t = e.type; note(t, e, t.startsWith('key') ? e.code : t == 'mousedown' || t == 'mouseup' || t == 'contextmenu' ? 'b' + e.button : null) };
 	const LOGGED = ['keydown', 'keyup', 'mousedown', 'mouseup', 'contextmenu', 'touchstart', 'touchend'];
 	for (const t of LOGGED) addEventListener(t, logEv, true);
@@ -136,7 +136,8 @@ function create(canvas, opts) {
 			I.dyaw += e(I.px, 0.06) * k; I.dpitch -= e(I.py, 0.06) * k * 0.6 * inv('mouse') }
 		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last; out.locked = locked();
 		I.lastOut = out; return out }
-	function setActive(on) { I.active = on; if (!on) { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
+	/* (0.26.2, the owner's report of 2026-12-21) a battle asks the desktop for its keys wherever the keyboard goes (gamekit 1.7.1) */
+	function setActive(on) { I.active = on; if (root.RG && root.RG.wantKeys) root.RG.wantKeys(on); if (!on) { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
 	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', f8, true); removeEventListener('blur', lb); removeEventListener('focus', lf); for (const t of LOGGED) removeEventListener(t, logEv, true); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
 	config();
 	/* the readout's lines */

@@ -19,7 +19,12 @@ window.SAVES={};
 addEventListener('message',e=>{const f=document.getElementById('A');if(e.source!==f.contentWindow)return;const m=e.data;if(!m||m.rudolfGame!==1)return;
  const reply=o=>f.contentWindow.postMessage(Object.assign({rudolfGame:1,op:'reply',id:m.id,ok:true},o),'*');
  if(m.op=='hello')reply({dark:true,reduceFlash:false,maxSave:6*1048576});else if(m.op=='load')reply({data:SAVES[m.game]===undefined?null:JSON.parse(JSON.stringify(SAVES[m.game]))});else if(m.op=='save'){if(m.data===null)delete SAVES[m.game];else SAVES[m.game]=JSON.parse(JSON.stringify(m.data));reply({})}else reply({})});
-window.go=s=>{const f=document.getElementById('A');f.src='about:blank';setTimeout(()=>{f.src=s},50)};</script>`);
+window.go=s=>{const f=document.getElementById('A');f.src='about:blank';setTimeout(()=>{f.src=s},50)};
+/* (0.26.2) the desktop's key relay, as games58.js does it: a frame that asked for its keys gets each key the desktop's own
+   document receives while the keyboard is not in that frame */
+window.KEYS=null;addEventListener('message',e=>{const f=document.getElementById('A');if(e.source===f.contentWindow&&e.data&&e.data.rudolfGame===1&&e.data.op=='keys')KEYS=e.data.on?f:null},true);
+const kr=e=>{const f=KEYS;if(!f||document.activeElement===f)return;f.contentWindow.postMessage({rudolfGame:1,op:'key',down:e.type=='keydown',code:e.code,key:e.key,repeat:e.repeat,c:e.ctrlKey,s:e.shiftKey,a:e.altKey,m:e.metaKey},'*')};
+addEventListener('keydown',kr,true);addEventListener('keyup',kr,true);</script><button id=deskBtn style="position:fixed;left:-99px">desk</button>`);
 const errs = [];
 (async () => {
 	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'});
@@ -76,6 +81,15 @@ const errs = [];
 		const ro3 = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout()); await f.evaluate(() => { FpDebug.game.fs.controls.readout = false });
 		const lbl = await f.evaluate(() => window.RiftFpSettings && RiftFpSettings.DEFAULTS().controls.readout === false);
 		ok('6b. Settings\' "Show the input readout" keeps it on without F8 (off by default)', ro3 && /^input \(F8\)/.test(ro3[0]) && lbl, {ro3: ro3 && ro3[0], lbl});
+		/* (0.26.2, the owner's third report of 2026-12-21: aiming stopped the movement keys again) the keyboard taken from the game's
+		   frame by the desktop (as a captured right-click did): the battle asked for its keys, and they come on through the desktop */
+		const wanted = await pg.evaluate(() => !!window.KEYS);
+		await pg.mouse.down({button: 'right'}); await sleep(300); await pg.evaluate(() => document.getElementById('deskBtn').focus()); await pg.mouse.up({button: 'right'}); await sleep(200);
+		const away = await pg.evaluate(() => document.activeElement && document.activeElement.id);
+		const kw = await walk('KeyW'), kd = await walk('KeyD');
+		await f.evaluate(() => { FpDebug.game.fs.controls.readout = true }); await sleep(150); const ro4 = await f.evaluate(() => FpBattle.g.readout && FpBattle.g.readout()); await f.evaluate(() => { FpDebug.game.fs.controls.readout = false });
+		ok('6c. the keyboard taken from the game (the desktop holds it, after aiming): the battle asked for its keys, and W and D still walk, sent on by the desktop', wanted && away == 'deskBtn' && kw.ahead > 1.5 && kd.right > 1.5 && ro4 && ro4.some(l => /keydown KeyW \(sent on\)/.test(l)), {wanted, away, kw, kd, log: ro4 && ro4.filter(l => /key/.test(l)).slice(-4)});
+		await f.evaluate(() => document.getElementById('fpGL').focus && 0);
 		ok('7. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
