@@ -33,6 +33,11 @@
      assaults under way, "orbital cover for the assault on" its world (*start*: +12 war effort, pay x1.8), held by keeping
      the orbit's control past a mark on the power's side (COVER.mark) for a while in the fight (COVER.hold s), due when the
      assault ends (coverOffers; encounters.js takes it and counts it, play.js times it).
+   - (Flashpoint 0.28.2, Rifthelm 0.9.77; item 7's other half) a king-of-the-hill battle's cannon, kept with the hulls it left: its
+     log entry's story b ({h0: the hulls it began with, s: its seconds, e: [[t, k]]: k 0 the attacker takes the cannon, 1 the
+     defender, 2 nobody holds it, 3 the attacker's pulse fired, 4 the defender's}), so a pilot coming to the assault that day
+     in Rifthelm sees that battle's pulses climb (orbit.js ground). Only the assault's latest battle keeps one, and none once
+     it is settled.
    An assault as kept: {id, war, system, sysName, world, body, place, attacker, defender, ships: {att: {power, cls},
    def: {power, cls}}, from, days, orbit: [{id, t, by, n}], src ('season' or 'merc'), log: [{d, h: [att, def], k}], res};
    res, once
@@ -56,6 +61,8 @@ const ORBIT = {drift: 0.1, step: 0.1, hold: 0.5, fleet: 0.5, sorties: 4, odds: 0
    ship's hull, stripped of one whose shields are down */
 const EFFECT = {cool: 0.5, lost: 0.6, respawn: 3, hit: 1 / 30, stripped: 1 / 20};
 const NO_EFFORT = {tdm: true, bulwark: true};
+/* (0.28.2) a battle's story: the most events it keeps, and the longest battle (s) */
+const STORY = {most: 240, long: 3600};
 /* the orbital-cover mission (item 8): effort and pay (*start*, the plan's); mark: the control the mission's side must hold
    (as it sees it), hold: for how many seconds in the fight (not all at once), most: how many a station offers at a time */
 const COVER = {effort: 12, pay: 1.8, mark: 0.3, hold: 120, most: 2, days: 10};
@@ -193,6 +200,25 @@ function replay(a, day, war) {
 	return {h, orbit: orb.c, res: null, open: day >= a.from};
 }
 
+/* ---------- (0.28.2) a battle's story ---------- */
+/* a story checked (as the record keeps it, the attacker's way): null if it isn't one */
+function taleOk(b) {
+	if (!b || typeof b != 'object' || !Array.isArray(b.h0) || b.h0.length != 2 || !b.h0.every(num) || !num(b.s) || b.s <= 0 || b.s > STORY.long || !Array.isArray(b.e)) return null;
+	const e = b.e.filter(x => Array.isArray(x) && x.length == 2 && num(x[0]) && x[0] >= 0 && x[0] <= b.s && [0, 1, 2, 3, 4].includes(x[1])).slice(0, STORY.most).map(x => [Math.round(x[0] * 10) / 10, x[1]]);
+	for (let i = 1; i < e.length; i++) if (e[i][0] < e[i - 1][0]) return null;
+	return {h0: b.h0.map(v => clamp(v, 0, 1)), s: Math.round(b.s * 10) / 10, e};
+}
+/* Flashpoint's story (fp-battle.js S.story: [[t, 'A' | 'B' | '-' (who holds the cannon now), or 'a' | 'b' (whose pulse)]];
+   h0: {A, B}, as the battle's sides) put the attacker's way. att: is side A the attacker */
+function tale(o, att) {
+	if (!o || !o.h0 || !Array.isArray(o.e)) return null;
+	const own = att ? 0 : 1, code = {A: own, B: 1 - own, '-': 2, a: 3 + own, b: 4 - own};
+	return taleOk({h0: att ? [o.h0.A, o.h0.B] : [o.h0.B, o.h0.A], s: o.s, e: o.e.filter(x => Array.isArray(x) && x[1] in code).map(x => [x[0], code[x[1]]])});
+}
+/* the story a pilot coming to an assault on a day sees below: its day's last entry, if that is a battle's with one (a
+   visit since has seen it) */
+function story(a, day) { const log = Array.isArray(a && a.log) ? a.log : [], e = log[log.length - 1]; return e && e.d == Math.floor(day) && e.k == 'g' && e.b ? taleOk(e.b) : null }
+
 /* ---------- the record: a kept assault checked, the list kept to its last 40 ---------- */
 const ID = /^[a-z0-9-]{1,48}$/;
 function clean(x) {
@@ -202,7 +228,7 @@ function clean(x) {
 	if (!out) return null;
 	out.days = clamp(Math.round(x.days), 1, 30); 
 	out.orbit = pushesOf(x).filter(e => e && typeof e.id == 'string' && ID.test(e.id) && num(e.t) && num(e.by)).map(e => ({id: e.id, t: e.t, by: clamp(e.by, -2, 2), n: num(e.n) ? e.n : 1})).slice(-ORBIT.pushes);
-	out.log = Array.isArray(x.log) ? x.log.filter(e => e && num(e.d) && Array.isArray(e.h) && e.h.length == 2 && e.h.every(num)).map(e => Object.assign({d: Math.floor(e.d), h: e.h.map(v => clamp(v, 0, 1)), k: typeof e.k == 'string' ? e.k.slice(0, 8) : 'g'}, Array.isArray(e.x) && e.x.length == 2 ? {x: e.x.map(v => !!v)} : {})).slice(-AS.log) : [];
+	out.log = Array.isArray(x.log) ? x.log.filter(e => e && num(e.d) && Array.isArray(e.h) && e.h.length == 2 && e.h.every(num)).map(e => Object.assign({d: Math.floor(e.d), h: e.h.map(v => clamp(v, 0, 1)), k: typeof e.k == 'string' ? e.k.slice(0, 8) : 'g'}, Array.isArray(e.x) && e.x.length == 2 ? {x: e.x.map(v => !!v)} : {}, e.b && taleOk(e.b) ? {b: taleOk(e.b)} : {})).slice(-AS.log) : [];
 	if (x.res && typeof x.res == 'object' && (x.res.winner == out.attacker || x.res.winner == out.defender) && num(x.res.day)) out.res = {winner: x.res.winner, how: x.res.how == 'sunk' ? 'sunk' : 'hull', day: x.res.day, sunk: x.res.sunk == out.attacker || x.res.sunk == out.defender ? x.res.sunk : null};
 	if (out.res && Array.isArray(x.res.h) && x.res.h.length == 2 && x.res.h.every(num)) out.res.h = x.res.h.map(v => clamp(v, 0, 1));
 	return out;
@@ -273,12 +299,13 @@ function groundEvent(o) {
 }
 /* a Flashpoint battle fought in an assault, recorded: its war event (in events), the hulls it ended with (o.hull: {A: the
    side's own, B: the enemy's}, as fp-battle.js keeps them) carried over, and the assault settled at once if a ship was
-   sunk. o: {id, side, won, mode, hull, day}. Returns {event, assault} */
+   sunk. o: {id, side, won, mode, hull, day, story (0.28.2: fp-battle.js's, with h0 and s)}. Returns {event, assault} */
 function battle(stored, events, a, o) {
 	const k = keep(stored, a), day = Math.floor(o.day);
 	if (!k.res && o.hull && num(o.hull.A) && num(o.hull.B) && day >= k.from && day < endOf(k)) {
 		const h = o.side == k.attacker ? [o.hull.A, o.hull.B] : [o.hull.B, o.hull.A];
-		k.log.push({d: day, h: h.map(v => clamp(v, 0, 1)), k: 'g'}); if (k.log.length > AS.log) k.log.splice(0, k.log.length - AS.log);
+		const b = tale(o.story, o.side == k.attacker); for (const e of k.log) delete e.b;
+		k.log.push(Object.assign({d: day, h: h.map(v => clamp(v, 0, 1)), k: 'g'}, b ? {b} : {})); if (k.log.length > AS.log) k.log.splice(0, k.log.length - AS.log);
 	}
 	const event = groundEvent({id: o.id, war: k.war, system: k.system, side: o.side, world: k.world, won: o.won, mode: o.mode, day, assault: k.id});
 	if (event && !events.some(e => e && e.id == event.id)) events.push(event);
@@ -313,7 +340,7 @@ function settle(stored, events, day) {
 	for (const k of stored) {
 		if (!k || k.res || !clean(k)) continue;
 		const st = replay(clean(k), day, war); if (!st.res) continue;
-		k.res = Object.assign(st.res, {h: st.h}); done.push(k);
+		k.res = Object.assign(st.res, {h: st.h}); done.push(k); for (const e of k.log || []) if (e) delete e.b;
 		const e = {id: 'ae-' + k.id, war: k.war, system: k.system, side: st.res.winner, effort: st.res.how == 'sunk' ? AS.sunk : AS.hull, day: st.res.day, ground: k.world, assault: k.id};
 		if (!events.some(x => x && x.id == e.id)) events.push(e);
 	}
@@ -346,6 +373,6 @@ function coverOffers(powerId, day, list, here) {
 const coverSeen = (a, power, c) => (power == a.attacker ? 1 : -1) * c;
 /* (for both games' pages and the tests) the level and the computer's missions of a day */
 const level = (a, day, events) => levelOn(a, Math.floor(day), warAt(events)), sorties = (a, day, events) => sortiesOn(a, Math.floor(day), warAt(events));
-const RiftAssaults = {AS, ORBIT, EFFECT, COVER, coverOffers, coverSeen, endOf, effects, hitShare, stripped, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
+const RiftAssaults = {STORY, taleOk, tale, story, AS, ORBIT, EFFECT, COVER, coverOffers, coverSeen, endOf, effects, hitShare, stripped, inOrbit, CAPITALS, capitalOf, groundOnly, fpWorlds, placeOf, season, simDay, stateOf, clean, trim, all, active, at, hulls, level, sorties, drift, orbitFor, push, open, effortOf, groundEvent, battle, settle, wrecks};
 if (isNode) module.exports = RiftAssaults; else root.RiftAssaults = RiftAssaults;
 })(typeof window != 'undefined' ? window : this);

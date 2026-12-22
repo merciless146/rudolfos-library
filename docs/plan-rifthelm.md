@@ -1501,6 +1501,16 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.77: Flashpoint 0.28.2, a ground battle's pulses in Rifthelm** (docs/plan-flashpoint.md, "The next items" entry 4's
+  second part; Part 5, item 7's other half).
+  - A king-of-the-hill battle in an assault keeps its cannon's story (`fp-battle.js` `S.story`: who holds it from when, each
+    pulse fired; the hulls it began with; its length), put in the record's entry for the battle the attacker's way
+    (`assaults.js` `tale`, its log entry's `b`; only the latest battle's kept, none once the assault is settled; `taleOk` checks it).
+  - A pilot coming to the assault that day (no visit since: `story`) sees that battle below from its start: the ships at the
+    hulls it began with, the cannon taken and lost and its pulses fired when they were, each landing pulse taking its share of
+    what the battle took of that ship, so they end where it left them; then the computer's battle goes on (`orbit.js` `ground`).
+  - The record never gets back hull the battle took: a visit's hulls are recorded less what the story still owes (`owed`).
+  - Tested: `flashpoint_pulses_t.js` (22 checks), `rifthelm_pulses_browser_t.js` (9; port 8961).
 - **0.9.76: Flashpoint 0.28.1, the shotgun's look, and weapons with no magazine** (the owner, 2026-12-21; #249 was merged
   before this reached it).
   - The lever-action shotgun looks more of the setting: a vented shroud and ported brake, lit strips, a ribbed fore-end, a
