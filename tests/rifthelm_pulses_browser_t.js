@@ -1,4 +1,4 @@
-/* Rifthelm 0.9.77 (Flashpoint 0.28.2): a ground battle's pulses in Rifthelm, from the record it leaves, in Chromium (Playwright)
+/* Rifthelm 0.9.79 (Flashpoint 0.29.1): a ground battle's pulses in Rifthelm, from the record it leaves, in Chromium (Playwright)
    (docs/plan-flashpoint.md, "The next items" entry 4's second part; Part 5, item 7's other half). A king-of-the-hill battle fought
    in Flashpoint on an assault's world that day is in the galaxy's record with its story (assaults.js battle); a pilot coming to
    the assault sees it below: the capital ships at the hulls the battle began with, the console saying so, the cannon taken and

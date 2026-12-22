@@ -1,4 +1,4 @@
-/* Rifthelm: Flashpoint 0.28.2 (Rifthelm 0.9.77): a ground battle's pulses in Rifthelm, from the record it leaves, in node
+/* Rifthelm: Flashpoint 0.29.1 (Rifthelm 0.9.79): a ground battle's pulses in Rifthelm, from the record it leaves, in node
    (docs/plan-flashpoint.md, "The next items" entry 4's second part; Part 5, item 7's other half): the battle's cannon kept as
    its story (fp-battle.js S.story), put in the galaxy's record the attacker's way with the hulls it left (assaults.js tale,
    battle), only the latest battle's kept and none once settled, checked when read (taleOk, clean), and played in Rifthelm's

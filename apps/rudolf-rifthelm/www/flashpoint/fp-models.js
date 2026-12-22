@@ -215,7 +215,37 @@ const GUNS = {
 		box(v, [-0.005, -0.04, -0.085], [0.005, -0.032, -0.005], d); box(v, [-0.005, -0.04, -0.009], [0.005, 0.002, -0.001], d);
 		box(v, [-0.005, -0.1, -0.205], [0.005, -0.092, -0.085], d); box(v, [-0.005, -0.1, -0.209], [0.005, -0.038, -0.201], d); box(v, [-0.005, -0.1, -0.089], [0.005, -0.032, -0.081], d);
 		box(v, [-0.0055, -0.1, -0.16], [0.0055, -0.092, -0.13], A);   /* (a lit grip mark on the loop) */
-		return {mesh: m, lev: v, lvc: [0, -0.014, 0.075], pips: [0, 1, 2, 3, 4, 5].map(i => [0.0125, 0.01, 0.537 - i * 0.022]), rail: {y: 0.064, z: -0.01, f: [0.064, 0.635], short: true, ghost: true, bead: [1, 0.72, 0.3]}, mz: 0.66, back: 0.39} })()};
+		return {mesh: m, lev: v, lvc: [0, -0.014, 0.075], pips: [0, 1, 2, 3, 4, 5].map(i => [0.0125, 0.01, 0.537 - i * 0.022]), rail: {y: 0.064, z: -0.01, f: [0.064, 0.635], short: true, ghost: true, bead: [1, 0.72, 0.3]}, mz: 0.66, back: 0.39} })(),
+	/* (0.29.0, Part 3c item 12) the rotary grenade launcher: a short frame with a pistol grip and a slab stock, a fat six-chamber drum ahead
+	   of the grip in an open cage (drum: turned a sixth, a click, at each shot and each round loaded, about dc), a short wide barrel off
+	   the top chamber with a fore-grip under it, a spring cap on the cage's front, a loading gate on the right behind a lit strip (gate:
+	   swung out about gc while it is loaded), and the ladder sight on top (ladder: folded flat along the frame about lc, flipped up
+	   as it comes to the eye), its post on the muzzle */
+	launcher: (() => { const m = mesh(), dr = mesh(), gt = mesh(), ld = mesh(), g = worn(GUNMETAL, 0.5), d = worn(GUNDARK), k = worn(GUNBARE, 0.5), A = lit([1, 0.62, 0.22], 0.8), O = worn([0.2, 0.23, 0.17]);
+		box(m, [-0.03, -0.045, -0.13], [0.03, 0.06, 0.09], g); box(m, [-0.032, -0.02, -0.11], [0.032, 0.04, 0.06], d);   /* (the frame, its side plates) */
+		box(m, [-0.022, -0.17, -0.05], [0.022, -0.045, 0.015], d); box(m, [-0.024, -0.178, -0.055], [0.024, -0.165, 0.02], k);   /* (the pistol grip) */
+		box(m, [-0.012, -0.085, 0.015], [0.012, -0.077, 0.085], d); box(m, [-0.012, -0.085, 0.077], [0.012, -0.045, 0.085], d); box(m, [-0.003, -0.07, 0.03], [0.003, -0.045, 0.04], k);   /* (the guard, the trigger) */
+		box(m, [-0.017, -0.1, -0.37], [0.017, 0.04, -0.13], d); box(m, [-0.0175, -0.06, -0.3], [0.0175, 0.0, -0.18], () => [0.06, 0.06, 0.065, 0]); box(m, [-0.02, -0.11, -0.385], [0.02, 0.05, -0.365], k);   /* (the stock, its cut, its pad) */
+		box(m, [-0.024, 0.088, 0.09], [0.024, 0.104, 0.3], g); box(m, [-0.024, -0.105, 0.09], [0.024, -0.09, 0.3], g); box(m, [-0.045, -0.06, 0.285], [0.045, 0.104, 0.315], g);   /* (the cage: top strap, bottom strap, front plate) */
+		tube(m, 0, -0.008, 0.022, 0.022, 0.3, 0.34, 10, d); tube(m, 0, -0.008, 0.012, 0.012, 0.34, 0.352, 8, A);   /* (the spring's cap, lit at its centre) */
+		tube(m, 0, 0.042, 0.03, 0.03, 0.315, 0.53, 12, g); tube(m, 0, 0.042, 0.034, 0.034, 0.5, 0.54, 12, d); tube(m, 0, 0.042, 0.021, 0.021, 0.535, 0.542, 10, () => [0.03, 0.03, 0.03, 0]);   /* (the barrel, its muzzle ring and bore) */
+		for (let i = 0; i < 4; i++) box(m, [-0.0335, 0.03, 0.34 + i * 0.04], [0.0335, 0.054, 0.355 + i * 0.04], k);   /* (its cooling bands) */
+		box(m, [-0.016, -0.12, 0.38], [0.016, 0.012, 0.42], d); box(m, [-0.018, -0.128, 0.375], [0.018, -0.115, 0.425], k);   /* (the fore-grip) */
+		box(m, [0.03, 0.054, -0.05], [0.0315, 0.06, 0.08], A); box(m, [-0.0315, 0.054, -0.05], [-0.03, 0.06, 0.08], A);   /* (the lit strips over the gate) */
+		box(m, [-0.004, 0.072, 0.49], [0.004, 0.13, 0.5], d); box(m, [-0.0025, 0.129, 0.49], [0.0025, 0.137, 0.5], lit([1, 0.7, 0.3], 0.9));   /* (the post at the muzzle, its bead) */
+		box(m, [-0.016, 0.06, -0.02], [0.016, 0.07, 0.07], d);   /* (the ladder's bed) */
+		/* the drum: six chambers round its axis (one at the top, in line with the barrel), fluted between them, and its rear plate */
+		tube(dr, 0, 0, 0.078, 0.078, -0.09, 0.09, 18, O); tube(dr, 0, 0, 0.081, 0.081, -0.095, -0.078, 18, d); tube(dr, 0, 0, 0.081, 0.081, 0.078, 0.095, 18, d);
+		for (let i = 0; i < 6; i++) { const a = Math.PI / 2 + i * 1.0472, b = a + 0.5236; tube(dr, Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.02, 0.02, 0.089, 0.098, 9, () => [0.035, 0.035, 0.032, 0]);
+			box(dr, [Math.cos(b) * 0.079 - 0.005, Math.sin(b) * 0.079 - 0.005, -0.07], [Math.cos(b) * 0.079 + 0.005, Math.sin(b) * 0.079 + 0.005, 0.07], d) }
+		tube(dr, 0, 0, 0.014, 0.014, -0.1, 0.1, 8, k);
+		/* the loading gate: a hatch on the right, hinged at its front edge */
+		box(gt, [0, -0.028, -0.06], [0.006, 0.028, 0], k); box(gt, [0.006, -0.008, -0.05], [0.009, 0.008, -0.01], d);
+		/* the ladder, upright: two rails on a hinge block, its three marks across them lit (25, 50, 75 m) and a notch at the top, which
+		   the line of sight runs through (sy) with the bead on the post: the marks hang below it, where the HUD draws them */
+		box(ld, [-0.016, 0, -0.006], [0.016, 0.008, 0.006], d); for (const x of [-0.016, 0.012]) box(ld, [x, 0, -0.003], [x + 0.004, 0.066, 0.003], d);
+		for (const y of [0.026, 0.04, 0.054]) box(ld, [-0.012, y, -0.002], [0.012, y + 0.0025, 0.002], lit([0.9, 0.95, 0.7], 0.6)); box(ld, [-0.016, 0.064, -0.003], [0.016, 0.07, 0.003], d);
+		return {mesh: m, drum: dr, dc: [0, -0.008, 0.19], gate: gt, gc: [0.031, 0.0, 0.09], ladder: ld, lc: [0, 0.07, -0.01], sy: 0.137, mz: 0.54, back: 0.385} })()};
 /* a weapon with a sight on it: {mesh, sy (how high the line through it runs)}, kept once made; with none named, or one it
    doesn't take, its own. A weapon with no rail is as it is */
 function gunWith(id, optic) {
@@ -229,6 +259,8 @@ const carbine = () => GUNS.carbine.mesh, pistol = () => GUNS.pistol.mesh;
 /* a rocket in flight, its motor lit; a puff of smoke or steam */
 function rocket() { const m = mesh(); tube(m, 0, 0, 0.045, 0.045, -0.28, 0.16, 8, worn([0.28, 0.29, 0.27])); tube(m, 0, 0, 0.045, 0.006, 0.16, 0.3, 8, lit([0.7, 0.28, 0.18], 0.1)); for (let i = 0; i < 4; i++) { const a = i * 1.5708; box(m, [Math.cos(a) * 0.07 - 0.02, Math.sin(a) * 0.07 - 0.02, -0.28], [Math.cos(a) * 0.07 + 0.02, Math.sin(a) * 0.07 + 0.02, -0.18], worn(GUNDARK)) } tube(m, 0, 0, 0.035, 0.02, -0.34, -0.28, 8, lit([1, 0.75, 0.35], 1)); return m }
 function puff(c) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 5, () => [c[0], c[1], c[2], 0.45], 0.12); return m }
+/* (0.29.0) a launched grenade: a short round with a blunt lit nose and a band */
+function lgrenade() { const m = mesh(); tube(m, 0, 0, 0.02, 0.02, -0.035, 0.02, 8, worn([0.24, 0.27, 0.19])); tube(m, 0, 0, 0.02, 0.008, 0.02, 0.04, 8, worn(GUNDARK)); tube(m, 0, 0, 0.0205, 0.0205, -0.012, -0.004, 8, lit([1, 0.62, 0.22], 0.6)); return m }
 function grenade() { const m = mesh(); lump(m, [0, 0, 0], [0.05, 0.06, 0.05], 1, 9, () => [0.2, 0.22, 0.18, 0], 0.05); box(m, [-0.012, 0.05, -0.012], [0.012, 0.075, 0.012], () => [1, 0.5, 0.2, 1]); return m }
 /* ---------- the field ---------- */
 const SNOW = [0.74, 0.77, 0.8], ROCK = [0.33, 0.32, 0.31], ICE = [0.55, 0.68, 0.76], GRAVEL = [0.36, 0.35, 0.33];
@@ -386,6 +418,6 @@ function fighter(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.42
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {use, gunWith, GUNS, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, fighter, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {use, gunWith, GUNS, lgrenade, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, fighter, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

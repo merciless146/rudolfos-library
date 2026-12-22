@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.77'};
+const BUILD = {name: 'Rifthelm', version: '0.9.79'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -2248,7 +2248,7 @@ function asHere() {
 	for (const w of As.wrecks(game.star.id, day, ev, kept, cols)) { const b = world(w.world); if (b) asWreck(w, at(w.assault, b)) }
 	const a = As.at(game.star.id, null, day, ev, kept, cols), b = a && world(a.world); if (!b) return;
 	const S0 = at(a.id, b);
-	/* (0.9.77) a battle fought on its ground in Flashpoint today, seen from its start: the hulls it began with */
+	/* (0.9.79) a battle fought on its ground in Flashpoint today, seen from its start: the hulls it began with */
 	const tale = As.story ? As.story(a, day) : null, h = tale ? tale.h0.slice() : a.state.h.slice();
 	game.as = {a, b, S: S0, h, c: a.state.orbit, G: Ob.ground(a.id + ':' + game.visits, a.state.orbit, tale, a.state.h), tale: !!tale, t: 0, on: false, next: 0, down: {att: {}, def: {}}, shown: {}, told: h.map(v => [0.1, 0.25, 0.5, 0.75].find(x => v <= x) || 1), angry: {}, sink: null, over: false, dirty: false,
 		tgt: {kind: 'assault', name: 'Assault on ' + X.nameOf(game.P, game.star.id, a.world), pos: S0.c, radius: Ob.ORB.radius}};
@@ -2265,7 +2265,7 @@ function asSay() {
 /* what it has come to, into the galaxy's record */
 function asRecord() {
 	const V = game.as; if (!V || !V.dirty || !game.P || wingGuest()) return;
-	/* (0.9.77) less what a battle's story has still to take: the record already has it */
+	/* (0.9.79) less what a battle's story has still to take: the record already has it */
 	const owe = Ob.owed ? Ob.owed(V.G) : [0, 0];
 	V.dirty = false; As.inOrbit(asStored(), game.P.warEvents, V.a, {day: game.day, h: V.h.map((v, i) => Math.max(0, v - owe[i])), x: ['att', 'def'].map(q => !!V.shown[q])});   /* (0.9.70: and whose shields are stripped, for Flashpoint's cannon) */
 }
@@ -2300,7 +2300,7 @@ function asStep(dt) {
 		else if (e.e == 'told') asNews('Ground: the mercenaries\' battle is over; the fight for the cannon goes on', '#9fb0cc');
 		else if (e.e == 'hit') {
 			const foe = Ob.other(e.side), n = asShip(foe), i = foe == 'att' ? 0 : 1; if (!n) continue;
-			n.cs.hull = Math.max(0, n.cs.hull - (typeof e.take == 'number' ? e.take : As.hitShare(Ob.stripped(n.cs))) * n.cs.hullMax); V.h[i] = n.cs.hull / n.cs.hullMax; V.dirty = true;   /* (0.9.77: a battle's story's pulse takes its share) */
+			n.cs.hull = Math.max(0, n.cs.hull - (typeof e.take == 'number' ? e.take : As.hitShare(Ob.stripped(n.cs))) * n.cs.hullMax); V.h[i] = n.cs.hull / n.cs.hullMax; V.dirty = true;   /* (0.9.79: a battle's story's pulse takes its share) */
 			game.booms.push({pos: add(n.s.p, mul(V.S.up, -n.ship.length * 0.06)), t: game.t, r: n.ship.length * 0.12, col: [0.6, 0.85, 1], life: 1.1}); Snd.cue('boom', 0.5, atOf(n.s.p, n.s.v));
 			if (n.cs.hull < 0.5) { n.cs.dead = true; destroyed(n, false) }
 		}
@@ -2330,7 +2330,7 @@ function asBegin() {
 	if (game.fight && len(sub(game.fight.centre, s.p)) > 2e5) game.fight = null;
 	place(En.assaultFleet(V.a, Math.random, lowPower()));
 	V.down = {att: {}, def: {}}; V.shown = {};
-	if (V.tale && V.G.rec) asNews('Ground: the battle the mercenaries fought today, below as it was fought', '#9fb0cc');   /* (0.9.77) */
+	if (V.tale && V.G.rec) asNews('Ground: the battle the mercenaries fought today, below as it was fought', '#9fb0cc');   /* (0.9.79) */
 }
 /* one of its ships destroyed */
 function asFell(n, byMe) {

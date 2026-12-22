@@ -6,7 +6,7 @@
      fires a pulse every 20 s at the other side's capital ship while a side holds it; a pulse climbs for 5.5 s and takes
      1/30 of the ship's hull, 1/20 with its shields stripped. Each side goes for the cannon in waves; a strike from orbit
      before a wave makes it likelier to take it, and how often a side can call one follows the orbit's control (item 6).
-   - (0.9.77, Flashpoint 0.28.2; item 7's other half) on a day a mercenary fought the assault's ground battle in Flashpoint, a
+   - (0.9.79, Flashpoint 0.29.1; item 7's other half) on a day a mercenary fought the assault's ground battle in Flashpoint, a
      pilot coming to it sees that battle below, from the story the record keeps (assaults.js story): the cannon taken and
      lost and its pulses fired when they were, each landing pulse taking its share of what the battle took of that ship (so
      the hulls go from where the battle began to where it left them), then the computer's battle goes on from there.
@@ -59,7 +59,7 @@ const placeAt = (S, v) => add(S.c, dirAt(S, v));
 
 /* ---------- the ground battle beside the pilot ---------- */
 const between = (w, r) => w[0] + r() * (w[1] - w[0]);
-/* under way already as the pilot comes: held by one side, the orbit tilting whose. (0.9.77) b: a battle's story (assaults.js
+/* under way already as the pilot comes: held by one side, the orbit tilting whose. (0.9.79) b: a battle's story (assaults.js
    story) and h1: the hulls it left ([attacker's, defender's]): that battle from its start instead, nobody holding the cannon */
 function ground(seed, c, b, h1) {
 	const r = rng(hashStr('assault-ground:' + seed)), held = r() < 0.5 + 0.3 * clamp(c || 0, -1, 1) ? 'att' : 'def';
@@ -73,7 +73,7 @@ function ground(seed, c, b, h1) {
 	}
 	return g;
 }
-/* (0.9.77) what a battle's story has still to take of each ship ([attacker's, defender's]): its pulses not yet landed */
+/* (0.9.79) what a battle's story has still to take of each ship ([attacker's, defender's]): its pulses not yet landed */
 const owed = g => g && g.left ? g.left.map(v => Math.max(0, v)) : [0, 0];
 /* a step of a battle's story: what happened by g.t, as groundStep's */
 function storyStep(g, out, dt) {

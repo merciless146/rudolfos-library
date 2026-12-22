@@ -2,7 +2,7 @@
    Every infantry weapon in one table, in the families Rifthelm's ships carry (combat.js), read by the fitting
    (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
      sidearm   pulse pistol, magnum revolver (0.27.0)
-     primary   pulse carbine, burst rifle (0.27.0), lever-action shotgun (0.28.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
+     primary   pulse carbine, burst rifle (0.27.0), lever-action shotgun (0.28.0), rotary grenade launcher (0.29.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
      heavy     rotary cannon (gatling), rocket tube (missiles): heavy frames only
    - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
      on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
@@ -62,7 +62,15 @@ const ARMS = {
 	   `near` m and falling to `min` of it at `far`. Loaded a shell at a time through the breech (load: the action opened, then
 	   `each` seconds a shell); a pull of the trigger stops that after the shell in hand, and fires. Takes a reflex, no more (optics) */
 	lever: {arms2: true, mount: 'medium', fam: 'gatling', name: 'Lever-action shotgun', text: 'Six shells, eight pellets each, loaded one at a time: the weapon for the halls', price: 130, feed: 'tube', vary: ['dmg', 'reload', 'spread'], sight: 'iron', ghost: true, optics: ['iron', 'reflex'],
-		auto: false, rate: 0.75, pellets: {n: 8, near: 12, far: 32, min: 0.25}, load: {open: 0.3, each: 0.5, close: 0.2}, dmg: 11, mag: 6, reserve: 30, reload: 3.3, hip: 4.5, ads: 2.5, range: 40, slug: true, speed: 300, fall: 1, drag: 1.6, kick: 0.062, kickAds: 0.0372, drift: 0.014, settle: 4.5, gun: 0.16, bloom: 0, bot: {a: 0.8, b: 0.3, reach: 60, max: 20, close: 8}}};
+		auto: false, rate: 0.75, pellets: {n: 8, near: 12, far: 32, min: 0.25}, load: {open: 0.3, each: 0.5, close: 0.2}, dmg: 11, mag: 6, reserve: 30, reload: 3.3, hip: 4.5, ads: 2.5, range: 40, slug: true, speed: 300, fall: 1, drag: 1.6, kick: 0.062, kickAds: 0.0372, drift: 0.014, settle: 4.5, gun: 0.16, bloom: 0, bot: {a: 0.8, b: 0.3, reach: 60, max: 20, close: 8}},
+	/* (0.29.0, Part 3c items 2, 7 and 9) the rotary grenade launcher: six grenades in a drum turned a click by its spring at each shot,
+	   loaded a round at a time through its gate (load, as the shotgun's). A grenade is a slug with the world's whole gravity and a
+	   little drag; it arms `arm.d` m from the muzzle (armed, it bursts on whatever it strikes), and before that bounces as a hand
+	   grenade does, bursting `arm.fuse` s after it was fired. Its blast is the rocket's kind (blast m, dmg at the middle), and cover
+	   stops it. Its sight is a flip-up ladder marked at `ladder` m (ladderOf below); no other sight fits it. A bot fires it from
+	   bot.min to bot.max m, at two or more together or at one behind cover */
+	launcher: {arms2: true, mount: 'medium', fam: 'missile', name: 'Rotary grenade launcher', text: 'Six grenades in a turning drum, lobbed in an arc: they arm after 6 m', price: 160, feed: 'cylinder', vary: ['dmg', 'reload', 'spread'], sight: 'ladder', aimFov: 50,
+		auto: false, rate: 0.6, dmg: 85, blast: 3.5, arm: {d: 6, fuse: 1.5}, load: {open: 0.25, each: 0.55, close: 0.15}, mag: 6, reserve: 18, reload: 3.6, hip: 2.4, ads: 0.9, range: 120, slug: true, speed: 38, fall: 1, drag: 0.06, ladder: [25, 50, 75], kick: 0.05, kickAds: 0.03, drift: 0.01, settle: 4.5, gun: 0.12, bloom: 0.4, bot: {a: 0.9, b: 0.6, reach: 120, min: 15, max: 90}}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
@@ -84,6 +92,25 @@ const carried = w => MOUNTS.map(m => Object.keys(w).find(id => ARMS[id] && ARMS[
 const fed = id => !ARMS[id].feed;
 /* (0.28.0) a pellet's share of its damage after d metres: whole to `near`, down to `min` at `far` and beyond */
 const pelletShare = (id, d) => { const p = ARMS[id].pellets; return !p ? 1 : d <= p.near ? 1 : d >= p.far ? p.min : 1 - (1 - p.min) * (d - p.near) / (p.far - p.near) };
+/* (0.29.0, Part 3c item 9) a launched grenade's flight, stepped as fp-battle.js steps every slug (DT): fired at `pitch` from `drop` m
+   above the ground it comes down on, how far off it lands and when ({d, t}; null if it doesn't within 12 s). o: {g, air}, the world's */
+const STEP = 1 / 30;
+function flight(id, pitch, drop, o) {
+	const W = ARMS[id], g = 9.81 * ((o && o.g) || 1), air = o && o.air != null ? o.air : 1; let x = 0, y = 0, vx = Math.cos(pitch) * W.speed, vy = Math.sin(pitch) * W.speed;
+	for (let t = 0; t < 12; t += STEP) { const f = Math.max(0.5, 1 - W.drag * air * STEP); vy -= g * (W.fall == null ? 1 : W.fall) * STEP; vx *= f; vy *= f;
+		const nx = x + vx * STEP, ny = y + vy * STEP; if (vy < 0 && ny <= -drop) { const k = (y + drop) / (y - ny); return {d: x + (nx - x) * k, t: t + STEP * k} } x = nx; y = ny }
+	return null }
+/* the pitch that lands it `d` m off and `drop` m lower (the flatter of the two arcs); null past its longest throw. And that longest
+   throw, with its pitch */
+const far = {};   /* (kept: the world's few gravities and airs, and drops to a tenth of a metre) */
+function longest(id, drop, o) { const key = id + '|' + drop.toFixed(1) + '|' + ((o && o.g) || 1) + '|' + (o && o.air != null ? o.air : 1); if (far[key]) return far[key];
+	let best = {d: 0, a: 0}; for (let a = 0; a <= 1.2; a += 0.01) { const f = flight(id, a, drop, o); if (f && f.d > best.d) best = {d: f.d, a} } return (far[key] = best) }
+function aimFor(id, d, drop, o) {
+	const L = longest(id, drop, o); if (d > L.d) return null; let lo = -0.7, hi = L.a; const at = a => { const f = flight(id, a, drop, o); return f ? f.d : 0 };
+	if (at(lo) > d) return lo; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (at(m) < d) lo = m; else hi = m } return (lo + hi) / 2 }
+/* the ladder sight's marks: for each of its distances, how far below the line of sight the mark sits (radians), so that a mark laid on
+   a foe standing on level ground that far off lands the grenade at their feet, fired from an eye `eye` m above the ground */
+function ladderOf(id, eye, o) { const W = ARMS[id]; return (W.ladder || []).map(m => { const a = aimFor(id, m, eye, o); return {m, a: a == null ? null : a + Math.atan2(eye, m)} }) }
 /* a charged shot's share of its damage, after `held` seconds */
 const share = (id, held) => { const c = ARMS[id].charge; return c ? c.low + (1 - c.low) * Math.min(1, Math.max(0, held) / c.full) : 1 };
 /* the charge's colour (Part 3b, item 4): white, yellow at once at full; where it can be held too long, slowly from
@@ -94,6 +121,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
+const RiftFpArms = {flight, longest, aimFor, ladderOf, OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);

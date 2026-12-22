@@ -707,8 +707,24 @@ more damage the longer it's held."
 ### Part 3c. Five new weapons
 **Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
 rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Built (Flashpoint 0.28.0, Rifthelm 0.9.75, in a
-conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Still to come: the rotary
-grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the concept film.
+conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Built (Flashpoint 0.29.0,
+Rifthelm 0.9.78): the rotary grenade launcher (items 2 and 9; its parts of 11 to 14). Still to come: the neutron lancer (items 5
+and 10), the concept film.
+- *The grenade launcher as built, for the owner to overrule:*
+  - the gate opens in 0.25 s before the first round (0.55 s each after), and shuts in 0.15 s before it can fire; a bot reloads
+    all six in 3.6 s;
+  - drag 0.06, so that the longest throw (at about 42°) is 120 m on level ground;
+  - a grenade that bounced stays on its fuse (1.5 s from firing) wherever it rolls, even past 6 m; struck by an unarmed one, a
+    body is only bounced off;
+  - an armed grenade striking a body bursts at that body's middle, so a direct hit does the whole 85;
+  - its blast in a Dreadnought battle counts as a hand grenade's against the convoy (not as a rocket's);
+  - bots carry it in king of the hill only, the seventh of each side in the carbine's place, with a pulse pistol. "Behind
+    cover" is a target seen but whose lower body is hidden, or one unseen within 15 to 70 m with the air clear above them;
+    anyone else, or anyone nearer than 15 m, gets the pistol (kept at least 1.5 s before it changes back);
+  - price 160; its spread 2.4° from the hip, 0.9° aimed; kick 0.05.
+- *Two older checks changed how they count, not what they ask:* `flashpoint_arms2_t.js` 22 and `flashpoint_strikes_t.js` 31
+  counted shots and supply pods in the battle's event log, which keeps only its last 400 or so; with the grenadiers' events
+  the earlier ones had scrolled out. They now count every event as it comes, with the same limits.
 - *The shotgun as built, for the owner to overrule:*
   - its cone is the weapon's own spread (4.5° from the hip, 2.5° aimed, a little less through a reflex), and moving widens it
     as it does every weapon's;
@@ -1300,7 +1316,7 @@ own `sinkFx` (loaded by Flashpoint's page), its cascade of blasts over the hull 
 2.6 km below), then the larger blast and its ring, the ship gone; its escorts scatter outward and away from it, it and they fall silent
 and nothing fires at it once gone (the fighters fight on); the sounds and captions; the pay slip waits 8 s for it (5 before). The bots'
 battles with the runs (`tests/flashpoint_strikes_t.js`): still 6 of 6 for the side holding orbit at ±0.8, 12.3 to 14.1 minutes on average.
-Item 7's other half built (Rifthelm 0.9.77, Flashpoint 0.28.2, `assaults.js` `tale`/`story`, `orbit.js` `ground`; "The next items" entry 4's
+Item 7's other half built (Rifthelm 0.9.79, Flashpoint 0.29.1, `assaults.js` `tale`/`story`, `orbit.js` `ground`; "The next items" entry 4's
 second part): a king-of-the-hill battle in an assault keeps its cannon's story (fp-battle.js `S.story`: who holds the cannon from when, and
 each pulse fired, the first 240, with the hulls it began with and its length), which goes into the record's entry for the battle the
 attacker's way (its log entry's `b`; only the assault's latest battle keeps one, and none once the assault is settled). A pilot coming to the
@@ -1448,8 +1464,8 @@ galaxy record) so the two never edit the same save code at once. Each PR marks i
 **Stage C: space and ground** (Part 5): assaults in the galaxy record (**built**, track R: Rifthelm 0.9.21) and their
 orbit's control (**built**, track R: Rifthelm 0.9.25, PR #186); Flashpoint's simulated orbit (**built**: Flashpoint 0.24.0,
 Rifthelm 0.9.68), strikes and supply drops (**built**: Flashpoint 0.25.0, Rifthelm 0.9.70), strafing runs and the ship going down
-overhead (**built**: Flashpoint 0.26.0, Rifthelm 0.9.71), the ground's pulses shown in Rifthelm (**built**: Flashpoint 0.28.2, Rifthelm
-0.9.77), and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
+overhead (**built**: Flashpoint 0.26.0, Rifthelm 0.9.71), the ground's pulses shown in Rifthelm (**built**: Flashpoint 0.29.1, Rifthelm
+0.9.79), and landed ships. Track R in Rifthelm: the assault encounter over a world, the simulated
 ground battle and the wrecks (**built**: Rifthelm 0.9.28, PR #190); the orbital-cover mission, the map's marks and the news
 (**built**: Rifthelm 0.9.32); colonies' ground defence (**built** by track F: Rifthelm 0.9.46, Flashpoint 0.20.0 and 0.21.0).
 
@@ -1495,7 +1511,7 @@ Built outside this list:
    with orbit; the attackers holding orbit delay it up to 10 s. Bots call strikes on enemy clusters. Balanced against the
    bots' battles at each control level (−0.8, 0, +0.8), as Part 4's were.
 4. **Strafing runs and the ship going down** (Part 5, items 6 and 7, and Part 4's waiting cascade; the first part **built**: Flashpoint
-   0.26.0, Rifthelm 0.9.71, the strafing runs and the ship going down over the field; the second, Rifthelm's pulses from the record, **built**: Flashpoint 0.28.2, Rifthelm 0.9.77): the side holding orbit
+   0.26.0, Rifthelm 0.9.71, the strafing runs and the ship going down over the field; the second, Rifthelm's pulses from the record, **built**: Flashpoint 0.29.1, Rifthelm 0.9.79): the side holding orbit
    past +0.4 gets a **strafing run** (a fighter's pass along a line the leader marks: *start* 40 m, 2 s, every 180 s). A
    carrier sunk from the ground goes down in the sky over the field as it does in Rifthelm: the cascade of small
    explosions, the larger ringed one, its escorts scattering, before the slip. In Rifthelm, a ground battle's pulses climb

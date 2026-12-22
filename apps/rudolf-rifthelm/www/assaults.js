@@ -33,7 +33,7 @@
      assaults under way, "orbital cover for the assault on" its world (*start*: +12 war effort, pay x1.8), held by keeping
      the orbit's control past a mark on the power's side (COVER.mark) for a while in the fight (COVER.hold s), due when the
      assault ends (coverOffers; encounters.js takes it and counts it, play.js times it).
-   - (Flashpoint 0.28.2, Rifthelm 0.9.77; item 7's other half) a king-of-the-hill battle's cannon, kept with the hulls it left: its
+   - (Flashpoint 0.29.1, Rifthelm 0.9.79; item 7's other half) a king-of-the-hill battle's cannon, kept with the hulls it left: its
      log entry's story b ({h0: the hulls it began with, s: its seconds, e: [[t, k]]: k 0 the attacker takes the cannon, 1 the
      defender, 2 nobody holds it, 3 the attacker's pulse fired, 4 the defender's}), so a pilot coming to the assault that day
      in Rifthelm sees that battle's pulses climb (orbit.js ground). Only the assault's latest battle keeps one, and none once
@@ -61,7 +61,7 @@ const ORBIT = {drift: 0.1, step: 0.1, hold: 0.5, fleet: 0.5, sorties: 4, odds: 0
    ship's hull, stripped of one whose shields are down */
 const EFFECT = {cool: 0.5, lost: 0.6, respawn: 3, hit: 1 / 30, stripped: 1 / 20};
 const NO_EFFORT = {tdm: true, bulwark: true};
-/* (0.28.2) a battle's story: the most events it keeps, and the longest battle (s) */
+/* (0.29.1) a battle's story: the most events it keeps, and the longest battle (s) */
 const STORY = {most: 240, long: 3600};
 /* the orbital-cover mission (item 8): effort and pay (*start*, the plan's); mark: the control the mission's side must hold
    (as it sees it), hold: for how many seconds in the fight (not all at once), most: how many a station offers at a time */
@@ -200,7 +200,7 @@ function replay(a, day, war) {
 	return {h, orbit: orb.c, res: null, open: day >= a.from};
 }
 
-/* ---------- (0.28.2) a battle's story ---------- */
+/* ---------- (0.29.1) a battle's story ---------- */
 /* a story checked (as the record keeps it, the attacker's way): null if it isn't one */
 function taleOk(b) {
 	if (!b || typeof b != 'object' || !Array.isArray(b.h0) || b.h0.length != 2 || !b.h0.every(num) || !num(b.s) || b.s <= 0 || b.s > STORY.long || !Array.isArray(b.e)) return null;
@@ -299,7 +299,7 @@ function groundEvent(o) {
 }
 /* a Flashpoint battle fought in an assault, recorded: its war event (in events), the hulls it ended with (o.hull: {A: the
    side's own, B: the enemy's}, as fp-battle.js keeps them) carried over, and the assault settled at once if a ship was
-   sunk. o: {id, side, won, mode, hull, day, story (0.28.2: fp-battle.js's, with h0 and s)}. Returns {event, assault} */
+   sunk. o: {id, side, won, mode, hull, day, story (0.29.1: fp-battle.js's, with h0 and s)}. Returns {event, assault} */
 function battle(stored, events, a, o) {
 	const k = keep(stored, a), day = Math.floor(o.day);
 	if (!k.res && o.hull && num(o.hull.A) && num(o.hull.B) && day >= k.from && day < endOf(k)) {
