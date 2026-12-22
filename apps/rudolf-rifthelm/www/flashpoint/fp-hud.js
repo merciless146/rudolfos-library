@@ -199,6 +199,16 @@ function draw(H, S, me, C, g) {
 		if (Wp.charge && !g.charged1) text(tr('Hold to charge, let go to fire'), W - 24 * k, Ht - 84 * k, 'right', '#9fd0ea', 12, 500);
 		if (Wp.heat) { const hc = venting ? '#ff5a48' : me.heat > 0.7 ? '#ff9a5c' : '#efc488'; text(Math.round(me.heat * 100) + '%', W - 24 * k, Ht - 38 * k, 'right', hc, 24, 700, MONO); bar(W - 174 * k, Ht - 28 * k, 150 * k, 6 * k, me.heat, hc); text(venting ? tr('Venting: {s} s', {s: me.vent.toFixed(1)}) : tr('Heat'), W - 24 * k, Ht - 8 * k, 'right', hc, 11) }
 		else text(am.mag + ' / ' + am.res, W - 24 * k, Ht - 38 * k, 'right', am.mag <= Ws.mag * 0.2 ? '#ff8a6a' : '#efc488', 24, 700, MONO);
+		/* (0.27.0, Part 3c item 11) the rounds themselves above the count: a burst rifle's in its bursts of three, a revolver's five
+		   chambers (the next to fire at the top); g.rounds says what was drawn, for the tests */
+		g.rounds = null;
+		if (Wp.burst && Ws.mag) { const n = Wp.burst.n, w = 3 * k, gap = 2 * k, grp = 6 * k, groups = Math.ceil(Ws.mag / n), x1 = W - 24 * k, y = Ht - 104 * k, h = 11 * k; let x = x1;
+			for (let i = Ws.mag - 1; i >= 0; i--) { x -= w; cx.fillStyle = i < am.mag ? '#efc488' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); x -= i % n == 0 ? grp : gap }
+			g.rounds = {kind: 'bursts', groups, left: am.mag} }
+		else if (Wp.dump && Ws.mag) { const n = Ws.mag, R0 = 13 * k, X0 = W - 24 * k - R0 - 5 * k, Y0 = Ht - 104 * k;
+			cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.arc(X0, Y0, R0 + 6 * k, 0, 6.2832); cx.fill();
+			for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 6.2832 / n, full = i < am.mag; cx.beginPath(); cx.arc(X0 + Math.cos(a) * R0, Y0 + Math.sin(a) * R0, 4.5 * k, 0, 6.2832); cx.fillStyle = full ? '#efc488' : 'rgba(20,20,20,.9)'; cx.fill(); cx.lineWidth = 1 * k; cx.strokeStyle = '#c4c8b8'; cx.stroke() }
+			g.rounds = {kind: 'cylinder', chambers: n, left: am.mag} }
 		if (Wp.heat) {}
 		else if (me.reload > 0) { bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / Wp.reload, '#efc488'); text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);

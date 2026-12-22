@@ -80,7 +80,7 @@ function create(R, opts) {
 	const V = {R, cols, partsOf: {}, t0: 0, night: opts.night || 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
-	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels) }
+	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl) }
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade());
 	V.turn = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
@@ -164,6 +164,9 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 	const g = Mo.GUNS[u.weapon], W = B.WEAPONS[u.weapon], at = p => add(pos, app(R, p)), k = Math.hypot(R[0], R[1], R[2]);
 	items.push({id: own ? ownGun(V, u) : gunId(V, u), pos, rot: R, light: LIGHT, amb});
 	if (g.barrels) { const s = V.turn[u.id] || (V.turn[u.id] = {a: 0, t}); s.a = (s.a + Math.max(0, Math.min(0.1, t - s.t)) * (u.spin || 0) * 32) % 6.2832; s.t = t; items.push({id: 'gun:' + u.weapon + ':b', pos: at([0, g.by, 0]), rot: mul(R, rotZ(s.a)), light: LIGHT, amb}) }
+	/* (0.27.0) a revolver's cylinder: a fifth of a turn for each round fired, swung out to the left while it's loaded */
+	if (g.cyl) { const am = u.ammo && u.ammo[u.weapon], Ws = u.suit.w[u.weapon], fired = am && Ws ? Math.max(0, Ws.mag - am.mag) : 0, r = u.reload > 0 ? Math.min(1, u.reload * 5, (W.reload - u.reload) * 5) : 0;
+		items.push({id: 'gun:' + u.weapon + ':c', pos: at([g.cyc[0] - 0.05 * r, g.cyc[1] - 0.012 * r, g.cyc[2]]), rot: mul(R, rotZ(fired * 1.2566 + r * 0.6)), light: LIGHT, amb}) }
 	if (g.lights && u.state == 'alive') { const on = W.charge && u.charge > 0 ? Math.min(1, u.charge / W.charge.full) : 0, hot = W.heat && u.vent > 0;
 		if (hot) { for (const p of g.lights) V.lamps.push({pos: at(p), radius: 0.009 * k, col: [1, 0.2, 0.1], alpha: 0.7 * Math.min(1, u.vent), min: 0.0008});
 			for (let i = 0; i < 6; i++) { const a = (t * 1.1 + i / 6) % 1; items.push({id: 'steam', pos: add(at([(i % 2 ? 0.05 : -0.05), 0.03, 0.05 + i * 0.05]), [Math.sin(i * 2.4 + t) * 0.05 * a, a * 0.32, Math.cos(i * 2.4) * 0.05 * a]), rot: scl(I3, 0.028 * Math.sin(a * 3.14) * k), light: LIGHT, amb}) } }

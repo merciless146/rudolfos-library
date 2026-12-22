@@ -3,6 +3,11 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.27.0, Part 3c) the burst rifle and the magnum revolver */
+	'Burst rifle': {es: 'Fusil de ráfagas', pt: 'Fuzil de rajadas', fr: 'Fusil à rafales', de: 'Feuerstoßgewehr', ru: 'Винтовка с отсечкой', zh: '点射步枪', ja: 'バーストライフル', ko: '점사 소총'},
+	'Three rounds a pull of the trigger: steadier than the carbine': {es: 'Tres balas por cada apretón del gatillo: más estable que la carabina', pt: 'Três balas a cada puxada do gatilho: mais estável que a carabina', fr: 'Trois balles à chaque pression de la détente : plus stable que la carabine', de: 'Drei Schuss pro Abzug: ruhiger als der Karabiner', ru: 'Три выстрела за одно нажатие спуска: устойчивее карабина', zh: '每扣一次扳机三发：比卡宾枪更稳', ja: '引き金一回で三発：カービンより安定', ko: '방아쇠 한 번에 세 발: 카빈보다 안정적'},
+	'Magnum revolver': {es: 'Revólver mágnum', pt: 'Revólver magnum', fr: 'Revolver magnum', de: 'Magnum-Revolver', ru: 'Револьвер «магнум»', zh: '马格南左轮', ja: 'マグナムリボルバー', ko: '매그넘 리볼버'},
+	'Five heavy rounds: two to the body or one to the head end a light suit': {es: 'Cinco balas pesadas: dos al cuerpo o una a la cabeza acaban con un traje ligero', pt: 'Cinco balas pesadas: duas no corpo ou uma na cabeça acabam com um traje leve', fr: 'Cinq balles lourdes : deux au corps ou une à la tête achèvent une combinaison légère', de: 'Fünf schwere Patronen: zwei in den Körper oder eine in den Kopf erledigen einen leichten Anzug', ru: 'Пять тяжёлых патронов: два в корпус или один в голову кончают лёгкий костюм', zh: '五发重弹：两发命中身体或一发爆头即可击倒轻型装甲', ja: '重い弾が五発：胴に二発か頭に一発で軽量スーツは倒れる', ko: '무거운 탄 다섯 발: 몸통 두 발이나 머리 한 발이면 경량 슈트가 쓰러진다'},
 	/* (0.26.0) the strafing runs, and a carrier going down overhead */
 	'Strafing run': {es: 'Pasada de ametrallamiento', pt: 'Passagem de metralhamento', fr: 'Passe de mitraillage', de: 'Tiefflugangriff', ru: 'Штурмовой заход', zh: '低空扫射', ja: '機銃掃射', ko: '기총 소사'},
 	'Strafe': {es: 'Ametrallar', pt: 'Metralhar', fr: 'Mitrailler', de: 'Tiefflug', ru: 'Заход', zh: '扫射', ja: '掃射', ko: '소사'},

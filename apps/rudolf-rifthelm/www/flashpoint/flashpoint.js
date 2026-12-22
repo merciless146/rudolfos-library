@@ -36,7 +36,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.26.2'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.27.0'};
 const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -448,7 +448,7 @@ function fitting(c, sel) {
 	const opts = options(f, sel), cur = Gr.get(f, sel);
 	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
 		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
-	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive'}[A.fam] || 'the same against both')) };
+	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + (A.burst ? ' ×' + A.burst.n : '') + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive'}[A.fam] || 'the same against both')) };
 	/* (0.7.0) the sight on it: how close, how long to the eye, the aimed spread */
 	const n2 = x => (Math.round(x * 100) / 100).toLocaleString(I18.locale()), sightText = w => { const O = Ar.OPTICS[w.sight == 'amber' ? 'reflex' : w.sight]; return O ? '<br><span class="small">' + esc(tr(O.name) + ' · ' + tr('{z}×, {s} s to the eye, {d}° aimed', {z: n1(O.zoom), s: n2(w.raise), d: n2(w.ads)})) + '</span>' : '' };
 	const why = raw.errors.map(e => tr({power: 'The modules draw more than the power cell gives.', injector: 'A nanite injector fits light and medium frames only.', cloak: 'A cloak fits light frames only.'}[e])).join(' ');

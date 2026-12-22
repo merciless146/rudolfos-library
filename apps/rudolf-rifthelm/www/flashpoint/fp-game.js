@@ -196,7 +196,7 @@ function run(o) {
 				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
-				else if (e.type == 'reload' && e.id == me.id) SND.reload();
+				else if (e.type == 'reload' && e.id == me.id) SND.reload(e.w);
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);

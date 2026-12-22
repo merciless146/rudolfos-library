@@ -1,8 +1,8 @@
 /* ===== Rifthelm: Flashpoint: the weapons (docs/plan-flashpoint.md Part 3, items 1 to 3; Part 3b; 0.5.0) =====
    Every infantry weapon in one table, in the families Rifthelm's ships carry (combat.js), read by the fitting
    (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
-     sidearm   pulse pistol
-     primary   pulse carbine, rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
+     sidearm   pulse pistol, magnum revolver (0.27.0)
+     primary   pulse carbine, burst rifle (0.27.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
      heavy     rotary cannon (gatling), rocket tube (missiles): heavy frames only
    - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
      on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
@@ -20,6 +20,9 @@
      a sidearm takes iron sights or a reflex, a primary those or the 2x optic or the 4x scope (takes). The closer a sight
      brings things, the steadier the aim and the longer it takes to come up to the eye (ads: the aimed spread, against the
      others'; raise: seconds). The needle lance's ring is part of it, and the heavy weapons are braced, not aimed.
+   - (0.27.0, Part 3c) Bursts (burst: {n, gap}: a pull fires n rounds gap seconds apart, the next pull waits for the burst and
+     the rate), and a cylinder emptied into the reserve when it is reloaded (dump): the burst rifle and the magnum revolver.
+     A bot's weapon may say how far it fires at most (bot.max, m). arms2: one of Part 3c's (fp-gear.js draws who makes them apart).
    Damage, rounds and spread are a Standard copy's; fp-gear.js moves them by tier and maker. All are starting numbers.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -42,7 +45,14 @@ const ARMS = {
 	rotarycannon: {mount: 'large', fam: 'gatling', name: 'Rotary cannon', text: 'Six barrels and a long spin-up: slows its carrier further', price: 200, vary: ['dmg', 'mag', 'spread'], sight: 'brace', aimFov: 64,
 		auto: true, rate: 0.065, spin: 1.1, slow: 0.6, carry: 0.88, dmg: 14, mag: 200, reserve: 400, reload: 5, hip: 3.4, ads: 1.7, range: 220, slug: true, speed: 320, fall: 1, drag: 0.3, kick: 0.009, kickAds: 0.0054, drift: 0.007, settle: 6, gun: 0.02, bloom: 0.04},
 	rockets: {mount: 'large', fam: 'missile', name: 'Rocket tube', text: 'Four rockets, and a blast that leaves no one to revive', price: 200, vary: ['dmg', 'mag'], sight: 'brace', aimFov: 64,
-		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'}};
+		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'},
+	/* (0.27.0, Part 3c, items 1, 3 and 6) the burst rifle: three rounds a pull, 0.07 s apart, then 0.42 s (rate) before the next
+	   burst; a bot fires it in bursts too, never past 160 m (bot.max). The magnum revolver: one heavy round a pull; its
+	   speedloader empties the cylinder into the reserve and fills it whole (dump), so nothing is lost */
+	burst: {arms2: true, mount: 'medium', fam: 'driver', name: 'Burst rifle', text: 'Three rounds a pull of the trigger: steadier than the carbine', price: 150, vary: ['dmg', 'mag', 'spread'], sight: 'reflex',
+		auto: false, rate: 0.42, burst: {n: 3, gap: 0.07}, dmg: 17, mag: 24, reserve: 144, reload: 2.3, hip: 1.9, ads: 0.35, range: 230, slug: true, speed: 400, fall: 1, drag: 0.35, kick: 0.016, kickAds: 0.0096, drift: 0.004, settle: 8, gun: 0.03, bloom: 0.1, bot: {a: 0.5, b: 0.35, reach: 220, max: 160}},
+	magnum: {arms2: true, mount: 'small', fam: 'driver', name: 'Magnum revolver', text: 'Five heavy rounds: two to the body or one to the head end a light suit', price: 70, vary: ['dmg', 'mag', 'spread'], sight: 'iron',
+		auto: false, rate: 0.42, dump: true, dmg: 48, mag: 5, reserve: 30, reload: 2.2, hip: 2.4, ads: 0.4, range: 140, slug: true, speed: 380, fall: 1, drag: 0.3, kick: 0.06, kickAds: 0.036, drift: 0.012, settle: 5, gun: 0.14, bloom: 0.45, bot: {a: 0.5, b: 0.4, reach: 140, max: 70}}};
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
