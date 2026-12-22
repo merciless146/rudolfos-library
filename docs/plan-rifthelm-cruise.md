@@ -29,6 +29,13 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
    HUD. The minigame also displays a tug-of-war style meter for both pilots. If the defender wins, the attacker drops
    out of cruise alone + the defender remains in cruise. Both ships drop to norm space if ATKR wins."
 
+## The owner's answers (2026-12-22)
+
+To this plan's first three questions: "1. CPU pilots are visible in cruise and take part, both offending
+(pirates/police/assassins/riftborne/etc) and defending (smugglers/traders/assassination-targets/etc)
+2. Following a high-wake only goes to the same system. 3. An option is added which enables or disables a breaker
+safety which prevents/allows this."
+
 ## What the game has already
 
 - **Cruise** (`scene.js` `CRUISE`, `cruiseStep`, `dropOut`; `play.js`): a 3-second charge, then flight along the nose
@@ -46,14 +53,12 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
 
 ## What this plan chooses where the notes are silent
 
-- **The computer's ships take part.** Without them a pilot alone would meet no one in cruise, see no wake and have no
-  use for the module. So traffic, patrols, pirates and bounty targets cruise, leave wakes and (some) carry
-  cruisebreakers. Part 2 is this, and it is the largest part.
+- **Which of the computer's pilots hunt and which are hunted** is the owner's (Part 2); how many of each, and how
+  often they carry a cruisebreaker, are this plan's.
 - **"Similar speed" is a ratio.** Cruise speeds run from 2 km/s to 200 c, so a difference in km/s would mean nothing.
   Two ships see each other when the faster is no more than 3 times the slower (*start*), and within sensor reach.
-- **Following a high wake** brings you out beside the ship you followed, if you jump within the wake's 2 minutes.
 - **A cruisebreaker used on a lawful ship is a crime** where there is law, as firing on it would be.
-- **A wing's own pilots can use it on each other.** It only drops a ship out of cruise; what follows is as today.
+- **The breaker safety** is the owner's (item 28a); that it is each pilot's own setting, and starts on, is this plan's.
 
 ## Part 1. Cruise is its own space
 
@@ -79,13 +84,34 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
 
 ## Part 2. The computer's ships cruise
 
-9. A system's ships gain a third state beside "in normal space" and "gone": **cruising** between two places.
-   - **Traffic** (`traffic.js`) leaves a port, cruises to another port, a world or the jump point, and arrives.
-   - **Patrols** cruise a round of the system's ports. **Pirates** wait in cruise along the lanes between ports.
-   - **Bounty targets and missions' ships** that run cruise away instead of always jumping (*start*: half the time).
+9. A system's ships gain a third state beside "in normal space" and "gone": **cruising** between two places. The
+   computer's pilots are seen in cruise and take part on both sides (the owner, 2026-12-22):
+   - **Those who use a cruisebreaker:**
+
+     | Who | In the game today | Whom they pull out of cruise |
+     | --- | --- | --- |
+     | Pirates | `pirate` | ships with cargo, yours included |
+     | Police: patrols, marshals, the navy | `patrol`, `marshal`, `navy` | wanted ships, smugglers, a wanted player |
+     | Assassins | new here: bounty hunters sent after a price | their target, and you when the price is yours |
+     | The Riftborne | `riftborn` | anyone, where they are found |
+
+   - **Those it is used on,** who try to slip it and run:
+
+     | Who | In the game today | What they do |
+     | --- | --- | --- |
+     | Traders | `trader`, the ports' traffic (`traffic.js`) | cruise between ports, worlds and the jump point |
+     | Smugglers | new here as ships: traders carrying contraband | avoid patrolled lanes; run from the police |
+     | Assassination targets | missions' and bounties' ships | cruise away when hunted (*start*: half the time, else jump) |
+
+   - **Where they are:** patrols cruise a round of the system's ports; pirates and assassins wait along the lanes
+     between ports; the Riftborne only in the systems that have them today.
+   - Any of them may be pulled out by a player with a cruisebreaker. A hunter is also prey to another hunter: the
+     police pull pirates out, and a player may watch it happen.
 10. A cruising computer's ship is a point with a course and a speed (the same `cruiseLimit` a player has), not a
     flown hull, until it drops near a player. This keeps the cost of a busy system small.
 11. Their numbers follow the system as today's do (its ports, its law, its wars): *start* 2 to 8 cruising at once.
+    - How many hunters carry the module (*start*): every assassin; 6 pirates in 10; 4 police ships in 10; every
+      Riftborne ship.
 12. They follow Part 1's rules of sight exactly as players do.
 13. Tests: a trader seen leaving a port is met again in cruise on its course and seen to arrive; counts by system;
     the frame cost of 8 cruising ships (the bench).
@@ -109,8 +135,9 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
 20. **Targeting it** gives the prompt "High wake: bound for <system>. Shown in the galaxy map (G)". Opening the galaxy
     map while it is targeted highlights the destination. The map does not open by itself.
     - If the destination is within your jump range, the map's panel offers the jump as for any star.
-21. *Chosen:* **jumping there while the wake still stands brings you out within 20 km of where that ship arrived**
-    (*start*). After it has faded, you arrive at the system's usual point.
+21. **Following a high wake only goes to the same system** (the owner, 2026-12-22). You arrive at that system's usual
+    point, as from any jump, with nothing to say where in it the ship is. Finding it there is the pilot's own work:
+    it may be met in cruise (Part 1), or seen to drop and leave a low wake once targeted (Part 3).
 22. **It lasts 2 minutes,** as a low wake does.
 23. **No players, no wakes** (note 5). A system that no player is in keeps none:
     - a wake left by the last player to leave never appears;
@@ -118,7 +145,7 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
     - Alone, this means your own wakes are never seen by anyone, and the computer's ships' wakes are gone when you
       leave. In a wing it decides what the pilots left behind can follow.
 24. Tests: a wake from normal space and one from cruise; the prompt and the map's highlight; arrival beside the ship
-    inside 2 minutes and at the usual point after; the last-player rule, both ways.
+    always at the destination's usual point; the last-player rule, both ways.
 
 ## Part 5. The cruisebreaker
 
@@ -134,7 +161,15 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
     (*start*: a key of its own, free today and rebindable; a button on the radial menu and on touch).
 28. Using it on a ship that is not hostile or wanted, in a system with law, is a crime: *chosen*, the same as an
     assault on that ship. In lawless space it is nothing.
-29. Tests: each of the three conditions alone unlit; the size rule; the crime and where it is none.
+28a. **The breaker safety** (the owner, 2026-12-22): an option that prevents or allows a cruisebreaker's use on the
+    wing's own pilots.
+    - **On:** the module will not start a contest with a pilot of your wing. Its lights show, with "Safety on".
+    - **Off:** it works on them as on anyone.
+    - *Chosen:* it is each pilot's own setting, in Settings and on the radial menu, and it starts **on**. It stops
+      what *you* start; it does not shield you from a wing mate whose safety is off.
+    - It changes nothing about the computer's ships.
+29. Tests: each of the three conditions alone unlit; the size rule; the crime and where it is none; the safety on
+    and off against a wing's pilot, and that it leaves the computer's ships alone.
 
 ## Part 6. The contest
 
@@ -160,8 +195,9 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
     emergency drop's wear on the defender.
 35. **The computer's pilots** play it by their skill, which follows the difficulty: a rookie's aim wanders, an ace
     holds or slips a crosshair well. *Start:* at Normal, an even match in like ships is won by the player 6 times in 10.
-    - **Pirates** with a cruisebreaker pick ships with cargo; **patrols** pick wanted ships; **bounty hunters** pick you
-      when there is a price on you. Each is told by the lights of Part 5 and a warning before the contest starts.
+    - Each hunter picks its prey as Part 2's table says, and is told by a warning before the contest starts.
+    - **The hunted play the defender's part** against a player: a trader steers poorly, a smuggler well, an
+      assassination target by its mission's rank.
 36. Tests: the meter's rates and both timings; each ending's places, rests and wakes; yielding; the pilots' skill by
     difficulty over 200 seeded contests.
 
@@ -183,15 +219,16 @@ marked *chosen* are this plan's own, where the notes leave something open: each 
 
 ## Order, and who builds
 
-- Parts 1 to 8 in order, **one pull request a part**; Part 2 may take two (traffic first, then pirates and patrols).
+- Parts 1 to 8 in order, **one pull request a part**; Part 2 may take two (the hunted first, then the hunters).
 - Each part changes Rifthelm's version and its notes in `docs/plan-rifthelm.md`.
 - It is long, well-defined building from this plan: a free agent's work, or a scheduled track's. Part 7 is read by
   Claude before the owner merges it, since it changes what the wing's host accepts from a guest.
 
 ## Open questions for the owner
 
-1. **Do the computer's ships take part** (Part 2), or is this for players in a wing only?
-2. **Following a high wake:** arrive beside the ship (item 21), or only learn where it went?
-3. **The speed band:** is a ratio the right reading of "similar within a certain range", and is 3 times about right?
-4. **A wing's own pilots:** may they use the cruisebreaker on each other?
-5. **Yielding** (item 34): wanted, or must every contest be played out?
+Answered on 2026-12-22 (above): the computer's pilots take part; a high wake leads only to the system; the breaker
+safety decides whether a wing's pilots can use it on each other.
+
+1. **The speed band:** is a ratio the right reading of "similar within a certain range", and is 3 times about right?
+2. **Yielding** (item 34): wanted, or must every contest be played out?
+3. **The breaker safety** (item 28a): each pilot's own, starting on, or one setting of the host's for the whole wing?
