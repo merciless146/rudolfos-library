@@ -933,6 +933,12 @@ reciprocating rod is connected to a spring housed within the rear bolt assembly'
 recoil caused by the action. It's stylistically similar to a cross between an STG-44 and an AK-107, but the internals
 are much more intricate."
 
+The owner, 2026-12-22, after that re-reading (confirming it, and that the gray bar is the ejector and the drawing shows
+the rifle at rest): "Yes, optics can be mounted over the forward shroud. Rounds eject upwards between the shroud/trunion
+and the rear-sight/charging-handle. Because of this, the gray rod and the bolt assembly are forked at the point of
+clearance/ejection and the ejection port is on top instead of on the weapon's side. The prototype variants of this
+weapon have 56-round drum magazines and contraband variants of this weapon have 84-round cassette magazines."
+
 The blueprint is the owner's own drawing, kept as `docs/flashpoint-arms/rifle-blueprint.png`. The same drawing with its
 parts numbered as this part reads them is `docs/flashpoint-arms/rifle-blueprint-labelled.png`. The numbers below are
 that picture's. Its working name here is the **mid-stroke rifle** (`midstroke`): the owner names it.
@@ -942,6 +948,8 @@ owner's own words above; the rest is this part's reading:
 - **The forward bolt assembly (16, with 10 and 11)** *(the owner)*: the long black piece along the top of the receiver,
   from the rear sight to the wedge over the handguard. The rear sight (11) is part of it and moves with it at every
   shot; pulling the rear sight back charges the weapon. It carries the ejector.
+  - *(the owner)* It is forked where the case leaves: two arms with an opening between them, ahead of the rear sight
+    and behind the fixed shroud and trunnion. That opening is the ejection port, on top of the weapon.
   - Read here: the black block under it, over the round (10), is part of this assembly, and the gray bar in it is the
     ejector.
 - **The rear bolt assembly (3)** *(the owner)*: the black mass over the grip. It holds the firing pin, and the forward
@@ -952,6 +960,8 @@ owner's own words above; the rest is this part's reading:
   assembly's upper section, where its spring softens what the shooter feels of the action.
   - Read here: the rod is the gas piston, its arrowhead the piston's head in the block, and it moves with the forward
     assembly.
+  - *(the owner)* The rod is forked at the same place, an arm each side of the opening, so the case passes up between
+    them. The side view shows the two arms as one line.
 - **The return spring (1, 2):** the zigzag spring inside the top of the stock, pinned at its back end (1) and pressing
   forward on the rear assembly. A gray guide rod runs under it.
 - **The firing parts (4, 5, 6):** a hammer on a pivot (4), cocked, above a curved trigger (5), with a small spring and
@@ -983,8 +993,9 @@ under it.
   That free centimetre is the gap drawn between the two.
 - **Where the forward assembly stops.** Chosen: against a shoulder in the receiver, at a little over half the rear
   assembly's travel. Pulled by hand, the rear sight pushes the rear assembly far enough to pick up a round.
-- **How the case leaves.** Chosen: the rear assembly's extractor draws the case back under the forward assembly, which
-  has stopped. The case's rim meets the ejector on it and the case is thrown out to the right.
+- **How the case leaves.** Upwards, through the port on top *(the owner)*. Chosen for the rest: the rear assembly's
+  extractor draws the case back under the forward assembly, which has stopped with its fork over the case. The ejector
+  on it tips the case up between the fork's arms and the rod's, and it leaves straight up, a little forward.
 - **What brings the forward assembly home.** Chosen: the rear assembly, coming forward under the return spring, gathers
   it through the spring in its upper section, and they close together.
 - **The selector.** None is drawn. Chosen: a lever above the grip on the right, with safe, single and automatic.
@@ -993,8 +1004,10 @@ under it.
   travel, in two columns, so 28 fit the magazine's drawn depth.
 - **The last round.** No hold-open is drawn. Chosen: the bolt closes on an empty chamber, so an empty reload ends with
   a pull of the rear sight.
-- **Optics.** The top cover moves, so nothing is mounted on it. Chosen: its own iron sights, or a reflex on the fixed
-  shroud ahead of the cover; no magnified optic.
+- **Optics.** Over the forward shroud, which does not move *(the owner)*. Chosen: the reflex or the 2× optic there, not
+  the 4× scope, as this part first had it. Nothing is mounted on the moving cover.
+- **The cassette.** The owner names it; its shape is chosen here: a broad, flat box as wide as the handguard, its
+  rounds in four columns that merge into the same feed, hooking in and rocking back as the magazine does.
 
 **How it works, a shot at a time** (the cycle the animations follow):
 1. **Fire.** The trigger lets the hammer go. It strikes the firing pin in the rear assembly.
@@ -1006,7 +1019,8 @@ under it.
    cocks it, drawing the spent case with it.
 5. **Part.** The forward assembly stops at its shoulder. The rear assembly carries on alone against the return spring,
    and the spring in its upper section, now stretched, slows it.
-6. **Eject.** The case's rim meets the ejector on the forward assembly, and the case is thrown out to the right.
+6. **Eject.** The ejector on the forward assembly tips the case up through the fork, and it is thrown out of the top
+   of the weapon, between the rear sight and the shroud.
 7. **Return and feed.** The return spring drives the rear assembly forward. The next round has risen, and the bolt
    pushes it into the chamber.
 8. **Gather and lock.** The rear assembly meets the forward one through the spring, and both close. The forward
@@ -1031,14 +1045,31 @@ under it.
    On automatic it is the steadiest of the rifles to hold on a target.
 5. **What it pays for that: its sight moves.** The rear sight rides back about 4 cm towards the eye and forward again
    at every shot. Aimed down its own sights, the peep blurs and steadies once a shot; on automatic it never quite
-   settles (*start*: aimed spread grows by a fifth while firing automatic through the irons). A reflex on the fixed
+   settles (*start*: aimed spread grows by a fifth while firing automatic through the irons). An optic on the fixed
    shroud does not move, and has no such cost.
+   - **The cases cross the view.** They leave the top between the eye and an optic on the shroud, so each one flicks
+     up through the sight picture for a frame or two (*start*: seen, never hiding the target; thrown a little forward
+     and to the right so none lands on the shooter).
 6. **Reloading** (*start*):
    - with a round still chambered, 2.4 s: the catch pressed, the magazine rocked forward and out, the new one hooked in
      at the front and rocked back until it clicks;
    - from empty, 2.9 s: the same, then the hand takes the rear sight, pulls it back and lets it fly forward.
 7. **Bots** carry it as they carry the carbine. They fire single shots beyond 80 m and automatic inside it.
-8. Price 150; tiers and makers as the other primaries.
+8. Price 150; makers as the other primaries. **Its tiers' magazines are its own** (the owner, 2026-12-22; all else of
+   a tier as the other primaries'):
+
+   | Tier | Holds | Fed from | Reload, round chambered / from empty (*start*) |
+   | --- | --- | --- | --- |
+   | Standard | 28 | the curved magazine | 2.4 s / 2.9 s |
+   | Advanced | 30 (*start*: the usual share) | the curved magazine | 2.4 s / 2.9 s |
+   | Prototype | 56 | a drum | 3.1 s / 3.6 s |
+   | Contraband | 84 | a cassette | 3.6 s / 4.1 s |
+
+   - Reserve (*start*): five magazines' worth for Standard and Advanced (140, 150); three drums (168); two
+     cassettes (168).
+   - What the bigger ones cost (*start*): the drum raises to the eye 10% slower, the cassette 20%, and a mercenary
+     carrying the cassette moves 4% slower with the rifle in hand.
+   - A bot with a drum or cassette fires automatic out to 110 m instead of 80 m.
 
 **The animations, from the mechanism** (first person, third person and the armoury's turning view):
 9. **Every shot,** over the 135 ms cycle:
@@ -1048,7 +1079,7 @@ under it.
    | 0 ms | The muzzle flash, and a small puff of gas from the block under the front sight. |
    | 6 to 30 ms | The top cover and rear sight slide back about 4 cm; the rod slides back behind the handguard's struts. |
    | 30 ms | The cover stops. |
-   | about 42 ms | The spent case flies out to the right from under the cover, turning, with a wisp of smoke. |
+   | about 42 ms | The spent case flies up out of the top, between the rear sight and the shroud, turning, with a wisp of smoke. |
    | 52 ms | The rear assembly stops in the stock: the faint second push. |
    | 82 to 112 ms | The cover and rear sight run forward again and close. |
 
@@ -1056,7 +1087,8 @@ under it.
 11. **The selector:** the right thumb moves the lever, with a click, and the HUD's mark changes.
 12. **The last round:** the cover closes on nothing, and the next pull gives the hammer's dry click.
 13. **The reloads** of item 6, the magazine's rock-in seen and heard, and the rear sight pulled back and let go as one
-    movement.
+    movement. The drum and the cassette hook in and rock back the same way, slower and with a heavier knock; the
+    cassette needs the left hand flat under it.
 14. **The inside, in the armoury:** the fitting screen's turning view gets a "cutaway" switch for this weapon. It
     shows the blueprint's own section with the cycle running slowly: the hammer, the two assemblies meeting and
     parting, the rod and its spring, the return spring in the stock, the rounds rising. It is the owner's drawing
@@ -1065,11 +1097,15 @@ under it.
     assembly stopping) and a third as they close; on automatic a rolling, sewing-machine rattle. The case's ring on
     the ground; the magazine's rock and click; the rear sight's pull and release.
 16. **The model** follows the blueprint: the looped stock and grip in one piece, the moving top cover with its rugged
-    rear sight, the stepped shroud ahead of it, the open struts by the muzzle, the hooded front post, and the ribbed
-    magazine curving forward.
+    rear sight, the port on top between that sight and the shroud (the forked arms seen through it, and the round
+    below when the action is back), the stepped shroud ahead of it with its optic, the open struts by the muzzle, the
+    hooded front post, and the ribbed magazine curving forward. A Prototype's drum and a Contraband's cassette are
+    modelled in the magazine's place.
 17. **Words** in all nine languages; **tests** as Part 3c's (`flashpoint_arms2_t.js`: the two ways of firing, the two
-    reloads, the recoil's numbers, the moving sight's cost and the reflex's freedom from it, the bots' choice; the
-    browser test: the cover and rear sight, the case and the selector seen to move, the cutaway view).
+    reloads, the recoil's numbers, the moving sight's cost and an optic's freedom from it, each tier's rounds (28, 30, 56,
+    84) and reloads, the bots' choice; the
+    browser test: the cover and rear sight, the case leaving upwards and the selector seen to move, the drum and
+    cassette seen on their tiers, the cutaway view).
 
 ### Part 4. Battles
 **Status:** item 1, king of the hill at Frostgate Crag, against bots (Stage A, item 4: Flashpoint 0.1.0): the ring
