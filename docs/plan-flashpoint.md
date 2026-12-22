@@ -718,7 +718,22 @@ grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the conce
     four at 20 m), each with its fall-off; a bot reloads the whole tube in 3.3 s;
   - bots carry it in team deathmatch only, the fifth of each side. A colony's raids keep 0.26's weapons, as 0.27.0 left them,
     until their sides are weighed again;
-  - price 130; the wood on its stock and fore-end is the first on a Flashpoint weapon.
+  - price 130.
+- *Its look* (the owner, 2026-12-21: "The shotgun should be a bit more sci-fi styled in its appearance, but still being
+  lever-action"): a slab-sided receiver with a lit strip over the loading gate, the barrel in a vented shroud with a
+  ported brake, a ribbed fore-end, a skeleton stock of two struts, and six amber pips along the tube, one lit for each
+  shell in it. The lever is as it was.
+- **Weapons with no magazine** (the owner, 2026-12-21: "for weapons with cylinder/tubular/single-shot ammo feeding
+  (non-magazine), the magazine size enhancements on advanced/prototype/contraband versions should be replaced with reload
+  speed instead"). Built with 0.28.0 (`fp-arms.js` `feed`, `fp-gear.js` `quick`):
+  - such a weapon holds the same rounds, and the same reserve, in every tier;
+  - its better tiers load faster instead, by the share of the tier that a magazine's size has: about 6% Advanced, 15%
+    Prototype, 24% Contraband, a little more or less by the maker;
+  - its makers' variants trade "reload speed" where others trade "magazine";
+  - it applies to the magnum revolver (`feed: 'cylinder'`) and the lever-action shotgun (`'tube'`), and **will apply to
+    the rotary grenade launcher (`'cylinder'`) and the neutron lancer (`'single'`) when they are built**: their rows take
+    `feed` and `vary: [..., 'reload', ...]`, never `'mag'`;
+  - the rocket tube is left as it was (its four rockets counted as a magazine), for the owner to say otherwise.
 - *As built, for the owner to overrule:* bots carry them in king of the hill and team deathmatch only (the last of each side's
   eight the burst rifle; the marksman's sidearm the magnum, drawn for an enemy within 20 m and put away past 30 m).
   Dreadnought's and a colony's defence keep 0.26's bots: a different weapon in any one bot's hands turned their weighed

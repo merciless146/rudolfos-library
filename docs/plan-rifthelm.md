@@ -1510,7 +1510,11 @@ also arms the first ships and adds fire groups:
   - In the halls each side's fifth bot carries it in the carbine's place, fires within 20 m and goes to its enemy.
   - Its model with the lever apart (swung after each shot, held open while loading), the HUD's row of shells, its sounds,
     its words in nine languages.
-  - Tested: `flashpoint_arms2_t.js` (43 checks), `flashpoint_arms2_browser_t.js` (16).
+  - Its look, at the owner's word, more of the setting's: a vented shroud and brake, lit strips, a skeleton stock, and a pip
+    lit for each shell in the tube.
+  - Weapons with no magazine (the revolver, the shotgun; `feed`): their better tiers hold no more rounds and load faster
+    instead (`quick`), at the owner's word.
+  - Tested: `flashpoint_arms2_t.js` (47 checks), `flashpoint_arms2_browser_t.js` (16).
 - **0.9.74: Flashpoint 0.27.0, the burst rifle and the magnum revolver** (docs/plan-flashpoint.md Part 3c, items 1, 3, 6
   and 11 to 14 for these two; 0.9.72 is the frame-rate plan's Part 8, 0.9.73 PR #244's keys).
   - The burst rifle (a primary): three rounds a pull, 0.07 s apart, then 0.42 s; a pull made meanwhile waits for it; 17 a round,

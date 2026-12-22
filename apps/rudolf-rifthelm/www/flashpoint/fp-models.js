@@ -114,7 +114,7 @@ function ring(m, cy, r, w, z0, z1, seg, col) {
 		for (const [k, s] of [[r + w, 1], [r, -1]]) { const n = [Math.cos(a) * s, Math.sin(a) * s, 0]; m.quad(P(a, k, z0), P(b, k, z0), P(b, k, z1), P(a, k, z1), col(P(a, k, z0), n)) }
 		for (const z of [z0, z1]) m.quad(P(a, r, z), P(b, r, z), P(b, r + w, z), P(a, r + w, z), col(P(a, r + w, z), [0, 0, z == z0 ? -1 : 1])) }
 	return m }
-const GUNMETAL = [0.25, 0.26, 0.265], GUNDARK = [0.155, 0.16, 0.17], GUNBARE = [0.43, 0.435, 0.43], WOOD = [0.27, 0.165, 0.09];   /* (0.28.0: oiled wood, worn as the metal is) */
+const GUNMETAL = [0.25, 0.26, 0.265], GUNDARK = [0.155, 0.16, 0.17], GUNBARE = [0.43, 0.435, 0.43];
 const worn = (base, mz) => p => { const n1 = N(p[0] * 38, p[1] * 38, p[2] * 22, 3), n2 = N(p[0] * 90, p[1] * 90, p[2] * 60, 8); let c = base.map(x => x * (0.82 + 0.36 * n1)); if (n2 > 0.74) c = mixc(c, GUNBARE, 0.45); if (mz && p[2] > mz - 0.12) c = mixc(c, [0.035, 0.034, 0.033], 0.6 * (1 - (mz - p[2]) / 0.12)); return [c[0], c[1], c[2], 0] };
 const lit = (c, a) => () => [c[0], c[1], c[2], a == null ? 1 : a];
 const CYAN = [0.4, 0.9, 1], BLUE = [0.29, 0.66, 1], AMBER = [0.69, 0.54, 0.23], JADE = [0.35, 0.94, 0.69], ORANGE = [0.91, 0.47, 0.17];
@@ -190,20 +190,32 @@ const GUNS = {
 		tube(c, 0, 0, 0.028, 0.028, -0.033, 0.033, 15, g); tube(c, 0, 0, 0.006, 0.006, -0.036, 0.036, 6, d);
 		for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 1.2566; tube(c, Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0.0065, 0.0065, 0.031, 0.0345, 7, () => [0.03, 0.03, 0.03, 0]); box(c, [Math.cos(a + 0.63) * 0.027 - 0.002, Math.sin(a + 0.63) * 0.027 - 0.002, -0.02], [Math.cos(a + 0.63) * 0.027 + 0.002, Math.sin(a + 0.63) * 0.027 + 0.002, 0.02], k) }
 		return {mesh: m, cyl: c, cyc: [0, 0.03, 0.047], rail: {y: 0.064, z: -0.045, f: [0.053, 0.275], short: true, bead: [1, 0.78, 0.3]}, mz: 0.29, back: 0.075} })(),
-	/* (0.28.0, Part 3c item 12) the lever-action shotgun: a long barrel over its tube of shells, a wooden fore-end and straight stock,
-	   a loading gate in the receiver's right side, and the lever apart (lev: swung down and forward about lvc when it's worked) */
-	lever: (() => { const m = mesh(), v = mesh(), g = worn(GUNMETAL, 0.66), d = worn(GUNDARK), k = worn(GUNBARE, 0.66), w = worn(WOOD);
-		box(m, [-0.019, -0.012, -0.07], [0.019, 0.058, 0.16], g); box(m, [-0.013, 0.058, -0.02], [0.013, 0.063, 0.12], d);   /* (the receiver, its ejection port on top) */
-		box(m, [0.0185, 0.008, 0.03], [0.0205, 0.03, 0.1], k); box(m, [0.0195, 0.012, 0.036], [0.021, 0.026, 0.094], d);   /* (the loading gate) */
-		box(m, [-0.016, -0.05, -0.2], [0.016, 0.04, -0.07], w); box(m, [-0.017, -0.085, -0.37], [0.017, 0.036, -0.2], w); box(m, [-0.018, -0.09, -0.385], [0.018, 0.038, -0.368], d);   /* (the wrist, the butt, its plate) */
-		tube(m, 0, 0.042, 0.0125, 0.0125, 0.16, 0.64, 10, g); tube(m, 0, 0.014, 0.011, 0.011, 0.16, 0.57, 9, d); tube(m, 0, 0.014, 0.0125, 0.0125, 0.565, 0.58, 9, k);   /* (the barrel, the tube and its cap) */
-		box(m, [-0.021, -0.006, 0.19], [0.021, 0.032, 0.4], w); for (const z of [0.185, 0.4, 0.52]) box(m, [-0.016, -0.001, z], [0.016, 0.057, z + 0.012], d);   /* (the fore-end, the bands) */
+	/* (0.28.0, Part 3c item 12; restyled at the owner's word, 2026-12-21: "a bit more sci-fi styled in its appearance, but still being
+	   lever-action") the lever-action shotgun: a slab-sided receiver with a lit strip over its loading gate, the barrel in a vented
+	   shroud ending in a ported brake, the tube of shells under it with six amber pips along its side, a ribbed fore-end, a
+	   skeleton stock of two struts, and the lever apart (lev: swung down and forward about lvc when it's worked) */
+	lever: (() => { const m = mesh(), v = mesh(), g = worn(GUNMETAL, 0.68), d = worn(GUNDARK), k = worn(GUNBARE, 0.68), A = lit([1, 0.72, 0.3], 0.75);
+		box(m, [-0.02, -0.012, -0.07], [0.02, 0.058, 0.16], g); box(m, [-0.022, 0.004, -0.05], [0.022, 0.046, 0.13], d); box(m, [-0.013, 0.058, -0.03], [0.013, 0.063, 0.14], d);   /* (the receiver, its side plates, the top) */
+		box(m, [-0.017, -0.006, 0.16], [0.017, 0.056, 0.2], d); box(m, [-0.02, -0.012, -0.085], [0.02, 0.05, -0.07], k);   /* (its stepped front, the collar at its back) */
+		box(m, [0.022, 0.01, 0.03], [0.0235, 0.03, 0.1], k); box(m, [0.0232, 0.014, 0.036], [0.0242, 0.026, 0.094], d); box(m, [0.022, 0.035, 0.02], [0.0228, 0.04, 0.11], A);   /* (the loading gate, the strip over it) */
+		box(m, [-0.0228, 0.035, 0.02], [-0.022, 0.04, 0.11], A);
+		tube(m, 0, 0.042, 0.0115, 0.0115, 0.2, 0.61, 10, g); box(m, [-0.017, 0.026, 0.2], [0.017, 0.06, 0.5], d); box(m, [-0.012, 0.06, 0.21], [0.012, 0.064, 0.49], g);   /* (the barrel in its shroud) */
+		for (let i = 0; i < 6; i++) for (const x of [-0.0178, 0.017]) box(m, [x, 0.034, 0.225 + i * 0.045], [x + 0.0008, 0.052, 0.25 + i * 0.045], k);   /* (its vents) */
+		box(m, [-0.02, 0.022, 0.6], [0.02, 0.064, 0.66], d); for (const z of [0.612, 0.632]) for (const x of [-0.0208, 0.02]) box(m, [x, 0.03, z], [x + 0.0008, 0.056, z + 0.012], k);   /* (the brake and its ports) */
+		tube(m, 0, 0.01, 0.0115, 0.0115, 0.2, 0.57, 9, g); tube(m, 0, 0.01, 0.013, 0.013, 0.565, 0.58, 9, k);   /* (the tube of shells and its cap) */
+		for (let i = 0; i < 6; i++) box(m, [0.0112, 0.006, 0.42 + i * 0.022], [0.0122, 0.014, 0.434 + i * 0.022], () => [0.04, 0.035, 0.03, 0]);   /* (a pip for each shell: dark here, lit by the view for each shell in the tube: pips) */
+		box(m, [-0.022, -0.016, 0.21], [0.022, 0.002, 0.4], d); for (let i = 0; i < 7; i++) box(m, [-0.0228, -0.014, 0.222 + i * 0.025], [0.0228, -0.002, 0.232 + i * 0.025], g);   /* (the fore-end and its ribs) */
+		for (const z of [0.2, 0.52]) box(m, [-0.015, -0.004, z], [0.015, 0.03, z + 0.012], k);   /* (the bands that hold the tube) */
+		box(m, [-0.016, -0.05, -0.2], [0.016, 0.03, -0.085], d);   /* (the wrist) */
+		box(m, [-0.011, 0.018, -0.365], [0.011, 0.04, -0.2], g); box(m, [-0.011, -0.085, -0.365], [0.011, -0.068, -0.19], g); box(m, [-0.011, -0.07, -0.215], [0.011, -0.045, -0.19], g);   /* (the stock's two struts) */
+		box(m, [-0.009, -0.07, -0.3], [0.009, 0.02, -0.285], d); box(m, [-0.018, -0.09, -0.385], [0.018, 0.044, -0.365], d); box(m, [-0.0185, -0.08, -0.39], [0.0185, 0.034, -0.384], k);   /* (the web between them, the butt and its pad) */
 		box(m, [-0.003, -0.03, 0.035], [0.003, -0.012, 0.045], k);   /* (the trigger) */
 		/* (the lever, about its pin at the front of the receiver's underside: the guard round the trigger, and behind it the loop that
 		   hangs under the wrist) */
 		box(v, [-0.005, -0.04, -0.085], [0.005, -0.032, -0.005], d); box(v, [-0.005, -0.04, -0.009], [0.005, 0.002, -0.001], d);
 		box(v, [-0.005, -0.1, -0.205], [0.005, -0.092, -0.085], d); box(v, [-0.005, -0.1, -0.209], [0.005, -0.038, -0.201], d); box(v, [-0.005, -0.1, -0.089], [0.005, -0.032, -0.081], d);
-		return {mesh: m, lev: v, lvc: [0, -0.014, 0.075], rail: {y: 0.063, z: -0.01, f: [0.056, 0.62], short: true, ghost: true, bead: [1, 0.95, 0.85]}, mz: 0.64, back: 0.385} })()};
+		box(v, [-0.0055, -0.1, -0.16], [0.0055, -0.092, -0.13], A);   /* (a lit grip mark on the loop) */
+		return {mesh: m, lev: v, lvc: [0, -0.014, 0.075], pips: [0, 1, 2, 3, 4, 5].map(i => [0.0125, 0.01, 0.537 - i * 0.022]), rail: {y: 0.064, z: -0.01, f: [0.064, 0.635], short: true, ghost: true, bead: [1, 0.72, 0.3]}, mz: 0.66, back: 0.39} })()};
 /* a weapon with a sight on it: {mesh, sy (how high the line through it runs)}, kept once made; with none named, or one it
    doesn't take, its own. A weapon with no rail is as it is */
 function gunWith(id, optic) {
