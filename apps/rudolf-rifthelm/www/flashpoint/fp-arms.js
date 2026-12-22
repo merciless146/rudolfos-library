@@ -46,7 +46,7 @@ const ARMS = {
 		auto: true, rate: 0.065, spin: 1.1, slow: 0.6, carry: 0.88, dmg: 14, mag: 200, reserve: 400, reload: 5, hip: 3.4, ads: 1.7, range: 220, slug: true, speed: 320, fall: 1, drag: 0.3, kick: 0.009, kickAds: 0.0054, drift: 0.007, settle: 6, gun: 0.02, bloom: 0.04},
 	rockets: {mount: 'large', fam: 'missile', name: 'Rocket tube', text: 'Four rockets, and a blast that leaves no one to revive', price: 200, vary: ['dmg', 'mag'], sight: 'brace', aimFov: 64,
 		auto: false, rate: 0.9, carry: 0.92, dmg: 185, blast: 5, mag: 4, reserve: 8, reload: 4, hip: 2.4, ads: 0.8, range: 300, slug: true, speed: 48, fall: 0.2, drag: 0, kick: 0.08, kickAds: 0.048, drift: 0.012, settle: 4, gun: 0.12, bloom: 0.6, trail: 'smoke'},
-	/* (0.28.0, the owner, 2026-12-21: "for weapons with cylinder/tubular/single-shot ammo feeding (non-magazine), the magazine size
+	/* (0.28.1, the owner, 2026-12-21: "for weapons with cylinder/tubular/single-shot ammo feeding (non-magazine), the magazine size
 	   enhancements on advanced/prototype/contraband versions should be replaced with reload speed instead") feed: what holds a
 	   weapon's rounds when it isn't a magazine ('cylinder', 'tube', 'single'). Such a weapon's better tiers hold no more rounds:
 	   they load faster (vary: 'reload' where the others have 'mag'; fp-gear.js derive's `quick`) */

@@ -719,13 +719,13 @@ grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the conce
   - bots carry it in team deathmatch only, the fifth of each side. A colony's raids keep 0.26's weapons, as 0.27.0 left them,
     until their sides are weighed again;
   - price 130.
-- *Its look* (the owner, 2026-12-21: "The shotgun should be a bit more sci-fi styled in its appearance, but still being
+- *Its look, from 0.28.1* (the owner, 2026-12-21: "The shotgun should be a bit more sci-fi styled in its appearance, but still being
   lever-action"): a slab-sided receiver with a lit strip over the loading gate, the barrel in a vented shroud with a
   ported brake, a ribbed fore-end, a skeleton stock of two struts, and six amber pips along the tube, one lit for each
   shell in it. The lever is as it was.
 - **Weapons with no magazine** (the owner, 2026-12-21: "for weapons with cylinder/tubular/single-shot ammo feeding
   (non-magazine), the magazine size enhancements on advanced/prototype/contraband versions should be replaced with reload
-  speed instead"). Built with 0.28.0 (`fp-arms.js` `feed`, `fp-gear.js` `quick`):
+  speed instead"). Built with 0.28.1 (`fp-arms.js` `feed`, `fp-gear.js` `quick`):
   - such a weapon holds the same rounds, and the same reserve, in every tier;
   - its better tiers load faster instead, by the share of the tier that a magazine's size has: about 6% Advanced, 15%
     Prototype, 24% Contraband, a little more or less by the maker;

@@ -190,7 +190,7 @@ const GUNS = {
 		tube(c, 0, 0, 0.028, 0.028, -0.033, 0.033, 15, g); tube(c, 0, 0, 0.006, 0.006, -0.036, 0.036, 6, d);
 		for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 1.2566; tube(c, Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0.0065, 0.0065, 0.031, 0.0345, 7, () => [0.03, 0.03, 0.03, 0]); box(c, [Math.cos(a + 0.63) * 0.027 - 0.002, Math.sin(a + 0.63) * 0.027 - 0.002, -0.02], [Math.cos(a + 0.63) * 0.027 + 0.002, Math.sin(a + 0.63) * 0.027 + 0.002, 0.02], k) }
 		return {mesh: m, cyl: c, cyc: [0, 0.03, 0.047], rail: {y: 0.064, z: -0.045, f: [0.053, 0.275], short: true, bead: [1, 0.78, 0.3]}, mz: 0.29, back: 0.075} })(),
-	/* (0.28.0, Part 3c item 12; restyled at the owner's word, 2026-12-21: "a bit more sci-fi styled in its appearance, but still being
+	/* (0.28.0, Part 3c item 12; 0.28.1: restyled at the owner's word, 2026-12-21: "a bit more sci-fi styled in its appearance, but still being
 	   lever-action") the lever-action shotgun: a slab-sided receiver with a lit strip over its loading gate, the barrel in a vented
 	   shroud ending in a ported brake, the tube of shells under it with six amber pips along its side, a ribbed fore-end, a
 	   skeleton stock of two struts, and the lever apart (lev: swung down and forward about lvc when it's worked) */

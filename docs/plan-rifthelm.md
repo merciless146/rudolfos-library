@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.76: Flashpoint 0.28.1, the shotgun's look, and weapons with no magazine** (the owner, 2026-12-21; #249 was merged
+  before this reached it).
+  - The lever-action shotgun looks more of the setting: a vented shroud and ported brake, lit strips, a ribbed fore-end, a
+    skeleton stock, and a pip lit for each shell in the tube. Still lever-action; the wood is gone.
+  - Weapons with no magazine (`fp-arms.js` `feed`: the revolver's cylinder, the shotgun's tube): their Advanced, Prototype
+    and Contraband copies hold no more rounds and load faster instead (`fp-gear.js` `quick`; `vary` 'reload').
+  - Tested: `flashpoint_arms2_t.js` (47 checks).
 - **0.9.75: Flashpoint 0.28.0, the lever-action shotgun** (docs/plan-flashpoint.md Part 3c, items 4, 7, 8 and 11 to 14 for it).
   - The shotgun (a primary): six shells, each eight pellets of 11 that fall off from 12 m to a quarter at 32 m; the lever
     worked for 0.75 s between shots; a ghost-ring sight, and a reflex at most.
@@ -1510,11 +1517,7 @@ also arms the first ships and adds fire groups:
   - In the halls each side's fifth bot carries it in the carbine's place, fires within 20 m and goes to its enemy.
   - Its model with the lever apart (swung after each shot, held open while loading), the HUD's row of shells, its sounds,
     its words in nine languages.
-  - Its look, at the owner's word, more of the setting's: a vented shroud and brake, lit strips, a skeleton stock, and a pip
-    lit for each shell in the tube.
-  - Weapons with no magazine (the revolver, the shotgun; `feed`): their better tiers hold no more rounds and load faster
-    instead (`quick`), at the owner's word.
-  - Tested: `flashpoint_arms2_t.js` (47 checks), `flashpoint_arms2_browser_t.js` (16).
+  - Tested: `flashpoint_arms2_t.js` (43 checks), `flashpoint_arms2_browser_t.js` (16).
 - **0.9.74: Flashpoint 0.27.0, the burst rifle and the magnum revolver** (docs/plan-flashpoint.md Part 3c, items 1, 3, 6
   and 11 to 14 for these two; 0.9.72 is the frame-rate plan's Part 8, 0.9.73 PR #244's keys).
   - The burst rifle (a primary): three rounds a pull, 0.07 s apart, then 0.42 s; a pull made meanwhile waits for it; 17 a round,
