@@ -3,6 +3,8 @@
    (five heavy rounds, a speedloader that loses nothing); how bots fire them; their models, makers, market and words.
    (0.28.0) the lever-action shotgun: a shell's eight pellets and their fall-off, the lever between shots, loading a shell at a
    time (stopped by a pull, a sprint or a swap), the bot that carries it in the halls.
+   (0.29.0) the rotary grenade launcher: grenades in an arc with the world's gravity, bouncing until they arm at 6 m and bursting on
+   their fuse if they never do, then on whatever they strike; the blast and cover; the ladder; loading a round at a time; its bots.
      node tests/flashpoint_arms2_t.js */
 const path = require('path'), W = path.join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint');
 const Ar = require(W + '/fp-arms.js'), B = require(W + '/fp-battle.js'), Gr = require(W + '/fp-gear.js'), Mk = require(W + '/fp-market.js'), Mo = require(W + '/fp-models.js'), Fd = require(W + '/fp-field.js'), F = require(W + '/../factions.js');
@@ -77,7 +79,8 @@ const bc = botOn('magnum', 14), drawn = bc.log.find(x => x.type == 'swap'), ms =
 ok('20. the marksman draws the magnum for an enemy within 20 m and fires it a shot at a time (never sooner than its rate)', drawn && drawn.w == 'magnum' && ms.length >= 4 && mg.every(g => g >= 0.42) && bc.u.weapon == 'magnum', {drawn, n: ms.length, mg: mg.map(g => g.toFixed(2))});
 const bm = botOn('magnum', 45);
 ok('21. at 45 m it keeps to its coil marksman', bm.u.weapon == 'coil' && !bm.log.some(x => x.type == 'swap'), bm.log.slice(0, 3));
-const T = B.make({seed: 4, bots: true}); while (T.t < 300 && !T.over) B.step(T); const fired = {}; for (const e of T.events) if (e.type == 'shot') fired[e.w] = (fired[e.w] || 0) + 1;
+/* (0.29.0: every shot of the battle counted as it is fired; the log keeps only its last 400 or so) */
+const T = B.make({seed: 4, bots: true}), fired = {}; let seen = 0; while (T.t < 300 && !T.over) { B.step(T); for (const e of T.events) if (e.n > seen) { seen = e.n; if (e.type == 'shot') fired[e.w] = (fired[e.w] || 0) + 1 } }
 const kb = T.units.filter(u => u.i == 7).reduce((a, u) => a + u.pts.kills, 0);
 ok('22. in a battle of bots both are fired, and the burst rifles take their share', fired.burst > 30 && fired.magnum > 0 && kb > 0, {fired, kb});
 
@@ -154,4 +157,77 @@ ok('42. sold as the rest are: Standard issued, Advanced at the market, dearer; s
 	ok('47. in a battle a Prototype shotgun\'s first shell goes in sooner (0.8 s by its quickness), and its tube fills sooner; a Prototype revolver\'s speedloader takes 2.2 s by its quickness', near(l0.t, 0.8, 0.04) && near(l1.t, 0.8 / l1.q, 0.05) && l1.t < l0.t && near(f0.t, 2.8, 0.05) && near(f1.t, 2.8 / f1.q, 0.08) && near(r0.t, 2.2, 0.04) && near(r1.t, 2.2 / r1.q, 0.05) && r1.t < r0.t,
 		{l0, l1, f0, f1, r0, r1});
 }
+/* ================= (0.29.0) the rotary grenade launcher: Part 3c items 2, 7 and 9 ================= */
+const GL = A.launcher;
+ok('48. the rotary grenade launcher: a primary of the missile family, its six rounds in a drum (no magazine: better tiers load faster); 18 more; a grenade a pull, 0.6 s apart; 85 in a 3.5 m blast; loaded through its gate, 0.55 s a round',
+	GL.mount == 'medium' && GL.fam == 'missile' && GL.feed == 'cylinder' && !Ar.fed('launcher') && GL.vary.join() == 'dmg,reload,spread' && !GL.auto && GL.rate == 0.6 && GL.mag == 6 && GL.reserve == 18 && GL.dmg == 85 && GL.blast == 3.5 && GL.load.each == 0.55 && GL.load.open > 0 && GL.slug && GL.speed == 38 && GL.fall == 1 && GL.drag > 0 && GL.drag < 0.2 && GL.arm.d == 6 && GL.arm.fuse == 1.5, GL);
+ok('49. its own sight, a ladder, and nothing else fits it', GL.sight == 'ladder' && Ar.own('launcher') == null && Ar.takes('launcher').length == 0 && Ar.base('launcher', 'scope').sight == 'ladder' && Ar.base('launcher').aim > 0);
+{ const L = Ar.longest('launcher', 1.6), lad = Ar.ladderOf('launcher', 1.6), lands = lad.map(q => Ar.flight('launcher', q.a - Math.atan2(1.6, q.m), 1.6).d);
+	ok('50. its arc: the world\'s whole gravity and a little drag, its longest throw about 120 m; the ladder\'s marks at 25, 50 and 75 m, each lower than the last, each landing where it says', near(L.d, 120, 6) && L.a > 0.6 && L.a < 0.8 && lad.map(q => q.m).join() == '25,50,75' && lad[0].a > 0 && lad[1].a > lad[0].a && lad[2].a > lad[1].a && lands.every((d, i) => near(d, lad[i].m, 0.3)) && Ar.aimFor('launcher', 130, 1.6) == null,
+		{L, lad, lands});
+	const lo = Ar.longest('launcher', 1.6, {g: 0.4}); ok('51. under a lighter gravity it throws further, and the marks sit higher', lo.d > L.d * 1.8 && Ar.ladderOf('launcher', 1.6, {g: 0.4})[1].a < lad[1].a, {lo}) }
+{ /* a pull */
+	const d = duel('launcher'); d.run(0.04, {fire: true}); const one = shots(d).length, gr = d.S.slugs.filter(q => q.w == 'launcher').length; d.run(0.4, {}); d.run(0.04, {fire: true}); const early = shots(d).length; d.run(0.2, {}); d.run(0.04, {fire: true});
+	ok('52. a pull fires one grenade (one round gone); a pull 0.45 s later does nothing, one after 0.6 s fires', one == 1 && gr == 1 && early == 1 && shots(d).length == 2 && d.me.ammo.launcher.mag == 4, {one, gr, early, n: shots(d).length, mag: d.me.ammo.launcher.mag}) }
+/* a grenade fired at foe standing dz m off on level ground (at their chest, or at their feet), held there; what it did */
+function lob(dz, o) { o = o || {}; const d = duel('launcher'), f = d.foe; d.me.suit.w.launcher.hip = 0; f.x = d.me.x + (o.dx || 0); f.z = d.me.z - dz; f.y = Fd.groundAt(f.x, f.z); f.phase = 0; f.hp = o.hp || 5000; f.sh = o.sh || 0; f.suit = Object.assign({}, f.suit, {hp: f.hp, sh: f.sh});
+	const eye = d.me.y + B.eyeH(d.me), aimZ = o.at != null ? o.at : dz, p = o.pitch != null ? o.pitch : Ar.aimFor('launcher', aimZ, eye - (o.feet ? Fd.groundAt(d.me.x, d.me.z - aimZ) : f.y + 1.0), d.S); const ev0 = d.S.events.length ? d.S.events[d.S.events.length - 1].n : 0, log = [];
+	if (o.at3) { f.x = o.at3[0]; f.z = o.at3[1]; f.y = Fd.groundAt(f.x, f.z) }
+	const hold = () => { f.x = o.at3 ? o.at3[0] : d.me.x + (o.dx || 0); f.z = o.at3 ? o.at3[1] : d.me.z - dz; f.vx = f.vz = 0; f.aim = null; f.cd = 9 };
+	let n = ev0; for (let i = 0; i < (o.shots || 1); i++) { d.run(0.04, {fire: true, shotYaw: Math.PI, shotPitch: p}); for (let j = 0; j < 30 * 0.6; j++) { hold(); d.run(1 / 30, {}) } }
+	for (let j = 0; j < 30 * (o.s || 3); j++) { hold(); d.run(1 / 30, {}) } for (const e of d.S.events) if (e.n > n) log.push(e);
+	return {d, f, loss: (o.hp || 5000) + (o.sh || 0) - f.hp - f.sh, log, booms: log.filter(e => e.type == 'boom'), bounces: log.filter(e => e.type == 'bounce'), t0: (log.find(e => e.type == 'shot') || {}).t} }
+{ const g = lob(3, {pitch: -0.55, dx: 30}), b = g.booms[0];
+	ok('53. fired into the ground 3 m off, it hasn\'t armed: it bounces, and bursts 1.5 s after it was fired, not before', g.bounces.length >= 1 && g.booms.length == 1 && b && near(b.t - g.t0, 1.5, 0.05) && g.bounces[0].t - g.t0 < 0.3, {b: g.bounces.map(e => +(e.t - g.t0).toFixed(2)), booms: g.booms.map(e => +(e.t - g.t0).toFixed(2))});
+	const h = lob(30); ok('54. armed (past 6 m), it bursts on what it strikes: a foe 30 m off struck takes all 85, no bounce', h.bounces.length == 0 && h.booms.length == 1 && h.booms[0].t - h.t0 < 1.2 && near(h.loss, 85, 0.5), {loss: h.loss, bounces: h.bounces.length, t: h.booms.map(e => e.t - h.t0)});
+	/* where one fired at the ground 35 m off lands (the same every time: no spread), then a foe stood 1, 2.5 and 4 m to its side */
+	const g0 = lob(35, {feet: true, dx: 40}), L0 = g0.booms[0], side = m => lob(35, {feet: true, at3: [L0.x + m, L0.z]}), a = side(1), b2 = side(2.5), c = side(4);
+	ok('55. burst on the ground, it does less the further off: 1 m to the side of it most, 2.5 m less, from 4 m nothing', !!L0 && g0.bounces.length == 0 && a.loss > 50 && a.loss < 85 && b2.loss > 10 && b2.loss < a.loss - 10 && c.loss == 0, {at: L0 && [L0.x, L0.z], near: a.loss, mid: b2.loss, far: c.loss});
+	const lt = lob(35, {feet: true, at3: [L0.x + 1, L0.z], hp: 55, sh: 40, shots: 1}), lt2 = lob(35, {feet: true, at3: [L0.x + 1, L0.z], hp: 55, sh: 40, shots: 2}), hv = lob(25, {hp: 125, sh: 40});
+	ok('56. a light suit lives through one bursting beside its feet, and not two; a heavy suit lives through one striking it', lt.f.state == 'alive' && lt2.f.state != 'alive' && hv.f.state == 'alive' && hv.f.hp < 125, {one: [lt.f.state, lt.f.hp, lt.f.sh], two: lt2.f.state, heavy: [hv.f.state, hv.f.hp, hv.f.sh]}) }
+/* a wall to stand behind: a box obstacle with a foe 1 m behind it and a clear 22 m to its front, as seen from the player's side */
+const wallSpot = () => { for (const o of Fd.OBST) { if (o.r != null || o.kind == 'relay' || o.kind == 'plinth') continue; const c = Math.cos(o.ry || 0), s2 = Math.sin(o.ry || 0);
+	for (const sg of [1, -1]) { const nx = s2 * sg, nz = c * sg, D = o.hd + 1.0, fx = o.x - nx * D, fz = o.z - nz * D, px = o.x + nx * (o.hd + 22), pz = o.z + nz * (o.hd + 22), fy = Fd.groundAt(fx, fz), py = Fd.groundAt(px, pz), top = Fd.topAt(o.x, o.z);
+		if (top - Fd.groundAt(o.x, o.z) < 1.6 || top - Fd.groundAt(o.x, o.z) > 4 || Math.abs(fy - py) > 1.2 || Math.abs(fx) > 80 || Math.abs(fz) > 80) continue;
+		if (Fd.blocked(px, py + 1.6, pz, fx, fy + 1.0, fz) && !Fd.blocked(px, py + 1.6, pz, o.x + nx * (o.hd + 0.6), Fd.groundAt(o.x + nx * (o.hd + 0.6), o.z + nz * (o.hd + 0.6)) + 1, o.z + nz * (o.hd + 0.6)) && !Fd.blocked(px, py + 1.6, pz, fx, fy + 5, fz) && !Fd.blocked(fx, fy + 5, fz, fx, fy + 0.4, fz)) return {o, fx, fz, px, pz, nx, nz} } } return null };
+const WS = wallSpot();
+ok('57. (the field has a wall to stand behind, for what follows)', !!WS, WS && {x: WS.o.x, z: WS.o.z});
+if (WS) { const at = (fx, fz) => { const d = duel('launcher'), f = d.foe; d.me.suit.w.launcher.hip = 0; d.me.x = WS.px; d.me.z = WS.pz; d.me.y = Fd.groundAt(WS.px, WS.pz); f.x = fx; f.z = fz; f.y = Fd.groundAt(fx, fz); f.phase = 0; f.hp = 5000; f.sh = 0; f.suit = Object.assign({}, f.suit, {hp: 5000, sh: 0});
+		const yaw = Math.atan2(WS.o.x - WS.px, WS.o.z - WS.pz), eye = d.me.y + B.eyeH(d.me), tgt = [WS.o.x + WS.nx * WS.o.hd, Fd.groundAt(WS.o.x + WS.nx * WS.o.hd, WS.o.z + WS.nz * WS.o.hd) + 0.8, WS.o.z + WS.nz * WS.o.hd], pitch = Ar.aimFor('launcher', Math.hypot(tgt[0] - d.me.x, tgt[2] - d.me.z), eye - tgt[1], d.S);
+		for (let i = 0; i < 30 * 3; i++) { f.x = fx; f.z = fz; f.vx = f.vz = 0; f.aim = null; f.cd = 9; d.me.x = WS.px; d.me.z = WS.pz; B.step(d.S, Object.assign({yaw, pitch: 0, shotYaw: yaw, shotPitch: pitch}, i == 0 ? {fire: true} : {})) }
+		return {loss: 5000 - f.hp, booms: d.S.events.filter(e => e.type == 'boom').map(e => [e.x, e.y, e.z])} };
+	const behind = at(WS.fx, WS.fz), front = at(WS.o.x + WS.nx * (WS.o.hd + 1.0) + WS.nz * 1.5, WS.o.z + WS.nz * (WS.o.hd + 1.0) - WS.nx * 1.5), face = q => q.length == 1 && Math.abs((q[0][0] - WS.o.x) * WS.nx + (q[0][2] - WS.o.z) * WS.nz - WS.o.hd) < 0.6;
+	ok('58. cover stops the blast: burst on the wall\'s face, it hurts a foe 1 m in front of it (1.5 m aside) and not one 1 m behind it', face(behind.booms) && face(front.booms) && behind.loss == 0 && front.loss > 20 && front.loss < 85, {behind, front}) }
+{ /* loading, a round at a time */
+	const d = duel('launcher'), am = d.me.ammo.launcher, ev = t => d.S.events.filter(e => e.type == t && e.id == d.me.id); am.mag = 2; const r0 = am.res;
+	d.run(0.04, {reload: true}); d.run(0.7, {}); const at07 = am.mag; d.run(0.14, {}); const at085 = am.mag; d.run(0.55, {}); const at14 = am.mag; d.run(2, {});
+	ok('59. loading: the gate opened, the first grenade in 0.8 s after the press, one more each 0.55 s (a click of the drum each, a round event) until all six are in; the reserve down by four', at07 == 2 && at085 == 3 && at14 == 4 && am.mag == 6 && am.res == r0 - 4 && ev('round').length == 4 && ev('loaded').length == 1 && !d.me.loading, {at07, at085, at14, mag: am.mag, res: am.res});
+	const e = duel('launcher'), bm = e.me.ammo.launcher; bm.mag = 1; e.run(0.04, {reload: true}); e.run(0.9, {}); const before = bm.mag; e.run(0.04, {fire: true}); e.run(0.7, {}); const n1 = shots(e).length;
+	const f = duel('launcher'), cm = f.me.ammo.launcher; cm.mag = 1; f.run(0.04, {reload: true}); f.run(0.9, {}); f.run(0.1, {sprint: true, mz: 1}); const sp = [cm.mag, f.me.loading]; f.run(1.5, {});
+	ok('60. a pull while loading: the round in hand goes in and it fires; a sprint stops the loading where it is', before == 2 && n1 == 1 && bm.mag == 2 && !e.me.loading && sp[0] == 2 && !sp[1] && cm.mag == 2, {before, n1, mag: bm.mag, sp, after: cm.mag}) }
+{ /* the tiers */
+	const fitOf = tier => Gr.derive(Gr.put(Gr.stockFit('medium-assault'), 'mount.medium', Gr.ref('launcher', tier, tier ? home : undefined))).w.launcher, T4 = ['adv', 'pro', 'cb'].map(fitOf), s0 = fitOf();
+	ok('61. better copies hold six and 18 as a Standard one does, and load faster', T4.every(w => w.mag == 6 && w.reserve == 18) && s0.quick == 1 && T4[0].quick > 1.03 && T4[2].quick > T4[1].quick && T4[1].quick > T4[0].quick, T4.map(w => [w.mag, w.reserve, +w.quick.toFixed(3)])) }
+{ /* bots */
+	ok('62. in king of the hill each side\'s seventh carries it with a pulse pistol, in the carbine\'s place; the halls, Bulwark, Dreadnought and raids as they were', B.KOTH_ARMS[6] == 'launcher' && B.KOTH_ARMS.filter(x => x == 'launcher').length == 1 && B.KOTH_ARMS.every((x, i) => i == 6 || x == B.BOT_ARMS[i]) && !B.TDM_ARMS.includes('launcher') && !B.BOT_ARMS.includes('launcher') && !B.OLD_ARMS.includes('launcher') && B.BOT_SUITS.launcher.w.launcher.mag == 6 && !!B.BOT_SUITS.launcher.w.pistol
+		&& (() => { const S = B.make({seed: 3, bots: true}); return S.units.filter(u => u.weapon == 'launcher').length == 2 && S.units.find(u => u.weapon == 'launcher').i == 6 })() && B.make({seed: 3, bots: true, mode: 'tdm', field: 'galleries'}).units.every(u => u.weapon != 'launcher'));
+	/* a grenadier (A6) held at (0, 30) with enemies placed about the point `dz` m off, the rest out of the battle */
+	const gren = (spots, o) => { o = o || {}; const S = B.make({seed: 9, bots: true}), u = S.units.find(x => x.side == 'A' && x.i == 6), foes = S.units.filter(x => x.side == 'B').slice(0, spots.length);
+		for (const v of S.units) if (v != u && !foes.includes(v)) { v.state = 'dead'; v.respawn = 1e9 } for (const e of foes) { e.suit = Object.assign({}, e.suit, {hp: 1e6, sh: 0}); e.hp = 1e6; e.sh = 0 }
+		const log = []; let n = 0, near0 = 1e9; const ux = o.ux != null ? o.ux : 30, uz = o.uz != null ? o.uz : 30;
+		for (let k = 0; k < 30 * (o.s || 14); k++) { u.x = ux; u.z = uz; foes.forEach((e, i) => { e.x = spots[i][0]; e.z = spots[i][1]; e.y = Fd.groundAt(e.x, e.z); e.vx = e.vz = 0; e.phase = 0; e.aim = null; e.aimAt = S.t + 9; e.cd = 9; e.goal = [e.x, e.z]; e.goalAt = S.t + 9; e.hurtAt = S.t });
+			u.y = Fd.groundAt(u.x, u.z); u.goal = [u.x, u.z]; u.goalAt = S.t; B.step(S); for (const v of S.events) if (v.n > n) { n = v.n; if (v.id == u.id && (v.type == 'shot' || v.type == 'swap')) log.push({t: S.t, type: v.type, w: v.w}) } }
+		for (const q of S.slugs) if (q.from == u.id) near0 = Math.min(near0, q.d);
+		return {u, log, gr: log.filter(x => x.type == 'shot' && x.w == 'launcher'), pis: log.filter(x => x.type == 'shot' && x.w == 'pistol'), hurt: foes.map(e => 1e6 - e.hp)} };
+	const two = gren([[30, -10], [31.5, -11]]), lone = gren([[30, -10]]), close = gren([[30, 20], [31.5, 19]]);
+	const gg = two.gr.slice(1).map((x, i) => x.t - two.gr[i].t);
+	ok('63. a grenadier lobs at two together 40 m off (and hurts them), a grenade at a time, never sooner than 0.6 s', two.gr.length >= 4 && gg.every(g => g >= 0.6) && two.hurt.some(h => h > 0) && two.u.weapon == 'launcher', {n: two.gr.length, gg: gg.map(g => +g.toFixed(2)), hurt: two.hurt});
+	ok('64. at one alone in the open it draws its pistol and fires that; at two within 15 m no grenade either (the pistol); never past 90 m', lone.gr.length == 0 && lone.pis.length >= 3 && lone.log.some(x => x.type == 'swap' && x.w == 'pistol') && close.gr.length == 0 && close.pis.length >= 3 && GL.bot.min == 15 && GL.bot.max == 90, {lone: [lone.gr.length, lone.pis.length], close: [close.gr.length, close.pis.length]});
+	if (WS) { const cov = gren([[WS.fx, WS.fz]], {ux: WS.o.x + WS.nx * (WS.o.hd + 30), uz: WS.o.z + WS.nz * (WS.o.hd + 30)});
+		ok('65. and at one behind cover (hidden from it, the air over them clear) it lobs grenades over', cov.gr.length >= 3 && cov.u.weapon == 'launcher', {n: cov.gr.length, pis: cov.pis.length}) } }
+ok('66. its model: the frame, and apart the drum to turn, the gate to swing out and the ladder to flip up; a grenade in flight', okM(Mo.GUNS.launcher.mesh) && okM(Mo.GUNS.launcher.drum) && okM(Mo.GUNS.launcher.gate) && okM(Mo.GUNS.launcher.ladder) && Mo.GUNS.launcher.dc.length == 3 && Mo.GUNS.launcher.sy > 0.08 && Mo.GUNS.launcher.mz > 0.4 && okM(Mo.lgrenade()) && Mo.gunWith('launcher', 'scope') === Mo.GUNS.launcher);
+ok('67. sold as the rest are: Standard issued, Advanced at the market, dearer; some corporations make it; in a fitting it refuses every optic', Gr.sold('launcher') && Gr.price(Gr.ref('launcher', 'adv', home)) > Gr.price(Gr.ref('launcher')) && corps.some(x => x.makes.launcher) && corps.some(x => !x.makes.launcher)
+	&& Gr.derive(Gr.put(Gr.put(Gr.stockFit('medium-assault'), 'mount.medium', Gr.ref('launcher')), 'optic.medium', Gr.ref('optic'))).w.launcher.sight == 'ladder');
+{ const w = [GL.name, GL.text], gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l])); ok('68. its name and line in Rudolf OS\'s nine languages', !gp.length, gp) }
+
 console.log(`\n${P} passed, ${Fa} failed`); process.exit(Fa ? 1 : 0);

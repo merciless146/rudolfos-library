@@ -707,8 +707,24 @@ more damage the longer it's held."
 ### Part 3c. Five new weapons
 **Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
 rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Built (Flashpoint 0.28.0, Rifthelm 0.9.75, in a
-conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Still to come: the rotary
-grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the concept film.
+conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Built (Flashpoint 0.29.0,
+Rifthelm 0.9.78): the rotary grenade launcher (items 2 and 9; its parts of 11 to 14). Still to come: the neutron lancer (items 5
+and 10), the concept film.
+- *The grenade launcher as built, for the owner to overrule:*
+  - the gate opens in 0.25 s before the first round (0.55 s each after), and shuts in 0.15 s before it can fire; a bot reloads
+    all six in 3.6 s;
+  - drag 0.06, so that the longest throw (at about 42°) is 120 m on level ground;
+  - a grenade that bounced stays on its fuse (1.5 s from firing) wherever it rolls, even past 6 m; struck by an unarmed one, a
+    body is only bounced off;
+  - an armed grenade striking a body bursts at that body's middle, so a direct hit does the whole 85;
+  - its blast in a Dreadnought battle counts as a hand grenade's against the convoy (not as a rocket's);
+  - bots carry it in king of the hill only, the seventh of each side in the carbine's place, with a pulse pistol. "Behind
+    cover" is a target seen but whose lower body is hidden, or one unseen within 15 to 70 m with the air clear above them;
+    anyone else, or anyone nearer than 15 m, gets the pistol (kept at least 1.5 s before it changes back);
+  - price 160; its spread 2.4° from the hip, 0.9° aimed; kick 0.05.
+- *Two older checks changed how they count, not what they ask:* `flashpoint_arms2_t.js` 22 and `flashpoint_strikes_t.js` 31
+  counted shots and supply pods in the battle's event log, which keeps only its last 400 or so; with the grenadiers' events
+  the earlier ones had scrolled out. They now count every event as it comes, with the same limits.
 - *The shotgun as built, for the owner to overrule:*
   - its cone is the weapon's own spread (4.5° from the hip, 2.5° aimed, a little less through a reflex), and moving widens it
     as it does every weapon's;

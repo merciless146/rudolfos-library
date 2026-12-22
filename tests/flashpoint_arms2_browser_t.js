@@ -2,6 +2,8 @@
    Part 3c, item 14), a part at a time: (0.27.0) the burst rifle and the magnum revolver offered in the fitting; in a battle,
    each fired with the mouse, in first person and over the shoulder: its model drawn (the revolver's cylinder apart), its
    sounds played, its rounds on the HUD (bursts in threes, five chambers), the revolver's speedloader with its own sound.
+   (0.28.0) the lever-action shotgun; (0.29.0) the rotary grenade launcher: its drum turned a click a shot, its ladder flipped up
+   when aimed and its marks on the HUD, its grenades in a row, loaded one at a time through its gate, each with its sound.
      node tests/flashpoint_arms2_browser_t.js [PORT] [SHOTDIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -94,7 +96,7 @@ const errs = [];
 		ok('10. over the shoulder: the revolver and its cylinder in the soldier\'s hand', s.ids.some(i => i.startsWith('gun:magnum')) && s.ids.includes('gun:magnum:c') && s.ev.some(e => e.type == 'shot' && e.w == 'magnum'), s.ids);
 		/* ================= (0.28.0) the lever-action shotgun ================= */
 		await f.evaluate(() => { const {me, SND, R} = FpBattle; me.suit.w = Object.assign({}, me.suit.w, {lever: RiftFpArms.base('lever')});
-			for (const k of ['round', 'shut']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k}); return f0.apply(this, a) } }
+			for (const k of ['round', 'shut']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k, w: a[0]}); return f0.apply(this, a) } }
 			const fr1 = R.frame; R.frame = Fr => { const l = Fr.items.find(i => i.id == 'gun:lever:l'); window.LEV = l ? Array.from(l.rot) : null; return fr1(Fr) };
 			arm('lever'); FpBattle.cam.fp = true }); await sleep(900);
 		const rest = await f.evaluate(() => window.LEV);
@@ -102,6 +104,7 @@ const errs = [];
 		await until(() => FpBattle.S.t - FpBattle.me.firedAt > 0.3, 40); const swung = await f.evaluate(() => window.LEV); await shot('7-lever-fp'); await sleep(600);
 		s = await state(); const back = await f.evaluate(() => window.LEV);
 		/* (the angle between two of the lever's rotations; the first-person weapon is drawn scaled, so by its own size) */
+		const near6 = a => Math.abs(a - Math.PI / 3) < 0.12;   /* (a sixth of a turn) */
 		const dot9 = (a, b) => a.reduce((x, v, i) => x + v * b[i], 0), turn = (a, b) => a && b ? Math.acos(Math.max(-1, Math.min(1, (dot9(a, b) / Math.sqrt(dot9(a, a) * dot9(b, b)) * 3 - 1) / 2))) : -1;
 		ok('11. a click of the shotgun: one shell, its blast, five left of the six shells on the HUD', s.ev.filter(e => e.type == 'shot' && e.w == 'lever').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'lever') && s.rounds && s.rounds.kind == 'shells' && s.rounds.n == 6 && s.rounds.left == 5, {ev: s.ev, r: s.rounds, pel});
 		ok('12. drawn in first person with its lever apart; the lever swings down after the shot and comes back', s.ids.some(i => i.startsWith('gun:lever')) && s.ids.includes('gun:lever:l') && turn(rest, swung) > 0.4 && turn(rest, back) < 0.05, {ids: s.ids, swung: turn(rest, swung), back: turn(rest, back)});
@@ -116,7 +119,31 @@ const errs = [];
 		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(300);
 		s = await state(); await shot('9-lever-tp');
 		ok('15. over the shoulder: the shotgun and its lever in the soldier\'s hands', s.ids.some(i => i.startsWith('gun:lever')) && s.ids.includes('gun:lever:l') && s.ev.some(e => e.type == 'shot' && e.w == 'lever'), s.ids);
-		ok('16. no errors', errs.length == 0, errs.slice(0, 5));
+		/* ================= (0.29.0) the rotary grenade launcher ================= */
+		await f.evaluate(() => { const {me, SND, R} = FpBattle; me.suit.w = Object.assign({}, me.suit.w, {launcher: RiftFpArms.base('launcher')});
+			for (const k of ['clink']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k, w: a[0]}); return f0.apply(this, a) } }
+			const fr2 = R.frame; R.frame = Fr => { const it = id => { const l = Fr.items.findLast(i => i.id == id);   /* (the player's: drawn after the soldiers, whose grenadiers carry one too) */ return l ? Array.from(l.rot) : null }; window.DRUM = it('gun:launcher:d'); window.LAD = it('gun:launcher:s'); window.GATE = it('gun:launcher:g'); window.LG = Fr.items.some(i => i.id == 'lgren'); return fr2(Fr) };
+			arm('launcher'); FpBattle.cam.fp = true; FpBattle.cam.pitch = 0.12 }); await sleep(900);
+		const d0 = await f.evaluate(() => ({drum: window.DRUM, lad: window.LAD, gate: window.GATE}));
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(120); const inAir = await f.evaluate(() => window.LG); await sleep(400);
+		s = await state(); const d1 = await f.evaluate(() => ({drum: window.DRUM})); await shot('10-launcher-fp');
+		ok('17. a click of the grenade launcher: one grenade (drawn in flight), its thump; five of its six grenades left in the HUD\'s row', s.ev.filter(e => e.type == 'shot' && e.w == 'launcher').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'launcher') && inAir && s.rounds && s.rounds.kind == 'grenades' && s.rounds.n == 6 && s.rounds.left == 5, {ev: s.ev, r: s.rounds, inAir});
+		ok('18. drawn in first person with its drum, gate and ladder apart; the drum turned a sixth (a click) by the shot', s.ids.includes('gun:launcher') && ['d', 'g', 's'].every(k => s.ids.includes('gun:launcher:' + k)) && near6(turn(d0.drum, d1.drum)), {ids: s.ids, turned: turn(d0.drum, d1.drum)});
+		/* aimed: the ladder flips up, and its marks show on the HUD */
+		await pg.mouse.down({button: 'right'}); await until(() => FpBattle.me.raise >= 1, 40); await sleep(300);
+		const lad = await f.evaluate(() => ({g: FpBattle.g.ladder, rot: window.LAD})); await shot('11-launcher-ladder'); await pg.mouse.up({button: 'right'});
+		ok('19. aimed: the ladder flips up from flat, and the HUD shows its marks at 25, 50 and 75 m, each further below the post', lad.g && lad.g.map(q => q.m).join() == '25,50,75' && lad.g[0].dy > 0 && lad.g[1].dy > lad.g[0].dy && lad.g[2].dy > lad.g[1].dy && turn(d0.lad, lad.rot) > 1.3, {g: lad.g, flip: turn(d0.lad, lad.rot)});
+		await sleep(400);
+		/* R: a grenade at a time through the gate */
+		await f.evaluate(() => { FpBattle.me.ammo.launcher.mag = 2; EV.length = 0; SNDS.length = 0 });
+		await f.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyR'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyR'})) });
+		await until(() => FpBattle.me.ammo.launcher.mag == 4, 60); s = await state(); const g1 = await f.evaluate(() => window.GATE); await shot('12-launcher-load');
+		ok('20. R: the gate swung open, and grenades go in one at a time, each with its push and click, the HUD\'s row filling', s.ev.some(e => e.type == 'reload' && e.w == 'launcher') && s.snd.some(x => x.k == 'reload' && x.w == 'launcher') && s.ev.filter(e => e.type == 'round').length == 2 && s.snd.filter(x => x.k == 'round' && x.w == 'launcher').length == 2 && s.rounds.left == 4 && s.rounds.loading && turn(d0.gate, g1) > 0.6, {ev: s.ev, snd: s.snd, r: s.rounds, gate: turn(d0.gate, g1)});
+		await until(() => !FpBattle.me.loading, 60);
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(300);
+		s = await state(); await shot('13-launcher-tp');
+		ok('21. over the shoulder: the launcher, its drum and ladder in the soldier\'s hands, its thump', s.ids.includes('gun:launcher') && s.ids.includes('gun:launcher:d') && s.ids.includes('gun:launcher:s') && s.ev.some(e => e.type == 'shot' && e.w == 'launcher') && s.snd.some(x => x.k == 'shot' && x.w == 'launcher'), s.ids);
+		ok('22. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);

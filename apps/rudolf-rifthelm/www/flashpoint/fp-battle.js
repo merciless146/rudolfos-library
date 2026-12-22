@@ -75,12 +75,15 @@ const SUIT0 = {frame: 'medium-assault', size: 'medium', hp: 100, sh: 60, regen: 
    sidearm the magnum revolver, drawn when an enemy comes close (BOT_SIDE). Dreadnought and a colony's defence keep 0.26's (OLD_ARMS,
    OLD_SUITS): their sides were weighed against each other with those, and are weighed again before they change */
 const BOT_ARMS = ['carbine', 'carbine', 'rotary', 'coil', 'carbine', 'capacitor', 'carbine', 'burst'], OLD_ARMS = ['carbine', 'carbine', 'rotary', 'coil', 'carbine', 'capacitor', 'carbine', 'carbine'];
-const BOT_SIDE = {coil: 'magnum'};
+const BOT_SIDE = {coil: 'magnum', launcher: 'pistol'};
 /* (0.28.0, Part 3c item 4) in the halls (team deathmatch), each side's fifth carries the lever-action shotgun in the carbine's place:
    the same on both sides. A colony's defence keeps 0.26's until its sides are weighed again (as 0.27.0 left it) */
 const TDM_ARMS = BOT_ARMS.map((id, i) => i == 4 ? 'lever' : id);
+/* (0.29.0, Part 3c item 2) in king of the hill, each side's seventh carries the rotary grenade launcher in the carbine's place, with a
+   pulse pistol for what it won't fire at (the same on both sides). The halls are too close for it; Bulwark keeps BOT_ARMS */
+const KOTH_ARMS = BOT_ARMS.map((id, i) => i == 6 ? 'launcher' : id);
 const suitFor = (id, side) => id == 'carbine' ? SUIT0 : Object.assign({}, SUIT0, {w: {[id]: Ar.base(id), [side || 'pistol']: Ar.base(side || 'pistol')}});
-const BOT_SUITS = Object.fromEntries([...new Set(BOT_ARMS.concat(TDM_ARMS))].map(id => [id, suitFor(id, BOT_SIDE[id])])), OLD_SUITS = Object.fromEntries([...new Set(OLD_ARMS)].map(id => [id, suitFor(id)]));
+const BOT_SUITS = Object.fromEntries([...new Set(BOT_ARMS.concat(TDM_ARMS, KOTH_ARMS))].map(id => [id, suitFor(id, BOT_SIDE[id])])), OLD_SUITS = Object.fromEntries([...new Set(OLD_ARMS)].map(id => [id, suitFor(id)]));
 /* (0.27.0) a bot with a sidearm of its own draws it when its target is nearer than CLOSE[0] m, and goes back to its primary past CLOSE[1] */
 const CLOSE = [20, 30];
 const fullAmmo = s => Object.fromEntries(Object.entries(s.w).map(([id, w]) => [id, {mag: w.mag, res: w.reserve}]));
@@ -126,7 +129,7 @@ function make(opts) {
 	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, sq + npcs).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
 	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
-		const mine = side == 'A' && i == 1 && !opts.bots; const old = drd || rdd, arms = old ? OLD_ARMS : tdm ? TDM_ARMS : BOT_ARMS; let suit = mine ? opts.suit || SUIT0 : (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
+		const mine = side == 'A' && i == 1 && !opts.bots; const old = drd || rdd, arms = old ? OLD_ARMS : tdm ? TDM_ARMS : bwk ? BOT_ARMS : KOTH_ARMS; let suit = mine ? opts.suit || SUIT0 : (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
 		if (bwk && Gr()) { const G = Gr(); const fr = i == 0 ? 'medium-support' : 'medium-assault'; fitting = mine && opts.fitting ? JSON.parse(JSON.stringify(opts.fitting)) : BOT_ARMS[i] == 'carbine' ? G.stockFit(fr) : G.put(G.stockFit(fr), 'mount.medium', G.ref(BOT_ARMS[i]));   /* (0.15.0: A0 a support frame, for sentries) */ if (!(mine && opts.suit)) suit = G.derive(fitting) }
 		const u = {id: side + i, suit, clones: mine && opts.clones != null ? opts.clones : null, suitStd: mine ? opts.suitStd || null : null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: names[side][i] || side + i, bot: !(side == 'A' && i == 1 && !opts.bots), x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
@@ -266,6 +269,8 @@ function launch(S, u, o, d, yaw, k, sid, more) {
 function stepSlugs(S) {
 	for (const q of S.slugs) {
 		const W = WEAPONS[q.w], x0 = q.x, y0 = q.y, z0 = q.z, f = Math.max(0.5, 1 - W.drag * S.air * DT);
+		/* (0.29.0) a launched grenade that never armed bursts on its fuse (it bounces when it strikes something first: below) */
+		if (W.arm && q.d < W.arm.d && S.t - q.t0 >= W.arm.fuse) { q.done = true; blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, 'launcher'); continue }
 		q.vy -= 9.81 * S.g * W.fall * DT; q.vx *= f; q.vy *= f; q.vz *= f;
 		const L = Math.hypot(q.vx, q.vy, q.vz) * DT, n = [q.vx * DT / L, q.vy * DT / L, q.vz * DT / L], far = L + 0.6;
 		/* the first thing on this step's line (looked for a little past it, so that nothing thin falls between two steps) */
@@ -277,12 +282,14 @@ function stepSlugs(S) {
 		const near = k => Math.max(0, 1 - k / 18), a = near(q.d), b = near(q.d + go);
 		if (W.trail) trail(S, W.trail, [x0 + q.off[0] * a, y0 + q.off[1] * a, z0 + q.off[2] * a], [q.x + q.off[0] * b, q.y + q.off[1] * b, q.z + q.off[2] * b], q.side);
 		q.d += go;
-		if (best < Infinity) { q.done = true;
-			if (W.blast) { blast(S, q.x - n[0] * 0.5, q.y - n[1] * 0.5, q.z - n[2] * 0.5, W.blast, q.dmg, q.from, q.side, 'rocket') }
+		if (best < Infinity && W.arm && q.d < W.arm.d) { q.done = true; bounce(S, q, W, n, hit) }
+		else if (best < Infinity) { q.done = true;
+			if (W.arm) { if (hit) blast(S, hit.x, hit.y + 0.9, hit.z, W.blast, q.dmg, q.from, q.side, 'launcher'); else blast(S, q.x - n[0] * 0.3, q.y - n[1] * 0.3, q.z - n[2] * 0.3, W.blast, q.dmg, q.from, q.side, 'launcher') }   /* (0.29.0: armed, it bursts on what it strikes: on a body, all of it) */
+			else if (W.blast) { blast(S, q.x - n[0] * 0.5, q.y - n[1] * 0.5, q.z - n[2] * 0.5, W.blast, q.dmg, q.from, q.side, 'rocket') }
 			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit}); if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, q.w, q.dmg, q.from, API);
 				if (hit) { if (hit.state == 'downed') { if (head) terminateDowned(S, hit, q.from) } else hurt(S, hit, q.dmg * (head ? 2 : 1) * Ar.pelletShare(q.w, q.d), q.from, false, head, q.w);
 					if (!q.sid || !S.shellHit.has(q.sid)) { ev(S, 'hit', {id: hit.id, by: q.from, head}); if (q.sid) { S.shellHit.add(q.sid); if (S.shellHit.size > 64) S.shellHit.delete(S.shellHit.values().next().value) } } } } }
-		else if (q.d > W.range || S.t - q.t0 > 8) { q.done = true; if (W.blast) blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, 'rocket') }
+		else if ((q.d > W.range && !W.arm) || S.t - q.t0 > 8) { q.done = true; if (W.blast) blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, W.arm ? 'launcher' : 'rocket') }   /* (a grenade flies on until it comes down) */
 	}
 	S.slugs = S.slugs.filter(q => !q.done); S.trails = S.trails.filter(r => S.t - r.t0 < r.life);
 }
@@ -297,6 +304,15 @@ function blast(S, x, y, z, radius, dmg, from, side, what) {
 		if (v.state == 'downed') { terminateDowned(S, v, from); continue }
 		const was = v.state == 'alive' && v.phase <= 0; hurt(S, v, dmg * (1 - d / radius * 0.7), from, true, false); if (was) ev(S, 'hit', {id: v.id, by: from, head: false}) }
 }
+/* (0.29.0, Part 3c item 9) a launched grenade that struck something before it armed: it goes on as a hand grenade does, bouncing
+   (up off a floor, back off a wall or a body, a little slower each time), and bursts on its own fuse, counted from when it was
+   fired, with the launcher's blast. Once it has bounced it no longer arms */
+function bounce(S, q, W, n, hit) {
+	const p = [q.x - n[0] * 0.12, q.y - n[1] * 0.12, q.z - n[2] * 0.12]; let vx = q.vx, vy = q.vy, vz = q.vz;
+	const floor = !hit && n[1] < -0.25 && (S.F.CLOSE ? S.F.solid(q.x, q.y - 0.08, q.z) : q.y - S.F.topAt(q.x, q.z) < 0.4);
+	if (hit) { vx *= -0.3; vz *= -0.3; vy = Math.min(vy, 0) * 0.3 } else if (floor) { vy = Math.abs(vy) * 0.3; vx *= 0.35; vz *= 0.35 } else { vx *= -0.4; vz *= -0.4; vy *= 0.6 }
+	S.nades.push({side: q.side, from: q.from, x: p[0], y: p[1], z: p[2], vx, vy, vz, t0: q.t0, fuse: W.arm.fuse, radius: W.blast, dmg: q.dmg, what: 'launcher', w: q.w});
+	ev(S, 'bounce', {x: q.x, y: q.y, z: q.z, w: q.w, by: q.from}) }
 /* ---------- a grenade: thrown, bouncing, then 4.5 m of blast that cover between stops ---------- */
 function throwNade(S, u) { const sp = GRENADE.speed, p = Math.max(-0.2, u.pitch) + 0.35; S.nades.push({side: u.side, from: u.id, x: u.x + Math.sin(u.yaw) * 0.5, y: u.y + eyeH(u) - 0.2, z: u.z + Math.cos(u.yaw) * 0.5, vx: Math.sin(u.yaw) * Math.cos(p) * sp + u.vx, vy: Math.sin(p) * sp, vz: Math.cos(u.yaw) * Math.cos(p) * sp + u.vz, t0: S.t}); u.nades--; ev(S, 'throw', {id: u.id}) }
 function stepNades(S) { const g = 9.81 * S.g, {topAt, solid, CLOSE} = S.F;
@@ -306,8 +322,8 @@ function stepNades(S) { const g = 9.81 * S.g, {topAt, solid, CLOSE} = S.F;
 		else { const nx = n.x + n.vx * DT, ny = n.y + n.vy * DT, nz = n.z + n.vz * DT, top = topAt(nx, nz);
 		if (ny < top) { if (topAt(nx, n.z) > n.y) n.vx *= -0.4; if (topAt(n.x, nz) > n.y) n.vz *= -0.4; if (n.y >= top - 0.05) { n.vy = Math.abs(n.vy) * 0.35; n.vx *= 0.6; n.vz *= 0.6 } n.y = Math.max(n.y, top + 0.05) }
 		else { n.x = nx; n.y = ny; n.z = nz } }
-		if (S.t - n.t0 >= GRENADE.fuse) { n.done = true; blast(S, n.x, n.y, n.z, GRENADE.radius, GRENADE.dmg, n.from, n.side, 'grenade') } }
-	S.nades = S.nades.filter(n => !n.done || S.t - n.t0 < GRENADE.fuse + 0.2) }
+		if (S.t - n.t0 >= (n.fuse || GRENADE.fuse)) { n.done = true; blast(S, n.x, n.y, n.z, n.radius || GRENADE.radius, n.dmg || GRENADE.dmg, n.from, n.side, n.what || 'grenade') } }   /* (0.29.0: or a launcher's, bounced) */
+	S.nades = S.nades.filter(n => !n.done || S.t - n.t0 < (n.fuse || GRENADE.fuse) + 0.2) }
 /* (0.10.0, Part 4c item 4) a heavy frame in a doorway, a narrow passage or on a stair is slower (looked at four times a second) */
 function tightK(S, u) { if (!S.F.CLOSE || u.suit.size != 'heavy') return 1; if (S.t - (u.tightAt == null ? -9 : u.tightAt) > 0.25) { u.tightAt = S.t; u.tight = S.F.tight(u.x, u.z, u.y) } return u.tight ? 0.75 : 1 }
 /* two bodies kept 0.7 m apart, without pushing either into a wall; one above the other is no matter */
@@ -422,8 +438,10 @@ function revive(S, m, f) { for (const id of Dm.patch(f)) ev(S, 'mended', {id: f.
 function stepBot(S, u) {
 	/* (0.27.0) its own sidearm drawn for an enemy close by, its primary again once they're further off
 	   (looked at before anything else in its step, so that all of the step is done with the one weapon) */
-	{ const p = primary(u.suit), sa = BOT_SIDE[p]; if (sa && u.suit.w[sa]) { const to = u.aim && reach0(u) < CLOSE[0] ? sa : !u.aim || reach0(u) > CLOSE[1] ? p : u.weapon;
-		if (to != u.weapon) { u.weapon = to; atRest(u); u.reload = 0; u.cd = Math.max(u.cd, 0.45); const a = u.ammo[to]; if (a.mag <= 0) a.mag = u.suit.w[to].mag; ev(S, 'swap', {id: u.id, w: to}) } } }
+	/* (0.29.0) a grenadier's pistol: for a target it won't lob a grenade at (alone in the open, or nearer than its least reach: u.lob, set
+	   with the target), and the launcher again once there is one it will, or none; kept 1.5 s at least either way */
+	{ const p = primary(u.suit), sa = BOT_SIDE[p], PW = WEAPONS[p]; if (sa && u.suit.w[sa]) { const to = PW.arm ? (S.t - (u.swapAt || -9) < 1.5 ? u.weapon : u.aim && !(u.lob && reach0(u) >= PW.bot.min) ? sa : p) : u.aim && reach0(u) < CLOSE[0] ? sa : !u.aim || reach0(u) > CLOSE[1] ? p : u.weapon;
+		if (to != u.weapon) { u.weapon = to; atRest(u); u.reload = 0; u.cd = Math.max(u.cd, 0.45); const a = u.ammo[to]; if (a.mag <= 0) a.mag = u.suit.w[to].mag; u.swapAt = S.t; ev(S, 'swap', {id: u.id, w: to}) } } }
 	const R = S.R, t = S.t, D = DIFF[S.diff], react = D.react * (S.mode == 'tdm' ? Td.REACT : 1), W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon];
 	u.phase = Math.max(0, u.phase - DT);
 	/* what to do, every half second: revive, hold the ring from cover, or attack it in waves */
@@ -454,6 +472,11 @@ function stepBot(S, u) {
 	if (t - u.aimAt > react || (u.aim && !live(u.aim))) { u.aimAt = t; let best = null;
 		const cand = []; for (const e of S.units) if (e.side != u.side && live(e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < 70 && (!S.F.CLOSE || Td.aware(S, u, e, d))) cand.push([d - (e.seed ? 30 : e.kind == 'hivewalker' ? 24 : 0), e]) }   /* (0.14.0: the seed's carrier first, then the Hivewalker) */
 		cand.sort((a, b) => a[0] - b[0]); for (const [, e] of cand.slice(0, 4)) if (sees(S, u, e)) { best = e; break }
+		/* (0.29.0, Part 3c item 2) a grenadier lobs at two or more together (within its blast of the one it marks), or at one behind cover: seen,
+		   but low behind something; or unseen within its reach, with the air clear over them. Anyone else is the pistol's (above) */
+		const LW = WEAPONS[primary(u.suit)]; if (LW.arm && LW.bot) { u.lob = false; const eye = u.y + eyeH(u);
+			if (best) u.lob = S.units.filter(e => e.side != u.side && live(e) && Math.hypot(e.x - best.x, e.z - best.z) < LW.blast).length >= 2 || !!S.F.blocked(u.x, eye, u.z, best.x, best.y + 0.45, best.z);
+			else for (const [, e] of cand) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d >= LW.bot.min && d <= LW.bot.max && !S.F.blocked(u.x, eye, u.z, e.x, e.y + 3.5, e.z) && !S.F.blocked(e.x, e.y + 3.5, e.z, e.x, e.y + 0.5, e.z)) { best = e; u.lob = true; break } } }
 		if (best && !u.aim) u.cd = Math.max(u.cd, react * 0.8 + (W.spin || 0) + (W.charge ? W.charge.full : 0));
 		u.aim = best; if (best && S.mode == 'tdm') Td.tell(S, u.side, best);
 		if (!best && R() < 0.12) for (const e of S.units) if (e.side != u.side && e.state == 'downed' && Math.hypot(e.x - u.x, e.z - u.z) < 26 && sees(S, u, e)) { terminateDowned(S, e, u.id); S.bolts.push({side: u.side, x0: u.x, y0: u.y + 1.45, z0: u.z, x1: e.x, y1: e.y + 0.3, z1: e.z, t0: t, dur: 0.06, from: u.id, w: u.weapon}); u.firedAt = t; ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); break } }
@@ -485,13 +508,19 @@ function stepBot(S, u) {
 	const am = u.ammo[u.weapon];
 	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) am.mag = Ws.mag }
 	const reach = reach0(u);
-	if (firing && u.aim && u.state == 'alive' && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35 && !(W.bot.max && reach > W.bot.max)) {   /* (0.14.0: a burst may have dropped it in this step; 0.27.0: never past its weapon's reach) */
+	if (firing && u.aim && u.state == 'alive' && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35 && !(W.bot.max && reach > W.bot.max) && !(W.arm && (!u.lob || reach < W.bot.min))) {   /* (0.29.0: a grenade only as above, never nearer than its least reach) */   /* (0.14.0: a burst may have dropped it in this step; 0.27.0: never past its weapon's reach) */
 		/* (0.27.0) a burst rifle's three rounds a gap apart, then the bot's own wait after the rate */
 		if (W.burst) { u.burst = (u.burst > 0 ? u.burst : W.burst.n) - 1; u.cd = u.burst > 0 ? W.burst.gap : W.rate + W.bot.a + R() * W.bot.b } else u.cd = W.bot.a + R() * W.bot.b;
 		u.firedAt = t; if (Ws.mag && --am.mag <= 0) { u.reload = W.reload / (Ws.quick || 1); u.burst = 0; ev(S, 'reload', {id: u.id, w: u.weapon}) }
 		const e = u.aim, dd = reach, moving = Math.hypot(e.vx, e.vz) > 2;
 		/* (0.14.0) Bulwark's squad bots stand in for people (the tests'): they hit surer and harder than a war's bots, about as a player does */
 		const PX = S.bw ? (u.npc ? Bw.NPC : Bw.PROXY) : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) / (u.aimK || 1));
+		/* (0.29.0) a grenade, lobbed for where the target stands (an arc found as the ladder's are), off by a little more the further it is
+		   and when the roll misses; it flies, arms and bursts as a player's does */
+		if (W.arm) { const o = [u.x, u.y + eyeH(u), u.z], miss = R() < pHit + 0.25 ? 0.6 + dd * 0.015 : 2 + dd * 0.06, a0 = R() * 6.283, r0 = Math.sqrt(R()) * miss, tx = e.x + Math.cos(a0) * r0, tz = e.z + Math.sin(a0) * r0, dh = Math.hypot(tx - o[0], tz - o[2]);
+			const pitch = Ar.aimFor(u.weapon, dh, o[1] - e.y, S), yaw = Math.atan2(tx - o[0], tz - o[2]);
+			if (pitch != null) { launch(S, u, o, [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], yaw, 1); ev(S, 'shot', {id: u.id, w: u.weapon, x: o[0], z: o[2], k: 1}) }
+		} else {
 		const hit = R() < pHit, head = hit && R() < 0.05, x0 = u.x + Math.sin(u.yaw) * 0.6, y0 = u.y + eyeH(u) - 0.15, z0 = u.z + Math.cos(u.yaw) * 0.6;
 		const tx = e.x + (hit ? 0 : (R() - 0.5) * 2.4), tz = e.z + (hit ? 0 : (R() - 0.5) * 2.4), ty = e.y + (hit ? (head ? chestH(e) + 0.45 : chestH(e)) : 0.2 + R() * 1.7);
 		let ok = hit, ex = tx, ey = ty, ez = tz; const bk = S.F.blocked(x0, y0, z0, tx, ty, tz);
@@ -499,7 +528,7 @@ function stepBot(S, u) {
 		else if (!hit) { const fx = x0 + (tx - x0) * 1.4, fy = y0 + (ty - y0) * 1.4, fz = z0 + (tz - z0) * 1.4, b2 = S.F.blocked(x0, y0, z0, fx, fy, fz); if (b2) { ex = b2.x; ey = b2.y; ez = b2.z } else { ex = fx; ey = fy; ez = fz } }
 		S.bolts.push({side: u.side, x0, y0, z0, x1: ex, y1: ey, z1: ez, t0: t, dur: Math.hypot(ex - x0, ez - z0) / W.speed, target: ok ? e.id : null, head, from: u.id, dmg: Ws.dmg * (PX ? PX.dmg : 1) * (W.pellets ? Math.max(2, Math.round(W.pellets.n * Math.min(1, 1.15 - dd / 30))) * Ar.pelletShare(u.weapon, dd) : 1), w: u.weapon, k: 1});   /* (0.28.0: a bot's shell is one bolt: the pellets that would land at that reach, each with its fall-off) */
 		if (W.trail) trail(S, W.trail, [x0, y0, z0], [ex, ey, ez], u.side);
-		S.stats.shots++; ev(S, 'shot', {id: u.id, w: u.weapon, x: x0, z: z0, k: 1});
+		S.stats.shots++; ev(S, 'shot', {id: u.id, w: u.weapon, x: x0, z: z0, k: 1}) }
 	}
 	/* (0.14.0) a Bulwark squad bot, as a player would: a grenade over a Plateholder's shell (one every 5 s, within a throw's reach) */
 	if (S.bw && u.aim && u.aim.shell && u.nades > 0 && t - (u.nadeAt == null ? -9 : u.nadeAt) > 5 && u.state == 'alive') { const e = u.aim, d = Math.hypot(e.x - u.x, e.z - u.z), v = GRENADE.speed, k = 9.81 * S.g * d / (v * v);
@@ -626,6 +655,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);
