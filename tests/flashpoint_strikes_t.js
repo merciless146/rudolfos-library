@@ -97,13 +97,13 @@ ok('27. the player leads side A (and while they\'re down nobody calls for it); s
 const Sc = B.make({seed: 4, orbit: {c: 0, level: 0}}); Sc.calls.A.strike = 1; B.step(Sc, {call: {kind: 'strike', x: B.player(Sc).x, z: B.player(Sc).z - 30}});
 const Sn = B.make({seed: 4, orbit: {c: 0, level: 0}}); B.step(Sn, {call: {kind: 'drop', x: 0, z: 0}});
 ok('28. the player\'s call (I.call): made when ready; refused with its reason (an event for the HUD) when not', Sc.calls.strikes.length == 1 && Sc.calls.A.n.strike == 1 && Sn.events.some(e => e.type == 'callno' && e.why == 'wait' && e.kind == 'drop'));
-const Sb = koth(0); let firstCall = null, fled = 0, inCircle = 0;
-for (let i = 0; i < 30 * 600 && !Sb.over; i++) { B.step(Sb);
+const Sb = koth(0); let firstCall = null, fled = 0, inCircle = 0, resupplied = 0, seenN = 0;
+for (let i = 0; i < 30 * 600 && !Sb.over; i++) { B.step(Sb); for (const e of Sb.events) if (e.n > seenN) { seenN = e.n; if (e.type == 'resupply') resupplied++ }   /* (0.29.0: counted as they come; the log keeps only its last 400 or so) */
 	if (!firstCall && Sb.calls.strikes.length) { const q = Sb.calls.strikes[0], by = Sb.units.find(u => u.id == q.by), knot = Sb.units.filter(u => u.side != q.side && u.state == 'alive' && Math.hypot(u.x - q.x, u.z - q.z) < K.R); firstCall = {side: q.side, by: by && by.i, knot: knot.length} }
 	for (const q of Sb.calls.strikes) for (const id of Object.keys(q.seen)) { const k = q.n + id; if (q.counted && q.counted[k]) continue; (q.counted = q.counted || {})[k] = 1; inCircle++; if (q.seen[id]) fled++ } }
 ok('29. a bots\' leader calls its strike on a knot of enemies (three or more in the circle)', firstCall && firstCall.knot >= 2, firstCall);
 ok('30. bots in a marked circle notice it about half the time, and run', inCircle > 8 && fled > inCircle * 0.25 && fled < inCircle * 0.75, {inCircle, fled});
-ok('31. both sides\' leaders call strikes and drops through a battle', Sb.calls.A.n.strike > 2 && Sb.calls.B.n.strike > 2 && Sb.calls.A.n.drop > 1 && Sb.calls.B.n.drop > 1 && Sb.events.some(e => e.type == 'resupply'), {A: Sb.calls.A.n, B: Sb.calls.B.n});
+ok('31. both sides\' leaders call strikes and drops through a battle', Sb.calls.A.n.strike > 2 && Sb.calls.B.n.strike > 2 && Sb.calls.A.n.drop > 1 && Sb.calls.B.n.drop > 1 && resupplied > 0, {A: Sb.calls.A.n, B: Sb.calls.B.n, resupplied});
 const again = koth(0); for (let i = 0; i < 30 * 300; i++) B.step(again); const once = koth(0); for (let i = 0; i < 30 * 300; i++) B.step(once);
 ok('32. deterministic: the same battle twice, call for call', JSON.stringify(again.calls.A.n) == JSON.stringify(once.calls.A.n) && again.units.every((u, i) => u.x == once.units[i].x && u.pts.kills == once.units[i].pts.kills));
 /* ---- the balance: the bots' battles at each control level, as Part 4's were ---- */

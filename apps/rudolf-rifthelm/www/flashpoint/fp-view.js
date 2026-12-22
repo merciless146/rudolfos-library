@@ -81,9 +81,9 @@ function create(R, opts) {
 	const V = {R, cols, partsOf: {}, t0: 0, night: opts.night || 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
-	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev) }
-	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade());
-	V.turn = {};
+	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder']]) if (g[part]) R.upload('gun:' + id + ':' + k, g[part]) }
+	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade()); R.upload('lgren', Mo.lgrenade());
+	V.turn = {}; V.drum = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
 	/* (0.16.0) a Dreadnought road: its ground and what stands on it drawn as the open field's are; the convoy in each side's colours */
 	V.road = opts.field && opts.field.ROAD_FIELD ? opts.field : null; Mo.use(V.road);
@@ -172,6 +172,15 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 	   go in through the breech */
 	if (g.lev) { const age = t - (u.firedAt == null ? -9 : u.firedAt), open = u.loading || (u.bot && u.reload > 0) ? Math.min(1, (u.loadOpen = (u.loadOpen || 0) + 0.2)) : (u.loadOpen = 0), sw = age > 0.15 && age < 0.6 ? Math.sin((age - 0.15) / 0.45 * Math.PI) : 0;
 		items.push({id: 'gun:' + u.weapon + ':l', pos: at(g.lvc), rot: mul(R, rotX(-LEVER * Math.max(sw, open))), light: LIGHT, amb}) }
+	/* (0.29.0) a grenade launcher's drum, turned a sixth by its spring at each shot and each round loaded (a click, quick); its gate swung
+	   out while rounds go in; its ladder flipped up from flat as it comes to the eye (a bot's, while it has a target) */
+	if (g.drum) { const am = u.ammo && u.ammo[u.weapon], s = V.drum[u.id] || (V.drum[u.id] = {m: am ? am.mag : 0, n: 0, a: 0, t}); if (am && am.mag != s.m) { s.n += Math.abs(am.mag - s.m); s.m = am.mag }
+		const goal = s.n * 1.0472; s.a = Math.min(goal, s.a + Math.max(0, Math.min(0.1, t - s.t)) * 26); s.t = t;
+		items.push({id: 'gun:' + u.weapon + ':d', pos: at(g.dc), rot: mul(R, rotZ(-s.a)), light: LIGHT, amb});
+		const open = u.loading || (u.bot && u.reload > 0) ? 1 : 0; s.g = (s.g || 0) + (open - (s.g || 0)) * 0.3;
+		items.push({id: 'gun:' + u.weapon + ':g', pos: at(g.gc), rot: mul(R, rotY(-1.2 * s.g)), light: LIGHT, amb});
+		const up = u.bot ? (u.aim ? 1 : 0) : Math.min(1, (u.raise || 0) * 1.6); s.l = (s.l == null ? up : s.l) + (up - (s.l == null ? up : s.l)) * 0.35;
+		items.push({id: 'gun:' + u.weapon + ':s', pos: at(g.lc), rot: mul(R, rotX(1.5708 * (1 - s.l))), light: LIGHT, amb}) }
 	/* (0.28.0) a pip lit for each shell in the tube */
 	if (g.pips && u.state == 'alive') { const am = u.ammo && u.ammo[u.weapon], n = am ? am.mag : g.pips.length; for (let i = 0; i < Math.min(n, g.pips.length); i++) V.lamps.push({pos: at(g.pips[i]), radius: 0.0055 * k, col: [1, 0.72, 0.3], alpha: 0.85, min: 0.0007}) }
 	if (g.lights && u.state == 'alive') { const on = W.charge && u.charge > 0 ? Math.min(1, u.charge / W.charge.full) : 0, hot = W.heat && u.vent > 0;
@@ -443,7 +452,8 @@ function frame(V, S, me, cam, opts) {
 		if (t - b.t0 < 0.05 && b.w != 'needle' && !(C.fp && b.from == me.id)) V.lamps.push({pos: [b.x0, b.y0, b.z0], radius: 0.35 * flashK([b.x0, b.y0, b.z0]), col: [1, 0.9, 0.7], alpha: 0.9, min: 0.002}) }
 	/* (0.5.0) slugs and rockets on their way, and what they leave behind them */
 	for (const q of S.slugs) { const v = Math.hypot(q.vx, q.vy, q.vz) || 1, dn = [q.vx / v, q.vy / v, q.vz / v], near = Math.max(0, 1 - q.d / 18), p = [q.x + q.off[0] * near, q.y + q.off[1] * near, q.z + q.off[2] * near], a = norm(Math.abs(dn[1]) < 0.9 ? cross([0, 1, 0], dn) : cross([1, 0, 0], dn)), c = cross(dn, a);
-		if (q.w == 'rockets') { items.push({id: 'rocket', pos: p, rot: [...a, ...c, ...dn], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: add(p, dn.map(x => x * -0.36)), radius: 0.28, col: [1, 0.7, 0.35], alpha: 0.9, min: 0.003}) }
+		if (q.w == 'launcher') { items.push({id: 'lgren', pos: p, rot: [...a, ...c, ...dn], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: p, radius: 0.05, col: q.d >= B.WEAPONS.launcher.arm.d ? [1, 0.45, 0.2] : [1, 0.8, 0.4], alpha: 0.85, min: 0.0012}) }   /* (0.29.0: a launched grenade, its lamp redder once armed) */
+		else if (q.w == 'rockets') { items.push({id: 'rocket', pos: p, rot: [...a, ...c, ...dn], light: LIGHT, amb: AMB_U}); V.lamps.push({pos: add(p, dn.map(x => x * -0.36)), radius: 0.28, col: [1, 0.7, 0.35], alpha: 0.9, min: 0.003}) }
 		else { const len = Math.min(q.w == 'coil' ? 4 : 2, q.d), wd = q.w == 'coil' ? 0.035 : 0.028; if (len > 0.05) items.push({id: q.w == 'coil' ? 'trailCoil' : 'bolt' + q.side, pos: add(p, dn.map(x => -x * len)), rot: [...a.map(x => x * wd), ...c.map(x => x * wd), ...dn.map(x => x * len)], light: LIGHT, amb: 1}); V.lamps.push({pos: p, radius: 0.06, col: q.w == 'coil' ? [0.55, 0.82, 1] : [1, 0.82, 0.5], alpha: 0.8, min: 0.0012}) }
 		if (t - q.t0 < 0.06 && !(C.fp && q.from == me.id)) V.lamps.push({pos: q.mz, radius: (q.w == 'rockets' ? 0.6 : 0.35) * flashK(q.mz), col: [1, 0.85, 0.6], alpha: 0.8, min: 0.002}) }
 	for (const r of V.lite ? S.trails.slice(-70) : S.trails) { const k = (t - r.t0) / r.life; if (k < 0 || k >= 1) continue; const d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]], L = Math.hypot(...d); if (L < 0.05) continue; const dn = d.map(x => x / L);
@@ -452,7 +462,7 @@ function frame(V, S, me, cam, opts) {
 	for (const h of S.hits) { const k = (t - h.t0) / (h.big ? 0.8 : 0.25); if (k > 1) continue;
 		if (h.big) { items.push({id: 'flash', pos: [h.x, h.y, h.z], rot: scl(I3, 0.4 + 2.6 * k), light: LIGHT, amb: 1}); V.lamps.push({pos: [h.x, h.y, h.z], radius: 4 * (1 - k), col: [1, 0.6, 0.25], alpha: 1 - k}) }
 		else V.lamps.push({pos: [h.x, h.y, h.z], radius: 0.22 * (1 - k) + 0.05, col: h.onUnit ? [1, 0.55, 0.35] : [1, 0.9, 0.7], alpha: 1 - k, min: 0.0015}) }
-	for (const n of S.nades) if (!n.done) { items.push({id: 'nade', pos: [n.x, n.y, n.z], rot: I3, light: LIGHT, amb: AMB}); V.lamps.push({pos: [n.x, n.y + 0.07, n.z], radius: 0.06, col: [1, 0.5, 0.2], alpha: Math.floor((t - n.t0) * 6) % 2 ? 1 : 0.3, min: 0.0015}) }
+	for (const n of S.nades) if (!n.done) { items.push({id: n.w ? 'lgren' : 'nade', pos: [n.x, n.y, n.z], rot: I3, light: LIGHT, amb: AMB}); V.lamps.push({pos: [n.x, n.y + 0.07, n.z], radius: 0.06, col: [1, 0.5, 0.2], alpha: Math.floor((t - n.t0) * 6) % 2 ? 1 : 0.3, min: 0.0015}) }
 	/* (0.2.0) at night, lamps on: each a bright point that shows the soldier from far off; the player's own as the
 	   renderer's spotlight, ahead of the view */
 	for (const u of S.units) if (u.lamp && u.state == 'alive' && u != me) { const hp = [u.x + Math.sin(u.yaw) * 0.18, u.y + B.eyeH(u) - 0.05, u.z + Math.cos(u.yaw) * 0.18]; V.lamps.push({pos: hp, radius: 0.1, col: [1, 0.95, 0.82], alpha: 0.95, min: 0.002}) }
