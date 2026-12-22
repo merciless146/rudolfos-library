@@ -57,6 +57,8 @@ safety which prevents/allows this."
   often they carry a cruisebreaker, are this plan's.
 - **"Similar speed" is a ratio.** Cruise speeds run from 2 km/s to 200 c, so a difference in km/s would mean nothing.
   Two ships see each other when the faster is no more than 3 times the slower (*start*), and within sensor reach.
+- **How late a defender may yield, and what being thrown is made of** (items 34 and 34a): the owner's rule, this
+  plan's numbers.
 - **A cruisebreaker used on a lawful ship is a crime** where there is law, as firing on it would be.
 - **The breaker safety** is the owner's (item 28a); that it is each pilot's own setting, and starts on, is this plan's.
 
@@ -185,21 +187,48 @@ safety which prevents/allows this."
       size above the attacker's slows the attacker's pull by 15%;
     - evenly matched and held, the attacker wins in 8 seconds; fully evaded, the defender wins in 8;
     - after 25 seconds without a winner, the defender wins.
-32. **The defender wins:** the attacker drops out of cruise alone, as an emergency drop, and its cruisebreaker rests
-    for 60 seconds. The defender stays in cruise.
-33. **The attacker wins:** both drop to normal space, the defender 3 to 5 km ahead of the attacker (*start*).
+32. **Three endings** (the last two the owner's, 2026-12-22: "If a defender yields to a cruise break within sufficient
+    time before losing the tug-of-war minigame, then both ships drop in the same instance. Dropping either due to a
+    forced attacker victory or a successful escape causes the dropping ship(s) to lose control/orientation for a few
+    seconds similar to a pilot's over-g effects before regaining control."):
+
+    | Ending | Who drops | How they arrive |
+    | --- | --- | --- |
+    | The defender escapes (wins) | the attacker, alone | **thrown**: no control for a few seconds |
+    | The attacker forces it (wins) | both, together | **both thrown** |
+    | The defender yields in time | both, together | **clean**: both in control at once |
+
+33. **Dropping together** (a forced win or a yield): both arrive in the same place in normal space, the defender 3 to
+    5 km ahead of the attacker (*start*), each leaving a low wake for anyone who had it targeted.
     - The defender's drive rests 10 seconds before cruise or a jump can charge, then charges as usual. Mass locks
       apply as they always do.
-    - Each leaves a low wake for anyone who had it targeted.
-34. **Giving in:** *chosen*, the defender may cut the throttle to zero to yield. Both drop as in item 33 without the
-    emergency drop's wear on the defender.
+    - After an escape, the attacker's cruisebreaker rests 60 seconds (*start*), and the defender stays in cruise.
+34. **Yielding:** the defender holds the cruise key, the one that leaves cruise, for half a second (*start*).
+    - **"Within sufficient time"** is, *chosen*, while the mark has not passed three quarters of the way to the
+      attacker's end. Both pilots see that point as a notch on the meter, and the defender sees "Hold <key> to
+      yield" until the mark passes it.
+    - Past the notch it is too late to yield: the contest is played out, and losing it is a forced drop.
+    - A yield is clean for both ships, the attacker's included: it is the reason to give in early.
+34a. **Thrown** (*start*: 4 seconds; "similar to a pilot's over-g effects", `pilot.js`):
+    - the ship arrives tumbling, at a spin of 40° to 90° a second about a random axis, off its heading;
+    - the controls do not answer: stick, throttle, weapons and the drive. The stick goes neutral, as in a blackout;
+    - the view blurs and darkens from the edges, then clears over the last second as control comes back;
+    - flight assist, if on, steadies the ship once control returns; with it off, the ship keeps what spin is left;
+    - shields and hull are not harmed by it, and it does not count as a blackout for anything that counts them;
+    - the computer's pilots are thrown by the same rule, for the same time;
+    - when both are thrown, both come round together, so neither gains by it. The attacker's gain from forcing a
+      drop is the drop itself.
+    - The time follows the pilot's difficulty (*start*): 3 seconds on the easiest, 4 in the middle, 5 on the hardest.
 35. **The computer's pilots** play it by their skill, which follows the difficulty: a rookie's aim wanders, an ace
     holds or slips a crosshair well. *Start:* at Normal, an even match in like ships is won by the player 6 times in 10.
     - Each hunter picks its prey as Part 2's table says, and is told by a warning before the contest starts.
     - **The hunted play the defender's part** against a player: a trader steers poorly, a smuggler well, an
       assassination target by its mission's rank.
-36. Tests: the meter's rates and both timings; each ending's places, rests and wakes; yielding; the pilots' skill by
-    difficulty over 200 seeded contests.
+    - **They may yield** (*start*): a trader 6 times in 10, sooner the worse it is doing; a smuggler 1 in 10; an
+      assassination target never. A hunter that is itself pulled out never yields.
+36. Tests: the meter's rates and both timings; each of the three endings' places, rests and wakes; a yield before the
+    notch and one refused after it; who is thrown in each ending, for how long, and that nothing answers meanwhile;
+    the pilots' skill by difficulty over 200 seeded contests; how often each kind of the hunted yields.
 
 ## Part 7. Over the network
 
@@ -230,5 +259,5 @@ Answered on 2026-12-22 (above): the computer's pilots take part; a high wake lea
 safety decides whether a wing's pilots can use it on each other.
 
 1. **The speed band:** is a ratio the right reading of "similar within a certain range", and is 3 times about right?
-2. **Yielding** (item 34): wanted, or must every contest be played out?
+2. **Yielding in time** (item 34): is three quarters of the way to losing the right place for the notch?
 3. **The breaker safety** (item 28a): each pilot's own, starting on, or one setting of the host's for the whole wing?
