@@ -55,12 +55,15 @@ safety which prevents/allows this."
 
 - **Which of the computer's pilots hunt and which are hunted** is the owner's (Part 2); how many of each, and how
   often they carry a cruisebreaker, are this plan's.
-- **"Similar speed" is a ratio.** Cruise speeds run from 2 km/s to 200 c, so a difference in km/s would mean nothing.
-  Two ships see each other when the faster is no more than 3 times the slower (*start*), and within sensor reach.
+- **"Similar speed" is a ratio** (confirmed by the owner). Cruise speeds run from 2 km/s to 200 c, so a difference in
+  km/s would mean nothing. There are two of them, and this plan reads the owner's answer as about the second:
+  - *to see each other* (note 2): the faster no more than 3 times the slower (*start*), the same for every ship;
+  - *to use a cruisebreaker* (note 7): a ratio that moves with the module and the two ships (item 26a).
 - **How late a defender may yield, and what being thrown is made of** (items 34 and 34a): the owner's rule, this
   plan's numbers.
 - **A cruisebreaker used on a lawful ship is a crime** where there is law, as firing on it would be.
-- **The breaker safety** is the owner's (item 28a); that it is each pilot's own setting, and starts on, is this plan's.
+- **The breaker safety** is the owner's (item 28a), and so is that both pilots must have it off; that it starts on is
+  this plan's.
 
 ## Part 1. Cruise is its own space
 
@@ -158,20 +161,41 @@ safety which prevents/allows this."
 26. **It can be used on a cruising ship when all of these hold** (note 7), shown as three lights beside the target:
     - **in range:** within 8 seconds of flight at your own speed for grade C, 12 for A (*start*);
     - **in line of sight:** no body or ring between the two;
-    - **similar or lower speed:** the target is going no more than 1.25 times your speed (*start*).
+    - **similar or lower speed:** the target is going no more than a ratio of your own speed, which item 26a sets.
+26a. **The speed ratio** (the owner, 2026-12-22: "Similar speed is a ratio, yes, and that ratio changes with the
+    size/grade of both the cruisebreaker module and the difference in ship mass between the attacker/defender"). The
+    target may be going up to this many times your speed (all *start*):
+    - **by the module's grade:** C 1.10, B 1.25, A 1.40;
+    - **by its size:** +0.10 for a size 2, +0.20 for a size 3;
+    - **by the two ships' mass,** counted as mass lock counts it (`masslock.js`: XS 1, S 2, M 4, L 8, XL 16, a capital
+      ship 40): the ratio is multiplied by the fifth root of (your weight ÷ the target's), so each class heavier
+      than your prey gives about 15% more, and each class lighter about 13% less;
+    - never under 1.00 (a ship at your own speed or slower can always be tried) and never over 2.50.
+
+    | You, with | Against a ship two classes lighter | The same class | Two classes heavier |
+    | --- | --- | --- | --- |
+    | a size 1, grade C | 1.45 | 1.10 | 1.00 |
+    | a size 1, grade A | 1.85 | 1.40 | 1.06 |
+    | a size 3, grade A | 2.11 | 1.60 | 1.21 |
+
+    - The HUD shows the ratio you have against the targeted ship, and that ship's speed as a share of it, so the
+      light for speed is never a guess.
+    - The size rule of item 25 still stands: too small a module cannot hold a big ship at any speed.
 27. With the three lit and the ship targeted **and within 30° of your nose**, the module's key starts the contest
     (*start*: a key of its own, free today and rebindable; a button on the radial menu and on touch).
 28. Using it on a ship that is not hostile or wanted, in a system with law, is a crime: *chosen*, the same as an
     assault on that ship. In lawless space it is nothing.
-28a. **The breaker safety** (the owner, 2026-12-22): an option that prevents or allows a cruisebreaker's use on the
-    wing's own pilots.
-    - **On:** the module will not start a contest with a pilot of your wing. Its lights show, with "Safety on".
-    - **Off:** it works on them as on anyone.
-    - *Chosen:* it is each pilot's own setting, in Settings and on the radial menu, and it starts **on**. It stops
-      what *you* start; it does not shield you from a wing mate whose safety is off.
+28a. **The breaker safety** (the owner, 2026-12-22): an option that prevents or allows a cruisebreaker's use between
+    a wing's own pilots. "It requires both wing pilots having the safety disabled to occur."
+    - It is each pilot's own setting, in Settings and on the radial menu. *Chosen:* it starts **on**.
+    - **A contest between two of a wing's pilots starts only when both have it off.** With either one's on, the
+      module will not start, and its lights show "Safety on" (yours) or "Their safety is on" (theirs).
+    - So a pilot who leaves it on can never be pulled out of cruise by a wing mate, and never pulls one out by a slip.
+    - Each pilot's setting is shown beside their name on the Wing screen, and a line tells the wing when one changes.
     - It changes nothing about the computer's ships.
-29. Tests: each of the three conditions alone unlit; the size rule; the crime and where it is none; the safety on
-    and off against a wing's pilot, and that it leaves the computer's ships alone.
+29. Tests: each of the three conditions alone unlit; the size rule; item 26a's table, its floor and its ceiling; the
+    crime and where it is none; the safety's four cases between two pilots (only both off starts a contest), and that
+    it leaves the computer's ships alone.
 
 ## Part 6. The contest
 
@@ -204,9 +228,9 @@ safety which prevents/allows this."
       apply as they always do.
     - After an escape, the attacker's cruisebreaker rests 60 seconds (*start*), and the defender stays in cruise.
 34. **Yielding:** the defender holds the cruise key, the one that leaves cruise, for half a second (*start*).
-    - **"Within sufficient time"** is, *chosen*, while the mark has not passed three quarters of the way to the
-      attacker's end. Both pilots see that point as a notch on the meter, and the defender sees "Hold <key> to
-      yield" until the mark passes it.
+    - **"Within sufficient time"** is (agreed by the owner, 2026-12-22) while the mark has not passed three quarters
+      of the way to the attacker's end. Both pilots see that point as a notch on the meter, and the defender sees
+      "Hold <key> to yield" until the mark passes it.
     - Past the notch it is too late to yield: the contest is played out, and losing it is a forced drop.
     - A yield is clean for both ships, the attacker's included (the owner, 2026-12-22: "A yielded drop results in both
       ships avoiding the brief loss of control/orientation"): it is the reason to give in early.
@@ -256,9 +280,9 @@ safety which prevents/allows this."
 
 ## Open questions for the owner
 
-Answered on 2026-12-22 (above): the computer's pilots take part; a high wake leads only to the system; the breaker
-safety decides whether a wing's pilots can use it on each other.
+All answered on 2026-12-22: the computer's pilots take part; a high wake leads only to the system; the breaker safety,
+which both pilots must have off; the contest's three endings; the yield's notch at three quarters; and that similar
+speed is a ratio moving with the module and the ships' mass.
 
-1. **The speed band:** is a ratio the right reading of "similar within a certain range", and is 3 times about right?
-2. **Yielding in time** (item 34): is three quarters of the way to losing the right place for the notch?
-3. **The breaker safety** (item 28a): each pilot's own, starting on, or one setting of the host's for the whole wing?
+One reading to confirm: item 26a applies the moving ratio to the cruisebreaker's use. The band within which cruising
+ships *see* each other (Part 1, item 4) stays one ratio, 3 times, for every ship.
