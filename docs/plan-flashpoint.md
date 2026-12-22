@@ -941,7 +941,8 @@ weapon have 56-round drum magazines and contraband variants of this weapon have 
 
 The blueprint is the owner's own drawing, kept as `docs/flashpoint-arms/rifle-blueprint.png`. The same drawing with its
 parts numbered as this part reads them is `docs/flashpoint-arms/rifle-blueprint-labelled.png`. The numbers below are
-that picture's. Its working name here is the **mid-stroke rifle** (`midstroke`): the owner names it.
+that picture's. Its name is the **Retro Carbine** (the owner, 2026-12-22: "We'll call the new rifle the "Retro Carbine"";
+key `retro`). "Mid-stroke" stays the word for its action.
 
 **What the drawing shows** (a cutaway from the right side, muzzle to the right). Lines marked *(the owner)* are the
 owner's own words above; the rest is this part's reading:
@@ -1101,7 +1102,9 @@ under it.
     below when the action is back), the stepped shroud ahead of it with its optic, the open struts by the muzzle, the
     hooded front post, and the ribbed magazine curving forward. A Prototype's drum and a Contraband's cassette are
     modelled in the magazine's place.
-17. **Words** in all nine languages; **tests** as Part 3c's (`flashpoint_arms2_t.js`: the two ways of firing, the two
+17. **Its name in the game** is "Retro Carbine" wherever weapons are named (the shop, the fitting screen, the HUD, the
+    kill feed). In the other eight languages "Retro" is kept and "carbine" takes the word the pulse carbine's name uses.
+18. **Words** in all nine languages; **tests** as Part 3c's (`flashpoint_arms2_t.js`: the two ways of firing, the two
     reloads, the recoil's numbers, the moving sight's cost and an optic's freedom from it, each tier's rounds (28, 30, 56,
     84) and reloads, the bots' choice; the
     browser test: the cover and rear sight, the case leaving upwards and the selector seen to move, the drum and
