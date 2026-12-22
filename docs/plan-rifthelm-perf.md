@@ -131,6 +131,22 @@ by its numbers.
 2. Text that changes rarely is drawn once to a small canvas and copied from there.
 3. Check: the HUD the same once settled, and the HUD's time per frame before and after.
 
+### Part 8. What fills the screen
+The owner, 2026-12-21: "Set scheduled tasks to finish the remaining optimization work on Rifthelm and Flashpoint."
+Part 1's station scene is the slowest (about 10 frames a second in software) with the fewest draws (11) and points
+(24k), so its cost is in full-screen work.
+1. Debug-only switches in `render.js` (`F.debugOff`) leave out one piece of the frame at a time: the clear, the sky
+   (stars), the glows, the sprites (far worlds), the solid items, the faded items, the running lights, the
+   sharpening/upscale pass, and the multisampled frame with its resolve. No game sets them.
+2. Each piece's share of the frame, on the bench's five scenes, from the frame's time with and without it.
+3. Fixes are built only where the picture stays the same, pixel for pixel, on the bench's five scenes: a pass that
+   changes nothing on screen skipped, the sky drawn after the solid items, cheaper but exact shader math, no clearing of
+   what is fully drawn over.
+4. Fixes that would change the picture (a glow at lower resolution, fewer stars, a cheaper atmosphere) are not built.
+   They are described in the pull request, with pictures side by side and their measured gain, for the owner to choose.
+5. Check: `tests/rifthelm_fill_browser_t.js` (port 8953): the same picture with every switch false as with none, each
+   switch taking out its own piece, and the shares measured.
+
 ## Not in this plan
 
 - Moving the game's code to a worker: it is about a tenth of the frame.
@@ -297,7 +313,56 @@ by its numbers.
     fewest draws (11) and points (24k), so its cost is in what fills the screen: the sky, the glow and the sharpening
     passes, and the planet behind. Finding which is the next step, on the owner's computers' numbers.
 
+- **Part 8:** Rifthelm 0.9.72, Flashpoint 0.26.1. Measured; nothing built that keeps the same picture and gains.
+  - **The switches** (`render.js` `F.debugOff`): `clear`, `sky`, `glows`, `sprites`, `solids`, `faded`, `lamps`,
+    `upscale`, `msaa`. For measuring only; every switch false draws the same picture as none.
+  - **The test:** `tests/rifthelm_fill_browser_t.js` (10 checks; port 8953). `render.js` alone (each switch takes out its
+    own piece; the multisampled frame's switch; the 2D-canvas fallback), and the bench's five scenes (the same picture;
+    each piece's share). `CHROME=<Rudolf OS's Chromium>` runs it on a graphics chip, for the hardware session.
+  - **Each piece's share of the frame** (this workspace, software drawing, antialiasing off; the frame drawn and
+    finished, median of 15 rounds; a share under about 5% is noise):
+
+    | Scene | Frame | Clear | Sky | Glows | Sprites | Solid items | Faded | Lamps | Upscale | MSAA |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | Rifthelm, by the station | 63 ms | 5% | 1% | 0% | 7% | **94%** | 3% | 0% | none | none |
+    | Rifthelm, an assault | 7.7 ms | 10% | 13% | 4% | 4% | **71%** | 0% | 8% | none | none |
+    | Rifthelm, over a surface | 18 ms | 10% | 0% | 0% | 0% | **81%** | 0% | 0% | none | none |
+    | Flashpoint, king of the hill | 49 ms | 2% | 0% | 0% | 0% | **51%** | 0% | 0% | **45%** | off |
+    | Flashpoint, team deathmatch | 78 ms | 0% | 0% | 0% | 0% | **71%** | 0% | 0% | **16%** | off |
+
+    Rifthelm draws straight onto its canvas, so it has no upscale pass and its multisampling is the canvas's own
+    (Settings ▸ Graphics ▸ Antialiasing); both are off in software.
+  - **By the station, the solid items** (each left out in turn, same method): the world behind the station about 25 ms
+    (its city lights about 16 ms, its air about 7 ms), though the station covers most of it; the station's skin about
+    25 ms. The sky, the glows and the clear are a few per cent between them: nothing to gain there.
+  - **Why covered pixels still cost:** every solid item's shader writes its own depth (the logarithmic depth, for
+    worlds millions of metres off and a cockpit half a metre away), so the depth test comes only after the colouring.
+    Part 2's nearest-first order can't save a covered pixel's work, and the sky drawn after the solid items wouldn't
+    either.
+  - **Tried, and not built:**
+    - *A depth pass* (each solid item's depth drawn first into a texture; each pixel farther than it let go before its
+      colouring): the same picture, but slower in software (64 → 87 ms by the station), and not possible in a
+      multisampled frame. Not built.
+    - *The city lights' two cell sizes worked out once each* (they appear twice in the shader): no change (21 → 22 ms for
+      the world alone). Not built.
+    - *The sharpening pass as two programs* (one for a picture at the canvas's size or under, one for a larger one, each
+      without the other's branch): the same picture (checked pixel for pixel, six scales and strengths, antialiasing on
+      and off), no measured change. Not built.
+    - *The sharpening pass reading the nearest pixel* at 100% (where blending weighs nothing): 1 to 9 pixels differ in a
+      320 × 200 frame. Not the same picture; not built.
+  - **For the owner to choose** (changes a few pixels; pictures in the pull request): **the faces turned away.** A mesh's
+    closed shells (each edge met by one other triangle, the other way round) seen from outside their box need not draw
+    their faces turned away: every one lies behind a face of the same shell. `render.js` would find the shells when a
+    mesh is uploaded and draw them with face culling.
+    - Gain (same method): by the station 63.7 → 27.9 ms; an assault 7.7 → 5.2 ms; over a surface 15.8 → 15.9 ms; king of
+      the hill 49.2 → 48.1 ms; team deathmatch 89.9 → 86.9 ms.
+    - What changes: 0 to 4 pixels a frame, at an outline where a face turned away had won a depth tie with the face in
+      front (today a stray speck of the far side shows there; culled, the near side does). Found on the soldier's own
+      body in Flashpoint and on a station's rim in Rifthelm.
+
 ## For the owner to look at
 
 - Part 1's numbers from the Dell and the Vivobook, and which renderer each uses.
 - Which parts go to Freebuff.
+- Part 8: whether to build the faces turned away (above), which changes 0 to 4 pixels a frame for up to half the
+  station scene's time.

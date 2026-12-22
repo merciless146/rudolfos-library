@@ -472,10 +472,12 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		if (n > 1) { o.ms = gl.createFramebuffer(); o.msC = rb(gl.RGBA8, n); o.msD = rb(gl.DEPTH_COMPONENT24, n); gl.bindFramebuffer(gl.FRAMEBUFFER, o.ms);
 			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.msD) }
 		else { o.depth = rb(gl.DEPTH_COMPONENT24, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.depth) }
+		/* (Part 8) the plain frame's own depth when multisampled, made only when F.debugOff.msaa draws straight into it */
+		o.plainDepth = () => { if (!o.depth) { o.depth = rb(gl.DEPTH_COMPONENT24, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.depth) } };
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); return (ofs = o) }
 	/* the pass: AMD's contrast-adaptive sharpening, its small form (a pixel's four neighbours; the sharpening eased where the
 	   contrast is already high, so edges don't ring); a picture drawn larger than the canvas is sampled at four points */
-	function toCanvas(o, W, H, k) {
+	function toCanvas(o, W, H, k, noMs) {
 		if (!up) { up = prog(`#version 300 es
 out vec2 vUv; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
 precision mediump float; uniform sampler2D uT; uniform vec2 uPx; uniform float uS, uBig; in vec2 vUv; out vec4 o;
@@ -484,23 +486,28 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
  vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
  vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0)), wt = -amp / mix(8.0, 5.0, uS);
  vec3 r = uS > 0.0 ? (c + (n + s + e + w) * wt) / (1.0 + 4.0 * wt) : c; o = vec4(clamp(r, 0.0, 1.0), 1.0); }`); upVao = gl.createVertexArray() }
-		if (o.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.fb); gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.COLOR_BUFFER_BIT, gl.NEAREST) }
+		if (o.ms && !noMs) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.fb); gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.COLOR_BUFFER_BIT, gl.NEAREST) }
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(up);
 		gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniform1i(gl.getUniformLocation(up, 'uT'), 1);
 		const big = o.w > W * 1.1; gl.uniform2f(gl.getUniformLocation(up, 'uPx'), big ? 1 / W : 1 / o.w, big ? 1 / H : 1 / o.h); gl.uniform1f(gl.getUniformLocation(up, 'uS'), k); gl.uniform1f(gl.getUniformLocation(up, 'uBig'), big ? 1 : 0);
 		gl.bindVertexArray(upVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST) }
 	function frame(F) {
 		const W0 = cv.width, H0 = cv.height, sc = F.scale > 0 ? F.scale : 1, O = sc != 1 || F.sharpen > 0 ? offscreen(Math.max(1, Math.round(W0 * sc)), Math.max(1, Math.round(H0 * sc))) : null;
-		const w = O ? O.w : W0, h = O ? O.h : H0; if (O) gl.bindFramebuffer(gl.FRAMEBUFFER, O.ms || O.fb); gl.viewport(0, 0, w, h);
-		gl.clearColor(0.004, 0.006, 0.012, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		/* (docs/plan-rifthelm-perf.md Part 8) F.debugOff, for the tests and the measuring only: each piece of the frame left out
+		   in turn (clear, sky, glows, sprites, solids, faded, lamps; upscale, the sharpening pass to the canvas; msaa, the
+		   multisampled frame and its resolve, where the scene is drawn in a frame of its own), to find what the frame's time
+		   goes to. They change the picture, so no game sets them. */
+		const OFF = F.debugOff || {};
+		const w = O ? O.w : W0, h = O ? O.h : H0; if (O && OFF.msaa && O.ms) O.plainDepth(); if (O) gl.bindFramebuffer(gl.FRAMEBUFFER, OFF.msaa ? O.fb : O.ms || O.fb); gl.viewport(0, 0, w, h);
+		gl.clearColor(0.004, 0.006, 0.012, 1); gl.clearDepth(1); if (!OFF.clear) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		const B = basis(F.cam.q), fy = 1 / Math.tan((F.fov || 70) * Math.PI / 360), K = [fy * h / w, fy]; nearP = F.near || NEAR;
 		/* the sky: stars at infinity */
 		gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
 		const nv = F.nightVision || 0;
-		if (sky) { gl.useProgram(P.pts); camUniforms('pts', B, K); gl.uniform1f(U.pts.uNV, nv); gl.uniform1f(U.pts.uPx, Math.max(1, h / 900)); gl.bindVertexArray(sky.vao); gl.drawArrays(gl.POINTS, 0, sky.n) }
+		if (sky && !OFF.sky) { gl.useProgram(P.pts); camUniforms('pts', B, K); gl.uniform1f(U.pts.uNV, nv); gl.uniform1f(U.pts.uPx, Math.max(1, h / 900)); gl.bindVertexArray(sky.vao); gl.drawArrays(gl.POINTS, 0, sky.n) }
 		/* glows (stars' coronae), behind the solid things */
 		gl.useProgram(P.glow); gl.bindVertexArray(quad);
-		for (const g of F.glows || []) {
+		for (const g of OFF.glows ? [] : F.glows || []) {
 			const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= 0) continue;
 			const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.03, g.radius / z * K[1] * (g.scale || 6));
 			gl.uniform3f(U.glow.uC, sx, sy, 0); gl.uniform2f(U.glow.uS, s * h / w, s); gl.uniform3fv(U.glow.uCol, g.col); gl.uniform1f(U.glow.uA, g.alpha || 1);
@@ -510,7 +517,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		/* bodies from afar, as sprites */
 		gl.useProgram(P.sprite); camUniforms('sprite', B, K); gl.uniform1f(U.sprite.uNV, nv); gl.bindVertexArray(squad);
 		for (const it of F.items) {
-			if (!it.sprite) continue;
+			if (!it.sprite || OFF.sprites) continue;
 			const off = [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]], z = dot(off, B.f); if (z <= 0) continue;
 			/* never smaller than a pixel and a half */
 			const rad = Math.max(it.sprite.radius, 1.5 * z / (K[1] * h / 2)), L = it.light || [0, 0, 1];
@@ -568,7 +575,8 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		const groups = new Map();
 		for (const it of F.items) {
 			if (it.sprite) continue;
-			if (it.fade) { faded.push(it); continue }
+			if (it.fade) { if (!OFF.faded) faded.push(it); continue }
+			if (OFF.solids) continue;
 			const k = verOf(it); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(it);
 		}
 		const ordered = F.order !== false;
@@ -607,7 +615,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			}
 			for (let e of entries) { if (e.list) { if (e.list.length > 1) { drawBatch(k, e); continue } e = e.list[0] } u = use(progOf(k)); drawSolidIn(e) }
 		}
-		else for (const it of F.items) { if (it.sprite || it.fade) continue; u = use(progOf(verOf(it))); drawSolid(it) }
+		else for (const it of F.items) { if (it.sprite || it.fade || OFF.solids) continue; u = use(progOf(verOf(it))); drawSolid(it) }
 		/* (L3.2) faded items last, blended over what's drawn, writing no depth */
 		if (faded.length) {
 			gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -620,7 +628,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		}
 		/* (0.9.4) running lights (F.lamps: pos, radius, col, alpha, min): added over the scene, tested against its depth
 		   (a little nearer than they are, so one on a hull's skin isn't lost in it), writing none */
-		if (F.lamps && F.lamps.length) {
+		if (F.lamps && F.lamps.length && !OFF.lamps) {
 			if (batch) {
 				/* (0.9.69, Part 5) every running light in one instanced draw */
 				let n = 0; if (F.lamps.length * 9 > lampData.length) lampData = new Float32Array(F.lamps.length * 18);
@@ -649,7 +657,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			}
 		}
 		gl.bindVertexArray(null); stats.culled = culled; stats.items = F.items.length;
-		if (O) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)));
+		if (O && !OFF.upscale) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)), !!OFF.msaa);
 	}
 	const stats = {culled: 0, items: 0};
 	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), uploadInfo: id => upInfo[id] ? Object.assign({}, upInfo[id]) : null, stats, setSky, setSkins, skins: () => skinN, setPaints, paints: () => paintN, frame, basis};
