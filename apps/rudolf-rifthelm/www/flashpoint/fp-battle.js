@@ -117,7 +117,8 @@ function make(opts) {
 	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD, rdd = opts.mode == 'raid' && !!F.RAID;
 	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], shells: 0, shellHit: new Set(), trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
-		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
+		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}, story: []};
+	S.h0 = {A: S.hull.A, B: S.hull.B};   /* (0.28.2) the hulls it began with, for its story */
 	const names = opts.names || NAMES;
 	/* (0.14.0) Bulwark: the squad alone, the player first (A1), then A0, A2...; each with a fitting the suit comes from */
 	/* (0.20.2, the owner, 2026-12-19) and Core Security's own soldiers (opts.npc) in the empty slots after them */
@@ -561,6 +562,9 @@ function step(S, I) {
 	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else if (S.mode == 'raid') Ra.tick(S, API); else stepRing(S, t);
 	S.t += DT; trim(S);
 }
+/* (0.28.2) the cannon's story, for the galaxy's record (assaults.js tale): [t, 'A' | 'B' | '-' (who holds it now), or 'a' |
+   'b' (whose pulse)], the first 240 */
+function tell(S, t, k) { if (S.story && S.story.length < 240) S.story.push([Math.round(t * 10) / 10, k]) }
 function stepRing(S, t) {
 	/* the ring turns to the side alone in it (phased clones don't count) */
 	const inA = S.units.filter(u => u.side == 'A' && live(u) && Math.hypot(u.x, u.z) < RING), inB = S.units.filter(u => u.side == 'B' && live(u) && Math.hypot(u.x, u.z) < RING), rg = S.ring, was = rg.held;
@@ -570,9 +574,9 @@ function stepRing(S, t) {
 	rg.contested = inA.length > 0 && inB.length > 0;
 	if (rg.p >= 1) rg.held = 'A'; else if (rg.p <= -1) rg.held = 'B'; else if ((rg.held == 'A' && rg.p <= 0) || (rg.held == 'B' && rg.p >= 0)) rg.held = null;
 	if (rg.held != was) { rg.heldAt = t; if (rg.held) { for (const u of (rg.held == 'A' ? inA : inB)) u.pts.caps++; say(S, rg.held, 'taken'); say(S, rg.held == 'A' ? 'B' : 'A', 'lost') } else if (was) { say(S, was, 'lost'); }
-		ev(S, 'ring', {held: rg.held, was}) }
+		ev(S, 'ring', {held: rg.held, was}); tell(S, t, rg.held || '-') }
 	/* the cannon: a pulse every 20 s while held; it lands 5.5 s later on the enemy's carrier */
-	if (rg.held && t - rg.heldAt > 1.8 && (!rg.lastShot || t - rg.lastShot >= PULSE || rg.lastSide != rg.held)) { rg.lastShot = t; rg.lastSide = rg.held; S.pulses.push({side: rg.held, t0: t}); S.shots[rg.held]++; ev(S, 'cannon', {side: rg.held}) }
+	if (rg.held && t - rg.heldAt > 1.8 && (!rg.lastShot || t - rg.lastShot >= PULSE || rg.lastSide != rg.held)) { rg.lastShot = t; rg.lastSide = rg.held; S.pulses.push({side: rg.held, t0: t}); tell(S, t, rg.held.toLowerCase()); S.shots[rg.held]++; ev(S, 'cannon', {side: rg.held}) }
 	for (const q of S.pulses) if (!q.landed && t >= q.t0 + CLIMB) { q.landed = true; const foe = q.side == 'A' ? 'B' : 'A'; S.hull[foe] = Math.max(0, S.hull[foe] - (S.hitK ? S.hitK[foe] : HIT)); ev(S, 'pulsehit', {side: q.side}); if (S.orbit) Or.hit(S.orbit, q.side);
 		const p = Math.round(S.hull[foe] * 100); say(S, q.side, 'hit', {p}); say(S, foe, 'struck', {p});
 		for (const m of [75, 50, 25, 10]) if (p <= m && !S.said[foe + m]) { S.said[foe + m] = 1; say(S, q.side, 'theirs', {p: m}); say(S, foe, 'ours', {p: m}) }

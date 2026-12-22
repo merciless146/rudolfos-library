@@ -6,6 +6,10 @@
      fires a pulse every 20 s at the other side's capital ship while a side holds it; a pulse climbs for 5.5 s and takes
      1/30 of the ship's hull, 1/20 with its shields stripped. Each side goes for the cannon in waves; a strike from orbit
      before a wave makes it likelier to take it, and how often a side can call one follows the orbit's control (item 6).
+   - (0.9.77, Flashpoint 0.28.2; item 7's other half) on a day a mercenary fought the assault's ground battle in Flashpoint, a
+     pilot coming to it sees that battle below, from the story the record keeps (assaults.js story): the cannon taken and
+     lost and its pulses fired when they were, each landing pulse taking its share of what the battle took of that ship (so
+     the hulls go from where the battle began to where it left them), then the computer's battle goes on from there.
    - What the fight in orbit does to that control (worth, for assaults.js push): fighters, escorts, and each capital ship's
      shield generator and turrets put out.
    - Its shields: an assault's capital ship flies with shields, a generator and turrets that pilots can strip.
@@ -55,16 +59,44 @@ const placeAt = (S, v) => add(S.c, dirAt(S, v));
 
 /* ---------- the ground battle beside the pilot ---------- */
 const between = (w, r) => w[0] + r() * (w[1] - w[0]);
-/* under way already as the pilot comes: held by one side, the orbit tilting whose */
-function ground(seed, c) {
+/* under way already as the pilot comes: held by one side, the orbit tilting whose. (0.9.77) b: a battle's story (assaults.js
+   story) and h1: the hulls it left ([attacker's, defender's]): that battle from its start instead, nobody holding the cannon */
+function ground(seed, c, b, h1) {
 	const r = rng(hashStr('assault-ground:' + seed)), held = r() < 0.5 + 0.3 * clamp(c || 0, -1, 1) ? 'att' : 'def';
-	return {t: 0, r, held, heldAt: 0, lastShot: -GND.pulse + 6 + 8 * r(), lastSide: held, turn: null, next: {att: between(GND.wave, r) * r(), def: between(GND.wave, r) * r()}, strike: {att: GND.every * r(), def: GND.every * r()}, pulses: [], shots: {att: 0, def: 0}, time: {att: 0, def: 0}};
+	const g = {t: 0, r, held, heldAt: 0, lastShot: -GND.pulse + 6 + 8 * r(), lastSide: held, turn: null, next: {att: between(GND.wave, r) * r(), def: between(GND.wave, r) * r()}, strike: {att: GND.every * r(), def: GND.every * r()}, pulses: [], shots: {att: 0, def: 0}, time: {att: 0, def: 0}, left: [0, 0]};
+	if (b && Array.isArray(b.e) && Array.isArray(h1)) {
+		/* what each ship's landing pulses take: what the battle took of it, shared among the pulses that landed before it ended */
+		const hits = [0, 0]; for (const [t, k] of b.e) if (k >= 3 && t + GND.climb <= b.s) hits[k == 3 ? 1 : 0]++;
+		g.left = [0, 1].map(i => Math.max(0, b.h0[i] - h1[i]));
+		g.rec = {e: b.e, s: b.s, i: 0, take: [0, 1].map(i => hits[i] ? g.left[i] / hits[i] : 0)};
+		g.held = null; g.lastShot = -GND.pulse; g.lastSide = null;
+	}
+	return g;
+}
+/* (0.9.77) what a battle's story has still to take of each ship ([attacker's, defender's]): its pulses not yet landed */
+const owed = g => g && g.left ? g.left.map(v => Math.max(0, v)) : [0, 0];
+/* a step of a battle's story: what happened by g.t, as groundStep's */
+function storyStep(g, out, dt) {
+	const R = g.rec;
+	while (R.i < R.e.length && R.e[R.i][0] <= g.t) {
+		const [t, k] = R.e[R.i++];
+		if (k <= 2) { const side = k == 2 ? null : k == 0 ? 'att' : 'def'; if (side == g.held) continue; if (g.held) out.push({e: 'lost', side: g.held}); g.held = side; g.heldAt = g.t; if (side) out.push({e: 'taken', side}) }
+		else { const side = k == 3 ? 'att' : 'def', foe = side == 'att' ? 1 : 0; g.lastShot = g.t; g.lastSide = side; g.shots[side]++; g.pulses.push({side, t0: g.t, take: t + GND.climb <= R.s ? R.take[foe] : 0}); out.push({e: 'shot', side}) }
+	}
+	if (g.held) g.time[g.held] += dt;
+	if (g.t > R.s) {
+		/* told: the computer's battle goes on from where it ended */
+		g.rec = null; out.push({e: 'told'});
+		g.held = g.held || (g.r() < 0.5 ? 'att' : 'def'); g.heldAt = g.t;
+		for (const side of ['att', 'def']) g.next[side] = between(GND.wave, g.r) * g.r();
+	}
 }
 /* a step. c: the orbit's control, the attacker's way; over: a ship is gone (the cannon falls silent). Returns what happened:
    [{e: 'strike' | 'taken' | 'lost' | 'shot' | 'hit', side (whose: the one firing)}] */
 function groundStep(g, dt, c, over) {
 	const out = []; g.t += dt;
-	if (!over) {
+	if (!over && g.rec) storyStep(g, out, dt);
+	else if (!over) {
 		for (const side of ['att', 'def']) {
 			const fx = A.effects(seen(side, c)); if (fx.strikes) g.strike[side] -= dt / fx.cool;
 			g.next[side] -= dt; if (g.next[side] > 0) continue;
@@ -80,7 +112,7 @@ function groundStep(g, dt, c, over) {
 		}
 	}
 	/* a pulse in flight lands, whoever holds the cannon by then */
-	for (const q of g.pulses) if (!q.landed && g.t >= q.t0 + GND.climb) { q.landed = true; out.push({e: 'hit', side: q.side}) }
+	for (const q of g.pulses) if (!q.landed && g.t >= q.t0 + GND.climb) { q.landed = true; if (q.take != null) { const i = q.side == 'att' ? 1 : 0; g.left[i] -= q.take; out.push({e: 'hit', side: q.side, take: q.take}) } else out.push({e: 'hit', side: q.side}) }
 	g.pulses = g.pulses.filter(q => g.t - q.t0 < GND.climb + 1);
 	return out;
 }
@@ -153,6 +185,6 @@ function unpack(m, o) {
 	const k = m.k; if (k != null && !(Array.isArray(k) && bit(k[0]) && num(k[1]) && k[1] >= 0 && k[1] < 60 && num(k[2]) && k[2] > 10 && k[2] < 5000 && vec(k[3], 1.1) && vec(k[4], 1.1))) return null;
 	return {w: m.w.replace(/[<>]/g, ''), p: m.p.slice(), h: m.h.slice(), x: m.x.map(Boolean), c: m.c, held: m.g < 0 ? null : SIDES[m.g], site: add(m.s, o), att: add(m.a, o), def: add(m.d, o), q: m.q.map(x => [SIDES[x[0]], x[1]]), k: k ? {side: SIDES[k[0]], age: k[1], length: k[2], f: k[3].slice(), up: k[4].slice()} : null};
 }
-const RiftOrbit = {ORB, GND, other, sideOf, powerOf, seen, spot, dirAt, placeAt, ground, groundStep, worth, ready, stripped, crew, guarding, sinkFx, wreckKey, wreckLeft, salvageAt, wreckPose, pack, unpack};
+const RiftOrbit = {ORB, GND, other, sideOf, powerOf, seen, spot, dirAt, placeAt, ground, groundStep, owed, worth, ready, stripped, crew, guarding, sinkFx, wreckKey, wreckLeft, salvageAt, wreckPose, pack, unpack};
 if (isNode) module.exports = RiftOrbit; else root.RiftOrbit = RiftOrbit;
 })(typeof window != 'undefined' ? window : this);
