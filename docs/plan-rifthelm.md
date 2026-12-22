@@ -1501,6 +1501,16 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.75: Flashpoint 0.28.0, the lever-action shotgun** (docs/plan-flashpoint.md Part 3c, items 4, 7, 8 and 11 to 14 for it).
+  - The shotgun (a primary): six shells, each eight pellets of 11 that fall off from 12 m to a quarter at 32 m; the lever
+    worked for 0.75 s between shots; a ghost-ring sight, and a reflex at most.
+  - Loading a round at a time (`load`): the action opened, then a shell every 0.5 s; a pull of the trigger stops it after
+    the shell in hand and fires; a sprint or a swap stops it where it is.
+  - Pellets (`pellets`): each a slug of its own; one shot counted and one hit told for the shell.
+  - In the halls each side's fifth bot carries it in the carbine's place, fires within 20 m and goes to its enemy.
+  - Its model with the lever apart (swung after each shot, held open while loading), the HUD's row of shells, its sounds,
+    its words in nine languages.
+  - Tested: `flashpoint_arms2_t.js` (43 checks), `flashpoint_arms2_browser_t.js` (16).
 - **0.9.74: Flashpoint 0.27.0, the burst rifle and the magnum revolver** (docs/plan-flashpoint.md Part 3c, items 1, 3, 6
   and 11 to 14 for these two; 0.9.72 is the frame-rate plan's Part 8, 0.9.73 PR #244's keys).
   - The burst rifle (a primary): three rounds a pull, 0.07 s apart, then 0.42 s; a pull made meanwhile waits for it; 17 a round,

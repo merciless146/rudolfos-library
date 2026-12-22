@@ -76,14 +76,17 @@ const SUIT0 = {frame: 'medium-assault', size: 'medium', hp: 100, sh: 60, regen: 
    OLD_SUITS): their sides were weighed against each other with those, and are weighed again before they change */
 const BOT_ARMS = ['carbine', 'carbine', 'rotary', 'coil', 'carbine', 'capacitor', 'carbine', 'burst'], OLD_ARMS = ['carbine', 'carbine', 'rotary', 'coil', 'carbine', 'capacitor', 'carbine', 'carbine'];
 const BOT_SIDE = {coil: 'magnum'};
+/* (0.28.0, Part 3c item 4) in the halls (team deathmatch), each side's fifth carries the lever-action shotgun in the carbine's place:
+   the same on both sides. A colony's defence keeps 0.26's until its sides are weighed again (as 0.27.0 left it) */
+const TDM_ARMS = BOT_ARMS.map((id, i) => i == 4 ? 'lever' : id);
 const suitFor = (id, side) => id == 'carbine' ? SUIT0 : Object.assign({}, SUIT0, {w: {[id]: Ar.base(id), [side || 'pistol']: Ar.base(side || 'pistol')}});
-const BOT_SUITS = Object.fromEntries([...new Set(BOT_ARMS)].map(id => [id, suitFor(id, BOT_SIDE[id])])), OLD_SUITS = Object.fromEntries([...new Set(OLD_ARMS)].map(id => [id, suitFor(id)]));
+const BOT_SUITS = Object.fromEntries([...new Set(BOT_ARMS.concat(TDM_ARMS))].map(id => [id, suitFor(id, BOT_SIDE[id])])), OLD_SUITS = Object.fromEntries([...new Set(OLD_ARMS)].map(id => [id, suitFor(id)]));
 /* (0.27.0) a bot with a sidearm of its own draws it when its target is nearer than CLOSE[0] m, and goes back to its primary past CLOSE[1] */
 const CLOSE = [20, 30];
 const fullAmmo = s => Object.fromEntries(Object.entries(s.w).map(([id, w]) => [id, {mag: w.mag, res: w.reserve}]));
 const primary = s => Ar.carried(s.w)[0];
 /* the weapon in hand made ready: nothing charged or spinning (its heat stays with it) */
-const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false };   /* (0.27.0: a burst cut short, a pull forgotten) */
+const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false; u.loading = false };   /* (0.27.0: a burst cut short, a pull forgotten) */
 const ended = u => { u.lost = (u.lost || 0) + 1; if (u.lostBy) u.lostBy[u.fit] = (u.lostBy[u.fit] || 0) + 1 };   /* (a clone lost: VITALS TERMINATED, Part 2c item 5) */
 const WEAPONS = Ar.ARMS;
 /* (0.8.0) the bash: dmg, how far from body to body (m) and to either side (radians), when it lands, how long until the next,
@@ -112,7 +115,7 @@ function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
 	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD, rdd = opts.mode == 'raid' && !!F.RAID;
-	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
+	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], shells: 0, shellHit: new Set(), trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}};
 	const names = opts.names || NAMES;
@@ -122,7 +125,7 @@ function make(opts) {
 	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, sq + npcs).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
 	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
-		const mine = side == 'A' && i == 1 && !opts.bots; const old = drd || rdd, arms = old ? OLD_ARMS : BOT_ARMS; let suit = mine ? opts.suit || SUIT0 : (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
+		const mine = side == 'A' && i == 1 && !opts.bots; const old = drd || rdd, arms = old ? OLD_ARMS : tdm ? TDM_ARMS : BOT_ARMS; let suit = mine ? opts.suit || SUIT0 : (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
 		if (bwk && Gr()) { const G = Gr(); const fr = i == 0 ? 'medium-support' : 'medium-assault'; fitting = mine && opts.fitting ? JSON.parse(JSON.stringify(opts.fitting)) : BOT_ARMS[i] == 'carbine' ? G.stockFit(fr) : G.put(G.stockFit(fr), 'mount.medium', G.ref(BOT_ARMS[i]));   /* (0.15.0: A0 a support frame, for sentries) */ if (!(mine && opts.suit)) suit = G.derive(fitting) }
 		const u = {id: side + i, suit, clones: mine && opts.clones != null ? opts.clones : null, suitStd: mine ? opts.suitStd || null : null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: names[side][i] || side + i, bot: !(side == 'A' && i == 1 && !opts.bots), x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
@@ -169,7 +172,7 @@ function sees(S, u, e) { return Math.hypot(e.x - u.x, e.z - u.z) < sightOf(S, e)
 function relayFor(S, side) { return S.ring.held == side && !S.raid ? FWD : S.F.BASE[side] }   /* (0.20.0: a raid's stockpile is no relay) */
 /* how long a clone takes to come back: the suit's own time, half of it in team deathmatch */
 const backIn = (S, u) => u.suit.respawn * (S.mode == 'tdm' ? Td.BACK : 1);
-const API = {LIMIT, say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
+const API = {WEAPONS, LIMIT, say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
 	/* (0.14.0: and fp-bulwark.js) */ hurt: (...a) => hurt(...a), finish: (...a) => terminateDowned(...a), sees: (...a) => sees(...a), aimK: S => DIFF[S.diff].aim, respawn: (...a) => respawn(...a), fit: s => Dm.fit(s)};
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
 function spawnPoint(S, u, at) { const R = S.R, {topAt, groundAt, blocked} = S.F; let best = null, bs = -1;
@@ -235,6 +238,11 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], R = S.R, spr = spreadOf(u, moving) * Math.PI / 180;
 	const a = R() * 6.283, s = Math.sqrt(R()) * spr, y2 = yaw + Math.cos(a) * s, p2 = pitch + Math.sin(a) * s;
 	const d = [Math.sin(y2) * Math.cos(p2), Math.sin(p2), Math.cos(y2) * Math.cos(p2)], o = [u.x, u.y + eyeH(u), u.z];
+	/* (0.28.0, Part 3c item 8) a shell: its pellets each a slug of its own, spread evenly inside the weapon's cone (the one shot's
+	   own direction is the first's); one shot counted, and one "hit" told for the shell however many land (sid) */
+	if (W.pellets) { const sid = ++S.shells; for (let i = 0; i < W.pellets.n; i++) { const a2 = R() * 6.283, s2 = Math.sqrt(R()) * spr, y3 = yaw + Math.cos(a2) * s2, p3 = pitch + Math.sin(a2) * s2;
+			launch(S, u, o, i ? [Math.sin(y3) * Math.cos(p3), Math.sin(p3), Math.cos(y3) * Math.cos(p3)] : d, yaw, k, sid, i > 0) }
+		return null }
 	if (W.slug) { launch(S, u, o, d, yaw, k); return null }
 	const far = [o[0] + d[0] * W.range, o[1] + d[1] * W.range, o[2] + d[2] * W.range], wb = S.F.blocked(o[0], o[1], o[2], far[0], far[1], far[2]);
 	let best = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range, hit = null, head = false;
@@ -248,11 +256,11 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 	return hit }
 /* ---------- slugs and rockets (0.5.0, Part 3, item 3): they leave the eye towards what the sights are on, and are drawn
    from the muzzle (off: how far apart the two are, closing as they fly) ---------- */
-function launch(S, u, o, d, yaw, k) {
+function launch(S, u, o, d, yaw, k, sid, more) {
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], sp = W.speed;
 	const off = [Math.sin(yaw) * 0.6 + Math.cos(yaw) * 0.14, -0.18, Math.cos(yaw) * 0.6 - Math.sin(yaw) * 0.14];
-	S.slugs.push({mz: [o[0] + off[0], o[1] + off[1], o[2] + off[2]], w: u.weapon, side: u.side, from: u.id, x: o[0], y: o[1], z: o[2], vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, off, d: 0, t0: S.t, dmg: Ws.dmg * k, k});
-	S.stats.shots++;
+	S.slugs.push({mz: [o[0] + off[0], o[1] + off[1], o[2] + off[2]], w: u.weapon, side: u.side, from: u.id, x: o[0], y: o[1], z: o[2], vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, off, d: 0, t0: S.t, dmg: Ws.dmg * k, k, sid});
+	if (!more) S.stats.shots++;   /* (a shell's pellets after the first are the same shot) */
 }
 function stepSlugs(S) {
 	for (const q of S.slugs) {
@@ -271,7 +279,8 @@ function stepSlugs(S) {
 		if (best < Infinity) { q.done = true;
 			if (W.blast) { blast(S, q.x - n[0] * 0.5, q.y - n[1] * 0.5, q.z - n[2] * 0.5, W.blast, q.dmg, q.from, q.side, 'rocket') }
 			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit}); if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, q.w, q.dmg, q.from, API);
-				if (hit) { if (hit.state == 'downed') { if (head) terminateDowned(S, hit, q.from) } else hurt(S, hit, q.dmg * (head ? 2 : 1), q.from, false, head, q.w); ev(S, 'hit', {id: hit.id, by: q.from, head}) } } }
+				if (hit) { if (hit.state == 'downed') { if (head) terminateDowned(S, hit, q.from) } else hurt(S, hit, q.dmg * (head ? 2 : 1) * Ar.pelletShare(q.w, q.d), q.from, false, head, q.w);
+					if (!q.sid || !S.shellHit.has(q.sid)) { ev(S, 'hit', {id: hit.id, by: q.from, head}); if (q.sid) { S.shellHit.add(q.sid); if (S.shellHit.size > 64) S.shellHit.delete(S.shellHit.values().next().value) } } } } }
 		else if (q.d > W.range || S.t - q.t0 > 8) { q.done = true; if (W.blast) blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, 'rocket') }
 	}
 	S.slugs = S.slugs.filter(q => !q.done); S.trails = S.trails.filter(r => S.t - r.t0 < r.life);
@@ -342,8 +351,16 @@ function stepPlayer(S, u, I) {
 		if (to && to != u.weapon) { u.weapon = to; atRest(u); u.raise = 0; u.swapT = WEAPONS[to].mount == 'large' ? 0.9 : 0.45; u.reload = 0; ev(S, 'swap', {id: u.id, w: u.weapon}) } }
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], am = u.ammo[u.weapon];
 	if (u.swapT > 0) u.swapT -= DT;
-	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n } }
-	else if ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0)) { u.reload = W.reload; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
+	/* (0.28.0, Part 3c item 7) a weapon loaded a round at a time (W.load): the action opened, then a round every `each` seconds until
+	   it's full or the reserve is spent. A new pull of the trigger stops it after the round in hand and fires (u.pull, once the
+	   action has closed); a sprint stops it where it is; a swap too (atRest). What's in stays in */
+	if (u.loading) { if (I.fire && !u.fireHeld) u.pull = true;
+		if (sprint) { u.loading = false; u.reload = 0; ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag, cut: true}) }
+		else if ((u.reload -= DT) <= 0) { am.mag++; am.res--; ev(S, 'round', {id: u.id, w: u.weapon, mag: am.mag});
+			if (am.mag < Ws.mag && am.res > 0 && !u.pull) u.reload += W.load.each; else { u.loading = false; u.reload = 0; u.cd = Math.max(u.cd, W.load.close); ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag}) } } }
+	else if (W.load && u.reload <= 0 && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && !u.fireHeld && am.mag <= 0 && am.res > 0))) { u.loading = true; u.pull = false; u.reload = W.load.open + W.load.each; ev(S, 'reload', {id: u.id, w: u.weapon}) }
+	else if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n } }
+	else if (!W.load && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0))) { u.reload = W.reload; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
 	u.cd -= DT;
 	cool(S, u);
 	const ready = u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && (am.mag > 0 || !Ws.mag) && !u.reviving && t - u.bashAt >= BASH.hold && !(W.heat && u.vent > 0);
@@ -356,7 +373,7 @@ function stepPlayer(S, u, I) {
 		   trigger does meanwhile; the rate is then the wait after the burst's last round */
 		if (W.burst) { if (I.fire && !u.fireHeld && u.reload <= 0) u.pull = true;   /* (not one that started a reload) */
 			if (ready && (u.burst > 0 || u.pull)) { if (!(u.burst > 0)) { u.burst = W.burst.n; u.pull = false } const c0 = Math.max(-DT, u.cd); loose(1); u.burst--; if (u.burst > 0 && am.mag > 0) u.cd = c0 + W.burst.gap; else { u.burst = 0; u.cd = c0 + W.rate } } }   /* (what's left of a step carried over, so the gaps keep their length) */
-		else if (I.fire && (W.auto || !u.fireHeld) && ready && (!W.spin || u.spin >= 1)) loose(1) }
+		else if (((I.fire && (W.auto || !u.fireHeld)) || (W.load && u.pull)) && ready && (!W.spin || u.spin >= 1)) { u.pull = false; loose(1) } }   /* (0.28.0: or the pull that stopped its loading) */
 	u.fireHeld = !!I.fire;
 	if (I.nade && u.nades > 0 && !u.nadeHeld) throwNade(S, u); u.nadeHeld = !!I.nade;
 	/* the injector: held beside a downed ally */
@@ -479,7 +496,7 @@ function stepBot(S, u) {
 		let ok = hit, ex = tx, ey = ty, ez = tz; const bk = S.F.blocked(x0, y0, z0, tx, ty, tz);
 		if (bk) { ok = false; ex = bk.x; ey = bk.y; ez = bk.z }
 		else if (!hit) { const fx = x0 + (tx - x0) * 1.4, fy = y0 + (ty - y0) * 1.4, fz = z0 + (tz - z0) * 1.4, b2 = S.F.blocked(x0, y0, z0, fx, fy, fz); if (b2) { ex = b2.x; ey = b2.y; ez = b2.z } else { ex = fx; ey = fy; ez = fz } }
-		S.bolts.push({side: u.side, x0, y0, z0, x1: ex, y1: ey, z1: ez, t0: t, dur: Math.hypot(ex - x0, ez - z0) / W.speed, target: ok ? e.id : null, head, from: u.id, dmg: Ws.dmg * (PX ? PX.dmg : 1), w: u.weapon, k: 1});
+		S.bolts.push({side: u.side, x0, y0, z0, x1: ex, y1: ey, z1: ez, t0: t, dur: Math.hypot(ex - x0, ez - z0) / W.speed, target: ok ? e.id : null, head, from: u.id, dmg: Ws.dmg * (PX ? PX.dmg : 1) * (W.pellets ? Math.max(2, Math.round(W.pellets.n * Math.min(1, 1.15 - dd / 30))) * Ar.pelletShare(u.weapon, dd) : 1), w: u.weapon, k: 1});   /* (0.28.0: a bot's shell is one bolt: the pellets that would land at that reach, each with its fall-off) */
 		if (W.trail) trail(S, W.trail, [x0, y0, z0], [ex, ey, ez], u.side);
 		S.stats.shots++; ev(S, 'shot', {id: u.id, w: u.weapon, x: x0, z: z0, k: 1});
 	}
@@ -605,6 +622,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

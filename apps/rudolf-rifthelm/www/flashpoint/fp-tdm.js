@@ -74,7 +74,8 @@ function think(S, u, api) {
 	/* where an enemy was last seen or heard: the nearest, by the way there */
 	let hot = null, hd = 34; for (const id in K) { const k = K[id]; if (t - k.t > STALE) { delete K[id]; continue } const e = api.byId(S, id); if (!e || e.state != 'alive') { delete K[id]; continue } const d = Math.hypot(k.x - u.x, k.z - u.z) + Math.abs(k.y - u.y) * 3 + (t - k.t); if (d < hd) { hd = d; hot = k } }
 	u.alert = !!hot;
-	if (hot && u.hunts) { const q = N.nodeAt(hot.x, hot.z, hot.y); if (q >= 0 && N.wayTo(q)[u.at] < 24) { u.node = q; u.post = null; return } }
+	/* (0.28.0) one whose weapon reaches no further than a room (the lever-action shotgun: bot.close) always goes to them */
+	if (hot && (u.hunts || (api.WEAPONS[u.weapon].bot || {}).close)) { const q = N.nodeAt(hot.x, hot.z, hot.y); if (q >= 0 && N.wayTo(q)[u.at] < 24) { u.node = q; u.post = null; return } }
 	/* (0.13.0) its seal broken where there's no air, its reserve half gone: out to the nearest post with air */
 	const sealed = !F.vacuum || api.works(u, 'seal'), airless = p => F.vacuum && F.vacuum(p.x, p.y + 1, p.z);
 	if (!sealed && u.vac && u.air < 30) { let best = null, bd = 1e9; for (const p of F.POSTS) { if (airless(p)) continue; const d = N.wayTo(p.node)[u.at]; if (d < bd) { bd = d; best = p } } if (best && u.post != best) { u.post = best; u.node = best.node; u.postT = t + 20; u.hunts = false } return }
