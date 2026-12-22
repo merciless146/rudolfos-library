@@ -1,0 +1,99 @@
+/* Rifthelm: Flashpoint's new weapons in Chromium (Playwright), as the Rudolf OS desktop opens it (docs/plan-flashpoint.md
+   Part 3c, item 14), a part at a time: (0.27.0) the burst rifle and the magnum revolver offered in the fitting; in a battle,
+   each fired with the mouse, in first person and over the shoulder: its model drawn (the revolver's cylinder apart), its
+   sounds played, its rounds on the HUD (bursts in threes, five chambers), the revolver's speedloader with its own sound.
+     node tests/flashpoint_arms2_browser_t.js [PORT] [SHOTDIR] */
+const {chromium} = require('playwright');
+const {spawn} = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os');
+const PORT = +(process.argv[2] || 8957), TOP = path.join(__dirname, '..'), SHOTS = process.argv[3] || null;
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'fpa2-'));
+let P = 0, F = 0;
+const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { F++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + (typeof d == 'string' ? d : JSON.stringify(d)) : '')) } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+fs.cpSync(path.join(TOP, 'apps/rudolf-rifthelm/www'), path.join(W, 'www'), {recursive: true});
+fs.copyFileSync(path.join(TOP, 'lib/gamekit/gamekit.js'), path.join(W, 'www/gamekit.js'));
+fs.writeFileSync(path.join(W, 'desk.html'), `<!doctype html><meta name=viewport content="width=device-width, initial-scale=1"><body style="margin:0;overflow:hidden">
+<iframe name=A id=A sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-pointer-lock" allow="gamepad" style="border:0;width:100vw;height:100vh"></iframe><script>
+window.SAVES={};
+addEventListener('message',e=>{const f=document.getElementById('A');if(e.source!==f.contentWindow)return;const m=e.data;if(!m||m.rudolfGame!==1)return;
+ const reply=o=>f.contentWindow.postMessage(Object.assign({rudolfGame:1,op:'reply',id:m.id,ok:true},o),'*');
+ if(m.op=='hello')reply({dark:true,reduceFlash:false,maxSave:6*1048576});else if(m.op=='load')reply({data:SAVES[m.game]===undefined?null:JSON.parse(JSON.stringify(SAVES[m.game]))});else if(m.op=='save'){if(m.data===null)delete SAVES[m.game];else SAVES[m.game]=JSON.parse(JSON.stringify(m.data));reply({})}});
+window.go=s=>{const f=document.getElementById('A');f.src='about:blank';setTimeout(()=>{f.src=s},50)};</script>`);
+const errs = [];
+(async () => {
+	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'});
+	await sleep(800);
+	const br = await chromium.launch();
+	try {
+		const ctx = await br.newContext({viewport: {width: 1100, height: 680}});
+		/* (the pointer lock refused, as flashpoint_weapons_browser_t.js does: the buttons work without it) */
+		await ctx.addInitScript(() => { HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused for the test')) });
+		const pg = await ctx.newPage();
+		pg.on('console', m => { if (m.type() == 'error' && !/focus-without-user-activation|pointer ?lock/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		const fr = () => pg.frames().find(f => f.name() == 'A');
+		const until = async (test, tries, arg) => { for (let i = 0; i < (tries || 300); i++) { const f = fr(); if (f && await f.evaluate(test, arg).catch(() => false)) return f; await sleep(100) } return null };
+		const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await pg.screenshot({path: path.join(SHOTS, n + '.png')}) } };
+		await pg.goto(`http://127.0.0.1:${PORT}/desk.html`);
+		await pg.evaluate(() => go('www/flashpoint/index.html?game=flashpoint&debug&fast'));
+		let f = await until(() => !!document.querySelector('#ovBody button[data-new="0"]')); await f.click('#ovBody button[data-new="0"]');
+		f = await until(() => !!document.querySelector('#ovBody button[data-id]')); await f.click('#ovBody button[data-id]');
+		f = await until(() => !!document.getElementById('fpStart')); await f.fill('#fpName', 'Kade Morrow'); await f.click('#fpStart');
+		f = await until(() => !!document.getElementById('fpContracts'));
+		/* ---- the fitting: the burst rifle among the primaries, the magnum among the sidearms ---- */
+		await f.evaluate(() => { const m = FpDebug.game.m, G = FpDebug.Gr; m.fits = [G.stockFit('medium-assault', 'One')]; m.fit = 0 });
+		await f.click('#fpFitting'); f = await until(() => !!document.querySelector('.fp-srow[data-slot="mount.medium"]')); await f.click('.fp-srow[data-slot="mount.medium"]');
+		f = await until(() => /Burst rifle/.test(document.getElementById('fpOpts').textContent));
+		const pick = name => f.evaluate(n => { const o = [...document.querySelectorAll('#fpOpts .fp-opt')].find(b => b.querySelector('b').textContent.startsWith(n)); if (o) o.click(); return !!o }, name);
+		const p1 = await pick('Burst rifle'); f = await until(() => /Burst rifle/.test(document.getElementById('fpStats').textContent), 40);
+		const st1 = await f.evaluate(() => document.getElementById('fpStats').textContent);
+		await f.click('.fp-srow[data-slot="mount.small"]'); f = await until(() => /Magnum revolver/.test(document.getElementById('fpOpts').textContent), 40);
+		const p2 = await pick('Magnum revolver'); await sleep(300); await shot('1-fitting');
+		const sv = await pg.evaluate(() => JSON.parse(JSON.stringify(SAVES['rifthelm-merc-1'])));
+		ok('1. the fitting offers both: the burst rifle shown as 17 ×3, 24 + 144; and saved on the suit', p1 && p2 && /17 ×3 · 24 \+ 144/.test(st1) && sv.fits[0].mounts.medium.id == 'burst' && sv.fits[0].mounts.small.id == 'magnum', {p1, p2, st: st1.slice(0, 300), m: sv.fits[0].mounts});
+		await f.click('#fpDone');
+		/* ---- a battle on open ground at midday, the others held far off; what is drawn, played and shown kept ---- */
+		f = await until(() => !!document.getElementById('fpContracts'));
+		await f.evaluate(() => { const o = FpDebug.offers(), c = o.find(x => !x.mode && x.P) || o.find(x => x.P); c.W = {kind: 'clear', next: 'clear', at: 9999}; c.battleDay = RiftFpSky.when(c.P, c.day, 12); window.FpBattle = null; FpDebug.battle(c, null) });
+		f = await until(() => window.FpBattle && FpBattle.S && FpBattle.S.t > 0.3 && !document.getElementById('fpBattle').hidden);
+		await f.evaluate(() => { const B = FpBattle, {S, me, cam, SND, R} = B; window.EV = []; window.SNDS = []; let n = 0;
+			window.keep = setInterval(() => { for (const u of S.units) if (u != me) { u.aim = null; u.aimAt = S.t + 9; u.goalAt = S.t + 9; u.goal = [u.x, u.z]; u.cd = 9; u.x = u.side == 'A' ? 90 + u.i : -90 - u.i; u.z = 100 } me.x = 0; me.z = 80; me.sh = me.suit.sh; me.hp = me.suit.hp;
+				for (const e of S.events) if (e.n > n) { n = e.n; if (e.id == me.id) EV.push({type: e.type, w: e.w}) } }, 10);
+			for (const k of ['shot', 'reload']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k, w: a[0]}); return f0.apply(this, a) } }
+			const fr0 = R.frame; R.frame = Fr => { window.IDS = Fr.items.map(i => i.id); return fr0(Fr) };
+			window.arm = id => { const w = Object.fromEntries(Object.entries(me.suit.w)); me.weapon = id; me.cd = 0; me.reload = 0; me.ammo[id] = {mag: w[id].mag, res: w[id].reserve}; EV.length = 0; SNDS.length = 0 };
+			cam.pitch = 0; cam.yaw = Math.PI });
+		const w0 = await f.evaluate(() => RiftFpArms.carried(FpBattle.me.suit.w));
+		ok('2. in the battle with the burst rifle and the magnum', w0.join() == 'burst,magnum', w0);
+		await pg.mouse.move(550, 340);
+		const state = () => f.evaluate(() => ({ev: EV.slice(), snd: SNDS.slice(), rounds: FpBattle.g.rounds, ids: (window.IDS || []).filter(i => /^gun:/.test(i)), am: Object.assign({}, FpBattle.me.ammo[FpBattle.me.weapon]), reload: FpBattle.me.reload}));
+		const click = async () => { await pg.mouse.down(); await sleep(60); await pg.mouse.up() };
+		/* the burst rifle, in first person */
+		await f.evaluate(() => { arm('burst'); FpBattle.cam.fp = true }); await sleep(500);
+		await click(); await until(() => EV.filter(e => e.type == 'shot').length >= 3, 40); await sleep(200);
+		let s = await state(); await shot('2-burst-fp');
+		ok('3. a click of the burst rifle: three rounds, three cracks, and no more', s.ev.filter(e => e.type == 'shot' && e.w == 'burst').length == 3 && s.snd.filter(x => x.k == 'shot' && x.w == 'burst').length == 3 && s.am.mag == 21, s);
+		ok('4. its rounds on the HUD in bursts of three (eight of them), and the rifle drawn in first person', s.rounds && s.rounds.kind == 'bursts' && s.rounds.groups == 8 && s.rounds.left == 21 && s.ids.some(i => i.startsWith('gun:burst')), {r: s.rounds, ids: s.ids});
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(500);
+		await click(); await until(() => EV.filter(e => e.type == 'shot').length >= 3, 40); await sleep(300);
+		s = await state(); await shot('3-burst-tp');
+		ok('5. over the shoulder: the rifle in the soldier\'s hands, a burst of three again', s.ids.some(i => i.startsWith('gun:burst')) && s.ev.filter(e => e.type == 'shot').length == 3 && s.am.mag == 18, {ids: s.ids, am: s.am});
+		/* the magnum revolver, in first person */
+		await f.evaluate(() => { arm('magnum'); FpBattle.cam.fp = true }); await sleep(600);
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(250);
+		s = await state(); await shot('4-magnum-fp');
+		ok('6. a click of the magnum: one round, its boom; four chambers left on the HUD\'s cylinder of five', s.ev.filter(e => e.type == 'shot' && e.w == 'magnum').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'magnum') && s.rounds && s.rounds.kind == 'cylinder' && s.rounds.chambers == 5 && s.rounds.left == 4, s);
+		ok('7. the revolver drawn in first person with its cylinder apart', s.ids.some(i => i.startsWith('gun:magnum')) && s.ids.includes('gun:magnum:c'), s.ids);
+		await f.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyR'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyR'})) });
+		await until(() => FpBattle.me.reload > 0.6 && FpBattle.me.reload < 1.6, 40); s = await state(); await shot('5-magnum-load');
+		ok('8. R: the speedloader (its own sound), the cylinder emptied into the reserve while it loads', s.ev.some(e => e.type == 'reload' && e.w == 'magnum') && s.snd.some(x => x.k == 'reload' && x.w == 'magnum') && s.am.mag == 0 && s.am.res == 34 && s.rounds.left == 0, s);
+		await until(() => FpBattle.me.reload <= 0, 40); s = await state();
+		ok('9. loaded whole: five in the cylinder, not a round lost', s.am.mag == 5 && s.am.res == 29 && s.rounds.left == 5, s.am);
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0 }); await sleep(500); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(250);
+		s = await state(); await shot('6-magnum-tp');
+		ok('10. over the shoulder: the revolver and its cylinder in the soldier\'s hand', s.ids.some(i => i.startsWith('gun:magnum')) && s.ids.includes('gun:magnum:c') && s.ev.some(e => e.type == 'shot' && e.w == 'magnum'), s.ids);
+		ok('11. no errors', errs.length == 0, errs.slice(0, 5));
+	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
+	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
+	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);
+})();

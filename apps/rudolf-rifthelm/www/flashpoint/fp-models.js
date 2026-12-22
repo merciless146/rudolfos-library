@@ -124,7 +124,7 @@ function reflex(m, y, z, g) { box(m, [-0.02, y, z], [0.02, y + 0.016, z + 0.075]
    height, z the sight's back, f where a front post stands [y, z], d the weapon's dark finish. Returns how high the line through it runs */
 const SIGHTS = {
 	iron(m, a, d) { const sy = a.y + (a.short ? 0.017 : 0.034), [fy, fz] = a.f, w = a.short ? 1 : 1.25; if (!a.short) box(m, [-0.016, a.y, a.z], [0.016, sy - 0.014, a.z + 0.03], d);
-		for (const x of [-0.014, 0.006]) box(m, [x * w, sy - 0.017, a.z], [(x + 0.008) * w, sy + 0.001, a.z + 0.015], d); if (!a.short) box(m, [-0.006, fy, fz - 0.004], [0.006, sy - 0.016, fz + 0.012], d); box(m, [-0.003, a.short ? fy : sy - 0.017, fz], [0.003, sy - 0.001, fz + 0.008], lit([0.6, 1, 0.7], 0.9)); return sy },
+		for (const x of [-0.014, 0.006]) box(m, [x * w, sy - 0.017, a.z], [(x + 0.008) * w, sy + 0.001, a.z + 0.015], d); if (!a.short) box(m, [-0.006, fy, fz - 0.004], [0.006, sy - 0.016, fz + 0.012], d); box(m, [-0.003, a.short ? fy : sy - 0.017, fz], [0.003, sy - 0.001, fz + 0.008], lit(a.bead || [0.6, 1, 0.7], 0.9)); return sy },   /* (0.27.0: the magnum's bead gold) */
 	reflex(m, a, d) { if (a.short) { box(m, [-0.015, a.y, a.z], [0.015, a.y + 0.01, a.z + 0.045], d); for (const x of [-0.02, 0.017]) box(m, [x, a.y + 0.006, a.z + 0.02], [x + 0.003, a.y + 0.044, a.z + 0.032], d); box(m, [-0.02, a.y + 0.043, a.z + 0.02], [0.02, a.y + 0.047, a.z + 0.032], d); return a.y + 0.026 }
 		reflex(m, a.y, a.z + 0.02, d); return a.y + 0.042 },
 	optic(m, a, d) { const y = a.y + 0.052, z = a.z; box(m, [-0.012, a.y, z + 0.02], [0.012, a.y + 0.02, z + 0.12], d); ring(m, y, 0.03, 0.006, z, z + 0.035, 14, d); ring(m, y, 0.03, 0.006, z + 0.1, z + 0.135, 14, d); for (const x of [-0.036, 0.031]) box(m, [x, y - 0.005, z + 0.03], [x + 0.005, y + 0.005, z + 0.105], d); return y },
@@ -168,7 +168,27 @@ const GUNS = {
 	rockets: (() => { const m = mesh(), o = worn([0.17, 0.185, 0.15], 0.72), d = worn(GUNDARK);
 		box(m, [-0.1, -0.08, -0.42], [0.1, 0.1, 0.6], o); for (const [x, y] of [[-0.05, 0.055], [0.05, 0.055], [-0.05, -0.035], [0.05, -0.035]]) { tube(m, x, y, 0.041, 0.041, 0.6, 0.72, 10, d); tube(m, x, y, 0.026, 0.004, 0.66, 0.735, 8, lit([0.75, 0.3, 0.2], 0.15)) }
 		box(m, [-0.104, -0.084, 0.5], [0.104, 0.104, 0.58], d); box(m, [-0.104, -0.084, -0.42], [0.104, 0.104, -0.34], d); for (const x of [-0.1015, 0.1005]) box(m, [x, 0.02, -0.3], [x + 0.001, 0.045, 0.45], lit(ORANGE, 0.25));
-		box(m, [-0.02, -0.21, -0.03], [0.02, -0.08, 0.03], d); box(m, [-0.02, -0.19, 0.24], [0.02, -0.08, 0.3], d); return {mesh: m, sy: 0.12, mz: 0.74, back: 0.42, hip: true} })()};
+		box(m, [-0.02, -0.21, -0.03], [0.02, -0.08, 0.03], d); box(m, [-0.02, -0.19, 0.24], [0.02, -0.08, 0.3], d); return {mesh: m, sy: 0.12, mz: 0.74, back: 0.42, hip: true} })(),
+	/* (0.27.0, Part 3c item 12) the burst rifle: a bullpup, its magazine behind the grip, a slotted handguard, a ported muzzle and
+	   three small lamps on its left side that are the burst's count */
+	burst: (() => { const m = mesh(), g = worn(GUNMETAL, 0.52), d = worn(GUNDARK), k = worn(GUNBARE, 0.52);
+		box(m, [-0.034, -0.055, -0.3], [0.034, 0.048, 0.2], g); box(m, [-0.037, -0.075, -0.33], [0.037, 0.056, -0.295], d); box(m, [-0.036, 0.0, -0.06], [-0.034, 0.03, 0.05], d);
+		box(m, [-0.022, -0.165, -0.21], [0.022, -0.055, -0.12], d); box(m, [-0.024, -0.175, -0.215], [0.024, -0.162, -0.115], k);
+		box(m, [-0.02, -0.165, -0.025], [0.02, -0.055, 0.035], d); box(m, [-0.012, -0.065, -0.03], [0.012, -0.057, 0.07], d);
+		box(m, [-0.03, -0.048, 0.2], [0.03, 0.036, 0.37], d); for (let i = 0; i < 4; i++) for (const x of [-0.031, 0.03]) box(m, [x, -0.02, 0.22 + i * 0.035], [x + 0.001, 0.012, 0.24 + i * 0.035], k);
+		tube(m, 0, -0.004, 0.013, 0.013, 0.37, 0.48, 8, g); tube(m, 0, -0.004, 0.02, 0.02, 0.48, 0.52, 8, d); for (const x of [-0.021, 0.02]) box(m, [x, -0.01, 0.49], [x + 0.001, 0.002, 0.51], k);
+		box(m, [-0.012, 0.048, -0.16], [0.012, 0.057, 0.19], d); for (let i = 0; i < 3; i++) box(m, [-0.0355, 0.012, -0.2 + i * 0.03], [-0.0345, 0.022, -0.19 + i * 0.03], lit([1, 0.86, 0.6], 0.7));
+		return {mesh: m, rail: {y: 0.057, z: -0.06, f: [0.04, 0.33], short: true}, mz: 0.52, back: 0.33} })(),
+	/* the magnum revolver: a long barrel over its lug, a frame with its five-chamber cylinder apart (cyl: turned a fifth a shot about
+	   its own axis at cyc, and swung out to the left to be loaded), a hammer, and a gold bead on its front sight */
+	magnum: (() => { const m = mesh(), c = mesh(), g = worn(GUNMETAL, 0.29), d = worn(GUNDARK), k = worn(GUNBARE, 0.29);
+		box(m, [-0.016, 0.054, -0.05], [0.016, 0.064, 0.1], g); box(m, [-0.016, -0.004, -0.05], [0.016, 0.008, 0.1], g); box(m, [-0.016, 0.0, -0.05], [0.016, 0.06, 0.012], g); box(m, [-0.016, 0.0, 0.082], [0.016, 0.06, 0.1], g);
+		tube(m, 0, 0.042, 0.011, 0.011, 0.1, 0.29, 9, g); box(m, [-0.009, 0.016, 0.1], [0.009, 0.034, 0.27], g); box(m, [-0.002, 0.003, 0.012], [0.002, 0.018, 0.082], d);
+		box(m, [-0.005, 0.05, -0.07], [0.005, 0.072, -0.045], d); box(m, [-0.016, -0.125, -0.07], [0.016, 0.0, -0.01], d); box(m, [-0.018, -0.12, -0.075], [0.018, -0.03, -0.055], k);
+		box(m, [-0.011, -0.034, 0.0], [0.011, -0.026, 0.05], d); box(m, [-0.002, -0.026, 0.012], [0.002, 0.0, 0.02], k);
+		tube(c, 0, 0, 0.028, 0.028, -0.033, 0.033, 15, g); tube(c, 0, 0, 0.006, 0.006, -0.036, 0.036, 6, d);
+		for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 1.2566; tube(c, Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0.0065, 0.0065, 0.031, 0.0345, 7, () => [0.03, 0.03, 0.03, 0]); box(c, [Math.cos(a + 0.63) * 0.027 - 0.002, Math.sin(a + 0.63) * 0.027 - 0.002, -0.02], [Math.cos(a + 0.63) * 0.027 + 0.002, Math.sin(a + 0.63) * 0.027 + 0.002, 0.02], k) }
+		return {mesh: m, cyl: c, cyc: [0, 0.03, 0.047], rail: {y: 0.064, z: -0.045, f: [0.053, 0.275], short: true, bead: [1, 0.78, 0.3]}, mz: 0.29, back: 0.075} })()};
 /* a weapon with a sight on it: {mesh, sy (how high the line through it runs)}, kept once made; with none named, or one it
    doesn't take, its own. A weapon with no rail is as it is */
 function gunWith(id, optic) {

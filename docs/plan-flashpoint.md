@@ -705,7 +705,15 @@ more damage the longer it's held."
    `flashpoint-over-the-shoulder`.
 
 ### Part 3c. Five new weapons
-**Status:** planned (2026-12-21), not built.
+**Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
+rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Still to come: the lever-action shotgun (items 4,
+7 and 8), the rotary grenade launcher (items 2 and 9), the neutron lancer (items 5 and 10), the concept film.
+- *As built, for the owner to overrule:* bots carry them in king of the hill and team deathmatch only (the last of each side's
+  eight the burst rifle; the marksman's sidearm the magnum, drawn for an enemy within 20 m and put away past 30 m).
+  Dreadnought's and a colony's defence keep 0.26's bots: a different weapon in any one bot's hands turned their weighed
+  battles of bots one-sided (7 to 1 in eight Dreadnought battles), so they wait to be weighed again with the new weapons.
+- A pull of the burst rifle made while a burst is still firing, or in the 0.42 s after, is kept and fires as soon as it can; a
+  pull that starts a reload isn't. Prices (Standard's list): the burst rifle 150, the magnum 70.
 
 The owner, 2026-12-21: "Design a few new weapons for Flashpoint - a three-round burst rifle w/ 24 rounds per magazine, a
 6-round rotary grenade-launcher, a magnum revolver with a 5-shot cylinder, a 6-shot lever-action shotgun that loads

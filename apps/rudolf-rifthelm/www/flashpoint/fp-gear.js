@@ -102,12 +102,13 @@ function makers() {
 			do { name = CORP_A[Math.floor(r() * CORP_A.length)] + CORP_B[Math.floor(r() * CORP_B.length)] + ' ' + CORP_C[Math.floor(r() * CORP_C.length)] } while (used.has(name)); used.add(name);
 			const base = home[Math.floor(r() * home.length)], makes = {};
 			/* (a corporation makes about two items in three; every one makes the carbine, its name's thing) */
-			const later = Object.keys(Ar.ARMS).filter(id => id != 'pistol' && id != 'carbine');
-			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) if (!later.includes(id) && !Ar.OPTICS[id]) makes[id] = id == 'carbine' || r() < 0.66;
+			const NEW = Object.keys(Ar.ARMS).filter(id => Ar.ARMS[id].arms2), later = Object.keys(Ar.ARMS).filter(id => id != 'pistol' && id != 'carbine' && !NEW.includes(id));
+			for (const id of Object.keys(FRAMES).concat(Object.keys(MODS))) if (!later.includes(id) && !NEW.includes(id) && !Ar.OPTICS[id]) makes[id] = id == 'carbine' || r() < 0.66;
 			const hue = Math.floor(r() * 360);
 			/* (0.5.0's weapons drawn apart, so that what a corporation made before, and any stock of it, stays as it was) */
 			const r2 = rng(hashStr('corp-arms:' + cl.id + ':' + i)); for (const id of later) makes[id] = r2() < 0.66;
 			const r3 = rng(hashStr('corp-optics:' + cl.id + ':' + i)); for (const id of Object.keys(Ar.OPTICS)) makes[id] = r3() < 0.66;   /* (0.7.0's sights, likewise) */
+			const r4 = rng(hashStr('corp-arms2:' + cl.id + ':' + i)); for (const id of NEW) makes[id] = r4() < 0.66;   /* (0.27.0, Part 3c's weapons, likewise) */
 			out.push({id: 'c' + cl.id + '-' + i, kind: 'corp', name, power: base.id, cluster: cl.id, hue, makes}) } }
 	return (MAKERS = out);
 }

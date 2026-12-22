@@ -68,6 +68,9 @@ function create(opts) {
 			else if (w == 'rotarycannon') { nz(0.06, 900, 0.7, 0.5 * k, 'bandpass', pan); nz(0.09, 170, 0.8, 0.62 * k, 'lowpass', pan) }
 			else if (w == 'coil') { const p = 0.5 + 0.5 * (c == null ? 1 : c); tone(3200, 160, 0.16, 0.26 * k * p, 'sawtooth', pan); nz(0.05, 4200, 0.8, 0.6 * k * p, 'highpass', pan); nz(0.5, 180, 0.6, 0.6 * k * p, 'lowpass', pan) }
 			else if (w == 'capacitor') { const p = 0.45 + 0.55 * (c == null ? 1 : c); tone(900 + 500 * p, 110, 0.12 + 0.16 * p, 0.34 * k * p, 'sawtooth', pan); nz(0.08 + 0.1 * p, 2300, 0.8, 0.5 * k * p, 'bandpass', pan); tone(120, 45, 0.25 * p, 0.4 * k * p, 'sine', pan) }
+			/* (0.27.0, Part 3c item 12) the burst rifle's sharp crack (three to a pull); the magnum's boom, low and long */
+			else if (w == 'burst') { tone(2300, 600, 0.05, 0.22 * k, 'square', pan); nz(0.05, 3000 - 1400 * (1 - k), 1.1, 0.5 * k, 'bandpass', pan); nz(0.1, 300, 0.7, 0.32 * k * k, 'lowpass', pan) }
+			else if (w == 'magnum') { tone(520, 70, 0.22, 0.42 * k, 'triangle', pan); nz(0.07, 1900, 0.7, 0.62 * k, 'bandpass', pan); nz(0.45, 150, 0.6, 0.6 * k, 'lowpass', pan) }
 			else if (w == 'needle') { tone(2600, 1900, 0.06, 0.07 * k, 'sine', pan) }
 			else if (w == 'rockets') { nz(0.5, 420, 0.6, 0.7 * k, 'lowpass', pan); nz(0.9, 1300, 0.6, 0.3 * k, 'bandpass', pan); tone(140, 60, 0.25, 0.4 * k, 'sine', pan) }
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
@@ -129,7 +132,10 @@ function create(opts) {
 		behind(v) { muffled = !!v },
 		footfall(d, pan) { const k = near(d * 2.2); nz(0.06, 620, 1.4, 0.3 * k, 'bandpass', pan); nz(0.04, 150, 0.8, 0.25 * k, 'lowpass', pan) },
 		step(run) { nz(0.05, run ? 900 : 700, 1.5, run ? 0.07 : 0.05, 'bandpass') },
-		reload() { if (!ctx) return; const t = t0(); nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
+		reload(w) { if (!ctx) return; const t = t0();
+			/* (0.27.0) the revolver: the cylinder swung out, the empties dropped, the speedloader's push, its spin (a run of clicks) and the snap shut */
+			if (w == 'magnum') { nz(0.04, 2200, 3, 0.2, 'bandpass', 0, t); for (let i = 0; i < 4; i++) nz(0.03, 3400, 4, 0.08, 'bandpass', 0, t + 0.3 + i * 0.04); nz(0.06, 1300, 3, 0.22, 'bandpass', 0, t + 1.1); for (let i = 0; i < 7; i++) nz(0.012, 4200, 6, 0.1 * (1 - i / 9), 'bandpass', 0, t + 1.6 + i * 0.035); nz(0.05, 1800, 3, 0.26, 'bandpass', 0, t + 2.0); return }
+			nz(0.04, 2500, 3, 0.2, 'bandpass', 0, t); nz(0.05, 1600, 3, 0.25, 'bandpass', 0, t + 0.6) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
 		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
 		/* (0.7.0) a module breaking: a crack and the suit's falling two tones; one working again: two rising; the reserve's warning */

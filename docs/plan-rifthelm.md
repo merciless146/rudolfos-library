@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.74: Flashpoint 0.27.0, the burst rifle and the magnum revolver** (docs/plan-flashpoint.md Part 3c, items 1, 3, 6
+  and 11 to 14 for these two; 0.9.72 is the frame-rate plan's Part 8, 0.9.73 PR #244's keys).
+  - The burst rifle (a primary): three rounds a pull, 0.07 s apart, then 0.42 s; a pull made meanwhile waits for it; 17 a round,
+    24 a magazine. The magnum revolver (a sidearm): 48 a shot, five in the cylinder; its speedloader empties the cylinder into the
+    reserve and fills it whole, so no round is lost; `flashpoint/fp-arms.js`, `fp-battle.js`.
+  - Their models (a bullpup; a long-barrelled revolver whose cylinder turns a fifth a shot and swings out to load), sounds, the
+    HUD's rounds (bursts in threes; the five chambers), words in nine languages; the market sells them as the rest.
+  - Bots: in king of the hill and team deathmatch the last of each side's eight carries the burst rifle (fired in bursts, never
+    past 160 m) and the marksman a magnum, drawn for an enemy within 20 m (fired a shot at a time, never past 70 m).
+    Dreadnought and a colony's defence keep 0.26's bots until their sides are weighed again.
+  - Tested in `tests/flashpoint_arms2_t.js` and, in the game, `tests/flashpoint_arms2_browser_t.js` (port 8957).
 - **0.9.71: Flashpoint 0.26.0, strafing runs and the ship going down** (docs/plan-flashpoint.md, "The next items" entry 4's
   first part; Part 5, items 6 and 7).
   - In a battle under an assault's orbit, the side holding it past +0.4 gets a strafing run (J; on a gamepad the strike's
