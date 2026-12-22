@@ -88,10 +88,8 @@ function create(R, opts) {
 	/* (0.16.0) a Dreadnought road: its ground and what stands on it drawn as the open field's are; the convoy in each side's colours */
 	V.road = opts.field && opts.field.ROAD_FIELD ? opts.field : null; Mo.use(V.road);
 	if (V.road) { for (const sd of ['A', 'B']) { R.upload('crawler' + sd, Cv.crawler(cols[sd])); R.upload('turret' + sd, Cv.turret(cols[sd])); R.upload('convoyCarrier' + sd, Cv.carrier(cols[sd])) } R.upload('wreck', Cv.crawler(cols.A, true)); R.upload('uplink', Cv.uplink()) }
-	/* (0.11.1: each piece made around its own middle, so the renderer also leaves out what is past the screen's edges) */
-	/* (0.11.2) and each piece again as it is seen from afar (fp-hallview.js far), drawn past 28 m (12 at low quality) */
-	if (V.F) { const up = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
-		V.hall = up(Hv.build(V.F, {night: opts.night || 0, lite: V.lite}), ''); V.hallFar = {}; for (const p of up(Hv.build(V.F, {night: opts.night || 0, lite: true, far: true}), ':far')) V.hallFar[p.id] = p }
+	/* (0.11.1, 0.11.2) the halls: hallMeshes below */
+	if (V.F) { V.night0 = opts.night || 0; const H = hallMeshes(V, R); V.hall = H.hall; V.hallFar = H.far }
 	else { const ob = Mo.obstacles(); R.upload('works', ob.works); tiles(V, R);
 	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel); }
 	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
@@ -392,6 +390,19 @@ function tiles(V, R) {
 		if (has) { R.upload(id + ':rf', centred(rf, cx, cz)); R.upload(id + ':rc', centred(Mo.obstacles(box, V.lite ? 0 : 1).rocks, cx, cz)) }
 		V.tiles.push({id, c: [cx, 0, cz], half: w * 0.71, rocks: has}) }
 }
+/* (0.11.1) the halls' fixed scenery, each piece made around its area's middle (p.o; Part 9: the middle of the 42 m
+   square it lies in, so its points are the very numbers Part 5's 42 m pieces had and the picture is the same, pixel for
+   pixel; the renderer finds each piece's own box, so it still leaves out what is past the screen's edges); (0.11.2) and each piece again as it is seen from afar (fp-hallview.js far), drawn past 28 m (12 at low
+   quality). (docs/plan-rifthelm-perf.md Part 9) piece: another size of piece, its meshes' ids marked with it (for the
+   test's comparison; the game uses fp-hallview.js's own) */
+function hallMeshes(V, R, piece) { const tag = piece ? '@' + piece : '', o = {night: V.night0 || 0, lite: V.lite, piece};
+	const up = (list, suf) => { for (const p of list) { p.id += tag; p.o = p.area.c; const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.o[0]; P[i + 1] -= p.o[1]; P[i + 2] -= p.o[2] } R.upload(p.id + suf, p.mesh); delete p.mesh } return list };
+	const hall = up(Hv.build(V.F, o), ''), far = {}; for (const p of up(Hv.build(V.F, Object.assign({}, o, {lite: true, far: true})), ':far')) far[p.id] = p; return {hall, far} }
+/* the pieces ahead of the camera C, each near or far by its area's distance (Part 5's 42 m squares, so the picture is
+   the same whatever the pieces' size); H: {hall, far}, V's own by default */
+function hallItems(V, C, items, H) { const hall = H ? H.hall : V.hall, hf = H ? H.far : V.hallFar, farD = V.lite ? 12 : 28;
+	for (const p of Hv.ahead(hall, C)) { const f = hf && hf[p.id], a = Hv.debug.farBy == 'piece' || !p.area ? p : p.area, far = f && Math.hypot(a.c[0] - C.p[0], a.c[1] - C.p[1], a.c[2] - C.p[2]) - a.r > farD;
+		items.push(far ? {id: p.id + ':far', pos: f.o, rot: I3, light: LIGHT, amb: AMB} : {id: p.id, pos: p.o, rot: I3, light: LIGHT, amb: AMB}) } }
 /* (0.11.1) every soldier's clean body made before the battle is shown, not as each first comes into view */
 function prepare(V, S) { V.dirtKind = (S.dirt && S.dirt.kind) || 'mud'; for (const u of S.units) if (!u.rift) bodyId(V, u, 0); if (V.rift) for (const look of Object.keys(Rf.LOOKS)) { const P = Rf.made(look); for (const k in P) V.R.upload('rift:' + look + ':' + k, P[k]); V.rift[look] = 1 } }
 function frame(V, S, me, cam, opts) {
@@ -402,8 +413,7 @@ function frame(V, S, me, cam, opts) {
 	items.push({id: 'sky', pos: C.p, rot: scl(I3, 9000), light: LIGHT, amb: 1, nofog: true});
 	if (st) skyItems(V, st, wx, C, items, env);
 	V.sun = {col: st ? st.light.col.map(x => x / (1 - AMB)) : [1, 1, 1], amb: st ? st.light.amb.map(x => x / AMB) : [1, 1, 1], dir: LIGHT, night: V.night};
-	if (V.F) { const farD = V.lite ? 12 : 28; for (const p of Hv.ahead(V.hall, C)) { const f = V.hallFar && V.hallFar[p.id], far = f && Math.hypot(p.c[0] - C.p[0], p.c[1] - C.p[1], p.c[2] - C.p[2]) - p.r > farD;
-		items.push(far ? {id: p.id + ':far', pos: f.c, rot: I3, light: LIGHT, amb: AMB} : {id: p.id, pos: p.c, rot: I3, light: LIGHT, amb: AMB}) } }
+	V.C = C; if (V.F) hallItems(V, C, items);
 	else openField(V, S, t, wx, items, glows);
 	/* the phase relays: the forward one in the holder's colour, the bases' in their own */
 	const holder = S.ring.held;
@@ -468,6 +478,6 @@ function frame(V, S, me, cam, opts) {
 function project(C, p, aspect) { const d = [p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]], z = d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]; if (z < 0.3) return null;
 	const fy = 1 / Math.tan(C.fov * Math.PI / 360), x = (d[0] * C.r[0] + d[1] * C.r[1] + d[2] * C.r[2]) * fy / aspect / z, y = (d[0] * C.u[0] + d[1] * C.u[1] + d[2] * C.u[2]) * fy / z;
 	return [0.5 + x / 2, 0.5 - y / 2, z] }
-const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf, prepare};
+const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf, prepare, hallMeshes, hallItems};
 if (isNode) module.exports = RiftFpView; else root.RiftFpView = RiftFpView;
 })(typeof window != 'undefined' ? window : globalThis);

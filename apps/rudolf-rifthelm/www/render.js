@@ -357,9 +357,13 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		drop(id);
 		/* (Rifthelm 0.9.34) copied value by value (0.9.33 made three small arrays a vertex: a body or a world's ground took
 		   tens of milliseconds); and the mesh's reach from its origin, for leaving it out when it's off the screen */
-		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t, P = m.p, N = m.n, C = m.c; let r2 = 0;
+		const n = m.p.length / 3, buf = new Float32Array(n * 12), T = m.t, P = m.p, N = m.n, C = m.c; let r2 = 0; const lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30];
 		for (let i = 0, o = 0; i < n; i++, o += 12) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; buf[o] = x; buf[o + 1] = y; buf[o + 2] = z; buf[o + 3] = N[i * 3]; buf[o + 4] = N[i * 3 + 1]; buf[o + 5] = N[i * 3 + 2];
-			buf[o + 6] = C[i * 4]; buf[o + 7] = C[i * 4 + 1]; buf[o + 8] = C[i * 4 + 2]; buf[o + 9] = C[i * 4 + 3]; buf[o + 10] = T ? T[i * 2] : -1; buf[o + 11] = T ? T[i * 2 + 1] : -1; const d = x * x + y * y + z * z; if (d > r2) r2 = d }
+			buf[o + 6] = C[i * 4]; buf[o + 7] = C[i * 4 + 1]; buf[o + 8] = C[i * 4 + 2]; buf[o + 9] = C[i * 4 + 3]; buf[o + 10] = T ? T[i * 2] : -1; buf[o + 11] = T ? T[i * 2 + 1] : -1; const d = x * x + y * y + z * z; if (d > r2) r2 = d; if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; if (z < lo[2]) lo[2] = z; if (z > hi[2]) hi[2] = z }
+		/* (docs/plan-rifthelm-perf.md Part 9) a second, tighter reach: from the middle of the mesh's box, kept only where that
+		   middle is well away from the origin (the halls' pieces, each made around its 42 m area's middle) */
+		const mo = n ? [0, 1, 2].map(k => (lo[k] + hi[k]) / 2) : [0, 0, 0]; let ro2 = 0; for (let i = 0; i < n; i++) { const dx = P[i * 3] - mo[0], dy = P[i * 3 + 1] - mo[1], dz = P[i * 3 + 2] - mo[2], d = dx * dx + dy * dy + dz * dz; if (d > ro2) ro2 = d }
+		const ro = Math.sqrt(ro2), tight = n && ro < Math.sqrt(r2) * 0.8;
 		/* (0.9.67, Part 4) repeated corners merged: indexed when at least 30% of the corners go */
 		const mc = mergeCorners(buf, n), un = mc.unique, useIdx = indexing && n > 0 && n % 3 == 0 && (n - un) >= 0.3 * n;
 		const data = useIdx ? mc.vbuf.subarray(0, un * 12) : buf;
@@ -378,7 +382,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			ibuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ia, gl.STATIC_DRAW);
 		}
 		gl.bindVertexArray(null);
-		meshes[id] = {vao, buf: b, ibuf, n, type: itype, r: Math.sqrt(r2)};
+		meshes[id] = {vao, buf: b, ibuf, n, type: itype, r: Math.sqrt(r2), mo: tight ? mo : null, ro};
 		upInfo[id] = {corners: n, unique: un, uploaded: useIdx ? un : n, indexed: useIdx, width: useIdx ? (un < 65536 ? 16 : 32) : 0};
 	}
 	/* (0.7.7) the skins: one 2048 x 2048 atlas a layer (skins/*.webp), in a texture array; an item's skin is its layer */
@@ -565,8 +569,12 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		   room to spare (a shader that moves a mesh's points moves them a little). F.cull false draws everything. */
 		const kx = Math.sqrt(1 + K[0] * K[0]), ky = Math.sqrt(1 + K[1] * K[1]), culling = F.cull !== false;
 		const off = (it, m) => { if (!culling || !m.r) return false; const q = it.rot, sc = q ? Math.sqrt(Math.max(q[0] * q[0] + q[1] * q[1] + q[2] * q[2], q[3] * q[3] + q[4] * q[4] + q[5] * q[5], q[6] * q[6] + q[7] * q[7] + q[8] * q[8])) : 1;
-			const R = m.r * sc * 1.25 + 0.5, d = [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z < nearP - R) return true;
-			const x = dot(d, B.r), y = dot(d, B.u); return (Math.abs(x) * K[0] - z) / kx > R || (Math.abs(y) * K[1] - z) / ky > R };
+			const out = (R, d) => { const z = dot(d, B.f); if (z < nearP - R) return true; const x = dot(d, B.r), y = dot(d, B.u); return (Math.abs(x) * K[0] - z) / kx > R || (Math.abs(y) * K[1] - z) / ky > R };
+			if (out(m.r * sc * 1.25 + 0.5, [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]])) return true;
+			/* (Part 9) or wholly off by the tighter reach, round the box's middle where the item puts it: either reach holds
+			   every point of the mesh, so either says rightly that none is on the screen */
+			const o = m.mo; if (!o) return false; const c = q ? [0, 1, 2].map(k => it.pos[k] + q[k] * o[0] + q[3 + k] * o[1] + q[6 + k] * o[2]) : [it.pos[0] + o[0], it.pos[1] + o[1], it.pos[2] + o[2]];
+			return out(m.ro * sc * 1.25 + 0.5, [c[0] - F.cam.p[0], c[1] - F.cam.p[1], c[2] - F.cam.p[2]]) };
 		let culled = 0;
 		/* (0.9.66, docs/plan-rifthelm-perf.md Parts 2 and 3) the solid items grouped by version (the program), nearest
 		   the camera first within each group (a stable sort, so coplanar pieces keep their given order): the program

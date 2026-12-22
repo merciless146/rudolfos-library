@@ -18,7 +18,11 @@
 const isNode = typeof module != 'undefined';
 const Me = isNode ? require('../meshes.js') : root.RiftMeshes, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels;
 const N = (x, y, z, s) => Me.noise([x, y, z], 1, s || 0), mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cl = x => Math.max(0, Math.min(1, x));
-const PIECE = 42;   /* (0.9.69, docs/plan-rifthelm-perf.md Part 5: was 14 m; a few large meshes by area, still culled by area) */
+const PIECE = 14;   /* (Part 9, measured: was 42 m in Part 5) */
+/* (docs/plan-rifthelm-perf.md Part 9) AREA: the squares whose distance chooses near or far (Part 5's 42 m, so the picture
+   stays the same whatever the pieces' size). debug: {piece (m, a divisor of AREA), farBy: 'piece'}, for measuring only;
+   no game sets it */
+const AREA = 42, debug = {};
 /* what each is made of: its colour; how much it varies; rough: pushed unevenly back; ribs: their spacing (m) */
 const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74], v: 0.4, rough: 0.2}, rock: {c: [0.36, 0.37, 0.39], v: 0.35, rough: 0.2}, metal: {c: [0.4, 0.43, 0.42], v: 0.22, ribs: 1}, panel: {c: [0.5, 0.49, 0.44], v: 0.2, ribs: 1},
 	deck: {c: [0.25, 0.265, 0.28], v: 0.25}, rail: {c: [0.56, 0.42, 0.16], v: 0.3}, roof: {c: [0.3, 0.31, 0.32], v: 0.2}, machine: {c: [0.33, 0.35, 0.3], v: 0.3}, hopper: {c: [0.45, 0.35, 0.22], v: 0.3}, pillar: {c: [0.3, 0.31, 0.33], v: 0.2}, pole: {c: [0.3, 0.31, 0.33], v: 0.2},
@@ -52,8 +56,8 @@ function lightAt(F, p, n, lite, night) {
    a 2 m square is all one, sides in one face from foot to top, and none of the small things (ribs, frames, beams, stripes,
    unlit trims); lit windows and lamps stay. The halls are 240,000 to 310,000 points: most of them far off */
 function build(F, o) {
-	o = o || {}; const G = F.grid, {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS} = G, GS = F.GS, pieces = {}, seen = new Map(), night = o.night || 0;
-	const piece = (x, z) => { const i = Math.floor(x / PIECE), j = Math.floor(z / PIECE), k = i + ',' + j; return pieces[k] || (pieces[k] = {m: new Me.Mesh(), i, j}) };
+	o = o || {}; const G = F.grid, {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS} = G, GS = F.GS, pieces = {}, seen = new Map(), night = o.night || 0, S = o.piece || debug.piece || PIECE;
+	const piece = (x, z) => { const i = Math.floor(x / S), j = Math.floor(z / S), k = i + ',' + j; return pieces[k] || (pieces[k] = {m: new Me.Mesh(), i, j}) };
 	/* a point's light, kept: the corners of faces meet */
 	const litAt = (p, nn) => { const k = Math.round(p[0] * 60) + ',' + Math.round(p[1] * 60) + ',' + Math.round(p[2] * 60) + ',' + nn.join(); let v = seen.get(k); if (!v) seen.set(k, v = lightAt(F, p, nn, o.lite, night)); return v };
 	/* a surface colour under that light, as a vertex's colour: the share of it that is the place's own light as its alpha */
@@ -126,7 +130,12 @@ function build(F, o) {
 	/* stripes round a drop: half a metre wide, on the floor there is */
 	for (const k of F.MARKS) for (let x = k.x0; x < k.x1; x += 0.5) for (let z = k.z0; z < k.z1; z += 0.5) { const c = F.cell(x + 0.25, z + 0.25), on = q => Math.abs(F.groundAt(q[0], q[1], k.y) - k.y) < 0.01; if (c < 0 || !on([x + 0.25, z + 0.25]) || F.solid(x + 0.25, k.y + 0.3, z + 0.25) || ![[-0.25, 0.25], [0.75, 0.25], [0.25, -0.25], [0.25, 0.75]].some(([a, b]) => !on([x + a, z + b]))) continue;
 		for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) trim(x + i * 0.25, k.y, z + j * 0.25, x + i * 0.25 + 0.25, k.y + 0.008, z + j * 0.25 + 0.25, (i + j) % 2 ? [0.12, 0.12, 0.12] : [0.75, 0.55, 0.1]) }
-	const out = Object.entries(pieces).map(([k, p]) => { let y0 = 1e9, y1 = -1e9; const P = p.m.p; for (let i = 1; i < P.length; i += 3) { if (P[i] < y0) y0 = P[i]; if (P[i] > y1) y1 = P[i] } return {id: 'hall:' + F.id + ':' + k, mesh: p.m, c: [(p.i + 0.5) * PIECE, (y0 + y1) / 2, (p.j + 0.5) * PIECE], r: Math.hypot(PIECE * 0.7072, (y1 - y0) / 2)} });
+	/* each piece's middle and radius, and its area's (the area's height from all its pieces): the view chooses near or far
+	   by the area, as Part 5's 42 m pieces were chosen */
+	const areas = {}, out = Object.entries(pieces).map(([k, p]) => { let y0 = 1e9, y1 = -1e9; const P = p.m.p; for (let i = 1; i < P.length; i += 3) { if (P[i] < y0) y0 = P[i]; if (P[i] > y1) y1 = P[i] }
+		const ai = Math.floor(p.i * S / AREA + 1e-9), aj = Math.floor(p.j * S / AREA + 1e-9), A = areas[ai + ',' + aj] || (areas[ai + ',' + aj] = {i: ai, j: aj, y0: 1e9, y1: -1e9}); A.y0 = Math.min(A.y0, y0); A.y1 = Math.max(A.y1, y1);
+		return {id: 'hall:' + F.id + ':' + k, mesh: p.m, c: [(p.i + 0.5) * S, (y0 + y1) / 2, (p.j + 0.5) * S], r: Math.hypot(S * 0.7072, (y1 - y0) / 2), area: A} });
+	for (const A of Object.values(areas)) { A.c = [(A.i + 0.5) * AREA, (A.y0 + A.y1) / 2, (A.j + 0.5) * AREA]; A.r = Math.hypot(AREA * 0.7072, (A.y1 - A.y0) / 2) }
 	return out }
 /* ---------- a soldier's light ----------
    V: where what's been worked out is kept (a metre at a time); sky: {col, amb, dir} of the hour; returns {lc, ac, light, amb} for
@@ -138,6 +147,6 @@ function light(F, V, x, y, z, sky) {
 	const d = [0, 1, 2].map(i => sky.dir[i] * s + q.d[i] * (1 - s)), l = Math.hypot(...d) || 1; return {lc, ac, light: d.map(v => v / l)} }
 /* the pieces to draw: those not wholly behind the camera, or wholly out of its view */
 function ahead(list, C) { const half = C.fov * Math.PI / 360, wide = Math.atan(Math.tan(half) * 2.4) + 0.05; return list.filter(p => { const d = [p.c[0] - C.p[0], p.c[1] - C.p[1], p.c[2] - C.p[2]], L = Math.hypot(...d); if (L < p.r + 1) return true; const a = Math.acos(Math.max(-1, Math.min(1, (d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]) / L))); return a < wide + Math.asin(Math.min(1, p.r / L)) }) }
-const RiftFpHallView = {build, light, lightAt, ahead, MAT, PIECE};
+const RiftFpHallView = {build, light, lightAt, ahead, MAT, PIECE, AREA, debug};
 if (isNode) module.exports = RiftFpHallView; else root.RiftFpHallView = RiftFpHallView;
 })(typeof window != 'undefined' ? window : globalThis);
