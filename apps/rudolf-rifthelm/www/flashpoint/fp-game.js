@@ -197,7 +197,8 @@ function run(o) {
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
 				else if (e.type == 'reload' && e.id == me.id) SND.reload(e.w);
-				else if (e.type == 'round' && e.id == me.id) SND.round();   /* (0.28.0: a shell in through the breech; the action shut) */
+				else if (e.type == 'round' && e.id == me.id) SND.round(e.w);
+				else if (e.type == 'bounce') SND.clink(dist(e), panOf(e.x, e.z));   /* (0.29.0: a launched grenade, not yet armed, bouncing) */   /* (0.28.0: a shell in through the breech; the action shut) */
 				else if (e.type == 'loaded' && e.id == me.id) SND.shut();
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
