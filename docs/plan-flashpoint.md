@@ -920,7 +920,8 @@ that picture's. Its working name here is the **long-stroke rifle** (`longstroke`
    - **Single:** a shot a pull, no quicker than the cycle allows; tighter (aimed 0.3 against 0.5), with less kick.
 2. **28 rounds;** reserve 140. 19 a round, so about 141 a second on automatic against the pulse carbine's 109. It pays
    for that with the heaviest kick of the automatic primaries, and with the family: against shields it does 14.
-   - Two shots to a light suit's armour once its shield is down; a magazine holds 532 damage against the carbine's 384.
+   - Three shots end a light suit once its shield is down (23 each to its 55); a magazine holds 532 damage against
+     the carbine's 384.
 3. **Slugs:** 520 m/s, falling and slowed as the rotary rifle's; reach 260 m.
 4. **Recoil in two beats,** from the mechanism: the shot's kick (*start*: 0.022, the carbine's is 0.012), then 45 ms
    later a smaller second push as the carrier stops against the back of the receiver (*start*: a third of the first),
