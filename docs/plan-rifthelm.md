@@ -1512,6 +1512,13 @@ also arms the first ships and adds fire groups:
     past 160 m) and the marksman a magnum, drawn for an enemy within 20 m (fired a shot at a time, never past 70 m).
     Dreadnought and a colony's defence keep 0.26's bots until their sides are weighed again.
   - Tested in `tests/flashpoint_arms2_t.js` and, in the game, `tests/flashpoint_arms2_browser_t.js` (port 8957).
+- **0.9.73: Flashpoint 0.26.2, the game kit 1.7.1: a battle keeps its keys** (the owner's third report, 2026-12-21:
+  aiming stopped the movement keys again on the Chromium desktop).
+  - The kit's `RG.wantKeys(on)` asks the desktop to send on each key that lands outside the game's frame; the kit makes
+    the `keydown` or `keyup` in the game (`relayedKey`). Rudolf OS's side is RudolfOS #1418.
+  - Flashpoint asks for its keys for as long as a battle's controls are on (`fp-input.js` `setActive`).
+  - The input readout marks such keys "(sent on)".
+  - Tested: `flashpoint_input_browser_t.js` check 6c (9 checks).
 - **0.9.72: Flashpoint 0.26.1, what fills the screen** (docs/plan-rifthelm-perf.md, Part 8).
   - `render.js`'s `F.debugOff` switches (for measuring only) leave out one piece of a frame at a time: the clear, the sky,
     the glows, the sprites, the solid items, the faded items, the running lights, the sharpening pass, the multisampled

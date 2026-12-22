@@ -860,6 +860,116 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 - grenades not arming within 6 m;
 - every *start* number.
 
+### Part 3d. A sixth weapon: the owner's rifle
+**Status:** planned (2026-12-21), not built.
+
+The owner, 2026-12-21, with a blueprint: "This is a blueprint for a concept weapon I'd drawn for a fictional setting more
+than a decade ago. I would like a thorough analysis of how it would operate as a semi/full automatic rifle, with that
+function being applied to its firing animations as a sixth new weapon for Flashpoint. The weapon's standard magazine
+capacity will be 28 rounds."
+
+The blueprint is the owner's own drawing, kept as `docs/flashpoint-arms/rifle-blueprint.png`. The same drawing with its
+parts numbered as this part reads them is `docs/flashpoint-arms/rifle-blueprint-labelled.png`. The numbers below are
+that picture's. Its working name here is the **long-stroke rifle** (`longstroke`): the owner names it.
+
+**What the drawing shows** (a cutaway from the right side, muzzle to the right):
+- **The stock (1, 2):** a zigzag return spring lies inside the top of the stock, pinned at its back end on a pivot (1)
+  and pressing forward on the bolt carrier (2). The grip is part of the stock, with an open loop behind it.
+- **The bolt carrier (3):** the black mass over the grip, stepped underneath, with a lug that reaches down towards the
+  hammer. It is drawn at the back of its travel. A grey guide rod runs under it, from the stock forward.
+- **The operating rod (12):** one grey rod runs from the carrier's front, over the barrel and through the top of the
+  handguard, to an arrowhead inside the front sight's block (14). Fixed to the carrier and ending at the muzzle, it is a
+  long-stroke gas piston: gas is tapped at the block, and the rod and carrier move together for the whole stroke.
+- **The charging handle (10):** the grey bar in a black slot above the magazine, riding with the rod.
+- **The firing parts (4, 5, 6):** a hammer on a pivot (4), cocked, above a curved trigger (5), with a small spring and
+  a sear between them (6).
+- **The magazine (7, 8):** curved forward and ribbed, held by a lever at its back (7). A catch there means the magazine
+  hooks in at the front and rocks back to lock.
+- **The rounds (9):** a large round sits on the line of the bore just behind the barrel, with the next under it.
+- **The sights (11, 14):** a peep on the top cover, and a hooded post on the gas block.
+- **The barrel and handguard (13, 15):** the barrel runs the length of the fore-end under a stepped top shroud, with
+  open struts near the muzzle where the rod can be seen.
+
+**What the drawing leaves open, and what this part chooses** (each for the owner to overrule):
+- **How the bolt locks.** The drawing shows no locking lugs. Chosen: a rotating bolt head carried in the front of the
+  carrier and turned by a cam, the usual partner of a long-stroke piston.
+- **The moment drawn.** The carrier is back, the hammer cocked and a round waiting. Chosen: it fires from a closed
+  bolt by its hammer, and the drawing shows the instant of full recoil. (Firing from an open bolt would need no hammer.)
+- **The selector.** None is drawn. Chosen: a lever above the grip on the right, with safe, single and automatic.
+- **The size of the round.** If the rifle is about 95 cm long, the rounds as drawn are about 12 cm, and the magazine
+  as drawn holds about nine. Chosen: the drawing is a diagram with its rounds enlarged. The model's round is 60% of
+  that, in two columns, so 28 fit the magazine's drawn depth.
+- **The last round.** No hold-open is drawn. Chosen: the bolt closes on an empty chamber, so an empty reload ends with
+  a pull of the charging handle.
+
+**How it works, a shot at a time** (the cycle the animations follow):
+1. **Fire.** The trigger lets the hammer go. It swings up and forward onto the firing pin in the bolt.
+2. **Gas.** As the bullet passes the port at the gas block, just short of the muzzle, gas drives the piston head back.
+   Because the port is at the muzzle, the pressure in the barrel has already fallen when the bolt starts to open.
+3. **Unlock.** The rod and carrier move back together. In their first centimetre the carrier's cam turns the bolt and
+   frees it.
+4. **Extract and eject.** The bolt draws the spent case back out of the chamber and throws it out to the right,
+   through the port above the magazine.
+5. **Cock.** The carrier's lug rides over the hammer and pushes it down onto the sear.
+6. **Recoil.** The carrier runs back over the grip, squeezing the return spring into the stock. The spring's rear end
+   turns on its pin as the stock drops away from the bore's line. The carrier stops against the back of the receiver.
+7. **Return and feed.** The spring drives the carrier forward. The bolt's lower edge pushes the waiting round straight
+   ahead into the chamber. The round sits on the bore's line, so it barely tilts. The next round rises under it.
+8. **Lock.** The bolt turns shut. The carrier's last movement trips the automatic sear.
+9. **Single shots or automatic:**
+   - **Single:** the disconnector holds the hammer until the trigger is let go and pulled again.
+   - **Automatic:** the automatic sear lets the hammer go as soon as the bolt has locked, for as long as the trigger is
+     held.
+
+**In the game** (a primary, medium mount; family `gatling`, as rifles are: ×0.75 on shields, ×1.2 on armour; all *start*):
+1. **Two ways to fire,** changed with a key (*start*: B; the D-pad's left on a gamepad; a touch button), with the HUD
+   showing which. A new mechanic: `modes: ['auto', 'semi']`.
+   - **Automatic:** 0.135 s a shot (about 445 a minute). Slow for an automatic, as a long, heavy carrier makes it.
+   - **Single:** a shot a pull, no quicker than the cycle allows; tighter (aimed 0.3 against 0.5), with less kick.
+2. **28 rounds;** reserve 140. 19 a round, so about 141 a second on automatic against the pulse carbine's 109. It pays
+   for that with the heaviest kick of the automatic primaries, and with the family: against shields it does 14.
+   - Three shots end a light suit once its shield is down (23 each to its 55); a magazine holds 532 damage against
+     the carbine's 384.
+3. **Slugs:** 520 m/s, falling and slowed as the rotary rifle's; reach 260 m.
+4. **Recoil in two beats,** from the mechanism: the shot's kick (*start*: 0.022, the carbine's is 0.012), then 45 ms
+   later a smaller second push as the carrier stops against the back of the receiver (*start*: a third of the first),
+   and a slight dip of the muzzle as it closes. On automatic the two beats run together into a slow, heavy rhythm.
+5. **Sights:** its own peep and hooded post (a new iron sight picture: the post inside a ring inside the peep). The
+   top cover takes a reflex or the 2× optic, not the 4× scope.
+6. **Reloading** (*start*):
+   - with a round still chambered, 2.4 s: the catch pressed, the magazine rocked forward and out, the new one hooked in
+     at the front and rocked back until it clicks;
+   - from empty, 2.9 s: the same, then the right hand pulls the charging handle back and lets it fly forward.
+7. **Bots** carry it as they carry the carbine. They fire single shots beyond 80 m and automatic inside it.
+8. Price 150; tiers and makers as the other primaries.
+
+**The animations, from the mechanism** (first person, third person and the armoury's turning view):
+9. **Every shot,** over the 135 ms cycle:
+
+   | Time | What moves |
+   | --- | --- |
+   | 0 ms | The muzzle flash, and a small puff of gas from the block under the front sight. |
+   | 0 to 45 ms | The charging handle runs back along its slot, and the rod slides back behind the handguard's struts. |
+   | about 35 ms | The spent case flies out to the right, turning, with a wisp of smoke, and lands and rolls. |
+   | 45 ms | The handle stops at the back of its slot: the second beat of the recoil. |
+   | 45 to 105 ms | The handle and rod run forward again. |
+   | 105 ms | The handle stops forward: the muzzle's slight dip. |
+
+10. **Single shots:** the trigger finger lets go and takes up again between shots, with the disconnector's small click.
+11. **The selector:** the right thumb moves the lever, with a click, and the HUD's mark changes.
+12. **The last round:** the handle closes on nothing, and the next pull gives the hammer's dry click.
+13. **The reloads** of item 6, the magazine's rock-in seen and heard, the handle's pull and release as one movement.
+14. **The inside, in the armoury:** the fitting screen's turning view gets a "cutaway" switch for this weapon. It
+    shows the blueprint's own section with the cycle running slowly: the hammer, the carrier and its lug, the spring
+    in the stock turning on its pin, the rounds rising. It is the owner's drawing brought to life.
+15. **Sounds:** a deeper crack than the carbine's, with the carrier's clack-clack under each shot (heard as a
+    mechanical rattle on automatic); the case's ring on the ground; the magazine's rock and click; the handle.
+16. **The model** follows the blueprint: the looped stock and grip in one piece, the stepped top shroud, the open
+    struts by the muzzle, the hooded front post, the peep, and the ribbed magazine curving forward.
+17. **Words** in all nine languages; **tests** as Part 3c's (`flashpoint_arms2_t.js`: the two ways of firing, the two
+    reloads, the two-beat recoil's numbers, the bots' choice; the browser test: the handle, the case and the
+    selector seen to move, the cutaway view).
+
 ### Part 4. Battles
 **Status:** item 1, king of the hill at Frostgate Crag, against bots (Stage A, item 4: Flashpoint 0.1.0): the ring
 (10 s from unheld for one soldier, faster with more, contested stops it), the cannon (a pulse every 20 s while held,
