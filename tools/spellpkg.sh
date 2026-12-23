@@ -23,7 +23,7 @@ for a in "$APPS"/rudolf-spell-*/; do
 	cp "$a/PKGINFO" "$D/PKGINFO"; cp "$W/$n-$v/copyright" "$D/LICENSE.txt"
 	# the full texts of the licences its PKGINFO names (LICENSE.txt has the shorter ones whole)
 	for x in GPL-2 GPL-3 LGPL-2.1 LGPL-3 MPL-1.1 MPL-2.0 Apache-2.0; do
-		case " $(row "$a" license)" in *" $x"[.\ ]*|*" $x") [ -f "$LIC/$x" ] && { mkdir -p "$D/licenses"; cp -L "$LIC/$x" "$D/licenses/$x.txt"; };; esac; done
+		case " $(row "$a" license)" in *" $x"[.\ -]*|*" $x") [ -f "$LIC/$x" ] && { mkdir -p "$D/licenses"; cp -L "$LIC/$x" "$D/licenses/$x.txt"; };; esac; done
 	tar -C "$W" --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-01-01 00:00Z' --mode=a+rX,u+w,go-w -cf - "$n-$v" | xz -9e -T1 > "$D/source/$n-$v-src.tar.xz"
 	chmod -R a+rX,go-w "$D"; rm -rf "$W"; echo "$n $v: $(stat -c %s "$D/spell/$c/$f.bdic") bytes"
 done
