@@ -1567,8 +1567,9 @@ also arms the first ships and adds fire groups:
     - *A guest could speak as another pilot of the wing* (there before this version, in every relay). The relay wrote
       the guest's seat before the guest's own text, and a guest's own `"f"` after it was the one read. The relay now
       writes the seat first and last (`tools/duel-relay/protocol.mjs`), and the game refuses a message whose seat is
-      not the one at the start of its text (`net.js` `seatOk`), which holds with a relay not yet mended. **The relay
-      online must be put out again, and Rudolf OS's own LAN relay has the same fault** (its own pull request).
+      not the one at the start of its text (`net.js` `seatOk`), which holds with a relay not yet mended. **A relay
+      already put online must be put out again, and Rudolf OS's own LAN relay has the same fault** (its own pull
+      request there).
     - A good named "constructor" no longer garbles the cargo's rows.
   - Chosen here, for the owner to overrule: a duel's rival counts as identified; a passive scan has no range limit
     beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
