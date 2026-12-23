@@ -1,4 +1,4 @@
-/* Rifthelm: Flashpoint 0.33.0's makers' looks in Chromium (Playwright), as the Rudolf OS desktop opens it
+/* Rifthelm: Flashpoint 0.33.1's makers' looks in Chromium (Playwright), as the Rudolf OS desktop opens it
    (docs/plan-flashpoint.md Part 2c item 4, Part 2b item 4; "The next items", entry 6): the fitting screen shows each item's
    look (its maker's band and tag, its tier's finish) in its row and its choices, and on the plan of the suit; in the
    battle the player's own Prototype plates, Contraband pack and Advanced weapon are worn with them (their meshes built

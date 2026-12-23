@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.90'};
+const BUILD = {name: 'Rifthelm', version: '0.9.91'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -653,23 +653,23 @@ function toggleMode() {
    leaves mouse flight as it was: the pointer seen, steering from where it is */
 const MOUSELOCK = {retry: 900, edge: 1};
 const mouseLock = {
-	ok: true, ours: false, tried: 0, said: false, v: null,
+	/* (0.9.91) the asking is the game kit's (1.8.0, RG.holdMouse): before, one refused click (within a second of Esc) ended mouse
+	   flight's hold on the mouse until the game was opened again. ok: false only for a host that has never given it */
+	can: true, ours: false, tried: 0, said: false, v: null, get ok() { return this.can && !RG.mouseHold.never },
 	el: () => $('hud'),
 	locked() { return !!document.pointerLockElement && document.pointerLockElement === this.el() },
 	pre: 0,
 	wanted() { const pre = performance.now() - this.pre < 500 || (!!this.preR && game.radial === this.preR);   /* (0.9.14: the radial menu's release, just before it closes; 0.9.31: however late the frame that closes it) */
 		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && (!document.hasFocus || document.hasFocus())) },
 	init() {
-		const el = this.el(); if (!el || !el.requestPointerLock) { this.ok = false; return }
+		const el = this.el(); if (!el || !el.requestPointerLock) { this.can = false; return }
 		document.addEventListener('pointerlockchange', () => {
-			if (this.locked()) { this.errs = 0; this.v = [0, 0]; game.ptr = {x: W / 2, y: Hh / 2, touch: false}; this.said = false; return }
+			if (this.locked()) { this.v = [0, 0]; game.ptr = {x: W / 2, y: Hh / 2, touch: false}; this.said = false; return }
 			/* freed by the browser (Esc) while we still wanted it: the escape menu (0.9.31: only if it was held: Chromium can also say
 			   'not locked' of a lock asked for and not yet given, which opened the menu by itself) */
 			if (this.v && !this.ours && game.mouseFly && this.wanted()) RG.pause();
 			this.ours = false; this.v = null; game.ptr = null;   /* (the real pointer, once it moves: not the virtual one, which could pick a radial item) */
 		});
-		/* refused: after a click, for good (the host doesn't allow it); otherwise twice running, no more tries but by a click */
-		document.addEventListener('pointerlockerror', () => { if (this.fromClick) this.ok = false; this.fromClick = false; this.errs = (this.errs || 0) + 1 });
 		/* (0.9.14, the owner's report on Rudolf OS's Native desktop, 2026-12-13: mouse flight chosen in the radial menu held the mouse
 		   only after a click) the radial menu closes in the next frame, outside the key's release, and an engine allows the lock only
 		   in a click or a key, or a moment after one (WebKit about a second; the menu is often held longer): so it is asked for in
@@ -678,24 +678,20 @@ const mouseLock = {
 			const R = game.radial; if (!R || R.touch || !s || !(RG.bindings().radial || []).includes(e.code)) return;
 			const RL = radialMain(), id = R.sel >= 0 && RL[R.sel] ? RL[R.sel][0] : null;
 			const fly = id == 'mouse' ? !game.mouseFly : game.mouseFly;
-			if (fly && this.ok && !this.locked()) { this.pre = performance.now(); this.preR = R; this.request(false) }
+			if (fly && this.ok && !this.locked()) { this.pre = performance.now(); this.preR = R; this.request() }
 		});
 		setInterval(() => this.sync(), 100);
 	},
-	request(fromClick) { const el = this.el(); this.tried = performance.now(); this.fromClick = !!fromClick; try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(() => { if (fromClick) this.ok = false }) } catch (e) { if (fromClick) this.ok = false } },
+	request() { this.tried = performance.now(); RG.holdMouse(this.el(), true) },
 	/* each tenth of a second: free it when something needs the pointer, take it back when nothing does */
 	sync() {
 		const want = this.wanted(), have = this.locked();
-		if (!want && have) { this.ours = true; document.exitPointerLock(); return }
-		if (want && !have && performance.now() - this.tried > MOUSELOCK.retry) {
-			const act = navigator.userActivation;
-			if ((this.errs || 0) < 2 && (!act || act.isActive)) this.request(false);
-			/* (0.9.14: also said when the engine refused twice, its moment past: the next click takes the mouse) */
-			else if (!this.said) { this.said = true; say('Click to fly with the mouse again', '#9fb0cc') }
-		}
+		if (!want && have) this.ours = true;
+		RG.holdMouse(this.el(), want);
+		if (want && !have && RG.mouseHold.waiting && performance.now() - this.tried > MOUSELOCK.retry && !this.said) { this.said = true; say('Click to fly with the mouse again', '#9fb0cc') }
 	},
 	/* a click in flight that takes the lock back: not a shot */
-	reclaim(e) { if (!this.wanted() || this.locked() || e.button !== 0) return false; this.request(true); return true },
+	reclaim(e) { if (!this.wanted() || this.locked() || e.button !== 0) return false; this.request(); return true },
 	/* the mouse moved, locked: the virtual pointer, kept on the screen */
 	move(e) {
 		if (!this.locked() || !this.v) return false;
@@ -722,7 +718,7 @@ function refundLeft() {
 const TURRET_SHORT = {manual: 'Manual', auto: 'Auto', forward: 'Forward'};
 const TURRET_WORD = {manual: 'Manual: at your target, with the trigger', auto: 'Auto: each at the nearest hostile in its arc, by itself (in Analysis mode, mining turrets at the nearest asteroid)', forward: 'Forward: along the nose, with the trigger'};
 function cycleTurrets() { const L = C.TURRET.modes, m = game.P.turretMode || 'manual'; game.P.turretMode = L[(L.indexOf(m) + 1) % L.length]; say('Turrets ' + TURRET_WORD[game.P.turretMode], '#6cc9e8'); Snd.cue('tick') }
-function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly && !mouseLock.locked() && performance.now() - mouseLock.tried > 500) mouseLock.request(false);   /* (0.9.31: not again while the radial menu's release has just asked) */
+function toggleMouse() { game.mouseFly = !game.mouseFly; if (game.mouseFly && !mouseLock.locked() && performance.now() - mouseLock.tried > 500) mouseLock.request();   /* (0.9.31: not again while the radial menu's release has just asked) */
 	say('Mouse flight ' + (game.mouseFly ? 'on: ' + (mouseLock.ok ? 'the mouse is held and hidden; move it' : 'point') + ' away from the centre to steer (left and right ' + (game.settings.controls.mouseRoll ? 'roll' : 'yaw') + ', up and down pitch)' : 'off')) }
 /* the radial menu: hold ~, point at a function (or step round with ← → or A D), let go. Steering waits meanwhile */
 /* the view: the cockpit, or third person (V, or the radial menu), a ship's length and a bit behind and a little above */

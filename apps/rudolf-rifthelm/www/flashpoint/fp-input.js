@@ -32,7 +32,7 @@ function create(canvas, opts) {
 	const press = k => { P[k] = true };
 	const SENS = () => cfg().controls.mouseSens / 100 * 0.0022, inv = d => d == 'pad' ? (cfg().controls.invertPad ? -1 : 1) : d == 'mouse' ? (cfg().controls.invertMouse ? -1 : 1) : 1;
 	const onKey = (e, down) => { const k = keyMap[e.code]; if (!k || !I.active) return; if (k != 'pause') e.preventDefault(); I.last = 'keys';
-		if (down) { if (!K.has(k) && !e.repeat) { press(k); I.at[k] = performance.now() } K.add(k); if (MOVE.has(k)) T.move = null; if (!locked() && I.last == 'keys' && k != 'pause' && fineMouse() && !(I.refused > 1)) ask() } else K.delete(k) };
+		if (down) { if (!K.has(k) && !e.repeat) { press(k); I.at[k] = performance.now() } K.add(k); if (MOVE.has(k)) T.move = null; } else K.delete(k) };
 	const kd = e => onKey(e, true), ku = e => onKey(e, false);
 	addEventListener('keydown', kd); addEventListener('keyup', ku);
 	/* (0.19.1, the owner's report of 2026-12-19, again: aiming still stopped the movement keys on the Chromium desktop) An input
@@ -52,10 +52,16 @@ function create(canvas, opts) {
 	   and aim whether or not the lock is granted; a key, while the mouse is free, asks for it too. Where the engine
 	   still won't lock it, the mouse looks without the lock: its movement turns the view as it does locked, and held
 	   near a window's edge it keeps turning that way (the pointer can't go further), so the battle can be fought. */
-	const locked = () => document.pointerLockElement == canvas;
-	const ask = () => { if (locked() || !canvas.requestPointerLock) return; I.asked = performance.now(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { I.refused = (I.refused || 0) + 1 }) } catch (er) { I.refused = (I.refused || 0) + 1 } };
+	/* (0.33.1, the owner's report of 2026-12-23, the mouse lost again on the Chromium desktop) Asked for once, on going on after Esc,
+	   the mouse was refused (Chromium gives it back to no one for a second after Esc, and never for Esc itself), the refusal
+	   counted twice, and after two the keys never asked again: the battle went on with the pointer loose. Now a battle only says
+	   that it wants the mouse, and the game kit (1.8.0, RG.holdMouse) sees to it for as long as it does. */
+	const locked = () => document.pointerLockElement == canvas, Kit = root.RG && root.RG.holdMouse ? root.RG : null;
+	const wants = () => !!I.active && fineMouse() && (locked() || !(I.lastTouch && performance.now() - I.lastTouch < 800));   /* (a touch doesn't ask for it, nor let it go) */
+	const hold = () => { if (Kit) Kit.holdMouse(canvas, wants()) };
+	const ask = () => { if (Kit) return hold(); if (locked() || !canvas.requestPointerLock) return; I.asked = performance.now(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { I.refused = (I.refused || 0) + 1 }) } catch (er) { I.refused = (I.refused || 0) + 1 } };
 	const md = e => { if (!I.active || (I.lastTouch && performance.now() - I.lastTouch < 800)) return; I.last = 'keys';
-		if (!locked() && fineMouse()) ask();
+		if (!locked() && fineMouse()) ask();   /* (the kit has asked already, in this click) */
 		if (e.button == 1 || e.button > 2) e.preventDefault();   /* (the middle button's scrolling; Back and Forward would leave the battle) */
 		const k = keyMap['mouse:' + e.button]; if (!k || k == 'pause') return; if (!K.has(k)) press(k); if (HELD.has(k)) K.add(k) };
 	const mu = e => { if (e.button > 2 && I.active) e.preventDefault(); const k = keyMap['mouse:' + e.button]; if (k) K.delete(k) };
@@ -112,6 +118,7 @@ function create(canvas, opts) {
 		I.dyaw += c(st.lx) * k * (st.ads ? 0.55 : 1); I.dpitch -= c(st.ly) * k * 0.75 * (st.ads ? 0.55 : 1) * inv('pad');
 		return st }
 	function read(dt) {
+		if (I.active) hold();
 		const g = pad(dt || 1 / 60), out = {mx: 0, mz: 0};
 		/* (the owner's report of 2026-12-19: after aiming, W A S D and the arrows moved nothing until the Escape menu,
 		   on the Chromium desktop, while looking and the other keys went on working) A movement key pressed always moves: of two
@@ -141,7 +148,7 @@ function create(canvas, opts) {
 		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last; out.locked = locked();
 		I.lastOut = out; return out }
 	/* (0.26.2, the owner's report of 2026-12-21) a battle asks the desktop for its keys wherever the keyboard goes (gamekit 1.7.1) */
-	function setActive(on) { I.active = on; if (root.RG && root.RG.wantKeys) root.RG.wantKeys(on); if (!on) { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
+	function setActive(on) { I.active = on; if (root.RG && root.RG.wantKeys) root.RG.wantKeys(on); if (on) hold(); else { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (Kit) Kit.holdMouse(canvas, false); else if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
 	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', f8, true); removeEventListener('blur', lb); removeEventListener('focus', lf); for (const t of LOGGED) removeEventListener(t, logEv, true); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
 	config();
 	/* the readout's lines */
@@ -150,7 +157,7 @@ function create(canvas, opts) {
 			'held: ' + ([...K].join(' ') || '-') + ' · reads mx ' + (g.mx || 0).toFixed(2) + ' mz ' + (g.mz || 0).toFixed(2) + (g.ads ? ' · aiming' : '') + (g.sprint ? ' · sprint' : '') + (g.crouch ? ' · crouch' : ''),
 			'touch stick: ' + (T.move ? 'held' : '-') + ' · pads: ' + (pads.map(p => (p.id || '?').slice(0, 24) + ' [' + p.axes.slice(0, 4).map(v => v.toFixed(2)).join(' ') + ']').join(', ') || '-')]
 			.concat(LOG.slice().reverse().map(l => ((now - l.t) / 1000).toFixed(1) + ' s  ' + l.s)) }
-	return {readout, read, button, setActive, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && !I.asked};   /* (the hint until the first ask: after that, locked or looking without it) */
+	return {readout, read, button, setActive, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && (Kit ? Kit.mouseHold.waiting && !Kit.mouseHold.never : !I.asked)};   /* (the hint whenever the mouse is loose, but for a host that never gives it) */
 }
 const RiftFpInput = {create};
 if (typeof module != 'undefined') module.exports = RiftFpInput; else root.RiftFpInput = RiftFpInput;
