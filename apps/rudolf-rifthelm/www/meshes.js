@@ -609,16 +609,41 @@ const HULLS = {
 			else { const cols = h.size == 'XL' ? 4 : 3, lay = 2 + (r % 2 == 0 && h.size == 'XL' ? 1 : 0); for (let c = 0; c < cols; c++) for (let l = 0; l < lay; l++) block(m, z0, z1, ends(-0.78 + c * (1.56 / (cols - 1)), 0.2, -0.55 + l * 0.48, -0.12 + l * 0.48), null, (r + c + l) % 3 == 0 ? HC.mid : (r + c + l) % 3 == 1 ? HC.hull : HC.dark, A) } }
 		for (let i = 0; i < 4; i++) glow(m, (i - 1.5) * 0.4, -0.3, 0.14, 0.3, -0.501, A);
 	},
+	/* (0.9.97; the owner, 2026-12-23: "overhaul the models and artwork for carriers and construction ships") a fleet carrier:
+	   a flight deck the hull's whole length and width, pads painted on it, lit along both edges and by a line of dashes; a
+	   hangar deck under it, its bays open and lit along both sides and at the bow; a stepped island to starboard with its
+	   bridge and mast, flight control to port; fuel tanks under the keel; six engines in two rows */
 	carrier(m, h, R, hi) {
-		const A = warp;
-		block(m, -0.5, 0.5, ends(0, 0.55, -1, 0.3), ends(0, 0.4, -0.9, 0.2), HC.mid, A);
-		block(m, -0.5, 0.42, ends(0, 0.98, 0.3, 0.62), ends(0, 0.98, 0.3, 0.62), HC.dark, A);
-		for (const s of [-1, 1]) block(m, -0.42, 0.25, ends(s * 0.555, 0.01, -0.4, 0.1), null, COL.window, A);
-		for (const s of [-1, 1]) block(m, -0.45, -0.1, ends(s * 0.75, 0.2, 0.0, 0.3), null, HC.hull, A);
-		for (let i = 0; i < 6; i++) block(m, 0.3 - i * 0.12, 0.33 - i * 0.12, ends(0, 0.04, 0.62, 0.64), null, COL.light, A);
-		block(m, -0.38, -0.12, ends(0.7, 0.2, 0.62, 0.98), ends(0.7, 0.15, 0.62, 0.9), HC.hull, A);
-		block(m, -0.34, -0.16, ends(0.7, 0.205, 0.82, 0.88), null, COL.window, A);
-		for (let i = 0; i < 4; i++) glow(m, (i - 1.5) * 0.4, -0.3, 0.15, 0.3, -0.501, A);
+		const A = warp, deck = [0.62, 0.64, 0.68, 0], pad = [0.2, 0.21, 0.24, 0], D0 = -0.1, D1 = 0;   /* (the flight deck's underside and top) */
+		/* the hull, its keel and the tanks under it */
+		block(m, -0.46, 0.5, ends(0, 0.6, -0.8, -0.38), ends(0, 0.34, -0.62, -0.38), HC.mid, A);
+		block(m, -0.4, 0.3, ends(0, 0.2, -1, -0.8), ends(0, 0.1, -0.9, -0.62), HC.dark, A);
+		for (const s of [-1, 1]) tube(m, s * 0.42, -0.88, [0.13, 0.11], [0.1, 0.09], -0.34, 0.12, hi ? 8 : 6, HC.hull, A, HC.dark);
+		/* the hangar deck: dark, its bays lit */
+		block(m, -0.46, 0.5, ends(0, 0.9, -0.38, D0), ends(0, 0.9, -0.38, D0), HC.dark, A);
+		for (const s of [-1, 1]) for (let i = 0; i < (hi ? 7 : 4); i++) { const z = -0.36 + i * (hi ? 0.115 : 0.2); block(m, z, z + (hi ? 0.075 : 0.13), ends(s * 0.905, 0.01, -0.33, D0 - 0.04), null, COL.window, A) }
+		block(m, 0.495, 0.503, ends(0, 0.62, -0.33, D0 - 0.03), null, COL.window, A);
+		/* the flight deck */
+		block(m, -0.5, 0.5, ends(0, 0.99, D0, D1), ends(0, 0.99, D0, D1), deck, A);
+		for (const s of [-1, 1]) block(m, -0.48, 0.48, ends(s * 0.95, 0.012, D1, D1 + 0.012), null, COL.window, A);
+		if (hi) {
+			for (let i = 0; i < 8; i++) block(m, -0.44 + i * 0.118, -0.4 + i * 0.118, ends(-0.12, 0.022, D1, D1 + 0.01), null, COL.light, A);
+			/* four pads down the port side, a bar of light fore and aft of each */
+			for (let i = 0; i < 4; i++) { const z = -0.3 + i * 0.19;
+				block(m, z, z + 0.12, ends(-0.55, 0.26, D1, D1 + 0.008), null, pad, A);
+				for (const e of [z - 0.004, z + 0.12]) block(m, e, e + 0.004, ends(-0.55, 0.26, D1, D1 + 0.014), null, COL.light, A) }
+		}
+		/* the island: stepped, its bridge's windows all round, a mast and its lamp; flight control across the deck */
+		block(m, -0.36, -0.02, ends(0.7, 0.22, D1, 0.42), ends(0.7, 0.18, D1, 0.38), HC.hull, A);
+		block(m, -0.31, -0.09, ends(0.7, 0.16, 0.42, 0.74), ends(0.7, 0.13, 0.38, 0.68), HC.mid, A);
+		block(m, -0.315, -0.085, ends(0.7, 0.166, 0.52, 0.66), ends(0.7, 0.136, 0.48, 0.6), COL.window, A);
+		block(m, -0.25, -0.215, ends(0.7, 0.03, 0.74, 1), null, HC.dark, A);
+		block(m, -0.256, -0.209, ends(0.7, 0.05, 0.95, 1), null, COL.light, A);
+		if (hi) { block(m, -0.18, -0.13, ends(0.7, 0.1, 0.68, 0.82), ends(0.7, 0.03, 0.72, 0.76), HC.hull, A);
+			block(m, 0.1, 0.2, ends(0.78, 0.12, D1, 0.3), ends(0.78, 0.1, D1, 0.26), HC.hull, A); block(m, 0.105, 0.195, ends(0.78, 0.126, 0.14, 0.24), null, COL.window, A) }
+		/* the engines */
+		block(m, -0.5, -0.46, ends(0, 0.72, -0.8, -0.12), ends(0, 0.6, -0.8, -0.1), HC.dark, A);
+		for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) glow(m, (i - 1) * 0.42, -0.62 + r * 0.32, 0.15, 0.12, -0.501, A);
 	},
 	colony(m, h, R, hi) {
 		const A = warp;
@@ -818,6 +843,53 @@ function ship(length, quality, spec) {
 	return skin(m, 'ship');
 }
 
+/* (0.9.97; the owner, 2026-12-23) a construction ship, the one that takes station over a colony's site: it had been the
+   old plain wedge. A spine of truss from its engines to its bridge; amidships two six-sided assembly rings in hazard
+   yellow, joined by beams and braced to the spine, a floodlight at each corner; four crane booms reaching forward from
+   the front ring to a hull plate they hold between them; containers of building stock stacked round the spine aft,
+   fuel tanks beside them, and radiators either side of the engines. Nose on +z, `length` long. */
+function constructorShip(length, quality) {
+	const hi = quality != 'low', m = new Mesh(), Y = [0.86, 0.62, 0.12, 0], R = seedOf('constructor');
+	const stock = [[0.58, 0.3, 0.16, 0], [0.26, 0.36, 0.5, 0], [0.7, 0.7, 0.66, 0], [0.32, 0.42, 0.3, 0]];
+	/* the spine and its ribs */
+	block(m, -0.42, 0.37, ends(0, 0.016, -0.016, 0.016), null, COL.truss);
+	if (hi) for (let i = 0; i < 12; i++) { const z = -0.4 + i * 0.065; block(m, z, z + 0.008, ends(0, 0.03, -0.03, 0.03), null, HC.dark) }
+	/* the bridge: a tapered head, its windows in a band, a dorsal sensor */
+	block(m, 0.36, 0.5, ends(0, 0.05, -0.04, 0.05), ends(0, 0.022, -0.012, 0.022), HC.hull);
+	block(m, 0.4, 0.47, ends(0, 0.046, 0.012, 0.034), ends(0, 0.03, 0.006, 0.02), COL.window);
+	block(m, 0.33, 0.37, ends(0, 0.06, -0.05, 0.06), null, HC.mid);
+	if (hi) block(m, 0.37, 0.4, ends(0, 0.006, 0.05, 0.1), null, HC.dark);
+	/* the assembly rings, the beams between them and their braces */
+	const RR = 0.2, zf = 0.1, zb = -0.06, V = Array.from({length: 6}, (_, i) => { const a = (i + 0.5) / 6 * 2 * Math.PI; return [Math.cos(a) * RR, Math.sin(a) * RR] });
+	for (const z of [zf, zb]) m.add(torus(RR, 0.013, 0.013, z, 6, 4, Y, false));
+	for (const [x, y] of V) { block(m, zb, zf, ends(x, 0.007, y - 0.007, y + 0.007), null, HC.dark); glowBox(m, [x, y, zf + 0.016], 0.011) }
+	for (const k of [0, 2, 4]) for (const z of [zf, zb]) { const [x, y] = V[k]; beam(m, [0, 0, z], [x, y, z], 0.006, COL.truss) }
+	/* the crane booms, and the plate they hold */
+	for (const k of [0, 1, 3, 4]) { const [x, y] = V[k], tip = [x * 0.62, y * 0.62, 0.31]; beam(m, [x, y, zf], tip, 0.008, Y); if (hi) beam(m, [x * 0.55, y * 0.55, zf], [x * 0.8, y * 0.8, 0.2], 0.004, HC.dark); glowBox(m, tip, 0.008) }
+	block(m, 0.305, 0.315, ends(0, 0.11, -0.085, 0.085), null, HC.mid);
+	if (hi) for (const s of [-1, 1]) block(m, 0.303, 0.317, ends(s * 0.055, 0.004, -0.085, 0.085), null, HC.dark);
+	/* building stock: containers round the spine, aft of the rings */
+	for (let r = 0; r < (hi ? 4 : 2); r++) for (let q = 0; q < 4; q++) { const a = q / 4 * 2 * Math.PI, d = 0.045, z = -0.36 + r * (hi ? 0.062 : 0.12), c = stock[Math.floor(R() * stock.length)];
+		if (hi && R() < 0.15) continue;
+		m.add(box([Math.cos(a) * d, Math.sin(a) * d, z + 0.026], [q % 2 ? 0.02 : 0.026, q % 2 ? 0.026 : 0.02, hi ? 0.027 : 0.05], c)) }
+	/* tanks, radiators, engines */
+	for (const s of [-1, 1]) tube(m, s * 0.1, 0, [0.03, 0.03], [0.03, 0.03], -0.4, -0.2, hi ? 10 : 6, HC.hull, null, HC.mid);
+	for (const s of [-1, 1]) { beam(m, [s * 0.016, 0, -0.3], [s * 0.07, 0, -0.3], 0.005, COL.truss); block(m, -0.47, -0.36, ends(s * 0.2, 0.07, -0.003, 0.003), null, COL.radiator) }
+	block(m, -0.5, -0.42, ends(0, 0.07, -0.05, 0.05), ends(0, 0.05, -0.04, 0.04), HC.dark);
+	for (let i = 0; i < 3; i++) glow(m, (i - 1) * 0.045, 0, 0.018, 0.03, -0.501);
+	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
+	return m;
+}
+/* a straight beam of square section between two points, and a small lit cube (a floodlight) */
+function beam(m, a, b, t, col) {
+	const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, f = d.map(x => x / l), up = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+	let r = [up[1] * f[2] - up[2] * f[1], up[2] * f[0] - up[0] * f[2], up[0] * f[1] - up[1] * f[0]]; const rl = Math.hypot(...r); r = r.map(x => x / rl * t);
+	const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+	const P = (o, sr, su) => [o[0] + sr * r[0] + su * u[0], o[1] + sr * r[1] + su * u[1], o[2] + sr * r[2] + su * u[2]];
+	return hexa(m, [P(a, -1, -1), P(a, 1, -1), P(a, 1, 1), P(a, -1, 1), P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1)], col);
+}
+const glowBox = (m, c, h) => m.add(box(c, [h, h, h], COL.light));
+
 /* (0.9.28) a capital ship's wreck: its own hull broken in two a little aft of the middle, the halves swung apart, burnt
    dark, embers along the break and plates adrift round it */
 function wreck(length, quality, seed) {
@@ -876,6 +948,6 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, constructorShip, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
