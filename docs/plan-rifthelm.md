@@ -1516,6 +1516,10 @@ also arms the first ships and adds fire groups:
   - Bots: each side's first in team deathmatch (king of the hill keeps its bots: its battles came out too short); single shots past
     80 m (110 with a drum or cassette), automatic inside; it looks for a target out to 120 m.
   - Tested in `tests/flashpoint_arms2_t.js` (checks 91 to 110) and `tests/flashpoint_arms2_browser_t.js` (checks 29 to 38).
+  - Mended before its merge, at the owner's word (2026-12-22): the Prototype's drum now lies along the barrel (it was built
+    with its axis across the rifle), and the Contraband's cassette is a twin drum, a tower with a drum each side, after the
+    picture the owner gave (it was a flat box, the plan's guess). `tests/flashpoint_arms2_t.js` 107a and 107b.
+
 - **0.9.83: what a targeted ship tells you, by scan; passengers** (the owner, 2026-12-22: "Wingmates and friendly ships
   will show their detailed information immediately when targeted, where neutral/hostile ships have to be passively scanned
   for it. Full information, specifically bounties, cargo, passenger info, etc will only immediately be available for

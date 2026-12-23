@@ -320,15 +320,28 @@ const GUNS = {
 		/* the selector lever (about its pin) and the trigger (about its pivot) */
 		box(sl, [0.023, -0.003, -0.03], [0.0275, 0.003, 0.002], d); box(sl, [0.0255, -0.004, -0.034], [0.029, 0.004, -0.026], k);
 		box(tg, [-0.003, -0.026, -0.002], [0.003, 0, 0.006], d); box(tg, [-0.003, -0.033, -0.008], [0.003, -0.024, 0.0], d);
-		/* what feeds it: the magazine curving forward with its two ribs; a drum on a short neck; a broad flat cassette */
+		/* what feeds it: the magazine curving forward with its two ribs; a drum on a short neck; a twin-drum cassette */
 		const mag = mesh(), drum = mesh(), cas = mesh(), mg = worn([0.31, 0.32, 0.32]);
 		prism(mag, [[482, 245], [665, 242], [715, 385], [578, 468]], 0.015, mg);
 		for (const [a, b] of [[[545, 262], [588, 390]], [[600, 262], [642, 372]]]) prism(mag, [a, [a[0] + 7, a[1]], [b[0] + 7, b[1]], b], 0.0158, d);
-		bx(drum, 488, 242, 640, 290, 0.016, null, mg); { const c = P(565, 352), r = 0.052, n = 20;
-			for (const [x0, x1, col] of [[-0.044, 0.044, mg], [-0.047, -0.042, d], [0.042, 0.047, d]]) for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, A = t => [c[1] + Math.sin(t) * r, c[0] + Math.cos(t) * r], na = [0, Math.sin(a), Math.cos(a)], nb = [0, Math.sin(b), Math.cos(b)];
-				const pa = A(a), pb = A(b); drum.tri([x0, pa[0], pa[1]], [x1, pb[0], pb[1]], [x0, pb[0], pb[1]], [col([x0, pa[0], pa[1]], na), col([x1, pb[0], pb[1]], nb), col([x0, pb[0], pb[1]], nb)], na, nb, nb).tri([x0, pa[0], pa[1]], [x1, pa[0], pa[1]], [x1, pb[0], pb[1]], [col([x0, pa[0], pa[1]], na), col([x1, pa[0], pa[1]], na), col([x1, pb[0], pb[1]], nb)], na, na, nb);
-				for (const [x, s2] of [[x0, -1], [x1, 1]]) drum.tri([x, c[1], c[0]], [x, pb[0], pb[1]], [x, pa[0], pa[1]], col([x, c[1], c[0]], [s2, 0, 0]), [s2, 0, 0], [s2, 0, 0], [s2, 0, 0]) } }
-		prism(cas, [[482, 245], [690, 242], [705, 322], [490, 332]], 0.022, mg); for (let i = 0; i < 4; i++) prism(cas, [[510 + i * 45, 252], [522 + i * 45, 252], [526 + i * 45, 322], [514 + i * 45, 322]], 0.0228, d);
+		/* (0.32.0) The drum lies as its rounds do, along the barrel: its round faces look to the muzzle and to the shooter,
+		   and from the side it is a slab as long as a round (the owner, 2026-12-22: "Check the direction the drum magazine is
+		   facing … It needs to be fixed"; it had been built with its axis across the rifle, as a wheel is seen from the side).
+		   A neck into the well; the drum; a raised rim at each face; on the shooter's face, the hub and its winding key. */
+		bx(drum, 488, 242, 640, 304, 0.016, null, mg);
+		{ const yc = Y(374), r = 0.062, z0 = Z(494), z1 = Z(634);
+			tube(drum, 0, yc, r, r, z0, z1, 24, mg); tube(drum, 0, yc, r + 0.0025, r + 0.0025, z0 - 0.002, z0 + 0.007, 24, d); tube(drum, 0, yc, r + 0.0025, r + 0.0025, z1 - 0.007, z1 + 0.002, 24, d);
+			tube(drum, 0, yc, 0.036, 0.036, z0 - 0.004, z0, 20, d); tube(drum, 0, yc, 0.011, 0.011, z0 - 0.008, z0, 12, k); box(drum, [-0.019, yc - 0.004, z0 - 0.011], [0.019, yc + 0.004, z0 - 0.007], k);
+			tube(drum, 0, yc, 0.03, 0.03, z1, z1 + 0.004, 20, d); tube(drum, 0, yc, 0.008, 0.008, z1, z1 + 0.007, 10, k) }
+		/* (0.32.0) The cassette is a twin drum (the owner, 2026-12-22, with a picture of one: "similar to cassette magazines for
+		   M4 rifles"): a straight tower into the well, a drum each side of it lying as the rounds do, and a bar across the
+		   front that clamps the two to the tower. It had been a broad flat box, this plan's own guess. */
+		bx(cas, 488, 242, 640, 418, 0.016, null, mg); bx(cas, 492, 300, 636, 306, 0.0172, null, d);
+		for (const sg of [-1, 1]) { const xc = sg * 0.067, yc = Y(352), r = 0.051, z0 = Z(497), z1 = Z(631);
+			tube(cas, xc, yc, r, r, z0, z1, 22, mg); tube(cas, xc, yc, r + 0.0022, r + 0.0022, z0 - 0.002, z0 + 0.007, 22, d); tube(cas, xc, yc, r + 0.0022, r + 0.0022, z1 - 0.007, z1 + 0.002, 22, d);
+			tube(cas, xc, yc, 0.03, 0.03, z0 - 0.004, z0, 18, d); tube(cas, xc, yc, 0.006, 0.006, z0 - 0.007, z0, 10, k);   /* (the shooter's face: a sunk plate and its screw) */
+			tube(cas, xc, yc, 0.03, 0.03, z1, z1 + 0.004, 18, d); tube(cas, xc, yc, 0.006, 0.006, z1, z1 + 0.007, 10, k) }
+		box(cas, [-0.074, Y(398), Z(631)], [0.074, Y(380), Z(641)], d); box(cas, [-0.015, Y(410), Z(628)], [0.015, Y(368), Z(646)], mg); tube(cas, 0, Y(389), 0.005, 0.005, Z(646), Z(649), 10, k);
 		return {mesh: m, cover: cv, rod: rd, sel: sl, selc: [0, Y(128), Z(318)], trg: tg, trgc: [0, Y(200), Z(405)], mags: {magazine: mag, drum, cassette: cas}, magc: [0, Y(245), Z(665)],
 			port: [0, Y(110), Z(600)], gas: [0, Y(178), Z(1218)], rear: [0, Y(78), Z(522)], travel: 0.04,
 			rail: {y: 0.066, z: Z(700), f: [Y(78), Z(1231)], built: Y(78), mount: {y0: Y(138), x: 0.021}}, mz: Z(1295), back: (265 + 7) * s} })()};
