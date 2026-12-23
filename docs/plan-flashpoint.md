@@ -374,8 +374,9 @@ great power of its cluster); their variants within ±8% a stat, traded; standing
 Standard item by item, the fitting screen showing how many clones' worth it has left; a new mercenary's five clones'
 worth of an Advanced fitting from a home maker (Part 2d, item 8), given too to a mercenary saved before 0.3.0. The
 market (Flashpoint 0.4.0, `fp-market.js`: Part 2d, item 6), and item 7, the black market's menu, between the mercenaries
-of one galaxy on one computer: listings in the galaxy record, the 2% fee, 30 days, the seller paid when next played. Not
-yet: the makers' own looks on the models (with Part 2b), Contraband drops (item 6: none against bots, so they come with
+of one galaxy on one computer: listings in the galaxy record, the 2% fee, 30 days, the seller paid when next played. The
+makers' own looks on the models (item 4; Flashpoint 0.33.0, Rifthelm 0.9.86, `fp-look.js`: "The next items" entry 6). Not
+yet: Contraband drops (item 6: none against bots, so they come with
 Part 6's rooms) and the service between players (item 8, Stage D).
 The owner, 2026-12-13.
 1. **Four tiers,** for every item a mercenary wears or carries (frames, modules, weapons, optics and utility items),
@@ -548,7 +549,8 @@ and paid in a currency at the day's rate. Numbers marked *start* are tuned in pl
    colony hiring defenders.
 
 ### Part 2b. The mercenaries' models, movement and voices
-**Status:** items 1 to 4, 7 and 8 built (Stage B, item 8's second part: Flashpoint 0.6.0, `fp-body.js`), every soldier
+**Status:** items 1 to 4, 7 and 8 built (Stage B, item 8's second part: Flashpoint 0.6.0, `fp-body.js`; the makers' looks of
+item 4 in Flashpoint 0.33.0, `fp-look.js`, "The next items" entry 6), every soldier
 on the field, the bots too: the three peoples by their power's species (the light-built taller and slimmer with their
 wings folded down the back, the balanced, the heavy-built shorter and broader) in the three frames (light: the undersuit
 showing; medium: shaped plates and banded waist; heavy: a battlesuit with a boxed helmet, leg braces and a bulky
@@ -1652,10 +1654,24 @@ Built outside this list:
    encounter) and, the same day, on the ground in Flashpoint (security, entry 1 and Part 2d): the raid's record keeps
    both. A raid beaten in the air sends half as many raiders to the ground (rounded down; none, no ground battle); a port
    held on the ground cuts the loot of a raid lost in the air by half. Rifthelm's colony panel shows the ground defence.
-6. **Makers' looks** (Part 2c, Part 2b item 4): each great power's and corporation's items worn with their own look: a
+6. **Makers' looks** (Part 2c, Part 2b item 4; **built**: Flashpoint 0.33.0, Rifthelm 0.9.86, `fp-look.js`): each great power's and corporation's items worn with their own look: a
    maker's colour band and stencilled mark on plates, packs and weapons (from Rifthelm's liveries, original shapes only),
    tiers by finish (Standard plain, Advanced trimmed, Prototype with lit seams, Contraband scuffed and unmarked). The
    fitting screen shows them. No new hit boxes.
+   - **As built:** a great power's colour is its flag's field, its mark its flag's second colour in the shape of its
+     emblem's device (wings, a mountain or an orbit, as a stencil of plain blocks); a corporation's colour its own hue,
+     its mark one of six stencils of its own (by its name). The band and the tag (a square in the maker's colour, the
+     mark on it) go on the plates (the frame's maker: round the left pauldron, the tag on the left of the chest; the
+     first-person sleeves banded below the elbow), the pack (the jump jets' maker: round it, the tag on its back) and
+     each weapon (round it ahead of the receiver, the tag on both sides of the receiver's largest flat face). Advanced
+     adds bright-metal rims (the chest plate's, the pauldrons', the pack's, the tag's, the band's edges); Prototype those
+     and lit seams in its maker's colour lifted towards white (down the chest plate, along the gauntlets, down the pack,
+     along the weapon's side); Contraband no band and no tag, the plates, the pack and the weapon darkened, scuffed to the
+     metal and scratched. Standard is drawn as before. The bots wear the stock fits in Standard, so they stay plain; a
+     fitting that has run out of stock falls back to Standard's look with its items. The fitting screen: a small plate in
+     each slot's row and each choice (its finish named on hover), and the plan of the suit with the frame's maker on the
+     front and the pack's on the back (a Contraband one scratched).
+   - **Tests:** flashpoint_looks_t.js (23) and flashpoint_looks_browser_t.js (8, port 8967).
 7. **Bulwark's walls and gates** (Part 4b, item 6's last): the gates and the wall's two weakest stretches take damage
    from the Riftborn's giants and bursts (*start*: a gate 4,000, a stretch 6,000), shown in three steps of wear; broken,
    they open (the grid changes in the battle for the first time: `fp-field.js` gains a cell list to clear). The

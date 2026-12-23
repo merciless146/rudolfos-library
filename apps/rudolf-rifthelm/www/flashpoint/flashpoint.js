@@ -41,8 +41,8 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.32.0'};
-const Gr = window.RiftFpGear, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.33.0'};
+const Gr = window.RiftFpGear, Lk = window.RiftFpLook, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
 const Fs = window.RiftFpSettings, LANGS = () => I18.LANGS.map(l => l[0]);
@@ -426,6 +426,20 @@ const planAt = sl => PLAN_AT[sl] || (/^internal/.test(sl) ? PLAN_INT[+sl.split('
 const itemName = r => r ? tr(Gr.byId(r.id).name) : tr('Empty');
 const makerOf = r => r && r.tier && r.tier != 'std' ? Gr.maker(r.maker) : null;
 const refText = r => !r ? tr('Empty') : itemName(r) + ' · ' + tr(Gr.TIERS[r.tier || 'std'].name) + (makerOf(r) ? ' · ' + makerOf(r).name : '');
+/* (0.33.0, "The next items" entry 6) an item's look as a small plate: its maker's band and tag, its tier's finish (fp-look.js) */
+const lookBadge = r => r && Lk ? '<span class="fp-lookw" title="' + esc(tr(Lk.FINISH[r.tier || 'std'])) + '">' + Lk.badge(r, 24) + '</span>' : '';   /* (its finish in the title, out of the row's text) */
+/* the looks on the plan: the frame's maker on the left pauldron and the chest, the jump jets' on the pack; Contraband scratched */
+function planLook(f, cx, w, back) {
+	if (!Lk) return ''; const it = Lk.item(back ? f.cores.jets : f.frame); if (!it || it.tier == 'std') return '';
+	const tagAt = (x, y, s) => '<rect x="' + (x - s / 2) + '" y="' + (y - s / 2) + '" width="' + s + '" height="' + s + '" fill="' + it.band + '"' + (it.tier != 'std' ? ' stroke="#c8cbc4" stroke-width="1"' : '') + '/>'
+		+ Lk.GLYPHS[it.glyph].map(([x0, y0, x1, y1]) => '<rect x="' + (x - s * 0.4 + x0 * s * 0.8).toFixed(1) + '" y="' + (y - s * 0.4 + y0 * s * 0.8).toFixed(1) + '" width="' + ((x1 - x0) * s * 0.8).toFixed(1) + '" height="' + ((y1 - y0) * s * 0.8).toFixed(1) + '" fill="' + it.mark + '"/>').join('');
+	const scratches = (x, y) => '<path d="M' + (x - 14) + ' ' + y + 'l10 6M' + (x + 2) + ' ' + (y + 14) + 'l12 -9M' + (x - 8) + ' ' + (y + 24) + 'l7 -2" stroke="#8a877e" stroke-width="1.2" fill="none"/>';
+	if (!back) { if (it.tier == 'cb') return '<g class="fp-planlook">' + scratches(cx, 70) + '</g>';
+		const ax = cx + w * 30;   /* (the soldier's left, seen from the front) */
+		return '<g class="fp-planlook"><rect x="' + ax + '" y="70" width="' + w * 14 + '" height="7" fill="' + it.band + '"/>' + tagAt(cx + w * 12, 76, 12) + (it.tier == 'pro' ? '<rect x="' + (cx - w * 20) + '" y="132" width="' + w * 40 + '" height="2" fill="#' + Lk.seamOf(it.band).map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('') + '"/>' : '') + '</g>' }
+	if (it.tier == 'cb') return '<g class="fp-planlook">' + scratches(cx, 78) + '</g>';
+	return '<g class="fp-planlook"><rect x="' + (cx - w * 20) + '" y="104" width="' + w * 40 + '" height="6" fill="' + it.band + '"/>' + tagAt(cx - w * 9, 122, 11) + '</g>';
+}
 function plan(f, size, sel) {
 	const w = size == 'heavy' ? 1.25 : size == 'light' ? 0.86 : 1, body = cx => { const W = n => n * w;
 		return '<g fill="#1c2119" stroke="#4b5340" stroke-width="1.5"><circle cx="' + cx + '" cy="36" r="' + W(15) + '"/><rect x="' + (cx - W(26)) + '" y="56" width="' + W(52) + '" height="86" rx="10"/>'
@@ -433,7 +447,8 @@ function plan(f, size, sel) {
 			+ '<rect x="' + (cx - W(22)) + '" y="146" width="' + W(19) + '" height="108" rx="6"/><rect x="' + (cx + W(3)) + '" y="146" width="' + W(19) + '" height="108" rx="6"/></g>' };
 	const dots = Gr.slots(f).filter(x => x.slot != 'frame').map(x => { const r = Gr.get(f, x.slot), [px, py] = planAt(x.slot), col = r ? TIER_COL[r.tier || 'std'] : '#5f6450';
 		return '<g class="fp-pdot' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '" tabindex="-1"><title>' + esc(slotName(x.slot) + ': ' + refText(r)) + '</title><circle cx="' + px + '" cy="' + py + '" r="' + (sel == x.slot ? 10 : 8) + '" fill="' + (r ? col : 'none') + '" stroke="' + col + '" stroke-width="2"/></g>' }).join('');
-	return '<svg class="fp-plan" viewBox="0 0 360 290" role="img" aria-label="' + esc(tr('The suit, front and back')) + '">' + body(90) + body(270)
+	const pack = '<rect x="' + (270 - 20 * w) + '" y="66" width="' + 40 * w + '" height="58" rx="5" fill="#262b22" stroke="#4b5340" stroke-width="1.5"/>';   /* (0.33.0: the pack, on the back) */
+	return '<svg class="fp-plan" viewBox="0 0 360 290" role="img" aria-label="' + esc(tr('The suit, front and back')) + '">' + body(90) + body(270) + pack + planLook(f, 90, w, false) + planLook(f, 270, w, true)
 		+ '<text x="90" y="284" text-anchor="middle">' + esc(tr('Front')) + '</text><text x="270" y="284" text-anchor="middle">' + esc(tr('Back')) + '</text>' + dots + '</svg>';
 }
 const SLOT_NAMES = {frame: 'Frame', internal: 'Internal slot {n}', utility: 'Utility slot {n}', small: 'Sidearm', medium: 'Primary weapon', large: 'Heavy weapon', sSmall: 'Sidearm\'s sight', sMedium: 'Primary\'s sight'};
@@ -452,10 +467,10 @@ function fitting(c, sel) {
 	const tabs = m.fits.map((x, i) => '<button data-fit="' + i + '" class="' + (i == m.fit ? 'on' : '') + '">' + esc(x.name || tr('Fitting {n}', {n: i + 1})) + '</button>').join('')
 		+ (m.fits.length < M.MAX_FITS ? '<button data-copy="1" id="fpCopy">' + esc(tr('Copy this fitting')) + '</button>' : '') + (m.fits.length > 1 ? '<button data-delfit="1" id="fpDelFit">' + esc(tr('Delete this fitting')) + '</button>' : '');
 	const slotRows = Gr.slots(f).map(x => { const r = Gr.get(f, x.slot), e = Gr.get(eff, x.slot), out = r && e && Gr.key(r) != Gr.key(e);
-		return '<button class="fp-srow' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '"><i style="background:' + (r ? TIER_COL[r.tier || 'std'] : 'transparent') + '"></i><span>' + esc(slotName(x.slot)) + '</span><b>' + esc(refText(r)) + (out ? ' <em>' + esc(tr('(none left: Standard)')) + '</em>' : '') + '</b></button>' }).join('');
+		return '<button class="fp-srow' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '"><i style="background:' + (r ? TIER_COL[r.tier || 'std'] : 'transparent') + '"></i><span>' + esc(slotName(x.slot)) + '</span><b>' + lookBadge(r) + esc(refText(r)) + (out ? ' <em>' + esc(tr('(none left: Standard)')) + '</em>' : '') + '</b></button>' }).join('');
 	const opts = options(f, sel), cur = Gr.get(f, sel);
 	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
-		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
+		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + lookBadge(o.r) + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
 	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + (A.burst ? ' ×' + A.burst.n : '') + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive', neutron: 'through shields and bodies'}[A.fam] || 'the same against both')) };
 	/* (0.7.0) the sight on it: how close, how long to the eye, the aimed spread */
 	const n2 = x => (Math.round(x * 100) / 100).toLocaleString(I18.locale()), sightText = w => { const O = Ar.OPTICS[w.sight == 'amber' ? 'reflex' : w.sight]; return O ? '<br><span class="small">' + esc(tr(O.name) + ' · ' + tr('{z}×, {s} s to the eye, {d}° aimed', {z: n1(O.zoom), s: n2(w.raise), d: n2(w.ads)})) + '</span>' : '' };

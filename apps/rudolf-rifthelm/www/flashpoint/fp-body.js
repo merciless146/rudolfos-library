@@ -52,16 +52,24 @@ function skel(build, size) {
 const DIRT = {mud: [0.21, 0.165, 0.115], snow: [0.86, 0.88, 0.91], dust: [0.6, 0.5, 0.36], ash: [0.15, 0.145, 0.14]};
 const METAL = [0.5, 0.51, 0.52], UNDER = [0.15, 0.16, 0.17], SOLE = [0.08, 0.08, 0.085], SOOT = [0.06, 0.06, 0.06];
 /* sideCol: {field, second, visor}; seed: the soldier's own wear; dirt: {kind, step 0..3}; H: the body's height
-   (dirt climbs to a share of it) */
-function finish(sideCol, seed, dirt, H) {
+   (dirt climbs to a share of it); look (0.33.0, fp-look.js forBody): {plate, pack}, the makers' looks: Contraband plates
+   scuffed, and the kinds 'trim' (bright metal), 'scuff' (the pack's metal, scuffed) and 'm:pb', 'm:pm', 'm:kb', 'm:km' (the
+   plates' and the pack's maker's band and mark, painted and worn as the plates are) */
+const TRIM = [0.6, 0.61, 0.6];
+function finish(sideCol, seed, dirt, H, look) {
 	const sat = c => { const m = (c[0] + c[1] + c[2]) / 3; return c.map(x => m + (x - m) * 0.75) };   /* (a quarter less saturated: item 7) */
 	const field = sat(mixc(hex(sideCol.field), [0.45, 0.45, 0.43], 0.22)).map(x => x * 0.86), second = sat(mixc(hex(sideCol.second), [0.35, 0.35, 0.33], 0.2)).map(x => x * 0.85);
+	const L = look || {}, cbPlate = !!(L.plate && L.plate.tier == 'cb'), paint = c => c ? sat(c).map(x => x * 0.86) : METAL;
+	const MK = {pb: paint(L.plate && L.plate.band), pm: paint(L.plate && L.plate.mark), kb: paint(L.pack && L.pack.band), km: paint(L.pack && L.pack.mark)};
 	const dk = dirt && DIRT[dirt.kind] ? DIRT[dirt.kind] : DIRT.mud, step = dirt ? clamp(dirt.step | 0, 0, 3) : 0, reach = [0.08, 0.55, 1.05, 1.62][step] * (H || 1.8) / 1.8;
 	return (kind, hAt) => (p, n) => {
 		const h = hAt(p), nz = N(p[0] * 9 + seed, p[1] * 9, p[2] * 9, seed), nz2 = N(p[0] * 31, p[1] * 31 + seed, p[2] * 31, seed + 5), nz3 = N(p[0] * 14 + 3, p[1] * 14, p[2] * 14 + seed, seed + 9);
-		let c = kind == 'plate' ? field : kind == 'band' ? second : kind == 'under' ? UNDER : kind == 'metal' ? METAL : kind == 'sole' ? SOLE : kind == 'soot' ? SOOT : field;
+		const mk = kind[1] == ':' ? MK[kind.slice(2)] : null;
+		let c = mk ? mk : kind == 'plate' ? field : kind == 'band' ? second : kind == 'under' ? UNDER : kind == 'metal' ? METAL : kind == 'scuff' ? METAL.map(x => x * 0.8) : kind == 'trim' ? TRIM : kind == 'sole' ? SOLE : kind == 'soot' ? SOOT : field;
 		c = c.map(x => x * (0.82 + 0.3 * nz));
-		if (kind == 'plate' || kind == 'band') { if (nz2 > 0.78) c = mixc(c, METAL, 0.65) }   /* (chipped to the metal) */
+		if (kind == 'plate' || kind == 'band' || mk) { if (nz2 > 0.78) c = mixc(c, METAL, 0.65) }   /* (chipped to the metal) */
+		/* (0.33.0) Contraband: scuffed to the metal and darkened, scratched across */
+		if ((cbPlate && kind == 'plate') || kind == 'scuff') { const sc = N(p[0] * 11 + seed, p[1] * 120, p[2] * 11, seed + 17); c = c.map(x => x * 0.82); if (nz2 > 0.6) c = mixc(c, METAL, 0.7); if (sc > 0.8) c = mixc(c, [0.62, 0.62, 0.6], 0.55) }
 		if (kind == 'soot') c = mixc(c, METAL, 0.15 * nz2);
 		/* dirt from the ground up: to its reach a coat (patchy at its edge), spatters a little above */
 		const k = clamp((reach - h) / 0.35, 0, 1) * (0.72 + 0.28 * nz3) + (step && nz2 > 0.86 && h < reach + 0.4 ? 0.35 : 0);
@@ -93,11 +101,18 @@ function lump(m, c, s, seed, col) {
 	const P = V.map(v => [c[0] + v[0] * s[0], c[1] + v[1] * s[1], c[2] + v[2] * s[2]]);
 	for (const [a, b, d] of T) { const n = norm(cross(sub(P[b], P[a]), sub(P[d], P[a]))); m.tri(P[a], P[b], P[d], [col(P[a], n), col(P[b], n), col(P[d], n)], n, n, n) }
 	return m }
+/* (0.33.0) a maker's tag on a face at depth z, facing +z (dir 1) or -z (dir -1): a square in its colour, its mark on it, read
+   the right way round from where it faces; rim: a bright metal edge behind it (above Standard) */
+function tagOn(m, cx, cy, z, dir, s, rects, fin, rim) {
+	const B = (x0, y0, x1, y1, d0, d1, col) => box(m, [Math.min(x0, x1), Math.min(y0, y1), Math.min(z + dir * d0, z + dir * d1)], [Math.max(x0, x1), Math.max(y0, y1), Math.max(z + dir * d0, z + dir * d1)], col);
+	if (rim) B(cx - s * 0.58, cy - s * 0.58, cx + s * 0.58, cy + s * 0.58, 0, 0.003, fin.trim);
+	B(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, 0, 0.005, fin.band);
+	for (const [x0, y0, x1, y1] of rects) B(cx - dir * (x0 - 0.5) * s * 0.8, cy - (y0 - 0.5) * s * 0.8, cx - dir * (x1 - 0.5) * s * 0.8, cy - (y1 - 0.5) * s * 0.8, 0.005, 0.008, fin.mark) }
 const PARTS = ['hips', 'torso', 'head', 'uaL', 'laL', 'uaR', 'laR', 'thL', 'shL', 'thR', 'shR'];
 /* the body's parts, each about its own joint (limbs hang down -y; the torso rises +y), facing +z, right at +x.
    o: {build, size, side colours (field, second, visor), seed, dirt {kind, step}} */
 function body(o) {
-	const K = skel(o.build, o.size), fin = finish(o.cols, o.seed || 1, o.dirt, K.height), visor = hex(o.cols.visor || '#9fe3ff'), cell = hex(o.cols.visor || '#ffcc66');
+	const K = skel(o.build, o.size), LK = o.look || {}, fin = finish(o.cols, o.seed || 1, o.dirt, K.height, LK), visor = hex(o.cols.visor || '#9fe3ff'), cell = hex(o.cols.visor || '#ffcc66');
 	const {h, w, l} = K, heavy = K.size == 'heavy', light = K.size == 'light', P = {};
 	const at = y0 => p => p[1] + y0, glow = c => () => [...c, 1];
 	const yHip = K.hipY, yWaist = yHip + K.waist, yNeck = yWaist + K.chest, yShoulder = yWaist + K.shoulderY;
@@ -118,9 +133,24 @@ function body(o) {
 	for (const x of [-1, 1]) box(T, [x > 0 ? K.shoulderX - pw * 0.6 : -K.shoulderX - pw * 0.4, 0.38 * h, -0.13 * w], [x > 0 ? K.shoulderX + pw * 0.4 : -K.shoulderX + pw * 0.6, 0.53 * h + (heavy ? 0.04 : 0), 0.13 * w], fin('plate', at(yWaist)));   /* (pauldrons) */
 	/* the jump-jet pack: its body, two nozzles sooted, the cell's light */
 	const pk = heavy ? 1.35 : light ? 0.75 : 1;
-	box(T, [-0.15 * w * pk, 0.18 * h, -0.1 * w - 0.15 * pk], [0.15 * w * pk, 0.48 * h, -0.1 * w], fin('metal', at(yWaist)));
+	box(T, [-0.15 * w * pk, 0.18 * h, -0.1 * w - 0.15 * pk], [0.15 * w * pk, 0.48 * h, -0.1 * w], fin(LK.pack && LK.pack.tier == 'cb' ? 'scuff' : 'metal', at(yWaist)));
 	for (const x of [-0.08, 0.08]) { box(T, [x * w * pk - 0.035, 0.12 * h, -0.1 * w - 0.12 * pk], [x * w * pk + 0.035, 0.2 * h, -0.1 * w - 0.05 * pk], fin('soot', at(yWaist))) }
 	box(T, [-0.08 * w, 0.42 * h, -0.1 * w - 0.152 * pk], [0.08 * w, 0.445 * h, -0.1 * w - 0.145 * pk], glow(cell));
+	/* (0.33.0) the makers' looks: the frame's maker on the plates (a band round the left pauldron, its tag on the left of the
+	   chest), the jump jets' maker on the pack (a band round it, its tag on its back); Advanced trimmed in bright metal,
+	   Prototype trimmed with lit seams; Standard plain; Contraband scuffed and unmarked (finish) */
+	const Lp = LK.plate, Lk = LK.pack, cwE = cw * (light ? 0.85 : 1), A = at(yWaist);
+	if (Lp && Lp.band) { const x0 = -K.shoulderX - pw * 0.4 - 0.005, x1 = -K.shoulderX + pw * 0.6 + 0.005;
+		box(T, [x0, 0.445 * h, -0.13 * w - 0.005], [x1, 0.475 * h, 0.13 * w + 0.005], fin('m:pb', A));
+		tagOn(T, -0.1 * w, 0.4 * h, cd, 1, Math.min(0.06 * w, 0.05), Lp.rects, {band: fin('m:pb', A), mark: fin('m:pm', A), trim: fin('trim', A)}, true);
+		box(T, [-cwE, 0.474 * h, -cd * 0.9 - 0.003], [cwE, 0.484 * h, cd + 0.003], fin('trim', A));   /* (the chest plate's rim) */
+		for (const x of [-1, 1]) box(T, [x > 0 ? K.shoulderX - pw * 0.6 - 0.003 : -K.shoulderX - pw * 0.4 - 0.003, 0.375 * h, -0.133 * w], [x > 0 ? K.shoulderX + pw * 0.4 + 0.003 : -K.shoulderX + pw * 0.6 + 0.003, 0.388 * h, 0.133 * w], fin('trim', A));   /* (the pauldrons' rims) */
+		if (Lp.tier == 'pro') { const g = glow(Lp.seam); for (const x of [-1, 1]) box(T, [x * cwE * 0.8 - 0.003, 0.23 * h, cd], [x * cwE * 0.8 + 0.003, 0.46 * h, cd + 0.004], g); box(T, [-cwE * 0.7, 0.205 * h, cd * 0.95], [cwE * 0.7, 0.212 * h, cd * 0.95 + 0.004], g) } }
+	if (Lk && Lk.band) { const px = 0.15 * w * pk, zb = -0.1 * w - 0.15 * pk;
+		box(T, [-px - 0.004, 0.35 * h, zb - 0.004], [px + 0.004, 0.38 * h, -0.1 * w], fin('m:kb', A));
+		tagOn(T, -px * 0.45, 0.27 * h, zb, -1, Math.min(px * 0.6, 0.055), Lk.rects, {band: fin('m:kb', A), mark: fin('m:km', A), trim: fin('trim', A)}, true);
+		box(T, [-px - 0.003, 0.476 * h, zb - 0.003], [px + 0.003, 0.486 * h, -0.1 * w], fin('trim', A));   /* (the pack's rim) */
+		if (Lk.tier == 'pro') box(T, [px * 0.55 - 0.003, 0.2 * h, zb - 0.004], [px * 0.55 + 0.003, 0.46 * h, zb], glow(Lk.seam)) }
 	/* the light-built: wings folded down the back, from the shoulders to the knees */
 	if (K.build == 'light') for (const x of [-1, 1]) {   /* (the wings folded: a broad upper plate and two narrowing ones, from the shoulders to the thighs) */
 		const zb = -0.1 * w - 0.17 * pk - 0.015;
@@ -163,7 +193,7 @@ function pipe(m, y0, y1, r0, r1, seg, col) {
 /* the arms as their own wearer sees them: {laL, laR (from the elbow, the hand closed round a grip), uaL, uaR}; up the arm is
    +z (the wrist's screen on it), the hand at -y. Dirt reaches the fingers first, then the wrist, then the elbow */
 function arms(o) {
-	const K = skel(o.build, o.size), fin = finish(o.cols, o.seed || 1, o.dirt, 1.8), l = K.l, la = K.la, heavy = K.size == 'heavy', light = K.size == 'light', P = {}, hAt = p => 0.4 + (p[1] + la) / la * 1.1, F = k => fin(k, hAt);
+	const K = skel(o.build, o.size), LK = o.look || {}, fin = finish(o.cols, o.seed || 1, o.dirt, 1.8, LK), l = K.l, la = K.la, heavy = K.size == 'heavy', light = K.size == 'light', P = {}, hAt = p => 0.4 + (p[1] + la) / la * 1.1, F = k => fin(k, hAt);
 	for (const s of ['L', 'R']) { const x = s == 'L' ? -1 : 1, A = P['la' + s] = mesh(), r = 0.047 * l, h = 0.9 + 0.1 * l;
 		pipe(A, -la * 0.84, 0, r * 0.72, r * 1.12, 10, F('under'));
 		for (const q of [0.18, 0.24]) pipe(A, -la * (q + 0.03), -la * q, r * 1.17, r * 1.17, 10, F('band'));                        /* (the sleeve's bands) */
@@ -171,6 +201,9 @@ function arms(o) {
 		if (!light) box(A, [-r * 0.9, -la * 0.76, r * 0.72], [r * 0.9, -la * 0.3, r * 1.28], F('plate')); else box(A, [-r * 0.7, -la * 0.72, r * 0.8], [r * 0.7, -la * 0.4, r * 1.15], F('plate'));
 		for (const q of [-1, 1]) { box(A, [q * r * 1.08 - 0.006, -la * 0.72, -r * 0.5], [q * r * 1.08 + 0.006, -la * 0.34, r * 0.75], F('plate')); if (heavy) box(A, [q * r * 1.3 - 0.008, -la * 0.86, -0.012], [q * r * 1.3 + 0.008, -la * 0.1, 0.012], F('metal')) }
 		pipe(A, -la * 0.83, -la * 0.78, r * 0.96, r * 0.98, 10, F('metal'));
+		/* (0.33.0) the frame's maker: a band round the sleeve below the elbow; trimmed at the gauntlet's cuff; lit seams down its sides */
+		const Lp = LK.plate; if (Lp && Lp.band) { pipe(A, -la * 0.11, -la * 0.06, r * 1.2, r * 1.2, 10, F('m:pb')); box(A, [-r * 0.95, -la * 0.31, r * 0.7], [r * 0.95, -la * 0.285, r * 1.3], F('trim'));
+			if (Lp.tier == 'pro') for (const q of [-1, 1]) box(A, [q * r * 0.72 - 0.0025, -la * 0.72, r * 1.28], [q * r * 0.72 + 0.0025, -la * 0.34, r * 1.285], () => [...Lp.seam, 1]) }
 		box(A, [-0.022, -la * 0.66, r * 1.28], [0.022, -la * 0.46, r * 1.28 + 0.006], F('metal')); box(A, [-0.018, -la * 0.645, r * 1.28 + 0.006], [0.018, -la * 0.475, r * 1.28 + 0.008], () => [0.03, 0.07, 0.085, 0.6]);
 		for (const [u, w] of [[0.62, 0.013], [0.575, 0.006], [0.53, 0.01], [0.495, 0.004]]) box(A, [-0.013, -la * u, r * 1.28 + 0.008], [-0.013 + w * 2, -la * u + 0.005, r * 1.28 + 0.009], () => [0.3, 0.62, 0.72, 0.9]);   /* (the wrist's screen) */
 		/* the hand: the right closed round the grip, its fingers across to the left; the left under the fore-end, its fingers up the far side */
