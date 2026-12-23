@@ -3367,6 +3367,13 @@ function hudDraw(cam) {
 			}
 			target.bars = {what: (wingMate ? 'WING' : target.stance == 'wingfoe' ? 'HOSTILE TO THE WING' : target.hostile ? 'HOSTILE' : Tg.role == 'trader' ? 'CIVILIAN' : 'NEUTRAL') + scan, shield: Tg.cs.shield / Math.max(1, Tg.cs.shieldMax), hull: Tg.cs.hull / Tg.cs.hullMax};
 			target.pool = {shield: Tg.cs.shieldMax > 0 ? target.bars.shield : null, armor: target.bars.hull};   /* (0.9.82) its half rings: shields, and the hull as its armour */
+			/* (0.9.83) its three arrows in the view (wire.js arrows): in the ship's own frame, so they turn with it; never
+			   smaller than can be seen (9 px long, 5 px off), however far it is */
+			if (on && pr.z > 0) {
+				const px = pr.k / pr.z, L = Tg.ship.length || 2 * Tg.s.radius, B = R.basis(Tg.s.q);
+				const A = Wi.arrows(L, Math.max(Wi.MARK.len * L, 9 / px), Math.max(Wi.MARK.gap * L, 5 / px)).map(P4 => P4.map(v => { const q = project(cam, add(Tg.s.p, add(add(mul(B.r, v[0]), mul(B.u, v[1])), mul(B.f, v[2])))); return q.z > 0 ? [q.x, q.y] : null }));
+				if (A.every(P4 => P4.every(Boolean))) target.arrows = A;
+			}
 			/* (0.8.2) the sub-target: its name and state, and a mark where it sits */
 			if (game.sub && M.get(Tg.cs.fit, game.sub)) { const mm = M.get(Tg.cs.fit, game.sub), sp = project(cam, C.subPoint(Tg.s, Tg.ship ? Tg.ship.length : 2 * Tg.s.radius, game.sub)); target.sub = {name: mm.name, hp: mm.hp / mm.max, x: sp.x, y: sp.y, on: sp.z > 0} }
 		}

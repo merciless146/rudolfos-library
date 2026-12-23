@@ -41,7 +41,7 @@ async function launch(pg) {
 }
 const rec = () => {
 	const g = RiftDebug.game, T = g.hudData && g.hudData.target, n = g.tgt; if (!T) return {none: true};
-	return {name: T.name, kind: T.kind, bars: T.bars ? T.bars.what : null, pool: !!T.pool, sub: !!T.sub, stance: T.stance, wire: T.wire ? T.wire.n : 0, dist: Math.round(T.dist), closing: typeof T.closing, line: T.dock ? T.dock.line1 : null, ident: T.ident ? {p: T.ident.p, held: T.ident.held, r: T.ident.r} : null,
+	return {name: T.name, kind: T.kind, bars: T.bars ? T.bars.what : null, pool: !!T.pool, sub: !!T.sub, stance: T.stance, wire: T.wire ? T.wire.n : 0, dist: Math.round(T.dist), closing: typeof T.closing, line: T.dock ? T.dock.line1 : null, ident: T.ident ? {p: T.ident.p, held: T.ident.held, r: T.ident.r} : null, arrows: T.arrows || null, x: T.x, y: T.y, L: n && n.ship && n.ship.length,
 		manifest: T.manifest ? {tab: T.manifest.tab, cargo: T.manifest.cargo, tons: T.manifest.tons, pax: T.manifest.pax.map(p => p.name + (p.wanted ? '!' : ''))} : null, at: T.manifestAt || null, known: !!(n && n.known), idT: n && n.idT, real: n && n.name, said: g.msgs.map(m => m.text).filter(t => /^Identified|^Passengers|^Manifest|^Warrant/.test(t)), H: document.getElementById('hud').clientHeight};
 };
 
@@ -75,6 +75,7 @@ const rec = () => {
 		await sleep(3000);
 		const C2 = await f.evaluate(rec);
 		ok('5. after 4 seconds it is identified: its name, its kind, its shields and armour', C2.known && C2.name == C2.real && C2.kind != 'contact' && C2.pool && C2.bars == 'CIVILIAN' && !C2.ident && C2.said.some(t => t.startsWith('Identified: ' + C2.real)), C2);
+		ok('5a. a contact has no arrows round it; once identified it has three', A.arrows === null && C1.arrows === null && C2.arrows && C2.arrows.length == 3 && C2.arrows.every(q => q.length == 4), {A: A.arrows, C2: C2.arrows});
 		ok('6. a passive scan gives no bounty, cargo or passengers', !/WANTED|CLEAN/.test(C2.bars) && !C2.manifest, C2);
 		/* a hostile ship: let out of the circle half way, it starts again */
 		await f.evaluate(() => { const n = window.mk('c2', 'corsair', window.__other, 'pirate'); window.__hostile.add('c2'); window.put(n, 0); RiftDebug.game.tgt = n }); await sleep(2000);
@@ -91,6 +92,19 @@ const rec = () => {
 		const E1 = await f.evaluate(rec);
 		ok('8. a friendly ship is detailed the moment it is targeted, anywhere in view: no scan', E1.stance == 'friend' && E1.name == E1.real && E1.pool && !E1.ident && !E1.known, E1);
 		ok('9. its bounty, cargo and passengers are not shown without an active scan', E1.bars == 'CIVILIAN' && !E1.manifest, E1);
+		/* its three arrows in the view: the ship flying straight away from the pilot, then across the view */
+		const face = dir => f.evaluate(dir => { const D = RiftDebug, n = D.game.tgt, B = RiftRender.basis(D.s.q); window.put(n, 0, 1500); n.s.q = RiftScene.lookRotation(dir == 'right' ? B.r : B.f, B.u) }, dir);
+		const px = 1 / Math.tan(35 * Math.PI / 180) * 760 / 2 / 1500, tipOf = q => q[0], baseOf = q => [1, 2, 3].reduce((m, i) => [m[0] + q[i][0] / 3, m[1] + q[i][1] / 3], [0, 0]);
+		await face('away'); await sleep(400);
+		const V1 = await f.evaluate(rec);
+		const side = V1.arrows && [tipOf(V1.arrows[1])[0] - V1.x, tipOf(V1.arrows[2])[0] - V1.x], want = (0.34 * V1.L + 0.16 * V1.L) * px;
+		ok('9a. a friendly ship has its three arrows at once. Flying away from the pilot: one in line with it, one off each side behind it', E1.arrows && E1.arrows.length == 3 && V1.arrows && Math.abs(tipOf(V1.arrows[0])[0] - V1.x) < 3 && side[0] < -8 && side[1] > 8 && Math.abs(side[0] + side[1]) < 4, {x: V1.x, side, front: tipOf(V1.arrows[0])});
+		ok('9b. the gap is in proportion to the ship: for this one, half its width and a sixth of its length off its side', Math.abs(side[1] / want - 1) < 0.2, {side, want, L: V1.L});
+		await face('right'); await sleep(400);
+		const V2 = await f.evaluate(rec), half = V2.L / 2 * px, fb = baseOf(V2.arrows[0])[0] - V2.x, ft = tipOf(V2.arrows[0])[0] - V2.x, rear = [1, 2].map(i => tipOf(V2.arrows[i])[0] - V2.x);
+		ok('9c. flying across the view: the front arrow ahead of the nose and pointing the way it flies, the other two behind the stern', fb > half + 2 && ft > fb + 3 && rear.every(r => r < -half - 2) && Math.abs((fb - half) / (0.16 * V2.L * px) - 1) < 0.25, {half, fb, ft, rear});
+		if (process.env.SHOT) await pg.screenshot({path: process.env.SHOT + '-arrows.png'});
+		await f.evaluate(() => window.put(RiftDebug.game.tgt, 40));
 		/* the scanners: within 3 km for 3 s */
 		await f.evaluate(() => { RiftDebug.utility().warrant = true; RiftDebug.utility().manifest = true }); await sleep(3600);
 		const E2 = await f.evaluate(rec);
@@ -124,6 +138,9 @@ const rec = () => {
 			const T = g.hudData.target, out = {stance: T.stance, name: T.name, real: n.name, bars: T.bars && T.bars.what, pool: !!T.pool, ident: !!T.ident, cargo: T.manifest && T.manifest.cargo, pax: T.manifest && T.manifest.pax.length};
 			g.tgt = null; g.npcs = g.npcs.filter(x => x != n); return out;
 		});
+		/* a small ship far off: its arrows are never too small to see */
+		const Far = await f.evaluate(async () => { const D = RiftDebug, g = D.game, n = window.mk('c7', 'wren', g.P.origin); window.put(n, 0, 6000); const B = RiftRender.basis(D.s.q); n.s.q = RiftScene.lookRotation(B.r, B.u); g.tgt = n; await new Promise(r => setTimeout(r, 400)); const T = g.hudData.target, q = T.arrows && T.arrows[0]; return q ? {len: Math.hypot(q[0][0] - (q[1][0] + q[2][0] + q[3][0]) / 3, q[0][1] - (q[1][1] + q[2][1] + q[3][1]) / 3), L: n.ship.length, n: T.arrows.length} : {none: true} });
+		ok('17a. a small ship 6 km off, flying across the view, still has arrows that can be seen (9 px long)', Far.n == 3 && Far.len > 7 && Far.len < 12, Far);
 		ok('18. a wingmate is known in full the moment they are targeted, with no scanner fitted: bounty, cargo and passengers', Wm.stance == 'wing' && Wm.name == Wm.real && Wm.pool && !Wm.ident && Wm.bars == 'WING · WANTED 300 NYA' && JSON.stringify(Wm.cargo) == '[["Coal",2],["Fuel",1.5]]' && Wm.pax === 0, Wm);
 		await pg.close();
 		ok('19. no errors in the console', errs.length == 0, errs.slice(0, 4));

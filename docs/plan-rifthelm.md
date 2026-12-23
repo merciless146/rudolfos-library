@@ -1519,6 +1519,18 @@ also arms the first ships and adds fire groups:
 
   - **A contact** is named "Unidentified ship" in the target panel and in the "Target:" line. Its half rings, its bars
     and its sub-target are not drawn. The brackets, the lead marks and the scanner's blip are as before.
+  - **Three arrows round an identified ship** (the owner, 2026-12-22: "When a ship has been passive scanned or is
+    friendly/in-wing, the ship itself shows in the player's view with three small arrows of the same color as the wireframe
+    surrounding it in a 3D space, sharing the ship's orientation. These three arrows are viewed by the targeting pilot as one
+    triangle directly in front of the ship, with two diagonally offset behind the ship on either side. The gaps between the
+    pilot's HUD triangles and the targeted ship are small but proportionate to the size of the ship being targeted").
+    - They are placed in the ship's own frame (`wire.js` `arrows`) and turn with it: one ahead of the nose, two behind
+      the stern off each side, all pointing the way the ship does. Each is a small arrowhead of six edges, so it reads
+      from any side.
+    - An arrow is 14% of the ship's length, and the gap 16%; off the sides, a third of its length and the gap. A ship
+      too far for that to be seen has them at 9 px and 5 px.
+    - *Chosen:* they take the place of the corner brackets on an identified ship; a contact, a port and everything else
+      keep the brackets. The name and distance beside them, and the missile lock's ring, are as before.
   - **The passive scan:** the ship targeted and held inside the targeting circle, a fifth of the view's height round
     the reticle (about 15.6° from the nose at a 70° view; the gimbals' circle), for 4 seconds. The circle is drawn while
     a contact is targeted, with the scan's progress round it, and the panel counts it up. Out of the circle, or with
@@ -1546,8 +1558,8 @@ also arms the first ships and adds fire groups:
   - Chosen here, for the owner to overrule: a duel's rival counts as identified; a passive scan has no range limit
     beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
     passengers yet, so a wingmate's tab is empty.
-  - Tested in `tests/rifthelm_manifest_t.js` (28 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (19
-    checks; port 8770); `tests/rifthelm_targetscope_browser_t.js` follows it (16).
+  - Tested in `tests/rifthelm_manifest_t.js` (28 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
+    checks; port 8770); `tests/rifthelm_wire_t.js` (26) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it.
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular

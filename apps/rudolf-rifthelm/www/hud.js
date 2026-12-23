@@ -94,6 +94,14 @@ function lcd(ctx, s, x, y, h, col, align) {
    allied ship green, a neutral one amber, a hostile one red, and one hostile to a wingmate but not to you purple.
    Anything that is not a ship (a port, a world, a canister) is cyan. */
 const STANCE = {wing: 'cyan', friend: 'green', neutral: 'amber', hostile: 'red', wingfoe: 'purple'};
+/* (0.9.83) the three arrows round an identified ship in the view (wire.js arrows, placed by play.js): each four
+   points on the screen, its tip first; drawn as an arrowhead's six edges in the ship's colour */
+const MARK_EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]];
+function marks(ctx, T) {
+	ctx.save(); ctx.strokeStyle = STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.cyan; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+	for (const P of T.arrows) for (const [i, j] of MARK_EDGES) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]) }
+	ctx.stroke(); ctx.restore();
+}
 /* the half rings' angles (canvas angles, clockwise from the right): each fills from the bottom up */
 const ARC = {l0: 100 * Math.PI / 180, r0: 80 * Math.PI / 180, span: 160 * Math.PI / 180};
 const pct = v => Math.max(0, Math.min(100, Math.round((v || 0) * 100)));
@@ -311,9 +319,10 @@ function draw(ctx, W, H, h, t) {
 	if (h.target) {
 		const T = h.target;
 		if (T.on) {
-			const s = Math.max(14, Math.min(120, T.size)), tc = T.hostile ? C.red : C.amber; ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.beginPath();
-			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(T.x + sx * s, T.y + sy * (s - 7)); ctx.lineTo(T.x + sx * s, T.y + sy * s); ctx.lineTo(T.x + sx * (s - 7), T.y + sy * s) }
-			ctx.stroke(); text(ctx, T.name, T.x + s + 6, T.y - 2, {col: tc, size: 12, weight: 600});
+			/* (0.9.83) an identified ship has its three arrows in place of the brackets, in its own colour */
+			const arr = T.arrows && T.arrows.length == 3, s = Math.max(14, Math.min(120, T.size)), tc = arr && STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.amber; ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.beginPath();
+			if (!arr) for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(T.x + sx * s, T.y + sy * (s - 7)); ctx.lineTo(T.x + sx * s, T.y + sy * s); ctx.lineTo(T.x + sx * (s - 7), T.y + sy * s) }
+			ctx.stroke(); if (arr) marks(ctx, T); text(ctx, T.name, T.x + s + 6, T.y - 2, {col: tc, size: 12, weight: 600});
 			/* (0.8.2) the sub-target: a small diamond where it sits */
 			if (T.sub && T.sub.on) { const d = 5; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(T.sub.x, T.sub.y - d); ctx.lineTo(T.sub.x + d, T.sub.y); ctx.lineTo(T.sub.x, T.sub.y + d); ctx.lineTo(T.sub.x - d, T.sub.y); ctx.closePath(); ctx.stroke() }
 			/* missile lock: a ring closing in; solid when locked */
@@ -548,6 +557,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest};
+const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);
