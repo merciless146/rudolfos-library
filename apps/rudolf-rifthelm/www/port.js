@@ -642,6 +642,29 @@ function hangarList() {
 		return '<div class="pt-claim"><div><b>' + (h ? roleMini(h.id) : '') + esc(h ? h.name : x.ship.model) + '</b><span class="muted small">' + esc((h ? h.size + ' ' + h.role : '') + ' · ' + (here0 ? 'here' : 'at ' + x.at.name) + (hold ? ' · ' + hold + ' t aboard' : '') + ' · fuel ' + Math.round((x.fuel == null ? 1 : x.fuel) * 100) + '%') + '</span></div><span>' + act + '</span></div>';
 	}).join('');
 }
+/* ---- (0.9.96) the pilot's own fleet carrier (carriers.js; the carriers plan, Part 3): bought, named, fitted and sold back here ---- */
+function carrierCard() {
+	const Cr = window.RiftCarriers; if (!Cr) return '';
+	const me = P(), c = Cr.of(me), o = holder(), d = env.day, sells = Cr.sellsCarriers(env.port);
+	if (!c && !sells) return '';
+	if (!c) {
+		const q = Cr.canBuy(me, env.port, o, d), nm0 = naming['~carrier'] || '', named = Cr.nameOk(nm0);
+		return '<section class="pt-card" id="crCard"><h2>Fleet carrier</h2><p class="small">A port of your own that goes where you send it: one to a pilot, never attacked, and no upkeep. It is delivered here and parks by ' + esc(env.world || 'this port') + '.</p>'
+			+ '<dl><dt>Price</dt><dd>' + money(q.price, q.currency) + '</dd><dt>Hold</dt><dd>' + fmt(Cr.CARRIER.hold) + ' t</dd></dl>'
+			+ '<div class="pt-form"><label>Its name<input data-name="~carrier" maxlength="' + Cr.CARRIER.nameMax + '" value="' + esc(nm0) + '" placeholder="2 to ' + Cr.CARRIER.nameMax + ' letters"></label></div>'
+			+ '<div class="pt-btns"><button class="pt-primary" data-act="crbuy"' + (q.ok ? '' : ' disabled') + '>Buy</button></div>'
+			+ '<p class="small">' + esc(q.ok ? (named ? 'Named ' + Cr.cleanName(nm0) + '.' : 'Name it before you buy.') : q.why) + '</p></section>';
+	}
+	const here0 = Cr.parkedAt(me, env.place), sq = Cr.canSell(me, env.place);
+	const rows = Object.entries(Cr.CARRIER.services).map(([id, s]) => { const f = c.services[id] != null, q = f ? null : Cr.canFit(me, id, env.place, o, d);
+		return '<div class="pt-claim"><div><b>' + esc(s.name) + '</b><span class="muted small">' + esc(s.text) + '</span></div>' + (f ? '<span class="good small">Fitted</span>' : here0 ? '<button class="pt-ghost" data-act="crfit" data-s="' + id + '"' + (q.ok ? '' : ' disabled') + '>Fit · ' + esc(money(q.price, q.currency)) + '</button>' : '<span class="muted small">Not fitted</span>') + '</div>' }).join('');
+	return '<section class="pt-card" id="crCard"><h2>Your fleet carrier</h2><dl><dt>Name</dt><dd>' + esc(c.name) + '</dd><dt>Parked</dt><dd>' + esc((c.at.world ? 'by ' + c.at.world + ', ' : '') + c.at.name) + (here0 ? ' · here' : '') + '</dd><dt>Bought</dt><dd>day ' + c.bought + ' · ' + esc(money(c.paid.amount, c.paid.code)) + '</dd><dt>Hold</dt><dd>' + fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t</dd></dl>'
+		+ '<h3>Services</h3>' + rows
+		+ '<p class="muted small">Each service is fitted once, where the carrier is parked, and costs nothing after. What they do aboard, docking, its hold and moving it come with the next builds.</p>'
+		+ '<div class="pt-form"><label>Rename<input data-name="~carrier" maxlength="' + Cr.CARRIER.nameMax + '" value="' + esc(naming['~carrier'] == null ? c.name : naming['~carrier']) + '"></label></div>'
+		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crname">Rename</button><button class="pt-ghost" data-act="crsell"' + (sq.ok ? '' : ' disabled') + '>Sell back · ' + esc(money(sq.amount, sq.currency)) + '</button></div>'
+		+ (sq.ok ? '<p class="muted small">Half its price, in the coin it was bought in. The services\' prices are not returned.</p>' : '<p class="small">' + esc(here0 ? sq.why : 'It is sold back, and its services fitted, at the port it is parked by.') + '</p>') + '</section>';
+}
 function shipyard() {
 	const svc = Hg.services(env.port);
 	if (!svc.yard && !svc.storage) return h1('Shipyard') + '<section class="pt-card pt-narrow"><p>No shipyard and no storage at a port this size: outpost stations and larger keep them.</p>' + hangarList() + '</section>';
@@ -660,6 +683,7 @@ function shipyard() {
 	}
 	return h1('Shipyard', svc.yard ? 'Showroom · ships up to ' + svc.yard + ' · prices in ' + cur + ', low to high quote' : 'Storage and transfers · no ships for sale here')
 		+ '<div class="pt-split"><section class="pt-card pt-table" role="list"><div class="pt-thead pt-row4"><span>Ship</span><span>Class</span><span>Yard</span><span class="num">Price ' + cur + '</span></div>' + (rows || '<p class="muted small" style="padding:8px 14px">None here.</p>') + '</section><aside class="pt-card pt-side">' + side + '</aside></div>'
+		+ carrierCard()
 		+ '<section class="pt-card">' + hangarList() + '<p class="muted small">A stored ship keeps its fit, its modules\' health, its fuel and anything in its hold. Transfers need an empty hold: a flat ' + money(Hg.HANGAR.local * (here() == 'SU' ? 1 : E.rate(here(), env.day)), here()) + ' at once within a system; from further, half its insurance premium plus a charge by distance and size, never more than 5 weeks\' insurance on it, and a day plus a day per 5 pc.</p></section>';
 }
 function contacts() {
@@ -765,6 +789,15 @@ function click(e) {
 		env.say('Bought a ' + x.ship.name + ' for ' + money(mid, x.price.currency) + '. Your ' + (old ? old.name : 'ship') + ' is stored here.'); env.cue('clearance'); return;
 	}
 	if (act == 'hgswap') { const r = Hg.swap(me, t.dataset.id, env.state(), env.place, d); if (!r.ok) { env.say(r.why); env.cue('refused'); return } env.onSwap(r); env.say('You take out your ' + (S.hull(me.ship.model) || {name: 'ship'}).name + '; the ' + ((S.hull(r.stored.ship.model) || {}).name || 'other') + ' is stored here'); env.cue('clearance'); return }
+	/* (0.9.96) the pilot's own fleet carrier */
+	if (act == 'crbuy' || act == 'crname' || act == 'crfit' || act == 'crsell') {
+		const Cr = window.RiftCarriers, nm0 = naming['~carrier'];
+		const r = act == 'crbuy' ? Cr.buy(me, {port: env.port, owner: holder(), star: env.star, place: env.place, world: env.world || null}, nm0 || '', d)
+			: act == 'crname' ? Cr.rename(me, nm0 == null ? Cr.of(me).name : nm0) : act == 'crfit' ? Cr.fit(me, t.dataset.s, env.place, holder(), d) : Cr.sell(me, env.place);
+		if (r.ok) { delete naming['~carrier']; env.cue(act == 'crname' ? 'tick' : 'docked') }
+		env.say(!r.ok ? r.why : act == 'crbuy' ? r.carrier.name + ' is yours: ' + money(r.price, r.currency) + '. It is parked by ' + (r.carrier.at.world || r.carrier.at.name) + '.' : act == 'crname' ? 'Renamed: ' + r.carrier.name + '.' : act == 'crfit' ? r.service.name + ' fitted to ' + Cr.of(me).name + ': ' + money(r.price, r.currency) + '.' : r.name + ' sold back: ' + money(r.amount, r.currency) + '.');
+		render(); return;
+	}
 	if (act == 'hgsell') {
 		const x = (me.hangar || []).find(y => y.id == t.dataset.id), h = x && S.hull(x.ship.model); if (!h) return;
 		const ti = Tr.tradeIn(h, env.star, d), extra = x.ship.fit ? O.extra(h, x.ship.fit) * 0.8 * (ti.currency == 'SU' ? 1 : E.rate(ti.currency, d)) : 0, fit0 = x.ship.fit && JSON.parse(JSON.stringify(x.ship.fit)), r = Hg.sellShip(me, x.id, env.place, d);
