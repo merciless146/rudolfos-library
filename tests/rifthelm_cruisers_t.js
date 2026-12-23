@@ -62,4 +62,37 @@ const at = (x, v, size, more) => Object.assign({id: 'x' + x, p: [x, 0, 0], f: [1
 	const O = require(path.join(W, 'outfit.js')), S = require(path.join(W, 'ships.js')), hull = S.ships().find(x => x.id == 'corsair'), f = O.stock(hull), i = O.layout(hull).internal.findIndex(z => z >= 1), with0 = JSON.parse(JSON.stringify(f)); with0.internal[i] = {id: 'breaker', size: 1, grade: 'B'};
 	ok('16. an internal module, sizes 1 to 3, grades C to A, 18,000 for the least; fitted, the ship has it', O.CAT.breaker.cat == 'internal' && O.CAT.breaker.sizes.join() == '1,3' && O.price({id: 'breaker', size: 1, grade: 'C'}) == 18000 && O.derive(hull, f).breaker === null && O.derive(hull, with0).breaker.grade == 'B' && O.derive(hull, with0).breaker.size == 1);
 }
+/* ---- Part 6: the contest ---- */
+const pair = (g, a, d, m) => [Object.assign(at(0, 1e6, a), {breaker: {size: 3, grade: g || 'C'}}, m), Object.assign(at(2e6, 1e6, d))];
+{
+	const run = (g, a, d, held) => { const [A, B] = pair(g, a, d), X = K.contest(A, B, 1); while (!X.over) K.contestStep(X, held ? X.b : K.spin(X.b, [0, 0, 1], 0.2), X.b, 1 / 60); return [X.over, +X.t.toFixed(1)] };
+	const T1 = {held: run('C', 'M', 'M', true), off: run('C', 'M', 'M', false), A: run('A', 'M', 'M', true), heavy: run('C', 'M', 'L', true), heavy2: run('C', 'S', 'L', true), light: run('C', 'L', 'M', true)};
+	ok('17. the meter: held all the way the attacker wins in 8 s, evaded the defender in 8; a grade A 30% faster, each class heavier 15% slower, a lighter one no faster', T1.held.join() == 'forced,8' && T1.off.join() == 'escape,8' && T1.A.join() == 'forced,6.2' && T1.heavy.join() == 'forced,9.4' && Math.abs(T1.heavy2[1] - 11.1) < 0.11 && T1.light.join() == 'forced,8', T1);
+	const [A, B] = pair(), X = K.contest(A, B, 1); let i = 0; while (!X.over) K.contestStep(X, i++ % 120 < 60 ? X.b : K.spin(X.b, [0, 0, 1], 0.2), X.b, 1 / 60);
+	ok('18. nobody ahead after 25 seconds: the defender has it; and the ring is 6 degrees', X.over == 'escape' && Math.abs(X.t - 25) < 0.05 && (() => { const Y = K.contest(A, B, 1), g = a => { K.contestStep(Y, K.spin(Y.b, [0, 0, 1], a * Math.PI / 180), Y.b, 1e-6); return Y.held }; return g(5.9) && !g(6.1) })(), X.t);
+	const Y = K.contest(A, B, 1); Y.m = 0.74; const a = K.contestStep(Y, Y.b, Y.b, 1 / 600, true), Z = K.contest(A, B, 1); Z.m = 0.76; const b = K.contestStep(Z, Z.b, Z.b, 1 / 600, true);
+	ok('19. a yield is taken before the notch at three quarters, and refused past it', a == 'yield' && b === null && !K.canYield(Z), [a, b]);
+}
+{
+	const end = how => { const C = K.make({}, 'e'), [A, B] = pair(); C.list = [A, B]; const X = K.begin(C, A, B, {skill: 1}), D = K.finish(C, X, how); return {n: D.ships.length, thrown: D.ships.map(k => k.thrown).join(), gap: D.ships[1] ? Math.hypot(...D.ships[1].p.map((v, k) => v - D.ships[0].p[k])) : 0, gone: [A.gone, !!B.gone].join(), ahead: D.ships[1] ? D.ships[1].p[0] > D.ships[0].p[0] : null} }, E = {escape: end('escape'), forced: end('forced'), yield: end('yield')};
+	ok('20. the three endings: an escape drops the attacker alone, thrown; forced, both, thrown; a yield, both, clean; together, the defender 3 to 5 km ahead', E.escape.n == 1 && E.escape.thrown == 'true' && E.escape.gone == 'true,false' && E.forced.n == 2 && E.forced.thrown == 'true,true' && E.yield.thrown == 'false,false' && ['forced', 'yield'].every(k => E[k].gap >= 3000 && E[k].gap <= 5000.5 && E[k].ahead && E[k].gone == 'true,true'), E);
+}
+{
+	const duel = (as, ds, i) => { const [A, B] = pair('C', 'M', 'M', {turn: 0.33}); B.turn = 0.33; const X = K.contest(A, B, 's' + i); while (!X.over) { A.f = K.chase(X, A, as, 1 / 30); B.f = K.slip(X, B, ds, 1 / 30); K.contestStep(X, A.f, B.f, 1 / 30) } return X.over == 'forced' };
+	const share = (as, ds) => { let w = 0; for (let i = 0; i < 200; i++) if (duel(as, ds, i)) w++; return w / 200 }, me = 1.1;
+	/* `me` stands in for a fair pilot: what it wins against a smuggler (holding) and a pirate (slipping), by difficulty */
+	const R = [0.75, 1, 1.25].map(k => [share(me, K.SKILL.smuggler * k), 1 - share(K.SKILL.pirate * k, me)]);
+	ok('21. by difficulty, over 200 seeded contests each: hunters hold better the harder it is, and a fair pilot wins about 6 in 10 or better at Normal', R[0][1] >= R[1][1] && R[1][1] > R[2][1] && (R[1][0] + R[1][1]) / 2 > 0.55 && (R[1][0] + R[1][1]) / 2 < 0.85, R);
+	ok('22. a trader is easy to hold, an ace hard to slip', share(1, K.SKILL.trader) > 0.75 && share(1.6, 1) > 0.95 && share(0.5, 1) < 0.05);
+	const gives = role => { const C = K.make({}, 'g' + role); let n = 0; for (let i = 0; i < 1000; i++) { const [A, B] = pair(); B.role = role; C.t = i; C.n = i; const X = K.begin(C, A, B, {skill: 1}); if (X.gives != null) { n++; if (X.gives >= K.CONTEST.notch) n += 1e6 } A.X = B.X = null } return n / 1000 }, G = ['trader', 'smuggler', 'target', 'pirate'].map(gives);
+	ok('23. who gives in: a trader 6 times in 10, a smuggler 1 in 10, a hunted ship and a hunter never; always before the notch', Math.abs(G[0] - 0.6) < 0.06 && Math.abs(G[1] - 0.1) < 0.04 && !G[2] && !G[3], G);
+}
+{
+	/* a pirate with a cruisebreaker behind a laden trader on open road: it closes, its lights hold 3 s, and it begins */
+	const C = K.make({}, 'h'), world = {bodies: [{p: [-1e12, 0, 0], r: 1e8, star: true}], places: [{name: 'a', p: [-1e11, 0, 0], stop: 1e6}, {name: 'b', p: [1e13, 0, 0], stop: 1e6}], limit: () => 5e7}, far = world.places[1];
+	const t = K.spawn(C, world, {role: 'trader', p: [2e8, 1e6, 0], f: [1, 0, 0], v: 3e7, thr: 0.6, to: far, cargo: 5}), h = K.spawn(C, world, {role: 'pirate', p: [0, 0, 0], f: [1, 0, 0], v: 3e7, thr: 0.5, to: far, breaker: C1}); C.first = false; C.next = 1e9;
+	const got = []; for (let i = 0; i < 60 * 120 && got.length < 9; i++) for (const e of K.step(C, 1 / 60, world, null, {count: 2})) got.push([e.k, +C.t.toFixed(1), e.how || e.on]);
+	const w = got.find(e => e[0] == 'warn' && e[2]), b = got.find(e => e[0] == 'contest'), z = got.find(e => e[0] == 'end');
+	ok('24. a pirate hunts a laden trader down, warns it for three seconds as its breaker forms, and the contest has an end', w && b && z && Math.abs(b[1] - got.filter(e => e[0] == 'warn' && e[2] && e[1] < b[1]).pop()[1] - 3) < 0.15 && z[1] > b[1] && C.drops.length == 1, got);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

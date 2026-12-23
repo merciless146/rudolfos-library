@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.89'};
+const BUILD = {name: 'Rifthelm', version: '0.9.90'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -257,6 +257,7 @@ function enterSystem(star) {
 	   checks and the long sweep start afresh */
 	if (game.P && X.isCharted(game.P, star.id) && game.ports.length) X.seeAll(game.P, star);
 	game.reachT = -1; game.longT = 0; game.longAt = null;
+	if (game.thrown) { s && (s.fa = game.thrown.fa); game.thrown = null }
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
 	site(); beaconAt();
@@ -396,6 +397,7 @@ function readPad() {
 	return {roll: -ax(0), pitch: ax(1) * (game.settings.controls.invertPad ? -1 : 1), yaw: ax(2), thr: -ax(3)};
 }
 function controls(dt) {
+	if (game.thrown) { game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: 0, thrust: 0} }   /* (0.9.90) */
 	if (game.mapOpen || game.radial) return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: game.throttle, thrust: s.fa ? 0 : 0};
 	const ease = (cur, want, k) => cur + (want - cur) * Math.min(1, k * dt);
 	const d = a => RG.down(a) ? 1 : 0;
@@ -441,7 +443,7 @@ function actions(dt) {
 	if (RG.pressed('mouse')) toggleMouse();
 	if (radialStep()) return;   /* (the radial menu, held on ~, takes the other keys while it's open) */
 	if (game.docked || game.jump && game.jump.tunnel != null) return;
-	if (!pilot.conscious) return;
+	if (!pilot.conscious || game.thrown) return;   /* (0.9.90: nor while thrown out of cruise) */
 	if (RG.pressed('fa')) toggleFA();
 	if (RG.pressed('mode')) toggleMode();
 	if (RG.pressed('target')) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
@@ -456,7 +458,7 @@ function actions(dt) {
 	if (RG.pressed('cloak')) toggleCloak();
 	if (RG.pressed('dock')) requestDock();
 	if (RG.pressed('breaker')) breakerGo();   /* (0.9.89) */
-	if (RG.pressed('cruise')) toggleCruise();
+	if (RG.pressed('cruise') && !cruX()) toggleCruise();   /* (in a contest it yields, or lets go: cruContest) */
 	if (RG.pressed('jump')) requestJump();
 	if (DEBUG && RG.pressed('dbgPirates')) debugPirates(3);
 	if (DEBUG && RG.pressed('dbgBreak')) { const h = M.hit(fit, 1e6, Math.random()); if (h.alert) moduleAlert(h.alert) }
@@ -1368,7 +1370,7 @@ function surfaceTarget(sp) { return {kind: 'port', surface: true, sp, name: sp.q
 function lockWhy(what) { const L = Sc.lockedBy(scene, s.p); return !L ? '' : L.alt != null ? 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(L.alt) + ' of height (its Kármán line)' : 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(Sc.CRUISE.lock) + ' clear' }
 function toggleCruise() {
 	if (game.duel) { say('No cruise in a duel', '#f2a33a'); Snd.cue('refused'); return }
-	const cz = game.cruise;
+	const cz = game.cruise; if (cruX()) { cruX().tap = true; return }   /* (0.9.90: from a touch button, a tap yields, or lets go) */
 	if (cz.on) { const r = Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say(r.emergency ? 'Emergency drop out: the drive took a knock' : 'Dropped out of cruise', r.emergency ? '#f2a33a' : undefined); Snd.cue(r.emergency ? 'emergency' : 'drop'); if (r.emergency) damage(25); return }
 	if (cz.charge > 0) { cz.charge = 0; say('Cruise cancelled'); return }
 	if (game.landed) { say('Landed: lift off first', '#f2a33a'); Snd.cue('refused'); return }
@@ -1721,7 +1723,7 @@ function update(dt) {
 	if (game.landed) landedStep(input);
 	else if (cz.on) {
 		const tgt = navTarget();
-		const res = Sc.cruiseStep(scene, s, cz, input, dt, tgt, !!(game.ap && game.ap.mode == 'cruise'));
+		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
 	} else {
@@ -1733,7 +1735,7 @@ function update(dt) {
 		if (game.well) { surfaceGear(); autoLights(); landAssist(); if (touch()) return } else autoLights();
 		const g = M.gForce(fit, r);
 		game.gFelt = M.works(fit, 'canopy') ? null : g.felt;
-		game.vision = Pi.step(pilot, g.felt, dt);
+		game.vision = Pi.step(pilot, g.felt, dt); thrownStep();
 		if (!pilot.conscious && !game.wasOut) { say('Pilot blacked out', '#e5484d'); Snd.cue('blackout') }
 		if (pilot.conscious && game.wasOut) { say('Pilot conscious again', '#7fd1a8'); Snd.cue('wake') }
 		game.wasOut = !pilot.conscious;
@@ -2023,7 +2025,7 @@ function warWaves() {
    point with a course (cruisers.js) and the ship it is (c.n, made as any other: n.cz is its point). They are drawn far
    nearer than they are, in their own direction, or no hull would ever be seen across millions of kilometres.
    A wing's guest has none yet: its ships come from the host's game, and that waits for the plan's Part 7. */
-const CRU = {count: undefined, most: 10, land: 25000, drop: 30000, driveRest: 10, guns: 2, near: 4, far: 17};
+const CRU = {count: undefined, most: 10, land: 25000, drop: 30000, driveRest: 10, guns: 2, price: 2000, rival: 3, hunts: !DEBUG, near: 4, far: 17};
 function cruOf() {
 	if (game.cru && game.cru.scene === scene) return game.cru;
 	const bodies = scene.bodies.map(b => ({p: b.pos, r: b.radius, ring: !!b.ring, axis: b.axis || null, star: b.kind == 'star' || !!b.bh}));
@@ -2038,6 +2040,9 @@ function cruMe(K) {
 	const me = K.me || (K.me = {id: 'me', me: true, role: 'me'});
 	me.p = s.p; me.f = Fl.forward(s); me.v = game.cruise.v; me.size = ship.size; me.turn = s.spec.rates[0] * Math.PI / 360;
 	me.breaker = ship.breaker && M.works(fit, 'power') ? ship.breaker : null;
+	/* what makes you prey: cargo for a pirate, a bounty here for the police, a price worth a bounty hunter's while */
+	const P = game.P, own = game.own && game.own.owner;
+	me.cargo = Object.values(P.cargo || {}).reduce((a, b) => a + (+b || 0), 0); me.wanted = !!own && En.hostile(P, {role: 'patrol', faction: own}); me.price = En.bountySU(P, game.day) >= CRU.price;
 	return me;
 }
 const cruList = () => game.cru && game.cru.scene === scene ? game.cru.C.list.filter(c => c.n) : [];
@@ -2065,6 +2070,8 @@ function cruDress(c) {
 function cruTake(c, n) {
 	c.n = n; n.cz = c; c.size = n.ship.size; c.turn = Math.max(0.05, (n.s.spec.rates ? n.s.spec.rates[0] : 30) * Math.PI / 360);
 	c.cargo = (n.cargo || []).length; c.up = [0, 0, 1]; c.f0 = c.f;
+	/* (Part 6) those who hunt with one: their module, by who they are */
+	if (c.hunter && c.carry && !c.breaker) { const r = game.cru.C.r, big = c.role == 'riftborn' || c.role == 'marshal', q = r(); c.breaker = {size: big ? 3 : q < 0.55 ? 1 : q < 0.9 ? 2 : 3, grade: big ? 'A' : r() < 0.5 ? 'C' : r() < 0.7 ? 'B' : 'A'} }
 }
 /* (Part 2) out of cruise into normal space, at p and v m/s along its nose */
 function cruLand(c, p, v, traffic) {
@@ -2098,11 +2105,17 @@ function cruEnter() {
 function cruStep(dt) {
 	if (game.duel || !wingKeeps() || !scene) { game.cru = null; return }
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null;
-	const ev = Kz.step(K.C, dt, K.world, me, {count: K.count, skill: Cr.skill(game.P), hunts: false, make: cruDress});
+	const ev = Kz.step(K.C, dt, K.world, me, {count: K.count, skill: Cr.skill(game.P), hunts: CRU.hunts && !game.jump, make: cruDress});
 	for (const e of ev) if (e.k == 'arrive' && e.c.n) {
 		if (e.c.n == game.tgt) { say(pname(e.c.n) + ' dropped out of cruise at ' + e.c.to.name, '#9fb0cc'); game.tgt = K.tg = null }
 		/* (Part 2) one that drops out near you comes into normal space there: at a space port it goes in to dock */
 		if (!me && len(sub(e.c.p, s.p)) < CRU.land) cruLand(e.c, e.c.p, Math.min(e.c.n.s.spec.vmax, 200), e.c.to.port && e.c.n.role == 'trader' ? {port: T.ORBITAL, pad: 0, size: Atc.classOf(e.c.n.ship), way: 'in', surface: false, sp: null, away: null, born: game.t} : null);
+	}
+	for (const e of ev) {
+		if (e.k == 'warn' && e.q.me && e.on) { say('Cruisebreaker forming on you: ' + cruName(e.c.n) + ' behind. Break its line, or outrun it', '#e5484d'); Snd.cue('incoming') }
+		else if (e.k == 'contest' && e.X.mine) contestBegun(e.X);
+		else if (e.k == 'contest' && (e.att.see == 'seen' || e.def.see == 'seen')) say('A cruisebreaker at work: ' + cruName(e.att.n) + ' on ' + cruName(e.def.n), '#f2a33a');
+		else if (e.k == 'end' && [e.X.att.n, e.X.def.n].includes(game.tgt)) { say(e.how == 'escape' ? cruName(e.X.def.n) + ' slipped the cruisebreaker; ' + cruName(e.X.att.n) + ' dropped out' : 'Both dropped out of cruise', '#9fb0cc'); if (game.tgt != e.X.def.n || e.how != 'escape') game.tgt = K.tg = null }
 	}
 	for (const c of K.C.list) {
 		cruSync(c, dt);
@@ -2123,6 +2136,8 @@ function cruShow(c, cam) {
 const TRAIL = {own: [0.45, 0.75, 1], pirate: [1, 0.55, 0.35], riftborn: [0.75, 0.45, 1]};
 function cruDraw(items, glows, cam, sun) {
 	if (!game.cruise.on) return;
+	/* a breaker's hold on a ship, seen by anyone near: a line of light between the two */
+	for (const X of game.cru && game.cru.C.contests || []) { if (X.over || X.mine || X.att.see != 'seen' || X.def.see != 'seen') continue; const a = cruShow(X.att, cam), b = cruShow(X.def, cam); for (let i = 1; i < 24; i++) { const k = (i / 24 + game.t * 0.4) % 1; glows.push({pos: add(a, mul(sub(b, a), k)), radius: X.def.n.ship.length * 0.028, col: X.held ? [1, 0.35, 0.3] : [1, 0.7, 0.35], alpha: 0.7, scale: 3, min: 0.0012}) } }
 	for (const c of cruList()) {
 		if (!c.see && c.n != game.tgt) continue;
 		const n = c.n, at = n.show = cruShow(c, cam), L = n.ship.length;
@@ -2130,7 +2145,7 @@ function cruDraw(items, glows, cam, sun) {
 		const nb = R.basis(n.s.q), rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + L), fade = c.see ? 1 : Math.max(0, 1 - (game.t - (c.seenAt || 0)) / Kz.SIGHT.hold);
 		if (fade > 0.35) items.push(Object.assign({id: rift ? 'rift:' + L : npcKey(n), pos: at, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.32, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift ? [1, game.t, 7, L / 2] : null}));
 		const col = TRAIL[c.role] || TRAIL.own;
-		for (let i = 0; i < 12; i++) glows.push({pos: add(at, mul(c.f, -L * (0.45 + i * 0.3))), radius: L * 0.13 * (1 - i / 14), col, alpha: fade * 0.75 * (1 - i / 12), scale: 3, min: 0.0008});
+		for (let i = 0; i < 22; i++) glows.push({pos: add(at, mul(c.f, -L * (0.45 + i * 0.16))), radius: L * 0.12 * (1 - i / 34), col, alpha: fade * 0.5 * (1 - i / 22), scale: 3, min: 0.0008});
 	}
 }
 /* the HUD's markers for the others in sight (the target has its own), with their speed */
@@ -2146,6 +2161,7 @@ function cruCard(Tg, target) {
 	/* (Part 5) the cruisebreaker's three lights, and what else is in its way */
 	const K = game.cru, me = K && K.me; if (!me || !me.breaker || !Tg.cz) return;
 	const L = Kz.lights(me, Tg.cz, K.world), wait = breakerWait();
+	if (me.X) { target.ident = null; return }   /* (one ring at a time) */
 	target.cb = {range: L.range, los: L.los, speed: L.speed, all: L.all && !wait, share: L.share, ratio: L.ratio, secs: L.secs, note: !L.size ? 'Too big for a size ' + me.breaker.size + ' cruisebreaker' : wait ? 'Cruisebreaker resting: ' + Math.ceil(wait) + ' s' : L.range && L.los && L.speed ? (L.nose ? keyOf('breaker') + ': ' + tr('Cruisebreaker') : 'Bring your nose within ' + Kz.BREAK.cone + '°') : null};
 }
 /* ---- the cruisebreaker (Part 5) ---- */
@@ -2173,25 +2189,76 @@ function breakerGo() {
 	else Tg.provoked = Tg.provokedByPlayer = true;
 	breakerStart(Tg.cz);
 }
-/* (until the contest, Part 6: the ship gives in at once, and both drop together) */
-function breakerStart(c) { const K = game.cru, X = Kz.begin(K.C, K.me, c, {skill: Cr.skill(game.P)}); cruEnd(X, 'yield') }
+function breakerStart(c) { const K = game.cru; contestBegun(Kz.begin(K.C, K.me, c, {skill: Cr.skill(game.P)})) }
+/* ---- the contest (Part 6) ---- */
+/* what you may call it: its name once it is identified */
+const cruName = n => Mf.tier(stanceOf(n), n).detail ? pname(n) : tr('Unidentified ship');
+const cruX = () => { const X = game.cru && game.cruise.on && game.cru.me && game.cru.me.X; return X && !X.over ? X : null };
+function contestBegun(X) {
+	const o = X.mine == 'att' ? X.def : X.att; game.ap = null; game.tgt = o.n; o.seenAt = game.t; game.radial = null;
+	say(X.mine == 'att' ? 'Cruisebreaker on ' + cruName(o.n) + ': keep it in the ring' : 'Cruisebreaker on you, from ' + cruName(o.n) + ': steer the crosshair away. Hold ' + keyOf('cruise') + ' to yield', X.mine == 'att' ? '#6cc9e8' : '#e5484d'); Snd.cue(X.mine == 'att' ? 'lock' : 'critical');
+}
+/* one step of yours, in place of cruise's: you steer as ever in cruise, the throttles are held, and the breaker keeps the
+   two ships together. Returns nothing: it drops you itself */
+function cruContest(input, dt) {
+	const K = game.cru, X = cruX(), me = K.me, att = X.mine == 'att', o = att ? X.def : X.att, p0 = s.p, cz = game.cruise;
+	const env = Sc.cruiseStep(scene, s, cz, Object.assign({}, input, {throttle: 0.5}), dt, null, false);
+	me.p = p0; me.f = Fl.forward(s);
+	if (o.puppet) o.puppet(X, o, dt); else o.f = att ? Kz.slip(X, o, X.ds, dt) : Kz.chase(X, o, X.as, dt);
+	Kz.together(X, dt, K.world); s.p = me.p; cz.v = me.v; s.v = mul(me.f, me.v); o.seenAt = game.t;
+	/* too near a world, a port or the star: it throws both out, clean */
+	if (env) { say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + ', the cruisebreaker with you', '#f2a33a'); cruEnd(X, 'yield'); return null }
+	/* the cruise key: held half a second, the defender gives in, in time; the attacker, pressing it, lets go */
+	X.hold = RG.down('cruise') ? (X.hold || 0) + dt : 0; let gives = false;
+	if (att) { if (X.tap || RG.pressed('cruise')) { say('You let go of it', '#9fb0cc'); cruEnd(X, 'escape'); return null } gives = X.gives != null && X.m >= X.gives }
+	else if (X.tap || X.hold >= 0.5) { if (Kz.canYield(X)) gives = true; else if (!X.late) { X.late = true; say('Too late to yield', '#e5484d'); Snd.cue('refused') } X.tap = false }
+	const was = X.held, how = Kz.contestStep(X, att ? me.f : o.f, att ? o.f : me.f, dt, gives);
+	if (X.held != was && att) Snd.cue('tick');
+	if (!att && X.m > 0.4 && X.t >= (X.beep || 0)) { X.beep = X.t + (X.m > Kz.CONTEST.notch ? 0.6 : 1.2); Snd.cue('warning') }
+	if (how) cruEnd(X, how);
+	return null;
+}
+/* thrown out of cruise: the ship tumbles and nothing answers, for a few seconds by the difficulty; the view blurs and
+   darkens, and clears over the last of them. The flight assist is as it was after */
+const thrownFor = () => Kz.CONTEST.thrown[Cr.diffOf ? Cr.diffOf(game.P) : 'pilot'] || Kz.CONTEST.thrown.pilot;
+function tumble() { const r = Math.random, q = r() * 2 - 1, a = r() * 2 * Math.PI, z = Math.sqrt(1 - q * q), w = (Kz.CONTEST.spin[0] + r() * (Kz.CONTEST.spin[1] - Kz.CONTEST.spin[0])) * Math.PI / 180; return [z * Math.cos(a) * w, z * Math.sin(a) * w, q * w] }
+function thrownStep() {
+	const T0 = game.thrown; if (!T0) return; const left = T0.until - game.t;
+	if (left <= 0) { game.thrown = null; s.fa = T0.fa; say('Control regained', '#7fd1a8'); Snd.cue('wake'); return }
+	const k = Math.min(1, left / Kz.CONTEST.clear); game.vision = Object.assign({}, game.vision, {blur: Math.max(game.vision.blur || 0, 0.85 * k), dark: Math.max(game.vision.dark || 0, 0.7 * k)});
+}
+/* what the HUD draws of a contest */
+function contestHud(cam) {
+	const X = cruX(); if (!X) return null; const me = game.cru.me, att = X.mine == 'att', o = att ? X.def : X.att, k = project(cam, add(cam.p, mul(CBf(cam), 1e6))).k, ring = Math.tan(Kz.CONTEST.cone * Math.PI / 180) * k;
+	const out = {att, m: X.m, left: Math.max(0, Kz.CONTEST.most - X.t), notch: Kz.CONTEST.notch, held: X.held, ring, them: cruName(o.n), stance: stanceOf(o.n), key: keyOf('cruise'), yields: !att && Kz.canYield(X), hold: Math.min(1, (X.hold || 0) / 0.5)};
+	if (att) { const p = project(cam, add(cam.p, mul(X.b, 1e6))); out.mark = {x: p.x, y: p.y, on: p.z > 0} }
+	else { const e = sub(o.f, X.b), B = R.basis(cam.q), lim = Hh * 0.42; let x = dot(e, B.r) * k, y = -dot(e, B.u) * k; const L = Math.hypot(x, y); if (L > lim) { x *= lim / L; y *= lim / L } out.cross = {x: W / 2 + x, y: Hh / 2 + y} }
+	return out;
+}
+const CBf = cam => R.basis(cam.q).f;
 /* how it ended, for you and for those near you */
-function cruEnd(X, how) { const D = Kz.finish(game.cru.C, X, how); if (X.mine || !game.cruise.on && len(sub(D.p, s.p)) < CRU.drop) cruDropped(D); return D }
+function cruEnd(X, how) { const D = Kz.finish(game.cru.C, X, how); 
+	if (X.mine == 'att' && how == 'escape') { game.breakerRest = game.t + Kz.BREAK.rest; say('It slipped you: thrown out of cruise', '#e5484d') }
+	else if (X.mine == 'def' && how == 'escape') { say('You slipped it: ' + cruName(X.att.n) + ' is out of cruise', '#7fd1a8'); Snd.cue('chart'); if (game.tgt == X.att.n) game.tgt = game.cru.tg = null }
+	else if (X.mine) say(how == 'forced' ? 'Forced out of cruise, both of you' : (X.mine == 'att' ? cruName(X.def.n) + ' gave in' : 'You gave in') + ': out of cruise together', how == 'forced' ? '#e5484d' : '#6cc9e8');
+	if (D.ships.some(k => k.c.me) || !game.cruise.on && len(sub(D.p, s.p)) < CRU.drop) cruDropped(D); return D }
 /* out of cruise together: each where the drop put it. The one pulled out rests its drive; the two are after each other */
 function cruDropped(D) {
 	D.landed = true; const mine = D.ships.find(k => k.c.me), made = [];
 	if (mine) {
 		const cz = game.cruise; s.p = mine.p.slice(); const r = Sc.dropOut(s, cz); cz.on = false; cz.charge = 0; game.ap = null; s.w = [0, 0, 0]; game.throttle = Math.min(1, len(s.v) / s.spec.vmax);
 		if (mine.side == 'def') game.driveRest = game.t + CRU.driveRest;
-		Snd.cue('drop'); game.tgt = null; void r;
+		Snd.cue(mine.thrown ? 'emergency' : 'drop'); game.tgt = null; void r;
+		if (mine.thrown) { game.thrown = {until: game.t + thrownFor(), fa: s.fa}; s.fa = false; s.w = tumble() }
 	}
 	for (const k of D.ships) if (!k.c.me && k.c.n) {
 		const n = cruLand(k.c, k.p, k.c.n.s.spec.vmax * 0.6); made.push({n, k}); game.cru.C.list = game.cru.C.list.filter(c => c != k.c);
+		if (k.thrown && game.cru.C.t - D.t < thrownFor()) { n.thrownTill = game.t + thrownFor() - (game.cru.C.t - D.t); n.s.fa = false; n.s.w = tumble() }
 		n.ai.mode = n.ai.base = 'trade'; if (k.side == 'def') n.restTill = game.t + CRU.driveRest;
 		if (n.role == 'trader' && n.cs.load.guns.length + (n.cs.load.missiles ? 1 : 0) >= CRU.guns) { n.stand = true; n.ai.fleeAt = 0.3 }
 	}
-	const [a, b] = made; if (a && b) { a.n.rival = b.n; b.n.rival = a.n } else if (a && mine && D.ships.length == 2) a.n.rival = ME;
-	if (mine && a) { game.tgt = a.n; say(pname(a.n) + ' dropped out of cruise with you, ' + H.fmtDist(D.gap) + (mine.side == 'att' ? ' ahead' : ' behind'), '#6cc9e8') }
+	const [a, b] = made; if (a && b) { a.n.rival = b.n; b.n.rival = a.n; C.warFit(a.n.cs); C.warFit(b.n.cs) }   /* (as a war's ships are fitted, and their hits on each other count for more: one against one, their shields came back between passes and neither could ever win) */ else if (a && mine && D.ships.length == 2) a.n.rival = ME;
+	if (mine && a) { game.tgt = a.n; say(cruName(a.n) + ' dropped out of cruise with you, ' + H.fmtDist(D.gap) + (mine.side == 'att' ? ' ahead' : ' behind'), '#6cc9e8') }
 	return made.map(m => m.n);
 }
 /* and for the orrery: where it is (the scene's plane, in its own scale) and which way it heads */
@@ -2242,6 +2309,11 @@ function combat(dt) {
 			if (!best && n.ai.mode == 'attack') n.ai.mode = n.ai.base;
 			if (best == ME && !n.provokedByPlayer) { if (!n.wasHostile) hail(n); n.wasHostile = true }
 		}
+		/* (0.9.90) thrown out of cruise: tumbling, nothing answers, for the same few seconds as a pilot */
+		if (n.thrownTill != null) {
+			if (game.t < n.thrownTill) { n.s.grav = Sc.gravityAt(scene, n.s.p); Fl.step(n.s, {pitch: 0, yaw: 0, roll: 0, throttle: 0, strafe: [0, 0], thrust: 0}, dt, null); n.pos = n.s.p; n.thr = 0; continue }
+			n.thrownTill = null; n.s.fa = true;
+		}
 		const f = n.foe, tgt = f == ME ? (cloaked() || game.docked ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id, r: f.s.radius, ext: !!(f.ai && f.ai.ext)} : null;
 		const c = C.think(n, tgt, n.home, game.t, null, game.duel ? 1 : Cr.skill(game.P), !!tgt && f != ME && !n.duel && f.member == null, n.duel ? null : senseOf(n, f));   /* (0.7.8: two ships neither the player's: a war fight) */   /* (0.5.6: how well they fight this pilot) */
 		if (n.asn && n.asn.ship) { c.roll = 0; if (game.as && Ob.guarding(game.as.G.held, n.asn.side, game.as.t)) c.fire = false }   /* (0.9.28: its point defence on the cannon's pulses) */
@@ -2287,7 +2359,7 @@ function combat(dt) {
 	/* the triggers (0.3.4): Fire (the left mouse button) the primary guns, Fire secondary (the right) the secondary; with
 	   guns in only one group, either fires them; a gamepad's trigger fires every gun; (0.5.3) touch's FIRE the primary,
 	   FIRE 2 the secondary */
-	const zoned = inZone(s.p), can = pilot.conscious && !game.jump && !zoned && !game.docked && (!game.duel || duelLive());   /* (0.6.2: docked, the wing's world runs on without you) */
+	const zoned = inZone(s.p), can = pilot.conscious && !game.thrown && !game.jump && !zoned && !game.docked && (!game.duel || duelLive());   /* (0.6.2: docked, the wing's world runs on without you) */
 	const allG = RG.lastInput == 'pad' && RG.down('fire'), t1 = RG.down('fire') || allG || game.touch.fire != null, t2 = RG.down('fire2') || allG || game.touch.fire2 != null;
 	const oneGroup = new Set(pc.load.guns.filter(g => !C.WEAPONS[g.kind].homing).map(C.groupOf)).size < 2, heldG = g => oneGroup ? t1 || t2 : C.groupOf(g) == 1 ? t1 : t2, trigger = heldG;
 	/* the mass drivers: held, they charge; let go, they fire (combat mode only; out of it, the charge is lost) */
@@ -2348,7 +2420,7 @@ function combat(dt) {
 		if (h.ship.id == 'me') { hitMe(pr); if (game.pcs !== pc) return; continue }
 		const n = h.ship.n;
 		const own = pr.owner == 'me' || (game.npcs.find(k => k.id == pr.owner) || {}).member != null, hull = n.asn && n.asn.ship && !own, was = n.cs.lastHit;   /* (0.9.28: an assault's capital ship: the computer's ships wear it only a little, and don't keep its shields down) */
-		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was;   /* (0.8.2: a sub-target takes most of it) */
+		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : n.rival && n.rival != ME && n.rival.id == pr.owner ? pr.dmg * CRU.rival : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was;   /* (0.8.2: a sub-target takes most of it) */
 		if (pr.owner == 'me' && pr.kind != 'mining') Snd.cue('hitmark', done.hull > 0 ? 'hull' : 'shield');   /* (0.8.1: your hit, heard) */
 		if (n.duel && pr.owner == 'me') duelHit(0, done.shield + done.hull);
 		if (pr.owner == 'me' && !n.duel && !n.provoked && !En.hostile(P, n)) provoke(n);
@@ -2383,8 +2455,8 @@ if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), 
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
-if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) update(1 / 60); if (show !== false) draw(); return game.t };
-if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
+if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
+if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
 	En.provoke(n, game.npcs); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');
@@ -3604,7 +3676,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		navMark, system, cruisers: cruMarks(cam, Tg), lowProfile: cz.on && cruLow(), ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
+		navMark, system, cruisers: cruMarks(cam, Tg), lowProfile: cz.on && cruLow(), contest: contestHud(cam), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
@@ -3676,7 +3748,7 @@ function touchHud(cam) {
 	return out;
 }
 function touchAct(act) {
-	if (!pilot.conscious && act != 'pause' && act != 'map') return;
+	if ((!pilot.conscious || game.thrown) && act != 'pause' && act != 'map') return;
 	const busy = game.docked || (game.jump && game.jump.tunnel != null);
 	if (busy && !['pause', 'map', 'radial'].includes(act)) return;
 	({missile: () => { game.touch.msl = true }, target: targetAhead, dock: requestDock, cruise: toggleCruise, gear: toggleGear, fa: toggleFA, radial: touchRadial, map: openMap, pause: () => RG.pause(), fire: () => {}, fire2: () => {}})[act]();

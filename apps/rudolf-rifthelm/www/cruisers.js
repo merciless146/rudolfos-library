@@ -267,6 +267,16 @@ function finish(C, X, how) {
 /* the words of it, in the game's nine languages */
 const WORDS = {
 	'Contact lost': {es: 'Contacto perdido', pt: 'Contato perdido', fr: 'Contact perdu', de: 'Kontakt verloren', ru: 'Контакт потерян', zh: '失去接触', ja: '目標を見失った', ko: '접촉 상실'},
+	'CRUISEBREAKER': {es: 'ROMPECRUCERO', pt: 'QUEBRA-CRUZEIRO', fr: 'BRISE-CROISIÈRE', de: 'REISEFLUGBRECHER', ru: 'СРЫВАТЕЛЬ КРУИЗА', zh: '巡航阻断器', ja: 'クルーズブレイカー', ko: '순항 차단기'},
+	'ESCAPE': {es: 'ESCAPE', pt: 'FUGA', fr: 'FUITE', de: 'FLUCHT', ru: 'ПОБЕГ', zh: '逃脱', ja: '離脱', ko: '탈출'},
+	'IT ESCAPES': {es: 'ESCAPA', pt: 'ELE ESCAPA', fr: 'IL FUIT', de: 'ES ENTKOMMT', ru: 'УХОДИТ', zh: '对方逃脱', ja: '逃げられる', ko: '놓침'},
+	'FORCED OUT': {es: 'EXPULSIÓN', pt: 'EXPULSO', fr: 'ÉJECTÉ', de: 'ERZWUNGEN', ru: 'ВЫБИТ', zh: '被迫脱离', ja: '強制離脱', ko: '강제 이탈'},
+	'IT IS YOURS': {es: 'ES TUYA', pt: 'É SUA', fr: 'IL EST À VOUS', de: 'ES IST DEINS', ru: 'ОН ВАШ', zh: '已抓住', ja: '捕捉成功', ko: '포획'},
+	'NO CONTROL': {es: 'SIN CONTROL', pt: 'SEM CONTROLE', fr: 'SANS CONTRÔLE', de: 'KEINE KONTROLLE', ru: 'НЕТ УПРАВЛЕНИЯ', zh: '失去控制', ja: '操縦不能', ko: '조종 불능'},
+	'HELD': {es: 'SUJETA', pt: 'PRESA', fr: 'TENU', de: 'GEHALTEN', ru: 'ЗАХВАЧЕН', zh: '已锁住', ja: '捕捉中', ko: '고정됨'},
+	'Keep the marker in the ring': {es: 'Mantén la marca en el anillo', pt: 'Mantenha a marca no anel', fr: 'Gardez la marque dans l’anneau', de: 'Die Marke im Ring halten', ru: 'Держите метку в кольце', zh: '让标记保持在圆环内', ja: '目印を環の中に保つ', ko: '표시를 고리 안에 유지하세요'},
+	'Hold {k} to yield': {es: 'Mantén {k} para ceder', pt: 'Segure {k} para ceder', fr: 'Maintenez {k} pour céder', de: '{k} halten zum Aufgeben', ru: 'Удерживайте {k}, чтобы сдаться', zh: '按住 {k} 认输', ja: '{k} 長押しで降参', ko: '{k} 길게 눌러 항복'},
+	'Too late to yield': {es: 'Demasiado tarde para ceder', pt: 'Tarde demais para ceder', fr: 'Trop tard pour céder', de: 'Zu spät zum Aufgeben', ru: 'Сдаваться поздно', zh: '认输太迟', ja: '降参には遅い', ko: '항복하기엔 늦음'},
 	'Cruisebreaker': {es: 'Rompecrucero', pt: 'Quebra-cruzeiro', fr: 'Brise-croisière', de: 'Reiseflugbrecher', ru: 'Срыватель круиза', zh: '巡航阻断器', ja: 'クルーズブレイカー', ko: '순항 차단기'},
 	'RANGE': {es: 'ALCANCE', pt: 'ALCANCE', fr: 'PORTÉE', de: 'REICHWEITE', ru: 'ДАЛЬНОСТЬ', zh: '距离', ja: '射程', ko: '거리'},
 	'LINE': {es: 'LÍNEA', pt: 'LINHA', fr: 'LIGNE', de: 'SICHT', ru: 'ЛИНИЯ', zh: '视线', ja: '視線', ko: '시야'},
