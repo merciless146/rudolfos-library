@@ -128,6 +128,39 @@ function scope(ctx, cx, cy, R, T, nav) {
 	if (nav) { const nm = nav.name.length > 26 ? nav.name.slice(0, 25) + '…' : nav.name, ny = cy - rA - (T.pool ? dh + 8 : 6); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.2; const dx = cx - rA + 2; ctx.beginPath(); ctx.moveTo(dx, ny - 9); ctx.lineTo(dx + 5, ny - 4); ctx.lineTo(dx, ny + 1); ctx.lineTo(dx - 5, ny - 4); ctx.closePath(); ctx.stroke(); text(ctx, nm + ' · ' + fmtDist(nav.dist), dx + 10, ny, {col: C.cyan, size: 11}) }
 }
 
+/* ---- (0.9.83) the manifest: what a manifest scan found (or a wingmate tells), in two tabs, cargo and passengers
+   (the owner, 2026-12-22: "It should show passengers on the manifest scanner in a separate tab from cargo, with wanted
+   passengers showing a red wanted icon"). Its bottom left corner's box is (x, yb − its height, w); rows: the most it may
+   list. Returns its height. ---- */
+function wantedIcon(ctx, x, y) {
+	ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fill();
+	ctx.font = '700 9px ' + SANS; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText('W', x, y + 3.2); ctx.textAlign = 'left';
+}
+function manifest(ctx, x, yb, w, M, rows) {
+	const pax = M.tab == 'pax', wanted = M.pax.filter(p => p.wanted), list = pax ? wanted.concat(M.pax.filter(p => !p.wanted)) : M.cargo;
+	const show = list.slice(0, list.length > rows ? rows - 1 : rows), more = list.length - show.length, n = Math.max(1, show.length + (more ? 1 : 0)), ph = 38 + n * 18 + 8, y = yb - ph;
+	box(ctx, x, y, w, ph);
+	/* the tabs: the one shown bright with a line under it; passengers marked when any is wanted */
+	const tons = Math.round(M.tons * 10) / 10, t1 = 'CARGO · ' + tons + ' t', t2 = 'PASSENGERS · ' + M.pax.length;
+	text(ctx, t1, x + 12, y + 19, {mono: true, size: 11, col: pax ? C.muted : C.text});
+	ctx.font = '500 11px ' + MONO; const w1 = ctx.measureText(t1).width, w2 = ctx.measureText(t2).width, x2 = x + 12 + w1 + 18;
+	text(ctx, t2, x2, y + 19, {mono: true, size: 11, col: pax ? C.text : C.muted});
+	if (wanted.length) wantedIcon(ctx, x2 + w2 + 12, y + 15);
+	ctx.fillStyle = C.cyan; ctx.fillRect(pax ? x2 : x + 12, y + 25, pax ? w2 : w1, 2);
+	if (M.key) text(ctx, M.key, x + w - 10, y + 19, {mono: true, size: 10, col: C.muted, align: 'right'});
+	let ry = y + 46;
+	if (!list.length) text(ctx, pax ? 'No passengers aboard' : 'Empty hold', x + 12, ry, {size: 12, col: C.muted});
+	for (const r of show) {
+		if (pax) {
+			if (r.wanted) { wantedIcon(ctx, x + 18, ry - 4); text(ctx, r.name, x + 32, ry, {size: 12, col: C.text}); text(ctx, 'WANTED ' + r.wanted.amount.toLocaleString('en') + ' ' + r.wanted.code, x + w - 12, ry, {mono: true, size: 10, col: C.red, align: 'right'}) }
+			else text(ctx, r.name, x + 12, ry, {size: 12, col: C.text});
+		} else { text(ctx, r[0], x + 12, ry, {size: 12, col: C.text}); text(ctx, (Math.round(r[1] * 10) / 10) + ' t', x + w - 12, ry, {mono: true, size: 11, col: C.muted, align: 'right'}) }
+		ry += 18;
+	}
+	if (more) text(ctx, '+ ' + more + ' more', x + 12, ry, {size: 11, col: C.muted});
+	return ph;
+}
+
 /* H: the HUD state from play.js (see draw's reads below) */
 /* the surface panel (landing L1.1), in the speed panel's place below the world's Kármán line (0.3.6: before, below 30 km): the altitude large, the vertical speed
    (an arrow, red when it's past the touchdown limit for this ship's pad), an altitude tape, and a horizon with a
@@ -282,6 +315,12 @@ function draw(ctx, W, H, h, t) {
 		}
 	}
 	/* the navigation target, where the card shows an instance target: a small cyan diamond and its name */
+	/* (0.9.83) the passive scan: the targeting circle round the reticle, and how far the scan has come */
+	if (h.target && h.target.ident) {
+		const I = h.target.ident;
+		ctx.strokeStyle = I.held ? 'rgba(108,201,232,0.55)' : 'rgba(159,176,204,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, I.r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+		if (I.p > 0) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, I.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, I.p)); ctx.stroke() }
+	}
 	if (h.navMark && h.navMark.on) {
 		const N = h.navMark; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(N.x, N.y - 8); ctx.lineTo(N.x + 8, N.y); ctx.lineTo(N.x, N.y + 8); ctx.lineTo(N.x - 8, N.y); ctx.closePath(); ctx.stroke();
 		text(ctx, N.name + ' · ' + fmtDist(N.dist), N.x + 12, N.y + 4, {col: C.cyan, size: 11});
@@ -406,10 +445,11 @@ function draw(ctx, W, H, h, t) {
 	if (h.target) {
 		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
 		box(ctx, x, y, w, th);
+		if (T.manifest && !PL) T.manifestAt = {x, w, h: manifest(ctx, x, y - 8, w, T.manifest, H < 640 ? 4 : 7), y: y - 8};   /* (0.9.83; a phone has the one line below) */
 		const inBox = !!(PL && T.wire), xr = x + w - 12 - (inBox ? 92 : 0);   /* (0.9.82: a phone's target display, in the box's right end) */
 		if (inBox) { scope(ctx, x + w - 46, y + 66, 30, T, null); T.scopeAt = {x: x + w - 46, y: y + 66, r: 30} }
 		if (T.land) text(ctx, T.land.line, x + 12, y + 128, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
-		text(ctx, T.kind.toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
+		text(ctx, (T.kind + (PL && T.cargoLine ? ' · ' + T.cargoLine : '')).toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
@@ -498,6 +538,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE};
+const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

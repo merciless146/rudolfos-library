@@ -22,7 +22,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
-const Ne = req('net.js', 'RiftNet');
+const Ne = req('net.js', 'RiftNet'), Mf = req('manifest.js', 'RiftManifest');   /* (0.9.83: what a pilot tells the wing of their own ship) */
 const WING = {rate: 15, near: 1.8e5, npcs: 20, shots: 20, full: 3, max: 7600, gone: 1.5, seats: 4};
 const r2 = x => Math.round(x * 100) / 100;
 const fin = x => typeof x == 'number' && isFinite(x);
@@ -34,12 +34,14 @@ const vec3 = (v, m) => Array.isArray(v) && v.length == 3 && v.every(x => fin(x) 
 /* a member's own ship as it travels: seat, flight state (from the centre o), model, name, condition, cloak (0 none, 1
    raised and shown, 2 hidden), docked */
 function packMember(seat, s, o, x) {
-	return {id: seat, me: Ne.packShip(s, o), m: x.model, nm: x.name, c: Ne.packCond(x.cs), ck: x.cloak || 0, d: x.docked ? 1 : 0, pd: x.pad || null};   /* (pd, 0.6.2: [port, pad] held) */
+	const out = {id: seat, me: Ne.packShip(s, o), m: x.model, nm: x.name, c: Ne.packCond(x.cs), ck: x.cloak || 0, d: x.docked ? 1 : 0, pd: x.pad || null};   /* (pd, 0.6.2: [port, pad] held) */
+	if (x.about) out.ab = x.about;   /* (0.9.83) now and then: its bounties, cargo and passengers (manifest.js about), for the wing's target displays */
+	return out;
 }
 function unpackMember(m, o) {
 	if (!m || !Number.isInteger(m.id) || m.id < 0 || m.id >= WING.seats || !str(m.m, 40) || !Ne.condOk(m.c)) return null;
 	const me = Ne.unpackShip(m.me, o); if (!me) return null;
-	return {id: m.id, me, model: m.m, name: (str(m.nm, 40) || '').replace(/[<>]/g, '') || 'Wing pilot ' + (m.id + 1), cond: m.c, cloak: [0, 1, 2].includes(m.ck) ? m.ck : 0, docked: m.d === 1, pad: padOk(m.pd) ? m.pd : null};
+	return {id: m.id, me, model: m.m, name: (str(m.nm, 40) || '').replace(/[<>]/g, '') || 'Wing pilot ' + (m.id + 1), cond: m.c, cloak: [0, 1, 2].includes(m.ck) ? m.ck : 0, docked: m.d === 1, pad: padOk(m.pd) ? m.pd : null, about: m.ab === undefined || !Mf ? undefined : Mf.aboutOk(m.ab)};   /* (about: undefined when not sent, null when not sound) */
 }
 
 /* (0.6.2) a pad held at a port of the system: [the port's id, the pad's number] */

@@ -105,11 +105,11 @@ const read = () => {
 		ok('7. a ship of your own power is green', B2.stance == 'friend' && only(B2, 'Green'), B2);
 		await f.evaluate(() => { window.__n.faction = RiftFactions.minors().find(m => m.type != 'criminal').id; window.__rel = RiftFactions.relation(RiftDebug.game.P.origin, window.__n.faction) }); await sleep(300);
 		const C1 = await f.evaluate(read), rel = await f.evaluate(() => window.__rel);
-		ok('8. a ship that is neither friend nor foe is amber', rel <= 0 && C1.stance == 'neutral' && only(C1, 'Amber'), {rel, C1});
+		ok('8. a ship that is neither friend nor foe is amber; not yet identified, it has no rings (0.9.83)', rel <= 0 && C1.stance == 'neutral' && only(C1, 'Amber') && !C1.pool && C1.name == 'Unidentified ship' && C1.leftCyan + C1.rightRed < 12, {rel, C1});
 		await f.evaluate(() => { RiftEncounters.hostile = () => true }); await sleep(300);
 		const C2 = await f.evaluate(read);
 		ok('9. a hostile ship is red', C2.stance == 'hostile' && only(C2, 'Red'), C2);
-		await f.evaluate(() => { RiftEncounters.hostile = () => false; window.__n.foe = {member: 2, cs: {dead: false}, s: window.__n.s}; window.__n.next = 1e12 }); await sleep(300);
+		await f.evaluate(() => { RiftEncounters.hostile = () => false; window.__n.foe = {member: 2, cs: {dead: false}, s: window.__n.s}; window.__n.next = 1e12; window.__n.known = true }); await sleep(300);
 		const C3 = await f.evaluate(read), lbl = await f.evaluate(() => RiftDebug.game.hudData.target.bars.what);
 		ok('10. a ship after a wingmate and not after you is purple, and the target panel says so', C3.stance == 'wingfoe' && only(C3, 'Purple') && /^HOSTILE TO THE WING/.test(lbl), {C3, lbl});
 		const st = await f.evaluate(() => { const D = RiftDebug, n = window.__n; n.foe = null; const P = D.game.P; return {wing: D.stanceOf({member: 1, cs: {}}), dead: D.stanceOf({cs: {dead: true}}), friend: D.stanceOf({cs: {}, faction: P.origin}), none: D.stanceOf({cs: {}, faction: null})} });
