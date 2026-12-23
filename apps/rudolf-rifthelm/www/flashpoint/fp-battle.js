@@ -78,10 +78,14 @@ const BOT_ARMS = ['carbine', 'carbine', 'rotary', 'coil', 'carbine', 'capacitor'
 const BOT_SIDE = {coil: 'magnum', launcher: 'pistol'};
 /* (0.28.0, Part 3c item 4) in the halls (team deathmatch), each side's fifth carries the lever-action shotgun in the carbine's place:
    the same on both sides. A colony's defence keeps 0.26's until its sides are weighed again (as 0.27.0 left it) */
-const TDM_ARMS = BOT_ARMS.map((id, i) => i == 4 ? 'lever' : id);
+const TDM_ARMS = BOT_ARMS.map((id, i) => i == 4 ? 'lever' : i == 0 ? 'retro' : id);
 /* (0.29.0, Part 3c item 2) in king of the hill, each side's seventh carries the rotary grenade launcher in the carbine's place, with a
    pulse pistol for what it won't fire at (the same on both sides). The halls are too close for it; Bulwark keeps BOT_ARMS */
-const KOTH_ARMS = BOT_ARMS.map((id, i) => i == 6 ? 'launcher' : id);
+const KOTH_ARMS0 = BOT_ARMS.map((id, i) => i == 6 ? 'launcher' : id);
+/* (0.32.0, Part 3d item 7) in team deathmatch the first of each side's eight (a carbine before) carries the Retro Carbine as the carbine
+   is carried (the same on both sides). King of the hill keeps its bots: with it, its battles of bots came out shorter than the 12
+   minutes their checks hold them to (flashpoint_strikes_t.js 35), whichever carbine it took; Bulwark, Dreadnought and raids keep theirs */
+const RETRO = {tdm: 0}, KOTH_ARMS = KOTH_ARMS0;
 const suitFor = (id, side) => id == 'carbine' ? SUIT0 : Object.assign({}, SUIT0, {w: {[id]: Ar.base(id), [side || 'pistol']: Ar.base(side || 'pistol')}});
 const BOT_SUITS = Object.fromEntries([...new Set(BOT_ARMS.concat(TDM_ARMS, KOTH_ARMS))].map(id => [id, suitFor(id, BOT_SIDE[id])])), OLD_SUITS = Object.fromEntries([...new Set(OLD_ARMS)].map(id => [id, suitFor(id)]));
 /* (0.30.0, Part 3c item 5) in the halls (team deathmatch), the seventh of each side's eight (a carbine there) wears a heavy frame (the heavy assault's
@@ -95,13 +99,20 @@ const CLOSE = [20, 30];
 const fullAmmo = s => Object.fromEntries(Object.entries(s.w).map(([id, w]) => [id, {mag: w.mag, res: w.reserve}]));
 const primary = s => Ar.carried(s.w)[0];
 /* the weapon in hand made ready: nothing charged or spinning (its heat stays with it) */
-const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false; u.loading = false };   /* (0.27.0: a burst cut short, a pull forgotten) */
+const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false; u.loading = false; u.runN = 0; u.racked = false };   /* (0.27.0: a burst cut short, a pull forgotten) */
 const ended = u => { u.lost = (u.lost || 0) + 1; if (u.lostBy) u.lostBy[u.fit] = (u.lostBy[u.fit] || 0) + 1 };   /* (a clone lost: VITALS TERMINATED, Part 2c item 5) */
 const WEAPONS = Ar.ARMS;
+/* (0.32.0, Part 3d item 1) the way a weapon with two (W.modes) is set to fire: each soldier's own, per weapon, its first at the start */
+const modeOf = (u, id) => { const W = WEAPONS[id || u.weapon]; return W.modes ? (u.modes && u.modes[id || u.weapon]) || W.modes[0] : null };
+/* (0.32.0) how long a reload takes: a tier's own (Ws.reload with a round chambered, Ws.reloadE from empty) where it has one, else the
+   weapon's, faster by a tier's `quick` */
+const reloadOf = (W, Ws, empty) => (empty && (Ws.reloadE || W.reloadEmpty) || Ws.reload || W.reload) / (Ws.quick || 1);
 /* (0.8.0) the bash: dmg, how far from body to body (m) and to either side (radians), when it lands, how long until the next,
    how long the weapon can't fire, and the push (m/s). *start* */
 /* (0.26.0) a carrier going down overhead (Rifthelm's orbit.js ORB: sink, blast): its cascade, then the ringed blast (s) */
 const SINK = {CASCADE: 2.6, BLAST: 3};
+/* (0.32.0) how long before an empty reload's end the charging handle is pulled and let go */
+const RACK = 0.45;
 const BASH = {dmg: 55, reach: 1.9, arc: 0.75, land: 0.15, every: 0.9, hold: 0.5, push: 3, bot: 2.2};
 const GRENADE = {fuse: 2.5, radius: 4.5, dmg: 140, speed: 16};
 const DIFF = {rookie: {aim: 0.7, react: 0.55}, pilot: {aim: 1, react: 0.35}, admiral: {aim: 1.25, react: 0.22}};
@@ -244,7 +255,10 @@ function bodyOf(u) {   /* the body's segment and the head's centre */
 	const top = u.crouch ? 1.0 : 1.45; return {a: [u.x, u.y + 0.15, u.z], b: [u.x, u.y + top, u.z], r: 0.38, head: [u.x, u.y + top + 0.23, u.z]} }
 /* the spread, in degrees: from the hip (wider moving, narrower crouched) to aimed, as the weapon comes up to the eye;
    aimed, wider with the visor broken (0.7.0) */
-function spreadOf(u, moving) { const Ws = u.suit.w[u.weapon], hip = Ws.hip * (moving ? 1.5 : 1) * (u.crouch ? 0.7 : 1), r = u.raise; return (hip + (Ws.ads * (works(u, 'visor') ? 1 : Dm.K.aim) - hip) * r) * (u.aimK || 1) }   /* (0.15.0: aimK, a storm's) */
+function spreadOf(u, moving) { const Ws = u.suit.w[u.weapon], W = WEAPONS[u.weapon], hip = Ws.hip * (moving ? 1.5 : 1) * (u.crouch ? 0.7 : 1), r = u.raise;
+	/* (0.32.0, Part 3d items 1 and 5) single shots aimed tighter; on automatic through its own riding rear sight, wider after a run's first shot */
+	const mk = W.modes ? (modeOf(u) == 'semi' ? W.semi.ads / W.ads : Ws.sight == 'iron' && u.runN > 0 ? W.peep : 1) : 1;
+	return (hip + (Ws.ads * mk * (works(u, 'visor') ? 1 : Dm.K.aim) - hip) * r) * (u.aimK || 1) }   /* (0.15.0: aimK, a storm's) */
 /* k: a charged shot's share of its damage (1 for the rest) */
 function playerShot(S, u, yaw, pitch, moving, k) {
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], R = S.R, spr = spreadOf(u, moving) * Math.PI / 180;
@@ -377,7 +391,7 @@ function stepPlayer(S, u, I) {
 	if (u.state != 'alive') return;
 	u.yaw = I.yaw; u.pitch = Math.max(-1.4, Math.min(1.4, I.pitch));
 	u.crouch = !!I.crouch && u.onGround;
-	const srv = works(u, 'servos'), sprint = I.sprint && srv && !(S.bw && S.bw.cond == 'storm') && !I.ads && !u.crouch && I.mz > 0.3 && (!I.fire || !!WEAPONS[u.weapon].still), sp = (srv ? 1 : Dm.K.slow) * (u.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * u.suit.speed * (I.ads ? 0.6 : 1) * slow * (u.reviving ? 0 : 1) * (WEAPONS[u.weapon].carry || 1) * (WEAPONS[u.weapon].slow && u.spin > 0.2 ? WEAPONS[u.weapon].slow : 1) * tightK(S, u);
+	const srv = works(u, 'servos'), sprint = I.sprint && srv && !(S.bw && S.bw.cond == 'storm') && !I.ads && !u.crouch && I.mz > 0.3 && (!I.fire || !!WEAPONS[u.weapon].still), sp = (srv ? 1 : Dm.K.slow) * (u.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * u.suit.speed * (I.ads ? 0.6 : 1) * slow * (u.reviving ? 0 : 1) * (WEAPONS[u.weapon].carry || 1) * (u.suit.w[u.weapon].carry || 1) * (WEAPONS[u.weapon].slow && u.spin > 0.2 ? WEAPONS[u.weapon].slow : 1) * tightK(S, u);
 	const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw), rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
 	let wx = fx * (I.mz || 0) + rx * (I.mx || 0), wz = fz * (I.mz || 0) + rz * (I.mx || 0);   /* (right: (cos yaw, 0, -sin yaw)) */ const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l }
 	const acc = u.onGround ? 12 : 2.5; u.vx += (wx * sp - u.vx) * Math.min(1, acc * DT); u.vz += (wz * sp - u.vz) * Math.min(1, acc * DT);
@@ -417,15 +431,23 @@ function stepPlayer(S, u, I) {
 		else if ((u.reload -= DT) <= 0) { am.mag++; am.res--; ev(S, 'round', {id: u.id, w: u.weapon, mag: am.mag});
 			if (am.mag < Ws.mag && am.res > 0 && !u.pull) u.reload += W.load.each / qk; else { u.loading = false; u.reload = 0; u.cd = Math.max(u.cd, W.load.close); ev(S, 'loaded', {id: u.id, w: u.weapon, mag: am.mag}) } } }
 	else if (W.load && u.reload <= 0 && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && !u.fireHeld && am.mag <= 0 && am.res > 0))) { u.loading = true; u.pull = false; u.reload = (W.load.open + W.load.each) / qk; ev(S, 'reload', {id: u.id, w: u.weapon}) }
-	else if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n; if (W.feed == 'single') ev(S, 'coiled', {id: u.id, w: u.weapon, x: u.x, z: u.z}) } }   /* (0.30.0: a lancer's coils charged) */
-	else if (!W.load && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0))) { u.reload = W.reload / qk; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
+	else if (u.reload > 0) { u.reload -= DT; if (u.reloadEmpty && !u.racked && W.reloadEmpty && u.reload <= RACK) { u.racked = true; ev(S, 'rack', {id: u.id, w: u.weapon}) }   /* (0.32.0: the charging handle, at an empty reload's end) */
+		if (u.reload <= 0) { const want = Ws.mag - am.mag, n = Math.min(want, am.res); am.mag += n; am.res -= n; if (W.feed == 'single') ev(S, 'coiled', {id: u.id, w: u.weapon, x: u.x, z: u.z}) } }   /* (0.30.0: a lancer's coils charged) */
+	else if (!W.load && ((I.reload && am.mag < Ws.mag && am.res > 0) || (I.fire && am.mag <= 0 && am.res > 0))) { const empty = am.mag <= 0;
+		if (W.dry && empty && I.fire && !u.fireHeld) ev(S, 'dry', {id: u.id, w: u.weapon});   /* (0.32.0, Part 3d item 12: the hammer falls on an empty chamber, then the reload) */
+		u.reload = u.reloadT = reloadOf(W, Ws, empty); u.reloadEmpty = empty; u.racked = false; u.burst = 0; u.pull = false; if (W.dump) { am.res += am.mag; am.mag = 0 } ev(S, 'reload', {id: u.id, w: u.weapon, dur: u.reload, empty, feed: Ws.feedT || null}) }   /* (0.27.0: a revolver's cylinder emptied into the reserve, then filled whole) */
 	u.cd -= DT;
 	cool(S, u);
+	/* (0.32.0, Part 3d items 1, 10, 11) the selector: a press changes the way it fires (with a click), not while the bash is in hand; single
+	   shots' trigger let go: the disconnector's click; the hammer's dry click on an empty chamber with nothing to load */
+	if (I.mode && W.modes && u.swapT <= 0) { const m = W.modes[(W.modes.indexOf(modeOf(u)) + 1) % W.modes.length]; (u.modes || (u.modes = {}))[u.weapon] = m; u.modeAt = S.t; ev(S, 'mode', {id: u.id, w: u.weapon, mode: m}) }
+	if (W.modes && modeOf(u) == 'semi' && u.fireHeld && !I.fire && S.t - (u.firedAt == null ? -9 : u.firedAt) < 1.5) ev(S, 'reset', {id: u.id, w: u.weapon});
+	if (W.dry && I.fire && !u.fireHeld && am.mag <= 0 && am.res <= 0 && u.reload <= 0) ev(S, 'dry', {id: u.id, w: u.weapon});
 	/* (0.30.0, Part 3c item 5) a weapon braced to fire (W.still, the neutron lancer): not while sprinting, nor off the ground on jump jets */
 	u.unbraced = !!W.still && (sprint || !u.onGround);
 	const ready = u.cd <= 0 && u.reload <= 0 && u.swapT <= 0 && (am.mag > 0 || !Ws.mag) && !u.reviving && t - u.bashAt >= BASH.hold && !(W.heat && u.vent > 0) && !u.unbraced;
 	/* (0.30.0: a single round's weapon loads the next at once, while there are cells to load) */
-	const loose = k => { u.cd = W.rate; if (Ws.mag) am.mag--; u.phase = 0; u.firedAt = S.t; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, l > 0.2, k); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k}); if (hit) u.lastHit = S.t;
+	const loose = k => { if (W.modes) u.runN = modeOf(u) == 'auto' && S.t - (u.firedAt == null ? -9 : u.firedAt) < W.rate * 1.6 + DT ? (u.runN || 0) + 1 : 0; u.cd = W.modes ? W.rate + Math.max(-DT, Math.min(0, u.cd)) : W.rate;   /* (0.32.0: the cycle's own length kept, step by step) */ if (Ws.mag) am.mag--; u.phase = 0; u.firedAt = S.t; const hit = playerShot(S, u, I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, l > 0.2, k); ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k}); if (hit) u.lastHit = S.t;
 		if (W.feed == 'single' && Ws.mag && am.mag <= 0 && am.res > 0) { u.reload = W.reload / qk; ev(S, 'reload', {id: u.id, w: u.weapon}) } };
 	if (W.charge) holdCharge(S, u, W, I.fire, ready, loose);
 	else {
@@ -435,7 +457,7 @@ function stepPlayer(S, u, I) {
 		   trigger does meanwhile; the rate is then the wait after the burst's last round */
 		if (W.burst) { if (I.fire && !u.fireHeld && u.reload <= 0) u.pull = true;   /* (not one that started a reload) */
 			if (ready && (u.burst > 0 || u.pull)) { if (!(u.burst > 0)) { u.burst = W.burst.n; u.pull = false } const c0 = Math.max(-DT, u.cd); loose(1); u.burst--; if (u.burst > 0 && am.mag > 0) u.cd = c0 + W.burst.gap; else { u.burst = 0; u.cd = c0 + W.rate } } }   /* (what's left of a step carried over, so the gaps keep their length) */
-		else if (((I.fire && (W.auto || !u.fireHeld)) || (W.load && u.pull)) && ready && (!W.spin || u.spin >= 1)) { u.pull = false; loose(1) } }   /* (0.28.0: or the pull that stopped its loading) */
+		else if (((I.fire && ((W.modes ? modeOf(u) == 'auto' : W.auto) || !u.fireHeld)) || (W.load && u.pull)) && ready && (!W.spin || u.spin >= 1)) { u.pull = false; loose(1) } }   /* (0.28.0: or the pull that stopped its loading) */
 	u.fireHeld = !!I.fire;
 	if (I.nade && u.nades > 0 && !u.nadeHeld) throwNade(S, u); u.nadeHeld = !!I.nade;
 	/* the injector: held beside a downed ally */
@@ -521,7 +543,7 @@ function stepBot(S, u) {
 	if (S.calls && u.goalAt == t) Sr.botGoal(S, u);
 	/* targets: the nearest enemy it can see, looked for again after its reaction time */
 	if (t - u.aimAt > react || (u.aim && !live(u.aim))) { u.aimAt = t; let best = null;
-		const cand = []; for (const e of S.units) if (e.side != u.side && live(e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < 70 && (!S.F.CLOSE || Td.aware(S, u, e, d))) cand.push([d - (e.seed ? 30 : e.kind == 'hivewalker' ? 24 : 0), e]) }   /* (0.14.0: the seed's carrier first, then the Hivewalker) */
+		const cand = []; for (const e of S.units) if (e.side != u.side && live(e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < (W.bot && W.bot.see || 70) && (!S.F.CLOSE || Td.aware(S, u, e, d))) cand.push([d - (e.seed ? 30 : e.kind == 'hivewalker' ? 24 : 0), e]) }   /* (0.14.0: the seed's carrier first, then the Hivewalker) */
 		cand.sort((a, b) => a[0] - b[0]); for (const [, e] of cand.slice(0, 4)) if (sees(S, u, e)) { best = e; break }
 		/* (0.29.0, Part 3c item 2) a grenadier lobs at two or more together (within its blast of the one it marks), or at one behind cover: seen,
 		   but low behind something; or unseen within its reach, with the air clear over them. Anyone else is the pistol's (above) */
@@ -557,15 +579,20 @@ function stepBot(S, u) {
 	stepBash(S, u);
 	/* firing: a roll against its aim, along a clear line; a miss lands on what it meets */
 	const am = u.ammo[u.weapon];
-	if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) am.mag = Ws.mag }
+	if (u.reload > 0) { u.reload -= DT; if (u.reloadEmpty && !u.racked && W.reloadEmpty && u.reload <= RACK) { u.racked = true; ev(S, 'rack', {id: u.id, w: u.weapon}) } if (u.reload <= 0) am.mag = Ws.mag }
 	const reach = reach0(u);
 	if (firing && u.aim && u.state == 'alive' && u.reload <= 0 && (u.cd -= DT) <= 0 && !u.bashing && Math.abs(dy) < 0.35 && !(W.bot.max && reach > W.bot.max) && !(W.arm && (!u.lob || reach < W.bot.min)) && !(W.pierce && (am.mag <= 0 || !lanceAt(S, u, u.aim)))) {   /* (0.30.0: a lancer only as lanceAt says) */   /* (0.29.0: a grenade only as above, never nearer than its least reach) */   /* (0.14.0: a burst may have dropped it in this step; 0.27.0: never past its weapon's reach) */
 		/* (0.27.0) a burst rifle's three rounds a gap apart, then the bot's own wait after the rate */
-		if (W.burst) { u.burst = (u.burst > 0 ? u.burst : W.burst.n) - 1; u.cd = u.burst > 0 ? W.burst.gap : W.rate + W.bot.a + R() * W.bot.b } else u.cd = W.bot.a + R() * W.bot.b;
-		u.firedAt = t; if (W.pierce) am.mag--; else if (Ws.mag && --am.mag <= 0) { u.reload = W.reload / (Ws.quick || 1); u.burst = 0; ev(S, 'reload', {id: u.id, w: u.weapon}) }
+		if (W.burst) { u.burst = (u.burst > 0 ? u.burst : W.burst.n) - 1; u.cd = u.burst > 0 ? W.burst.gap : W.rate + W.bot.a + R() * W.bot.b }
+		/* (0.32.0, Part 3d item 7) the Retro Carbine: single shots past its reach for automatic (further with a drum or cassette), automatic inside */
+		/* (its sights let it look for a target out to bot.see m, where the rest look to 70 m: its single shots are for past 80 m) */
+		else if (W.modes) { const m = reach > (Ws.mag > 40 ? W.bot.autoBig : W.bot.auto) ? 'semi' : 'auto'; if (modeOf(u) != m) { (u.modes || (u.modes = {}))[u.weapon] = m; u.modeAt = t; ev(S, 'mode', {id: u.id, w: u.weapon, mode: m}) }
+			u.cd = m == 'semi' ? W.bot.semiA + R() * W.bot.semiB : W.bot.a + R() * W.bot.b }
+		else u.cd = W.bot.a + R() * W.bot.b;
+		u.firedAt = t; if (W.pierce) am.mag--; else if (Ws.mag && --am.mag <= 0) { u.reload = u.reloadT = reloadOf(W, Ws, true); u.reloadEmpty = true; u.racked = false; u.burst = 0; ev(S, 'reload', {id: u.id, w: u.weapon, dur: u.reload, empty: true, feed: Ws.feedT || null}) }
 		const e = u.aim, dd = reach, moving = Math.hypot(e.vx, e.vz) > 2;
 		/* (0.14.0) Bulwark's squad bots stand in for people (the tests'): they hit surer and harder than a war's bots, about as a player does */
-		const PX = S.bw ? (u.npc ? Bw.NPC : Bw.PROXY) : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) / (u.aimK || 1));
+		const PX = S.bw ? (u.npc ? Bw.NPC : Bw.PROXY) : null, pHit = Math.min(0.85, (0.5 - dd / W.bot.reach) * (moving ? 0.75 : 1) * (e.crouch ? 0.75 : 1) * D.aim * (S.mode == 'tdm' ? Td.AIM : 1) * (works(u, 'visor') ? 1 : Dm.K.botAim) * (PX ? PX.aim : 1) * (W.modes && modeOf(u) == 'semi' ? 1.15 : 1) / (u.aimK || 1));
 		/* (0.29.0) a grenade, lobbed for where the target stands (an arc found as the ladder's are), off by a little more the further it is
 		   and when the roll misses; it flies, arms and bursts as a player's does */
 		/* (0.30.0) a lancer's beam: laid on the target's chest when the roll hits, off to a side by up to 1.6 m when it misses; then traced
@@ -710,6 +737,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

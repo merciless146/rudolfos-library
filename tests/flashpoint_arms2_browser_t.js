@@ -6,6 +6,9 @@
    when aimed and its marks on the HUD, its grenades in a row, loaded one at a time through its gate, each with its sound.
    (0.30.0) the neutron lancer: its beam drawn hanging in the air, its crack, its charge on the HUD filling over 4 s with the coils'
    whine and a chime when ready; not fired while sprinting.
+   (0.32.0, Part 3d item 18) the Retro Carbine: its cover and rear sight seen to slide back, the case leaving upwards, the selector moved
+   with M and the HUD's mark, single shots and automatic, the two reloads (the magazine rocked out and in; from empty the charging handle),
+   over the shoulder, the drum and the cassette on their tiers, the 2× optic on the shroud.
      node tests/flashpoint_arms2_browser_t.js [PORT] [SHOTDIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -169,6 +172,54 @@ const errs = [];
 		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(60);
 		s = await state(); const bt = await f.evaluate(() => window.BEAM); await shot('16-neutron-tp');
 		ok('27. over the shoulder: the lancer braced at the soldier\'s hip, its beam and its crack', s.ids.includes('gun:neutron') && bt && s.ev.some(e => e.type == 'shot' && e.w == 'neutron') && s.snd.some(x => x.k == 'shot' && x.w == 'neutron'), {ids: s.ids, bt});
+		/* ================= (0.32.0, Part 3d) the Retro Carbine ================= */
+		await f.evaluate(() => { const {me, SND, R, V} = FpBattle; me.suit.w = Object.assign({}, me.suit.w, {retro: RiftFpArms.base('retro')});
+			for (const k of ['selector', 'rack', 'dry', 'reset']) { const f0 = SND[k]; SND[k] = function (...a) { SNDS.push({k, w: a[0]}); return f0.apply(this, a) } }
+			{ const f0 = SND.reload; SND.reload = function (w, o) { SNDS.push({k: 'reload', w, dur: o && o.dur, empty: o && o.empty, feed: o && o.feed}); return f0.apply(this, arguments) } }
+			window.RT = {back: 0, up: -1, cases: 0};
+			const fr4 = R.frame; R.frame = Fr => { const near = i => Math.hypot(i.pos[0] - me.x, i.pos[2] - me.z) < 4, own = Fr.items.filter(i => i.id.startsWith('gun:retro') && near(i)), gun = own.findLast(i => /^gun:retro(:|$)/.test(i.id) && !/:[vrmet](:|$)/.test(i.id));
+				RT.back = Math.max(RT.back, V.retroBack || 0); RT.cases = Math.max(RT.cases, V.retroCases || 0);
+				if (gun) { const u = gun.rot.slice(3, 6), L = Math.hypot(...u); for (const c of Fr.items.filter(i => i.id == 'rcase')) RT.up = Math.max(RT.up, ((c.pos[0] - gun.pos[0]) * u[0] + (c.pos[1] - gun.pos[1]) * u[1] + (c.pos[2] - gun.pos[2]) * u[2]) / L / L) }
+				const sel = own.findLast(i => i.id == 'gun:retro:e'), mg = own.findLast(i => i.id.startsWith('gun:retro:m:')); RT.sel = sel ? Array.from(sel.rot) : null; RT.mag = mg ? {id: mg.id, rot: Array.from(mg.rot)} : null; RT.feeds = own.filter(i => i.id.startsWith('gun:retro:m:')).map(i => i.id); return fr4(Fr) };
+			arm('retro'); FpBattle.cam.fp = true; FpBattle.cam.pitch = 0 }); await sleep(900);
+		const sel0 = await f.evaluate(() => RT.sel), mag0 = await f.evaluate(() => RT.mag);
+		await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(30); await shot('17-retro-fp-cycle'); await sleep(400);
+		s = await state(); const rt = await f.evaluate(() => Object.assign({}, RT));
+		ok('29. a click of the Retro Carbine: one round, its crack; 27 of its 28 on the HUD, AUTO marked over them', s.ev.filter(e => e.type == 'shot' && e.w == 'retro').length == 1 && s.snd.some(x => x.k == 'shot' && x.w == 'retro') && s.rounds && s.rounds.kind == 'magazine' && s.rounds.n == 28 && s.rounds.left == 27 && s.rounds.mode == 'auto', {ev: s.ev, r: s.rounds});
+		ok('30. drawn in first person with its cover, rod, selector, trigger and magazine apart; the cover and rear sight slid back 4 cm by the shot, and the spent case thrown up out of the top', ['gun:retro', 'gun:retro:v', 'gun:retro:r', 'gun:retro:e', 'gun:retro:t', 'gun:retro:m:magazine'].every(i => s.ids.includes(i)) && rt.back > 0.035 && rt.back <= 0.0401 && rt.cases >= 1 && rt.up > 0.12, {ids: s.ids, rt});
+		/* the selector: M */
+		await f.evaluate(async () => { EV.length = 0; SNDS.length = 0; dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyM'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyM'})) }); await sleep(400);
+		s = await state(); const sel1 = await f.evaluate(() => RT.sel); await shot('18-retro-single');
+		ok('31. M: the selector moved with its click, and SINGLE marked on the HUD', s.ev.some(e => e.type == 'mode') && s.snd.some(x => x.k == 'selector') && s.rounds.mode == 'semi' && turn(sel0, sel1) > 0.4, {ev: s.ev, r: s.rounds, sel: turn(sel0, sel1)});
+		await f.evaluate(() => { EV.length = 0; SNDS.length = 0 }); await pg.mouse.down(); await sleep(700); await pg.mouse.up(); await sleep(200); s = await state();
+		ok('32. single: the trigger held 0.7 s fires once, and letting go clicks the disconnector', s.ev.filter(e => e.type == 'shot').length == 1 && s.snd.some(x => x.k == 'reset'), s.ev);
+		await f.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyM'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyM'})); EV.length = 0 }); await sleep(300);
+		await pg.mouse.down(); await sleep(700); await pg.mouse.up(); await sleep(200); s = await state(); await f.evaluate(() => { RT.cases = 0 });
+		ok('33. automatic again: the trigger held 0.7 s, four or more rounds', s.ev.filter(e => e.type == 'shot').length >= 4 && s.rounds.mode == 'auto', s.ev.filter(e => e.type == 'shot').length);
+		/* aimed through its own peep */
+		await pg.mouse.down({button: 'right'}); await until(() => FpBattle.me.raise >= 1, 40); await sleep(400); await shot('19-retro-peep'); await pg.mouse.up({button: 'right'}); await sleep(300);
+		/* R with a round chambered */
+		await f.evaluate(() => { EV.length = 0; SNDS.length = 0 }); await f.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyR'})); await new Promise(r => setTimeout(r, 80)); dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyR'})) });
+		await until(() => FpBattle.me.reloadT - FpBattle.me.reload > 0.25, 40); const rock = await f.evaluate(() => RT.mag); await shot('20-retro-reload');
+		await until(() => FpBattle.me.reloadT - FpBattle.me.reload > 0.85, 40); const mgone = await f.evaluate(() => RT.mag);
+		await until(() => FpBattle.me.reload <= 0, 60); s = await state();
+		ok('34. R with a round chambered: 2.4 s, its sound timed to it; the magazine rocked forward about its hook, then out of sight, then back home full', s.snd.some(x => x.k == 'reload' && x.w == 'retro' && Math.abs(x.dur - 2.4) < 0.05 && !x.empty) && rock && turn(mag0.rot, rock.rot) > 0.2 && !mgone && s.am.mag == 28 && !s.snd.some(x => x.k == 'rack'), {snd: s.snd, rock: rock && turn(mag0.rot, rock.rot), mgone, am: s.am});
+		/* from empty: the hammer on nothing, the reload and the charging handle */
+		await f.evaluate(() => { FpBattle.me.ammo.retro.mag = 0; EV.length = 0; SNDS.length = 0; RT.back = 0 }); await click();
+		await until(() => FpBattle.me.reload > 0 && FpBattle.me.reload < 0.3, 60); await shot('21-retro-charging-handle'); await until(() => FpBattle.me.reload <= 0, 40); s = await state(); const rb = await f.evaluate(() => RT.back);
+		ok('35. from empty: the hammer\'s dry click, 2.9 s, and the rear sight pulled back past a shot\'s travel and let fly, with its sound', s.snd.some(x => x.k == 'dry') && s.snd.some(x => x.k == 'reload' && Math.abs(x.dur - 2.9) < 0.05 && x.empty) && s.snd.some(x => x.k == 'rack') && rb > 0.045 && s.am.mag == 28, {snd: s.snd, rb});
+		/* over the shoulder */
+		await f.evaluate(() => { FpBattle.cam.fp = false; EV.length = 0; SNDS.length = 0 }); await sleep(900); await click(); await until(() => EV.some(e => e.type == 'shot'), 40); await sleep(40); await shot('22-retro-tp'); await sleep(250);
+		s = await state();
+		ok('36. over the shoulder: the carbine with its cover, rod and magazine in the soldier\'s hands, its crack', ['gun:retro', 'gun:retro:v', 'gun:retro:r', 'gun:retro:m:magazine'].every(i => s.ids.includes(i)) && s.snd.some(x => x.k == 'shot' && x.w == 'retro'), s.ids);
+		/* its tiers: a drum, a cassette; an optic on the shroud */
+		const tier = async (t, optic) => { await f.evaluate(([t, optic]) => { const G = RiftFpGear; const home = Object.values(G.makers()).find(x => x.makes && x.makes.retro && x.kind == 'corp'); let fit = G.put(G.stockFit('medium-assault'), 'mount.medium', G.ref('retro', t, t == 'std' ? undefined : home.id)); if (optic) fit = G.put(fit, 'optic.medium', G.ref(optic));
+			const w = G.derive(fit).w.retro; FpBattle.me.suit.w = Object.assign({}, FpBattle.me.suit.w, {retro: w}); arm('retro') }, [t, optic]); await sleep(700); return f.evaluate(() => ({feeds: RT.feeds, ids: (window.IDS || []).filter(i => /^gun:retro/.test(i)), r: FpBattle.g.rounds})) };   /* (feeds: the player's own, near them; the soldiers' fifths carry it too) */
+		const dr = await tier('pro'); await shot('23-retro-drum'); await f.evaluate(() => { FpBattle.cam.fp = true }); await sleep(600); await shot('24-retro-drum-fp');
+		const cs = await tier('cb'); await shot('25-retro-cassette-fp'); await f.evaluate(() => { FpBattle.cam.fp = false }); await sleep(600); await shot('26-retro-cassette-tp');
+		ok('37. a Prototype copy fed by a drum (56 on the HUD), a Contraband by a cassette (84), each drawn in the magazine\'s place', dr.feeds.includes('gun:retro:m:drum') && !dr.feeds.includes('gun:retro:m:magazine') && dr.r.n == 56 && cs.feeds.includes('gun:retro:m:cassette') && cs.r.n == 84, {dr, cs});
+		const op = await tier('std', 'optic'); await f.evaluate(() => { FpBattle.cam.fp = true }); await pg.mouse.down({button: 'right'}); await until(() => FpBattle.me.raise >= 1, 40); await sleep(400); await shot('27-retro-optic'); await pg.mouse.up({button: 'right'});
+		ok('38. the 2× optic on its mount over the fixed shroud', op.ids.includes('gun:retro:optic'), op.ids);
 		ok('28. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }

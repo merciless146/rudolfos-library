@@ -917,7 +917,25 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 - every *start* number.
 
 ### Part 3d. A sixth weapon: the owner's rifle
-**Status:** planned (2026-12-21; its action re-read on 2026-12-22 from the owner's description), not built.
+**Status:** being built by the scheduled task track A. Built (Flashpoint 0.32.0, Rifthelm 0.9.84): the Retro Carbine, items 1 to 13
+and 15 to 18. Still to come: the armoury's cutaway view (item 14), then the concept film.
+- *As built, for the owner to overrule:*
+  - **its key is M**, not B: B has been the orbital strike's since 0.25.0, and every gamepad button is taken (the D-pad's left is the
+    strike's too). On a gamepad the weapon button held 0.3 s changes the way it fires (a tap still changes weapon, now on its release),
+    until the fire mode is given a button of its own in the settings; on touch, a Mode button while it is in hand;
+  - the second push at 52 ms (the table's), not 45 ms; a quarter of the kick;
+  - its makers vary its damage and spread only: its tiers' magazines and reloads are the table's exactly (no faster loading by tier);
+  - a run on automatic is shots no further apart than 1.6 cycles; the riding sight's cost starts with its second shot;
+  - a pull on an empty chamber clicks the hammer and starts the reload from empty (2.9 s, ending with the charging handle); with
+    nothing left, only the click;
+  - bots carry it in **team deathmatch only**, each side's first (a carbine before). King of the hill keeps its bots: with the rifle
+    in any of its carbines' places its battles of bots came out under the 12 minutes on average its checks hold them to. Rifle bots
+    look for a target out to 120 m (the others to 70 m), so that its single shots past 80 m happen; automatic every 0.19 to 0.29 s,
+    single shots every 0.36 to 0.64 s;
+  - the drawing's black top edge and the white under it to the shroud are read as one tall forward assembly enclosing the rod; the
+    optics stand on a bridge over it, on the fixed shroud; the selector's two places are single and automatic (no safe);
+  - colours: the stock and handguard a dark olive polymer, the receiver and shroud grey, the moving cover blued black, the rod and
+    front sight bare grey, the case brass.
 
 The owner, 2026-12-21, with a blueprint: "This is a blueprint for a concept weapon I'd drawn for a fictional setting more
 than a decade ago. I would like a thorough analysis of how it would operate as a semi/full automatic rifle, with that

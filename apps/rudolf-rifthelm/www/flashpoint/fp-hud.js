@@ -230,9 +230,15 @@ function draw(H, S, me, C, g) {
 			text(tr(ready ? 'Ready' : am.res > 0 || me.reload > 0 ? 'Charging' : 'Out of rounds'), x0 - 8 * k, y + h, 'right', ready ? '#f4f0ff' : '#b89cff', 11, 600);
 			if (me.unbraced && ready) text(tr('Feet on the ground to fire'), W / 2, Ht / 2 + 52 * k, 'center', '#d8ccff', 12);
 			g.rounds = {kind: 'charge', k: ck, ready, unbraced: !!me.unbraced} }
+		/* (0.32.0, Part 3d items 1 and 13) the Retro Carbine: its rounds in their columns (two in a magazine, more in a drum or cassette), the
+		   next at the right; and the way it fires, marked over them (AUTO or SINGLE, lit a moment when changed) */
+		else if (Wp.modes && Ws.mag) { const n = Ws.mag, cols = n > 60 ? 4 : n > 40 ? 3 : 2, per = Math.ceil(n / cols), w = Math.max(2, (n > 40 ? 2 : 3) * k), h = 4 * k, gx = 1 * k, x1 = W - 24 * k, y0 = Ht - 104 * k - cols * (h + gx);
+			for (let i = 0; i < n; i++) { const c = i % cols, r = Math.floor(i / cols), x = x1 - (per - r) * (w + gx); cx.fillStyle = i < am.mag ? '#efc488' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y0 + c * (h + gx), w, h) }
+			const md = B.modeOf(me), fresh = t - (me.modeAt == null ? -9 : me.modeAt) < 0.8; text(tr(md == 'semi' ? 'Single' : 'Automatic'), W - 24 * k, y0 - 6 * k, 'right', fresh ? '#ffffff' : md == 'semi' ? '#9fd0ea' : '#efc488', 11, 700);
+			g.rounds = {kind: 'magazine', n, cols, left: am.mag, mode: md, feed: Ws.feedT || 'magazine'} }
 		if (Wp.heat) {}
 		else if (Wp.pierce) {}
-		else if (me.reload > 0) { if (!Wp.load) bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / (Wp.reload / (Ws.quick || 1)), '#efc488');   /* (0.28.0: a tier that loads faster; shells are shown going in) */ text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
+		else if (me.reload > 0) { if (!Wp.load) bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / (me.reloadT || Wp.reload / (Ws.quick || 1)), '#efc488');   /* (0.28.0: a tier that loads faster; shells are shown going in) */ text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
 		/* reviving */
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }

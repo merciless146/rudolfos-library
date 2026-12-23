@@ -1501,6 +1501,21 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.84: Flashpoint 0.32.0, the Retro Carbine** (docs/plan-flashpoint.md Part 3d, the owner's rifle from their own blueprint;
+  items 1 to 13 and 15 to 18; the armoury's cutaway view, item 14, is the next PR). 0.9.83 is #263's.
+  - The rifle (`retro`, a primary of the gatling family): two ways to fire (`modes`; M, the weapon button held on a gamepad, or the
+    touch Mode button), 0.135 s a shot either way, 19 a round, 28 rounds and 140 more; slugs at 520 m/s to 260 m. Single shots aimed
+    at 0.3 (0.5 on automatic) with 70% of the kick; on automatic through its own riding rear sight, a fifth wider after a run's first
+    shot (an optic on the fixed shroud, reflex or 2×, has no such cost). A rolling recoil (0.014, rising over 20 ms, a quarter again at
+    52 ms). Two reloads: 2.4 s with a round chambered, 2.9 s from empty (the hammer's dry click, then the charging handle 0.45 s before
+    the end). Its tiers' own magazines: 28, 30, 56 (a drum: 10% slower to the eye), 84 (a cassette: 20%, and 4% slower to carry).
+  - The model follows the blueprint point by point; apart: the tall forward bolt assembly with its rugged rear sight (forked over the
+    port on top), the rod, the selector, the trigger, the magazine, drum or cassette. Its animation is Part 3d's table: the gas puff,
+    the cover and rod back 4 cm from 6 to 30 ms and home from 82 to 112 ms, the brass case up out of the top at 42 ms with a wisp, the
+    selector, the trigger, the magazine rocked forward and out and the new one rocked in, the rear sight pulled to charge it.
+  - Bots: each side's first in team deathmatch (king of the hill keeps its bots: its battles came out too short); single shots past
+    80 m (110 with a drum or cassette), automatic inside; it looks for a target out to 120 m.
+  - Tested in `tests/flashpoint_arms2_t.js` (checks 91 to 110) and `tests/flashpoint_arms2_browser_t.js` (checks 29 to 38).
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular
