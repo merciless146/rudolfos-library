@@ -79,6 +79,12 @@ function create(opts) {
 				if (mine) { nz(0.018, 3900, 6, 0.16, 'bandpass', 0, t + 0.22); nz(0.012, 5200, 7, 0.07, 'bandpass', 0, t + 0.25) } }
 			/* (0.30.0) the neutron lancer's shot: a deep crack, a sub-bass drop and the beam's long hiss */
 			else if (w == 'neutron') { const kk = near(d * 0.5); nz(0.06, 2600, 0.7, 0.7 * kk, 'bandpass', pan); tone(95, 32, 0.5, 0.7 * kk, 'sine', pan); tone(1900, 240, 0.22, 0.22 * kk, 'sawtooth', pan); nz(0.9, 6200, 0.5, 0.22 * kk, 'highpass', pan, t + 0.03) }
+			/* (0.32.0, Part 3d item 15) the Retro Carbine: a deeper crack than the carbine's, then (heard near) two softer knocks a moment apart,
+			   the cover stopping (30 ms) and the rear assembly stopping (52 ms), and a third as they close (112 ms); on automatic a rolling rattle.
+			   One's own: the spent case ringing on the ground */
+			else if (w == 'retro') { tone(1250, 280, 0.08, 0.3 * k, 'sawtooth', pan); nz(0.06, 2400 - 1100 * (1 - k), 0.8, 0.5 * k, 'bandpass', pan); nz(0.16, 170, 0.7, 0.44 * k * k, 'lowpass', pan);
+				if (d < 30) { const q = mine ? 1 : near(d * 2); nz(0.025, 900, 3, 0.16 * q, 'bandpass', pan, t + 0.03); nz(0.03, 520, 3, 0.2 * q, 'bandpass', pan, t + 0.052); nz(0.022, 1300, 4, 0.13 * q, 'bandpass', pan, t + 0.112) }
+				if (mine) { tone(4100, 3900, 0.09, 0.035, 'triangle', 0.3, t + 0.55); tone(6150, 5900, 0.05, 0.02, 'sine', 0.3, t + 0.56) } }
 			else if (w == 'needle') { tone(2600, 1900, 0.06, 0.07 * k, 'sine', pan) }
 			else if (w == 'rockets') { nz(0.5, 420, 0.6, 0.7 * k, 'lowpass', pan); nz(0.9, 1300, 0.6, 0.3 * k, 'bandpass', pan); tone(140, 60, 0.25, 0.4 * k, 'sine', pan) }
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
@@ -144,8 +150,14 @@ function create(opts) {
 		behind(v) { muffled = !!v },
 		footfall(d, pan) { const k = near(d * 2.2); nz(0.06, 620, 1.4, 0.3 * k, 'bandpass', pan); nz(0.04, 150, 0.8, 0.25 * k, 'lowpass', pan) },
 		step(run) { nz(0.05, run ? 900 : 700, 1.5, run ? 0.07 : 0.05, 'bandpass') },
-		reload(w) { if (!ctx) return; const t = t0();
+		reload(w, o) { if (!ctx) return; const t = t0();
 			/* (0.27.0) the revolver: the cylinder swung out, the empties dropped, the speedloader's push, its spin (a run of clicks) and the snap shut */
+			/* (0.32.0) the Retro Carbine: the catch, the magazine rocked forward and out, the new one hooked in at the front and rocked back
+			   until it clicks (a drum or a cassette slower and heavier), at its share of the reload's time (o.dur; from empty the last 0.5 s
+			   is the charging handle's, rack()) */
+			if (w == 'retro') { const D = (o && o.dur || 2.4) - (o && o.empty ? 0.5 : 0), hv = o && (o.feed == 'drum' || o.feed == 'cassette') ? 1.6 : 1;
+				nz(0.03, 2600, 5, 0.16, 'bandpass', 0, t + 0.05); nz(0.07, 700 / hv, 2, 0.18 * hv, 'bandpass', 0, t + D * 0.12); nz(0.05, 400, 1.5, 0.08 * hv, 'lowpass', 0, t + D * 0.3);
+				nz(0.06, 900 / hv, 2.5, 0.2 * hv, 'bandpass', 0, t + D * 0.48); nz(0.08, 520 / hv, 2, 0.22 * hv, 'bandpass', 0, t + D * 0.66); nz(0.02, 3800, 6, 0.2, 'bandpass', 0, t + D * 0.68); return }
 			if (w == 'lever') { nz(0.04, 1900, 4, 0.2, 'bandpass', 0, t + 0.05); return }   /* (0.28.0: its action opened; each shell is round()) */
 			if (w == 'neutron') { nz(0.05, 900, 2, 0.16, 'bandpass', 0, t); tone(120, 160, 0.3, 0.06, 'triangle', 0, t + 0.02); return }   /* (0.30.0: the spent cell out; the coils' whine is whine()) */
 			if (w == 'launcher') { nz(0.05, 1300, 3, 0.2, 'bandpass', 0, t + 0.04); tone(900, 700, 0.06, 0.05, 'triangle', 0, t + 0.06); return }   /* (0.29.0: the gate swung open; each grenade is round(w)) */
@@ -156,6 +168,11 @@ function create(opts) {
 			nz(0.05, 1100, 2.5, 0.16, 'bandpass', 0, t); nz(0.018, 3600, 6, 0.14, 'bandpass', 0, t + 0.06) },
 		/* (0.29.0) a launched grenade that hadn't armed, striking something and bouncing off it */
 		clink(d, pan) { if (!ctx) return; const k = near(d); nz(0.03, 2800, 5, 0.3 * k, 'bandpass', pan); tone(1500, 1100, 0.05, 0.08 * k, 'triangle', pan) },
+		/* (0.32.0) the Retro Carbine's rear sight pulled back and let fly; its selector's click; the disconnector's small one; the hammer on nothing */
+		rack() { if (!ctx) return; const t = t0(); nz(0.09, 1500, 3, 0.18, 'bandpass', 0, t); nz(0.02, 3300, 6, 0.14, 'bandpass', 0, t + 0.1); nz(0.05, 1100, 3, 0.3, 'bandpass', 0, t + 0.24); nz(0.03, 520, 3, 0.2, 'bandpass', 0, t + 0.26) },
+		selector() { if (!ctx) return; nz(0.012, 4600, 7, 0.14, 'bandpass', 0, t0()); tone(2100, 2000, 0.02, 0.04, 'square', 0, t0() + 0.01) },
+		reset() { if (!ctx) return; nz(0.008, 5400, 8, 0.06, 'bandpass', 0, t0()) },
+		dry() { if (!ctx) return; nz(0.015, 3000, 6, 0.22, 'bandpass', 0, t0()); tone(1700, 1500, 0.02, 0.05, 'triangle', 0, t0()) },
 		shut() { if (!ctx) return; nz(0.04, 1500, 4, 0.24, 'bandpass', 0, t0()) },
 		radio() { nz(0.06, 2000, 2, 0.12, 'bandpass'); tone(1800, 1800, 0.05, 0.05, 'square') },
 		down() { tone(400, 60, 0.9, 0.3, 'sine'); nz(0.6, 400, 1, 0.3, 'lowpass') },
@@ -173,7 +190,7 @@ function create(opts) {
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	/* (0.9.0) which volume each sound is played at */
-	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms',
+	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms', rack: 'arms', selector: 'arms', reset: 'arms', dry: 'arms',
 		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
 	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }

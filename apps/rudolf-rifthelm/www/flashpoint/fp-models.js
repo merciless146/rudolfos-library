@@ -123,7 +123,7 @@ function reflex(m, y, z, g) { box(m, [-0.02, y, z], [0.02, y + 0.016, z + 0.075]
 /* (0.7.0) the sights a weapon's mount takes (fp-arms.js OPTICS), each built onto a weapon by where its rail is: y the rail's
    height, z the sight's back, f where a front post stands [y, z], d the weapon's dark finish. Returns how high the line through it runs */
 const SIGHTS = {
-	iron(m, a, d) { const sy = a.y + (a.short ? 0.017 : 0.034), [fy, fz] = a.f, w = a.short ? 1 : 1.25; if (!a.short) box(m, [-0.016, a.y, a.z], [0.016, sy - 0.014, a.z + 0.03], d);
+	iron(m, a, d) { if (a.built != null) return a.built;   /* (0.32.0: the Retro Carbine's peep and post are its own, drawn with it) */ const sy = a.y + (a.short ? 0.017 : 0.034), [fy, fz] = a.f, w = a.short ? 1 : 1.25; if (!a.short) box(m, [-0.016, a.y, a.z], [0.016, sy - 0.014, a.z + 0.03], d);
 		/* (0.28.0: the shotgun's rear sight a ghost ring, the line of sight through its middle) */
 		if (a.ghost) ring(m, sy - 0.004, 0.008, 0.003, a.z, a.z + 0.006, 10, d); else for (const x of [-0.014, 0.006]) box(m, [x * w, sy - 0.017, a.z], [(x + 0.008) * w, sy + 0.001, a.z + 0.015], d); if (!a.short) box(m, [-0.006, fy, fz - 0.004], [0.006, sy - 0.016, fz + 0.012], d); box(m, [-0.003, a.short ? fy : sy - 0.017, fz], [0.003, sy - 0.001, fz + 0.008], lit(a.bead || [0.6, 1, 0.7], 0.9)); return sy },   /* (0.27.0: the magnum's bead gold) */
 	reflex(m, a, d) { if (a.short) { box(m, [-0.015, a.y, a.z], [0.015, a.y + 0.01, a.z + 0.045], d); for (const x of [-0.02, 0.017]) box(m, [x, a.y + 0.006, a.z + 0.02], [x + 0.003, a.y + 0.044, a.z + 0.032], d); box(m, [-0.02, a.y + 0.043, a.z + 0.02], [0.02, a.y + 0.047, a.z + 0.032], d); return a.y + 0.026 }
@@ -263,19 +263,92 @@ const GUNS = {
 		box(m, [-0.05, 0.012, 0.96], [0.05, 0.055, 1.02], d); box(m, [-0.05, -0.045, 0.96], [0.05, -0.002, 1.02], d); box(m, [-0.036, -0.002, 0.97], [0.036, 0.012, 1.015], V);   /* (the split emitter, lit between its jaws) */
 		/* the sling: from the block's back, down below the grip, and up to the slab's front */
 		const st = worn([0.12, 0.115, 0.1]); box(m, [-0.012, -0.09, -0.37], [0.012, -0.08, -0.33], st); box(m, [-0.012, -0.3, -0.35], [0.012, -0.29, 0.62], st); box(m, [-0.012, -0.3, -0.37], [0.012, -0.08, -0.36], st); box(m, [-0.012, -0.3, 0.62], [0.012, -0.045, 0.63], st);
-		return {mesh: m, coils, sy: 0.17, mz: 1.0, back: 0.36, hip: true} })()};
+		return {mesh: m, coils, sy: 0.17, mz: 1.0, back: 0.36, hip: true} })(),
+	/* (0.32.0, Part 3d item 16) the Retro Carbine, from the owner's blueprint (docs/flashpoint-arms/rifle-blueprint.png), its outline
+	   taken point by point from the drawing (BP: the drawing's pixels, 0.7 mm each, the grip at the origin): the looped stock and grip in
+	   one piece, the receiver, the trigger in its guard, the magazine catch, the stepped shroud, the side panels and handguard round the
+	   barrel, the open struts by the muzzle under the top strap, and the gas block with its hooded front post. Apart, to move:
+	   cover: the forward bolt assembly (16) with its rugged rear sight (11), forked over the port on top, and the block under it with the
+	     ejector (10): slid back 4 cm at each shot, and pulled back to charge it;
+	   rod: the reciprocating rod (12), forked at the port, from the gas block back, moving with the cover;
+	   mags: what feeds it, by tier (the ribbed magazine curving forward, a drum, a cassette), rocked about magc, the hook at its front;
+	   sel: the selector above the grip on the right, about selc; trg: the trigger, about trgc.
+	   port: where a spent case leaves (upward, between the rear sight and the shroud); gas: the gas block's port; rear: the rear sight */
+	retro: (() => { const s = 0.0007, P = (x, y) => [(x - 265) * s, (170 - y) * s], Z = x => (x - 265) * s, Y = y => (170 - y) * s;
+		const g = worn([0.34, 0.35, 0.355], 0.72), d = worn(GUNDARK), bl = worn([0.12, 0.125, 0.135]), k = worn(GUNBARE, 0.72), fu = worn([0.2, 0.205, 0.18]), gr = worn([0.42, 0.43, 0.43]);
+		/* a side profile (the drawing's points, convex, in order) made solid between -w and w across */
+		const prism = (m, pts, w, col) => { const q = pts.map(p => P(p[0], p[1])), n = q.length, cz = q.reduce((a, p) => a + p[0], 0) / n, cy = q.reduce((a, p) => a + p[1], 0) / n;
+			const tri = (a, b, c, out) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+				if (nn[0] * out[0] + nn[1] * out[1] + nn[2] * out[2] < 0) [b, c] = [c, b]; m.tri(a, b, c, [col(a, out), col(b, out), col(c, out)], out, out, out) };
+			for (const x of [-w, w]) for (let i = 1; i < n - 1; i++) tri([x, q[0][1], q[0][0]], [x, q[i][1], q[i][0]], [x, q[i + 1][1], q[i + 1][0]], [Math.sign(x), 0, 0]);
+			for (let i = 0; i < n; i++) { const a = q[i], b = q[(i + 1) % n], ez = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ez, ey) || 1; let o = [0, -ez / l, ey / l]; if (o[2] * (a[0] - cz) + o[1] * (a[1] - cy) < 0) o = o.map(v => -v);
+				tri([-w, a[1], a[0]], [w, a[1], a[0]], [w, b[1], b[0]], o); tri([-w, a[1], a[0]], [w, b[1], b[0]], [-w, b[1], b[0]], o) }
+			return m };
+		const bx = (m, x0, y0, x1, y1, w0, w1, col) => box(m, [w1 == null ? -w0 : w0, Y(y1), Z(x0)], [w1 == null ? w0 : w1, Y(y0), Z(x1)], col);
+		const m = mesh(), cv = mesh(), rd = mesh(), sl = mesh(), tg = mesh();
+		/* the stock and grip, one piece; the butt plate */
+		prism(m, [[0, 140], [240, 140], [240, 215], [0, 290]], 0.018, fu); prism(m, [[165, 140], [195, 95], [300, 92], [300, 140]], 0.018, fu); bx(m, 240, 140, 302, 215, 0.02, null, fu);
+		prism(m, [[240, 215], [300, 250], [280, 390], [190, 355]], 0.016, fu); bx(m, -7, 136, 0, 294, 0.0195, null, d);
+		/* the receiver, over the grip and round the chamber (its walls up to the cover; open on top between them: the port) */
+		bx(m, 300, 88, 463, 200, 0.023, null, g); bx(m, 463, 110, 476, 200, 0.023, null, g); bx(m, 300, 200, 362, 248, 0.019, null, g); bx(m, 476, 138, 676, 245, 0.024, null, g);
+		bx(m, 355, 240, 450, 248, 0.006, null, d); bx(m, 440, 197, 450, 248, 0.006, null, d);   /* (the trigger guard) */
+		bx(m, 452, 195, 464, 276, 0.007, null, gr);   /* (the magazine catch, 7) */
+		/* the stepped shroud, the side panels and handguard round the barrel, the barrel */
+		bx(m, 655, 138, 1040, 165, 0.021, null, g); prism(m, [[1040, 138], [1054, 162], [1040, 165]], 0.019, g);
+		bx(m, 675, 165, 976, 195, 0.019, null, d); prism(m, [[675, 195], [976, 195], [962, 222], [675, 222]], 0.021, fu);
+		for (let i = 0; i < 6; i++) bx(m, 700 + i * 44, 200, 722 + i * 44, 216, -0.0215, 0.0215, d);   /* (the handguard's grooves) */
+		tube(m, 0, Y(190), 0.0065, 0.0065, Z(676), Z(1295), 9, d); tube(m, 0, Y(190), 0.0095, 0.0095, Z(1268), Z(1295), 9, d);
+		/* the open struts by the muzzle under the top strap, the bar under the gas block, the gas block and its hooded post */
+		bx(m, 1030, 97, 1252, 106, 0.006, null, g); prism(m, [[1040, 106], [1056, 106], [1088, 140], [1072, 140]], 0.012, g); prism(m, [[1110, 106], [1124, 106], [1150, 150], [1136, 150]], 0.012, g);
+		bx(m, 1075, 150, 1292, 163, 0.012, null, d);
+		prism(m, [[1185, 150], [1250, 150], [1250, 84], [1212, 84]], 0.0125, gr);
+		for (const sg of [-1, 1]) bx(m, 1214, 66, 1250, 84, sg < 0 ? -0.0125 : 0.008, sg < 0 ? -0.008 : 0.0125, gr);
+		bx(m, 1226, 78, 1236, 84, 0.0018, null, d); bx(m, 1227, 76, 1235, 78.5, 0.0018, null, lit([0.75, 1, 0.6], 0.85));   /* (the post, its tip lit) */
+		/* the forward bolt assembly: forked over the port; its wedge, its block with the ejector, its rugged rear sight */
+		/* (the drawing's black edge along its top and the white under it to the shroud are all of it: a tall cover enclosing the rod) */
+		prism(cv, [[465, 110], [482, 88], [482, 110]], 0.02, bl); bx(cv, 482, 88, 546, 138, 0.02, null, bl);
+		for (const sg of [-1, 1]) bx(cv, 546, 88, 652, 138, sg < 0 ? -0.02 : 0.009, sg < 0 ? -0.009 : 0.02, bl);
+		bx(cv, 652, 88, 830, 138, 0.02, null, bl); prism(cv, [[830, 88], [856, 88], [870, 101], [870, 112], [860, 138], [830, 138]], 0.02, bl); bx(cv, 856, 100, 980, 110, 0.016, null, bl);
+		for (const sg of [-1, 1]) bx(cv, 560, 112, 640, 116, sg < 0 ? -0.0205 : 0.02, sg < 0 ? -0.02 : 0.0205, k);   /* (a rubbed line along each arm, where the hand meets it) */
+		bx(cv, 488, 117, 655, 135, 0.017, null, d); bx(cv, 500, 114.5, 615, 117.5, 0.004, null, k);
+		bx(cv, 498, 80, 546, 88, 0.014, null, d); for (const sg of [-1, 1]) bx(cv, 504, 64, 538, 88, sg < 0 ? -0.0145 : 0.0098, sg < 0 ? -0.0098 : 0.0145, d);
+		ring(cv, Y(78), 0.0052, 0.0028, Z(518), Z(527), 12, d); box(cv, [-0.004, Y(88), Z(518)], [0.004, Y(84), Z(527)], d);
+		for (let i = 0; i < 4; i++) bx(cv, 506 + i * 8, 66, 510 + i * 8, 70, -0.0148, 0.0148, k);   /* (its grip ridges, rugged for the hand) */
+		/* the rod, forked at the port, its head forward in the gas block */
+		bx(rd, 445, 113, 546, 118, 0.0035, null, gr); for (const sg of [-1, 1]) bx(rd, 546, 113, 652, 118, sg * 0.0145 - 0.003, sg * 0.0145 + 0.003, gr); bx(rd, 652, 113, 1256, 118, 0.0035, null, gr);
+		prism(rd, [[1255, 107], [1269, 115.5], [1255, 124]], 0.004, gr);
+		/* the selector lever (about its pin) and the trigger (about its pivot) */
+		box(sl, [0.023, -0.003, -0.03], [0.0275, 0.003, 0.002], d); box(sl, [0.0255, -0.004, -0.034], [0.029, 0.004, -0.026], k);
+		box(tg, [-0.003, -0.026, -0.002], [0.003, 0, 0.006], d); box(tg, [-0.003, -0.033, -0.008], [0.003, -0.024, 0.0], d);
+		/* what feeds it: the magazine curving forward with its two ribs; a drum on a short neck; a broad flat cassette */
+		const mag = mesh(), drum = mesh(), cas = mesh(), mg = worn([0.31, 0.32, 0.32]);
+		prism(mag, [[482, 245], [665, 242], [715, 385], [578, 468]], 0.015, mg);
+		for (const [a, b] of [[[545, 262], [588, 390]], [[600, 262], [642, 372]]]) prism(mag, [a, [a[0] + 7, a[1]], [b[0] + 7, b[1]], b], 0.0158, d);
+		bx(drum, 488, 242, 640, 290, 0.016, null, mg); { const c = P(565, 352), r = 0.052, n = 20;
+			for (const [x0, x1, col] of [[-0.044, 0.044, mg], [-0.047, -0.042, d], [0.042, 0.047, d]]) for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, A = t => [c[1] + Math.sin(t) * r, c[0] + Math.cos(t) * r], na = [0, Math.sin(a), Math.cos(a)], nb = [0, Math.sin(b), Math.cos(b)];
+				const pa = A(a), pb = A(b); drum.tri([x0, pa[0], pa[1]], [x1, pb[0], pb[1]], [x0, pb[0], pb[1]], [col([x0, pa[0], pa[1]], na), col([x1, pb[0], pb[1]], nb), col([x0, pb[0], pb[1]], nb)], na, nb, nb).tri([x0, pa[0], pa[1]], [x1, pa[0], pa[1]], [x1, pb[0], pb[1]], [col([x0, pa[0], pa[1]], na), col([x1, pa[0], pa[1]], na), col([x1, pb[0], pb[1]], nb)], na, na, nb);
+				for (const [x, s2] of [[x0, -1], [x1, 1]]) drum.tri([x, c[1], c[0]], [x, pb[0], pb[1]], [x, pa[0], pa[1]], col([x, c[1], c[0]], [s2, 0, 0]), [s2, 0, 0], [s2, 0, 0], [s2, 0, 0]) } }
+		prism(cas, [[482, 245], [690, 242], [705, 322], [490, 332]], 0.022, mg); for (let i = 0; i < 4; i++) prism(cas, [[510 + i * 45, 252], [522 + i * 45, 252], [526 + i * 45, 322], [514 + i * 45, 322]], 0.0228, d);
+		return {mesh: m, cover: cv, rod: rd, sel: sl, selc: [0, Y(128), Z(318)], trg: tg, trgc: [0, Y(200), Z(405)], mags: {magazine: mag, drum, cassette: cas}, magc: [0, Y(245), Z(665)],
+			port: [0, Y(110), Z(600)], gas: [0, Y(178), Z(1218)], rear: [0, Y(78), Z(522)], travel: 0.04,
+			rail: {y: 0.066, z: Z(700), f: [Y(78), Z(1231)], built: Y(78), mount: {y0: Y(138), x: 0.021}}, mz: Z(1295), back: (265 + 7) * s} })()};
 /* a weapon with a sight on it: {mesh, sy (how high the line through it runs)}, kept once made; with none named, or one it
    doesn't take, its own. A weapon with no rail is as it is */
 function gunWith(id, optic) {
 	const g = GUNS[id], own = Ar.own(id); if (!g.rail) return g;
 	const o = Ar.takes(id).includes(optic) ? optic : own, C = g.with || (g.with = {}); if (C[o]) return C[o];
-	const m = mesh(); for (const k of ['p', 'n', 'c']) m[k] = g.bare[k].slice(); const sy = SIGHTS[o](m, g.rail, worn(GUNDARK)); return (C[o] = {mesh: m, sy, optic: o});
+	const m = mesh(); for (const k of ['p', 'n', 'c']) m[k] = g.bare[k].slice(); const R0 = g.rail;
+	/* (0.32.0) a sight on a mount of its own: a bridge over the moving cover, its legs on the fixed shroud */
+	if (R0.mount && o != 'iron') { const M = R0.mount, dk = worn(GUNDARK); for (const sg of [-1, 1]) box(m, [sg < 0 ? -M.x - 0.005 : M.x, M.y0, R0.z + 0.01], [sg < 0 ? -M.x : M.x + 0.005, R0.y, R0.z + 0.11], dk); box(m, [-M.x - 0.005, R0.y - 0.005, R0.z + 0.01], [M.x + 0.005, R0.y, R0.z + 0.11], dk) }
+	const sy = SIGHTS[o](m, R0, worn(GUNDARK)); return (C[o] = {mesh: m, sy, optic: o});
 }
 /* (GUNS's own mesh and sy: the weapon as it is issued) */
 for (const id of Object.keys(GUNS)) { const g = GUNS[id]; if (!g.rail) continue; g.bare = g.mesh; const w = gunWith(id, null); g.mesh = w.mesh; g.sy = w.sy }
 const carbine = () => GUNS.carbine.mesh, pistol = () => GUNS.pistol.mesh;
 /* a rocket in flight, its motor lit; a puff of smoke or steam */
 function rocket() { const m = mesh(); tube(m, 0, 0, 0.045, 0.045, -0.28, 0.16, 8, worn([0.28, 0.29, 0.27])); tube(m, 0, 0, 0.045, 0.006, 0.16, 0.3, 8, lit([0.7, 0.28, 0.18], 0.1)); for (let i = 0; i < 4; i++) { const a = i * 1.5708; box(m, [Math.cos(a) * 0.07 - 0.02, Math.sin(a) * 0.07 - 0.02, -0.28], [Math.cos(a) * 0.07 + 0.02, Math.sin(a) * 0.07 + 0.02, -0.18], worn(GUNDARK)) } tube(m, 0, 0, 0.035, 0.02, -0.34, -0.28, 8, lit([1, 0.75, 0.35], 1)); return m }
+/* (0.32.0) the Retro Carbine's spent case, brass */
+function rcase() { const m = mesh(); tube(m, 0, 0, 0.0045, 0.0045, -0.011, 0.011, 7, () => [0.72, 0.55, 0.24, 0]); tube(m, 0, 0, 0.0047, 0.0047, -0.012, -0.0095, 7, () => [0.6, 0.45, 0.2, 0]); return m }
 function puff(c) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 5, () => [c[0], c[1], c[2], 0.45], 0.12); return m }
 /* (0.29.0) a launched grenade: a short round with a blunt lit nose and a band */
 function lgrenade() { const m = mesh(); tube(m, 0, 0, 0.02, 0.02, -0.035, 0.02, 8, worn([0.24, 0.27, 0.19])); tube(m, 0, 0, 0.02, 0.008, 0.02, 0.04, 8, worn(GUNDARK)); tube(m, 0, 0, 0.0205, 0.0205, -0.012, -0.004, 8, lit([1, 0.62, 0.22], 0.6)); return m }
@@ -436,6 +509,6 @@ function fighter(sideCol) { const m = mesh(), f = mixc(hex(sideCol.field), [0.42
 /* a bolt's streak: unit length along +z, its width 1 (the view scales it); a flash's ball */
 function bolt(col) { const m = mesh(), c = [...(Array.isArray(col) ? col : hex(col)), 1]; box(m, [-0.5, -0.5, 0], [0.5, 0.5, 1], () => c); return m }
 function flash(col) { const m = mesh(); lump(m, [0, 0, 0], [1, 1, 1], 1, 2, () => [...hex(col), 1], 0.25); return m }
-const RiftFpModels = {use, gunWith, GUNS, lgrenade, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, fighter, bolt, flash, hex, SUN, box, cyl, lump};
+const RiftFpModels = {rcase, use, gunWith, GUNS, lgrenade, rocket, puff, tube, soldier, carbine, pistol, grenade, ground, obstacles, cannon, beacon, relay, relayCore, pod, sky, stars, sunDisc, disc, precip, carrier, escort, fighter, bolt, flash, hex, SUN, box, cyl, lump};
 if (isNode) module.exports = RiftFpModels; else root.RiftFpModels = RiftFpModels;
 })(typeof window != 'undefined' ? window : globalThis);

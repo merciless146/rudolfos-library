@@ -206,6 +206,10 @@ function derive(f) {
 		const fed = Ar.fed(r.id), mk = fed ? up(K(r, 'mag'), 0.6) : 1;
 		w[r.id] = {dmg: base.dmg * K(r, 'dmg'), mag: Math.round(base.mag * mk), reserve: Math.round(base.reserve * mk * ammo), hip: base.hip / up(K(r, 'spread'), 0.5), ads: base.ads / up(K(r, 'spread'), 0.5) / vis, sight: base.sight, aim: base.aim, raise: base.raise / up(K(o, 'raise'), 0.5)};
 		if (!fed) w[r.id].quick = up(K(r, 'reload'), 0.6);
+		/* (0.32.0, Part 3d item 8) a weapon whose tiers have magazines of their own (the Retro Carbine's 28, 30, 56 and 84): those rounds,
+		   so many magazines' worth carried (more with an ammo rack), its two reloads as its table has them, slower to the eye and (a
+		   cassette) slower to carry */
+		const T = Ar.tierOf(r.id, r.tier); if (T) Object.assign(w[r.id], {mag: T.mag, reserve: Math.round(T.mag * T.mags * ammo), reload: T.reload, reloadE: T.empty, feedT: T.feed, raise: w[r.id].raise * (T.raise || 1)}, T.carry ? {carry: T.carry} : {});
 		if (Ar.ARMS[r.id].heat) w[r.id].cool = up(K(r, 'cool'), 0.6) }   /* (how much faster it sheds its heat) */
 	if (draw > cap + 1e-9) errors.push('power');
 	/* (0.7.0, Part 3 item 2) how much more than a Standard one each module takes to break (fp-damage.js): its tier's strength */

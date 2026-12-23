@@ -46,9 +46,9 @@ const errs = [];
 		/* the fitting: a copy of the Standard one, its primary the capacitor rifle */
 		await f.evaluate(() => { const m = FpDebug.game.m, G = FpDebug.Gr; m.fits = [G.stockFit('medium-assault', 'One'), G.stockFit('heavy-assault', 'Two')]; m.fit = 0 });
 		await f.click('#fpFitting'); f = await until(() => !!document.querySelector('.fp-srow[data-slot="mount.medium"]')); await f.click('.fp-srow[data-slot="mount.medium"]');
-		f = await until(() => document.querySelectorAll('#fpOpts .fp-opt').length == 8);
+		f = await until(() => document.querySelectorAll('#fpOpts .fp-opt').length == 9);
 		const opts = f && await f.evaluate(() => [...document.querySelectorAll('#fpOpts .fp-opt b')].map(b => b.textContent));
-		ok('1. the primary\'s choices: the carbine, the rotary rifle, the coil marksman, the capacitor rifle, (0.27.0) the burst rifle, (0.28.0) the lever-action shotgun and (0.29.0) the rotary grenade launcher, each issued in Standard (and the Advanced carbines in stock); the needle lance not offered to one who has none', opts && ['Pulse carbine', 'Pulse carbine', 'Rotary rifle', 'Coil marksman', 'Capacitor rifle', 'Burst rifle', 'Lever-action shotgun', 'Rotary grenade launcher'].every((n, i) => opts[i].startsWith(n)), opts);
+		ok('1. the primary\'s choices: the carbine, the rotary rifle, the coil marksman, the capacitor rifle, (0.27.0) the burst rifle, (0.28.0) the lever-action shotgun and (0.29.0) the rotary grenade launcher and (0.32.0) the Retro Carbine, each issued in Standard (and the Advanced carbines in stock); the needle lance not offered to one who has none', opts && ['Pulse carbine', 'Pulse carbine', 'Rotary rifle', 'Coil marksman', 'Capacitor rifle', 'Burst rifle', 'Lever-action shotgun', 'Rotary grenade launcher', 'Retro Carbine'].every((n, i) => opts[i].startsWith(n)), opts);
 		f = fr(); await f.click('#fpOpts .fp-opt:nth-child(5)'); f = await until(() => /Capacitor rifle/.test(document.getElementById('fpStats').textContent));
 		const st = await f.evaluate(() => document.getElementById('fpStats').textContent);
 		ok('2. the suit\'s numbers show it: 15 to 70, no rounds, the same against both', /15–70 · no rounds: it heats · the same against both/.test(st), st.slice(0, 400)); await shot('1-fitting');
