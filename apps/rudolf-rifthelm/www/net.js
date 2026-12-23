@@ -31,7 +31,9 @@ const bytes = s => typeof TextEncoder != 'undefined' ? new TextEncoder().encode(
    guest's own text. A guest that wrote an "f" of its own had it read in the seat's place (the last of two keys of one
    name wins), and so spoke as another pilot of the wing. The seat the relay wrote is the one at the very start of
    the text: a message whose "f" is not that one is not heard. This holds whatever relay is in use. */
-function seatOk(text, o) { const m = /^\{"t":"g","f":(\d+)/.exec(text); return !m || (o && o.f === +m[1]) }
+/* (0.9.85) and its kind the same way: a pilot's text begins {"t":"g", and one with a second "t" of its own ("left", "joined",
+   "error") was read as the relay's own word, so a guest could have the host believe that another pilot had left. */
+function seatOk(text, o) { if (/^\{"t":"g"/.test(text) && !(o && o.t === 'g')) return false; const m = /^\{"t":"g","f":(\d+)/.exec(text); return !m || (o && o.f === +m[1]) }
 const NET = {proto: 1, game: 'rifthelm', rate: 30, max: 8192, quiet: 10, ping: 1, snap: 400, blend: 8, reach: 2e5, shots: 24,
 	codeChars: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', codeLen: 6};
 /* the online relay's address: none until the owner puts one up (docs/plan-rifthelm.md); a page's ?relay= (a ws or
