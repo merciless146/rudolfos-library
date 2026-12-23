@@ -4,7 +4,7 @@ Cruise becomes a space of its own, ships leave wakes that can be followed, and a
 cruise through a contest between the two pilots. Asked for by the owner on 2026-12-22, in four pages of handwritten
 notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Parts 1, 2 and 5 built (Rifthelm 0.9.87 to 0.9.89, 2026-12-23; of item 28a, the rule
+**Status:** Parts 1, 2, 5 and 6 built (Rifthelm 0.9.87 to 0.9.90, 2026-12-23; of item 28a, the rule
 only: its switch comes with Part 7); the owner's conversation builds Parts 1, 2, 5 and 6 and the
 video (Part 9), scheduled track CB the rest. Numbers marked *start* are starting values,
 to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the

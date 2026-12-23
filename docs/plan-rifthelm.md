@@ -1501,6 +1501,20 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.90: the cruisebreaker's contest** (docs/plan-rifthelm-cruise.md, Part 6), played by you or by the computer's pilots on
+  either side. The two are held at one speed; the attacker keeps the marker in a 6° ring, the defender steers a red
+  crosshair (where the attacker's nose points) off the middle, and both watch one meter: 8 seconds held wins it, 8 evaded
+  loses it, and after 25 the defender has it. An escape throws the attacker out alone; a forced win throws both; holding
+  the cruise key for half a second before the notch at three quarters yields, and both drop clean. Thrown: 3, 4 or 5
+  seconds by difficulty, tumbling, with the view blurred and dark and nothing answering.
+  - Hunters come for you when you have cargo (pirates), a bounty here (the police) or bounties of 2,000 SU (bounty
+    hunters); the Riftborn always. They warn you for three seconds, not in your first 25 in cruise, nor for two minutes
+    after a contest. Two of the computer's ships may be seen at it, a line of light between them.
+  - The defender's turning swings the line between the two with a lag of about four seconds, longer for a nimble ship held
+    by a slow one, so the hulls alone do not decide it. An attacker who presses the cruise key lets go, and is thrown.
+    Too near a world, a port or the star, both drop there, clean.
+  - Known: the balance was set against a stand-in pilot (it wins a little over 6 in 10 at Normal), not yet a person.
+  - Tested in `tests/rifthelm_cruisers_t.js` and, in the game, `tests/rifthelm_cruisecontest_browser_t.js` (port 8784).
 - **0.9.89: the Cruisebreaker** (docs/plan-rifthelm-cruise.md, Part 5). An internal module, sizes 1 to 3, grades C to A,
   from 18,000: size 1 holds ships up to M, 2 up to L, 3 any. By a targeted ship in cruise, three lights: in range (8, 10
   or 12 seconds of flight by grade), in line of sight, slow enough (its share of your speed beside the most you can hold,

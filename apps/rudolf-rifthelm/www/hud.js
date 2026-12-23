@@ -161,6 +161,36 @@ function wantedIcon(ctx, x, y) {
 	for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(x + sx * 6, y + 1.5, 2.8, 0, Math.PI); ctx.stroke() }   /* the pans: half rounds, open upward */
 	ctx.restore();
 }
+/* (0.9.90) the cruisebreaker's contest: the meter both pilots see (yours to the left, theirs to the right for the one
+   held; the other way about for the one holding), with its notch; the attacker's ring and marker; the defender's red
+   crosshair, where the attacker's nose points */
+function contest(ctx, W, H, Q, t, calm) {
+	const cx = W / 2, cy = H / 2, w = Math.min(420, W - 60), y = Math.max(96, H * 0.17), x0 = cx - w / 2, x1 = cx + w / 2, bad = !Q.att, at = cx + Q.m * w / 2, them = STANCE[Q.stance] ? C[STANCE[Q.stance]] : C.amber;
+	const aCol = bad ? C.red : C.green, dCol = bad ? C.green : C.red;   /* (the attacker's end, and the defender's, as they are to you) */
+	box(ctx, x0 - 14, y - 36, w + 28, 84);
+	text(ctx, TT('CRUISEBREAKER'), cx, y - 16, {mono: true, size: 12, weight: 600, align: 'center', col: bad ? C.red : C.cyan});
+	text(ctx, TT(bad ? 'ESCAPE' : 'IT ESCAPES'), x0, y - 16, {mono: true, size: 10, col: dCol}); text(ctx, TT(bad ? 'FORCED OUT' : 'IT IS YOURS'), x1, y - 16, {mono: true, size: 10, col: aCol, align: 'right'});
+	ctx.fillStyle = '#132038'; ctx.fillRect(x0, y - 6, w, 12);
+	ctx.fillStyle = Q.m >= 0 ? aCol : dCol; ctx.globalAlpha = 0.75; ctx.fillRect(Math.min(cx, at), y - 6, Math.abs(at - cx), 12); ctx.globalAlpha = 1;
+	ctx.fillStyle = C.muted; ctx.fillRect(cx - 0.5, y - 9, 1, 18);
+	const nx = cx + Q.notch * w / 2; ctx.fillStyle = C.amber; ctx.fillRect(nx - 1, y - 11, 2, 22); ctx.beginPath(); ctx.moveTo(nx - 5, y - 13); ctx.lineTo(nx + 5, y - 13); ctx.lineTo(nx, y - 7); ctx.fill();
+	ctx.fillStyle = C.text; ctx.fillRect(at - 2, y - 10, 4, 20);
+	text(ctx, Q.att ? (Q.held ? TT('HELD') : TT('Keep the marker in the ring')) : Q.yields ? TT('Hold {k} to yield').replace('{k}', Q.key) : TT('Too late to yield'), cx, y + 26, {size: 13, weight: 600, align: 'center', col: Q.att ? (Q.held ? C.green : C.amber) : Q.yields ? C.text : C.red});
+	if (Q.hold > 0 && Q.yields) { ctx.fillStyle = C.amber; ctx.fillRect(cx - 60, y + 33, 120 * Q.hold, 3) }
+	text(ctx, Math.ceil(Q.left) + ' s', x1, y + 26, {mono: true, size: 11, align: 'right', col: C.muted}); text(ctx, Q.them, x0, y + 40, {size: 10, col: them});
+	ctx.save();
+	if (Q.att) {
+		const col = Q.held ? C.green : C.amber; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(Q.held ? [] : [10, 7]); ctx.beginPath(); ctx.arc(cx, cy, Q.ring, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+		if (Q.mark && Q.mark.on) { const m = Q.mark; ctx.lineWidth = 2.4; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(m.x + sx * 16, m.y + sy * 9); ctx.lineTo(m.x + sx * 16, m.y + sy * 16); ctx.lineTo(m.x + sx * 9, m.y + sy * 16); ctx.stroke() }
+			if (!Q.held) { const a = Math.atan2(m.y - cy, m.x - cx), d = Math.hypot(m.x - cx, m.y - cy); if (d > Q.ring + 30) { ctx.globalAlpha = 0.6; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * Q.ring, cy + Math.sin(a) * Q.ring); ctx.lineTo(m.x - Math.cos(a) * 24, m.y - Math.sin(a) * 24); ctx.stroke() } } }
+	} else if (Q.cross) {
+		const p = calm ? 0.85 : 0.72 + 0.28 * Math.sin(t * (Q.held ? 14 : 7)), {x, y: yc} = Q.cross, r = 24 + (calm ? 0 : 3 * Math.sin(t * 7));
+		ctx.strokeStyle = C.red; ctx.globalAlpha = 0.3; ctx.lineWidth = 1.4; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, Q.ring, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+		ctx.globalAlpha = p; ctx.lineWidth = Q.held ? 3.4 : 2.2; ctx.beginPath(); ctx.arc(x, yc, r, 0, 7); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + dx * (r - 9), yc + dy * (r - 9)); ctx.lineTo(x + dx * (r + 13), yc + dy * (r + 13)) } ctx.stroke();
+		ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x, yc, 2.5, 0, 7); ctx.fill();
+	}
+	ctx.restore();
+}
 function manifest(ctx, x, yb, w, M, rows) {
 	const pax = M.tab == 'pax', wanted = M.pax.filter(p => p.wanted), list = pax ? wanted.concat(M.pax.filter(p => !p.wanted)) : M.cargo;
 	const show = list.slice(0, list.length > rows ? rows - 1 : rows), more = list.length - show.length, n = Math.max(1, show.length + (more ? 1 : 0)), ph = 38 + n * 18 + 8, y = yb - ph;
@@ -468,6 +498,8 @@ function draw(ctx, W, H, h, t) {
 		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
 		h.target.scopeAt = {x: sxc, y: syc, r: R0};
 	}
+	if (h.thrown != null) text(ctx, TT('NO CONTROL') + ' · ' + Math.ceil(h.thrown), cx, cy + 74, {mono: true, size: 14, weight: 600, align: 'center', col: C.red});   /* (0.9.90) */
+	if (h.contest) contest(ctx, W, H, h.contest, t, h.reduceFlash);
 	/* ---- (0.9.89) the cruisebreaker's three lights by its target: in range, in line of sight, slow enough ---- */
 	if (h.target && h.target.cb && h.target.on) {
 		const B = h.target.cb, x = h.target.x, y = h.target.y + Math.max(26, Math.min(60, (h.target.size || 0) + 14)), L = [[TT('RANGE'), B.range], [TT('LINE'), B.los], [TT('RATE') + ' ' + B.share.toFixed(2) + '/' + B.ratio.toFixed(2), B.speed]];
