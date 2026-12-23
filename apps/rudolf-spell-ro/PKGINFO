@@ -1,0 +1,12 @@
+name = rudolf-spell-ro
+version = 1.0.0
+kind = addon
+title = Spelling: Romanian
+summary = Checks Romanian (Română) spelling in Oracle
+icon = 🔤
+license = GPL-2.0-only OR LGPL-2.1-only OR MPL-1.1
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = ro ro-RO-3-1 hunspell-ro ro_RO
+spell_sha256 = a559a5703acc08b3a2c0a8cc15d0b74fe17ba92b67565b9246764d8e921aacac
+description = Oracle underlines misspelled Romanian words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-ro.

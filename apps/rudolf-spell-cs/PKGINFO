@@ -1,0 +1,12 @@
+name = rudolf-spell-cs
+version = 1.0.0
+kind = addon
+title = Spelling: Czech
+summary = Checks Czech (Čeština) spelling in Oracle
+icon = 🔤
+license = GPL-2.0-only
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = cs cs-CZ-3-0 hunspell-cs cs_CZ
+spell_sha256 = 72f611fab36a24a335f611fae00a402c49e1309627d2fca289879c85e03a46d1
+description = Oracle underlines misspelled Czech words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-cs.

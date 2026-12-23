@@ -1,0 +1,12 @@
+name = rudolf-spell-ru
+version = 1.0.0
+kind = addon
+title = Spelling: Russian
+summary = Checks Russian (Русский) spelling in Oracle
+icon = 🔤
+license = BSD-style (Alexander Lebedev)
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = ru ru-RU-3-0 hunspell-ru ru_RU
+spell_sha256 = 3c0f3b178de05f3eacaefb9c88e73a74b71c3a9fd57645589fb3d4e733820276
+description = Oracle underlines misspelled Russian words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-ru.

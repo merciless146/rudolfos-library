@@ -22,6 +22,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 | 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw; and Flashpoint, its ground game, in the same app, with its first battle against bots | GPL-2.0-or-later |
 | 🕹️ | `rudolf-emu` | Emu's Nintendo DS (DeSmuME), SNES (LakeSnes), NES (FCEUmm), Genesis / Mega Drive (ClownMDEmu) and PlayStation (PCSX-ReARMed) cores, as WebAssembly. No games, BIOS files or keys | GPL-2.0-or-later, MIT, AGPL-3.0-or-later |
 | 📀 | `rudolf-dvdcss` | DVD playback (libdvdcss): TinyCC's bundle, the libdvdcss version to fetch and VideoLAN's SHA-256 for it; libdvdcss itself is fetched from VideoLAN and built on the computer, confined, when an administrator installs it from the Media Player. Never in the catalog; no libdvdcss here (`dvdcss/`) | LGPL-2.1-or-later, GPL-2.0-or-later |
+| 🔤 | `rudolf-spell-*` | Spelling for Oracle in German, English (UK), Spanish, French, Italian, Portuguese (Brazil, Portugal), Dutch, Polish, Swedish, Norwegian, Russian, Czech, Greek, Romanian and Turkish: Ubuntu's hunspell word lists in Chromium's format (US English is in Rudolf OS) | each list's own, in its PKGINFO |
 | 🍷 | `rudolf-wine` | Wine with Rudolf OS's game fixes: Debian 13's own Wine rebuilt with Rudolf OS's patches (a package of Debian packages, given to Rudolf OS's Debian; `wine/`) | LGPL-2.1-or-later |
 
 ## Layout
@@ -35,6 +36,8 @@ apps/rudolf-wine/       (kind debs) only a PKGINFO template: the package is made
 apps/rudolf-dvdcss/     (kind dvdcss) PKGINFO (dvdcss = the libdvdcss version, dvdcss_sha256 = VideoLAN's SHA-256 for it, glibc,
                         arch) and config.h; the package is laid out by tools/dvdcsspkg.sh with RudolfOS's iso/systools/
                         tccbundle.sh (TinyCC's bundle, its source published beside it) before the key is written
+apps/rudolf-spell-*/    only PKGINFO (spell = CODE FILE PACKAGE LIST, spell_sha256): the dictionary is made by tools/spellpkg.sh from
+                        Ubuntu's hunspell packages before the key is written, the word list published beside it as its source
 dvdcss/                 check.sh (with compare.c, driver.c): VideoLAN's release of the pinned version checked against the
                         package (the pin, the build by RudolfOS's own rpk and rudolf-dvdcss, configure's config.h, TinyCC's
                         bytes against GCC's); dvdcss-check.yml runs it on changes and weekly, keeping nothing it downloads

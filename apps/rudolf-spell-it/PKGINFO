@@ -1,0 +1,12 @@
+name = rudolf-spell-it
+version = 1.0.0
+kind = addon
+title = Spelling: Italian
+summary = Checks Italian (Italiano) spelling in Oracle
+icon = 🔤
+license = GPL-3.0-only
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = it it-IT-3-0 hunspell-it it_IT
+spell_sha256 = 27944934b62865c7222a9c011e791511c6c87df35a4e6f6c781d070f3420a06c
+description = Oracle underlines misspelled Italian words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-it.

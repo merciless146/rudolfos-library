@@ -1,0 +1,12 @@
+name = rudolf-spell-nb
+version = 1.0.0
+kind = addon
+title = Spelling: Norwegian (Bokmål)
+summary = Checks Norwegian (Bokmål) spelling in Oracle
+icon = 🔤
+license = GPL-2.0-only
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = nb nb-NO-3-1 hunspell-no nb_NO
+spell_sha256 = 7912467f909bfd26aefeec4b461d88fab22ddc5b6528bb6340c445ffd8ed6215
+description = Oracle underlines misspelled Norwegian (Bokmål) words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-no.

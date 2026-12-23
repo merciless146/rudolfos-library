@@ -1,0 +1,12 @@
+name = rudolf-spell-sv
+version = 1.0.0
+kind = addon
+title = Spelling: Swedish
+summary = Checks Swedish (Svenska) spelling in Oracle
+icon = 🔤
+license = LGPL-3.0-only
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = sv sv-SE-3-0 hunspell-sv sv_SE
+spell_sha256 = e44cb87416e84f47d68fe84746cdf95535d31278e78d223a71aad541289039e4
+description = Oracle underlines misspelled Swedish words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-sv.

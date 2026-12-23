@@ -1,0 +1,12 @@
+name = rudolf-spell-el
+version = 1.0.0
+kind = addon
+title = Spelling: Greek
+summary = Checks Greek (Ελληνικά) spelling in Oracle
+icon = 🔤
+license = MPL-1.1 OR GPL-2.0-only OR LGPL-2.1-only
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = el el-GR-3-0 hunspell-el el_GR
+spell_sha256 = 3592172485947f97f14838eeff84f8aa77a346f55721446c24e79390c41fff0f
+description = Oracle underlines misspelled Greek words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-el.

@@ -1,0 +1,12 @@
+name = rudolf-spell-nl
+version = 1.0.0
+kind = addon
+title = Spelling: Dutch
+summary = Checks Dutch (Nederlands) spelling in Oracle
+icon = 🔤
+license = BSD-2-Clause OR CC-BY-3.0
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = nl nl-NL-3-1 hunspell-nl nl_NL
+spell_sha256 = 3b083b007bc120c18ac89d861fb4297afb64b7d1656f79d741ecd0a43827f45e
+description = Oracle underlines misspelled Dutch words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-nl.

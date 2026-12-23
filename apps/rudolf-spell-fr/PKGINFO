@@ -1,0 +1,12 @@
+name = rudolf-spell-fr
+version = 1.0.0
+kind = addon
+title = Spelling: French
+summary = Checks French (Français) spelling in Oracle
+icon = 🔤
+license = MPL-2.0
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = fr fr-FR-3-1 hunspell-fr-classical fr_FR
+spell_sha256 = 9154d1c6f74704c8a6558b560e7b058d15a4f96a3b17e2f46b6aa6e203773de9
+description = Oracle underlines misspelled French words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-fr-classical.
