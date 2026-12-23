@@ -1501,6 +1501,15 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.87: cruise is a space of its own** (docs/plan-rifthelm-cruise.md, Part 1). `cruisers.js`: who sees whom in
+  cruise (the sight ratio, sensor reach, worlds and rings in the way) and, for the parts that follow, how the computer's
+  ships fly there, the cruisebreaker's conditions and the contest. From cruise, normal space's ships, rocks, canisters and
+  shots are neither drawn, targeted nor on the scanner; from normal space, nothing in cruise is. Ships in cruise are drawn
+  in their direction at a few of their lengths off, with a drive trail; one going too much faster is a streak.
+  - Known: a wing's pilots are told apart by their speed (over 1.8 km/s is cruise), and a wing's guest meets none of the
+    computer's ships in cruise yet: they come from the host's game (the plan's Part 7).
+  - A debug session's clock can be stopped and stepped (`RiftDebug.step`), for `tests/cruise_harness.js`.
+  - Tested in `tests/rifthelm_cruisers_t.js` and, in the game, `tests/rifthelm_cruise_browser_t.js` (port 8781).
 - **0.9.86: Flashpoint 0.33.0, makers' looks** (docs/plan-flashpoint.md Part 2c item 4 and Part 2b item 4, "The next items"
   entry 6). Every item above Standard is worn with its maker's colour band and stencilled tag (a great power's from its flag:
   the field's colour, its emblem's device as the mark; a corporation's its own hue and one of six marks), and every tier

@@ -395,7 +395,7 @@ function draw(ctx, W, H, h, t) {
 			ctx.fillRect(px - (b.big ? 4 : 2.5), top - (b.big ? 2 : 1.5), b.big ? 8 : 5, b.big ? 4 : 3);
 			if (b.target) { ctx.strokeRect(px - 6, top - 5, 12, 10) }
 		}
-		text(ctx, (R / 1000) + ' km', sx + rw - 4, sy + rh + 12, {mono: true, size: 10, col: C.muted, align: 'right'});
+		text(ctx, R >= 1e6 ? fmtDist(R) : (R / 1000) + ' km', sx + rw - 4, sy + rh + 12, {mono: true, size: 10, col: C.muted, align: 'right'});
 	}
 	/* ---- bottom left: flight ---- */
 	const bw = PL ? at(PL.flight).w : small2 ? 240 : 290, bh = 118, bx = PL ? at(PL.flight).x : 16, by = PL ? at(PL.flight).y : H - bh - (h.touch ? H - lift('left') : 16);
@@ -442,6 +442,7 @@ function draw(ctx, W, H, h, t) {
 	if (h.lights) chips.push([TT('LIGHTS'), C.text]);
 	if (h.nv) chips.push([TT('NV'), C.green]);
 	if (h.cloak) chips.push(h.cloak == 'on' ? [TT('CLOAKED'), '#b9a4ff'] : [TT('SHOWN') + ' ' + h.cloak, C.amber]);   /* (0.5.9: the cloaking field; shown for a few seconds after firing or a hit) */
+	if (h.lowProfile) chips.push([TT('LOW PROFILE'), C.green]);   /* (0.9.87: hidden from faster ships) */
 	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
 	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge) + slowed(h), C.cyan]);
 	if (h.ap) chips.push([h.ap, C.cyan]);
@@ -467,6 +468,11 @@ function draw(ctx, W, H, h, t) {
 		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
 		h.target.scopeAt = {x: sxc, y: syc, r: R0};
 	}
+	/* ---- (0.9.87) the other ships in cruise: a small mark in its colour, its name and its speed ---- */
+	for (const m of h.cruisers || []) if (m.on) {
+		const col = C[STANCE[m.stance]] || C.amber; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x - 9, m.y + 17); ctx.lineTo(m.x, m.y + 11); ctx.lineTo(m.x + 9, m.y + 17); ctx.stroke();
+		text(ctx, m.name + ' · ' + fmtSpeed(m.v), m.x, m.y + 31, {mono: true, size: 10, col, align: 'center'});
+	}
 	/* ---- bottom right: target ---- */
 	if (h.target) {
 		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
@@ -482,6 +488,7 @@ function draw(ctx, W, H, h, t) {
 		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', xr, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
 		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); if (!(T.wire && T.pool)) { bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) } }   /* (0.9.82: the half rings show them) */
 		if (T.dock) { const d = T.dock; text(ctx, d.line1, x + 12, y + 90, {size: 12, col: d.col || C.text, weight: 600}); if (d.line2) text(ctx, d.line2, x + 12, y + 108, {size: 12, col: C.muted}) }
+		if (T.note) text(ctx, T.note, x + 12, y + 108, {size: 12, col: C.muted});   /* (0.9.87) */
 	}
 	/* ---- the radial menu (held on ~): its functions round a ring, the one pointed at lit ---- */
 	if (h.radial && !h.radial.rects) {

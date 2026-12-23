@@ -182,6 +182,18 @@ function view(M) {
 			const w = o.kind == 'moon' ? (pl ? [pl.p[0] + o.r * Math.cos(o.th), pl.p[1] + o.r * Math.sin(o.th), 0] : null) : o.kind == 'belt' ? [o.r * Math.cos(o.th), o.r * Math.sin(o.th), 0] : o.p;
 			const p = w && proj(w); if (p) { ctx.strokeStyle = C.amber; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 12, 0, 7); ctx.stroke() }
 		}
+		/* (0.9.87) the ship targeted in cruise: where it is, and its heading (map.js's M.cruiser, set by play.js) */
+		V.cruiser = null;
+		if (M.cruiser && L.star.id == M.cruiser.star) {
+			const AU = Sc.AU_S, at0 = q => { const au = Math.hypot(q[0], q[1]) / AU, r = rho(au), th = Math.atan2(q[1], q[0]); return [r * Math.cos(th), r * Math.sin(th), 0] }, a = at0(M.cruiser.p), p = proj(a);
+			if (p) {
+				const step0 = Math.max(0.02, Math.hypot(...M.cruiser.p) / AU * 0.02) * AU, b = proj(at0(M.cruiser.p.map((v, i) => v + M.cruiser.f[i] * step0))), g = b ? Math.atan2(b[1] - p[1], b[0] - p[0]) : 0;
+				ctx.strokeStyle = ctx.fillStyle = C.amber; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, 7); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(p[0] + Math.cos(g) * 9, p[1] + Math.sin(g) * 9); ctx.lineTo(p[0] + Math.cos(g + 2.5) * 7, p[1] + Math.sin(g + 2.5) * 7); ctx.lineTo(p[0] + Math.cos(g - 2.5) * 7, p[1] + Math.sin(g - 2.5) * 7); ctx.closePath(); ctx.fill();
+				ctx.beginPath(); ctx.moveTo(p[0] + Math.cos(g) * 14, p[1] + Math.sin(g) * 14); ctx.lineTo(p[0] + Math.cos(g) * 40, p[1] + Math.sin(g) * 40); ctx.stroke();
+				text(ctx, M.cruiser.name, p[0] + 14, p[1] - 22, {size: 12, weight: 600, col: C.amber}); V.cruiser = {x: p[0], y: p[1], heading: g};
+			}
+		}
 		/* where you are */
 		if (M.here && L.star.id == M.here.id) text(ctx, 'You are here', 16, top + 18, {size: 11, col: C.cyan, weight: 600});
 		panel(ctx, L);
