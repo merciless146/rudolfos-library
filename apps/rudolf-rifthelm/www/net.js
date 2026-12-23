@@ -25,6 +25,13 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
+/* (0.9.83) a message's size as it travels (UTF-8): the relay counts bytes, and closes a connection that sends too many */
+const bytes = s => typeof TextEncoder != 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length;
+/* (0.9.83) who a relayed message is from. The relay writes a guest's seat first, as {"t":"g","f":SEAT, and then the
+   guest's own text. A guest that wrote an "f" of its own had it read in the seat's place (the last of two keys of one
+   name wins), and so spoke as another pilot of the wing. The seat the relay wrote is the one at the very start of
+   the text: a message whose "f" is not that one is not heard. This holds whatever relay is in use. */
+function seatOk(text, o) { const m = /^\{"t":"g","f":(\d+)/.exec(text); return !m || (o && o.f === +m[1]) }
 const NET = {proto: 1, game: 'rifthelm', rate: 30, max: 8192, quiet: 10, ping: 1, snap: 400, blend: 8, reach: 2e5, shots: 24,
 	codeChars: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', codeLen: 6};
 /* the online relay's address: none until the owner puts one up (docs/plan-rifthelm.md); a page's ?relay= (a ws or
@@ -64,11 +71,11 @@ function ws(url, WS) {
 	try { w = new WS(url) } catch (e) { setTimeout(() => done('unreachable'), 0) }
 	if (w) {
 		w.onopen = () => { t.open = true; if (t.onopen) t.onopen() };
-		w.onmessage = e => { const d = e.data; if (typeof d != 'string' || d.length > NET.max) return; let o; try { o = JSON.parse(d) } catch (x) { return } if (o && typeof o == 'object' && !Array.isArray(o) && t.onmessage) t.onmessage(o) };
+		w.onmessage = e => { const d = e.data; if (typeof d != 'string' || d.length > NET.max) return; let o; try { o = JSON.parse(d) } catch (x) { return } if (!seatOk(d, o)) return; if (o && typeof o == 'object' && !Array.isArray(o) && t.onmessage) t.onmessage(o) };
 		w.onclose = () => done(t.open ? 'closed' : 'unreachable');
 		w.onerror = () => {};
 	}
-	t.send = o => { if (!t.open || t.closed) return false; const s = JSON.stringify(o); if (s.length > NET.max) return false; try { w.send(s); return true } catch (e) { return false } };
+	t.send = o => { if (!t.open || t.closed) return false; const s = JSON.stringify(o); if (bytes(s) > NET.max) return false; try { w.send(s); return true } catch (e) { return false } };   /* (0.9.83: in bytes, as the relay counts) */
 	t.close = () => { const was = t.closed; t.closed = true; t.open = false; try { if (w) w.close(1000) } catch (e) {} return !was };
 	return t;
 }
@@ -282,6 +289,6 @@ function ghostStep(g, s, dt, now) {
 	return e;
 }
 
-const RiftNet = {NET, WING, room, RELAY, relayUrl, helloUrl, makeCode, normCode, validCode, ws, pipe, session, whyText, packShip, unpackShip, packShot, unpackShot, packMatch, mirror, packCond, condOk, ghost, ghostSet, ghostStep, nlerp};
+const RiftNet = {NET, WING, room, RELAY, relayUrl, helloUrl, makeCode, normCode, validCode, ws, pipe, session, whyText, packShip, unpackShip, packShot, unpackShot, packMatch, mirror, packCond, condOk, ghost, ghostSet, ghostStep, nlerp, bytes, seatOk};
 if (isNode) module.exports = RiftNet; else root.RiftNet = RiftNet;
 })(typeof window != 'undefined' ? window : globalThis);

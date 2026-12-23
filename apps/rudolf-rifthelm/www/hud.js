@@ -94,6 +94,21 @@ function lcd(ctx, s, x, y, h, col, align) {
    allied ship green, a neutral one amber, a hostile one red, and one hostile to a wingmate but not to you purple.
    Anything that is not a ship (a port, a world, a canister) is cyan. */
 const STANCE = {wing: 'cyan', friend: 'green', neutral: 'amber', hostile: 'red', wingfoe: 'purple'};
+/* (0.9.83) the three arrows round an identified ship in the view (wire.js arrows, placed by play.js): each four
+   points on the screen, its tip first, in the ship's colour. The forward one is solid; the two behind are outlines
+   and fainter (the owner, 2026-12-22: "The forward arrow will be solid/filled, with the rear arrows remaining
+   wireframe. They will also be a bit more faded"). */
+const MARK_EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]], MARK_FACES = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 2, 3]], MARK_REAR = 0.55;
+function marks(ctx, T) {
+	const col = STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.cyan, A = T.arrows;
+	ctx.save(); ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+	/* the forward one: every face filled, so it is solid from any side, with its edges over them to keep it crisp */
+	ctx.beginPath(); for (const [a, b, c] of MARK_FACES) { ctx.moveTo(A[0][a][0], A[0][a][1]); ctx.lineTo(A[0][b][0], A[0][b][1]); ctx.lineTo(A[0][c][0], A[0][c][1]); ctx.closePath() }
+	ctx.fill(); ctx.stroke();
+	ctx.globalAlpha = MARK_REAR; ctx.beginPath();
+	for (const P of A.slice(1)) for (const [i, j] of MARK_EDGES) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]) }
+	ctx.stroke(); ctx.restore();
+}
 /* the half rings' angles (canvas angles, clockwise from the right): each fills from the bottom up */
 const ARC = {l0: 100 * Math.PI / 180, r0: 80 * Math.PI / 180, span: 160 * Math.PI / 180};
 const pct = v => Math.max(0, Math.min(100, Math.round((v || 0) * 100)));
@@ -126,6 +141,49 @@ function scope(ctx, cx, cy, R, T, nav) {
 		lcd(ctx, pct(P.armor), cx + rA + lw / 2, cy - rA - dh + 3, dh, C.red, 'right');
 	}
 	if (nav) { const nm = nav.name.length > 26 ? nav.name.slice(0, 25) + '…' : nav.name, ny = cy - rA - (T.pool ? dh + 8 : 6); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.2; const dx = cx - rA + 2; ctx.beginPath(); ctx.moveTo(dx, ny - 9); ctx.lineTo(dx + 5, ny - 4); ctx.lineTo(dx, ny + 1); ctx.lineTo(dx - 5, ny - 4); ctx.closePath(); ctx.stroke(); text(ctx, nm + ' · ' + fmtDist(nav.dist), dx + 10, ny, {col: C.cyan, size: 11}) }
+}
+
+/* ---- (0.9.83) the manifest: what a manifest scan found (or a wingmate tells), in two tabs, cargo and passengers
+   (the owner, 2026-12-22: "It should show passengers on the manifest scanner in a separate tab from cargo, with wanted
+   passengers showing a red wanted icon"). Its bottom left corner's box is (x, yb − its height, w); rows: the most it may
+   list. Returns its height. ---- */
+/* the wanted icon: a pair of justice scales in red outline (the owner, 2026-12-22: "a set of wireframe justice scales,
+   similar to ⚖️ but simplified"): a post on a foot, a beam across its top, and a pan hung from each end. Centred at
+   (x, y), about 15 px wide and 13 high. */
+function wantedIcon(ctx, x, y) {
+	ctx.save(); ctx.strokeStyle = C.red; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+	ctx.beginPath();
+	ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 5.5);   /* the post */
+	ctx.moveTo(x - 3.5, y + 6); ctx.lineTo(x + 3.5, y + 6);   /* its foot */
+	ctx.moveTo(x - 6, y - 4.5); ctx.lineTo(x + 6, y - 4.5);   /* the beam */
+	for (const sx of [-1, 1]) { const px = x + sx * 6; ctx.moveTo(px - 2.8, y + 1.5); ctx.lineTo(px, y - 4.5); ctx.lineTo(px + 2.8, y + 1.5) }   /* each pan's cords */
+	ctx.stroke();
+	for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(x + sx * 6, y + 1.5, 2.8, 0, Math.PI); ctx.stroke() }   /* the pans: half rounds, open upward */
+	ctx.restore();
+}
+function manifest(ctx, x, yb, w, M, rows) {
+	const pax = M.tab == 'pax', wanted = M.pax.filter(p => p.wanted), list = pax ? wanted.concat(M.pax.filter(p => !p.wanted)) : M.cargo;
+	const show = list.slice(0, list.length > rows ? rows - 1 : rows), more = list.length - show.length, n = Math.max(1, show.length + (more ? 1 : 0)), ph = 38 + n * 18 + 8, y = yb - ph;
+	box(ctx, x, y, w, ph);
+	/* the tabs: the one shown bright with a line under it; passengers marked when any is wanted */
+	const tons = Math.round(M.tons * 10) / 10, t1 = 'CARGO · ' + tons + ' t', t2 = 'PASSENGERS · ' + M.pax.length;
+	text(ctx, t1, x + 12, y + 19, {mono: true, size: 11, col: pax ? C.muted : C.text});
+	ctx.font = '500 11px ' + MONO; const w1 = ctx.measureText(t1).width, w2 = ctx.measureText(t2).width, x2 = x + 12 + w1 + 18;
+	text(ctx, t2, x2, y + 19, {mono: true, size: 11, col: pax ? C.text : C.muted});
+	if (wanted.length) wantedIcon(ctx, x2 + w2 + 15, y + 15);
+	ctx.fillStyle = C.cyan; ctx.fillRect(pax ? x2 : x + 12, y + 25, pax ? w2 : w1, 2);
+	if (M.key) text(ctx, M.key, x + w - 10, y + 19, {mono: true, size: 10, col: C.muted, align: 'right'});
+	let ry = y + 46;
+	if (!list.length) text(ctx, pax ? 'No passengers aboard' : 'Empty hold', x + 12, ry, {size: 12, col: C.muted});
+	for (const r of show) {
+		if (pax) {
+			if (r.wanted) { wantedIcon(ctx, x + 18, ry - 4); text(ctx, r.name, x + 32, ry, {size: 12, col: C.text}); text(ctx, 'WANTED ' + r.wanted.amount.toLocaleString('en') + ' ' + r.wanted.code, x + w - 12, ry, {mono: true, size: 10, col: C.red, align: 'right'}) }
+			else text(ctx, r.name, x + 12, ry, {size: 12, col: C.text});
+		} else { text(ctx, r[0], x + 12, ry, {size: 12, col: C.text}); text(ctx, (Math.round(r[1] * 10) / 10) + ' t', x + w - 12, ry, {mono: true, size: 11, col: C.muted, align: 'right'}) }
+		ry += 18;
+	}
+	if (more) text(ctx, '+ ' + more + ' more', x + 12, ry, {size: 11, col: C.muted});
+	return ph;
 }
 
 /* H: the HUD state from play.js (see draw's reads below) */
@@ -268,9 +326,10 @@ function draw(ctx, W, H, h, t) {
 	if (h.target) {
 		const T = h.target;
 		if (T.on) {
-			const s = Math.max(14, Math.min(120, T.size)), tc = T.hostile ? C.red : C.amber; ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.beginPath();
-			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(T.x + sx * s, T.y + sy * (s - 7)); ctx.lineTo(T.x + sx * s, T.y + sy * s); ctx.lineTo(T.x + sx * (s - 7), T.y + sy * s) }
-			ctx.stroke(); text(ctx, T.name, T.x + s + 6, T.y - 2, {col: tc, size: 12, weight: 600});
+			/* (0.9.83) an identified ship has its three arrows in place of the brackets, in its own colour */
+			const arr = T.arrows && T.arrows.length == 3, s = Math.max(14, Math.min(120, T.size)), tc = arr && STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.amber; ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.beginPath();
+			if (!arr) for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(T.x + sx * s, T.y + sy * (s - 7)); ctx.lineTo(T.x + sx * s, T.y + sy * s); ctx.lineTo(T.x + sx * (s - 7), T.y + sy * s) }
+			ctx.stroke(); if (arr) marks(ctx, T); text(ctx, T.name, T.x + s + 6, T.y - 2, {col: tc, size: 12, weight: 600});
 			/* (0.8.2) the sub-target: a small diamond where it sits */
 			if (T.sub && T.sub.on) { const d = 5; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(T.sub.x, T.sub.y - d); ctx.lineTo(T.sub.x + d, T.sub.y); ctx.lineTo(T.sub.x, T.sub.y + d); ctx.lineTo(T.sub.x - d, T.sub.y); ctx.closePath(); ctx.stroke() }
 			/* missile lock: a ring closing in; solid when locked */
@@ -282,6 +341,12 @@ function draw(ctx, W, H, h, t) {
 		}
 	}
 	/* the navigation target, where the card shows an instance target: a small cyan diamond and its name */
+	/* (0.9.83) the passive scan: the targeting circle round the reticle, and how far the scan has come */
+	if (h.target && h.target.ident) {
+		const I = h.target.ident;
+		ctx.strokeStyle = I.held ? 'rgba(108,201,232,0.55)' : 'rgba(159,176,204,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, I.r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+		if (I.p > 0) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, I.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, I.p)); ctx.stroke() }
+	}
 	if (h.navMark && h.navMark.on) {
 		const N = h.navMark; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(N.x, N.y - 8); ctx.lineTo(N.x + 8, N.y); ctx.lineTo(N.x, N.y + 8); ctx.lineTo(N.x - 8, N.y); ctx.closePath(); ctx.stroke();
 		text(ctx, N.name + ' · ' + fmtDist(N.dist), N.x + 12, N.y + 4, {col: C.cyan, size: 11});
@@ -406,10 +471,11 @@ function draw(ctx, W, H, h, t) {
 	if (h.target) {
 		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
 		box(ctx, x, y, w, th);
+		if (T.manifest && !PL) T.manifestAt = {x, w, h: manifest(ctx, x, y - 8, w, T.manifest, H < 640 ? 4 : 7), y: y - 8};   /* (0.9.83; a phone has the one line below) */
 		const inBox = !!(PL && T.wire), xr = x + w - 12 - (inBox ? 92 : 0);   /* (0.9.82: a phone's target display, in the box's right end) */
 		if (inBox) { scope(ctx, x + w - 46, y + 66, 30, T, null); T.scopeAt = {x: x + w - 46, y: y + 66, r: 30} }
 		if (T.land) text(ctx, T.land.line, x + 12, y + 128, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
-		text(ctx, T.kind.toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
+		text(ctx, (T.kind + (PL && T.cargoLine ? ' · ' + T.cargoLine : '')).toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
@@ -498,6 +564,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE};
+const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

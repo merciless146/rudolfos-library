@@ -81,4 +81,21 @@ const forged = v => { const x = JSON.parse(JSON.stringify(Wg.packNpc(npc, o, tru
 ok('19. the host tells the wing which seat a ship is after (0 to 3); nothing is sent when it is after no one', npc.cs && rt(0).got === 0 && rt(3).got === 3 && rt(null).sent === undefined && rt(null).got === null && rt(7).sent === undefined, [rt(0), rt(3), rt(null), rt(7)]);
 ok('20. a seat that is not sound is read as no one', forged(9) === null && forged(-1) === null && forged('1') === null && forged(1.5) === null && forged({}) === null, [forged(9), forged(-1), forged('1'), forged(1.5)]);
 
+/* ---- (0.9.83) the three arrows round an identified ship ---- */
+const A1 = Wi.arrows(100), A2 = Wi.arrows(400), tip = q => q[0], mid = q => [1, 2, 3].reduce((m, i) => m.map((v, k) => v + q[i][k] / 3), [0, 0, 0]);
+ok('21. one arrow straight ahead of the nose, two behind the stern, one off each side: three in all', A1.length == 3 && tip(A1[0])[0] == 0 && tip(A1[0])[1] == 0 && mid(A1[0])[2] > 50 && tip(A1[1])[2] < -50 && tip(A1[2])[2] < -50 && tip(A1[1])[0] < -34 && tip(A1[2])[0] > 34 && tip(A1[1])[0] == -tip(A1[2])[0] && tip(A1[1])[2] == tip(A1[2])[2], A1.map(tip));
+ok('22. all three point the way the ship does: each tip is ahead of its own base', A1.every(q => tip(q)[2] > mid(q)[2] + 10 && near(mid(q)[0], tip(q)[0], 1e-9) && near(mid(q)[1], 0, 1e-9)));
+const gapF = A => mid(A[0])[2], gapOf = (A, L) => gapF(A) - L / 2;
+ok('23. the gaps and the arrows are in proportion to the ship: four times the ship, four times each', near(gapOf(A2, 400), 4 * gapOf(A1, 100), 1e-9) && near(tip(A2[0])[2] - mid(A2[0])[2], 4 * (tip(A1[0])[2] - mid(A1[0])[2]), 1e-9) && near(gapOf(A1, 100), 16, 1e-9) && gapOf(A1, 100) < 0.25 * 100);
+const A3 = Wi.arrows(10, 30, 20);
+ok('24. a far ship\'s arrows and gaps may be given larger, so that they can be seen', near(gapOf(A3, 10), 20, 1e-9) && near(tip(A3[0])[2] - mid(A3[0])[2], 30, 1e-9) && near(tip(A3[2])[0], 0.34 * 10 + 20, 1e-9));
+const fake2 = () => { const c = fake(), base = c.log; for (const k of ['fill', 'stroke']) { const f0 = c[k]; c[k] = (...a) => { f0(...a); base[base.length - 1].alpha = c.globalAlpha; base[base.length - 1].k2 = k; base[base.length - 1].fillCol = c.fillStyle } } return c };
+const cm = fake2(), scr = A1.map(q => q.map(v => [500 + v[0], 300 - v[2]]));
+H.marks(cm, {arrows: scr, stance: 'friend'});
+const iF = cm.log.findIndex(e => e.k == 'fill'), fl = cm.log[iF], frontPts = cm.log.slice(0, iF).filter(e => e.k == 'moveTo' || e.k == 'lineTo').map(e => e.a), sk = cm.log.filter(e => e.k == 'stroke'), rearSegs = cm.log.slice(cm.log.indexOf(sk[0]) + 1).filter(e => e.k == 'moveTo');
+const inFront = frontPts.every(a => scr[0].some(v => v[0] == a[0] && v[1] == a[1]));
+ok('25. the forward arrow is solid: its four faces filled in the ship\'s colour, at full strength', !!fl && fl.fillCol == C.green && fl.alpha == 1 && frontPts.length == 12 && inFront && cm.log.filter(e => e.k == 'fill').length == 1, {n: frontPts.length, inFront});
+ok('26. the two behind are outlines, six edges each, fainter than the forward one and in the same colour', sk.length == 2 && rearSegs.length == 12 && sk[1].col == C.green && sk[1].alpha == H.MARK_REAR && H.MARK_REAR > 0.4 && H.MARK_REAR < 0.75 && rearSegs.every(e => scr[1].concat(scr[2]).some(v => v[0] == e.a[0] && v[1] == e.a[1])), {rear: rearSegs.length, a: sk.map(x => x.alpha)});
+ok('27. in each ship\'s own colour', (() => { const c2 = fake2(); H.marks(c2, {arrows: scr, stance: 'wingfoe'}); return c2.log.find(e => e.k == 'fill').fillCol == C.purple && c2.log.filter(e => e.k == 'stroke').every(e => e.col == C.purple) })());
+
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);
