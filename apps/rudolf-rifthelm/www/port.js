@@ -725,8 +725,9 @@ function status() {
 /* ---------- actions ---------- */
 function click(e) {
 	/* (0.4.5) a marker on the ship plan picks its slot */
-	const pick = e.target.closest && e.target.closest('[data-ofpick]');
-	if (pick) { const [cat, id] = pick.dataset.ofpick.split(':'); ofTab = cat; ofSlot = cat == 'core' ? {cat, key: id} : {cat, i: +id}; env.cue('tick'); render(); return }
+	/* (0.9.94: named apart from the colonial office's `pick`, which it hid here: "Start building" failed on every click) */
+	const slotPick = e.target.closest && e.target.closest('[data-ofpick]');
+	if (slotPick) { const [cat, id] = slotPick.dataset.ofpick.split(':'); ofTab = cat; ofSlot = cat == 'core' ? {cat, key: id} : {cat, i: +id}; env.cue('tick'); render(); return }
 	const t = e.target.closest('button'); if (!t || t.disabled) return;
 	if (t.dataset.ofview) { ofView = t.dataset.ofview; render(); const b = root.querySelector('[data-ofview="' + ofView + '"]'); if (b) b.focus(); return }
 	if (t.dataset.act == 'menu') { if (env.onMenu) env.onMenu(); return }

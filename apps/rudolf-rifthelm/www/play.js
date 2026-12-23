@@ -3517,10 +3517,13 @@ function draw() {
 /* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
    The target's own model, as the renderer has it, made into lines once and kept; each frame the lines are turned to
    the view. A port's spun and unspun parts each turn as they do in the scene. */
-let wireCache = {}, wireKept = 0, wireBuf = null, wirePart = null;   /* (a plain object: Map is the galaxy map here) */
+/* (a plain object: Map is the galaxy map here. 0.9.94: one with no prototype. The key 'constructor', a colony's constructor ship,
+   found Object's own constructor in a {} and the HUD failed on every frame from the moment a beacon was dropped: since 0.9.82
+   no colony could be built) */
+let wireCache = Object.create(null), wireKept = 0, wireBuf = null, wirePart = null;
 function wireKeep(k, make) {
 	let e = wireCache[k];
-	if (!e) { if (wireKept > 48) { wireCache = {}; wireKept = 0 } try { e = make() } catch (x) { e = null } if (!e || !e.length || !e.some(q => q.E && q.E.n)) e = [{E: Wi.marker()}]; wireCache[k] = e; wireKept++ }
+	if (!e) { if (wireKept > 48) { wireCache = Object.create(null); wireKept = 0 } try { e = make() } catch (x) { e = null } if (!e || !e.length || !e.some(q => q.E && q.E.n)) e = [{E: Wi.marker()}]; wireCache[k] = e; wireKept++ }
 	return e;
 }
 function wireParts(Tg) {

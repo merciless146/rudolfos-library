@@ -1512,6 +1512,12 @@ also arms the first ships and adds fire groups:
     by the sally port. The quartermaster mends them between waves, a residue for each 50 points (a broken gate 80); the HUD lists
     what is hurt.
   - Tested in `tests/flashpoint_walls_t.js` (21 checks) and `tests/flashpoint_walls_browser_t.js` (8 checks; port 8969).
+- **0.9.94: colonies can be built again** (two faults found filming the colonies; no new feature). Since 0.9.82 the target display
+  kept its ship pictures in a plain `{}` by role: a colony's constructor ship has the role `constructor`, which found Object's own
+  constructor there, and the HUD failed on every frame from the moment a beacon was dropped, so no goods could be handed over
+  (tests/rifthelm_groundcolony_t.js checks 5 and 6, red on GitHub since). The cache now has no prototype. And the colonial office's
+  "Start building" failed on every click: the click handler's `pick` (a marker on the ship plan, 0.4.5) hid the office's own
+  `pick`; it is `slotPick` now, and the colony test presses the button (check 10b).
 - **0.9.93: Flashpoint 0.34.0, the armoury's view and the Retro Carbine's cutaway** (docs/plan-flashpoint.md Part 3d, item 14). 0.9.92 is #273's.
   - The fitting screen shows the weapon in the slot looked at turning slowly (`fp-armview.js`, a renderer of its own as the
     starport's paint preview has), as fitted: its sight, and the Retro Carbine's magazine, drum or cassette by its tier. Still where
