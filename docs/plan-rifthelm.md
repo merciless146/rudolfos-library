@@ -1527,6 +1527,9 @@ also arms the first ships and adds fire groups:
     - They are placed in the ship's own frame (`wire.js` `arrows`) and turn with it: one ahead of the nose, two behind
       the stern off each side, all pointing the way the ship does. Each is a small arrowhead of six edges, so it reads
       from any side.
+    - The forward arrow is solid and the two behind are outlines, fainter (the owner, 2026-12-22: "The forward arrow
+      will be solid/filled, with the rear arrows remaining wireframe. They will also be a bit more faded"): at 55% of
+      the forward one's strength, to start with.
     - An arrow is 14% of the ship's length, and the gap 16%; off the sides, a third of its length and the gap. A ship
       too far for that to be seen has them at 9 px and 5 px.
     - *Chosen:* they take the place of the corner brackets on an identified ship; a contact, a port and everything else
@@ -1559,7 +1562,7 @@ also arms the first ships and adds fire groups:
     beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
     passengers yet, so a wingmate's tab is empty.
   - Tested in `tests/rifthelm_manifest_t.js` (28 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
-    checks; port 8770); `tests/rifthelm_wire_t.js` (26) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it.
+    checks; port 8770); `tests/rifthelm_wire_t.js` (28) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it.
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular

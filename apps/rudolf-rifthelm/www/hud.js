@@ -95,11 +95,18 @@ function lcd(ctx, s, x, y, h, col, align) {
    Anything that is not a ship (a port, a world, a canister) is cyan. */
 const STANCE = {wing: 'cyan', friend: 'green', neutral: 'amber', hostile: 'red', wingfoe: 'purple'};
 /* (0.9.83) the three arrows round an identified ship in the view (wire.js arrows, placed by play.js): each four
-   points on the screen, its tip first; drawn as an arrowhead's six edges in the ship's colour */
-const MARK_EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]];
+   points on the screen, its tip first, in the ship's colour. The forward one is solid; the two behind are outlines
+   and fainter (the owner, 2026-12-22: "The forward arrow will be solid/filled, with the rear arrows remaining
+   wireframe. They will also be a bit more faded"). */
+const MARK_EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]], MARK_FACES = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 2, 3]], MARK_REAR = 0.55;
 function marks(ctx, T) {
-	ctx.save(); ctx.strokeStyle = STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.cyan; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
-	for (const P of T.arrows) for (const [i, j] of MARK_EDGES) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]) }
+	const col = STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.cyan, A = T.arrows;
+	ctx.save(); ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+	/* the forward one: every face filled, so it is solid from any side, with its edges over them to keep it crisp */
+	ctx.beginPath(); for (const [a, b, c] of MARK_FACES) { ctx.moveTo(A[0][a][0], A[0][a][1]); ctx.lineTo(A[0][b][0], A[0][b][1]); ctx.lineTo(A[0][c][0], A[0][c][1]); ctx.closePath() }
+	ctx.fill(); ctx.stroke();
+	ctx.globalAlpha = MARK_REAR; ctx.beginPath();
+	for (const P of A.slice(1)) for (const [i, j] of MARK_EDGES) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]) }
 	ctx.stroke(); ctx.restore();
 }
 /* the half rings' angles (canvas angles, clockwise from the right): each fills from the bottom up */
@@ -557,6 +564,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks};
+const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);
