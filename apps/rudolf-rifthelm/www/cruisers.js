@@ -122,10 +122,10 @@ const HUNTERS = ['pirate', 'patrol', 'marshal', 'navy', 'assassin', 'riftborn'];
 const SKILL = {pirate: 0.95, patrol: 1, marshal: 1.3, navy: 1.05, assassin: 1.2, riftborn: 1.25, trader: 0.5, smuggler: 1, target: 0.9};
 const CARRY = {assassin: 1, riftborn: 1, pirate: 0.6, patrol: 0.4, marshal: 0.4, navy: 0.4};
 const YIELD = {trader: 0.6, smuggler: 0.1, target: 0};
-const HUNT = {ready: 3, search: 20, chase: 90, rest: 60, grace: 25, again: 120, follow: 4};
+const HUNT = {ready: 3, search: 20, chase: 90, rest: 60, grace: 25, again: 120, follow: 4, trips: 5};
 /* who hunts whom. o: {role, wanted, cargo (tonnes), price (someone has paid for it)}; me: true for a pilot */
 function preys(h, o) {
-	if (h == o || h.role == o.role && !o.me) return false;
+	if (h == o || !HUNTERS.includes(h.role) || h.role == o.role && !o.me) return false;
 	const hunter = HUNTERS.includes(o.role);
 	if (h.role == 'riftborn') return o.role != 'riftborn';
 	if (o.role == 'riftborn') return false;
@@ -141,7 +141,10 @@ function make(sys, seed) { return {sys, list: [], drops: [], r: rng('cruisers:' 
 /* one ship. places: [{name, p, stop (m from p, where cruise drops out)}] */
 function spawn(C, world, o) {
 	const r = C.r, P = world.places; if (P.length < 2) return null;
-	const role = o && o.role || roleOf(C.sys, r), hunter = HUNTERS.includes(role);
+	let role = o && o.role || roleOf(C.sys, r);
+	/* (hunters stay and the hunted come and go: no more than half may hunt, or in the end all would) */
+	if (!(o && o.role) && role != 'riftborn' && HUNTERS.includes(role) && C.list.filter(c => c.hunter).length >= Math.ceil(count(C.sys) / 2)) role = r() < 0.75 ? 'trader' : r() < 0.6 ? 'smuggler' : 'target';
+	const hunter = HUNTERS.includes(role);
 	const i = Math.floor(r() * P.length); let j = Math.floor(r() * (P.length - 1)); if (j >= i) j++;
 	const from = o && o.from || P[i], to = o && o.to || P[j] == from ? P.find(q => q != from) : P[j], line = sub(to.p, from.p), L = len(line), u = norm(line);
 	const c = Object.assign({id: 'c' + (++C.n), role, hunter, size: 'M', turn: 0.25, breaker: null, from, to: o && o.to || to, f: u, v: CRUISE.min, thr: role == 'trader' ? 0.7 + 0.3 * r() : role == 'smuggler' ? 0.35 + 0.6 * r() : role == 'patrol' ? 0.45 + 0.3 * r() : hunter ? 0.2 + 0.35 * r() : 0.9,
@@ -159,7 +162,9 @@ function round(world, p, g) {
 		if (at < B.r) continue;   /* (it is where it is going) */
 		if (at < R * 1.3) R = B.r * 1.05;   /* (a place close by it: only the world itself is in the way) */ if (t <= 0 || t >= L) continue;
 		const miss = sub(add(p, mul(u, t)), B.p), m = len(miss); if (m >= R || len(w) <= B.r) continue;
-		if (!best || t < best.t) best = {t, at: add(B.p, mul(m > 1 ? mul(miss, 1 / m) : norm(cross(u, [0.3, 1, 0.2])), R * 1.25))};
+		const out = m > 1 ? mul(miss, 1 / m) : norm(cross(u, [0.3, 1, 0.2]));
+		/* (close in already, off to the side first; else past its edge) */
+		if (!best || t < best.t) best = {t, at: add(len(w) < R * 1.2 ? p : B.p, mul(out, R * 1.25))};
 	}
 	return best ? best.at : g;
 }
@@ -170,6 +175,7 @@ function fly(c, g, stop, thr, dt, world) {
 	let k = stop != null ? clamp(Math.max(0, rem) / 2.5 / lim, CRUISE.low, thr) : thr; if (off > 0.3) k = Math.min(k, 0.06);
 	const w = Math.max(CRUISE.low, k) * lim; c.v = Math.min(lim, c.v + (w - c.v) * Math.min(1, 1.5 * dt) + (w > c.v ? 50 * dt : 0));
 	c.p = add(c.p, mul(c.f, c.v * dt));
+	for (const B of world.bodies) { const w = sub(c.p, B.p), m = len(w); if (m < B.r * 1.05) c.p = add(B.p, mul(m > 1 ? mul(w, 1 / m) : c.f, B.r * 1.05)) }   /* (never into one) */
 	return rem;
 }
 /* the whole of it, one step. world: {bodies, places, limit(p)}; me: the pilot in cruise ({p, f, v, size, turn, breaker,
@@ -196,7 +202,8 @@ function step(C, dt, world, me, o) {
 		if (c.low > 0) c.low -= dt;
 		const rem = fly(c, c.to.p, c.to.stop, c.low > 0 ? CRUISE.low : c.thr, dt, world);
 		if (rem < 0 || len(sub(c.to.p, c.p)) < c.to.stop) {
-			if (c.hunter) { const t = c.to, P = world.places.filter(q => q != t); c.from = t; c.to = P[Math.floor(r() * P.length)] || c.from; c.f = norm(sub(c.to.p, c.p)) }   /* a hunter goes back along the lanes */
+			c.trips = (c.trips || 0) + 1;
+			if (c.hunter && c.trips < HUNT.trips) { const t = c.to, P = world.places.filter(q => q != t); c.from = t; c.to = P[Math.floor(r() * P.length)] || c.from; c.f = norm(sub(c.to.p, c.p)) }   /* a hunter goes back along the lanes */
 			else { c.gone = true; ev.push({k: 'arrive', c}) }
 		}
 	}

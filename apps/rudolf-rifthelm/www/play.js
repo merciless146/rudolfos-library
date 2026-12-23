@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.87'};
+const BUILD = {name: 'Rifthelm', version: '0.9.88'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -902,13 +902,13 @@ function trafficFly(n, dt) {
 		if (T.way == 'in') {
 			const r = Ap.dockStation(n.s, st, null, Sc); Fl.step(n.s, r.input, dt, r.frame);
 			const dk = Sc.dockCheck(st, n.s, game.t, true); if (dk && dk.ok === true) n.gone = true;
-		} else { const r = Ap.departStation(n.s, st, Sc); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone) n.gone = true }
+		} else { const r = Ap.departStation(n.s, st, Sc); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone && !cruDepart(n)) n.gone = true }   /* (0.9.88: into cruise) */
 	} else {
 		const sp = T.sp, P = padWorld(sp, T.pad), wf = Sc.worldFrame(sp.body), gv = Fl.frameAt(wf, n.s.p).v, frame = Sc.gravityWell(scene, n.s.p) ? wf : null;
 		if (T.way == 'in') {
 			const r = Ap.dockGround(n.s, P.p, P.up, gv, frame, Ld.TOUCH[Ld.padFor(n.ship.size)].vz, Ld.lowest(n.ship, true, 0).d);
 			Fl.step(n.s, r.input, dt, frame); if (r.h <= 0.3) n.gone = true;
-		} else { const r = Ap.departGround(n.s, P.p, P.up, gv, frame, T.away); Fl.step(n.s, r.input, dt, frame); if (len(sub(n.s.p, P.p)) > TRAFFIC.gone) n.gone = true }
+		} else { const r = Ap.departGround(n.s, P.p, P.up, gv, frame, T.away); Fl.step(n.s, r.input, dt, frame); if (len(sub(n.s.p, P.p)) > TRAFFIC.gone && !cruDepart(n)) n.gone = true }
 	}
 	n.pos = n.s.p;
 }
@@ -2019,11 +2019,11 @@ function warWaves() {
    point with a course (cruisers.js) and the ship it is (c.n, made as any other: n.cz is its point). They are drawn far
    nearer than they are, in their own direction, or no hull would ever be seen across millions of kilometres.
    A wing's guest has none yet: its ships come from the host's game, and that waits for the plan's Part 7. */
-const CRU = {count: 0, near: 4, far: 17};
+const CRU = {count: undefined, most: 10, land: 25000, near: 4, far: 17};
 function cruOf() {
 	if (game.cru && game.cru.scene === scene) return game.cru;
 	const bodies = scene.bodies.map(b => ({p: b.pos, r: b.radius, ring: !!b.ring, axis: b.axis || null, star: b.kind == 'star' || !!b.bh}));
-	const places = scene.bodies.filter(b => b.kind == 'planet').slice(0, 9).map(b => ({name: b.name, p: b.pos, stop: b.radius + Sc.dropRange(b, true) * 1.05, body: b}));
+	const places = scene.bodies.filter(b => b.kind == 'planet').slice(0, 9).map(b => ({name: b.name, p: b.pos, stop: Math.max(b.radius * 1.35, b.radius + Sc.dropRange(b, true) * 1.05), body: b}));
 	if (st) places.unshift({name: st.name, p: st.c, stop: Sc.CRUISE.drop.station * 1.02, port: true});
 	const g = game.star, ports = game.ports || [];
 	const sys = {ports: ports.length, owned: !!(game.own && game.own.owner), contested: !!(game.own && game.own.contested), rift: !!g.rift, heart: !!g.heart};
@@ -2061,6 +2061,23 @@ function cruTake(c, n) {
 	c.n = n; n.cz = c; c.size = n.ship.size; c.turn = Math.max(0.05, (n.s.spec.rates ? n.s.spec.rates[0] : 30) * Math.PI / 360);
 	c.cargo = (n.cargo || []).length; c.up = [0, 0, 1]; c.f0 = c.f;
 }
+/* (Part 2) out of cruise into normal space, at p and v m/s along its nose */
+function cruLand(c, p, v, traffic) {
+	const n = c.n; n.cz = null; c.n = null; n.show = null; n.s.p = p.slice(); n.pos = n.s.p; n.s.v = mul(c.f, v); n.home = c.to && c.to.port && st ? st.c : p.slice(); n.next = 0;
+	if (traffic) { n.traffic = traffic; n.ai.mode = n.ai.base = 'hold' }
+	game.npcs.push(n); game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1});
+	return n;
+}
+/* (Part 2) and into it: a trader that has flown out from a port of this system goes on in cruise, the same ship */
+function cruDepart(n) {
+	if (game.duel || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
+	const K = cruOf(); if (K.count === 0 || K.C.list.length >= CRU.most) return null;
+	const sp = n.traffic && n.traffic.sp, from = K.world.places.find(q => sp ? q.body == sp.body : q.port); if (!from || K.world.places.length < 2) return null;
+	const out = norm(sub(n.s.p, from.p)), d = Math.max(len(sub(n.s.p, from.p)), from.stop * 1.03), f = Fl.forward(n.s);
+	const c = Kz.spawn(K.C, K.world, {role: 'trader', from, p: add(from.p, mul(out, d)), f}); if (!c) return null;
+	n.traffic = null; n.gone = true; if (game.tgt == n) { game.tgt = null; say(pname(n) + ' went into cruise', '#9fb0cc') }
+	cruTake(c, n); n.gone = false; game.npcs = game.npcs.filter(x => x != n); c.turn = Math.max(c.turn, 0.2); return c;
+}
 /* its ship follows the point: where it is, its speed, and its nose, leaning into its turns */
 function cruSync(c, dt) {
 	const n = c.n; if (!n) return;
@@ -2077,7 +2094,11 @@ function cruStep(dt) {
 	if (game.duel || !wingKeeps() || !scene) { game.cru = null; return }
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null;
 	const ev = Kz.step(K.C, dt, K.world, me, {count: K.count, skill: Cr.skill(game.P), hunts: false, make: cruDress});
-	for (const e of ev) if (e.k == 'arrive' && e.c.n && e.c.n == game.tgt) { say(pname(e.c.n) + ' dropped out of cruise at ' + e.c.to.name, '#9fb0cc'); game.tgt = K.tg = null }
+	for (const e of ev) if (e.k == 'arrive' && e.c.n) {
+		if (e.c.n == game.tgt) { say(pname(e.c.n) + ' dropped out of cruise at ' + e.c.to.name, '#9fb0cc'); game.tgt = K.tg = null }
+		/* (Part 2) one that drops out near you comes into normal space there: at a space port it goes in to dock */
+		if (!me && len(sub(e.c.p, s.p)) < CRU.land) cruLand(e.c, e.c.p, Math.min(e.c.n.s.spec.vmax, 200), e.c.to.port && e.c.n.role == 'trader' ? {port: T.ORBITAL, pad: 0, size: Atc.classOf(e.c.n.ship), way: 'in', surface: false, sp: null, away: null, born: game.t} : null);
+	}
 	for (const c of K.C.list) {
 		cruSync(c, dt);
 		c.see = me && c.n ? Kz.sight(me, c, K.world) : null; if (c.see == 'seen') c.seenAt = game.t;
@@ -2305,7 +2326,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, win
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) update(1 / 60); if (show !== false) draw(); return game.t };
-if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, low: cruLow, mark: cruMark, spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
+if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, depart: cruDepart, low: cruLow, mark: cruMark, spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
 	En.provoke(n, game.npcs); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');

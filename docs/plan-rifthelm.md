@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.88: the computer's ships cruise** (docs/plan-rifthelm-cruise.md, Part 2). Two to eight at once by the system's ports,
+  law and wars: traders, smugglers and hunted ships between its port and worlds; pirates, patrols, the navy, marshals and
+  bounty hunters along the same lanes, at most half of them; only the Riftborn in the Rift. A trader seen leaving a port
+  goes on in cruise, the same ship, and one that arrives at the port you are by comes into normal space and goes in to dock.
+  - Known: smugglers and hunted ships pass for traders until scanned; a hunted ship's hull is an explorer's.
+  - Tested in `tests/rifthelm_cruisers_t.js` and, in the game, `tests/rifthelm_cruise_traffic_browser_t.js` (port 8782).
 - **0.9.87: cruise is a space of its own** (docs/plan-rifthelm-cruise.md, Part 1). `cruisers.js`: who sees whom in
   cruise (the sight ratio, sensor reach, worlds and rings in the way) and, for the parts that follow, how the computer's
   ships fly there, the cruisebreaker's conditions and the contest. From cruise, normal space's ships, rocks, canisters and

@@ -29,7 +29,8 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 	/* a stopped clock, seeded chance, and out in open space on the way from the first world to the star, in cruise or not */
 	await f.evaluate(() => {
 		let a = 7; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 };
-		const D = RiftDebug, g = D.game; D.step(1); g.cru = null; g.ap = null; g.npcs.length = 0; g.touchAuto = false;
+		const D = RiftDebug, g = D.game; D.step(1); D.cru.CRU.count = 0; g.cru = null;   /* (no traffic but what a test puts there) */
+		 g.ap = null; g.npcs.length = 0; g.touchAuto = false;
 		const V = RiftScene.v; window.V = V;
 		window.open0 = () => { const B = D.cru.K.world.bodies, P0 = D.cru.K.world.places.map(p => p.p), sun = B[0], w = P0[P0.length > 3 ? 2 : 0]; const out = V.norm(V.sub(w, sun.p)), side = V.norm(V.cross(out, [0, 0, 1])); D.s.p = V.add(V.add(sun.p, V.mul(out, V.len(V.sub(w, sun.p)) * 0.55)), V.mul([0, 0, 1], V.len(V.sub(w, sun.p)) * 0.12)); D.s.q = RiftScene.lookRotation(side, [0, 0, 1]); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; return side };
 		window.cruise = (thr) => { g.ap = null; g.cruise = {on: true, v: D.cru.K.world.limit(D.s.p) * thr, charge: 0}; g.throttle = thr };
