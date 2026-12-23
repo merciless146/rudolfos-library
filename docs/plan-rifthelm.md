@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.95: Flashpoint 0.35.0, Bulwark's gates and walls** (docs/plan-flashpoint.md Part 4b item 6's last; "The next items",
+  entry 7). 0.9.94 is #276's.
+  - Corewatch Beacon's two gates now stand closed (plate 1.2 m thick between their posts, 4,000 each), and the wall's two weakest
+    stretches, either side of the sally port, are old blockwork under the walkway (6,000 each). A Carapace on a gate's road goes to
+    that gate while it stands and batters it (its blow four times as hard on plate: 180), a Swellback's burst hurts what is within
+    its 6 m (ten times its blast), and the Hivewalker smashes through a gate at once. Each shows three steps of wear (scorched,
+    then holed or with blocks fallen out) and, at nothing, falls: the grid changes in the battle for the first time
+    (`fp-halls.js` BREAKS and setBroken), and the ways go through. While a gate stands, the rest of its road's Riftborn go round
+    by the sally port. The quartermaster mends them between waves, a residue for each 50 points (a broken gate 80); the HUD lists
+    what is hurt.
+  - Tested in `tests/flashpoint_walls_t.js` (21 checks) and `tests/flashpoint_walls_browser_t.js` (8 checks; port 8969).
 - **0.9.93: Flashpoint 0.34.0, the armoury's view and the Retro Carbine's cutaway** (docs/plan-flashpoint.md Part 3d, item 14). 0.9.92 is #273's.
   - The fitting screen shows the weapon in the slot looked at turning slowly (`fp-armview.js`, a renderer of its own as the
     starport's paint preview has), as fitted: its sight, and the Retro Carbine's magazine, drum or cassette by its tier. Still where

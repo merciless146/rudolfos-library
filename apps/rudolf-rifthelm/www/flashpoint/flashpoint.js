@@ -40,10 +40,14 @@
    air's loot back to the port's stock.
    (0.34.0, Part 3d item 14) The fitting shows the weapon in the slot looked at, turning (fp-armview.js); the Retro Carbine's
    view has a cutaway switch: the owner's blueprint's section with its mid-stroke cycle running slowly, each step named.
+   (0.35.0, "The next items" entry 7, Part 4b item 6's last) Bulwark's gates and walls: Corewatch Beacon's two gates stand closed
+   and, with the wall's two weakest stretches, take damage (fp-bulwark.js WALL): a giant batters the gate on its road, a
+   Swellback's burst cracks what is near it, the Hivewalker smashes through; three steps of wear, then broken and open (the
+   grid changes in the battle: fp-halls.js setBroken); the quartermaster mends them between waves, a residue a 50 points.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.34.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.35.0'};
 const Gr = window.RiftFpGear, Lk = window.RiftFpLook, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */

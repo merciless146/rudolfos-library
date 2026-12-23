@@ -33,13 +33,20 @@
      support frames only: bought from the quartermaster and made better twice, set down (Use) where the mercenary stands and
      picked up again; they fire at the Riftborn in reach and sight, and Swellbacks make for them. Materials: Rift materials from
      the Carapace, the Harrow and the Hivewalker, a Precursor find from the Hivewalker (S.bw.mats, the mercenary's to keep).
-     Not built: walls and gates a burst hurts (the place's grid doesn't change in a battle).
+   - (0.35.0, item 6's last) The gates and the wall's two weakest stretches (fp-halls.js BREAKS) take damage: a giant on a gate's road
+     batters that gate while it stands (its blow WALL.giant times as hard on plate as on flesh); a Swellback's burst hurts what is
+     within its reach (WALL.burst times its blast); the Hivewalker smashes through a gate at once. Each shows three steps of wear
+     (S.bw.walls[i].step) and, broken, opens: the grid changes, and the ways go through. While a gate stands the side roads' Riftborn
+     go round by the sally port (or a breach). Between waves the quartermaster repairs them for residue, a residue for each 50 points.
    Pure and deterministic for bots alone, as fp-battle.js is. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
 const COND = ['clear', 'haze', 'storm'], STORM_AIM = 1.5, SURGE = 0.125, SENTRY = {hp: [0, 250, 350, 480], dmg: [0, 5, 7, 9], every: 0.12, reach: 32, cost: [250, 300, 400]};
+/* (0.35.0) the gates and the wall: a giant's blow on them WALL.giant times its melee, a burst WALL.burst times its blast; repair
+   WALL.repair points a residue */
+const WALL = {gate: 4000, stretch: 6000, giant: 4, burst: 10, repair: 50};
 const DT = 1 / 30, PLANT = 5, CARRY = 1.6, TAKE = 1.5, HOME = 25, BREAK0 = 45, BREAK = 30, MOTE = 8, LOSE = 3, RELEASE = 2.5;
 /* ---------- the Riftborn (Part 4b, item 4) ----------
    h: height (m); r: the body's girth; hp; speed (m/s); melee {dmg, every (s), reach (m past the girth)}; ranged {dmg, a, b (the wait
@@ -113,6 +120,8 @@ function whole(S, u) { const s = u.suit; u.hp = s.hp; u.sh = s.sh; u.ammo = Obje
 /* bots buy what they can, at the break's start: their weapon first, then the frame, their shield and armour, the rest */
 function botsBuy(S, api) {
 	const rank = slot => /^mount\.(medium|large)/.test(slot) ? 0 : slot == 'frame' ? 1 : /internal/.test(slot) ? 2 : /core\.(battery|cell)/.test(slot) ? 3 : 4;
+	/* (0.35.0) the gates and the wall mended first, broken ones before worn, by whoever has the most residue */
+	for (const w of (S.bw.walls || []).slice().sort((a, b) => b.broken - a.broken || a.hp / a.max - b.hp / b.max)) { if (w.hp >= w.max) continue; const u = S.units.filter(v => !v.rift && v.bot && !v.npc).sort((a, b) => b.res - a.res)[0]; if (u) repair(S, u, w.id, api) }
 	for (const u of S.units) { if (u.rift || !u.bot || u.npc) continue; if (support(u) && (u.sentryTier || 0) < 3 && u.res >= SENTRY.cost[u.sentryTier || 0]) buy(S, u, 'sentry', api); for (let k = 0; k < 12; k++) { const o = offers(u).filter(x => x.cost <= u.res).sort((a, b) => rank(a.slot) - rank(b.slot) || a.cost - b.cost)[0]; if (!o || !buy(S, u, o.slot, api)) break } } }
 /* ---------- the mission ---------- */
 /* opts: {squad (1 to 6)}; the field's ROADS, ANCHOR and QM */
@@ -124,10 +133,36 @@ function begin(S, opts) {
 	if (S.bw.cond == 'storm') for (const u of S.units) if (!u.rift) u.aimK = STORM_AIM;
 	S.time = 0; S.score = {A: 0, B: 0};
 	const F = S.F, N = F.nav; S.bw.roads = {}; for (const [k, pts] of Object.entries(F.ROADS || {})) S.bw.roads[k] = pts.map(p => ({x: p[0], z: p[1], node: N.nodeAt(p[0], p[1], 0)}));
-	S.bw.anchorNode = N.nodeAt(F.ANCHOR.x, F.ANCHOR.z - F.ANCHOR.r, 0); S.bw.tear = F.RELAYS.find(r => r.side == 'B') }
+	S.bw.anchorNode = N.nodeAt(F.ANCHOR.x, F.ANCHOR.z - F.ANCHOR.r, 0); S.bw.tear = F.RELAYS.find(r => r.side == 'B');
+	/* (0.35.0) the gates and the wall, whole: each its strength, its wear and the place a giant stands to batter it */
+	S.bw.walls = (F.BREAKS || []).map(b => { const cx = (b.x0 + b.x1) / 2, fz = b.z0 - 2.2; return {id: b.id, kind: b.kind, name: b.name, road: b.road || null, max: b.hp || WALL[b.kind], hp: b.hp || WALL[b.kind], step: 0, broken: false, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y1: b.y1, front: N.nodeAt(cx, fz, 0), hitAt: -99} });
+	syncWalls(S) }
+/* ---------- (0.35.0) the gates and the wall ---------- */
+/* the field's grid as this battle has it (one place is shared by every battle made on it) */
+function syncWalls(S) { const F = S.F; if (!F.setBroken) return; for (const w of S.bw.walls || []) F.setBroken(w.id, w.broken) }
+/* how far a point is from a wall's box, across the ground */
+const wallD = (w, x, z) => Math.hypot(Math.max(w.x0 - x, 0, x - w.x1), Math.max(w.z0 - z, 0, z - w.z1));
+const wearOf = w => w.broken ? 3 : w.hp > w.max * 2 / 3 ? 0 : w.hp > w.max / 3 ? 1 : 2;
+/* a blow on it: worn a step at a third and two thirds; broken at nothing, opened */
+function hurtWall(S, w, dmg, api, how) { if (w.broken || !(dmg > 0)) return; const was = w.step; w.hp = Math.max(0, w.hp - dmg); w.hitAt = S.t;
+	if (w.hp <= 0) breakWall(S, w, api, how);
+	else { w.step = wearOf(w); if (w.step != was) api.ev(S, 'wallworn', {id: w.id, step: w.step, x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2}) } }
+function breakWall(S, w, api, how) { w.hp = 0; w.broken = true; w.step = 3; if (S.F.setBroken) S.F.setBroken(w.id, true); (S.bw.broke = S.bw.broke || []).push({id: w.id, how: how || null, wave: S.bw.wave});
+	const x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2; api.ev(S, 'wallbroken', {id: w.id, kind: w.kind, x, z, how: how || null});
+	api.say(S, 'A', how == 'walker' ? 'crash' : w.kind == 'gate' ? 'gatedown' : 'breach');
+	for (const u of S.units) if (u.rift && u.bash == w.id) u.bash = null }
+/* what the quartermaster can mend: [{id, name, kind, hp, max, broken, cost (residue for all of it)}] */
+function repairs(S) { return (S.bw.walls || []).filter(w => w.hp < w.max).map(w => ({id: w.id, name: w.name, kind: w.kind, hp: w.hp, max: w.max, broken: w.broken, cost: Math.ceil((w.max - w.hp) / WALL.repair)})) }
+/* mended by one of the squad, between waves, as far as their residue goes (a residue for each 50 points); a broken one stands again,
+   whoever stands where it closes put out on the beacon's side. true if anything was mended */
+function repair(S, u, id, api) { const bw = S.bw, w = (bw.walls || []).find(x => x.id == id); if (!w || bw.phase != 'break' || w.hp >= w.max || !(u.res >= 1)) return false;
+	const n = Math.min(Math.ceil((w.max - w.hp) / WALL.repair), Math.floor(u.res)); u.res -= n; u.spent = (u.spent || 0) + n; w.hp = Math.min(w.max, w.hp + n * WALL.repair);
+	if (w.broken) { w.broken = false; if (S.F.setBroken) S.F.setBroken(w.id, false);
+		for (const e of S.units.concat(bw.sentries, bw.loot)) if (e.x > w.x0 - 0.6 && e.x < w.x1 + 0.6 && e.z > w.z0 - 0.6 && e.z < w.z1 + 0.6 && (e.y || 0) < w.y1) { e.z = w.z1 + 0.9; if (S.F.floorAt) e.y = S.F.floorAt(e.x, e.z, (e.y || 0) + 0.3) } }
+	w.step = wearOf(w); (u.bought = u.bought || []).push({slot: 'repair', to: w.id, cost: n, wave: bw.wave}); api.ev(S, 'repaired', {id: u.id, wall: w.id, step: w.step}); return true }
 /* each step, after everyone has moved: the break's clock, the wave's releases and its end, the seed, the residue */
 function tick(S, api) {
-	const bw = S.bw, t = S.t; if (S.over) return;
+	const bw = S.bw, t = S.t; if (S.over) return; syncWalls(S);
 	if (bw.phase == 'break') { sentries(S, api); loot(S, api); const all = S.units.filter(u => !u.rift), ready = all.length && all.every(u => bw.ready[u.id] || u.bot);
 		bw.breakT -= DT; bw.breakFor = (bw.breakFor || 0) + DT; if (bw.quick && bw.breakT > 3) bw.breakT = 3; if (bw.breakT <= 0 || (ready && bw.breakFor > 2)) startWave(S, api); return }
 	/* releasing: a few at a time from the tear, while there aren't too many about */
@@ -159,6 +194,7 @@ function endWave(S, won, api) {
 	bw.phase = 'break'; bw.breakT = BREAK; bw.breakFor = 0; bw.seed = null; bw.hive = null; bw.queue = [];
 	/* everyone back and whole for the next */
 	for (const u of S.units) { if (u.rift) continue; if (u.state != 'alive') { u.respawn = 0; if (u.state == 'downed') { u.state = 'alive'; u.downs = 0 } else api.respawn(S, u) } whole(S, u); u.dirt = Math.max(0, (u.dirt || 0) - 0.3) }
+	if ((bw.walls || []).some(w => w.hp < w.max)) api.say(S, 'A', 'mend');   /* (0.35.0) */
 	botsBuy(S, api) }
 function end(S, who, how, api) { const bw = S.bw; S.over = S.t; S.winner = who; S.how = how; bw.phase = 'over'; api.say(S, 'A', who == 'A' ? 'won' : how == 'walker' ? 'walker' : 'lost'); api.ev(S, 'ended', {winner: who, how}) }
 /* ---------- the seed ---------- */
@@ -223,7 +259,9 @@ function die(S, u, k, api) {
 	if (K.burst) { api.ev(S, 'burst', {id: u.id, x: u.x, y: u.y + 1.2, z: u.z}); const by = k ? k.id : u.id;
 		for (const v of S.units) { if (v == u || v.state != 'alive' || v.phase > 0) continue; const d = Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z); if (d > K.burst.r || S.F.blocked(u.x, u.y + 1.2, u.z, v.x, v.y + 1, v.z)) continue;
 			api.hurt(S, v, K.burst.dmg * (1 - d / K.burst.r * 0.6), v.rift ? by : u.id, true, false) }
-		for (const st of bw.sentries) { const d = Math.hypot(st.x - u.x, st.z - u.z); if (st.state == 'alive' && d < K.burst.r) hurtSentry(S, st, K.burst.dmg * 3 * (1 - d / K.burst.r * 0.5), api) } }
+		for (const st of bw.sentries) { const d = Math.hypot(st.x - u.x, st.z - u.z); if (st.state == 'alive' && d < K.burst.r) hurtSentry(S, st, K.burst.dmg * 3 * (1 - d / K.burst.r * 0.5), api) }
+		/* (0.35.0) and the gates and the wall within its reach */
+		for (const w of bw.walls || []) { const d = wallD(w, u.x, u.z); if (!w.broken && d < K.burst.r && u.y < w.y1 + 1) hurtWall(S, w, K.burst.dmg * WALL.burst * (1 - d / K.burst.r * 0.5), api, 'burst') } }
 	if (u.kind == 'hivewalker') { api.say(S, 'A', 'walkerdown'); api.ev(S, 'walkerdown', {x: u.x, z: u.z}) }
 	if (u.kind == 'carapace') api.ev(S, 'giantdown', {x: u.x, z: u.z}) }
 /* how they move and fight, each step (fp-battle.js) */
@@ -254,7 +292,8 @@ function stepRift(S, u, api) {
 	/* kept apart from each other and from the squad, the big ones pushing the small aside (the small walk between the Hivewalker's legs) */
 	for (const e of S.units) { if (e == u || e.state != 'alive' || Math.abs(e.y - u.y) > 1.6 || e.kind == 'hivewalker') continue; const er = e.rift ? e.r : 0.35, need = (u.r + er) * (e.rift ? 0.75 : 0.95), ex = u.x - e.x, ez = u.z - e.z, dd = Math.hypot(ex, ez);
 		if (dd < need && dd > 1e-3 && !u.seed && (!e.rift || e.r >= u.r || e.seed)) { const p = Math.min(0.12, need - dd); u.vx += ex / dd * p * 8; u.vz += ez / dd * p * 8 } }
-	if (u.kind == 'hivewalker') { const pts = bw.roads[u.road], w = u.wp < pts.length - 1 ? pts[u.wp] : F.ANCHOR, ex = w.x - u.x, ez = w.z - u.z, l = Math.hypot(ex, ez) || 1; u.vx = ex / l * sp; u.vz = ez / l * sp; u.x += u.vx * DT; u.z += u.vz * DT; u.y = 0 }   /* (striding over whatever is in the way, straight along its road: no ways needed) */
+	if (u.kind == 'hivewalker') { const pts = bw.roads[u.road], w = u.wp < pts.length - 1 ? pts[u.wp] : F.ANCHOR, ex = w.x - u.x, ez = w.z - u.z, l = Math.hypot(ex, ez) || 1; u.vx = ex / l * sp; u.vz = ez / l * sp; u.x += u.vx * DT; u.z += u.vz * DT; u.y = 0;   /* (striding over whatever is in the way, straight along its road: no ways needed) */
+		for (const g of bw.walls || []) if (!g.broken && wallD(g, u.x, u.z) < u.r) breakWall(S, g, api, 'walker') }   /* (0.35.0: through a gate at once) */
 	else F.move(u, u.vx * DT, u.vz * DT, DT, 9.81 * S.g);
 	u.walk += Math.hypot(u.vx, u.vz) * DT * (1.55 / Math.max(0.5, u.h * 0.6));
 	const face = u.aim ? Math.atan2(u.aim.x - u.x, u.aim.z - u.z) : u.chase ? Math.atan2(u.chase.x - u.x, u.chase.z - u.z) : Math.hypot(u.vx, u.vz) > 0.4 ? Math.atan2(u.vx, u.vz) : u.yaw;
@@ -264,7 +303,9 @@ function stepRift(S, u, api) {
 	/* biting, slamming, stomping: whoever is in reach */
 	if (K.melee) { const e = u.chase || u.aim; if (e && (e.state == 'alive' || e.state == 'downed') && t - u.meleeAt > K.melee.every && Math.hypot(e.x - u.x, e.z - u.z) < u.r + 0.35 + K.melee.reach && Math.abs(e.y - u.y) < 1.4 + u.h * 0.3) {
 		u.meleeAt = t; api.ev(S, 'claw', {id: u.id, x: u.x, z: u.z, kind: u.kind});
-		if (e.sentry) hurtSentry(S, e, K.melee.dmg * 1.5, api); else if (e.state == 'downed') api.finish(S, e, u.id); else { api.hurt(S, e, K.melee.dmg, u.id, false, false); api.ev(S, 'hit', {id: e.id, by: u.id, head: false}) } } }
+		if (e.sentry) hurtSentry(S, e, K.melee.dmg * 1.5, api); else if (e.state == 'downed') api.finish(S, e, u.id); else { api.hurt(S, e, K.melee.dmg, u.id, false, false); api.ev(S, 'hit', {id: e.id, by: u.id, head: false}) } }
+		/* (0.35.0) a giant at a gate it was sent to: battering it, while nobody is in reach */
+		else if (u.bash && t - u.meleeAt > K.melee.every) { const w = bw.walls.find(x => x.id == u.bash); if (w && !w.broken && wallD(w, u.x, u.z) < u.r + 0.35 + K.melee.reach + 0.6) { u.meleeAt = t; const fresh = t - w.hitAt > 20; hurtWall(S, w, K.melee.dmg * WALL.giant, api, 'giant'); api.ev(S, 'batter', {id: u.id, wall: w.id, x: u.x, z: u.z}); if (fresh && !w.broken) api.say(S, 'A', 'gatehit') } } }
 	/* (0.15.0) the Lancer, the Sporecaster, the Harrow, the Pilferer's thefts */
 	if (K.lance) lance(S, u, K.lance, api); if (K.glob) glob(S, u, K.glob, api); if (K.scream) scream(S, u, K.scream, api); if (K.thief) thieve(S, u, api);
 	/* bolts of light: a roll against its aim, along a clear line, as a bot's (fp-battle.js) */
@@ -284,6 +325,8 @@ function think(S, u, K, api) {
 	/* (0.15.0) a sentry up and nearer than any of the squad is a target too; a Swellback makes for any within 40 m */
 	for (const st of bw.sentries) { if (st.state != 'alive') continue; const d = Math.hypot(st.x - u.x, st.z - u.z); if (u.kind == 'swellback' && d < 40) { u.goal = N.nodeAt(st.x, st.z, st.y); if (d < 3) { u.aim = st; u.chase = st } return } if (d < nd && d < 50 && !F.blocked(u.x, u.y + u.h * 0.8, u.z, st.x, st.y + 0.8, st.z)) { nd = d; near = st } }
 	if (u.kind == 'hivewalker') { roadGoal(S, u); return }
+	/* (0.35.0) a giant on a gate's road, still outside the wall: to that gate while it stands, battering it (shooting whoever it sees) */
+	if (K.giant && !K.scream && u.road && !u.seed) { const g = (bw.walls || []).find(w => w.road == u.road && w.kind == 'gate'); if (g && !g.broken && u.z < g.z0 && g.front >= 0) { u.bash = g.id; u.goal = g.front; if (near && K.ranged) u.aim = near; if (near && nd < 4 && K.melee) { u.aim = near; u.chase = near } return } u.bash = null }
 	if (u.loot) { u.goal = bw.tear.node; return }
 	if (K.thief && !u.seed && thiefGoal(S, u, api)) return;
 	if (K.scream) { let prey = null, pd = 1e9; for (const e of S.units) if (!e.rift && e.state == 'alive' && e.phase <= 0) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < pd) { pd = d; prey = e } } if (prey) { u.prey = prey; u.goal = N.nodeAt(prey.x, prey.z, prey.y); if (pd < 4) { u.aim = prey; u.chase = prey } return } }
@@ -391,6 +434,6 @@ function sentries(S, api) { const bw = S.bw, t = S.t, R = S.R;
 		if (Math.floor(t * 8) != Math.floor((t - DT) * 8)) api.ev(S, 'sentryshot', {x: x0, z: z0}) } }
 /* the pay slip's lines (Part 4b, item 7): the base fee; a sixth of it more for each wave held; the mission's result; the points */
 function slip(S, c, pts) { const bw = S.bw, won = S.winner == 'A'; return [['base', c.base], ['waves', Math.round(c.base * bw.wavesWon / WAVES.length)], ['result', won ? c.base : 0], ['perf', pts * 4]] }
-const RiftFpBulwark = {NPC, NPC_K, COND, SENTRY, SURGE, STORM_AIM, support, place, hurtSentry, PROXY, KINDS, WAVES, NEXT, COST, PLANT, CARRY, TAKE, HOME, BREAK0, BREAK, LOSE, MOTE, scaleN, queueOf, offers, costOf, buy, refit, whole, botsBuy, begin, tick, startWave, endWave, spawnRift, taken, bashed, die, stepRift, thinkDef, spawn, slip};
+const RiftFpBulwark = {WALL, hurtWall, breakWall, repairs, repair, wallD, wearOf, syncWalls, NPC, NPC_K, COND, SENTRY, SURGE, STORM_AIM, support, place, hurtSentry, PROXY, KINDS, WAVES, NEXT, COST, PLANT, CARRY, TAKE, HOME, BREAK0, BREAK, LOSE, MOTE, scaleN, queueOf, offers, costOf, buy, refit, whole, botsBuy, begin, tick, startWave, endWave, spawnRift, taken, bashed, die, stepRift, thinkDef, spawn, slip};
 if (isNode) module.exports = RiftFpBulwark; else root.RiftFpBulwark = RiftFpBulwark;
 })(typeof window != 'undefined' ? window : globalThis);

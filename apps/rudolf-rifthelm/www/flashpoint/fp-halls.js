@@ -21,6 +21,10 @@
      in its plan's own x and z): there only a whole seal keeps a soldier breathing (fp-battle.js breathe).
    - (0.14.0) Corewatch Beacon, Bulwark's ground (Part 4b): not the same for two sides, but a squad's against the Rift (below). A place
      may name its anchor, its quartermaster and the Riftborn's roads (ROADS: lists of points from the tear to the anchor).
+   - (0.35.0, Part 4b item 6's last) What can be broken (BREAKS: Corewatch's two gates and the wall's two weakest stretches): each a box
+     of its own material in the grid, whose spans setBroken() takes out of their cells and puts back. The bots' ways are worked out
+     once with every one of them broken; while one stands, the places a body would overlap it are shut (nav.shut): a way is never
+     worked through them, so the ways go round until it falls. The grid changes in a battle for the first time.
    Metres; y up. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -40,7 +44,7 @@ function place(P) {
 		if (o.length > K) throw new Error('too many levels in one place'); n[c] = o.length; o.forEach((s, i) => { lo[c * K + i] = s[0]; hi[c * K + i] = s[1]; mt[c * K + i] = s[2] }) };
 	const cells = (x0, z0, x1, z1, fn) => { for (let i = Math.max(0, Math.round((x0 - X0) / GS)); i < Math.min(NX, Math.round((x1 - X0) / GS)); i++) for (let j = Math.max(0, Math.round((z0 - Z0) / GS)); j < Math.min(NZ, Math.round((z1 - Z0) / GS)); j++) fn(i * NZ + j) };
 	const ground = matOf(P.ground || 'snow'); for (let c = 0; c < N; c++) put(c, [[DEEP, 0, ground]]);
-	const lamps = [], openings = [], marks = [], posts = [], relays = [], BOXES = [];
+	const lamps = [], openings = [], marks = [], posts = [], relays = [], BOXES = [], BREAKS = [];
 	let turn = 1;
 	const flip = (x0, z0, x1, z1) => turn > 0 ? [x0, z0, x1, z1] : [-x1, -z1, -x0, -z0];
 	const b = {
@@ -64,9 +68,15 @@ function place(P) {
 		/* paint on a floor: hazard stripes round a drop, a side's arrow */
 		mark(kind, x0, z0, x1, z1, y) { const q = flip(x0, z0, x1, z1); marks.push({kind, x0: q[0], z0: q[1], x1: q[2], z1: q[3], y}) },
 		post(x, z, y) { posts.push({x: (x + 0.1) * turn, z: (z + 0.1) * turn, y: y || 0}) },
+		/* (0.35.0) a box that can be broken in a battle (o: {hp, road (the road it closes), y0 of what stays over it}): its material its own */
+		breakable(id, kind, m, x0, z0, x1, z1, y0, y1, o) { const q = flip(x0, z0, x1, z1); b.box(m, x0, z0, x1, z1, y0, y1); BREAKS.push(Object.assign({id, kind, m, x0: q[0], z0: q[1], x1: q[2], z1: q[3], y0, y1, broken: false}, o || {})) },
 		relay(x, z, side) { relays.push({x: x * turn, z: z * turn, y: 0, side: side || (turn > 0 ? 'A' : 'B')}) },   /* (0.14.0: a side named, where a place has no halves) */
 		both(fn) { turn = 1; fn(b); turn = -1; fn(b); turn = 1 }};
 	P.build(b);
+	/* (0.35.0) what can be broken: its cells and its spans in them, kept to put back; taken out while the ways are worked out */
+	for (const br of BREAKS) { const k = matOf(br.m); br.cells = []; br.spans = []; cells(br.x0, br.z0, br.x1, br.z1, c => { br.cells.push(c); for (const s of list(c)) if (s[2] == k && s[0] >= br.y0 - 1e-4 && s[1] <= br.y1 + 1e-4) br.spans.push([c, s[0], s[1], k]) }) }
+	const cut = (br, on) => { const k = matOf(br.m); for (const c of br.cells) { const L = list(c).filter(s => !(s[2] == k && s[0] >= br.y0 - 1e-4 && s[1] <= br.y1 + 1e-4)); if (on) for (const s of br.spans) if (s[0] == c) L.push([s[1], s[2], s[3]]); put(c, L) } };
+	for (const br of BREAKS) cut(br, false);
 	/* ---------- looking things up ---------- */
 	const cell = (x, z) => { const i = Math.floor((x - X0) / GS), j = Math.floor((z - Z0) / GS); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : i * NZ + j };
 	const solid = (x, y, z) => { const c = cell(x, z); if (c < 0) return true; for (let i = c * K, e = i + n[c]; i < e; i++) if (y > lo[i] && y < hi[i]) return true; return false };
@@ -136,13 +146,13 @@ function place(P) {
 	{ const q0 = relays.map(r => nodeAt(r.x + (r.side == 'A' ? 1.6 : -1.6), r.z, 0, true)).filter(q => q >= 0), st = q0.slice(); for (const q of st) reach[q] = 1; while (st.length) { const q = st.pop(); for (let d = 0; d < 8; d++) { const s = to[q * 8 + d]; if (s >= 0 && !reach[s]) { reach[s] = 1; st.push(s) } } for (const s of dropTo[q] || []) if (!reach[s]) { reach[s] = 1; st.push(s) } } }
 	/* how far every place is from a goal, along the way there, in metres (kept: the last 240 goals). Worked outwards from the goal
 	   in rings of a twentieth of a metre, no step being longer than 50 of them */
-	const ways = new Map(), FAR = 1e9, rings = Array.from({length: 64}, () => []);
+	const ways = new Map(), FAR = 1e9, rings = Array.from({length: 64}, () => []), shut = new Uint8Array(M);   /* (0.35.0: shut, places a standing breakable overlaps) */
 	function wayTo(g) { let D = ways.get(g); if (D) { ways.delete(g); ways.set(g, D); return D }
 		D = new Float32Array(M).fill(FAR); D[g] = 0; rings[0].push(g); let left = 1;
-		for (let r = 0; left > 0; r++) { const L = rings[r & 63]; for (let i = 0; i < L.length; i++) { const q = L[i]; left--; if (D[q] != r) continue; for (let k = bn[q], e = bn[q + 1]; k < e; k++) { const p = bq[k], d = r + bw[k]; if (d < D[p]) { D[p] = d; rings[d & 63].push(p); left++ } } } L.length = 0 }
+		for (let r = 0; left > 0; r++) { const L = rings[r & 63]; for (let i = 0; i < L.length; i++) { const q = L[i]; left--; if (D[q] != r || (shut[q] && q != g)) continue; for (let k = bn[q], e = bn[q + 1]; k < e; k++) { const p = bq[k], d = r + bw[k]; if (d < D[p]) { D[p] = d; rings[d & 63].push(p); left++ } } } L.length = 0 }
 		for (let q = 0; q < M; q++) if (D[q] < FAR) D[q] /= 20;
 		ways.set(g, D); if (ways.size > 240) ways.delete(ways.keys().next().value); return D }
-	const nextOf = (D, q) => { let b2 = -1, d = D[q]; for (let k = 0; k < 8; k++) { const s = to[q * 8 + k]; if (s >= 0 && D[s] < d) { d = D[s]; b2 = s } } for (const s of dropTo[q] || []) if (D[s] + 2.5 < d + 0.01 || (b2 < 0 && D[s] < d)) { d = D[s]; b2 = s } return b2 };
+	const nextOf = (D, q) => { let b2 = -1, d = D[q]; const sq = shut[q]; for (let k = 0; k < 8; k++) { const s = to[q * 8 + k]; if (s >= 0 && D[s] < d && (sq || !shut[s])) { d = D[s]; b2 = s } } for (const s of dropTo[q] || []) if ((sq || !shut[s]) && (D[s] + 2.5 < d + 0.01 || (b2 < 0 && D[s] < d))) { d = D[s]; b2 = s } return b2 };
 	/* a straight walk from one point to another along the floor, with no drop deeper than a step */
 	function walkable(x, z, y, x1, z1) { const d = Math.hypot(x1 - x, z1 - z), m = Math.ceil(d / 0.25); for (let i = 1; i <= m; i++) { const a = x + (x1 - x) * i / m, e = z + (z1 - z) * i / m; if (!fits(a, e, y)) return null; const f = floorAt(a, e, y); if (y - f > STEP) return null; y = f } return y }
 	/* the point to walk to next on the way to g from (x, z, y): as far along the way as a straight walk goes (a drop: over the
@@ -161,9 +171,14 @@ function place(P) {
 	/* (0.13.0) where there's no air: the plan's boxes, and the same turned half round */
 	const VAC = (P.vacuum || []).flatMap(q => [q, [-q[2], -q[3], -q[0], -q[1]]]);
 	const vacuum = (x, y, z) => VAC.some(q => x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]);
-	return {id: P.id, name: P.name, CLOSE: true, ROADS: P.roads || null, ANCHOR: P.anchor || null, QM: P.qm || null, VACUUM: VAC, vacuum, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
+	/* (0.35.0) each breakable's places to stand that a body would overlap while it stands; then put back, standing */
+	for (const br of BREAKS) { const set = new Set(br.cells), nodes = []; for (let q = 0; q < M; q++) { if (nx[q] < br.x0 - 1 || nx[q] > br.x1 + 1 || nz[q] < br.z0 - 1 || nz[q] > br.z1 + 1 || ny[q] >= br.y1 || ny[q] + TALL <= br.y0) continue; if (!over(nx[q], nz[q], c => !set.has(c))) nodes.push(q) }
+		br.nodes = Int32Array.from(nodes); cut(br, true); for (const q of nodes) shut[q]++ }
+	/* broken (its spans out of the grid, its places open) or standing again */
+	function setBroken(id, on) { const br = BREAKS.find(x => x.id == id); if (!br || br.broken == !!on) return false; br.broken = !!on; cut(br, !on); for (const q of br.nodes) shut[q] += on ? -1 : 1; ways.clear(); return true }
+	return {BREAKS, setBroken, id: P.id, name: P.name, CLOSE: true, ROADS: P.roads || null, ANCHOR: P.anchor || null, QM: P.qm || null, VACUUM: VAC, vacuum, GROUND: P.ground || 'snow', SNOW: P.snow !== false, NIGHT: !!P.night, DIRT: P.dirt == null ? 1 : P.dirt, FRAME: P.frame || null, GS, STEP, HALF: Math.max(P.hx, P.hz), HX: P.hx, HZ: P.hz, RING: 0, BASE: {A: mid('A'), B: mid('B')}, OBST: [], COVER: [], BOXES, LAMPS: lamps, MARKS: marks, OPENINGS: openings, RELAYS: relays, POSTS, rng: Fd.rng,
 		grid: {X0, Z0, NX, NZ, K, n, lo, hi, mt, MATS}, cell, solid, fits, floorAt, groundAt, topAt, height: (x, z) => groundAt(x, z), open, blocked, move, nudge, clearOf() {}, tight,
-		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable}};
+		nav: {n: M, x: nx, y: ny, z: nz, to, edge, reach, drops, nodeAt, wayTo, steer, walkable, shut}};
 }
 /* ---------- Drift Shafts ---------- */
 const SHAFTS = {id: 'shafts', name: 'Drift Shafts', hx: 32, hz: 42,
@@ -461,7 +476,7 @@ const HABITAT = {id: 'habitat', name: 'Habitat Ring', hx: 30, hz: 42, ground: 'd
 /* ---------- Corewatch Beacon (0.14.0, Part 4b): Bulwark's ground ----------
    Not a place for two sides but for one squad and what comes out of the Rift: the Core's beacon (the anchor) at the north end
    (z > 0), Core Security's three relays behind it and the quartermaster's console beside them; a wall across the middle, 4 m
-   high and walked on, broken by two gates 10 m wide and a sally port between them; a courtyard inside with a low inner line, a
+   high and walked on, broken by two gates 10 m wide (closed: 0.35.0) and a sally port between them; a courtyard inside with a low inner line, a
    bunker whose roof is walked on and a gantry tower; and outside, the approach: three roads between outcrops of rock, down to the
    basin where the tear in the Rift opens (the one relay of the other "side", z < 0, where the Riftborn come in). Cliffs round it.
    The roads are the Riftborn's (fp-bulwark.js): the giants keep to the gates', the rest go by any of the three. 64 by 110 m. */
@@ -489,6 +504,14 @@ const COREWATCH = {id: 'corewatch', name: 'Corewatch Beacon', hx: 32, hz: 55, gr
 		/* craters and rubble */
 		for (const [x0, z0, x1, z1] of [[13, -38, 16, -35], [-17, -10, -14.5, -7.5], [9, -8, 11.5, -6]]) b.dig(x0, z0, x1, z1, -0.4, 0.01, 'grit');
 		for (const [x, z] of [[-15, -33], [15, -18], [-21, -16], [21, -8], [-2, -40], [2, -22], [-12, -6], [12, -12]]) b.box('rubble', x, z, x + 1, z + 1, 0, 0.75);
+		/* ---- (0.35.0) what the Riftborn can break, put down before the wall so the wall leaves it be: the two gates (slabs of plate
+		   1.2 m thick between their posts, closing the side roads), and the wall's two weakest stretches either side of the sally port
+		   (old blockwork under the walkway, which is carried over them on a grate and stays when they fall) ---- */
+		b.breakable('gateL', 'gate', 'gate', -24, -4.6, -14, -3.4, 0, 4.2, {hp: 4000, road: 'left', name: 'Bunker gate'});
+		b.breakable('gateR', 'gate', 'gate', 14, -4.6, 24, -3.4, 0, 4.2, {hp: 4000, road: 'right', name: 'Tower gate'});
+		b.breakable('wallL', 'stretch', 'breach', -6.5, -5, -2.5, -3, 0, 3.75, {hp: 6000, name: 'Patched wall, bunker side'});
+		b.breakable('wallR', 'stretch', 'breach', 2.5, -5, 6.5, -3, 0, 3.75, {hp: 6000, name: 'Patched wall, tower side'});
+		b.box('grate', -6.5, -5, -2.5, -3, 3.75, 4); b.box('grate', 2.5, -5, 6.5, -3, 3.75, 4);
 		/* ---- the wall: 4 m high and 2 m thick, walked on, a parapet on its outer edge; two gates and a sally port ---- */
 		const segs = [[-30, -24], [-14, -1.5], [1.5, 14], [24, 30]];
 		for (const [x0, x1] of segs) { b.box('slate', x0, -5, x1, -3, 0, 4); b.box('parapet', x0, -5, x1, -4.5, 4, 5.25);
