@@ -468,6 +468,13 @@ function draw(ctx, W, H, h, t) {
 		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
 		h.target.scopeAt = {x: sxc, y: syc, r: R0};
 	}
+	/* ---- (0.9.89) the cruisebreaker's three lights by its target: in range, in line of sight, slow enough ---- */
+	if (h.target && h.target.cb && h.target.on) {
+		const B = h.target.cb, x = h.target.x, y = h.target.y + Math.max(26, Math.min(60, (h.target.size || 0) + 14)), L = [[TT('RANGE'), B.range], [TT('LINE'), B.los], [TT('RATE') + ' ' + B.share.toFixed(2) + '/' + B.ratio.toFixed(2), B.speed]];
+		ctx.font = '600 10px ' + MONO; const wd = L.map(([q]) => ctx.measureText(q).width + 18), W0 = wd.reduce((a, b) => a + b, 0) + 16; let q = x - W0 / 2;
+		L.forEach(([name, on], i) => { ctx.beginPath(); ctx.arc(q + 5, y, 4, 0, 7); if (on) { ctx.fillStyle = B.all ? C.green : C.amber; ctx.fill() } else { ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.stroke() } text(ctx, name, q + 13, y + 4, {mono: true, size: 10, weight: 600, col: on ? (B.all ? C.green : C.amber) : C.muted}); q += wd[i] + 8 });
+		if (B.note) text(ctx, B.note, x, y + 20, {size: 12, weight: 600, align: 'center', col: B.all ? C.green : C.amber});
+	}
 	/* ---- (0.9.87) the other ships in cruise: a small mark in its colour, its name and its speed ---- */
 	for (const m of h.cruisers || []) if (m.on) {
 		const col = C[STANCE[m.stance]] || C.amber; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x - 9, m.y + 17); ctx.lineTo(m.x, m.y + 11); ctx.lineTo(m.x + 9, m.y + 17); ctx.stroke();

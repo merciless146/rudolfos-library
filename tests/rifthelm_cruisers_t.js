@@ -50,4 +50,16 @@ const at = (x, v, size, more) => Object.assign({id: 'x' + x, p: [x, 0, 0], f: [1
 	ok('10. they fly between the places and drop out there, never through a world nor faster than anyone may, never more than their number nor all hunters', out.every(o => o.arrived > 8 && !o.inside && !o.far && !o.over && o.most <= 6 && o.hunters <= 4), out);
 	ok('11. and cost little: under a tenth of a millisecond a step', out.every(o => o.us < 100), out.map(o => o.us));
 }
+/* ---- Part 5: the cruisebreaker ---- */
+{
+	const r = (z, g, a, b) => +K.breakRatio({size: a, breaker: {size: z, grade: g}}, {size: b}).toFixed(2), rows = [[1, 'C'], [1, 'A'], [3, 'A']].map(([z, g]) => [r(z, g, 'L', 'S'), r(z, g, 'M', 'M'), r(z, g, 'S', 'L')]);
+	ok('12. the speed ratio, as the plan\'s table has it; never under 1 nor over 2.5', JSON.stringify(rows) == '[[1.45,1.1,1],[1.85,1.4,1.06],[2.11,1.6,1.21]]' && r(1, 'C', 'XS', 'Capital') == 1 && r(3, 'A', 'Capital', 'XS') == 2.5 && r(2, 'B', 'M', 'M') == 1.35, rows);
+	const me = Object.assign(at(0, 1e6), {breaker: C1}), L = (o, w, m) => { const q = K.lights(m || me, o, w); return [q.range, q.los, q.speed, q.size, q.nose].map(Number).join('') + (q.all ? '!' : '') };
+	ok('13. its lights, each alone unlit: out of range, a world between, too fast; and too big, and off the nose', L(at(7.9e6, 1e6)) == '11111!' && L(at(8.1e6, 1e6)) == '01111' && L(at(4e6, 1e6), {bodies: [{p: [2e6, 0, 0], r: 1e5}]}) == '10111' && L(at(4e6, 1.11e6)) == '11011' && L(at(4e6, 1e6, 'XL')).slice(3) == '01' && L(Object.assign(at(0, 1e6), {p: [1e6, 1e6, 0]})) == '11110' && L(at(1.19e7, 1e6), null, Object.assign(at(0, 1e6), {breaker: {size: 1, grade: 'A'}})) == '11111!');
+	const h = [1, 2, 3].map(z => K.ORDER.map(q => +K.holds({size: z, grade: 'C'}, q)).join(''));
+	ok('14. a size 1 holds ships up to M, a size 2 up to L, a size 3 any; none holds nothing', h.join() == '111000,111100,111111' && !K.holds(null, 'XS'), h);
+	ok('15. the breaker safety between a wing\'s pilots: only with both off may it start', K.safety(true, true) == 'mine' && K.safety(true, false) == 'mine' && K.safety(false, true) == 'theirs' && K.safety(false, false) === null);
+	const O = require(path.join(W, 'outfit.js')), S = require(path.join(W, 'ships.js')), hull = S.ships().find(x => x.id == 'corsair'), f = O.stock(hull), i = O.layout(hull).internal.findIndex(z => z >= 1), with0 = JSON.parse(JSON.stringify(f)); with0.internal[i] = {id: 'breaker', size: 1, grade: 'B'};
+	ok('16. an internal module, sizes 1 to 3, grades C to A, 18,000 for the least; fitted, the ship has it', O.CAT.breaker.cat == 'internal' && O.CAT.breaker.sizes.join() == '1,3' && O.price({id: 'breaker', size: 1, grade: 'C'}) == 18000 && O.derive(hull, f).breaker === null && O.derive(hull, with0).breaker.grade == 'B' && O.derive(hull, with0).breaker.size == 1);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

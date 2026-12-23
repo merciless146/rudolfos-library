@@ -51,6 +51,8 @@ const CAT = {
 	relay: {cat: 'internal', name: 'Relay booster', grades: 'CBA', sizes: [1, 5], price: 9000, draw: 0.6, text: 'More hyperdrive range'},
 	alien: {cat: 'internal', name: 'Alien relay booster', grades: 'A', sizes: [2, 4], price: 0, value: 400000, draw: 0.3, ruins: true, text: 'Far more range: built from a ruin\'s blueprint'},
 	autopilot: {cat: 'internal', name: 'Autopilot Computer', grades: 'C', sizes: [1, 1], price: 3500, draw: 0.1, text: 'Docks the ship once cleared, in space or on a pad, and assists cruise to the navigation target'},
+	/* (0.9.89, cruisers.js) pulls another ship out of cruise: a better grade reaches farther and holds a faster ship, a bigger one bigger prey */
+	breaker: {cat: 'internal', name: 'Cruisebreaker', grades: 'CBA', sizes: [1, 3], price: 18000, draw: 0.4, text: 'Pulls another ship out of cruise. Size 1 holds ships up to M, size 2 up to L, size 3 any'},
 	phaser: {cat: 'internal', name: 'Alien dimensional phaser', grades: 'A', sizes: [3, 3], price: 0, value: 300000, draw: 1.5, ruins: true, text: 'Lets the ship pass through a black hole\'s wormhole: built from a ruin\'s blueprint'},
 	/* external: size is the smallest hardpoint it fits (1 small ... 4 huge) */
 	/* (weapons: fixed fire along the nose, gimballed track a target within a circle of the screen for 15% less damage
@@ -227,6 +229,7 @@ function derive(ship, fit) {
 	out.refinery = ints.filter(m => m.id == 'refinery').reduce((t, m) => t + m.size + 1, 0);
 	out.phaser = ints.some(m => m.id == 'phaser');
 	out.autopilot = ints.some(m => m.id == 'autopilot');
+	out.breaker = (b => b ? {size: b.size, grade: b.grade} : null)(ints.filter(m => m.id == 'breaker').sort((a, b) => b.size - a.size || 'ABC'.indexOf(a.grade) - 'ABC'.indexOf(b.grade))[0]);   /* (0.9.89: the biggest, then the best) */
 	out.utility = Object.fromEntries(ut.map(m => [m.id, true]));
 	out.carto = ut.filter(m => m.id == 'carto').map(m => m.grade).sort((a, b) => 'ABC'.indexOf(a) - 'ABC'.indexOf(b))[0] || null;   /* (0.9.13: the best cartographic sensor's grade, its reach: explore.js) */
 	out.langs = [...new Set(ut.filter(m => m.id == 'decoder').flatMap(m => m.langs || []))];
