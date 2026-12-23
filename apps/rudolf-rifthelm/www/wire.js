@@ -87,7 +87,22 @@ function view(E, ob, cb, out) {
 	}
 	return out;
 }
+/* ---- (0.9.83) the three arrows round an identified ship, in its own frame (the owner, 2026-12-22: "three small arrows
+   … surrounding it in a 3D space, sharing the ship's orientation … one triangle directly in front of the ship, with
+   two diagonally offset behind the ship on either side. The gaps … are small but proportionate to the size of the
+   ship being targeted"). L the ship's length; a an arrow's length and g the gap (each a share of L unless given: the
+   game gives larger ones when the ship is so far off that they would be too small to see).
+   Each arrow is four points: its tip, then the three corners of its base, so it reads as an arrowhead from any side.
+   All three point the way the ship does. Returns the three, the front one first. ---- */
+const MARK = {len: 0.14, gap: 0.16, half: 0.34, base: 0.4};
+const MARK_EDGES = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]];
+function arrows(L, a, g) {
+	a = a > 0 ? a : MARK.len * L; g = g > 0 ? g : MARK.gap * L;
+	const r = a * MARK.base, one = (cx, cz) => [[cx, 0, cz + a], [cx, r, cz], [cx - r * 0.866, -r * 0.5, cz], [cx + r * 0.866, -r * 0.5, cz]];
+	const side = MARK.half * L + g, back = -(L / 2 + g) - a;
+	return [one(0, L / 2 + g), one(-side, back), one(side, back)];
+}
 const ID = {r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1]};
-const RiftWire = {WIRE, radius, edges, sphere, rings, marker, view, ID};
+const RiftWire = {WIRE, radius, edges, sphere, rings, marker, view, ID, MARK, MARK_EDGES, arrows};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftWire; else root.RiftWire = RiftWire;
 })(typeof self != 'undefined' ? self : this);

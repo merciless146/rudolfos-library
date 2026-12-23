@@ -22,7 +22,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
-const Ne = req('net.js', 'RiftNet');
+const Ne = req('net.js', 'RiftNet'), Mf = req('manifest.js', 'RiftManifest');   /* (0.9.83: what a pilot tells the wing of their own ship) */
 const WING = {rate: 15, near: 1.8e5, npcs: 20, shots: 20, full: 3, max: 7600, gone: 1.5, seats: 4};
 const r2 = x => Math.round(x * 100) / 100;
 const fin = x => typeof x == 'number' && isFinite(x);
@@ -34,12 +34,14 @@ const vec3 = (v, m) => Array.isArray(v) && v.length == 3 && v.every(x => fin(x) 
 /* a member's own ship as it travels: seat, flight state (from the centre o), model, name, condition, cloak (0 none, 1
    raised and shown, 2 hidden), docked */
 function packMember(seat, s, o, x) {
-	return {id: seat, me: Ne.packShip(s, o), m: x.model, nm: x.name, c: Ne.packCond(x.cs), ck: x.cloak || 0, d: x.docked ? 1 : 0, pd: x.pad || null};   /* (pd, 0.6.2: [port, pad] held) */
+	const out = {id: seat, me: Ne.packShip(s, o), m: x.model, nm: x.name, c: Ne.packCond(x.cs), ck: x.cloak || 0, d: x.docked ? 1 : 0, pd: x.pad || null};   /* (pd, 0.6.2: [port, pad] held) */
+	if (x.about) out.ab = x.about;   /* (0.9.83) now and then: its bounties, cargo and passengers (manifest.js about), for the wing's target displays */
+	return out;
 }
 function unpackMember(m, o) {
 	if (!m || !Number.isInteger(m.id) || m.id < 0 || m.id >= WING.seats || !str(m.m, 40) || !Ne.condOk(m.c)) return null;
 	const me = Ne.unpackShip(m.me, o); if (!me) return null;
-	return {id: m.id, me, model: m.m, name: (str(m.nm, 40) || '').replace(/[<>]/g, '') || 'Wing pilot ' + (m.id + 1), cond: m.c, cloak: [0, 1, 2].includes(m.ck) ? m.ck : 0, docked: m.d === 1, pad: padOk(m.pd) ? m.pd : null};
+	return {id: m.id, me, model: m.m, name: (str(m.nm, 40) || '').replace(/[<>]/g, '') || 'Wing pilot ' + (m.id + 1), cond: m.c, cloak: [0, 1, 2].includes(m.ck) ? m.ck : 0, docked: m.d === 1, pad: padOk(m.pd) ? m.pd : null, about: m.ab === undefined || !Mf ? undefined : Mf.aboutOk(m.ab)};   /* (about: undefined when not sent, null when not sound) */
 }
 
 /* (0.6.2) a pad held at a port of the system: [the port's id, the pad's number] */
@@ -168,11 +170,15 @@ function kstOk(m) { return m && m.k == 'kst' && str(m.star, 60) && vec3(m.o, 1e1
 function fwOk(m) { return m && m.k == 'fw' && (m.to == null || (Number.isInteger(m.to) && m.to >= 0 && m.to < WING.seats)) && m.m && ['st', 'hit', 'kill'].includes(m.m.k) }
 
 /* a message the host sends: under the relay's size, by dropping shots, then NPCs, then their details */
+/* (0.9.83) its size is counted in bytes, as the relay counts it (it closes a connection that sends more than 8192): a
+   count of characters let through a message of long names in three-byte letters. What each pilot's ship carries (ab)
+   goes first of all: it comes round again in a few seconds, and nothing depends on it. */
 function fit(m) {
-	let t = JSON.stringify(m);
-	while (t.length > WING.max && m.sh && m.sh.length) { m.sh.length = Math.floor(m.sh.length / 2); t = JSON.stringify(m) }
-	while (t.length > WING.max && m.np && m.np.length) { m.np.length = Math.floor(m.np.length * 0.7); t = JSON.stringify(m) }
-	return t.length <= WING.max ? m : null;
+	const size = () => Ne.bytes(JSON.stringify(m));
+	if (size() > WING.max && Array.isArray(m.ps) && m.ps.some(p => p && p.ab)) for (const p of m.ps) if (p) delete p.ab;
+	while (size() > WING.max && m.sh && m.sh.length) m.sh.length = Math.floor(m.sh.length / 2);
+	while (size() > WING.max && m.np && m.np.length) m.np.length = Math.floor(m.np.length * 0.7);
+	return size() <= WING.max ? m : null;
 }
 
 const RiftWing = {WING, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};

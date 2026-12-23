@@ -95,7 +95,11 @@ export class Lobby {
 	route(c, text) {
 		const r = c.room;
 		if (r.proto == 1) { const o = c.role == 'host' ? r.guest : r.host; if (o && !o.gone) o.sock.send(text); return }
-		if (c.role == 'guest') { if (!r.host.gone) r.host.sock.send('{"t":"g","f":' + c.id + text.slice(8)); return }
+		/* a guest's message goes to the host with its seat, "f". The seat is written twice: first, where the game looks
+		   for it, and last, because the guest's own text lies between and the last of two keys of one name is the one
+		   read. Written only first, a guest that sent an "f" of its own was heard as another seat. A text that does
+		   not end as an object does is not passed on. */
+		if (c.role == 'guest') { if (!r.host.gone && text.endsWith('}')) r.host.sock.send('{"t":"g","f":' + c.id + text.slice(8, -1) + ',"f":' + c.id + '}'); return }
 		const to = /^\{"t":"g","to":([1-3]),/.exec(text);
 		for (const g of r.guests) if (!g.gone && (!to || g.id == +to[1])) g.sock.send(text);
 	}

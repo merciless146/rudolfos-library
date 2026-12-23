@@ -57,7 +57,9 @@ For Rifthelm's co-op wing (docs/plan-rifthelm-pilots.md, P5). The same relays (N
   given in protocol 1).
 - No `quick` in protocol 2 (`"bad"`): quick match stays duels-only.
 - **Messages:** the host's `{"t":"g"...}` go to every guest, or to one when they begin `{"t":"g","to":N,`. A guest's go
-  to the host only, the relay adding the seat: `{"t":"g","f":N, ...}`. Guests never hear each other directly: the
+  to the host only, the relay adding the seat: `{"t":"g","f":N, ..., "f":N}`. The seat is written first and last: the
+  guest's own text lies between, and written only first, a guest's own `"f"` was the one read (Rifthelm 0.9.83). The
+  game also refuses a message whose `"f"` is not the one at the start of its text. Guests never hear each other directly: the
   host's game passes on what they need.
 - **Leaving:** a guest gone (closed, or dropped) frees their seat, the host gets `{"t":"left","id":N}`, and the room
   stays open for another; a room left empty waits 10 minutes again. The host gone: every guest gets `{"t":"left"}`

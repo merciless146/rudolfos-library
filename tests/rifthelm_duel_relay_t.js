@@ -96,6 +96,14 @@ const IP = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|::1|::ffff/;
 			gs[0].send({t: 'g', k: 'in', n: 7}); gs[2].send({t: 'g', k: 'in', n: 9}); await wait(60);
 			const fromHost = ch.got.filter(m => m.k == 'in');
 			ok('22. a guest\'s messages go to the host only, with who sent it ("f"); the other guests don\'t hear them', fromHost.map(m => m.f + ':' + m.n).join() == '1:7,3:9' && !gs[1].got.some(m => m.k == 'in'), {fromHost, g2: gs[1].got});
+			/* (Rifthelm 0.9.83) a guest that writes a seat of its own is still heard as its own seat: the relay's is the first
+			   and the last in the text, and the game's own check reads the first */
+			const rawBefore = ch.raw.length;
+			gs[2].send('{"t":"g","f":1,"k":"in","n":11}'); gs[2].send('{"t":"g","k":"in","n":12,"f":1}'); gs[2].send('{"t":"g","k":"in","n":13,"x":{"f":1}}'); gs[2].send('{"t":"g","k":"in","n":14'); await wait(80);
+			const forged = ch.got.filter(m => m.k == 'in' && m.n >= 11), raws = ch.raw.slice(rawBefore).filter(t => typeof t == 'string' && /"n":1[1-4]/.test(t));
+			const Net = require(path.join(__dirname, '..', 'apps/rudolf-rifthelm/www/net.js'));
+			ok('22a. a guest cannot speak as another seat: an "f" of its own, wherever it is written, is read as its real seat; an unfinished text is not passed on', forged.map(m => m.f + ':' + m.n).join() == '3:11,3:12,3:13' && forged[2].x.f === 1 && raws.every(t => t.startsWith('{"t":"g","f":3') && t.endsWith(',"f":3}')), {forged, raws});
+			ok('22b. the game hears what the relay now sends, and would not hear the old relay\'s text with a forged seat', raws.every(t => Net.seatOk(t, JSON.parse(t))) && !Net.seatOk('{"t":"g","f":3,"f":1,"k":"in"}', JSON.parse('{"t":"g","f":3,"f":1,"k":"in"}')) && Net.seatOk('{"t":"g","f":3,"k":"in"}', {t: 'g', f: 3, k: 'in'}) && Net.seatOk('{"t":"g","k":"st"}', {t: 'g', k: 'st'}) && Net.seatOk('{"t":"g","to":2,"k":"dm"}', {t: 'g', to: 2}));
 			gs[1].w.close(); await wait(80);
 			const g5 = await pl(); g5.send(h2({want: 'join', code: ccode})); await wait(60);
 			ok('23. a guest leaving: the host is told which ({t:left, id: 2}); the room stays open, and a new guest takes the free seat (id 2)', ch.got.some(m => m.t == 'left' && m.id == 2) && !ch.closed && g5.last().id == 2 && !gs[0].closed, ch.got.filter(m => m.t != 'g'));

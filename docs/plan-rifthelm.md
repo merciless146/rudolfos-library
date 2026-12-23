@@ -1501,6 +1501,82 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.83: what a targeted ship tells you, by scan; passengers** (the owner, 2026-12-22: "Wingmates and friendly ships
+  will show their detailed information immediately when targeted, where neutral/hostile ships have to be passively scanned
+  for it. Full information, specifically bounties, cargo, passenger info, etc will only immediately be available for
+  wingmates, while friendly/neutral/hostile ships will have to be actively scanned." And, answering what each means: "An
+  unscanned neutral/hostile ship only shows the colored wireframe/orientation and closing-speed/distance (no health, cargo,
+  bounty, etc)"; "A passive scan is conducted over a brief period of selecting the target ship while holding it within the
+  targeting FOV (4 seconds)"; the active scan is the warrant and manifest scanners; passengers "on the manifest scanner in
+  a separate tab from cargo, with wanted passengers showing a red wanted icon").
+  - **Three depths** (`manifest.js` `tier`):
+
+    | A targeted ship | Shows |
+    | --- | --- |
+    | a contact: neutral, hostile or a wingmate's foe, not yet scanned | its wireframe in its colour, its distance, its closing speed |
+    | identified: after a passive scan; a friendly ship at once | also its name, its kind, its shields and armour, its modules to aim at |
+    | in full: after an active scan; a wingmate at once | also its bounty (warrant scanner), its cargo and passengers (manifest scanner) |
+
+  - **A contact** is named "Unidentified ship" in the target panel and in the "Target:" line. Its half rings, its bars
+    and its sub-target are not drawn. The brackets, the lead marks and the scanner's blip are as before.
+  - **Three arrows round an identified ship** (the owner, 2026-12-22: "When a ship has been passive scanned or is
+    friendly/in-wing, the ship itself shows in the player's view with three small arrows of the same color as the wireframe
+    surrounding it in a 3D space, sharing the ship's orientation. These three arrows are viewed by the targeting pilot as one
+    triangle directly in front of the ship, with two diagonally offset behind the ship on either side. The gaps between the
+    pilot's HUD triangles and the targeted ship are small but proportionate to the size of the ship being targeted").
+    - They are placed in the ship's own frame (`wire.js` `arrows`) and turn with it: one ahead of the nose, two behind
+      the stern off each side, all pointing the way the ship does. Each is a small arrowhead of six edges, so it reads
+      from any side.
+    - The forward arrow is solid and the two behind are outlines, fainter (the owner, 2026-12-22: "The forward arrow
+      will be solid/filled, with the rear arrows remaining wireframe. They will also be a bit more faded"): at 55% of
+      the forward one's strength, to start with.
+    - An arrow is 14% of the ship's length, and the gap 16%; off the sides, a third of its length and the gap. A ship
+      too far for that to be seen has them at 9 px and 5 px.
+    - *Chosen:* they take the place of the corner brackets on an identified ship; a contact, a port and everything else
+      keep the brackets. The name and distance beside them, and the missile lock's ring, are as before.
+  - **The passive scan:** the ship targeted and held inside the targeting circle, a fifth of the view's height round
+    the reticle (about 15.6° from the nose at a 70° view; the gimbals' circle), for 4 seconds. The circle is drawn while
+    a contact is targeted, with the scan's progress round it, and the panel counts it up. Out of the circle, or with
+    another target taken, it starts again from nothing. It needs working sensors and does not run in cruise. Once
+    identified a ship stays so until the system is left.
+  - **The active scan** is the scanners as they were: within 3 km for 3 seconds. Each gives its own part, to a
+    friendly ship too. It identifies a contact as well, with no passive scan first.
+  - **Mended on the way:** the scanners had stopped running. Their step read the navigation target, which is never a
+    ship since ship and navigation targets were parted. They read the ship target again.
+  - **Passengers** (`manifest.js` `passengers`): a ship built for passengers or colonists carries half to all of what its
+    size seats (2, 4, 12, 30, 60); a smuggler's ship sometimes carries one to three; a freighter one time in four takes one
+    or two; warships, pirates and the Riftborn none. About one in twenty is wanted, one in three aboard a smuggler, for
+    200 to 5,000 in the system's currency. They are made from the ship itself, so everyone who scans it finds the same
+    people. Their names are made up from syllables.
+  - **The manifest** is a panel above the target's, with two tabs, "Cargo" and "Passengers", each with its total; a key
+    turns between them (`manifest`, the comma key to start with, rebindable; also on the radial menu). A wanted passenger
+    has a red wanted icon (a pair of justice scales in outline; the owner, 2026-12-22: "a set of wireframe justice scales,
+    similar to ⚖️ but simplified") and their bounty in red, and is listed first; the Passengers tab's name carries the icon when
+    anyone aboard is wanted, whichever tab is open. On a phone there is no room for the panel: the target's box has one
+    line with the cargo and how many are aboard and wanted.
+  - **A wingmate** is known in full the moment they are targeted. Each pilot's game tells the wing, every 3 seconds,
+    what its own ship owes and carries (its bounties and the twelve largest lots of its cargo: `manifest.js` `about`,
+    riding with the member's state). What arrives is checked whole and refused if anything in it is not sound; the
+    host passes on only what it checked, one pilot's record a time in turn.
+  - **Reviewed by a second Claude session before the merge, and mended from what it found:**
+    - *A guest could end the wing.* Sizes were counted in characters, and the relay counts bytes and closes whoever
+      sends more than 8,192. A record of long names in three-byte letters passed every check and pushed the host's
+      next message over. Now a record is held to 900 bytes; a name with markup or a control character is refused; the
+      limits are what an honest game sends (8 currencies, 12 lots, no passengers yet); the wing's state is fitted in
+      bytes (`wing.js` `fit`, `net.js` `send`), and what the ships carry is the first thing left out.
+    - *A guest could speak as another pilot of the wing* (there before this version, in every relay). The relay wrote
+      the guest's seat before the guest's own text, and a guest's own `"f"` after it was the one read. The relay now
+      writes the seat first and last (`tools/duel-relay/protocol.mjs`), and the game refuses a message whose seat is
+      not the one at the start of its text (`net.js` `seatOk`), which holds with a relay not yet mended. **A relay
+      already put online must be put out again, and Rudolf OS's own LAN relay has the same fault** (its own pull
+      request there).
+    - A good named "constructor" no longer garbles the cargo's rows.
+  - Chosen here, for the owner to overrule: a duel's rival counts as identified; a passive scan has no range limit
+    beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
+    passengers yet, so a wingmate's tab is empty.
+  - Tested in `tests/rifthelm_manifest_t.js` (34 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
+    checks; port 8770); `tests/rifthelm_wire_t.js` (28) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it. The relay's test,
+    `tests/rifthelm_duel_relay_t.js`, has the forged seat (28 checks).
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular
@@ -1539,10 +1615,6 @@ also arms the first ships and adds fire groups:
   - Cost: turning the largest wireframe to the view takes under 0.1 ms a frame.
   - Tested in `tests/rifthelm_wire_t.js` (21 checks) and, in the game, `tests/rifthelm_targetscope_browser_t.js` (16
     checks; port 8764).
-  - **Asked for next, not built** (the owner, 2026-12-22): "Wingmates and friendly ships will show their detailed
-    information immediately when targeted, where neutral/hostile ships have to be passively scanned for it. Full
-    information, specifically bounties, cargo, passenger info, etc will only immediately be available for wingmates, while
-    friendly/neutral/hostile ships will have to be actively scanned."
 - **0.9.81: Flashpoint 0.31.0, raids from both sides** (docs/plan-flashpoint.md Part 5 item 11, "The next items" entry 5).
   - A colony's raid is one raid on its day, fought from the air here and on its ground in Flashpoint. The galaxy record keeps
     both: the air's side in `world.raids` (`raids.js` `keep`; `{id, col, day, n, won, got}`, one a colony's raid day, the first

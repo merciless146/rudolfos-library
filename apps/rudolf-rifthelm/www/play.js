@@ -56,13 +56,13 @@
 (function () {
 'use strict';
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
-	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
+	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
 	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, As = window.RiftAssaults, Ob = window.RiftOrbit;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.82'};
+const BUILD = {name: 'Rifthelm', version: '0.9.83'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -75,7 +75,7 @@ const KEYS = {
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
-	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'],
+	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
 	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
@@ -441,6 +441,7 @@ function actions(dt) {
 	if (RG.pressed('target')) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
 	if (RG.pressed('navTarget')) nextNav();
 	if (RG.pressed('hostile')) game.mode == 'analysis' ? nearestInterest() : nearestHostile();
+	if (RG.pressed('manifest')) manifestTab();   /* (0.9.83) */
 	if (RG.pressed('hatch')) toggleHatch();
 	if (RG.pressed('gear')) toggleGear();
 	padA(dt);
@@ -732,7 +733,7 @@ function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
 	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
-	['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
+	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
 function radialStep() {
 	const RL = radialMain();   /* (0.5.9) */
 	const R0 = game.radial;
@@ -785,7 +786,7 @@ function pulse() {
 function nearestInterest() {
 	const L = targets().filter(x => x.kind != 'ship').map(x => ({x, d: len(sub(posOf(x), s.p)) - (x == st ? 0 : radiusOf(x) || 0)})).sort((a, b) => a.d - b.d);
 	if (!L.length) { say('Nothing of interest nearby'); Snd.cue('tick'); return }
-	setTarget(L[0].x); say('Target: ' + pname(L[0].x) + ' · ' + H.fmtDist(Math.max(0, L[0].d)), '#6cc9e8'); Snd.cue('tick');
+	setTarget(L[0].x); say('Target: ' + tname(L[0].x) + ' · ' + H.fmtDist(Math.max(0, L[0].d)), '#6cc9e8'); Snd.cue('tick');
 }
 /* ---------------- lights ---------------- */
 /* forward spotlights: a cone of light ahead of the ship (the night side of a world is otherwise dark); they need power */
@@ -817,7 +818,7 @@ function reticleTarget(noShips) {
 	}
 	if (!best) { say('Nothing in your reticle' + (instTarget() ? ': still targeting ' + pname(instTarget()) : ''), '#9fb0cc'); Snd.cue('tick'); return }
 	if (best != game.tgt) game.sub = null;
-	game.tgt = best; say('Target: ' + pname(best)); Snd.cue('tick');
+	game.tgt = best; say('Target: ' + tname(best)); Snd.cue('tick');
 }
 /* hold T and turn the wheel: the target ship's modules, one by one, then the whole ship again */
 function subTarget(step) {
@@ -830,7 +831,7 @@ function subTarget(step) {
 function nextTarget(noShips) {
 	const L = instList().filter(x => !noShips || x.kind != 'ship');
 	if (!L.length) { game.tgt = null; say('Nothing to target here: ' + keyOf('navTarget') + ' picks a navigation target', '#9fb0cc'); Snd.cue('tick'); return }
-	const i = L.indexOf(instTarget()); game.tgt = L[(i + 1) % L.length]; say('Target: ' + pname(game.tgt)); Snd.cue('tick');
+	const i = L.indexOf(instTarget()); game.tgt = L[(i + 1) % L.length]; say('Target: ' + tname(game.tgt)); Snd.cue('tick');
 }
 /* the next navigation target: the port, the surface ports, the worlds, the stars (Period) */
 function nextNav() { const L = navList(), i = L.indexOf(navTarget()); game.nav = L[(i + 1) % L.length]; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (game.nav == st ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick') }
@@ -850,7 +851,7 @@ function shutHatch(why) { if (game.hatch && M.works(fit, 'hatch')) { game.hatch 
 function nearestHostile() {
 	const h = game.npcs.filter(n => !n.cs.dead && isHostile(n)).sort((a, b) => len(sub(a.s.p, s.p)) - len(sub(b.s.p, s.p)))[0];
 	if (!h) { say('No hostiles on the scanner'); Snd.cue('tick'); return }
-	game.tgt = h; say('Target: ' + h.name + ' · ' + H.fmtDist(len(sub(h.s.p, s.p))), '#e5484d'); Snd.cue('tick');
+	game.tgt = h; say('Target: ' + tname(h) + ' · ' + H.fmtDist(len(sub(h.s.p, s.p))), '#e5484d'); Snd.cue('tick');
 }
 /* ---------------- the traffic controllers (L2.4: traffic.js) ----------------
    one for each port of the system, space or surface, made when first asked (its NPC traffic already under way) */
@@ -1919,7 +1920,7 @@ function place(list) {
 		/* who's wanted, and what's aboard (warrant and manifest scanners read these) */
 		n.cargo = n.cargo || Ca.wreck(n.role, n.ship);
 		if (n.wanted == null) n.wanted = n.role == 'pirate' ? wantedFor(n, 1) : ['trader', 'navy'].includes(n.role) && Math.random() < 0.08 ? wantedFor(n, 0.3) : null;
-		n.scanned = null; n.scanT = 0;
+		n.scanned = null; n.scanT = 0; n.known = false; n.idT = 0; n.pax = null;   /* (0.9.83: not yet identified; who is aboard, made when first asked) */
 		n.ai = {mode: n.ai, base: n.ai, fleeAt: n.role == 'pirate' ? 0.3 : n.role == 'trader' ? 2 : n.role == 'flagship' || n.role == 'riftborn' || n.role == 'sentinel' ? 0 : 0.15};
 		n.home = over ? over.S.c : n.where == 'port' && st ? st.c : p;
 		n.pos = n.s.p; n.radius = n.s.radius; n.kind = 'ship'; n.next = 0; n.foe = null;
@@ -2176,7 +2177,7 @@ if (DEBUG) Object.defineProperty(window.RiftDebug, 'R', {get: () => R});   /* (0
 if (DEBUG) { Object.assign(window.RiftDebug, {persist: () => persist()}); Object.defineProperty(window.RiftDebug, 'GAL', {get: () => GAL}) }   /* (0.9.15: the galaxy's records, for the two games' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), instList: () => instList(), posOfInst: x => x.s ? x.s.p : posOf(x), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id), radialDo: id => { const r = RADIAL.find(x => x[0] == id); if (r) r[2]() }, jumpRange: () => jumpRange()});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
-if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n)});   /* (0.9.82: the target display's colours) */
+if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
@@ -2554,8 +2555,18 @@ function wantedFor(n, k) {
 	const o = game.own && game.own.owner ? F.byId(game.own.owner) : F.byId(game.P.origin), code = o && o.kind == 'major' ? o.currency.code : F.byId(game.P.origin).currency.code;
 	return {code, amount: Math.round(Math.max(200, (n.ship.priceSU ? n.ship.priceSU[0] : 50000) * 0.01 * k) * E.rate(code, game.day))};
 }
+/* ---------------- (0.9.83) what a targeted ship tells you (manifest.js) ---------------- */
+/* who is aboard a ship: the same people for everyone who looks, made when first asked */
+const paxOf = n => n.member != null ? (n.about ? n.about.pax : []) : n.pax || (n.pax = Mf.passengers(n.ship, n.role, n.id + ':' + (n.ship.id || '') + ':' + game.star.id, wantedFor(n, 0).code));
+/* a target's name as the pilot knows it: a ship not yet identified has none */
+function tname(x) { return x && x.kind == 'ship' && x.cs && !Mf.tier(stanceOf(x), x).detail ? 'an unidentified ship' : pname(x) }
+/* the manifest's tab: cargo, or passengers */
+function manifestTab() { game.manTab = game.manTab == 'pax' ? 'cargo' : 'pax'; Snd.cue('tick') }
+/* is the targeted ship inside the targeting circle (round the nose)? */
+const inCircle = n => Math.acos(Math.max(-1, Math.min(1, dot(Fl.forward(s), norm(sub(n.s.p, s.p)))))) <= Mf.cone(fovNow());
 function scanned(n) {
-	n.scanned = {warrant: !!ship.utility.warrant, manifest: !!ship.utility.manifest};
+	n.scanned = {warrant: !!ship.utility.warrant, manifest: !!ship.utility.manifest}; n.known = true;   /* (0.9.83: an active scan identifies it too) */
+	if (n.scanned.manifest) { const px = paxOf(n), w = px.filter(p => p.wanted).length; if (px.length) say('Passengers, ' + n.name + ': ' + px.length + (w ? ' · ' + w + ' wanted' : ''), w ? '#f2d36a' : '#9fb0cc') }
 	if (n.scanned.warrant) say('Warrant scan, ' + n.name + ': ' + (n.wanted ? 'WANTED, ' + n.wanted.amount.toLocaleString('en') + ' ' + n.wanted.code : 'clean'), n.wanted ? '#f2d36a' : '#9fb0cc');
 	if (n.scanned.manifest) { const by = {}; for (const g of n.cargo || []) by[g] = (by[g] || 0) + 1; say('Manifest, ' + n.name + ': ' + (Object.keys(by).length ? Object.entries(by).map(([g, t]) => t + ' t ' + g).join(', ') : 'empty hold'), '#9fb0cc') }
 	Snd.cue('chart');
@@ -2746,9 +2757,17 @@ function explore(dt, cruising) {
 			if (game.surveyT >= X.EXPLORE.survey) surveyed(Tg);
 		} else game.surveyT = Math.max(0, game.surveyT - dt * 0.5);
 	}
+	/* (0.9.83) the passive scan: a targeted ship that is neither of the wing nor friendly, held inside the targeting
+	   circle for 4 s, is identified. Let out of the circle, or another target taken, it starts again.
+	   The ship is the ship target (curTarget), not the navigation target the survey above reads: since the two were
+	   parted, the scanners below had been reading the navigation target, which is never a ship, and so never ran. */
+	const Ts = curTarget();
+	if (game.idOn && game.idOn != Ts) game.idOn.idT = 0;
+	game.idOn = Ts && Ts.kind == 'ship' && Ts.member == null && !Ts.known && !Ts.duel ? Ts : null;
+	if (game.idOn && !['friend', 'wing'].includes(stanceOf(Ts)) && Mf.identify(Ts, dt, inCircle(Ts), sensors && !cruising)) { say('Identified: ' + Ts.name + ' · ' + Ts.ship.size + ' ' + Ts.ship.role, '#6cc9e8'); Snd.cue('chart') }
 	/* scanners: a targeted ship within 3 km, for 3 s */
-	if (Tg && Tg.kind == 'ship' && sensors && !cruising && (ship.utility.warrant || ship.utility.manifest) && !Tg.scanned) {
-		if (len(sub(s.p, Tg.s.p)) < 3000) { Tg.scanT += dt; if (Tg.scanT >= 3) scanned(Tg) } else Tg.scanT = 0;
+	if (Ts && Ts.kind == 'ship' && Ts.member == null && sensors && !cruising && (ship.utility.warrant || ship.utility.manifest) && !Ts.scanned) {
+		if (len(sub(s.p, Ts.s.p)) < 3000) { Ts.scanT = (Ts.scanT || 0) + dt; if (Ts.scanT >= 3) scanned(Ts) } else Ts.scanT = 0;
 	}
 	/* ruins: old sentinels rise to meet you, once a visit */
 	if (!cruising) for (const b of scene.bodies) {
@@ -3329,14 +3348,35 @@ function hudDraw(cam) {
 	}
 	if (isCan) { const rv = len(sub(s.v, Tg.v)); target.dock = {line1: !hasHatch() ? 'No cargo hatch on this ship' : !M.works(fit, 'hatch') ? 'Hatch jammed: can\'t scoop' : !game.hatch ? 'Open the cargo hatch (I) to scoop' : rv > Ca.CAN.speed ? 'Slow down: ' + Math.round(rv) + ' m/s, under ' + Ca.CAN.speed : 'Drift it under the belly', col: game.hatch && rv <= Ca.CAN.speed ? '#7fd1a8' : '#f2a33a'} }
 	if (isShip) {
-		target.hostile = isHostile(Tg);
-		const scan = Tg.scanned ? (Tg.scanned.warrant ? (Tg.wanted ? ' · WANTED ' + Tg.wanted.amount.toLocaleString('en') + ' ' + Tg.wanted.code : ' · CLEAN') : '') : (ship.utility.warrant || ship.utility.manifest) && Tg.scanT > 0 ? ' · SCANNING ' + Math.round(Tg.scanT / 3 * 100) + '%' : '';
-		if (Tg.scanned && Tg.scanned.manifest) { const by = {}; for (const g of Tg.cargo || []) by[g] = (by[g] || 0) + 1; target.kind += ' · ' + (Object.keys(by).length ? Object.entries(by).map(([g, t]) => g + ' ' + t + ' t').join(', ') : 'empty hold') }
-		target.bars = {what: (target.hostile ? 'HOSTILE' : Tg.role == 'trader' ? 'CIVILIAN' : 'NEUTRAL') + scan, shield: Tg.cs.shield / Math.max(1, Tg.cs.shieldMax), hull: Tg.cs.hull / Tg.cs.hullMax};
-		target.stance = stanceOf(Tg); if (target.stance == 'wingfoe') target.bars.what = 'HOSTILE TO THE WING' + scan; else if (target.stance == 'wing') target.bars.what = 'WING';   /* (0.9.82) */
-		target.pool = {shield: Tg.cs.shieldMax > 0 ? target.bars.shield : null, armor: target.bars.hull};   /* (0.9.82) its half rings: shields, and the hull as its armour */
-		/* (0.8.2) the sub-target: its name and state, and a mark where it sits */
-		if (game.sub && M.get(Tg.cs.fit, game.sub)) { const mm = M.get(Tg.cs.fit, game.sub), sp = project(cam, C.subPoint(Tg.s, Tg.ship ? Tg.ship.length : 2 * Tg.s.radius, game.sub)); target.sub = {name: mm.name, hp: mm.hp / mm.max, x: sp.x, y: sp.y, on: sp.z > 0} }
+		target.hostile = isHostile(Tg); target.stance = stanceOf(Tg);   /* (0.9.82: its colour) */
+		/* (0.9.83) how much of it is known: a contact (its wireframe, distance and closing speed alone), identified, or
+		   in full (manifest.js) */
+		const know = Mf.tier(target.stance, Tg), wingMate = target.stance == 'wing', ab = wingMate ? Tg.about : null;
+		if (!know.detail) {
+			const can = M.works(fit, 'sensors') && !cz.on, held = can && inCircle(Tg);
+			target.name = 'Unidentified ship'; target.kind = 'contact';
+			target.dock = {line1: !can ? 'Sensors can\'t identify it now' : held ? 'Identifying… ' + Math.round((Tg.idT || 0) / Mf.SCAN.passive * 100) + '%' : 'Hold it in the targeting circle to identify', col: held ? '#6cc9e8' : '#9fb0cc'};
+			target.ident = {p: held ? (Tg.idT || 0) / Mf.SCAN.passive : 0, r: Mf.SCAN.fov * Hh, held};
+		} else {
+			const wanted = wingMate ? (ab && ab.wanted.length ? ab.wanted : null) : Tg.wanted ? [Tg.wanted] : null;
+			const scan = know.bounty ? (wanted ? ' · WANTED ' + wanted.map(w => w.amount.toLocaleString('en') + ' ' + w.code).join(', ') : ' · CLEAN') : !Tg.scanned && (ship.utility.warrant || ship.utility.manifest) && Tg.scanT > 0 ? ' · SCANNING ' + Math.round(Tg.scanT / 3 * 100) + '%' : '';
+			if (know.manifest) {
+				const rows = Mf.cargoRows(wingMate ? (ab ? ab.cargo : []) : Tg.cargo || []), pax = paxOf(Tg);
+				target.manifest = {tab: game.manTab == 'pax' ? 'pax' : 'cargo', cargo: rows, tons: rows.reduce((a, r) => a + r[1], 0), pax, key: keyOf('manifest')};
+				target.cargoLine = (rows.length ? rows.map(([g, t]) => g + ' ' + t + ' t').join(', ') : 'empty hold') + (pax.length ? ' · ' + pax.length + ' aboard' + (pax.some(p => p.wanted) ? ', ' + pax.filter(p => p.wanted).length + ' wanted' : '') : '');   /* (a phone has no room for the panel: one line) */
+			}
+			target.bars = {what: (wingMate ? 'WING' : target.stance == 'wingfoe' ? 'HOSTILE TO THE WING' : target.hostile ? 'HOSTILE' : Tg.role == 'trader' ? 'CIVILIAN' : 'NEUTRAL') + scan, shield: Tg.cs.shield / Math.max(1, Tg.cs.shieldMax), hull: Tg.cs.hull / Tg.cs.hullMax};
+			target.pool = {shield: Tg.cs.shieldMax > 0 ? target.bars.shield : null, armor: target.bars.hull};   /* (0.9.82) its half rings: shields, and the hull as its armour */
+			/* (0.9.83) its three arrows in the view (wire.js arrows): in the ship's own frame, so they turn with it; never
+			   smaller than can be seen (9 px long, 5 px off), however far it is */
+			if (on && pr.z > 0) {
+				const px = pr.k / pr.z, L = Tg.ship.length || 2 * Tg.s.radius, B = R.basis(Tg.s.q);
+				const A = Wi.arrows(L, Math.max(Wi.MARK.len * L, 9 / px), Math.max(Wi.MARK.gap * L, 5 / px)).map(P4 => P4.map(v => { const q = project(cam, add(Tg.s.p, add(add(mul(B.r, v[0]), mul(B.u, v[1])), mul(B.f, v[2])))); return q.z > 0 ? [q.x, q.y] : null }));
+				if (A.every(P4 => P4.every(Boolean))) target.arrows = A;
+			}
+			/* (0.8.2) the sub-target: its name and state, and a mark where it sits */
+			if (game.sub && M.get(Tg.cs.fit, game.sub)) { const mm = M.get(Tg.cs.fit, game.sub), sp = project(cam, C.subPoint(Tg.s, Tg.ship ? Tg.ship.length : 2 * Tg.s.radius, game.sub)); target.sub = {name: mm.name, hp: mm.hp / mm.max, x: sp.x, y: sp.y, on: sp.z > 0} }
+		}
 		/* fixed guns: a point of aim for each shot speed fitted (a laser's is the target itself); gimballed: whether they
 		   have it in their circle now, and where they point */
 		const show = game.settings.hud.lead && game.mode != 'analysis' && dist < 6000, foeT = {p: Tg.s.p, v: Tg.s.v, a: Tg.s.acc, heat: Tg.cs.heat, id: Tg.id};
@@ -3418,7 +3458,7 @@ function targetAhead() {
 	const f = Fl.forward(s), ang = x => { const d = sub(posOf(x), s.p), l = len(d); return l > 1 ? Math.acos(Math.max(-1, Math.min(1, dot(d, f) / l))) : 0 };
 	const L = [...instList().map(x => ({x, a: ang(x), nav: false})).filter(o => o.a < 20 * Math.PI / 180), ...navList().map(x => ({x, a: ang(x), nav: true})).filter(o => o.a < 8 * Math.PI / 180)].sort((a, b) => a.a - b.a);
 	if (!L.length) { game.mode == 'analysis' ? nextTarget(true) : nextTarget(); return }
-	if (L[0].nav) { game.tgt = null; game.nav = L[0].x; say('Navigation target: ' + pname(game.nav)) } else { game.tgt = L[0].x; say('Target: ' + pname(game.tgt)) }
+	if (L[0].nav) { game.tgt = null; game.nav = L[0].x; say('Navigation target: ' + pname(game.nav)) } else { game.tgt = L[0].x; say('Target: ' + tname(game.tgt)) }
 	Snd.cue('tick');
 }
 /* what the HUD needs of it */
@@ -3982,6 +4022,11 @@ function wingStep(dt) {
 	if (wingGuest() && W.asked != game.star.id) { W.asked = game.star.id; N.send({k: 'world?', star: game.star.id}) }   /* (0.6.4: the host's galaxy's records here, wherever you are) */
 	W.acc += dt; if (W.acc < 1 / Wg.WING.rate - 1e-6) return; W.acc = 0;
 	const o = r0(s.p), mine = {model: baseShip.id, name: W.myName, cs: game.pcs, cloak: game.cloak && game.cloak.on ? (cloaked() ? 2 : 1) : 0, docked: game.docked, pad: myPad()};
+	/* (0.9.83) every 3 s: what a pilot's ship carries and owes, for the wing's target displays. A guest tells of its own;
+	   the host tells of one pilot a time in turn (itself, then each member), so the wing's state never carries more
+	   than one such record. */
+	const tell = game.t - (W.abAt == null ? -9 : W.abAt) >= 3; if (tell) W.abAt = game.t;
+	if (tell) mine.about = Mf.about(game.P);
 	/* the shots not sent yet: the host's (its own and its NPCs'), a guest's own; and the ones the host passes on */
 	const shots = [];
 	for (const x of game.shots) {
@@ -3997,12 +4042,13 @@ function wingStep(dt) {
 		if (wingHost() && game.t - W.whAt >= 1) { W.whAt = game.t; wh = wingWhereAll() }   /* (wh, 0.6.4: where each of the wing is; 0.6.5: and who keeps each system, every second) */
 		const me0 = wingHost() ? 0 : N.id, at0 = [s.p, ...members.map(n => n.s.p)];
 		const np = Wg.nearNpcs(game.npcs, at0).map(n => { const full = !W.full.has(n.id); W.full.add(n.id); return Wg.packNpc(n, o, full, isHostile(n) || !!(n.foe && n.foe.member != null), n.foe == ME ? 0 : n.foe && n.foe.member != null ? n.foe.member : null) });
-		const ps = [Wg.packMember(me0, s, o, mine), ...members.map(n => Wg.packMember(n.member, n.s, o, {model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad}))];
+		const turn = tell ? (W.abI = ((W.abI || 0) + 1) % (members.length + 1)) : -1;   /* (whose record goes with this one: 0 its own) */
+		const ps = [Wg.packMember(me0, s, o, turn == 0 ? mine : Object.assign({}, mine, {about: null})), ...members.map((n, i) => Wg.packMember(n.member, n.s, o, {model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad, about: turn == i + 1 && n.about ? Mf.aboutRaw(n.about) : null}))];
 		const m = Wg.fit({k: 'st', n: ++W.n, star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, o, ps, np, sh: shots}); if (m && wh) m.wh = wh; if (m && wingHost()) { const V = asView(); if (V) m.as = Ob.pack(V, o) }   /* (0.9.28) */
 		if (m) { if (wingHost()) N.send(m); else N.send({k: 'fw', to: null, m}) }
 	}
 	if (wingGuest()) {
-		N.send({k: 'in', n: ++W.n, star: game.star.id, sn: game.star.name, o, me: Ne.packShip(s, o), m: mine.model, nm: mine.name, c: Ne.packCond(game.pcs), ck: mine.cloak, d: game.docked ? 1 : 0, pd: mine.pad, sh: shots, ev: W.ev.splice(0, 32)});
+		N.send({k: 'in', n: ++W.n, star: game.star.id, sn: game.star.name, o, me: Ne.packShip(s, o), m: mine.model, nm: mine.name, c: Ne.packCond(game.pcs), ck: mine.cloak, d: game.docked ? 1 : 0, pd: mine.pad, sh: shots, ev: W.ev.splice(0, 32), ...(mine.about ? {ab: mine.about} : {})});
 	}
 }
 /* a message from the wing (f: who, for the host; 0, the host, for a guest) */
@@ -4057,7 +4103,7 @@ function wingShips(m) {
 	{ const V = Ob.unpack(m.as, m.o); game.asNet = V ? {V, at: game.t, star: game.star.id} : null }   /* (0.9.28) */
 	for (const x of Array.isArray(m.ps) ? m.ps.slice(0, Wg.WING.seats) : []) {
 		const u = Wg.unpackMember(x, m.o); if (!u || u.id == W.N.id) continue;
-		const n = wingMember(u.id, u.model, u.name); n.name = u.name; n.cloak = u.cloak; n.docked = u.docked; n.seenAt = game.t; n.pad = u.pad; wingPad(u.id, u.pad);
+		const n = wingMember(u.id, u.model, u.name); n.name = u.name; n.cloak = u.cloak; n.docked = u.docked; n.seenAt = game.t; n.pad = u.pad; wingPad(u.id, u.pad); if (u.about) n.about = u.about;
 		Ne.ghostSet(n.ghost, u.me, now); n.cs.shield = Math.min(n.cs.shieldMax, u.cond.sh); n.cs.hull = Math.min(n.cs.hullMax, u.cond.hu); n.cs.dead = !!u.cond.dead;
 	}
 	for (const x of Array.isArray(m.np) ? m.np.slice(0, Wg.WING.npcs * 2) : []) {
@@ -4086,7 +4132,7 @@ function wingFromGuest(m, f) {
 	if (m.k == 'mp') { const x = W.shared.find(k => k.id == m.id && !k.done); if (x && Wg.progOk(m.p)) Wg.mergeProg(x, m.p, game.star.id != x.star.id); return }   /* (0.6.4: its kills too where you aren't: a roaming guest's game keeps that system) */
 	/* (0.6.5) a keeper's message for the others in its system: passed on to them */
 	if (m.k == 'fw') {
-		const star = W.at.get(f); if (!Wg.fwOk(m) || !star || W.keepOf.get(star) !== f || JSON.stringify(m.m).length > Wg.WING.max + 400) return;
+		const star = W.at.get(f); if (!Wg.fwOk(m) || !star || W.keepOf.get(star) !== f || Ne.bytes(JSON.stringify(m.m)) > Wg.WING.max + 400) return;   /* (0.9.83: in bytes) */
 		const out = Object.assign({}, m.m, {k: m.m.k == 'st' ? 'kst' : m.m.k, kp: f});
 		for (const [seat, at0] of W.at) if (seat != f && at0 == star && (m.to == null || m.to == seat)) W.N.sendTo(seat, out);
 		return;
@@ -4108,6 +4154,7 @@ function wingMemberIn(m, f) {
 	const me = Ne.unpackShip(m.me, m.o); if (!me || !Ne.condOk(m.c)) return;
 	const n = wingMember(f, String(m.m || ''), W.names.get(f) || 'Wing pilot');
 	n.seenAt = game.t; n.cloak = [0, 1, 2].includes(m.ck) ? m.ck : 0; n.docked = m.d === 1; n.pad = Wg.padOk(m.pd) ? m.pd : null; wingPad(f, n.pad);
+	if (m.ab !== undefined) { const a = Mf.aboutOk(m.ab); if (a) n.about = a }   /* (0.9.83: checked; a pilot's own ship only) */
 	Ne.ghostSet(n.ghost, me, netNow()); n.cs.shield = Math.min(n.cs.shieldMax, m.c.sh); n.cs.hull = Math.min(n.cs.hullMax, m.c.hu); n.cs.dead = !!m.c.dead;
 	for (const o of Array.isArray(m.sh) ? m.sh.slice(0, 32) : []) { const x = Ne.unpackShot(o, m.o, n.id, null); if (!x) continue; x.relay = f; x.target = null; Array.prototype.push.call(game.shots, x) }
 	for (const e of Array.isArray(m.ev) ? m.ev.slice(0, 32) : []) {
