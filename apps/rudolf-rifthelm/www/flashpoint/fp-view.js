@@ -111,7 +111,8 @@ function create(R, opts) {
 	R.upload('flash', Mo.flash('#ffd9a0'));
 	/* (0.14.0) Bulwark's: the Riftborn's bolts, the seed, the tear; the Riftborn themselves as each look is first seen */
 	if (V.F && V.F.ANCHOR) { R.upload('boltR', Mo.bolt([0.78, 0.6, 1])); R.upload('seed', Mo.flash('#b48cff')); R.upload('tear', Rf.tear()); V.rift = {};
-		/* (0.15.0) the Lancer's bolt, the Sporecaster's globs, sentries */ R.upload('boltL', Mo.bolt([1, 0.78, 0.5])); R.upload('glob', Mo.flash('#9a6cff')); const st = Rf.sentry(); R.upload('sentry:base', st.base); R.upload('sentry:top', st.top) }
+		/* (0.15.0) the Lancer's bolt, the Sporecaster's globs, sentries */ R.upload('boltL', Mo.bolt([1, 0.78, 0.5])); R.upload('glob', Mo.flash('#9a6cff')); const st = Rf.sentry(); R.upload('sentry:base', st.base); R.upload('sentry:top', st.top);
+		/* (0.35.0) the gates and the wall's weak stretches, in each step of their wear */ for (const b of V.F.BREAKS || []) for (let k = 0; k < 4; k++) R.upload('wall:' + b.id + ':' + k, Hv.breakMesh(b, k)) }
 	return V }
 /* (0.14.0) one of the Riftborn as items: its parts posed (fp-rift.js), lit where it stands, its veins in its kind's colour; a
    few points of its light so it shows far off */
@@ -136,6 +137,10 @@ function bulwarkItems(V, S, t, items) {
 	V.lamps.push({pos: [A.x, 9.8, A.z], radius: 0.9 + (planting ? 0.6 * Math.sin(t * 10) : 0.15 * Math.sin(t * 2)), col: planting ? [0.75, 0.4, 1] : [1, 0.72, 0.32], alpha: 0.95, min: 0.004});
 	if (sd && sd.state != 'home' && sd.state != 'planted') { const lying = sd.state == 'dropped', y = lying ? sd.y + 0.35 + 0.08 * Math.sin(t * 3) : sd.y + 0.55, k = planting ? 0.3 + 0.25 * sd.plant / Bw.PLANT : 0.3;
 		items.push({id: 'seed', pos: [sd.x, y, sd.z], rot: [k, 0, 0, 0, k, 0, 0, 0, k], light: LIGHT, amb: 1}); V.lamps.push({pos: [sd.x, y, sd.z], radius: 0.6 + 0.2 * Math.sin(t * 5), col: [0.7, 0.45, 1], alpha: 0.85, min: 0.004}) }
+	/* (0.35.0) the gates and the wall as they stand (a puff of dust where one was just hit) */
+	for (const w of bw.walls || []) { const br = (F.BREAKS || []).find(b => b.id == w.id); if (!br) continue; const i0 = items.length, cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
+		items.push({id: 'wall:' + w.id + ':' + w.step, pos: [0, 0, 0], rot: [1, 0, 0, 0, 1, 0, 0, 0, 1], light: LIGHT, amb: AMB_U}); lit(V, items, i0, cx, 1.5, cz + (w.kind == 'gate' ? -1.2 : -1.6));
+		if (t - w.hitAt < 0.35 && !w.broken) V.lamps.push({pos: [cx + Math.sin(w.hitAt * 7.3) * (w.x1 - w.x0) * 0.3, 1.2 + Math.abs(Math.sin(w.hitAt * 3.1)) * 2, w.z0 - 0.3], radius: 0.5, col: [0.95, 0.75, 0.45], alpha: 0.6 * (1 - (t - w.hitAt) / 0.35), min: 0.003}) }
 	for (const m of bw.motes) V.lamps.push({pos: [m.x, m.y + 0.1 * Math.sin(t * 4 + m.x), m.z], radius: 0.12, col: [0.62, 0.4, 1], alpha: 0.9, min: 0.002});
 	/* (0.15.0) sentries (the turret turned to its yaw; a flash as it fires; sparks while stunned), globs in flight, what was dropped */
 	for (const st of bw.sentries) { if (st.state != 'alive') continue; const c = Math.cos(st.yaw), sn = Math.sin(st.yaw), i0 = items.length, k = 0.9 + 0.1 * st.tier;

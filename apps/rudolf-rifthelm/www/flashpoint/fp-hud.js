@@ -72,6 +72,9 @@ function draw(H, S, me, C, g) {
 		/* (0.15.0) the condition, under the wave's line; a Rift surge in red */
 		const cond = bw.surge && bw.phase == 'wave' ? [tr('Rift surge'), '#ff5a48'] : bw.cond == 'haze' ? [tr('Haze: past 22 m, only what is lit or firing is seen'), '#a3a78f'] : bw.cond == 'storm' ? [tr('Storm: nobody runs, and aim suffers'), '#a3a78f'] : null;
 		if (cond) text(cond[0], W / 2 - tw / 2 - 16 * k, ty + 10 * k, 'right', cond[1], 12, 700);
+		/* (0.35.0) the gates and the wall: each that is hurt, its strength left (amber worn, red badly worn or broken; blinking while hit) */
+		let wy = ty + 44 * k; for (const w of bw.walls || []) { if (w.hp >= w.max) continue; const hit = t - w.hitAt < 0.6, col = w.broken || w.step >= 2 ? '#ff5a48' : '#efc488';
+			text(w.broken ? tr('{w}: broken', {w: tr(w.name)}) : tr('{w}: {p}%', {w: tr(w.name), p: Math.ceil(w.hp / w.max * 100)}), 24 * k, wy, 'left', hit && blink(Math.sin(t * 14) > 0) ? '#ffffff' : col, 12, 600); wy += 16 * k }
 		/* your sentry: its strength, or how to set it down */
 		if (me.sentryTier) { const st = bw.sentries.find(x => x.owner == me.id), y = Ht - 150 * k;
 			if (st && st.state == 'alive') { bar(W - 230 * k, y, 200 * k, 6 * k, st.hp / st.max, st.stunT > 0 ? '#9fd0ea' : '#f2a33a'); text(tr('Sentry {n}', {n: st.tier}) + (st.stunT > 0 ? ' · ' + tr('stunned') : ''), W - 230 * k, y - 6 * k, 'left', '#efc488', 12, 600); mark([st.x, st.y + 1.6, st.z], '#f2a33a', tr('Sentry')) }

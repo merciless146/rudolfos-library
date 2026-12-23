@@ -1186,9 +1186,9 @@ explosions waits for Part 5's orbit.
    no Hardcore: a mercenary's consciousness always transfers to a new clone (Part 1b, item 10).
 
 ### Part 4b. Bulwark: Core Security against the Riftborn (co-op)
-**Status:** built (Stage B, item 9's fifth and sixth parts: Flashpoint 0.14.0 and 0.15.0, `fp-bulwark.js`, `fp-rift.js`), but for
-item 6's squads of more than one (Part 6 brings them) and the walls and gates a burst would hurt (the place's grid doesn't change
-in a battle). **Corewatch Beacon**, 64 by 110 m: the beacon at the
+**Status:** built (Stage B, item 9's fifth and sixth parts: Flashpoint 0.14.0 and 0.15.0, `fp-bulwark.js`, `fp-rift.js`; the gates
+and walls, "The next items" entry 7: Flashpoint 0.35.0, Rifthelm 0.9.95), but for item 6's squads of more than one (Part 6 brings
+them). **Corewatch Beacon**, 64 by 110 m: the beacon at the
 north end with Core Security's three relays and the quartermaster's console behind it; a wall 4 m high and walked on, two gates
 10 m wide and a sally port; a courtyard with a low inner line, a bunker whose roof is walked on and a gantry tower; outside, three
 roads between outcrops of rock (a ruined outpost on one) down to the basin where the tear in the Rift opens; cliffs round it.
@@ -1682,10 +1682,34 @@ Built outside this list:
      each slot's row and each choice (its finish named on hover), and the plan of the suit with the frame's maker on the
      front and the pack's on the back (a Contraband one scratched).
    - **Tests:** flashpoint_looks_t.js (23) and flashpoint_looks_browser_t.js (8, port 8967).
-7. **Bulwark's walls and gates** (Part 4b, item 6's last): the gates and the wall's two weakest stretches take damage
+7. **Bulwark's walls and gates** (Part 4b, item 6's last; **built**: Flashpoint 0.35.0, Rifthelm 0.9.95): the gates and the wall's two weakest stretches take damage
    from the Riftborn's giants and bursts (*start*: a gate 4,000, a stretch 6,000), shown in three steps of wear; broken,
    they open (the grid changes in the battle for the first time: `fp-field.js` gains a cell list to clear). The
    quartermaster repairs them between waves for residue (*start*: 1 residue a 50 points).
+   - **As built:** the gates, open gaps until now, stand **closed**: slabs of plate 1.2 m thick between their posts, 4.2 m
+     high, ribbed, banded in amber, Core Security's wall of white blocks on the outer face. The weakest stretches are 4 m of
+     old blockwork either side of the sally port (x 2.5 to 6.5 each way), under the walkway, which is carried over them on a
+     grate and stays when they fall (an opening 3.75 m high). The cell list is in `fp-halls.js` (Corewatch is a confined
+     place, not `fp-field.js`'s open ground): `breakable()` in a place's plan, `BREAKS`, `setBroken(id, on)` taking its spans
+     out of their cells or putting them back. The bots' ways are worked out once with everything broken; while one stands,
+     the places a body would overlap it are shut (`nav.shut`) and no way is worked through them, so the ways go round.
+   - **Who hurts them:** a giant (the Carapace) on a gate's road goes to that gate while it stands and batters it, its blow
+     4 times as hard on plate (180 a blow: about 35 s for a gate), shooting whoever it sees, and goes in once it falls; a
+     Swellback's burst hurts what lies within its 6 m, 10 times its blast (up to 950, less with distance); the Hivewalker
+     smashes through a gate at once (it is never slowed). The squad's own fire does not hurt them. The rest of a closed
+     gate's road go round by the sally port (or a breach). Wear: whole above two thirds, worn (scorched, ribs bent, chips and
+     cracks), badly worn below a third (holed, its top torn; blocks fallen out, rods showing), broken (the leaves or the
+     blocks lying at its foot, nothing that stops feet).
+   - **Repairs:** at the quartermaster's console between waves, listed first, as far as the residue goes (a broken gate 80);
+     a broken one stands again whole in the grid, whoever stands where it closes put out on the beacon's side. Damage
+     carries from wave to wave. The squad's bots mend first at each break. The radio: a gate battered, a gate down, the wall
+     breached, the Hivewalker through, and at a wave's end that there is mending to do; the HUD lists each one hurt.
+   - **The bots' missions** (`tests/flashpoint_bulwark_t.js`'s seeds 10 to 13, its checks 27 and 28 unchanged): a squad of
+     four held the beacon in all four, one alone in two (two before, on other seeds); the gates fell to the Carapaces in
+     waves 2, 4 and 5 (three to six times a mission) and were mended between, the Hivewalker smashing through one in two
+     of the lone member's last waves. The stretches were hurt by bursts but none fell.
+   - **Tests:** flashpoint_walls_t.js (21) and flashpoint_walls_browser_t.js (8, port 8969); flashpoint_bulwark_t.js's
+     check 4 now says a closed gate stops sight too.
 8. **Stage D's plan** (Parts 6 and 7, Part 2c items 6 and 8, Part 5 item 10): written and agreed with the owner before
    building: the relay's messages for rooms of 16 (on Rifthelm's relay and the duel service), the host's state and what is
    sent a second, the measurements of item 3, the pilots in orbit, the black market's service, Contraband drops, and

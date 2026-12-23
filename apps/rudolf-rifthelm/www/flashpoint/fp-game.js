@@ -31,6 +31,9 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	held: 'Wave {n} held. Spend your residue at the quartermaster.', again: 'The seed is planted: we\'ve lost the wave. Regroup: it comes again ({left} more and the beacon is lost).', won: 'The beacon holds. The Riftborn are beaten back.',
 	lost: 'The beacon is lost. Fall back.', walker: 'A Hivewalker! It can\'t be stopped, only killed.', walkerdown: 'The Hivewalker is down!', planting: 'They\'re planting the seed at the beacon! Stop them!',
 	surge: 'A keening from the tear: a Rift surge! They\'re running, and a Harrow comes with them.', pilfer: 'A Pilferer has taken something: stop it before it reaches the tear!', stolen: 'The Pilferer got away with it.', sentry: 'A sentry is down.',
+	/* (0.35.0) the gates and the wall */
+	gatehit: 'A Carapace is battering a gate!', gatedown: 'A gate is down: they can come through it.', breach: 'The wall is breached: they can come through it.', crash: 'The Hivewalker has smashed a gate!',
+	mend: 'The gates and the wall can be repaired at the quartermaster.',
 	planted: 'The seed is planted.', near: 'The seed is close to the beacon!', dropped: 'The seed is down: keep them from taking it up.', cracked: 'Its plates are cracked: hit it with everything.',
 	/* (0.16.0) Dreadnought's, each side its own */
 	arrived: 'The Dreadnought is at their cannon. The siege gun is firing.', atcannon: 'The Dreadnought has reached the cannon! Bring it down before the siege gun wrecks it!', siege: 'The cannon is hit: {n} more and it\'s gone.',
@@ -151,11 +154,13 @@ function run(o) {
 		const QMN = {frame: 'Frame', core: 'Core', internal: 'Internal', utility: 'Utility', mount: 'Weapon'};
 		function qm() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false); pend = {}; addEventListener('keydown', qmKey); qmCard() }
 		function qmCard() { const G = root.RiftFpGear, list = B.Bw.offers(me), name = id => { const it = G && G.byId(id); return it ? tr(it.name) : id };
-			o.card('<h1 id="ovT">' + tr('Quartermaster') + '</h1><p class="small">' + tr('Rift residue: {n}. What you buy here is for this mission only.', {n: Math.floor(me.res)}) + '</p><div class="fp-qm" id="fpQm">'
+			/* (0.35.0) the gates and the wall to mend first: as much as the residue pays for, a residue for each 50 points */
+			const mend = B.Bw.repairs ? B.Bw.repairs(S) : [], mendRows = mend.map(w => '<button class="fp-mend" data-wall="' + escT(w.id) + '"' + (me.res < 1 ? ' disabled' : '') + '><b>' + escT(tr('Repair: {w}', {w: tr(w.name)})) + '</b> <span>' + escT(w.broken ? tr('broken') : tr('{h} of {m}', {h: Math.ceil(w.hp), m: w.max})) + '</span> <span class="pay">' + Math.min(w.cost, Math.floor(me.res)) + (me.res < w.cost ? ' / ' + w.cost : '') + '</span></button>').join('');
+			o.card('<h1 id="ovT">' + tr('Quartermaster') + '</h1><p class="small">' + tr('Rift residue: {n}. What you buy here is for this mission only.', {n: Math.floor(me.res)}) + '</p><div class="fp-qm" id="fpQm">' + mendRows
 				+ list.map(x => '<button data-slot="' + escT(x.slot) + '"' + (x.cost > me.res ? ' disabled' : '') + '><b>' + escT(x.slot == 'sentry' ? tr('Sentry turret') : name(x.id)) + '</b> <span>' + escT(x.slot == 'sentry' ? (x.tier ? tr('Sentry {n}', {n: x.tier}) + ' → ' + tr('Sentry {n}', {n: x.to}) : tr('for the support frame: set down with Use')) : tr(QMN[x.slot.split('.')[0]]) + ' · ' + tr(G.TIERS[x.tier].name) + ' → ' + tr(G.TIERS[x.to].name)) + '</span> <span class="pay">' + x.cost + '</span></button>').join('')
 				+ (list.length ? '' : '<p class="small">' + tr('Everything you wear is Prototype already.') + '</p>') + '</div>',
 				[[tr('Ready: bring the next wave'), () => { S.bw.ready[me.id] = true; qmClose() }, true, 'fpReady'], [tr('Back'), qmClose, false, 'fpQmBack']]);
-			const box = document.getElementById('fpQm'); if (box) box.onclick = e => { const b = e.target.closest('button[data-slot]'); if (!b || b.disabled) return; if (B.Bw.buy(S, me, b.dataset.slot, S.api)) { SND.click(); qmCard() } };
+			const box = document.getElementById('fpQm'); if (box) box.onclick = e => { const m = e.target.closest('button[data-wall]'); if (m && !m.disabled) { if (B.Bw.repair(S, me, m.dataset.wall, S.api)) { SND.click(); qmCard() } return } const b = e.target.closest('button[data-slot]'); if (!b || b.disabled) return; if (B.Bw.buy(S, me, b.dataset.slot, S.api)) { SND.click(); qmCard() } };
 			const f = document.getElementById('fpReady'); if (f) f.focus() }
 		function qmKey(e) { if (e.code == 'Escape' && !e.repeat) { e.preventDefault(); qmClose() } }
 		function qmClose() { removeEventListener('keydown', qmKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
@@ -229,6 +234,11 @@ function run(o) {
 				else if (e.type == 'shell' || e.type == 'cracked') SND.rift('crack', dist(e), panOf(e.x, e.z));
 				else if (e.type == 'residue' && e.id == me.id) SND.rift('residue', 0, 0);
 				else if (e.type == 'wave' || e.type == 'planting' || e.type == 'seeddrop') { SND.rift(e.type == 'planting' ? 'alarm' : 'horn', 0, 0); if (e.type == 'planting') cap('planting', 'The seed is being planted') }
+				/* (0.35.0) the gates and the wall: a blow on plate, worn a step, broken */
+				else if (e.type == 'batter') { SND.rift('slam', dist(e), panOf(e.x, e.z)); cap('batter', 'A gate is battered {d}', e.x, e.z) }
+				else if (e.type == 'wallworn') SND.rift('crack', dist(e), panOf(e.x, e.z));
+				else if (e.type == 'wallbroken') { SND.boom(dist(e), panOf(e.x, e.z)); if (!FS.a11y.motion) cam.kick += Math.max(0, 0.12 - dist(e) * 0.002); cap('wallbroken', e.kind == 'gate' ? 'A gate gives way {d}' : 'The wall gives way {d}', e.x, e.z) }
+				else if (e.type == 'repaired' && e.id == me.id) SND.mended();
 				else if (e.type == 'brood') cap('brood', 'Skitters drop from the Hivewalker {d}', e.x, e.z);
 				else if (e.type == 'upgrade' && e.id == me.id) SND.mended()
 				/* (0.15.0) */

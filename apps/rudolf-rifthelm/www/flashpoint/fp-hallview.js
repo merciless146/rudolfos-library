@@ -12,6 +12,8 @@
    - (0.11.0) Snow only where the place has it; a city's façades with their windows, some lit, a floor every 3.5 m.
    - (0.12.0) A place's own frames round its openings, lit themselves where it says (the Galleries' circuits), and lamps that are
      strips of light along a wall. No rust on the Precursors' stone.
+   - (0.35.0) What can be broken (fp-halls.js BREAKS: Bulwark's gates and the wall's weakest stretches) is left out of the place's
+     meshes and drawn by itself (breakMesh), in its three steps of wear and broken, so the view shows what the grid has.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -34,7 +36,9 @@ const MAT = {snow: {c: [0.76, 0.79, 0.83], v: 0.12}, ice: {c: [0.47, 0.64, 0.74]
 	hull: {c: [0.6, 0.62, 0.64], v: 0.12, ribs: 1}, deckplate: {c: [0.29, 0.3, 0.32], v: 0.2, side: 'hull'}, bulkhead: {c: [0.55, 0.45, 0.2], v: 0.2, ribs: 0.5}, grate: {c: [0.34, 0.36, 0.37], v: 0.25},
 	planter: {c: [0.33, 0.27, 0.2], v: 0.25}, leaves: {c: [0.2, 0.44, 0.18], v: 0.5, rough: 0.2}, console: {c: [0.19, 0.21, 0.24], v: 0.2}, bunk: {c: [0.38, 0.4, 0.45], v: 0.2}, regolith: {c: [0.42, 0.38, 0.34], v: 0.35, rough: 0.2},
 	/* (0.14.0) Corewatch Beacon's: Core Security's slate walls, its white barricades and plinth (its colours: slate, white and amber) */
-	slate: {c: [0.27, 0.3, 0.34], v: 0.16, ribs: 1}, ward: {c: [0.72, 0.73, 0.71], v: 0.14}};
+	slate: {c: [0.27, 0.3, 0.34], v: 0.16, ribs: 1}, ward: {c: [0.72, 0.73, 0.71], v: 0.14},
+	/* (0.35.0) what can be broken (never in the place's meshes: breakMesh draws it) */
+	gate: {c: [0.3, 0.33, 0.36], v: 0.16}, breach: {c: [0.37, 0.36, 0.34], v: 0.2}};
 const FLOOR = [0.31, 0.31, 0.305], SNOW = MAT.snow.c, RUST = [0.3, 0.2, 0.13], STONE = new Set(['ruin', 'slab', 'ledge', 'core', 'block', 'grit']);
 /* ---------- the light ---------- */
 const RAYS = [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.8, 0.6], [0, 0.8, -0.6], [0.5, 0.6, 0.6], [-0.5, 0.6, -0.6]];
@@ -80,7 +84,8 @@ function build(F, o) {
 	/* a small box laid on a surface: its light the surface's own */
 	const trim = (x0, y0, z0, x1, y1, z1, col, glow) => { if (o.far && !glow) return; const m = piece((x0 + x1) / 2, (z0 + z1) / 2).m; Mo.box(m, [x0, y0, z0], [x1, y1, z1], (p, nn) => glow ? [...col, 1] : under(col.map(v => v * (0.85 + 0.3 * N(p[0] * 2, p[1] * 2, p[2] * 2, 5))), p, nn)) };
 	/* every face: tops and undersides in squares of up to a metre, sides a metre high at a time */
-	const spansIn = c => { const a = []; for (let i = c * K, m = i + n[c]; i < m; i++) a.push([lo[i], hi[i], mt[i]]); return a };
+	const SKIP = new Set((F.BREAKS || []).map(b => MATS.indexOf(b.m)));   /* (0.35.0: what can be broken is drawn by itself) */
+	const spansIn = c => { const a = []; for (let i = c * K, m = i + n[c]; i < m; i++) if (!SKIP.has(mt[i])) a.push([lo[i], hi[i], mt[i]]); return a };
 	const lone = (a, b, L) => { let f = [[a, b]]; for (const s of L) f = f.flatMap(g => s[1] <= g[0] || s[0] >= g[1] ? [g] : [[g[0], s[0]], [s[1], g[1]]].filter(h => h[1] - h[0] > 1e-4)); return f };   /* (what of a to b none of L covers) */
 	/* (the tops and undersides of the cells from (i, j), B by B of them: which of them each top or underside covers, as bits) */
 	const flats = (i, j, B) => { const flat = new Map(); for (let a = 0; a < B; a++) for (let b = 0; b < B; b++) { if (i + a >= NX || j + b >= NZ) continue; const c = (i + a) * NZ + j + b, q = a + b * B, L = spansIn(c);
@@ -138,6 +143,50 @@ function light(F, V, x, y, z, sky) {
 	const d = [0, 1, 2].map(i => sky.dir[i] * s + q.d[i] * (1 - s)), l = Math.hypot(...d) || 1; return {lc, ac, light: d.map(v => v / l)} }
 /* the pieces to draw: those not wholly behind the camera, or wholly out of its view */
 function ahead(list, C) { const half = C.fov * Math.PI / 360, wide = Math.atan(Math.tan(half) * 2.4) + 0.05; return list.filter(p => { const d = [p.c[0] - C.p[0], p.c[1] - C.p[1], p.c[2] - C.p[2]], L = Math.hypot(...d); if (L < p.r + 1) return true; const a = Math.acos(Math.max(-1, Math.min(1, (d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]) / L))); return a < wide + Math.asin(Math.min(1, p.r / L)) }) }
-const RiftFpHallView = {build, light, lightAt, ahead, MAT, PIECE};
+/* ---------- (0.35.0) what can be broken, as it stands ----------
+   br: one of the place's BREAKS; step 0 whole, 1 worn, 2 badly worn, 3 broken. A gate: a slab of plate between its posts, ribbed
+   every metre, banded in Core Security's amber, its mark (a wall of white blocks) on its outer face; worn, scorched, its ribs bent
+   in; badly worn, holed through to the dark, its top torn. The wall's weak stretch: old blockwork in courses under the walkway;
+   worn, cracked and chipped; badly worn, blocks fallen out, rods showing. Broken, what is left lies at its foot (nothing that stops
+   feet: the grid has it gone). Colours as items take them (render.js), dulled */
+function breakMesh(br, step) {
+	const m = new Me.Mesh(), {x0, x1, z0, z1, y0, y1} = br, r = Fdr(br.id.length * 131 + step * 17 + 7), W = x1 - x0, D = z1 - z0;
+	const B = (a, b, c) => Mo.box(m, a, b, p => { const v = 0.9 + 0.2 * N(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3, 5); return [c[0] * v, c[1] * v, c[2] * v, 0] });
+	const DARK = [0.035, 0.035, 0.04], SOOT = [0.09, 0.085, 0.085], AMBER = [0.82, 0.55, 0.17], WHITE = [0.7, 0.71, 0.69], RUST = [0.32, 0.2, 0.12], e = 0.03;
+	if (br.kind == 'gate') { const P = MAT.gate.c, ribs = Math.round(W);
+		if (step < 3) {
+			/* the slab, in a column a metre wide at a time (the top torn when badly worn) */
+			for (let i = 0; i < ribs; i++) { const a = x0 + i * W / ribs, b = a + W / ribs, top = step == 2 ? y1 - (r() < 0.5 ? 0.15 + r() * 0.45 : 0) : y1; B([a, y0, z0 + 0.05], [b, top, z1 - 0.05], P) }
+			/* ribs on both faces, bent in where worn; the amber bands; the mark */
+			for (let i = 0; i <= ribs; i++) { const x = x0 + i * W / ribs, bend = step ? (r() < 0.25 * step ? -0.06 - r() * 0.05 * step : 0) : 0; for (const [f, s] of [[z0, -1], [z1, 1]]) B([x - 0.07, y0, Math.min(f, f + s * (0.06 + bend))], [x + 0.07, y1 - 0.05, Math.max(f, f + s * (0.06 + bend))], P.map(v => v * 0.82)) }
+			for (const [ya, yb] of [[0.95, 1.2], [3.35, 3.6]]) for (const [f, s] of [[z0, -1], [z1, 1]]) for (let i = 0; i < ribs; i++) { if (step && r() < 0.18 * step) continue; const a = x0 + i * W / ribs + 0.08, b = a + W / ribs - 0.16; B([a, ya, Math.min(f, f + s * e)], [b, yb, Math.max(f, f + s * e)], AMBER) }
+			const cx = (x0 + x1) / 2; for (let row = 0; row < 3; row++) for (let k = 0; k < 3 - (row == 2 ? 1 : 0); k++) { const a = cx - 0.75 + k * 0.5 + (row % 2) * 0.25, y = 1.6 + row * 0.38; B([a, y, z0 - e * 1.4], [a + 0.44, y + 0.32, z0], WHITE) }
+			/* scorches, and holes through to the dark */
+			for (let k = 0; k < step * 5; k++) { const x = x0 + 0.3 + r() * (W - 0.9), y = 0.3 + r() * 3.2, w = 0.3 + r() * 0.7, h = 0.2 + r() * 0.6; B([x, y, z0 - e * 1.8], [x + w, y + h, z0], SOOT) }
+			/* (the inner face too: a blow comes through as a bulge, scorched; a hole shows on both faces) */
+			for (let k = 0; k < step * 2; k++) { const x = x0 + 0.3 + r() * (W - 1.2), y = 0.5 + r() * 2.8, w = 0.4 + r() * 0.8, h = 0.3 + r() * 0.6; B([x, y, z1], [x + w, y + h, z1 + 0.05 + 0.04 * step], P.map(v => v * 0.6)); B([x + 0.1, y + 0.1, z1 + 0.05 + 0.04 * step], [x + w - 0.1, y + h - 0.1, z1 + 0.06 + 0.04 * step], SOOT) }
+			if (step == 2) for (let k = 0; k < 4; k++) { const x = x0 + 0.5 + r() * (W - 1.5), y = 0.6 + r() * 2.4, w = 0.35 + r() * 0.5, h = 0.25 + r() * 0.45; B([x, y, z0 - e * 2.2], [x + w, y + h, z0], DARK); B([x, y, z1], [x + w, y + h, z1 + e * 2.2], DARK); B([x - 0.05, y + h, z0 - 0.12], [x + w + 0.05, y + h + 0.05, z0], P.map(v => v * 0.7)) } }
+		else { /* broken: its leaves down, bent, a stub at each post, plate strewn */
+			B([x0, 0, z0], [x0 + 0.5, 0.9, z1], P); B([x1 - 0.5, 0, z0], [x1, 1.3, z1], P);
+			for (const [a, b, z, h] of [[x0 + 0.6, x0 + W * 0.45, z0 - 2.6, 0.18], [x0 + W * 0.52, x1 - 0.8, z0 - 3.4, 0.14]]) { B([a, 0, z], [b, h, z + 1.6], P.map(v => v * 0.8)); B([a + 0.4, h, z + 0.4], [a + 1.2, h + 0.03, z + 0.7], AMBER); B([b - 1.5, h, z + 0.1], [b - 0.6, h + 0.25, z + 0.5], SOOT) }
+			for (let k = 0; k < 9; k++) { const x = x0 + r() * W, z = z0 - 0.5 - r() * 4, s = 0.15 + r() * 0.35; B([x, 0, z], [x + s, s * 0.4, z + s * 0.8], k % 3 ? P.map(v => v * 0.7) : SOOT) } } }
+	else { const P = MAT.breach.c, rows = Math.round((y1 - y0) / 0.5);
+		if (step < 3) {
+			B([x0, y0, z0 + 0.04], [x1, y1, z1 - 0.04], P.map(v => v * 0.7));
+			/* the blocks, a course every half metre, every other one set over by half a block; worn ones chipped and cracked, badly
+			   worn ones fallen out (the dark behind, a rod across) */
+			for (let row = 0; row < rows; row++) for (const [f, s] of [[z0, -1], [z1, 1]]) for (let a = x0 - (row % 2) * 0.5; a < x1 - 1e-6; a += 1) { const b0 = Math.max(x0, a) + 0.02, b1 = Math.min(x1, a + 1) - 0.02, y = y0 + row * 0.5 + 0.02, tone = 0.85 + 0.3 * r();
+				if (step == 2 && r() < 0.16) { B([b0, y, Math.min(f, f + s * 0.01)], [b1, y + 0.46, Math.max(f, f + s * 0.01)], DARK); if (r() < 0.6) B([b0, y + 0.2, Math.min(f, f + s * 0.05)], [b1, y + 0.24, Math.max(f, f + s * 0.05)], RUST); continue }
+				B([b0, y, Math.min(f, f + s * 0.04)], [b1, y + 0.46, Math.max(f, f + s * 0.04)], P.map(v => v * tone));
+				if (step && r() < 0.12 * step) { const c = b0 + r() * (b1 - b0 - 0.3); B([c, y + 0.25, Math.min(f, f + s * 0.05)], [c + 0.3, y + 0.46, Math.max(f, f + s * 0.05)], SOOT) } }
+			/* cracks: down the courses, a block at a time */
+			if (step) for (let k = 0; k < step * 3; k++) { let x = x0 + 0.4 + r() * (W - 0.8); const f = r() < 0.5 ? [z0, -1] : [z1, 1]; for (let y = y0 + 0.2 + r() * 1.5; y < y1 - 0.3 && r() < 0.88; y += 0.25) { x += (r() - 0.5) * 0.18; B([x, y, Math.min(f[0], f[0] + f[1] * 0.055)], [x + 0.04, y + 0.27, Math.max(f[0], f[0] + f[1] * 0.055)], DARK) } } }
+		else { /* broken: its blocks in heaps at its foot, either side, a stub of the course at each end */
+			for (const [a, b] of [[x0, x0 + 0.5], [x1 - 0.5, x1]]) B([a, 0, z0], [b, 0.5 + r() * 0.6, z1], P);
+			for (let k = 0; k < 26; k++) { const x = x0 + r() * (W - 0.6), z = (r() < 0.5 ? z0 - 0.2 - r() * 1.8 : z1 + r() * 1.4), h = 0.18 + r() * 0.3, y = r() < 0.3 ? 0.2 : 0; B([x, y, z], [x + 0.5 + r() * 0.4, y + h, z + 0.35 + r() * 0.3], P.map(v => v * (0.75 + 0.3 * r()))) }
+			for (let k = 0; k < 4; k++) { const x = x0 + 0.4 + r() * (W - 0.8); B([x, 0.1, z0 - 0.6], [x + 0.03, 0.14, z1 + 0.6], RUST) } } }
+	return m }
+const Fdr = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
+const RiftFpHallView = {breakMesh, build, light, lightAt, ahead, MAT, PIECE};
 if (isNode) module.exports = RiftFpHallView; else root.RiftFpHallView = RiftFpHallView;
 })(typeof window != 'undefined' ? window : globalThis);
