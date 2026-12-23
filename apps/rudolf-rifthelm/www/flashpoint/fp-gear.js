@@ -217,8 +217,11 @@ function derive(f) {
 	const bq = up(kc('beacon', 'respawn'), 0.35);
 	return {frame: fr.id, size: FR.size, role: FR.role, hp: Math.round(hp), sh: Math.round(sh), regen: FR.regen, rate: 30 * up(kc('battery', 'rate'), 0.6), speed, jump: FR.jump * up(kc('jets', 'jump'), 0.5),
 		nades, inj, heal, scan, repair, hive, cloak, reserve: Math.round(60 * kc('seal', 'reserve')), respawn: 10 / bq, pod: 4 / bq, w, tough, mass: Math.round(mass), medic: inj > 0,
-		power: {cap: Math.round(cap * 10) / 10, draw: Math.round(draw * 10) / 10}, errors, ok: !errors.length};
+		power: {cap: Math.round(cap * 10) / 10, draw: Math.round(draw * 10) / 10}, errors, ok: !errors.length,
+		/* (0.33.0, "The next items" entry 6) what its looks come from (fp-look.js): the frame's plates, the jump jets' pack, each weapon */
+		look: {plate: lookRef(fr), pack: lookRef(c.jets), w: Object.fromEntries(['small', 'medium', 'large'].filter(m => f.mounts[m]).map(m => [f.mounts[m].id, lookRef(f.mounts[m])]))}};
 }
+const lookRef = r => r ? (r.tier && r.tier != 'std' ? {id: r.id, tier: r.tier, maker: r.maker} : {id: r.id, tier: 'std'}) : null;
 /* ---------- stock (Part 2c, item 5): {key: copies} ---------- */
 /* the fitting as it can be worn now: each item above Standard with no copy left falls back to Standard */
 function effective(f, stock) {

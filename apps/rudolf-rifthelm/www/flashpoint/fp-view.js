@@ -24,6 +24,7 @@ const isNode = typeof module != 'undefined';
 const Bd = isNode ? require('./fp-body.js') : root.RiftFpBody;
 const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage, Hv = isNode ? require('./fp-hallview.js') : root.RiftFpHallView;
 const Cv = isNode ? require('./fp-convoy.js') : root.RiftFpConvoy;   /* (0.16.0) */
+const Lk = isNode ? require('./fp-look.js') : root.RiftFpLook;   /* (0.33.0) */
 const Ob = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0) */
 const Rf = isNode ? require('./fp-rift.js') : root.RiftFpRift, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
@@ -154,13 +155,20 @@ const AMB = 0.5, AMB_U = 0.5;
    place; R: its turn (a 3x3, with the scale in it) */
 const jump = (u, t) => { const W = B.WEAPONS[u.weapon], age = t - (u.firedAt == null ? -9 : u.firedAt); return age >= 0 && age < 2 ? Math.exp(-age * W.settle * 1.4) : 0 };
 /* (0.7.0) the weapon's mesh with the sight on it, built when first seen */
-function gunId(V, u) { const Ws = u.suit.w[u.weapon], o = Ws && (Ws.sight == 'amber' ? 'reflex' : Ws.sight), own = Ar.own(u.weapon); if (!own || !o || o == own || !Ar.OPTICS[o]) return 'gun:' + u.weapon;
-	const id = 'gun:' + u.weapon + ':' + o; if (!V.guns[id]) { V.guns[id] = 1; V.R.upload(id, Mo.gunWith(u.weapon, o).mesh) } return id }
+/* (0.33.0) and worn with its maker's look and its tier's finish (fp-look.js): the look of the weapon in hand, and its mesh */
+const gunLook = u => Lk && u.suit && u.suit.look && u.suit.look.w ? Lk.item(u.suit.look.w[u.weapon]) : null;
+const gunMesh = (u, o) => { const it = gunLook(u), g = Mo.GUNS[u.weapon], m = o ? Mo.gunWith(u.weapon, o).mesh : g.mesh; return it && it.tier != 'std' ? Lk.onGun(m, it, g.mz) : m };
+function gunId(V, u) { const Ws = u.suit.w[u.weapon], o = Ws && (Ws.sight == 'amber' ? 'reflex' : Ws.sight), own = Ar.own(u.weapon), it = gunLook(u), lk = it && it.tier != 'std' ? ':' + Lk.key(it) : '';
+	const sighted = own && o && o != own && Ar.OPTICS[o]; if (!sighted && !lk) return 'gun:' + u.weapon;
+	const id = 'gun:' + u.weapon + (sighted ? ':' + o : '') + lk; if (!V.guns[id]) { V.guns[id] = 1; V.R.upload(id, gunMesh(u, sighted ? o : null)) } return id }
 /* (0.8.0, item 8) the player's own weapon with the dirt it has gathered, and their arms, built when first seen */
 function ownGun(V, u) { const clean = gunId(V, u), step = Bd.stepOf(u.dirt || 0); if (!step) return clean; const id = clean + ':' + V.dirtKind + step;
-	if (!V.guns[id]) { if (V.budget <= 0) return clean; V.budget--; V.guns[id] = 1; const Ws = u.suit.w[u.weapon], g = Mo.GUNS[u.weapon]; V.R.upload(id, Bd.soil(Mo.gunWith(u.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight).mesh, V.dirtKind, step, g.mz)) } return id }
-function armsId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', key = 'a:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (step ? V.dirtKind + step : '0');
-	if (!V.bodies[key]) { const P = Bd.arms({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7, dirt: step ? {kind: V.dirtKind, step} : null}); for (const n of ['laL', 'laR', 'uaL', 'uaR']) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
+	if (!V.guns[id]) { if (V.budget <= 0) return clean; V.budget--; V.guns[id] = 1; const Ws = u.suit.w[u.weapon], g = Mo.GUNS[u.weapon]; V.R.upload(id, Bd.soil(gunMesh(u, Ws.sight == 'amber' ? 'reflex' : Ws.sight), V.dirtKind, step, g.mz)) } return id }
+/* (0.33.0) a soldier's looks (fp-look.js): resolved, and their part of the bodies' names */
+const looksOf = u => Lk && u.suit && u.suit.look ? Lk.suit(u.suit.look) : null;
+const lookKey = L => L && ((L.plate && L.plate.tier != 'std') || (L.pack && L.pack.tier != 'std')) ? ':' + Lk.key(L.plate) + '/' + Lk.key(L.pack) : '';
+function armsId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', L = looksOf(u), key = 'a:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (step ? V.dirtKind + step : '0') + lookKey(L);
+	if (!V.bodies[key]) { const P = Bd.arms({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7, dirt: step ? {kind: V.dirtKind, step} : null, look: L ? Lk.forBody(L) : null}); for (const n of ['laL', 'laR', 'uaL', 'uaR']) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
 	return key }
 function gunItems(V, u, t, pos, R, items, amb, own) {
 	const g = Mo.GUNS[u.weapon], W = B.WEAPONS[u.weapon], at = p => add(pos, app(R, p)), k = Math.hypot(R[0], R[1], R[2]);
@@ -235,9 +243,9 @@ function retroItems(V, u, t, pos, R, items, amb, own, g, at, k) {
 	V.retroCases = sh.filter(f0 => { const a = t - f0 - RETRO_T.caseAt; return a >= 0 && a <= RETRO_T.caseLife }).length }
 const SPARK = {servos: ['thR', [0, -0.45, 0.1]], cell: ['torso', [0, 0.3, -0.3]], battery: ['torso', [0.1, 0.22, -0.3]], jets: ['torso', [-0.1, 0.16, -0.25]], visor: ['head', [0, 0.14, 0.18]], seal: ['head', [0.1, 0.03, 0.1]]};
 /* one soldier's parts as items (0.6.0: the body by people and frame, its pose by fp-body.js) */
-function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', key = 'b:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (u.i % 2) + ':' + (step ? V.dirtKind + step : '0');
+function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', L = looksOf(u), key = 'b:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (u.i % 2) + ':' + (step ? V.dirtKind + step : '0') + lookKey(L);
 	if (!V.bodies[key]) { if (step && V.budget <= 0) return bodyId(V, u, step - 1);   /* (0.11.1: at most one built every other frame, the cleaner one meanwhile: one is a few milliseconds' work) */
-		V.budget--; const P = Bd.body({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7 + (u.side == 'B' ? 3 : 0), dirt: step ? {kind: V.dirtKind, step} : null});
+		V.budget--; const P = Bd.body({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7 + (u.side == 'B' ? 3 : 0), dirt: step ? {kind: V.dirtKind, step} : null, look: L ? Lk.forBody(L) : null});
 		for (const n of Bd.PARTS) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
 	return key }
 function soldierItems(V, S, u, items, t) {

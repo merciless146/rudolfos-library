@@ -1501,6 +1501,13 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.86: Flashpoint 0.33.0, makers' looks** (docs/plan-flashpoint.md Part 2c item 4 and Part 2b item 4, "The next items"
+  entry 6). Every item above Standard is worn with its maker's colour band and stencilled tag (a great power's from its flag:
+  the field's colour, its emblem's device as the mark; a corporation's its own hue and one of six marks), and every tier
+  with its finish: Standard plain, Advanced trimmed in bright metal, Prototype with lit seams, Contraband scuffed and
+  unmarked; on the plates (the frame's maker), the pack (the jump jets') and each weapon, in first person too. The fitting
+  screen shows each item's look. Looks only: no new hit boxes, nothing in Rifthelm's own game changes.
+  - Tested in `tests/flashpoint_looks_t.js` (23 checks) and `tests/flashpoint_looks_browser_t.js` (8 checks; port 8967).
 - **0.9.85: a wing's guest cannot say that another pilot has left** (the owner, 2026-12-22: "Fix the Rifthelm issue"; found while
   reviewing Rudolf OS's LAN relay, RudolfOS #1460, which has the same fix). A guest's message with a second `"t"` in it, `"left"`,
   `"joined"` or `"error"`, was read by the host as the relay's own word. The online relay (`tools/duel-relay`) writes the kind last too;

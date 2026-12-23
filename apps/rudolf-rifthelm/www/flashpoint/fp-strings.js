@@ -3,6 +3,11 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.33.0, "The next items" entry 6) the tiers' finishes, on the fitting screen (fp-look.js FINISH) */
+	'Plain, as issued': {es: 'Sencillo, tal como se entrega', pt: 'Simples, tal como é entregue', fr: 'Sobre, tel que fourni', de: 'Schlicht, wie ausgegeben', ru: 'Простая, как выдана', zh: '朴素，按配发原样', ja: '支給されたままの無地', ko: '지급된 그대로, 무늬 없음'},
+	'Trimmed in bright metal': {es: 'Con ribetes de metal brillante', pt: 'Com debruns de metal brilhante', fr: 'Bordé de métal brillant', de: 'Mit blanken Metallkanten', ru: 'С окантовкой из светлого металла', zh: '亮金属镶边', ja: '光沢金属の縁取り', ko: '밝은 금속 테두리'},
+	'Trimmed, with lit seams': {es: 'Con ribetes y juntas iluminadas', pt: 'Com debruns e juntas iluminadas', fr: 'Bordé, aux jointures lumineuses', de: 'Mit Kanten und leuchtenden Nähten', ru: 'С окантовкой и светящимися швами', zh: '镶边，接缝发光', ja: '縁取りと光る継ぎ目', ko: '테두리와 빛나는 이음매'},
+	'Scuffed and unmarked': {es: 'Rayado y sin marcas', pt: 'Riscado e sem marcas', fr: 'Éraflé et sans marque', de: 'Verkratzt und ohne Zeichen', ru: 'Потёртая, без маркировки', zh: '磨损，无标记', ja: '擦り傷だらけで無印', ko: '긁히고 표식 없음'},
 	/* (0.32.0, Part 3d) the Retro Carbine (the owner's name for the rifle of their blueprint: "Retro" kept in every language), its two ways to fire, and their key */
 	'Retro Carbine': {es: 'Carabina Retro', pt: 'Carabina Retro', fr: 'Carabine Retro', de: 'Retro-Karabiner', ru: 'Карабин Retro', zh: 'Retro卡宾枪', ja: 'Retroカービン', ko: 'Retro 카빈'},
 	'Mid-stroke action, automatic or single shots: steady on target, its rear sight rides with each shot': {es: 'Acción de carrera media, automática o tiro a tiro: estable sobre el blanco; su alza se mueve con cada disparo', pt: 'Ação de curso médio, automática ou tiro a tiro: estável no alvo; a sua alça move-se a cada disparo', fr: 'Action à course moyenne, automatique ou coup par coup : stable sur la cible, sa hausse recule à chaque tir', de: 'Mittelhub-Verschluss, Dauerfeuer oder Einzelschuss: ruhig im Ziel, die Kimme fährt bei jedem Schuss mit', ru: 'Средний ход затвора, автоматический или одиночный огонь: устойчив на цели, целик ходит с каждым выстрелом', zh: '中行程枪机，全自动或单发：瞄准稳定，照门随每发射击往复', ja: 'ミッドストローク機構、フルオートか単発：照準は安定し、照門は一発ごとに前後する', ko: '중간 행정 작동, 자동 또는 단발: 표적에 안정적이며 가늠자가 매 발 함께 움직인다'},
