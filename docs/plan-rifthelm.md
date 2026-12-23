@@ -1501,6 +1501,12 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.85: a wing's guest cannot say that another pilot has left** (the owner, 2026-12-22: "Fix the Rifthelm issue"; found while
+  reviewing Rudolf OS's LAN relay, RudolfOS #1460, which has the same fix). A guest's message with a second `"t"` in it, `"left"`,
+  `"joined"` or `"error"`, was read by the host as the relay's own word. The online relay (`tools/duel-relay`) writes the kind last too;
+  the game hears no pilot's message whose kind is not the one at its start, so a host is safe with an older relay as well.
+  - Tested in `tests/rifthelm_duel_relay_t.js` (22c, 22d), with the real relay.
+  - A relay already online needs deploying again.
 - **0.9.84: Flashpoint 0.32.0, the Retro Carbine** (docs/plan-flashpoint.md Part 3d, the owner's rifle from their own blueprint;
   items 1 to 13 and 15 to 18; the armoury's cutaway view, item 14, is the next PR). 0.9.83 is #263's.
   - The rifle (`retro`, a primary of the gatling family): two ways to fire (`modes`; M, the weapon button held on a gamepad, or the
