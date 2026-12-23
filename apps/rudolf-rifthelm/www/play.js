@@ -4022,7 +4022,10 @@ function wingStep(dt) {
 	if (wingGuest() && W.asked != game.star.id) { W.asked = game.star.id; N.send({k: 'world?', star: game.star.id}) }   /* (0.6.4: the host's galaxy's records here, wherever you are) */
 	W.acc += dt; if (W.acc < 1 / Wg.WING.rate - 1e-6) return; W.acc = 0;
 	const o = r0(s.p), mine = {model: baseShip.id, name: W.myName, cs: game.pcs, cloak: game.cloak && game.cloak.on ? (cloaked() ? 2 : 1) : 0, docked: game.docked, pad: myPad()};
-	const tell = game.t - (W.abAt == null ? -9 : W.abAt) >= 3; if (tell) W.abAt = game.t;   /* (0.9.83) every 3 s: what each pilot's ship carries and owes, for the wing's target displays */
+	/* (0.9.83) every 3 s: what a pilot's ship carries and owes, for the wing's target displays. A guest tells of its own;
+	   the host tells of one pilot a time in turn (itself, then each member), so the wing's state never carries more
+	   than one such record. */
+	const tell = game.t - (W.abAt == null ? -9 : W.abAt) >= 3; if (tell) W.abAt = game.t;
 	if (tell) mine.about = Mf.about(game.P);
 	/* the shots not sent yet: the host's (its own and its NPCs'), a guest's own; and the ones the host passes on */
 	const shots = [];
@@ -4039,7 +4042,8 @@ function wingStep(dt) {
 		if (wingHost() && game.t - W.whAt >= 1) { W.whAt = game.t; wh = wingWhereAll() }   /* (wh, 0.6.4: where each of the wing is; 0.6.5: and who keeps each system, every second) */
 		const me0 = wingHost() ? 0 : N.id, at0 = [s.p, ...members.map(n => n.s.p)];
 		const np = Wg.nearNpcs(game.npcs, at0).map(n => { const full = !W.full.has(n.id); W.full.add(n.id); return Wg.packNpc(n, o, full, isHostile(n) || !!(n.foe && n.foe.member != null), n.foe == ME ? 0 : n.foe && n.foe.member != null ? n.foe.member : null) });
-		const ps = [Wg.packMember(me0, s, o, mine), ...members.map(n => Wg.packMember(n.member, n.s, o, {model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad, about: tell && n.about ? Mf.aboutRaw(n.about) : null}))];
+		const turn = tell ? (W.abI = ((W.abI || 0) + 1) % (members.length + 1)) : -1;   /* (whose record goes with this one: 0 its own) */
+		const ps = [Wg.packMember(me0, s, o, turn == 0 ? mine : Object.assign({}, mine, {about: null})), ...members.map((n, i) => Wg.packMember(n.member, n.s, o, {model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad, about: turn == i + 1 && n.about ? Mf.aboutRaw(n.about) : null}))];
 		const m = Wg.fit({k: 'st', n: ++W.n, star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, o, ps, np, sh: shots}); if (m && wh) m.wh = wh; if (m && wingHost()) { const V = asView(); if (V) m.as = Ob.pack(V, o) }   /* (0.9.28) */
 		if (m) { if (wingHost()) N.send(m); else N.send({k: 'fw', to: null, m}) }
 	}
@@ -4128,7 +4132,7 @@ function wingFromGuest(m, f) {
 	if (m.k == 'mp') { const x = W.shared.find(k => k.id == m.id && !k.done); if (x && Wg.progOk(m.p)) Wg.mergeProg(x, m.p, game.star.id != x.star.id); return }   /* (0.6.4: its kills too where you aren't: a roaming guest's game keeps that system) */
 	/* (0.6.5) a keeper's message for the others in its system: passed on to them */
 	if (m.k == 'fw') {
-		const star = W.at.get(f); if (!Wg.fwOk(m) || !star || W.keepOf.get(star) !== f || JSON.stringify(m.m).length > Wg.WING.max + 400) return;
+		const star = W.at.get(f); if (!Wg.fwOk(m) || !star || W.keepOf.get(star) !== f || Ne.bytes(JSON.stringify(m.m)) > Wg.WING.max + 400) return;   /* (0.9.83: in bytes) */
 		const out = Object.assign({}, m.m, {k: m.m.k == 'st' ? 'kst' : m.m.k, kp: f});
 		for (const [seat, at0] of W.at) if (seat != f && at0 == star && (m.to == null || m.to == seat)) W.N.sendTo(seat, out);
 		return;

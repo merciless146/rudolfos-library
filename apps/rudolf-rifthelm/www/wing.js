@@ -170,11 +170,15 @@ function kstOk(m) { return m && m.k == 'kst' && str(m.star, 60) && vec3(m.o, 1e1
 function fwOk(m) { return m && m.k == 'fw' && (m.to == null || (Number.isInteger(m.to) && m.to >= 0 && m.to < WING.seats)) && m.m && ['st', 'hit', 'kill'].includes(m.m.k) }
 
 /* a message the host sends: under the relay's size, by dropping shots, then NPCs, then their details */
+/* (0.9.83) its size is counted in bytes, as the relay counts it (it closes a connection that sends more than 8192): a
+   count of characters let through a message of long names in three-byte letters. What each pilot's ship carries (ab)
+   goes first of all: it comes round again in a few seconds, and nothing depends on it. */
 function fit(m) {
-	let t = JSON.stringify(m);
-	while (t.length > WING.max && m.sh && m.sh.length) { m.sh.length = Math.floor(m.sh.length / 2); t = JSON.stringify(m) }
-	while (t.length > WING.max && m.np && m.np.length) { m.np.length = Math.floor(m.np.length * 0.7); t = JSON.stringify(m) }
-	return t.length <= WING.max ? m : null;
+	const size = () => Ne.bytes(JSON.stringify(m));
+	if (size() > WING.max && Array.isArray(m.ps) && m.ps.some(p => p && p.ab)) for (const p of m.ps) if (p) delete p.ab;
+	while (size() > WING.max && m.sh && m.sh.length) m.sh.length = Math.floor(m.sh.length / 2);
+	while (size() > WING.max && m.np && m.np.length) m.np.length = Math.floor(m.np.length * 0.7);
+	return size() <= WING.max ? m : null;
 }
 
 const RiftWing = {WING, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};

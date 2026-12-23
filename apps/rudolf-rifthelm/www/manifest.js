@@ -72,20 +72,28 @@ function passengers(ship, role, seed, code) {
 }
 /* a hold's goods as rows, the most first: from a list of tonnes (['Coal', 'Coal', …]) or a record ({Coal: 2}) */
 function cargoRows(c) {
-	const by = {};
+	const by = Object.create(null);   /* (no inherited names: a good called "constructor" is only a good) */
 	if (Array.isArray(c)) for (const g of c) { if (Array.isArray(g)) by[g[0]] = (by[g[0]] || 0) + g[1]; else by[g] = (by[g] || 0) + 1 }
 	else for (const [g, t] of Object.entries(c || {})) if (t > 0) by[g] = t;
 	return Object.entries(by).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 }
 /* ---- a wing's pilot, of their own ship: what the others see of it at once ---- */
-const LIM = {wanted: 8, cargo: 24, pax: 24};
+/* The limits are what an honest game sends, and no more: eight currencies owed, the twelve largest lots of a hold,
+   and no passengers (pilots carry none yet; raise it when they do). The whole record is held to LIM.bytes as it
+   travels, counted in bytes as the relay counts them: a record of long names in three-byte letters would otherwise
+   pass a count of characters and then push the host's message over the relay's limit, which ends the wing. */
+const LIM = {wanted: 8, cargo: 12, pax: 0, bytes: 900};
+/* a string's length as it travels (UTF-8) */
+const bytes = s => typeof TextEncoder != 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length;
 function about(P) {
 	const w = Object.entries((P && P.bounties) || {}).filter(([, a]) => a > 0).slice(0, LIM.wanted).map(([c, a]) => [String(c).slice(0, 8), Math.round(a)]);
 	const c = cargoRows((P && P.cargo) || {}).slice(0, LIM.cargo).map(([g, t]) => [String(g).slice(0, 40), Math.round(t * 100) / 100]);
 	return {w, c, p: []};
 }
-const str = (s, n) => typeof s == 'string' && s.length > 0 && s.length <= n, num = x => typeof x == 'number' && Number.isFinite(x) && x >= 0 && x < 1e10;
-const clean = s => s.replace(/[<>]/g, '');
+/* a name: not empty, not too long, and nothing in it that marks up or controls (refused, not cleaned: cleaned here it
+   could come out empty and be refused by the next to read it) */
+const str = (s, n) => typeof s == 'string' && s.length > 0 && s.length <= n && !/[<>\u0000-\u001f\u007f\u2028\u2029]/.test(s), num = x => typeof x == 'number' && Number.isFinite(x) && x >= 0 && x < 1e10;
+const clean = s => s;
 /* what arrived, checked: {wanted: [{code, amount}], cargo: [[good, tonnes]], pax: [{name, wanted}]}, or null */
 function aboutOk(x) {
 	if (!x || typeof x != 'object' || Array.isArray(x) || !Array.isArray(x.w) || !Array.isArray(x.c) || !Array.isArray(x.p)) return null;
@@ -93,7 +101,8 @@ function aboutOk(x) {
 	const pair = (e, n) => Array.isArray(e) && e.length == 2 && str(e[0], n) && num(e[1]);
 	if (!x.w.every(e => pair(e, 8)) || !x.c.every(e => pair(e, 40))) return null;
 	if (!x.p.every(e => e && typeof e == 'object' && str(e.n, 40) && (e.w == null || pair(e.w, 8)))) return null;
-	return {wanted: x.w.map(e => ({code: clean(e[0]), amount: e[1]})), cargo: x.c.map(e => [clean(e[0]), e[1]]), pax: x.p.map(e => ({name: clean(e.n), wanted: e.w ? {code: clean(e.w[0]), amount: e.w[1]} : null}))};
+	const out = {wanted: x.w.map(e => ({code: clean(e[0]), amount: e[1]})), cargo: x.c.map(e => [clean(e[0]), e[1]]), pax: x.p.map(e => ({name: clean(e.n), wanted: e.w ? {code: clean(e.w[0]), amount: e.w[1]} : null}))};
+	return bytes(JSON.stringify(aboutRaw(out))) <= LIM.bytes ? out : null;
 }
 /* what was checked, as it travels on (the host passes each pilot's on to the others): nothing but what aboutOk read */
 const aboutRaw = a => ({w: a.wanted.map(x => [x.code, x.amount]), c: a.cargo.map(x => [x[0], x[1]]), p: a.pax.map(x => ({n: x.name, w: x.wanted ? [x.wanted.code, x.wanted.amount] : null}))});
@@ -101,6 +110,6 @@ const aboutRaw = a => ({w: a.wanted.map(x => [x.code, x.amount]), c: a.cargo.map
 const WORDS = {'Manifest: cargo or passengers': {es: 'Manifiesto: carga o pasajeros', pt: 'Manifesto: carga ou passageiros', fr: 'Manifeste : cargaison ou passagers', de: 'Manifest: Fracht oder Passagiere', ru: 'Манифест: груз или пассажиры', zh: '舱单：货物或乘客', ja: '積荷目録：貨物／乗客', ko: '적하 목록: 화물 또는 승객'}};
 const I = typeof module != 'undefined' && module.exports && typeof window == 'undefined' ? null : root.RiftI18n;
 if (I && I.add) I.add(WORDS);
-const RiftManifest = {SCAN, cone, tier, identify, passengers, personName, cargoRows, about, aboutOk, aboutRaw, LIM, WORDS, rng, hashStr};
+const RiftManifest = {SCAN, cone, tier, identify, passengers, personName, cargoRows, about, aboutOk, aboutRaw, LIM, bytes, WORDS, rng, hashStr};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftManifest; else root.RiftManifest = RiftManifest;
 })(typeof self != 'undefined' ? self : this);

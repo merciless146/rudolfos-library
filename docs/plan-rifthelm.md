@@ -1555,14 +1555,27 @@ also arms the first ships and adds fire groups:
     anyone aboard is wanted, whichever tab is open. On a phone there is no room for the panel: the target's box has one
     line with the cargo and how many are aboard and wanted.
   - **A wingmate** is known in full the moment they are targeted. Each pilot's game tells the wing, every 3 seconds,
-    what its own ship owes and carries (its bounties, the most of its cargo, its passengers: `manifest.js` `about`, riding
-    with the member's state). What arrives is checked whole and refused if anything in it is not sound; the host passes
-    on only what it checked.
+    what its own ship owes and carries (its bounties and the twelve largest lots of its cargo: `manifest.js` `about`,
+    riding with the member's state). What arrives is checked whole and refused if anything in it is not sound; the
+    host passes on only what it checked, one pilot's record a time in turn.
+  - **Reviewed by a second Claude session before the merge, and mended from what it found:**
+    - *A guest could end the wing.* Sizes were counted in characters, and the relay counts bytes and closes whoever
+      sends more than 8,192. A record of long names in three-byte letters passed every check and pushed the host's
+      next message over. Now a record is held to 900 bytes; a name with markup or a control character is refused; the
+      limits are what an honest game sends (8 currencies, 12 lots, no passengers yet); the wing's state is fitted in
+      bytes (`wing.js` `fit`, `net.js` `send`), and what the ships carry is the first thing left out.
+    - *A guest could speak as another pilot of the wing* (there before this version, in every relay). The relay wrote
+      the guest's seat before the guest's own text, and a guest's own `"f"` after it was the one read. The relay now
+      writes the seat first and last (`tools/duel-relay/protocol.mjs`), and the game refuses a message whose seat is
+      not the one at the start of its text (`net.js` `seatOk`), which holds with a relay not yet mended. **The relay
+      online must be put out again, and Rudolf OS's own LAN relay has the same fault** (its own pull request).
+    - A good named "constructor" no longer garbles the cargo's rows.
   - Chosen here, for the owner to overrule: a duel's rival counts as identified; a passive scan has no range limit
     beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
     passengers yet, so a wingmate's tab is empty.
-  - Tested in `tests/rifthelm_manifest_t.js` (28 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
-    checks; port 8770); `tests/rifthelm_wire_t.js` (28) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it.
+  - Tested in `tests/rifthelm_manifest_t.js` (34 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
+    checks; port 8770); `tests/rifthelm_wire_t.js` (28) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it. The relay's test,
+    `tests/rifthelm_duel_relay_t.js`, has the forged seat (30 checks).
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular
