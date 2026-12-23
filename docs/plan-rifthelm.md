@@ -1512,6 +1512,19 @@ also arms the first ships and adds fire groups:
     pushed home. The step is named under it (Part 3d's nine: Fire to Gather and lock, then Ready); where motion is reduced a
     Next step button steps through them.
   - Tested in `tests/flashpoint_arms2_t.js` (checks 111 to 116) and `tests/flashpoint_arms2_browser_t.js` (checks 39 to 41).
+- **0.9.92: low wakes** (docs/plan-rifthelm-cruise.md, Part 3). A ship you have targeted that drops out of cruise leaves one
+  where it dropped, for two minutes: rings of light and a mark in cruise with its time left, and a navigation target. The
+  navigation key takes a new one first (and the radial menu has "Follow the low wake", for a gamepad and touch); the orrery
+  shows it while it is targeted. Come to it in cruise and you drop out 1.2 km short of the point, facing it, with the ship
+  there and your target again. A contest's ends leave them too: whichever of the two you had targeted, if it dropped.
+  - Nothing slows a ship in the open, so the way to a low wake does, as a surface would (`scene.js` `cruiseLimitTo`): less
+    the further off the nose, and not once past it.
+  - *Chosen:* the ship is as it was when it dropped until you come within 25 km, and flies on from there; a wake never takes
+    the navigation target's place by itself, and used or faded, it gives it back to what it was; cruise assist lets go when
+    the wake it flies to fades.
+  - A target that slows out of sight on its way in is a lost contact (item 4a), and leaves none: match its speed.
+  - Between a wing's pilots: with Part 7.
+  - Tested in `tests/rifthelm_cruisers_t.js` (28 checks) and, in the game, `tests/rifthelm_lowwake_browser_t.js` (port 8786).
 - **0.9.91: Flashpoint 0.33.1, the game kit 1.8.0: the mouse held for as long as the game wants it** (the owner, 2026-12-23:
   Flashpoint's mouse capture lost again, on the Chromium desktop). Found with real keys in Chromium, shell, desktop and game
   together: Chromium gives the mouse back to no one for about a second after Esc, and never for Esc itself. A battle asked
