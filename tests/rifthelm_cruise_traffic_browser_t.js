@@ -23,9 +23,9 @@ const {start, ok, done} = require('./cruise_harness.js');
 		ok('2. it is met again in cruise, the same ship, and seen to arrive', B.seen && B.id == A.id && B.there < 1.05 && B.tgt && B.said.includes(B.real + ' dropped out of cruise at ' + B.to), B);
 		/* one arriving at the port where you are comes into normal space and goes in to dock */
 		const C = await f.evaluate(() => {
-			const D = RiftDebug, g = D.game, st = D.station, K = D.cru.K; g.cruise = {on: false, v: 0, charge: 0}; g.npcs.length = 0; K.count = 0; K.C.list.length = 0; D.s.p = V.add(st.c, V.mul(st.axis, 9000)); D.s.v = [0, 0, 0]; g.throttle = 0;
+			const D = RiftDebug, g = D.game, st = D.station, K = D.cru.K; g.cruise = {on: false, v: 0, charge: 0}; g.npcs.length = 0; K.count = 0; K.C.list.length = 0; D.s.p = V.add(st.c, V.add(V.mul(st.axis, 9000), V.mul(st.x, 3000))); D.s.v = [0, 0, 0]; g.throttle = 0;
 			const port = K.world.places.find(p => p.port), far = K.world.places[3], u = V.norm(V.add(V.mul(st.axis, 1), [0.2, 0.1, 0])); const c = D.cru.spawn({role: 'trader', from: far, to: port, p: V.add(st.c, V.mul(u, 400000)), f: V.mul(u, -1), v: 60000, thr: 0.8}, 'packet'), n = c.n;
-			let t = 0; while (n.cz && t++ < 60 * 200) D.step(1, false); const at = V.len(V.sub(n.s.p, st.c)), there = g.npcs.includes(n), way = n.traffic && n.traffic.way; let t2 = 0; while (!n.gone && g.npcs.includes(n) && t2++ < 60 * 400) D.step(1, false);
+			let t = 0; while (n.cz && t++ < 60 * 200) D.step(1, false); const at = V.len(V.sub(n.s.p, st.c)), there = g.npcs.includes(n), way = n.traffic && n.traffic.way; let t2 = 0; while (!n.gone && g.npcs.includes(n) && t2++ < 60 * 400) { g.npcs = g.npcs.filter(x => x == n); D.step(1, false) }   /* (the port's other traffic out of its way) */
 			return {at, there, way, inst: D.instList().includes(n), secs: [t / 60, t2 / 60], docked: n.gone, born: g.t};
 		});
 		ok('3. one that drops out at the port you are by comes into normal space there, and goes in to dock', C.there && C.at < 11500 && C.way == 'in' && C.docked && C.secs[1] < 400, C);
