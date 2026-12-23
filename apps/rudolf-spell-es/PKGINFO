@@ -1,0 +1,12 @@
+name = rudolf-spell-es
+version = 1.0.0
+kind = addon
+title = Spelling: Spanish
+summary = Checks Spanish (Español) spelling in Oracle
+icon = 🔤
+license = GPL-3.0-or-later OR LGPL-3.0-or-later OR MPL-1.1
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = es es-ES-3-0 hunspell-es es_ES
+spell_sha256 = 0a8ccabd755c4cc4d3a871c5c8c1c7e2e8bda791b578916f4a07cb7cd7bc86f3
+description = Oracle underlines misspelled Spanish words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-es.

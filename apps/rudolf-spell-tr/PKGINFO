@@ -1,0 +1,12 @@
+name = rudolf-spell-tr
+version = 1.0.0
+kind = addon
+title = Spelling: Turkish
+summary = Checks Turkish (Türkçe) spelling in Oracle
+icon = 🔤
+license = MPL-2.0
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = tr tr-TR-4-0 hunspell-tr tr_TR
+spell_sha256 = 814f0caaca834265bd07b3f40431035d8dfdc4aa2127163d3af648008d410ad1
+description = Oracle underlines misspelled Turkish words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-tr.

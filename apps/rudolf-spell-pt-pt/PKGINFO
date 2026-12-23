@@ -1,0 +1,12 @@
+name = rudolf-spell-pt-pt
+version = 1.0.0
+kind = addon
+title = Spelling: Portuguese (Portugal)
+summary = Checks Portuguese (Portugal): Português (Portugal) spelling in Oracle
+icon = 🔤
+license = GPL-2.0-only OR LGPL-2.1-only OR MPL-1.1
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = pt-PT pt-PT-3-0 hunspell-pt-pt pt_PT
+spell_sha256 = a8198df4670b284ce1061159fe9eab5499b10aaf5d7c0e1c3c4b2ffa493f7780
+description = Oracle underlines misspelled Portuguese (Portugal) words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-pt-pt.

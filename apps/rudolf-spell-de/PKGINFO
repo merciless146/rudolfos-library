@@ -1,0 +1,12 @@
+name = rudolf-spell-de
+version = 1.0.0
+kind = addon
+title = Spelling: German
+summary = Checks German (Deutsch) spelling in Oracle
+icon = 🔤
+license = GPL-2.0-or-later
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = de de-DE-3-1 hunspell-de-de de_DE
+spell_sha256 = 6fde67ef31f7b5f4db24b651b1905c6c2e2c162b9a0e63f1bdf70995350b735f
+description = Oracle underlines misspelled German words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-de-de.

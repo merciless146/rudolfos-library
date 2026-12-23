@@ -1,0 +1,12 @@
+name = rudolf-spell-pl
+version = 1.0.0
+kind = addon
+title = Spelling: Polish
+summary = Checks Polish (Polski) spelling in Oracle
+icon = 🔤
+license = GPL OR LGPL OR MPL OR Apache-2.0
+homepage = https://github.com/merciless146/rudolfos-library
+category = Languages
+spell = pl pl-PL-3-0 hunspell-pl pl_PL
+spell_sha256 = 32682fa3eb3ad1782d0fe0dc36a8a8694ee3473fcd0d7b81bf421fb9961bb4b3
+description = Oracle underlines misspelled Polish words in the text you write on websites, beside English. The dictionary is on this computer: Google is not asked for it. It works from the next start of the desktop. Needs Rudolf OS 1.6.4. The word list is Ubuntu's hunspell-pl.

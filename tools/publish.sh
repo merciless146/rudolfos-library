@@ -8,7 +8,8 @@
 # publish, said in a warning.
 # (RudolfOS 1.6.4 Part 18, item 6) DVD playback (kind dvdcss: rudolf-dvdcss) is signed from the folder tools/dvdcsspkg.sh laid
 # out BEFORE the key was written (publish.yml: TinyCC's build never runs beside the Library's key), which DVDCSS_BUILT/NAME
-# holds; without one it is left out of this publish, said in a warning.
+# holds; without one it is left out of this publish, said in a warning. The spelling add-ons (rudolf-spell-*) the same way:
+# SPELL_BUILT, tools/spellpkg.sh.
 set -e
 KEY=$1; SITE=$2; SERIAL=${3:-$(date -u +%Y%m%d%H%M)}
 HERE=$(cd "$(dirname "$0")" && pwd); TOP=$HERE/..
@@ -32,6 +33,17 @@ for a in "$TOP"/apps/*/; do
 		python3 "$HERE/rpk-tool.py" build "$D" "$SITE/$n.rpk" --key "$KEY"
 		for s in "$D"/source/*-src.tar.xz; do cp "$s" "$SITE/source/$n-$v-src.tar.xz"; done
 		continue
+	fi
+	# (RudolfOS 1.6.4 Part 21, item 16) a spelling add-on is signed from the folder tools/spellpkg.sh laid out before the key was written
+	if grep -Eq '^spell *=' "$a/PKGINFO"; then
+		D=${SPELL_BUILT:-}/$n
+		if [ -z "${SPELL_BUILT:-}" ] || [ ! -f "$D/PKGINFO" ]; then
+			echo "::warning title=$n::$n was not laid out (tools/spellpkg.sh, SPELL_BUILT): it is left out of this publish"; continue
+		fi
+		cmp -s "$D/PKGINFO" "$a/PKGINFO" || { echo "$n: the laid-out package is not apps/$n's"; exit 1; }
+		T=$(mktemp -d); cp -r "$D/." "$T/"; rm -rf "$T/source"
+		python3 "$HERE/rpk-tool.py" build "$T" "$SITE/$n.rpk" --key "$KEY"; rm -rf "$T"
+		cp "$D/source/$n-$v-src.tar.xz" "$SITE/source/"; continue
 	fi
 	T=$(mktemp -d); cp "$a/PKGINFO" "$T/"; cp -r "$a/www" "$T/www"
 	# games: the shared game kit (lib/gamekit), copied into each game whose page loads it, so a package has everything

@@ -24,10 +24,11 @@ for n in sorted(os.listdir(apps)):
     i = info(p); rpk = os.path.join(site, i['name'] + '.rpk')
     if i.get('kind') == 'dvdcss': print(f'catalog: {i["name"]} is offered by the Media Player, left out'); continue
     if not os.path.isfile(rpk) and i.get('kind') == 'debs': print(f'catalog: {i["name"]} not built, left out'); continue
+    if not os.path.isfile(rpk) and i.get('spell'): print(f'catalog: {i["name"]} not laid out, left out'); continue
     if not os.path.isfile(rpk): sys.exit(f'catalog: {rpk} was not built')
     i = built_info(rpk)
     # (a package of Debian packages is kept as it is downloaded: its .deb files are what it holds)
-    inst = os.path.getsize(rpk) if i.get('kind') == 'debs' else \
+    inst = os.path.getsize(rpk) if i.get('kind') == 'debs' or i.get('spell') else \
         sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(os.path.join(apps, n, 'www')) for f in fs)
     src = os.path.join('source', i['name'] + '-' + i['version'] + '-src.tar.xz')
     out.append({k: i.get(k, '') for k in ('name', 'version', 'kind', 'title', 'summary', 'description', 'icon', 'category', 'license', 'homepage')}

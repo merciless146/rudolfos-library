@@ -53,6 +53,10 @@ jobs:
         run: |
           r=0; sh tools/dvdcsspkg.sh apps/rudolf-dvdcss rudolfos/iso/systools "$RUNNER_TEMP/dvdcss/rudolf-dvdcss" || r=$?
           if [ $r != 0 ]; then rm -rf "$RUNNER_TEMP/dvdcss"; echo "::warning title=rudolf-dvdcss::its bundle could not be made: it is left out"; fi
+      - name: "Spelling (rudolf-spell-*): the dictionaries made, before the key is written (one that cannot be made is left out)"
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends $(sh tools/spellpkg.sh debs apps) >/dev/null || echo "::warning title=rudolf-spell::its tools or word lists could not be installed"
+          sh tools/spellpkg.sh apps "$RUNNER_TEMP/spell" || { rm -rf "$RUNNER_TEMP/spell"; echo "::warning title=rudolf-spell::not laid out: left out"; }
       - name: The Library's key
         env: {RPK_LIBRARY_KEY: '${{ secrets.RPK_LIBRARY_KEY }}'}
         run: |
@@ -61,7 +65,7 @@ jobs:
       - name: Build, sign and index
         run: |
           mkdir -p _site; cp site/* _site/
-          DEBS_BUILDS="$RUNNER_TEMP/debs" DVDCSS_BUILT="$RUNNER_TEMP/dvdcss" sh tools/publish.sh "$RUNNER_TEMP/k/library.key" _site
+          DEBS_BUILDS="$RUNNER_TEMP/debs" DVDCSS_BUILT="$RUNNER_TEMP/dvdcss" SPELL_BUILT="$RUNNER_TEMP/spell" sh tools/publish.sh "$RUNNER_TEMP/k/library.key" _site
           rm -f "$RUNNER_TEMP/k/library.key"
           ls -la _site _site/source
       - uses: actions/configure-pages@v5

@@ -46,3 +46,17 @@ jobs:
         run: sh wine/tests/build_t.sh
       - name: The rudolf-wine package (made, signed, published, and installed by RudolfOS's rpk)
         run: sudo RUDOLFOS="$PWD/rudolfos" sh wine/tests/package_t.sh
+  spelling:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: merciless146/RudolfOS
+          path: rudolfos
+          sparse-checkout: iso/sys
+          persist-credentials: false
+      - name: Tools and word lists
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends squashfs-tools python3-cryptography libssl-dev gcc xz-utils $(sh tools/spellpkg.sh debs apps)
+      - name: The spelling add-ons (made, signed with a throwaway key, installed by RudolfOS's rpk)
+        run: sudo RUDOLFOS="$PWD/rudolfos" sh tests/spell_t.sh
