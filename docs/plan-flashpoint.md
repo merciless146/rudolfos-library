@@ -920,7 +920,7 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 
 ### Part 3d. A sixth weapon: the owner's rifle
 **Status:** being built by the scheduled task track A. Built (Flashpoint 0.32.0, Rifthelm 0.9.84): the Retro Carbine, items 1 to 13
-and 15 to 18. Built (Flashpoint 0.34.0, Rifthelm 0.9.92): the armoury's cutaway view (item 14; `fp-armview.js`). Still to come: the
+and 15 to 18. Built (Flashpoint 0.34.0, Rifthelm 0.9.93): the armoury's cutaway view (item 14; `fp-armview.js`). Still to come: the
 concept film (track A's next PR).
 - *As built, for the owner to overrule:*
   - **its key is M**, not B: B has been the orbital strike's since 0.25.0, and every gamepad button is taken (the D-pad's left is the

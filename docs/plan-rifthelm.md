@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.92: Flashpoint 0.34.0, the armoury's view and the Retro Carbine's cutaway** (docs/plan-flashpoint.md Part 3d, item 14).
+- **0.9.93: Flashpoint 0.34.0, the armoury's view and the Retro Carbine's cutaway** (docs/plan-flashpoint.md Part 3d, item 14). 0.9.92 is #273's.
   - The fitting screen shows the weapon in the slot looked at turning slowly (`fp-armview.js`, a renderer of its own as the
     starport's paint preview has), as fitted: its sight, and the Retro Carbine's magazine, drum or cassette by its tier. Still where
     motion is reduced or power is low.
