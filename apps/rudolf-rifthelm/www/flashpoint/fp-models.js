@@ -318,8 +318,11 @@ const GUNS = {
 		bx(rd, 445, 113, 546, 118, 0.0035, null, gr); for (const sg of [-1, 1]) bx(rd, 546, 113, 652, 118, sg * 0.0145 - 0.003, sg * 0.0145 + 0.003, gr); bx(rd, 652, 113, 1256, 118, 0.0035, null, gr);
 		prism(rd, [[1255, 107], [1269, 115.5], [1255, 124]], 0.004, gr);
 		/* the selector lever (about its pin) and the trigger (about its pivot) */
-		box(sl, [0.023, -0.003, -0.03], [0.0275, 0.003, 0.002], d); box(sl, [0.0255, -0.004, -0.034], [0.029, 0.004, -0.026], k);
-		box(tg, [-0.003, -0.026, -0.002], [0.003, 0, 0.006], d); box(tg, [-0.003, -0.033, -0.008], [0.003, -0.024, 0.0], d);
+		/* (0.34.0) built where they sit, about their pins (fp-view.js turns them about selc and trgc): they had been built about the
+		   frame's origin, so the trigger was drawn in the grip, 10 cm behind its guard */
+		const at3 = (c, v) => [v[0] + c[0], v[1] + c[1], v[2] + c[2]], sc = [0, Y(128), Z(318)], tc = [0, Y(200), Z(405)];
+		box(sl, at3(sc, [0.023, -0.003, -0.03]), at3(sc, [0.0275, 0.003, 0.002]), d); box(sl, at3(sc, [0.0255, -0.004, -0.034]), at3(sc, [0.029, 0.004, -0.026]), k);
+		box(tg, at3(tc, [-0.003, -0.026, -0.002]), at3(tc, [0.003, 0, 0.006]), d); box(tg, at3(tc, [-0.003, -0.033, -0.008]), at3(tc, [0.003, -0.024, 0.0]), d);
 		/* what feeds it: the magazine curving forward with its two ribs; a drum on a short neck; a twin-drum cassette */
 		const mag = mesh(), drum = mesh(), cas = mesh(), mg = worn([0.31, 0.32, 0.32]);
 		prism(mag, [[482, 245], [665, 242], [715, 385], [578, 468]], 0.015, mg);

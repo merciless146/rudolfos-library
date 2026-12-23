@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.93: Flashpoint 0.34.0, the armoury's view and the Retro Carbine's cutaway** (docs/plan-flashpoint.md Part 3d, item 14). 0.9.92 is #273's.
+  - The fitting screen shows the weapon in the slot looked at turning slowly (`fp-armview.js`, a renderer of its own as the
+    starport's paint preview has), as fitted: its sight, and the Retro Carbine's magazine, drum or cassette by its tier. Still where
+    motion is reduced or power is low.
+  - The Retro Carbine's view has a **Cutaway** switch: the owner's blueprint's own section, in its pixels, with the mid-stroke cycle
+    running 30 times slower than it fires (4 s a shot, 1.5 s between): the hammer let go and cocked again, the forward assembly and
+    its rod driven back 4 cm to the shoulder, the rear assembly pushed on alone 5 cm against the stock's spring and caught again,
+    the rod's spring squeezed then stretched, the case drawn back and thrown up out of the top, the rounds rising and the top one
+    pushed home. The step is named under it (Part 3d's nine: Fire to Gather and lock, then Ready); where motion is reduced a
+    Next step button steps through them.
+  - Tested in `tests/flashpoint_arms2_t.js` (checks 111 to 116) and `tests/flashpoint_arms2_browser_t.js` (checks 39 to 41).
 - **0.9.92: low wakes** (docs/plan-rifthelm-cruise.md, Part 3). A ship you have targeted that drops out of cruise leaves one
   where it dropped, for two minutes: rings of light and a mark in cruise with its time left, and a navigation target. The
   navigation key takes a new one first (and the radial menu has "Follow the low wake", for a gamepad and touch); the orrery

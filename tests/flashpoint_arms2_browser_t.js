@@ -9,6 +9,7 @@
    (0.32.0, Part 3d item 18) the Retro Carbine: its cover and rear sight seen to slide back, the case leaving upwards, the selector moved
    with M and the HUD's mark, single shots and automatic, the two reloads (the magazine rocked out and in; from empty the charging handle),
    over the shoulder, the drum and the cassette on their tiers, the 2× optic on the shroud.
+   (0.34.0, Part 3d item 14) the fitting's view of the weapon, turning; the Retro Carbine's cutaway running its cycle, and stepped.
      node tests/flashpoint_arms2_browser_t.js [PORT] [SHOTDIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
@@ -58,6 +59,26 @@ const errs = [];
 		const p2 = await pick('Magnum revolver'); await sleep(300); await shot('1-fitting');
 		const sv = await pg.evaluate(() => JSON.parse(JSON.stringify(SAVES['rifthelm-merc-1'])));
 		ok('1. the fitting offers both: the burst rifle shown as 17 ×3, 24 + 144; and saved on the suit', p1 && p2 && /17 ×3 · 24 \+ 144/.test(st1) && sv.fits[0].mounts.medium.id == 'burst' && sv.fits[0].mounts.small.id == 'magnum', {p1, p2, st: st1.slice(0, 300), m: sv.fits[0].mounts});
+		/* ---- (0.34.0, Part 3d item 14) the armoury's view: the Retro Carbine turning, then its cutaway ---- */
+		await f.click('.fp-srow[data-slot="mount.medium"]'); f = await until(() => /Retro Carbine/.test(document.getElementById('fpOpts').textContent), 40);
+		await pick('Retro Carbine'); f = await until(() => !!document.querySelector('#fpArmView canvas.fp-av-3d') && /Retro Carbine/.test(document.getElementById('fpStats').textContent), 40);
+		/* (what the canvas holds, read in the same frame as it is drawn) */
+		const lit = () => f.evaluate(() => new Promise(res => requestAnimationFrame(() => { const cv = document.querySelector('#fpArmView canvas'), im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 160; c.height = 80; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 160, 80); const d = g.getImageData(0, 0, 160, 80).data, bg = [d[0], d[1], d[2]]; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 30) n++; res(n) }; im.src = cv.toDataURL() })));
+		const av0 = await f.evaluate(() => ({cut: !!document.getElementById('fpCutaway'), label: document.querySelector('#fpArmView canvas').getAttribute('aria-label')}));
+		const y0 = await f.evaluate(() => window.RiftFpArmView.current().yaw), px = await lit(); await sleep(700); const y1 = await f.evaluate(() => window.RiftFpArmView.current().yaw), parts = await f.evaluate(() => window.RiftFpArmView.current().items());
+		await shot('1b-armview');
+		ok('39. the fitting shows the Retro Carbine in its slot, turning, drawn with its cover, rod, selector, trigger and magazine; a Cutaway switch beside it', av0.cut && /Retro Carbine, turning/.test(av0.label) && y1 > y0 + 0.1 && px > 300 && ['av', 'av:v', 'av:r', 'av:e', 'av:t', 'av:m'].every(i => parts.includes(i)), {av0, y0, y1, px, parts});
+		await f.click('#fpCutaway'); const seen = {ph: new Set(), fwd: 0, rear: 0, up: false}; let cap = '';
+		for (let i = 0; i < 64; i++) { const r = await f.evaluate(() => { const sv = document.querySelector('#fpArmView svg.fp-av-cut'), cs = sv && sv.querySelector('.fp-av-case'); return sv ? {ph: +sv.dataset.phase, fwd: +sv.dataset.fwd, rear: +sv.dataset.rear, up: !!cs && /translate\([-0-9.]+,-[1-9]/.test(cs.getAttribute('transform')), cap: document.querySelector('.fp-av-cap').textContent, hid: document.querySelector('#fpArmView canvas').hidden, pr: document.getElementById('fpCutaway').getAttribute('aria-pressed')} : null });
+			if (!r) { await sleep(90); continue } seen.ph.add(r.ph); seen.fwd = Math.max(seen.fwd, r.fwd); seen.rear = Math.max(seen.rear, r.rear); seen.up = seen.up || r.up; seen.hid = r.hid; seen.pr = r.pr; if (r.ph == 5 && !cap) { cap = r.cap; await shot('1c-cutaway-eject') } if (r.ph == 3 && !seen.push) { seen.push = 1; await shot('1d-cutaway-push') } await sleep(90) }
+		ok('40. Cutaway: the blueprint\'s section in the canvas\'s place, the cycle running slowly through its steps (the forward assembly 4 cm back, the rear one 5 cm, the case thrown up out of the top), each step named under it', seen.pr == 'true' && seen.hid && seen.ph.size >= 7 && Math.abs(seen.fwd - 57) < 1.5 && Math.abs(seen.rear - 71) < 1.5 && seen.up && cap == '6. Eject', {ph: [...seen.ph], fwd: seen.fwd, rear: seen.rear, up: seen.up, cap, hid: seen.hid, pr: seen.pr});
+		/* where motion is reduced: still, a step at a time */
+		await f.evaluate(() => { FpDebug.game.fs.a11y.motion = true }); await f.click('.fp-srow[data-slot="mount.medium"]'); f = await until(() => !!document.getElementById('fpCutaway'), 40);
+		await f.click('#fpCutaway'); const st = async () => f.evaluate(() => { const sv = document.querySelector('#fpArmView svg.fp-av-cut'); return sv ? {ph: +sv.dataset.phase, t: sv.dataset.t, step: !document.getElementById('fpCutStep').hidden} : null });
+		const a1 = await st(); await sleep(500); const a2 = await st(); await f.click('#fpCutStep'); const a3 = await st(); await f.click('#fpCutStep'); const a4 = await st();
+		ok('41. where motion is reduced the cutaway stands still and Next step goes through the cycle a step at a time', a1 && a1.step && a1.ph == 0 && a2.t == a1.t && a3.ph == 1 && a4.ph == 2, {a1, a2, a3, a4});
+		await f.evaluate(() => { FpDebug.game.fs.a11y.motion = false }); await f.click('.fp-srow[data-slot="mount.medium"]'); f = await until(() => /Burst rifle/.test(document.getElementById('fpOpts').textContent), 40);
+		await pick('Burst rifle'); f = await until(() => /17 ×3/.test(document.getElementById('fpStats').textContent), 40);
 		await f.click('#fpDone');
 		/* ---- a battle on open ground at midday, the others held far off; what is drawn, played and shown kept ---- */
 		f = await until(() => !!document.getElementById('fpContracts'));

@@ -38,10 +38,12 @@
    ground's). Beaten in the air, half as many raiders' ships come down (rounded down; none, no offer), the board saying so;
    lost in the air, the board says the port was looted, a defence lost here takes nothing more, and one held gives half the
    air's loot back to the port's stock.
+   (0.34.0, Part 3d item 14) The fitting shows the weapon in the slot looked at, turning (fp-armview.js); the Retro Carbine's
+   view has a cutaway switch: the owner's blueprint's section with its mid-stroke cycle running slowly, each step named.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.33.1'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.34.0'};
 const Gr = window.RiftFpGear, Lk = window.RiftFpLook, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -469,6 +471,8 @@ function fitting(c, sel) {
 	const slotRows = Gr.slots(f).map(x => { const r = Gr.get(f, x.slot), e = Gr.get(eff, x.slot), out = r && e && Gr.key(r) != Gr.key(e);
 		return '<button class="fp-srow' + (sel == x.slot ? ' on' : '') + '" data-slot="' + x.slot + '"><i style="background:' + (r ? TIER_COL[r.tier || 'std'] : 'transparent') + '"></i><span>' + esc(slotName(x.slot)) + '</span><b>' + lookBadge(r) + esc(refText(r)) + (out ? ' <em>' + esc(tr('(none left: Standard)')) + '</em>' : '') + '</b></button>' }).join('');
 	const opts = options(f, sel), cur = Gr.get(f, sel);
+	/* (0.34.0, Part 3d item 14) the weapon in the slot looked at, turning (fp-armview.js); the Retro Carbine's cutaway */
+	const avId = /^mount\./.test(sel) && cur && Ar.ARMS[cur.id] && window.RiftFpArmView ? cur.id : null;
 	const optRows = opts.map((o, i) => { const it = o.r && Gr.byId(o.r.id), mk = makerOf(o.r), on = (!o.r && !cur) || (o.r && cur && Gr.key(o.r) == Gr.key(cur));
 		return '<button class="fp-opt' + (on ? ' on' : '') + '" data-opt="' + i + '"><b>' + lookBadge(o.r) + esc(o.r ? refText(o.r) : tr('Empty')) + '</b><span>' + esc(it ? tr(it.text) : tr('Leave the slot empty')) + (o.r && o.r.tier != 'std' ? ' · ' + esc(tr('{n} in stock', {n: o.n})) : o.r ? ' · ' + esc(tr('issued: never runs out')) : '') + (it && it.draw ? ' · ' + Math.round(it.draw * (o.r.tier == 'std' ? 1 : 1 + 0.5 * (Gr.TIERS[o.r.tier].k - 1)) * 10) / 10 + ' W' : '') + '</span>' + (mk ? '<span class="fp-mk" style="border-color:' + (mk.kind == 'power' && Fl ? Fl.spec(F.byId(mk.power)).field : 'hsl(' + mk.hue + ',35%,45%)') + '">' + esc(mk.kind == 'power' ? tr('Made by {p}', {p: mk.name}) : tr('{c}, of {p}', {c: mk.name, p: F.byId(mk.power).name.replace(/^The /, '')})) + '</span>' : '') + '</button>' }).join('');
 	const pw = d.power, n1 = x => (Math.round(x * 10) / 10).toLocaleString(I18.locale()), wpn = id => { const w = d.w[id], A = Ar.ARMS[id]; return (A.charge ? n1(w.dmg * A.charge.low) + '–' : '') + n1(w.dmg) + (A.burst ? ' ×' + A.burst.n : '') + ' · ' + (A.heat ? esc(tr('no rounds: it heats')) : w.mag + ' + ' + w.reserve) + ' · ' + esc(tr({pulse: 'better against shields', gatling: 'better against armour', needle: 'part goes through shields', missile: 'explosive', neutron: 'through shields and bodies'}[A.fam] || 'the same against both')) };
@@ -478,7 +482,7 @@ function fitting(c, sel) {
 	card('<h1 id="ovT">' + esc(tr('Fitting')) + '</h1><p class="small" id="fpFrameLine">' + esc(tr(fr.name) + ' · ' + tr(fr.text)) + '</p>'
 		+ '<div class="fp-tabs" id="fpFits">' + tabs + '</div>'
 		+ '<div class="fp-fit"><div>' + plan(f, fr.size, sel) + '</div><div class="fp-srows" id="fpSlotList">' + slotRows + '</div></div>'
-		+ '<h2 class="org-h">' + esc(slotName(sel)) + '</h2><div class="fp-opts" id="fpOpts">' + optRows + '</div>'
+		+ '<h2 class="org-h">' + esc(slotName(sel)) + '</h2>' + (avId ? '<div id="fpArmView"></div>' : '') + '<div class="fp-opts" id="fpOpts">' + optRows + '</div>'
 		+ '<h2 class="org-h">' + esc(tr('The suit')) + '</h2><dl class="fp-dl" id="fpStats">'
 		+ '<dt>' + esc(tr('Shield')) + '</dt><dd>' + d.sh + ' · ' + esc(tr('back after {s} s without a hit', {s: d.regen})) + '</dd>'
 		+ '<dt>' + esc(tr('Armour')) + '</dt><dd>' + d.hp + (d.heal ? ' · ' + esc(tr('mends {n} a second', {n: Math.round(d.heal * 10) / 10})) : '') + '</dd>'
@@ -497,6 +501,8 @@ function fitting(c, sel) {
 		c ? [[tr('Deploy'), () => { if (!raw.ok) return; const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (r && r.value != 'now') { c.battleDay = Sk.when(c.P, c.day, +r.value) } else c.battleDay = c.day; queue(c) }, true, 'fpDeploy'], [tr('Market'), () => { keepWhen(); Shop.open(c, () => fitting(c, sel)) }, false, 'fpMarket'], [tr('Back'), contracts, false, 'fpBack']]
 			: [[tr('Done'), home, true, 'fpDone'], [tr('Market'), () => Shop.open(null, () => fitting(null, sel)), false, 'fpMarket']]);
 	const dep = $('fpDeploy'); if (dep) { dep.disabled = !raw.ok; if (!raw.ok) dep.title = why }
+	if (window.RiftFpArmView) { RiftFpArmView.stopAll(); const host = $('fpArmView'), W0 = avId && d.w[avId], phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+		if (host && W0) RiftFpArmView.open(host, {id: avId, sight: W0.sight == 'amber' ? 'reflex' : W0.sight, feed: W0.feedT || 'magazine', name: tr(Ar.ARMS[avId].name), tr: (t, v) => tr(t, v), still: !!(game.fs && (game.fs.a11y.motion || Fs.lowPower(game.fs, phone)))}) }
 	const keepWhen = () => { const r = [...document.querySelectorAll('input[name=fpWhen]')].find(x => x.checked); if (c && r) c.when = r.value };
 	const again = s2 => { keepWhen(); fitting(c, s2) };
 	$('ovBody').onclick = e => {

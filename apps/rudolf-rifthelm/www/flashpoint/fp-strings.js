@@ -3,6 +3,20 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.34.0, Part 3d item 14) the armoury's view of a weapon, and the Retro Carbine's cutaway with the steps of its cycle */
+	"Fire": {es: "Disparo", pt: "Disparo", fr: "Tir", de: "Schuss", ru: "Выстрел", zh: "击发", ja: "撃発", ko: "격발"},
+	"Gas": {es: "Gas", pt: "Gás", fr: "Gaz", de: "Gas", ru: "Газ", zh: "导气", ja: "ガス", ko: "가스"},
+	"Cushion and unlock": {es: "Amortiguación y desbloqueo", pt: "Amortecimento e destravamento", fr: "Amorti et déverrouillage", de: "Dämpfen und Entriegeln", ru: "Смягчение и отпирание", zh: "缓冲与开锁", ja: "緩衝と解錠", ko: "완충과 잠금 해제"},
+	"Push": {es: "Empuje", pt: "Empurrão", fr: "Poussée", de: "Schub", ru: "Толчок", zh: "推动", ja: "押し出し", ko: "밀어내기"},
+	"Part": {es: "Separación", pt: "Separação", fr: "Séparation", de: "Trennung", ru: "Расхождение", zh: "分离", ja: "分離", ko: "분리"},
+	"Eject": {es: "Expulsión", pt: "Ejeção", fr: "Éjection", de: "Auswurf", ru: "Выброс", zh: "抛壳", ja: "排莢", ko: "탄피 배출"},
+	"Return and feed": {es: "Retorno y alimentación", pt: "Retorno e alimentação", fr: "Retour et alimentation", de: "Rücklauf und Zuführen", ru: "Возврат и подача", zh: "复进与供弹", ja: "復座と給弾", ko: "복귀와 급탄"},
+	"Gather and lock": {es: "Reunión y cierre", pt: "Reunião e travamento", fr: "Rassemblement et verrouillage", de: "Zusammenführen und Verriegeln", ru: "Сведение и запирание", zh: "合拢与闭锁", ja: "合体と閉鎖", ko: "결합과 잠금"},
+	"Cutaway": {es: "Corte", pt: "Corte", fr: "Écorché", de: "Schnittbild", ru: "В разрезе", zh: "剖视", ja: "カットモデル", ko: "단면"},
+	"Next step": {es: "Paso siguiente", pt: "Passo seguinte", fr: "Étape suivante", de: "Nächster Schritt", ru: "Следующий шаг", zh: "下一步", ja: "次の段階", ko: "다음 단계"},
+	"{w}, turning": {es: "{w}, girando", pt: "{w}, a girar", fr: "{w}, en rotation", de: "{w}, sich drehend", ru: "{w}, вращается", zh: "{w}，旋转中", ja: "{w}（回転）", ko: "{w}, 회전 중"},
+	"The Retro Carbine cut away, its action running slowly": {es: "La Carabina Retro en corte, con su mecanismo funcionando despacio", pt: "A Carabina Retro em corte, com o mecanismo a funcionar devagar", fr: "La Carabine Retro en écorché, son mécanisme fonctionnant lentement", de: "Der Retro-Karabiner im Schnitt, sein Verschluss langsam in Bewegung", ru: "Карабин Retro в разрезе, механизм работает медленно", zh: "Retro卡宾枪剖视图，机构慢速运转", ja: "Retroカービンの断面、作動をゆっくりと", ko: "Retro 카빈 단면, 작동을 천천히"},
+	"No view of it on this device.": {es: "No se puede mostrar en este dispositivo.", pt: "Não é possível mostrá-la neste dispositivo.", fr: "Impossible de l’afficher sur cet appareil.", de: "Auf diesem Gerät nicht darstellbar.", ru: "На этом устройстве показать нельзя.", zh: "此设备无法显示。", ja: "この端末では表示できません。", ko: "이 기기에서는 표시할 수 없습니다."},
 	/* (0.33.0, "The next items" entry 6) the tiers' finishes, on the fitting screen (fp-look.js FINISH) */
 	'Plain, as issued': {es: 'Sencillo, tal como se entrega', pt: 'Simples, tal como é entregue', fr: 'Sobre, tel que fourni', de: 'Schlicht, wie ausgegeben', ru: 'Простая, как выдана', zh: '朴素，按配发原样', ja: '支給されたままの無地', ko: '지급된 그대로, 무늬 없음'},
 	'Trimmed in bright metal': {es: 'Con ribetes de metal brillante', pt: 'Com debruns de metal brilhante', fr: 'Bordé de métal brillant', de: 'Mit blanken Metallkanten', ru: 'С окантовкой из светлого металла', zh: '亮金属镶边', ja: '光沢金属の縁取り', ko: '밝은 금속 테두리'},
