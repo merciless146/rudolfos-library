@@ -1,4 +1,4 @@
-/* Rifthelm: Flashpoint 0.33.0's makers' looks, without a browser (docs/plan-flashpoint.md Part 2c item 4, Part 2b item 4;
+/* Rifthelm: Flashpoint 0.33.1's makers' looks, without a browser (docs/plan-flashpoint.md Part 2c item 4, Part 2b item 4;
    "The next items", entry 6): every maker's colour band and mark (a great power's from its flag, a corporation's its own),
    each tier's finish (Standard plain, Advanced trimmed, Prototype with lit seams, Contraband scuffed and unmarked), on the
    plates and the pack (fp-body.js), on every weapon (onGun), in a suit's numbers (fp-gear.js derive's look) and on the

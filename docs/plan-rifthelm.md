@@ -1501,6 +1501,16 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.91: Flashpoint 0.33.1, the game kit 1.8.0: the mouse held for as long as the game wants it** (the owner, 2026-12-23:
+  Flashpoint's mouse capture lost again, on the Chromium desktop). Found with real keys in Chromium, shell, desktop and game
+  together: Chromium gives the mouse back to no one for about a second after Esc, and never for Esc itself. A battle asked
+  once as it went on, the one refusal counted twice, and after two the keys never asked again: the battle ran with the pointer
+  loose. Rifthelm's mouse flight gave up for good after one refused click. Now a game says that it wants the mouse
+  (`RG.holdMouse`) and the kit sees to it, ten times a second and at each click and key, with no last try; "Click to take the
+  mouse" shows whenever it is loose. Also: a late answer to the kit's hello is taken (without it the mouse was asked of the
+  wrong place all session), and a mouse the desktop holds unknown to the game is taken or given back.
+  - Its other half is the desktop's (RudolfOS `shell26.js`): a capture's end that arrives late, taken for the next one's.
+  - Tested in `tests/gamekit_mousehold_browser_t.js` (port 8785).
 - **0.9.90: the cruisebreaker's contest** (docs/plan-rifthelm-cruise.md, Part 6), played by you or by the computer's pilots on
   either side. The two are held at one speed; the attacker keeps the marker in a 6° ring, the defender steers a red
   crosshair (where the attacker's nose points) off the middle, and both watch one meter: 8 seconds held wins it, 8 evaded
