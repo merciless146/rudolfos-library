@@ -165,7 +165,8 @@ function wantedIcon(ctx, x, y) {
    held; the other way about for the one holding), with its notch; the attacker's ring and marker; the defender's red
    crosshair, where the attacker's nose points */
 function contest(ctx, W, H, Q, t, calm) {
-	const cx = W / 2, cy = H / 2, w = Math.min(420, W - 60), y = Math.max(96, H * 0.17), x0 = cx - w / 2, x1 = cx + w / 2, bad = !Q.att, at = cx + Q.m * w / 2, them = STANCE[Q.stance] ? C[STANCE[Q.stance]] : C.amber;
+	const k0 = OPT.size || 1, W1 = W, H1 = H; ctx.save(); ctx.scale(k0, k0); W /= k0; H /= k0;   /* (the panel by the HUD's size; the ring and the marks where they are) */
+	let cx = W / 2, cy = H / 2; const w = Math.min(420, W - 60), y = Math.max(96, H * 0.17), x0 = cx - w / 2, x1 = cx + w / 2, bad = !Q.att, at = cx + Q.m * w / 2, them = STANCE[Q.stance] ? C[STANCE[Q.stance]] : C.amber;
 	const aCol = bad ? C.red : C.green, dCol = bad ? C.green : C.red;   /* (the attacker's end, and the defender's, as they are to you) */
 	box(ctx, x0 - 14, y - 36, w + 28, 84);
 	text(ctx, TT('CRUISEBREAKER'), cx, y - 16, {mono: true, size: 12, weight: 600, align: 'center', col: bad ? C.red : C.cyan});
@@ -178,6 +179,7 @@ function contest(ctx, W, H, Q, t, calm) {
 	text(ctx, Q.att ? (Q.held ? TT('HELD') : TT('Keep the marker in the ring')) : Q.yields ? TT('Hold {k} to yield').replace('{k}', Q.key) : TT('Too late to yield'), cx, y + 26, {size: 13, weight: 600, align: 'center', col: Q.att ? (Q.held ? C.green : C.amber) : Q.yields ? C.text : C.red});
 	if (Q.hold > 0 && Q.yields) { ctx.fillStyle = C.amber; ctx.fillRect(cx - 60, y + 33, 120 * Q.hold, 3) }
 	text(ctx, Math.ceil(Q.left) + ' s', x1, y + 26, {mono: true, size: 11, align: 'right', col: C.muted}); text(ctx, Q.them, x0, y + 40, {size: 10, col: them});
+	ctx.restore(); W = W1; H = H1; cx = W / 2; cy = H / 2;
 	ctx.save();
 	if (Q.att) {
 		const col = Q.held ? C.green : C.amber; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(Q.held ? [] : [10, 7]); ctx.beginPath(); ctx.arc(cx, cy, Q.ring, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -403,6 +405,21 @@ function draw(ctx, W, H, h, t) {
 	/* the mass driver's charge: an arc under the crosshair, filling; red once it's held past full (it heats) */
 	if (h.gimbal && h.gimbal.charge > 0) { const k = Math.min(1, h.gimbal.charge), over = h.gimbal.charge > 1; ctx.strokeStyle = over ? C.red : C.amber; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 30, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k)); ctx.stroke() }
 	/* ---- the panels, at the HUD's size (Settings); the markers above stay where they point ---- */
+	/* (what follows is where things are on the screen: outside the HUD size's scale below, which moves what it draws) */
+	if (h.thrown != null) text(ctx, TT('NO CONTROL') + ' · ' + Math.ceil(h.thrown), cx, cy + 74, {mono: true, size: 14, weight: 600, align: 'center', col: C.red});   /* (0.9.90) */
+	if (h.contest) contest(ctx, W, H, h.contest, t, h.reduceFlash);
+	/* ---- (0.9.89) the cruisebreaker's three lights by its target: in range, in line of sight, slow enough ---- */
+	if (h.target && h.target.cb && h.target.on) {
+		const B = h.target.cb, x = h.target.x, y = h.target.y + Math.max(26, Math.min(60, (h.target.size || 0) + 14)), L = [[TT('RANGE'), B.range], [TT('LINE'), B.los], [TT('RATE') + ' ' + B.share.toFixed(2) + '/' + B.ratio.toFixed(2), B.speed]];
+		ctx.font = '600 10px ' + MONO; const wd = L.map(([q]) => ctx.measureText(q).width + 18), W0 = wd.reduce((a, b) => a + b, 0) + 16; let q = x - W0 / 2;
+		L.forEach(([name, on], i) => { ctx.beginPath(); ctx.arc(q + 5, y, 4, 0, 7); if (on) { ctx.fillStyle = B.all ? C.green : C.amber; ctx.fill() } else { ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.stroke() } text(ctx, name, q + 13, y + 4, {mono: true, size: 10, weight: 600, col: on ? (B.all ? C.green : C.amber) : C.muted}); q += wd[i] + 8 });
+		if (B.note) text(ctx, B.note, x, y + 20, {size: 12, weight: 600, align: 'center', col: B.all ? C.green : C.amber});
+	}
+	/* ---- (0.9.87) the other ships in cruise: a small mark in its colour, its name and its speed ---- */
+	for (const m of h.cruisers || []) if (m.on) {
+		const col = C[STANCE[m.stance]] || C.amber; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x - 9, m.y + 17); ctx.lineTo(m.x, m.y + 11); ctx.lineTo(m.x + 9, m.y + 17); ctx.stroke();
+		text(ctx, m.name + ' · ' + fmtSpeed(m.v), m.x, m.y + 31, {mono: true, size: 10, col, align: 'center'});
+	}
 	const W0 = W, H0 = H, k0 = OPT.size || 1; ctx.save(); ctx.scale(k0, k0); W = W / k0; H = H / k0;
 	/* (0.5.3) a phone (the touch controls up on a small screen): each panel in its place round the controls (touch.js's
 	   places, in screen px); otherwise, with the touch controls up, the panels stand above them */
@@ -472,8 +489,8 @@ function draw(ctx, W, H, h, t) {
 	if (h.lights) chips.push([TT('LIGHTS'), C.text]);
 	if (h.nv) chips.push([TT('NV'), C.green]);
 	if (h.cloak) chips.push(h.cloak == 'on' ? [TT('CLOAKED'), '#b9a4ff'] : [TT('SHOWN') + ' ' + h.cloak, C.amber]);   /* (0.5.9: the cloaking field; shown for a few seconds after firing or a hit) */
-	if (h.lowProfile) chips.push([TT('LOW PROFILE'), C.green]);   /* (0.9.87: hidden from faster ships) */
-	if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
+	if (h.lowProfile) chips.push([TT('LOW PROFILE'), C.green]);   /* (0.9.87: hidden from faster ships; in the CRUISE chip's place, or the row runs past the panel) */
+	else if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
 	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge) + slowed(h), C.cyan]);
 	if (h.ap) chips.push([h.ap, C.cyan]);
 	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber]);
@@ -497,20 +514,6 @@ function draw(ctx, W, H, h, t) {
 		if (sxc + pad > sLeft) { sxc = bx + pad; syc = by - (h.combat ? 84 : 0) - 12 - R0 - 14 }
 		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
 		h.target.scopeAt = {x: sxc, y: syc, r: R0};
-	}
-	if (h.thrown != null) text(ctx, TT('NO CONTROL') + ' · ' + Math.ceil(h.thrown), cx, cy + 74, {mono: true, size: 14, weight: 600, align: 'center', col: C.red});   /* (0.9.90) */
-	if (h.contest) contest(ctx, W, H, h.contest, t, h.reduceFlash);
-	/* ---- (0.9.89) the cruisebreaker's three lights by its target: in range, in line of sight, slow enough ---- */
-	if (h.target && h.target.cb && h.target.on) {
-		const B = h.target.cb, x = h.target.x, y = h.target.y + Math.max(26, Math.min(60, (h.target.size || 0) + 14)), L = [[TT('RANGE'), B.range], [TT('LINE'), B.los], [TT('RATE') + ' ' + B.share.toFixed(2) + '/' + B.ratio.toFixed(2), B.speed]];
-		ctx.font = '600 10px ' + MONO; const wd = L.map(([q]) => ctx.measureText(q).width + 18), W0 = wd.reduce((a, b) => a + b, 0) + 16; let q = x - W0 / 2;
-		L.forEach(([name, on], i) => { ctx.beginPath(); ctx.arc(q + 5, y, 4, 0, 7); if (on) { ctx.fillStyle = B.all ? C.green : C.amber; ctx.fill() } else { ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.stroke() } text(ctx, name, q + 13, y + 4, {mono: true, size: 10, weight: 600, col: on ? (B.all ? C.green : C.amber) : C.muted}); q += wd[i] + 8 });
-		if (B.note) text(ctx, B.note, x, y + 20, {size: 12, weight: 600, align: 'center', col: B.all ? C.green : C.amber});
-	}
-	/* ---- (0.9.87) the other ships in cruise: a small mark in its colour, its name and its speed ---- */
-	for (const m of h.cruisers || []) if (m.on) {
-		const col = C[STANCE[m.stance]] || C.amber; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x - 9, m.y + 17); ctx.lineTo(m.x, m.y + 11); ctx.lineTo(m.x + 9, m.y + 17); ctx.stroke();
-		text(ctx, m.name + ' · ' + fmtSpeed(m.v), m.x, m.y + 31, {mono: true, size: 10, col, align: 'center'});
 	}
 	/* ---- bottom right: target ---- */
 	if (h.target) {

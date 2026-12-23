@@ -1513,6 +1513,9 @@ also arms the first ships and adds fire groups:
   - The defender's turning swings the line between the two with a lag of about four seconds, longer for a nimble ship held
     by a slow one, so the hulls alone do not decide it. An attacker who presses the cruise key lets go, and is thrown.
     Too near a world, a port or the star, both drop there, clean.
+  - Filming it (the plan's Part 9) showed two faults, mended here: one against one, two of the computer's ships fought for
+    ever, their shields back between passes, so rivals pulled out together are fitted as a war's ships are and their hits on
+    each other count three times; and the ring, markers and lights of 0.9.87 to 0.9.90 were misplaced at any HUD size but 100%.
   - Known: the balance was set against a stand-in pilot (it wins a little over 6 in 10 at Normal), not yet a person.
   - Tested in `tests/rifthelm_cruisers_t.js` and, in the game, `tests/rifthelm_cruisecontest_browser_t.js` (port 8784).
 - **0.9.89: the Cruisebreaker** (docs/plan-rifthelm-cruise.md, Part 5). An internal module, sizes 1 to 3, grades C to A,

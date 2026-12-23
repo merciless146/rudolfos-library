@@ -2025,7 +2025,7 @@ function warWaves() {
    point with a course (cruisers.js) and the ship it is (c.n, made as any other: n.cz is its point). They are drawn far
    nearer than they are, in their own direction, or no hull would ever be seen across millions of kilometres.
    A wing's guest has none yet: its ships come from the host's game, and that waits for the plan's Part 7. */
-const CRU = {count: undefined, most: 10, land: 25000, drop: 30000, driveRest: 10, guns: 2, price: 2000, hunts: !DEBUG, near: 4, far: 17};
+const CRU = {count: undefined, most: 10, land: 25000, drop: 30000, driveRest: 10, guns: 2, price: 2000, rival: 3, hunts: !DEBUG, near: 4, far: 17};
 function cruOf() {
 	if (game.cru && game.cru.scene === scene) return game.cru;
 	const bodies = scene.bodies.map(b => ({p: b.pos, r: b.radius, ring: !!b.ring, axis: b.axis || null, star: b.kind == 'star' || !!b.bh}));
@@ -2137,7 +2137,7 @@ const TRAIL = {own: [0.45, 0.75, 1], pirate: [1, 0.55, 0.35], riftborn: [0.75, 0
 function cruDraw(items, glows, cam, sun) {
 	if (!game.cruise.on) return;
 	/* a breaker's hold on a ship, seen by anyone near: a line of light between the two */
-	for (const X of game.cru && game.cru.C.contests || []) { if (X.over || X.mine || X.att.see != 'seen' || X.def.see != 'seen') continue; const a = cruShow(X.att, cam), b = cruShow(X.def, cam); for (let i = 1; i < 24; i++) { const k = (i / 24 + game.t * 0.4) % 1; glows.push({pos: add(a, mul(sub(b, a), k)), radius: X.def.n.ship.length * 0.05, col: X.held ? [1, 0.35, 0.3] : [1, 0.7, 0.35], alpha: 0.7, scale: 3, min: 0.0012}) } }
+	for (const X of game.cru && game.cru.C.contests || []) { if (X.over || X.mine || X.att.see != 'seen' || X.def.see != 'seen') continue; const a = cruShow(X.att, cam), b = cruShow(X.def, cam); for (let i = 1; i < 24; i++) { const k = (i / 24 + game.t * 0.4) % 1; glows.push({pos: add(a, mul(sub(b, a), k)), radius: X.def.n.ship.length * 0.028, col: X.held ? [1, 0.35, 0.3] : [1, 0.7, 0.35], alpha: 0.7, scale: 3, min: 0.0012}) } }
 	for (const c of cruList()) {
 		if (!c.see && c.n != game.tgt) continue;
 		const n = c.n, at = n.show = cruShow(c, cam), L = n.ship.length;
@@ -2145,7 +2145,7 @@ function cruDraw(items, glows, cam, sun) {
 		const nb = R.basis(n.s.q), rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + L), fade = c.see ? 1 : Math.max(0, 1 - (game.t - (c.seenAt || 0)) / Kz.SIGHT.hold);
 		if (fade > 0.35) items.push(Object.assign({id: rift ? 'rift:' + L : npcKey(n), pos: at, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.32, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift ? [1, game.t, 7, L / 2] : null}));
 		const col = TRAIL[c.role] || TRAIL.own;
-		for (let i = 0; i < 12; i++) glows.push({pos: add(at, mul(c.f, -L * (0.45 + i * 0.3))), radius: L * 0.13 * (1 - i / 14), col, alpha: fade * 0.75 * (1 - i / 12), scale: 3, min: 0.0008});
+		for (let i = 0; i < 22; i++) glows.push({pos: add(at, mul(c.f, -L * (0.45 + i * 0.16))), radius: L * 0.12 * (1 - i / 34), col, alpha: fade * 0.5 * (1 - i / 22), scale: 3, min: 0.0008});
 	}
 }
 /* the HUD's markers for the others in sight (the target has its own), with their speed */
@@ -2257,7 +2257,7 @@ function cruDropped(D) {
 		n.ai.mode = n.ai.base = 'trade'; if (k.side == 'def') n.restTill = game.t + CRU.driveRest;
 		if (n.role == 'trader' && n.cs.load.guns.length + (n.cs.load.missiles ? 1 : 0) >= CRU.guns) { n.stand = true; n.ai.fleeAt = 0.3 }
 	}
-	const [a, b] = made; if (a && b) { a.n.rival = b.n; b.n.rival = a.n } else if (a && mine && D.ships.length == 2) a.n.rival = ME;
+	const [a, b] = made; if (a && b) { a.n.rival = b.n; b.n.rival = a.n; C.warFit(a.n.cs); C.warFit(b.n.cs) }   /* (as a war's ships are fitted, and their hits on each other count for more: one against one, their shields came back between passes and neither could ever win) */ else if (a && mine && D.ships.length == 2) a.n.rival = ME;
 	if (mine && a) { game.tgt = a.n; say(cruName(a.n) + ' dropped out of cruise with you, ' + H.fmtDist(D.gap) + (mine.side == 'att' ? ' ahead' : ' behind'), '#6cc9e8') }
 	return made.map(m => m.n);
 }
@@ -2420,7 +2420,7 @@ function combat(dt) {
 		if (h.ship.id == 'me') { hitMe(pr); if (game.pcs !== pc) return; continue }
 		const n = h.ship.n;
 		const own = pr.owner == 'me' || (game.npcs.find(k => k.id == pr.owner) || {}).member != null, hull = n.asn && n.asn.ship && !own, was = n.cs.lastHit;   /* (0.9.28: an assault's capital ship: the computer's ships wear it only a little, and don't keep its shields down) */
-		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was;   /* (0.8.2: a sub-target takes most of it) */
+		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : n.rival && n.rival != ME && n.rival.id == pr.owner ? pr.dmg * CRU.rival : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was;   /* (0.8.2: a sub-target takes most of it) */
 		if (pr.owner == 'me' && pr.kind != 'mining') Snd.cue('hitmark', done.hull > 0 ? 'hull' : 'shield');   /* (0.8.1: your hit, heard) */
 		if (n.duel && pr.owner == 'me') duelHit(0, done.shield + done.hull);
 		if (pr.owner == 'me' && !n.duel && !n.provoked && !En.hostile(P, n)) provoke(n);

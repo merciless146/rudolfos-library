@@ -58,7 +58,22 @@ const {start, ok, done} = require('./cruise_harness.js');
 		/* and slipping it */
 		const Z = await f.evaluate(() => { const D = RiftDebug, g = D.game; const c = meet('pirate', 'corsair', -4, 1, 0, {breaker: {size: 1, grade: 'C'}, carry: true}); const X = K1.begin(D.cru.K.C, c, D.cru.K.me, {skill: 1}); D.cru.begun(X); c.puppet = (Y, o) => { o.f = K1.spin(Y.b, [0, 0, 1], 0.3) }; let i = 0; while (!X.over && i++ < 900) D.step(1, false); D.step(2); return {how: X.over, on: g.cruise.on, thrown: g.thrown, list: D.cru.K.C.list.includes(c), npcs: g.npcs.length, rest: D.cru.K.C.meRest - D.cru.K.C.t, said: said(/^You slipped it/), contest: g.hudData.contest} });
 		ok('9. slipped, you stay in cruise, it is gone, and nothing hunts you for two minutes', Z.how == 'escape' && Z.on && !Z.thrown && !Z.list && !Z.npcs && Z.rest > 110 && Z.said == 1 && Z.contest === null, Z);
-		ok('10. no errors in the console', !errs.length, errs);
+		/* the marks are where things are, whatever the HUD's size (Settings) */
+		const Q = await f.evaluate(() => {
+			const D = RiftDebug, H = RiftHUD, size = H.OPT.size, seen = [], h = {att: true, m: 0.2, left: 20, notch: 0.75, held: false, ring: 60, them: 'x', stance: 'hostile', key: 'C', yields: false, hold: 0, mark: {x: 900, y: 500, on: true}};
+			const cv = document.createElement('canvas'); cv.width = 1360; cv.height = 760; const c = cv.getContext('2d'), arc = c.arc.bind(c), mt = c.moveTo.bind(c); c.arc = (x, y, r, ...a) => { const m = c.getTransform(); if (Math.abs(r - 60) < 1e-6) seen.push(['ring', m.a * x + m.e, m.d * y + m.f, m.a * r]); arc(x, y, r, ...a) }; c.moveTo = (x, y) => { const m = c.getTransform(); if (x == 884 && y == 491) seen.push(['mark', m.a * x + m.e, m.d * y + m.f]); mt(x, y) };
+			for (const k of [1, 1.5]) { H.setOptions(Object.assign({}, H.OPT, {size: k})); H.draw(c, 1360, 760, Object.assign({}, D.game.hudData, {contest: h}), 1) } H.setOptions(Object.assign({}, H.OPT, {size})); return seen;
+		});
+		ok('10. the ring and the marker are where the ship is at any HUD size', Q.length == 4 && JSON.stringify(Q.slice(0, 2)) == JSON.stringify(Q.slice(2)) && Q[0][1] == 680 && Q[0][2] == 380, Q);
+		/* two of the computer's ships, dropped near you: they fight each other, and it ends */
+		const W2 = await f.evaluate(() => {
+			const D = RiftDebug, g = D.game; g.cruise.on = false; g.cruise.charge = 0; meet('trader', 'caravel', 3, 1, 5); g.cruise.on = false; D.cru.K.C.list.length = 0; D.s.v = [0, 0, 0]; g.throttle = 0; g.tgt = null; if (D.cru.K.me) D.cru.K.me.X = null;
+			const p = V.add(D.s.p, [0, 9000, 0]), far = {name: 'far', p: V.add(p, [1e13, 0, 0]), stop: 1}, mk = (role, hull, dx, b) => D.cru.spawn({role, p: V.add(p, [dx, 0, 0]), f: [1, 0, 0], v: 5e5, thr: 0.1, from: far, to: far, breaker: b || null, carry: false}, hull);
+			const m = mk('trader', 'caravel', 0), a = mk('pirate', 'corsair', -6e5, {size: 2, grade: 'B'}), mn = m.n, an = a.n, X = K1.begin(D.cru.K.C, a, m, {skill: 1}); D.cru.end(X, 'forced'); const near = g.npcs.includes(mn) && g.npcs.includes(an), stand = mn.stand, thrown = mn.thrownTill > g.t && an.thrownTill > g.t; let i = 0;
+			while (!mn.cs.dead && !an.cs.dead && i++ < 60 * 360) D.step(1, false); return {near, stand, thrown, secs: i / 60, m: [mn.cs.dead, mn.cs.hull], a: [an.cs.dead, !!an.escaped, an.cs.hull]};
+		});
+		ok('11. two of the computer\'s ships pulled out near you are thrown, then fight each other, the armed merchant too, until one is gone', W2.near && W2.stand && W2.thrown && (W2.m[0] || W2.a[0]) && W2.secs > 20 && W2.secs < 360, W2);
+		ok('12. no errors in the console', !errs.length, errs);
 	} catch (e) { ok('the test ran', false, String(e.stack || e)) }
 	await close(); done();
 })();
