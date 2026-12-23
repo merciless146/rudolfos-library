@@ -95,4 +95,26 @@ const pair = (g, a, d, m) => [Object.assign(at(0, 1e6, a), {breaker: {size: 3, g
 	const w = got.find(e => e[0] == 'warn' && e[2]), b = got.find(e => e[0] == 'contest'), z = got.find(e => e[0] == 'end');
 	ok('24. a pirate hunts a laden trader down, warns it for three seconds as its breaker forms, and the contest has an end', w && b && z && Math.abs(b[1] - got.filter(e => e[0] == 'warn' && e[2] && e[1] < b[1]).pop()[1] - 3) < 0.15 && z[1] > b[1] && C.drops.length == 1, got);
 }
+/* ---- Part 3: low wakes ---- */
+{
+	const w = K.wake({p: [0, 0, 0], ship: 'X'}, 50);
+	ok('25. a low wake lasts two minutes from the drop, its mark fading over the last fifteen seconds', w.until == 170 && K.wakeLeft(w, 60) == 110 && K.wakeLeft(w, 171) == 0 && K.wakeFade(w, 100) == 1 && Math.abs(K.wakeFade(w, 162.5) - 0.5) < 1e-9 && K.wakeFade(w, 170) == 0);
+	const o = K.wakeOut(w, [1500, 900, 0], [0, 1, 0]), z = K.wakeOut(w, [0, 0, 0], [0, 1, 0]), D = Math.hypot(...o.p);
+	ok('26. one who comes to it is put within 2 km of the point, on their own side, facing it', D < 2000 && D > 1000 && o.p[0] > 0 && o.p[1] > 0 && o.p.every((v, i) => Math.abs(v / D + o.f[i]) < 1e-9) && z.p[1] == -K.WAKE.at && z.f[1] == 1, [o, z]);
+}
+{
+	/* flown to in the open, a long way from anything that would slow a ship: by cruise assist, and by hand at full throttle */
+	const Sc = require(path.join(W, 'scene.js')), Fl = require(path.join(W, 'flight.js')), Ap = require(path.join(W, 'autopilot.js')), S = require(path.join(W, 'ships.js')), m = require(path.join(W, 'factions.js')).majors()[0];
+	const sc = Sc.build(m.star, {day: 200, portWorld: m.home.name}), a = Sc.arrival(sc), hull = S.ships().find(h => h.id == 'caravel'), f = Sc.v.norm([0.2, 0.1, 1]);
+	const fly = (off, how) => {
+		const at = Sc.v.add(a.p, Sc.v.mul(f, 3e10)), s = Fl.create(hull, {p: at, q: Sc.lookRotation(f, [1, 0, 0]), v: [0, 0, 0]}), side = Sc.v.norm(Sc.v.cross(f, [1, 0, 0])), p = Sc.v.add(at, Sc.v.add(Sc.v.mul(f, 2e9), Sc.v.mul(side, off))), w = Object.assign(K.wake({p, pos: p, radius: 1}, 0)), cz = {on: true, v: 2e8, charge: 0};
+		const free = Sc.cruiseLimit(sc, at); let r = null, i = 0;
+		for (; i < 60 * 200 && !r; i++) { const d = Sc.v.norm(Sc.v.sub(p, s.p)), c = how == 'ap' ? Ap.cruise(s, p, Sc.dropLeft(w, s.p, true), Sc.cruiseLimitTo(sc, s, w)) : (() => { const q = Ap.attitude(s, d); return {pitch: q.pitch, yaw: q.yaw, throttle: 1} })(); r = Sc.cruiseStep(sc, s, cz, {pitch: c.pitch / 0.5, yaw: c.yaw / 0.5, roll: 0, throttle: c.throttle}, 1 / 60, w, how == 'ap') }
+		return {r, left: Math.hypot(...Sc.v.sub(p, s.p)), secs: i / 60, v: cz.v, free};
+	};
+	const A = fly(0, 'ap'), B = fly(4e8, 'ap'), H = fly(3e8, 'hand');
+	ok('27. out in the open, where a ship may go a hundred times too fast to stop, cruise assist and a hand at full throttle both come to it and drop there', [A, B, H].every(o => o.r == 'drop' && o.left <= 2001 && o.secs < 90 && o.v < 3e5 && o.free > 1e9), {A, B, H});
+	const s = Fl.create(hull, {p: a.p, q: a.q, v: [0, 0, 0]}), g = Fl.forward(s), W1 = k => ({kind: 'wake', pos: Sc.v.add(s.p, Sc.v.mul(g, k)), radius: 1}), L0 = Sc.cruiseLimit(sc, s.p);
+	ok('28. it slows only the one on the way to it: not once past it, nor on the way anywhere else', Math.abs(Sc.cruiseLimitTo(sc, s, W1(1e6)) - 1e6) < 1 && Sc.cruiseLimitTo(sc, s, W1(-1e6)) == L0 && Sc.cruiseLimitTo(sc, s, sc.bodies[1]) == L0 && Sc.cruiseLimitTo(sc, s, null) == L0 && Sc.cruiseLimitTo(sc, s, W1(10)) == Sc.CRUISE.min);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

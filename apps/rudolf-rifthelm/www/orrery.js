@@ -182,10 +182,21 @@ function view(M) {
 			const w = o.kind == 'moon' ? (pl ? [pl.p[0] + o.r * Math.cos(o.th), pl.p[1] + o.r * Math.sin(o.th), 0] : null) : o.kind == 'belt' ? [o.r * Math.cos(o.th), o.r * Math.sin(o.th), 0] : o.p;
 			const p = w && proj(w); if (p) { ctx.strokeStyle = C.amber; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 12, 0, 7); ctx.stroke() }
 		}
+		const at0 = q => { const r = rho(Math.hypot(q[0], q[1]) / Sc.AU_S), th = Math.atan2(q[1], q[0]); return [r * Math.cos(th), r * Math.sin(th), 0] };
+		/* (0.9.92) the low wake you are after: where it is, and how long it has left (map.js's M.wake, set by play.js) */
+		V.wake = null;
+		if (M.wake && L.star.id == M.wake.star) {
+			const p = proj(at0(M.wake.p));
+			if (p) {
+				ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, 7); ctx.stroke();
+				ctx.fillStyle = C.cyan; ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, 7); ctx.fill();
+				text(ctx, M.wake.name, p[0], p[1] + 30, {size: 12, weight: 600, col: C.cyan, align: 'center'}); V.wake = {x: p[0], y: p[1]};
+			}
+		}
 		/* (0.9.87) the ship targeted in cruise: where it is, and its heading (map.js's M.cruiser, set by play.js) */
 		V.cruiser = null;
 		if (M.cruiser && L.star.id == M.cruiser.star) {
-			const AU = Sc.AU_S, at0 = q => { const au = Math.hypot(q[0], q[1]) / AU, r = rho(au), th = Math.atan2(q[1], q[0]); return [r * Math.cos(th), r * Math.sin(th), 0] }, a = at0(M.cruiser.p), p = proj(a);
+			const AU = Sc.AU_S, a = at0(M.cruiser.p), p = proj(a);
 			if (p) {
 				const step0 = Math.max(0.02, Math.hypot(...M.cruiser.p) / AU * 0.02) * AU, b = proj(at0(M.cruiser.p.map((v, i) => v + M.cruiser.f[i] * step0))), g = b ? Math.atan2(b[1] - p[1], b[0] - p[0]) : 0;
 				ctx.strokeStyle = ctx.fillStyle = C.amber; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, 7); ctx.stroke();

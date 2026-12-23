@@ -420,6 +420,13 @@ function draw(ctx, W, H, h, t) {
 		const col = C[STANCE[m.stance]] || C.amber; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x - 9, m.y + 17); ctx.lineTo(m.x, m.y + 11); ctx.lineTo(m.x + 9, m.y + 17); ctx.stroke();
 		text(ctx, m.name + ' · ' + fmtSpeed(m.v), m.x, m.y + 31, {mono: true, size: 10, col, align: 'center'});
 	}
+	/* ---- (0.9.92) low wakes, where ships you had targeted left cruise: two open arcs, the name and the time left ---- */
+	for (const m of h.wakes || []) if (m.on) {
+		ctx.save(); ctx.globalAlpha = 0.25 + 0.75 * m.fade; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.4;
+		for (const [r, g] of [[6, 0.5], [11, 0.75]]) for (const a of [0, Math.PI]) { ctx.beginPath(); ctx.arc(m.x, m.y, r, a + g, a + Math.PI - g); ctx.stroke() }
+		if (m.name) text(ctx, m.name, m.x, m.y + 27, {mono: true, size: 10, col: C.cyan, align: 'center'});
+		ctx.restore();
+	}
 	const W0 = W, H0 = H, k0 = OPT.size || 1; ctx.save(); ctx.scale(k0, k0); W = W / k0; H = H / k0;
 	/* (0.5.3) a phone (the touch controls up on a small screen): each panel in its place round the controls (touch.js's
 	   places, in screen px); otherwise, with the touch controls up, the panels stand above them */
