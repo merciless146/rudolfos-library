@@ -2,7 +2,8 @@
    Drawn on a 2D canvas over the 3D view, in CSS pixels:
    - centre: the reticle, the velocity marker (where you're actually going), and the target's brackets, or an
      arrow at the edge when it's off screen;
-   - bottom left: speed, throttle, flight assist, cruise and mass lock;
+   - bottom left: speed, throttle, flight assist, cruise and mass lock; (0.9.82) beside it, the target display: the
+     target's wireframe as the view has it, its shields and armour as half rings with their percentages;
    - bottom right: the target: name, distance, closing speed, and docking cues near a port;
    - top left: module alerts (the ship's side profile with the broken module flashing, and the console line
      "<MODULE> INOPERABLE" under an orange triangle, red for critical modules), or the console's recent messages;
@@ -15,13 +16,13 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
-const C = {cyan: '#6cc9e8', amber: '#f2a33a', red: '#e5484d', text: '#e8edf6', muted: '#9fb0cc', panel: 'rgba(8,14,26,0.78)', line: '#2a3a5c', green: '#7fd1a8'};
+const C = {cyan: '#6cc9e8', amber: '#f2a33a', red: '#e5484d', purple: '#b98cff', text: '#e8edf6', muted: '#9fb0cc', panel: 'rgba(8,14,26,0.78)', line: '#2a3a5c', green: '#7fd1a8'};
 /* ---------- options (Settings) ----------
    size: the panels' scale (the markers stay where they point); messages: how many lines, msgTime: for how long;
    palette: 'rg' (red–green colour blindness: blue for good, yellow and orange for warnings) or 'by' (blue–yellow:
    pink for cyan, orange for amber); contrast: solid panels and brighter text */
 const BASE = Object.assign({}, C), OPT = {size: 1, messages: 3, msgTime: 8, palette: 'off', contrast: false};
-const PAL = {rg: {cyan: '#7cc6ff', green: '#3d8bff', amber: '#ffd23f', red: '#ff7a00'}, by: {cyan: '#ff8fc8', green: '#3ddc84', amber: '#ff9a3c', red: '#e5484d'}};
+const PAL = {rg: {cyan: '#7cc6ff', green: '#3d8bff', amber: '#ffd23f', red: '#ff7a00', purple: '#e08cff'}, by: {cyan: '#ff8fc8', green: '#3ddc84', amber: '#ff9a3c', red: '#e5484d', purple: '#a98bff'}};
 const HICON = {panel: 'rgba(0,0,0,0.94)', line: '#9fb3d9', text: '#ffffff', muted: '#dfe6f2'};
 function setOptions(o) {
 	Object.assign(OPT, o || {});
@@ -60,6 +61,71 @@ function bar(ctx, x, y, w, h, v, col, back) { ctx.fillStyle = back || '#1a2540';
 function triangle(ctx, x, y, col) {
 	ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + 11, y + 1); ctx.lineTo(x + 21, y + 19); ctx.lineTo(x + 1, y + 19); ctx.closePath(); ctx.fill();
 	ctx.fillStyle = '#05080f'; ctx.fillRect(x + 10, y + 7, 2, 6); ctx.fillRect(x + 10, y + 15, 2, 2);
+}
+
+/* ---- (0.9.82) the target display: the target's wireframe as the view has it, its shields and armour as two half
+   rings, and their percentages in LCD digits (the owner, 2026-12-22: "If the asset has a health pool, it displays in two
+   semi-circular bars on either side of the target display (cyan on the left for shields, red on the right for armor).
+   The health values for shields/armor will also be numerically displayed ranging from 0-100 percent by small numbers
+   in an LCD-style font above and slightly offset from both semi-circular health bars") ---- */
+/* which of a digit's seven segments are lit: a the top, then clockwise b, c, d (the bottom), e, f, and g the middle */
+const SEG7 = {0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg'};
+/* a number in seven-segment digits, with a percent sign: (x, y) its top left, or its top right with align 'right';
+   h the digits' height. The unlit segments show faintly, as an LCD's do. Returns its width. */
+function lcd(ctx, s, x, y, h, col, align) {
+	s = String(s);
+	const w = h * 0.56, gap = h * 0.26, t = Math.max(1.4, h * 0.12), g = t * 0.62, pw = w * 1.05, total = s.length * w + (s.length - 1) * gap + gap + pw;
+	const x0 = align == 'right' ? x - total : x, m = y + h / 2;
+	ctx.save(); ctx.transform(1, 0, -0.14, 1, 0.14 * (y + h), 0); ctx.lineCap = 'butt'; ctx.lineWidth = t; ctx.strokeStyle = ctx.fillStyle = col;
+	const seg = ox => ({a: [ox + g, y, ox + w - g, y], b: [ox + w, y + g, ox + w, m - g], c: [ox + w, m + g, ox + w, y + h - g], d: [ox + g, y + h, ox + w - g, y + h], e: [ox, m + g, ox, y + h - g], f: [ox, y + g, ox, m - g], g: [ox + g, m, ox + w - g, m]});
+	for (const lit of [false, true]) {
+		ctx.globalAlpha = lit ? 1 : 0.1; ctx.beginPath();
+		for (let i = 0; i < s.length; i++) { const S = seg(x0 + i * (w + gap)), on = SEG7[s[i]] || ''; for (const k of 'abcdefg') if (lit ? on.includes(k) : !on.includes(k)) { const L = S[k]; ctx.moveTo(L[0], L[1]); ctx.lineTo(L[2], L[3]) } }
+		ctx.stroke();
+	}
+	/* the percent sign: two dots and a stroke */
+	const px = x0 + s.length * (w + gap), d = Math.max(1.8, h * 0.17);
+	ctx.fillRect(px, y, d, d); ctx.fillRect(px + pw - d, y + h - d, d, d);
+	ctx.lineWidth = Math.max(1, t * 0.8); ctx.beginPath(); ctx.moveTo(px + pw - d * 0.4, y + d * 0.3); ctx.lineTo(px + d * 0.4, y + h - d * 0.3); ctx.stroke();
+	ctx.restore();
+	return total;
+}
+/* a targeted ship's wireframe is coloured by what it is to you (the owner, 2026-12-22): a wingmate cyan, a friendly or
+   allied ship green, a neutral one amber, a hostile one red, and one hostile to a wingmate but not to you purple.
+   Anything that is not a ship (a port, a world, a canister) is cyan. */
+const STANCE = {wing: 'cyan', friend: 'green', neutral: 'amber', hostile: 'red', wingfoe: 'purple'};
+/* the half rings' angles (canvas angles, clockwise from the right): each fills from the bottom up */
+const ARC = {l0: 100 * Math.PI / 180, r0: 80 * Math.PI / 180, span: 160 * Math.PI / 180};
+const pct = v => Math.max(0, Math.min(100, Math.round((v || 0) * 100)));
+/* the display itself, centred at (cx, cy) with radius R. T: the target ({wire: {l, n}, pool: {shield (null: it has
+   none), armor}, hostile}); nav: the navigation target's line ({name, dist}), drawn above it. */
+function scope(ctx, cx, cy, R, T, nav) {
+	const rA = R + 8, lw = R < 40 ? 5 : 6, dh = R < 40 ? 10 : 12;
+	ctx.fillStyle = C.panel; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+	ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R - 0.5, 0, 7); ctx.stroke();
+	const Wr = T.wire;
+	if (Wr && Wr.n) {
+		const l = Wr.l, k = R * 0.84;
+		ctx.save(); ctx.strokeStyle = STANCE[T.stance] ? C[STANCE[T.stance]] : T.hostile ? C.red : C.cyan; ctx.lineWidth = 1; ctx.lineCap = 'round';
+		/* the far lines faint, the near ones bright: three passes by depth */
+		for (const [lo, hi, al] of [[0.22, 9, 0.32], [-0.22, 0.22, 0.62], [-9, -0.22, 1]]) {
+			ctx.globalAlpha = al; ctx.beginPath();
+			for (let i = 0; i < Wr.n; i++) { const o = i * 5, z = l[o + 4]; if (z > lo && z <= hi) { ctx.moveTo(cx + l[o] * k, cy + l[o + 1] * k); ctx.lineTo(cx + l[o + 2] * k, cy + l[o + 3] * k) } }
+			ctx.stroke();
+		}
+		ctx.restore();
+	}
+	if (T.pool) {
+		const P = T.pool, has = P.shield != null;
+		ctx.save(); ctx.lineWidth = lw; ctx.lineCap = 'butt';
+		ctx.strokeStyle = '#1a2540'; ctx.beginPath(); ctx.arc(cx, cy, rA, ARC.l0, ARC.l0 + ARC.span); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, rA, ARC.r0, ARC.r0 - ARC.span, true); ctx.stroke();
+		if (has && P.shield > 0) { ctx.strokeStyle = C.cyan; ctx.beginPath(); ctx.arc(cx, cy, rA, ARC.l0, ARC.l0 + ARC.span * Math.min(1, P.shield)); ctx.stroke() }
+		if (P.armor > 0) { ctx.strokeStyle = C.red; ctx.beginPath(); ctx.arc(cx, cy, rA, ARC.r0, ARC.r0 - ARC.span * Math.min(1, P.armor), true); ctx.stroke() }
+		ctx.restore();
+		if (has) lcd(ctx, pct(P.shield), cx - rA - lw / 2, cy - rA - dh + 3, dh, C.cyan);
+		lcd(ctx, pct(P.armor), cx + rA + lw / 2, cy - rA - dh + 3, dh, C.red, 'right');
+	}
+	if (nav) { const nm = nav.name.length > 26 ? nav.name.slice(0, 25) + '…' : nav.name, ny = cy - rA - (T.pool ? dh + 8 : 6); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.2; const dx = cx - rA + 2; ctx.beginPath(); ctx.moveTo(dx, ny - 9); ctx.lineTo(dx + 5, ny - 4); ctx.lineTo(dx, ny + 1); ctx.lineTo(dx - 5, ny - 4); ctx.closePath(); ctx.stroke(); text(ctx, nm + ' · ' + fmtDist(nav.dist), dx + 10, ny, {col: C.cyan, size: 11}) }
 }
 
 /* H: the HUD state from play.js (see draw's reads below) */
@@ -140,8 +206,8 @@ function assaultPanel(ctx, x, y, w, a) {
 const SCAN_PHONE = [100, 30];
 let placed = null;
 function phonePlaces(W, H, h, k) {
-	const th = h.target && h.target.land ? 138 : 118, key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th;
-	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [210 * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k]})};
+	const th = h.target && h.target.land ? 138 : 118, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw;   /* (0.9.82: room for the target display) */
+	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k]})};
 	return placed.at;
 }
 /* the console on a phone: each message wrapped to the box, the newest kept when they don't all fit */
@@ -326,17 +392,29 @@ function draw(ctx, W, H, h, t) {
 	if (sf) text(ctx, TT('GND') + ' ' + fmtSpeed(sf.vh) + (h.fa ? ' · ' + TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : ''), bx + 12, by + 110, {size: 11, col: C.muted});
 	else if (h.nextLeg) text(ctx, h.nextLeg, bx + 12, by + 110, {size: 11, col: C.cyan, weight: 600});
 	else text(ctx, h.fa ? TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : (h.thrustNote || TT('Thrust') + ' ' + Math.round(thr * 100) + '%'), bx + 12, by + 110, {size: 11, col: C.muted});
+	/* ---- (0.9.82) bottom left, beside the flight panel and the scanner: the target display, the navigation target's
+	   line above it. Where the scanner leaves no room beside the panel, it stands above the panels instead. On a
+	   phone it is inside the target's own box (below). ---- */
+	if (h.target && h.target.wire && !PL) {
+		const R0 = small2 ? 38 : 50, pad = R0 + 16, sLeft = h.scanner ? cxk - (small2 ? 110 : 150) - 8 : W;
+		let sxc = bx + bw + 12 + pad, syc = by + bh - R0 - 14;
+		if (sxc + pad > sLeft) { sxc = bx + pad; syc = by - (h.combat ? 84 : 0) - 12 - R0 - 14 }
+		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
+		h.target.scopeAt = {x: sxc, y: syc, r: R0};
+	}
 	/* ---- bottom right: target ---- */
 	if (h.target) {
 		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
 		box(ctx, x, y, w, th);
+		const inBox = !!(PL && T.wire), xr = x + w - 12 - (inBox ? 92 : 0);   /* (0.9.82: a phone's target display, in the box's right end) */
+		if (inBox) { scope(ctx, x + w - 46, y + 66, 30, T, null); T.scopeAt = {x: x + w - 46, y: y + 66, r: 30} }
 		if (T.land) text(ctx, T.land.line, x + 12, y + 128, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
 		text(ctx, T.kind.toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
-		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), x + w - 12, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
-		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', x + w - 12, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
-		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) }
+		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
+		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', xr, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
+		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); if (!(T.wire && T.pool)) { bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) } }   /* (0.9.82: the half rings show them) */
 		if (T.dock) { const d = T.dock; text(ctx, d.line1, x + 12, y + 90, {size: 12, col: d.col || C.text, weight: 600}); if (d.line2) text(ctx, d.line2, x + 12, y + 108, {size: 12, col: C.muted}) }
 	}
 	/* ---- the radial menu (held on ~): its functions round a ring, the one pointed at lit ---- */
@@ -420,6 +498,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE};
+const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

@@ -1501,6 +1501,48 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
+  bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
+  that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular
+  bars on either side of the target display (cyan on the left for shields, red on the right for armor). The health values for
+  shields/armor will also be numerically displayed ranging from 0-100 percent by small numbers in an LCD-style font above
+  and slightly offset from both semi-circular health bars").
+  - **The wireframe** (`wire.js`) is made from the model the renderer draws, once for each kind of target and kept: a
+    ship's own hull, a port (its spun and unspun parts each turning as they do), an asteroid, a wreck, a canister, a
+    constructor; a world or a star is a globe of circles round its own axis, a ring or mining site flat circles, anything
+    else an eight-sided marker. Only a model's rims and creases are kept, the longest 360 of them. Each frame the lines are
+    turned by the target's own heading and then by the pilot's view, so it is seen as it lies to the pilot: nose away when
+    it flies the pilot's way, and rolling as the pilot rolls. Far lines are faint and near ones bright.
+  - **Where:** beside the flight panel, between it and the scanner, with the navigation target's name and distance on a
+    line above it. Where the scanner leaves no room (a window under about 1,240 px wide), it stands above the panels at
+    the left. On a phone it is in the target's own box, which is wider for it. With no ship targeted it shows the
+    navigation target.
+  - **The half rings:** only a target with a health pool has them, which today is a ship. Shields fill the left one in
+    cyan and the hull, as its armour, the right one in red, each from the bottom up. A ship with no shields has the
+    armour's ring alone. Their percentages (0 to 100) stand above the rings at their outer shoulders, in seven-segment
+    digits drawn by the game, with the unlit segments showing faintly. The target panel's two straight bars are gone
+    where the rings are shown; its other lines stay.
+  - **The wireframe's colour is what the ship is to you** (the owner, 2026-12-22: "targeted wingmates show as cyan,
+    friendly/allied ships show as green, neutral ships show as amber, and hostile ships show as red. Ships that are hostile
+    towards a wingmates but not towards you (such as if a wingmate has a bounty and system police scan and attack them)
+    show as purple when targeted").
+    - Friendly or allied: of your own power, or of one your power is on good terms with, as the scanner's green is.
+    - Hostile to you: by your own record, in a duel, or a ship that is after you.
+    - Purple, the wing's foe: after a wingmate and not you. For a guest this also covers a ship hostile by the host's
+      record alone. The host now tells its guests whom each ship is after (one more number with each ship, the seat;
+      `wing.js` `packNpc`, checked on arrival), since a guest could not tell before. The target panel reads "HOSTILE TO
+      THE WING".
+    - What is not a ship stays cyan. The colour-blind palettes keep the five apart.
+    - Nothing else that "hostile" decides has changed: the brackets, the scanner, the nearest-hostile key and cruise.
+  - Chosen here, for the owner to overrule: the display's size (50 px radius, 38 in a small window, 30 on a phone); the
+    hull counted as the armour; ports, worlds and the rest in cyan; the ring for shields left out when a ship has none.
+  - Cost: turning the largest wireframe to the view takes under 0.1 ms a frame.
+  - Tested in `tests/rifthelm_wire_t.js` (21 checks) and, in the game, `tests/rifthelm_targetscope_browser_t.js` (16
+    checks; port 8764).
+  - **Asked for next, not built** (the owner, 2026-12-22): "Wingmates and friendly ships will show their detailed
+    information immediately when targeted, where neutral/hostile ships have to be passively scanned for it. Full
+    information, specifically bounties, cargo, passenger info, etc will only immediately be available for wingmates, while
+    friendly/neutral/hostile ships will have to be actively scanned."
 - **0.9.81: Flashpoint 0.31.0, raids from both sides** (docs/plan-flashpoint.md Part 5 item 11, "The next items" entry 5).
   - A colony's raid is one raid on its day, fought from the air here and on its ground in Flashpoint. The galaxy record keeps
     both: the air's side in `world.raids` (`raids.js` `keep`; `{id, col, day, n, won, got}`, one a colony's raid day, the first

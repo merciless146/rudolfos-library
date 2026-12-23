@@ -56,13 +56,13 @@
 (function () {
 'use strict';
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
-	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
+	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
 	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, As = window.RiftAssaults, Ob = window.RiftOrbit;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.81'};
+const BUILD = {name: 'Rifthelm', version: '0.9.82'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1928,6 +1928,22 @@ function place(list) {
 		game.npcs.push(n);
 	}
 }
+/* (0.9.82) what a ship is to you, for the target display's colour (the owner, 2026-12-22: "targeted wingmates show as
+   cyan, friendly/allied ships show as green, neutral ships show as amber, and hostile ships show as red. Ships that
+   are hostile towards a wingmates but not towards you (such as if a wingmate has a bounty and system police scan and
+   attack them) show as purple"): 'wing', 'hostile', 'wingfoe', 'friend' or 'neutral'.
+   Hostile to you: by your own record, in a duel, or after you. A wing's guest is told by the host whom each ship is
+   after (wing.js packNpc's seat), so one after the host or another guest, or hostile by the host's record alone, is
+   the wing's foe and not yours. */
+function stanceOf(n) {
+	if (n.member != null) return 'wing';
+	if (n.cs && n.cs.dead) return 'neutral';
+	const guest = !!n.wingNpc && wingGuest(), seat = guest ? game.wing.N.id : 0;
+	const mine = !!n.duel || En.hostile(game.P, n) || n.foe == ME || (guest && n.wingOn != null && n.wingOn === seat);
+	if (mine) return 'hostile';
+	if ((n.foe && n.foe != ME && n.foe.member != null) || (guest && (n.wingHostile || n.wingOn != null))) return 'wingfoe';
+	return n.faction != null && (n.faction == game.P.origin || F.relation(game.P.origin, n.faction) > 0) ? 'friend' : 'neutral';
+}
 const isHostile = n => !n.cs.dead && n.member == null && (n.duel || n.wingHostile || En.hostile(game.P, n));   /* (0.6.1: the wing's pilots never; the host's NPCs as the host says, or by your own record) */
 /* hostile ships within 5 km hold you out of cruise */
 const shipLock = () => game.npcs.find(n => !n.cs.dead && isHostile(n) && n.role != 'depot' && len(sub(n.s.p, s.p)) < 5000);
@@ -2160,6 +2176,7 @@ if (DEBUG) Object.defineProperty(window.RiftDebug, 'R', {get: () => R});   /* (0
 if (DEBUG) { Object.assign(window.RiftDebug, {persist: () => persist()}); Object.defineProperty(window.RiftDebug, 'GAL', {get: () => GAL}) }   /* (0.9.15: the galaxy's records, for the two games' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship.model = model; game.P.ship.fit = f || null; baseShip = S.hull(model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)) }, cycleTurrets: () => cycleTurrets(), instList: () => instList(), posOfInst: x => x.s ? x.s.p : posOf(x), hitMe: pr => hitMe(pr), refundLeft: () => refundLeft(), radialItems: () => radialMain().map(([id, n]) => id), radialDo: id => { const r = RADIAL.find(x => x[0] == id); if (r) r[2]() }, jumpRange: () => jumpRange()});   /* (0.7.9: the turrets' test) */
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n)});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
@@ -3205,6 +3222,45 @@ function draw() {
 	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
+/* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
+   The target's own model, as the renderer has it, made into lines once and kept; each frame the lines are turned to
+   the view. A port's spun and unspun parts each turn as they do in the scene. */
+let wireCache = {}, wireKept = 0, wireBuf = null, wirePart = null;   /* (a plain object: Map is the galaxy map here) */
+function wireKeep(k, make) {
+	let e = wireCache[k];
+	if (!e) { if (wireKept > 48) { wireCache = {}; wireKept = 0 } try { e = make() } catch (x) { e = null } if (!e || !e.length || !e.some(q => q.E && q.E.n)) e = [{E: Wi.marker()}]; wireCache[k] = e; wireKept++ }
+	return e;
+}
+function wireParts(Tg) {
+	if (Tg == st) return wireKeep('st:' + st.def.name + ':' + st.def.size + ':' + st.def.radius, () => { const G = Me.station(st.def, st.parts, 'lo'), r = Math.max(...G.map(g => Wi.radius(g.mesh.p))), n = Math.max(1, G.length); return G.map(g => ({E: Wi.edges(g.mesh.p, {r, max: Math.ceil(Wi.WIRE.max * 1.4 / n)}), spin: g.spin})) });
+	if (Tg.kind == 'ship') { const rift = Tg.role == 'riftborn'; return wireKeep((rift ? 'rift:' : 'ship:') + (Tg.ship.id || '') + ':' + Tg.ship.length, () => [{E: Wi.edges((rift ? Me.riftborn(Tg.ship.length, 'low') : Me.ship(Tg.ship.length, 'low', Tg.ship)).p)}]) }
+	if (Tg.kind == 'canister') return wireKeep('can', () => [{E: Wi.edges(Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0, 0, 0, 0]).p)}]);
+	if (Tg.kind == 'asteroid') return wireKeep('rock:' + Tg.radius + ':' + Tg.shape, () => [{E: Wi.edges(Me.rock(Tg.radius, 11 + (Tg.shape || 0) * 17 + Tg.radius, game.field ? game.field.fieldKind : 'rocky').p, {angle: 16})}]);
+	if (Tg.kind == 'wreck') return wireKeep('wreck:' + Tg.length, () => [{E: Wi.edges(Me.wreck(Tg.length, 'low', 7).p)}]);
+	if (Tg.kind == 'site' && Tg.colony && Tg.colony.stage == 'building') return wireKeep('constructor', () => [{E: Wi.edges(Me.ship(600, 'low').p)}]);
+	if (Tg.kind == 'planet' || Tg.kind == 'star' || Tg.bh) return wireKeep('sphere', () => [{E: Wi.sphere()}]);
+	if (Tg.kind == 'ring' || Tg.kind == 'field') return wireKeep('rings', () => [{E: Wi.rings(0.55)}]);
+	return wireKeep('marker', () => [{E: Wi.marker()}]);
+}
+function wireBasis(Tg, part) {
+	if (Tg == st) { const a = Sc.angleAt(st, game.t, part.spin || 0), c = Math.cos(a), sn = Math.sin(a); return {r: add(mul(st.x, c), mul(st.y, sn)), u: add(mul(st.x, -sn), mul(st.y, c)), f: st.axis} }
+	if (Tg.kind == 'ship' && Tg.s && Tg.s.q) return R.basis(Tg.s.q);
+	if (Tg.kind == 'canister' && Tg.spin) { const ax = norm(Tg.spin), a = Tg.angle || 0, co = Math.cos(a), si = Math.sin(a), rot = v => add(add(mul(v, co), mul(cross(ax, v), si)), mul(ax, dot(ax, v) * (1 - co))); return {r: rot([1, 0, 0]), u: rot([0, 1, 0]), f: rot([0, 0, 1])} }
+	if (Tg.kind == 'asteroid') { const a = Tg.radius * 0.001 + game.t * 0.02, co = Math.cos(a), si = Math.sin(a); return {r: [co, si, 0], u: [-si, co, 0], f: [0, 0, 1]} }
+	if (Tg.kind == 'wreck' && Tg.rot) return Tg.rot;
+	const b = Tg.kind == 'ring' ? Tg.body : Tg.kind == 'planet' || Tg.kind == 'star' ? Tg : null;
+	if (b && b.pos) { const F = Sc.bodyFrame(b, Tg.kind == 'ring' ? 0 : Sc.turnOf(b, Math.floor(game.day || 0), game.t % 86400)); return {r: F.x, u: F.y, f: F.z} }
+	return Wi.ID;
+}
+/* the target's lines for this frame: {l: five numbers a line (hud.js's scope), n} */
+function wireOf(Tg, cam) {
+	if (!Wi) return null;
+	const parts = wireParts(Tg), cb = R.basis(cam.q); let n = 0; for (const q of parts) n += q.E.n;
+	if (!wireBuf || wireBuf.length < n * 5) wireBuf = new Float32Array(Math.max(n, 64) * 5);
+	let o = 0;
+	for (const q of parts) { if (!q.E.n) continue; if (parts.length == 1) { Wi.view(q.E, wireBasis(Tg, q), cb, wireBuf); o = q.E.n; break } wirePart = Wi.view(q.E, wireBasis(Tg, q), cb, wirePart); wireBuf.set(wirePart.subarray(0, q.E.n * 5), o * 5); o += q.E.n }
+	return {l: wireBuf, n: o};
+}
 function project(cam, p) {
 	const B = R.basis(cam.q), d = sub(p, cam.p), z = dot(d, B.f), fy = 1 / Math.tan(fovNow() / 2 * Math.PI / 180), k = fy * Hh / 2;
 	return {x: W / 2 + dot(d, B.r) * k / z, y: Hh / 2 - dot(d, B.u) * k / z, z, dx: dot(d, B.r), dy: -dot(d, B.u), k};
@@ -3241,6 +3297,7 @@ function hudDraw(cam) {
 	const target = {name: pname(Tg), kind: Tg == st ? st.def.name + ' · ' + st.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + Tg.role : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
 		size: on ? radiusOf(Tg) * pr.k / pr.z : 0, dx: pr.dx, dy: pr.dy, closing: dot(cz.on ? mul(Fl.forward(s), cz.v) : sub(s.v, isShip ? Tg.s.v : isCan ? Tg.v : [0, 0, 0]), norm(sub(tp, s.p)))};
 	if (Tg == st) target.dock = dockCues(rel);
+	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */
 	if (Tg.kind == 'asteroid') { const d = len(sub(s.p, Tg.pos)); target.kind = 'asteroid · ' + Tg.radius * 2 + ' m'; target.dock = Tg.prospected ? {line1: comp(Tg), line2: Tg.left > 0 ? Tg.left + ' t left · fire a mining laser within 600 m' : 'Spent', col: '#c9a46a'} : !ship.utility.prospector ? {line1: 'Composition unknown', line2: 'A resource scanner reads it', col: '#9fb0cc'} : {line1: d < Mi.MINE.scanRange ? 'Prospecting… ' + Math.round((Tg.scanT || 0) / Mi.MINE.scanTime * 100) + '%' : 'Prospect within 3 km', col: '#c9a46a'} }
 	if (Tg.kind == 'field') { target.kind = Tg.hotspot ? 'mineral hotspot · ' + Tg.hotspot.good + ' · 5 km across' : 'mining site · ' + Mi.KINDS[Tg.fieldKind].name + (Tg.hidden ? (charted(Tg) ? ' · charted' : ' · found by resource scanner') + ' · dense, rich' : ''); target.dock = {line1: 'Cruise here and drop out to mine', line2: (ship.mining ? ship.mining + ' mining laser' + (ship.mining > 1 ? 's' : '') : 'No mining laser') + ' · ' + (ship.refinery ? ship.refinery + ' refinery bins' : 'no refinery'), col: '#c9a46a'} }
 	if (Tg.bh) { const d = len(sub(s.p, Tg.pos)), pr = phaseRange(Tg), maw = game.star.heart; target.kind = maw ? 'the Maw · ' + Math.round(game.star.M).toLocaleString('en-US') + ' suns · ' + (game.star.rift ? 'the way home' : 'the way into the Rift') : 'black hole · ' + (game.star.M || 0).toFixed(1) + ' suns · a wormhole'; target.dock = !ship.phaser ? {line1: 'No dimensional phaser: the wormhole is closed to you', line2: 'Blueprints lie in ruins; an artifact broker builds them', col: '#9fb0cc'} : {line1: d < pr ? 'Press J to phase through' : 'Phase within ' + H.fmtDist(pr), line2: maw ? (game.star.rift ? 'Home: the heart of the galaxy' : 'The Rift: the galaxy upside down') : game.star.rift ? 'To a random star in the Rift' : 'To a random star, anywhere', col: d < pr ? '#c9a0ff' : '#9fb0cc'} }
@@ -3276,6 +3333,8 @@ function hudDraw(cam) {
 		const scan = Tg.scanned ? (Tg.scanned.warrant ? (Tg.wanted ? ' · WANTED ' + Tg.wanted.amount.toLocaleString('en') + ' ' + Tg.wanted.code : ' · CLEAN') : '') : (ship.utility.warrant || ship.utility.manifest) && Tg.scanT > 0 ? ' · SCANNING ' + Math.round(Tg.scanT / 3 * 100) + '%' : '';
 		if (Tg.scanned && Tg.scanned.manifest) { const by = {}; for (const g of Tg.cargo || []) by[g] = (by[g] || 0) + 1; target.kind += ' · ' + (Object.keys(by).length ? Object.entries(by).map(([g, t]) => g + ' ' + t + ' t').join(', ') : 'empty hold') }
 		target.bars = {what: (target.hostile ? 'HOSTILE' : Tg.role == 'trader' ? 'CIVILIAN' : 'NEUTRAL') + scan, shield: Tg.cs.shield / Math.max(1, Tg.cs.shieldMax), hull: Tg.cs.hull / Tg.cs.hullMax};
+		target.stance = stanceOf(Tg); if (target.stance == 'wingfoe') target.bars.what = 'HOSTILE TO THE WING' + scan; else if (target.stance == 'wing') target.bars.what = 'WING';   /* (0.9.82) */
+		target.pool = {shield: Tg.cs.shieldMax > 0 ? target.bars.shield : null, armor: target.bars.hull};   /* (0.9.82) its half rings: shields, and the hull as its armour */
 		/* (0.8.2) the sub-target: its name and state, and a mark where it sits */
 		if (game.sub && M.get(Tg.cs.fit, game.sub)) { const mm = M.get(Tg.cs.fit, game.sub), sp = project(cam, C.subPoint(Tg.s, Tg.ship ? Tg.ship.length : 2 * Tg.s.radius, game.sub)); target.sub = {name: mm.name, hp: mm.hp / mm.max, x: sp.x, y: sp.y, on: sp.z > 0} }
 		/* fixed guns: a point of aim for each shot speed fitted (a laser's is the target itself); gimballed: whether they
@@ -3937,7 +3996,7 @@ function wingStep(dt) {
 		let wh = null; if (game.t - W.fullAt > Wg.WING.full) { W.full.clear(); W.fullAt = game.t }
 		if (wingHost() && game.t - W.whAt >= 1) { W.whAt = game.t; wh = wingWhereAll() }   /* (wh, 0.6.4: where each of the wing is; 0.6.5: and who keeps each system, every second) */
 		const me0 = wingHost() ? 0 : N.id, at0 = [s.p, ...members.map(n => n.s.p)];
-		const np = Wg.nearNpcs(game.npcs, at0).map(n => { const full = !W.full.has(n.id); W.full.add(n.id); return Wg.packNpc(n, o, full, isHostile(n) || !!(n.foe && n.foe.member != null)) });
+		const np = Wg.nearNpcs(game.npcs, at0).map(n => { const full = !W.full.has(n.id); W.full.add(n.id); return Wg.packNpc(n, o, full, isHostile(n) || !!(n.foe && n.foe.member != null), n.foe == ME ? 0 : n.foe && n.foe.member != null ? n.foe.member : null) });
 		const ps = [Wg.packMember(me0, s, o, mine), ...members.map(n => Wg.packMember(n.member, n.s, o, {model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad}))];
 		const m = Wg.fit({k: 'st', n: ++W.n, star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, o, ps, np, sh: shots}); if (m && wh) m.wh = wh; if (m && wingHost()) { const V = asView(); if (V) m.as = Ob.pack(V, o) }   /* (0.9.28) */
 		if (m) { if (wingHost()) N.send(m); else N.send({k: 'fw', to: null, m}) }
@@ -4007,7 +4066,7 @@ function wingShips(m) {
 		if (!n && u.full) n = wingNpc(u);
 		if (!n) continue;
 		if (game.asNet && n.ship.size == 'Capital' && game.asNet.V.p.includes(n.faction) && n.cs.shieldMax != Ob.ORB.shield) Ob.ready(n.cs, 1);   /* (0.9.28: an assault's, with the host's shields) */
-		n.seenAt = game.t; n.wingHostile = u.hostile; Ne.ghostSet(n.ghost, u.me, now);
+		n.seenAt = game.t; n.wingHostile = u.hostile; n.wingOn = u.on; Ne.ghostSet(n.ghost, u.me, now);
 		if (!n.cs.dead) { n.cs.shield = Math.min(n.cs.shieldMax, u.cond.sh); n.cs.hull = Math.min(n.cs.hullMax, u.cond.hu); if (u.cond.dead) { n.cs.dead = true; game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 4, col: [1, 0.72, 0.4], life: 1.8}); if (game.tgt == n) game.tgt = null } }
 	}
 	for (const o of Array.isArray(m.sh) ? m.sh.slice(0, 64) : []) {
