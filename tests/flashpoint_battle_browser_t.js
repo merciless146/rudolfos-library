@@ -43,7 +43,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.31.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.31.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint 0.32.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.32.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));
@@ -141,7 +141,7 @@ const errs = [];
 		g = await u2(() => !!document.querySelector('.fp-offer')); await g.tap('.fp-offer');
 		g = await u2(() => !!document.getElementById('fpDeploy')); await g.tap('#fpDeploy');
 		g = await u2(() => window.FpBattle && FpBattle.S && FpBattle.S.t > 1 && !document.getElementById('fpBattle').hidden);
-		const tb = await g.evaluate(() => ({shown: !document.getElementById('fpTouch').hidden, n: document.querySelectorAll('#fpTouch button').length, calls: !!(window.FpBattle && FpBattle.S && FpBattle.S.calls), fire: (() => { const r = document.querySelector('#fpTouch [data-tb=fire]').getBoundingClientRect(); return [r.width, r.height] })()}));
+		const tb = await g.evaluate(() => ({shown: !document.getElementById('fpTouch').hidden, n: document.querySelectorAll('#fpTouch button:not([hidden])').length, calls: !!(window.FpBattle && FpBattle.S && FpBattle.S.calls), fire: (() => { const r = document.querySelector('#fpTouch [data-tb=fire]').getBoundingClientRect(); return [r.width, r.height] })()}));
 		/* a drag on the left half: the stick */
 		const b1 = await g.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z}));
 		const cdp = await ph.newCDPSession(pp);
@@ -151,7 +151,7 @@ const errs = [];
 		await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
 		const b2 = await g.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z}));
 		if (SHOTS) await pp.screenshot({path: path.join(SHOTS, '8-phone.jpg'), type: 'jpeg', quality: 85});
-		ok('16. on a phone: touch\'s buttons (fire, aim, jump, crouch, the lamp, night vision and more; 0.25.0: a strike and a drop under an assault\'s orbit, 0.26.0: and a strafing run; each at least 44 px), and the left half a stick that moves the soldier', tb.shown && tb.n == (tb.calls ? 16 : 13) && tb.fire[0] >= 44 && tb.fire[1] >= 44 && Math.hypot(b2.x - b1.x, b2.z - b1.z) > 2, {tb, b1, b2});
+		ok('16. on a phone: touch\'s buttons (fire, aim, jump, crouch, the lamp, night vision and more; 0.25.0: a strike and a drop under an assault\'s orbit, 0.26.0: and a strafing run; 0.32.0: the fire mode\'s only while a weapon with two is in hand; each at least 44 px), and the left half a stick that moves the soldier', tb.shown && tb.n == (tb.calls ? 16 : 13) && tb.fire[0] >= 44 && tb.fire[1] >= 44 && Math.hypot(b2.x - b1.x, b2.z - b1.z) > 2, {tb, b1, b2});
 		ok('17. no errors on the phone', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }

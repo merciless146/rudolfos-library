@@ -22,6 +22,7 @@
 (function (root) {
 'use strict';
 const Sr = root.RiftFpStrike;   /* (0.25.0) */
+const Ar = root.RiftFpArms;   /* (0.32.0: the Retro Carbine's rolling recoil) */
 const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	lead: 'We\'ve taken the lead.', behind: 'They\'ve taken the lead.', ten: 'Ten more and it\'s ours.', tenfoe: 'They\'re ten kills from winning.', minute: 'One minute left.', tie: 'All even: one more minute.', wonkills: 'That\'s it. The fight is ours.', lostkills: 'We\'ve lost this one. Fall back.', draw: 'All even. It stands as a draw.',
@@ -73,6 +74,8 @@ function run(o) {
 		const coarse = matchMedia('(pointer: coarse)').matches;
 		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
 			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
+		/* (0.32.0, Part 3d item 1) the fire mode's button, shown while the weapon in hand has two ways to fire */
+		const modeB = document.createElement('button'); modeB.dataset.tb = 'mode'; modeB.textContent = tr('Mode'); modeB.setAttribute('aria-label', tr('Fire mode')); modeB.hidden = true; touch.appendChild(modeB); IN.button(modeB, 'mode');
 		/* (0.25.0) under an assault's orbit, the squad leader's calls */
 		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
 		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
@@ -180,7 +183,9 @@ function run(o) {
 		function events() { SND.behind(false); feet();
 			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n; SND.behind(e.type != 'down' && walled(e));
 				speak(DV.on(S, e, me));
-				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1); if (W.charge) g.charged1 = true; cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65; cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
+				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1) * (W.modes && B.modeOf(me, e.w) == 'semi' ? W.semi.kick : 1); if (W.charge) g.charged1 = true;
+						/* (0.32.0, Part 3d item 4) a rolling recoil: the kick let into the view as fp-arms.js rollAt has it, frame by frame (g.rolls) */
+						if (W.roll) { (g.rolls || (g.rolls = [])).push({t: S.t, w: e.w, a: W.kick * k, was: 0}); if (g.rolls.length > 8) g.rolls.shift() } else { cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65 } cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
 				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
 				else if (e.type == 'struck') { if (e.id == me.id && e.loss > 0) SND.hurt() }
 				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id && !FS.a11y.motion) cam.kick += 0.02 }
@@ -196,7 +201,12 @@ function run(o) {
 				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
-				else if (e.type == 'reload' && e.id == me.id) SND.reload(e.w);
+				else if (e.type == 'reload' && e.id == me.id) SND.reload(e.w, e);
+				/* (0.32.0, Part 3d items 10 to 15) the Retro Carbine's: the charging handle, the selector, the disconnector, the hammer on nothing */
+				else if (e.type == 'rack' && e.id == me.id) SND.rack();
+				else if (e.type == 'mode' && e.id == me.id) { SND.selector(); g.modeAt = S.t }
+				else if (e.type == 'reset' && e.id == me.id) SND.reset();
+				else if (e.type == 'dry' && e.id == me.id) SND.dry();
 				else if (e.type == 'round' && e.id == me.id) SND.round(e.w);
 				else if (e.type == 'bounce') SND.clink(dist(e), panOf(e.x, e.z));   /* (0.29.0: a launched grenade, not yet armed, bouncing) */   /* (0.28.0: a shell in through the breech; the action shut) */
 				else if (e.type == 'loaded' && e.id == me.id) SND.shut();
@@ -293,6 +303,8 @@ function run(o) {
 			/* (0.9.0: aiming stopped only by a sprint that runs: the sprint key held standing still no longer kept the sights down) */
 			g.scores = In0.scores; g.ads = In0.ads && me.state == 'alive' && !(In0.sprint && In0.mz > 0.3); cam.ads += ((g.ads ? 1 : 0) - cam.ads) * Math.min(1, dt * 2.2 / (g.ads ? me.suit.w[me.weapon].raise || 0.18 : 0.18));   /* (0.7.0: as quick to the eye as its sight is) */
 			const W = B.WEAPONS[me.weapon]; cam.kick *= Math.exp(-W.settle * dt); g.bloom *= Math.exp(-4 * dt);
+			if (g.rolls) { for (const r of g.rolls) { const now = Ar.rollAt(r.w, S.t - r.t), d = (now - r.was) * r.a; r.was = now; cam.pitch += d * 0.35; cam.kick += d * 0.65 } g.rolls = g.rolls.filter(r => S.t - r.t < 0.2) }
+			modeB.hidden = !W.modes; g.mode = W.modes ? B.modeOf(me) : null;
 			if (me.state != 'alive') cam.ads = 0;
 			/* the shot's direction: from the eye to what the sights are on */
 			let shotYaw = cam.yaw, shotPitch = cam.pitch + cam.kick;
@@ -309,13 +321,13 @@ function run(o) {
 			if (S.calls && (In0.strike || In0.drop || In0.strafe) && me.state == 'alive' && !S.over) { const kind = In0.strafe ? 'strafe' : In0.strike ? 'strike' : 'drop', at = markAt();   /* (0.26.0: a strafing run along the way the view faces) */
 				if (at) pend.call = {kind, x: at[0], z: at[1], yaw: cam.yaw}; else { SND.click(); g.radio.push({t: S.t, text: tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE})}) } }
 			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
-			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
+			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'mode', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: !!pend.jump, reload: !!pend.reload,
-				swap: !!pend.swap, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick, fit: fits.length ? fitPick : null, call: pend.call || null};
+				swap: !!pend.swap, mode: !!pend.mode, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick, fit: fits.length ? fitPick : null, call: pend.call || null};
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
 			stepAcc += dt; let first = true;
-			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? Object.assign({}, step, {fire: step.fire || !!pend.fire}) : Object.assign({}, step, {jump: false, reload: false, swap: false, pick: null, nade: false, bash: false, call: null})); if (first) pend = {}; first = false; stepT += B.DT;
+			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? Object.assign({}, step, {fire: step.fire || !!pend.fire}) : Object.assign({}, step, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null})); if (first) pend = {}; first = false; stepT += B.DT;
 				if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;

@@ -3,6 +3,7 @@
    (fp-gear.js), the battle (fp-battle.js), the view, the HUD and the sound:
      sidearm   pulse pistol, magnum revolver (0.27.0)
      primary   pulse carbine, burst rifle (0.27.0), lever-action shotgun (0.28.0), rotary grenade launcher (0.29.0), rotary rifle (gatling), coil marksman (mass driver), capacitor rifle, needle lance (Precursor)
+     (0.32.0) primary   the Retro Carbine (Part 3d, the owner's blueprint): select-fire, mid-stroke
      heavy     rotary cannon (gatling), rocket tube (missiles), neutron lancer (0.30.0, a family of its own): heavy frames only
    - Families (FAM): pulse is better against shields, gatlings against armour, as ships' are (milder: a soldier has both
      on at once, and against a shield and armour together the two come out even); the coil, the capacitor and rockets
@@ -78,7 +79,27 @@ const ARMS = {
 	   the air `beam` s. Braced at the hip, it slows its carrier (carry), and can't be fired sprinting or off the ground (still).
 	   A bot fires it at two or more in its line, or at one with `big` or more health; never at a lone light suit past `lone` m */
 	neutron: {arms2: true, mount: 'large', fam: 'neutron', name: 'Neutron lancer', text: 'One beam, then four seconds to load the next: it goes through shields and four bodies', price: 200, feed: 'single', vary: ['dmg', 'reload', 'spread'], sight: 'brace', aimFov: 64,
-		auto: false, rate: 0.5, dmg: 400, pierce: {n: 4, keep: 0.85}, beam: 0.4, still: true, carry: 0.85, mag: 1, reserve: 5, reload: 4, hip: 1.6, ads: 0.5, range: 260, speed: 3000, kick: 0.14, kickAds: 0.084, drift: 0.02, settle: 2.5, gun: 0.16, bloom: 0.7, bot: {a: 0.8, b: 0.5, reach: 300, max: 260, big: 300, lone: 60}}};
+		auto: false, rate: 0.5, dmg: 400, pierce: {n: 4, keep: 0.85}, beam: 0.4, still: true, carry: 0.85, mag: 1, reserve: 5, reload: 4, hip: 1.6, ads: 0.5, range: 260, speed: 3000, kick: 0.14, kickAds: 0.084, drift: 0.02, settle: 2.5, gun: 0.16, bloom: 0.7, bot: {a: 0.8, b: 0.5, reach: 300, max: 260, big: 300, lone: 60}},
+	/* (0.32.0, Part 3d) the Retro Carbine, from the owner's own blueprint: a mid-stroke action (two bolt assemblies, the forward one
+	   carrying the rear sight and the ejector, pushing the rear one with the firing pin). Two ways to fire (modes: the first is how it
+	   comes; semi: the single shot's aimed spread and its share of the kick); 0.135 s a shot either way. Its recoil rolls (roll: the kick
+	   rising over `rise` s, then a faint second push of `k2` of it at `second` s, as the rear assembly stops). Its rear sight rides with the
+	   forward assembly: aimed through its own irons on automatic, each shot after the first of a run is `peep` times wider aimed; an optic on
+	   the fixed shroud has no such cost. Two reloads (reload with a round chambered, reloadEmpty from empty: the charging handle pulled at
+	   the end), the hammer's dry click on an empty chamber (dry). Its tiers' magazines are its own (tiers: holds, magazines carried, the two
+	   reloads, what feeds it, how much slower it comes to the eye, how a mercenary moves with it in hand). A bot fires single shots past
+	   bot.auto m (bot.autoBig with a drum or cassette), automatic inside; it looks for a target out to bot.see m (the others to 70) */
+	retro: {arms2: true, mount: 'medium', fam: 'gatling', name: 'Retro Carbine', text: 'Mid-stroke action, automatic or single shots: steady on target, its rear sight rides with each shot', price: 150, vary: ['dmg', 'spread'], sight: 'iron', optics: ['iron', 'reflex', 'optic'],
+		auto: true, modes: ['auto', 'semi'], semi: {ads: 0.3, kick: 0.7}, roll: {rise: 0.02, second: 0.052, k2: 0.25}, peep: 1.2, dry: true, rate: 0.135, dmg: 19, mag: 28, reserve: 140, reload: 2.4, reloadEmpty: 2.9, hip: 2.2, ads: 0.5, range: 260, slug: true, speed: 520, fall: 1, drag: 0.35,
+		kick: 0.014, kickAds: 0.0084, drift: 0.004, settle: 7, gun: 0.026, bloom: 0.1,
+		tiers: {std: {mag: 28, mags: 5, reload: 2.4, empty: 2.9, feed: 'magazine'}, adv: {mag: 30, mags: 5, reload: 2.4, empty: 2.9, feed: 'magazine'}, pro: {mag: 56, mags: 3, reload: 3.1, empty: 3.6, feed: 'drum', raise: 1.1}, cb: {mag: 84, mags: 2, reload: 3.6, empty: 4.1, feed: 'cassette', raise: 1.2, carry: 0.96}},
+		bot: {a: 0.19, b: 0.1, reach: 200, see: 120, auto: 80, autoBig: 110, semiA: 0.36, semiB: 0.28}}};
+/* (0.32.0, Part 3d item 4) how much of a shot's kick has reached the view `dt` s after it (1 + k2 once it's all in); a weapon without a
+   rolling recoil kicks all at once */
+function rollAt(id, dt) { const r = ARMS[id].roll; if (!r) return dt >= 0 ? 1 : 0; if (dt < 0) return 0;
+	return Math.min(1, dt / r.rise) + (dt >= r.second ? r.k2 * Math.min(1, (dt - r.second) / 0.01) : 0) }
+/* (0.32.0) a tier's own magazine where a weapon has one (ARMS.tiers), else null */
+const tierOf = (id, tier) => { const T = ARMS[id].tiers; return T ? T[tier || 'std'] || T.std : null };
 const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes through: primary, sidearm, heavy) */
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
@@ -92,6 +113,7 @@ const takes = id => !own(id) ? [] : ARMS[id].optics || (ARMS[id].mount == 'small
    sight, what it looks like (a rotary rifle's reflex dot is amber); aim, the view's width through it; raise */
 function base(id, optic) {
 	const a = ARMS[id], o0 = own(id), o = optic && takes(id).includes(optic) ? optic : o0, O = OPTICS[o];
+	const T = tierOf(id); if (T) return {dmg: a.dmg, mag: T.mag, reserve: T.mag * T.mags, reload: T.reload, reloadE: T.empty, feedT: T.feed, hip: a.hip, ads: O ? a.ads * O.ads / OPTICS[o0].ads : a.ads, sight: O ? o : a.sight, aim: O ? O.fov : a.aimFov, raise: O ? O.raise : 0.16};   /* (0.32.0) */
 	return {dmg: a.dmg, mag: a.mag, reserve: a.reserve, hip: a.hip, ads: O ? a.ads * O.ads / OPTICS[o0].ads : a.ads, sight: O ? (o == 'reflex' && a.sight == 'amber' ? 'amber' : o) : a.sight, aim: O ? O.fov : a.aimFov, raise: O ? O.raise : a.mount == 'large' ? 0.25 : 0.16};
 }
 /* the weapons a suit carries ({id: numbers}), primary first */
@@ -132,6 +154,6 @@ function chargeCol(id, held) {
 	const k = Math.min(1, (held - c.warn) / (c.over - c.warn));
 	return k < 0.5 ? [1, 0.86 - 0.36 * k * 2, 0.25 - 0.1 * k * 2] : [1, 0.5 - 0.38 * (k * 2 - 1), 0.15 - 0.05 * (k * 2 - 1)];
 }
-const RiftFpArms = {pierceShare, flight, longest, aimFor, ladderOf, OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
+const RiftFpArms = {rollAt, tierOf, pierceShare, flight, longest, aimFor, ladderOf, OPTICS, own, takes, fed, FAM, ARMS, MOUNTS, base, carried, share, pelletShare, chargeCol};
 if (typeof module != 'undefined') module.exports = RiftFpArms; else root.RiftFpArms = RiftFpArms;
 })(typeof window != 'undefined' ? window : globalThis);

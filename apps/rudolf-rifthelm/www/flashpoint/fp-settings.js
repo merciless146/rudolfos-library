@@ -36,15 +36,18 @@ const ACTIONS = {
 	sprint: ['Sprint', ['ShiftLeft', 'ShiftRight'], 10], crouch: ['Crouch', ['KeyC', 'KeyZ'], 1], jump: ['Jump', ['Space'], 0],
 	fire: ['Fire', ['mouse:0'], 7], ads: ['Aim down the sights', ['mouse:2'], 6], reload: ['Reload', ['KeyR'], 2], swap: ['Change weapon', ['KeyQ'], 3],
 	w1: ['Primary weapon', ['Digit1']], w2: ['Sidearm', ['Digit2']], w3: ['Heavy weapon', ['Digit3']], nade: ['Grenade', ['KeyG'], 5], bash: ['Bash', ['KeyX', 'mouse:1'], 4],
+	/* (0.32.0, Part 3d item 1) a weapon's way of firing (the Retro Carbine's automatic or single shots): M (B, the plan's choice, is the
+	   orbital strike's); on a gamepad, the weapon button held, until it has a button of its own */
+	mode: ['Fire mode', ['KeyM']],
 	use: ['Inject and repair', ['KeyE', 'KeyF']], lamp: ['Suit lamp', ['KeyL'], 12], nv: ['Night vision', ['KeyN'], 13],
 	/* (0.25.0) a squad leader's calls in a battle under an assault's orbit, on the point the sights are on: the D-pad's left and right */
 	strike: ['Orbital strike', ['KeyB'], 14], drop: ['Supply drop', ['KeyH'], 15],
 	/* (0.26.0) the strafing run, for the side holding the orbit: J; on a gamepad, the strike's button while aiming down the sights */
 	strafe: ['Strafing run', ['KeyJ']],
 	shoulder: ['Change shoulder', ['KeyV']], view: ['Change view', ['KeyT'], 11], scores: ['Scores', ['Tab'], 8], pause: ['Pause', ['KeyP'], 9]};
-const GROUPS = [['Moving', ['forward', 'back', 'left', 'right', 'sprint', 'crouch', 'jump']], ['Fighting', ['fire', 'ads', 'reload', 'swap', 'w1', 'w2', 'w3', 'nade', 'bash']],
+const GROUPS = [['Moving', ['forward', 'back', 'left', 'right', 'sprint', 'crouch', 'jump']], ['Fighting', ['fire', 'ads', 'reload', 'swap', 'mode', 'w1', 'w2', 'w3', 'nade', 'bash']],
 	['Suit and squad', ['use', 'lamp', 'nv', 'strike', 'drop', 'strafe']], ['View and menus', ['shoulder', 'view', 'scores', 'pause']]];
-const PADDABLE = Object.keys(ACTIONS).filter(a => ACTIONS[a][2] != null).concat(['use']);
+const PADDABLE = Object.keys(ACTIONS).filter(a => ACTIONS[a][2] != null).concat(['use', 'mode']);
 /* the two sides' colours for colour-blind players (in place of their powers' own): told apart by lightness and hue */
 const PALETTES = {rg: {A: [0.3, 0.62, 1], B: [1, 0.62, 0.12]}, by: {A: [0.98, 0.36, 0.58], B: [0.16, 0.82, 0.86]}};
 const RETCOL = {white: 'rgba(230,240,230,.9)', green: '#7dff9a', yellow: '#ffe45c', cyan: '#5cf2ff', magenta: '#ff6cf0'};

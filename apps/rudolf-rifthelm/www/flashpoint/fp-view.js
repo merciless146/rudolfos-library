@@ -81,7 +81,8 @@ function create(R, opts) {
 	const V = {R, cols, partsOf: {}, t0: 0, night: opts.night || 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
-	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder']]) if (g[part]) R.upload('gun:' + id + ':' + k, g[part]) }
+	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder'], ['v', 'cover'], ['r', 'rod'], ['e', 'sel'], ['t', 'trg']]) if (g[part]) R.upload('gun:' + id + ':' + k, g[part]); if (g.mags) for (const f in g.mags) R.upload('gun:' + id + ':m:' + f, g.mags[f]) }
+	R.upload('rcase', Mo.rcase());   /* (0.32.0) */
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade()); R.upload('lgren', Mo.lgrenade()); R.upload('beamN', Mo.bolt([0.9, 0.84, 1]));
 	V.turn = {}; V.drum = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
@@ -185,6 +186,7 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 	if (g.coils && u.state == 'alive') { const on = B.coilK(u), n = g.coils.length / 3;
 		for (let i = 0; i < g.coils.length; i++) { const r = Math.floor(i / 3), b = on >= 1 ? 0.8 + 0.2 * Math.sin(t * 5 + r) : Math.max(0, Math.min(1, on * n - r)); if (b > 0.02) V.lamps.push({pos: at(g.coils[i]), radius: (on >= 1 ? 0.014 : 0.01) * k, col: on >= 1 ? [0.92, 0.9, 1] : [0.62, 0.42, 1], alpha: 0.75 * b, min: 0.0008}) }
 		if (on >= 1) V.lamps.push({pos: at([0, 0.005, g.mz]), radius: 0.02 * k, col: [0.85, 0.78, 1], alpha: 0.7, min: 0.001}) }
+	if (g.cover) retroItems(V, u, t, pos, R, items, amb, own, g, at, k);
 	/* (0.28.0) a pip lit for each shell in the tube */
 	if (g.pips && u.state == 'alive') { const am = u.ammo && u.ammo[u.weapon], n = am ? am.mag : g.pips.length; for (let i = 0; i < Math.min(n, g.pips.length); i++) V.lamps.push({pos: at(g.pips[i]), radius: 0.0055 * k, col: [1, 0.72, 0.3], alpha: 0.85, min: 0.0007}) }
 	if (g.lights && u.state == 'alive') { const on = W.charge && u.charge > 0 ? Math.min(1, u.charge / W.charge.full) : 0, hot = W.heat && u.vent > 0;
@@ -193,6 +195,44 @@ function gunItems(V, u, t, pos, R, items, amb, own) {
 		else if (on > 0) { const col = W.charge.over ? Ar.chargeCol(u.weapon, u.charge) : [0.45, 0.78, 1], n = g.lights.length; g.lights.forEach((p, i) => { const b = Math.max(0, Math.min(1, on * n - i)); if (b > 0) V.lamps.push({pos: at(p), radius: 0.008 * k, col, alpha: 0.5 * b, min: 0.0008}) });
 			V.lamps.push({pos: at([0, 0, g.mz]), radius: (0.008 + 0.014 * on) * k, col, alpha: 0.6 * on, min: 0.001}) } }
 }
+/* (0.32.0, Part 3d items 9 to 13) the Retro Carbine's moving parts, the mechanism's own cycle (fp-arms.js's 135 ms):
+   0 ms the flash and a puff of gas at the block; 6 to 30 ms the cover, its rear sight and the rod back 4 cm; 42 ms the spent case up out
+   of the top between the rear sight and the shroud, turning, with a wisp of smoke; 52 ms the rear assembly stops; 82 to 112 ms forward
+   and closed. Its selector at the soldier's way of firing; its trigger pulled while fired (taken up again between single shots); in a
+   reload the catch pressed, the magazine (or drum, or cassette) rocked forward about its front hook and out, the new one hooked in at the
+   front and rocked back; from empty, then the rear sight pulled back and let fly. Parts drawn about the weapon's own frame (R at pos);
+   own: the player's first-person weapon, whose left hand is sent where the reload has it (V.handL) */
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const RETRO_T = {back: [0.006, 0.03], fwd: [0.082, 0.112], caseAt: 0.042, caseLife: 0.5};
+function retroCycle(age) { const [a0, a1] = RETRO_T.back, [b0, b1] = RETRO_T.fwd; return age < a0 ? 0 : age < a1 ? ease((age - a0) / (a1 - a0)) : age < b0 ? 1 : age < b1 ? 1 - ease((age - b0) / (b1 - b0)) : 0 }
+/* where the magazine is in a reload with a round chambered, el seconds into the D it takes: {rock (rad, forward), drop (m down), shown} */
+function retroMag(el, D) { const f = el / D; if (f < 0 || f >= 1) return {rock: 0, drop: 0, shown: true};
+	if (f < 0.12) return {rock: 0.38 * f / 0.12, drop: 0, shown: true}; if (f < 0.3) return {rock: 0.38 + 0.3 * (f - 0.12) / 0.18, drop: 0.3 * ease((f - 0.12) / 0.18), shown: f < 0.28};
+	if (f < 0.46) return {rock: 0.38, drop: 0.3, shown: false}; if (f < 0.62) return {rock: 0.38, drop: 0.3 * (1 - ease((f - 0.46) / 0.16)), shown: true};
+	if (f < 0.72) return {rock: 0.38 * (1 - ease((f - 0.62) / 0.1)), drop: 0, shown: true}; return {rock: 0, drop: 0, shown: true} }
+function retroItems(V, u, t, pos, R, items, amb, own, g, at, k) {
+	const Ws = u.suit.w[u.weapon] || {}, age = t - (u.firedAt == null ? -9 : u.firedAt), rl = u.reload > 0 && u.state == 'alive', T = u.reloadT || Ws.reload || 2.4, el = rl ? T - u.reload : -1, empty = rl && u.reloadEmpty, D = T - (empty ? B.RACK : 0);
+	let back = retroCycle(age) * g.travel, hand = null;
+	if (empty && u.reload <= B.RACK) { const r = B.RACK - u.reload; back = g.travel * 1.5 * (r < 0.24 ? ease(r / 0.24) : r < 0.3 ? 1 - (r - 0.24) / 0.06 : 0); hand = add(g.rear, [0.012, 0.01, -back]) }   /* (the rear sight pulled to charge it: half as far again as a shot sends it) */
+	const off = [0, 0, -back]; items.push({id: 'gun:retro:v', pos: at(off), rot: R, light: LIGHT, amb}, {id: 'gun:retro:r', pos: at(off), rot: R, light: LIGHT, amb});
+	V.retro = V.retro || {}; const st = V.retro[u.id] || (V.retro[u.id] = {sel: null}); if (own) V.retroBack = back;
+	const mode = B.modeOf(u), sa = mode == 'semi' ? -0.25 : -0.8; st.sel = st.sel == null ? sa : st.sel + (sa - st.sel) * 0.35;
+	const piv = (id, c, rot, o) => items.push({id, pos: add(at(add(c, o || [0, 0, 0])), app(mul(R, rot), c.map(v => -v))), rot: mul(R, rot), light: LIGHT, amb});
+	piv('gun:retro:e', g.selc, rotX(st.sel));
+	piv('gun:retro:t', g.trgc, rotX((u.bot ? age < 0.08 : u.fireHeld && !rl) ? 0.35 : 0));
+	const M = rl ? retroMag(el, D) : {rock: 0, drop: 0, shown: true}, feed = Ws.feedT || 'magazine';
+	if (M.shown) piv('gun:retro:m:' + feed, g.magc, rotX(-M.rock), [0, -M.drop, 0]);
+	if (rl && !hand) { const f = el / D; hand = f < 0.12 ? add(g.magc, [0, -0.03, -0.12]) : f < 0.72 ? add(g.magc, [0, -0.05 - M.drop, -0.07]) : null }
+	if (own) V.handL = hand ? at(hand) : null;
+	/* the gas at the block, the case out of the top, its wisp */
+	if (u.state == 'alive' && age < 0.12) V.lamps.push({pos: at(g.gas), radius: 0.025 * k * (1 - age / 0.12), col: [1, 0.85, 0.6], alpha: 0.6, min: 0.0008});
+	if (u.state == 'alive' && age < 0.25) items.push({id: 'smoke', pos: at(add(g.gas, [0, 0.01 + age * 0.1, age * 0.05])), rot: scl(I3, (0.008 + age * 0.06) * k), light: LIGHT, amb});
+	/* the cases still in the air (one a shot; up to five on automatic), each from its own shot: up, a little forward and to the right */
+	const sh = st.shots || (st.shots = []); if (u.firedAt != null && sh[sh.length - 1] !== u.firedAt) { sh.push(u.firedAt); if (sh.length > 6) sh.shift() }
+	for (const f0 of sh) { const a = t - f0 - RETRO_T.caseAt; if (a < 0 || a > RETRO_T.caseLife) continue;
+		const p = add(g.port, [0.55 * a, 2.1 * a - 4.9 * a * a, 0.35 * a]), sp = a * 40; items.push({id: 'rcase', pos: at(p), rot: mul(R, mul(rotX(sp), rotY(sp * 0.4))), light: LIGHT, amb});
+		if (a < 0.2) items.push({id: 'smoke', pos: at(add(p, [0, 0.01, 0])), rot: scl(I3, (0.004 + a * 0.04) * k), light: LIGHT, amb}) }
+	V.retroCases = sh.filter(f0 => { const a = t - f0 - RETRO_T.caseAt; return a >= 0 && a <= RETRO_T.caseLife }).length }
 const SPARK = {servos: ['thR', [0, -0.45, 0.1]], cell: ['torso', [0, 0.3, -0.3]], battery: ['torso', [0.1, 0.22, -0.3]], jets: ['torso', [-0.1, 0.16, -0.25]], visor: ['head', [0, 0.14, 0.18]], seal: ['head', [0.1, 0.03, 0.1]]};
 /* one soldier's parts as items (0.6.0: the body by people and frame, its pose by fp-body.js) */
 function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', key = 'b:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (u.i % 2) + ':' + (step ? V.dirtKind + step : '0');
@@ -431,14 +471,15 @@ function frame(V, S, me, cam, opts) {
 	if (V.rift) bulwarkItems(V, S, t, items);
 	/* in first person, the weapon held low on the right (just past the renderer's near plane), raised to the eye aiming */
 	const i0 = items.length, l0 = V.lamps.length; V.fpMz = null;
-	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 && W.feed != 'single' ? 0.35 * Math.min(1, me.reload * 4, (W.reload - me.reload) * 4) : 0;   /* (0.30.0: a lancer's coils charge in place) */
+	if (C.fp && !C.scope) { const g = Mo.GUNS[me.weapon], Ws = me.suit.w[me.weapon], gw = Mo.gunWith(me.weapon, Ws.sight == 'amber' ? 'reflex' : Ws.sight), W = B.WEAPONS[me.weapon], a = g.hip ? 0 : cam.ads || 0, z = 1.4, jp = jump(me, t) * W.gun * (cam.ads > 0.5 ? 0.5 : 1), bs = Bd.swing(t - (me.bashAt == null ? -9 : me.bashAt)), low = me.swapT > 0 ? Math.min(1, me.swapT / 0.3) : me.reload > 0 && W.feed != 'single' ? 0.35 * Math.min(1, me.reload * 4, ((me.reloadT || W.reload) - me.reload) * 4) : 0;   /* (0.30.0: a lancer's coils charge in place) */
 		/* (its back just past the renderer's near plane; the line through its sights on the view's centre when aiming; lowered for a swap or a reload) */
 		const off = add(add(C.f.map(x => x * (0.55 + g.back * z + 0.06 - jp * 0.8 + bs * 0.22)), C.r.map(x => x * ((g.hip ? 0.3 : 0.2) * (1 - a) - bs * 0.1))), C.u.map(x => x * ((g.hip ? -0.4 : -0.24) * (1 - a) - gw.sy * z * a - low * 0.35 + bs * 0.08)));
 		const Rg = mul([...C.r, ...C.u, ...C.f].map(x => x * z), mul(rotX(low * 0.5 - jp * 1.3 * (1 - 0.6 * a)), mul(rotY(-bs * 1.35), rotZ(bs * 0.3)))), at = add(C.p, off); gunItems(V, me, t, at, Rg, items, AMB_U, true); V.fpMz = add(at, app(Rg, [0, 0, g.mz]));   /* (0.30.0: where one's own beam is drawn from) */
 		/* (0.8.0, Part 2b item 2) the arms: the right hand at the grip, the left at the foregrip, under a sidearm, or (reloading) at
 		   the magazine */
-		{ const K = Bd.skel(me.build || 'balanced', (me.suit && me.suit.size) || 'medium'), short = g.mz < 0.3, fz = Math.min(0.34, g.mz * 0.55), pull = me.reload > 0 && W.feed != 'single' ? Math.sin(Math.min(1, me.reload / W.reload) * Math.PI) : 0, key = armsId(V, me, Bd.stepOf(me.dirt || 0));
+		{ const K = Bd.skel(me.build || 'balanced', (me.suit && me.suit.size) || 'medium'), short = g.mz < 0.3, fz = Math.min(0.34, g.mz * 0.55), pull = me.reload > 0 && W.feed != 'single' && !g.cover ? Math.sin(Math.min(1, me.reload / W.reload) * Math.PI) : 0, key = armsId(V, me, Bd.stepOf(me.dirt || 0));
 			const L = short ? [-0.02, -0.075, 0] : [0, -0.045, fz], to = {R: add(at, app(Rg, [0, -0.05, -0.02])), L: add(add(at, app(Rg, [L[0], L[1] - 0.1 * pull, L[2] * (1 - 0.6 * pull)])), C.u.map(x => x * -0.1 * pull))};
+			if (g.cover && V.handL) to.L = V.handL;   /* (0.32.0: the left hand at the magazine, or on the rear sight to charge it) */
 			for (const q of Bd.viewArms(K, to, {r: C.r, u: C.u, f: C.f}, z)) items.push({id: key + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U}) }
 		/* (the player's own flash at the muzzle that is drawn) */
 		if (t - (me.firedAt == null ? -9 : me.firedAt) < 0.05 && me.weapon != 'needle') V.lamps.push({pos: add(at, app(Rg, [0, g.hip ? 0 : 0.005, g.mz])), radius: g.hip ? 0.06 : 0.035, col: g.coils ? [0.86, 0.76, 1] : [1, 0.88, 0.66], alpha: 0.8, min: 0.002}) }   /* (0.30.0: a lancer's flash white-violet) */
@@ -487,6 +528,6 @@ function frame(V, S, me, cam, opts) {
 function project(C, p, aspect) { const d = [p[0] - C.p[0], p[1] - C.p[1], p[2] - C.p[2]], z = d[0] * C.f[0] + d[1] * C.f[1] + d[2] * C.f[2]; if (z < 0.3) return null;
 	const fy = 1 / Math.tan(C.fov * Math.PI / 360), x = (d[0] * C.r[0] + d[1] * C.r[1] + d[2] * C.r[2]) * fy / aspect / z, y = (d[0] * C.u[0] + d[1] * C.u[1] + d[2] * C.u[2]) * fy / z;
 	return [0.5 + x / 2, 0.5 - y / 2, z] }
-const RiftFpView = {create, frame, camera, aimPoint, project, quat, dirOf, prepare};
+const RiftFpView = {retroCycle, retroMag, RETRO_T, create, frame, camera, aimPoint, project, quat, dirOf, prepare};
 if (isNode) module.exports = RiftFpView; else root.RiftFpView = RiftFpView;
 })(typeof window != 'undefined' ? window : globalThis);
