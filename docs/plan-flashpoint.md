@@ -920,7 +920,8 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 
 ### Part 3d. A sixth weapon: the owner's rifle
 **Status:** being built by the scheduled task track A. Built (Flashpoint 0.32.0, Rifthelm 0.9.84): the Retro Carbine, items 1 to 13
-and 15 to 18. Still to come: the armoury's cutaway view (item 14), then the concept film.
+and 15 to 18. Built (Flashpoint 0.34.0, Rifthelm 0.9.92): the armoury's cutaway view (item 14; `fp-armview.js`). Still to come: the
+concept film (track A's next PR).
 - *As built, for the owner to overrule:*
   - **its key is M**, not B: B has been the orbital strike's since 0.25.0, and every gamepad button is taken (the D-pad's left is the
     strike's too). On a gamepad the weapon button held 0.3 s changes the way it fires (a tap still changes weapon, now on its release),
@@ -936,6 +937,15 @@ and 15 to 18. Still to come: the armoury's cutaway view (item 14), then the conc
     single shots every 0.36 to 0.64 s;
   - the drawing's black top edge and the white under it to the shroud are read as one tall forward assembly enclosing the rod; the
     optics stand on a bridge over it, on the fixed shroud; the selector's two places are single and automatic (no safe);
+  - (0.34.0, item 14) **the fitting shows every weapon turning,** not the Retro Carbine alone: there was no turning view to put the
+    switch in, so the fitting's slot of a weapon now has one (a renderer of its own, as the starport's paint preview). Its **Cutaway**
+    is a flat section drawn from the blueprint's own pixels, not a cut through the 3D model: the drawing brought to life, as asked.
+    It runs 30 times slower than it fires (4 s a shot, 1.5 s rest), names each step of the cycle under it (Part 3d's eight, then
+    Ready), and where motion is reduced stands still with a Next step button. Its timings: the forward assembly 4 cm back from 6 to
+    30 ms and home at 112 ms (the table's); the rear assembly free for the first centimetre, pushed to 30 ms, on alone to 5 cm at
+    52 ms, met again at 82 ms; the hammer cocked again by 30 ms; the case thrown up at 42 ms; the next round risen 56 to 80 ms;
+  - (0.34.0) the selector and trigger are now built where they sit: they had been built about the frame's origin, so in a battle
+    the trigger was drawn inside the grip, 10 cm behind its guard;
   - colours: the stock and handguard a dark olive polymer, the receiver and shroud grey, the moving cover blued black, the rod and
     front sight bare grey, the case brass.
 

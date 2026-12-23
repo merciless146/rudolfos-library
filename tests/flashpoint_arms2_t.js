@@ -9,6 +9,7 @@
    shells and plates; one hit for a heavy suit and not for a swellback; 4 s to load the next; not sprinting or off the ground; its bots.
    (0.32.0, Part 3d item 18) the Retro Carbine: its two ways of firing and their key, the two reloads, the rolling recoil, the riding sight's
    cost and an optic's freedom from it, each tier's rounds (28, 30, 56, 84) and reloads, the bots' choice, its model and its cycle.
+   (0.34.0, Part 3d item 14) the armoury's cutaway: the blueprint's section running the mid-stroke cycle, its steps and its words.
      node tests/flashpoint_arms2_t.js */
 const path = require('path'), W = path.join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint');
 const Bw = require(W + '/fp-bulwark.js'), Ar = require(W + '/fp-arms.js'), B = require(W + '/fp-battle.js'), Gr = require(W + '/fp-gear.js'), Mk = require(W + '/fp-market.js'), Mo = require(W + '/fp-models.js'), Fd = require(W + '/fp-field.js'), F = require(W + '/../factions.js');
@@ -369,4 +370,30 @@ ok('108. its animation follows the cycle\'s table: the cover back from 6 to 30 m
 ok('109. sold as the rest are: Standard issued, Advanced at the market, dearer; some corporations make it', Gr.sold('retro') && Gr.price(Gr.ref('retro', 'adv', home)) > Gr.price(Gr.ref('retro')) && corps.some(x => x.makes.retro) && corps.some(x => !x.makes.retro) && Mk.quote(Gr.ref('retro', 'adv', home), 1, st, 1).su > 0);
 { const D = Fs.DEFAULTS(), km = Fs.keyMap(D), codes = Object.keys(km), w = [RC.name, RC.text, 'Automatic', 'Single', 'Fire mode', 'Mode'], gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l]));
 	ok('110. its key: M (B is the orbital strike\'s), bound to nothing else, rebindable, and a gamepad button may be given it; its words in Rudolf OS\'s nine languages', km.KeyM == 'mode' && km.KeyB == 'strike' && Fs.ACTIONS.mode[0] == 'Fire mode' && Fs.padMap(Fs.sanitise(Object.assign(D, {controls: Object.assign(D.controls, {pad: {mode: 16}})}))).mode == 16 && new Set(codes).size == codes.length && !gp.length, gp) }
+/* ================= (0.34.0, Part 3d item 14) the armoury's view: the Retro Carbine's cutaway ================= */
+{ const Av = require(W + '/fp-armview.js'), at = Av.at, T = n => { const o = []; for (let t = 0; t <= Av.CYC; t += 0.5) o.push(at(t)); return o }, all = T();
+	ok('111. the cutaway runs Part 3d\'s cycle: the forward assembly 4 cm back from 6 to 30 ms, held to 82, home at 112; the rear assembly moved only once the free centimetre is taken up, on alone 5 cm to its stop at 52 ms, met again at 82 ms and home first; the forward one stopping at a little over half the rear one\'s travel',
+		at(6).fwd == 0 && near(at(30).fwd, Av.FWD) && near(at(82).fwd, Av.FWD) && at(112).fwd == 0 && near(Av.FWD * 0.7, 40, 0.5) && near(Av.REAR * 0.7, 50, 0.5)
+		&& all.every(s => s.fwd > Av.GAP || s.t > 82 || s.rear == 0) && near(at(52).rear, Av.REAR) && all.every(s => s.rear <= Av.REAR + 1e-9) && near(at(82).rear, Av.FWD - Av.GAP)
+		&& at(106).rear == 0 && at(106).fwd > 0 && (Av.FWD - Av.GAP) / Av.REAR > 0.5 && (Av.FWD - Av.GAP) / Av.REAR < 0.7 && all.every((s, i) => i == 0 || Math.abs(s.fwd - all[i - 1].fwd) < 6 && Math.abs(s.rear - all[i - 1].rear) < 6),
+		[at(30), at(52), at(82)].map(s => [s.fwd, s.rear])) }
+{ const Av = require(W + '/fp-armview.js'), at = Av.at;
+	ok('112. the hammer let go at the shot and cocked again as the rear assembly rides over it, held cocked to the end; the trigger let go between shots (the disconnector)',
+		at(0).hammer == 0 && at(3).hammer > 0.8 && at(10).hammer > 0.8 && at(30).hammer == 0 && [40, 60, 90, 120, 135].every(t => at(t).hammer == 0) && at(1).trigger == 1 && at(60).trigger == 0);
+	const c40 = at(40).case, c41 = at(41).case, c60 = at(60).case, c90 = at(90).case;
+	ok('113. the case drawn back with the rear assembly, then thrown up out of the top at 42 ms, a little forward, turning, gone; the next round risen from 56 to 80 ms and pushed home by 112; the shot\'s round gone from the chamber',
+		at(0).case == null && near(c40.x, -at(40).rear) && c40.y == 0 && c41.y == 0 && c60.y < -100 && c60.x > -at(Av.CASE_AT).rear && c60.rot > 0 && c90.a < c60.a && at(Av.CASE_AT).case.y == 0
+		&& at(0).rounds.length == 3 && at(1).rounds.length == 2 && at(56).rounds[0].y == 203 && near(at(80).rounds[0].y, 162) && near(at(80).rounds[0].x, 485) && near(at(112).rounds[0].x, 505) && near(at(Av.CYC).rounds[0].y, 162)
+		&& JSON.stringify(at(Av.CYC).rounds) == JSON.stringify(at(0).rounds.slice(0, 2)), {c40, c60, r: at(Av.CYC).rounds});
+	const r0 = at(0).rodSpring, s0 = at(0).retSpring;
+	ok('114. the rod\'s spring in the rear assembly squeezed as the rod drives it (the gas\'s blow spread), stretched as the rear assembly goes on alone; the return spring shortest at the rear assembly\'s stop',
+		at(14).rodSpring < r0 && at(30).rodSpring < r0 && at(52).rodSpring > r0 && near(at(Av.CYC).rodSpring, r0) && near(at(52).retSpring, s0 - Av.REAR) && at(52).retSpring > 40 && near(at(Av.CYC).retSpring, s0));
+	ok('115. its steps are Part 3d\'s cycle in order (Fire, Gas, Cushion and unlock, Push, Part, Eject, Return and feed, Gather and lock), then Ready; each step shown where motion is reduced falls in its own; 30 times slower than it fires (4.05 s a shot)',
+		Av.PHASES.map(p => p[1]).join() == 'Fire,Gas,Cushion and unlock,Push,Part,Eject,Return and feed,Gather and lock,Ready' && Av.STEP_T.every((t, i) => Av.phaseAt(t) == i)
+		&& near(Av.CYC * Av.SLOW, 4050) && Av.phaseAt(Av.CASE_AT) == 5 && at(16).fwd >= Av.GAP && at(8).fwd > 0);
+	const sv = Av.section(36), num = k => +(sv.match(new RegExp('class="fp-av-' + k + '" transform="translate\\(([-0-9.]+),0\\)"')) || [0, NaN])[1];
+	const w = Av.PHASES.map(p => p[1]).concat(['Cutaway', 'Next step', '{w}, turning', 'The Retro Carbine cut away, its action running slowly', 'No view of it on this device.']), gp = w.filter(en => !FS[en] || langs.some(l => !FS[en][l]));
+	ok('116. the section drawn from the blueprint\'s pixels with the forward assembly, rod and rear assembly moved by the cycle; the switch only for the Retro Carbine (the one weapon with a cover and rod); its words in Rudolf OS\'s nine languages',
+		/^<svg class="fp-av-cut"/.test(sv) && near(num('fwd'), -at(36).fwd, 0.06) && near(num('rod'), -at(36).fwd, 0.06) && near(num('rear'), -at(36).rear, 0.06) && /class="fp-av-case"/.test(sv) && !/fp-av-case/.test(Av.section(0)) && /fp-av-flash/.test(Av.section(1))
+		&& Object.keys(Mo.GUNS).filter(id => Mo.GUNS[id].cover && Mo.GUNS[id].rod).join() == 'retro' && !gp.length, gp) }
 console.log(`\n${P} passed, ${Fa} failed`); process.exit(Fa ? 1 : 0);
