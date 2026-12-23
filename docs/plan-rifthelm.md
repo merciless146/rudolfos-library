@@ -1576,7 +1576,7 @@ also arms the first ships and adds fire groups:
     passengers yet, so a wingmate's tab is empty.
   - Tested in `tests/rifthelm_manifest_t.js` (34 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (24
     checks; port 8770); `tests/rifthelm_wire_t.js` (28) and `tests/rifthelm_targetscope_browser_t.js` (16) follow it. The relay's test,
-    `tests/rifthelm_duel_relay_t.js`, has the forged seat (30 checks).
+    `tests/rifthelm_duel_relay_t.js`, has the forged seat (28 checks).
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation
   that they are facing relative to the player's own view. If the asset has a health pool, it displays in two semi-circular
