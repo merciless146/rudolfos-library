@@ -97,13 +97,13 @@ const rec = () => {
 		ok('10. the warrant scanner gives its bounty', /^CIVILIAN · WANTED 900 NYA$/.test(E2.bars) && E2.said.some(t => /^Warrant scan/.test(t)), E2);
 		ok('11. the manifest scanner gives its cargo, on the cargo tab, in a panel above the target\'s', E2.manifest && E2.manifest.tab == 'cargo' && JSON.stringify(E2.manifest.cargo) == '[["Coal",2],["Fuel",1]]' && E2.manifest.tons == 3 && E2.at && E2.at.y < E2.H - 118 - 16 && E2.at.h > 60, E2);
 		ok('12. and says who is aboard', E2.said.some(t => /^Passengers, .*: 2 · 1 wanted$/.test(t)) && E2.manifest.pax.join() == 'Saru Quilthan,Bemi Osteko!', E2);
-		const red = () => { const g = RiftDebug.game, A = g.hudData.target.manifestAt, cv = document.getElementById('hud'), k = cv.width / cv.clientWidth, im = cv.getContext('2d').getImageData(Math.round(A.x * k), Math.round((A.y - A.h) * k), Math.round(A.w * k), Math.round(A.h * k)).data; let rowRed = 0, tabRed = 0; const w = Math.round(A.w * k); for (let i = 0; i < im.length; i += 4) if (im[i] > 190 && im[i + 1] < 110 && im[i + 2] < 110) { if (Math.floor(i / 4 / w) / k < 30) tabRed++; else rowRed++ } return {rowRed, tabRed} };
+		const red = () => { const g = RiftDebug.game, A = g.hudData.target.manifestAt, cv = document.getElementById('hud'), k = cv.width / cv.clientWidth, im = cv.getContext('2d').getImageData(Math.round(A.x * k), Math.round((A.y - A.h) * k), Math.round(A.w * k), Math.round(A.h * k)).data; let rowRed = 0, tabRed = 0; const w = Math.round(A.w * k); for (let i = 0; i < im.length; i += 4) if (im[i] > 150 && im[i + 1] < 110 && im[i + 2] < 110) { if (Math.floor(i / 4 / w) / k < 30) tabRed++; else rowRed++ } return {rowRed, tabRed} };
 		const R1 = await f.evaluate(red);
 		await pg.keyboard.press('Comma'); await sleep(300);
 		const E3 = await f.evaluate(rec), R2 = await f.evaluate(red);
 		if (process.env.SHOT) await pg.screenshot({path: process.env.SHOT + '-pax.png'});
-		ok('13. the key turns to the passengers tab; on the cargo tab the only red was the wanted mark beside "Passengers"', E3.manifest.tab == 'pax' && R1.tabRed > 20 && R1.rowRed == 0, {R1, tab: E3.manifest.tab});
-		ok('14. the wanted passenger has a red wanted icon and a bounty in red', R2.rowRed > 80 && R2.tabRed > 20, R2);
+		ok('13. the key turns to the passengers tab; on the cargo tab the only red was the wanted mark beside "Passengers"', E3.manifest.tab == 'pax' && R1.tabRed > 12 && R1.rowRed == 0, {R1, tab: E3.manifest.tab});
+		ok('14. the wanted passenger has a red wanted icon and a bounty in red', R2.rowRed > 80 && R2.tabRed > 12, R2);
 		await pg.keyboard.press('Comma'); await sleep(300);
 		const E4 = await f.evaluate(rec);
 		ok('15. and back to cargo', E4.manifest.tab == 'cargo', E4.manifest);

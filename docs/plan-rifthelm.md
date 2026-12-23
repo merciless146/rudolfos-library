@@ -1535,7 +1535,8 @@ also arms the first ships and adds fire groups:
     people. Their names are made up from syllables.
   - **The manifest** is a panel above the target's, with two tabs, "Cargo" and "Passengers", each with its total; a key
     turns between them (`manifest`, the comma key to start with, rebindable; also on the radial menu). A wanted passenger
-    has a red wanted icon and their bounty in red, and is listed first; the Passengers tab's name carries the icon when
+    has a red wanted icon (a pair of justice scales in outline; the owner, 2026-12-22: "a set of wireframe justice scales,
+    similar to ⚖️ but simplified") and their bounty in red, and is listed first; the Passengers tab's name carries the icon when
     anyone aboard is wanted, whichever tab is open. On a phone there is no room for the panel: the target's box has one
     line with the cargo and how many are aboard and wanted.
   - **A wingmate** is known in full the moment they are targeted. Each pilot's game tells the wing, every 3 seconds,
@@ -1545,7 +1546,7 @@ also arms the first ships and adds fire groups:
   - Chosen here, for the owner to overrule: a duel's rival counts as identified; a passive scan has no range limit
     beyond being targetable; a wanted passenger is shown and nothing more follows from it yet; players carry no
     passengers yet, so a wingmate's tab is empty.
-  - Tested in `tests/rifthelm_manifest_t.js` (27 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (19
+  - Tested in `tests/rifthelm_manifest_t.js` (28 checks) and, in the game, `tests/rifthelm_scan_browser_t.js` (19
     checks; port 8770); `tests/rifthelm_targetscope_browser_t.js` follows it (16).
 - **0.9.82: the target display** (the owner, 2026-12-22: "Targeted ships, ports, and other assets will be displayed in the
   bottom-left of the screen alongside the nav-target indicator and the radar show their wireframe models in the orientation

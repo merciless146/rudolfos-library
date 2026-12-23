@@ -132,9 +132,19 @@ function scope(ctx, cx, cy, R, T, nav) {
    (the owner, 2026-12-22: "It should show passengers on the manifest scanner in a separate tab from cargo, with wanted
    passengers showing a red wanted icon"). Its bottom left corner's box is (x, yb − its height, w); rows: the most it may
    list. Returns its height. ---- */
+/* the wanted icon: a pair of justice scales in red outline (the owner, 2026-12-22: "a set of wireframe justice scales,
+   similar to ⚖️ but simplified"): a post on a foot, a beam across its top, and a pan hung from each end. Centred at
+   (x, y), about 15 px wide and 13 high. */
 function wantedIcon(ctx, x, y) {
-	ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fill();
-	ctx.font = '700 9px ' + SANS; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText('W', x, y + 3.2); ctx.textAlign = 'left';
+	ctx.save(); ctx.strokeStyle = C.red; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+	ctx.beginPath();
+	ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 5.5);   /* the post */
+	ctx.moveTo(x - 3.5, y + 6); ctx.lineTo(x + 3.5, y + 6);   /* its foot */
+	ctx.moveTo(x - 6, y - 4.5); ctx.lineTo(x + 6, y - 4.5);   /* the beam */
+	for (const sx of [-1, 1]) { const px = x + sx * 6; ctx.moveTo(px - 2.8, y + 1.5); ctx.lineTo(px, y - 4.5); ctx.lineTo(px + 2.8, y + 1.5) }   /* each pan's cords */
+	ctx.stroke();
+	for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(x + sx * 6, y + 1.5, 2.8, 0, Math.PI); ctx.stroke() }   /* the pans: half rounds, open upward */
+	ctx.restore();
 }
 function manifest(ctx, x, yb, w, M, rows) {
 	const pax = M.tab == 'pax', wanted = M.pax.filter(p => p.wanted), list = pax ? wanted.concat(M.pax.filter(p => !p.wanted)) : M.cargo;
@@ -145,7 +155,7 @@ function manifest(ctx, x, yb, w, M, rows) {
 	text(ctx, t1, x + 12, y + 19, {mono: true, size: 11, col: pax ? C.muted : C.text});
 	ctx.font = '500 11px ' + MONO; const w1 = ctx.measureText(t1).width, w2 = ctx.measureText(t2).width, x2 = x + 12 + w1 + 18;
 	text(ctx, t2, x2, y + 19, {mono: true, size: 11, col: pax ? C.text : C.muted});
-	if (wanted.length) wantedIcon(ctx, x2 + w2 + 12, y + 15);
+	if (wanted.length) wantedIcon(ctx, x2 + w2 + 15, y + 15);
 	ctx.fillStyle = C.cyan; ctx.fillRect(pax ? x2 : x + 12, y + 25, pax ? w2 : w1, 2);
 	if (M.key) text(ctx, M.key, x + w - 10, y + 19, {mono: true, size: 10, col: C.muted, align: 'right'});
 	let ry = y + 46;
