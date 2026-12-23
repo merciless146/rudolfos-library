@@ -267,6 +267,10 @@ function finish(C, X, how) {
 /* the words of it, in the game's nine languages */
 const WORDS = {
 	'Contact lost': {es: 'Contacto perdido', pt: 'Contato perdido', fr: 'Contact perdu', de: 'Kontakt verloren', ru: 'Контакт потерян', zh: '失去接触', ja: '目標を見失った', ko: '접촉 상실'},
+	'Cruisebreaker': {es: 'Rompecrucero', pt: 'Quebra-cruzeiro', fr: 'Brise-croisière', de: 'Reiseflugbrecher', ru: 'Срыватель круиза', zh: '巡航阻断器', ja: 'クルーズブレイカー', ko: '순항 차단기'},
+	'RANGE': {es: 'ALCANCE', pt: 'ALCANCE', fr: 'PORTÉE', de: 'REICHWEITE', ru: 'ДАЛЬНОСТЬ', zh: '距离', ja: '射程', ko: '거리'},
+	'LINE': {es: 'LÍNEA', pt: 'LINHA', fr: 'LIGNE', de: 'SICHT', ru: 'ЛИНИЯ', zh: '视线', ja: '視線', ko: '시야'},
+	'RATE': {es: 'RITMO', pt: 'RITMO', fr: 'ALLURE', de: 'TEMPO', ru: 'СКОРОСТЬ', zh: '速度', ja: '速度', ko: '속도'},
 	'LOW PROFILE': {es: 'PERFIL BAJO', pt: 'PERFIL BAIXO', fr: 'PROFIL BAS', de: 'GERINGE SIGNATUR', ru: 'МАЛОЗАМЕТНОСТЬ', zh: '低可见', ja: '低視認', ko: '저피탐'},
 	'Shown in the orrery': {es: 'Visible en el planetario', pt: 'Visível no planetário', fr: 'Visible dans le planétaire', de: 'Im Orrery zu sehen', ru: 'Показан в планетарии', zh: '已在星系仪中显示', ja: '太陽系儀に表示', ko: '태양계의에 표시됨'},
 	'Unidentified ship': {es: 'Nave sin identificar', pt: 'Nave não identificada', fr: 'Vaisseau non identifié', de: 'Unbekanntes Schiff', ru: 'Неопознанный корабль', zh: '未识别飞船', ja: '未確認船', ko: '미확인 함선'}};

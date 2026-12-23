@@ -1501,6 +1501,16 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.89: the Cruisebreaker** (docs/plan-rifthelm-cruise.md, Part 5). An internal module, sizes 1 to 3, grades C to A,
+  from 18,000: size 1 holds ships up to M, 2 up to L, 3 any. By a targeted ship in cruise, three lights: in range (8, 10
+  or 12 seconds of flight by grade), in line of sight, slow enough (its share of your speed beside the most you can hold,
+  which moves with the module and the two ships' mass). With all three lit and the ship within 30° of the nose, its key (4,
+  or the radial menu) pulls it out: until the contest (0.9.90) both simply drop together. On a ship that has done nothing,
+  where there is law, it is an assault. The one pulled out rests its drive for 10 seconds; a merchant with two guns or
+  more turns and fights.
+  - Known: the breaker safety between a wing's pilots is a rule here (`RiftCruisers.safety`, tested) with no switch in
+    Settings yet: wing pilots cannot be targeted for it until the plan's Part 7 sends contests over the network.
+  - Tested in `tests/rifthelm_cruisers_t.js` and, in the game, `tests/rifthelm_cruisebreaker_browser_t.js` (port 8783).
 - **0.9.88: the computer's ships cruise** (docs/plan-rifthelm-cruise.md, Part 2). Two to eight at once by the system's ports,
   law and wars: traders, smugglers and hunted ships between its port and worlds; pirates, patrols, the navy, marshals and
   bounty hunters along the same lanes, at most half of them; only the Riftborn in the Rift. A trader seen leaving a port
