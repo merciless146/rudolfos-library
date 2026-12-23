@@ -6,7 +6,8 @@
      by ships going sufficiently faster";
    - the computer's ships in cruise (make, step): traders, smugglers and hunted ships between the system's places, and
      the pirates, police, assassins and Riftborn that hunt them;
-   - the cruisebreaker (breakRatio, lights) and the contest it starts (contest, contestStep).
+   - the cruisebreaker (breakRatio, lights) and the contest it starts (contest, contestStep);
+   - the low wake a targeted ship leaves where it drops out (wake, wakeOut).
    A cruising ship is a point with a course and a speed: {p, f (its nose), v, size, turn, ...}. Pure: plain data, no
    drawing, its own seeded random numbers. GPL-2.0-or-later. ===== */
 (function (root) {
@@ -264,6 +265,14 @@ function finish(C, X, how) {
 	if (att.me || def.me) C.meRest = C.t + HUNT.again;
 	const D = {t: C.t, p: p0, how, ships, gap}; C.drops.push(D); X.drop = D; return D;
 }
+/* ---------- wakes (Part 3) ---------- */
+/* where a ship you had targeted left cruise: life (s) from the drop; near (m): this close to the point, cruise drops you;
+   at (m): you come out this far short of it, facing it; fade (s): how long before its end the mark begins to go */
+const WAKE = {life: 120, near: 2000, at: 1200, fade: 15};
+const wake = (o, now) => Object.assign({kind: 'wake', p: [0, 0, 0], f: [1, 0, 0], ship: ''}, o, {born: now, until: now + WAKE.life});
+const wakeLeft = (w, now) => Math.max(0, w.until - now), wakeFade = (w, now) => clamp(wakeLeft(w, now) / WAKE.fade, 0, 1);
+/* where one who has followed it to p (nose f) comes out: on their own side of it, never the far one */
+function wakeOut(w, p, f) { const d = sub(w.p, p), g = len(d) > 1 ? norm(d) : f; return {p: sub(w.p, mul(g, WAKE.at)), f: g} }
 /* the words of it, in the game's nine languages */
 const WORDS = {
 	'Contact lost': {es: 'Contacto perdido', pt: 'Contato perdido', fr: 'Contact perdu', de: 'Kontakt verloren', ru: 'Контакт потерян', zh: '失去接触', ja: '目標を見失った', ko: '접촉 상실'},
@@ -283,8 +292,16 @@ const WORDS = {
 	'RATE': {es: 'RITMO', pt: 'RITMO', fr: 'ALLURE', de: 'TEMPO', ru: 'СКОРОСТЬ', zh: '速度', ja: '速度', ko: '속도'},
 	'LOW PROFILE': {es: 'PERFIL BAJO', pt: 'PERFIL BAIXO', fr: 'PROFIL BAS', de: 'GERINGE SIGNATUR', ru: 'МАЛОЗАМЕТНОСТЬ', zh: '低可见', ja: '低視認', ko: '저피탐'},
 	'Shown in the orrery': {es: 'Visible en el planetario', pt: 'Visível no planetário', fr: 'Visible dans le planétaire', de: 'Im Orrery zu sehen', ru: 'Показан в планетарии', zh: '已在星系仪中显示', ja: '太陽系儀に表示', ko: '태양계의에 표시됨'},
+	'Low wake: {ship}': {es: 'Estela baja: {ship}', pt: 'Rastro baixo: {ship}', fr: 'Sillage bas : {ship}', de: 'Niedriges Kielwasser: {ship}', ru: 'Нижний след: {ship}', zh: '低尾迹：{ship}', ja: '低航跡：{ship}', ko: '낮은 항적: {ship}'},
+	'Low wake': {es: 'Estela baja', pt: 'Rastro baixo', fr: 'Sillage bas', de: 'Niedriges Kielwasser', ru: 'Нижний след', zh: '低尾迹', ja: '低航跡', ko: '낮은 항적'},
+	'Follow the low wake': {es: 'Seguir la estela baja', pt: 'Seguir o rastro baixo', fr: 'Suivre le sillage bas', de: 'Dem niedrigen Kielwasser folgen', ru: 'Идти по нижнему следу', zh: '跟随低尾迹', ja: '低航跡を追う', ko: '낮은 항적 따라가기'},
+	'It left a low wake: {k} to follow it, for {t}': {es: 'Dejó una estela baja: {k} para seguirla, durante {t}', pt: 'Deixou um rastro baixo: {k} para segui-lo, por {t}', fr: 'Il a laissé un sillage bas : {k} pour le suivre, pendant {t}', de: 'Es hinterließ ein niedriges Kielwasser: {k} zum Folgen, noch {t}', ru: 'Остался нижний след: {k}, чтобы идти по нему, ещё {t}', zh: '它留下了低尾迹：按 {k} 跟随，持续 {t}', ja: '低航跡が残った：{k} で追跡、残り {t}', ko: '낮은 항적을 남겼습니다: {k} 키로 추적, {t} 동안'},
+	'It fades in {t}': {es: 'Se desvanece en {t}', pt: 'Desaparece em {t}', fr: 'Il s’efface dans {t}', de: 'Verblasst in {t}', ru: 'Исчезнет через {t}', zh: '{t} 后消散', ja: '{t} で消える', ko: '{t} 후 사라짐'},
+	'The low wake has faded': {es: 'La estela baja se ha desvanecido', pt: 'O rastro baixo desapareceu', fr: 'Le sillage bas s’est effacé', de: 'Das niedrige Kielwasser ist verblasst', ru: 'Нижний след исчез', zh: '低尾迹已消散', ja: '低航跡は消えた', ko: '낮은 항적이 사라졌습니다'},
+	'Dropped out where {ship} did': {es: 'Has salido donde salió {ship}', pt: 'Você saiu onde {ship} saiu', fr: 'Sorti là où {ship} est sorti', de: 'Ausgetreten, wo {ship} austrat', ru: 'Выход там же, где вышел {ship}', zh: '已在 {ship} 脱离处脱离', ja: '{ship} が離脱した地点で離脱', ko: '{ship}이(가) 이탈한 곳에서 이탈함'},
+	'No low wake to follow': {es: 'No hay estela baja que seguir', pt: 'Nenhum rastro baixo para seguir', fr: 'Aucun sillage bas à suivre', de: 'Kein niedriges Kielwasser zu verfolgen', ru: 'Нет нижнего следа', zh: '没有可跟随的低尾迹', ja: '追える低航跡がない', ko: '따라갈 낮은 항적이 없습니다'},
 	'Unidentified ship': {es: 'Nave sin identificar', pt: 'Nave não identificada', fr: 'Vaisseau non identifié', de: 'Unbekanntes Schiff', ru: 'Неопознанный корабль', zh: '未识别飞船', ja: '未確認船', ko: '미확인 함선'}};
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, turnTo, spin, angle, rng};
+const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, turnTo, spin, angle, rng};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftCruisers; else root.RiftCruisers = RiftCruisers;
 })(typeof window != 'undefined' ? window : this);

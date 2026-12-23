@@ -5,9 +5,9 @@ cruise through a contest between the two pilots. Asked for by the owner on 2026-
 notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** Parts 1, 2, 5 and 6 built (Rifthelm 0.9.87 to 0.9.90, 2026-12-23; of item 28a, the rule
-only: its switch comes with Part 7); the owner's conversation builds Parts 1, 2, 5 and 6 and the
-video (Part 9), scheduled track CB the rest. Numbers marked *start* are starting values,
-to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
+only: its switch comes with Part 7) and the video (Part 9) made, in the owner's conversation; Part 3 built (0.9.92,
+2026-12-23; between a wing's pilots it comes with Part 7). Scheduled track CB builds the rest: Parts 4, 7 and 8.
+Numbers marked *start* are starting values, to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
 owner to overrule.
 
 ## The owner's notes
