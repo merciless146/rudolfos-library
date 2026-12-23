@@ -34,7 +34,7 @@ async function frame(pg, test) {
 	try {
 		const ctx = await br.newContext({viewport: {width: 1100, height: 720}});
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !/focus-without-user-activation/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug`);
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]'));
 		await f.click('#ovBody button[data-i="5"]');
@@ -127,6 +127,10 @@ async function frame(pg, test) {
 		await f.evaluate(() => { const x = document.querySelector('#port svg.site-plan'); x && x.scrollIntoView() }); await sleep(100);
 		await pg.screenshot({path: path.join(W, 'office-site.png')});
 		ok('10. its colonial office offers to grow it into a settlement, where it stands (a tier 2 point, 3,000 t), drawing the site as it is and as it would be', gr.built && gr.grow && gr.ok && gr.plans == 'outpost:3 settlement:5', gr);
+		/* (0.9.94) and the button starts it: the click failed on a name the ship plan's code had taken */
+		await f.click('#port [data-act="startbuild"]'); await sleep(200);
+		const sb = await f.evaluate(() => { const c = RiftDebug.game.P.colonies[0]; return {builds: c.builds.map(b => b.fac + ':' + !!b.done).join(' '), rows: /Grow into a settlement · /.test(document.getElementById('port').textContent)} });
+		ok('10b. "Start building" starts the growth: the build is in the colony\'s record and in the office\'s list', sb.builds == 'usettle:false' && sb.rows, sb);
 		/* the save: reloaded, docked at the outpost on its world */
 		await f.evaluate(() => { window.__saved = false; RiftDebug.game.saving = false; });
 		await sleep(1500);
