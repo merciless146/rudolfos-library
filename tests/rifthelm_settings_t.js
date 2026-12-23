@@ -24,7 +24,8 @@ try {
 	for (const m of cap.matchAll(/'([^']+)'/g)) asked.add(m[1]);
 	/* (what's asked: anything that starts with a capital, as every string shown does; not ids like 'high' or 'audio.on') */
 	/* (0.9.15: or among the keyed strings added beside the list, chooser.js's, in every language) */
-	const CH = require(path.join(DIR, 'chooser.js')).STR, keyed = x => CH[x] && I.LANGS.slice(1).every(l => CH[x][l[0]]);
+	const CH = Object.assign({}, require(path.join(DIR, 'chooser.js')).STR, require(path.join(DIR, 'manifest.js')).WORDS, require(path.join(DIR, 'cruisers.js')).WORDS),   /* (0.9.87: and those of these two) */
+		 keyed = x => CH[x] && I.LANGS.slice(1).every(l => CH[x][l[0]]);
 	const missing = [...asked].filter(x => /^[A-Z]/.test(x) && !I.EN.includes(x) && !keyed(x));
 	ok('6. every menu, HUD, control and caption string the game asks for has its translations', !missing.length, missing);
 	/* settings */
