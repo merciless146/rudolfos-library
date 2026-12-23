@@ -1025,8 +1025,13 @@ under it.
   a pull of the rear sight.
 - **Optics.** Over the forward shroud, which does not move *(the owner)*. Chosen: the reflex or the 2× optic there, not
   the 4× scope, as this part first had it. Nothing is mounted on the moving cover.
-- **The cassette.** The owner names it; its shape is chosen here: a broad, flat box as wide as the handguard, its
-  rounds in four columns that merge into the same feed, hooking in and rocking back as the magazine does.
+- **The cassette** is a twin drum (the owner, 2026-12-22, with a picture of one: "The cassette-style magazine on the
+  contraband version is supposed to be similar to cassette magazines for M4 rifles"): a straight tower into the well
+  with a drum each side of it, and a bar across the front clamping the two to the tower. It hooks in and rocks back
+  as the magazine does. (This part first guessed a broad flat box, and it was built so before the owner's word.)
+- **The drum lies along the barrel,** as its rounds do: its round faces to the muzzle and to the shooter, a slab from
+  the side (the owner, 2026-12-22: "Check the direction the drum magazine is facing … It needs to be fixed"; it was
+  first built with its axis across the rifle).
 
 **How it works, a shot at a time** (the cycle the animations follow):
 1. **Fire.** The trigger lets the hammer go. It strikes the firing pin in the rear assembly.
