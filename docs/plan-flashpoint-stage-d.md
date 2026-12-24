@@ -211,6 +211,20 @@ Runs beside the rest; none of it waits for rooms.
 The owner, 2026-12-24: "Typed and voice chat for both Rifthelm and Flashpoint, with separate channels for system/instance
 and team. Galaxy chat channel is available while docked at a port or in the Flashpoint lobby."
 
+**Status:** step 1 built (Rifthelm 0.9.107; RudolfOS's `rudolf-duel` in a pull request of its own): typed chat in System or
+Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". No screen has it
+yet. Next: the screens (Rifthelm's first; Flashpoint's with Part D4's lobby), then voice, then Galaxy.
+- **Who hears what:** a guest hears and writes nothing until the host's game has welcomed them, so a changed game that joins with
+  the code and says nothing does not listen in. The writer gets their own line back from the relay, so all see one order.
+- **System in a wing:** each game says which system it is in, and the relay compares. A wing's System line reaches those in it only.
+- **The honest limit:** sides are the host's word (item 5), so a host who changes their game can put themselves on the other
+  side and read its Team lines. Their game decides the whole battle, so they know the rest already.
+- **A block is by name,** all that one game knows of another's player: somebody who takes a new name is not known again.
+- **The filter** uses all nine lists whatever language the player reads. A word that is ordinary in another of the nine (the French
+  *con*, the German *dick*) is hidden only for players of the language where it is rude. Mild words (damn, hell, crap) are left,
+  as are three-letter names with digits (A55, F4G). Checked against dictionaries of the nine languages, some 1.8 million words, and every
+  string of both games.
+
 1. **The channels:**
 
    | | Rifthelm | Flashpoint | Typed | Spoken |

@@ -22,7 +22,10 @@ What it promises:
 `load.mjs` fills one room with sixteen players at a battle's full rate and measures it:
 `node tools/duel-relay/load.mjs [SECONDS]`.
 
-Tests (local only): `tests/flashpoint_relay_t.js` covers protocol 3 in both; `tests/rifthelm_duel_relay_t.js` covers the Node relay over real WebSockets, the timers, and
+It also carries typed chat for games that ask for it (docs/duel-protocol.md, "Typed chat"): the relay decides who hears a line, and
+keeps and logs none.
+
+Tests (local only): `tests/rifthelm_chat_t.js` covers chat in both relays; `tests/flashpoint_relay_t.js` covers protocol 3 in both; `tests/rifthelm_duel_relay_t.js` covers the Node relay over real WebSockets, the timers, and
 the Worker on a stand-in for its runtime. `tests/rifthelm_duel_net_browser_t.js` runs two Chromium pages dueling
 through `relay.mjs`.
 

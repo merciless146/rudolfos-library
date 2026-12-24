@@ -139,6 +139,29 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
 - **A slow line:** the Node relay lets go a player with more than 1 MB waiting to be sent to them.
 - **The Worker's address** carries the routing: `?want=quick&proto=3&ver=...&mode=koth`; `host` and `join` as before.
 
+### Typed chat (every protocol)
+
+For Rifthelm and Flashpoint (docs/plan-flashpoint-stage-d.md, Part D11). In the Node relay, the Worker and Rudolf OS's `rudolf-duel`
+(1.6.5). A game that wants it says `"chat":1` in its hello, and a relay that has it says `"chat":1` in its `room`, `wait` and
+`paired`. Without both, everything is as above: an older relay is never sent a message it does not know, and an older game hears
+nothing of chat.
+
+    {"t":"chat","ch":"room"|"team","s":"on my way"}                 from a player
+    {"t":"chat","f":SEAT,"ch":"room"|"team","s":"on my way"}        to each who may hear it, the writer too
+    {"t":"chat","no":"long"|"fast"|"channel"|"side"|"silenced"|"wait"}   to the writer: not passed on, and why
+
+- **The relay writes the line anew,** with the seat it knows (0 the host, 1 a duel's guest) and no other field of the writer's. It passes
+  the host's game by. A game's own message always begins `{"t":"g"`, so a game takes a line only from a text that begins
+  `{"t":"chat",` (`net.js` `seatOk`).
+- **`room`** is everyone in the room. In a wing (protocol 2) it is those at the writer's place: `{"t":"at","at":"1234"}` says where a
+  player is (1 to 24 letters, digits and `._:-`, only compared; nothing said is a place too).
+- **`team`** is the whole wing; in protocol 3 the writer's side, as the host told it with `side` (`"id":0` for the host's own; no side:
+  `"side"`). A duel has none (`"channel"`).
+- **The host's word on a guest** (protocols 2 and 3): `{"t":"talk","id":N,"may":"all"|"hear"|"none"}`. A guest starts at `none`, hearing
+  and writing nothing (`"wait"`), until the host's game has welcomed them. `hear` is silenced. A guest who sends it is let go.
+- **Limits:** 200 characters (`"long"`), a line a second and three at once after a pause (`"fast"`), besides the connection's own. Control
+  characters and line ends become spaces. No line is kept or logged.
+
 ## The game's part
 
 All of these are `{"t":"g","k":...}` messages.
