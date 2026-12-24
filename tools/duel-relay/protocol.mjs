@@ -20,6 +20,17 @@
      {"t":"g","to":"A", goes to that side only: what one side may not know is never sent to it;
    - the host removes a player ({t:'kick', id}), whose address cannot join that room again. Addresses are held in memory
      for the room's life only, and told to nobody.
+   (Flashpoint and Rifthelm, the same plan's Part D11) Typed chat, in every protocol, for games whose hello says chat: 1 (the
+   relay's answers then say "chat":1 too; a relay or a game that does not say it is as it was):
+   - {t:'chat', ch: 'room' | 'team', s}: a line. The relay writes it anew, {"t":"chat","f":SEAT,"ch":...,"s":...}, and
+     sends it to those of the channel, the writer too. The host's game never carries it, so it cannot change it.
+   - 'room' is everyone in the room; in a wing (protocol 2), those who say they are at the same place ({t:'at', at}: a
+     star's name, only compared). 'team' is the whole wing, or in protocol 3 the writer's side as the host told it (id 0:
+     the host's own). A duel has no team.
+   - in protocols 2 and 3 a guest hears and writes nothing until the host has let them in: {t:'talk', id, may: 'all' |
+     'hear' | 'none'} ('hear': silenced).
+   - a line not passed on is answered {t:'chat', no: 'long' | 'fast' | 'channel' | 'side' | 'silenced' | 'wait'}.
+   No line is kept or logged.
    GPL-2.0-or-later. ===== */
 export const PROTO = 1, PROTOS = [1, 2, 3], MAXSIZE = 4, MAXROOM = 16;
 /* the games of each protocol */
@@ -34,14 +45,20 @@ export const LIMITS = {
 	alone: 7200,        /* (protocol 3) seconds a host may play on with no guest: it fights beside bots meanwhile */
 	perIp: 20           /* connections from one address at once (the servers count them): a full room behind one router */
 };
+/* chat: characters a line, lines a second (and at once, after a pause: the game itself keeps to one a second, the line may not) */
+export const CHAT = {chars: 200, rate: 1, burst: 3};
 export const CODE = {chars: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', len: 6};
 export const modeOk = m => typeof m == 'string' && /^[a-z]{2,12}$/.test(m);
 const verOk = v => typeof v == 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v);
+const atOk = a => typeof a == 'string' && /^[0-9A-Za-z._:-]{1,24}$/.test(a);
+/* a line as it goes out: one line of whole characters (control characters and line ends are spaces, half a surrogate pair is U+FFFD) */
+export const chatText = s => s.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, x => x.length == 2 ? x : '\ufffd').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/^ +| +$/g, '');
 export const codeOk = c => typeof c == 'string' && c.length == CODE.len && [...c].every(x => CODE.chars.includes(x));
 export function makeCode(rnd) { let c = ''; for (let i = 0; i < CODE.len; i++) c += CODE.chars[Math.floor(rnd() * CODE.chars.length)]; return c }
 const TEXT = {
 	bad: 'That is not a duel the relay knows.', version: 'The other player runs another version of the game.', room: 'There is no duel with that code.',
 	full: 'That game is full.', busy: 'The relay is busy.', limit: 'Too much, too fast.', removed: 'The host removed you from this room.', time: 'Nothing heard in time.'};
+const on = c => c.chat ? {chat: 1} : {};   /* (said only to a game that asked) */
 const err = (why, more) => JSON.stringify(Object.assign({t: 'error', why, text: TEXT[why]}, more || {}));
 
 /* opt: {now() (seconds), rnd() (0-1: crypto's), single: a code (one room only: a LAN's service, or a Durable Object's
@@ -53,7 +70,7 @@ export class Lobby {
 		this.rooms = new Map(); this.clients = new Set();
 	}
 	connect(sock) {
-		const t = this.now(), c = {sock, room: null, role: null, at: t, heard: t, tokens: LIMITS.burst, filled: t, said: false, gone: false};
+		const t = this.now(), c = {sock, room: null, role: null, at: t, heard: t, tokens: LIMITS.burst, filled: t, said: false, gone: false, chat: false, may: 'none', lines: CHAT.burst, wrote: t, place: null, side: null};
 		this.clients.add(c); return c;
 	}
 	/* a text message from a player */
@@ -70,13 +87,14 @@ export class Lobby {
 		if (!m || typeof m != 'object') return this.drop(c, 'bad');
 		if (m.t == 'g') return;   /* (not paired yet: nobody to pass it to) */
 		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick' || m.t == 'side')) return this.rule(c, m);
+		if (c.room && c.chat && (m.t == 'chat' || m.t == 'at' || m.t == 'talk')) return this.chat(c, m);
 		if (m.t != 'hello' || c.said) return this.drop(c, 'bad');
 		c.said = true;
 		if (!PROTOS.includes(m.proto) || !(m.proto == 3 ? GAMES3 : GAMES).includes(m.game) || !verOk(m.ver) || !['host', 'join', 'quick'].includes(m.want)) return this.drop(c, 'bad');
 		if (m.proto == 2 && m.want == 'quick') return this.drop(c, 'bad');   /* (quick match is for duels) */
 		if (m.proto == 2 && m.want == 'host' && !(Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXSIZE)) return this.drop(c, 'bad');
 		if (m.proto == 3 && (m.want != 'join' && !(modeOk(m.mode) && Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXROOM))) return this.drop(c, 'bad');
-		c.game = m.game; c.ver = m.ver; c.proto = m.proto;
+		c.game = m.game; c.ver = m.ver; c.proto = m.proto; c.chat = m.chat === 1;
 		if (m.proto == 3 && m.want == 'quick') { const r = this.fullest(c, m.mode); return r ? this.pair(r, c) : this.host(c, true, m.size, m.mode) }
 		if (m.want == 'host') return this.host(c, false, m.proto == 1 ? 2 : m.size, m.mode);
 		if (m.want == 'join') {
@@ -102,10 +120,35 @@ export class Lobby {
 	rule(c, m) {
 		const r = c.room;
 		if (m.t == 'open') { r.open = m.on === true; this.say(r); return }
+		if (m.t == 'side' && m.id === 0) { c.side = m.side === 'A' || m.side === 'B' ? m.side : null; return }   /* (the host's own: for chat) */
 		const g = r.guests.find(g => g.id === m.id); if (!g) return;   /* (gone already) */
 		if (m.t == 'side') { g.side = m.side === 'A' || m.side === 'B' ? m.side : null; return }
 		if (g.sock.ip) (r.bars || (r.bars = new Set())).add(g.sock.ip);
 		this.drop(g, 'removed');
+	}
+	/* (typed chat) a line, where a player is, and the host's word on who may hear and write. Who hears what is decided here,
+	   by what the relay itself knows: the seat, the room, the side and the place */
+	chat(c, m) {
+		const r = c.room, host = c.role == 'host', no = why => c.sock.send(JSON.stringify({t: 'chat', no: why}));
+		if (m.t == 'at') { c.place = atOk(m.at) ? m.at : null; return }
+		if (m.t == 'talk') {
+			if (!host || r.proto == 1) return this.drop(c, 'bad');
+			const g = r.guests.find(g => g.id === m.id); if (g) g.may = m.may === 'all' || m.may === 'hear' ? m.may : 'none'; return;
+		}
+		if (typeof m.s != 'string') return this.drop(c, 'bad');
+		const s = chatText(m.s), may = host || r.proto == 1 ? 'all' : c.may, t = this.now(); if (!s) return;
+		if (m.ch !== 'room' && !(m.ch === 'team' && r.proto != 1)) return no('channel');
+		if (may != 'all') return no(may == 'hear' ? 'silenced' : 'wait');
+		if ([...s].length > CHAT.chars) return no('long');
+		if (m.ch == 'team' && r.proto == 3 && !c.side) return no('side');
+		c.lines = Math.min(CHAT.burst, c.lines + (t - c.wrote) * CHAT.rate); c.wrote = t;
+		if (c.lines < 1) return no('fast'); c.lines--;
+		const text = JSON.stringify({t: 'chat', f: host ? 0 : r.proto == 1 ? 1 : c.id, ch: m.ch, s});
+		for (const o of [r.host, ...r.guests]) {
+			if (!o || o.gone || !o.chat || (o != r.host && r.proto != 1 && o.may == 'none')) continue;
+			if (m.ch == 'team' ? r.proto == 3 && o.side != c.side : r.proto == 2 && o.place != c.place) continue;
+			o.sock.send(text);
+		}
 	}
 	say(r) { if (r.proto == 3 && this.opt.roomSay) try { this.opt.roomSay(r) } catch (e) {} }
 	host(c, quick, size, mode) {
@@ -114,16 +157,16 @@ export class Lobby {
 		let code = S; if (!S) { do code = makeCode(this.rnd); while (this.rooms.has(code)) }
 		const r = {code, game: c.game, ver: c.ver, proto: c.proto, quick, size, mode: mode || null, open: quick, host: c, guests: [], get guest() { return this.guests[0] || null }, made: this.now()};
 		this.rooms.set(code, r); c.room = r; c.role = 'host';
-		if (c.proto == 3) { c.sock.send(JSON.stringify({t: 'room', code, open: r.open, size})); this.say(r) }
-		else if (quick) { c.sock.send('{"t":"wait"}'); if (this.opt.quickWait) this.opt.quickWait(code, c.ver) }
-		else c.sock.send(JSON.stringify({t: 'room', code}));
+		if (c.proto == 3) { c.sock.send(JSON.stringify({t: 'room', code, open: r.open, size, ...on(c)})); this.say(r) }
+		else if (quick) { c.sock.send(JSON.stringify({t: 'wait', ...on(c)})); if (this.opt.quickWait) this.opt.quickWait(code, c.ver) }
+		else c.sock.send(JSON.stringify({t: 'room', code, ...on(c)}));
 	}
 	pair(r, c) {
 		c.room = r; c.role = 'guest'; if (!r.paired) r.paired = this.now();
-		if (r.proto == 1) { r.guests.push(c); r.host.sock.send('{"t":"paired","role":"host"}'); c.sock.send('{"t":"paired","role":"guest"}'); return }
+		if (r.proto == 1) { r.guests.push(c); r.host.sock.send(JSON.stringify({t: 'paired', role: 'host', ...on(r.host)})); c.sock.send(JSON.stringify({t: 'paired', role: 'guest', ...on(c)})); return }
 		let id = 1; while (r.guests.some(g => g.id == id)) id++;   /* (the lowest free: a seat left is taken again) */
 		c.id = id; r.guests.push(c);
-		c.sock.send(JSON.stringify({t: 'paired', role: 'guest', id, size: r.size, ...(r.proto == 3 ? {code: r.code, mode: r.mode} : {})})); r.host.sock.send(JSON.stringify({t: 'joined', id})); this.say(r);
+		c.sock.send(JSON.stringify({t: 'paired', role: 'guest', id, size: r.size, ...(r.proto == 3 ? {code: r.code, mode: r.mode} : {}), ...on(c)})); r.host.sock.send(JSON.stringify({t: 'joined', id})); this.say(r);
 	}
 	/* a game's message: protocol 1, to the other as it is; protocol 2, the host's to every guest (or to one: "to"),
 	   a guest's to the host with "f" (who) added */
