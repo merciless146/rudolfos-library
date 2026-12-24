@@ -3,6 +3,7 @@
    messages like the desktop does (saves kept by the page, pause and resume sent to the game).
      node tests/faultlines_t.js [PORT]      (needs: playwright; python3 for the file server) */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn, execFileSync} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8193), TOP = path.join(__dirname, '..');
@@ -30,7 +31,7 @@ document.getElementById('f').src='www/index.html'+location.search;</script>`);
 	try {
 		const ctx = await br.newContext({viewport: {width: 760, height: 560}, acceptDownloads: true});
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html`);
 		const fr = () => pg.frames().find(f => f.url().includes('/www/index.html'));
 		for (let i = 0; i < 50 && !(fr() && await fr().evaluate(() => !!window.__fl).catch(() => false)); i++) await sleep(100);

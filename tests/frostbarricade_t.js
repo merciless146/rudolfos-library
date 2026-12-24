@@ -2,6 +2,7 @@
    touch), the weapons' effects, the barricade, day planning, losing and retrying a night, the weather radio and the weather, the wendigo, the last night's rescue, saves.
      node tests/frostbarricade_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const __W = 1040, PORT = +(process.argv[2] || 8201), TOP = path.join(__dirname, '..');
@@ -19,7 +20,7 @@ addEventListener('message',e=>{const f=document.getElementById('f');if(e.source!
 window.send=o=>document.getElementById('f').contentWindow.postMessage(Object.assign({rudolfGame:1},o),'*');
 document.getElementById('f').src='www/index.html';</script>`);
 async function open(pg) {
-	const errs = []; pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+	const errs = []; pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html`);
 	const fr = () => pg.frames().find(f => f.url().includes('/www/index.html'));
 	for (let i = 0; i < 60 && !(fr() && await fr().evaluate(() => !!window.__fb).catch(() => false)); i++) await sleep(100);

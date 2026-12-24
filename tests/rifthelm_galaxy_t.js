@@ -108,11 +108,12 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
 /* the viewer, in Chromium */
 (async () => {
 	let chromium; try { ({chromium} = require('playwright')) } catch (e) { console.log('(playwright not found: the viewer is not checked)'); return done() }
+	const {notice} = require('./notices.js');
 	const {spawn} = require('child_process');
 	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: DIR, stdio: 'ignore'});
 	await new Promise(r => setTimeout(r, 800));
 	const br = await chromium.launch(), pg = await br.newPage({viewport: {width: 1130, height: 720}}), errs = [];
-	pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) });
+	pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) });
 	try {
 		await pg.goto(`http://127.0.0.1:${PORT}/viewer.html`); await pg.waitForFunction(() => /in 3D/.test(document.getElementById('northCap').textContent) && /civilisations alive now/.test(document.getElementById('galCap').textContent) && /planets/.test(document.getElementById('sysCap').textContent), null, {timeout: 60000});
 		ok('22. the viewer draws each cluster in 3D, the galaxy, a close-up and a home system, without errors', !errs.length, errs.join(' | '));

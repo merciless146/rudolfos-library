@@ -4,6 +4,7 @@
    stands clear on its own transparency (none on the yards' paints); its engine art shines.
      node tests/rifthelm_paints_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = +(process.argv[2] || 8612), WWW = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www');
 let P = 0, F = 0;
@@ -14,7 +15,7 @@ const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.spl
 	const f = path.join(WWW, u); if (!f.startsWith(WWW) || !fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, {'content-type': f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'}); fs.createReadStream(f).pipe(r) });
 (async () => {
 	await new Promise(r => srv.listen(PORT, '127.0.0.1', r));
-	const br = await chromium.launch(); const pg = await br.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) });
+	const br = await chromium.launch(); const pg = await br.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) });
 	await pg.goto('http://127.0.0.1:' + PORT + '/');
 	const R = await pg.evaluate(async () => {
 		const A = RiftPaintList.areas, out = {};

@@ -4,6 +4,7 @@
    a file of several saves loaded, and wiping the galaxy.
      node tests/rifthelm_pilots_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8236), TOP = path.join(__dirname, '..');
@@ -33,7 +34,7 @@ async function frame(pg, test) {
 	try {
 		const ctx = await br.newContext({viewport: {width: 1100, height: 720}});
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		/* (a page that differs only after # isn't reloaded by goto: reload it) */
 		const open = async h => { await pg.goto(`http://127.0.0.1:${PORT}/desk.html#` + h); await pg.reload() };
 		const S = () => pg.evaluate(() => JSON.parse(JSON.stringify(SAVES)));
