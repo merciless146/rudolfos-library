@@ -105,6 +105,13 @@ they stay within the relay's reach however far the system's worlds are.
   m}` to the host: `m` its `st` (`to` null), or a `hit` or `kill` for one seat; the host passes it on, from that
   keeper only, to the others in its system (`st` as `{k:'kst', kp, ...}`, the keeper's seat in `kp`). The others'
   `in` goes on from the host to the keeper as `{k:'kin', fs, ...}` (`fs`: whose).
+- (0.9.104) Cruise (`wingcruise.js`): `in` carries `sp` (1 in cruise, 2 in a jump's tunnel; absent in normal space) and, in cruise,
+  `cz`, the speed; `sa`, where its star is, for 3 s after arriving by a jump; `wk`, the id of a computer's ship whose low wake the
+  guest has come to. `st` carries, every third time, `cr`: `{s, d, h}`, the ships in cruise (`w` the seat, for a pilot), those of the
+  computer's that dropped out in the last 2 s, and the high wakes standing; whoever is in cruise is not in `ps`. `{k:'hw', star, h}`
+  (the host to each pilot left in a system): one of the wing jumped away from it. `st`, `wing`, `jump`, `in` and `wh`'s fifth item
+  carry `sd`, the day the system's worlds stand at in that game. A ship or a shot far from the message's centre has a centre of its
+  own (`o`; `at` for an NPC).
 
 ## The game's part
 

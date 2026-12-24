@@ -1501,6 +1501,25 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.104: cruise across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its first PR). Until now a wing's pilots in cruise
+  vanished from each other, and a guest met no ships there at all.
+  - **Wing mates in cruise** see each other by the same rules as any ship (speed, reach, worlds between), each in their own game:
+    with a name, the wing's colour, the ship-target keys and the orrery. From normal space they are not seen, nor the reverse.
+  - **The host's cruising ships** are on its guests' screens too, the same ships. A guest's cruisebreaker does not hold them, nor
+    anyone's a wing mate, until the second PR.
+  - **Low wakes:** a wing mate or a ship of the host's you had targeted leaves you yours; followed, you come out by them. The
+    keeper of the system puts its ship there when a guest comes for it, if it did drop there and the guest is there.
+  - **High wakes:** a pilot who jumps away leaves one for those of the wing still in the system; a ship's jump leaves one for
+    everyone there, and for whoever comes within its two minutes. The last pilot to leave leaves none.
+  - **Found on the way, and mended:** with the host in cruise, normal space stood still for guests in it (it goes on now, as it
+    does while the host is docked); a guest across the system from the host was sent no ships near them (a place more than 160 km
+    from the message's centre now has a centre of its own); worlds stood on each pilot's own day, so a port was in two places
+    for two pilots; the first guest to reach a system was not always the one to keep it; a pilot without a name was "You" on the
+    others' screens; and a guest keeping a system could have the host send another guest the relay's own "left", ending the wing
+    for them (`net.js` sendTo).
+  - The rules and checks are `wingcruise.js`, plain data. Tested in `tests/rifthelm_wingcruise_t.js` (25 checks: what is refused, the
+    last-player rule, rooms of two and four over the relay's protocol) and, in the game with three pilots,
+    `tests/rifthelm_wingcruise_browser_t.js` (17; port 8791).
 - **0.9.103: ports in orbit go at a twentieth of their speed** (the owner, 2026-12-24: "Orbital starports are traveling in
   orbit too fast. They need to go about a twentieth of the speed they are currently set to orbit at"). A port holds still
   and its world turns under it, so its speed over the ground is the world's turning: up to 8,672 m/s in the 56 ports
