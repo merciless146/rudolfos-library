@@ -311,6 +311,25 @@ function phoneMsgs(ctx, msgs, x, y, w, hMax, t, MT) {
 	show.forEach((l, i) => { ctx.globalAlpha = Math.min(1, (MT - (t - l.m.t)) / 1.5); text(ctx, l.s, x + 8, y + 16 + i * 15, {mono: true, size: 11, col: pal(l.m.col) || C.green}) });
 	ctx.restore(); ctx.globalAlpha = 1;
 }
+/* (0.9.101) the flight panel's row of states, fitted to the room it has: chips [text, colour, fuel cells or null, a short
+   text or null, how soon it may be left out (0 or absent: never; the higher go first)]. Tried in turn until the row fits:
+   whole at 11 px, then 10; then with as few short texts as will do, the longest savings first, at 11 or 10 px (whichever
+   keeps more whole words, the larger on a tie), then at 9; then the ones that may go, the least needed first; and if even
+   that is too wide, 8 px and the row's end left off. measure(text, size) gives a text's width. Returns {size, pad, gap,
+   seg, short: how many were shortened, items: [{s, col, cells, segs, w}], width} */
+function fitChips(chips, room, measure) {
+	const lay = (list, size, short) => { const pad = size + 1, gap = size >= 11 ? 6 : 4, seg = size >= 10 ? 4 : 3; let width = 0;
+		const items = list.map((c, i) => { const [t, col, cells, sh] = c, s = short.has(c) && sh ? sh : t, segs = cells ? Math.min(10, Math.max(1, Math.ceil(cells.cap))) : 0, w = measure(s, size) + pad + (segs ? segs * seg + 3 : 0); width += w + gap; return {s, col, cells, segs, w} });
+		return {size, pad, gap, seg, short: short.size, items, width: Math.max(0, width - gap)} };
+	/* the fewest short texts that fit at this size (null: not even all of them) */
+	const least = (list, size) => { const short = new Set(), by = list.filter(c => c[3]).sort((a, b) => (measure(b[0], size) - measure(b[3], size)) - (measure(a[0], size) - measure(a[3], size)));
+		for (let i = 0; ; i++) { const L = lay(list, size, short); if (L.width <= room) return L; if (i >= by.length) return null; short.add(by[i]) } };
+	const two = [11, 10].map(z => least(chips, z)).filter(Boolean).sort((a, b) => a.short - b.short || b.size - a.size)[0];
+	if (two) return two;
+	let list = chips.slice(), L = least(list, 9); if (L) return L;
+	for (const d of [...new Set(chips.map(c => c[4] || 0).filter(d => d > 0))].sort((a, b) => b - a)) { list = list.filter(c => (c[4] || 0) != d); L = least(list, 9); if (L) return L }
+	for (;;) { L = lay(list, 8, new Set(list)); if (L.width <= room || list.length <= 1) return L; list = list.slice(0, -1) }
+}
 function draw(ctx, W, H, h, t) {
 	ctx.save();
 	const cx = W / 2, cy = H / 2, small = W < 700;
@@ -493,24 +512,30 @@ function draw(ctx, W, H, h, t) {
 	const zero = ty + tH * (1 / 1.3), thr = Math.max(-0.3, Math.min(1, h.throttle || 0));
 	ctx.fillStyle = h.cruise ? C.cyan : C.amber; if (thr >= 0) ctx.fillRect(tx, zero - thr * (zero - ty), 12, thr * (zero - ty)); else ctx.fillRect(tx, zero, 12, (-thr / 0.3) * (ty + tH - zero));
 	ctx.fillStyle = C.muted; ctx.fillRect(tx - 4, zero, 20, 1);
-	const chips = [[TT(h.mode == 'analysis' ? 'ANALYSIS' : 'COMBAT'), h.mode == 'analysis' ? C.cyan : C.amber], [TT(h.fa ? 'FA ON' : 'FA OFF'), h.fa ? C.cyan : C.amber]];
-	if (h.landed) chips.push([TT('LANDED'), C.green]); else if (h.gear) chips.push([TT('GEAR DOWN'), C.amber]);
-	if (h.lights) chips.push([TT('LIGHTS'), C.text]);
-	if (h.nv) chips.push([TT('NV'), C.green]);
+	const chips = [[TT(h.mode == 'analysis' ? 'ANALYSIS' : 'COMBAT'), h.mode == 'analysis' ? C.cyan : C.amber, null, TT(h.mode == 'analysis' ? 'ANL' : 'CBT')], [TT(h.fa ? 'FA ON' : 'FA OFF'), h.fa ? C.cyan : C.amber]];
+	if (h.landed) chips.push([TT('LANDED'), C.green]); else if (h.gear) chips.push([TT('GEAR DOWN'), C.amber, null, TT('GEAR')]);
+	if (h.lights) chips.push([TT('LIGHTS'), C.text, null, TT('LT'), 1]);
+	if (h.nv) chips.push([TT('NV'), C.green, null, null, 1]);
 	if (h.cloak) chips.push(h.cloak == 'on' ? [TT('CLOAKED'), '#b9a4ff'] : [TT('SHOWN') + ' ' + h.cloak, C.amber]);   /* (0.5.9: the cloaking field; shown for a few seconds after firing or a hit) */
-	if (h.lowProfile) chips.push([TT('LOW PROFILE'), C.green]);   /* (0.9.87: hidden from faster ships; in the CRUISE chip's place, or the row runs past the panel) */
-	else if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted]);
+	if (h.lowProfile) chips.push([TT('LOW PROFILE'), C.green, null, TT('LOW')]);   /* (0.9.87: hidden from faster ships; in the CRUISE chip's place, or the row runs past the panel) */
+	else if (h.cruise) chips.push([TT('CRUISE'), C.cyan]); else if (h.charging) chips.push([TT('CHARGING') + ' ' + Math.ceil(h.charging) + slowed(h), C.cyan, null, TT('CHG') + ' ' + Math.ceil(h.charging) + slowed(h)]); else if (h.massLocked) chips.push([TT('MASS LOCKED'), C.muted, null, TT('M-LOCK'), 2]);
 	if (h.jumpCharge) chips.push([TT('JUMP') + ' ' + Math.ceil(h.jumpCharge) + slowed(h), C.cyan]);
-	if (h.ap) chips.push([h.ap, C.cyan]);
-	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber]);
+	if (h.ap) chips.push([h.ap, C.cyan, null, TT('AP')]);
+	if (h.reboot) chips.push([TT('REBOOTING') + ' ' + Math.ceil(h.reboot), C.amber, null, TT('RBT') + ' ' + Math.ceil(h.reboot)]);
 	if (h.o2) chips.push([h.o2.text, h.o2.low ? C.red : C.amber]);
 	/* (0.9.1) fuel in cells: the figure, and the tanks drawn as their cells (up to 10 marks, each a share when there are more) */
-	if (h.fuelU != null && h.cells) chips.push([TT('FUEL') + ' ' + (Math.round(h.fuelU * 10) / 10) + '/' + h.cells, h.scooping ? C.cyan : h.fuelU < Math.min(h.cells * 0.25, h.cells - 0.5) ? C.amber : C.muted, {u: h.fuelU, cap: h.cells}]);
+	if (h.fuelU != null && h.cells) chips.push([TT('FUEL') + ' ' + (Math.round(h.fuelU * 10) / 10) + '/' + h.cells, h.scooping ? C.cyan : h.fuelU < Math.min(h.cells * 0.25, h.cells - 0.5) ? C.amber : C.muted, {u: h.fuelU, cap: h.cells}, (Math.round(h.fuelU * 10) / 10) + '/' + h.cells]);
 	else if (h.fuel != null) chips.push([TT('FUEL') + ' ' + Math.round(h.fuel * 100) + '%', h.fuel < 0.25 ? C.amber : C.muted]);
-	if (h.gFelt != null) chips.push([h.gFelt.toFixed(1) + ' g', h.gFelt > 4 ? C.amber : C.muted]);
+	if (h.gFelt != null) chips.push([h.gFelt.toFixed(1) + ' g', h.gFelt > 4 ? C.amber : C.muted, null, null, 3]);
+	/* (0.9.101; the owner, 2026-12-23: "The stats in the bottom left need to fit neatly inside of the box. Currently they will
+	   stretch off of the box and end up behind the target display") the row is fitted to the panel, short of its throttle bar:
+	   smaller type first, then short names, then the least needed left out (fitChips) */
+	const fitted = fitChips(chips, tx - 8 - (bx + 12), (t, size) => { ctx.font = '600 ' + size + 'px ' + MONO; return ctx.measureText(t).width });
 	let chx = bx + 12;
-	for (const [s, col, cells] of chips) { ctx.font = '600 11px ' + MONO; const segs = cells ? Math.min(10, Math.max(1, Math.ceil(cells.cap))) : 0, w = ctx.measureText(s).width + 12 + (segs ? segs * 4 + 4 : 0); ctx.strokeStyle = col; ctx.strokeRect(chx + 0.5, by + 72.5, w, 20);
-		if (segs) { const per = cells.cap / segs, x0 = chx + w - segs * 4 - 4; for (let i = 0; i < segs; i++) { const f = Math.max(0, Math.min(1, (cells.u - i * per) / per)); ctx.globalAlpha = 0.3; ctx.fillStyle = col; ctx.fillRect(x0 + i * 4, by + 77, 3, 10); ctx.globalAlpha = 1; if (f > 0) ctx.fillRect(x0 + i * 4, by + 87 - 10 * f, 3, 10 * f) } }   /* (0.9.1: the cells) */ text(ctx, s, chx + 6, by + 86, {mono: true, size: 11, col, weight: 600}); chx += w + 6 }
+	for (const {s, col, cells, w, segs} of fitted.items) { ctx.strokeStyle = col; ctx.strokeRect(chx + 0.5, by + 72.5, w, 20);
+		if (segs) { const per = cells.cap / segs, x0 = chx + w - segs * fitted.seg - 3; for (let i = 0; i < segs; i++) { const f = Math.max(0, Math.min(1, (cells.u - i * per) / per)); ctx.globalAlpha = 0.3; ctx.fillStyle = col; ctx.fillRect(x0 + i * fitted.seg, by + 77, fitted.seg - 1, 10); ctx.globalAlpha = 1; if (f > 0) ctx.fillRect(x0 + i * fitted.seg, by + 87 - 10 * f, fitted.seg - 1, 10 * f) } }   /* (0.9.1: the cells) */
+		text(ctx, s, chx + fitted.pad / 2, by + 86 - (11 - fitted.size) / 2, {mono: true, size: fitted.size, col, weight: 600}); chx += w + fitted.gap }
+	h.chipRow = {x0: bx + 12, x1: chx - fitted.gap, max: tx - 8, n: fitted.items.length, of: chips.length, size: fitted.size};   /* (for the tests) */
 	if (sf) text(ctx, TT('GND') + ' ' + fmtSpeed(sf.vh) + (h.fa ? ' · ' + TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : ''), bx + 12, by + 110, {size: 11, col: C.muted});
 	else if (h.nextLeg) text(ctx, h.nextLeg, bx + 12, by + 110, {size: 11, col: C.cyan, weight: 600});
 	else text(ctx, h.fa ? TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : (h.thrustNote || TT('Thrust') + ' ' + Math.round(thr * 100) + '%'), bx + 12, by + 110, {size: 11, col: C.muted});
@@ -622,6 +647,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

@@ -1501,6 +1501,22 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.101: the flight panel's row fits its box, and ships keep clear of each other at a port's mouth** (the owner, 2026-12-23:
+  "The stats in the bottom left need to fit neatly inside of the box... Also, the autopilot will cause an incoming player to
+  fly into outgoing ships from a port, and vice versa").
+  - **The row of states** (COMBAT, FA ON, MASS LOCKED, AUTOPILOT, FUEL...) ran past the flight panel and under the target
+    display. It is fitted to the panel, short of the throttle bar (`hud.js` fitChips): smaller type first (10 px), then short
+    names, as few as will do (AP, M-LOCK, the fuel's figures alone, CBT), then the least needed left out (the g felt, MASS
+    LOCKED, the lights). The mode, the flight assist, the autopilot and the fuel always stay.
+  - **Lanes** (`autopilot.js` laneOf): through a wide mouth (a Halo's or a Geode's slot, 140 m) ships coming in keep a quarter
+    of its width to one side and ships going out to the other; a hull too wide for a side takes the middle. The pilot's
+    autopilot, the port's own traffic and a launch all use them.
+  - **Giving way** (giveWay, mouthFree): where two ships cannot pass (a wide hull, or a narrow iris: a Trefoil's, a Bloom's,
+    a Lantern's), the one coming in waits to one side of the run in for the one going out ("Autopilot: holding for traffic
+    leaving..."); the port does not send one out while one is in the last 250 m of its run in; and no ship runs into a
+    slower one ahead in its lane. A pilot flying by hand with a clearance is told "traffic leaving the mouth".
+  - Before, flown in the test with nothing else changed, one coming in and one going out met head on. 15 checks in
+    `tests/rifthelm_lanes_t.js`. Not here: pads on the ground, where ships come and go by different ways already.
 - **0.9.100: your fleet carrier in the sky, boarded, and carrying a colony's goods** (docs/plan-rifthelm-carriers.md Part 3, its
   second PR: items 2, 3 in a first form, and 7). 0.9.99 is #282's.
   - **Seen:** a model of its own (`meshes.js` ownCarrier, 1.8 km): two hulls, a flight deck across them with twelve pads, a dock

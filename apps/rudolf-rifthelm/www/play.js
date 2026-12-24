@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.100'};
+const BUILD = {name: 'Rifthelm', version: '0.9.101'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -303,6 +303,8 @@ function launch(first) {
 	if (!st) { const a = arrivalPoint(); s = Fl.create(ship, a) }
 	else {
 		const sp = Sc.spawn(scene, first ? (DEBUG && +Q.get('spawn') || 2500) : 30);
+		/* (0.9.101) launched into the lane of those going out */
+		if (!first) { const lp = Ap.lanePoint(st, Ap.laneOf(st, ship.length / 2, -1), game.t, Sc); sp.p = add(sp.p, Sc.toWorldDir(st, lp)) }
 		s = Fl.create(ship, first ? sp : {p: sp.p, q: Sc.lookRotation(st.axis, st.y), v: mul(st.axis, 40)});
 		if (!first) s.q = Sc.lookRotation(st.axis, st.y);
 	}
@@ -886,6 +888,14 @@ function trafficHull(size) {
 	const ok = S.ships().filter(x => !x.precursor && x.who.some(w => TRAFFIC.who.includes(w)) && Atc.classOf(x) == size);
 	return ok.length ? ok[Math.floor(Math.random() * ok.length)] : null;
 }
+/* (0.9.101) the other ships about the port's mouth, for the lanes and the giving way (autopilot.js): everyone but `me`
+   (an NPC, or null for the pilot) */
+function mouthOthers(me) {
+	const out = []; if (!st) return out;
+	if (me && s && !game.docked) out.push({p: s.p, v: s.v, r: s.radius || ship.length / 2});
+	for (const n of game.npcs) { if (n === me || n.gone || n.cz || !n.s || len(sub(n.s.p, st.c)) > 6000) continue; out.push({p: n.s.p, v: n.s.v, r: n.s.radius || n.ship.length / 2}) }
+	return out;
+}
 function trafficEvent(portId, e) {
 	if (!wingKeeps()) return;   /* (0.6.3: a guest's traffic, like its other ships, comes from the host's game; 0.6.4: unless it's away) */
 	if (!s || game.docked || game.jump || game.npcs.filter(n => n.traffic).length >= TRAFFIC.max) return;
@@ -897,7 +907,13 @@ function trafficEvent(portId, e) {
 		if (!st) return;
 		const D = st.def.dock;
 		if (e.k == 'npcIn') { const a = rnd() * 2 * Math.PI, r = 800 + rnd() * 2500, L = [Math.cos(a) * r, Math.sin(a) * r, D.z + TRAFFIC.spawn[0] + rnd() * (TRAFFIC.spawn[1] - TRAFFIC.spawn[0])]; p = Sc.toWorldPt(st, L); q = Sc.lookRotation(norm(sub(st.c, p)), st.y) }
-		else { p = Sc.toWorldPt(st, [0, 0, D.z - 30]); q = Sc.lookRotation(st.axis, st.y) }
+		else {
+			/* (0.9.101) out in its own lane, and only when nothing coming in would meet it in the mouth (it leaves unseen otherwise) */
+			const mine = mouthOthers(null); if (s && !game.docked) mine.push({p: s.p, v: s.v, r: s.radius || ship.length / 2});
+			if (!Ap.mouthFree(st, Sc, mine, hull.length / 2)) return;
+			const lp = Ap.lanePoint(st, Ap.laneOf(st, hull.length / 2, -1), game.t, Sc); p = Sc.toWorldPt(st, [lp[0], lp[1], D.z - 30]); q = Sc.lookRotation(st.axis, st.y);
+			if (game.clearance && game.clearance.port == T.ORBITAL && !game.docked && len(sub(s.p, st.c)) < 5000) say(st.name + ': traffic leaving the mouth', '#9fb0cc');
+		}
 	} else {
 		const P = padWorld(at.sp, e.pad), e0 = Math.abs(P.up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], h0 = norm(sub(e0, mul(P.up, dot(e0, P.up)))), h1 = cross(P.up, h0), a = rnd() * 2 * Math.PI;
 		away = add(mul(h0, Math.cos(a)), mul(h1, Math.sin(a)));
@@ -915,9 +931,9 @@ function trafficFly(n, dt) {
 	if (!T.surface) {
 		if (!st) { n.gone = true; return }
 		if (T.way == 'in') {
-			const r = Ap.dockStation(n.s, st, null, Sc); Fl.step(n.s, r.input, dt, r.frame);
+			const r = Ap.dockStation(n.s, st, null, Sc, {t: game.t, others: mouthOthers(n)}); Fl.step(n.s, r.input, dt, r.frame);   /* (0.9.101: its lane, and giving way) */
 			const dk = Sc.dockCheck(st, n.s, game.t, true); if (dk && dk.ok === true) n.gone = true;
-		} else { const r = Ap.departStation(n.s, st, Sc); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone && !cruDepart(n)) n.gone = true }   /* (0.9.88: into cruise) */
+		} else { const r = Ap.departStation(n.s, st, Sc, {t: game.t, others: mouthOthers(n)}); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone && !cruDepart(n)) n.gone = true }   /* (0.9.88: into cruise) */
 	} else {
 		const sp = T.sp, P = padWorld(sp, T.pad), wf = Sc.worldFrame(sp.body), gv = Fl.frameAt(wf, n.s.p).v, frame = Sc.gravityWell(scene, n.s.p) ? wf : null;
 		if (T.way == 'in') {
@@ -1454,7 +1470,8 @@ function apStep(ctl) {
 		if (!c0 || !c0.pad || game.docked) { game.ap = null; return ctl }
 		if (cz.on || cz.charge > 0) return ctl;
 		let r;
-		if (c0.port == T.ORBITAL) { if (!st) { game.ap = null; return ctl } r = Ap.dockStation(s, st, frameNear(), Sc); A.frame = r.frame }
+		if (c0.port == T.ORBITAL) { if (!st) { game.ap = null; return ctl } r = Ap.dockStation(s, st, frameNear(), Sc, {t: game.t, others: mouthOthers(null)}); A.frame = r.frame;
+			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + st.name, '#9fb0cc') }   /* (0.9.101) */
 		else {
 			const sp = (game.surfacePorts || []).find(x => x.q.id == c0.port); if (!sp) { game.ap = null; return ctl }
 			const P = padWorld(sp, c0.pad), gv = Fl.frameAt(Sc.worldFrame(sp.body), s.p).v, touchVz = Ld.TOUCH[Ld.padFor(ship.size)].vz;

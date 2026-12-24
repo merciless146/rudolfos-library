@@ -62,21 +62,73 @@ function cruise(s, targetPos, rem, lim) {
 /* ---- docking in space. Sc: scene.js; st the port. Returns the inputs, the stage, and the frame to fly them in:
    space's until the run in (a spinning port's frame would drag the ship round its axis faster than the thrusters
    can hold it, far out), the port's for the run in (to turn with it through the mouth) */
-function dockStation(s, st, frame0, Sc) {
+/* ---- (0.9.101; the owner, 2026-12-23: "the autopilot will cause an incoming player to fly into outgoing ships from a
+   port, and vice versa. Air-traffic control and autodock/autopilot needs refinement") traffic through a port's mouth.
+   Two rules, the same for the pilot's autopilot and for the port's own traffic:
+   - **Lanes.** The mouth is wide: ships coming in keep to one side of it and ships going out to the other, as far apart
+     as the mouth and the ship allow (laneOf: a quarter of the mouth's width at most; a hull too wide for a side takes
+     the middle).
+   - **Giving way.** Where two ships' lanes do not clear each other (a wide hull), the one coming in waits outside for
+     the one going out, which cannot stop in the mouth, and waits to one side of the run in, not in it; one about to leave waits for one already in the last 250 m.
+     And no ship runs into the one ahead of it in its own lane: it slows to its speed, and stops short of it.
+   opt, where given to dockStation and departStation: {t: the game's clock (a spinning mouth's lanes turn with it),
+   others: [{p, v, r}] the other ships near (world position, velocity, radius)}. Without it they fly the middle, alone,
+   as before 0.9.101. ---- */
+const LANE = {share: 0.5, wall: 8, corridor: 2600, wide: 220, clear: 12, commit: 250, follow: 300, gap: 60};
+const mouthHalf = D => D.iris ? D.iris : D.slot[0] / 2;
+/* how far off the middle a ship of radius r flies: way +1 in, -1 out (metres along the mouth's width) */
+function laneOf(st, r, way) { const half = mouthHalf(st.def.dock); return way * Math.max(0, Math.min(half * LANE.share, half - r - LANE.wall)) }
+/* the lane's place across the mouth, in the port's own axes now: a spinning mouth's turns with it */
+function lanePoint(st, k, t, Sc) { const D = st.def.dock; return D.spins && t != null ? Sc.rotZ([k, 0, 0], st.spin * t) : [k, 0, 0] }
+/* what the other ships ask of this one. way: +1 coming in, -1 going out. Returns {hold: wait, do not enter (or do not
+   leave); cap: the most speed along the lane, or Infinity; why: the ship given way to} */
+function giveWay(s, st, Sc, others, way, t) {
+	const D = st.def.dock, L = Sc.toLocal(st, s.p), kMe = Math.abs(laneOf(st, s.radius || 10, way)), out = {hold: false, cap: Infinity, why: null};
+	for (const o of others || []) {
+		if (!o || o.p === s.p) continue;
+		const Lo = Sc.toLocal(st, o.p), dz = Lo[2] - D.z; if (dz < -80 || dz > LANE.corridor || Math.hypot(Lo[0], Lo[1]) > LANE.wide) continue;
+		const vz = Sc.v.dot(o.v || [0, 0, 0], st.axis), r = o.r || 10, oway = vz > 3 ? -1 : vz < -3 ? 1 : dz < 200 ? -1 : 0;
+		if (oway == -way) {
+			/* head on: do the two lanes clear each other? */
+			if (kMe + Math.abs(laneOf(st, r, oway)) >= (s.radius || 10) + r + LANE.clear) continue;
+			const mine = L[2] - D.z;
+			if (way > 0 ? mine > LANE.commit : (mine < 60 && dz < LANE.commit + 150)) { out.hold = true; out.why = o }
+		} else {
+			/* the one ahead in my own lane (or drifting in it) */
+			const gap = way > 0 ? L[2] - Lo[2] : Lo[2] - L[2]; if (gap <= 0 || gap > LANE.follow) continue;
+			if (Math.hypot(Lo[0] - L[0], Lo[1] - L[1]) > (s.radius || 10) + r + LANE.clear) continue;
+			out.cap = Math.min(out.cap, gap < (s.radius || 10) + r + LANE.gap ? 0 : Math.max(0, Math.abs(vz) - 2)); out.why = out.why || o;
+		}
+	}
+	return out;
+}
+/* may a ship of radius r start out of the mouth now? (the port's traffic asks before one is flown out) */
+function mouthFree(st, Sc, others, r) { const g = giveWay({p: Sc.toWorldPt(st, [0, 0, st.def.dock.z - 30]), radius: r}, st, Sc, others, -1); return !g.hold && g.cap > 0 }
+function dockStation(s, st, frame0, Sc, opt) {
 	const D = st.def.dock, R = st.def.radius, P = AP.dock, L = Sc.toLocal(st, s.p), rho = Math.hypot(L[0], L[1]);
 	const u = rho > 1 ? [L[0] / rho, L[1] / rho] : [1, 0], out = R + P.side;
+	/* (0.9.101) its lane through the mouth: flown to from far out where the mouth is still, slid onto in the run in where it spins */
+	const k = opt ? laneOf(st, s.radius || 10, 1) : 0, lp = opt ? lanePoint(st, k, opt.t, Sc) : [0, 0, 0], lc = D.spins ? [0, 0, 0] : lp, rhoL = Math.hypot(L[0] - lc[0], L[1] - lc[1]);
+	const way = opt && opt.others ? giveWay(s, st, Sc, opt.others, 1, opt.t) : null;
 	let stage, goal, vAbs, fwd;
 	/* on the axis in front of the mouth (within a cone that narrows to it, so a little drift doesn't cut the run in
 	   short): in; tucked in beside or behind the port: out clear of it; behind its face: round to the front, wide;
 	   in front but off the axis: across onto it, well out */
-	if (L[2] > D.z - 20 && rho <= P.onAxis + P.cone * Math.max(0, L[2] - D.z)) stage = 'final';
+	if (L[2] > D.z - 20 && rhoL <= P.onAxis + (D.spins ? Math.abs(k) : 0) + P.cone * Math.max(0, L[2] - D.z)) stage = 'final';
 	else if (L[2] < D.z + 200 && rho < R + P.side * 0.5) { stage = 'clear'; goal = [u[0] * out, u[1] * out, L[2]] }
 	else if (L[2] < D.z + P.line * 2) { stage = 'round'; goal = [u[0] * out, u[1] * out, D.z + P.stand] }
-	else { stage = 'line'; goal = [0, 0, clamp(L[2], D.z + P.line * 2.5, D.z + P.stand)] }
+	else { stage = 'line'; goal = [lc[0], lc[1], clamp(L[2], D.z + P.line * 2.5, D.z + P.stand)] }
+	/* (0.9.101) giving way: not yet in the last of the run in, it waits where it is (and backs out of the mouth's front) */
+	if (way && way.hold && (stage == 'final' || stage == 'line')) {
+		/* out of the way of the one coming out: to the side of the run in, no nearer than 700 m, and still there */
+		const side = LANE.wide + (s.radius || 10) + 100, ux = rho > 30 ? u : [1, 0], hp = Sc.toWorldPt(st, [ux[0] * side, ux[1] * side, Math.max(L[2], D.z + 700)]), dh = sub(hp, s.p), dl = len(dh);
+		const V0 = velocityInput(s, dl > 5 ? mul(norm(dh), approachSpeed(s, dl, s.spec.vmax * P.cap, 0)) : [0, 0, 0], null), A0 = attitude(s, mul(st.axis, -1));
+		return {input: {pitch: A0.pitch, yaw: A0.yaw, roll: 0, throttle: V0.throttle, strafe: V0.strafe}, stage: 'hold', off: A0.off, frame: null, why: way.why};
+	}
 	if (stage == 'final') {
 		/* in along the axis at a steady speed, nulling the drift off it */
-		const lat = Sc.toWorldDir(st, [-L[0] * P.lateral, -L[1] * P.lateral, 0]);
-		const sp = L[2] - D.z > 300 ? Math.min(P.through, approachSpeed(s, L[2] - D.z - 250, s.spec.vmax * P.cap, P.final)) : P.final;
+		const lat = Sc.toWorldDir(st, [-(L[0] - lp[0]) * P.lateral, -(L[1] - lp[1]) * P.lateral, 0]);
+		const sp = Math.min(way ? way.cap : Infinity, L[2] - D.z > 300 ? Math.min(P.through, approachSpeed(s, L[2] - D.z - 250, s.spec.vmax * P.cap, P.final)) : P.final);
 		vAbs = add(lat, mul(st.axis, -sp)); fwd = mul(st.axis, -1);
 	} else {
 		const g = Sc.toWorldPt(st, goal), d = sub(g, s.p), dist = len(d);
@@ -113,9 +165,11 @@ function dockGround(s, pad, up, groundV, frame, touchVz, gearH) {
 
 /* ---- leaving (0.3.11: NPC traffic, flown by the same computer). From a space port: out of the mouth along the
    axis, turning with the port, then away in space's frame. Returns the inputs, the frame, and how far out it is */
-function departStation(s, st, Sc) {
+function departStation(s, st, Sc, opt) {
 	const D = st.def.dock, L = Sc.toLocal(st, s.p), inside = L[2] < D.z + 800;
-	const lat = Sc.toWorldDir(st, [-L[0] * 0.4, -L[1] * 0.4, 0]), sp = inside ? 40 : Math.min(s.spec.vmax * 0.6, 40 + (L[2] - D.z - 800) * 0.2);
+	/* (0.9.101) out in its own lane, the other side of the mouth from those coming in; waiting, or slowing, for the others */
+	const lp = opt ? lanePoint(st, laneOf(st, s.radius || 10, -1), opt.t, Sc) : [0, 0, 0], way = opt && opt.others ? giveWay(s, st, Sc, opt.others, -1, opt.t) : null;
+	const lat = Sc.toWorldDir(st, [-(L[0] - lp[0]) * 0.4, -(L[1] - lp[1]) * 0.4, 0]), sp = way && way.hold ? 0 : Math.min(way ? way.cap : Infinity, inside ? 40 : Math.min(s.spec.vmax * 0.6, 40 + (L[2] - D.z - 800) * 0.2));
 	const frame = inside ? Sc.frame(st) : null, A = attitude(s, st.axis), V = velocityInput(s, add(inside ? lat : [0, 0, 0], mul(st.axis, sp)), frame);
 	return {input: {pitch: A.pitch, yaw: A.yaw, roll: 0, throttle: V.throttle, strafe: V.strafe}, frame, out: L[2] - D.z};
 }
@@ -130,6 +184,6 @@ function departGround(s, pad, up, groundV, frame, away) {
 /* has the pilot taken the stick? (keys, a pad, the mouse, the touch stick: what play.js's controls read) */
 const touched = (c, thr) => Math.abs(c.pitch) > 0.25 || Math.abs(c.yaw) > 0.25 || Math.abs(c.roll) > 0.25 || Math.abs(c.strafe[0]) > 0.25 || Math.abs(c.strafe[1]) > 0.25 || Math.abs(thr || 0) > 0.25;
 
-const RiftAutopilot = {AP, attitude, velocityInput, approachSpeed, cruise, dockStation, dockGround, departStation, departGround, touched};
+const RiftAutopilot = {LANE, laneOf, lanePoint, giveWay, mouthFree, AP, attitude, velocityInput, approachSpeed, cruise, dockStation, dockGround, departStation, departGround, touched};
 if (typeof module != 'undefined') module.exports = RiftAutopilot; else root.RiftAutopilot = RiftAutopilot;
 })(typeof window != 'undefined' ? window : this);
