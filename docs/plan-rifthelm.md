@@ -1513,6 +1513,11 @@ also arms the first ships and adds fire groups:
     taller (H 0.12 to 0.15) so the island has room; every vertex is still inside it.
   - 11 checks in `tests/rifthelm_yardmodels_t.js`. A pilot's own carrier gets its model with its docking (the carriers plan,
     Part 3, items 2 and 3).
+- **0.9.96: a fleet carrier of your own, to buy** (docs/plan-rifthelm-carriers.md Part 3, its first PR; the owner, 2026-12-23).
+  At a shipyard that builds capital ships, a "Fleet carrier" card: 3,000,000,000 SU in the port's coin (a starting value), named
+  by the pilot, one to a pilot, no upkeep; six services fitted once each for a price; sold back for half. Kept in the save.
+  It cannot be seen, docked at, loaded or moved yet: those are the plan's next PRs (`carriers.js`; 17 checks in
+  `tests/rifthelm_carrier_t.js`).
 - **0.9.95: Flashpoint 0.35.0, Bulwark's gates and walls** (docs/plan-flashpoint.md Part 4b item 6's last; "The next items",
   entry 7). 0.9.94 is #276's.
   - Corewatch Beacon's two gates now stand closed (plate 1.2 m thick between their posts, 4,000 each), and the wall's two weakest

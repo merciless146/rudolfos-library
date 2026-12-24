@@ -9,7 +9,9 @@ it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
 (its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), all but **Move carrier here**,
-which comes with Part 4; Parts 3 to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+which comes with Part 4; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
+back, the save; `carriers.js`); the rest of Part 3 (its model, pads and docking, what the services do, its hold) and Parts 4
+to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -110,6 +112,12 @@ another system is a route there, the body the navigation target on arrival (not 
    picture); found bodies only; the tab and its key; touch; no errors on all three engines (Chromium is the baseline).
 
 ### Part 3. Owning a carrier
+**Its first PR built in 0.9.96** (`carriers.js`, the shipyard's "Fleet carrier" card in `port.js`, `save.js`; 17 checks in
+`tests/rifthelm_carrier_t.js`): items 1 (buying and naming; sold wherever capital ships are built, in the port's coin, not to
+a pilot at odds with its power), 4 as far as fitting goes (each service bought once, where the carrier is parked; what they
+do aboard comes with docking), 5 and 6. As built: it is sold back, and its services fitted, at the port it is parked by
+(docked aboard, once it has a dock); the record is `P.carrier`. Still to build here: items 2 and 3 (its model, drawn where
+it is parked; pads and docking), the services' work aboard, and item 7.
 1. Buying: at a great port's shipyard, *start* 3,000,000,000 SU (the dearest capital ships today are 1 to 2 billion), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
@@ -125,6 +133,13 @@ another system is a route there, the body the navigation target on arrival (not 
    price, at any time, docked aboard (what is stored aboard must be moved off first, or goes to the nearest port's
    storage).
 6. Tests: buying and naming; one per pilot; the save; services and their prices; selling it back.
+7. Its hold, for a colony's goods (the owner, 2026-12-23: "Demonstrate the use of player-owned carriers to facilitate the
+   transport of the large amounts of cargo necessary"): *start* 25,000 t (a station's whole 8,000 t and more; a great port's
+   25,000 t in one load). Loaded from your ship's hold docked aboard, or bought straight into it at the market of the port
+   it is parked by; it moves with the carrier (Part 4). Parked in a system where you are building, it is the depot: N at
+   the constructor hands over from the carrier's hold as well as your ship's, and hired haulage to that colony gets what a
+   rented carrier gives (30% less, half the days). Tests: loading and its limit; the hold in the save; delivery from it to
+   a build; selling back refused while it holds goods (built in 0.9.96).
 
 ### Part 4. Moving a carrier
 1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
