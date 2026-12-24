@@ -1,0 +1,259 @@
+# Flashpoint, Stage D: together and finished (plan)
+
+Asked for by the owner, 2026-12-24 ("Draft the stage D plan"). It is entry 8 of "The next items" in
+[plan-flashpoint.md](plan-flashpoint.md) and covers what that plan leaves for Stage D: Part 6 (rooms), Part 2c items 6 and
+8 (Contraband drops, the black market between players), Part 5 item 10 (pilots in orbit) and Part 7 (the finish).
+The owner's choices are under "Decided". Chat (Part D11) is for both games. **Nothing here is built yet.** Numbers marked
+*start* are tuned in play.
+
+## Where things stand
+Read in the code on 2026-12-24 (Flashpoint 0.35.0, Rifthelm 0.9.104):
+
+- **The battle** (`fp-battle.js`) steps 30 times a second and is already sixteen soldiers, but it knows one player: side
+  A's second place, one set of controls (`step(S, I)`), one fitting, one pay slip.
+- **The relay** (`tools/duel-relay`, protocols 1 and 2) seats four at most. The host sends once and the relay copies it to
+  every guest; a guest is heard by the host only; seats cannot be forged (0.9.83, 0.9.85).
+- **No online relay runs.** `RELAY` in `net.js` is empty, so duels and wings work on a LAN only. It waits for an account
+  of the owner's (`tools/duel-relay/README.md`).
+- **The LAN service** (`rudolf-duel`, in Rudolf OS) holds one room of four, and six connections.
+- **The languages** are nine, not the five plan-flashpoint.md speaks of: English and Rudolf OS's other eight.
+
+**Measured** (bots only, 5 to 13 minutes of each kind of battle, in Node on a two-core cloud machine; to be repeated on
+the owner's computers):
+
+| | King of the hill | Team deathmatch | Bulwark | Dreadnought |
+| --- | --- | --- | --- | --- |
+| Working out one step, median | 0.09 ms | 0.18 ms | 0.16 ms | 0.19 ms |
+| ...99 in 100 under | 0.45 ms | 2.7 ms | 3.3 ms | 0.9 ms |
+| ...the longest | 8 ms | 24 ms | 18 ms | 8 ms |
+| The soldiers, shots and events as text, median | 1.5 KB | 1.5 KB | 1.5 KB | 1.4 KB |
+| ...the largest | 3.1 KB | 3.2 KB | 3.7 KB | 3.2 KB |
+
+What follows from it:
+- A step has 33 ms, so **the host's game can decide for sixteen**; drawing is the load, not deciding.
+- The state fits the relay's 8 KB a message whole, in plain text, with room for the ring, the clock and the mode's own. No binary format is needed to begin with.
+- At 15 states a second a guest receives about 22 KB a second (180 kbit/s). The host uploads that once,
+  however many guests there are. The relay sends out about 2.7 Mbit/s for a full room.
+
+## Part D1. A battle of many players
+No network yet. `fp-battle.js` and the files of its modes only; every battle against bots plays as it does now.
+
+1. **Seats.** Any soldier can be a person's: `opts.seats` names them (`A1`, `B4`), each with its own name, fitting, stock
+   and people. `step(S, I)` takes the controls by soldier. Today's single player is the case of one seat.
+2. **Joining and leaving.** A bot stands in every empty place. Someone joining takes a bot's place at its next clone;
+   someone leaving gives theirs to a bot, which carries on where they stood.
+3. **The leader** of each side, who calls strikes and supply drops, is a person if there is one: the first to join, and
+   the next when they go.
+4. **A pay slip for each seat**, and nothing in the battle that reads "the player" but by seat.
+5. **Tests:** the same seed with one seat gives the same battle as today, event for event; sixteen seats driven by
+   recorded controls; people coming and going in every mode.
+
+## Part D2. Rooms of sixteen on the relay
+Protocol 3, beside 1 and 2, which stay as they are.
+
+1. **Hello:** `{"t":"hello","proto":3,"game":"flashpoint","ver",...,"want":"host"|"join"|"quick","size":2-16}`. Guests get
+   seats 1 to 15, `"to"` takes one seat, and the forging rules of protocol 2 hold.
+2. **Quick match for rooms:** the relay keeps the open rooms of one version and kind of battle and sends a newcomer to the
+   fullest with a place. A host marks its room open or closed.
+3. **Limits:** protocol 2's for each connection. A guest sends 15 messages a second, each with two steps' controls.
+4. **All three relays:** `relay.mjs`, `worker.mjs` and Rudolf OS's `rudolf-duel.c` (Part D5).
+5. **A load test:** sixteen connections at full rate for ten minutes: messages, bytes, the relay's processor time, and
+   how late messages come.
+
+**What online costs** if it runs on Cloudflare (its published prices, read 2026-12-24; check before choosing). Twenty
+messages received are billed as one request, and messages sent out are free ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing)). A full room sends the relay about 256 a second,
+so an hour is about 46,000 requests. The free plan's 100,000 a day is about **two hours of full rooms a day, all
+players together**. The paid plan starts at $5 a month with a million requests, about 22 room hours; past that, under a cent an hour a
+room.
+
+## Part D3. The match over a network
+A new file, `fp-net.js`, on `net.js`'s transports.
+
+1. **The host's game decides everything:** movement, hits, captures, the cannon, the pay slip's figures. Guests send
+   controls, never results. This is stricter than Rifthelm's wing, where a guest claims its hits.
+2. **Your own soldier moves at once.** The guest runs the same movement code on its own controls and is put right,
+   smoothly, when the host's answer differs.
+3. **Everyone else is shown a little in the past** (*start*: 100 ms), between two states heard, so they move evenly.
+4. **Aiming is fair to the shooter.** The host looks at where the targets stood on the shooter's screen, at most 200 ms
+   back (*start*). Past that, a slow line has to lead its targets.
+5. **What is sent:** the state 15 times a second (each soldier's place, look, health, weapon; new shots and events), the
+   whole of it so that one lost or late does no harm. Fittings, names and the field's seed once.
+6. **Hidden things stay hidden:** the host does not send a guest a cloaked enemy past 6 m, nor health and ammunition of
+   the other side. Positions of enemies behind walls are sent, so a changed game could show them; checking sight for
+   sixteen is measured and added if it is cheap enough.
+7. **The battle does not stop for one person.** Esc, the fitting screen and a lost keyboard pause nothing in a room; the
+   soldier stands still. The host's battle runs in a worker, since a browser slows a page that is not in view.
+8. **Silence:** a guest unheard for 10 s gives its place to a bot and may come back to it for 2 minutes.
+9. **Tests:** two to sixteen games on a pretended network with delay (50, 150, 300 ms), uneven delay and dropped
+   connections: nobody drifts from the host by more than a set distance, and hits agree with what the shooter saw.
+
+## Part D4. The lobby, and the first battles with people
+King of the hill by room code. **The first version to play with real people.**
+
+1. **The lobby:** Play together, from the contract board: host (the kind of battle, the place, the difficulty of the bots,
+   who may join), join by code, or a LAN game found. Two columns of eight, choose a side, ready; the host starts, and can
+   start with bots in the empty places.
+2. **Whose galaxy:** the host's contract, world, day and orbit. The battle's mark on the war goes into the host's galaxy
+   only; each guest keeps their own.
+3. **What a guest takes home**, in their own save: pay, standing, the record, and the stock their lost clones used.
+4. **Names and manners:** the pilot names of the players in the room are shown to it. A radio wheel of set lines, in each listener's
+   own language, beside the chat of Part D11. The host can remove a player, who cannot return to that room. Anyone can
+   hide the names of others.
+5. **Different versions** are refused with the message duels give.
+6. **Friendly fire:** off in co-op and quick match; the host's choice in a room by code, with Part 2d's fine (100 SU).
+7. **The host leaves:** the battle ends; everyone is paid for the time they fought, with no win or loss, no standing moved
+   and no drop.
+
+## Part D5. The LAN
+Rudolf OS's side: `rudolf-duel.c` takes protocol 3, 16 seats and as many connections, and says what it can hold so a game
+on an older Rudolf OS says "This computer's Rudolf OS hosts up to four". It keeps its confinement, the firewall rule for
+private addresses only, and runs only while hosting. Its fuzz test and host tests grow with it. In RudolfOS, reviewed by
+Claude before the owner merges, and in a beta before Part D4's LAN button shows.
+
+## Part D6. The other battles, and quick match
+1. Team deathmatch, Dreadnought and king of the hill by quick match and by code. A quick match starts at 16, or after 60 s
+   (*start*) with bots, and people may join until three quarters of it is over.
+2. **Gear:** quick match caps every item at Advanced (a better one counts as Advanced there, and is not used up); in a
+   room by code the host chooses.
+3. **Bulwark's squads** of up to six people; Core Security's soldiers and bots fill in; the waves grow by the squad as
+   they already do. The quartermaster's break ends early when all are ready.
+4. Tours and security contracts can be hosted: friends join your contract's battle.
+5. **The measurements** of Part 6 item 3 (messages, bandwidth, the host's frame time on the Vivobook and the Dell, how
+   late a hit feels) written here before any thought of more than sixteen.
+
+## Part D7. Contraband drops
+Part 2c item 6 as decided: at most one a match, 1% to 5% by how well you played, none against bots alone. *Start*: at least
+four people, on both sides in PvP or one squad in co-op, for at least five minutes. The needle lance comes this way.
+
+**The honest limit:** saves are kept on players' computers and the host's game decides the match, so someone who changes
+their game can give themselves anything in their own save. That harms nobody else until items can be sold to others, which
+is why the online black market (Part D9) is a separate choice.
+
+## Part D8. Pilots in orbit
+Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of the same room.
+
+1. **Two layers in a room** (protocol 3): the ground's host and the orbit's host, each heard by its own layer, and a line
+   between the two hosts. Pilots and mercenaries run the same version of the same app.
+2. **Orbit first with people on one side** against the computer's pilots, then both sides.
+3. **Between the layers**, 4 times a second: the orbit's control, the ships' shields and hulls; the cannon's hits; strikes,
+   drops and strafing runs called and flown; the leader's marks on the pilots' HUD. With no pilots, the simulated orbit
+   goes on as today, and takes over again when the last leaves.
+4. **A pilot's part:** fly a strafing run on a mark, drop supplies, fire Dreadnought's strike. Landing a squad comes last,
+   as a piece of its own.
+5. **Tests:** both layers on a pretended network; the ground's balance with pilots absent, even and one-sided.
+
+## Part D9. The black market between players
+**Trade inside a room** (the owner, 2026-12-24): two players in one lobby offer items and money, both agree, and each
+game changes its own save. Nothing is stored anywhere. A trade broken off half way leaves both as they were, or, where a
+connection is lost at the last step, is finished or undone when the two next meet. No fee: nothing is listed.
+
+**Later, only if people play enough to want it:** Part 2c item 8's service, with listings of 30 days. It would have to
+keep data about players (listings, an identity for each mercenary), and it cannot know that an item was truly won, since the
+game that says so runs on the player's own computer. It gets a plan of its own.
+
+## Part D10. The finish
+Runs beside the rest; none of it waits for rooms.
+
+1. **A review of what Part 7 asks for** against what is there, written down first, since the plan does not say what is
+   done: sound, captions, HUD, every string in the nine languages, low detail on each model.
+2. **The small gaps:** long sights sway more at close range; rockets that lock on; turrets to take or destroy; dirt
+   washed off by rain; the bonus that waits at the employer's port; the galaxy's glow, eclipses and coloured haze.
+   Vehicles to drive are a plan of their own.
+3. **The games check on GitHub** green again on main, so that a red one means something.
+4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
+
+## Part D11. Chat, typed and spoken, in both games
+The owner, 2026-12-24: "Typed and voice chat for both Rifthelm and Flashpoint, with separate channels for system/instance
+and team. Galaxy chat channel is available while docked at a port or in the Flashpoint lobby."
+
+1. **The channels:**
+
+   | | Rifthelm | Flashpoint | Typed | Spoken |
+   | --- | --- | --- | --- | --- |
+   | **System / Instance** | everyone of the room in your star system (a duel: the other pilot) | everyone in the battle, both sides | yes | yes |
+   | **Team** | your wing, wherever they are | your side (Bulwark: the squad) | yes | yes |
+   | **Galaxy** | everyone online who is docked or in a lobby, of either game | the same | yes | no (the owner, 2026-12-24) |
+
+   Over an assault with pilots (Part D8), Instance is the ground and the orbit together, and Team is your side of both. A
+   ship that undocks and a mercenary whose battle starts leave Galaxy; what was said meanwhile is not shown on return.
+2. **Typed:** a key opens the line (*start*: a key free in both games, set in Controls; a button on touch), and another
+   changes the channel. The game goes on behind it and the keys typed do not fly the ship. 200 characters, 1 line a second.
+   The last lines stay a few seconds over the HUD, coloured and named by channel. Shown as plain text only: no links
+   opened, no HTML.
+3. **Spoken:** push to talk (*start*), or open microphone by choice; a key for each channel. The microphone is off until
+   the player turns voice on, and a mark shows whenever it is open. Each speaker's name shows as they talk, with their own
+   loudness and a mute. Others' voices lower the game's sound a little.
+4. **How voice travels:** through the relay, never straight between players, because a direct connection would show each
+   the other's address, which the relay promises not to do. Sound is packed small (Opus, about 24 kbit/s) and sent 17
+   times a second only while someone talks; one person talking adds about 7% to what a full room sends the relay.
+5. **Who hears what is the relay's to enforce,** not the games': the host tells the relay who is on which side, and the
+   relay sends a team's words to that team only, with the sender's seat written by the relay as it is for the game's
+   messages. Chat passes the host by, so a host's game cannot alter it.
+6. **The microphone on Rudolf OS:** through the desktop's own permission for an app's microphone, which Rifthelm must ask
+   for, and which can be taken back in Settings. *To test first:* whether a game in its closed-off frame may open the
+   microphone itself, on Chromium, Lite and Native; if not, the desktop records and hands the sound to the game that was
+   allowed. That would be a new way in to the microphone, so Claude builds and reviews it.
+7. **On a LAN:** System, Instance and Team, through Rudolf OS's duel service. Galaxy needs the online relay.
+8. **Keeping it decent.** Team and Instance reach strangers in quick match, and Galaxy always does. With the first version:
+   - Galaxy, and voice with strangers, are off until the player turns them on, with a sentence saying who can hear;
+   - mute and block on every name, kept in the player's settings; the host can silence or remove someone in their room;
+   - **a profanity filter** (the owner, 2026-12-24) for typed chat: a checkbox in each game's Settings, "Filter profanity in
+     chat", on at first (*start*). It hides the words on the screen of whoever has it on, in every channel, and changes
+     nothing for others or for the writer. A word list for each of the nine languages, our own, matched on whole words so
+     that ordinary words holding one are left alone, and through the usual disguises (digits for letters, spaces,
+     repeats). Player names go through it too;
+   - limits on how fast anyone writes, and none for links since none are drawn;
+   - the relay can shut someone out of Galaxy. It knows only an address and a mark the game makes for itself, and either
+     can be changed, so this slows a troublemaker and does not stop one.
+
+   **Report** waits for the first major patch after launch (the owner, 2026-12-24). It would send what the reporter's own
+   screen showed (the last two minutes of typed lines, no sound) to an address the owner chooses, telling the reporter what
+   is sent. Until then the owner hears of trouble only if a player writes to them.
+9. **Nothing is kept:** the relay stores no words and no sound. The privacy policy says so.
+10. **What Galaxy costs:** hundreds of players may sit connected saying little. The relay on Cloudflare must use its
+    sleeping connections for this channel (it does not use them today): kept awake all day, that one channel would take
+    about five sixths of the free plan's daily time by itself. *Start*: 200 people a channel, then a second one.
+11. **Tests:** nobody hears another team, a wing or a room they are not in, checked at all three relays with forged
+    messages; markup in a line shows as text; the keys typed do not reach the ship; the microphone closes when the game
+    does; the filter's checkbox in both games, and ordinary words in nine languages that it must leave alone; voice with 50 to 300 ms of delay and lost packets.
+
+## The order
+One pull request a line, each marking its part here and moving both versions on.
+
+| | What | Who | Waits for |
+| --- | --- | --- | --- |
+| 1 | D1: a battle of many players | free agent, reviewed by Claude | the plan agreed |
+| 2 | D2: protocol 3 in the Library's relays, the load test | Claude | the plan agreed |
+| 3 | D3: the match over a network | Claude | 1, 2 |
+| 4 | D4: the lobby; king of the hill by code | free agent | 3 |
+| 5 | D5: the LAN service (RudolfOS) | Claude | 2 |
+| | **The owner and friends play. What they find comes before the next line.** | the owner | 4, and 5 or the relay |
+| 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
+| 7 | D7: Contraband drops; D9: trade in a room | free agent | 6 |
+| 8 | D8: pilots in orbit (three PRs) | Claude, with a free agent | 6 |
+| C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
+| C2 | D11: voice in the same channels; the microphone's permission | Claude | C1, 5 |
+| C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |
+| later | D11: Report | Claude | the first major patch after launch |
+| any | D10: the finish (several small PRs) | free agent | nothing |
+
+C1 is in before the play test if it can be, since people playing together will want it first.
+
+## Decided (the owner, 2026-12-24)
+1. **An online relay:** yes, on Cloudflare's free plan until it runs short. The account and the deployment are the owner's
+   own steps (`tools/duel-relay/README.md`), once Part D2's protocol 3 is merged.
+2. **The host leaves:** the battle ends; paid for the time fought, no win or loss.
+3. **Friendly fire:** off in co-op and quick match; the host's choice in a room by code, with the fine.
+4. **Gear:** quick match capped at Advanced; rooms by code are the host's choice.
+5. **The black market between players:** trade in a room first; the service only if it is wanted later.
+6. **Chat:** typed and spoken, in both games, with System or Instance, Team and Galaxy channels (Part D11). This took the
+   place of the draft's set radio lines only.
+
+7. **Reports** wait for the first major patch after launch; **a profanity filter** with a checkbox in each game's Settings
+   comes with typed chat; **Galaxy is typed only.**
+
+## Still open (it does not hold up Parts D1 to D6)
+**The law on chat between strangers.** Some countries put duties on whoever runs such a service, more so where children may
+use it (an age limit, a way to complain, records); a way to complain may be one of them, which bears on when Report comes.
+Claude is not a lawyer: the owner should have this checked before Galaxy and quick match's chat open to the public. Rooms by
+code among friends come first either way.
