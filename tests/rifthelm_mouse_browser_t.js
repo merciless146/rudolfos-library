@@ -3,6 +3,7 @@
    (its nose stays, its up turns); the pointer below the centre pitches the nose down, or up with pitch inverted.
      node tests/rifthelm_mouse_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8684), RELAY = PORT + 1, TOP = path.join(__dirname, '..');
@@ -23,7 +24,7 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 const errs = [];
 async function open(ctx, q) {
 	const pg = await ctx.newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed|Blocked pointer lock .*sandboxed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	pg.on('console', m => { if (m.type() == 'error' && !notice(m.text()) && !/WebSocket connection to .* failed|Blocked pointer lock .*sandboxed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html#${q}`);
 	return pg;
 }
@@ -65,7 +66,9 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 	try {
 		const A = await pilot(await br.newContext({viewport: {width: 1000, height: 650}}), false, 0);
 		/* the ship's axes, and how far each turns in a while with the pointer held off the centre */
-		const turn = (dx, dy, set) => A.f.evaluate(([dx, dy, set]) => new Promise(done => {
+		/* (the mouse itself goes there too: when what is under it changes, as the launch button going, Chromium says again where it rests,
+		   and the game rightly takes that for the pointer) */
+		const turn = async (dx, dy, set) => (await A.pg.mouse.move(500 + dx * 500, 325 + dy * 325), await sleep(100), A.f.evaluate(([dx, dy, set]) => new Promise(done => {
 			const g = RiftDebug.game, s = RiftDebug.s, c = g.settings.controls, ax = v => RiftFlight.toWorld(s.q, v);
 			Object.assign(c, set); g.mouseFly = true; s.w = [0, 0, 0];
 			const cv = document.querySelector('canvas'), W = cv.clientWidth, H = cv.clientHeight;
@@ -74,7 +77,7 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 			setTimeout(() => { const f1 = ax([0, 0, 1]), u1 = ax([0, 1, 0]), d = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180 / Math.PI;
 				g.mouseFly = false; g.ptr = null; s.w = [0, 0, 0];
 				done({nose: d(f0, f1), up: d(u0, u1), right: f1[0] * r0[0] + f1[1] * r0[1] + f1[2] * r0[2], down: -(f1[0] * u0[0] + f1[1] * u0[1] + f1[2] * u0[2])}) }, 900);
-		}), [dx, dy, set]);
+		}), [dx, dy, set]));
 		const yaw = await turn(0.6, 0, {mouseRoll: false, invertMouse: false});
 		ok('1. by default, the pointer right of the centre yaws: the nose swings toward it, the ship\'s up stays', yaw.nose > 3 && yaw.right > 0.04 && yaw.up < yaw.nose * 0.25, yaw);
 		const roll = await turn(0.6, 0, {mouseRoll: true, invertMouse: false});

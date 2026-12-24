@@ -3,6 +3,7 @@
    skin: the chase view's ship looks different with skins and with ?noskins; no errors.
      node tests/rifthelm_skins_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8692), RELAY = PORT + 1, TOP = path.join(__dirname, '..');
@@ -23,7 +24,7 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 const errs = [];
 async function open(ctx, q) {
 	const pg = await ctx.newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	pg.on('console', m => { if (m.type() == 'error' && !notice(m.text()) && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html#${q}`);
 	return pg;
 }
@@ -70,13 +71,14 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 			f = await frame(pg, () => window.RiftDebug && RiftDebug.game.docked && !!document.querySelector('#port [data-screen="launch"]'));
 			await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]');
 			f = await frame(pg, n => window.RiftDebug && !RiftDebug.game.docked && (n || RiftDebug.game.skinsLoaded != null), 300, noskins);
-			const st = await f.evaluate(() => { const g = RiftDebug.game; g.chase = true; document.getElementById('hud').style.visibility = 'hidden'; return {loaded: g.skinsLoaded, err: g.skinsErr || null, data: Object.keys(window.RiftSkinData || {}).length} });
+			const st = await f.evaluate(() => { const g = RiftDebug.game; g.chase = true; document.getElementById('hud').style.visibility = 'hidden'; return {loaded: g.skinsLoaded, err: g.skinsErr || null, data: Object.keys(window.RiftSkinData || {})} });
 			await sleep(1200);
 			const png = await pg.screenshot({clip: {x: 300, y: 330, width: 300, height: 170}});
 			return {st, png};
 		};
 		const A = await shoot(false), B = await shoot(true);
-		ok('1. the four skins load from their data scripts into the renderer (and their data is let go)', A.st.loaded === true && !A.st.err && A.st.data == 0, A.st);
+		/* (the pilots' own skin's data is kept: the paint shop's preview draws with it, play.js paintPreview) */
+		ok('1. the four skins load from their data scripts into the renderer (and their data is let go, but for the one the paint shop\'s preview uses)', A.st.loaded === true && !A.st.err && A.st.data.join() == 'own', A.st);
 		ok('2. with ?noskins none load', B.st.loaded == null, B.st);
 		const diff = A.png.length != B.png.length || !A.png.equals(B.png);
 		ok('3. the hull in the chase view is drawn in its skin (it differs from the plain colours)', diff, {a: A.png.length, b: B.png.length});

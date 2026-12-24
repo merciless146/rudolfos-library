@@ -50,10 +50,12 @@ async function frame(pg, test, tries, arg) {
 		await A.f.evaluate(() => { document.querySelectorAll('body > *').forEach(e => { if (e.id != 'gl' && e.tagName != 'SCRIPT') e.style.visibility = 'hidden' });
 			const D = RiftDebug, n = D.game.npcs.find(x => x.ship && x.ship.role && x.s && !x.rift && !(x.ship.precursor)); window.SHOWN = n; D.game.npcs.length = 0; D.game.npcs.push(n); D.game.chase = false });
 		const dress = async (faction, role) => {
-			for (let i = 0; i < 10; i++) { await A.f.evaluate(([faction, role]) => { const D = RiftDebug, s = D.s, n = SHOWN, L = n.ship.length;
+			/* (the clock stopped: the ship flies and turns between two frames, and its light with it, and the pictures compared would be of
+			   different sides of it) */
+			await A.f.evaluate(([faction, role]) => { const D = RiftDebug, s = D.s, n = SHOWN, L = n.ship.length;
 				const sun = D.scene.bodies[0].pos; if (!window.P0) { const a = s.p.map((v, k) => v - sun[k]), l = Math.hypot(...a); window.P0 = s.p.map((v, k) => v + a[k] / l * 80000) }
 				s.p = P0.slice(); s.v = [0, 0, 0]; s.w = [0, 0, 0]; const aw = s.p.map((v, k) => v - sun[k]), al = Math.hypot(...aw); s.q = RiftScene.lookRotation(aw.map(v => v / al), [0, 0, 1]);
-				const B = RiftRender.basis(s.q); n.faction = faction; n.role = role; n.cloak = 0; n.s.p = s.p.map((v, k) => v + B.f[k] * L * 1.2); n.s.v = [0, 0, 0]; n.s.w = [0, 0, 0]; n.s.q = RiftScene.lookRotation(B.u, B.f.map(v => -v)) }, [faction, role]); await sleep(60) }
+				const B = RiftRender.basis(s.q); n.faction = faction; n.role = role; n.cloak = 0; n.s.p = s.p.map((v, k) => v + B.f[k] * L * 1.2); n.s.v = [0, 0, 0]; n.s.w = [0, 0, 0]; n.s.q = RiftScene.lookRotation(B.u, B.f.map(v => -v)); D.step(0) }, [faction, role]); await sleep(300);
 			const png = (await A.pg.screenshot({clip: {x: 250, y: 150, width: 400, height: 300}})).toString('base64');
 			return A.pg.evaluate(async b => { const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + b)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0);
 				const d = g.getImageData(0, 0, bm.width, bm.height).data; let r = 0, gg = 0, bb = 0, k = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] < 30) continue; r += d[i]; gg += d[i + 1]; bb += d[i + 2]; k++ } return [r / k, gg / k, bb / k, k] }, png);

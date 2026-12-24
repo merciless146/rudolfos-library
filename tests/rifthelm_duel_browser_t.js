@@ -3,6 +3,7 @@
    result and a rematch), and nothing of a game saved.
      node tests/rifthelm_duel_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8237), TOP = path.join(__dirname, '..');
@@ -32,7 +33,7 @@ async function frame(pg, test) {
 	try {
 		const ctx = await br.newContext({viewport: {width: 1100, height: 720}});
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug&duel`);
 		let f = await frame(pg, () => !!document.querySelector('#ovBody input[name=duelShip]'));
 		const pick = await f.evaluate(() => ({h: document.getElementById('ovT').textContent, ships: document.querySelectorAll('#ovBody input[name=duelShip]').length, ai: !document.querySelector('input[value=ai]').disabled, lan: !document.querySelector('input[name=duelOpp][value=lan]').disabled, ws: document.querySelector('input[name=duelOpp][value=ws]').disabled && /Online \(WebSocket\): not set up yet/.test(document.querySelector('.duel-opp').textContent)}));

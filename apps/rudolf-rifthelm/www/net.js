@@ -21,7 +21,7 @@
    id}) or turns them away ({k:'bye', why}: another version, or the host's own rule, admit(): a Hardcore host's,
    Hardcore pilots only). Then the host sends to every guest, or to one (sendTo), and each guest to the host, who
    hears who sent it (m.f). A guest gone quiet for 10 s is let go; a host gone quiet ends the guest's session.
-   (0.9.107) Typed chat (docs/plan-flashpoint-stage-d.md Part D11), in both: with o.chat the hello asks for it, and S.chat is true
+   (0.9.110) Typed chat (docs/plan-flashpoint-stage-d.md Part D11), in both: with o.chat the hello asks for it, and S.chat is true
    once the relay has said it carries it (an older one does not, and nothing is offered). S.say(channel, text) writes a line,
    'room' or 'team'; 'chat' hears one, {f (the seat, the relay's word), ch, s}, the writer's own too; 'chatno' why one was not
    passed on. A line goes from the relay straight to those of its channel: no game carries another's. The page shows it (chat.js).
@@ -37,7 +37,7 @@ const bytes = s => typeof TextEncoder != 'undefined' ? new TextEncoder().encode(
    the text: a message whose "f" is not that one is not heard. This holds whatever relay is in use. */
 /* (0.9.85) and its kind the same way: a pilot's text begins {"t":"g", and one with a second "t" of its own ("left", "joined",
    "error") was read as the relay's own word, so a guest could have the host believe that another pilot had left. */
-/* (0.9.107) and chat: only the relay's own line begins {"t":"chat". A message from the host's game always begins {"t":"g", whatever
+/* (0.9.110) and chat: only the relay's own line begins {"t":"chat". A message from the host's game always begins {"t":"g", whatever
    it holds after, so a host cannot put words in another's mouth. */
 function seatOk(text, o) { if (o && o.t === 'chat' && !/^\{"t":"chat",/.test(text)) return false; if (/^\{"t":"g"/.test(text) && !(o && o.t === 'g')) return false; const m = /^\{"t":"g","f":(\d+)/.exec(text); return !m || (o && o.f === +m[1]) }
 const NET = {proto: 1, game: 'rifthelm', rate: 30, max: 8192, quiet: 10, ping: 1, snap: 400, blend: 8, reach: 2e5, shots: 24,
@@ -99,7 +99,7 @@ function pipe(lag) {
 	return [a, b];
 }
 
-/* ---------- (0.9.107) typed chat, the same in a duel and a room ---------- */
+/* ---------- (0.9.110) typed chat, the same in a duel and a room ---------- */
 /* S.chat (the relay carries it), S.say(channel, text) and what is heard. asked: o.chat; ready(): one may write now */
 const CHANNELS = ['room', 'team'], CHATNO = ['long', 'fast', 'channel', 'side', 'silenced', 'wait'];
 function chatOf(S, tr, emit, asked, ready) {
@@ -208,7 +208,7 @@ function room(tr, o) {
 	const S = {state: 'connecting', role: host ? 'host' : 'guest', id: host ? 0 : null, code: null, size: host ? o.size || WING.size : null, members: new Map(), rtt: null, heard: now(), pinged: 0, ended: null, handlers: {}};
 	const emit = (n, a, b) => { const f = S.handlers[n]; if (f) try { f(a, b) } catch (e) { console.error(e) } };
 	S.on = (n, f) => { S.handlers[n] = f; return S };
-	/* (0.9.107) typed chat. The relay lets a guest hear and write once the host has welcomed them (may), and no longer once let go; the
+	/* (0.9.110) typed chat. The relay lets a guest hear and write once the host has welcomed them (may), and no longer once let go; the
 	   host may silence one. place(at): the system one is in, so that a wing's 'room' line reaches those in it only */
 	const chat = chatOf(S, tr, emit, o.chat, () => S.state == 'ready'), may = (id, m) => { if (S.chat && host) tr.send({t: 'talk', id, may: m}) };
 	let place = null; S.place = at => { at = String(at); if (S.chat && !P3 && !S.ended && at !== place) { place = at; tr.send({t: 'at', at}) } };

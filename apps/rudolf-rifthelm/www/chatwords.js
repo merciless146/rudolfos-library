@@ -1,4 +1,4 @@
-/* ===== Rifthelm and Flashpoint: the words "Filter profanity in chat" hides (0.9.107) =====
+/* ===== Rifthelm and Flashpoint: the words "Filter profanity in chat" hides (0.9.110) =====
    Our own lists, one for each of the nine languages (docs/plan-flashpoint-stage-d.md Part D11, item 8). This file holds
    offensive words, because a filter has to know them. chat.js reads them and says how they are matched:
      word     the whole word, however it is dressed up (sh1t, s.h.i.t, s h i t, shiiit, sh*t)

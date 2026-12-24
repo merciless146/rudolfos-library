@@ -1,4 +1,4 @@
-/* ===== Rifthelm and Flashpoint: chat, without its screens (0.9.107) =====
+/* ===== Rifthelm and Flashpoint: chat, without its screens (0.9.110) =====
    docs/plan-flashpoint-stage-d.md Part D11. One module for both games: the channels, the last lines, who is muted or
    blocked, and the profanity filter. No page and no network here: net.js carries the lines (S.say, 'chat'), the screens draw them.
    - A line is text and nothing else: clean() takes out what could draw over a neighbour or turn the writing round, and a

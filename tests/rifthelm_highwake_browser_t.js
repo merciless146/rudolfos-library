@@ -12,6 +12,9 @@ const {start, ok, done} = require('./cruise_harness.js');
 			window.turnTo = p => { D.s.q = RiftScene.lookRotation(V.norm(V.sub(p, D.s.p)), [0, 0, 1]) };
 			/* a pirate that has had enough, `m` metres ahead: it runs, and jumps when its drive is charged */
 			window.runner = (m, deg) => { const had = g.npcs.slice(); D.pirates(12); const n = g.npcs.find(x => !had.includes(x) && x.ship.jump > 0); g.npcs.splice(0, g.npcs.length, ...had, n); g.msgs.length = 0; const F = RiftFlight.forward(D.s), B = RiftRender.basis(D.s.q), a = (deg || 0) * Math.PI / 180; n.s.p = V.add(D.s.p, V.mul(V.add(V.mul(F, Math.cos(a)), V.mul(B.r, Math.sin(a))), m)); n.pos = n.s.p; n.s.q = RiftScene.lookRotation(V.norm(V.add(V.mul(F, 0.3), V.add(B.r, V.mul(B.u, 0.6)))), [0, 0, 1]); n.ai.mode = 'flee'; n.ai.base = 'trade'; n.ai.fleeAt = 2; n.jc = 0.05; return n };
+			/* those in cruise keep their nerve: a trader that sees another behind it now and then drops to the lowest speed to hide
+			   (cruisers.js step), which has a test of its own (rifthelm_cruisers_t.js) and would lose the ship these look at */
+			window.steady = () => { D.cru.K.C.r = () => 0.5 };
 			window.gone = n => { for (let i = 0; i < 1200 && !n.escaped; i++) D.step(1, false); D.step(1) };
 		});
 		/* from normal space */
@@ -40,7 +43,11 @@ const {start, ok, done} = require('./cruise_harness.js');
 		});
 		ok('5. following it goes to that system\'s usual point, with nothing there to say where the ship is; it is out in cruise, the same ship, as damaged as it left', C.there && C.cz && C.d > 1e7 && !C.npcs && C.hull && !C.dead && C.wakes == 0 && !C.marks, C);
 		const M2 = await f.evaluate(() => {
-			const D = RiftDebug, g = D.game, n = n1, c = n.cz, K = D.cru.K; c.thr = 0.3; c.hunter = false; D.s.p = V.sub(c.p, V.mul(c.f, 4e8)); g.cruise = {on: true, v: Math.max(2000, c.v), charge: 0}; D.s.p = V.sub(c.p, V.mul(c.f, c.v * 6)); turnTo(c.p); for (let i = 0; i < 5; i++) { g.cruise.v = c.v; D.step(1, false) }
+			const D = RiftDebug, g = D.game, n = n1, c = n.cz, K = D.cru.K; c.thr = 0.3; c.hunter = false; steady();
+			/* six seconds of its flight from it, on the side with the most room: which system it went to is chance, and straight behind it
+			   may be beside a world, where cruise holds you to a fraction of its speed (all you would see of it is a streak) */
+			const B = RiftRender.basis(D.s.q), sides = [c.f, B.r, B.u, B.f].flatMap(u => [u, V.mul(u, -1)]).map(u => V.add(c.p, V.mul(u, c.v * 6))).filter(p => !RiftCruisers.hidden(K.world, p, c.p)).sort((a, b) => K.world.limit(b) - K.world.limit(a));
+			D.s.p = sides[0]; g.cruise = {on: true, v: Math.max(2000, c.v), charge: 0}; turnTo(c.p); for (let i = 0; i < 5; i++) { g.cruise.v = c.v; D.step(1, false) }
 			const seen = D.cru.seen().includes(n); g.tgt = n; D.step(1); g.cruise.v = c.v; c.to = {name: 'here', p: V.add(c.p, V.mul(c.f, c.v * 2)), stop: c.v}; for (let i = 0; i < 900 && !c.gone; i++) { g.cruise.v = Math.max(2000, c.v); D.step(1, false) } D.step(1);
 			return {seen, gone: c.gone, low: g.wakes.map(w => w.kind), ship: g.wakes[0] && g.wakes[0].n === n};
 		});
@@ -54,7 +61,7 @@ const {start, ok, done} = require('./cruise_harness.js');
 		ok('7. no players, no wakes: your own is not there when you come back, and those standing when you left are gone, within the two minutes', E.own.star && E.own.n == 0 && E.two == 1 && E.out == 0 && E.back == 0 && E.secs < 120 && !E.marks && !E.listed, E);
 		/* from cruise */
 		const F1 = await f.evaluate(() => {
-			const D = RiftDebug, g = D.game; clean(); cruise(0.3); D.step(1); const nav0 = g.nav, c = ahead('trader', 'caravel', 4, 1, 5), n = c.n; D.step(2); g.tgt = n; c.from = {name: 'back', p: D.s.p.slice(), stop: 1}; c.leaves = 2; const p = []; for (let i = 0; i < 60 * 12 && !c.gone; i++) { D.step(1, false); p[0] = c.p } D.step(1); const w = g.wakes[0]; window.w2 = w;
+			const D = RiftDebug, g = D.game; clean(); cruise(0.3); D.step(1); steady(); const nav0 = g.nav, c = ahead('trader', 'caravel', 4, 1, 5), n = c.n; D.step(2); g.tgt = n; c.from = {name: 'back', p: D.s.p.slice(), stop: 1}; c.leaves = 2; const p = []; for (let i = 0; i < 60 * 12 && !c.gone; i++) { D.step(1, false); p[0] = c.p } D.step(1); const w = g.wakes[0]; window.w2 = w;
 			return {gone: c.gone, n: g.wakes.length, kind: w && w.kind, at: w && V.len(V.sub(w.p, p[0])), said: said(/jumped|Contact lost|dropped/), tgt: g.tgt === null, mark: g.hudData.wakes, nav: g.nav === nav0};
 		});
 		await f.evaluate(() => { turnTo(V.add(w2.p, V.mul(RiftRender.basis(RiftDebug.s.q).r, 4e6))); RiftDebug.step(1) }); await shot('cruise');
