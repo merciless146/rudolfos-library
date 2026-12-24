@@ -72,7 +72,7 @@ try {
 	ok('17. dropping out keeps the heading at no more than top speed; above 300 km/s it\'s an emergency', drop.emergency && Math.abs(len(c.v) - c.spec.vmax) < 1e-6 && !Sc.dropOut(c, {v: 1000}).emergency);
 	const lockedP = pl.find(b => b.locked), freeP = pl.find(b => !b.locked);
 	ok('19. planets turn: locked worlds once per orbit, others in 0.3 to 3 days (at the world scale, times 1/sqrt(12)); tilts are kept, the orbits unchanged by them', (!lockedP || Math.abs(lockedP.period / 86400 - Math.sqrt(Math.pow(len(lockedP.pos) / Sc.AU_S, 3) / home.star.M) * 365.25 * Sc.TS) < 1e-6 * lockedP.period)
-		&& (!freeP || (freeP.period / 86400 >= 0.3 * Sc.TS && freeP.period / 86400 <= 3 * Sc.TS)) && pl.every(b => Math.abs(len(b.axis) - 1) < 1e-9) && Math.abs(Sc.turnOf(pl[0], 200, pl[0].period) - Sc.turnOf(pl[0], 200, 0)) < 1e-9
+		&& (!freeP || (freeP.period / 86400 >= 0.3 * Sc.TS && freeP.period / 86400 <= 3 * Sc.TS)) && pl.every(b => Math.abs(len(b.axis) - 1) < 1e-9) && Math.abs(Sc.turnOf(pl[0], 200, pl[0].period / pl[0].pace) - Sc.turnOf(pl[0], 200, 0)) < 1e-9
 		&& Math.abs(dot(Sc.bodyFrame(pl[0], 1.2).x, pl[0].axis)) < 1e-9);
 	const ringed = F.majors().map(m => ({m, sc: Sc.build(m.star, {portWorld: m.home.name})})).find(x => x.sc.station.world.ring);
 	ok('20. every power\'s port orbits its own homeworld, and clears any rings', F.majors().slice(0, 12).every(m => Sc.build(m.star, {portWorld: m.home.name}).station.world.name == m.home.name)

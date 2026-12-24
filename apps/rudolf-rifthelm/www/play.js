@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.102'};
+const BUILD = {name: 'Rifthelm', version: '0.9.103'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -327,6 +327,10 @@ function resume(sv) {
 	game.t = sv.t; game.throttle = sv.throttle; game.docked = !!(dp && (onGround || (st && !dp.surface))); game.portId = game.docked ? sv.at : null; game.dockPort = game.docked ? dp : null;
 	/* landed where it was (L1.2): back on the ground at its place on the turning world */
 	if (sv.landed && (!game.docked || onGround) && scene.bodies.some(b => b.name == sv.landed.world)) { game.landed = sv.landed; game.gear = true; landedStep(null) } else game.gear = !!sv.gear;
+	/* (0.9.103) a save made low over a world by an earlier version: the world has turned less since (scene.js PACE), and a hill may
+	   stand where the ship was: it is put 300 m over the ground, moving with it */
+	const low = !game.docked && !game.landed && Sc.gravityWell(scene, s.p);
+	if (low) { const gr = Sc.groundAt(scene, low.body, s.p, game.t); if (gr.alt < s.radius + 5) { s.p = add(low.body.pos, mul(gr.up, low.body.radius + gr.h + 300)); s.v = Fl.frameAt(Sc.worldFrame(low.body), s.p).v } }
 	game.clearance = game.docked && sv.pad ? {port: dp.id, pad: sv.pad, until: Infinity} : null;
 	if (game.docked) { const C = atcOf(dp); if (sv.pad) { const p = C.pads.find(x => x.n == sv.pad); if (p) { p.who = 'me'; p.docked = true; p.until = Infinity } } }
 	if (!game.lastPort) game.lastPort = st ? game.star : game.home.star;
@@ -398,7 +402,7 @@ const posOf = x => x.pos || x.c;
 const radiusOf = x => x.radius || x.def.radius;
 /* the frame flight runs in: a station's near it, a world's below its Kármán line (so a hover holds its spot over the
    turning ground), space's otherwise */
-const frameNear = () => st && len(sub(s.p, st.c)) < 8000 ? Sc.frame(st) : game.well ? Sc.worldFrame(game.well.body) : null;
+const frameNear = () => st && len(sub(s.p, st.c)) < 8000 ? Sc.nearFrame(st, s.p) : game.well ? Sc.worldFrame(game.well.body) : null;
 
 /* ---------------- input ---------------- */
 function readPad() {
@@ -3743,7 +3747,7 @@ function wireBasis(Tg, part) {
 	if (Tg.kind == 'wreck' && Tg.rot) return Tg.rot;
 	if (Tg.kind == 'carrier') return {r: Tg.at.right, u: Tg.at.up, f: Tg.at.fwd};
 	const b = Tg.kind == 'ring' ? Tg.body : Tg.kind == 'planet' || Tg.kind == 'star' ? Tg : null;
-	if (b && b.pos) { const F = Sc.bodyFrame(b, Tg.kind == 'ring' ? 0 : Sc.turnOf(b, Math.floor(game.day || 0), game.t % 86400)); return {r: F.x, u: F.y, f: F.z} }
+	if (b && b.pos) { const F = Sc.bodyFrame(b, Tg.kind == 'ring' ? 0 : Sc.turnOf(b, game.day || 0, game.t)); return {r: F.x, u: F.y, f: F.z} }
 	return Wi.ID;
 }
 /* the target's lines for this frame: {l: five numbers a line (hud.js's scope), n} */

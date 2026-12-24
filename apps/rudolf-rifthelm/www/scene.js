@@ -120,6 +120,12 @@ function sdPart(p, q) {
 }
 
 /* ---------- the system ---------- */
+/* (0.9.103; the owner, 2026-12-24: "Orbital starports are traveling in orbit too fast. They need to go about a twentieth of
+   the speed") a port in orbit holds still and its world turns under it, so how fast it passes over the ground is how fast the
+   world turns: hundreds of metres a second at many, kilometres a second at a gas giant. While you fly, a world turns at a
+   twentieth of its own rate. The galaxy's days count in full (turnOf), so a world's day is as long as it says from one day to
+   the next, and a locked world keeps its face to its star */
+const PACE = 1 / 20;
 /* opts: day (orbits), port (station class), portWorld (the planet the port orbits: its name or index; the last
    planet if not given) */
 function build(star, opts) {
@@ -143,14 +149,14 @@ function build(star, opts) {
 		const axis = [Math.sin(tilt) * Math.cos(az), Math.sin(tilt) * Math.sin(az), Math.cos(tilt)];
 		q(); const dayLen = pl.locked ? P : (pl.day || 1) * TS;
 		bodies.push({kind: 'planet', name: pl.name, type: pl.type, pos: [o[0] + a * Math.cos(th), o[1] + a * Math.sin(th), o[2] + a * Math.sin(inc) * Math.sin(th)], radius: pl.R * RE_S, g: pl.g, M: pl.M, karman: karmanOf(pl.M), Ts: pl.Ts, ring: pl.ring, ringDensity: pl.ringDensity, host: pl.host || null, life: pl.life, seed: G.hashStr(pl.name),
-			atmo: !!pl.atmo, locked: !!pl.locked, axis, period: dayLen * 86400, phase: q() * 2 * Math.PI, src: pl});
+			atmo: !!pl.atmo, locked: !!pl.locked, axis, pace: PACE, period: dayLen * 86400, phase: q() * 2 * Math.PI, src: pl});
 	}
 	/* moons: around their planets, tidally locked, at their distances in planet radii (their own draws), each in its
 	   real month (the galaxy model's year for a moon: Kepler's law round its planet's mass) */
 	for (const pb of bodies.filter(b => b.kind == 'planet' && b.src.moons && b.src.moons.length)) for (const mo of pb.src.moons) {
 		const month = (mo.year || (2 + mo.dist * 0.4)) * TS, q = G.rng(G.hashStr('moon:' + mo.name)), th = q() * 2 * Math.PI + 2 * Math.PI * day / month, r0 = pb.radius * mo.dist;
 		bodies.push({kind: 'planet', name: mo.name, type: mo.type, pos: [pb.pos[0] + r0 * Math.cos(th), pb.pos[1] + r0 * Math.sin(th), pb.pos[2] + r0 * 0.05 * (q() - 0.5)], radius: mo.R * RE_S, g: mo.g, M: mo.M, karman: karmanOf(mo.M), Ts: mo.Ts, ring: null, host: pb.host, parent: pb.name, life: 0, seed: G.hashStr(mo.name),
-			atmo: !!mo.atmo, locked: true, axis: [0, 0, 1], period: 86400 * month, phase: q() * 2 * Math.PI, src: mo});
+			atmo: !!mo.atmo, locked: true, axis: [0, 0, 1], pace: PACE, period: 86400 * month, phase: q() * 2 * Math.PI, src: mo});
 	}
 	/* at the world scale the ground keeps its full height, so a solid world's line is at least 2 km over its highest
 	   ground (terrain.js bound) */
@@ -209,7 +215,7 @@ function fieldSite(star, bodies, which, portWorld) {
 }
 
 /* how far round a planet has turned (radians) at a game time: days since the epoch plus seconds */
-const turnOf = (b, day, t) => b.period ? b.phase + 2 * Math.PI * ((day * 86400 + t) % b.period) / b.period : 0;
+const turnOf = (b, day, t) => b.period ? b.phase + 2 * Math.PI * ((day * 86400) % b.period + (t * (b.pace || 1)) % b.period) / b.period : 0;
 /* a planet's frame: its axis as z, and an x and y perpendicular, turned by its rotation */
 function bodyFrame(b, ang) {
 	const z = b.axis || [0, 0, 1], x0 = norm(Math.abs(z[2]) < 0.9 ? cross([0, 0, 1], z) : cross([1, 0, 0], z)), y0 = cross(z, x0), c = Math.cos(ang || 0), s = Math.sin(ang || 0);
@@ -223,6 +229,16 @@ const toWorldDir = (st, l) => add(add(mul(st.x, l[0]), mul(st.y, l[1])), mul(st.
 const angleAt = (st, t, spin) => spin * st.spin * t;
 /* the frame flight assist flies in near the port: its spin only where the dock turns */
 function frame(st) { return {c: st.c, v: [0, 0, 0], w: st.def.dock.spins ? mul(st.axis, st.spin) : [0, 0, 0]} }
+
+/* (0.9.103) the frame a pilot's flight assist flies in near a port. A spinning dock's frame only on the run in to the mouth and
+   inside it, where a ship turns with it: farther off it went round faster than any ship can fly (1,500 m/s at 5 km), and
+   flight assist, chasing it, flung a ship holding still round the port, which looked like the port racing round its orbit */
+const RUNIN = {rho: 40, cone: 0.05, back: 80, out: 1000};
+function nearFrame(st, p) {
+	const D = st.def.dock; if (!D.spins) return frame(st);
+	const L = toLocal(st, p), z = L[2] - D.z;
+	return z > -RUNIN.back && z < RUNIN.out && Math.hypot(L[0], L[1]) < RUNIN.rho + RUNIN.cone * Math.max(0, z) ? frame(st) : {c: st.c, v: [0, 0, 0], w: [0, 0, 0]};
+}
 
 /* the closest part to a point at time t: distance (m, negative inside), the part, and the outward normal (world) */
 function nearestPart(st, p, t) {
@@ -316,7 +332,7 @@ function gravityWell(scene, p) {
    Below a world's Kármán line, flight runs relative to the world as it turns, like a station's spinning frame: its
    centre is the world's, its spin the world's axis times 2π a day (negative days turn backwards). A ship hovering
    with flight assist then stays over the same spot of ground. */
-function worldFrame(b) { return {c: b.pos, v: [0, 0, 0], w: b.period ? mul(b.axis || [0, 0, 1], 2 * Math.PI / b.period) : [0, 0, 0], world: b.name} }
+function worldFrame(b) { return {c: b.pos, v: [0, 0, 0], w: b.period ? mul(b.axis || [0, 0, 1], 2 * Math.PI * (b.pace || 1) / b.period) : [0, 0, 0], world: b.name} }
 /* the terrain's height above the world's radius (m) at a direction in the world's own turning axes (terrain.js; the
    smooth sphere for stars and gas giants) */
 const Te = () => isNode ? require('./terrain.js') : root.RiftTerrain;
@@ -453,7 +469,7 @@ function spawn(scene, dist) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
