@@ -172,7 +172,7 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
    | --- | --- | --- | --- | --- |
    | **System / Instance** | everyone of the room in your star system (a duel: the other pilot) | everyone in the battle, both sides | yes | yes |
    | **Team** | your wing, wherever they are | your side (Bulwark: the squad) | yes | yes |
-   | **Galaxy** | everyone online who is docked or in a lobby, of either game | the same | yes | no (*read so*: one voice channel for every player would be noise; the owner can say otherwise) |
+   | **Galaxy** | everyone online who is docked or in a lobby, of either game | the same | yes | no (the owner, 2026-12-24) |
 
    Over an assault with pilots (Part D8), Instance is the ground and the orbit together, and Team is your side of both. A
    ship that undocks and a mercenary whose battle starts leave Galaxy; what was said meanwhile is not shown on return.
@@ -194,23 +194,28 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
    microphone itself, on Chromium, Lite and Native; if not, the desktop records and hands the sound to the game that was
    allowed. That would be a new way in to the microphone, so Claude builds and reviews it.
 7. **On a LAN:** System, Instance and Team, through Rudolf OS's duel service. Galaxy needs the online relay.
-8. **Keeping it decent.** Team and Instance reach strangers in quick match, and Galaxy always does, so these come with the
-   first version and not after it:
+8. **Keeping it decent.** Team and Instance reach strangers in quick match, and Galaxy always does. With the first version:
    - Galaxy, and voice with strangers, are off until the player turns them on, with a sentence saying who can hear;
    - mute and block on every name, kept in the player's settings; the host can silence or remove someone in their room;
-   - a word filter, on at first, for each language;
+   - **a profanity filter** (the owner, 2026-12-24) for typed chat: a checkbox in each game's Settings, "Filter profanity in
+     chat", on at first (*start*). It hides the words on the screen of whoever has it on, in every channel, and changes
+     nothing for others or for the writer. A word list for each of the nine languages, our own, matched on whole words so
+     that ordinary words holding one are left alone, and through the usual disguises (digits for letters, spaces,
+     repeats). Player names go through it too;
    - limits on how fast anyone writes, and none for links since none are drawn;
-   - **Report:** sends what the reporter's own screen showed (the last two minutes of typed lines, no sound) to an address
-     the owner chooses, and tells the reporter exactly what is sent. A person has to read these;
    - the relay can shut someone out of Galaxy. It knows only an address and a mark the game makes for itself, and either
      can be changed, so this slows a troublemaker and does not stop one.
-9. **Nothing is kept:** the relay stores no words and no sound. The privacy policy says so, and says what a report holds.
+
+   **Report** waits for the first major patch after launch (the owner, 2026-12-24). It would send what the reporter's own
+   screen showed (the last two minutes of typed lines, no sound) to an address the owner chooses, telling the reporter what
+   is sent. Until then the owner hears of trouble only if a player writes to them.
+9. **Nothing is kept:** the relay stores no words and no sound. The privacy policy says so.
 10. **What Galaxy costs:** hundreds of players may sit connected saying little. The relay on Cloudflare must use its
     sleeping connections for this channel (it does not use them today): kept awake all day, that one channel would take
     about five sixths of the free plan's daily time by itself. *Start*: 200 people a channel, then a second one.
 11. **Tests:** nobody hears another team, a wing or a room they are not in, checked at all three relays with forged
     messages; markup in a line shows as text; the keys typed do not reach the ship; the microphone closes when the game
-    does; voice with 50 to 300 ms of delay and lost packets.
+    does; the filter's checkbox in both games, and ordinary words in nine languages that it must leave alone; voice with 50 to 300 ms of delay and lost packets.
 
 ## The order
 One pull request a line, each marking its part here and moving both versions on.
@@ -226,9 +231,10 @@ One pull request a line, each marking its part here and moving both versions on.
 | 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
 | 7 | D7: Contraband drops; D9: trade in a room | free agent | 6 |
 | 8 | D8: pilots in orbit (three PRs) | Claude, with a free agent | 6 |
-| C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, filter | Claude (the relays), free agent (the screens) | 2, 4 |
+| C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
 | C2 | D11: voice in the same channels; the microphone's permission | Claude | C1, 5 |
-| C3 | D11: Galaxy, with Report | Claude | C1, the online relay, "Still open" below |
+| C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |
+| later | D11: Report | Claude | the first major patch after launch |
 | any | D10: the finish (several small PRs) | free agent | nothing |
 
 C1 is in before the play test if it can be, since people playing together will want it first.
@@ -243,9 +249,11 @@ C1 is in before the play test if it can be, since people playing together will w
 6. **Chat:** typed and spoken, in both games, with System or Instance, Team and Galaxy channels (Part D11). This took the
    place of the draft's set radio lines only.
 
-## Still open (none of it holds up Parts D1 to D6)
-1. **Who reads the reports,** and at what address? Galaxy does not open without one.
-2. **The law on chat between strangers.** Some countries put duties on whoever runs such a service, more so where children
-   may use it (an age limit, a way to complain, records). Claude is not a lawyer: the owner should have this checked
-   before Galaxy and quick match's chat open to the public. Rooms by code among friends come first either way.
-3. **Galaxy by voice?** Read as typed only.
+7. **Reports** wait for the first major patch after launch; **a profanity filter** with a checkbox in each game's Settings
+   comes with typed chat; **Galaxy is typed only.**
+
+## Still open (it does not hold up Parts D1 to D6)
+**The law on chat between strangers.** Some countries put duties on whoever runs such a service, more so where children may
+use it (an age limit, a way to complain, records); a way to complain may be one of them, which bears on when Report comes.
+Claude is not a lawyer: the owner should have this checked before Galaxy and quick match's chat open to the public. Rooms by
+code among friends come first either way.
