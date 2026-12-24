@@ -1501,6 +1501,17 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.100: your fleet carrier in the sky, boarded, and carrying a colony's goods** (docs/plan-rifthelm-carriers.md Part 3, its
+  second PR: items 2, 3 in a first form, and 7). 0.9.99 is #282's.
+  - **Seen:** a model of its own (`meshes.js` ownCarrier, 1.8 km): two hulls, a flight deck across them with twelve pads, a dock
+    for big hulls between the bows, a command tower aft, the racks of its hold, a band of your power's colour. It is parked 5
+    radii from its world, is a navigation target with its picture, and cruise drops at it as at a port.
+  - **Boarded:** N within 3 km of it, under 60 m/s. Aboard is its own screen: its hold, its services, Launch. A first form: no
+    pad is flown to, and its hull is not solid yet.
+  - **Its hold** (25,000 t): goods move between it and your ship aboard, and at the port it is parked by (the shipyard's card).
+  - **The depot:** parked in a system where you are building, N at the constructor hands over from its hold as well as your
+    ship's, and hired haulage there is 30% cheaper and takes half the days, as with a rented carrier.
+  - It cannot be moved yet (the plan's Part 4, next), so today it is a depot only where it was bought.
 - **0.9.99: high wakes, and the low wakes back** (docs/plan-rifthelm-cruise.md, Part 4). 0.9.98 is #281's.
   - **The low wakes (0.9.92) had been missing since 0.9.93:** merging main into #275 kept that branch's own `play.js` whole,
     and #273's part of it was lost. The same lines are back; nothing else was lost by that merge.

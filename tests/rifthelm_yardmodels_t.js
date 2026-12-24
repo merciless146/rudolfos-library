@@ -28,6 +28,14 @@ try {
 	let deckY = null, top = -1e9, topX = 0; for (let i = 0; i < m.p.length; i += 3) { if (m.p[i] >= mb.hi[0] - 1e-6) deckY = deckY == null ? m.p[i + 1] : Math.max(deckY, m.p[i + 1]); if (m.p[i + 1] > top) { top = m.p[i + 1]; topX = m.p[i] } }
 	ok('10. an island stands over the flight deck, to starboard: its mast is the ship\'s highest point, a third of the hull\'s height above the deck', topX > h.length * 0.05 && top - deckY > (mb.hi[1] - mb.lo[1]) * 0.33, {deckY, top, topX, h: mb.hi[1] - mb.lo[1]});
 	ok('11. within the hulls\' budget: 700 triangles at most, fewer at low quality', m.count() <= 700 && ml.count() < m.count(), [m.count(), ml.count()]);
+
+	/* ---- (0.9.100) a pilot's own fleet carrier ---- */
+	const oc = Me.ownCarrier(1800, 'high', [0.9, 0.1, 0.1]), ol = Me.ownCarrier(1800, 'low'), ob = box(oc);
+	ok('12. a pilot\'s own carrier has a design of its own: 1.8 km, two hulls and a deck across them, not the Bastion\'s hull', Math.abs(ob.hi[2] - ob.lo[2] - 1800) < 8 && ob.hi[0] - ob.lo[0] > 500 && oc.count() != m.count() && !oc.family && !oc.p.some(x => !isFinite(x)), ob);
+	ok('13. 1,300 triangles at most, fewer than half of them at low quality', oc.count() <= 1300 && ol.count() * 2 < oc.count(), [oc.count(), ol.count()]);
+	ok('14. lit: deck edges and dashes, twelve pads\' bars, its dock, its bridge, eight engines, a red lamp to port and a green to starboard', lit(oc) >= 150 && has(oc, [0.95, 0.15, 0.12]) && has(oc, [0.15, 0.9, 0.3]) && (() => { let red = 0, green = 0; for (let i = 0; i < oc.c.length; i += 12) { if (Math.abs(oc.c[i] - 0.95) < 0.01 && Math.abs(oc.c[i + 1] - 0.15) < 0.01) red += oc.p[i / 4 * 3]; if (Math.abs(oc.c[i] - 0.15) < 0.01 && Math.abs(oc.c[i + 1] - 0.9) < 0.01) green += oc.p[i / 4 * 3] } return red < 0 && green > 0 })(), lit(oc));
+	ok('15. in the pilot\'s colour: a band of it down each hull and round the tower, and another pilot\'s is another colour', has(oc, [0.9, 0.1, 0.1]) && !has(Me.ownCarrier(1800, 'high', [0.1, 0.8, 0.2]), [0.9, 0.1, 0.1]) && has(Me.ownCarrier(1800, 'high', [0.1, 0.8, 0.2]), [0.1, 0.8, 0.2]));
+	ok('16. the game draws it, and its target picture, from that model', /R\.upload\('owncarrier', Me\.ownCarrier\(1800, quality, carrierColour\(\)\)\)/.test(src) && /Wi\.edges\(Me\.ownCarrier\(1800, 'low'\)\.p\)/.test(src));
 } catch (e) { N++; console.log('FAIL (exception) ' + (e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed');
 process.exit(N ? 1 : 0);

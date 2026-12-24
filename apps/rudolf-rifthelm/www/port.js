@@ -50,6 +50,45 @@ function open(e) {
 	const b = root.querySelector('[data-screen="station"]'); if (b) b.focus();
 }
 function close() { root.hidden = true; root.innerHTML = ''; env = null; ROLE.pin = null }
+/* ---------- (0.9.100) aboard the pilot's own fleet carrier (carriers.js; the carriers plan, Part 3): its hold, loaded from
+   and to the ship, its services, and the way back out. Not a port: no market, no yard ---------- */
+function openCarrier(e) {
+	env = e; root = document.getElementById('port'); root.hidden = false; mkt = null;
+	root.onclick = deckClick; root.onkeydown = null; root.oninput = null;
+	deck(); const b = root.querySelector('[data-act="launch"]'); if (b) b.focus();
+}
+/* the rows of the hold: every good in the ship or aboard, and the buttons that move it. `cap`: the ship's hold */
+function holdRows(cap) {
+	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), goods = [...new Set([...Object.keys(me.cargo || {}), ...Object.keys(c.hold)])].sort();
+	if (!goods.length) return '<p class="muted small">Nothing in your hold or the carrier\'s.</p>';
+	const full = Cr.room(me) <= 0, shipFull = Tr.held(me) >= cap;
+	return '<table class="pt-table"><thead><tr><th>Good</th><th class="num">In your ship</th><th class="num">Aboard the carrier</th><th></th></tr></thead><tbody>' + goods.map(g => { const a = (me.cargo || {})[g] || 0, b = c.hold[g] || 0;
+		return '<tr><td>' + esc(g) + '</td><td class="num">' + fmt(a) + ' t</td><td class="num">' + fmt(b) + ' t</td><td><button class="pt-ghost" data-act="crload" data-g="' + esc(g) + '"' + (a > 0 && !full ? '' : ' disabled') + '>To the carrier</button> <button class="pt-ghost" data-act="crunload" data-g="' + esc(g) + '"' + (b > 0 && !shipFull ? '' : ' disabled') + '>To your ship</button></td></tr>' }).join('') + '</tbody></table>'
+		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crloadall"' + (Tr.held(me) > 0 && !full ? '' : ' disabled') + '>All to the carrier</button></div>';
+}
+function deck() {
+	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship;
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(c.name) + '</b><span>Your fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
+		+ stat('Day', Math.floor(env.day)) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
+	const svc = Object.entries(Cr.CARRIER.services).map(([id, s]) => '<div class="pt-claim"><div><b>' + esc(s.name) + '</b><span class="muted small">' + esc(s.text) + '</span></div><span class="' + (c.services[id] != null ? 'good' : 'muted') + ' small">' + (c.services[id] != null ? 'Fitted' : 'Not fitted') + '</span></div>').join('');
+	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><div class="pt-cols">'
+		+ '<section class="pt-card" id="crHold" style="grid-column:span 2"><h2>Hold</h2><p class="small">' + fmt(Cr.CARRIER.hold) + ' t, and it goes where the carrier goes. Parked in a system where you are building, it is the depot: N at the constructor hands over from this hold as well as your ship\'s, and hired haulage there costs less.</p>' + holdRows(ship.cargo) + '</section>'
+		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. What they do aboard comes with a later build.</p>'
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div></main></div>';
+}
+function deckClick(e) {
+	const t = e.target.closest && e.target.closest('[data-act]'); if (!t || t.disabled) return;
+	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act;
+	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
+	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
+	if (act == 'crload' || act == 'crunload' || act == 'crloadall') {
+		const r = act == 'crloadall' ? (() => { let n = 0; for (const g of Object.keys(me.cargo || {})) { const x = Cr.load(me, g); if (x.ok) n += x.tons } return n ? {ok: true, tons: n, good: 'cargo'} : {ok: false, why: 'Nothing was moved.'} })()
+			: act == 'crload' ? Cr.load(me, t.dataset.g) : Cr.unload(me, t.dataset.g, null, env.ship.cargo);
+		env.say(r.ok ? fmt(r.tons) + ' t ' + r.good + (act == 'crunload' ? ' to your ship.' : ' to ' + Cr.of(me).name + '.') : r.why); env.cue(r.ok ? 'tick' : 'refused');
+		if (r.ok && env.onChange) env.onChange();
+		if (env.carrier) deck(); else render();
+	}
+}
 const P = () => env.P;
 const holder = () => mkt.holder;
 const here = () => mkt.currency;
@@ -238,7 +277,7 @@ function buildOut(c, office) {
 	const mineNote = b => !b.dep ? '' : b.done ? (Co.mineLeft(b, star, d) > 0 ? ' · ' + fmt(Co.mineRate(star)) + ' t ' + b.dep.res + ' a day to the market · ' + fmt(Math.round(Co.mineLeft(b, star, d))) + ' t left' : ' · ' + b.dep.res + ' deposit worked out') : ' · ' + b.dep.res;
 	const builds = c.builds.map(b => '<div class="pt-rep"><span>' + esc(Co.FAC[b.fac].name) + ' · ' + esc(b.body) + ' ' + b.where + esc(mineNote(b)) + '</span><span class="num">' + (b.done ? 'built' : pct(Co.progress(b))) + '</span><span class="muted">' + (b.done ? 'day ' + b.finished : Object.entries(Co.left(b)).map(([g, t]) => fmt(t) + ' ' + g).slice(0, 3).join(', ')) + '</span></div>').join('');
 	const active = c.builds.filter(b => !b.done);
-	const haul = active.length && mkt.currency != 'SU' ? active.slice(0, 2).map(b => Object.entries(Co.left(b)).filter(([g, t]) => t - ((b.coming || {})[g] || 0) > 0).slice(0, 6).map(([g, t]) => { const n = t - ((b.coming || {})[g] || 0), q = Co.haulQuote(office, mkt, c, g, n, d); return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-j="' + esc(b.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('')).join('') : '';
+	const haul = active.length && mkt.currency != 'SU' ? active.slice(0, 2).map(b => Object.entries(Co.left(b)).filter(([g, t]) => t - ((b.coming || {})[g] || 0) > 0).slice(0, 6).map(([g, t]) => { const n = t - ((b.coming || {})[g] || 0), q = Co.haulQuote(office, mkt, c, g, n, d, P()); return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-j="' + esc(b.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('')).join('') : '';
 	const rent = active.length ? carrierRow(c) : '';
 	return '<dl><dt>Population</dt><dd>' + fmt(c.pop || 0) + ' of ' + fmt(st.cap) + '</dd><dt>Security · wealth · tech</dt><dd>' + pct(st.security) + ' · ' + pct(st.wealth) + ' · ' + pct(st.tech) + '</dd><dt>Economy</dt><dd>' + esc(econText(st.econ)) + '</dd>'
 		+ (() => { const t = Co.treasury(c, me.defence), g = Co.defencesOf(c, me.defence, d), won = g.filter(e => e.won).length, lost = g.length - won, gs = Co.groundSecurity(c, me.defence, d);   /* (0.9.46) */
@@ -265,7 +304,7 @@ function groundPlans(c, star, pk) {
 function colonies() {
 	const me = P(), o = holder(), d = env.day, office = {star: env.star, owner: o}, mine = (me.colonies || []), jump = env.ship.jump || 0;
 	const goodsRow = c => Object.entries(c.need).map(([g, t]) => { const got = Math.min(t, c.got[g] || 0), coming = (c.coming || {})[g] || 0; return '<div class="pt-rep"><span>' + g + '</span><span class="num">' + fmt(got) + ' / ' + fmt(t) + ' t</span><span class="muted">' + (coming ? fmt(coming) + ' t coming' : got >= t ? 'done' : (me.cargo[g] ? fmt(me.cargo[g]) + ' t aboard' : '')) + '</span></div>' }).join('');
-	const haulBtns = c => Object.entries(Co.left(c)).filter(([g, t]) => t - ((c.coming || {})[g] || 0) > 0).slice(0, 8).map(([g, t]) => { const n = t - ((c.coming || {})[g] || 0), q = Co.haulQuote(office, mkt, c, g, n, d); return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('');
+	const haulBtns = c => Object.entries(Co.left(c)).filter(([g, t]) => t - ((c.coming || {})[g] || 0) > 0).slice(0, 8).map(([g, t]) => { const n = t - ((c.coming || {})[g] || 0), q = Co.haulQuote(office, mkt, c, g, n, d, P()); return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('');
 	const card = c => '<section class="pt-card"><h2>' + esc(c.star.name) + ' · ' + esc(Co.PORTS[c.port].name) + '</h2><dl><dt>Sponsor</dt><dd>' + (c.independent ? 'Independent · scrip ' + esc(c.scrip) : esc(nm(c.sponsor)) + (Co.PORTS[c.port].base ? ' · forward base' : '')) + '</dd><dt>Stage</dt><dd>' + STAGE[c.stage] + '</dd><dt>World</dt><dd>' + esc(c.world) + '</dd>'
 		+ (c.stage == 'claimed' ? '<dt>Beacon by</dt><dd>day ' + c.beaconBy + '</dd>' : c.stage == 'building' ? '<dt>Due</dt><dd>day ' + c.due + ' · ' + Math.round(Co.progress(c) * 100) + '% built</dd>' : c.stage == 'done' ? '<dt>Opens</dt><dd>day ' + c.opens + '</dd>' : '') + '</dl>'
 		+ (c.stage == 'building' || c.stage == 'claimed' ? '<div class="pt-table">' + goodsRow(c) + '</div>' : '')
@@ -659,6 +698,7 @@ function carrierCard() {
 	const rows = Object.entries(Cr.CARRIER.services).map(([id, s]) => { const f = c.services[id] != null, q = f ? null : Cr.canFit(me, id, env.place, o, d);
 		return '<div class="pt-claim"><div><b>' + esc(s.name) + '</b><span class="muted small">' + esc(s.text) + '</span></div>' + (f ? '<span class="good small">Fitted</span>' : here0 ? '<button class="pt-ghost" data-act="crfit" data-s="' + id + '"' + (q.ok ? '' : ' disabled') + '>Fit · ' + esc(money(q.price, q.currency)) + '</button>' : '<span class="muted small">Not fitted</span>') + '</div>' }).join('');
 	return '<section class="pt-card" id="crCard"><h2>Your fleet carrier</h2><dl><dt>Name</dt><dd>' + esc(c.name) + '</dd><dt>Parked</dt><dd>' + esc((c.at.world ? 'by ' + c.at.world + ', ' : '') + c.at.name) + (here0 ? ' · here' : '') + '</dd><dt>Bought</dt><dd>day ' + c.bought + ' · ' + esc(money(c.paid.amount, c.paid.code)) + '</dd><dt>Hold</dt><dd>' + fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t</dd></dl>'
+		+ (here0 ? '<h3>Its hold</h3><p class="muted small">Loaded here, from and to your ship, while it is parked by this port.</p>' + holdRows(env.ship.cargo) : '')   /* (0.9.100) */
 		+ '<h3>Services</h3>' + rows
 		+ '<p class="muted small">Each service is fitted once, where the carrier is parked, and costs nothing after. What they do aboard, docking, its hold and moving it come with the next builds.</p>'
 		+ '<div class="pt-form"><label>Rename<input data-name="~carrier" maxlength="' + Cr.CARRIER.nameMax + '" value="' + esc(naming['~carrier'] == null ? c.name : naming['~carrier']) + '"></label></div>'
@@ -789,6 +829,8 @@ function click(e) {
 		env.say('Bought a ' + x.ship.name + ' for ' + money(mid, x.price.currency) + '. Your ' + (old ? old.name : 'ship') + ' is stored here.'); env.cue('clearance'); return;
 	}
 	if (act == 'hgswap') { const r = Hg.swap(me, t.dataset.id, env.state(), env.place, d); if (!r.ok) { env.say(r.why); env.cue('refused'); return } env.onSwap(r); env.say('You take out your ' + (S.hull(me.ship.model) || {name: 'ship'}).name + '; the ' + ((S.hull(r.stored.ship.model) || {}).name || 'other') + ' is stored here'); env.cue('clearance'); return }
+	/* (0.9.100) its hold, at the port it is parked by */
+	if (act == 'crload' || act == 'crunload' || act == 'crloadall') { if (window.RiftCarriers.parkedAt(me, env.place)) deckClick(e); return }
 	/* (0.9.96) the pilot's own fleet carrier */
 	if (act == 'crbuy' || act == 'crname' || act == 'crfit' || act == 'crsell') {
 		const Cr = window.RiftCarriers, nm0 = naming['~carrier'];
@@ -935,5 +977,5 @@ function key(e) {
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 
-window.RiftPort = {open, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
+window.RiftPort = {open, openCarrier, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
 })();

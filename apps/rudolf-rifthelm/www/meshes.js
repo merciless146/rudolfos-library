@@ -910,6 +910,58 @@ function constructorShip(length, quality) {
 	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
 	return m;
 }
+/* (0.9.100; docs/plan-rifthelm-carriers.md Part 3, item 2) a pilot's own fleet carrier: its own design, not the small
+   factions' Bastion. Two long hulls side by side, a flight deck bridging them for most of its length; between the hulls at
+   the bow, under the deck, the dock for big hulls, open and lit; twelve pads on the deck in three sizes (four small, four
+   medium, four large), a bar of light fore and aft of each; a command tower on the centre line aft, with its bridge,
+   a sensor mast and dishes; under the deck, between the hulls, the racks of its hold; four engines to a hull; a red
+   lamp to port and a green to starboard; a band of the pilot's colour (`col`, [r, g, b]) down each hull and round the
+   tower. Nose on +z, `length` long (1,800 m). */
+function ownCarrier(length, quality, col) {
+	const hi = quality != 'low', m = new Mesh(), C = (col || [0.2, 0.55, 0.85]).concat(0), deck = [0.6, 0.62, 0.66, 0], pad = [0.19, 0.2, 0.23, 0];
+	const R = seedOf('owncarrier'), stock = [[0.58, 0.3, 0.16, 0], [0.26, 0.36, 0.5, 0], [0.66, 0.66, 0.62, 0], [0.32, 0.42, 0.3, 0]];
+	for (const s of [-1, 1]) {
+		/* a hull: a long body, a tapered bow, its colour band, a row of lit ports */
+		block(m, -0.46, 0.3, ends(s * 0.11, 0.045, -0.06, 0.02), null, HC.mid);
+		block(m, 0.3, 0.5, ends(s * 0.11, 0.045, -0.06, 0.02), ends(s * 0.1, 0.016, -0.03, 0.012), HC.mid);
+		block(m, -0.4, 0.28, ends(s * 0.157, 0.002, -0.012, 0.004), null, C);
+		block(m, -0.36, 0.26, ends(s * 0.158, 0.0015, -0.036, -0.026), null, COL.window);
+		block(m, -0.3, 0.2, ends(s * 0.11, 0.03, -0.078, -0.06), ends(s * 0.11, 0.02, -0.07, -0.06), HC.dark);
+		/* its engines */
+		block(m, -0.5, -0.46, ends(s * 0.11, 0.05, -0.064, 0.024), ends(s * 0.11, 0.045, -0.06, 0.02), HC.dark);
+		for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) glow(m, s * 0.11 + (i - 0.5) * 0.046, -0.04 + r * 0.04, 0.017, 0.015, -0.501);
+		/* its running lamp */
+		m.add(box([s * 0.165, 0.0, 0.3], [0.004, 0.004, 0.004], s < 0 ? [0.95, 0.15, 0.12, 1] : [0.15, 0.9, 0.3, 1]));
+	}
+	/* the flight deck across both, and its lights */
+	block(m, -0.4, 0.34, ends(0, 0.17, 0.02, 0.032), null, deck);
+	for (const s of [-1, 1]) block(m, -0.39, 0.33, ends(s * 0.165, 0.002, 0.032, 0.035), null, COL.window);
+	if (hi) for (let i = 0; i < 10; i++) block(m, -0.36 + i * 0.07, -0.335 + i * 0.07, ends(0, 0.004, 0.032, 0.0345), null, COL.light);
+	/* twelve pads: four large to port, four medium and four small to starboard */
+	const pads = [[-0.085, 0.05, 0.032, 4, -0.33, 0.165], [0.05, 0.03, 0.022, 4, -0.33, 0.165], [0.125, 0.018, 0.013, 4, -0.33, 0.165]];
+	for (const [x, hw, hz, n, z0, dz] of pads) for (let i = 0; i < n; i++) { const z = z0 + i * dz + hz;
+		block(m, z - hz, z + hz, ends(x, hw, 0.032, 0.0335), null, pad);
+		if (hi) for (const e of [z - hz - 0.002, z + hz]) block(m, e, e + 0.002, ends(x, hw, 0.032, 0.0355), null, COL.light) }
+	/* the dock for big hulls: between the hulls under the deck at the bow, open ahead, lit inside */
+	block(m, 0.1, 0.34, ends(0, 0.064, -0.05, -0.046), null, HC.dark);
+	block(m, 0.1, 0.104, ends(0, 0.064, -0.046, 0.02), null, COL.window);
+	for (const s of [-1, 1]) block(m, 0.12, 0.33, ends(s * 0.0635, 0.0012, -0.03, -0.022), null, COL.light);
+	/* the racks of its hold: between the hulls, aft of the dock */
+	for (let r = 0; r < (hi ? 7 : 3); r++) for (let q = 0; q < (hi ? 3 : 1); q++) { if (hi && R() < 0.12) continue;
+		m.add(box([hi ? (q - 1) * 0.04 : 0, -0.028, -0.36 + r * (hi ? 0.062 : 0.15) + 0.026], [hi ? 0.017 : 0.058, 0.022, hi ? 0.026 : 0.06], stock[Math.floor(R() * stock.length)])) }
+	block(m, -0.4, 0.08, ends(0, 0.066, -0.004, 0.02), null, HC.dark);
+	/* the command tower: on the centre line aft, stepped; its bridge all round, the pilot's band, a mast and dishes */
+	block(m, -0.44, -0.33, ends(0, 0.05, 0.032, 0.075), ends(0, 0.042, 0.032, 0.07), HC.hull);
+	block(m, -0.425, -0.345, ends(0, 0.036, 0.075, 0.11), ends(0, 0.03, 0.07, 0.102), HC.mid);
+	block(m, -0.427, -0.343, ends(0, 0.038, 0.086, 0.098), ends(0, 0.032, 0.08, 0.091), COL.window);
+	block(m, -0.442, -0.328, ends(0, 0.052, 0.05, 0.057), ends(0, 0.044, 0.048, 0.054), C);
+	block(m, -0.395, -0.385, ends(0, 0.004, 0.11, 0.16), null, HC.dark);
+	glowBox(m, [0, 0.162, -0.39], 0.005);
+	if (hi) { for (const s of [-1, 1]) { beam(m, [s * 0.02, 0.11, -0.41], [s * 0.05, 0.128, -0.41], 0.003, COL.truss); m.add(box([s * 0.054, 0.13, -0.41], [0.012, 0.012, 0.002], HC.hull)) }
+		block(m, -0.36, -0.35, ends(0, 0.02, 0.11, 0.122), null, HC.hull) }
+	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
+	return m;
+}
 /* a straight beam of square section between two points, and a small lit cube (a floodlight) */
 function beam(m, a, b, t, col) {
 	const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, f = d.map(x => x / l), up = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
@@ -978,6 +1030,6 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
