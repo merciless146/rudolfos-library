@@ -3,6 +3,7 @@
    messages like the desktop does (saves kept by the page, pause and resume sent to the game).
      node tests/blockdrop_t.js [PORT]      (needs: playwright; python3 for the file server) */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8193), TOP = path.join(__dirname, '..');
@@ -39,7 +40,7 @@ const st = f => f.evaluate(() => { const G = __bd.get(); return {state: G.state,
 	try {
 		const ctx = await br.newContext({viewport: {width: 760, height: 620}, acceptDownloads: true});
 		const {pg, f} = await open(ctx);
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		ok('1. it starts in a sandboxed frame and greets the desktop', await f.evaluate(() => !!window.__bd && RG.inDesktop) && (await pg.evaluate(() => MSGS)).includes('hello'));
 		const y0 = (await st(f)).y; await sleep(1300); const y1 = (await st(f)).y;
 		ok('2. first start: How to play shows, and nothing falls behind it', y0 == y1 && await f.evaluate(() => !document.getElementById('ov').hidden && /How to play/.test(document.getElementById('ovBody').textContent)), y0 + ' ' + y1);

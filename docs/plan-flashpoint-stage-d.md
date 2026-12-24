@@ -207,6 +207,27 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24); items 1, 2 and 4 to do, in that order (scheduled track FE).
+
+What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 read):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_phone` 2, 6, 10 | since 0.9.100 | the game: the carrier's new tables' width rule took in the outfitting list too, wider than its column | mended |
+| `rifthelm_settings` 6 | since 0.9.101 | the game: seven short names of the flight panel in English only | translated |
+| `rifthelm_skins` 1 | always | the test: one skin's data is kept on purpose, for the paint shop's preview | it expects that one, and no other |
+| `rifthelm_highwake` 6, 8 | always there, one run in four elsewhere | the test: which system the ship fled to, and whether a trader took fright and hid, were chance | it looks from the side with room, and nobody hides; passes in ten systems of ten |
+| `rifthelm_index` 6, 9 | most runs | the test: it counted only the ground uploaded after a pause, and there it was all up by then | everything since arriving counts |
+| `rifthelm_index` 4, 5 | 2 runs, 1 frame each | the runner: a pixel or two one shade off in one frame of hundreds (none in 4,225 here) | a pixel counts when it differs in all three redraws, not in any; a corner misplaced on purpose still fails it |
+| `rifthelm_paints_game` 3 | 1 run | the test: the ship flew on between the pictures compared | the clock stands still; the same figures each time |
+| `flashpoint_arms2` 40 | 2 runs | the test: 64 looks at a moving picture, too few on a slow machine | it looks until all is seen, for 40 s at most |
+| `flashpoint_bulwark` 10 | 1 run | the test: it asked once whether a round was in the air | it watches every frame |
+| `rifthelm_mouse` 1 | never there, always on a quicker machine | the test: it told the game where the pointer was, and Chromium then said where the mouse really rested | the mouse itself is moved there |
+
+"focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
+the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in
+the sessions' browser, not on GitHub. `tests/notices.js` has its exact words, and only they are left out of the "no errors" checks.
+
 ## Part D11. Chat, typed and spoken, in both games
 The owner, 2026-12-24: "Typed and voice chat for both Rifthelm and Flashpoint, with separate channels for system/instance
 and team. Galaxy chat channel is available while docked at a port or in the Flashpoint lobby."

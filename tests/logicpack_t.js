@@ -4,6 +4,7 @@
    also checked in node: every puzzle has one answer, and Easy and Medium Sudoku can be solved with singles.
      node tests/logicpack_t.js [PORT]      (needs: playwright; python3 for the file server) */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8193), TOP = path.join(__dirname, '..');
@@ -54,7 +55,7 @@ async function open(ctx, q) { const pg = await ctx.newPage(); await pg.goto(`htt
 	try {
 		const ctx = await br.newContext({viewport: {width: 820, height: 600}, acceptDownloads: true});
 		let {pg, f} = await open(ctx);
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		ok('3. it starts in a sandboxed frame and greets the desktop', await f.evaluate(() => RG.inDesktop) && (await pg.evaluate(() => MSGS)).includes('hello'));
 		const t0 = await f.evaluate(() => __lp.get().t); await sleep(1200);
 		ok('4. first start: How to play shows, and the clock waits behind it', await f.evaluate(t => !document.getElementById('ov').hidden && /How to play/.test(document.getElementById('ovBody').textContent) && __lp.get().t == t, t0));

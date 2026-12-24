@@ -6,6 +6,7 @@
    Rudolf OS's does), a version refused, and a dropped connection ending the match cleanly on the other side.
      node tests/rifthelm_duel_net_browser_t.js [PORT]   (uses PORT, PORT+1 and PORT+2) */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 /* the game's own version (PKGINFO), so the checks follow each release; OLD is another one */
@@ -32,7 +33,7 @@ document.getElementById('f').src='www/index.html?'+H.get('q');</script>`);
 const errs = [];
 async function open(ctx, q, extra) {
 	const pg = await ctx.newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+	pg.on('console', m => { if (m.type() == 'error' && !notice(m.text()) && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html#q=${encodeURIComponent(q)}&lan=${LAN}&code=HANDUE${extra || ''}`);
 	return pg;
 }
