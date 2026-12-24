@@ -1501,6 +1501,19 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.102: mouse flight keeps the mouse on the Chromium desktop when the keyboard is off the game's frame** (the owner,
+  2026-12-23: "Mouse capture between Native and Chromium seem to still be inconsistent and having issues. Rifthelm on
+  Chromium is now not capturing the mouse when mouse flight is toggled on"). Found by replaying the real desktop page with
+  the real game: with the mouse held by the desktop, the keyboard leaving the game's frame (the desktop's own notes say it
+  does on the real computer) paused the game through the kit, the Paused dialog let go of the mouse, and no key could
+  reach the game after that. Game kit 1.8.1: that no longer pauses while the desktop holds the mouse (the pause comes when
+  the desktop lets go with the keyboard still away); a key the desktop relays counts as the person's key for a second
+  when the capture is asked for; `RG.mouseHold.byDesktop` and `.why`. Rifthelm no longer lets go for a missing keyboard
+  where the desktop holds the mouse, and the "Click to fly with the mouse again" line carries the desktop's reason when
+  it refused. 6 checks in `tests/rifthelm_deskfocus_browser_t.js` (2 and 3 fail without the change), 5 more in
+  `tests/gamekit_shelllock_browser_t.js`. **Not established:** that this is what the owner's computer did: the read-only
+  question sent to it (development link 000920) was not answered. The Native desktop uses the engine's own capture and
+  is not changed here.
 - **0.9.101: the flight panel's row fits its box, and ships keep clear of each other at a port's mouth** (the owner, 2026-12-23:
   "The stats in the bottom left need to fit neatly inside of the box... Also, the autopilot will cause an incoming player to
   fly into outgoing ships from a port, and vice versa").

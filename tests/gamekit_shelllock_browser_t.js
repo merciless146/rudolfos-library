@@ -72,6 +72,33 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 		await dk.evaluate(() => SEND({op: 'mouse', k: 'move', dx: 5, dy: 5})); await pause(60);
 		const I = await f.evaluate(() => EV.filter(e => /move/.test(e[0])).length);
 		ok('8. ...and movement the desktop sends after that is not made into events', I == 0, I);
+		/* (1.8.1; the owner, 2026-12-23: Rifthelm not capturing the mouse on the Chromium desktop) the keyboard off the game's frame */
+		await f.evaluate(() => { window.PA = []; RG.on('pause', r => PA.push(r.join())) });
+		await dk.mouse.click(110, 90); await pause(200);
+		await dk.evaluate(() => { g.blur(); document.body.tabIndex = -1; document.body.focus() }); await pause(250);
+		const K = await f.evaluate(() => ({held: document.pointerLockElement === document.getElementById('c'), focus: document.hasFocus(), paused: !!RG.paused, pa: PA.slice(), by: RG.mouseHold.byDesktop, why: RG.mouseHold.why, v: RG.version}));
+		ok('10. kit 1.8.1: the keyboard leaves the frame while the desktop holds the mouse: still held, and the game is not paused (mouseHold.byDesktop says who holds it)',
+			K.v == '1.8.1' && K.held && !K.focus && !K.paused && !K.pa.length && K.by === true && K.why === null, K);
+		await f.evaluate(() => { window.KD = []; addEventListener('keydown', e => KD.push([e.code, !!e.relayed])) });
+		await dk.evaluate(() => SEND({op: 'key', code: 'KeyW', key: 'w', down: true})); await pause(80);
+		const L = await f.evaluate(() => ({kd: KD.slice()}));
+		ok('11. ...and a key the desktop relays arrives as a keydown', JSON.stringify(L.kd) == '[["KeyW",true]]', L);
+		await dk.evaluate(() => SEND({op: 'lockchange', locked: false})); await pause(120);
+		const M = await f.evaluate(() => ({el: document.pointerLockElement, paused: !!RG.paused, pa: PA.slice()}));
+		ok('12. the desktop lets go with the keyboard still away: the game is paused then, as the keyboard\'s leaving would have paused it', M.el === null && M.paused && M.pa.join() == 'focus', M);
+		/* a relayed key counts as the person's key for a second: the frame itself has no "activation" from it */
+		await f.evaluate(() => { RG.resume(); Object.defineProperty(navigator, 'userActivation', {configurable: true, value: {isActive: false}}) });
+		await pause(1100);   /* (check 11's relayed key is old by now) */
+		const N0 = await f.evaluate(() => document.getElementById('c').requestPointerLock().then(() => 'granted', e => e.name + ':' + RG.mouseHold.why));
+		await f.evaluate(() => { window.GOT = new Promise(r => addEventListener('keyup', e => { if (e.relayed) setTimeout(() => document.getElementById('c').requestPointerLock().then(() => r('granted'), x => r(x.name + ':' + RG.mouseHold.why)), 150) }, {once: true})) });
+		await dk.keyboard.press('KeyQ');   /* (the desktop's own page has the key, as on Rudolf OS, and relays it) */
+		await dk.evaluate(() => SEND({op: 'key', code: 'KeyQ', key: 'q', down: false}));
+		const N1 = await f.evaluate(() => GOT), N2 = await f.evaluate(() => document.pointerLockElement === document.getElementById('c'));
+		ok('13. with no click or key of the frame\'s own the capture is refused ("no click" in mouseHold.why); asked for a moment after a key the desktop relayed, it is given',
+			N0 == 'NotAllowedError:no click' && N1 == 'granted' && N2, {N0, N1, N2});
+		await pause(1100);
+		const N3 = await f.evaluate(async () => { document.exitPointerLock(); await new Promise(r => setTimeout(r, 300)); return document.getElementById('c').requestPointerLock().then(() => 'granted', e => e.name) });
+		ok('14. ...and a second after it, no longer', N3 == 'NotAllowedError', N3);
 		/* a desktop without the shell's capture (the Native desktop, an older Rudolf OS): the browser's own */
 		const d2 = await br.newPage(); await d2.goto(`http://127.0.0.1:${PORT}/desk.html`);
 		const f2 = await (await d2.waitForSelector('#g')).contentFrame(); await f2.waitForFunction(() => window.RG);

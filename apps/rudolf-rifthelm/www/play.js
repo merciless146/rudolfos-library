@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.101'};
+const BUILD = {name: 'Rifthelm', version: '0.9.102'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -673,7 +673,14 @@ const mouseLock = {
 	locked() { return !!document.pointerLockElement && document.pointerLockElement === this.el() },
 	pre: 0,
 	wanted() { const pre = performance.now() - this.pre < 500 || (!!this.preR && game.radial === this.preR);   /* (0.9.14: the radial menu's release, just before it closes; 0.9.31: however late the frame that closes it) */
-		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && (!document.hasFocus || document.hasFocus())) },
+		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && this.focused()) },
+	/* (0.9.102; the owner, 2026-12-23: "Rifthelm on Chromium is now not capturing the mouse when mouse flight is toggled on") in a
+	   browser the mouse is let go when the page loses the keyboard, as the browser's own capture ends. On Rudolf OS's Chromium
+	   desktop the desktop holds the mouse for the game (the kit's byDesktop), and the keyboard is often off the game's frame while
+	   it plays (the shell or the desktop has it, and relays the keys): letting go there ended mouse flight's hold for good, with no
+	   key reaching the game to ask again. There the desktop itself ends the capture when the game's window is hidden or not the
+	   active one */
+	focused() { return RG.mouseHold.byDesktop || !document.hasFocus || document.hasFocus() },
 	init() {
 		const el = this.el(); if (!el || !el.requestPointerLock) { this.can = false; return }
 		document.addEventListener('pointerlockchange', () => {
@@ -701,7 +708,7 @@ const mouseLock = {
 		const want = this.wanted(), have = this.locked();
 		if (!want && have) this.ours = true;
 		RG.holdMouse(this.el(), want);
-		if (want && !have && RG.mouseHold.waiting && performance.now() - this.tried > MOUSELOCK.retry && !this.said) { this.said = true; say('Click to fly with the mouse again', '#9fb0cc') }
+		if (want && !have && RG.mouseHold.waiting && performance.now() - this.tried > MOUSELOCK.retry && !this.said) { this.said = true; say('Click to fly with the mouse again' + (RG.mouseHold.why ? ' (the desktop: ' + RG.mouseHold.why + ')' : ''), '#9fb0cc') }
 	},
 	/* a click in flight that takes the lock back: not a shot */
 	reclaim(e) { if (!this.wanted() || this.locked() || e.button !== 0) return false; this.request(); return true },
