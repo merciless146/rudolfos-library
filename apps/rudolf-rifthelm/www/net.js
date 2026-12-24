@@ -180,7 +180,7 @@ function room(tr, o) {
 	S.end = end;
 	/* sending: the host to every welcomed guest (or to one), a guest to the host */
 	S.send = m => S.state == 'ready' && tr.send(Object.assign({t: 'g'}, m));
-	S.sendTo = (id, m) => host && S.members.has(id) && S.members.get(id).ok && tr.send(Object.assign({t: 'g', to: id}, m));
+	S.sendTo = (id, m) => host && S.members.has(id) && S.members.get(id).ok && tr.send(Object.assign({t: 'g', to: id}, m, {t: 'g', to: id}));   /* (0.9.104: written over whatever m holds: the host passes guests' messages on, and one with a "t" or "to" of its own went out as the relay's word, or to another) */
 	S.leave = () => { if (S.ended) return; if (S.state == 'ready' || S.state == 'paired') tr.send({t: 'g', k: 'bye', why: 'left'}); end('mine') };
 	/* the host lets a guest go (their seat freed when they close) */
 	S.kick = (id, why, text) => { if (!host || !S.members.has(id)) return; tr.send({t: 'g', to: id, k: 'bye', why: why || 'refused', text}); S.members.delete(id); emit('left', id, why || 'refused') };

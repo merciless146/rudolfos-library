@@ -35,6 +35,7 @@ const vec3 = (v, m) => Array.isArray(v) && v.length == 3 && v.every(x => fin(x) 
    raised and shown, 2 hidden), docked */
 function packMember(seat, s, o, x) {
 	const out = {id: seat, me: Ne.packShip(s, o), m: x.model, nm: x.name, c: Ne.packCond(x.cs), ck: x.cloak || 0, d: x.docked ? 1 : 0, pd: x.pad || null};   /* (pd, 0.6.2: [port, pad] held) */
+	if (x.o && x.o != o) out.o = o;   /* (0.9.104) its own centre */
 	if (x.about) out.ab = x.about;   /* (0.9.83) now and then: its bounties, cargo and passengers (manifest.js about), for the wing's target displays */
 	return out;
 }
@@ -54,8 +55,9 @@ function coloniesOk(cl, star) { return Array.isArray(cl) && cl.length <= 8 && cl
 /* ---------- the host's NPCs ---------- */
 /* an NPC as it travels: always its flight state, condition and whether it's hostile to the wing; its details
    (ship, role, faction, name, wanted) when full */
-function packNpc(n, o, full, hostile, on) {
+function packNpc(n, o, full, hostile, on, main) {
 	const x = {i: n.id, me: Ne.packShip(n.s, o), c: Ne.packCond(n.cs), h: hostile ? 1 : 0};
+	if (main && main != o) x.at = o;   /* (0.9.104) its own centre */
 	if (Number.isInteger(on) && on >= 0 && on <= 3) x.o = on;   /* (0.9.82) which of the wing it is after (its seat: 0 the host), for the target display's colours */
 	if (full) {
 		x.s = n.ship.id; x.r = n.role; x.f = n.faction; x.nm = n.name;
@@ -73,6 +75,11 @@ function unpackNpc(x, o) {
 	}
 	return out;
 }
+/* (0.9.104) a ship or a shot far from the message's centre (the keeper's own ship: in cruise, or across the system from
+   one of the wing) goes with a centre of its own, or the reach of one (net.js, 200 km) leaves it out: centre gives it,
+   centreIn takes it (at: an NPC's, whose o is a seat) */
+const centre = (p, o) => len(sub(p, o)) < WING.near * 0.9 ? o : p.map(v => Math.round(v));
+const centreIn = (x, o) => x && vec3(x.at, 1e13) ? x.at : x && vec3(x.o, 1e13) ? x.o : o;
 /* which NPCs go out: alive, within reach of a member (the host or a guest), nearest first, at most WING.npcs */
 function nearNpcs(npcs, at) {
 	const d = n => Math.min(...at.map(p => len(sub(n.s.p, p))));
@@ -181,6 +188,6 @@ function fit(m) {
 	return size() <= WING.max ? m : null;
 }
 
-const RiftWing = {WING, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
+const RiftWing = {WING, centre, centreIn, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
 if (isNode) module.exports = RiftWing; else root.RiftWing = RiftWing;
 })(typeof window != 'undefined' ? window : globalThis);
