@@ -1501,6 +1501,11 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.96: a fleet carrier of your own, to buy** (docs/plan-rifthelm-carriers.md Part 3, its first PR; the owner, 2026-12-23).
+  At a shipyard that builds capital ships, a "Fleet carrier" card: 3,000,000,000 SU in the port's coin (a starting value), named
+  by the pilot, one to a pilot, no upkeep; six services fitted once each for a price; sold back for half. Kept in the save.
+  It cannot be seen, docked at, loaded or moved yet: those are the plan's next PRs (`carriers.js`; 17 checks in
+  `tests/rifthelm_carrier_t.js`).
 - **0.9.95: Flashpoint 0.35.0, Bulwark's gates and walls** (docs/plan-flashpoint.md Part 4b item 6's last; "The next items",
   entry 7). 0.9.94 is #276's.
   - Corewatch Beacon's two gates now stand closed (plate 1.2 m thick between their posts, 4,000 each), and the wall's two weakest
