@@ -12,6 +12,8 @@
    (0.24.0) In a battle joined to an assault, the orbit's control as a bar beside the hull. (0.25.0) Under it, a ship stripped of its
    shields, and the squad leader's calls (ready, or how long); in an enemy's marked strike, the warning with the seconds left.
    (0.10.0, Part 4c) Team deathmatch: the two sides' kills against the limit at the top, in place of the hulls and the ring.
+   (0.38.0, Stage D Part D4) The player may be on either side (in a battle with other people): MY and FOE are theirs and the other,
+   and "ours" (colA, the left of the top line) is MY's. In a room, the connection: the round trip, or that the host isn't heard.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -34,15 +36,15 @@ function draw(H, S, me, C, g) {
 	const text = (s, x, y, al, col, px, w, f) => { font(px || 14, w, f); cx.textAlign = al || 'left';
 		if (O.contrast) { cx.lineJoin = 'round'; cx.lineWidth = 3.5 * k; cx.strokeStyle = 'rgba(0,0,0,.95)'; cx.strokeText(s, x, y) } else { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k) } cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
 	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || (O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'); if (O.contrast) cx.fillRect(x - 1.5 * k, y - 1.5 * k, w + 3 * k, h + 3 * k); cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
-	const colA = css(H.cols.A), colB = css(H.cols.B);
+	const MY = me.side, FOE = MY == 'A' ? 'B' : 'A', colA = css(H.cols[MY]), colB = css(H.cols[FOE]);   /* (our side's colour, and theirs) */
 	/* (0.24.0, "The next items" entry 2) in a battle joined to an assault, the orbit's control beside the hull: a bar from its middle
 	   towards our side's colour (left, as our hull) or theirs, and who holds it */
-	const orbitBar = (x, y) => { const Orb = S.orbit; if (!Orb) return; const w = 120 * k, c = Math.max(-1, Math.min(1, Orb.c)), mid = x + w / 2, f = Math.abs(c), h = 7 * k;
+	const orbitBar = (x, y) => { const Orb = S.orbit; if (!Orb) return; const w = 120 * k, c = Math.max(-1, Math.min(1, MY == 'A' ? Orb.c : -Orb.c)), mid = x + w / 2, f = Math.abs(c), h = 7 * k;
 		cx.fillStyle = O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'; cx.fillRect(x, y, w, h); cx.fillStyle = c >= 0 ? colA : colB; if (c >= 0) cx.fillRect(mid - w / 2 * f, y, w / 2 * f, h); else cx.fillRect(mid, y, w / 2 * f, h);
 		cx.fillStyle = '#efc488'; cx.fillRect(mid - 1, y - 2 * k, 2, h + 4 * k);
 		const p = Math.round(f * 100); text(c > 0.1 ? tr('Orbit: ours ({p}%)', {p}) : c < -0.1 ? tr('Orbit: theirs ({p}%)', {p}) : tr('Orbit: contested'), x, y + h + 14 * k, 'left', c > 0.1 ? colA : c < -0.1 ? colB : '#c4c8b8', 11, 600);
 		/* (0.25.0, "The next items" entry 3) a ship stripped of its shields; the squad leader's calls, ready or how long to wait */
-		let ly = y + h + 30 * k; for (const s of ['B', 'A']) if (S.stripped && S.stripped[s]) { text(tr(s == 'B' ? 'Their ship\'s shields are down' : 'Our ship\'s shields are down'), x, ly, 'left', s == 'B' ? colA : '#ff7a5c', 11, 600); ly += 15 * k }
+		let ly = y + h + 30 * k; for (const s of [FOE, MY]) if (S.stripped && S.stripped[s]) { text(tr(s == FOE ? 'Their ship\'s shields are down' : 'Our ship\'s shields are down'), x, ly, 'left', s == FOE ? colA : '#ff7a5c', 11, 600); ly += 15 * k }
 		const st = S.calls && Sr() ? Sr().status(S, me.side) : null; if (!st || !st.lead) return;
 		const line = (q, ready, wait, col) => { text(q.ok ? tr(ready) : q.why == 'lost' ? tr('No orbital strikes: orbit lost') : tr(wait, {s: Math.ceil(q.s || 0)}), x, ly, 'left', q.ok ? col : '#a3a78f', 11, q.ok ? 700 : 600); ly += 15 * k };
 		line(st.strike, 'Orbital strike ready', 'Orbital strike in {s} s', '#ffd27a'); line(st.drop, 'Supply drop ready', 'Supply drop in {s} s', '#9fe0a8');
@@ -101,7 +103,7 @@ function draw(H, S, me, C, g) {
 		bar(W / 2 - tw, ty + 38 * k, tw * 2, 8 * k, load, load > 0.66 ? '#ff5a48' : '#efc488');
 		text(tr('Stockpile loaded: {p}%', {p: Math.round(load * 100)}) + (S.ring.held == 'B' ? ' · ' + tr('they\'re loading it!') : ''), W / 2, ty + 62 * k, 'center', S.ring.held == 'B' ? (blink(Math.sin(t * 8) > 0) ? '#ff7a5c' : '#ffd0a0') : '#c4c8b8', 12, 600);
 		const q = V.project(C, [0, S.F.groundAt(0, 0) + 2.5, 0], W / Ht); if (q) { const x = q[0] * W, y = q[1] * Ht, col = S.ring.held == 'B' ? colB : colA; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.arc(x, y, 9 * k, 0, 6.283); cx.stroke(); text(tr('The stockpile') + ' · ' + Math.round(q[2]) + ' m', x, y - 13 * k, 'center', col, 11, 600) } }
-	else if (S.dr) { const dr = S.dr, ours = dr.att == 'A', cAtt = ours ? colA : colB, cDef = ours ? colB : colA, F = S.F, ph = F.PHASES[dr.phase];
+	else if (S.dr) { const dr = S.dr, ours = dr.att == MY, cAtt = ours ? colA : colB, cDef = ours ? colB : colA, F = S.F, ph = F.PHASES[dr.phase];
 		text(tr(ph.name), W / 2, ty + 10 * k, 'center', '#efc488', 16, 700);
 		const prog = (dr.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0); bar(W / 2 - tw, ty + 17 * k, tw * 2, 5 * k, prog, cAtt); for (const z of [F.PHASES[0].z1, F.PHASES[1].z1]) { const pt = F.ROAD.pts.find(p => p.z >= z), f = pt ? (pt.s - F.ROAD.s0) / (F.ROAD.stop - F.ROAD.s0) : 0; cx.fillStyle = '#efc488'; cx.fillRect(W / 2 - tw + tw * 2 * f - 1, ty + 14 * k, 2, 11 * k) }
 		/* the hull, the shield */
@@ -125,30 +127,30 @@ function draw(H, S, me, C, g) {
 		if (!dr.shield && !dr.dead && me.side == dr.def && me.state == 'alive' && !dr.planted[me.id]) { const b = F.DYN.find(x => x.crawler); if (b) { const [lx, lz] = F.local(b, me.x, me.z); if (Math.hypot(Math.max(0, Math.abs(lx) - b.hw), Math.max(0, Math.abs(lz) - b.hd)) < 4) text(tr('{k}: plant a charge on the hull', {k: g.useKey ? g.useKey() : 'E'}), W / 2, Ht * 0.62, 'center', '#ffd0a0', 15, 700) } } }
 	else if (tdm) { const left = S.time - t, last = left < 60 && !S.over;
 		text(mmss(left), W / 2, ty + 10 * k, 'center', last ? '#ff8a6a' : '#efc488', 18, 700, MONO);
-		for (const [s, x, al, col] of [['A', W / 2 - 40 * k - tw, 'right', colA], ['B', W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == 'A') { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
+		for (const [s, x, al, col] of [[MY, W / 2 - 40 * k - tw, 'right', colA], [FOE, W / 2 + 40 * k, 'left', colB]]) { const f = S.score[s] / S.limit; bar(x, ty, tw, 9 * k, f, col); if (s == MY) { bar(x, ty, tw, 9 * k, 0, col); cx.fillStyle = col; cx.fillRect(x + tw * (1 - Math.min(1, f)), ty, tw * Math.min(1, f), 9 * k) }
 			text(H.names[s], al == 'right' ? x : x + tw, ty + 26 * k, al == 'right' ? 'left' : 'right', col, 12); text(String(S.score[s]), al == 'right' ? x + tw : x, ty + 34 * k, al, col, 24, 800, MONO) }
 		text(S.extra && !S.over ? tr('A tie: one more minute') : tr('First to {n} kills', {n: S.limit}), W / 2, ty + 50 * k, 'center', S.extra ? '#ff8a6a' : '#c4c8b8', 12) }
 	else {
 	text(mmss(B.LIMIT - t), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700, MONO);
-	bar(W / 2 - 40 * k - tw, ty, tw, 9 * k, S.hull.A, colA); text(H.names.A + ' · ' + Math.round(S.hull.A * 100) + '%', W / 2 - 40 * k - tw, ty + 26 * k, 'left', colA, 12);
-	bar(W / 2 + 40 * k, ty, tw, 9 * k, S.hull.B, colB); text(Math.round(S.hull.B * 100) + '% · ' + H.names.B, W / 2 + 40 * k + tw, ty + 26 * k, 'right', colB, 12);
+	bar(W / 2 - 40 * k - tw, ty, tw, 9 * k, S.hull[MY], colA); text(H.names[MY] + ' · ' + Math.round(S.hull[MY] * 100) + '%', W / 2 - 40 * k - tw, ty + 26 * k, 'left', colA, 12);
+	bar(W / 2 + 40 * k, ty, tw, 9 * k, S.hull[FOE], colB); text(Math.round(S.hull[FOE] * 100) + '% · ' + H.names[FOE], W / 2 + 40 * k + tw, ty + 26 * k, 'right', colB, 12);
 	orbitBar(W / 2 + 40 * k + tw + 22 * k, ty + 1 * k);   /* (0.24.0) */
 	/* ---- the ring ---- */
-	const rr = 17 * k, ry = ty + 52 * k, p = S.ring.p;
+	const rr = 17 * k, ry = ty + 52 * k, p = MY == 'A' ? S.ring.p : -S.ring.p;
 	cx.lineWidth = 5 * k; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.arc(W / 2, ry, rr, 0, 6.283); cx.stroke();
 	if (p) { cx.strokeStyle = p > 0 ? colA : colB; cx.beginPath(); cx.arc(W / 2, ry, rr, -Math.PI / 2, -Math.PI / 2 + Math.abs(p) * 6.283 * (p > 0 ? 1 : -1), p < 0); cx.stroke() }
-	text(S.ring.held == 'A' ? '▲' : S.ring.held == 'B' ? '▼' : '◆', W / 2, ry + 5 * k, 'center', S.ring.held == 'A' ? colA : S.ring.held == 'B' ? colB : '#a3a78f', 14, 700);
+	text(S.ring.held == MY ? '▲' : S.ring.held == FOE ? '▼' : '◆', W / 2, ry + 5 * k, 'center', S.ring.held == MY ? colA : S.ring.held == FOE ? colB : '#a3a78f', 14, 700);
 	const inRing = Math.hypot(me.x, me.z) < Fd.RING && me.state == 'alive';
-	text(S.ring.contested ? tr('CONTESTED') : S.ring.held == 'A' ? tr('The cannon is ours') : S.ring.held == 'B' ? tr('The enemy holds the cannon') : tr('The cannon is unheld'), W / 2, ry + rr + 18 * k, 'center', S.ring.contested ? '#ff7a5c' : '#c4c8b8', 12);
-	if (inRing && me.phase <= 0 && !S.ring.contested && S.ring.held != 'A') text(tr('Taking the ring…'), W / 2, ry + rr + 34 * k, 'center', '#efc488', 12);
+	text(S.ring.contested ? tr('CONTESTED') : S.ring.held == MY ? tr('The cannon is ours') : S.ring.held == FOE ? tr('The enemy holds the cannon') : tr('The cannon is unheld'), W / 2, ry + rr + 18 * k, 'center', S.ring.contested ? '#ff7a5c' : '#c4c8b8', 12);
+	if (inRing && me.phase <= 0 && !S.ring.contested && S.ring.held != MY) text(tr('Taking the ring…'), W / 2, ry + rr + 34 * k, 'center', '#efc488', 12);
 	if (inRing && me.phase > 0) text(tr('Phase-shifted: you can\'t take the ring yet'), W / 2, ry + rr + 34 * k, 'center', '#9fe3ff', 12);
-	if (S.ring.held) { const next = B.PULSE - (t - S.ring.lastShot); if (next < 3.2 && next > 0) text(tr('The cannon fires in {s}', {s: Math.ceil(next)}), W / 2, ry + rr + 50 * k, 'center', S.ring.held == 'A' ? colA : colB, 12) }
+	if (S.ring.held) { const next = B.PULSE - (t - S.ring.lastShot); if (next < 3.2 && next > 0) text(tr('The cannon fires in {s}', {s: Math.ceil(next)}), W / 2, ry + rr + 50 * k, 'center', S.ring.held == MY ? colA : colB, 12) }
 	}
 	/* ---- markers over the field: allies' names, the downed, enemies in sight ---- */
 	const asp = W / Ht;
 	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
 		const pos = [u.x, u.y + (u.rift ? u.h + 0.3 : u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
-		if (u.side == 'A') { if (u.state == 'downed') { const pulse = O.noFlash ? 0.9 : 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
+		if (u.side == MY) { if (u.state == 'downed') { const pulse = O.noFlash ? 0.9 : 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
 			else if (d < 70 && marks) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30 && O.names) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
 		else if (marks && u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
 	/* (0.7.0, Part 3 item 2) the suit's figure when any of its modules is hurt, each where it sits: worn amber, broken red and
@@ -277,13 +279,17 @@ function draw(H, S, me, C, g) {
 	if (me.stunT > 0 && me.state == 'alive') { cx.fillStyle = 'rgba(230,235,255,' + (Math.min(0.55, me.stunT * 0.2)).toFixed(2) + ')'; cx.fillRect(0, 0, W, Ht); text(tr('Stunned'), W / 2, Ht * 0.42, 'center', '#1a1f24', 22, 800) }
 	if (me.vac && me.state == 'alive') { const ok = Dm.works(me, 'seal'); if (ok && !(S.F.VACUUM && S.F.VACUUM.length)) {} else   /* (0.14.0: "seal holding" only where a place has airless stretches; not all through a battle on an airless world) */ text(tr(ok ? 'NO AIR · seal holding' : 'NO AIR · seal broken: on your reserve'), W / 2, 92 * k, 'center', ok ? '#9fd0ea' : '#ff5a48', 13, 700) }
 	if (g.fps != null) text(tr('{n} frames a second', {n: g.fps}) + (g.slow ? ' · ' + tr('slowest 1%: {ms} ms', {ms: g.slow}) : '') + (g.resNow ? ' · ' + tr('drawn at {p}%', {p: g.resNow}) : ''), 24 * k, 66 * k, 'left', g.fps < 30 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);   /* (0.19.2: and the resolution it's drawn at, automatic resolution's step in it) */
+	/* (0.38.0) the connection, in a battle with other people */
+	if (g.net) { const q = g.net, bad = q.quiet || q.lost; if (q.rtt != null) text(tr('{n} ms', {n: q.rtt}), W - 24 * k, 66 * k, 'right', q.rtt > 200 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
+		if (bad && !S.over) text(tr(q.lost ? 'The room\'s connection is lost: you fight on beside bots' : 'Waiting for the host…'), W / 2, Ht * 0.24, 'center', '#ff8a6a', 15, 700);
+		if (q.wait && !S.over) text(tr('You take this soldier\'s place at its next clone'), W / 2, Ht * 0.24 + 24 * k, 'center', '#efc488', 15, 700) }
 	/* ---- the radio and the feed ---- */
 	let ly = Ht * 0.42;
 	for (const r of O.radio > 0 ? g.radio.slice(-O.radio) : []) { const age = t - r.t; if (age > 8) continue; cx.globalAlpha = Math.min(1, (8 - age) / 1.5); text('◢ ' + r.text, 24 * k, ly, 'left', '#d9e8c8', 13, 500); ly += 20 * k } cx.globalAlpha = 1;
 	let fy2 = 92 * k;
 	for (const f of O.feed ? S.kills.slice(-5) : []) { const age = t - f.t; if (age > 7) continue; const a = B.byId(S, f.by), b = B.byId(S, f.of); if (!a || !b) continue;
 		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = b.name, na = a.name, mark = f.term ? '  ✖  ' : '  ↓  ';
-		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == 'A' ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == 'A' ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
+		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == MY ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == MY ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
 	/* ---- (0.4.1) the mouse not held: a click takes it ---- */
 	/* (0.25.0) standing in an enemy's marked strike: the seconds left to get out */
 	if (S.calls && me.state == 'alive') { const q = S.calls.strikes.find(q => !q.done && q.side != me.side && Math.hypot(me.x - q.x, me.z - q.z) < Sr().CALL.R); if (q) text(tr('Orbital strike! Get out of the circle: {s} s', {s: Math.max(0, q.land - t).toFixed(1)}), W / 2, Ht * 0.3, 'center', blink(Math.sin(t * 10) > 0) ? '#ff5a48' : '#ffd0a0', 18, 800) }
@@ -298,12 +304,12 @@ function draw(H, S, me, C, g) {
 	/* ---- the scores ---- */
 	if (g.scores) { const rows = s => S.units.filter(u => u.side == s && !u.rift).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.2;
 		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, bwk ? 200 * k : 410 * k);
-		for (const s of bwk ? ['A'] : ['A', 'B']) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == 'A' ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
+		for (const s of bwk ? ['A'] : [MY, FOE]) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == MY ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
 			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + u.name, x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
 	/* ---- the end ---- */
-	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == 'A';
+	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == MY;
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
-		text(S.raid ? tr(S.how == 'looted' ? (S.raid.kind == 'points' ? 'The raiders stripped the port.' : 'The raiders got away with the stockpile.') : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score.A, b: S.score.B}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
+		text(S.raid ? tr(S.how == 'looted' ? (S.raid.kind == 'points' ? 'The raiders stripped the port.' : 'The raiders got away with the stockpile.') : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : S.dr ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? (won ? tr('The beacon held against all six waves.') : S.how == 'walker' ? tr('The Hivewalker reached the beacon.') : tr('The seed was planted three times: the beacon is lost.')) : tdm ? tr('{a} kills to {b}', {a: S.score[MY], b: S.score[FOE]}) : S.how == 'sunk' ? (won ? tr('Their carrier is gone.') : tr('Our carrier is gone.')) : tr('Time: decided on the carriers\' hulls.'), W / 2, Ht * 0.4 + 74 * k, 'center', '#e6e8e0', 14) }
 	if (g.paused) { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(0, 0, W, Ht) }
 	/* (0.19.1) the input readout, F8: top left, over everything */
 	const ro = g.readout && g.readout(); if (ro) { const lh = 15 * k; cx.fillStyle = 'rgba(0,0,0,0.78)'; cx.fillRect(8 * k, 8 * k, 470 * k, (ro.length + 0.6) * lh);

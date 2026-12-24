@@ -81,7 +81,7 @@ const ALL = ['side', 'i', 'name', 'bot', 'npc', 'out', 'build', 'state', 'weapon
 	'rift', 'kind', 'look', 'h', 'r', 'plates', 'shell', 'seed', 'surged', 'recalled', 'goneAt', 'map', 'loot', 'brace', 'leapAt', 'gone'];
 const ENDS = ['phase', 'reload', 'respawn', 'downT', 'podT', 'stunT'], STEPS = [['raise', 10], ['charge', 20], ['spin', 10], ['vent', 5], ['dirt', 10]];
 /* one's own side's as well */
-const OURS = [['hp', 1], ['sh', 1], ['air', 1], ['heat', 10], ['cloakE', 2], ['reviveT', 5], ['res', 1]], SIDE = ['nades', 'inj', 'lost', 'hurtAt', 'reviving', 'repairing', 'vac', 'modes', 'modeAt', 'sentryTier', 'sentryReady', 'sentryHp', 'fit', 'medic'];
+const OURS = [['hp', 1], ['sh', 1], ['air', 1], ['heat', 10], ['cloakE', 2], ['reviveT', 5], ['res', 1]], SIDE = ['nades', 'inj', 'lost', 'lostBy', 'hurtAt', 'reviving', 'repairing', 'vac', 'modes', 'modeAt', 'sentryTier', 'sentryReady', 'sentryHp', 'fit', 'medic'];
 /* the soldier's own player's: all a step works with, so it can be taken again */
 const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'onGround', 'state', 'born', 'weapon', 'hp', 'sh', 'nades', 'inj', 'cd', 'reload', 'reloadT', 'reloadEmpty', 'racked', 'loading', 'pull', 'burst', 'runN', 'swapT', 'raise', 'charge', 'spin', 'heat', 'vent', 'armed', 'hotAt', 'fireHeld', 'nadeHeld', 'bashing', 'bashAt', 'firedAt', 'modeAt',
 	'phase', 'crouch', 'cloakE', 'cloaked', 'unbraced', 'respawn', 'downT', 'downs', 'downAt', 'fall', 'air', 'vac', 'reviving', 'reviveT', 'repairing', 'termAt', 'termBy', 'termHow', 'podT', 'stunT', 'hurtAt', 'suit', 'ammo', 'modes', 'mods', 'aimK'];

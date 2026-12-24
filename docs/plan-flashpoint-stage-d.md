@@ -130,6 +130,19 @@ A new file, `fp-net.js`, on `net.js`'s transports.
    connections: nobody drifts from the host by more than a set distance, and hits agree with what the shooter saw.
 
 ## Part D4. The lobby, and the first battles with people
+**Status:** its first half built, the page playing a match (Flashpoint 0.38.0, Rifthelm 0.9.108): `fp-room.js`, `fp-game.js`,
+`fp-hud.js`; `tests/flashpoint_room_t.js` (18), `tests/flashpoint_room_browser_t.js` (15, two pages through the Node relay). No
+screen opens a room yet, and it has not been played by people.
+- **The room** (`fp-room.js`): the list, sides, ready, the start (a "brief" of plain values from which each game makes the same
+  field, sky and colours), coming late on the side with fewer people, a place kept two minutes for whoever brings its key, removal.
+- **The page:** "ours" is one's own side's on either side; the menu, the settings and the quartermaster lie over a battle that
+  goes on; what is asked of a mode goes to the host as orders. A worker keeps the room's time while the page is not drawn (a timer,
+  and the messages heard, where no worker can be had).
+- **The relay lost to the host:** the guests are gone, and the host fights on beside bots (item 7 is for a host who leaves).
+- **Left for the lobby's PR:** the screens (items 1, 5 and hiding names); `RG.lan` in the game kit with `room` and `seats`; what a
+  guest takes home and the war's mark (items 2, 3, 7); friendly fire and the gear cap as the host's choices (item 6; the cap is in
+  `fp-room.js`); `net.js`'s reasons in the nine languages. Item 4's set radio lines gave way to chat ("Decided" item 6).
+
 King of the hill by room code. **The first version to play with real people.**
 
 1. **The lobby:** Play together, from the contract board: host (the kind of battle, the place, the difficulty of the bots,
