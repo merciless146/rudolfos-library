@@ -246,8 +246,21 @@ The owner, 2026-12-24: "Typed and voice chat for both Rifthelm and Flashpoint, w
 and team. Galaxy chat channel is available while docked at a port or in the Flashpoint lobby."
 
 **Status:** step 1 built (Rifthelm 0.9.110; RudolfOS's `rudolf-duel` in a pull request of its own): typed chat in System or
-Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". No screen has it
-yet. Next: the screens (Rifthelm's first; Flashpoint's with Part D4's lobby), then voice, then Galaxy.
+Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". Step 2's first half built (Rifthelm 0.9.112): Rifthelm's screens, for wings and
+duels. Next: Flashpoint's, once Part D4's lobby is in; then voice, then Galaxy.
+- **The screens** (`chatui.js`, made for both games): / opens the line and \ opens it on the other channel (both free in the two
+  games, and in Settings › Controls); Tab changes it in the open line; a CHAT button on touch, a Chat button in port, on the map and on a duel's
+  result card. A wing opens on Team. The last six lines (two on a phone) stay 9 seconds. Mute and Block are on every name in the
+  open line and on the Wing screen, where the host can also silence one for everyone. The checkbox is in Settings › Language and
+  accessibility, with the names blocked. Nothing shows where the relay does not carry chat.
+- **Keys:** while the line is open none reaches the ship, and mouse flight lets go of the mouse. The keys Rudolf OS's Chromium
+  desktop sends on, when the keyboard is off the game's frame, are written into the line; a language that composes its characters (Chinese, Japanese,
+  Korean) needs the keyboard in the frame itself, which is to be tried on a computer.
+- **Found on the way:** a star's id has signs the relay refuses as a place, so every pilot was "nowhere" and a System line would have
+  reached the whole wing: the game now sends a code made from the id (`placeOf`). And a guest was not told who joined after them,
+  nor who had left: the host tells the whole wing now.
+- **Left for later:** removing a pilot from a wing (item 8; Flashpoint's rooms have it at the relay); names on the HUD's ships are not
+  filtered, only those in chat, on the Wing screen and in "joined" and "left". A duel's pilots have no names, so there it is mute only.
 - **Who hears what:** a guest hears and writes nothing until the host's game has welcomed them, so a changed game that joins with
   the code and says nothing does not listen in. The writer gets their own line back from the relay, so all see one order.
 - **System in a wing:** each game says which system it is in, and the relay compares. A wing's System line reaches those in it only.

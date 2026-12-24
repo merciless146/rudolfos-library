@@ -154,7 +154,8 @@ nothing of chat.
   the host's game by. A game's own message always begins `{"t":"g"`, so a game takes a line only from a text that begins
   `{"t":"chat",` (`net.js` `seatOk`).
 - **`room`** is everyone in the room. In a wing (protocol 2) it is those at the writer's place: `{"t":"at","at":"1234"}` says where a
-  player is (1 to 24 letters, digits and `._:-`, only compared; nothing said is a place too).
+  player is (1 to 24 letters, digits and `._:-`, only compared; nothing said is a place too). Rifthelm sends a code made from
+  the star's id (`chatui.js` `placeOf`): the id itself has signs a place may not have.
 - **`team`** is the whole wing; in protocol 3 the writer's side, as the host told it with `side` (`"id":0` for the host's own; no side:
   `"side"`). A duel has none (`"channel"`).
 - **The host's word on a guest** (protocols 2 and 3): `{"t":"talk","id":N,"may":"all"|"hear"|"none"}`. A guest starts at `none`, hearing

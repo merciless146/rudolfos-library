@@ -26,6 +26,7 @@ const DEFAULTS = () => ({
 	lang: 'os',   /* follow Rudolf OS (or the browser) */
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
+	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
 /* the actions on the Controls page, in groups (the debug keys aren't listed) */
@@ -34,15 +35,15 @@ const GROUPS = [
 	['Combat and analysis', ['mode', 'fire', 'fire2', 'missile', 'flare', 'target', 'navTarget', 'hostile', 'manifest', 'breaker']],
 	['Navigation', ['cruise', 'jump', 'dock', 'map', 'route', 'home', 'showOrrery']],
 	['Ship', ['hatch', 'lights', 'nightVision', 'cloak', 'systems']],
-	['Interface', ['radial', 'view', 'mouse', 'help', 'pause']]];
+	['Interface', ['radial', 'view', 'mouse', 'chat', 'chatChannel', 'help', 'pause']]];
 /* the Simple scheme lists only these; the rest are in the radial menu (~), and still work if bound */
 const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'faster', 'slower', 'stop', 'strafeL', 'strafeR', 'strafeU', 'strafeD',
-	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'hostile', 'cruise', 'jump', 'dock', 'map', 'route', 'radial', 'view', 'help', 'pause'];
+	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'hostile', 'cruise', 'jump', 'dock', 'map', 'route', 'radial', 'view', 'chat', 'chatChannel', 'help', 'pause'];
 /* picking a scheme sets the assists to its defaults (each can be changed after) */
 function applyScheme(S, scheme) { const on = scheme == 'simple'; Object.assign(S.controls, {scheme, autoGear: true, autoLights: on, landAssist: on, autoRoute: on}) }
 const ACTION = {pitchDown: 'Pitch down', pitchUp: 'Pitch up', rollLeft: 'Roll left', rollRight: 'Roll right', yawLeft: 'Yaw left', yawRight: 'Yaw right', faster: 'Throttle up', slower: 'Throttle down', stop: 'Throttle to zero',
 	strafeL: 'Strafe left', strafeR: 'Strafe right', strafeU: 'Strafe up', strafeD: 'Strafe down', fa: 'Flight assist', gear: 'Landing gear', lights: 'Spotlights', nightVision: 'Night vision', cloak: 'Cloaking device', mode: 'Combat / analysis mode', radial: 'Radial menu', fire: 'Fire', fire2: 'Fire secondary', missile: 'Missile', flare: 'Flare', target: 'Target in reticle (hold + wheel: module)', hostile: 'Nearest hostile',
-	navTarget: 'Next navigation target', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', help: 'Controls help', pause: 'Pause'};
+	navTarget: 'Next navigation target', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', chat: 'Chat: write a line', chatChannel: 'Chat: change channel', help: 'Controls help', pause: 'Pause'};
 
 /* how a key or gamepad button reads */
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-stick', 'R-stick', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →'];
@@ -90,10 +91,17 @@ function sanitise(x, actions, langs) {
 		touch: Tc.sanitise(x.touch),
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
+		chat: (h => ({filter: bool(h.filter, true), blocked: (Array.isArray(h.blocked) ? h.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)}))(x.chat || {}),
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
+const NEWER = ['chat', 'chatChannel'];
 /* the bindings in force: the defaults, with the player's changes over them */
-function bindings(defaults, S) { const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice(); return out }
+function bindings(defaults, S) {
+	const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice();
+	/* (0.9.112) an action newer than the player's own keys does not take a key they had already given to another */
+	for (const a of NEWER) if (out[a] && !S.controls.keys[a]) out[a] = out[a].filter(c => !Object.values(S.controls.keys).some(l => l.includes(c)));
+	return out;
+}
 /* bind a code to an action's slot (0, 1: keys; 2: the gamepad), taking it from any other action that had it */
 function rebind(defaults, S, action, slot, code) {
 	const B = bindings(defaults, S), took = [];
@@ -161,7 +169,15 @@ function open(el, S, env) {
 		const y = S.a11y;
 		return head('Language') + row('Language', pick('lang', S.lang, [['os', T('Follow Rudolf OS') + (I ? ' · ' + I.nameOf(I.resolve('os', env.osLang && env.osLang(), env.nav)) : '')]].concat((I ? I.LANGS : [['en', 'English']]).map(l => [l[0], l[1]])))) + '<p class="st-note">' + esc(T('The menus, the HUD and the controls are translated. The starport and flight messages are still in English.')) + '</p>'
 			+ head('Accessibility') + row('Reduce flashing', pick('a11y.flash', y.flash, [['os', T('Follow Rudolf OS')], ['on', T('On')], ['off', T('Off')]])) + row('Reduce motion', onOff('a11y.motion', y.motion))
-			+ row('Colour-blind palette', pick('a11y.palette', y.palette, [['off', T('Off')], ['rg', T('Red–green')], ['by', T('Blue–yellow')]])) + row('High-contrast HUD', onOff('a11y.contrast', y.contrast)) + row('Sound captions', onOff('a11y.captions', y.captions));
+			+ row('Colour-blind palette', pick('a11y.palette', y.palette, [['off', T('Off')], ['rg', T('Red–green')], ['by', T('Blue–yellow')]])) + row('High-contrast HUD', onOff('a11y.contrast', y.contrast)) + row('Sound captions', onOff('a11y.captions', y.captions))
+			+ chatPart();
+	}
+	/* (0.9.112) chat: the filter's checkbox, and the names blocked */
+	function chatPart() {
+		const c = S.chat, name = n => { const h = root.RiftChat; return h && c.filter ? h.filter(n, I ? I.lang() : 'en') : n };
+		return head('Chat') + '<div class="st-row st-check"><label for="stFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="stFilter" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
+			+ '<p class="st-note">' + esc(T('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')) + '</p>'
+			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : '<p class="st-note">' + esc(T('Nobody. Block someone by their name in the chat.')) + '</p>');
 	}
 	function draw() {
 		const tabs = ['Graphics, audio and HUD', 'Controls', 'Language and accessibility'];
@@ -171,10 +187,11 @@ function open(el, S, env) {
 		const b = e.target.closest('button'); if (!b) return;
 		if (b.dataset.tab) { tab = +b.dataset.tab; wait = null; note = ''; draw(); return }
 		if (b.dataset.bind) { wait = {a: b.dataset.bind, slot: +b.dataset.slot}; note = ''; draw(); listen(); return }
+		if (b.dataset.unblock) { const n = S.chat.blocked[+b.dataset.unblock]; S.chat.blocked = S.chat.blocked.filter(x => x !== n); if (env.unblock) env.unblock(n); env.apply('chat'); draw(); return }
 		if (b.dataset.reset) { S.controls = DEFAULTS().controls; note = ''; env.apply('controls'); draw() }
 	};
 	el.oninput = e => { const t = e.target; if (t.type == 'range') { t.nextElementSibling.textContent = t.value + (t.nextElementSibling.textContent.replace(/^[\d.]+/, '')); set(t.dataset.set, +t.value, true) } };
-	el.onchange = e => { const t = e.target; if (t.tagName != 'SELECT') return; const v = t.value; set(t.dataset.set, v == '1' ? true : v == '0' ? false : v) };
+	el.onchange = e => { const t = e.target; if (t.type == 'checkbox') return set(t.dataset.set, t.checked, true); if (t.tagName != 'SELECT') return; const v = t.value; set(t.dataset.set, v == '1' ? true : v == '0' ? false : v) };
 	/* rebinding: the next key (Esc cancels, Backspace or Delete unbinds) or gamepad button */
 	let raf = 0;
 	function finish(code) {

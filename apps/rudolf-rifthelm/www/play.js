@@ -58,11 +58,11 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.111'};
+const BUILD = {name: 'Rifthelm', version: '0.9.112'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -76,7 +76,7 @@ const KEYS = {
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
-	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
+	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
@@ -118,7 +118,7 @@ function applySettings(what) {
 /* the settings, on the pause screen's card */
 function openSettings(back) {
 	const body = $('ovBody'), btns = $('ovBtns'); btns.textContent = '';
-	St.open(body, game.settings, {defaults: KEYS, osLang: () => RG.lang, nav: navigator.language, apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
+	St.open(body, game.settings, {defaults: KEYS, osLang: () => RG.lang, nav: navigator.language, unblock: n => chat.ui && chat.ui.unblock(n), apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
 	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
 }
 /* ---------------- start ---------------- */
@@ -216,7 +216,7 @@ async function start() {
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
 	   not on the map or while docked; each button on its own (pointer events miss a second button held with a first) */
-	hud.addEventListener('mousedown', e => { if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
+	hud.addEventListener('mousedown', e => { if (performance.now() - (chat.click || -1e9) < 400) return; if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
 	addEventListener('mouseup', e => RG.mouse(e.button, false));
 	hud.addEventListener('contextmenu', e => { if (!game.mapOpen) e.preventDefault() });
 	RG.on('pause', () => { Snd.hold(true); persist() }); RG.on('resume', () => Snd.hold(false));
@@ -422,7 +422,7 @@ function controls(dt) {
 	let pitch = A.pitch, roll = A.roll, yaw = A.yaw, sx = d('strafeR') - d('strafeL'), sy = d('strafeU') - d('strafeD'), thr = 0;
 	const pad = readPad();
 	if (pad) { pitch += pad.pitch; roll += pad.roll; yaw += pad.yaw; thr += pad.thr; if (Math.abs(pad.pitch) + Math.abs(pad.roll) + Math.abs(pad.yaw) + Math.abs(pad.thr) > 0.3) game.touchAuto = false }
-	if (game.mouseFly && game.ptr && !game.ptr.touch) { const mx = (game.ptr.x - W / 2) / (W / 2), my = (game.ptr.y - Hh / 2) / (Hh / 2), dz = v => Math.abs(v) < 0.06 ? 0 : v; const k = 1.4 * game.settings.controls.mouseSens / 100; if (game.settings.controls.mouseRoll) roll -= dz(mx) * k; else yaw += dz(mx) * k; pitch += dz(my) * k * (game.settings.controls.invertMouse ? -1 : 1) }   /* (0.7.5: left and right yaw, or roll if the pilot chooses; up and down pitch) */
+	if (game.mouseFly && game.ptr && !game.ptr.touch && !chatOpen()) { const mx = (game.ptr.x - W / 2) / (W / 2), my = (game.ptr.y - Hh / 2) / (Hh / 2), dz = v => Math.abs(v) < 0.06 ? 0 : v; const k = 1.4 * game.settings.controls.mouseSens / 100; if (game.settings.controls.mouseRoll) roll -= dz(mx) * k; else yaw += dz(mx) * k; pitch += dz(my) * k * (game.settings.controls.invertMouse ? -1 : 1) }   /* (0.7.5: left and right yaw, or roll if the pilot chooses; up and down pitch) */
 	const Tt = game.touch, ta = Tc.axes(Tt, game.settings.touch.sens);
 	pitch += ta.pitch; roll += ta.roll; yaw += ta.yaw; sy += ta.vert;
 	thr += d('faster') - d('slower');
@@ -448,6 +448,7 @@ function padA(dt) {
 	game.padA = 0; game.padAGear = false;
 }
 function actions(dt) {
+	if (chatKeys()) return;   /* (0.9.112) */
 	/* the starport takes the keys while docked, but for the escape menu (0.9.23, the owner, 2026-12-15: in port as in flight) */
 	if (Port.isOpen()) { if (RG.pressed('pause')) RG.pause(); return }
 	if (RG.pressed('help')) overlay('help');
@@ -676,7 +677,7 @@ const mouseLock = {
 	locked() { return !!document.pointerLockElement && document.pointerLockElement === this.el() },
 	pre: 0,
 	wanted() { const pre = performance.now() - this.pre < 500 || (!!this.preR && game.radial === this.preR);   /* (0.9.14: the radial menu's release, just before it closes; 0.9.31: however late the frame that closes it) */
-		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && this.focused()) },
+		return !!(this.ok && (game.mouseFly || pre) && s && (!game.radial || pre) && !chatOpen() && !game.mapOpen && !game.docked && $('ov') && $('ov').hidden && !touchShown() && !document.hidden && this.focused()) },
 	/* (0.9.102; the owner, 2026-12-23: "Rifthelm on Chromium is now not capturing the mouse when mouse flight is toggled on") in a
 	   browser the mouse is let go when the page loses the keyboard, as the browser's own capture ends. On Rudolf OS's Chromium
 	   desktop the desktop holds the mouse for the game (the kit's byDesktop), and the keyboard is often off the game's frame while
@@ -3591,6 +3592,7 @@ function adaptRes() {
    one due time to the next: counted from the last frame drawn, a browser giving 32 frames a second had every one drawn */
 function drawDue(due, now) { const step = 1000 / LOWPOWER.fps; return due && now < due - 4 ? null : due && now < due + step ? due + step : now + step }
 function draw() {
+	chatStep(performance.now());   /* (0.9.112) */
 	{ const now = performance.now(); LAMPS.dt = Math.min(0.1, Math.max(0, (now - (LAMPS.last || now)) / 1000)); LAMPS.last = now }   /* (0.9.4) */
 	if (!s) return;
 	/* docked, the port's screens cover the view: nothing to draw behind them */
@@ -3914,7 +3916,7 @@ function hudDraw(cam) {
 		combat: {shield: pc.shield / Math.max(1, pc.shieldMax), hull: pc.hull / pc.hullMax, heat: Math.min(1, pc.heat), hot: pc.hot, armed: pc.load.guns.length > 0,
 			ammo: ammoGuns.length ? ammoGuns.reduce((t, g) => t + g.ammo, 0) : null, missiles: pc.load.missiles + pc.load.guns.filter(g => g.kind == 'torpedo').reduce((t, g) => t + g.ammo, 0),
 			missileMax: full.missiles + full.guns.filter(g => g.kind == 'torpedo').length, flares: pc.load.flares},
-		duel: duelHud(), assault: asHud()
+		duel: duelHud(), assault: asHud(), chat: chatLive()
 	}, game.t);
 }
 function dockCues(rel) {
@@ -3939,8 +3941,8 @@ function safeInset() {
 	try { const cs = getComputedStyle($('safe')), v = k => parseFloat(cs[k]) || 0; return {l: v('paddingLeft'), r: v('paddingRight'), t: v('paddingTop'), b: v('paddingBottom')} } catch (e) { return {} }
 }
 function touchLayout() {
-	const S = game.settings.touch, key = W + 'x' + Hh + ':' + S.size + ':' + S.left;
-	if (!game.touchU || game.touchU.key != key) { game.touchU = Tc.layout(W, Hh, {size: S.size, left: S.left, inset: safeInset()}); game.touchU.key = key }
+	const S = game.settings.touch, chats = chatLive(), key = W + 'x' + Hh + ':' + S.size + ':' + S.left + ':' + (chats ? I18.lang() : '');
+	if (!game.touchU || game.touchU.key != key) { game.touchU = Tc.layout(W, Hh, {size: S.size, left: S.left, inset: safeInset(), chat: chats}); game.touchU.key = key; for (const b of game.touchU.buttons) if (b.act == 'chat') b.label = tr('CHAT') }
 	return game.touchU;
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
@@ -3966,6 +3968,7 @@ function touchHud(cam) {
 	return out;
 }
 function touchAct(act) {
+	if (act == 'chat') { chat.tap = true; return }   /* (0.9.112: opened as the finger lifts, when a browser shows its keyboard) */
 	if ((!pilot.conscious || game.thrown) && act != 'pause' && act != 'map') return;
 	const busy = game.docked || (game.jump && game.jump.tunnel != null);
 	if (busy && !['pause', 'map', 'radial'].includes(act)) return;
@@ -3979,6 +3982,8 @@ function pointers() {
 	const asTouch = e => e.pointerType == 'touch' || (game.settings.touch.show == 'on' && touchShown());
 	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
 	hud.addEventListener('pointerdown', e => {
+		/* (0.9.112) a press on the view closes chat's line; by the mouse it does nothing else */
+		if (chatOpen()) { chat.ui.close(); if (!asTouch(e)) { chat.click = performance.now(); return } }
 		const p = mouseLock.locked() && game.ptr ? game.ptr : pt(e); game.ptr = p; hud.focus();   /* (0.7.8: locked, the pointer's place is the virtual one; the event's is meaningless) */
 		RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse'; game.touchAuto = e.pointerType == 'touch';
 		try { hud.setPointerCapture(e.pointerId) } catch (x) {}
@@ -3991,10 +3996,10 @@ function pointers() {
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
 		if (r.act) touchAct(r.act);
 	});
-	const up = e => { Tc.up(Tt, e.pointerId); if (game.mapOpen) { map.up(pt(e)); return } };
+	const up = e => { Tc.up(Tt, e.pointerId); if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
 	hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up);
 	/* a key or a gamepad in use hides the touch controls (Auto); the page hidden lets go of everything */
-	addEventListener('keydown', () => { game.touchAuto = false }, true);
+	addEventListener('keydown', () => { if (!chatOpen()) game.touchAuto = false }, true);   /* (0.9.112: not a phone's own keyboard, writing a line) */
 	addEventListener('gamepadconnected', () => { game.touchAuto = false });
 	document.addEventListener('visibilitychange', () => { if (document.hidden) Tc.release(Tt) });
 	/* a phone held so its screen is coarse, before any input: shown from the start */
@@ -4177,8 +4182,8 @@ async function duelLanHost() {
 function duelNetConnect(url, o) {
 	const D = game.duel;
 	D.netHow = o.how; D.netWait = {text: 'Connecting…'}; D.again = null; D.netOut = []; D.netEv = []; D.netAcc = 0; D.netN = 0;
-	const N = Ne.session(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, ship: D.pick});
-	D.net = N;
+	const N = Ne.session(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, ship: D.pick, chat: true});
+	D.net = N; chatRoom(N, 'duel');   /* (0.9.112) */
 	N.on('room', code => { D.netWait = o.how == 'lan' ? {text: 'Hosting a duel on this network: waiting for the other pilot to join…'} : {code, text: 'Waiting for the other pilot to join with it…'}; overlay('duelWait') })
 		.on('waiting', () => { D.netWait = {text: 'Looking for a pilot running Rifthelm ' + BUILD.version + '…'}; overlay('duelWait') })
 		.on('paired', () => { D.netWait = {text: 'Found the other pilot…'}; overlay('duelWait') })
@@ -4390,13 +4395,14 @@ function wingScreen(body, button, close) {
 	const W = game.wing, N = W && W.N, ws = !!RELAY, lan = lanOk();
 	if (N && (N.state == 'ready' || N.state == 'paired' || N.state == 'relay' || N.state == 'connecting')) {
 		const wh = seat => { const x = seat == 0 && N.role == 'host' ? game.star.name : W.where && W.where.get(seat); return x ? ' · at ' + x : '' };   /* (0.6.4: where each is) */
-		const who = [W.myName + ' (you' + (N.role == 'host' ? ', the host' : '') + ') · at ' + game.star.name, ...[...(W.names || new globalThis.Map()).entries()].filter(([seat]) => seat != (N.role == 'host' ? 0 : N.id)).map(([seat, nm]) => nm + (seat == 0 ? ' (the host)' : '') + wh(seat))];
+		const who = [W.myName + ' (you' + (N.role == 'host' ? ', the host' : '') + ') · at ' + game.star.name, ...[...(W.names || new globalThis.Map()).entries()].filter(([seat]) => seat != (N.role == 'host' ? 0 : N.id)).map(([seat, nm]) => shownName(nm) + (seat == 0 ? ' (the host)' : '') + wh(seat))];
 		body.innerHTML = '<h1 id="ovT">Wing</h1>' + (N.state != 'ready' ? '<p id="wingWait">' + esc(W.wait || 'Connecting…') + '</p>' : '')
 			+ (W.code && N.role == 'host' ? '<p>Wing code: <b id="wingCode" class="duel-code">' + esc(W.code) + '</b>' + (W.how == 'lan' ? ' (on this network)' : ' (give it to up to three friends)') + '</p>' : '')
 			+ (N.state == 'ready' ? '<p class="small">In the wing:</p><ul id="wingWho">' + who.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
 			+ (wingAway() ? '<p class="small" id="wingAway">Your wing is at ' + esc(W.starName || 'another system') + '. Away from it you fly on your own, still in the host\'s galaxy: its markets and colonies wherever you go (your trades go into them), the ships in your system your game\'s.</p>' : '')
 			+ (N.state == 'ready' ? wingMissionsHtml() : '')
 			+ '<p class="muted small">In a wing, the host\'s galaxy is the world: its markets (your trades go into them) and its colonies. Each of you keeps your own ship, money, cargo and missions; a guest\'s own galaxy waits, untouched, until they leave.</p>';
+		if (N.state == 'ready') chatActs(body, N);   /* (0.9.112: mute and block, and the host's silencing) */
 		body.querySelectorAll('[data-wshare]').forEach(b => { b.onclick = () => { wingShare(+b.dataset.wshare); overlay('wing') } });   /* (0.6.3) */
 		body.querySelectorAll('[data-wtake]').forEach(b => { b.onclick = () => { wingTake(+b.dataset.wtake); overlay('wing') } });
 		if (wingAway()) button('Rejoin the wing', () => { close(); wingRejoin() });   /* (0.6.4: or fly on alone: away, your game keeps your system, in the host's galaxy) */
@@ -4443,11 +4449,12 @@ async function wingLanHost() {
 function wingConnect(url, o) {
 	if (game.wing && game.wing.N && !game.wing.N.ended) game.wing.N.leave();
 	const P = game.P, hc = Cr.hcOf(P);
-	const N = Ne.room(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, size: Wg.WING.seats, pilot: {name: P.name || 'A pilot', hc, diff: Cr.diffOf(P)},
+	const N = Ne.room(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, size: Wg.WING.seats, chat: true, pilot: {name: P.name || 'A pilot', hc, diff: Cr.diffOf(P)},
 		admit: p => hc == 'on' && p.hc != 'on' ? {why: 'hardcore'} : null});
 	const W = game.wing = {N, how: o.how, lan: !!o.lan, code: o.code || null, wait: 'Connecting…', names: new globalThis.Map(), myName: P.name || 'You', called: P.name || 'A pilot',   /* (called: by the others. A pilot without a name was "You" on everyone's screen) */
 		acc: 0, n: 0, full: new Set(), fullAt: 0, ev: [], star: null, days: null, shared: [], sharesSent: '', taken: new globalThis.Map(), offers: [], seen: new Set(), over: new Set(), sent: new globalThis.Map(), mAcc: 0, at: new globalThis.Map(), where: new globalThis.Map(), asked: null, kept: null, spots: new globalThis.Map(), days0: new globalThis.Map(), hopped: new globalThis.Map(), stN: 0, crAt: -9, keep: new globalThis.Map(), since: new globalThis.Map(), keepOf: new globalThis.Map(), whAt: 0, keeperSeen: 0};   /* (keep … keeperSeen: 0.6.5) */   /* (at … kept: 0.6.4, roaming) */   /* (shared … mAcc: 0.6.3, the missions shared) */
 	if (o.want == 'host') W.names.set(0, W.called);
+	chatRoom(N, 'wing');   /* (0.9.112) */
 	/* (0.6.2) a market's change: the host passes it on to the wing; a guest's own trade goes to the host, to record */
 	E.onRecord = (P, key, good, qty, sold, day) => {
 		if (P !== game.P || !game.wing || game.wing.N !== N || N.state != 'ready') return;
@@ -4457,8 +4464,8 @@ function wingConnect(url, o) {
 	N.on('room', code => { W.code = code; W.wait = null; say(o.how == 'lan' ? 'Hosting a wing on this network' : 'Hosting a wing: its code is ' + code, '#7fd1a8'); wingBg() })
 		.on('paired', () => { W.wait = 'Waiting for the host to welcome you…' })
 		.on('ready', () => { W.wait = 'Joining the wing…'; wingBg() })
-		.on('joined', (id, p) => { W.names.set(id, String(p.name || 'Wing pilot').slice(0, 40)); say(W.names.get(id) + ' joined the wing', '#7fd1a8'); wingTell(id); wingShares(id) })
-		.on('left', id => { const nm = W.names.get(id); W.names.delete(id); W.where.delete(id); W.at.delete(id); W.since.delete(id); W.spots.delete(id); farGone('w' + id); game.npcs = game.npcs.filter(n => n.member !== id); if (nm) say(nm + ' left the wing', '#9fb0cc') })
+		.on('joined', (id, p) => { W.names.set(id, String(p.name || 'Wing pilot').slice(0, 40)); say(shownName(W.names.get(id)) + ' joined the wing', '#7fd1a8'); wingTell(id); N.send({k: 'names', names: [...W.names.entries()]}); wingShares(id) })
+		.on('left', id => { const nm = W.names.get(id); W.names.delete(id); W.where.delete(id); W.at.delete(id); W.since.delete(id); W.spots.delete(id); farGone('w' + id); game.npcs = game.npcs.filter(n => n.member !== id); if (nm) { say(shownName(nm) + ' left the wing', '#9fb0cc'); N.send({k: 'names', names: [...W.names.entries()]}) } })
 		.on('msg', wingMsg)
 		.on('end', wingEnded);
 }
@@ -4557,6 +4564,7 @@ function wingMsg(m, f) {
 	const W = game.wing; if (!W) return;
 	if (W.N.role == 'host') return wingFromGuest(m, f);
 	if (m.k == 'wing') return wingWhere(m);
+	if (m.k == 'names') return wingNames(m.names);   /* (0.9.112: someone came or went) */
 	if (!W.days) return;   /* (not in the host's system yet) */
 	if (m.k == 'st' && Wg.stOk(m)) return wingFromHost(m);
 	if (m.k == 'kst' && Wg.kstOk(m)) return wingFromKeeper(m);   /* (0.6.5) */
@@ -4574,12 +4582,18 @@ function wingMsg(m, f) {
 		W.follow = {id: m.to, at: m.at, name: nm}; say('The wing\'s host is jumping to ' + W.follow.name + ': press J to follow', '#6cc9e8');
 	}
 }
+/* (a guest) who is in the wing, whole each time, from the host: names were only ever added before 0.9.112, and those who joined later
+   were not told of, so somebody who had left stayed on the Wing screen */
+function wingNames(L) {
+	const W = game.wing; if (!Array.isArray(L)) return;
+	W.names = new globalThis.Map(L.slice(0, Wg.WING.seats).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && x[0] >= 0 && x[0] < Wg.WING.seats && typeof x[1] == 'string').map(([seat, nm]) => [seat, nm.slice(0, 40)]));
+}
 /* (a guest) where the wing is: the first time, into it (onto the host's day); later, where it went */
 function wingWhere(m) {
 	const W = game.wing;
 	if (typeof m.star != 'string' || !Array.isArray(m.at) || !fin(m.day) || !Array.isArray(m.o) || m.o.length != 3 || !m.o.every(fin)) return;
 	W.last = m; W.star = m.star; if (Wz.dayOk(m.sd, m.day)) W.days0.set(m.star, m.sd); W.starName = String(m.name || '').slice(0, 60);
-	for (const [seat, nm] of Array.isArray(m.names) ? m.names : []) if (Number.isInteger(seat) && typeof nm == 'string') W.names.set(seat, nm.slice(0, 40));
+	wingNames(m.names);
 	if (!W.days) {
 		W.days = Wg.joinDays(game.P, game.day, m.day, Sv.shiftDays); game.day = m.day; wingWorld(m, true);   /* (0.6.2) */
 		if (!wingPlace(m)) return;
@@ -4902,10 +4916,76 @@ function wingBg() {
 	}, 100);
 	addEventListener('pagehide', () => { const N = game.wing && game.wing.N; if (N && !N.ended) N.leave() });
 }
+/* ---------------- (0.9.112) typed chat (chatui.js, chat.js; docs/plan-flashpoint-stage-d.md Part D11) ----------------
+   In a wing (System: those of it in your star system; Team: all of it) and in a duel (the other pilot), once the relay says it carries
+   chat (an older Rudolf OS's or relay's does not, and nothing shows). The last lines stand over the HUD, the starport and the map; / opens
+   the line, \ opens it on the other channel, and so does the CHAT button on touch. The ship flies on behind it, on what it was doing */
+const chat = {ui: null, room: null, at: 0};
+const chatLive = () => !!(chat.ui && chat.ui.live());
+const chatOpen = () => !!(chat.ui && chat.ui.isOpen());
+/* a pilot's name as this player should see it: the filter hides rude ones too */
+const shownName = n => game.settings.chat.filter ? ChB.filter(n, I18.lang()) : String(n);
+/* over the flight, the starport and the map; and between a duel's rounds, but over no other card */
+const chatMay = () => $('ov').hidden || game.ovKind == 'duelOver' || (game.ovKind == 'duelWait' && duelNetLive());
+function chatMake() {
+	chat.ui = ChU.create($('chat'), {T: tr, lang: () => I18.lang(), settings: () => game.settings.chat, save: L => { game.settings.chat.blocked = L; persist() }, cue: () => Snd.cue('tick'), want: on => RG.wantKeys(on),
+		opened: () => { game.radial = null; Tc.release(game.touch); chatPlace(); mouseLock.sync() },
+		closed: focus => { if (focus) { const b = $('ov').hidden ? null : $('ovBtns').querySelector('button'); if (b) b.focus(); else if (Port.isOpen()) Port.focus(); else hud.focus() } chatPlace(); mouseLock.sync() },
+		may: chatMay, labels: {room: 'System', team: 'Team'},
+		who: (kind, ch) => kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : 'Read by the pilots of your wing in this star system.',
+		nameless: seat => chat.kind == 'duel' ? tr('The other pilot') : tr('Pilot {n}', {n: seat + 1})});
+	/* the key, as it is pressed: what is typed right after it is the line's already, not the ship's */
+	RG.on('key', e => { if (e.repeat || !chatLive() || !chatMay()) return; const B = RG.bindings(), next = (B.chatChannel || []).includes(e.code); if ((next || (B.chat || []).includes(e.code)) && chat.ui.open(next)) chat.byKey = true });
+}
+function chatRoom(N, kind) {
+	if (!chat.ui) chatMake();
+	chat.room = N; chat.kind = kind; chat.said = false; chat.star = null;
+	chat.ui.room({N, kind, me: () => N.role == 'host' ? 0 : kind == 'duel' ? 1 : N.id, names: () => kind == 'duel' ? new globalThis.Map([[N.role == 'host' ? 1 : 0, '']]) : game.wing && game.wing.N === N && game.wing.names || new globalThis.Map()});
+}
+/* a mouse button or the wheel bound to chat; true while the line is open, when no action's key is the ship's */
+function chatKeys() {
+	if (chat.byKey) { chat.byKey = false; return true }
+	if (chatOpen()) return true;
+	if (chatLive() && chatMay()) for (const [a, next] of [['chat', false], ['chatChannel', true]]) if (RG.pressed(a) && chat.ui.open(next)) return true;
+	return false;
+}
+/* each frame: which system you are in (the relay compares), where the lines stand, and what has run out */
+function chatStep(now) {
+	const N = chat.room; if (!N) return;
+	if (N.ended) { chat.room = null; chat.ui.room(null); return }
+	if (N.place && N.state == 'ready' && game.star && chat.star !== game.star.id) { chat.star = game.star.id; N.place(ChU.placeOf(game.star.id)) }
+	if (now - chat.at < 200) return; chat.at = now;
+	if (chatLive() && !chat.said) { chat.said = true; const k = RG.bindings().chat || []; if (k.length && !touchShown() && !game.phone) chat.ui.note('Chat is on: {k} to write.', {k: St.keyName(k[0])}) }
+	chatPlace(); chat.ui.step();
+}
+function chatPlace() {
+	const open = chatOpen(), small = W < 700 || Hh < 500, card = !$('ov').hidden, k = game.settings.hud.size / 100, px = v => Math.round(v) + 'px', edge = game.docked || game.mapOpen || card, A = H.chatAt, ui = chat.ui;
+	const size = {'font-size': px(13 * Math.max(1, Math.min(1.3, k)))}, o = {button: chatMay() && (edge || !touchShown() && !!game.phone), max: small ? 2 : 6};
+	if (card) size['z-index'] = chatMay() ? 12 : 6;
+	if (open && small) return ui.place(Object.assign({top: 'env(safe-area-inset-top,0px)', left: 'env(safe-area-inset-left,0px)', right: 'env(safe-area-inset-right,0px)'}, size), o);
+	if (edge || !A) return ui.place(Object.assign({right: '12px', bottom: game.docked && !card ? '84px' : '12px', width: 'min(' + (open ? 440 : 340) + 'px,calc(100vw - 24px))'}, size), o);
+	if (A.bottom == null) return ui.place(Object.assign({left: px(A.x), top: px(A.y), width: px(A.w), height: px(A.h), overflow: 'hidden', 'justify-content': 'flex-end'}, size, {'font-size': '12px'}), o);
+	const V = !open && A.over || A; ui.place(Object.assign({left: px(A.x), bottom: px(V.bottom), width: px(open ? Math.max(420, A.w) : A.w), 'max-height': px(V.h)}, size), o);
+}
+/* the Wing screen's names: mute, block, and the host's silencing of one for everyone */
+function chatActs(body, N) {
+	if (!chatLive()) return;
+	const P = new globalThis.Map(chat.ui.people().map(p => [p.seat, p])), L = body.querySelectorAll('#wingWho li'), seats = [...game.wing.names.keys()].filter(seat => seat != (N.role == 'host' ? 0 : N.id));
+	seats.forEach((seat, i) => {
+		const p = P.get(seat), li = L[i + 1]; if (!p || !li) return;
+		const row = document.createElement('span'); row.className = 'wing-acts';
+		const act = (text, id, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = tr(text); b.dataset.chact = id + seat; b.onclick = () => { fn(); overlay('wing'); const x = $('ovBody').querySelector('[data-chact="' + id + seat + '"]'); if (x) x.focus() }; row.append(b) };
+		if (!p.blocked) act(p.muted ? 'Unmute' : 'Mute', 'mute', () => chat.ui.mute(seat, !p.muted));
+		if (p.named) act(p.blocked ? 'Unblock' : 'Block', 'block', () => chat.ui.block(seat, !p.blocked));
+		if (N.role == 'host') { const m = N.members.get(seat); if (m) act(m.silent ? 'Let them write' : 'Silence for everyone', 'silence', () => N.silence(seat, !m.silent)) }
+		li.append(row);
+	});
+	const p = document.createElement('p'); p.className = 'muted small'; p.textContent = tr('Mute hides what they write until they leave; Block, always, by their name. Only on your screen: they are not told.'); if (P.size) body.querySelector('#wingWho').after(p);
+}
 function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
 	const close = () => { ov.hidden = true; RG.resume(); if (Port.isOpen()) Port.focus(); else hud.focus() };   /* (0.9.23: back to the port when it's open) */
-	btns.textContent = '';
+	btns.textContent = ''; game.ovKind = kind;
 	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b };
 	ov.hidden = false;   /* before pausing, so the pause handler sees the dialog is up */
 	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · unclaimed space');

@@ -46,6 +46,15 @@ const clean = a => !a.scroll && !a.wide.length && !a.small.length && !a.tiny.len
 		ks.forEach((k, i) => { const r = Pl[k]; if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) bad.push(w + 'x' + h + ' off: ' + k); B.forEach(b => { if (Tc.overlap(r, b)) bad.push(w + 'x' + h + (left ? 'L' : '') + ' ' + k + '×' + b.id) }); ks.forEach((k2, j) => { if (j > i && Tc.overlap(r, Pl[k2])) bad.push(w + 'x' + h + ' ' + k + '×' + k2) }); if (Tc.overlap(r, {x: w / 2 - 30, y: h / 2 - 30, w: 60, h: 60})) bad.push(w + 'x' + h + ' ' + k + ' on the reticle') });
 		for (const k of ['msgs', 'target', 'combat', 'flight']) if (!Pl[k]) bad.push(w + 'x' + h + ' no ' + k);
 	}
+	/* (0.9.112) with the CHAT button, while there is somebody to write to: it fits at every size, and the panels keep clear of it */
+	const cbad = [];
+	for (const [w, h] of [[360, 640], [360, 780], [390, 844], [412, 915], [780, 360], [844, 390], [915, 412], [768, 1024], [1024, 768]]) for (const left of [false, true]) for (const size of [75, 100, 150]) {
+		const U = Tc.layout(w, h, {left, size, chat: true}), B = Tc.boxes(U), c = B.find(b => b.id == 'chat'), at = w + 'x' + h + (left ? 'L' : '') + ' ' + size; if (!c || c.w < 44 || c.h < 44 || !Tc.fits(U, w, h)) { cbad.push(at + ' does not fit'); continue }
+		if (size != 100 || (w >= 700 && h >= 500)) continue; const Pl = Tc.places(w, h, U, {flight: [240, 118], combat: [240, 78], target: [210, 118], scanner: [208, 74], chat: [260, 44]});
+		for (const k in Pl) { const r = Pl[k]; if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) cbad.push(at + ' off: ' + k); if (k != 'chat') B.forEach(b => { if (Tc.overlap(r, b)) cbad.push(at + ' ' + k + '×' + b.id) }) }
+		if (!Pl.chat || Tc.overlap(Pl.chat, {x: w / 2 - 20, y: h / 2 - 20, w: 40, h: 40})) cbad.push(at + ' the lines');
+	}
+	ok('1a. (0.9.112) the CHAT button: at least 44 px and clear of every control and panel on phones and tablets, either hand, at any size of the controls; the last lines off the reticle', !cbad.length, cbad.slice(0, 12));
 	ok('1. on phones from 360 × 780 to 915 × 412, both hands: the console, the target, the combat and flight panels (and the scanner where it fits) each have a place clear of the controls, of each other and of the reticle', !bad.length, bad.slice(0, 8));
 
 	const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'});
