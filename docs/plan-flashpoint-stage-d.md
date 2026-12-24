@@ -49,6 +49,18 @@ No network yet. `fp-battle.js` and the files of its modes only; every battle aga
    recorded controls; people coming and going in every mode.
 
 ## Part D2. Rooms of sixteen on the relay
+**Status:** built in the Library's two relays, items 1 to 3 and 5, and item 4 but for `rudolf-duel` (Part D5);
+docs/duel-protocol.md, "Protocol 3". The game does not use it yet (Part D3). Chat's messages come with Part D11.
+- A lone host may play on for two hours beside bots. A player removed is kept out of that room by their address, held in
+  memory while the room lasts.
+- **The load test** (`tools/duel-relay/load.mjs 600`, ten minutes, sixteen connections, all on one two-core cloud machine,
+  so without a network's own delay): 240 messages a second in, 450 out, 3.35 Mbit/s out, none lost, nobody let go; states
+  0.3 ms late at the median, 0.8 ms for 99 in 100, 5.6 ms at most; 2.6% of one core, 61 MB.
+- **Found on the way:** the Node relay let go of a player whose messages arrived together after the line stalled (more than
+  16 KB at once), and behind a proxy it took every player for one address (now `--proxy`). On the Worker, a duel's waiting
+  room was forgotten if the queue's object was put away meanwhile; rooms now say again every 20 s that they wait.
+- **Not tried on Cloudflare itself:** the Worker was run on a stand-in for its runtime.
+
 Protocol 3, beside 1 and 2, which stay as they are.
 
 1. **Hello:** `{"t":"hello","proto":3,"game":"flashpoint","ver",...,"want":"host"|"join"|"quick","size":2-16}`. Guests get
