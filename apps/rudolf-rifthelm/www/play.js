@@ -251,7 +251,7 @@ function enterSystem(star) {
 	/* their 10 km mass locks (scene.js), where they stand now on their turning worlds */
 	scene.lockPoints = () => (game.surfacePorts || []).map(sp => ({p: surfacePortAt(sp).pos, name: sp.q.name}));
 	st = scene.station;
-	game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
+	game.wakes = []; game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
 	/* (0.9.13) bodies found: a system charted while wild that has a port now (your colony) is found whole; the reach's
 	   checks and the long sweep start afresh */
@@ -354,7 +354,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    system is the star map's pick, or the route's next leg) for cruise, surveys and jumps, picked with . (Period); and
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
-const navList = () => [...(st ? [st] : []), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(game.wakes || []), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -376,7 +376,12 @@ const memberCruising = n => n.member != null && !!n.s && len(n.s.v) > Sc.CRUISE.
 const targets = () => [...navList(), ...instList()];
 /* the targets are kept by reference (ships come and go); a lost navigation target falls back to the port, or the
    first body; a lost instance target to none */
-function navTarget() { const L = navList(); if (!L.includes(game.nav)) game.nav = L[0]; return game.nav }
+/* (0.9.92: a low wake, gone or reached, gives way to what was the navigation target before it, and is never taken by itself) */
+function navTarget() {
+	const L = navList(); if (!L.includes(game.nav)) game.nav = L.includes(game.navWas) ? game.navWas : L.find(x => x.kind != 'wake');
+	if (game.nav && game.nav.kind != 'wake') game.navWas = game.nav;
+	return game.nav;
+}
 function instTarget() { if (game.tgt && !instList().includes(game.tgt)) game.tgt = null; return game.tgt }
 function curTarget() { return instTarget() || navTarget() }
 /* set a target of either kind */
@@ -737,7 +742,7 @@ const cloaked = () => !game.duel && Cl.hidden(game.cloak, game.t);
 function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
-	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['breaker', 'Cruisebreaker', () => breakerGo()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
+	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['breaker', 'Cruisebreaker', () => breakerGo()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
 	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
 function radialStep() {
 	const RL = radialMain();   /* (0.5.9) */
@@ -839,7 +844,12 @@ function nextTarget(noShips) {
 	const i = L.indexOf(instTarget()); game.tgt = L[(i + 1) % L.length]; say('Target: ' + tname(game.tgt)); Snd.cue('tick');
 }
 /* the next navigation target: the port, the surface ports, the worlds, the stars (Period) */
-function nextNav() { const L = navList(), i = L.indexOf(navTarget()); game.nav = L[(i + 1) % L.length]; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (game.nav == st ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick') }
+function nextNav() {
+	/* (0.9.92) a low wake not looked at yet comes first: it does not last */
+	const w = (game.wakes || []).filter(x => !x.seen).pop(); if (w) { wakeNav(w); return }
+	const L = navList(), i = L.indexOf(navTarget()), to = L[(i + 1) % L.length]; if (to.kind == 'wake') { wakeNav(to); return }
+	game.nav = to; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (game.nav == st ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick');
+}
 const keyOf = a => (RG.bindings()[a] || []).map(St.keyName)[0] || tr('Unbound');
 /* the cargo hatch: shut, open, or (broken) jammed open */
 const hasHatch = () => !!M.get(fit, 'hatch');
@@ -1425,7 +1435,7 @@ function apStep(ctl) {
 	const cz = game.cruise;
 	if (A.mode == 'cruise') {
 		if (!cz.on) { const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && apEngage('dock', true)) return ctl; game.ap = null; return ctl }
-		const tgt = navTarget(), c = Ap.cruise(s, posOf(tgt), apCruiseLeft(tgt), Sc.cruiseLimit(scene, s.p));
+		const tgt = navTarget(), c = Ap.cruise(s, posOf(tgt), apCruiseLeft(tgt), Sc.cruiseLimitTo(scene, s, tgt));
 		game.throttle = c.throttle; A.off = c.off;
 		return Object.assign({}, ctl, {pitch: c.pitch / 0.5, yaw: c.yaw / 0.5, roll: 0, throttle: c.throttle});
 	}
@@ -1720,7 +1730,8 @@ function update(dt) {
 	else if (cz.on) {
 		const tgt = navTarget();
 		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, tgt, !!(game.ap && game.ap.mode == 'cruise'));
-		if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
+		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
+		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
 	} else {
 		s.grav = Sc.gravityAt(scene, s.p); game.well = Sc.gravityWell(scene, s.p);
@@ -2076,6 +2087,58 @@ function cruLand(c, p, v, traffic) {
 	game.npcs.push(n); game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1});
 	return n;
 }
+/* one that dropped out at the end of its way: at a space port it goes in to dock */
+const cruArrive = c => cruLand(c, c.p, Math.min(c.n.s.spec.vmax, 200), c.to.port && c.n.role == 'trader' ? {port: T.ORBITAL, pad: 0, size: Atc.classOf(c.n.ship), way: 'in', surface: false, sp: null, away: null, born: game.t} : null);
+/* ---- low wakes (0.9.92; the plan's Part 3) ----
+   A ship you have targeted that drops out of cruise leaves one where it dropped, for two minutes: a navigation target.
+   Come to it in cruise, and you drop out there too, just short of it. The ship is kept with it as it was when it dropped,
+   and comes into normal space when you do (cruisers.js's drops do the same for a contest's two). */
+function wakeLeft(c, p) {
+	const w = Kz.wake({p: p.slice(), pos: p.slice(), f: c.f.slice(), radius: 1, c, n: c.n, ship: cruName(c.n)}, game.t); w.name = tr('Low wake: {ship}', {ship: w.ship});
+	game.wakes.push(w); say(tr('It left a low wake: {k} to follow it, for {t}', {k: keyOf('navTarget'), t: fmtClock(Kz.WAKE.life)}), '#6cc9e8'); return w;
+}
+/* a contest's end: the one of the two that you had targeted, if it is out of cruise */
+function wakeOf(D) { const k = D && D.ships.find(q => !q.c.me && q.c.n && q.c.n == game.tgt); return k ? wakeLeft(k.c, k.p) : null }
+/* its name with its time left, for the HUD */
+const wakeText = w => w.name + ' · ' + fmtClock(Kz.wakeLeft(w, game.t));
+const mapHint = () => tr('Shown in the orrery') + ' (' + keyOf('map') + ', Tab)';
+function wakeNav(w) { w.seen = true; navTarget(); game.nav = w; say(wakeText(w) + ' · ' + H.fmtDist(len(sub(w.p, s.p))) + '. ' + mapHint(), '#6cc9e8'); Snd.cue('tick') }
+/* (the radial menu's way to it, for a gamepad and for touch) the newest first, then the others in turn */
+function wakeFollow() { const L = (game.wakes || []).slice().reverse(); if (!L.length) { say(tr('No low wake to follow'), '#f2a33a'); Snd.cue('refused'); return } wakeNav(L[(L.indexOf(game.nav) + 1) % L.length]) }
+function wakeStep() {
+	for (const w of game.wakes) if (game.t >= w.until) {
+		w.gone = true; if (game.nav != w) continue;
+		say(tr('The low wake has faded'), '#9fb0cc'); Snd.cue('tick'); if (game.ap && game.ap.mode == 'cruise') apOff();   /* (cruise assist does not fly on to somewhere else) */
+	}
+	if (game.wakes.some(w => w.gone)) game.wakes = game.wakes.filter(w => !w.gone);
+	/* out of cruise near one, however you came there: its ship is there (a contest's comes with its drop, below) */
+	if (!game.cruise.on) for (const w of game.wakes) if (!w.landed && len(sub(w.p, s.p)) < CRU.land) wakeLand(w);
+}
+function wakeLand(w) {
+	w.landed = true; const D = game.cru && game.cru.scene === scene && game.cru.C.drops.find(d => d.ships.some(k => k.c == w.c));
+	if (D) { if (!D.landed) cruDropped(D) } else if (w.c.n) cruArrive(w.c);
+	return game.npcs.includes(w.n) && !w.n.cs.dead ? w.n : null;
+}
+/* there: out of cruise a little short of the point, facing it, with whatever is there; the ship is your target again */
+function wakeReached(w) {
+	const cz = game.cruise, o = Kz.wakeOut(w, s.p, Fl.forward(s)), u = R.basis(s.q).u; s.p = o.p; s.q = Sc.lookRotation(o.f, Math.abs(dot(u, o.f)) > 0.98 ? R.basis(s.q).r : u);
+	Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); w.gone = true;
+	const n = wakeLand(w); say(tr('Dropped out where {ship} did', {ship: w.ship}), '#6cc9e8'); Snd.cue('drop'); if (n) game.tgt = n;
+}
+/* the HUD's marks for them, in cruise (the one you follow has the navigation target's, with its name) */
+function wakeMarks(cam) {
+	if (!game.cruise.on || !game.wakes.length) return null;
+	return game.wakes.map(w => { const p = project(cam, w.p); return {x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, name: w == game.nav ? null : wakeText(w), fade: Kz.wakeFade(w, game.t)} });
+}
+/* and what is seen of one: rings of light opening from where the ship went, a little way off in its direction */
+function wakeDraw(glows, cam) {
+	for (const w of game.wakes.slice(-3)) {
+		const d = sub(w.p, cam.p), D = len(d); if (D < 1) continue; const g = mul(d, 1 / D), at = add(cam.p, mul(g, Math.min(D, 300))), u = norm(cross(g, Math.abs(g[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = cross(g, u), al = Kz.wakeFade(w, game.t);
+		for (const o of [0, 0.5]) { const k = (game.t * 0.3 + o) % 1, r = 5 + 26 * k; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; glows.push({pos: add(at, add(mul(u, Math.cos(a) * r), mul(v, Math.sin(a) * r))), radius: 1.5, col: [0.45, 0.8, 1], alpha: al * 0.8 * (1 - k), scale: 3, min: 0.0012}) } }
+	}
+}
+/* the orrery's, while it is your navigation target */
+function wakeMark() { const w = game.nav; return w && w.kind == 'wake' && game.wakes.includes(w) ? {p: w.p.slice(), name: wakeText(w), star: game.star.id} : null }
 /* (Part 2) and into it: a trader that has flown out from a port of this system goes on in cruise, the same ship */
 function cruDepart(n) {
 	if (game.duel || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
@@ -2099,19 +2162,20 @@ function cruEnter() {
 	game.tgt = null; game.sub = null; say('In cruise: ' + (T0.kind == 'ship' && !T0.known && !['friend', 'wing'].includes(stanceOf(T0)) ? 'your target' : pname(T0)) + ' left behind in normal space', '#9fb0cc');
 }
 function cruStep(dt) {
-	if (game.duel || !wingKeeps() || !scene) { game.cru = null; return }
+	if (game.duel || !wingKeeps() || !scene) { game.cru = null; game.wakes = []; return }
+	wakeStep();
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null;
 	const ev = Kz.step(K.C, dt, K.world, me, {count: K.count, skill: Cr.skill(game.P), hunts: CRU.hunts && !game.jump, make: cruDress});
 	for (const e of ev) if (e.k == 'arrive' && e.c.n) {
-		if (e.c.n == game.tgt) { say(pname(e.c.n) + ' dropped out of cruise at ' + e.c.to.name, '#9fb0cc'); game.tgt = K.tg = null }
+		if (e.c.n == game.tgt) { say(pname(e.c.n) + ' dropped out of cruise at ' + e.c.to.name, '#9fb0cc'); if (me) wakeLeft(e.c, e.c.p); game.tgt = K.tg = null }
 		/* (Part 2) one that drops out near you comes into normal space there: at a space port it goes in to dock */
-		if (!me && len(sub(e.c.p, s.p)) < CRU.land) cruLand(e.c, e.c.p, Math.min(e.c.n.s.spec.vmax, 200), e.c.to.port && e.c.n.role == 'trader' ? {port: T.ORBITAL, pad: 0, size: Atc.classOf(e.c.n.ship), way: 'in', surface: false, sp: null, away: null, born: game.t} : null);
+		if (!me && len(sub(e.c.p, s.p)) < CRU.land) cruArrive(e.c);
 	}
 	for (const e of ev) {
 		if (e.k == 'warn' && e.q.me && e.on) { say('Cruisebreaker forming on you: ' + cruName(e.c.n) + ' behind. Break its line, or outrun it', '#e5484d'); Snd.cue('incoming') }
 		else if (e.k == 'contest' && e.X.mine) contestBegun(e.X);
 		else if (e.k == 'contest' && (e.att.see == 'seen' || e.def.see == 'seen')) say('A cruisebreaker at work: ' + cruName(e.att.n) + ' on ' + cruName(e.def.n), '#f2a33a');
-		else if (e.k == 'end' && [e.X.att.n, e.X.def.n].includes(game.tgt)) { say(e.how == 'escape' ? cruName(e.X.def.n) + ' slipped the cruisebreaker; ' + cruName(e.X.att.n) + ' dropped out' : 'Both dropped out of cruise', '#9fb0cc'); if (game.tgt != e.X.def.n || e.how != 'escape') game.tgt = K.tg = null }
+		else if (e.k == 'end' && [e.X.att.n, e.X.def.n].includes(game.tgt)) { say(e.how == 'escape' ? cruName(e.X.def.n) + ' slipped the cruisebreaker; ' + cruName(e.X.att.n) + ' dropped out' : 'Both dropped out of cruise', '#9fb0cc'); if (me) wakeOf(e.X.drop); if (game.tgt != e.X.def.n || e.how != 'escape') game.tgt = K.tg = null }
 	}
 	for (const c of K.C.list) {
 		cruSync(c, dt);
@@ -2132,6 +2196,7 @@ function cruShow(c, cam) {
 const TRAIL = {own: [0.45, 0.75, 1], pirate: [1, 0.55, 0.35], riftborn: [0.75, 0.45, 1]};
 function cruDraw(items, glows, cam, sun) {
 	if (!game.cruise.on) return;
+	wakeDraw(glows, cam);
 	/* a breaker's hold on a ship, seen by anyone near: a line of light between the two */
 	for (const X of game.cru && game.cru.C.contests || []) { if (X.over || X.mine || X.att.see != 'seen' || X.def.see != 'seen') continue; const a = cruShow(X.att, cam), b = cruShow(X.def, cam); for (let i = 1; i < 24; i++) { const k = (i / 24 + game.t * 0.4) % 1; glows.push({pos: add(a, mul(sub(b, a), k)), radius: X.def.n.ship.length * 0.028, col: X.held ? [1, 0.35, 0.3] : [1, 0.7, 0.35], alpha: 0.7, scale: 3, min: 0.0012}) } }
 	for (const c of cruList()) {
@@ -2151,7 +2216,7 @@ function cruMarks(cam, Tg) {
 }
 /* what the target display adds for one of them: its speed, and where the orrery is */
 function cruCard(Tg, target) {
-	const hint = tr('Shown in the orrery') + ' (' + keyOf('map') + ', Tab)';
+	const hint = mapHint();
 	target.name = target.kind == 'contact' ? tr('Unidentified ship') : target.name; target.cruise = Tg.cz.v;
 	if (target.dock) target.dock.line2 = hint; else target.note = hint;
 	/* (Part 5) the cruisebreaker's three lights, and what else is in its way */
@@ -2235,7 +2300,7 @@ const CBf = cam => R.basis(cam.q).f;
 /* how it ended, for you and for those near you */
 function cruEnd(X, how) { const D = Kz.finish(game.cru.C, X, how); 
 	if (X.mine == 'att' && how == 'escape') { game.breakerRest = game.t + Kz.BREAK.rest; say('It slipped you: thrown out of cruise', '#e5484d') }
-	else if (X.mine == 'def' && how == 'escape') { say('You slipped it: ' + cruName(X.att.n) + ' is out of cruise', '#7fd1a8'); Snd.cue('chart'); if (game.tgt == X.att.n) game.tgt = game.cru.tg = null }
+	else if (X.mine == 'def' && how == 'escape') { say('You slipped it: ' + cruName(X.att.n) + ' is out of cruise', '#7fd1a8'); Snd.cue('chart'); wakeOf(D); if (game.tgt == X.att.n) game.tgt = game.cru.tg = null }
 	else if (X.mine) say(how == 'forced' ? 'Forced out of cruise, both of you' : (X.mine == 'att' ? cruName(X.def.n) + ' gave in' : 'You gave in') + ': out of cruise together', how == 'forced' ? '#e5484d' : '#6cc9e8');
 	if (D.ships.some(k => k.c.me) || !game.cruise.on && len(sub(D.p, s.p)) < CRU.drop) cruDropped(D); return D }
 /* out of cruise together: each where the drop put it. The one pulled out rests its drive; the two are after each other */
@@ -2452,7 +2517,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, win
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
-if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
+if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
 	En.provoke(n, game.npcs); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');
@@ -3516,7 +3581,7 @@ function draw() {
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : '';
-	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.draw(ctx, W, Hh, game.t); return }
+	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
 /* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
@@ -3599,6 +3664,7 @@ function hudDraw(cam) {
 	if (Tg == st) target.dock = dockCues(rel);
 	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */
 	if (Tg.kind == 'asteroid') { const d = len(sub(s.p, Tg.pos)); target.kind = 'asteroid · ' + Tg.radius * 2 + ' m'; target.dock = Tg.prospected ? {line1: comp(Tg), line2: Tg.left > 0 ? Tg.left + ' t left · fire a mining laser within 600 m' : 'Spent', col: '#c9a46a'} : !ship.utility.prospector ? {line1: 'Composition unknown', line2: 'A resource scanner reads it', col: '#9fb0cc'} : {line1: d < Mi.MINE.scanRange ? 'Prospecting… ' + Math.round((Tg.scanT || 0) / Mi.MINE.scanTime * 100) + '%' : 'Prospect within 3 km', col: '#c9a46a'} }
+	if (Tg.kind == 'wake') { target.name = Tg.ship; target.kind = tr('Low wake'); target.dock = {line1: tr('It fades in {t}', {t: fmtClock(Kz.wakeLeft(Tg, game.t))}), line2: mapHint(), col: '#6cc9e8'} }   /* (0.9.92) */
 	if (Tg.kind == 'field') { target.kind = Tg.hotspot ? 'mineral hotspot · ' + Tg.hotspot.good + ' · 5 km across' : 'mining site · ' + Mi.KINDS[Tg.fieldKind].name + (Tg.hidden ? (charted(Tg) ? ' · charted' : ' · found by resource scanner') + ' · dense, rich' : ''); target.dock = {line1: 'Cruise here and drop out to mine', line2: (ship.mining ? ship.mining + ' mining laser' + (ship.mining > 1 ? 's' : '') : 'No mining laser') + ' · ' + (ship.refinery ? ship.refinery + ' refinery bins' : 'no refinery'), col: '#c9a46a'} }
 	if (Tg.bh) { const d = len(sub(s.p, Tg.pos)), pr = phaseRange(Tg), maw = game.star.heart; target.kind = maw ? 'the Maw · ' + Math.round(game.star.M).toLocaleString('en-US') + ' suns · ' + (game.star.rift ? 'the way home' : 'the way into the Rift') : 'black hole · ' + (game.star.M || 0).toFixed(1) + ' suns · a wormhole'; target.dock = !ship.phaser ? {line1: 'No dimensional phaser: the wormhole is closed to you', line2: 'Blueprints lie in ruins; an artifact broker builds them', col: '#9fb0cc'} : {line1: d < pr ? 'Press J to phase through' : 'Phase within ' + H.fmtDist(pr), line2: maw ? (game.star.rift ? 'Home: the heart of the galaxy' : 'The Rift: the galaxy upside down') : game.star.rift ? 'To a random star in the Rift' : 'To a random star, anywhere', col: d < pr ? '#c9a0ff' : '#9fb0cc'} }
 	if (Tg.kind == 'ring') {
@@ -3677,10 +3743,10 @@ function hudDraw(cam) {
 	const leg = nextLeg(), J = game.jump;
 	/* the navigation target, marked where the card shows an instance target; and (0.3.6) the system the next jump goes
 	   to: an open reticle round its star in the sky, with what's known of it on the right */
-	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
+	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: nv.kind == 'wake' ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		navMark, system, cruisers: cruMarks(cam, Tg), lowProfile: cz.on && cruLow(), contest: contestHud(cam), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
+		navMark, system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
@@ -3731,7 +3797,7 @@ function touchLayout() {
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
-const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'wake' || !!(game.wakes && game.wakes.length)));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
 const radialList = () => game.radial && game.radial.touch ? [...RADIAL_TOUCH, ...radialMain().filter(([id]) => id != 'mouse' && id != 'flare' && id != 'fa' && id != 'gear')] : radialMain();
 function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'refine' ? !!game.P.refineFuel : null }
 function touchRadial() { if (game.radial) { game.radial = null; return } game.radial = {sel: -1, at: game.t, touch: true}; Tc.release(game.touch); Snd.cue('tick') }
@@ -3740,7 +3806,7 @@ function targetAhead() {
 	const f = Fl.forward(s), ang = x => { const d = sub(posOf(x), s.p), l = len(d); return l > 1 ? Math.acos(Math.max(-1, Math.min(1, dot(d, f) / l))) : 0 };
 	const L = [...instList().map(x => ({x, a: ang(x), nav: false})).filter(o => o.a < 20 * Math.PI / 180), ...navList().map(x => ({x, a: ang(x), nav: true})).filter(o => o.a < 8 * Math.PI / 180)].sort((a, b) => a.a - b.a);
 	if (!L.length) { game.mode == 'analysis' ? nextTarget(true) : nextTarget(); return }
-	if (L[0].nav) { game.tgt = null; game.nav = L[0].x; say('Navigation target: ' + pname(game.nav)) } else { game.tgt = L[0].x; say('Target: ' + tname(game.tgt)) }
+	if (L[0].nav) { game.tgt = null; if (game.wakes.includes(L[0].x)) { wakeNav(L[0].x); return } game.nav = L[0].x; say('Navigation target: ' + pname(game.nav)) } else { game.tgt = L[0].x; say('Target: ' + tname(game.tgt)) }
 	Snd.cue('tick');
 }
 /* what the HUD needs of it */
