@@ -707,11 +707,13 @@ more damage the longer it's held."
    `flashpoint-over-the-shoulder`.
 
 ### Part 3c. Five new weapons
-**Status:** being built by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
+**Status:** built, by the scheduled task track A, a PR at a time. Built (Flashpoint 0.27.0, Rifthelm 0.9.74): the burst
 rifle and the magnum revolver (items 1, 3 and 6; their parts of 11 to 14). Built (Flashpoint 0.28.0, Rifthelm 0.9.75, in a
 conversation with the owner): the lever-action shotgun (items 4, 7 and 8; its parts of 11 to 14). Built (Flashpoint 0.29.0,
 Rifthelm 0.9.78): the rotary grenade launcher (items 2 and 9; its parts of 11 to 14). Built (Flashpoint 0.30.0, Rifthelm 0.9.80): the
-neutron lancer (items 5 and 10; its parts of 11 to 14). Still to come: the concept film.
+neutron lancer (items 5 and 10; its parts of 11 to 14). Filmed (2026-12-23, with Part 3d's rifle): the concept film
+`flashpoint-new-arms` (item 14's film; Flashpoint 0.35.0 as it stands, sent to the owner, not in the repository; its script
+`tools/flashpoint-concepts/film-new-arms.js`).
 - *The neutron lancer as built, for the owner to overrule:*
   - after a shot it loads the next cell at once (no key to press); a swap before the round is in loses the charge, and a pull
     with none in starts it again;
@@ -919,9 +921,10 @@ flies, recoil, sight, a bot's use. All numbers are *start*, a Standard copy's. T
 - every *start* number.
 
 ### Part 3d. A sixth weapon: the owner's rifle
-**Status:** being built by the scheduled task track A. Built (Flashpoint 0.32.0, Rifthelm 0.9.84): the Retro Carbine, items 1 to 13
-and 15 to 18. Built (Flashpoint 0.34.0, Rifthelm 0.9.93): the armoury's cutaway view (item 14; `fp-armview.js`). Still to come: the
-concept film (track A's next PR).
+**Status:** built, by the scheduled task track A. Built (Flashpoint 0.32.0, Rifthelm 0.9.84): the Retro Carbine, items 1 to 13
+and 15 to 18. Built (Flashpoint 0.34.0, Rifthelm 0.9.93): the armoury's cutaway view (item 14; `fp-armview.js`). Filmed
+(2026-12-23): the concept film `flashpoint-new-arms`, the rifle fired on automatic and single, aimed, loaded both ways and
+seen from both views, and its cutaway running in the armoury (Part 3c's status says where it is).
 - *As built, for the owner to overrule:*
   - **its key is M**, not B: B has been the orbital strike's since 0.25.0, and every gamepad button is taken (the D-pad's left is the
     strike's too). On a gamepad the weapon button held 0.3 s changes the way it fires (a tap still changes weapon, now on its release),
