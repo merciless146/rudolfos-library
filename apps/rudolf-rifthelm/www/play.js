@@ -241,7 +241,7 @@ function enterSystem(star) {
 	game.port = T.portById(game.ports, T.ORBITAL);
 	/* (0.9.8) a Precursor anchorage has a shape of its own in the scene (the port stays a small outpost otherwise); not the Marshals' at the Maw */
 	const precursorPort = p => !!(p && p.anchorage && !p.maw);
-	scene = Sc.build(star, {day: game.day, port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined});
+	scene = Sc.build(star, {day: game.day, port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
 	/* the surface ports' sites, levelled into their worlds' ground (L2.2), and their models (L2.3: uploaded when first
 	   near, dropped on leaving) */
 	if (window.RiftSurface) window.RiftSurface.level(scene.bodies, game.ports);
@@ -1544,7 +1544,7 @@ function arrive() {
 	settle(); colonyTurn(); populate(); wakeMeet(); asReport(d0);   /* (0.9.32: the news of assaults ended on the way) */
 	const o = owner(), who = o ? (game.port && game.port.contested ? 'contested, held by ' : '') + o.name.replace(/^The /, '') : 'unclaimed space';
 	if (a.misjump) say('Misjump! The drive locked onto ' + a.star.name + ', near ' + leg.star.name, '#f2a33a');
-	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + ' at ' + game.port.world : ' · no port'), '#7fd1a8');
+	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + (st.field && !st.world ? ' in its belt' : st.field ? ' in the rings of ' + game.port.world : ' at ' + game.port.world) : ' · no port'), '#7fd1a8');
 	Snd.cue('arrive');
 	/* the route: on to the next leg, or plotted again after a misjump */
 	if (game.route) {
@@ -2866,6 +2866,14 @@ function wreckStep() {
 	}
 }
 /* ---------------- colonies ---------------- */
+/* (0.9.98) an asteroid port sits in a field: the field's asteroids that would lie in it, or in the way to its mouth, are not there
+   (the port's builders cleared them) */
+function clearOfPort(rocks) {
+	if (!st || !st.field) return rocks;
+	const keep = st.def.radius + 260, mouth = add(st.c, mul(st.axis, st.def.dock.z + 1500));
+	return rocks.filter(r => len(sub(r.pos, st.c)) > keep + r.radius && distSeg(r.pos, st.c, mouth) > 420 + r.radius);
+}
+const distSeg = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab))); return len(sub(p, add(a, mul(ab, t)))) };
 /* the claim here: the beacon site (a world), or the constructor once the beacon is down */
 function site() {
 	const c = game.P && Co.colonyAt(game.P, game.star.id);
@@ -3077,7 +3085,7 @@ function mine(dt) {
 		if (hid != game.hotHere) { game.hotHere = hid; if (h && seesHot()) say('Mineral hotspot: ' + h.good + ', in ' + rf.name + ' (the prospecting array marks it)', '#c9a46a') }
 	}
 	const f = rf || game.duel ? null : game.fields.filter(x => !x.ring && len(sub(x.pos, s.p)) < 25000).sort((a, b) => len(sub(a.pos, s.p)) - len(sub(b.pos, s.p)))[0];
-	if (!rf && f && game.field != f) { game.field = f; game.rocks = Mi.rocks(f, game.P.mined); for (const r of game.rocks) rockMesh(r); if (f.hidden) { if (seesSites() && !charted(f)) { (game.P.charted = game.P.charted || {})[f.id] = 1; say('Charted ' + f.name + ': a dense ' + Mi.KINDS[f.fieldKind].name + ' site your resource scanner found, its asteroids rich', '#c9a46a'); Snd.cue('chart') } else if (charted(f)) say('Mining site: ' + f.name + ', ' + Mi.KINDS[f.fieldKind].name + ' (charted)', '#c9a46a') }
+	if (!rf && f && game.field != f) { game.field = f; game.rocks = clearOfPort(Mi.rocks(f, game.P.mined)); for (const r of game.rocks) rockMesh(r); if (f.hidden) { if (seesSites() && !charted(f)) { (game.P.charted = game.P.charted || {})[f.id] = 1; say('Charted ' + f.name + ': a dense ' + Mi.KINDS[f.fieldKind].name + ' site your resource scanner found, its asteroids rich', '#c9a46a'); Snd.cue('chart') } else if (charted(f)) say('Mining site: ' + f.name + ', ' + Mi.KINDS[f.fieldKind].name + ' (charted)', '#c9a46a') }
 		else if (!f.hotspot) say('Mining site: ' + f.name + ', ' + Mi.KINDS[f.fieldKind].name, '#c9a46a'); else if (seesHot()) say('Mineral hotspot: ' + f.hotspot.good + ', in ' + f.name.split(' · ')[1] + ' (the prospecting array marks it)', '#c9a46a') }
 	else if (!rf && !f && game.field && !game.duel) { game.field = null; game.rocks = []; game.rocksAt = null; game.hotHere = null }
 	if (!game.rocks.length) return;
@@ -3100,7 +3108,7 @@ function mine(dt) {
 /* (L3.2) the ring's asteroids round the ship; those already loaded are kept as they are (hits, scans, targets) */
 function ringRocks(f) {
 	const old = {}; for (const r of game.rocks) old[r.id] = r;   /* (Map here is the star map's module) */
-	game.rocksAt = s.p.slice(); game.rocks = Rg.rocksAround(f.ring, s.p, RINGROCKS.radius, game.P.mined).map(r => old[r.id] || r);
+	game.rocksAt = s.p.slice(); game.rocks = clearOfPort(Rg.rocksAround(f.ring, s.p, RINGROCKS.radius, game.P.mined)).map(r => old[r.id] || r);
 	for (const r of game.rocks) if (!r.mesh) rockMesh(r);
 }
 const comp = r => Object.entries(r.comp).sort((a, b) => b[1] - a[1]).map(([g, k]) => g + ' ' + Math.round(k * 100) + '%').join(', ');

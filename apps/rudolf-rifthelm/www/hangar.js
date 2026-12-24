@@ -30,7 +30,8 @@ const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'Capital'];
 const SERVICE = {
 	trefoil: {yard: null, outfit: {maxSize: 2, grades: 'C', some: 0.5}, storage: true},
 	bloom: {yard: 'M', outfit: {maxSize: 4, grades: 'CB'}, storage: true}, settlement: {yard: 'M', outfit: {maxSize: 4, grades: 'CB'}, storage: true},
-	starport: {yard: 'L', outfit: {maxSize: 5, grades: 'CB'}, storage: true}, field: {yard: 'XL', outfit: {maxSize: 5, grades: 'CB'}, storage: true},
+	starport: {yard: 'L', outfit: {maxSize: 5, grades: 'CB'}, storage: true}, geode: {yard: 'L', outfit: {maxSize: 5, grades: 'CB'}, storage: true},   /* (0.9.98: an asteroid port, as a surface starport) */
+	 field: {yard: 'XL', outfit: {maxSize: 5, grades: 'CB'}, storage: true},
 	lantern: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true}, halo: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true},
 	camp: {yard: null, outfit: null, storage: false}, outpost: {yard: null, outfit: null, storage: false}, base: {yard: null, outfit: null, storage: false}};
 const kindOf = port => !port ? null : port.surface ? port.kind : port.cls;

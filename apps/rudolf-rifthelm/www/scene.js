@@ -40,7 +40,8 @@ const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return [v[0] * 
 /* ---------- the station classes (see the design canvas, "Station classes") ----------
    Local metres: z is the spin axis, the dock mouth on +z. spin: 1 or -1 turns with (or against) the station's spin,
    0 is still. Shapes: cyl {r, z0, z1}; torus {R, a (radial half), b (axial half), z}; box {c, h (half sizes), rot};
-   ell {c, r: [rx, ry, rz], rot}. n repeats a part n times around the axis. */
+   ell {c, r: [rx, ry, rz], rot}. n repeats a part n times around the axis.
+   (0.9.98) rock {c, r, seed}: a large asteroid, an ell to fly against (its lumps are a few percent of it), drawn rough. */
 const STATION = {
 	trefoil: {name: 'Trefoil', size: 'small outpost', floor: 112, radius: 140, pads: 'S',
 		dock: {z: 40, iris: 12, spins: true},
@@ -76,6 +77,20 @@ const STATION = {
 			{shape: 'box', c: [0, 126, -25], h: [3, 83, 3], n: 6, spin: -1, col: 'truss'},
 			{shape: 'box', c: [95, 0, -76], h: [55, 2, 4], n: 2, spin: 0, col: 'radiator'},
 			{shape: 'box', c: [85, 0, -92], h: [45, 2, 4], n: 2, spin: 0, col: 'radiator'}]},
+	/* (0.9.98; the owner, 2026-12-23: "starports built using large asteroids as the shell and typically found within
+	   asteroid fields") an asteroid port: a hollowed asteroid some 900 m across that does not turn, the dock a slot in a
+	   collar on its upper face (clear of the field it sits in); round its waist, on a bearing band, a habitat ring
+	   that does turn; domes on its upper slopes; a mast and radiators below */
+	geode: {name: 'Geode', size: 'asteroid port', floor: 600, radius: 640, pads: 'S, M, L', field: true,
+		dock: {z: 470, slot: [140, 52], spins: false},
+		parts: [{shape: 'rock', c: [0, 0, 0], r: [430, 400, 440], seed: 11, spin: 0, col: 'rock'},
+			{shape: 'cyl', r: 135, z0: 380, z1: 470, spin: 0, col: 'dock'},
+			{shape: 'torus', R: 446, a: 10, b: 16, z: -40, seg: 24, spin: 0, col: 'hull', dark: true},
+			{shape: 'torus', R: 600, a: 26, b: 22, z: -40, seg: 12, spin: 1, col: 'hab'},
+			{shape: 'box', c: [0, 520, -40], h: [4, 64, 4], n: 6, spin: 1, col: 'truss'},
+			{shape: 'ell', c: [0, 318, 250], r: [62, 62, 44], n: 3, spin: 0, col: 'hab'},
+			{shape: 'cyl', r: 14, z0: -530, z1: -425, spin: 0, col: 'truss'},
+			{shape: 'box', c: [72, 0, -492], h: [54, 2, 26], n: 4, spin: 0, col: 'radiator'}]},
 	halo: {name: 'Halo', size: 'capital port', floor: 900, radius: 960, pads: 'S, M, L',
 		dock: {z: 330, slot: [140, 52], spins: false},
 		parts: [{shape: 'torus', R: 900, a: 30, b: 90, z: 0, seg: 12, spin: 1, col: 'hab'},
@@ -99,7 +114,7 @@ function sdPart(p, q) {
 		case 'cyl': { const d = Math.hypot(v[0], v[1]) - p.r, e = Math.max(p.z0 - v[2], v[2] - p.z1); return d > 0 && e > 0 ? Math.hypot(d, e) : Math.max(d, e) }
 		case 'torus': { const a = (Math.hypot(v[0], v[1]) - p.R) / p.a, b = (v[2] - p.z) / p.b; return (Math.hypot(a, b) - 1) * Math.min(p.a, p.b) }
 		case 'box': { const d = [0, 1, 2].map(i => Math.abs(v[i] - p.c[i]) - p.h[i]), o = len(d.map(x => Math.max(x, 0))); return o + Math.min(Math.max(d[0], d[1], d[2]), 0) }
-		case 'ell': { const d = [0, 1, 2].map(i => (v[i] - p.c[i]) / p.r[i]); return (len(d) - 1) * Math.min(...p.r) }
+		case 'ell': case 'rock': { const d = [0, 1, 2].map(i => (v[i] - p.c[i]) / p.r[i]); return (len(d) - 1) * Math.min(...p.r) }
 	}
 	return 1e9;
 }
@@ -154,9 +169,43 @@ function build(star, opts) {
 		/* (and always above the world's Kármán line, where its gravity starts: a heavy giant's reaches past one radius) */
 		c = add(portWorld.pos, mul(u, Math.max(portWorld.radius * (portWorld.ring ? 3 : 2), portWorld.radius + 1.5 * portWorld.karman))); axis = u;   /* clear of any rings (they reach 2.3 radii) */
 	} else { c = [AU_S, 0, 0]; axis = [-1, 0, 0] }
+	/* (0.9.98) a port in an asteroid field (an asteroid port): in its world's ring, in the densest band clear of the
+	   world's hold, or at a belt's charted site; its mouth out of the field's sheet. Where the field cannot take it, it
+	   stays in the orbit above */
+	let field = null;
+	if (opts.portField && STATION[cls].field) {
+		const at = fieldSite(star, bodies, opts.portField, portWorld);
+		if (at) { c = at.c; axis = at.axis; field = at.field }
+	}
 	const xAx = norm(cross([0, 0, 1], axis).every(v => Math.abs(v) < 1e-9) ? [1, 0, 0] : cross([0, 0, 1], axis)), yAx = cross(axis, xAx);
-	const station = {cls, def: STATION[cls], name: (portWorld ? portWorld.name : star.name) + ' ' + STATION[cls].name, c, axis, x: xAx, y: yAx, spin: spinOf(cls), parts: partsOf(cls), world: portWorld};
+	const inBelt = field && field.belt;
+	const station = {cls, def: STATION[cls], name: (inBelt ? field.name : portWorld ? portWorld.name : star.name) + ' ' + STATION[cls].name, c, axis, x: xAx, y: yAx, spin: spinOf(cls), parts: partsOf(cls), world: inBelt ? null : portWorld, field: field ? field.id : null};
 	return {star, bodies, station, day};
+}
+/* ---------- (0.9.98) where an asteroid port sits ---------- */
+const Rg = () => isNode ? require('./rings.js') : root.RiftRings, Mi = () => isNode ? require('./mining.js') : root.RiftMining;
+const GEODE = {clear: 1.05, off: 0};   /* how far over the world's hold (its radius and Kármán line) the band's middle must be */
+/* the band of a ringed world's ring that can hold a port: stone or metal (an ice ring's bergs are no shell), not a gap,
+   its middle clear of the world's hold; the densest first, then the outermost. b: {name, radius, karman, ring,
+   ringDensity, seed} (a scene's body, or the same numbers from the galaxy's planet). null: none */
+function geodeBand(b) {
+	if (!b || !b.ring || b.ring == 'Ice' || !Rg()) return null;
+	const B = Rg().bands(b.seed == null ? G.hashStr(b.name) : b.seed, b.ringDensity), rank = {dense: 2, moderate: 1, sparse: 0}, need = (b.radius + (b.karman || 0)) * GEODE.clear / b.radius;
+	const ok = B.filter(x => !x.gap && (x.r0 + x.r1) / 2 >= need);
+	return ok.sort((x, y) => (rank[y.density] - rank[x.density]) || (y.r0 - x.r0))[0] || null;
+}
+/* the same question of a planet as the galaxy gives it (no scene built): travel.js and colonies.js ask it */
+const geodeWorld = pl => !!pl && !!pl.ring && !!geodeBand({name: pl.name, radius: pl.R * RE_S, karman: karmanOf(pl.M), ring: pl.ring, ringDensity: pl.ringDensity, seed: G.hashStr(pl.name)});
+/* the place: {c, axis, field: {id, name, belt}} or null. which: 'ring' (the port world's), or a belt's id */
+function fieldSite(star, bodies, which, portWorld) {
+	if (which == 'ring') {
+		const b = portWorld, B = geodeBand(b); if (!B) return null;
+		const ring = Rg().ringOf(b, star), a = G.rng(G.hashStr('geode:' + b.name))() * 2 * Math.PI;
+		return {c: Rg().worldAt(ring, (B.r0 + B.r1) / 2 * ring.R, a, 0), axis: ring.ax, field: {id: ring.id, name: ring.name, belt: false}};
+	}
+	if (!Mi()) return null;
+	const f = Mi().fields({bodies}, star).find(x => x.id == which && x.belt == x.id);
+	return f ? {c: f.pos.slice(), axis: norm(f.normal), field: {id: f.id, name: f.name, belt: true}} : null;
 }
 
 /* how far round a planet has turned (radians) at a game time: days since the epoch plus seconds */
@@ -404,7 +453,7 @@ function spawn(scene, dist) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;

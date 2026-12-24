@@ -1519,6 +1519,25 @@ also arms the first ships and adds fire groups:
     their own range, traders and police mostly to a port, those who avoid the law mostly to space nobody holds.
   - No players, no wakes: entering a system there are none, your own included. Between a wing's pilots: with Part 7.
   - Tested in `tests/rifthelm_cruisers_t.js` (36 checks) and, in the game, `tests/rifthelm_highwake_browser_t.js` (13; port 8789).
+- **0.9.98: asteroid ports** (the owner, 2026-12-23: "Add asteroid ports to the game (starports built using large asteroids as the
+  shell and typically found within asteroid fields), as well as the ability to build them within colony systems that have
+  suitable ringed planets"). 0.9.96 is #279's, 0.9.97 #280's.
+  - **The port** (`scene.js` STATION.geode, the Geode): a hollowed asteroid some 900 m across that does not turn, flown against
+    as an ellipsoid and drawn rough inside it (`meshes.js` shellRock), rows of viewports glowing in it; the dock a slot in a
+    collar on its upper face; a habitat ring turning round its waist; domes, a mast and radiators. A starport: ships up to L
+    and modules up to size 5 (as a surface starport), pads S, M and L, 300,000 people, a market that mines, refines and builds.
+  - **Where found** (`travel.js` portFor, asteroidSite): where a system's small port would be a Trefoil and the system has a
+    field that can hold one, two times in five it is a Geode in that field instead: in the ring of a world whose ring of
+    stone or metal has a band clear of the world's hold (never ice), or failing that at its first belt's charted site. About
+    a fifth of the small ports. Never on a front. In a ring it lies in the sheet, mouth out of it; in a belt it is named
+    for the belt and has no world. The field's asteroids where it sits, and before its mouth, are cleared (`play.js`
+    clearOfPort).
+  - **Colonies** (`colonies.js`): a fourth port to claim in the planner, the asteroid port: 6,400 t (less metal than a
+    station's 8,000 t, more machinery), tier 2, only in a system with such a ringed world, which becomes its world. And a
+    facility, Asteroid port (tier 2, 6,400 t, in orbit of such a world): for a colony whose port is on the ground it is
+    the colony's port in space, which it had not had.
+  - Not here: the constructor of an asteroid port still holds by its world, not in the ring; a colony with a station cannot
+    yet grow it into, or add, a second port in space (a system has one). 20 checks in `tests/rifthelm_geode_t.js`.
 - **0.9.97: the construction ship and the fleet carrier remodelled** (the owner, 2026-12-23: "overhaul the models and artwork for
   carriers and construction ships"). 0.9.96 is #279's.
   - The construction ship over a colony's site had been the old plain wedge. It has a model of its own (`meshes.js`

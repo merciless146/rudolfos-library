@@ -17,6 +17,7 @@
 const isNode = typeof module != 'undefined';
 const G = isNode ? require('./galaxy.js') : root.RiftGalaxy, F = isNode ? require('./factions.js') : root.RiftFactions;
 const Su = () => isNode ? require('./surface.js') : root.RiftSurface;
+const Sc = () => isNode ? require('./scene.js') : root.RiftScene, Mi = () => isNode ? require('./mining.js') : root.RiftMining;   /* (0.9.98) */
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const at = s => s.at || [s.x, s.y, s.z];
 /* (0.2.0: hubs, lanes and relays drawn in with the great powers' smaller claims, about a third as wide) */
@@ -86,9 +87,27 @@ function portFor(star, day) {
 	const living = pl.find(p => p.life || p.alive);
 	if (living && !o.contested) return {cls: 'lantern', world: living.name, owner: m.id, capital: false, contested: false};
 	/* most other systems with planets keep a small outpost; a few have none */
-	if (G.rng(G.hashStr('port:' + star.id))() < (o.contested ? 0.9 : 0.6)) return {cls: 'trefoil', world: pl[pl.length - 1].name, owner: m.id, capital: false, contested: o.contested};
+	if (G.rng(G.hashStr('port:' + star.id))() < (o.contested ? 0.9 : 0.6)) {
+		/* (0.9.98) where the system has an asteroid field that can hold one, the small port is, two times in five, an
+		   asteroid port in it instead (never on a front: those are thrown up in a hurry) */
+		const as = !o.contested && G.rng(G.hashStr('geode:' + star.id))() < GEODE_SHARE ? asteroidSite(star) : null;
+		if (as) return {cls: 'geode', world: as.world, field: as.field, owner: m.id, capital: false, contested: false};
+		return {cls: 'trefoil', world: pl[pl.length - 1].name, owner: m.id, capital: false, contested: o.contested};
+	}
 	return null;
 }
+/* (0.9.98) the asteroid field of a system that can hold an asteroid port: a ringed world's ring of stone or metal with a
+   band clear of the world's hold (scene.js geodeWorld), the first such; failing that, its first belt. {field: 'ring' or
+   the belt's id, world: the ringed world, or for a belt the system's outermost (what its market is reckoned by)}, or null */
+const GEODE_SHARE = 0.4;
+function asteroidSite(star) {
+	const pl = G.system(star).planets, S0 = Sc(), M0 = Mi();
+	const w = S0 && S0.geodeWorld ? pl.find(p => S0.geodeWorld(p)) : null;
+	if (w) return {field: 'ring', world: w.name};
+	if (M0 && pl.length && M0.beltNames(star).length) return {field: 'belt:' + star.id + ':0', world: pl[pl.length - 1].name};
+	return null;
+}
+const ringWorlds = star => { const S0 = Sc(); return S0 && S0.geodeWorld ? G.system(star).planets.filter(p => S0.geodeWorld(p)) : [] };
 
 /* the Rift has no powers' ports. Its only havens (0.2.0) are the Precursors' anchorages, old automated docks that
    still give fuel and repairs and trade (in standard units) with whoever comes, independent of every power: one at
@@ -275,7 +294,7 @@ function canMake(leg, range, fuel) {
    giant. Each port's base varies by up to 30% either way, seeded, so a system's count stays put. A player's colony
    adds its own people (colonies.js: c.pop). No port and no colony: nobody */
 const POP = {
-	ports: {halo: 3e9, lantern: 2.5e8, bloom: 6e5, trefoil: 4000, maw: 1500, starport: 6e6, field: 3e4, settlement: 1.2e5, base: 2000, outpost: 1200, camp: 250},
+	ports: {halo: 3e9, lantern: 2.5e8, bloom: 6e5, geode: 3e5, trefoil: 4000, maw: 1500, starport: 6e6, field: 3e4, settlement: 1.2e5, base: 2000, outpost: 1200, camp: 250},
 	worlds: {base: 1, alive: 0.6, life: 0.25, habitable: 0.1, barren: 0.02}, spread: 0.3};
 /* the worlds' multiplier, and how many of each kind */
 function worldsOf(star) {
@@ -314,6 +333,6 @@ function fmtPop(n) {
 	const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
 	return (Math.round(n / p) * p).toLocaleString('en-US');
 }
-const RiftTravel = {POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const RiftTravel = {asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

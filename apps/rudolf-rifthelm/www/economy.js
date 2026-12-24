@@ -100,7 +100,8 @@ const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extrac
 /* what each kind of port runs, and how much of its mix comes from its world instead */
 const PORT_ECON = {
 	halo: {mix: {hightech: 0.35, industrial: 0.35, tourism: 0.15, military: 0.15}, world: 0.2}, lantern: {mix: {hightech: 0.35, industrial: 0.35, tourism: 0.3}, world: 0.4},
-	bloom: {mix: {industrial: 0.6, hightech: 0.4}, world: 0.4}, trefoil: {mix: {refinery: 1}, world: 0.7}, maw: {mix: {military: 1}, world: 0.3}, anchorage: {mix: {refinery: 1}, world: 0.6},
+	bloom: {mix: {industrial: 0.6, hightech: 0.4}, world: 0.4}, geode: {mix: {extraction: 0.5, refinery: 0.3, industrial: 0.2}, world: 0.2},   /* (0.9.98: an asteroid port mines its own field) */
+	trefoil: {mix: {refinery: 1}, world: 0.7}, maw: {mix: {military: 1}, world: 0.3}, anchorage: {mix: {refinery: 1}, world: 0.6},
 	starport: {mix: {industrial: 0.6, hightech: 0.4}, world: 0.4}, field: {mix: {industrial: 0.5, refinery: 0.5}, world: 0.3}, settlement: {mix: {agriculture: 0.5, industrial: 0.5}, world: 0.6},
 	outpost: {mix: {refinery: 0.5, industrial: 0.5}, world: 0.6}, camp: {mix: {extraction: 1}, world: 0}, base: {mix: {military: 1}, world: 0}};
 const PEOPLE = {Food: 0.15, Water: 0.1, Medicine: 0.05};   /* what every port's people use, as shares of its market */
