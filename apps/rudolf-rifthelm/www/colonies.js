@@ -311,12 +311,15 @@ function finish(P, c, day) {
 	return false;
 }
 /* haulage: NPC haulers bring goods from this port to a colony site. Quote in the port's coin */
-function haulQuote(office, mkt, c, good, tons, day) {
+/* (0.9.100: P, the pilot, where their own fleet carrier may be the depot: parked in the colony's system it gives what a rented one does) */
+const Cr = () => isNode ? require('./carriers.js') : root.RiftCarriers;
+const ownDepot = (P, c) => { const K = Cr(); return !!(P && K && K.inSystem(P, c.star.id)) };
+function haulQuote(office, mkt, c, good, tons, day, P) {
 	const q = mkt.prices[good]; if (!q) return null;
 	const d = dist(at(office.star), c.star.at), r = G.rng(G.hashStr('haul:' + office.star.id + ':' + good + ':' + Math.floor(day)))();
 	const over = COL.haul.over[0] + (COL.haul.over[1] - COL.haul.over[0]) * r + COL.haul.perPc * d;
 	const ship = COL.haul.fleet.find(f => f.t >= tons) || COL.haul.fleet[COL.haul.fleet.length - 1];
-	const trips = Math.ceil(tons / ship.t), carrier = rented(c, day);
+	const trips = Math.ceil(tons / ship.t), carrier = rented(c, day) || (ownDepot(P, c) ? {own: true} : null);
 	let days = Math.max(1, Math.ceil(d / ship.jump)) + (trips - 1) * 2, cost = q.price * tons * (1 + over);
 	if (carrier) { days = Math.max(1, Math.ceil(days / 2)); cost *= 1 - COL.rent.cut }
 	return {good, tons, cost: Math.round(cost), currency: mkt.currency, days, ship: ship.ship, trips, over, carrier: !!carrier};
@@ -325,7 +328,7 @@ function postHaul(P, office, mkt, c, good, tons, day, jobId) {
 	const job = jobId && jobId != 'port' ? (c.builds || []).find(b => b.id == jobId && !b.done) : c.stage == 'building' ? c : null;
 	if (!job) return {ok: false, why: c.stage == 'claimed' ? 'Drop the beacon first: haulers deliver to a constructor.' : 'Nothing is being built there.'};
 	tons = Math.min(Math.floor(tons), (left(job)[good] || 0) - ((job.coming || {})[good] || 0)); if (tons <= 0) return {ok: false, why: 'The build doesn\'t need more ' + good + '.'};
-	const q = haulQuote(office, mkt, c, good, tons, day), code = q.currency;
+	const q = haulQuote(office, mkt, c, good, tons, day, P), code = q.currency;
 	if (code == 'SU' || (P.wallet[code] || 0) < q.cost) return {ok: false, why: code == 'SU' ? 'Haulers here want a power\'s coin.' : 'The contract is ' + q.cost.toLocaleString('en') + ' ' + code + '.'};
 	P.wallet[code] -= q.cost;
 	(P.hauls = P.hauls || []).push({colony: c.id, job: job == c ? 'port' : job.id, good, tons, eta: Math.floor(day) + q.days, ship: q.ship});

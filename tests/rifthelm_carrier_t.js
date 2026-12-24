@@ -48,6 +48,34 @@ try {
 	const w0 = p.wallet[code], sr = Cr.sell(p, place);
 	ok('16. sold back: half its price, in the coin it was bought in (the services\' prices are not returned), and the pilot owns none', sr.ok && sr.amount == Math.round(price / 2) && sr.currency == code && p.wallet[code] == w0 + sr.amount && Cr.of(p) === null);
 	ok('17. and may buy another', Cr.buy(p, at, 'Second Wind', day + 9).ok && p.carrier.name == 'Second Wind' && Object.keys(p.carrier.services).length == 0);
+
+	/* ---- (0.9.100) its hold, and the carrier as a colony build's depot ---- */
+	const Co = require(path.join(DIR, 'colonies.js')), T = require(path.join(DIR, 'travel.js')), G = require(path.join(DIR, 'galaxy.js'));
+	const q2 = fresh(); Cr.buy(q2, at, 'Depot', day); q2.cargo = {Iron: 500, Food: 40}; q2.cost = {Iron: 12, Food: 30};
+	const l1 = Cr.load(q2, 'Iron', 200), l2 = Cr.load(q2, 'Food');
+	ok('18. loading: tonnes of a good leave the ship\'s hold for the carrier\'s, all of it when no amount is given, and what was paid goes with it', l1.ok && l1.tons == 200 && l2.ok && l2.tons == 40 && q2.cargo.Iron == 300 && !('Food' in q2.cargo) && !('Food' in q2.cost) && q2.carrier.hold.Iron == 200 && q2.carrier.hold.Food == 40 && q2.carrier.cost.Food == 30 && Cr.held(q2.carrier) == 240, q2.carrier);
+	ok('19. its limit: 25,000 t, and no more is taken; nothing that is not in the ship', (() => { q2.carrier.hold.Stone = Cr.CARRIER.hold - 240 - 100; const r1 = Cr.load(q2, 'Iron'); const r2 = Cr.load(q2, 'Iron'); const r3 = Cr.load(q2, 'Gold'); const o = r1.ok && r1.tons == 100 && Cr.room(q2) == 0 && !r2.ok && /full/.test(r2.why) && !r3.ok && q2.cargo.Iron == 200; delete q2.carrier.hold.Stone; return o })());
+	const u1 = Cr.unload(q2, 'Iron', null, 260), u2 = Cr.unload(q2, 'Food', 10, 1000);
+	ok('20. unloading: as much as the ship has room for, its cost a tonne back on the pilot\'s books', u1.ok && u1.tons == 60 && q2.cargo.Iron == 260 && u2.ok && u2.tons == 10 && q2.cargo.Food == 10 && q2.cost.Food == 30 && q2.carrier.hold.Food == 30 && !Cr.unload(q2, 'Iron', null, 270).ok, [u1, u2, q2.cargo]);
+	ok('21. the save keeps the hold and what was paid for it', (() => { const b = Sv.unpackPlayer(JSON.parse(JSON.stringify(Sv.packPlayer(q2)))); return b && JSON.stringify(b.carrier.hold) == JSON.stringify(q2.carrier.hold) && b.carrier.cost.Food == 30 })());
+	/* a build in the system it is parked in */
+	const stars = G.starsNear(home.star.x, home.star.y, home.star.z, 30).filter(s => s.kind == 'star'); let office = null, target = null;
+	for (const s of stars) { const p = T.portFor(s, day); if (!p || p.owner != home.id) continue; const c = Co.candidates(Tr.newPlayer(home.id), {star: s, owner: home.id}, day, 6, 12)[0]; if (c) { office = {star: s, owner: home.id}; target = c; break } }
+	const q3 = fresh(1e12); q3.rep[home.id] = 300; Cr.buy(q3, at, 'Depot', day);
+	const cl = Co.claim(q3, office, target, 'station', day, 6), col = q3.colonies[0]; Co.beacon(q3, col, day);
+	const need = Co.left(col), mk = {prices: {Iron: {price: 100}}, currency: code}, far = Co.haulQuote(office, mk, col, 'Iron', 1000, day, q3);
+	q3.carrier.hold = {Iron: need.Iron + 500, Food: 100, Gold: 7}; q3.cargo = {};
+	ok('22. elsewhere it is no depot: the build takes nothing from it, and haulage costs what it did', !Cr.inSystem(q3, target.id) && far && !far.carrier && far.cost == Co.haulQuote(office, mk, col, 'Iron', 1000, day).cost);
+	q3.carrier.at = Object.assign({}, q3.carrier.at, {star: target.id, world: col.world});
+	const nearQ = Co.haulQuote(office, mk, col, 'Iron', 1000, day, q3);
+	ok('23. parked in the system where you build, hired haulage gets what a rented carrier gives: 30% less, half the days', Cr.inSystem(q3, target.id) && nearQ.carrier && Math.abs(nearQ.cost - far.cost * 0.7) <= 1 && nearQ.days == Math.max(1, Math.ceil(far.days / 2)), [far, nearQ]);
+	const H = Cr.holder(q3), rep0 = q3.rep[home.id], dv = Co.deliver(H, col, day);
+	ok('24. and it hands over from its hold what the build still needs, no more: the rest stays aboard, and the pilot\'s own hold is not touched', dv.gave.Iron == need.Iron && dv.gave.Food == 100 && !dv.gave.Gold && q3.carrier.hold.Iron == 500 && !('Food' in q3.carrier.hold) && q3.carrier.hold.Gold == 7 && JSON.stringify(q3.cargo) == '{}' && Co.left(col).Iron == null, dv);
+	ok('25. the last load from its hold finishes the port, and the standing for it is the pilot\'s', (() => { q3.carrier.hold = Object.assign({}, Co.left(col)); Co.deliver(Cr.holder(q3), col, day); return col.stage == 'done' && q3.rep[home.id] > rep0 && Cr.held(q3.carrier) == 0 })());
+	/* where it parks */
+	const bodies = [{name: 'Sun', pos: [0, 0, 0], radius: 7e8}, {name: 'Homeworld', pos: [1e11, 0, 0], radius: 6e6}], pk = Cr.parkedPos(p, bodies), d5 = Math.hypot(pk.pos[0] - 1e11, pk.pos[1], pk.pos[2]);
+	ok('26. parked in a high orbit of its world: 5 radii from it (20 from the star where it has no world), the same place every time, level with the world below', Math.abs(d5 - 5 * 6e6) < 1 && pk.world == 'Homeworld' && JSON.stringify(Cr.parkedPos(p, bodies)) == JSON.stringify(pk) && Math.abs(pk.up[0] * pk.fwd[0] + pk.up[1] * pk.fwd[1] + pk.up[2] * pk.fwd[2]) < 1e-9
+		&& (() => { const w0 = p.carrier.at.world; p.carrier.at.world = null; const s = Cr.parkedPos(p, bodies); p.carrier.at.world = w0; return Math.abs(Math.hypot(...s.pos) - 20 * 7e8) < 1 && s.world == null })(), pk);
 } catch (e) { N++; console.log('FAIL (exception) ' + (e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed');
 process.exit(N ? 1 : 0);

@@ -48,7 +48,7 @@ function buy(P, at, name, day) {
 	const q = canBuy(P, at.port, at.owner, day); if (!q.ok) return q;
 	if (!nameOk(name)) return {ok: false, why: 'Name it: ' + CARRIER.nameMin + ' to ' + CARRIER.nameMax + ' letters, digits and spaces.'};
 	P.wallet[q.currency] -= q.price;
-	P.carrier = {name: cleanName(name), at: Object.assign({}, at.place, {world: at.world || null}), bought: Math.floor(day), paid: {amount: q.price, code: q.currency}, services: {}, hold: {}, fuel: 0};
+	P.carrier = {name: cleanName(name), at: Object.assign({}, at.place, {world: at.world || null}), bought: Math.floor(day), paid: {amount: q.price, code: q.currency}, services: {}, hold: {}, cost: {}, fuel: 0};
 	return {ok: true, carrier: P.carrier, price: q.price, currency: q.currency};
 }
 function rename(P, name) {
@@ -89,6 +89,46 @@ function sell(P, place) {
 	const name = of(P).name; P.wallet[q.currency] = (P.wallet[q.currency] || 0) + q.amount; P.carrier = null;
 	return {ok: true, name, amount: q.amount, currency: q.currency};
 }
+/* ---- (0.9.100) its hold (the plan's Part 3, item 7): 25,000 t, loaded from and to the pilot's ship aboard it or at the port
+   it is parked by ---- */
+const room = P => of(P) ? Math.max(0, CARRIER.hold - held(of(P))) : 0;
+const shipHeld = P => Object.values(P.cargo || {}).reduce((a, b) => a + b, 0);
+/* from the ship's hold to the carrier's: t tonnes of a good, or all of it that fits (t omitted). What was paid for it goes
+   with it (its cost a tonne is kept on the pilot's books when it comes back) */
+function load(P, good, t) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	const have = (P.cargo || {})[good] || 0, n = Math.min(t == null ? have : Math.floor(t), have, room(P));
+	if (n <= 0) return {ok: false, why: have <= 0 ? 'No ' + good + ' in your hold.' : c.name + '\'s hold is full.'};
+	P.cargo[good] -= n; if (!P.cargo[good]) delete P.cargo[good];
+	c.hold[good] = (c.hold[good] || 0) + n; c.cost = c.cost || {}; if (P.cost && P.cost[good] != null) c.cost[good] = P.cost[good];
+	if (!P.cargo[good] && P.cost) delete P.cost[good];
+	return {ok: true, good, tons: n};
+}
+/* and back: as much as the ship (its hold `cap` tonnes) has room for */
+function unload(P, good, t, cap) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	const have = c.hold[good] || 0, n = Math.min(t == null ? have : Math.floor(t), have, Math.max(0, Math.floor(cap - shipHeld(P))));
+	if (n <= 0) return {ok: false, why: have <= 0 ? 'No ' + good + ' aboard ' + c.name + '.' : 'Your hold is full.'};
+	c.hold[good] -= n; if (!c.hold[good]) delete c.hold[good];
+	P.cargo = P.cargo || {}; P.cargo[good] = (P.cargo[good] || 0) + n; P.cost = P.cost || {};
+	if (P.cost[good] == null) P.cost[good] = (c.cost && c.cost[good]) || 0;
+	if (!c.hold[good] && c.cost) delete c.cost[good];
+	return {ok: true, good, tons: n};
+}
+/* the carrier as the one who hands goods over (a colony's constructor takes from `cargo`): the pilot, with the carrier's
+   hold in place of the ship's. Their standing and everything else are the pilot's own */
+function holder(P) { const c = of(P); return c ? Object.assign(Object.create(P), {cargo: c.hold, cost: c.cost || (c.cost = {})}) : null }
+/* ---- where it is parked, in a system's scene (the plan's Part 4, item 4: a high orbit, 5 radii from its world, or 20 from
+   the star where it has none). bodies: the scene's. {pos, up, fwd, world} ---- */
+const PARK = {radii: 5, star: 20, radius: 950, board: 3000, speed: 60};
+function parkedPos(P, bodies, hash) {
+	const c = of(P); if (!c || !bodies || !bodies.length) return null;
+	const w = (c.at.world && bodies.find(b => b.name == c.at.world)) || null, b = w || bodies[0], h = (hash || (s => { let x = 7; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x }))('park:' + c.name + ':' + c.at.star);
+	const a = (h % 3600) / 3600 * 2 * Math.PI, e = ((h >>> 12) % 1000) / 1000 * 0.5 - 0.25, up = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
+	const f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = [up[1] * f0[2] - up[2] * f0[1], up[2] * f0[0] - up[0] * f0[2], up[0] * f0[1] - up[1] * f0[0]], rl = Math.hypot(...r), rr = r.map(x => x / rl);
+	const fwd = [rr[1] * up[2] - rr[2] * up[1], rr[2] * up[0] - rr[0] * up[2], rr[0] * up[1] - rr[1] * up[0]];
+	return {pos: b.pos.map((x, i) => x + up[i] * b.radius * (w ? PARK.radii : PARK.star)), up, right: rr, fwd, world: w ? w.name : null};
+}
 /* a record from a save: itself made safe, or null */
 function clean(x) {
 	const num = v => typeof v == 'number' && isFinite(v), obj = o => o && typeof o == 'object' && !Array.isArray(o), numMap = o => obj(o) && Object.values(o).every(v => num(v) && v >= 0);
@@ -96,8 +136,9 @@ function clean(x) {
 	if (!obj(x.paid) || !num(x.paid.amount) || x.paid.amount < 0 || typeof x.paid.code != 'string' || !num(x.bought)) return null;
 	const services = {}; if (obj(x.services)) for (const k of Object.keys(CARRIER.services)) if (num(x.services[k])) services[k] = x.services[k];
 	const hold = {}; if (numMap(x.hold)) for (const [k, v] of Object.entries(x.hold).slice(0, 60)) if (v > 0) hold[k] = v;
-	return {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0};
+	const cost = {}; if (numMap(x.cost)) for (const k of Object.keys(hold)) if (x.cost[k] != null) cost[k] = x.cost[k];   /* (0.9.100) */
+	return {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0};
 }
-const RiftCarriers = {CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);

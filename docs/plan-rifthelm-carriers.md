@@ -116,8 +116,16 @@ another system is a route there, the body the navigation target on arrival (not 
 `tests/rifthelm_carrier_t.js`): items 1 (buying and naming; sold wherever capital ships are built, in the port's coin, not to
 a pilot at odds with its power), 4 as far as fitting goes (each service bought once, where the carrier is parked; what they
 do aboard comes with docking), 5 and 6. As built: it is sold back, and its services fitted, at the port it is parked by
-(docked aboard, once it has a dock); the record is `P.carrier`. Still to build here: items 2 and 3 (its model, drawn where
-it is parked; pads and docking), the services' work aboard, and item 7.
+(docked aboard, once it has a dock); the record is `P.carrier`.
+**Its second PR built in 0.9.100** (13 checks in `tests/rifthelm_carrierdeck_browser_t.js`, 9 more in
+`tests/rifthelm_carrier_t.js`, 5 in `tests/rifthelm_yardmodels_t.js`): item 2 (`meshes.js` ownCarrier: two hulls, a deck
+across them with twelve pads, a dock for big hulls between the bows, a tower aft, the racks of its hold, the pilot's power's
+colour; drawn where it is parked, 5 radii from its world, a navigation target with its picture), item 3 **in its first
+form** (N within 3 km of it, under 60 m/s, takes the ship aboard: no pads are flown to yet, and the ship passes through
+its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it is parked by; the depot: N at a constructor
+in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
+(the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
+Still to build here: a flown docking on its pads and its hull as something solid, and the services' work aboard.
 1. Buying: at a great port's shipyard, *start* 3,000,000,000 SU (the dearest capital ships today are 1 to 2 billion), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
