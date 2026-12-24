@@ -7,7 +7,8 @@
    - the computer's ships in cruise (make, step): traders, smugglers and hunted ships between the system's places, and
      the pirates, police, assassins and Riftborn that hunt them;
    - the cruisebreaker (breakRatio, lights) and the contest it starts (contest, contestStep);
-   - the low wake a targeted ship leaves where it drops out (wake, wakeOut).
+   - the low wake a targeted ship leaves where it drops out (wake, wakeOut), and the high wake any ship leaves where it
+     jumped to another system (HIGH, inReach, bound).
    A cruising ship is a point with a course and a speed: {p, f (its nose), v, size, turn, ...}. Pure: plain data, no
    drawing, its own seeded random numbers. GPL-2.0-or-later. ===== */
 (function (root) {
@@ -138,7 +139,11 @@ function preys(h, o) {
 function count(sys) { return sys.rift ? (sys.heart ? 4 : 3) : clamp(2 + Math.min(3, sys.ports || 0) + (sys.owned ? 2 : 0) + (sys.contested ? 1 : 0), 2, 8) }
 const MIX = {law: {trader: 0.5, patrol: 0.17, pirate: 0.14, smuggler: 0.09, navy: 0.05, assassin: 0.02, target: 0.03}, wild: {trader: 0.36, pirate: 0.32, smuggler: 0.2, assassin: 0.05, target: 0.07}};
 function roleOf(sys, r) { if (sys.rift) return 'riftborn'; const M = sys.owned ? MIX.law : MIX.wild; let x = r(); for (const k in M) { x -= M[k]; if (x < 0) return k } return 'trader' }
-function make(sys, seed) { return {sys, list: [], drops: [], r: rng('cruisers:' + seed), t: 0, next: 0, n: 0, first: true} }
+/* (Part 4) those that leave the system from cruise. trader: this share of them are on their way out, and jump somewhere
+   along it; hunted: this share of the hunted ships that find a hunter after them jump rather than run; charge: seconds.
+   (rj: their own random numbers, so that who cruises where is as it was) */
+const LEAVE = {trader: 0.25, hunted: 0.5, charge: 8};
+function make(sys, seed) { return {sys, list: [], drops: [], r: rng('cruisers:' + seed), rj: rng('jumps:' + seed), t: 0, next: 0, n: 0, first: true} }
 /* one ship. places: [{name, p, stop (m from p, where cruise drops out)}] */
 function spawn(C, world, o) {
 	const r = C.r, P = world.places; if (P.length < 2) return null;
@@ -153,7 +158,15 @@ function spawn(C, world, o) {
 	/* at the start some are already on their way; afterwards each sets out from its place */
 	const k = o && o.p ? null : C.first || hunter ? 0.15 + 0.7 * r() : 0;
 	if (k != null) { const off = norm(cross(u, Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); c.p = k ? add(add(from.p, mul(line, k)), mul(off, L * 0.02 * (r() - 0.5))) : add(from.p, mul(u, from.stop * 1.02)); if (k) c.v = Math.max(CRUISE.min, world.limit(c.p) * c.thr * 0.8) }
+	if (!o && role == 'trader' && C.rj() < LEAVE.trader) c.leaves = 0.2 + 0.6 * C.rj();   /* (this share of the way still to go) */
 	C.list.push(c); return c;
+}
+/* is it off to another system? Charging, it flies on; pulled into a contest, it must begin again */
+function leaving(C, c, all, dt) {
+	if (c.hunter || c.stays) return false;
+	if (c.role == 'target' && c.flees == null && all.some(h => h.prey == c)) c.flees = C.rj() < LEAVE.hunted;
+	if (c.jc == null) { if (!(c.flees || c.leaves != null && len(sub(c.to.p, c.p)) < c.leaves * len(sub(c.to.p, c.from.p)))) return false; c.jc = LEAVE.charge }
+	return (c.jc -= dt) <= 0;
 }
 /* round anything in the way: the point to steer at on the way to g */
 function round(world, p, g) {
@@ -182,7 +195,7 @@ function fly(c, g, stop, thr, dt, world) {
 /* the whole of it, one step. world: {bodies, places, limit(p)}; me: the pilot in cruise ({p, f, v, size, turn, breaker,
    role: 'me', me: true, wanted, cargo, price, id: 'me'}) or null; o: {skill (the difficulty's), hunts (may the pilot be
    hunted), make(c) (dress a new one)}.
-   Returns what happened: {k: 'arrive', c}; {k: 'warn', c, on} (a hunter's lock is forming); {k: 'contest', att, def};
+   Returns what happened: {k: 'arrive', c}; {k: 'jump', c} (to another system); {k: 'warn', c, on} (a hunter's lock is forming); {k: 'contest', att, def};
    {k: 'end', X, how} */
 function step(C, dt, world, me, o) {
 	const ev = [], r = C.r; o = o || {}; C.t += dt; if (me) C.meFor = (C.meFor || 0) + dt; else C.meFor = 0;
@@ -198,6 +211,7 @@ function step(C, dt, world, me, o) {
 		if (c.hunter && c.breaker && c.rest <= 0) hunt(C, c, all, dt, world, me, o, ev);
 		if (c.X) continue;
 		if (c.state == 'hunt') continue;
+		if (leaving(C, c, all, dt)) { c.gone = true; ev.push({k: 'jump', c}); continue }
 		/* the hunted hide: a smuggler that sees a hunter near drops to the lowest speed for a while */
 		if (!c.hunter && c.low <= 0 && r() < dt * (c.role == 'smuggler' ? 0.35 : c.role == 'target' ? 0.3 : 0.012) && all.some(h => (h.hunter || h.me) && sight(c, h, world))) c.low = 8 + r() * 10;
 		if (c.low > 0) c.low -= dt;
@@ -243,7 +257,7 @@ function hunt(C, c, all, dt, world, me, o, ev) {
 /* a contest begun. as, ds: how well the computer's pilots fly it; gives: the mark at which its defender gives in */
 function begin(C, att, def, o) {
 	const X = contest(att, def, C.n + ':' + C.t.toFixed(2) + ':' + att.id), K = o && o.skill || 1;
-	X.att = att; X.def = def; X.mine = att.me ? 'att' : def.me ? 'def' : null; att.X = def.X = X; att.ready = 0; att.state = def.state = 'contest';
+	X.att = att; X.def = def; X.mine = att.me ? 'att' : def.me ? 'def' : null; att.X = def.X = X; att.ready = 0; def.jc = null; att.state = def.state = 'contest';
 	X.v = Math.max(CRUISE.min, Math.min(att.v, def.v)); X.as = (att.skill || SKILL[att.role] || 1) * K; X.ds = (def.skill || SKILL[def.role] || 1) * K;
 	X.gives = !def.me && X.r() < (YIELD[def.role] || 0) ? 0.25 + X.r() * 0.42 : null;
 	(C.contests = C.contests || []).push(X); return X;
@@ -273,6 +287,22 @@ const wake = (o, now) => Object.assign({kind: 'wake', p: [0, 0, 0], f: [1, 0, 0]
 const wakeLeft = (w, now) => Math.max(0, w.until - now), wakeFade = (w, now) => clamp(wakeLeft(w, now) / WAKE.fade, 0, 1);
 /* where one who has followed it to p (nose f) comes out: on their own side of it, never the far one */
 function wakeOut(w, p, f) { const d = sub(w.p, p), g = len(d) > 1 ? norm(d) : f; return {p: sub(w.p, mul(g, WAKE.at)), f: g} }
+/* ---------- high wakes (Part 4) ---------- */
+/* where a ship jumped to another system: as long as a low one; most: this many kept at once; near (m): a jump this close
+   is told of; meet (s): one who follows within this finds the ship still on its way across the system it went to */
+const HIGH = {most: 12, near: 10000, meet: 600};
+/* seen from normal space and from cruise alike, as far as sensors reach there (v: your speed in cruise, else 0) */
+const inReach = (w, p, v) => len(sub(w.p, p)) < reachOf(v || 0);
+/* the newest kept, and the one you are reading */
+function trim(wakes, keep) { const H = wakes.filter(w => w.kind == 'highwake'), out = H.filter(w => w != keep).slice(0, Math.max(0, H.length - HIGH.most)); return out.length ? wakes.filter(w => !out.includes(w)) : wakes }
+/* where a ship of this role jumps to. list: the stars it can reach; q: {ok(star) (worlds enough to
+   cruise between, so that one who follows can meet it), owned(star) (there is law), port(star)}: traders and
+   the police to a port, those who avoid the law to space nobody holds, if one of a few looked at is so; else any */
+function bound(list, role, q, r) {
+	if (!list.length) return null; const wild = role == 'pirate' || role == 'smuggler' || role == 'target', got = [];
+	for (let i = 0; i < 24 && got.length < 6; i++) { const x = list[Math.floor(r() * list.length)]; if (got.includes(x) || q.ok && !q.ok(x)) continue; got.push(x); if (role == 'riftborn' || (wild ? !q.owned(x) : q.port(x))) return x }
+	return got[0] || list[Math.floor(r() * list.length)];
+}
 /* the words of it, in the game's nine languages */
 const WORDS = {
 	'Contact lost': {es: 'Contacto perdido', pt: 'Contato perdido', fr: 'Contact perdu', de: 'Kontakt verloren', ru: 'Контакт потерян', zh: '失去接触', ja: '目標を見失った', ko: '접촉 상실'},
@@ -300,8 +330,19 @@ const WORDS = {
 	'The low wake has faded': {es: 'La estela baja se ha desvanecido', pt: 'O rastro baixo desapareceu', fr: 'Le sillage bas s’est effacé', de: 'Das niedrige Kielwasser ist verblasst', ru: 'Нижний след исчез', zh: '低尾迹已消散', ja: '低航跡は消えた', ko: '낮은 항적이 사라졌습니다'},
 	'Dropped out where {ship} did': {es: 'Has salido donde salió {ship}', pt: 'Você saiu onde {ship} saiu', fr: 'Sorti là où {ship} est sorti', de: 'Ausgetreten, wo {ship} austrat', ru: 'Выход там же, где вышел {ship}', zh: '已在 {ship} 脱离处脱离', ja: '{ship} が離脱した地点で離脱', ko: '{ship}이(가) 이탈한 곳에서 이탈함'},
 	'No low wake to follow': {es: 'No hay estela baja que seguir', pt: 'Nenhum rastro baixo para seguir', fr: 'Aucun sillage bas à suivre', de: 'Kein niedriges Kielwasser zu verfolgen', ru: 'Нет нижнего следа', zh: '没有可跟随的低尾迹', ja: '追える低航跡がない', ko: '따라갈 낮은 항적이 없습니다'},
+	'High wake: {ship}': {es: 'Estela alta: {ship}', pt: 'Rastro alto: {ship}', fr: 'Sillage haut : {ship}', de: 'Hohes Kielwasser: {ship}', ru: 'Верхний след: {ship}', zh: '高尾迹：{ship}', ja: '高航跡：{ship}', ko: '높은 항적: {ship}'},
+	'High wake': {es: 'Estela alta', pt: 'Rastro alto', fr: 'Sillage haut', de: 'Hohes Kielwasser', ru: 'Верхний след', zh: '高尾迹', ja: '高航跡', ko: '높은 항적'},
+	'Read the high wake': {es: 'Leer la estela alta', pt: 'Ler o rastro alto', fr: 'Lire le sillage haut', de: 'Hohes Kielwasser lesen', ru: 'Прочитать верхний след', zh: '读取高尾迹', ja: '高航跡を読む', ko: '높은 항적 읽기'},
+	'High wake: bound for {system}': {es: 'Estela alta: con destino a {system}', pt: 'Rastro alto: rumo a {system}', fr: 'Sillage haut : en route vers {system}', de: 'Hohes Kielwasser: unterwegs nach {system}', ru: 'Верхний след: курс на {system}', zh: '高尾迹：前往 {system}', ja: '高航跡：行き先は {system}', ko: '높은 항적: {system} 행'},
+	'Bound for {system}': {es: 'Con destino a {system}', pt: 'Rumo a {system}', fr: 'En route vers {system}', de: 'Unterwegs nach {system}', ru: 'Курс на {system}', zh: '前往 {system}', ja: '行き先は {system}', ko: '{system} 행'},
+	'Shown in the galaxy map': {es: 'Visible en el mapa de la galaxia', pt: 'Visível no mapa da galáxia', fr: 'Visible sur la carte de la galaxie', de: 'In der Galaxiekarte zu sehen', ru: 'Показан на карте галактики', zh: '已在银河地图中显示', ja: '銀河地図に表示', ko: '은하 지도에 표시됨'},
+	'It left a high wake: {k} to read it, for {t}': {es: 'Dejó una estela alta: {k} para leerla, durante {t}', pt: 'Deixou um rastro alto: {k} para lê-lo, por {t}', fr: 'Il a laissé un sillage haut : {k} pour le lire, pendant {t}', de: 'Es hinterließ ein hohes Kielwasser: {k} zum Lesen, noch {t}', ru: 'Остался верхний след: {k}, чтобы прочитать его, ещё {t}', zh: '它留下了高尾迹：按 {k} 读取，持续 {t}', ja: '高航跡が残った：{k} で読む、残り {t}', ko: '높은 항적을 남겼습니다: {k} 키로 읽기, {t} 동안'},
+	'The high wake has faded': {es: 'La estela alta se ha desvanecido', pt: 'O rastro alto desapareceu', fr: 'Le sillage haut s’est effacé', de: 'Das hohe Kielwasser ist verblasst', ru: 'Верхний след исчез', zh: '高尾迹已消散', ja: '高航跡は消えた', ko: '높은 항적이 사라졌습니다'},
+	'No high wake in reach': {es: 'No hay ninguna estela alta al alcance', pt: 'Nenhum rastro alto ao alcance', fr: 'Aucun sillage haut à portée', de: 'Kein hohes Kielwasser in Reichweite', ru: 'Нет верхнего следа в зоне досягаемости', zh: '范围内没有高尾迹', ja: '範囲内に高航跡がない', ko: '범위 안에 높은 항적이 없습니다'},
+	'In your jump range: {k} jumps there': {es: 'En tu alcance de salto: {k} para saltar allí', pt: 'No seu alcance de salto: {k} para saltar até lá', fr: 'À portée de saut : {k} pour y sauter', de: 'In deiner Sprungreichweite: {k} springt dorthin', ru: 'В пределах прыжка: {k} — прыгнуть туда', zh: '在跃迁范围内：按 {k} 跃迁', ja: 'ジャンプ範囲内：{k} でジャンプ', ko: '도약 범위 안: {k} 키로 도약'},
+	'Beyond one jump: {k} plots a route': {es: 'A más de un salto: {k} para trazar una ruta', pt: 'A mais de um salto: {k} para traçar uma rota', fr: 'À plus d’un saut : {k} pour tracer une route', de: 'Weiter als ein Sprung: {k} plant eine Route', ru: 'Дальше одного прыжка: {k} — проложить маршрут', zh: '超出一次跃迁：按 {k} 规划路线', ja: '一回のジャンプでは届かない：{k} で航路を設定', ko: '한 번의 도약으로는 닿지 않음: {k} 키로 항로 설정'},
 	'Unidentified ship': {es: 'Nave sin identificar', pt: 'Nave não identificada', fr: 'Vaisseau non identifié', de: 'Unbekanntes Schiff', ru: 'Неопознанный корабль', zh: '未识别飞船', ja: '未確認船', ko: '미확인 함선'}};
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, turnTo, spin, angle, rng};
+const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, LEAVE, HIGH, inReach, trim, bound, turnTo, spin, angle, rng};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftCruisers; else root.RiftCruisers = RiftCruisers;
 })(typeof window != 'undefined' ? window : this);

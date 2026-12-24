@@ -1512,6 +1512,24 @@ also arms the first ships and adds fire groups:
   - **The depot:** parked in a system where you are building, N at the constructor hands over from its hold as well as your
     ship's, and hired haulage there is 30% cheaper and takes half the days, as with a rented carrier.
   - It cannot be moved yet (the plan's Part 4, next), so today it is a depot only where it was bought.
+- **0.9.99: high wakes, and the low wakes back** (docs/plan-rifthelm-cruise.md, Part 4). 0.9.98 is #281's.
+  - **The low wakes (0.9.92) had been missing since 0.9.93:** merging main into #275 kept that branch's own `play.js` whole,
+    and #273's part of it was lost. The same lines are back; nothing else was lost by that merge.
+  - **A ship that jumps to another system leaves a high wake** where it jumped from, from normal space or from cruise, for two
+    minutes: a shaft of light the way it went, and a mark. It is seen from either space, as far as sensors reach (500 km, or 30
+    seconds of your own flight in cruise). The navigation key reads a new one first, and the radial menu has "Read the high
+    wake", for a gamepad and touch: "High wake: bound for <system>. Shown in the galaxy map (G)".
+  - **The galaxy map,** opened while you read it, has that system picked, ringed and joined to you, and its panel says whether
+    one jump goes there.
+  - **Followed,** you arrive where any jump arrives. The ship is out in cruise across the system, the same one, as damaged as
+    it left, for ten minutes (*start*); nothing says where.
+  - **Who jumps from cruise** (*start*): a quarter of the traders, somewhere on their way; half the hunted ships once a hunter
+    is after them (you too, close behind with a cruisebreaker), eight seconds later. In normal space, those that flee, as before.
+  - *Chosen:* a high wake is read, not flown to (cruise and its assist keep to where you were going, since nobody is there); a
+    jump within 10 km, or your target's, is told of, one farther off only marked; twelve at once; ships jump to stars within
+    their own range, traders and police mostly to a port, those who avoid the law mostly to space nobody holds.
+  - No players, no wakes: entering a system there are none, your own included. Between a wing's pilots: with Part 7.
+  - Tested in `tests/rifthelm_cruisers_t.js` (36 checks) and, in the game, `tests/rifthelm_highwake_browser_t.js` (13; port 8789).
 - **0.9.98: asteroid ports** (the owner, 2026-12-23: "Add asteroid ports to the game (starports built using large asteroids as the
   shell and typically found within asteroid fields), as well as the ability to build them within colony systems that have
   suitable ringed planets"). 0.9.96 is #279's, 0.9.97 #280's.

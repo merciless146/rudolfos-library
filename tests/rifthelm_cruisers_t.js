@@ -117,4 +117,31 @@ const pair = (g, a, d, m) => [Object.assign(at(0, 1e6, a), {breaker: {size: 3, g
 	const s = Fl.create(hull, {p: a.p, q: a.q, v: [0, 0, 0]}), g = Fl.forward(s), W1 = k => ({kind: 'wake', pos: Sc.v.add(s.p, Sc.v.mul(g, k)), radius: 1}), L0 = Sc.cruiseLimit(sc, s.p);
 	ok('28. it slows only the one on the way to it: not once past it, nor on the way anywhere else', Math.abs(Sc.cruiseLimitTo(sc, s, W1(1e6)) - 1e6) < 1 && Sc.cruiseLimitTo(sc, s, W1(-1e6)) == L0 && Sc.cruiseLimitTo(sc, s, sc.bodies[1]) == L0 && Sc.cruiseLimitTo(sc, s, null) == L0 && Sc.cruiseLimitTo(sc, s, W1(10)) == Sc.CRUISE.min);
 }
+/* ---- Part 4: high wakes ---- */
+{
+	const w = K.wake({kind: 'highwake', p: [0, 0, 0], ship: 'X'}, 50), o = [4.9e5, 0, 0], far = [2e7, 0, 0];
+	ok('29. a high wake lasts two minutes as a low one does, and is seen as far as sensors reach: 500 km, or 30 seconds of your own flight in cruise', w.until == 170 && K.inReach(w, o, 0) && !K.inReach(w, [5.1e5, 0, 0], 0) && !K.inReach(w, far, 0) && K.inReach(w, far, 1e6) && !K.inReach(w, far, 6e5));
+	const L = Array.from({length: 15}, (_, i) => K.wake({kind: i % 5 == 0 ? 'wake' : 'highwake', i}, i)); L.push(K.wake({kind: 'highwake', i: 15}, 15)); const M = Array.from({length: 14}, (_, i) => K.wake({kind: 'highwake', i}, i)), T = K.trim(M, M[0]).map(q => q.i), U = K.trim(L, null);
+	ok('30. no more than twelve are kept: the oldest go, never the one you read, and never a low one', T.length == 12 && T[0] == 0 && T[1] == 3 && U.length == 15 && U.filter(q => q.kind == 'wake').length == 3, [T, U.length]);
+}
+{
+	const stars = Array.from({length: 40}, (_, i) => ({id: i})), q = {owned: x => x.id % 2 == 0, port: x => x.id % 4 == 0}, share = (role, ok1) => { const r = K.rng('b' + role); let n = 0; for (let i = 0; i < 400; i++) if (ok1(K.bound(stars, role, q, r))) n++; return n / 400 };
+	const S1 = {trader: share('trader', q.port), patrol: share('patrol', q.port), pirate: share('pirate', x => !q.owned(x)), smuggler: share('smuggler', x => !q.owned(x))};
+	ok('31. where they go: traders and the police mostly to a port, those who avoid the law mostly to space nobody holds, and nowhere with no star in range', S1.trader > 0.7 && S1.patrol > 0.7 && S1.pirate > 0.9 && S1.smuggler > 0.9 && K.bound([], 'trader', q, Math.random) === null, S1);
+	const ok1 = {ok: x => x.id % 5 == 0, owned: () => true, port: () => false}, r = K.rng('w'); ok('32. to a system with worlds enough to be met in, where one is in range', Array.from({length: 300}, () => K.bound(stars, 'trader', ok1, r)).filter(x => x.id % 5 == 0).length > 290 && !!K.bound(stars, 'pirate', {ok: () => false, owned: () => true, port: () => true}, r));
+}
+{
+	const world = {bodies: [{p: [-1e12, 0, 0], r: 1e8, star: true}], places: [{name: 'a', p: [0, 0, 0], stop: 1e6}, {name: 'b', p: [1e10, 0, 0], stop: 1e6}, {name: 'c', p: [0, 1e10, 0], stop: 1e6}], limit: () => 5e7};
+	/* a busy system, twenty minutes of it: some traders go on to another system, most arrive */
+	let jump = 0, arrive = 0, bad = 0; for (let k = 0; k < 6; k++) { const C = K.make({ports: 3, owned: true}, 's' + k); for (let i = 0; i < 60 * 20 * 10; i++) for (const e of K.step(C, 0.1, world, null, {})) { if (e.k == 'jump') { if (e.c.hunter) bad++; if (e.c.role == 'trader') jump++ } else if (e.k == 'arrive' && e.c.role == 'trader') arrive++ } }
+	ok('33. from cruise: about a quarter of the traders jump to another system on their way, and no hunter does', !bad && jump / (jump + arrive) > 0.15 && jump / (jump + arrive) < 0.36, {jump, arrive, bad});
+	/* a hunted ship */
+	const run = k => { const C = K.make({}, 'h' + k); C.first = false; C.next = 1e9; const c = K.spawn(C, world, {role: 'target', p: [1e9, 0, 0], v: 3e7, f: [1, 0, 0], from: world.places[0], to: {name: 'far', p: [1e13, 0, 0], stop: 1}}), me = {id: 'me', me: true, role: 'me', p: [1e9 - 1e8, 0, 0], f: [1, 0, 0], v: 3e7, size: 'M', turn: 0.3, breaker: null, prey: null}; let at = null, t0 = null; for (let i = 0; i < 600 && at == null; i++) { if (i == 100) { me.prey = c; t0 = C.t } for (const e of K.step(C, 0.1, world, me, {})) if (e.k == 'jump') at = C.t - t0 } return [at, t0] };
+	const R = Array.from({length: 200}, (_, k) => run(k)), J = R.filter(x => x[0] != null);
+	ok('34. a hunted ship that finds a hunter behind it jumps about half the time, eight seconds after, and never unhunted', J.length > 75 && J.length < 125 && J.every(x => Math.abs(x[0] - 8) < 0.25), [J.length, J[0]]);
+	const C = K.make({}, 'x'); C.first = false; C.next = 1e9; const c = K.spawn(C, world, {role: 'target', p: [1e9, 0, 0], v: 3e7, f: [1, 0, 0], from: world.places[0], to: {name: 'far', p: [1e13, 0, 0], stop: 1}, breaker: null}), h = Object.assign(at(9.5e8, 3e7), {id: 'h', role: 'pirate', breaker: C1}); c.flees = true; for (let i = 0; i < 50; i++) K.step(C, 0.1, world, null, {}); const mid = c.jc; K.begin(C, h, c, {skill: 1});
+	ok('35. caught by a cruisebreaker while it charges, it must begin again', mid > 2.9 && mid < 3.1 && c.jc === null, [mid, c.jc]);
+	const w9 = K.WORDS, langs = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], bad9 = Object.keys(w9).filter(k => langs.some(l => !w9[k][l] || (k.match(/\{\w+\}/g) || []).some(v => !w9[k][l].includes(v))));
+	ok('36. every line of it in all nine languages, with what is put into it', !bad9.length, bad9);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

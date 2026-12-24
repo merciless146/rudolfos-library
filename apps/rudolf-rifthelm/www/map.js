@@ -12,6 +12,8 @@
    (0.9.32) Assaults (assaults.js; Flashpoint's plan, Part 5, item 8): each under way marked over its system, in the
    attacker's colour, ringed where you fly orbital cover for it; this season's ended ones a small grey cross. Its line in a
    star's panel. play.js gives the list (M.assaults: asMarks).
+   (0.9.99) High wakes (docs/plan-rifthelm-cruise.md, Part 4): while you read one, the star it leads to is ringed and joined to
+   you, and its panel says how to go there (M.high, set by play.js).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -158,6 +160,17 @@ function create() {
 				ctx.setLineDash([]);
 			}
 		}
+		/* (0.9.99) where the high wake you are reading leads */
+		M.highAt = null;
+		if (M.high) {
+			const p = proj(at(M.high.star)), q = M.here && proj(at(M.here));
+			if (p) {
+				ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.4;
+				if (q) { ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.setLineDash([]) }
+				for (const r of [16, 21]) { ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.stroke() }
+				text(ctx, M.high.name, p[0], p[1] + 38, {size: 12, weight: 600, col: C.cyan, align: 'center'}); M.highAt = {x: p[0], y: p[1]};
+			}
+		}
 		/* the selected star */
 		if (M.sel) {
 			const p = proj(at(M.sel));
@@ -246,9 +259,10 @@ function create() {
 			M.hits.push({x: p[0], y: p[1], kind: 'star', s: m.star});
 		}
 	}
+	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -261,6 +275,7 @@ function create() {
 			text(ctx, i.port, px + 12, y, {size: 12}); y += 18;
 			if (i.surface) { text(ctx, i.surface, px + 12, y, {size: 12}); y += 18 }
 			if (i.assault) { text(ctx, i.assault[0], px + 12, y, {size: 12, weight: 600, col: '#f2d36a'}); y += 18; text(ctx, i.assault[1], px + 12, y, {size: 12, col: C.muted}); y += 18 }   /* (0.9.32) */
+			if (highSel()) { const TT = window.RiftI18n ? window.RiftI18n.T : q => q, one = M.here && dist(at(M.here), at(s)) <= M.range; text(ctx, M.high.name, px + 12, y, {size: 12, weight: 600, col: C.cyan}); y += 18; text(ctx, one ? TT('In your jump range: {k} jumps there', {k: M.high.keys.jump}) : TT('Beyond one jump: {k} plots a route', {k: M.high.keys.route}), px + 12, y, {size: 12, col: C.cyan}); y += 18 }   /* (0.9.99) */
 			text(ctx, i.planets, px + 12, y, {size: 12, col: C.muted}); y += 18;
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
@@ -327,6 +342,8 @@ function create() {
 		if (best.h.kind == 'cluster') { M.focus = best.h.cl.at.slice(); M.D = 60; return true }
 		M.sel = best.h.s; M.info = null; return true;
 	}
+	/* (0.9.99) opened while you read a high wake: its star picked, and the view wide enough for it and you */
+	function showHigh() { const x = M.high.star, d = M.here ? dist(at(M.here), at(x)) : 0; M.sel = x; M.info = null; M.focus = M.here ? at(M.here).map((v, i) => (v + at(x)[i]) / 2) : at(x).slice(); M.D = Math.max(4, d * 2.4) }
 	function focusSel() { if (orr()) return O.focusSel(); if (M.sel) { M.focus = at(M.sel).slice(); if (M.D > 80) M.D = 40 } }
 	/* pointer input from play.js, in HUD pixels; returns an action for buttons */
 	let drag = null, pinch = null;
@@ -354,7 +371,7 @@ function create() {
 		if (drag && drag.moved < 6) pick(p.x, p.y);
 		drag = null;
 	}
-	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.down = down; M.move = move; M.up = up; M.describe = describe;
+	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.showHigh = showHigh; M.down = down; M.move = move; M.up = up; M.describe = describe;
 	M.setTab = setTab; M.nextTab = nextTab; M.showInOrrery = showInOrrery; M.orrery = O;
 	return M;
 }
