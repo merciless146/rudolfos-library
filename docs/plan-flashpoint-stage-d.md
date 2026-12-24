@@ -207,7 +207,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.107, 2026-12-24); items 1, 2 and 4 to do, in that order (scheduled track FE).
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24); items 1, 2 and 4 to do, in that order (scheduled track FE).
 
 What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 read):
 

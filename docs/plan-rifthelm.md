@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.107: the outfitting list fits its column; the flight panel's short names in every language** (docs/plan-flashpoint-stage-d.md
+- **0.9.109: the outfitting list fits its column; the flight panel's short names in every language** (docs/plan-flashpoint-stage-d.md
   Part D10, item 3: what "Check the games" had found). On a phone the starport's outfitting list ran 26 px past the screen's edge
   (2 px past its column on a computer), and its power figures now keep to one line. GEAR, LT, LOW, CHG, M-LOCK, AP and RBT, the names
   the flight panel takes when its row is full (0.9.101), were in English whatever the language. The rest of the change is in the
