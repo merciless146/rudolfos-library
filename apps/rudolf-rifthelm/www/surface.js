@@ -57,7 +57,7 @@ const BLD = {
    rocky worlds, the busier the port the more (a capital's system: a starport and settlements). Wild systems get
    none; a world rich in metals gets a mining camp more often. Each from the world's own draw, so the same every
    time. Colonies (colonies.js) will claim outposts and settlements on airless worlds the same way. */
-const PLACE = {trefoil: {n: 1, kinds: ['outpost', 'camp']}, bloom: {n: 1, kinds: ['settlement', 'outpost', 'camp']},
+const PLACE = {trefoil: {n: 1, kinds: ['outpost', 'camp']}, geode: {n: 1, kinds: ['camp', 'outpost']}, bloom: {n: 1, kinds: ['settlement', 'outpost', 'camp']},
 	lantern: {n: 2, kinds: ['settlement', 'outpost', 'camp', 'base']}, halo: {n: 3, kinds: ['starport', 'settlement', 'outpost', 'camp', 'base']}};
 const PORT_TS = 500;
 /* a site must be small beside its world, at the world scale (galaxy.js WORLD_SCALE, 1/12): at most 3% of the world's
