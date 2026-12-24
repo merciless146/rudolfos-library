@@ -195,6 +195,35 @@ function rock(r, seed, kind) {
 	return m;
 }
 
+/* (0.9.98) an asteroid port's shell: a large asteroid, r its half sizes (scene.js: it is flown against as that plain
+   ellipsoid, so its lumps and craters are kept to a few percent of it). Flat-shaded stone, darker in its craters; up
+   close, viewports cut into it glow here and there below its dock's apron, which is dressed stone. */
+function shellRock(r, seed, lo) {
+	const t = (1 + Math.sqrt(5)) / 2, nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l) };
+	let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(nrm);
+	let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+	for (let s = 0; s < (lo ? 2 : 3); s++) {
+		const mid = {}, M = (a, b) => { const k = a < b ? a + ':' + b : b + ':' + a; if (mid[k] == null) { mid[k] = V.length; V.push(nrm(V[a].map((x, i) => (x + V[b][i]) / 2))) } return mid[k] };
+		F = F.flatMap(([a, b, c]) => { const ab = M(a, b), bc = M(b, c), ca = M(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]] });
+	}
+	const R = seedOf('shell' + seed), craters = Array.from({length: 7}, () => ({c: nrm([R() * 2 - 1, R() * 2 - 1, R() * 1.4 - 1]), a: 0.16 + R() * 0.2}));
+	const dent = v => { let d = 0; for (const k of craters) { const x = Math.acos(Math.max(-1, Math.min(1, v[0] * k.c[0] + v[1] * k.c[1] + v[2] * k.c[2]))) / k.a; if (x < 1) d = Math.max(d, 1 - x * x) } return d };
+	const D = V.map(dent), K0 = V.map((v, i) => 1 + 0.2 * (noise(v, 1.3, seed) - 0.5) + 0.1 * (noise(v, 3.1, seed + 7) - 0.5) + 0.04 * (noise(v, 7.7, seed + 13) - 0.5) - 0.05 * D[i]);
+	const top = Math.max(...K0), K = K0.map(k => k / top);   /* (never outside the ellipsoid it is flown against) */
+	const P = V.map((v, i) => v.map((x, k) => x * K[i] * r[k])), stone = [0.44, 0.39, 0.34], apron = [0.4, 0.42, 0.45], m = new Mesh();
+	const cr = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+	F.forEach(([a, b, c], fi) => {
+		const z = (V[a][2] + V[b][2] + V[c][2]) / 3, d = (D[a] + D[b] + D[c]) / 3, sh = (0.78 + 0.44 * noise(V[a], 3, seed + 3)) * (1 - 0.4 * d);
+		m.tri(P[a], P[b], P[c], z > 0.86 ? apron.map(x => x * (0.9 + 0.2 * (fi % 2))).concat(0) : stone.map(x => Math.min(1, x * sh)).concat(0));
+		/* a row of viewports cut into this face */
+		if (lo || z > 0.7 || z < -0.6 || d > 0.2 || R() > 0.06) return;
+		const o = [0, 1, 2].map(k => (P[a][k] + P[b][k] + P[c][k]) / 3), n = nrm(cr(P[b].map((x, k) => x - P[a][k]), P[c].map((x, k) => x - P[a][k]))), tx = nrm(cr([0, 0, 1], n)), ty = cr(n, tx), cnt = 3 + Math.floor(R() * 3);
+		for (let q = 0; q < cnt; q++) { const cx = (q - (cnt - 1) / 2) * 20, Q = (sx, sy) => [0, 1, 2].map(k => o[k] + n[k] * 2 + tx[k] * (cx + sx * 7) + ty[k] * sy * 3.2);
+			m.quad(Q(-1, -1), Q(1, -1), Q(1, 1), Q(-1, 1), COL.window) }
+	});
+	return m;
+}
+
 /* ---- planets: colour by type, with seeded value noise for continents, bands and craters ---- */
 function hash3(x, y, z, s) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647) + Math.imul(s | 0, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 function noise(v, f, s) {
@@ -280,6 +309,7 @@ function station(def, partsOf, detail) {
 		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, p.seg || (lo ? 8 : p.r > 60 ? 24 : 12), col);   /* (0.9.8: p.seg, a cut stone's few sides) */ if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
 		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo && !p.dark);   /* (0.9.8: p.dark, a ring with no lit windows) */ if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
 		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h, cols: p.col == 'radiator' ? 0 : 4}) }
+		else if (p.shape == 'rock') m = shellRock(p.r, p.seed || 1, lo).place(0, p.c);   /* (0.9.98) an asteroid port's shell */
 		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 2, () => col, p.r); if (!lo) paint(m, 'pod', 'globe', {r: p.r}); m.place(0, p.c) }   /* (0.9.3: a finer globe up close) */
 		m.place(p.rot || 0);
 		G(p.spin).add(m);
@@ -948,6 +978,6 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, ship, constructorShip, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);

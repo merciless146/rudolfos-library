@@ -23,7 +23,7 @@ const tr = (s, v) => { const I = I18(); return I ? I.T(s, v) : s };
    once that is zoom pixels on the screen */
 const ORRERY = {a0: 0.05, kB: 0.4, moon: 0.05, moonGap: 0.03, zoom: 10, seg: 96, segLow: 40, top: 1.52};
 const rho = au => Math.log10(1 + Math.max(0, au) / ORRERY.a0);
-const PORT = {halo: 'Halo (capital)', lantern: 'Lantern', trefoil: 'Trefoil outpost', bloom: 'Bloom'};
+const PORT = {halo: 'Halo (capital)', lantern: 'Lantern', trefoil: 'Trefoil outpost', bloom: 'Bloom', geode: 'Geode (asteroid port)'};
 
 /* a system as the pilot knows it today:
    {star, visited, stars: [{name, cls, T, M, p, companion}], bodies: [{name, kind 'planet', host, c (what it goes
@@ -66,7 +66,7 @@ function layout(P, star, day) {
 	/* ports at the bodies found (a system with a port is found whole), the colony there, and the small factions'
 	   fleet carriers in the system today (each by a world of its own choosing, or by the star) */
 	const atWorld = w => !w || byName.has(w);
-	for (const q of T.portsAt(star, day)) if (atWorld(q.world)) out.ports.push({name: q.surface ? q.name : q.maw ? 'The Interstellar Marshals\' anchorage' : q.anchorage ? 'Precursor anchorage' : (q.world ? q.world + ' ' : '') + (PORT[q.cls] || 'port'), world: q.world || null, cls: q.cls, surface: !!q.surface});
+	for (const q of T.portsAt(star, day)) if (atWorld(q.world)) out.ports.push({name: q.surface ? q.name : q.maw ? 'The Interstellar Marshals\' anchorage' : q.anchorage ? 'Precursor anchorage' : (q.field && q.field != 'ring' ? star.name + ' belt ' : q.world ? q.world + ' ' : '') + (PORT[q.cls] || 'port'), world: q.field && q.field != 'ring' ? null : q.world || null,   /* (0.9.98: an asteroid port in a belt is at no world) */ cls: q.cls, surface: !!q.surface});
 	const C = Co(), col = C && P ? C.worldColonyAt(P, star.id) : null;
 	if (col && atWorld(col.world)) out.colony = {world: col.world || null, stage: col.stage, port: col.port, mine: !col.foreign && !col.orphan && !(P.others || []).includes(col), orphan: !!col.orphan};
 	for (const m of F.minors()) {

@@ -1,5 +1,5 @@
 name = rudolf-rifthelm
-version = 0.9.97
+version = 0.9.98
 kind = webapp
 title = Rifthelm
 replaces = rudolf-emberreach

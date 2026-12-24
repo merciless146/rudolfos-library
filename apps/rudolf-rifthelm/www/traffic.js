@@ -16,7 +16,7 @@ const SIZES = ['S', 'M', 'L', 'XL', 'C'];
 /* how long a cleared ship has to dock (s); how long an NPC sits on a pad (s, a range) */
 const ATC = {window: 300, dwell: [90, 420], range: 10000};
 /* a space port's pads: 24 by size (the larger stations have more large pads); no capital berths in space */
-const STATION_PADS = {trefoil: {S: 10, M: 8, L: 4, XL: 2}, bloom: {S: 10, M: 8, L: 4, XL: 2}, lantern: {S: 9, M: 8, L: 5, XL: 2}, halo: {S: 8, M: 8, L: 5, XL: 3}};
+const STATION_PADS = {trefoil: {S: 10, M: 8, L: 4, XL: 2}, bloom: {S: 10, M: 8, L: 4, XL: 2}, lantern: {S: 9, M: 8, L: 5, XL: 2}, geode: {S: 10, M: 8, L: 6, XL: 0}, halo: {S: 8, M: 8, L: 5, XL: 3}};
 /* a hull's pad class */
 function classOf(hull) {
 	const z = hull && hull.size;

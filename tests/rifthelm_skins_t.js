@@ -15,8 +15,11 @@ const inside = m => { for (let i = 0; i < (m.t || []).length; i++) if (m.t[i] !=
 try {
 	const lens = [...new Set(Sh.ships().map(s => s.length))];
 	ok('1. every hull, at high and low quality, has the ship\'s skin on every triangle, inside the atlas', lens.every(l => cover(Me.ship(l, 'high')) == 1 && cover(Me.ship(l, 'low')) == 1 && inside(Me.ship(l, 'high'))) && U.ship.length == Me.ship(20, 'high').p.length / 9 * 6, lens.length);
-	const st = Object.keys(Sc.STATION).map(c => ({c, hi: Me.station(Sc.STATION[c], Sc.partsOf(c), 'hi'), lo: Me.station(Sc.STATION[c], Sc.partsOf(c), 'lo')}));
-	ok('2. each station class: every part and its dock mouth skinned at full detail; nothing at low detail', st.every(x => x.hi.every(g => cover(g.mesh) == 1 && inside(g.mesh)) && x.lo.every(g => cover(g.mesh) == 0)), st.map(x => [x.c, x.hi.map(g => cover(g.mesh))]));
+	/* (0.9.98) an asteroid port's shell is bare stone, in its own colours: it takes no skin. Its class is checked without the
+	   rock, and the rock on its own: none of it skinned */
+	const dressed = c => Sc.partsOf(c).filter(p => p.shape != 'rock');
+	const st = Object.keys(Sc.STATION).map(c => ({c, hi: Me.station(Sc.STATION[c], dressed(c), 'hi'), lo: Me.station(Sc.STATION[c], Sc.partsOf(c), 'lo')}));
+	ok('2. each station class: every part and its dock mouth skinned at full detail; nothing at low detail', st.every(x => x.hi.every(g => cover(g.mesh) == 1 && inside(g.mesh)) && x.lo.every(g => cover(g.mesh) == 0)) && cover(Me.shellRock([430, 400, 440], 11, false)) == 0, st.map(x => [x.c, x.hi.map(g => cover(g.mesh))]));
 	const kinds = Object.keys(Sf.KIND), ports = kinds.flatMap(k => [1, 2, 3].map(sd => Sf.layout(k, sd * 104729)));
 	const cov = ports.map(L => cover(Sf.meshes(L, 'hi'))), low = ports.map(L => cover(Sf.meshes(L, 'lo')));
 	ok('3. surface ports: their buildings and pads skinned at full detail (all but the degenerate tops of domes), nothing at low', cov.every(c => c > 0.9) && low.every(c => c == 0), {cov: cov.map(c => +c.toFixed(3))});

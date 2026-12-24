@@ -74,6 +74,9 @@ const PORTS = {
 	outpost: {name: 'Outpost', cls: 'trefoil', fee: 120000, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
 	station: {name: 'Station', cls: 'lantern', fee: 300000, goods: {Iron: 2000, Aluminum: 1600, Titanium: 900, Machinery: 1200, Electronics: 700, Food: 700, Water: 600, Fuel: 300}},
 	great: {name: 'Great port', cls: 'halo', fee: 750000, goods: {Iron: 6000, Aluminum: 5000, Titanium: 3000, Machinery: 4000, Electronics: 2500, Food: 2000, Water: 1800, Fuel: 700}},
+	/* (0.9.98) an asteroid port (scene.js geode): in the ring of a world whose ring of stone or metal can hold one. The asteroid is
+	   its shell, so it takes less metal than a station and more machinery to hollow it: 6,400 t for the station's 8,000 */
+	asteroid: {name: 'Asteroid port', cls: 'geode', field: 'ring', fee: 300000, goods: {Iron: 900, Aluminum: 700, Titanium: 500, Machinery: 1800, Electronics: 800, Food: 700, Water: 600, Fuel: 400}},
 	base: {name: 'Forward base', cls: 'trefoil', fee: 200000, goods: {Iron: 625, Titanium: 500, Machinery: 375, Electronics: 375, Munitions: 625}, base: true},
 	/* (0.5.1) on the ground: surface.js's kind in `surface`; a settlement also grows from an outpost (FAC usettle) */
 	soutpost: {name: 'Surface outpost', cls: 'trefoil', surface: 'outpost', fee: 120000, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
@@ -119,6 +122,12 @@ function portGoods(kind, star, world) {
 }
 /* a surface claim's world: the one asked for, or the best; {why} if there's none */
 function groundCheck(star, kind, world) {
+	/* (0.9.98) an asteroid port's world: a ringed one whose ring can hold it (the one asked for, or the first) */
+	if (PORTS[kind].field) {
+		if (star.rift) return {why: 'The Rift\'s rings are not charted well enough to hollow a port from.'};
+		const ok = T.ringWorlds(star), w = world ? ok.find(p => p.name == world) : ok[0];
+		return w ? {world: w.name} : {why: world && ok.length ? world + ' has no ring that can hold an asteroid port.' : star.name + ' has no ringed world whose ring of stone or metal can hold an asteroid port.'};
+	}
 	if (!isGround(kind)) return null;
 	if (PORTS[kind].grown) return {why: 'A ' + PORTS[kind].name.toLowerCase() + ' grows from a smaller port: plan it at the colonial office.'};
 	if (star.rift) return {why: 'The Rift has no surface ports: its havens stay in orbit.'};
@@ -350,12 +359,15 @@ function turn(P, day) {
 /* the port at a star, if it's your finished colony and open: like travel.portFor's answer */
 function portOf(P, star, day) {
 	const c = worldColonyAt(P, star.id);
-	if (!c || c.stage != 'done' || day < c.opens || isGround(c.port)) return null;
-	return {id: 'orbital', cls: PORTS[c.port].cls, world: c.world, owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: !!PORTS[c.port].base, foreign: !!c.foreign};
+	if (!c || c.stage != 'done' || day < c.opens) return null;
+	/* (0.9.98) a colony whose port is on the ground has none in space, until it builds an asteroid port in a ring of its system */
+	if (isGround(c.port)) { const b = (c.builds || []).find(x => x.done && FAC[x.fac] && FAC[x.fac].geode);
+		return b ? {id: 'orbital', cls: 'geode', world: b.body, field: 'ring', owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: false, foreign: !!c.foreign} : null }
+	return Object.assign({id: 'orbital', cls: PORTS[c.port].cls, world: c.world, owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: !!PORTS[c.port].base, foreign: !!c.foreign}, PORTS[c.port].field ? {field: PORTS[c.port].field} : null);
 }
 
 /* ---------------- part 2: building out ---------------- */
-const PORT_TIER = {outpost: 1, station: 2, great: 3, soutpost: 1, ssettle: 2, sstarport: 3};
+const PORT_TIER = {outpost: 1, station: 2, asteroid: 2, great: 3, soutpost: 1, ssettle: 2, sstarport: 3};
 /* the goods mix for a facility (shares of its tonnage) */
 const MIX = {base: {Iron: .3, Aluminum: .2, Titanium: .1, Machinery: .15, Electronics: .1, Food: .05, Water: .05, Fuel: .05},
 	farm: {Iron: .15, Aluminum: .15, Machinery: .2, Water: .3, Food: .1, Electronics: .1}, military: {Iron: .25, Titanium: .2, Machinery: .15, Electronics: .15, Munitions: .25},
@@ -377,6 +389,9 @@ const FAC = {
 	settlement: {name: 'Settlement', where: 'surface', tier: 2, t: 3000, pop: 200000, mix: 'habitat'},
 	sport: {name: 'Surface port', where: 'surface', tier: 2, t: 6000, pop: 100000, port: true},
 	station: {name: 'Station', where: 'orbit', tier: 2, t: 8000, pop: 100000, port: true},
+	/* (0.9.98) an asteroid port in a ringed world's ring: where the colony's own port is on the ground, it is the colony's port in
+	   space (portOf); it mines its field */
+	aport: {name: 'Asteroid port', where: 'orbit', tier: 2, t: 6400, pop: 100000, port: true, econ: 'extraction', geode: true, needs: b => T.geodeWorld(b), needsText: 'a ringed world whose ring of stone or metal can hold one'},
 	city: {name: 'Surface city', where: 'surface', tier: 3, t: 20000, pop: 500000, port: true, wealth: 0.1},
 	great: {name: 'Great port', where: 'orbit', tier: 3, t: 25000, pop: 500000, port: true, tech: 0.1},
 	/* (0.5.1) a colony's surface port grows where it stands: no slot of its own, on the port's world */
