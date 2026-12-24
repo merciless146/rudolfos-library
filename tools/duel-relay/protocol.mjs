@@ -16,6 +16,8 @@
    - a room has a kind of battle (mode), and quick match brings a newcomer to the fullest open room of the same game,
      version and mode with a place; with none, they host a new one, open;
    - the host opens or closes its room to quick match ({t:'open', on}); a room made with 'host' starts closed;
+   - the host says whose side each guest is on ({t:'side', id, side: 'A' | 'B' | null}), and a message of its beginning
+     {"t":"g","to":"A", goes to that side only: what one side may not know is never sent to it;
    - the host removes a player ({t:'kick', id}), whose address cannot join that room again. Addresses are held in memory
      for the room's life only, and told to nobody.
    GPL-2.0-or-later. ===== */
@@ -67,7 +69,7 @@ export class Lobby {
 		let m; try { m = JSON.parse(text) } catch (e) { return this.drop(c, 'bad') }
 		if (!m || typeof m != 'object') return this.drop(c, 'bad');
 		if (m.t == 'g') return;   /* (not paired yet: nobody to pass it to) */
-		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick')) return this.rule(c, m);
+		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick' || m.t == 'side')) return this.rule(c, m);
 		if (m.t != 'hello' || c.said) return this.drop(c, 'bad');
 		c.said = true;
 		if (!PROTOS.includes(m.proto) || !(m.proto == 3 ? GAMES3 : GAMES).includes(m.game) || !verOk(m.ver) || !['host', 'join', 'quick'].includes(m.want)) return this.drop(c, 'bad');
@@ -101,6 +103,7 @@ export class Lobby {
 		const r = c.room;
 		if (m.t == 'open') { r.open = m.on === true; this.say(r); return }
 		const g = r.guests.find(g => g.id === m.id); if (!g) return;   /* (gone already) */
+		if (m.t == 'side') { g.side = m.side === 'A' || m.side === 'B' ? m.side : null; return }
 		if (g.sock.ip) (r.bars || (r.bars = new Set())).add(g.sock.ip);
 		this.drop(g, 'removed');
 	}
@@ -133,6 +136,7 @@ export class Lobby {
 		   not end as an object does is not passed on. The kind ("t":"g") is written last too: a guest's own
 		   "t":"left","id":1 told the host that another pilot had gone, as if the relay had said so. */
 		if (c.role == 'guest') { if (!r.host.gone && text.endsWith('}')) r.host.sock.send('{"t":"g","f":' + c.id + text.slice(8, -1) + ',"t":"g","f":' + c.id + '}'); return }
+		if (r.proto == 3 && text.startsWith('{"t":"g","to":"')) { const s = /^\{"t":"g","to":"([AB])",/.exec(text); for (const g of s ? r.guests : []) if (!g.gone && g.side == s[1]) g.sock.send(text); return }
 		const to = (r.proto == 3 ? /^\{"t":"g","to":([1-9]|1[0-5]),/ : /^\{"t":"g","to":([1-3]),/).exec(text);
 		for (const g of r.guests) if (!g.gone && (!to || g.id == +to[1])) g.sock.send(text);
 	}

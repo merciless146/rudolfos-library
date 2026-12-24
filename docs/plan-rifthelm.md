@@ -1501,6 +1501,9 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.106: Flashpoint 0.37.0, a battle over a network** (docs/plan-flashpoint-stage-d.md Part D3): the host's game decides,
+  everyone else's shows and steers. Groundwork: the lobby that starts one comes next. `net.js`'s rooms take the relay's
+  protocol 3; duels and wings are as they were.
 - **0.9.105: Flashpoint 0.36.0, a battle of many players** (docs/plan-flashpoint-stage-d.md Part D1): any soldier in a battle
   can be a person's, joining and leaving as it goes on. Groundwork for rooms: nothing shows yet, and battles against bots
   play as they did.

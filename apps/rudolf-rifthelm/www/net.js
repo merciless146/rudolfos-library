@@ -60,7 +60,7 @@ function relayUrl(search) {
 /* the relay's address with the hello's routing in its query (want, ver, code): a relay that routes before it reads
    any message (Cloudflare's Worker, to the match's Durable Object) needs it; the others ignore it */
 function helloUrl(url, o) {
-	return String(url).replace(/[?#].*$/, '') + '?want=' + encodeURIComponent(o.want) + '&ver=' + encodeURIComponent(o.ver) + (o.code ? '&code=' + encodeURIComponent(o.code) : '');
+	return String(url).replace(/[?#].*$/, '') + '?want=' + encodeURIComponent(o.want) + '&ver=' + encodeURIComponent(o.ver) + (o.code ? '&code=' + encodeURIComponent(o.code) : '') + (o.proto == 3 ? '&proto=3' + (o.mode ? '&mode=' + encodeURIComponent(o.mode) : '') : '');
 }
 
 /* ---------- transports ---------- */
@@ -106,6 +106,16 @@ const WHY = {
 	limit: () => 'Too many messages: the relay closed the connection.',
 	bad: () => 'The duel relay did not understand this game.',
 	mine: () => 'You left the duel.',
+	/* (0.9.106) a Flashpoint battle's room */
+	bfull: () => 'That battle is full.',
+	broom: () => 'There is no battle with that code (it may have ended).',
+	bleft: () => 'The host left: the battle is over.',
+	blost: () => 'The connection to the battle\'s host was lost.',
+	bversion: o => 'The host runs version ' + (o.theirs || '(another)') + ' and you run ' + o.ver + ': both need the same version.',
+	bremoved: () => 'The host removed you from this battle.',
+	brefused: o => o.text || 'The host turned you away.',
+	bunreachable: () => 'Could not reach the relay.',
+	bmine: () => 'You left the battle.',
 	/* (0.6.0) the co-op wing's */
 	wfull: () => 'That wing is full (four pilots at most).',
 	wroom: () => 'There is no wing with that code (it may have ended).',
@@ -162,15 +172,19 @@ function session(tr, o) {
 }
 
 /* ---------- (0.6.0) a co-op room: the host and up to three guests ---------- */
+/* (0.9.106) proto 3, a Flashpoint battle's room (docs/duel-protocol.md): o.proto 3, o.game, o.mode, size to 16, and want 'quick': the
+   relay's answer says who hosts. side(id, 'A' | 'B') tells the relay whose side a guest is on, and sendSide reaches that side only;
+   open(on) opens it to quick match; kick(id, 'removed') is the relay's own, and lasts. Messages too long for one frame go in parts */
 /* o: {ver, want: 'host' | 'join', code, size (2-4, hosting), pilot (what a guest tells the host: name, hc...),
    admit(pilot) (the host's rule: null, or why not as {why, text}), now} */
 const WING = {size: 4, quiet: 10};
+const PART = 7600;   /* (0.9.106) characters of a long message in one frame, at most */
 function room(tr, o) {
-	const now = o.now || clock, host = o.want == 'host';
+	const now = o.now || clock, P3 = o.proto == 3; let host = o.want == 'host';
 	const S = {state: 'connecting', role: host ? 'host' : 'guest', id: host ? 0 : null, code: null, size: host ? o.size || WING.size : null, members: new Map(), rtt: null, heard: now(), pinged: 0, ended: null, handlers: {}};
 	const emit = (n, a, b) => { const f = S.handlers[n]; if (f) try { f(a, b) } catch (e) { console.error(e) } };
 	S.on = (n, f) => { S.handlers[n] = f; return S };
-	const wy = w => !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
+	const wy = w => P3 ? ({full: 'bfull', room: 'broom', left: 'bleft', lost: 'blost', version: 'bversion', mine: 'bmine', removed: 'bremoved', refused: 'brefused', unreachable: 'bunreachable'})[w] || w : !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
 	function end(why, more) {
 		if (S.ended) return;
 		S.ended = {why: wy(why), text: whyText(wy(why), Object.assign({ver: o.ver, where: tr.url}, more || {}))}; S.state = 'over';
@@ -179,11 +193,23 @@ function room(tr, o) {
 	}
 	S.end = end;
 	/* sending: the host to every welcomed guest (or to one), a guest to the host */
-	S.send = m => S.state == 'ready' && tr.send(Object.assign({t: 'g'}, m));
-	S.sendTo = (id, m) => host && S.members.has(id) && S.members.get(id).ok && tr.send(Object.assign({t: 'g', to: id}, m, {t: 'g', to: id}));   /* (0.9.104: written over whatever m holds: the host passes guests' messages on, and one with a "t" or "to" of its own went out as the relay's word, or to another) */
+	const put = m => { if (!P3) return tr.send(m); const s = JSON.stringify(m); if (bytes(s) <= NET.max - 60) return tr.send(m);
+		const head = m.to != null ? {t: 'g', to: m.to} : {t: 'g'}, parts = []; let ok = true;
+		/* as much in each as fits: the relay counts messages as well as bytes */
+		for (let i = 0; i < s.length;) { let c = PART; while (bytes(JSON.stringify(s.slice(i, i + c))) > NET.max - 100) c = Math.floor(c * 0.85); parts.push(s.slice(i, i + c)); i += c }
+		parts.forEach((s, i) => { ok = tr.send(Object.assign({}, head, {k: 'part', i, n: parts.length, s})) && ok }); return ok };
+	/* a long message's parts, put together again: in order, from one sender at a time, and only so many */
+	const whole = (who, m) => { if (m.k != 'part') return m; if (!P3 || typeof m.s != 'string' || !Number.isInteger(m.i) || !Number.isInteger(m.n) || m.n < 1 || m.n > (host ? 24 : 400)) return null;
+		if (m.i === 0) who.part = []; if (!who.part || who.part.length !== m.i) { who.part = null; return null } who.part.push(m.s); if (who.part.length < m.n) return null; const s = who.part.join(''); who.part = null; try { const q = JSON.parse(s); return q && typeof q.k == 'string' && q.k != 'part' ? q : null } catch (e) { return null } };
+	const from = {};
+	S.sendSide = (side, m) => P3 && host && S.state == 'ready' && put(Object.assign({t: 'g', to: side}, m));
+	S.side = (id, side) => { if (P3 && host && S.members.has(id)) { S.members.get(id).side = side; tr.send({t: 'side', id, side}) } };
+	S.open = on => { if (P3 && host) tr.send({t: 'open', on: !!on}) };
+	S.send = m => S.state == 'ready' && put(Object.assign({t: 'g'}, m));
+	S.sendTo = (id, m) => host && S.members.has(id) && S.members.get(id).ok && put(Object.assign({t: 'g', to: id}, m, {t: 'g', to: id}));   /* (0.9.104: written over whatever m holds: the host passes guests' messages on, and one with a "t" or "to" of its own went out as the relay's word, or to another) */
 	S.leave = () => { if (S.ended) return; if (S.state == 'ready' || S.state == 'paired') tr.send({t: 'g', k: 'bye', why: 'left'}); end('mine') };
 	/* the host lets a guest go (their seat freed when they close) */
-	S.kick = (id, why, text) => { if (!host || !S.members.has(id)) return; tr.send({t: 'g', to: id, k: 'bye', why: why || 'refused', text}); S.members.delete(id); emit('left', id, why || 'refused') };
+	S.kick = (id, why, text) => { if (!host || !S.members.has(id)) return; tr.send({t: 'g', to: id, k: 'bye', why: why || 'refused', text}); if (P3 && why == 'removed') tr.send({t: 'kick', id}); S.members.delete(id); emit('left', id, why || 'refused') };
 	S.tick = () => {
 		if (S.ended) return;
 		const t = now();
@@ -195,22 +221,23 @@ function room(tr, o) {
 			if (S.state == 'ready' && t - S.pinged > NET.ping) { S.pinged = t; tr.send({t: 'g', k: 'ping', at: r4(t)}) }
 		}
 	};
-	tr.onopen = () => { S.state = 'relay'; S.heard = now(); tr.send({t: 'hello', proto: 2, game: NET.game, ver: o.ver, want: host ? 'host' : 'join', code: o.code || undefined, size: host ? S.size : undefined}) };
+	tr.onopen = () => { S.state = 'relay'; S.heard = now(); tr.send({t: 'hello', proto: P3 ? 3 : 2, game: o.game || NET.game, ver: o.ver, want: P3 ? o.want : host ? 'host' : 'join', code: o.code || undefined, size: host || o.want == 'quick' ? S.size || o.size : undefined, mode: P3 && o.want != 'join' ? o.mode : undefined}) };
 	tr.onclose = why => end(S.state == 'paired' || S.state == 'ready' ? 'lost' : why == 'unreachable' ? 'unreachable' : 'closed');
 	tr.onmessage = m => {
 		if (S.ended) return;
 		S.heard = now();
-		if (m.t == 'room' && validCode(m.code)) { S.code = m.code; S.state = 'ready'; return emit('room', m.code) }   /* (the host is ready at once: guests come and go) */
+		if (m.t == 'room' && validCode(m.code)) { if (o.want == 'quick') { host = true; S.role = 'host'; S.id = 0; S.size = o.size } S.code = m.code; S.state = 'ready'; return emit('room', m.code) }   /* (the host is ready at once: guests come and go) */
 		if (m.t == 'joined' && host && Number.isInteger(m.id)) { S.members.set(m.id, {ok: false, heard: now(), pilot: null}); return }
-		if (m.t == 'paired' && !host && Number.isInteger(m.id)) { S.id = m.id; S.size = m.size; S.state = 'paired'; tr.send({t: 'g', k: 'hi', proto: 2, ver: o.ver, pilot: o.pilot || null}); return emit('paired', m.id) }
+		if (m.t == 'paired' && !host && Number.isInteger(m.id)) { S.id = m.id; S.size = m.size; if (P3) { S.code = m.code; S.mode = m.mode } S.state = 'paired'; put({t: 'g', k: 'hi', proto: P3 ? 3 : 2, ver: o.ver, pilot: o.pilot || null}); return emit('paired', m.id) }
 		if (m.t == 'error') return end(typeof m.why == 'string' && WHY[wy(m.why)] ? m.why : 'bad', {theirs: typeof m.ver == 'string' ? m.ver.slice(0, 20) : null});
 		if (m.t == 'left') { if (host && Number.isInteger(m.id)) { const was = S.members.get(m.id); S.members.delete(m.id); if (was && was.ok) emit('left', m.id, 'left'); return } return end('left') }
 		if (m.t != 'g' || typeof m.k != 'string') return;
 		if (host) {
 			const id = m.f, who = S.members.get(id); if (!who) return;
-			who.heard = now();
+			who.heard = now(); m = whole(who, m); if (!m) return;
 			if (m.k == 'hi') {
-				if (m.proto !== 2 || m.ver !== o.ver) return S.kick(id, 'version', null);
+				if (P3 && who.ok) return;
+				if (m.proto !== (P3 ? 3 : 2) || m.ver !== o.ver) return S.kick(id, 'version', null);
 				const no = o.admit ? o.admit(m.pilot || {}) : null;
 				if (no) return S.kick(id, no.why || 'refused', no.text);
 				who.ok = true; who.pilot = m.pilot || {}; tr.send({t: 'g', to: id, k: 'welcome', id, size: S.size});
@@ -222,8 +249,9 @@ function room(tr, o) {
 			if (who.ok) emit('msg', m, id);
 			return;
 		}
+		m = whole(from, m); if (!m) return;
 		if (m.k == 'welcome') { S.state = 'ready'; return emit('ready', S.id) }
-		if (m.k == 'bye') return end(m.why == 'version' ? 'version' : m.why == 'hardcore' ? 'hardcore' : m.why == 'left' ? 'left' : m.why == 'lost' ? 'lost' : 'refused', {text: typeof m.text == 'string' ? m.text.slice(0, 200) : null, theirs: null});
+		if (m.k == 'bye') return end(m.why == 'version' ? 'version' : m.why == 'hardcore' ? 'hardcore' : m.why == 'left' ? 'left' : m.why == 'lost' ? 'lost' : P3 && m.why == 'removed' ? 'removed' : 'refused', {text: typeof m.text == 'string' ? m.text.slice(0, 200) : null, theirs: null});
 		if (m.k == 'ping') { tr.send({t: 'g', k: 'pong', at: m.at}); return }
 		if (m.k == 'pong') { if (fin(m.at)) S.rtt = Math.max(0, now() - m.at); return }
 		if (S.state == 'ready') emit('msg', m, 0);

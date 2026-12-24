@@ -53,6 +53,9 @@
      fitting, stock and controls of their own (step's second argument, by soldier). A bot stands in every other place; join() gives
      one to a person at its next clone, leave() gives it back. Each side's leader is a person if it has one, the first to have
      joined. With no opts.seats it is as before: the player at A1, one set of controls.
+   - (0.37.0, Part D3) For a match over a network (fp-net.js): S.ghost marks a guest's own copy of a battle the host's game decides,
+     where the guest's soldier is stepped at once (stepPlayer) but nothing it does hurts, mends or launches anything; and in the
+     host's, a guest's step is taken against the others where the guest saw them (controls' `see`, a time; S.past).
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -202,6 +205,16 @@ const player = S => S.playerId ? byId(S, S.playerId) : null;
 const people = S => S.seats.map(id => byId(S, id)).filter(u => u && !u.bot);
 /* the controls of one of them this step (I: by soldier in a battle with seats, else the one player's); none heard: standing still */
 const ctl = (S, I, u) => S.seated ? I[u.id] || {yaw: u.yaw, pitch: u.pitch} : I;
+/* (0.37.0) a step taken against the others where its player saw them: at time `see`, BACK s ago at most (S.past: the last steps'
+   places, kept by step() while S.keep). Whatever the step does to them (a push) stays done */
+const BACK = 0.3;
+function remember(S) { const P = S.past || (S.past = []); P.push({t: S.t, at: S.units.map(u => [u, u.x, u.y, u.z, u.born])}); while (P.length && S.t - P[0].t > BACK + 0.1) P.shift() }
+function asSeen(S, u, see, f) {
+	const P = S.past; if (!P || P.length < 2 || !(see < S.t)) return f(); see = Math.max(see, S.t - BACK);
+	let i = P.length - 1; while (i > 0 && P[i].t > see) i--; const a = P[i], b = P[Math.min(P.length - 1, i + 1)], k = b.t > a.t ? Math.max(0, Math.min(1, (see - a.t) / (b.t - a.t))) : 0, was = new Map(b.at.map(q => [q[0], q])), moved = [];
+	for (const [e, x, y, z, born] of a.at) { const q = was.get(e); if (e == u || !q || born != e.born || q[4] != e.born || Math.hypot(q[1] - x, q[3] - z) > 3) continue; const n = [x + (q[1] - x) * k, y + (q[2] - y) * k, z + (q[3] - z) * k]; moved.push([e, e.x, e.y, e.z, n]); [e.x, e.y, e.z] = n }
+	try { return f() } finally { for (const [e, x, y, z, n] of moved) { e.x = x + (e.x - n[0]); e.y = y + (e.y - n[1]); e.z = z + (e.z - n[2]) } } }
+const act = (S, u, I) => { const c = ctl(S, I, u); return S.keep && c.see != null ? asSeen(S, u, c.see, () => stepPlayer(S, u, c)) : stepPlayer(S, u, c) };
 const JOIN = 20;   /* seconds a bot whose place is asked for fights on, at most, before it is called back */
 function kept(u, k) { if (!k) return; Object.assign(u.pts, k.pts); u.lost = k.lost || 0; u.lostBy = Object.assign({}, k.lostBy) }
 /* whether someone may take this place: a bot's, on a side people fight on, with clones left */
@@ -284,7 +297,7 @@ function down(S, u, by, explosive, head) {
 /* w: the weapon, whose family says what the hit does to a shield and to armour (fp-arms.js FAM); a share of a needle's
    goes through a shield */
 function hurt(S, e, dmg, by, explosive, head, w) {
-	if (!alive(e) || e.phase > 0 || S.over) return false;
+	if (S.ghost || !alive(e) || e.phase > 0 || S.over) return false;
 	if (e.rift && S.bw) { dmg = Bw.taken(S, e, dmg, by, explosive, w, API); if (!(dmg > 0)) return false }   /* (0.14.0: shells and plates) */
 	const K = w && WEAPONS[w] && Ar.FAM[WEAPONS[w].fam] || {sh: 1, hp: 1}, hp0 = e.hp; let d = dmg, past = 0;
 	if (e.sh > 0) { if (K.through) { past = d * K.through; d -= past } const s = Math.min(e.sh, d * K.sh); e.sh -= s; d -= s / K.sh; if (d < 1e-9) d = 0 } e.hp -= (d + past) * K.hp; e.dmgBy[by] = S.t; e.hurtAt = S.t; e.hitBy = by;
@@ -299,7 +312,7 @@ function inReach(S, u) { let hit = null, bd = BASH.reach;
 	for (const e of S.units) { if (e.side == u.side || !live(e)) continue; const dx = e.x - u.x, dz = e.z - u.z, d = Math.hypot(dx, dz); if (d >= bd || Math.abs(e.y - u.y) > 1.2) continue;
 		const off = Math.atan2(dx, dz) - u.yaw; if (d > 0.5 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > BASH.arc) continue; if (S.F.blocked(u.x, u.y + chestH(u), u.z, e.x, e.y + chestH(e), e.z)) continue; bd = d; hit = e }
 	return hit }
-function stepBash(S, u) { if (!u.bashing || S.t - u.bashAt < BASH.land) return; u.bashing = false; const e = inReach(S, u); if (!e) return;
+function stepBash(S, u) { if (!u.bashing || S.t - u.bashAt < BASH.land) return; u.bashing = false; if (S.ghost) return; const e = inReach(S, u); if (!e) return;
 	const n = Math.hypot(e.x - u.x, e.z - u.z) || 1, push = e.rift ? BASH.push / Math.max(1, e.r * 2.5) : BASH.push; e.vx += (e.x - u.x) / n * push; e.vz += (e.z - u.z) / n * push; if (e.rift && S.bw) Bw.bashed(S, e, API);
 	ev(S, 'bashed', {id: e.id, by: u.id, x: e.x, z: e.z}); hurt(S, e, BASH.dmg, u.id, false, false); ev(S, 'hit', {id: e.id, by: u.id, head: false}) }
 function terminateDowned(S, e, by) { e.state = 'dead'; ended(e); e.respawn = Math.max(0, backIn(S, e) - (S.t - e.downAt)); e.termAt = S.t; e.termBy = by; e.termHow = 'executed'; e.fall = Math.max(e.fall, 1); ev(S, 'execute', {id: e.id, by}); const k = byId(S, by); if (k) k.pts.execs++ }
@@ -342,7 +355,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 		if (th != null && th < best) { best = th; hit = e; head = true } if (tb != null && tb < best - 0.001) { best = tb; hit = e; head = false } }
 	const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], mz = [u.x + Math.sin(yaw) * 0.6, u.y + eyeH(u) - 0.12, u.z + Math.cos(yaw) * 0.6];
 	S.bolts.push({side: u.side, x0: mz[0], y0: mz[1], z0: mz[2], x1: end[0], y1: end[1], z1: end[2], t0: S.t, dur: best / W.speed, target: hit ? hit.id : null, head, from: u.id, dmg: Ws.dmg * k, w: u.weapon, k, ray: true});
-	if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, u.weapon, Ws.dmg * k, u.id, API);   /* (0.16.0: the convoy hit) */
+	if (!hit && wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, Ws.dmg * k, u.id, API);   /* (0.16.0: the convoy hit) */
 	S.stats.shots++;
 	return hit }
 /* (0.30.0, Part 3c item 10) a piercing beam: traced at once from the eye `o` along `d` (unit) to the first wall, floor, rock or hull,
@@ -358,10 +371,11 @@ function beam(S, u, o, d, yaw, dmg) {
 		if (th == null && tb == null) continue; const head = th != null && (tb == null || th < tb - 0.001), at = head ? th : tb; if (at < wall) line.push({e, at, head}) }
 	line.sort((a, b) => a.at - b.at); const n = Math.min(line.length, W.pierce.n); let end = wall, first = null;
 	for (let i = 0; i < n; i++) { const {e, at, head} = line[i], p = [o[0] + d[0] * at, o[1] + d[1] * at, o[2] + d[2] * at]; S.hits.push({x: p[0], y: p[1], z: p[2], t0: S.t, side: u.side, onUnit: true});
+		if (S.ghost) { if (!first) first = e; if (i == W.pierce.n - 1) end = at; continue }
 		if (e.state == 'downed') terminateDowned(S, e, u.id); else hurt(S, e, dmg * Ar.pierceShare(u.weapon, i) * (head ? 2 : 1), u.id, false, head, u.weapon);
 		ev(S, 'hit', {id: e.id, by: u.id, head}); if (!first) first = e; if (i == W.pierce.n - 1) end = at }
 	const p1 = [o[0] + d[0] * end, o[1] + d[1] * end, o[2] + d[2] * end], mz = [u.x + Math.sin(yaw) * 0.95 + Math.cos(yaw) * 0.25, u.y + eyeH(u) - 0.45, u.z + Math.cos(yaw) * 0.95 - Math.sin(yaw) * 0.25];   /* (the muzzle at the hip, to the right) */
-	if (end == wall) { S.hits.push({x: p1[0], y: p1[1], z: p1[2], t0: S.t, side: u.side, onUnit: false}); if (wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, u.weapon, dmg * Ar.pierceShare(u.weapon, n), u.id, API) }
+	if (end == wall) { S.hits.push({x: p1[0], y: p1[1], z: p1[2], t0: S.t, side: u.side, onUnit: false}); if (wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, dmg * Ar.pierceShare(u.weapon, n), u.id, API) }
 	S.trails.push({kind: 'neutron', a: mz, b: p1, side: u.side, from: u.id, t0: S.t, life: W.beam}); if (S.trails.length > 240) S.trails.shift();
 	S.stats.shots++; ev(S, 'beam', {id: u.id, bodies: n, x: p1[0], z: p1[2], len: end});
 	return first }
@@ -380,6 +394,7 @@ function lanceAt(S, u, e) {
 /* ---------- slugs and rockets (0.5.0, Part 3, item 3): they leave the eye towards what the sights are on, and are drawn
    from the muzzle (off: how far apart the two are, closing as they fly) ---------- */
 function launch(S, u, o, d, yaw, k, sid, more) {
+	if (S.ghost) return;
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], sp = W.speed;
 	const off = [Math.sin(yaw) * 0.6 + Math.cos(yaw) * 0.14, -0.18, Math.cos(yaw) * 0.6 - Math.sin(yaw) * 0.14];
 	S.slugs.push({mz: [o[0] + off[0], o[1] + off[1], o[2] + off[2]], w: u.weapon, side: u.side, from: u.id, x: o[0], y: o[1], z: o[2], vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, off, d: 0, t0: S.t, dmg: Ws.dmg * k, k, sid});
@@ -433,7 +448,7 @@ function bounce(S, q, W, n, hit) {
 	S.nades.push({side: q.side, from: q.from, x: p[0], y: p[1], z: p[2], vx, vy, vz, t0: q.t0, fuse: W.arm.fuse, radius: W.blast, dmg: q.dmg, what: 'launcher', w: q.w});
 	ev(S, 'bounce', {x: q.x, y: q.y, z: q.z, w: q.w, by: q.from}) }
 /* ---------- a grenade: thrown, bouncing, then 4.5 m of blast that cover between stops ---------- */
-function throwNade(S, u) { const sp = GRENADE.speed, p = Math.max(-0.2, u.pitch) + 0.35; S.nades.push({side: u.side, from: u.id, x: u.x + Math.sin(u.yaw) * 0.5, y: u.y + eyeH(u) - 0.2, z: u.z + Math.cos(u.yaw) * 0.5, vx: Math.sin(u.yaw) * Math.cos(p) * sp + u.vx, vy: Math.sin(p) * sp, vz: Math.cos(u.yaw) * Math.cos(p) * sp + u.vz, t0: S.t}); u.nades--; ev(S, 'throw', {id: u.id}) }
+function throwNade(S, u) { if (S.ghost) { u.nades--; ev(S, 'throw', {id: u.id}); return } const sp = GRENADE.speed, p = Math.max(-0.2, u.pitch) + 0.35; S.nades.push({side: u.side, from: u.id, x: u.x + Math.sin(u.yaw) * 0.5, y: u.y + eyeH(u) - 0.2, z: u.z + Math.cos(u.yaw) * 0.5, vx: Math.sin(u.yaw) * Math.cos(p) * sp + u.vx, vy: Math.sin(p) * sp, vz: Math.cos(u.yaw) * Math.cos(p) * sp + u.vz, t0: S.t}); u.nades--; ev(S, 'throw', {id: u.id}) }
 function stepNades(S) { const g = 9.81 * S.g, {topAt, solid, CLOSE} = S.F;
 	for (const n of S.nades) { if (n.done) continue; n.vy -= g * DT;
 		/* (indoors: off walls, floors and ceilings, whichever it meets) */
@@ -451,7 +466,7 @@ function apart(S, u) { for (const e of S.units) { if (e == u || !alive(e) || Mat
    input: {mx, mz (-1..1, to the right and ahead), yaw, pitch, shotYaw, shotPitch (the eye to what the sights are on), fire, ads, sprint, crouch, jump, reload, bash, swap (the next weapon), pick (a mount's: 'medium', 'small', 'large'), nade, use, giveUp, spawn ('relay', 'pod')} */
 function stepPlayer(S, u, I) {
 	const t = S.t, g = 9.81 * S.g, slow = Math.pow(1 / Math.max(0.4, S.g), 0.25);
-	if (u.state == 'downed') { if (I.giveUp && t - u.downAt >= 3) { u.state = 'dead'; ended(u); u.respawn = Math.max(0, backIn(S, u) - (t - u.downAt)); u.termAt = t; u.termHow = 'gaveup'; ev(S, 'giveup', {id: u.id}) } return }
+	if (u.state == 'downed') { if (I.giveUp && !S.ghost && t - u.downAt >= 3) { u.state = 'dead'; ended(u); u.respawn = Math.max(0, backIn(S, u) - (t - u.downAt)); u.termAt = t; u.termHow = 'gaveup'; ev(S, 'giveup', {id: u.id}) } return }
 	if (u.state != 'alive') return;
 	u.yaw = I.yaw; u.pitch = Math.max(-1.4, Math.min(1.4, I.pitch));
 	u.crouch = !!I.crouch && u.onGround;
@@ -533,7 +548,7 @@ function stepPlayer(S, u, I) {
 	u.repairing = null;
 	if (I.use && !u.reviving && u.suit.repair && works(u, 'repair')) { let f = null, bd = 2.2; for (const e of S.units) if (e != u && e.side == u.side && alive(e) && (e.hp < e.suit.hp || Dm.damaged(e))) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
 		if (!f && Dm.damaged(u)) f = u;
-		if (f) { let n = u.suit.repair * DT; u.repairing = f.id; if (f != u) { const a = Math.min(n, f.suit.hp - f.hp); f.hp += a; n -= a; u.pts.repair = (u.pts.repair || 0) + u.suit.repair * DT } mendMods(S, f, n) } }
+		if (f) { let n = u.suit.repair * DT; u.repairing = f.id; if (f != u && !S.ghost) { const a = Math.min(n, f.suit.hp - f.hp); f.hp += a; n -= a; u.pts.repair = (u.pts.repair || 0) + u.suit.repair * DT } mendMods(S, f, n) } }
 	/* (0.3.0) the cloak: crouched, still and not firing, while the battery lasts; it comes back at a third of the pace */
 	if (u.suit.cloak) { const still = works(u, 'cloak') && works(u, 'battery') && u.crouch && Math.hypot(u.vx, u.vz) < 0.6 && t - (u.firedAt || -9) > 1.5 && t - u.bashAt > 1.5 && !u.reviving && !u.repairing;
 		const was = u.cloaked; u.cloaked = still && u.cloakE > 0.05; if (u.cloaked) u.cloakE = Math.max(0, u.cloakE - DT); else u.cloakE = Math.min(u.suit.cloak, u.cloakE + DT / 3);
@@ -563,8 +578,8 @@ function cool(S, u) {
 	if (S.t - u.hotAt > H.rest) u.heat = Math.max(0, u.heat - H.cool * (u.suit.w[id].cool || 1) * DT);
 }
 /* (0.7.0) a soldier's modules mended by n points; what works again is told */
-function mendMods(S, f, n) { for (const id of Dm.mend(f, n)) ev(S, 'mended', {id: f.id, mod: id}) }
-function revive(S, m, f) { for (const id of Dm.patch(f)) ev(S, 'mended', {id: f.id, mod: id}); f.air = airOf(f.suit); f.state = 'alive'; f.hp = f.suit.hp * 0.4; f.sh = 0; f.hurtAt = S.t; f.phase = 0; m.inj--; m.pts.revives++; m.reviving = null; m.reviveT = 0; ev(S, 'revive', {id: f.id, by: m.id}) }
+function mendMods(S, f, n) { if (S.ghost) return; for (const id of Dm.mend(f, n)) ev(S, 'mended', {id: f.id, mod: id}) }
+function revive(S, m, f) { if (S.ghost) { m.reviveT = REVIVE; return } for (const id of Dm.patch(f)) ev(S, 'mended', {id: f.id, mod: id}); f.air = airOf(f.suit); f.state = 'alive'; f.hp = f.suit.hp * 0.4; f.sh = 0; f.hurtAt = S.t; f.phase = 0; m.inj--; m.pts.revives++; m.reviving = null; m.reviveT = 0; ev(S, 'revive', {id: f.id, by: m.id}) }
 /* ---------- a bot ---------- */
 function stepBot(S, u) {
 	/* (0.30.0, Part 3c item 5) a lancer: its coils charged again in the background (4 s from the shot), in hand or not; the lancer drawn
@@ -724,9 +739,9 @@ function step(S, I) {
 		if (u.state == 'downed') { u.fall += DT; u.downT -= DT;
 			const medic = S.units.find(m => m.reviving == u.id);
 			if (u.downT <= 0 || (u.bot && !medic && t - u.downAt > (S.mode == 'tdm' ? Td.BLEED : 12))) { u.state = 'dead'; ended(u); u.respawn = Math.max(0, backIn(S, u) - (t - u.downAt)); u.termAt = t; u.termHow = 'bled'; ev(S, 'bleedout', {id: u.id}) }
-			if (!u.bot) stepPlayer(S, u, ctl(S, I, u));
+			if (!u.bot) act(S, u, I);
 			continue }
-		if (u.bot) stepBot(S, u); else stepPlayer(S, u, ctl(S, I, u));
+		if (u.bot) stepBot(S, u); else act(S, u, I);
 	}
 	/* bolts land: a bot's on its target if it hit; the player's ray on its body or head (a downed enemy's head finishes them) */
 	for (const b of S.bolts) if (!b.done && t >= b.t0 + b.dur) { b.done = true; const e = b.target && byId(S, b.target);
@@ -737,7 +752,7 @@ function step(S, I) {
 	if (S.orbit) Or.step(S.orbit, DT);   /* (0.24.0: the orbit drifts as the battle goes on) */
 	if (S.calls) Sr.tick(S, API);   /* (0.25.0: the strikes and supply drops) */
 	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else if (S.mode == 'raid') Ra.tick(S, API); else stepRing(S, t);
-	S.t += DT; trim(S);
+	S.t += DT; if (S.keep) remember(S); trim(S);
 }
 /* (0.29.1) the cannon's story, for the galaxy's record (assaults.js tale): [t, 'A' | 'B' | '-' (who holds it now), or 'a' |
    'b' (whose pulse)], the first 240 */
@@ -804,6 +819,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, BACK, stepPlayer, asSeen, ev, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);
