@@ -114,6 +114,8 @@ function packPlayer(P) {
 		markets: P.markets && Object.keys(P.markets).length ? P.markets : undefined,
 		/* (0.3.8) ships kept in storage, where and in what state (hangar.js) */
 		hangar: P.hangar && P.hangar.length ? P.hangar : undefined, hangarSeq: P.hangarSeq || undefined,
+		/* (0.9.96) the pilot's own fleet carrier (carriers.js) */
+		carrier: P.carrier || undefined,
 		/* (0.5.6) the pilot's name, difficulty and Hardcore (career.js) */
 		name: P.name || undefined, diff: P.diff || undefined, hc: P.hc || undefined,
 		/* (0.9.61) the paints you own (paints.js; each ship's own paint is on it: ship.paint) */
@@ -160,6 +162,7 @@ function unpackPlayer0(x) {
 		hangar: Array.isArray(x.hangar) ? x.hangar.filter(h => obj(h) && obj(h.ship) && typeof h.ship.model == 'string' && place(h.at) && numMap(h.modules || {}) && numMap(h.cargo || {}) && numMap(h.cost || {}) && (h.fuel == null || num(h.fuel))).slice(0, 20)
 			.map(h => Object.assign({}, h, {ship: Object.assign({}, h.ship, {fit: shipFit(h.ship)})})) : [],
 		hangarSeq: num(x.hangarSeq) ? x.hangarSeq : 0,
+		carrier: Cr && x.carrier ? Cr.clean(x.carrier) : null,   /* (0.9.96; absent in older saves: none) */
 		turretMode: ['manual', 'auto', 'forward'].includes(x.turretMode) ? x.turretMode : 'manual',   /* (0.7.9: turrets' mode, set from the radial menu) */
 		/* M4: the hull's health and ammunition carried over; war missions in hand */
 		combat: x.combat && typeof x.combat == 'object' && num(x.combat.hull) ? x.combat : null,
@@ -183,6 +186,7 @@ const S0 = typeof module != 'undefined' ? require('./ships.js') : (typeof window
 const St = typeof module != 'undefined' ? require('./settings.js') : (typeof window != 'undefined' ? window.RiftSettings : null);
 const I18 = typeof module != 'undefined' ? require('./i18n.js') : (typeof window != 'undefined' ? window.RiftI18n : null);
 const Ca = typeof module != 'undefined' ? require('./career.js') : (typeof window != 'undefined' ? window.RiftCareer : null);
+const Cr = typeof module != 'undefined' ? require('./carriers.js') : (typeof window != 'undefined' ? window.RiftCarriers : null);   /* (0.9.96) */
 /* the ship's fit, if it's a valid fit for that hull (else the stock fit is used on load) */
 /* (0.7.9) a fit from before its hull's hardpoints changed is moved onto the new ones (outfit.js reslot); what found no
    place rides along as fit.left, refunded when the game loads */
@@ -325,6 +329,7 @@ function shiftDays(P, d) {
 	if (P.insurance) add(P.insurance, 'paidTo');
 	for (const x of P.stored || []) add(x, 'ready');
 	for (const x of P.hangar || []) add(x, 'ready');
+	if (P.carrier) { add(P.carrier, 'bought'); for (const k of Object.keys(P.carrier.services || {})) add(P.carrier.services, k) }   /* (0.9.96) */
 	for (const c of P.colonies || []) { for (const k of ['claimed', 'beaconBy', 'beacon', 'due', 'opens', 'paid', 'last', 'grown']) add(c, k); if (c.carrier) add(c.carrier, 'until'); for (const b of c.builds || []) { add(b, 'started'); add(b, 'finished') } }
 	P.policeKills = (P.policeKills || []).map(x => x + d);
 	P.day = (P.day || 0) + d;

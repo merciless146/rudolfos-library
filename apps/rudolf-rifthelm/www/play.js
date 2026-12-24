@@ -3159,6 +3159,7 @@ function openPort() {
 		/* (0.3.8) storage and transfers (hangar.js): where this port is, the ship's state to store with it, and taking
 		   out a stored one */
 		place: window.RiftHangar.placeOf(game.star, dp, onGround ? dp.name : st.name),
+		world: onGround ? (typeof dp.world == 'string' ? dp.world : dp.world && dp.world.name) || null : st && st.world ? st.world.name : null,   /* (0.9.96: where a carrier bought here parks) */
 		state: () => ({modules: Object.fromEntries(fit.modules.map(m => [m.id, m.hp])), fuel: fuelFrac(), o2: fit.o2}),
 		onSwap: r => {
 			baseShip = S.hull(game.P.ship.model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
