@@ -25,7 +25,7 @@ const FAMILY = {fighter: 'fighter', interceptor: 'fighter', 'heavy fighter': 'fi
 const OUTLINE = {
 	warship: {W: 0.3, H: 0.12, ridge: 1.1, b: 0.42, bl: 0.5, bt: 0.3},
 	freighter: {W: 0.3, H: 0.16, ridge: 0.9, b: 0.6, bl: 0.75, bt: 0.7},
-	carrier: {W: 0.34, H: 0.12, ridge: 0.8, b: 0.55, bl: 0.5, bt: 0.8},
+	carrier: {W: 0.34, H: 0.15, ridge: 0.8, b: 0.55, bl: 0.5, bt: 0.8},   /* (0.9.97: H 0.12 before; a carrier's island needs the height) */
 	colony: {W: 0.32, H: 0.15, ridge: 1.0, b: 0.45, bl: 0.55, bt: 0.55},
 	explorer: {W: 0.32, H: 0.1, ridge: 1.2, b: 0.15, bl: 0.3, bt: 0.2},
 	precursor: {W: 0.33, H: 0.1, ridge: 1.4, b: 0.05, bl: 0.2, bt: 0.1}};

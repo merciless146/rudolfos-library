@@ -1520,6 +1520,18 @@ also arms the first ships and adds fire groups:
     the colony's port in space, which it had not had.
   - Not here: the constructor of an asteroid port still holds by its world, not in the ring; a colony with a station cannot
     yet grow it into, or add, a second port in space (a system has one). 20 checks in `tests/rifthelm_geode_t.js`.
+- **0.9.97: the construction ship and the fleet carrier remodelled** (the owner, 2026-12-23: "overhaul the models and artwork for
+  carriers and construction ships"). 0.9.96 is #279's.
+  - The construction ship over a colony's site had been the old plain wedge. It has a model of its own (`meshes.js`
+    constructorShip): a truss spine from engines to bridge, two six-sided assembly rings in hazard yellow with a floodlight at
+    each corner, four crane booms holding a hull plate, containers of building stock, tanks and radiators. It lies level with
+    the world it builds over (it had lain as the galaxy's axes fell), and its target picture is drawn from the same model.
+  - The small factions' fleet carrier (`HULLS.carrier`): a flight deck its whole length and width, lit along both edges, with a
+    line of dashes and four pads; a hangar deck under it, its bays lit along both sides and at the bow; a stepped island to
+    starboard with its bridge and mast; tanks under the keel; six engines. Its outline (what it collides with) is a quarter
+    taller (H 0.12 to 0.15) so the island has room; every vertex is still inside it.
+  - 11 checks in `tests/rifthelm_yardmodels_t.js`. A pilot's own carrier gets its model with its docking (the carriers plan,
+    Part 3, items 2 and 3).
 - **0.9.96: a fleet carrier of your own, to buy** (docs/plan-rifthelm-carriers.md Part 3, its first PR; the owner, 2026-12-23).
   At a shipyard that builds capital ships, a "Fleet carrier" card: 3,000,000,000 SU in the port's coin (a starting value), named
   by the pilot, one to a pilot, no upkeep; six services fitted once each for a price; sold back for half. Kept in the save.

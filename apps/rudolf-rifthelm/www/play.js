@@ -273,7 +273,7 @@ function meshes() {
 	for (const b of scene.bodies) { R.upload(b.name, b.kind == 'star' ? Me.star(b.T, quality) : Me.planet(b, quality)); if (b.ring) R.upload(b.name + ':rings', Me.rings(b.ring, b.seed, quality)) }
 	if (st) for (const det of ['hi', 'lo']) Me.station(st.def, st.parts, det).forEach(g => R.upload('station:' + det + ':' + g.spin, g.mesh));
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
-	R.upload('constructor', Me.ship(600, quality));
+	R.upload('constructor', Me.constructorShip(600, quality));   /* (0.9.97: its own model) */
 	R.upload('ore', Me.rock(1.6, 5, 'rocky'));
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
@@ -3493,7 +3493,11 @@ function draw() {
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
 			if (!pre) lampsOf(shipLamps(n.ship.length, rb, n.ship), n.s.p, nb.r, nb.u, nb.f, rb ? Sb.STROBE.bioDay + (1 - Sb.STROBE.bioDay) * dk : dk, game.t, n.lampPh == null ? (n.lampPh = Math.random()) : n.lampPh, Sb.STROBE.shipFar * (n.ship.length > 100 ? 2 : 1), cam.p) }
 	}
-	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') items.push({id: 'constructor', pos: game.site.pos, rot: mat3([1, 0, 0], [0, 1, 0], [0, 0, 1]), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
+	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') {
+		/* (0.9.97) level with its world: its keel towards the ground it builds on (it had lain as the galaxy's axes fell) */
+		const w = game.site.world, up = w && w.pos ? norm(sub(game.site.pos, w.pos)) : [0, 1, 0], f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = norm(cross(up, f0)), f = cross(r, up);
+		items.push({id: 'constructor', pos: game.site.pos, rot: mat3(r, up, f), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
+	}
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;
 	game.lod.rocks = 0;
 	for (const r of inCz ? [] : game.rocks) { if (len(sub(r.pos, cam.p)) > rockFar(r)) continue; game.lod.rocks++; const a = r.radius * 0.001 + game.t * 0.02, co = Math.cos(a), si = Math.sin(a); items.push({id: r.mesh, pos: r.pos, rot: mat3([co, si, 0], [-si, co, 0], [0, 0, 1]), light: norm(sub(sun.pos, r.pos)), amb: 0.12}) }
@@ -3541,7 +3545,7 @@ function wireParts(Tg) {
 	if (Tg.kind == 'canister') return wireKeep('can', () => [{E: Wi.edges(Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0, 0, 0, 0]).p)}]);
 	if (Tg.kind == 'asteroid') return wireKeep('rock:' + Tg.radius + ':' + Tg.shape, () => [{E: Wi.edges(Me.rock(Tg.radius, 11 + (Tg.shape || 0) * 17 + Tg.radius, game.field ? game.field.fieldKind : 'rocky').p, {angle: 16})}]);
 	if (Tg.kind == 'wreck') return wireKeep('wreck:' + Tg.length, () => [{E: Wi.edges(Me.wreck(Tg.length, 'low', 7).p)}]);
-	if (Tg.kind == 'site' && Tg.colony && Tg.colony.stage == 'building') return wireKeep('constructor', () => [{E: Wi.edges(Me.ship(600, 'low').p)}]);
+	if (Tg.kind == 'site' && Tg.colony && Tg.colony.stage == 'building') return wireKeep('constructor', () => [{E: Wi.edges(Me.constructorShip(600, 'low').p)}]);
 	if (Tg.kind == 'planet' || Tg.kind == 'star' || Tg.bh) return wireKeep('sphere', () => [{E: Wi.sphere()}]);
 	if (Tg.kind == 'ring' || Tg.kind == 'field') return wireKeep('rings', () => [{E: Wi.rings(0.55)}]);
 	return wireKeep('marker', () => [{E: Wi.marker()}]);
