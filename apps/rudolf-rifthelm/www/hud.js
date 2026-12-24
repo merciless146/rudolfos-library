@@ -423,7 +423,9 @@ function draw(ctx, W, H, h, t) {
 	/* ---- (0.9.92) low wakes, where ships you had targeted left cruise: two open arcs, the name and the time left ---- */
 	for (const m of h.wakes || []) if (m.on) {
 		ctx.save(); ctx.globalAlpha = 0.25 + 0.75 * m.fade; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.4;
-		for (const [r, g] of [[6, 0.5], [11, 0.75]]) for (const a of [0, Math.PI]) { ctx.beginPath(); ctx.arc(m.x, m.y, r, a + g, a + Math.PI - g); ctx.stroke() }
+		/* (0.9.99) a high wake, where a ship jumped to another system: a shaft going up from a ring */
+		if (m.high) { ctx.beginPath(); ctx.arc(m.x, m.y + 5, 5, 0, 7); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x, m.y - 13); ctx.moveTo(m.x - 4, m.y - 9); ctx.lineTo(m.x, m.y - 13); ctx.lineTo(m.x + 4, m.y - 9); ctx.stroke() }
+		else for (const [r, g] of [[6, 0.5], [11, 0.75]]) for (const a of [0, Math.PI]) { ctx.beginPath(); ctx.arc(m.x, m.y, r, a + g, a + Math.PI - g); ctx.stroke() }
 		if (m.name) text(ctx, m.name, m.x, m.y + 27, {mono: true, size: 10, col: C.cyan, align: 'center'});
 		ctx.restore();
 	}
