@@ -47,7 +47,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.37.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.38.0'};
 const Gr = window.RiftFpGear, Lk = window.RiftFpLook, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -539,11 +539,8 @@ function rosters(c) { const r = (() => { let a = c.seed >>> 0; return () => { a 
 	const pool = NAMES.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }
 	const A = pool.slice(0, 8), B = pool.slice(8, 16); A[1] = game.m.name || tr('You'); return {A, B} }
 /* ---------- the battle ---------- */
-async function battle(c, names) {
-	hideCard(); clearCard();
-	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
-	const emp = empOf(c), foe = foeOf(c), bwk = c.mode == 'bulwark';
-	const m = game.m;
+/* what a battle of the war starts from: the assault it is part of, its ships' hulls, the orbit overhead */
+function standing(c) {
 	/* (0.18.0, Part 5 items 2 and 4) a battle of the war in its assault: the one under way at that world, or (king of the hill on a
 	   contested world) one opened by taking it; the ships start with the hulls it has left them */
 	c.fday = Math.floor(game.gal.day); c.bday = game.gal.day; c.asId = null; let hull = null, orbit = null, stripped = null;
@@ -556,18 +553,62 @@ async function battle(c, names) {
 			orbit = {c: As.orbitFor(a, c.side, c.bday, ev), level: (c.side == a.attacker ? 1 : -1) * As.level(a, c.bday, ev)};
 			/* (0.25.0, entry 3) whose shields pilots in orbit have stripped that day, as the record has it: a pulse takes 1/20 of that ship */
 			if (c.mode != 'dread' && As.stripped) stripped = As.stripped(asStore().find(x => x.id == a.id) || a, c.side, c.fday) } }
-	const res = await window.RiftFpGame.run({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)},
-		names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')}, battle: Object.assign({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, hull, raiders: c.raiders || 0, fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), seed: c.seed, orbit, stripped, diff: m.diff, g: c.g, names,
+	return {hull, orbit, stripped} }
+/* the battle itself, however it is fought: who fights it (their colours, their peoples' bodies), where */
+const fieldOf = (c, bwk) => ({mode: c.mode || 'koth', field: c.field || null, attack: !!c.attack, raiders: c.raiders || 0, seed: c.seed, diff: game.m.diff, g: c.g, npc: bwk ? NPCS : 0, cond: bwk ? condOf(c) : null,
+	/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
+	breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
+	/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
+	peoples: {A: bwk ? buildOf(game.m.origin) : buildOf(c.side), B: bwk ? 'balanced' : buildOf(c.foe), me: buildOf(game.m.origin)}, dirt: dirtOf(c)});
+/* the page given over to a battle (fp-game.js run), and back: o, what differs */
+async function fight(emp, foe, o) {
+	hideCard(); clearCard();
+	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
+	try { return await window.RiftFpGame.run(Object.assign({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)}, names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')},
+		settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null}, o)) }
+	finally { host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle') }
+}
+async function battle(c, names) {
+	const bwk = c.mode == 'bulwark', m = game.m, st = standing(c);
+	const res = await fight(empOf(c), foeOf(c), {battle: Object.assign(fieldOf(c, bwk), st, {fit: m.fit, refit: bwk ? null : (i, lost) => refit(m, i, lost), names,
 			/* (0.14.0) Bulwark: the squad, and the fitting the mission's upgrades are made on (as it can be worn now) */
-			squad: 1, npc: bwk ? NPCS : 0, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null, cond: bwk ? condOf(c) : null,
-			/* (0.7.0) the air breathed only where there's life to have made it: elsewhere a broken seal runs the reserve down */
-			breath: !c.P || c.field == 'habitat' || !!(c.P.body.atmo && c.P.body.src && c.P.body.src.alive),   /* (0.13.0: the habitat is pressurised, but for its breaches) */
-			/* (0.6.0, Part 2b) the peoples' bodies: each side its power's species, the player their own; dirt by the place and its weather */
-			peoples: {A: bwk ? buildOf(m.origin) : buildOf(c.side), B: bwk ? 'balanced' : buildOf(c.foe), me: buildOf(m.origin)}, dirt: dirtOf(c)}, suitOf(m)),
-		fits: bwk ? [] : fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null, settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null});
-	host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle');
+			squad: 1, fitting: bwk ? Gr.effective(M.fitting(m), m.stock) : null}, suitOf(m)),
+		fits: bwk ? [] : fitsOf(m), sky: c.P ? {P: c.P, day: c.battleDay || c.day, W: c.W} : null});
 	payout(c, res);
 }
+/* ---------- (0.38.0, docs/plan-flashpoint-stage-d.md Part D4) a battle with other people ----------
+   The room (fp-room.js) over a relay: the online one (net.js RELAY, or ?relay=), or one on the local network. Its clock runs from the
+   room's opening to its close, so that a page not in view keeps its place in it. No screen opens one yet: the lobby does, next.
+   o: {url (the relay's; none: the online one), code (joining), mode, cap, back, on(what, a)}; null: no relay to go through */
+const Rm = window.RiftFpRoom, Nt = window.RiftNet, PLAY = {room: null, clock: null, beat: null, last: Promise.resolve()};
+const claimOf = () => window.RiftFpNet.claimOf(game.m, buildOf(game.m.origin));
+function openRoom(want, o) {
+	const url = o.url || Nt.relayUrl(location.search); if (!url) return null; closeRoom();
+	const on = (w, a) => { if (PLAY.room !== room) return; if (o.on) o.on(w, a); if (w == 'battle') PLAY.last = PLAY.last.then(() => joinBattle(room, a)).catch(e => { console.error(e); closeRoom(); home() }) };   /* (one after the other: the next may be told while this one's end is still shown) */
+	const tr0 = Nt.ws(Nt.helloUrl(url, {want, ver: BUILD.version, code: o.code, proto: 3, mode: o.mode})), p = {tr: tr0, ver: BUILD.version, me: claimOf(), on};
+	const room = want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back})), hear = tr0.onmessage;
+	PLAY.room = room; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (PLAY.beat) PLAY.beat() });
+	tr0.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() };
+	return room }
+/* (a battle still on the page ends with it) */
+function closeRoom() { if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
+/* the contract's battle as every game in the room makes it: plain values (fp-room.js brief), the bots by their own names */
+function briefOf(c) { const names = rosters(c), used = names.A.concat(names.B); names.A[1] = NAMES.find(n => !used.includes(n)) || 'Halloran';
+	return Object.assign(fieldOf(c, c.mode == 'bulwark'), standing(c), {names, side: c.side, foe: c.foe, star: c.star && c.star.id || null, world: c.world, system: c.sysName, wtype: c.wtype, day: c.day, at: c.battleDay || c.day}) }
+/* where a brief's battle is, as this game's galaxy has it (the same as the host's) */
+function skyFrom(b) { try { const star = b.star && G.byId(b.star); if (!star) return null; const P = Sk.place(star, b.world, b.seed, b.day); return {P, day: b.at, W: Sk.weather(P, b.day)} } catch (e) { return null } }
+const netOf = room => ({room, tick: f => { PLAY.beat = f }, rtt: () => room.room.rtt});
+/* the host's: everyone in the room now taken into the contract's battle. Resolves to run()'s answer, or null (not a battle for a room) */
+async function hostBattle(room, c) { const b = briefOf(c); room.setClaim(claimOf()); const battle = room.start(b); if (!battle) return null; battle.fit = game.m.fit;
+	const res = await fight(empOf(c), foeOf(c), {battle, fits: c.mode == 'bulwark' ? [] : fitsOf(game.m), sky: skyFrom(room.brief), net: netOf(room)});
+	if (res.left) closeRoom(); else room.done(); return res }
+/* a guest's, when the host has said what battle it is: the copy made, the host told, and shown once the whole of it has come */
+async function joinBattle(room, b) { if (PLAY.room !== room || room.brief !== b) return; const emp = empOf(b), foe = foeOf(b); if (!emp || !foe) { closeRoom(); home(); return }
+	const sky = skyFrom(b), battle = Object.assign(Rm.options(b), {fit: game.m.fit}); clearCard(); card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small" id="fpJoining">' + esc(tr('Joining the battle…')) + '</p>', [[tr('Leave'), () => { closeRoom(); home() }, false, 'fpBack']]);
+	const N = room.play(window.RiftFpGame.battleOf(battle, sky)); while (!N.ready && !room.gone() && PLAY.room === room) await new Promise(r => { const t = setTimeout(r, 200); PLAY.beat = () => { if (N.ready || room.gone()) { clearTimeout(t); r() } } });
+	PLAY.beat = null; if (PLAY.room !== room || room.brief !== b) return; let res = {S: N.S, left: false, gone: room.gone()};
+	if (N.ready && !res.gone) res = await fight(emp, foe, {battle, fits: b.mode == 'bulwark' ? [] : fitsOf(game.m), sky, net: netOf(room)});
+	if (res.left || res.gone) closeRoom(); else room.done(b); PLAY.res = res; if (PLAY.after) PLAY.after(res); else home() }
 /* (0.20.0) a colony's defence, settled: the pay held to what its treasury holds (a line of the slip if it couldn't pay it all), the
    defence in the galaxy's record (world.defence, which Rifthelm reads: the treasury less it, the colony's security), and lost,
    the raiders' loot taken from the port's stock in the shared markets (raids.js, as Rifthelm takes it) */
@@ -672,7 +713,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200)); scripsOn();   /* (0.22.0: the independent colonies' scrips, for the wallet and the exchange) */
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs, openRoom, closeRoom, hostBattle, PLAY};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }

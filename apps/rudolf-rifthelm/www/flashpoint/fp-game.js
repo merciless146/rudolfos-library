@@ -18,6 +18,12 @@
    item 11).
    (0.14.0, Part 4b) Bulwark: its radio and sounds, the Riftborn's captions, and the quartermaster: at its console between waves, Use
    opens it (the battle waits): the fitting's modules one tier up for the mission, for Rift residue, and Ready to bring the next wave.
+   (0.38.0, docs/plan-flashpoint-stage-d.md Part D4) A battle with other people (opts.net: {room (fp-room.js host() or guest()), tick(f):
+   f called 30 times a second whatever the page does, rtt()}): the host's game steps the battle for everyone, a guest's draws its copy
+   of it (room.copy, fp-net.js), and the player may be on either side: "ours" is me.side throughout. Nothing pauses it: the menu, the
+   settings and the quartermaster lie over a battle that goes on, the soldier standing still; a page not in view goes on stepping by
+   the room's clock. What a player asks of a mode goes to the host with their controls (orders), never straight to its rules.
+   run() then resolves too when the room is gone ({S, left: false, gone: {why, text}}).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -56,18 +62,26 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	/* (0.26.0) the strafing runs, for the side holding the orbit */
 	ostrafe: 'Strafing run on the marked line. Fighter inbound.', ostrafefoe: 'Fighter on a strafing run! Get off the line!',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
+/* the sky at the start of a battle: how dark the night is decides how far soldiers see unlit (fp-battle.js); and the battle's options
+   with it, which a guest's copy is made from as the host's battle is */
+function skyAt(SKY) { const wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null; return {wx0, st0, dark: st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0} }
+const fieldOf = id => id ? Hl.field(id) || (root.RiftFpRoad && root.RiftFpRoad.field(id)) : null;
+function battleOf(battle, SKY) { const q = skyAt(SKY), F = fieldOf(battle.field); return Object.assign({}, battle, SKY ? {wx: SKY.W, dark: F && !F.ROAD_FIELD ? 0 : q.dark, air: Math.max(0, Math.min(8, q.st0.sky.air || 0))} : {}) }
 function run(o) {
 	return new Promise(resolve => {
 		const tr = o.tr, host = o.host; host.textContent = '';
+		const NET = o.net || null, ROOM = NET && NET.room, N = ROOM && ROOM.role == 'guest' ? ROOM.copy : null;
 		const gl = document.createElement('canvas'), hud = document.createElement('canvas'); gl.id = 'fpGL'; hud.id = 'fpHUD'; host.appendChild(gl); host.appendChild(hud);
 		const spawnBox = document.createElement('div'); spawnBox.id = 'fpSpawn'; spawnBox.hidden = true; host.appendChild(spawnBox);
 		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch);
-		/* (0.2.0) the sky at the start: how dark the night is decides how far soldiers see unlit (fp-battle.js) */
-		const SKY = o.sky, wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null;
-		const dark = st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0;
+		/* (0.2.0) the sky at the start (skyAt) */
+		const SKY = o.sky, {wx0, st0, dark} = skyAt(SKY);
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 		const lowP = () => Fs.lowPower(FS, phone), lite = () => R.software || lowP() || FS.graphics.quality == 'low', noFlash = () => Fs.reduceFlash(FS, o.osFlash ? o.osFlash() : false);
-		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = o.battle.field ? Hl.field(o.battle.field) || (root.RiftFpRoad && root.RiftFpRoad.field(o.battle.field)) : null, BWK = o.battle.mode == 'bulwark', DRD = o.battle.mode == 'dread', RAD = o.battle.mode == 'raid', TDM = o.battle.mode == 'tdm' || BWK || DRD || RAD, V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: Fs.PALETTES[FS.a11y.palette] || null}), S = B.make(Object.assign({}, o.battle, SKY ? {wx: SKY.W, dark: FIELD && !FIELD.ROAD_FIELD ? 0 : dark, air: Math.max(0, Math.min(8, st0.sky.air || 0))} : {})), me = B.player(S);
+		const R = Rn.create(gl, {antialias: lowP() ? 'off' : FS.graphics.aa}), FIELD = fieldOf(o.battle.field), BWK = o.battle.mode == 'bulwark', DRD = o.battle.mode == 'dread', RAD = o.battle.mode == 'raid', TDM = o.battle.mode == 'tdm' || BWK || DRD || RAD, V = Vw.create(R, {cols: o.cols, field: FIELD, night: dark, lite: R.software || lowP() || FS.graphics.quality == 'low', palette: null}), S = N ? N.S : B.make(battleOf(o.battle, SKY)), me = B.player(S);
+		if (NET && !N) ROOM.begin(S);
+		/* (0.38.0) the player's side and the other; a colour-blind palette's first colour is one's own side's */
+		const MY = me.side, FOE = MY == 'A' ? 'B' : 'A', palette = () => { const P = Fs.PALETTES[FS.a11y.palette]; return P ? {[MY]: P.A, [FOE]: P.B} : null }; if (palette()) V.setPalette(palette());
 		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !(FIELD && !FIELD.ROAD_FIELD), flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
@@ -111,7 +125,7 @@ function run(o) {
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
 		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
 			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
-		const AIM = RAD ? (o.battle.raiders >= 3 ? 'Hold the port\'s three points with the colony\'s militia: each held adds to our score, and at its goal the raid is driven off.' : 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.') : DRD ? (o.battle.attack ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
+		const AIM = RAD ? (o.battle.raiders >= 3 ? 'Hold the port\'s three points with the colony\'s militia: each held adds to our score, and at its goal the raid is driven off.' : 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.') : DRD ? (!!o.battle.attack == (MY == 'A') ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		/* (0.25.0) under an assault's orbit, a line for the squad leader's calls before the aim */
 		const hintsFor = d => { const h = hintsFor0(d); if (S.calls && d != 'touch') h.splice(h.length - 1, 0, [['strike', 'Orbital strike'], ['drop', 'Supply drop'], ['strafe', 'Strafing run']].map(([a, n]) => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(n)).join(' · ') + ' · ' + tr('on the point your sights are on')); return h };
@@ -125,15 +139,15 @@ function run(o) {
 		const fits = o.fits && o.fits.length > 1 ? o.fits : [], escT = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 		/* (0.10.0) the fitting the next clone wears: 1, 2, 3 in a confined place, where the relay isn't chosen */
 		const drawFits = () => !fits.length ? '' : '<p>' + tr('What your clone wears') + '</p>' + fits.map((f, i) => '<button data-fit="' + f.i + '" class="' + (fitPick == f.i ? 'on' : '') + '">' + (TDM && i < 3 ? (i + 1) + ' · ' : '') + escT(f.name) + '</button>').join('');
-		const drawSpawn = () => { const fwd = S.ring.held == 'A'; if (RAD) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the colony\'s buildings.') + '</p>'; return } if (DRD) { spawnBox.innerHTML = '<p>' + tr(S.dr.att == 'A' ? 'Your clone comes back at an escort carrier, or behind the convoy.' : 'Your clone comes back ahead of the convoy, while reinforcements last.') + '</p>'; return } if (BWK) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the relay farthest from the Riftborn.') + '</p>'; return } if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
+		const drawSpawn = () => { const fwd = S.ring.held == MY; if (RAD) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the colony\'s buildings.') + '</p>'; return } if (DRD) { spawnBox.innerHTML = '<p>' + tr(S.dr.att == MY ? 'Your clone comes back at an escort carrier, or behind the convoy.' : 'Your clone comes back ahead of the convoy, while reinforcements last.') + '</p>'; return } if (BWK) { spawnBox.innerHTML = '<p>' + tr('Your clone comes back at the relay farthest from the Riftborn.') + '</p>'; return } if (TDM) { spawnBox.innerHTML = drawFits() || '<p>' + tr('Your clone comes back at the relay farthest from the enemy.') + '</p>'; return }
 			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
 		let paused = false, done = false;
 		let setUI = null;
-		function pause() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
+		function pause() { if (paused || S.over) return; paused = true; g.paused = !NET; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
 		function menu() { if (setUI) { setUI.close(); setUI = null }
-			o.card('<h1 id="ovT">' + tr('Paused') + '</h1><p class="small">' + tr('The battle waits while you\'re here.') + '</p>', [[tr('Go on'), resume, true, 'fpResume'], [tr('Settings'), settings, false, 'fpSettings'], [tr('Leave the battle'), leave, false, 'fpLeave']]);
+			o.card('<h1 id="ovT">' + tr(NET ? 'Menu' : 'Paused') + '</h1><p class="small">' + tr(NET ? 'The battle goes on while you\'re here: your soldier stands still.' : 'The battle waits while you\'re here.') + '</p>', [[tr('Go on'), resume, true, 'fpResume'], [tr('Settings'), settings, false, 'fpSettings'], [tr('Leave the battle'), leave, false, 'fpLeave']]);
 			const b = document.getElementById('fpResume'); if (b) b.focus() }
 		/* the settings, over the battle: each change applied at once (env.apply) and kept */
 		function settings(tab) { o.card('<h1 id="ovT">' + tr('Settings') + '</h1><div id="fpSet"></div>', [[tr('Back'), menu, true, 'fpSetBack']]);
@@ -147,29 +161,32 @@ function run(o) {
 			if (a == 'graphics') { cam.fov = FS.graphics.fov; V.lite = lite(); V.fallKind = null; autoK = 1; fit() }
 			if (a == 'touch') touchLook();
 			if (a == 'hud' || a == 'a11y') hudOpts();
-			if (a == 'a11y') { V.setPalette(Fs.PALETTES[FS.a11y.palette] || null); H.cols = {A: V.glow.A, B: V.glow.B} }
+			if (a == 'a11y') { V.setPalette(palette()); H.cols = {A: V.glow.A, B: V.glow.B} }
 			if (a == 'audio' && SND.weather && wx) SND.weather(wx.fall, wx.wind, wx.fallK || 0) }
 		function hudOpts() { H.opt = Object.assign({}, FS.hud, {contrast: FS.a11y.contrast, noFlash: noFlash()}); g.scale = FS.hud.size / 100; hud.style.opacity = FS.hud.opacity / 100; V.noFlash = noFlash() }
 		/* (0.14.0) the quartermaster: the fitting's modules, each one tier up for its price in residue; Ready; Back. The battle waits */
 		const QMN = {frame: 'Frame', core: 'Core', internal: 'Internal', utility: 'Utility', mount: 'Weapon'};
-		function qm() { if (paused || S.over) return; paused = g.paused = true; IN.setActive(false); pend = {}; addEventListener('keydown', qmKey); qmCard() }
-		function qmCard() { const G = root.RiftFpGear, list = B.Bw.offers(me), name = id => { const it = G && G.byId(id); return it ? tr(it.name) : id };
+		function qm() { if (paused || S.over) return; paused = true; g.paused = !NET; qmOpen = true; IN.setActive(false); pend = {}; addEventListener('keydown', qmKey); qmCard() }
+		let qmOpen = false, qmWas = '';
+		/* (0.38.0) in a room, what is bought and mended is the host's to say: the card drawn again once it has */
+		const qmNow = () => JSON.stringify([Math.floor(me.res), me.fitting, me.sentryTier, (S.bw.walls || []).map(w => [Math.ceil(w.hp), w.broken])]), order = x => { (pend.orders || (pend.orders = [])).push(x) };
+		function qmCard() { if (NET) qmWas = qmNow(); const G = root.RiftFpGear, list = B.Bw.offers(me), name = id => { const it = G && G.byId(id); return it ? tr(it.name) : id };
 			/* (0.35.0) the gates and the wall to mend first: as much as the residue pays for, a residue for each 50 points */
 			const mend = B.Bw.repairs ? B.Bw.repairs(S) : [], mendRows = mend.map(w => '<button class="fp-mend" data-wall="' + escT(w.id) + '"' + (me.res < 1 ? ' disabled' : '') + '><b>' + escT(tr('Repair: {w}', {w: tr(w.name)})) + '</b> <span>' + escT(w.broken ? tr('broken') : tr('{h} of {m}', {h: Math.ceil(w.hp), m: w.max})) + '</span> <span class="pay">' + Math.min(w.cost, Math.floor(me.res)) + (me.res < w.cost ? ' / ' + w.cost : '') + '</span></button>').join('');
 			o.card('<h1 id="ovT">' + tr('Quartermaster') + '</h1><p class="small">' + tr('Rift residue: {n}. What you buy here is for this mission only.', {n: Math.floor(me.res)}) + '</p><div class="fp-qm" id="fpQm">' + mendRows
 				+ list.map(x => '<button data-slot="' + escT(x.slot) + '"' + (x.cost > me.res ? ' disabled' : '') + '><b>' + escT(x.slot == 'sentry' ? tr('Sentry turret') : name(x.id)) + '</b> <span>' + escT(x.slot == 'sentry' ? (x.tier ? tr('Sentry {n}', {n: x.tier}) + ' → ' + tr('Sentry {n}', {n: x.to}) : tr('for the support frame: set down with Use')) : tr(QMN[x.slot.split('.')[0]]) + ' · ' + tr(G.TIERS[x.tier].name) + ' → ' + tr(G.TIERS[x.to].name)) + '</span> <span class="pay">' + x.cost + '</span></button>').join('')
 				+ (list.length ? '' : '<p class="small">' + tr('Everything you wear is Prototype already.') + '</p>') + '</div>',
-				[[tr('Ready: bring the next wave'), () => { S.bw.ready[me.id] = true; qmClose() }, true, 'fpReady'], [tr('Back'), qmClose, false, 'fpQmBack']]);
-			const box = document.getElementById('fpQm'); if (box) box.onclick = e => { const m = e.target.closest('button[data-wall]'); if (m && !m.disabled) { if (B.Bw.repair(S, me, m.dataset.wall, S.api)) { SND.click(); qmCard() } return } const b = e.target.closest('button[data-slot]'); if (!b || b.disabled) return; if (B.Bw.buy(S, me, b.dataset.slot, S.api)) { SND.click(); qmCard() } };
+				[[tr('Ready: bring the next wave'), () => { if (NET) order({k: 'ready'}); else S.bw.ready[me.id] = true; qmClose() }, true, 'fpReady'], [tr('Back'), qmClose, false, 'fpQmBack']]);
+			const box = document.getElementById('fpQm'); if (box) box.onclick = e => { const m = e.target.closest('button[data-wall]'); if (m && !m.disabled) { if (NET) { order({k: 'mend', id: m.dataset.wall}); SND.click() } else if (B.Bw.repair(S, me, m.dataset.wall, S.api)) { SND.click(); qmCard() } return } const b = e.target.closest('button[data-slot]'); if (!b || b.disabled) return; if (NET) { order({k: 'buy', slot: b.dataset.slot}); SND.click() } else if (B.Bw.buy(S, me, b.dataset.slot, S.api)) { SND.click(); qmCard() } };
 			const f = document.getElementById('fpReady'); if (f) f.focus() }
 		function qmKey(e) { if (e.code == 'Escape' && !e.repeat) { e.preventDefault(); qmClose() } }
-		function qmClose() { removeEventListener('keydown', qmKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
+		function qmClose() { qmOpen = false; removeEventListener('keydown', qmKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
 		g.useKey = () => injName(keys());
 		/* (0.19.1) the input readout (F8): the input module's lines, with how the mercenary is moving */
 		g.readout = () => { const r = IN.readout(); if (!r) return null; const me = B.player(S); return me ? r.slice(0, 3).concat(['moving ' + Math.hypot(me.vx, me.vz).toFixed(1) + ' m/s · ' + me.state + (me.onGround ? '' : ' · in the air')], r.slice(3)) : r };
 		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
-		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left) { if (done) return; done = true; if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve({S, left}) }
+		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr(NET && !N ? 'Leave: the battle ends for everyone?' : 'Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
+		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve(gone ? {S, left, gone} : {S, left}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
@@ -186,7 +203,7 @@ function run(o) {
 		function feet() { if (!S.F.CLOSE || me.state != 'alive') return; let best = null, bd = 14; for (const u of S.units) { if (u == me || u.state != 'alive') continue; const n = Math.floor(u.walk / Math.PI); if (u.stepN == null) u.stepN = n; if (n == u.stepN) continue; u.stepN = n; if (u.crouch || Math.hypot(u.vx, u.vz) < 2.5) continue; const d = Math.hypot(u.x - me.x, (u.y - me.y) * 2, u.z - me.z); if (d < bd) { bd = d; best = u } }
 			if (best) { SND.behind(walled({id: best.id})); SND.footfall(bd, panOf(best.x, best.z)); SND.behind(false); if (best.side != me.side) cap('feet', 'Footsteps {d}', best.x, best.z) } }
 		function events() { SND.behind(false); feet();
-			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n; SND.behind(e.type != 'down' && walled(e));
+			for (const e of S.events) { if (e.n <= seq) continue; seq = e.n; if (NET && S.t - e.t > 1.5) continue;   /* (what went on while the page was not in view) */ SND.behind(e.type != 'down' && walled(e));
 				speak(DV.on(S, e, me));
 				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1) * (W.modes && B.modeOf(me, e.w) == 'semi' ? W.semi.kick : 1); if (W.charge) g.charged1 = true;
 						/* (0.32.0, Part 3d item 4) a rolling recoil: the kick let into the view as fp-arms.js rollAt has it, frame by frame (g.rolls) */
@@ -200,9 +217,12 @@ function run(o) {
 				else if (e.type == 'execute') { if (e.id == me.id) SND.down() }
 				else if (e.type == 'boom') { SND.boom(dist(e), panOf(e.x, e.z)); cap('boom', 'Explosion {d}', e.x, e.z) }
 				else if (e.type == 'cannon') { SND.pulse(Math.hypot(me.x, me.z)); cap('cannon', 'The cannon fires') }
-				else if (e.type == 'ring') SND.ring(e.held == 'A');
-				else if (e.type == 'lead') { SND.ring(e.side == 'A') }
+				else if (e.type == 'ring') SND.ring(e.held == MY);
+				else if (e.type == 'lead') { SND.ring(e.side == MY) }
 				else if (e.type == 'phasein') { if (e.id == me.id) SND.phase() }
+				/* (0.38.0) people coming and going */
+				else if (e.type == 'joined') { const u = unit(e.id); if (e.id == me.id) cam.yaw = me.yaw; else note(tr(u && u.side == MY ? '{n} has joined your side.' : '{n} has joined the enemy.', {n: e.name})) }
+				else if (e.type == 'leftseat') note(tr('{n} has left: a bot takes their place.', {n: e.name}));
 				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
@@ -273,7 +293,7 @@ function run(o) {
 				else if (e.type == 'shipblast') { SND.boom(250, 0); if (!FS.a11y.motion) cam.kick += 0.02; cap('shipblast', 'The carrier explodes overhead') }
 				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
 			SND.behind(false);
-			for (const r of S.radio) if (r.side == 'A' && !r.shown) { r.shown = true; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
+			for (const r of S.radio) if (r.side == MY && !r.shown) { r.shown = true; if (NET && S.t - r.t > 3) continue; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
 			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge(); cap('charge', 'The cannon charges') } }
@@ -284,8 +304,9 @@ function run(o) {
 		/* enemies in sight, looked for four times a second */
 		let spotT = 0;
 		/* (0.3.0) a motion scanner marks enemies on the move within its range, through cover */
-		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == 'A' || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && (!S.F.CLOSE || Math.abs(e.y - me.y) < 2.5) && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!S.F.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
+		function spot() { const eye = [me.x, me.y + B.eyeH(me), me.z], sc = me.state == 'alive' && Dm.works(me, 'scanner') ? me.suit.scan : 0; for (const e of S.units) { if (e.side == MY || e.state != 'alive') continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d > 90) continue; if (sc && d < sc && (!S.F.CLOSE || Math.abs(e.y - me.y) < 2.5) && Math.hypot(e.vx, e.vz) > 1.2 && !e.cloaked) { g.spotted[e.id] = S.t + 1.5; continue } if (!S.F.blocked(eye[0], eye[1], eye[2], e.x, e.y + B.chestH(e), e.z)) g.spotted[e.id] = S.t + 1.5 } }
 		/* the loop */
+		const note = t => { g.radio.push({t: S.t, text: t}); if (g.radio.length > 12) g.radio.shift() };
 		let last = performance.now(), C = null, endAt = null, stepAcc = 0, pend = {}, ran = 0, fpsT = performance.now(), fpsN = 0;
 		IN.setActive(true);
 		if (Vw.prepare) Vw.prepare(V, S);   /* (0.11.1) the soldiers' bodies made now, not in the battle's first frames */
@@ -300,8 +321,8 @@ function run(o) {
 			/* (0.23.1, docs/plan-rifthelm-perf.md Part 1) and the slowest 1% of the last 300 frames' times (bench.js), not while paused */
 			if (FS.graphics.fps && root.RiftBench && !paused) { const r = g.ring || (g.ring = root.RiftBench.ring(300)); r.tick(now); if (fpsN == 1) { const st = r.stats(); g.slowNow = st && st.n >= 30 ? Math.round(st.slow) : null } } else if (g.ring) g.ring.gap();
 			g.fps = FS.graphics.fps ? (g.fpsNow || null) : null; g.slow = FS.graphics.fps ? (g.slowNow || null) : null; g.resNow = Math.round(scale * 100);
-			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused) { dt = 0 }
-			const In0 = IN.read(dt || 1 / 60);
+			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused && !NET) { dt = 0 }
+			const In0 = NET && paused ? NONE : IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }
 			if (!g.hints && In0.dev) { g.hints = hintsFor(In0.dev).map(h => tr(h)) }
 			/* looking (turned at a lower speed aiming down the sights) */
@@ -322,8 +343,8 @@ function run(o) {
 			/* (0.14.0) Use at the quartermaster's console, between waves */
 			if (g.nearQm() && In0.use && !g.useWas && !paused) { g.useWas = true; qm(); return }
 			/* (0.15.0) elsewhere, Use sets your sentry down where you stand, or picks it up again beside it */
-			if (BWK && In0.use && !g.useWas && me.sentryTier && me.state == 'alive' && !g.nearQm()) { if (B.Bw.place(S, me, S.api)) SND.click() }
-			if (DRD && In0.use && !g.useWas && me.state == 'alive') { if (B.Dr.plant(S, me, S.api)) SND.click() }   /* (0.16.0: a charge on the Dreadnought's hull) */
+			if (BWK && In0.use && !g.useWas && me.sentryTier && me.state == 'alive' && !g.nearQm()) { if (NET) order({k: 'place'}); else if (B.Bw.place(S, me, S.api)) SND.click() }
+			if (DRD && In0.use && !g.useWas && me.state == 'alive') { if (NET) order({k: 'plant'}); else if (B.Dr.plant(S, me, S.api)) SND.click() }   /* (0.16.0: a charge on the Dreadnought's hull) */
 			g.useWas = !!In0.use;
 			if (me.state == 'dead') { spawnBox.hidden = false; if (TDM && !BWK) { [In0.w1, In0.w2, In0.w3].forEach((w, i) => { if (w && fits[i]) { fitPick = fits[i].i; drawSpawn() } }) } else { if (In0.w1) { spawnPick = 'relay'; drawSpawn() } if (In0.w2) { spawnPick = 'pod'; drawSpawn() } } if (!spawnBox.dataset.shown) { spawnBox.dataset.shown = 1; drawSpawn() } } else { spawnBox.hidden = true; delete spawnBox.dataset.shown }
 			if (In0.lamp) { lamp = !lamp; SND.click() } if (In0.nv) { nv = !nv; SND.click() }
@@ -331,19 +352,23 @@ function run(o) {
 			if (S.calls && (In0.strike || In0.drop || In0.strafe) && me.state == 'alive' && !S.over) { const kind = In0.strafe ? 'strafe' : In0.strike ? 'strike' : 'drop', at = markAt();   /* (0.26.0: a strafing run along the way the view faces) */
 				if (at) pend.call = {kind, x: at[0], z: at[1], yaw: cam.yaw}; else { SND.click(); g.radio.push({t: S.t, text: tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE})}) } }
 			/* (0.9.0) presses and a click of the trigger kept until a step takes them (none while not alive) */
-			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'mode', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = {};
+			if (me.state == 'alive') { for (const k of ['jump', 'reload', 'swap', 'mode', 'nade', 'bash']) if (In0[k]) pend[k] = true; const pk = In0.w1 ? 'medium' : In0.w2 ? 'small' : In0.w3 ? 'large' : null; if (pk) pend.pick = pk; if (In0.firePress) pend.fire = true } else pend = pend.orders ? {orders: pend.orders} : {};
+			if (qmOpen && NET && qmNow() != qmWas) qmCard();
 			const step = {lamp, mx: In0.mx, mz: In0.mz, yaw: cam.yaw, pitch: cam.pitch, shotYaw, shotPitch, fire: In0.fire, ads: g.ads, sprint: In0.sprint, crouch: In0.crouch, jump: !!pend.jump, reload: !!pend.reload,
 				swap: !!pend.swap, mode: !!pend.mode, pick: pend.pick || null, nade: !!pend.nade, bash: !!pend.bash, use: In0.use, giveUp: In0.use, spawn: spawnPick, fit: fits.length ? fitPick : null, call: pend.call || null};
+			if (NET) { step.click = !!pend.fire; step.orders = pend.orders || null }
 			g.moving = Math.hypot(In0.mx, In0.mz) > 0.2;
 			/* the battle, in its fixed steps (a press counts in the first step only) */
-			stepAcc += dt; let first = true;
-			while (stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? Object.assign({}, step, {fire: step.fire || !!pend.fire}) : Object.assign({}, step, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null})); if (first) pend = {}; first = false; stepT += B.DT;
+			if (NET) { const t0 = S.t; go(now, step); steps(S.t - t0) }
+			else stepAcc += dt; let first = true;
+			while (!NET && stepAcc >= B.DT) { stepAcc -= B.DT; B.step(S, first ? Object.assign({}, step, {fire: step.fire || !!pend.fire}) : Object.assign({}, step, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null})); if (first) pend = {}; first = false; stepT += B.DT;
 				if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
+			if (NET) netLook(now);
 			if (me.state == 'alive' && !g.ads) cam.yaw = cam.yaw;   /* (the body turns with the view: fp-battle takes yaw each step) */
 			g.yaw = cam.yaw;
-			g.nearDowned = me.state == 'alive' && S.units.some(e => e.side == 'A' && e.state == 'downed' && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
+			g.nearDowned = me.state == 'alive' && S.units.some(e => e.side == MY && e.state == 'downed' && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			const tool = me.state == 'alive' && !!me.suit.repair && Dm.works(me, 'repair'); g.ownHurt = tool && Dm.broken(me).length > 0;
-			g.nearHurt = tool && S.units.some(e => e != me && e.side == 'A' && e.state == 'alive' && (e.hp < e.suit.hp || Dm.damaged(e)) && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
+			g.nearHurt = tool && S.units.some(e => e != me && e.side == MY && e.state == 'alive' && (e.hp < e.suit.hp || Dm.damaged(e)) && Math.hypot(e.x - me.x, e.z - me.z) < 2.2);
 			if ((spotT -= dt) <= 0) { spotT = 0.25; spot() }
 			events();
 			{ const W2 = B.WEAPONS[me.weapon], up = me.state == 'alive' && !paused && !S.over; SND.whirr(up && W2.spin ? me.spin : 0, W2.mount == 'large'); SND.hum(up && W2.charge ? me.charge : 0, W2.charge ? W2.charge.full : 1, !!W2.heat);
@@ -354,17 +379,38 @@ function run(o) {
 			flash = Math.max(0, flash - dt * 6);
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
-			C = Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null});
+			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
 			Hd.draw(H, S, me, C, g);
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
 			if (SND.pump) SND.pump(lowP() ? 2 : 3);
+			ended(now)
+		}
+		function ended(now) {
 			if (S.over && endAt == null) { endAt = now; IN.setActive(false) }
 			if (endAt != null && now - endAt > (DRD && S.how == 'destroyed' ? 9000 : S.how == 'sunk' ? 8000 : 5000)) finish(false);   /* (0.16.0: the Dreadnought's cascade, its last blast and its wreck seen; 0.26.0: a carrier's going down overhead) */
 		}
+		/* ---------- (0.38.0) a battle with other people: its time is the room's, not this page's frames ---------- */
+		const NONE = {mx: 0, mz: 0, dyaw: 0, dpitch: 0};
+		let netAt = performance.now(), held = null, heldAt = 0, netAcc = 0;
+		/* from the time stepped to till now, with these controls: the host's battle stepped (a second at most: a computer that slept
+		   does not run it all at once), or a guest's copy moved on. A press counts in one step only */
+		function go(now, c) { const d = Math.max(0, Math.min(1, (now - netAt) / 1000)); netAt = Math.max(netAt, now); held = c; heldAt = now;
+			const c1 = c.click ? Object.assign({}, c, {fire: true}) : c; if (N) { N.frame(d, c1); pend = {}; return }
+			netAcc += d; let first = true; while (netAcc >= B.DT) { netAcc -= B.DT; ROOM.step(first ? c1 : quiet(c)); if (first) pend = {}; first = false } }
+		const quiet = c => Object.assign({}, c, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null, orders: null, click: false});
+		/* the room's clock: the battle goes on by it whenever no frame has been drawn for a tenth of a second. A page not in view, or
+		   one whose frames stopped a second ago, leaves its soldier standing */
+		function beat() { if (done) return; const now = performance.now(), gone = ROOM.gone(); if (gone && !S.over) { finish(false, gone); return }
+			if (now - netAt < 100) return; const at = heldAt, c = held && !document.hidden && now - at < 1000 ? quiet(held) : Object.assign({}, NONE, {lamp, yaw: cam.yaw, pitch: 0, spawn: spawnPick, fit: fits.length ? fitPick : null}); go(now, c); heldAt = at; ended(now) }
+		/* one's own feet */
+		function steps(d) { stepT += d; if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
+		/* what the HUD says of the connection */
+		function netLook(now) { const r = NET.rtt ? NET.rtt() : null; g.net = {rtt: r == null ? null : Math.round(r * 1000), quiet: N && ROOM.quiet() > 1.5, lost: !N && !!ROOM.lost, wait: !!me.bot} }
+		if (NET) NET.tick(beat);
 		requestAnimationFrame(loop);
 		if (o.debug) o.debug({S, me, cam, g, pause, resume, finish, IN, R, SND, V, sky: () => ({st, wx, dark, lamp, nv})});
 	});
 }
-const RiftFpGame = {run, RADIO};
+const RiftFpGame = {run, RADIO, battleOf};
 root.RiftFpGame = RiftFpGame;
 })(window);
