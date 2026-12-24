@@ -49,6 +49,10 @@
    - (0.26.0, "The next items" entry 4) The side holding the orbit past +0.4 calls strafing runs too (fp-strike.js; I.call's yaw
      the line's way). A carrier sunk from the ground goes down overhead as it does in Rifthelm (S.sinking: its cascade of small
      blasts for SINK.CASCADE s, then the larger ringed one; the escorts of its side scattering, fp-orbit.js), before the pay slip.
+   - (0.36.0, docs/plan-flashpoint-stage-d.md Part D1) Many players: any soldier can be a person's (opts.seats), each with a name,
+     fitting, stock and controls of their own (step's second argument, by soldier). A bot stands in every other place; join() gives
+     one to a person at its next clone, leave() gives it back. Each side's leader is a person if it has one, the first to have
+     joined. With no opts.seats it is as before: the player at A1, one set of controls.
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -130,34 +134,45 @@ const PLAYER = 'A1';
    cut to 3 s: the tests)};
    (0.24.0) orbit (in a battle joined to an assault: {c, level}, the control on its day and what it drifts towards, side A's way;
    fp-orbit.js); (0.25.0) stripped ({A, B}: whose capital ship has its shields stripped by pilots in orbit, as the assault's record
-   has it: a cannon pulse takes 1/20 of that ship's hull, not 1/30), calls (false: no strikes or supply drops, for the tests) */
+   has it: a cannon pulse takes 1/20 of that ship's hull, not 1/30), calls (false: no strikes or supply drops, for the tests);
+   (0.36.0) seats ({A1: seat, B4: seat...}: the people, seat {name, suit, suitStd, clones, fitting, fit, refit, build, kept}, as the
+   options of the same names above are for the one player; build the people whose body it is; kept what leave() gave back), me
+   (which of them is this game's own, or none) */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
 	const F = opts.field ? (Hl && Hl.field(opts.field)) || (Rd && Rd.field(opts.field)) || Fd : Fd, {BASE, groundAt} = F, tdm = opts.mode == 'tdm', bwk = opts.mode == 'bulwark' && !!F.ANCHOR, drd = opts.mode == 'dread' && !!F.ROAD_FIELD, rdd = opts.mode == 'raid' && !!F.RAID;
 	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], shells: 0, shellHit: new Set(), trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
-		playerId: opts.bots ? null : PLAYER, executions: 0, stats: {shots: 0, through: 0, broke: {}}, story: []};
+		playerId: opts.seats ? (opts.me && opts.seats[opts.me] ? opts.me : null) : opts.bots ? null : PLAYER, seated: !!opts.seats, seats: [], joins: {}, executions: 0, stats: {shots: 0, through: 0, broke: {}}, story: []};
 	S.h0 = {A: S.hull.A, B: S.hull.B};   /* (0.29.1) the hulls it began with, for its story */
-	const names = opts.names || NAMES;
+	const names = opts.names || NAMES, seats = opts.seats || (opts.bots ? {} : {[PLAYER]: {suit: opts.suit, suitStd: opts.suitStd, clones: opts.clones, fitting: opts.fitting, fit: opts.fit, refit: opts.refit, build: opts.peoples && opts.peoples.me}}), manned = Object.keys(seats);
 	/* (0.14.0) Bulwark: the squad alone, the player first (A1), then A0, A2...; each with a fitting the suit comes from */
 	/* (0.20.2, the owner, 2026-12-19) and Core Security's own soldiers (opts.npc) in the empty slots after them */
-	const sq = Math.max(1, Math.min(6, opts.squad || 1)), npcs = bwk ? Math.max(0, Math.min(6 - sq, opts.npc || 0)) : 0;
-	const who = bwk ? [1, 0, 2, 3, 4, 5].slice(0, sq + npcs).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
-	for (const [side, i] of who) { const b = BASE[side], dir = side == 'A' ? -1 : 1;
+	const sq = Math.max(1, Math.min(6, opts.seats ? manned.length : opts.squad || 1)), npcs = bwk ? Math.max(0, Math.min(6 - sq, opts.npc || 0)) : 0;
+	const who = bwk ? (opts.seats ? [1, 0, 2, 3, 4, 5].sort((a, b) => !!seats['A' + b] - !!seats['A' + a]) : [1, 0, 2, 3, 4, 5]).slice(0, sq + npcs).map(i => ['A', i]) : ['A', 'B'].flatMap(side => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [side, i]));
+	/* one soldier: a person's (seat), or a bot's */
+	const unit = (side, i, seat) => { const b = BASE[side], dir = side == 'A' ? -1 : 1;
 		const m = side == 'A' ? 1 : -1;   /* side B mirrors side A through the centre, as the field does */
-		const mine = side == 'A' && i == 1 && !opts.bots; const old = drd || rdd, arms = old ? OLD_ARMS : tdm ? TDM_ARMS : bwk ? BOT_ARMS : KOTH_ARMS; let suit = mine ? opts.suit || SUIT0 : (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], fitting = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
-		if (!mine && tdm && i == LANCER) suit = BOT_SUITS.lancer;   /* (0.30.0) */
-		if (bwk && Gr()) { const G = Gr(); const fr = i == 0 ? 'medium-support' : 'medium-assault'; fitting = mine && opts.fitting ? JSON.parse(JSON.stringify(opts.fitting)) : BOT_ARMS[i] == 'carbine' ? G.stockFit(fr) : G.put(G.stockFit(fr), 'mount.medium', G.ref(BOT_ARMS[i]));   /* (0.15.0: A0 a support frame, for sentries) */ if (!(mine && opts.suit)) suit = G.derive(fitting) }
-		const u = {id: side + i, suit, clones: mine && opts.clones != null ? opts.clones : null, suitStd: mine ? opts.suitStd || null : null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: names[side][i] || side + i, bot: !(side == 'A' && i == 1 && !opts.bots), x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
+		const mine = !!seat; const old = drd || rdd, arms = old ? OLD_ARMS : tdm ? TDM_ARMS : bwk ? BOT_ARMS : KOTH_ARMS; let place = (old ? OLD_SUITS : BOT_SUITS)[drd && side == (opts.attack ? 'B' : 'A') && i == 6 ? 'coil' : arms[i]], suit, fitting = null, placeFit = null;   /* (0.16.0: Dreadnought's defenders, two with the coil gun) */
+		if (tdm && i == LANCER) place = BOT_SUITS.lancer;   /* (0.30.0) */
+		if (bwk && Gr()) { const G = Gr(); const fr = i == 0 ? 'medium-support' : 'medium-assault'; placeFit = BOT_ARMS[i] == 'carbine' ? G.stockFit(fr) : G.put(G.stockFit(fr), 'mount.medium', G.ref(BOT_ARMS[i]));   /* (0.15.0: A0 a support frame, for sentries) */ fitting = mine && seat.fitting ? JSON.parse(JSON.stringify(seat.fitting)) : placeFit; place = G.derive(placeFit) }
+		suit = !mine ? place : seat.suit || (fitting ? Gr().derive(fitting) : SUIT0);
+		const u = {id: side + i, suit, clones: mine && seat.clones != null ? seat.clones : null, suitStd: mine ? seat.suitStd || null : null, refit: mine && seat.refit || null, lost: 0, cloakE: suit.cloak, cloaked: false, side, i, name: (mine && seat.name) || names[side][i] || side + i, bot: !mine, x: b.x + m * (i - 3.5) * 4, z: b.z + dir * (6 + (i % 3) * 3), y: 0, vx: 0, vz: 0, vy: 0, yaw: side == 'A' ? Math.PI : 0, pitch: 0,
 			hp: suit.hp, sh: suit.sh, hurtAt: -99, state: 'alive', downT: 0, downs: 0, respawn: 0, phase: 0, crouch: false, onGround: true, weapon: primary(suit), charge: 0, heat: 0, vent: 0, spin: 0, armed: false, hotAt: -9, swapT: 0, cd: R() * 0.8, reload: 0,
 			ammo: fullAmmo(suit), nades: suit.nades, medic: i == 1 || i == 4, inj: suit.inj, reviving: null, reviveT: 0, aim: null, aimAt: -9, goal: null, goalAt: -9, walk: R() * 6, born: 0, fall: 0,
 			pts: {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, dmgBy: {}, pace: 0.9 + R() * 0.2, lane: m * [-36, 0, 36, -18, 18, -48, 48, 0][i], spawnPick: null};
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
-		u.build = mine && opts.peoples && opts.peoples.me ? opts.peoples.me : opts.peoples && opts.peoples[side] || 'balanced'; u.dirt = 0;
+		const folk = opts.peoples && opts.peoples[side] || 'balanced'; u.build = mine && seat.build || folk; u.dirt = 0;
 		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = 0; u.bashAt = -9; u.bashing = false;
+		u.place = {name: names[side][i] || side + i, build: folk, suit: place, fitting: placeFit, pace: u.pace};   /* (0.36.0: what a bot has here) */
 		if (suit === BOT_SUITS.lancer) { u.pace *= suit.speed; u.nload = 0 }   /* (0.30.0: a heavy frame's pace; its lancer's coils) */
-		u.fit = opts.fit || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0; if (S.units.length >= sq) { u.npc = true; u.bot = true; u.name = (opts.npcNames || [])[S.units.length - sq] || u.name } } S.units.push(u) }
+		u.fit = (mine ? seat.fit : opts.fit) || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0; if (!mine && S.units.length >= sq) { u.npc = true; u.bot = true; u.name = (opts.npcNames || [])[S.units.length - sq] || u.name; u.place.name = u.name } }
+		if (mine) kept(u, seat.kept);
+		S.units.push(u); return u };
+	S.unit = unit;
+	for (const [side, i] of who) unit(side, i, seats[side + i]);
+	S.seats = manned.filter(id => S.units.some(u => u.id == id));
 	S.orbit = opts.orbit && Or ? Or.begin(Object.assign({seed: opts.seed}, opts.orbit)) : null;   /* (0.24.0) */
 	/* (0.25.0, "The next items" entry 3) a ship stripped of its shields takes half again from each pulse (assaults.js hitShare);
 	   the squad leaders' strikes and supply drops (fp-strike.js), with their own draws */
@@ -183,6 +198,55 @@ const works = Dm.works;
 const live = u => u.state == 'alive' && u.phase <= 0;
 const byId = (S, id) => S.units.find(u => u.id == id);
 const player = S => S.playerId ? byId(S, S.playerId) : null;
+/* ---------- (0.36.0, Stage D Part D1) people coming and going ---------- */
+const people = S => S.seats.map(id => byId(S, id)).filter(u => u && !u.bot);
+/* the controls of one of them this step (I: by soldier in a battle with seats, else the one player's); none heard: standing still */
+const ctl = (S, I, u) => S.seated ? I[u.id] || {yaw: u.yaw, pitch: u.pitch} : I;
+const JOIN = 20;   /* seconds a bot whose place is asked for fights on, at most, before it is called back */
+function kept(u, k) { if (!k) return; Object.assign(u.pts, k.pts); u.lost = k.lost || 0; u.lostBy = Object.assign({}, k.lostBy) }
+/* whether someone may take this place: a bot's, on a side people fight on, with clones left */
+function free(S, id) { if (S.over || S.joins[id] || !/^[AB][0-7]$/.test(id) || (id[0] == 'B' && (S.bw || S.raid))) return false;
+	const u = byId(S, id); return u ? u.bot && !(u.out && u.state == 'dead') : !!S.bw && +id[1] < 6 }
+/* the place on a side to give a newcomer: one whose bot is down for good now, else the first; null: none */
+function vacant(S, side) { const n = S.bw ? 6 : 8, ids = []; for (let i = 0; i < n; i++) ids.push(side + i); const open = ids.filter(id => free(S, id)), at = id => { const u = byId(S, id); return !u || u.state == 'dead' ? 0 : u.state == 'downed' ? 1 : 2 };
+	return open.sort((a, b) => at(a) - at(b) || a.localeCompare(b))[0] || null }
+/* a person takes a bot's place, at its next clone (JOIN s at most). false: not this place */
+function join(S, id, seat) { if (!free(S, id)) return false; S.seated = true; S.joins[id] = {seat: seat || {}, at: S.t};
+	/* (Bulwark's squad grows: a place nobody stood in) */
+	if (!byId(S, id)) { const u = S.unit(id[0], +id[1], null); u.npc = true; u.state = 'dead'; u.respawn = 0; u.fall = 9 }
+	return true }
+function joining(S) { for (const id in S.joins) { const u = byId(S, id); if (!u) { delete S.joins[id]; continue }
+	if (u.state == 'dead') { if (u.respawn > 3) u.respawn = 3; continue }
+	if (S.t - S.joins[id].at < JOIN) continue;
+	atRest(u); u.state = 'dead'; u.respawn = 1; u.termAt = S.t; u.termBy = null; u.termHow = 'recalled'; u.aim = null; u.reviving = null; u.fall = 0; if (S.dr && u.side == S.dr.def) S.dr.reinf++; ev(S, 'recalled', {id, x: u.x, z: u.z}) } }
+/* the new clone is the newcomer's */
+function sit(S, u) { const q = S.joins[u.id].seat; delete S.joins[u.id]; S.seats.push(u.id); u.bot = false; u.npc = false; u.restock = false;
+	u.name = q.name || u.name; u.build = q.build || u.build; u.clones = q.clones != null ? q.clones : null; u.suitStd = q.suitStd || null; u.refit = q.refit || null; u.fit = q.fit || 0; u.fitPick = null; u.spawnPick = null; u.outSaid = false;
+	u.pts = {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}; u.lost = 0; u.lostBy = {}; kept(u, q.kept);
+	if (S.bw) { S.bw.recount = true; if (q.fitting) u.fitting = JSON.parse(JSON.stringify(q.fitting)); u.suit = q.suit || Gr().derive(u.fitting) } else u.suit = q.suit || SUIT0;
+	u.fireHeld = u.nadeHeld = u.pull = false; u.yaw = u.yaw || 0; u.pitch = 0; ev(S, 'joined', {id: u.id, name: u.name}) }
+/* a person goes: a bot carries on where they stood, in what they wore till its next clone (at once, if a bot can't use their
+   weapon). What was theirs is given back: their score, and the clones lost in each fitting; join()'s seat.kept takes it again */
+function leave(S, id) { if (S.joins[id]) { delete S.joins[id]; return null } const u = byId(S, id); if (!u || u.bot || !S.seats.includes(id)) return null;
+	const was = {name: u.name, pts: u.pts, lost: u.lost, lostBy: u.lostBy, fit: u.fit}, p = u.place; S.seats = S.seats.filter(x => x != id); if (S.playerId == id) S.playerId = null; S.seated = true;
+	u.bot = true; u.name = p.name; u.pts = {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}; u.lost = 0; u.lostBy = {}; u.clones = null; u.suitStd = null; u.refit = null; u.restock = true;
+	atRest(u); u.reload = 0; u.fireHeld = u.nadeHeld = u.unbraced = false; u.aim = null; u.goal = null; u.goalAt = -9; u.node = null; u.post = null; u.way = null; u.reviving = null; u.repairing = null; u.reviveT = 0; u.crouch = false; u.cloaked = false; u.lob = false;
+	if (S.bw) { u.npc = true; S.bw.recount = true; delete S.bw.ready[id] }
+	if (Ar.carried(u.suit.w).some(w => !WEAPONS[w].bot)) { const hp = u.hp / u.suit.hp, sh = u.sh / Math.max(1, u.suit.sh); restock(u); u.hp = u.suit.hp * hp; u.sh = Math.min(u.suit.sh, u.suit.sh * sh); u.mods = Dm.fit(u.suit); u.ammo = fullAmmo(u.suit); u.nades = u.suit.nades; u.inj = u.suit.inj; u.cloakE = u.suit.cloak }
+	if (!u.suit.w[u.weapon] || u.state == 'alive') { u.weapon = primary(u.suit); const a = u.ammo[u.weapon]; if (a && a.mag <= 0) a.mag = u.suit.w[u.weapon].mag; u.swapT = 0; u.cd = 0.5 }
+	ev(S, 'leftseat', {id, name: was.name}); return was }
+/* a bot's own things again */
+function restock(u) { const p = u.place; u.restock = false; u.suit = p.suit; u.build = p.build; u.pace = p.pace * (p.suit === BOT_SUITS.lancer ? p.suit.speed : 1); if (p.fitting) u.fitting = JSON.parse(JSON.stringify(p.fitting)) }
+/* what a person asks of a mode besides their controls (I.orders: [{k, ...}]; the page of a battle played alone asks the mode itself):
+   buy {slot} and mend {id} at Bulwark's quartermaster, ready {}, place {} (a sentry), plant {} (a charge on the Dreadnought). Each is
+   looked at here, since in a room it comes from another computer */
+function order(S, u, o) { if (!o || S.over || u.state != 'alive') return false; const Q = S.F.QM, at = S.bw && S.bw.phase == 'break' && Q && Math.hypot(u.x - Q.x, u.z - (Q.z - 1.5)) < 3.5;
+	if (o.k == 'buy') return !!at && Bw.offers(u).some(x => x.slot === o.slot) && Bw.buy(S, u, o.slot, API);
+	if (o.k == 'mend') return !!at && Bw.repair(S, u, o.id, API);
+	if (o.k == 'ready') { if (!S.bw || S.bw.phase != 'break') return false; S.bw.ready[u.id] = true; return true }
+	if (o.k == 'place') return !!S.bw && Bw.place(S, u, API);
+	if (o.k == 'plant') return !!S.dr && Dr.plant(S, u, API);
+	return false }
 function say(S, side, key, v) { S.radio.push({t: S.t, side, key, v: v || {}}); if (S.radio.length > 60) S.radio.splice(0, S.radio.length - 60) }
 function ev(S, type, o) { S.events.push(Object.assign({t: S.t, type, n: ++S.seq}, o)) }   /* (n: a count that trimming doesn't move, for the sounds and the HUD) */
 const eyeH = u => u.rift ? u.h * 0.85 : u.state == 'downed' ? 0.35 : u.crouch ? 1.05 : 1.6;
@@ -625,12 +689,14 @@ function step(S, I) {
 	if (S.wx && Sk()) S.vis = Sk().wxAt(S.wx, t).vis;
 	/* lamps: bots light theirs on a dark night (all but every third, who fight dark); the player's by the controls */
 	if (S.dark > 0.6) for (const u of S.units) if (u.bot) u.lamp = u.state == 'alive' && u.i % 3 != 0;
-	if (I.lamp != null) { const p = player(S); if (p) p.lamp = !!I.lamp }
+	const folk = people(S); for (const p of folk) { const c = ctl(S, I, p); if (c.lamp != null) p.lamp = !!c.lamp }
 	/* (0.10.0) where, and in what, the next clone comes back: taken in any state (while terminated it was not, so the choice on that
 	   screen was lost) */
-	{ const p = player(S); if (p) { if (I.spawn) p.spawnPick = I.spawn; if (I.fit != null) p.fitPick = I.fit } }
-	/* (0.25.0) the player, leading side A, calls a strike or a supply drop on the point they mark (I.call: {kind, x, z}) */
-	if (S.calls && I.call && !S.over) { const p = player(S); if (p && p.state == 'alive') { const r = Sr.call(S, 'A', I.call.kind, I.call.x, I.call.z, p.id, API, I.call.yaw); if (!r.ok) ev(S, 'callno', {id: p.id, kind: I.call.kind, why: r.why, s: r.s}) } }
+	for (const p of folk) { const c = ctl(S, I, p); if (c.spawn) p.spawnPick = c.spawn; if (c.fit != null) p.fitPick = c.fit; if (Array.isArray(c.orders)) for (const o of c.orders.slice(0, 8)) order(S, p, o) }
+	joining(S);
+	/* (0.25.0) the player, leading side A, calls a strike or a supply drop on the point they mark (call: {kind, x, z}); (0.36.0) each
+	   side's leader, if a person, and nobody else */
+	if (S.calls && !S.over) for (const p of folk) { const c = ctl(S, I, p).call; if (c && p.state == 'alive' && Sr.leader(S, p.side) == p) { const r = Sr.call(S, p.side, c.kind, c.x, c.z, p.id, API, c.yaw); if (!r.ok) ev(S, 'callno', {id: p.id, kind: c.kind, why: r.why, s: r.s}) } }
 	/* (0.6.0, Part 2b item 8) dirt builds with time alive: the place's rate (1: coated in about eight minutes), half as
 	   much again sprinting, more for going to ground and lying downed; looks only, never seen by bots or in any stat */
 	if (!S.over) { const r0 = S.dirt.rate / 480 * DT; for (const u of S.units) { if (u.state == 'alive') u.dirt = Math.min(1, u.dirt + r0 * (Math.hypot(u.vx, u.vz) > 5.5 ? 1.5 : 1) * (u.crouch ? 1.3 : 1)); else if (u.state == 'downed') u.dirt = Math.min(1, u.dirt + r0 * 2) } }
@@ -658,9 +724,9 @@ function step(S, I) {
 		if (u.state == 'downed') { u.fall += DT; u.downT -= DT;
 			const medic = S.units.find(m => m.reviving == u.id);
 			if (u.downT <= 0 || (u.bot && !medic && t - u.downAt > (S.mode == 'tdm' ? Td.BLEED : 12))) { u.state = 'dead'; ended(u); u.respawn = Math.max(0, backIn(S, u) - (t - u.downAt)); u.termAt = t; u.termHow = 'bled'; ev(S, 'bleedout', {id: u.id}) }
-			if (!u.bot) stepPlayer(S, u, I);
+			if (!u.bot) stepPlayer(S, u, ctl(S, I, u));
 			continue }
-		if (u.bot) stepBot(S, u); else stepPlayer(S, u, I);
+		if (u.bot) stepBot(S, u); else stepPlayer(S, u, ctl(S, I, u));
 	}
 	/* bolts land: a bot's on its target if it hit; the player's ray on its body or head (a downed enemy's head finishes them) */
 	for (const b of S.bolts) if (!b.done && t >= b.t0 + b.dur) { b.done = true; const e = b.target && byId(S, b.target);
@@ -711,11 +777,12 @@ function respawn(S, u) {
 	/* (0.20.0) a raid: a raider down stays down (fp-raid.js brings each wave in, out of the dead it keeps); the militia come
 	   back by pod at their buildings, or at their relay there */
 	if (S.raid && u.side == 'B' && u.out) { u.respawn = 1e9; return }
+	if (S.joins[u.id]) sit(S, u); else if (u.restock) restock(u);   /* (0.36.0) */
 	const R = S.R, t = S.t, tdm = S.mode == 'tdm', pick = tdm ? 'relay' : S.raid && u.side == 'B' ? 'pod' : u.bot ? (R() < 0.25 ? 'pod' : 'relay') : (u.spawnPick || 'relay');
 	/* (0.3.0, Part 2c item 5) the stock runs out: the next clone wears the Standard gear */
-	if (!S.bw && !S.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
+	if (!S.bw && !u.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
 	/* (0.10.0, Part 1b item 11) another of the player's fittings, as its stock allows after the clones lost in each */
-	if (S.refit && !u.bot && !S.bw) { if (u.fitPick != null) { if (u.fitPick != u.fit) u.outSaid = false; u.fit = u.fitPick } const q = S.refit(u.fit, u.lostBy); if (q) { u.suit = q.suit; if (q.out && !u.outSaid) { u.outSaid = true; ev(S, 'stockout', {id: u.id}) } } }
+	if (u.refit && !u.bot && !S.bw) { if (u.fitPick != null) { if (u.fitPick != u.fit) u.outSaid = false; u.fit = u.fitPick } const q = u.refit(u.fit, u.lostBy); if (q) { u.suit = q.suit; if (q.out && !u.outSaid) { u.outSaid = true; ev(S, 'stockout', {id: u.id}) } } }
 	const su = u.suit; u.mods = Dm.fit(su); u.air = airOf(su); u.raise = 0; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.bashAt = -9; u.bashing = false; u.heat = u.vent = 0; u.hotAt = -9;
 	u.node = null; u.post = null; u.way = null; u.hideT = 0; u.hitBy = null;
@@ -737,6 +804,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

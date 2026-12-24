@@ -36,6 +36,21 @@ What follows from it:
   however many guests there are. The relay sends out about 2.7 Mbit/s for a full room.
 
 ## Part D1. A battle of many players
+**Status:** built (Flashpoint 0.36.0, Rifthelm 0.9.105): `fp-battle.js`; `tests/flashpoint_seats_t.js` (31). Nothing in the
+game shows it yet.
+- `opts.seats`, `me`; `step(S, controls by soldier)`; `join`, `leave`, `free`, `vacant`, `people`, `order`. A battle with no
+  seats takes the one player's options and controls as before.
+- **A place asked for** is had at its bot's next clone, 20 s on at the latest (*start*): then the bot is called back, which
+  costs its side nothing. Someone who leaves is given back their score and the clones they lost, and `join` takes them again.
+  Their bot fights on in their suit until its next clone, or at once in its own if no bot can use their weapon.
+- **What a person asks of a mode** (`order`: buying, repairs and ready at Bulwark's quartermaster, a sentry, a charge on the
+  Dreadnought) is checked in the battle, since in a room it comes from another computer.
+- **Bulwark:** a new person takes a Core Security soldier's place or an empty one, up to six; the waves are the new size from
+  the next one. Nobody plays the Riftborn, nor a colony's raiders.
+- **For Part D3:** a battle is the same again from its seed only to rounding: two runs drifted in the last digits after 80 s.
+  So a guest must be put right by the host's word, never trusted to work out the same battle. And a road's field holds one
+  battle's convoy, so a page runs one battle at a time.
+
 No network yet. `fp-battle.js` and the files of its modes only; every battle against bots plays as it does now.
 
 1. **Seats.** Any soldier can be a person's: `opts.seats` names them (`A1`, `B4`), each with its own name, fitting, stock
@@ -117,6 +132,9 @@ King of the hill by room code. **The first version to play with real people.**
    and no drop.
 
 ## Part D5. The LAN
+**Status:** RudolfOS #1509. `lanHost` and `lanFind` take `room` (`flashpoint`), since the two games share a game id, and
+`lanHost` answers `seats`; the game kit's side comes with Part D4.
+
 Rudolf OS's side: `rudolf-duel.c` takes protocol 3, 16 seats and as many connections, and says what it can hold so a game
 on an older Rudolf OS says "This computer's Rudolf OS hosts up to four". It keeps its confinement, the firewall rule for
 private addresses only, and runs only while hosting. Its fuzz test and host tests grow with it. In RudolfOS, reviewed by
@@ -234,7 +252,7 @@ One pull request a line, each marking its part here and moving both versions on.
 
 | | What | Who | Waits for |
 | --- | --- | --- | --- |
-| 1 | D1: a battle of many players | free agent, reviewed by Claude | the plan agreed |
+| 1 | D1: a battle of many players | Claude (the owner, 2026-12-24: "Build that part here") | the plan agreed |
 | 2 | D2: protocol 3 in the Library's relays, the load test | Claude | the plan agreed |
 | 3 | D3: the match over a network | Claude | 1, 2 |
 | 4 | D4: the lobby; king of the hill by code | free agent | 3 |

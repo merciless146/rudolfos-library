@@ -61,10 +61,10 @@ function begin(S, opts) {
 	S.calls = {A: side(), B: side(), strikes: [], drops: [], runs: [], n: 0, thought: -9}; return S.calls }
 /* (0.26.0) whether a side holds the orbit enough for a strafing run (past +0.4, as it sees it) */
 const strafes = (S, side) => seen(S, side) > CALL.PAST;
-/* the side's squad leader: the player for side A while they're in the battle (null while they're not standing), else the side's
-   lowest-numbered bot standing */
+/* the side's squad leader: a person while the side has any, the first of them to have joined (null while they're not standing),
+   else the side's lowest-numbered bot standing */
 function leader(S, side) {
-	if (side == 'A' && S.playerId) { const p = S.units.find(u => u.id == S.playerId); return p && p.state == 'alive' ? p : null }
+	const id = (S.seats || []).find(x => x[0] == side); if (id) { const p = S.units.find(u => u.id == id); return p && p.state == 'alive' ? p : null }
 	let best = null; for (const u of S.units) if (u.side == side && u.bot && !u.rift && u.state == 'alive' && (!best || u.i < best.i)) best = u; return best }
 /* whether a side may call one now ('strike', 'drop' or (0.26.0) 'strafe'), and if not, why: 'wait' (still charging; s: how long at
    the rate now), 'lost' (no strikes: the orbit lost past -0.6), 'orbit' (no strafing run: the orbit not held past +0.4) */

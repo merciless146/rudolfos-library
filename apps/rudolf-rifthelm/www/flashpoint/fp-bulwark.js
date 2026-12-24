@@ -175,7 +175,8 @@ function tick(S, api) {
 	if (!bw.queue.length && !S.units.some(u => u.rift && u.state == 'alive')) endWave(S, true, api);
 	S.units = S.units.filter(u => !(u.rift && u.state == 'dead' && t > u.goneAt)) }
 function startWave(S, api) {
-	const bw = S.bw; bw.phase = 'wave'; bw.queue = queueOf(S, bw.wave); bw.total = bw.queue.length; bw.fell = 0; bw.releaseT = 0.5; bw.waveAt = S.t; bw.ready = {}; bw.hive = null; bw.motes = []; bw.shells = [];
+	const bw = S.bw; if (bw.recount) { bw.recount = false; const sq = S.units.filter(u => !u.rift); bw.npc = sq.filter(u => u.npc).length; bw.players = sq.length - bw.npc; bw.squad = bw.players + NPC_K * bw.npc }   /* (0.36.0: people have come or gone; the wave is the size of who is here) */
+	bw.phase = 'wave'; bw.queue = queueOf(S, bw.wave); bw.total = bw.queue.length; bw.fell = 0; bw.releaseT = 0.5; bw.waveAt = S.t; bw.ready = {}; bw.hive = null; bw.motes = []; bw.shells = [];
 	bw.start = Object.fromEntries(S.units.filter(u => !u.rift).map(u => [u.id, u.res]));
 	bw.seed = {state: 'home', x: bw.tear.x, y: 0, z: bw.tear.z, by: null, t: S.t, plant: 0, claim: null};
 	/* (0.15.0) a Rift surge: in waves 2 to 5, one in eight (or as the battle was told); a Harrow among them */
