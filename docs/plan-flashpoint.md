@@ -1713,7 +1713,7 @@ Built outside this list:
      of the lone member's last waves. The stretches were hurt by bursts but none fell.
    - **Tests:** flashpoint_walls_t.js (21) and flashpoint_walls_browser_t.js (8, port 8969); flashpoint_bulwark_t.js's
      check 4 now says a closed gate stops sight too.
-8. **Stage D's plan** (drafted 2026-12-24, waiting for the owner's choices: [plan-flashpoint-stage-d.md](plan-flashpoint-stage-d.md);
+8. **Stage D's plan** (agreed with the owner 2026-12-24: [plan-flashpoint-stage-d.md](plan-flashpoint-stage-d.md);
    Parts 6 and 7, Part 2c items 6 and 8, Part 5 item 10): written and agreed with the owner before
    building: the relay's messages for rooms of 16 (on Rifthelm's relay and the duel service), the host's state and what is
    sent a second, the measurements of item 3, the pilots in orbit, the black market's service, Contraband drops, and
