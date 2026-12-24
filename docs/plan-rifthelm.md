@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.112: typed chat, on the screen** (docs/plan-flashpoint-stage-d.md Part D11, step 2): in a wing, System (those of it in your
+  star system) and Team (all of it); in a duel over a network, the other pilot. / opens the line, \ on the other channel, CHAT on
+  touch; the ship flies on and no key typed reaches it. "Filter profanity in chat" in Settings, on at first; Mute and Block on every
+  name; the host can silence one. A wing's guests are now told who joins and leaves after them. `tests/rifthelm_chat_browser_t.js` (27).
 - **0.9.111: Flashpoint 0.38.0, the page plays a battle with other people** (docs/plan-flashpoint-stage-d.md Part D4, its first
   PR): a room of people (`fp-room.js`), the battle drawn from either side, by the host's game or a guest's copy, and paused by
   nobody. Groundwork still: the lobby that opens a room comes next, and nothing new shows until then.

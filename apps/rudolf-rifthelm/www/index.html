@@ -118,6 +118,24 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 .card{max-width:min(980px,94vw)}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:500 14px ui-monospace,Menlo,Consolas,monospace;color:#9fb0cc}
 
+/* (0.9.112) chat (chatui.js): the last lines over the HUD, and the line to write in. play.js places it. Over the HUD it takes no click */
+#chat{position:fixed;z-index:6;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;font:13px/1.4 Inter,system-ui,sans-serif;color:#e8edf6;pointer-events:none}
+#chat[hidden],#chat [hidden]{display:none!important}
+#chat.open{pointer-events:auto;background:#0b1424;border:1px solid #2a3a5c;padding:10px}
+#chat button{pointer-events:auto;font:600 13px Inter,system-ui,sans-serif;color:#e8edf6;background:#101a2e;border:1px solid #2a3a5c;min-height:32px;padding:4px 10px;cursor:pointer}
+#chat button:focus-visible,#chat input:focus-visible{outline:2px solid #f2a33a;outline-offset:1px}
+.ch-log{min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end}
+#chat.open .ch-log{overflow-y:auto;justify-content:flex-start;max-height:min(260px,34vh)}
+.ch-l{margin:0;padding:2px 8px;background:rgba(3,6,12,.8);overflow-wrap:anywhere;flex:none;max-width:100%;box-sizing:border-box}#chat.open .ch-l{background:none;padding:2px 0}
+.ch-tag,.ch-by{font-weight:700}.ch-room .ch-tag,.ch-chan.ch-room{color:#6cc9e8!important}.ch-team .ch-tag,.ch-chan.ch-team{color:#7fd1a8!important}
+.ch-row{display:flex;gap:6px}.ch-row .ch-chan{flex:none}.ch-chan:disabled{cursor:default}.ch-in{flex:1 1 0;min-width:0;background:#0e1830;color:#e8edf6;border:1px solid #2a3a5c;padding:4px 8px;font:14px Inter,system-ui,sans-serif;min-height:32px;box-sizing:border-box}
+.ch-who,.ch-menu{display:flex;flex-wrap:wrap;gap:6px}.ch-name{max-width:100%;overflow-wrap:anywhere}.ch-name.off{opacity:.65}
+.ch-hint{margin:0;color:#9fb0cc;font-size:12px}.ch-note{margin:0;padding:2px 8px;background:rgba(3,6,12,.8);color:#f2d36a;font-size:12px;align-self:flex-start}
+.ch-open{align-self:flex-end}
+@media (max-width:600px),(max-height:500px),(pointer:coarse){#chat button,.ch-in{min-height:44px;min-width:44px}.ch-in{font-size:16px}.st-check input{width:44px!important;height:44px!important}.wing-acts button{min-height:44px}}
+@media (max-width:600px),(max-height:500px){#chat.open .ch-log{max-height:22vh}}
+.st-check input{width:20px;height:20px;accent-color:#6cc9e8;flex:none}.wing-acts{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px}.wing-acts button{background:#101a2e;color:#e8edf6;border:1px solid #2a3a5c;padding:3px 9px;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+
 /* settings (settings.js) */
 .st-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
 .st-tabs button{background:#101a2e;color:#c3cde0;border:1px solid #2a3a5c;padding:7px 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
@@ -162,6 +180,7 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 <div id="safe" aria-hidden="true"></div>
 <div id="load">&gt; Rifthelm<br>&gt; plotting the galaxy…</div>
 <div id="port" hidden></div>
+<div id="chat" hidden></div>
 <div id="ov" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="ovT"><div id="ovBody"></div><div class="btns" id="ovBtns"></div></div></div>
 <script src="gamekit.js"></script>
 <script src="i18n.js"></script>
@@ -227,6 +246,9 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 <script src="sound.js"></script>
 <script src="duel.js"></script>
 <script src="net.js"></script>
+<script src="chatwords.js"></script>
+<script src="chat.js"></script>
+<script src="chatui.js"></script>
 <script src="wing.js"></script>
 <script src="wingcruise.js"></script>
 <script src="raids.js"></script>

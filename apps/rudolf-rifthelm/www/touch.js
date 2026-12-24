@@ -28,7 +28,7 @@ function sanitise(x) {
 const shown = (S, auto) => S.show == 'on' || (S.show == 'auto' && !!auto);
 
 /* the buttons: [act, label] */
-const BUTTONS = {fire: 'FIRE', fire2: 'FIRE 2', missile: 'MSL', target: 'TARGET', dock: 'DOCK', cruise: 'CRUISE', gear: 'GEAR', fa: 'FA', radial: 'MENU', map: 'MAP', pause: 'II'};
+const BUTTONS = {fire: 'FIRE', fire2: 'FIRE 2', missile: 'MSL', target: 'TARGET', dock: 'DOCK', cruise: 'CRUISE', gear: 'GEAR', fa: 'FA', radial: 'MENU', map: 'MAP', pause: 'II', chat: 'CHAT'};
 const rect = (x, y, w, h, extra) => Object.assign({x, y, w, h}, extra || {});
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /* every control's box (the stick's as its square; a round button's as its square) */
@@ -37,18 +37,19 @@ function boxes(U) {
 	for (const b of U.buttons) out.push(Object.assign({id: b.act}, b));
 	return out;
 }
-/* the layout for a screen W × H (CSS px). o: {size (%), left (mirrored), inset: {l, r, t, b} (the safe area)} */
+/* the layout for a screen W × H (CSS px). o: {size (%), left (mirrored), inset: {l, r, t, b} (the safe area), chat (0.9.112: a
+   CHAT button, while there is somebody to write to)} */
 function layout(W, H, o) {
 	o = o || {};
 	const ins = Object.assign({l: 0, r: 0, t: 0, b: 0}, o.inset || {});
 	let k = (o.size || 100) / 100, U = null;
 	/* (too big for the screen: smaller until it fits, never under the tap targets' size) */
-	for (let i = 0; i < 12; i++) { U = build(W, H, k, ins); if (fits(U, W, H) || k <= 0.6) break; k *= 0.92 }
+	for (let i = 0; i < 12; i++) { U = build(W, H, k, ins, o.chat); if (fits(U, W, H) || k <= 0.6) break; k *= 0.92 }
 	if (o.left) mirror(U, W);
 	U.k = k; U.W = W; U.H = H; U.left = !!o.left;
 	return U;
 }
-function build(W, H, k, ins) {
+function build(W, H, k, ins, chat) {
 	const land = W >= H, m = 12, L = m + ins.l, Rt = W - m - ins.r, B = H - m - ins.b, T0 = m + ins.t;
 	const bs = Math.max(MIN, Math.round(46 * k)), bw = Math.max(MIN, Math.round((land ? 62 : 56) * k)), gap = Math.max(6, Math.round(8 * k));
 	const r = Math.round(clamp((land ? H : W) * 0.15, 46, 84) * k);
@@ -72,11 +73,14 @@ function build(W, H, k, ins) {
 		[...grid, 'fa', 'radial'].forEach((a, i) => { const b = btn(a, Rt - (n - i) * ww - (n - 1 - i) * gap, y); b.w = ww }) }
 	/* MAP and II in the top right corner (and, landscape, FA and MENU beside them) */
 	(land ? ['fa', 'radial', 'map', 'pause'] : ['map', 'pause']).forEach((a, i, L0) => btn(a, Rt - (L0.length - i) * bw - (L0.length - 1 - i) * gap, T0));
+	/* (0.9.112) CHAT: over the stick (landscape), or at the right edge beside the combat panel (portrait: touch.js places). On that side for
+	   either hand, since that panel stands on the left */
+	if (chat) { if (land) btn('chat', L, stick.y - r - gap - bs); else btn('chat', Rt - bw, T0 + 210).stays = true }
 	for (const b of buttons) b.label = BUTTONS[b.act];
 	const U = {stick, yaw, thr, vert, buttons, land, gap};
 	/* what the HUD keeps clear of: the top of the controls on each side (its panels go above), px from the top */
 	const top = bx => Math.min(...bx.map(b => b.y));
-	const lefts = boxes(U).filter(b => b.x + b.w / 2 < W / 2 && b.y > H / 3), rights = boxes(U).filter(b => b.x + b.w / 2 >= W / 2 && b.y > H / 3);
+	const moves = boxes(U).filter(b => !b.stays), lefts = moves.filter(b => b.x + b.w / 2 < W / 2 && b.y > H / 3), rights = moves.filter(b => b.x + b.w / 2 >= W / 2 && b.y > H / 3);
 	U.top = {left: lefts.length ? top(lefts) : H, right: rights.length ? top(rights) : H, all: Math.min(lefts.length ? top(lefts) : H, rights.length ? top(rights) : H)};
 	return U;
 }
@@ -84,7 +88,7 @@ function build(W, H, k, ins) {
 function fits(U, W, H) { const B = boxes(U); return B.every((a, i) => a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H && B.every((b, j) => j <= i || !overlap(a, b))) }
 function mirror(U, W) {
 	const fx = b => { b.x = W - b.x - b.w };
-	U.stick.x = W - U.stick.x; fx(U.yaw); fx(U.thr); fx(U.vert); U.buttons.forEach(fx);
+	U.stick.x = W - U.stick.x; fx(U.yaw); fx(U.thr); fx(U.vert); U.buttons.filter(b => !b.stays).forEach(fx);
 	const t = U.top.left; U.top.left = U.top.right; U.top.right = t;
 }
 
@@ -157,7 +161,7 @@ function lookQ(q, T) {
    Returns {msgs, target, combat, flight, scanner: {x, y, w, h}} in screen px (msgs: the console's box, its height the
    most it may take). */
 function places(W, H, U, sz) {
-	const m = 12, g = 8, out = {}, top = Math.min(...U.buttons.filter(b => b.y < H / 3).map(b => b.y)), row = U.buttons.filter(b => b.y < H / 3), rowL = Math.min(...row.map(b => b.x)), rowR = Math.max(...row.map(b => b.x + b.w));
+	const m = 12, g = 8, out = {}, row = U.buttons.filter(b => b.y < H / 3 && b.act != 'chat'), rowL = Math.min(...row.map(b => b.x)), rowR = Math.max(...row.map(b => b.x + b.w));
 	const mirrored = U.left, retTop = H / 2 - 36;
 	if (H > W) {
 		/* the console beside the top buttons (on the other side of them when left-handed) */
@@ -166,6 +170,7 @@ function places(W, H, U, sz) {
 		out.target = rect(m, y, Math.min(W - 2 * m, 320), sz.target[1]); y += sz.target[1] + g;
 		out.combat = rect(m, y, sz.combat[0], sz.combat[1]); y += sz.combat[1] + g;
 		if (y + sz.scanner[1] <= retTop) out.scanner = rect(W / 2 - sz.scanner[0] / 2, y, sz.scanner[0], sz.scanner[1]);
+		if (sz.chat) out.chat = rect(m, retTop - sz.chat[1], W - 2 * m, sz.chat[1]);   /* (0.9.112: the last lines of chat, over the reticle) */
 		const fw = Math.min(W - 2 * m, sz.flight[0]);
 		out.flight = rect(mirrored ? W - m - fw : m, U.top.all - g - sz.flight[1], fw, sz.flight[1]);
 	} else {
@@ -184,6 +189,9 @@ function places(W, H, U, sz) {
 		const scores = {msgs: r => r.y * 6 + side(r), combat: r => r.y * 2 + side(r), target: r => r.y * 2 + side(r) * 0.5}, dims = {msgs: [Math.max(240, Math.min(300, Math.round(W * 0.3))), 56], combat: sz.combat, target: sz.target};
 		put('msgs', ...dims.msgs, scores.msgs); put('combat', ...dims.combat, scores.combat); put('target', ...dims.target, scores.target);
 		put('scanner', sz.scanner[0], sz.scanner[1], r => r.y + Math.abs(cx(r) - W / 2));
+		/* (0.9.112) the last lines of chat: as near over the reticle as there is room; with none, there all the same: they pass */
+		if (sz.chat) { const near = r => Math.abs(cx(r) - W / 2) + Math.abs(r.y + r.h - retTop) * 1.5; let ok = null; for (const w of [sz.chat[0], sz.chat[0] * 0.75]) if (!ok && (ok = put('chat', Math.round(w), sz.chat[1], near)) && ok.y > H * 0.6) { delete out.chat; busy.pop(); ok = null }
+			if (!out.chat) out.chat = rect(W / 2 - sz.chat[0] / 2, retTop - sz.chat[1], sz.chat[0], sz.chat[1]) }
 		/* (no room left on a small screen: the console, the target and the combat panel still go up, over other panels
 		   but never over the controls; the scanner is left out) */
 		busy.length = 0; busy.push(...boxes(U).map(b => rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8)));

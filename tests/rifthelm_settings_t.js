@@ -24,7 +24,7 @@ try {
 	for (const m of cap.matchAll(/'([^']+)'/g)) asked.add(m[1]);
 	/* (what's asked: anything that starts with a capital, as every string shown does; not ids like 'high' or 'audio.on') */
 	/* (0.9.15: or among the keyed strings added beside the list, chooser.js's, in every language) */
-	const CH = Object.assign({}, require(path.join(DIR, 'chooser.js')).STR, require(path.join(DIR, 'manifest.js')).WORDS, require(path.join(DIR, 'cruisers.js')).WORDS, require(path.join(DIR, 'wingcruise.js')).WORDS),   /* (0.9.87: and those of these three) */
+	const CH = Object.assign({}, require(path.join(DIR, 'chooser.js')).STR, require(path.join(DIR, 'manifest.js')).WORDS, require(path.join(DIR, 'cruisers.js')).WORDS, require(path.join(DIR, 'wingcruise.js')).WORDS, require(path.join(DIR, 'chatui.js')).WORDS),   /* (0.9.87: and those of these three) */
 		 keyed = x => CH[x] && I.LANGS.slice(1).every(l => CH[x][l[0]]);
 	const missing = [...asked].filter(x => /^[A-Z]/.test(x) && !I.EN.includes(x) && !keyed(x));
 	ok('6. every menu, HUD, control and caption string the game asks for has its translations', !missing.length, missing);
@@ -82,5 +82,10 @@ try {
 	ok('25. (0.7.5) mouse flight steers with yaw by default (roll if the pilot chooses it, saved; nonsense back to yaw), pitch inverted if chosen; in the settings, with its words in every language', D.controls.mouseRoll === false && mc.mouseRoll === true && md.mouseRoll === false && D.controls.invertMouse === false
 		&& /if \(game\.settings\.controls\.mouseRoll\) roll -= dz\(mx\) \* k; else yaw \+= dz\(mx\) \* k; pitch \+= dz\(my\) \* k \* \(game\.settings\.controls\.invertMouse \? -1 : 1\)/.test(PL)
 		&& ['Mouse left and right', 'Yaw', 'Roll'].every(x => I.EN.includes(x)));
+	/* (0.9.112) chat */
+	const c0 = St.sanitise(undefined).chat, c1 = St.sanitise({chat: {filter: false, blocked: ['Rook', 5, '', 'x'.repeat(61), 'Ada']}}).chat, c2 = St.sanitise({chat: {filter: 'no', blocked: 'all'}}).chat;
+	ok('26. (0.9.112) chat: the filter is on at first; turned off, and the names blocked, are kept; nonsense is dropped', c0.filter === true && !c0.blocked.length && c1.filter === false && c1.blocked.join() == 'Rook,Ada' && c2.filter === true && !c2.blocked.length, [c0, c1, c2]);
+	const KC = {chat: ['Slash'], chatChannel: ['Backslash'], fire: ['Semicolon'], gear: ['KeyL']}, S3 = St.DEFAULTS(); S3.controls.keys.fire = ['Slash'];
+	ok('27. (0.9.112) chat\'s keys are / and \\, on the Controls page in both schemes; a key the player had given to something else before stays that action\'s alone', /chat: \['Slash'\], chatChannel: \['Backslash'\]/.test(PLAY) && ['chat', 'chatChannel'].every(a => St.SIMPLE.includes(a) && St.GROUPS.some(g => g[1].includes(a))) && !St.bindings(KC, S3).chat.length && St.bindings(KC, S3).fire.join() == 'Slash' && St.bindings(KC, S3).chatChannel.join() == 'Backslash' && St.bindings(KC, St.DEFAULTS()).chat.join() == 'Slash');
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

@@ -296,8 +296,8 @@ function assaultPanel(ctx, x, y, w, a) {
 const SCAN_PHONE = [100, 30];
 let placed = null;
 function phonePlaces(W, H, h, k) {
-	const th = h.target && h.target.land ? 138 : 118, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw;   /* (0.9.82: room for the target display) */
-	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k]})};
+	const th = h.target && h.target.land ? 138 : 118, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw + ':' + !!h.chat;   /* (0.9.82: room for the target display) */
+	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k], chat: h.chat ? [260, 44] : null})};
 	return placed.at;
 }
 /* the console on a phone: each message wrapped to the box, the newest kept when they don't all fit */
@@ -475,6 +475,8 @@ function draw(ctx, W, H, h, t) {
 	/* ---- bottom left: flight ---- */
 	const bw = PL ? at(PL.flight).w : small2 ? 240 : 290, bh = 118, bx = PL ? at(PL.flight).x : 16, by = PL ? at(PL.flight).y : H - bh - (h.touch ? H - lift('left') : 16);
 	box(ctx, bx, by, bw, bh);
+	/* (0.9.112) where the last lines of chat go (play.js places them, in screen px): over the combat panel, or a phone's own place */
+	RiftHUD.chatAt = PL ? PL.chat || null : {x: bx * k0, bottom: H0 - (by - 92) * k0, w: Math.max(bw, 300) * k0, h: Math.max(60, (by - 92) * k0 - 110)};
 	if (h.combat) {
 		ctx.save(); if (PL && PL.combat) ctx.translate(at(PL.combat).x - bx, at(PL.combat).y - (by - 84));   /* (a phone: in its own place) */
 		const k = h.combat, py = by - 84;
@@ -545,7 +547,7 @@ function draw(ctx, W, H, h, t) {
 	if (h.target && h.target.wire && !PL) {
 		const R0 = small2 ? 38 : 50, pad = R0 + 16, sLeft = h.scanner ? cxk - (small2 ? 110 : 150) - 8 : W;
 		let sxc = bx + bw + 12 + pad, syc = by + bh - R0 - 14;
-		if (sxc + pad > sLeft) { sxc = bx + pad; syc = by - (h.combat ? 84 : 0) - 12 - R0 - 14 }
+		if (sxc + pad > sLeft) { sxc = bx + pad; syc = by - (h.combat ? 84 : 0) - 12 - R0 - 14; if (RiftHUD.chatAt) { const y = syc - R0 - 34; RiftHUD.chatAt.over = {bottom: H0 - y * k0, h: Math.max(44, y * k0 - 100)} } }   /* (0.9.112: the last lines of chat go over it) */
 		scope(ctx, sxc, syc, R0, h.target, h.navMark || (h.target.nav ? {name: h.target.name, dist: h.target.dist} : null));
 		h.target.scopeAt = {x: sxc, y: syc, r: R0};
 	}
