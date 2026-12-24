@@ -38,7 +38,7 @@ hosting), `limit` (too big or too fast) and `time` (no hello within 10 s, nobody
 player silent for 60 s).
 
 **Limits:** 8 KB a message; 90 messages a second with a burst of 180 (a game sends 30, and a ping a second); 2,000
-rooms; 8 connections from one address at once (the Node relay; Cloudflare's own limits cover the Worker).
+rooms; 20 connections from one address at once (the Node relay; Cloudflare's own limits cover the Worker).
 
 **Privacy:** the relay never tells a player the other's address, and logs nothing about players. The game sends
 nothing anywhere but the relay the player picked for a match.
@@ -112,6 +112,30 @@ they stay within the relay's reach however far the system's worlds are.
   (the host to each pilot left in a system): one of the wing jumped away from it. `st`, `wing`, `jump`, `in` and `wh`'s fifth item
   carry `sd`, the day the system's worlds stand at in that game. A ship or a shot far from the message's centre has a centre of its
   own (`o`; `at` for an NPC).
+
+### Protocol 3: rooms of up to sixteen (Flashpoint)
+
+For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node relay and the Worker; Rudolf OS's
+`rudolf-duel` follows (Part D5) and answers `"bad"` until then. Protocols 1 and 2 are exactly as above.
+
+    {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"host", "size":2-16, "mode":"koth"}
+    {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"quick", "size":2-16, "mode":"koth"}
+    {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"join", "code":"ABC234"}
+
+- `mode` is the kind of battle, 2 to 12 small letters. The relay only compares it.
+- `host`: answered `{"t":"room","code","open":false,"size"}`. The room is closed to quick match until the host opens it.
+- `join`: `{"t":"paired","role":"guest","id":1-15,"size","code","mode"}`, and the host `{"t":"joined","id"}`, as protocol 2.
+- `quick`: the fullest open room of the same game, version and mode with a place, as a `join`. With none, the player hosts
+  a new one, open: `{"t":"room","code","open":true,"size"}`. On the Worker the room may fill or close on the way: then
+  `"full"` or `"busy"`, and the game asks again.
+- **The host's word to the relay:** `{"t":"open","on":true|false}` opens or closes the room to quick match (its code works
+  either way). `{"t":"kick","id":N}` removes a player: they get `{"t":"error","why":"removed"}`, the host gets their
+  `left`, and their address cannot join that room again. Others behind the same router are kept out by it too, unless
+  they are in already. A guest sending either is let go.
+- **Messages and leaving** are protocol 2's, with `"to"` 1 to 15 and the same rules against forging.
+- **Time:** a host may play on alone for two hours (beside bots). Anyone silent for 60 s is let go, the lone host too.
+- **A slow line:** the Node relay lets go a player with more than 1 MB waiting to be sent to them.
+- **The Worker's address** carries the routing: `?want=quick&proto=3&ver=...&mode=koth`; `host` and `join` as before.
 
 ## The game's part
 
