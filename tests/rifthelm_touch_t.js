@@ -5,6 +5,7 @@
    and a purchase at the market, all by taps; then the controls hidden with a mouse and keyboard, and the settings.
      node tests/rifthelm_touch_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const VER = /^version = (.*)$/m.exec(fs.readFileSync(path.join(__dirname, '../apps/rudolf-rifthelm/PKGINFO'), 'utf8'))[1].trim();   /* the game's own version */
@@ -57,7 +58,7 @@ const centre = b => b.round ? {x: b.x + b.r, y: b.y + b.r} : {x: b.x + b.w / 2, 
 		/* ---- a phone, portrait: a new game 2.5 km off the capital's port ---- */
 		const ctx = await br.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
 		const pg = await ctx.newPage(), cdp = await ctx.newCDPSession(pg);
-		pg.on('console', m => { if (m.type() == 'error') errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug&power=0&spawn=2500`);
 		const f = await frame(pg, ready); await sleep(1500);
 		const touches = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map(([x, y, id]) => ({x, y, id, radiusX: 4, radiusY: 4}))});

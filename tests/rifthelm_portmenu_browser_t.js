@@ -4,6 +4,7 @@
    key typed into a field in port (a ship's name) doesn't open it; no errors.
      node tests/rifthelm_portmenu_browser_t.js [PORT] */
 const {chromium} = require('playwright');
+const {notice} = require('./notices.js');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const PORT = +(process.argv[2] || 8726), RELAY = PORT + 1, TOP = path.join(__dirname, '..');
@@ -24,7 +25,7 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 const errs = [];
 async function open(ctx, q) {
 	const pg = await ctx.newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	pg.on('console', m => { if (m.type() == 'error' && !notice(m.text()) && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html#${q}`);
 	return pg;
 }

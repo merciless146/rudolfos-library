@@ -97,9 +97,11 @@ const errs = [];
 		const hud = await f.evaluate(() => { const S = FpBattle.S; return {phase: S.bw.phase, lost: S.bw.lost, hud: !!document.getElementById('fpHUD')} });
 		ok('9. the HUD for a wave: its number, the Riftborn left, the waves lost and the seed', hud.hud && hud.phase == 'wave', hud);
 		/* (0.15.0) a sentry: Use away from the console sets it down where the player stands; it fires at the Riftborn */
-		await f.evaluate(() => { const S = FpBattle.S, me = FpBattle.me; me.sentryTier = 1; me.x = -6; me.z = 20; me.y = 0; me.hp = me.suit.hp; FpBattle.cam.yaw = Math.PI; for (const u of S.units) if (u.rift) { u.state = 'dead'; u.goneAt = 0 } const k = RiftFpBattle.Bw.spawnRift(S, 'shardling', S.api, {x: -6, z: 31, y: 0}); k.thinkAt = 1e9; k.pace = 0 });
-		await sleep(300); await pg.keyboard.down('KeyE'); await sleep(200); await pg.keyboard.up('KeyE'); await sleep(1500);
-		const sen = await f.evaluate(() => { const S = FpBattle.S, st = S.bw.sentries[0]; return {n: S.bw.sentries.length, z: st && st.z, ids: FpBattle.R.ids().filter(i => /^sentry/.test(i)), fired: S.bolts.some(b => b.w == 'rotary' && b.from == FpBattle.me.id) || S.events.some(e => e.type == 'sentryshot')} });
+		await f.evaluate(() => { const S = FpBattle.S, me = FpBattle.me; me.sentryTier = 1; me.x = -6; me.z = 20; me.y = 0; me.hp = me.suit.hp; FpBattle.cam.yaw = Math.PI; for (const u of S.units) if (u.rift) { u.state = 'dead'; u.goneAt = 0 } const k = RiftFpBattle.Bw.spawnRift(S, 'shardling', S.api, {x: -6, z: 31, y: 0}); k.thinkAt = 1e9; k.pace = 0; const n0 = S.seq;
+			/* (its shots seen as they are fired, every frame: a round is in the air for a fortieth of a second, and the Riftborn it fires at soon dead) */
+			window.sentryFired = false; const look = () => { if (S.bolts.some(b => b.w == 'rotary' && b.from == me.id) || S.events.some(e => e.n > n0 && e.type == 'sentryshot')) window.sentryFired = true; else requestAnimationFrame(look) }; look() });
+		await sleep(300); await pg.keyboard.down('KeyE'); await sleep(200); await pg.keyboard.up('KeyE'); await until(() => window.sentryFired && FpBattle.R.ids().includes('sentry:top'), 100);
+		const sen = await f.evaluate(() => { const S = FpBattle.S, st = S.bw.sentries[0]; return {n: S.bw.sentries.length, z: st && st.z, ids: FpBattle.R.ids().filter(i => /^sentry/.test(i)), fired: window.sentryFired} });
 		await at(-3, 22, 0, Math.PI + 0.5, 0.15); await sleep(400); await shot('10-sentry');
 		ok('10. Use, away from the console, sets the player\'s sentry down where they stand; drawn, it fires at the Riftborn', sen.n == 1 && sen.z < 20 && sen.ids.includes('sentry:base') && sen.ids.includes('sentry:top') && sen.fired, sen);
 		ok('11. no errors', errs.length == 0, errs.slice(0, 5));
