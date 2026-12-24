@@ -1,0 +1,33 @@
+/* Rifthelm 0.9.97: the construction ship's own model and the fleet carrier's new hull
+   (apps/rudolf-rifthelm/www/meshes.js constructorShip and HULLS.carrier), in node.
+     node tests/rifthelm_yardmodels_t.js */
+const path = require('path');
+const DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www');
+const Me = require(path.join(DIR, 'meshes.js')), S = require(path.join(DIR, 'ships.js')), HS = require(path.join(DIR, 'hullshape.js')), fs = require('fs');
+let P = 0, N = 0;
+const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d ? ' - ' + JSON.stringify(d) : '')) } };
+const box = m => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.p.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.p[i + k]); hi[k] = Math.max(hi[k], m.p[i + k]) } return {lo, hi} };
+/* triangles of a colour (to 2 places), and those that are lit (the colour's fourth number) */
+const lit = m => { let n = 0; for (let i = 3; i < m.c.length; i += 12) if (m.c[i] >= 0.8) n++; return n };
+const has = (m, c) => { for (let i = 0; i < m.c.length; i += 12) if (Math.abs(m.c[i] - c[0]) < 0.01 && Math.abs(m.c[i + 1] - c[1]) < 0.01 && Math.abs(m.c[i + 2] - c[2]) < 0.01) return true; return false };
+try {
+	const c = Me.constructorShip(600, 'high'), cl = Me.constructorShip(600, 'low'), b = box(c), old = Me.ship(600, 'high');
+	ok('1. the construction ship has a model of its own: not the old wedge, and many times its triangles', c.count() > old.count() * 10 && cl.count() > old.count() * 5, [c.count(), cl.count(), old.count()]);
+	ok('2. as long as asked, nose on +z, and every number finite', Math.abs(b.hi[2] - 300) < 2 && Math.abs(b.lo[2] + 300) < 2 && !c.p.some(x => !isFinite(x)) && !c.n.some(x => !isFinite(x)), b);
+	ok('3. a thousand triangles at most, and no more at low quality', c.count() <= 1000 && cl.count() <= c.count(), [c.count(), cl.count()]);
+	ok('4. its assembly rings and crane booms in hazard yellow, wider than its bridge and its engines', has(c, [0.86, 0.62, 0.12]) && b.hi[0] > 600 * 0.2 && b.hi[1] > 600 * 0.15, b);
+	ok('5. lit: floodlights at the rings\' corners and the booms\' tips, its bridge\'s windows, its engines', lit(c) >= 10 * 12 + 2 && lit(cl) >= 10 * 12, [lit(c), lit(cl)]);
+	ok('6. the same ship every time it is made (its stock of containers is seeded)', JSON.stringify(Me.constructorShip(600, 'high').p) == JSON.stringify(c.p));
+	const src = fs.readFileSync(path.join(DIR, 'play.js'), 'utf8');
+	ok('7. the game draws it, and its target picture, from that model (the wedge no longer)', /R\.upload\('constructor', Me\.constructorShip\(600, quality\)\)/.test(src) && /Wi\.edges\(Me\.constructorShip\(600, 'low'\)\.p\)/.test(src) && !/Me\.ship\(600,/.test(src));
+
+	const h = S.ships().find(x => x.id == 'bastion'), m = Me.ship(h.length, 'high', h), ml = Me.ship(h.length, 'low', h), mb = box(m), O = HS.outlineOf(h, h.length) || HS.OUTLINE.carrier;
+	ok('8. the fleet carrier: still a carrier\'s hull, inside its outline (what it collides with)', m.family == 'carrier' && (() => { for (let i = 0; i < m.p.length; i += 3) { const z = Math.max(-h.length / 2, Math.min(h.length / 2, m.p[i + 2])), E = HS.at(O, h.length, z), t = h.length * 0.012; if (Math.abs(m.p[i]) > E.w + t || m.p[i + 1] > E.hi + t || m.p[i + 1] < E.lo - t) return false } return true })());
+	ok('9. a lit ship: its deck\'s edges, dashes and pad bars, its hangar bays, its bridge and mast, six engines', lit(m) >= 150 && lit(ml) >= 60, [lit(m), lit(ml)]);
+	/* the deck is the widest thing aboard; the island stands well above it, to one side */
+	let deckY = null, top = -1e9, topX = 0; for (let i = 0; i < m.p.length; i += 3) { if (m.p[i] >= mb.hi[0] - 1e-6) deckY = deckY == null ? m.p[i + 1] : Math.max(deckY, m.p[i + 1]); if (m.p[i + 1] > top) { top = m.p[i + 1]; topX = m.p[i] } }
+	ok('10. an island stands over the flight deck, to starboard: its mast is the ship\'s highest point, a third of the hull\'s height above the deck', topX > h.length * 0.05 && top - deckY > (mb.hi[1] - mb.lo[1]) * 0.33, {deckY, top, topX, h: mb.hi[1] - mb.lo[1]});
+	ok('11. within the hulls\' budget: 700 triangles at most, fewer at low quality', m.count() <= 700 && ml.count() < m.count(), [m.count(), ml.count()]);
+} catch (e) { N++; console.log('FAIL (exception) ' + (e && e.stack || e)) }
+console.log(P + ' passed, ' + N + ' failed');
+process.exit(N ? 1 : 0);
