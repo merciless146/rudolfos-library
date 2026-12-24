@@ -49,7 +49,7 @@ function tick(S, api) {
 		const k = rd.waves[rd.wave], free = S.units.filter(u => u.side == 'B' && u.out).slice(0, k);
 		for (const u of free) { u.out = false; u.state = 'dead'; u.respawn = 0 }   /* (fp-battle.js's respawn brings each down by pod on the landing field) */
 		rd.wave++; rd.waveAt = t; rd.landAt = 1e9; api.ev(S, 'wave', {wave: rd.wave, of: rd.waves.length, k: free.length});
-		api.say(S, 'A', rd.wave == 1 ? 'raidin' : rd.wave == rd.waves.length ? 'lastwave' : 'wave', {n: rd.wave, of: rd.waves.length}); api.say(S, 'B', 'landed', {n: rd.wave}) }
+		api.say(S, 'A', rd.wave == 1 ? 'raidin' : rd.wave == rd.waves.length ? 'lastwave' : 'raidwave', {n: rd.wave, of: rd.waves.length}); api.say(S, 'B', 'landed', {n: rd.wave}) }
 	/* a raider down stays down; the wave's end gives the next a few seconds' pause */
 	for (const u of S.units) if (u.side == 'B' && !u.out) { if (u.state == 'alive' || u.state == 'pod') u.landed = true; else if (u.state == 'dead' && u.landed) { u.out = true; u.landed = false; u.respawn = 1e9; rd.down++ } }
 	const up = S.units.filter(u => u.side == 'B' && !u.out);

@@ -220,7 +220,27 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24); items 1, 2 and 4 to do, in that order (scheduled track FE).
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and green on main since. Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+Rifthelm 0.9.113, 2026-12-24); its sound and captions, HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
+
+### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
+How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
+every translated text swapped for marked letters, so that English left over shows (home, travel, fittings, market, settings, contracts, and a
+battle of each kind but a raid, whose words were read in the code); the HUD's texts measured for overlaps, in the nine languages, at
+1280 by 720 and on a phone (740 by 360), in the same battles; each model's size, and whether it has a lighter version.
+
+| Part 7 asks for | There | Missing |
+| --- | --- | --- |
+| **Every string in the nine languages** | 881 strings, each with its eight translations | **Built in 0.38.1.** English only: "Attack at" and "Defend" on the contracts' board, "The raiders", the gamepad's prompt. **Wrong in every language:** two of the radio's lines were written twice under one key, so a cannon lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's "coming down!". A screen reader heard a slider as "graphics.res", and a list without a name. Left in English on purpose: names (powers, peoples, worlds, makers, soldiers) and keys as keyboards have them |
+| **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end has only the radio's click |
+| **Captions** | 26 kinds of sound, with where they come from; the radio always written | heard but not captioned: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
+| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
+| **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
+
+`tests/flashpoint_words_t.js` keeps the words so: a line written twice, a battle saying another's, or a new text without its eight
+translations fails it.
+
+### Item 3: the games check
 
 What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 read):
 
