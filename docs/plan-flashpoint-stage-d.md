@@ -94,6 +94,21 @@ players together**. The paid plan starts at $5 a month with a million requests, 
 room.
 
 ## Part D3. The match over a network
+**Status:** built (Flashpoint 0.37.0, Rifthelm 0.9.106): `fp-net.js`, `net.js`'s rooms of protocol 3, the relay's `side`;
+`tests/flashpoint_net_t.js` (23). No screen uses it yet: the lobby (Part D4) does, with the page's own part of item 7 (the
+battle going on while the page is not in view, and nothing pausing it).
+- **As item 5, changed:** the host tells each side what has changed since it last told it, not the whole each time (the
+  connection loses nothing and keeps the order); whoever comes later is told the whole first. Two tellings, one a side, so
+  that item 6 holds: an enemy's health, ammunition and gear, and where a cloaked enemy is, are never sent.
+- **Item 4:** the host looks back 300 ms at most, not 200, since that includes the 100 ms the others are shown in the past.
+- **Item 8:** a guest silent for 10 s is let go and a bot has the place (net.js, `leave`); coming back to it within two minutes
+  is the lobby's (`join`'s `kept`).
+- **Measured** on a pretended line through the relay's own code: at 25, 75 and 150 ms each way the others are shown within 5 to
+  8 cm of where they were (99 in 100; 13 cm in Dreadnought); one's own soldier is put right by a few centimetres now and
+  then (11 cm at most in 99 of 100). Aiming at a dodging enemy hits 77% at 100 ms each way against 79% beside the host; without
+  the looking back, 6%. Sixteen people: the host sends about 52 KB a second (both sides), a guest 2 KB and hears 25 KB; a step
+  takes the host under 1 ms. A line stalled for 2.5 s recovers. Real connections were tried on one computer only.
+
 A new file, `fp-net.js`, on `net.js`'s transports.
 
 1. **The host's game decides everything:** movement, hits, captures, the cannon, the pay slip's figures. Guests send

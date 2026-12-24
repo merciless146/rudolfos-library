@@ -132,6 +132,8 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
   either way). `{"t":"kick","id":N}` removes a player: they get `{"t":"error","why":"removed"}`, the host gets their
   `left`, and their address cannot join that room again. Others behind the same router are kept out by it too, unless
   they are in already. A guest sending either is let go.
+- **Sides:** `{"t":"side","id":N,"side":"A"|"B"|null}` from the host says whose side a guest is on. A message of the host's that
+  begins `{"t":"g","to":"A",` goes to that side's guests only. So the host sends each side what that side may know, once.
 - **Messages and leaving** are protocol 2's, with `"to"` 1 to 15 and the same rules against forging.
 - **Time:** a host may play on alone for two hours (beside bots). Anyone silent for 60 s is let go, the lone host too.
 - **A slow line:** the Node relay lets go a player with more than 1 MB waiting to be sent to them.
