@@ -33,7 +33,7 @@ function place(star, world, seed, day) {
 	const r = rng(seed ^ 0x51c3), P = {star, world, scene, body: b, seed, day0: Math.floor(day)};
 	if (b.locked) {
 		/* near the terminator, where most of a locked world's people live: the sun 2 to 14 degrees up, or just set */
-		const bf = Sc.bodyFrame(b, Sc.turnOf(b, Math.floor(day), (day - Math.floor(day)) * 86400)), toSun = norm(sub(sunOf(scene, b).pos, b.pos));
+		const bf = Sc.bodyFrame(b, Sc.turnOf(b, day, 0)), toSun = norm(sub(sunOf(scene, b).pos, b.pos));
 		const sl = [dot(toSun, bf.x), dot(toSun, bf.y), dot(toSun, bf.z)], e = (r() < 0.8 ? 2 + r() * 12 : -(1 + r() * 6)) * Math.PI / 180;
 		/* a point (90° - e) from the sub-solar point, on a great circle drawn from the seed */
 		const a0 = norm(Math.abs(sl[2]) < 0.9 ? cross(sl, [0, 0, 1]) : cross(sl, [1, 0, 0])), a1 = cross(sl, a0), th = r() * 2 * Math.PI;
@@ -48,7 +48,7 @@ function sunOf(scene, b) { const host = b.parent ? scene.bodies.find(x => x.name
 function sceneOn(P, day) { if (P.scene.day !== day) { P.scene = Sc.build(P.star, {day, port: null}); P.body = P.scene.bodies.find(x => x.name == P.world) } return P.scene }
 /* the local frame at the place at a moment: up, east and north in the system's frame, and the place itself */
 function frame(P, day, t) {
-	day += (t || 0) / 86400; sceneOn(P, day); const b = P.body, bf = Sc.bodyFrame(b, Sc.turnOf(b, Math.floor(day), (day - Math.floor(day)) * 86400));
+	day += (t || 0) / 86400; sceneOn(P, day); const b = P.body, bf = Sc.bodyFrame(b, Sc.turnOf(b, day, 0));
 	const dl = [Math.cos(P.lat) * Math.cos(P.lon), Math.cos(P.lat) * Math.sin(P.lon), Math.sin(P.lat)], up = norm(add(add(mul(bf.x, dl[0]), mul(bf.y, dl[1])), mul(bf.z, dl[2])));
 	let east = cross(bf.z, up); if (len(east) < 1e-6) east = cross([1, 0, 0], up); east = norm(east); const north = cross(up, east);
 	return {up, east, north, at: add(b.pos, mul(up, b.radius))} }

@@ -272,7 +272,7 @@ a fluid, not floating in empty space. Pilots who want raw Newtonian flight can s
   holds pitch and yaw to what the side thrusters can bend the path through (radius = speed² / side thrust), so
   the ship carves wider arcs rather than sliding. Roll isn't held back, because it doesn't bend the path.
 - **Strafing:** up to 30% of top speed sideways or vertically, for docking and dodging.
-- **Spinning frames:** near a station, FA flies relative to it, matching its drift and its spin (with
+- **Spinning frames:** near a station, FA flies relative to it, matching its drift and, on the run in to a spinning mouth (0.9.103), its spin (with
   feed-forward for the centripetal and Coriolis terms). So at a spinning port, "hold still" means "turn with the
   port". The thrusters still set the limits, which is what makes a fast-spinning Trefoil harder to dock at than a
   Halo with its still dock (see the station classes on the design canvas).
@@ -1501,6 +1501,15 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.103: ports in orbit go at a twentieth of their speed** (the owner, 2026-12-24: "Orbital starports are traveling in
+  orbit too fast. They need to go about a twentieth of the speed they are currently set to orbit at"). A port holds still
+  and its world turns under it, so its speed over the ground is the world's turning: up to 8,672 m/s in the 56 ports
+  measured, 434 now. `scene.js` `PACE` (1/20) slows every world's turning while you fly, ground ports' worlds too; the
+  galaxy's days still count in full, so day lengths from one day to the next and locked worlds' faces are as they were.
+  Found on the way: within 8 km of a spinning port (Trefoil, Bloom, the Precursor anchorage) flight assist chased the
+  port's spin and flung a ship holding still round it at up to 1,000 m/s, which looks like the port racing round. The
+  spin is now matched only on the run in to the mouth and inside (`nearFrame`). A save made low over a world by an
+  earlier version, now under a hill, is put 300 m over the ground. 8 checks in `tests/rifthelm_portorbit_t.js`.
 - **0.9.102: mouse flight keeps the mouse on the Chromium desktop when the keyboard is off the game's frame** (the owner,
   2026-12-23: "Mouse capture between Native and Chromium seem to still be inconsistent and having issues. Rifthelm on
   Chromium is now not capturing the mouse when mouse flight is toggled on"). Found by replaying the real desktop page with
