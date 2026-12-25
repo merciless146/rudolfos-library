@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Mu = window.RiftMusic;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -91,6 +91,19 @@ const say = (text, col) => { game.msgs.push({text, col, t: game.t}); if (game.ms
 const at = x => [x.x, x.y, x.z];
 const owner = () => game.port ? F.byId(game.port.owner) : null;
 
+/* ---------------- music (music.js) ----------------
+   Which the moment asks for: the fast pieces while there is fighting where you are (a hostile ship within 9 km or one after you,
+   a hit in the last 8 s, a war's fight or an assault's ships about you, a duel, a cruisebreaker's contest), and for 10 s after;
+   the quiet ones otherwise: docked, flying, in cruise */
+const MUSIC = {near: 9000, fight: 12000, hit: 8, linger: 10};
+function musicMood() {
+	if (!s || !scene || !game.pcs || game.docked) return 'ambient';
+	const now = game.t, near = (n, r) => len(sub(n.s.p, s.p)) < r; let hot = !!game.duel || !!cruX();
+	if (!hot && !game.cruise.on) hot = (game.hitAt != null && now - game.hitAt < MUSIC.hit) || !!(game.as && game.as.on && !game.as.over)
+		|| game.npcs.some(n => n.cs && !n.cs.dead && n.s && n.member == null && (((isHostile(n) || n.foe == ME) && n.role != 'depot' && near(n, MUSIC.near)) || (n.fight && near(n, MUSIC.fight))));
+	if (hot) game.musicHot = now;
+	return game.musicHot != null && now >= game.musicHot && now - game.musicHot < MUSIC.linger ? 'combat' : 'ambient';
+}
 /* ---------------- settings (settings.js) ---------------- */
 const fovNow = () => game.settings ? game.settings.graphics.fov : 70;
 const reduceFlash = () => { const f = game.settings.a11y.flash; return f == 'os' ? !!RG.reduceFlash : f == 'on' };
@@ -111,7 +124,7 @@ function applySettings(what) {
 	const S = game.settings, all = !what;
 	if (all || what == 'lang') I18.setLang(I18.resolve(S.lang, RG.lang, navigator.language));
 	if (all || what == 'controls') RG.bind(St.bindings(KEYS, S));
-	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio); Snd.setSpace && Snd.setSpace(S.audio.space) }
+	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio); Snd.setSpace && Snd.setSpace(S.audio.space); Mu.set({on: S.audio.on && S.audio.music, vol: S.audio.musicVol, ambient: S.audio.ambient, combat: S.audio.combat}) }
 	if (all || what == 'graphics') { const q = lowPower() ? 'low' : S.graphics.quality; if (q != quality) { quality = q; if (R && scene) meshes() } if (game.lastView) RG.emit ? RG.emit('resize', game.lastView) : view && view.refit() }
 	if (all || what == 'hud' || what == 'a11y') { H.setOptions && H.setOptions({size: S.hud.size / 100, messages: S.hud.messages, msgTime: S.hud.msgTime, palette: S.a11y.palette, contrast: S.a11y.contrast}); hud.style.opacity = S.hud.opacity / 100 }
 	if (what == 'hints') { S.hints.seen = []; game.hint = null; game.hintAt = 0 }   /* (turned off or on: all of them again) */
@@ -213,6 +226,7 @@ async function start() {
 	$('load').remove();
 	/* sound starts on the first touch, click or key (browsers insist) */
 	const unlock = () => Snd.unlock();
+	Mu.init({bus: () => Snd.bus(), mood: musicMood});
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
