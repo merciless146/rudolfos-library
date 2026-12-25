@@ -30,6 +30,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 ```
 apps/<name>/PKGINFO     name, version, kind, title, summary, description, icon, category, license, homepage
 apps/<name>/www/        the files, served by Rudolf OS at /pkg/<name>/www/
+apps/<name>/notes/      (rudolf-rifthelm) one file for each pull request; the version is counted from them (tools/release.py)
 apps/<name>/source/     (programs built from source) the corresponding source, published as source/<name>-<version>-src.tar.xz
 apps/rudolf-wine/       (kind debs) only a PKGINFO template: the package is made from wine-build.yml's newest build on main
                         (tools/wine-fetch.py, tools/debspkg.py), its source published beside it
@@ -47,7 +48,7 @@ wip/<game>/             games still being made (not built or published until the
 docs/                   plans for games in the works (docs/plan-rifthelm.md: Rifthelm, released as an alpha; docs/plan-flashpoint.md: Flashpoint, its ground game)
 tests/                  each game's browser test (Chromium, in a sandboxed frame as the desktop opens it)
 wine/                   Rudolf OS's own Wine, built from Debian 13's with RudolfOS's iso/wine/patches (wine/README.md)
-tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, catalog.py, keycheck.py, wos-stats.py,
+tools/                  rpk-tool.py (from RudolfOS iso/pkgtools), publish.sh, release.py, catalog.py, keycheck.py, wos-stats.py,
                         wine-fetch.py and debspkg.py (rudolf-wine)
 site/                   the Library's web page
 .github/workflows/publish.yml   builds, signs and publishes on every change to main
@@ -71,7 +72,8 @@ reproducible: an app that did not change gives the same bytes, so computers do n
 
 ## Publishing a new version
 
-1. Change the app's files and raise `version` in its `PKGINFO`.
+1. Change the app's files and raise `version` in its `PKGINFO`. **Rifthelm and Flashpoint are different:** change no version
+   and add one file to `apps/rudolf-rifthelm/notes/` (its README.md says how); `tools/release.py` counts the version from them.
 2. Merge to main. The **Publish the Library** workflow builds, signs and publishes. Computers see the update in the
    App Store's Updates.
 

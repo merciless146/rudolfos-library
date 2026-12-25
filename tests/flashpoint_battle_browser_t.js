@@ -4,6 +4,7 @@
    down), a battle fought to its end and its pay slip (paid into the wallet in the employer's currency, standing moved,
    the record kept), and the battle on a phone's screen with touch's buttons.
      node tests/flashpoint_battle_browser_t.js [PORT] [SHOTDIR] */
+const FPV = /const BUILD = \{name: 'Rifthelm: Flashpoint', version: '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint/flashpoint.js'), 'utf8'))[1];   /* Flashpoint's own version */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -43,7 +44,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpContracts'));
 		const day0 = (await S())['rifthelm-galaxy'].day;
 		const h0 = await f.evaluate(() => ({build: document.querySelector('.build').textContent, rec: document.getElementById('fpRec').textContent, m: JSON.parse(JSON.stringify(FpDebug.game.m))}));
-		ok('1. Flashpoint 0.39.0: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint 0.39.0' && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
+		ok('1. Flashpoint: the mercenary\'s screen offers Contracts, and shows their record (no battles yet)', h0.build == 'Rifthelm: Flashpoint ' + FPV && /^0 fought, 0 won/.test(h0.rec) && h0.m.rec && h0.m.rec.battles == 0, h0);
 		/* the contract board */
 		await f.click('#fpContracts');
 		f = await until(() => !!document.getElementById('fpOffers') || /No one is hiring/.test(document.getElementById('ovBody').textContent));

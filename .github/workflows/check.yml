@@ -13,6 +13,13 @@ on:
 permissions:
   contents: read
 jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2, persist-credentials: false}
+      - name: A note for what is shipped (apps/rudolf-rifthelm/notes/README.md); the version only rises
+        run: python3 tools/release.py check rudolf-rifthelm HEAD^1
   games:
     runs-on: ubuntu-24.04
     steps:

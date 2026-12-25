@@ -48,6 +48,8 @@ for a in "$TOP"/apps/*/; do
 	T=$(mktemp -d); cp "$a/PKGINFO" "$T/"; cp -r "$a/www" "$T/www"
 	# games: the shared game kit (lib/gamekit), copied into each game whose page loads it, so a package has everything
 	grep -qs 'src="gamekit.js"' "$a/www/index.html" && cp "$TOP/lib/gamekit/gamekit.js" "$T/www/gamekit.js"
+	# a game whose version is counted from its notes (apps/NAME/notes, tools/release.py)
+	[ -d "$a/notes" ] && python3 "$HERE/release.py" stamp "$n" "$T"
 	python3 "$HERE/rpk-tool.py" build "$T" "$SITE/$n.rpk" --key "$KEY"
 	rm -rf "$T"
 	# the corresponding source of compiled programs, published next to the package (GPL)

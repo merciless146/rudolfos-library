@@ -3,6 +3,7 @@
    new mercenary saved beside the pilots; switching between the games; and both games open at once in two windows,
    saving the one galaxy without undoing each other.
      node tests/flashpoint_app_browser_t.js [PORT] [SHOTDIR] */
+const FPV = /const BUILD = \{name: 'Rifthelm: Flashpoint', version: '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../apps/rudolf-rifthelm/www/flashpoint/flashpoint.js'), 'utf8'))[1];   /* Flashpoint's own version */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -52,7 +53,7 @@ async function frame(pg, name, test, tries) {
 		f = await frame(pg, 'A', () => location.pathname.endsWith('/flashpoint/index.html') && !!document.getElementById('fpSlots'));
 		let sv = await S();
 		const slots = f && await f.evaluate(() => ({rows: document.querySelectorAll('.fp-slot').length, nw: document.querySelectorAll('[data-new]').length, h: document.getElementById('ovT').textContent, build: document.querySelector('.build').textContent}));
-		ok('2. Flashpoint chosen: remembered, and its page opens on the mercenaries\' six slots, with its own version', slots && sv['rifthelm-app'] && sv['rifthelm-app'].game == 'flashpoint' && slots.rows == 6 && slots.nw == 6 && slots.h == 'Your mercenaries' && slots.build == 'Rifthelm: Flashpoint 0.39.0', {slots, app: sv['rifthelm-app']});
+		ok('2. Flashpoint chosen: remembered, and its page opens on the mercenaries\' six slots, with its own version', slots && sv['rifthelm-app'] && sv['rifthelm-app'].game == 'flashpoint' && slots.rows == 6 && slots.nw == 6 && slots.h == 'Your mercenaries' && slots.build == 'Rifthelm: Flashpoint ' + FPV, {slots, app: sv['rifthelm-app']});
 		await shot('2-mercs');
 		await f.click('#ovBody button[data-new="0"]');
 		f = await frame(pg, 'A', () => !!document.querySelector('#ovBody button[data-id]'));
