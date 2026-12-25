@@ -80,7 +80,7 @@ const KEYS = {
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
-const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
+const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
 
 let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, ship = null, s = null, fit = null, pilot = null, map = null;
 const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump: null, lastPort: null, mapOpen: false,
@@ -421,7 +421,7 @@ function controls(dt) {
 	const d = a => RG.down(a) ? 1 : 0;
 	const A = game.axes;
 	A.pitch = ease(A.pitch, d('pitchDown') - d('pitchUp'), 6); A.roll = ease(A.roll, d('rollLeft') - d('rollRight'), 6); A.yaw = ease(A.yaw, d('yawRight') - d('yawLeft'), 6);
-	let pitch = A.pitch, roll = A.roll, yaw = A.yaw, sx = d('strafeR') - d('strafeL'), sy = d('strafeU') - d('strafeD'), thr = 0;
+	let pitch = A.pitch, roll = A.roll, yaw = A.yaw, sx = d('strafeR') - d('strafeL'), sy = game.navPick && RG.lastInput == 'pad' ? 0 : d('strafeU') - d('strafeD'), thr = 0;
 	const pad = readPad();
 	if (pad) { pitch += pad.pitch; roll += pad.roll; yaw += pad.yaw; thr += pad.thr; if (Math.abs(pad.pitch) + Math.abs(pad.roll) + Math.abs(pad.yaw) + Math.abs(pad.thr) > 0.3) game.touchAuto = false }
 	if (game.mouseFly && game.ptr && !game.ptr.touch && !chatOpen()) { const mx = (game.ptr.x - W / 2) / (W / 2), my = (game.ptr.y - Hh / 2) / (Hh / 2), dz = v => Math.abs(v) < 0.06 ? 0 : v; const k = 1.4 * game.settings.controls.mouseSens / 100; if (game.settings.controls.mouseRoll) roll -= dz(mx) * k; else yaw += dz(mx) * k; pitch += dz(my) * k * (game.settings.controls.invertMouse ? -1 : 1) }   /* (0.7.5: left and right yaw, or roll if the pilot chooses; up and down pitch) */
@@ -449,6 +449,18 @@ function padA(dt) {
 	if (game.padA && !game.padAGear) requestDock();
 	game.padA = 0; game.padAGear = false;
 }
+/* the gamepad's target button: a short press targets, held it is the navigation list, turned with the D-pad's up and down (a list
+   on a button of its own, bound in Settings, is turned so too). The buttons read themselves: the binding's edge comes at the press */
+const PADNAV = {hold: 0.3, again: 0.38, every: 0.11};
+function padButton(i) { let g = null; try { g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) } catch (e) {} const b = g && g.buttons[i]; return !!b && (b.pressed || b.value > 0.5) }
+const padOf = a => { const c = (RG.bindings()[a] || []).find(x => /^pad:\d+$/.test(x)); return c ? +c.slice(4) : -1 };
+function padNav(dt) {
+	const i = padOf('target'), on = i >= 0 && padButton(i), was = game.padX || 0;
+	if (on) { game.padX = was + dt; game.padNav = game.padX >= PADNAV.hold } else { game.padX = 0; game.padNav = false }
+	const dir = game.navPick ? (padButton(13) ? 1 : 0) - (padButton(12) ? 1 : 0) : 0, D = game.padDir || (game.padDir = {d: 0, t: 0});
+	if (dir != D.d) { D.d = dir; D.t = PADNAV.again; if (dir) Np.move(game.navPick, dir) && Snd.cue('tick') } else if (dir && (D.t -= dt) <= 0) { D.t = PADNAV.every; if (Np.move(game.navPick, dir)) Snd.cue('tick') }
+	return {on, tap: was > 0 && was < PADNAV.hold && !on};
+}
 function actions(dt) {
 	if (game.navPick && (chatOpen() || Port.isOpen() || game.mapOpen || game.radial || !navPickCan())) game.navPick = null;   /* (put away, nothing taken) */
 	if (chatKeys()) return;   /* (0.9.112) */
@@ -466,7 +478,7 @@ function actions(dt) {
 	if (!pilot.conscious || game.thrown) return;   /* (0.9.90: nor while thrown out of cruise) */
 	if (RG.pressed('fa')) toggleFA();
 	if (RG.pressed('mode')) toggleMode();
-	if (RG.pressed('target')) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
+	const px = padNav(dt); if (px.tap || RG.pressed('target') && !px.on) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
 	if (RG.pressed('navTarget')) nextNav();
 	navPickStep(dt);
 	if (RG.pressed('hostile')) game.mode == 'analysis' ? nearestInterest() : nearestHostile();
@@ -882,7 +894,7 @@ function nextNav() {
 const navPickCan = () => !game.docked && !(game.jump && game.jump.tunnel != null) && pilot.conscious && !game.thrown;
 const navDist = x => Math.max(0, len(sub(posOf(x), s.p)) - (x == st ? 0 : radiusOf(x) || 0));
 function navPickStep(dt) {
-	const P = game.navPick, held = RG.down('navList'), fresh = held && !game.navHeld; game.navHeld = held;   /* (put away while held, it opens again only at the next press) */
+	const P = game.navPick, held = RG.down('navList') || !!game.padNav, fresh = held && !game.navHeld; game.navHeld = held;   /* (put away while held, it opens again only at the next press) */
 	if (!P) { if (fresh) { const now = navTarget(); if (now) { game.navPick = Np.open(navList(), now, navDist); Snd.cue('tick') } } return }
 	Np.refresh(P, navList());
 	if (held && P.list.length) { Np.glide(P, dt, game.settings.a11y.motion); return }
@@ -899,7 +911,7 @@ const keyOf = a => (RG.bindings()[a] || []).map(St.keyName)[0] || tr('Unbound');
    name on touch, the gamepad's button, else the key. By touch, TARGET and by gamepad the target button also take a wake
    in the reticle; the missile button starts the cruisebreaker in cruise, where there is nothing to fire (breakerPad) */
 const inHand = () => touchShown() ? 'touch' : RG.lastInput == 'pad' ? 'pad' : 'keys';
-const ON_TOUCH = {navTarget: 'TARGET', cruise: 'CRUISE', map: 'MAP', help: 'II'}, ON_PAD = {navTarget: 'target', breaker: 'missile', help: 'pause'};
+const ON_TOUCH = {navTarget: 'TARGET', navList: 'TARGET', cruise: 'CRUISE', map: 'MAP', help: 'II'}, ON_PAD = {navTarget: 'target', navList: 'target', breaker: 'missile', help: 'pause'};
 function inKey(a) {
 	const by = inHand(), pad = x => (RG.bindings()[x] || []).find(c => c.startsWith('pad:'));
 	if (by == 'touch') return a == 'breaker' ? tr('BREAK') : ON_TOUCH[a] || tr('Radial menu');
@@ -1978,7 +1990,7 @@ function populate() {
 	const wf = En.warFight(game.star, day, game.P, visit);
 	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
 	place(En.cast(game.star, day, game.P, {port: game.port, visit}));
-	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships (' + keyOf('navTarget') + ' or ' + keyOf('navList') + ' to target it)', '#f2d36a');
+	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships (' + (inHand() == 'keys' ? keyOf('navTarget') + ' or ' + keyOf('navList') : inHand() == 'pad' ? 'hold ' + inKey('navList') : inKey('navTarget')) + ' to target it)', '#f2d36a');
 	asSay();   /* (0.9.28) */
 	/* the Interstellar Marshals: in the main galaxy they find a wanted pilot more often than not, some seconds on */
 	if (!game.star.rift && En.marshalsWant(game.P, game.day) && Math.random() < En.MARSHALS.odds) game.marshalsAt = game.t + En.MARSHALS.delay[0] + Math.random() * (En.MARSHALS.delay[1] - En.MARSHALS.delay[0]);
@@ -2093,20 +2105,44 @@ function npcJump(n, dt) {
 /* (0.7.8) a skirmish's or a battle's reinforcements, out of hyperspace near their side's groups: a side kept to its cap,
    a battle kept above 40 ships, and none once the other side is gone */
 /* (the owner, 2026-12-25) it is a navigation target from your arrival to its end, by its size: an encounter, a skirmish or a
-   battle, and whose. A wing's guest has none: its ships are the host's */
+   battle, and whose. A wing's guest has them from who keeps the system (netFights): its ships are theirs */
 const FIGHT = {encounter: 'Encounter', skirmish: 'Skirmish', battle: 'Battle'}, FIGHT_REACH = 60000;
 function fightTargets() {
-	const W = game.fight; if (!W || W.over || W.star != game.star.id || !wingKeeps()) return [];
-	if (!W.tgt) { const K = En.WARFIGHT[W.f.size]; W.tgt = {kind: 'fight', W, pos: W.centre, radius: K.sep / 2 + K.spread, get name() { return tr(FIGHT[W.f.size]) + ': ' + W.f.sides.map(powerWord).join(' – ') }} }
+	if (!wingKeeps()) return netFights('war');
+	const W = game.fight; if (!W || W.over || W.star != game.star.id) return [];
+	if (!W.tgt) { const K = En.WARFIGHT[W.f.size]; W.tgt = {kind: 'fight', W, pos: W.centre, radius: K.sep / 2 + K.spread, get name() { return fightName(W) }} }
 	return [W.tgt];
+}
+/* what the keeper tells, once a second while there is any, and once more when there is none (wing.js packFight) */
+function fightsTell() {
+	const W = game.wing; if (game.t - (W.fgAt == null ? -9 : W.fgAt) < 1) return null; W.fgAt = game.t; const out = [], F0 = game.fight, V = game.as;
+	if (F0 && !F0.over && F0.star == game.star.id) out.push(Wg.packFight({size: F0.f.size, sides: F0.f.sides, c: F0.centre, n: F0.alive || F0.f.sides.map(k => F0.f.start.filter(n => n.faction == k).length), more: F0.next < F0.f.waves.length}));
+	if (V && !V.over) out.push(Wg.packFight({size: 'assault', sides: [V.a.attacker, V.a.defender], c: V.S.c, world: V.a.world}));
+	const had = W.fgHad; W.fgHad = out.length > 0; return out.length || had ? out : null;
+}
+/* and what a guest makes of it: the same targets, kept while they are told of */
+function fightsHeard(L) {
+	const was = game.netFight && game.netFight.star == game.star.id ? game.netFight.list : [], list = [];
+	for (const x of L.slice(0, 2)) {
+		const q = Wg.unpackFight(x); if (!q) continue; const key = q.size + '|' + q.sides.join('|') + '|' + (q.world || ''); let w = was.find(o => o.key == key);
+		if (!w) { const K = En.WARFIGHT[q.size]; w = {key, over: false}; w.tgt = q.size == 'assault' ? {kind: 'assault', name: 'Assault on ' + X.nameOf(game.P, game.star.id, q.world), pos: q.c, radius: Ob.ORB.radius} : {kind: 'fight', W: w, pos: q.c, radius: K.sep / 2 + K.spread, get name() { return fightName(w) }} }
+		w.f = {size: q.size, sides: q.sides, start: [], waves: q.more ? [1] : []}; w.next = 0; w.alive = q.n; w.centre = w.tgt.pos = q.c; list.push(w);
+	}
+	for (const w of was) if (!list.includes(w) && w.f.size != 'assault') fightOver(w);
+	game.netFight = {star: game.star.id, list, at: game.t};
+}
+const netFights = what => { const N = game.netFight; return N && !wingKeeps() && N.star == game.star.id && game.t - N.at < 5 ? N.list.filter(w => (w.f.size == 'assault') == (what == 'assault')).map(w => w.tgt) : [] };
+const fightName = W => tr(FIGHT[W.f.size]) + ': ' + W.f.sides.map(powerWord).join(' – ');
+function fightOver(W) {
+	const near = game.nav == W.tgt || len(sub(s.p, W.centre)) < FIGHT_REACH; W.over = true; if (near) say(fightName(W) + ' · ' + tr('over'), '#f2d36a');
+	if (game.nav == W.tgt && game.ap && game.ap.mode == 'cruise') apOff();   /* (cruise assist does not fly on to somewhere else) */
 }
 /* who is left of each side near it; with none of one, it is over */
 function fightStep() {
 	const W = game.fight; if (!W || W.over || !wingKeeps() || game.t < (W.look || 0)) return; W.look = game.t + 1;
 	W.alive = W.f.sides.map(k => game.npcs.filter(n => n.fight == W.f.size && n.faction == k && !n.cs.dead && !n.gone && len(sub(n.s.p, W.centre)) < FIGHT_REACH).length);
 	if (W.alive.every(k => k > 0)) return;
-	const near = game.nav == W.tgt || len(sub(s.p, W.centre)) < FIGHT_REACH, name = (fightTargets()[0] || {}).name; W.over = true; if (near) say(name + ' · ' + tr('over'), '#f2d36a');
-	if (game.nav == W.tgt && game.ap && game.ap.mode == 'cruise') apOff();   /* (cruise assist does not fly on to somewhere else) */
+	fightOver(W);
 }
 /* a power's own word, without its kind of state: "Nyarmos" of the Nyarmos Hegemony (both sides fit on a line) */
 const powerWord = k => { const w = shortName(k).split(' '); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0] };
@@ -2846,7 +2882,7 @@ function asWreck(w, S0) {
 	const pose = Ob.wreckPose(S0, w.side, w.assault), hull = S.ships().find(x => x.id == w.cls);
 	game.wrecks.push({kind: 'wreck', id: w.assault, name: 'Wreck · ' + shortName(w.power), pos: pose.pos, radius: hull.length / 2, length: hull.length, rot: R.basis(Sc.lookRotation(pose.f, pose.up)), at: -1e9, made: 0});
 }
-const asTargets = () => [...(game.as ? [game.as.tgt] : []), ...(game.wrecks || [])];
+const asTargets = () => [...(game.as ? [game.as.tgt] : []), ...netFights('assault'), ...(game.wrecks || [])];
 function asSay() {
 	const V = game.as; if (!V || !wingKeeps()) return;
 	asNews('Assault on ' + X.nameOf(game.P, game.star.id, V.a.world) + ' (' + keyOf('navTarget') + ' to target it)'); say(asName('att') + ' attacks ' + asName('def'), '#f2d36a');
@@ -4674,7 +4710,7 @@ function wingStep(dt) {
 		const ps = [...(here ? [] : [Wg.packMember(me0, s, o, turn == 0 ? mine : Object.assign({}, mine, {about: null}))]), ...members.map((n, i) => Wg.packMember(n.member, n.s, Wg.centre(n.s.p, o), {o,   /* (0.9.104: yours only in normal space; one far from you with a centre of its own) */
 			model: n.model, name: n.name, cs: n.cs, cloak: n.cloak, docked: n.docked, pad: n.pad, about: turn == i + 1 && n.about ? Mf.aboutRaw(n.about) : null}))];
 		const cr = wingCruise(here, members), ct = farTelling();
-		const m = Wg.fit({k: 'st', n: ++W.n, star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, sd: scene.day, o, ps, np, sh: shots, ...(cr ? {cr} : {}), ...(ct ? {ct} : {})}); if (m && wh) m.wh = wh; if (m && wingHost()) { const V = asView(); if (V) m.as = Ob.pack(V, o) }   /* (0.9.28) */
+		const m = Wg.fit({k: 'st', n: ++W.n, star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, sd: scene.day, o, ps, np, sh: shots, ...(cr ? {cr} : {}), ...(ct ? {ct} : {})}); if (m && wh) m.wh = wh; if (m && wingHost()) { const V = asView(); if (V) m.as = Ob.pack(V, o) }   /* (0.9.28) */ if (m) { const fg = fightsTell(); if (fg) m.fg = fg }
 		if (m) { if (wingHost()) N.send(m); else N.send({k: 'fw', to: null, m}) }
 	}
 	if (wingGuest()) {
@@ -4743,6 +4779,7 @@ function wingFromHost(m) {
 function wingShips(m) {
 	const W = game.wing, now = netNow();
 	if (Array.isArray(m.ct)) for (const x of m.ct.slice(0, Wz.BRK.most)) { const u = Wz.unpackContest(x); if (u) contestHeard(u) }   /* (0.9.118; first: how a contest ended comes with the state that has its loser out of cruise) */
+	if (Array.isArray(m.fg)) fightsHeard(m.fg);
 	{ const V = Ob.unpack(m.as, m.o); game.asNet = V ? {V, at: game.t, star: game.star.id} : null }   /* (0.9.28) */
 	for (const x of Array.isArray(m.ps) ? m.ps.slice(0, Wg.WING.seats) : []) {
 		const u = Wg.unpackMember(x, Wg.centreIn(x, m.o)); if (!u || u.id == W.N.id) continue;

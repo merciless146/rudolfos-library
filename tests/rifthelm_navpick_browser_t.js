@@ -28,7 +28,20 @@ const {start, ok, done} = require('./cruise_harness.js');
 		/* small, big HUD, another language */
 		await pg.setViewportSize({width: 1024, height: 600}); await f.evaluate(() => { const g = RiftDebug.game; g.settings.lang = 'ja'; RiftI18n.setLang('ja'); RiftHUD.setOptions(Object.assign({}, RiftHUD.OPT, {size: 1.3})); RiftDebug.step(2) }); await down('5'); await step(2); const s1 = await f.evaluate(() => ({at: RiftHUD.navPickAt, k: RiftDebug.game.hudData.navPick.items.map(x => x.kind)})); await shot('small-ja'); await up('5');
 		ok('9. a small window, a big HUD, Japanese: on the screen, in that language', s1.at && s1.at.y0 >= 0 && (s1.at.y1) * 1.3 <= 600 && s1.k.some(x => /惑星/.test(x)), s1);
-		ok('10. no errors', !errs.length, errs);
+		/* a gamepad: the target button held is the list, the D-pad's up and down turn it; a short press still targets */
+		await pg.setViewportSize({width: 1360, height: 760}); await f.evaluate(() => { const g = RiftDebug.game; g.settings.lang = 'en'; RiftI18n.setLang('en'); RiftHUD.setOptions(Object.assign({}, RiftHUD.OPT, {size: 1})); g.cruise.on = false; g.wakes = []; g.msgs.length = 0;
+			window.pads = Array.from({length: 17}, () => ({pressed: false, value: 0})); navigator.getGamepads = () => [{id: 'test', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: pads}];
+			window.pad = (i, on, n) => { pads[i] = {pressed: !!on, value: on ? 1 : 0}; RG.pollPads(); RiftDebug.step(n || 2) }; RiftDebug.step(2) });
+		const t0 = await f.evaluate(() => { const g = RiftDebug.game, o = {nav: g.nav.name}; pad(2, 1, 6); pad(2, 0, 2); o.tap = g.msgs.map(m => m.text).filter(t => /reticle|^Target: /.test(t)).length; o.open = !!g.navPick; return o });
+		const t1 = await f.evaluate(() => { const g = RiftDebug.game, o = {}; g.msgs.length = 0; pad(2, 1, 12); o.early = !!g.navPick; RiftDebug.step(12); o.open = !!g.navPick; const h = () => g.hudData.navPick, i0 = h().sel; o.n = h().items.length;
+			pad(13, 1, 2); pad(13, 0, 2); o.one = h().sel - i0; pad(13, 1, 40); o.held = h().sel - i0; pad(13, 0, 2); pad(12, 1, 2); pad(12, 0, 2); o.back = h().sel - i0; o.vert = RiftDebug.s.v.map(Math.abs).reduce((a, b) => a + b, 0);
+			o.pick = h().items[h().sel].name; pad(2, 0, 3); o.nav = g.nav.name; o.shut = !g.navPick; o.noTarget = !g.msgs.some(m => /reticle|^Target: /.test(m.text)); return o });
+		await f.evaluate(() => { pad(2, 1, 24) }); await shot('gamepad'); await f.evaluate(() => { pad(2, 0, 3) });
+		ok('10. a gamepad: a short press of the target button targets as ever and opens no list', t0.tap == 1 && !t0.open, t0);
+		ok('11. held 0.3 s it is the list; D-pad down is one step, held it repeats, up goes back; let go, that is the target, and nothing else was targeted', !t1.early && t1.open && t1.one == 1 && t1.held >= 3 && t1.held < t1.n && t1.back == t1.held - 1 && t1.nav == t1.pick && t1.nav != t0.nav && t1.shut && t1.noTarget, t1);
+		const hp = await f.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyH', key: 'h', bubbles: true})); RiftDebug.step(1); window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyH', key: 'h', bubbles: true})); const r = [...document.querySelectorAll('#ovBody table tr')].map(x => x.textContent).find(t => /Navigation list/.test(t)); return r });
+		ok('12. the Controls screen says both ways', /5/.test(hp) && /hold .{0,4}X, D-pad/.test(hp), hp);
+		ok('13. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();
 })();
