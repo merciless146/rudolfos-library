@@ -261,7 +261,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and green on main since. Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 (a fault of the game's own among it: see its second table). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24); its sound and captions, HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -297,6 +297,16 @@ What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 rea
 | `flashpoint_arms2` 40 | 2 runs | the test: 64 looks at a moving picture, too few on a slow machine | it looks until all is seen, for 40 s at most |
 | `flashpoint_bulwark` 10 | 1 run | the test: it asked once whether a round was in the air | it watches every frame |
 | `rifthelm_mouse` 1 | never there, always on a quicker machine | the test: it told the game where the pointer was, and Chromium then said where the mouse really rested | the mouse itself is moved there |
+
+**Again, 2026-12-25** (red on main at three merges after that; eleven failed runs read, main's and branches'):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_index` 5, `rifthelm_fill` 5, `rifthelm_batch` 2 | 6 runs of 11, a pixel or two | **the game**, not the runner as the table above had it: the blur of a ship's plating was worked out inside a branch, which GLSL leaves undefined, so pixels at its edges sparkled | worked out before any branch (`render.js`); 88 frames of 4,371 differed from themselves on GitHub's machines before, none of 5,587 after. `rifthelm_index` counts every difference again; `rifthelm_shaders_t` reads the shaders |
+| `flashpoint_room` 9 (and 4, 7 on a busy computer) | 1 run | the test: it read the radio between the battle's step and the frame that writes the line; it held W for a set time, and counted its own delays as the battle's | it waits for the line; until the soldier has moved and fired, then stands; each battle's time against its own page's clock |
+| `flashpoint_battle` 5 | 1 run | the test: a slow machine's first frames took longer than its second and a half | it waits until the battle runs |
+| `rifthelm_wingcruise` 3 | 2 runs | the test, most likely: a ship the host told of just before its system was emptied stays a second and a half with a guest | it waits for none in sight, as long as for the rest; if one stays, the failure names it |
+| `flashpoint_lobby` 17 | 5 runs | the test | track FM's, in #303 |
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
 the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in

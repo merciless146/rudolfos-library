@@ -64,20 +64,20 @@ function webgl(cv, gl, opts) {
 	   h, rows down), the blur for the distance taken from the coordinates before they wrap, so no seam shows */
 	const PLQ = typeof window != 'undefined' && window.RiftSkinUV && window.RiftSkinUV.plates, f4 = a => 'vec4(' + a.map(x => (+x).toFixed(6)).join(', ') + ')';
 	const PLATES = PLQ ? `if (uSkin >= 0.0 && abs(vT.x) >= 2.0) { vec4 R = vT.x > 0.0 ? ${f4(PLQ.light)} : ${f4(PLQ.dark)}; vec2 l = vec2(abs(vT.x) - 2.0, vT.y), a = R.xy + fract(l) * R.zw;
-  base.rgb = textureGrad(uSkinTex, vec3(a, uSkin), dFdx(l) * R.zw, dFdy(l) * R.zw).rgb; }` : '';
+  base.rgb = textureGrad(uSkinTex, vec3(a, uSkin), vec2(tX.x * sign(vT.x), tX.y) * R.zw, vec2(tY.x * sign(vT.x), tY.y) * R.zw).rgb; }` : '';
 	/* (0.9.60) a ship's paint (docs/plan-rifthelm-paint.md; paintlist.js): on a painted ship (uPaint its layer in the
 	   paints) its plating from its paint's own plates, the band across its stern (uPaintB: the band's two ends, as
 	   shares of its half length, then its half length) from its trim, the strip's length across the ship; its engines
 	   from its engine art (the old wedge's engine on the skin, moved over); and its insignia decals (skin
 	   coordinates 1000 + u, v) from its insignia, their clear parts let through (none at all on an unpainted ship) */
 	const PLL = typeof window != 'undefined' && window.RiftPaintList, EF = PLL && PLL.engineFrom;
-	const PAINT = PLL && EF ? `if (vT.x >= 900.0) { if (uPaint < 0.0) discard; vec4 ic = texture(uPaintTex, vec3(${f4(PLL.areas.insignia)}.xy + clamp(vec2(vT.x - 1000.0, vT.y), 0.0, 1.0) * ${f4(PLL.areas.insignia)}.zw, uPaint)); if (ic.a < 0.5) discard; base = vec4(ic.rgb, 0.0); }
+	const PAINT = PLL && EF ? `if (vT.x >= 900.0) { if (uPaint < 0.0) discard; vec4 ic = textureGrad(uPaintTex, vec3(${f4(PLL.areas.insignia)}.xy + clamp(vec2(vT.x - 1000.0, vT.y), 0.0, 1.0) * ${f4(PLL.areas.insignia)}.zw, uPaint), tX * ${f4(PLL.areas.insignia)}.zw, tY * ${f4(PLL.areas.insignia)}.zw); if (ic.a < 0.5) discard; base = vec4(ic.rgb, 0.0); }
  else if (uPaint >= 0.0) { vec4 EF = ${f4(EF)};
-  if (abs(vT.x) >= 2.0) { vec4 R = vT.x > 0.0 ? ${f4(PLL.areas.light)} : ${f4(PLL.areas.dark)}; vec2 l = vec2(abs(vT.x) - 2.0, vT.y); float t = vObj.z / max(uPaintB.z, 0.001);
-   if (t > uPaintB.x && t < uPaintB.y) { R = ${f4(PLL.areas.trim)}; l = vec2(l.y * 2.0, (t - uPaintB.x) / (uPaintB.y - uPaintB.x)); }
+  if (abs(vT.x) >= 2.0) { vec4 R = vT.x > 0.0 ? ${f4(PLL.areas.light)} : ${f4(PLL.areas.dark)}; vec2 l = vec2(abs(vT.x) - 2.0, vT.y), lX = vec2(tX.x * sign(vT.x), tX.y), lY = vec2(tY.x * sign(vT.x), tY.y); float t = vObj.z / max(uPaintB.z, 0.001);
+   if (t > uPaintB.x && t < uPaintB.y) { R = ${f4(PLL.areas.trim)}; float w = 1.0 / (uPaintB.y - uPaintB.x); l = vec2(l.y * 2.0, (t - uPaintB.x) * w); w /= max(uPaintB.z, 0.001); lX = vec2(tX.y * 2.0, zD.x * w); lY = vec2(tY.y * 2.0, zD.y * w); }
    vec2 a = R.xy + vec2(fract(l.x), t > uPaintB.x && t < uPaintB.y ? clamp(l.y, 0.0, 0.999) : fract(l.y)) * R.zw;
-   base.rgb = textureGrad(uPaintTex, vec3(a, uPaint), dFdx(l) * R.zw, dFdy(l) * R.zw).rgb; }
-  else if (vT.x >= EF.x && vT.x <= EF.x + EF.z && 1.0 - vT.y >= EF.y && 1.0 - vT.y <= EF.y + EF.w) { vec2 f = (vec2(vT.x, 1.0 - vT.y) - EF.xy) / EF.zw; base.rgb = texture(uPaintTex, vec3(${f4(PLL.areas.engine)}.xy + f * ${f4(PLL.areas.engine)}.zw, uPaint)).rgb; } }` : 'if (vT.x >= 900.0) discard;';   /* (with no paints on the page, no insignia) */
+   base.rgb = textureGrad(uPaintTex, vec3(a, uPaint), lX * R.zw, lY * R.zw).rgb; }
+  else if (vT.x >= EF.x && vT.x <= EF.x + EF.z && 1.0 - vT.y >= EF.y && 1.0 - vT.y <= EF.y + EF.w) { vec2 f = (vec2(vT.x, 1.0 - vT.y) - EF.xy) / EF.zw, k = vec2(1.0, -1.0) / EF.zw * ${f4(PLL.areas.engine)}.zw; base.rgb = textureGrad(uPaintTex, vec3(${f4(PLL.areas.engine)}.xy + f * ${f4(PLL.areas.engine)}.zw, uPaint), tX * k, tY * k).rgb; } }` : 'if (vT.x >= 900.0) discard;';   /* (with no paints on the page, no insignia) */
 	/* night vision: the light amplified many times over (what's dark comes up, what's bright saturates) and shown as
 	   the green of an image intensifier, with a faint floor so the darkest ground still reads */
 	const NV = `uniform float uNV; vec3 nightVision(vec3 c) { if (uNV <= 0.0) return c; float l = dot(c, vec3(0.3, 0.59, 0.11)); float g = 1.0 - exp(-l * 14.0) + 0.035; return mix(c, vec3(0.32, 1.0, 0.42) * g, uNV); }\n`;
@@ -102,7 +102,7 @@ float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cR
  return smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
 /* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
 float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
-float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uint(seed);
+float cityLights(vec3 dn, float wide, float dens, float seed, float glowOnly) { uint s = uint(seed);
 #ifdef F_CITY_GLOW
  float region = vRegion;
 #else
@@ -119,7 +119,7 @@ float cityLights(vec3 dn, float dens, float seed, float glowOnly) { uint s = uin
  return share * 0.12; }
 #else
  /* the cells halve in number each time one would fall under about four pixels, one size fading into the next */
- float lod = max(0.0, log2(length(fwidth(dn * ${CITY_CELLS.toFixed(1)})) / 0.22)), k = floor(lod), far = smoothstep(3.5, 5.0, lod), u = lod - k;
+ float lod = max(0.0, log2(wide / 0.22)), k = floor(lod), far = smoothstep(3.5, 5.0, lod), u = lod - k;
  if (far >= 1.0) return share * 0.12;
  float lamp = u < 0.04 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u) : u > 0.96 ? cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u)
   : mix(cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k)), share, s + uint(k) * 7u), cityLayer(dn * (${CITY_CELLS.toFixed(1)} / exp2(k + 1.0)), share, s + uint(k + 1.0) * 7u), u);
@@ -169,8 +169,25 @@ uniform vec4 uVein, uVeinC;
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
  vec4 base = vC;
+ /* (Stage D, Part D10) how fast what is looked up changes from one pixel to the next, worked out here for every pixel. Inside a
+    branch that some of four neighbouring pixels take and others don't (the edge of a plate, the trim's, a city's night) GLSL leaves it
+    undefined: whatever the memory held was the blur's size, and pixels there sparkled. So: no dFdx, dFdy, fwidth or texture()
+    inside an if below (tests/rifthelm_shaders_t.js) */
+#if defined(F_SKIN) || defined(F_PAINT)
+ vec2 tX = dFdx(vT), tY = dFdy(vT);
+#endif
+#ifdef F_PAINT
+ vec2 zD = vec2(dFdx(vObj.z), dFdy(vObj.z));
+#endif
+#ifdef F_PREC
+ vec3 slope = cross(dFdx(vObj), dFdy(vObj));
+#endif
+#ifdef F_CITY
+ float cityW = length(fwidth(normalize(vObj) * ${CITY_CELLS.toFixed(1)}));
+#endif
 #ifdef F_SKIN
- if (uSkin >= 0.0 && vT.x >= 0.0 && vT.x < 2.0) base.rgb = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin)).rgb;
+ vec3 skin = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, max(uSkin, 0.0))).rgb;   /* (looked up for every pixel: with its slopes given, inside the if, it cost a software renderer a quarter of its frames beside a station) */
+ if (uSkin >= 0.0 && vT.x >= 0.0 && vT.x < 2.0) base.rgb = skin;
  ${PLATES}   /* (the atlas's rows run down; v runs up) */
 #endif
 #ifdef F_PAINT
@@ -185,7 +202,7 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
 
 #ifdef F_PREC
  vec3 precGlow = vec3(0.0);
- if (uPrec.x > 0.0 && base.a < 0.5) { uint s = uint(uPrec.z); vec3 fn = abs(normalize(cross(dFdx(vObj), dFdy(vObj))));
+ if (uPrec.x > 0.0 && base.a < 0.5) { uint s = uint(uPrec.z); vec3 fn = abs(normalize(slope));
   vec2 uv = (fn.x > fn.y && fn.x > fn.z ? vObj.yz : fn.y > fn.z ? vObj.xz : vObj.xy) / uPrec.w; float face = fn.x > fn.y && fn.x > fn.z ? 0.0 : fn.y > fn.z ? 1.0 : 2.0;
   ivec3 c = ivec3(ivec2(floor(uv)), int(face)); vec2 f = fract(uv); float h = cRnd(c, s), h2 = cRnd(c, s + 3u), h3 = cRnd(c, s + 7u), w = 0.07;
   float grain = cNoise(vObj * 0.9, s + 11u) * 0.5 + cNoise(vObj * 4.5, s + 12u) * 0.3 + cNoise(vec3(vObj.xy * 0.15, vObj.z * 2.2), s + 13u) * 0.2;
@@ -238,7 +255,7 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
 
 #ifdef F_CITY
- if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), uCity.x, uCity.y, uCity.z)); }
+ if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), cityW, uCity.x, uCity.y, uCity.z)); }
 #endif
 
 

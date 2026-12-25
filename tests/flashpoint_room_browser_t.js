@@ -48,14 +48,19 @@ const errs = [];
 		await H.ev(() => { const c = FpDebug.offers().find(x => (!x.mode || x.mode == 'koth') && x.P); window.C0 = {side: c.side, foe: c.foe}; FpDebug.hostBattle(R, c).then(r => { window.HRES = r && {left: r.left} }).catch(e => { window.HERR = String(e && e.stack || e) }) });
 		await H.until(() => window.FpBattle && FpBattle.S.t > 1); const g0 = await Gu.until(() => window.FpBattle && FpBattle.S.t > 1 && !FpBattle.me.bot);
 		await sleep(2500);
-		const see = x => x.ev(() => { const d = FpBattle; return {id: d.me.id, side: d.me.side, name: d.me.name, t: d.S.t, n: d.S.units.length, u: Object.fromEntries(d.S.units.map(u => [u.id, u.name + ':' + u.bot])), names: [document.querySelectorAll('#fpBattle canvas').length], wx: d.sky().wx && d.sky().wx.kind, dark: d.sky().dark, net: d.g.net, ghost: !!d.S.ghost, peoples: d.S.units.map(u => u.build).join()} });
+		const see = x => x.ev(() => { const d = FpBattle; return {id: d.me.id, side: d.me.side, name: d.me.name, t: d.S.t, wall: Date.now() / 1000, n: d.S.units.length, u: Object.fromEntries(d.S.units.map(u => [u.id, u.name + ':' + u.bot])), names: [document.querySelectorAll('#fpBattle canvas').length], wx: d.sky().wx && d.sky().wx.kind, dark: d.sky().dark, net: d.g.net, ghost: !!d.S.ghost, peoples: d.S.units.map(u => u.build).join()} });
 		let a = await see(H), b = g0 && await see(Gu);
-		ok('3. the battle on both pages: the same sixteen by name, the guest\'s soldier on side B, the same sky and weather; the guest\'s a copy, a fraction of a second behind', b && a.id == 'A1' && b.id == 'B1' && b.name == 'Bo Rask' && JSON.stringify(a.u) == JSON.stringify(b.u) && a.wx == b.wx && Math.abs(a.dark - b.dark) < 1e-6 && a.peoples == b.peoples && b.ghost && !a.ghost && Math.abs(a.t - b.t) < 1.5, {a, b});
+		ok('3. the battle on both pages: the same sixteen by name, the guest\'s soldier on side B, the same sky and weather; the guest\'s a copy, a fraction of a second behind', b && a.id == 'A1' && b.id == 'B1' && b.name == 'Bo Rask' && JSON.stringify(a.u) == JSON.stringify(b.u) && a.wx == b.wx && Math.abs(a.dark - b.dark) < 1e-6 && a.peoples == b.peoples && b.ghost && !a.ghost && Math.abs(a.t - a.wall - (b.t - b.wall)) < 1.5, {a, b});
 		await H.shot('1-host'); await Gu.shot('2-guest-side-b');
 		/* the guest's controls: ahead, and firing */
-		await Gu.pg.mouse.move(480, 300); const at = x => x.ev(id => { const u = FpBattle.S.units.find(q => q.id == id), am = u.ammo && u.ammo[u.weapon]; return {x: u.x, z: u.z, mag: am && am.mag, shots: FpBattle.S.events.filter(e => e.type == 'shot' && e.id == id).length, st: u.state} }, 'B1');
-		const p0 = await at(H); await Gu.pg.keyboard.down('KeyW'); await Gu.pg.mouse.down(); await sleep(1800); await Gu.pg.mouse.up(); await sleep(300); const p1 = await at(H), q1 = await at(Gu); await Gu.pg.keyboard.up('KeyW');
-		ok('4. the guest\'s W and mouse button move and fire their soldier in the host\'s battle; both pages have it in about the same place', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 2 && p1.shots > p0.shots && Math.hypot(p1.x - q1.x, p1.z - q1.z) < 2.5, {p0, p1, q1});
+		/* (held until the host's battle has them moved and firing, not for a set time: a busy computer is slower to pass it on; then let go, and
+		   the two pages compared once the soldier stands, since each is read at a moment of its own) */
+		await Gu.pg.mouse.move(480, 300); const at = x => x.ev(id => { const u = FpBattle.S.units.find(q => q.id == id), am = u.ammo && u.ammo[u.weapon]; return {x: u.x, z: u.z, v: Math.hypot(u.vx || 0, u.vz || 0), mag: am && am.mag, shots: FpBattle.S.events.filter(e => e.type == 'shot' && e.id == id).length, st: u.state} }, 'B1');
+		const p0 = await at(H); await Gu.pg.keyboard.down('KeyW'); await Gu.pg.mouse.down(); let p1 = p0, q1 = null, moved = false, fired = false;
+		for (let i = 0; i < 100 && !(moved && fired); i++) { await sleep(100); p1 = await at(H); if (p1.st == 'alive' && Math.hypot(p1.x - p0.x, p1.z - p0.z) > 2) moved = true; if (p1.shots > p0.shots) fired = true }
+		await Gu.pg.mouse.up(); await Gu.pg.keyboard.up('KeyW');
+		for (let i = 0; i < 50; i++) { await sleep(100); p1 = await at(H); q1 = await at(Gu); if (p1.v < 0.1 && q1.v < 0.1 && Math.hypot(p1.x - q1.x, p1.z - q1.z) < 2.5) break }
+		ok('4. the guest\'s W and mouse button move and fire their soldier in the host\'s battle; both pages have it in about the same place', moved && fired && p1.v < 0.1 && q1.v < 0.1 && Math.hypot(p1.x - q1.x, p1.z - q1.z) < 2.5, {moved, fired, p0, p1, q1});
 		/* "ours" on side B: the hull of one's own on the left; what the HUD writes */
 		const words = x => x.ev(() => new Promise(r => { const c = document.getElementById('fpHUD').getContext('2d'), f = c.fillText.bind(c), L = []; c.fillText = (s, x, y) => { L.push([String(s), Math.round(x), Math.round(y)]); f(s, x, y) }; setTimeout(() => { delete c.fillText; r(L) }, 600) }));
 		await H.ev(() => { const S = FpBattle.S; S.hull.A = 0.9; S.hull.B = 0.4; S.ring.p = 1; S.ring.held = 'A'; S.ring.heldAt = S.t; S.ring.lastShot = S.t + 15 }); await sleep(900);
@@ -69,17 +74,21 @@ const errs = [];
 		ok('6. the menu open on both pages: the battle goes on, and says so', m1[0] - m0[0] > 1.5 && m1[1] - m0[1] > 1.5 && /The battle goes on/.test(text), {m0, m1, text});
 		await H.ev(() => FpBattle.resume()); await Gu.ev(() => FpBattle.resume());
 		/* the host's page not drawn (as when another window is over it: no frames come) */
-		await H.ev(() => { window.RAF = window.requestAnimationFrame; window.HELD = []; window.requestAnimationFrame = f => { HELD.push(f); return 0 } }); await sleep(400); const h0 = [await t(H), await t(Gu)]; await Gu.pg.keyboard.down('KeyS'); await sleep(4000); await Gu.pg.keyboard.up('KeyS'); const h1 = [await t(H), await t(Gu)];
+		await H.ev(() => { window.RAF = window.requestAnimationFrame; window.HELD = []; window.requestAnimationFrame = f => { HELD.push(f); return 0 } }); await sleep(400); const pace = x => x.ev(() => [FpBattle.S.t, performance.now() / 1000]), h0 = [await pace(H), await pace(Gu)]; await Gu.pg.keyboard.down('KeyS'); await sleep(4000); await Gu.pg.keyboard.up('KeyS'); const h1 = [await pace(H), await pace(Gu)];
+		/* (each battle's time against the time that passed on its own page: how long the test itself took between two looks is not the game's) */
+		const late = h0.map((a, i) => h1[i][1] - a[1] - (h1[i][0] - a[0]));
 		const v = await H.ev(() => { const u = FpBattle.me; return {v: Math.hypot(u.vx, u.vz), n: HELD.length, st: u.state} });
-		ok('7. the host\'s page not drawn for four seconds: the battle goes on at its own pace, for the guest too, the host\'s soldier standing', v.n > 0 && Math.abs(h1[0] - h0[0] - (h1[1] - h0[1])) < 1.2 && h1[0] - h0[0] > 3.4 && h1[0] - h0[0] < 6 && (v.v < 0.5 || v.st != 'alive'), {h0, h1, v});
+		ok('7. the host\'s page not drawn for four seconds: the battle goes on at its own pace, for the guest too, the host\'s soldier standing', v.n > 0 && h1[0][1] - h0[0][1] >= 3.9 && Math.abs(late[0]) < 0.6 && Math.abs(late[1]) < 1.2 && (v.v < 0.5 || v.st != 'alive'), {h0, h1, late, v});
 		await H.ev(() => { window.requestAnimationFrame = RAF; for (const f of HELD) RAF(f) }); await sleep(500); const again = await t(H); await sleep(1000); ok('8. ...and drawn again', (await t(H)) - again > 0.6);
 		/* a guest whose line drops, and comes back */
 		await H.ev(() => { const u = FpBattle.S.units.find(q => q.id == 'B1'); u.pts.kills = 5; u.lost = 1; u.lostBy = {0: 1} }); await sleep(500);
 		const key = await Gu.ev(() => { const k = R.key; FpDebug.closeRoom(); return k }); await H.until(() => FpBattle.S.units.find(q => q.id == 'B1').bot, null, 100);
+		/* (the bot is there at once; the page writes its line in the next frame it draws) */
+		await H.until(() => FpBattle.g.radio.some(r => /Bo Rask has left/.test(r.text)), null, 100);
 		const gone = await H.ev(() => ({u: FpBattle.S.units.find(q => q.id == 'B1').name, l: R.list().length, radio: FpBattle.g.radio.map(r => r.text).join('|')}));
 		ok('9. the guest gone: a bot in their place, the host told by name', gone.l == 1 && gone.u != 'Bo Rask' && /Bo Rask has left/.test(gone.radio), gone);
 		await Gu.until(() => !!document.getElementById('fpContracts') && window.RES && RES.gone); await Gu.ev(a => { window.FpBattle = window.RES = null; window.R = FpDebug.openRoom('join', {code: a[0], back: a[1]}) }, [code, key]);
-		const w = await Gu.until(() => window.FpBattle && FpBattle.me.id == 'B1'), waiting = w && await words(Gu).then(L => has(L, 'You take this soldier')); await Gu.shot('6-guest-waiting'); await Gu.until(() => window.FpBattle && !FpBattle.me.bot, null, 400); await sleep(600);
+		const w = await Gu.until(() => window.FpBattle && FpBattle.me.id == 'B1'), waiting = w && await words(Gu).then(L => has(L, 'You take this soldier')); await Gu.shot('6-guest-waiting'); await Gu.until(() => window.FpBattle && !FpBattle.me.bot, null, 400); await H.until(() => FpBattle.g.radio.some(r => /Bo Rask has joined the enemy/.test(r.text)), null, 100);
 		const bk = await H.ev(() => { const u = FpBattle.S.units.find(q => q.id == 'B1'); return {name: u.name, bot: u.bot, k: u.pts.kills, lost: u.lost, radio: FpBattle.g.radio.map(r => r.text).join('|')} });
 		ok('10. back with their key: told they wait for the soldier\'s next clone, then in their own place with their score and lost clones', waiting && bk.name == 'Bo Rask' && !bk.bot && bk.k >= 5 && bk.lost >= 1 && /Bo Rask has joined the enemy/.test(bk.radio), {waiting, bk});
 		/* the end, on both */
