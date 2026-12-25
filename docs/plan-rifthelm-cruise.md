@@ -7,9 +7,9 @@ notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.
 **Status:** Parts 1, 2, 5 and 6 built (Rifthelm 0.9.87 to 0.9.90, 2026-12-23; of item 28a, the rule
 only: its switch comes with Part 7) and the video (Part 9) made, in the owner's conversation; Parts 3 (0.9.92,
 2026-12-23) and 4 (0.9.99, 2026-12-23, which also puts back Part 3's half of `play.js`, lost in a merge) built.
-Part 7 is in two PRs: the first (Rifthelm 0.9.104, 2026-12-24) is sight in cruise, both wakes and the last-player rule between
-a wing's pilots, and the host's cruising ships for its guests; the second is the breaker safety (item 28a) and the contest across
-the wing. Scheduled track CB builds the rest: Part 7's second PR, and Part 8.
+Part 7 built in two PRs: the first (Rifthelm 0.9.104, 2026-12-24) is sight in cruise, both wakes and the last-player rule between
+a wing's pilots, and the host's cruising ships for its guests; the second (0.9.114, 2026-12-25) is the breaker safety (item 28a) and
+the contest across the wing. Scheduled track CB builds the rest: Part 8.
 Numbers marked *start* are starting values, to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
 owner to overrule.
 
@@ -283,13 +283,19 @@ safety which prevents/allows this."
 ## Part 7. Over the network
 
 - **First PR (0.9.104), built:** item 37's space, cruise speed and wakes, and its last line; item 38, as it was; item 39's sight,
-  followed wakes and last-player rule. **Second PR:** item 28a's switch, item 37's contest, item 39's contests.
+  followed wakes and last-player rule. **Second PR (0.9.114), built:** item 28a's switch, item 37's contest, item 39's contests.
 - *Chosen:* cruise rides in the wing's own state message, every third one (5 a second), and none of its own: the relay closes a
   connection at 90 messages a second, and a host passing on for three guests in another system already sends about 80.
 - *Chosen:* the host makes a pilot's high wake, at the place it last had from them, once they arrive (a jump can go astray): a few
   seconds after they went. Being destroyed, or rejoining the wing, leaves none.
 - *Chosen:* one who comes to a system where another of the wing is finds its worlds where the other has them (the day their game
   built it on). Each had them on their own day, so the same port stood in two places.
+- *Chosen (second PR):* the game that keeps a system decides the contests in it: the host's where the host is; away from the host, the
+  first guest there, as it decides everything else there (0.6.5).
+- *Chosen:* away from the host a pilot's nose is sent 15 times a second, not 30: the host passes those on, and the relay would close it.
+- *Chosen:* between two pilots there is no crime; both have agreed to it. All thrown are thrown for one time, by the deciding game's
+  difficulty (item 34a: "both come round together").
+- *Chosen:* the computer's hunters still go only for the pilot whose game keeps the system.
 
 37. The wing's messages carry each ship's space (normal or cruise), its cruise speed, wakes, and the contest.
     - The host's game decides the contest's meter and its end, as it decides a duel's hits; each pilot's steering is
