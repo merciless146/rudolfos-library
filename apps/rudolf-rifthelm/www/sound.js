@@ -3,7 +3,9 @@
    - the main drive: a low roar and rumble, louder with thrust, higher with speed;
    - the side and attitude thrusters (RCS, ACS): a hiss that puffs with every correction flight assist makes;
    - cruise: a drone that climbs with the cruise speed;
-   - a quiet cockpit hum.
+   - a quiet cockpit hum;
+   - (cruise plan, Part 8) the low hum of the wake you have targeted, a high wake's a fifth above; and in a cruisebreaker's
+     contest a tone that rises as the meter's mark goes to the attacker's end and falls as it goes to the defender's.
    Under g with the canopy broken, everything muffles as the strain rises and a heartbeat comes in; a blackout is
    near silence. One-off cues (RiftSound.cue): (M4) gunfire, hits on shields and hull, explosions, missile lock and
    incoming-missile warnings; alerts (orange: two tones; red: three fast), clearance, docking,
@@ -75,7 +77,16 @@ function layers() {
 	/* cockpit hum */
 	L.hum = gain(0.012); L.hum.connect(eng);
 	const h = C.createOscillator(); h.type = 'sine'; h.frequency.value = 60; h.connect(L.hum); h.start();
+	/* a wake's hum: two low sines a little apart, so that it beats, and their octave */
+	L.wake = gain(0); L.wake.connect(eng);
+	L.wk = [HUM, HUM * 1.02, HUM * 2.01].map((f, i) => { const o = C.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = gain(i == 2 ? 0.35 : 1); o.connect(g); g.connect(L.wake); o.start(); return o });
+	/* the contest's tone: a triangle and its fifth */
+	L.tug = gain(0); L.tug.connect(fx);
+	L.tg = [TUG.f, TUG.f * 1.5].map((f, i) => { const o = C.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = gain(i ? 0.35 : 1); o.connect(g); g.connect(L.tug); o.start(); return o });
 }
+/* a wake's hum, Hz; the contest's tone: in the middle of the meter, and how many octaves to either end */
+const HUM = 74, TUG = {f: 260, oct: 1.1};
+const tugFreq = m => TUG.f * Math.pow(2, TUG.oct * Math.max(-1, Math.min(1, m)));
 const set = (p, v, tc) => p.setTargetAtTime(v, C.currentTime, tc || 0.06);
 
 A.unlock = () => ctx();
@@ -88,7 +99,11 @@ A.onCue = null;
 A.hold = on => { held = on; if (!C) return; try { on ? C.suspend() : C.resume() } catch (e) {} };
 
 /* every frame: f = {main 0..1, rcs 0..1, speed 0..1 (of top speed), cruise 0..1 or 0, strain 0..1, conscious, docked} */
+let hums = false, tugs = false;
 A.update = function (f) {
+	/* (their captions, as each begins; told with the sound off too, as a cue's is) */
+	if (!!f.wake != hums) { hums = !!f.wake; if (hums && A.onCue) A.onCue('wakehum') }
+	if (!!f.tug != tugs) { tugs = !!f.tug; if (tugs && A.onCue) A.onCue('tug') }
 	if (!C || held || !L) return;
 	const out = f.docked ? 0 : 1;
 	set(L.drive.gain, out * (0.03 + 0.32 * f.main) * (f.engines === false ? 0 : 1));
@@ -98,6 +113,10 @@ A.update = function (f) {
 	set(L.cruise.gain, out * (f.cruise > 0 ? 0.05 + 0.05 * f.cruise : 0), 0.3);
 	L.cz.forEach((o, i) => set(o.frequency, [110, 110.6, 165][i] * (1 + 1.5 * f.cruise), 0.4));
 	set(L.hum.gain, f.docked ? 0.02 : 0.012);
+	set(L.wake.gain, f.wake ? out * 0.075 * f.wake.k : 0, 0.35);
+	if (f.wake) L.wk.forEach((o, i) => set(o.frequency, HUM * [1, 1.02, 2.01][i] * (f.wake.high ? 1.5 : 1), 0.2));
+	set(L.tug.gain, f.tug ? (f.tug.held ? 0.045 : 0.028) : 0, 0.08);
+	if (f.tug) L.tg.forEach((o, i) => set(o.frequency, tugFreq(f.tug.m) * (i ? 1.5 : 1), 0.08));
 	/* g: muffle with strain; out cold, nearly silent */
 	set(muffle.frequency, !f.conscious ? 180 : 18000 * Math.pow(0.04, Math.min(1, f.strain * 1.2)), 0.25);
 	set(bus.gain, f.conscious ? 1 : 0.35, 0.4);
@@ -140,13 +159,19 @@ A.cue = function (k, arg, at) {
 	case 'charge': tone(t, 140, 3.0, 'sawtooth', 0.035, 560); break;
 	case 'cruise': burst(t, 1.4, 0.35, 'bandpass', 900); tone(t, 220, 0.9, 'triangle', 0.06, 880); break;
 	case 'drop': burst(t, 1.0, 0.4, 'lowpass', 500); tone(t, 700, 0.8, 'triangle', 0.06, 120); break;
+	/* (cruise plan, Part 8) a contest's four ends: forced out together, a crack and a long tumble down; thrown out alone, a snap and
+	   a fall; a yield, two soft steps down; and slipping it, the hold's snap and a step up */
+	case 'thrown': burst(t, 0.05, 0.4, 'highpass', 2200); burst(t, 1.7, 0.8, 'lowpass', 240); tone(t, 420, 1.5, 'sawtooth', 0.05, 55); tone(t + 0.25, 300, 1.2, 'triangle', 0.05, 70); break;
+	case 'castout': burst(t, 0.04, 0.35, 'highpass', 3000); tone(t + 0.03, 980, 1.1, 'triangle', 0.07, 90); burst(t + 0.05, 1.1, 0.5, 'lowpass', 320); break;
+	case 'yielded': burst(t, 0.9, 0.25, 'lowpass', 420); tone(t, 520, 0.35, 'sine', 0.06, 500); tone(t + 0.28, 390, 0.6, 'sine', 0.06, 370); break;
+	case 'slip': burst(t, 0.03, 0.3, 'highpass', 3000); tone(t + 0.03, 520, 0.14, 'sine', 0.07, 700); tone(t + 0.16, 880, 0.4, 'sine', 0.06, 1050); break;
 	case 'emergency': burst(t, 1.3, 0.8, 'lowpass', 220); for (let i = 0; i < 3; i++) tone(t + 0.2 + i * 0.11, 1250, 0.08, 'square', 0.06); break;
 	case 'faOn': tone(t, 520, 0.08, 'sine', 0.06); tone(t + 0.08, 780, 0.1, 'sine', 0.06); break;
 	case 'faOff': tone(t, 780, 0.08, 'sine', 0.06); tone(t + 0.08, 520, 0.1, 'sine', 0.06); break;
 	case 'tick': tone(t, 1600, 0.03, 'square', 0.03); break;
 	case 'blackout': burst(t, 1.6, 0.3, 'lowpass', 120); break;
 	case 'wake': tone(t, 300, 0.6, 'sine', 0.05, 600); break;
-	case 'jump': burst(t, 2.6, 0.5, 'bandpass', 700); tone(t, 110, 2.4, 'sawtooth', 0.05, 1400); tone(t + 0.4, 220, 2.0, 'triangle', 0.05, 1800); break;
+	case 'jump': set(L.wake.gain, 0, 0.2); burst(t, 2.6, 0.5, 'bandpass', 700); tone(t, 110, 2.4, 'sawtooth', 0.05, 1400); tone(t + 0.4, 220, 2.0, 'triangle', 0.05, 1800); break;
 	case 'arrive': burst(t, 1.2, 0.45, 'lowpass', 600); tone(t, 900, 1.0, 'triangle', 0.06, 140); break;
 	case 'destroyed': burst(t, 2.2, 1, 'lowpass', 180); tone(t, 80, 1.8, 'sawtooth', 0.08, 30); break;
 	/* combat (M4): guns, hits, explosions at a distance (arg: 0..1 loudness), missile lock and warning */
@@ -231,5 +256,8 @@ A.ships = list => {
 	for (const v of SH) if (!used.has(v)) { set(v.g.gain, 0, 0.3); v.id = null }
 };
 A.placedNow = () => voices;
+/* (for the tests) the wake's hum and the contest's tone as they are heard now */
+A.layersNow = () => L && {wake: L.wake.gain.value, hum: L.wk[0].frequency.value, tug: L.tug.gain.value, tone: L.tg[0].frequency.value};
+A.tugFreq = tugFreq;
 A.engineVoices = () => (SH || []).map(v => ({id: v.id, at: v.p.positionX ? [v.p.positionX.value, v.p.positionY.value, v.p.positionZ.value] : null, model: v.p.panningModel}));
 })();

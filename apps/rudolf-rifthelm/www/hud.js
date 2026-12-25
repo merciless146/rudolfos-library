@@ -166,7 +166,7 @@ function wantedIcon(ctx, x, y) {
    crosshair, where the attacker's nose points */
 function contest(ctx, W, H, Q, t, calm) {
 	const k0 = OPT.size || 1, W1 = W, H1 = H; ctx.save(); ctx.scale(k0, k0); W /= k0; H /= k0;   /* (the panel by the HUD's size; the ring and the marks where they are) */
-	let cx = W / 2, cy = H / 2; const w = Math.min(420, W - 60), y = Math.max(96, H * 0.17), x0 = cx - w / 2, x1 = cx + w / 2, bad = !Q.att, at = cx + Q.m * w / 2, them = STANCE[Q.stance] ? C[STANCE[Q.stance]] : C.amber;
+	let cx = W / 2, cy = H / 2; const w = Math.min(420, W - 60), y = Math.max(H1 < 500 ? 112 : 96, H * 0.17), x0 = cx - w / 2, x1 = cx + w / 2, bad = !Q.att, at = cx + Q.m * w / 2, them = STANCE[Q.stance] ? C[STANCE[Q.stance]] : C.amber;
 	const aCol = bad ? C.red : C.green, dCol = bad ? C.green : C.red;   /* (the attacker's end, and the defender's, as they are to you) */
 	box(ctx, x0 - 14, y - 36, w + 28, 84);
 	text(ctx, TT('CRUISEBREAKER'), cx, y - 16, {mono: true, size: 12, weight: 600, align: 'center', col: bad ? C.red : C.cyan});
@@ -300,11 +300,23 @@ function phonePlaces(W, H, h, k) {
 	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k], chat: h.chat ? [260, 44] : null})};
 	return placed.at;
 }
+/* text in lines (cruisewords.js), where that is loaded */
+const wrapText = (q, room, measure) => root.RiftCruiseWords ? root.RiftCruiseWords.wrap(q, room, measure) : [String(q)];
+/* (cruise plan, Part 8) a first-time hint: its title, what does more of it, and its text in lines, under the messages. Where
+   it is on the screen: RiftHUD.hintAt (a tap there puts it away) */
+let hintLines = null;   /* (its lines, measured once) */
+function hint(ctx, x, y, w, Q, small) {
+	const size = small ? 12 : 13, lh = size + 5; ctx.font = '500 ' + size + 'px ' + SANS; const key = size + ':' + w + ':' + Q.text; if (!hintLines || hintLines.key != key) hintLines = {key, L: wrapText(Q.text, w - 24, q => ctx.measureText(q).width)}; const L = hintLines.L, hh = 34 + L.length * lh + 6;
+	ctx.save(); ctx.globalAlpha = Math.max(0, Q.fade); ctx.fillStyle = small ? '#060c18' : 'rgba(6,12,24,0.94)'; ctx.fillRect(x, y, w, hh); ctx.fillStyle = C.cyan; ctx.fillRect(x, y, 3, hh);
+	text(ctx, Q.title, x + 12, y + 20, {size: size + 1, weight: 700, col: C.cyan}); text(ctx, Q.more, x + w - 10, y + 19, {size: 11, col: C.muted, align: 'right'});
+	L.forEach((q, i) => text(ctx, q, x + 12, y + 30 + size + i * lh, {size, col: C.text})); ctx.restore(); return {x, y, w, h: hh, lines: L};
+}
 /* the console on a phone: each message wrapped to the box, the newest kept when they don't all fit */
 function phoneMsgs(ctx, msgs, x, y, w, hMax, t, MT) {
 	ctx.font = '500 11px ' + MONO;
 	const lines = [];
-	for (const m of msgs) { let cur = '> '; for (const word of String(m.text).split(' ')) { const tryL = cur + (cur == '> ' ? '' : ' ') + word; if (ctx.measureText(tryL).width > w - 16 && cur != '> ') { lines.push({s: cur, m}); cur = '  ' + word } else cur = tryL } lines.push({s: cur, m}) }
+	const pre = ctx.measureText('> ').width, wide = q => ctx.measureText(q).width;
+	for (const m of msgs) wrapText(m.text, w - 16 - pre, wide).forEach((q, i) => lines.push({s: (i ? '  ' : '> ') + q, m}));   /* (Part 8 of the cruise plan: Chinese and Japanese too, which have no spaces) */
 	const n = Math.max(1, Math.floor((hMax - 8) / 15)), show = lines.slice(-n);
 	ctx.fillStyle = 'rgba(3,6,12,0.8)'; ctx.fillRect(x, y, w, 8 + show.length * 15);
 	ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, hMax); ctx.clip();
@@ -452,6 +464,7 @@ function draw(ctx, W, H, h, t) {
 	/* (0.5.3) a phone (the touch controls up on a small screen): each panel in its place round the controls (touch.js's
 	   places, in screen px); otherwise, with the touch controls up, the panels stand above them */
 	const Tch = root.RiftTouch, phone = !!(Tch && h.touch && h.touchUI && (W0 < 700 || H0 < 500));
+	if (phone && h.contest) h = Object.assign({}, h, {scanner: null, combat: null, target: null, system: null});   /* (cruise plan, Part 8: on a phone the contest's meter has the top of the screen, and nothing over it) */
 	const cxk = W / 2, small2 = W < 700 || phone;
 	const lift = side => h.touchUI && h.touchUI.top ? (h.touchUI.top[side] - 8) / k0 : H - 16;
 	const PL = phone ? phonePlaces(W0, H0, h, k0) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
@@ -616,6 +629,7 @@ function draw(ctx, W, H, h, t) {
 		msgs.forEach((m, i) => { ctx.globalAlpha = Math.min(1, (MT - (t - m.t)) / 1.5); text(ctx, '> ' + m.text, lx + 10, y + 20 + i * 20, {mono: true, size: 12, col: pal(m.col) || C.green}) });
 		ctx.globalAlpha = 1;
 	}
+	RiftHUD.hintAt = h.hint ? (r => ({x: r.x * k0, y: r.y * k0, w: r.w * k0, h: r.h * k0, lines: r.lines}))(hint(ctx, lx, PL ? ly : y + 18 + (OPT.messages || 0) * 20, lw, h.hint, !!PL)) : null;
 	if (h.assault && PL) assaultStrip(ctx, at(PL.flight).x, at(PL.flight).y - 38, at(PL.flight).w, h.assault);
 	else if (h.assault) { const w = small2 ? 230 : 290; assaultPanel(ctx, W - w - 16 - (h.showSystems && h.modules ? 276 : 0), 22, w, h.assault) }   /* (0.9.28) */
 	/* ---- right: the system the next jump goes to (0.3.6): distance, government, superpower, population ---- */

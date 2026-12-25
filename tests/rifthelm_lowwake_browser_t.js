@@ -22,7 +22,7 @@ const {start, ok, done} = require('./cruise_harness.js');
 			after(a, b); D.step(1); const w = g.wakes[0]; window.w1 = w; window.n1 = n;
 			return {gone: [a.gone, b.gone], n: g.wakes.length, name: w && w.name, ship: w && w.ship, at: w && V.len(V.sub(w.p, a.p)), known: name, tgt: g.tgt === null, nav: g.nav === nav0, listed: D.navList().includes(w), inst: D.instList().includes(w), said: said(/low wake/), marks: g.hudData.wakes, left: w && w.until - g.t, radial: D.cru.radial().includes('wake')};
 		});
-		ok('1. only the ship you had targeted leaves a low wake, where it dropped: a navigation target, named, that does not take the place of yours by itself', A.gone.every(Boolean) && A.n == 1 && A.at < 1 && A.tgt && A.nav && A.listed && !A.inst && A.name == 'Low wake: ' + A.ship && A.said.length == 1 && /^It left a low wake: \. to follow it, for 2:00$/.test(A.said[0]) && A.left > 119, A);
+		ok('1. only the ship you had targeted leaves a low wake, where it dropped: a navigation target, named, that does not take the place of yours by itself', A.gone.every(Boolean) && A.n == 1 && A.at < 1 && A.tgt && A.nav && A.listed && !A.inst && A.name == 'Low wake: ' + A.ship && A.said.length == 1 && /^It left a low wake: \[\.\] to follow it, for 2:00$/.test(A.said[0]) && A.left > 119, A);
 		ok('2. it has its mark in cruise, with its time; and the radial menu offers it', A.marks && A.marks.length == 1 && /^Low wake: .* · (2:00|1:5\d)$/.test(A.marks[0].name) && A.radial, A);
 		/* targeted */
 		const B = await f.evaluate(() => {

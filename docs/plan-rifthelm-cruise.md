@@ -13,7 +13,7 @@ only: its switch comes with Part 7) and the video (Part 9) made, in the owner's 
 2026-12-23) and 4 (0.9.99, 2026-12-23, which also puts back Part 3's half of `play.js`, lost in a merge) built.
 Part 7 built in two PRs: the first (Rifthelm 0.9.104, 2026-12-24) is sight in cruise, both wakes and the last-player rule between
 a wing's pilots, and the host's cruising ships for its guests; the second (0.9.118, 2026-12-25) is the breaker safety (item 28a) and
-the contest across the wing. Scheduled track CB builds the rest: Part 8.
+the contest across the wing. Part 8 (words, hints, help and sounds) built, 2026-12-25: with it every part is built.
 Numbers marked *start* are starting values, to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
 owner to overrule.
 
@@ -310,6 +310,16 @@ safety which prevents/allows this."
     between two pilots with each ending, and the last-player rule with one pilot roaming.
 
 ## Part 8. Words, controls and help
+
+- **Built** (track CB, 2026-12-25; `cruisewords.js`, `sound.js`, `play.js`, `hud.js`, `settings.js`).
+- *Chosen:* a hint each for cruise, wakes, your own cruisebreaker, and being what others hunt (cargo, a warrant or a price): a
+  small panel under the messages, once each, 10 to 20 seconds by its length, kept with the settings (so for all your pilots),
+  its time standing still on the maps and in a contest. Settings, First-time hints: off, and on again to see them all once more.
+- *Chosen:* a gamepad has no button left, so in cruise, where nothing fires, its missile button (LT) starts the cruisebreaker, and
+  its target button (X) takes a wake in the reticle, as T does; by touch the missile button does it and reads BREAK. The prompts
+  name the button of what you are using.
+- *Chosen:* the cruisebreaker's key is among the Simple scheme's (it was in the radial menu only), so it can be rebound there.
+- The outfitter's words on the module stay in English, as all the starport's are.
 
 40. Every new line in all nine languages; the keys in Settings' bindings (rebindable), on the gamepad and on touch.
 41. The game's help on cruise, on wakes and on the cruisebreaker; a first-time hint for each.

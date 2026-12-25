@@ -24,7 +24,7 @@ const {start, ok, done} = require('./cruise_harness.js');
 		});
 		await shot('left');
 		ok('1. a ship that jumps from normal space leaves a high wake where it jumped, for two minutes, seen from normal space; it does not take the navigation target\'s place by itself', A.esc && A.n == 1 && A.kind == 'highwake' && A.at < 1 && A.other && A.d <= A.range && A.nav && A.tgt && A.listed && A.left > 119 && !A.cruise && A.marks && A.marks.length == 1 && A.marks[0].high && /^High wake: .* · (2:00|1:5\d)$/.test(A.marks[0].name), A);
-		ok('2. it is told, and not yet where it went; the radial menu offers it, and no low wake', A.said.length == 2 && /jumped out to hyperspace$/.test(A.said[0]) && /^It left a high wake: \. to read it, for 2:00$/.test(A.said[1]) && !A.said.join().includes(A.star) && A.radial.includes('highwake') && !A.radial.includes('wake'), A);
+		ok('2. it is told, and not yet where it went; the radial menu offers it, and no low wake', A.said.length == 2 && /jumped out to hyperspace$/.test(A.said[0]) && /^It left a high wake: \[\.\] to read it, for 2:00$/.test(A.said[1]) && !A.said.join().includes(A.star) && A.radial.includes('highwake') && !A.radial.includes('wake'), A);
 		await pg.waitForTimeout(100);
 		const B = await f.evaluate(() => { const D = RiftDebug, g = D.game; D.cru.nextNav(); turnTo(w1.p); for (let i = 0; i < 90; i++) D.step(1, false); D.step(1); const T = g.hudData.target; return {nav: g.nav === w1, said: said(/bound for/), sys: w1.star.name, T: {name: T.name, kind: T.kind, dock: T.dock, on: T.on}, map: g.mapOpen, low: D.cru.wakeMark(), to: D.cru.cruiseTo().kind} });
 		await shot('read');
