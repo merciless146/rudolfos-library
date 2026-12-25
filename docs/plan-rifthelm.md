@@ -1505,6 +1505,8 @@ also arms the first ships and adds fire groups:
   up to sixteen people, by a room code online (once the owner sets up the relay) or on a home network with Rudolf OS 1.6.4. The room:
   sides, ready, the host's contract, bots, gear and friendly fire; everyone's own pay, standing and record; a way back in after a lost
   line. Game kit 1.9.0. `tests/flashpoint_lobby_browser_t.js` (20). Not yet played by people.
+  And in Rifthelm's wings: a guest arriving in a system another guest keeps was now and then taken for the first there, for a second,
+  and the keeper's ships vanished; found by `tests/rifthelm_wing_together_browser_t.js`, which now looks at that moment.
 - **0.9.112: typed chat, on the screen** (docs/plan-flashpoint-stage-d.md Part D11, step 2): in a wing, System (those of it in your
   star system) and Team (all of it); in a duel over a network, the other pilot. / opens the line, \ on the other channel, CHAT on
   touch; the ship flies on and no key typed reaches it. "Filter profanity in chat" in Settings, on at first; Mute and Block on every

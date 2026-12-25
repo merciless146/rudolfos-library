@@ -4647,7 +4647,7 @@ function wingShips(m) {
 function wingFromGuest(m, f) {
 	const W = game.wing;
 	/* (0.6.2) a guest's trade at a port of this system: recorded in your market there (and passed on to the wing) */
-	if (m.k == 'world?') { if (typeof m.star == 'string' && m.star.length <= 60 && Number.isInteger(f)) { W.at.set(f, m.star); W.N.sendTo(f, Object.assign({k: 'world', star: m.star}, worldOf(m.star))) } return }   /* (0.6.4: a guest's system, wherever it is) */
+	if (m.k == 'world?') { if (typeof m.star == 'string' && m.star.length <= 60 && Number.isInteger(f)) { if (W.at.get(f) !== m.star) W.since.set(f, game.t); /* (0.9.115: there since now; with the time of the system before, it was taken for the first there, and the keeper's ships vanished) */ W.at.set(f, m.star); W.N.sendTo(f, Object.assign({k: 'world', star: m.star}, worldOf(m.star))) } return }   /* (0.6.4: a guest's system, wherever it is) */
 	if (m.k == 'trade') { if (typeof m.key == 'string' && (m.key.startsWith(game.star.id + ':') || (W.at.has(f) && m.key.startsWith(W.at.get(f) + ':'))) && m.key.length <= 80 && typeof m.good == 'string' && m.good.length <= 40 && fin(m.qty) && m.qty > 0 && m.qty <= 1e5) E.record(game.P, {key: m.key}, m.good, Math.floor(m.qty), !!m.sold, game.day); return }
 	/* (0.6.3) work a guest did on a mission you share: into yours (and so on to the wing) */
 	if (m.k == 'mp') { const x = W.shared.find(k => k.id == m.id && !k.done); if (x && Wg.progOk(m.p)) Wg.mergeProg(x, m.p, game.star.id != x.star.id); return }   /* (0.6.4: its kills too where you aren't: a roaming guest's game keeps that system) */
