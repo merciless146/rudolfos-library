@@ -44,7 +44,7 @@ const CAT = {
 	cargo: {cat: 'internal', name: 'Cargo rack', grades: 'C', sizes: [1, 8], price: 400, draw: 0, text: 'Hold space'},
 	/* (0.9.1, fuel.js) more fuel cells, holding only fuel, a quarter the weight of fuel in the hold; and the hydrogen scoop */
 	tank: {cat: 'internal', name: 'Fuel tank', grades: 'C', sizes: [1, 7], price: 600, draw: 0, text: 'More fuel cells: only fuel, a quarter the weight of fuel in the hold'},
-	scoop: {cat: 'internal', name: 'Hydrogen scoop', grades: 'CBA', sizes: [1, 6], price: 5000, draw: 0.4, text: 'Fills the fuel cells near a star: the closer, the faster and the hotter'},
+	scoop: {cat: 'internal', name: 'Hydrogen scoop', grades: 'CBA', sizes: [1, 6], price: 5000, draw: 0.4, text: 'Fills the fuel cells near a star, in cruise: the closer, the faster and the hotter'},
 	shield: {cat: 'internal', name: 'Shield generator', grades: 'CBA', sizes: [1, 7], price: 2200, draw: 0.5, text: 'Shields'},
 	armour: {cat: 'internal', name: 'Armour plating', grades: 'CBA', sizes: [1, 7], price: 1500, draw: 0, text: 'More hull'},
 	refinery: {cat: 'internal', name: 'Refinery', grades: 'C', sizes: [1, 6], price: 6000, draw: 0.4, text: 'Refines mined ore into tonnes of cargo'},
@@ -214,7 +214,7 @@ function derive(ship, fit) {
 	out.speed = ship.speed * (1 + (g('thrusters') - 1) * 0.4);
 	out.agility = (ship.agility || 1) * (1 + (g('maneuver') - 1) * 0.4);
 	out.tank = fit.core.fuel ? 1 + (g('fuel') - 1) * 3 : 1;                     /* C 1, B 1.45, A 1.9 tanks of stock fuel */
-	/* (0.9.1, fuel.js) fuel in cells: the core tank's and the Fuel tanks'; the hydrogen scoops' fill (cells/s at two of a star's radii) */
+	/* (0.9.1, fuel.js) fuel in cells: the core tank's and the Fuel tanks'; the hydrogen scoops' fill (cells/s at three of a star's radii) */
 	out.cellsCore = Fu.coreCells(ship, fit.core.fuel ? g('fuel') : 1);
 	out.cells = out.cellsCore + ints.filter(m => m.id == 'tank').reduce((t, m) => t + Fu.tankCells(m.size), 0);
 	out.scoop = ints.filter(m => m.id == 'scoop').reduce((t, m) => t + Fu.scoopRate(m.size, kOf(m)), 0);

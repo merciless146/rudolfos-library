@@ -1626,12 +1626,16 @@ function arrive() {
 	game.jump = null;
 	enterSystem(a.star); game.leapt = game.t;   /* (0.9.104: by a jump: a wing's pilots left behind see where to) */
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
-	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0;
+	/* (the owner, 2026-12-25) a jump ends in cruise, at its lowest speed, not in normal space: where a port's or a world's
+	   lock, other ships' mass or dead engines leave no cruise, in normal space as before */
+	const inCruise = arriveInCruise();
+	game.cruise = {on: inCruise, v: inCruise ? Sc.CRUISE.min * ARRIVE.k : 0, charge: 0}; game.throttle = 0; if (inCruise) { s.v = mul(Fl.forward(s), game.cruise.v); cruEnter() }
 	settle(); colonyTurn(); populate(); wakeMeet(); asReport(d0);   /* (0.9.32: the news of assaults ended on the way) */
 	const o = owner(), who = o ? (game.port && game.port.contested ? 'contested, held by ' : '') + o.name.replace(/^The /, '') : 'unclaimed space';
 	if (a.misjump) say('Misjump! The drive locked onto ' + a.star.name + ', near ' + leg.star.name, '#f2a33a');
 	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + (st.field && !st.world ? ' in its belt' : st.field ? ' in the rings of ' + game.port.world : ' at ' + game.port.world) : ' · no port'), '#7fd1a8');
 	Snd.cue('arrive');
+	if (inCruise) say(tr('In cruise at its lowest speed: throttle up to travel, {k} to drop out', {k: keyOf('cruise')}), '#9fb0cc');
 	/* the route: on to the next leg, or plotted again after a misjump */
 	if (game.route) {
 		if (!a.misjump && game.route.legs[0] && game.route.legs[0].star.id == a.star.id) game.route.legs.shift();
@@ -1647,14 +1651,18 @@ function arrive() {
 	for (const m of mis) say('Mission here: ' + En.need(m), '#6cc9e8');
 	persist();
 }
-/* plot a route to a star (needs the lanes, charted with the map) */
+const ARRIVE = {k: 0.02};   /* (cruise's least throttle: scene.js cruiseStep) */
+function arriveInCruise() { if (game.duel || !M.status(fit).output.main || Sc.massLocked(scene, s.p)) return false; try { return !lockAt(s.p, ME).blocked } catch (e) { return true } }
+const routeBy = () => game.settings && game.settings.controls.routeBy == 'fuel' ? 'fuel' : 'jumps';
+/* plot a route to a star (needs the lanes, charted with the map): by the fewest jumps, or the least fuel (Settings, and the map's card) */
 function plot(toStar, quiet) {
-	const jr = jumpRange(), r = T.route(game.star, toStar, jr, game.home.id);
+	const jr = jumpRange(), r = T.route(game.star, toStar, jr, game.home.id, routeBy());
 	r.toStar = toStar; r.to = toStar.id;
 	if (!quiet) game.course = null;   /* (0.9.20) a new route forgets the orrery's course (a misjump's new one keeps it) */
 	game.route = r.ok ? r : null;
 	if (map) map.route = r;
-	if (!quiet || !r.ok) say(r.ok ? 'Route to ' + toStar.name + ': ' + r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ', ' + cellsWord(Fu.legUnits(r.fuel, ship)) + ' of fuel' + (Fu.legUnits(r.fuel, ship) > game.fuelU + 1e-9 ? ' (refuel on the way)' : '') + '. J to jump.' : 'No route to ' + toStar.name + ' within ' + jr + ' pc jumps', r.ok ? '#6cc9e8' : '#f2a33a');
+	const dry = r.ok ? T.dry(r.legs, jr, game.fuelU / Fu.stockUnits(ship)).at : -1;
+	if (!quiet || !r.ok) say(r.ok ? 'Route to ' + toStar.name + ' (' + tr(r.by == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase() + '): ' + r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ', ' + cellsWord(Fu.legUnits(r.fuel, ship)) + ' of fuel' + (dry >= 0 ? ' (the tanks make ' + dry + (dry == 1 ? ' jump' : ' jumps') + ' of it: refuel or scoop on the way)' : '') + '. J to jump.' : 'No route to ' + toStar.name + ' within ' + jr + ' pc jumps', r.ok ? '#6cc9e8' : '#f2a33a');
 }
 
 /* (0.9.16) docked at a port (a new pilot's first port too), its system is known whole, as its nav beacon's data
@@ -1669,7 +1677,7 @@ function openMap() {
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
 	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
 	map.assaults = asMarks();   /* (0.9.32) */
-	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route;
+	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy();
 	if (!map.opened) { map.opened = true; map.home() }
 	map.high = highMark(); if (map.high) map.showHigh();   /* (0.9.99) a high wake read: the star it leads to, picked, with you in the view */
 	if (!map.ready) { map.charting = 1; setTimeout(() => { T.lanes(); map.ready = true; map.charting = 0; if (game.pendingRoute) { const t = T.starAt(game.pendingRoute.id, game.pendingRoute.p); game.pendingRoute = null; if (t) plot(t, true) } }, 60) }
@@ -1681,6 +1689,7 @@ function mapAct(act) {
 	else if (act == 'in') map.zoom(1 / 1.6);
 	else if (act == 'out') map.zoom(1.6);
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
+	else if (act == 'routeBy') { game.settings.controls.routeBy = routeBy() == 'fuel' ? 'jumps' : 'fuel'; map.routeBy = routeBy(); persist(); Snd.cue('tick'); if (game.route && game.route.toStar && map.ready) plot(game.route.toStar); else say(tr('Routes plotted by') + ': ' + tr(routeBy() == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase(), '#6cc9e8') }
 	else if (act == 'course') orreryCourse();
 }
 /* (0.9.20) the orrery's course (carriers plan Part 2, item 4): to a body in this system, it becomes the navigation
@@ -1818,8 +1827,8 @@ function update(dt) {
 	if (!game.docked && !game.duel) fuelStep(dt);   /* (0.9.1) */
 	if (game.landed) landedStep(input);
 	else if (cz.on) {
-		const tgt = cruiseTo();
-		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, tgt, !!(game.ap && game.ap.mode == 'cruise'));
+		const tgt = cruiseTo(), scoopAt = tgt && tgt.kind == 'star' && ship.scoop > 0 && M.works(fit, 'power') && game.fuelU < fuelCap() - 1e-6 && Fu.star(tgt, tgt.radius * 3, 1).can;   /* (2026-12-25: with a scoop and room in the tanks, cruise goes on past a star's drop point, to gather: it ends at three radii as anywhere) */
+		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, scoopAt ? null : tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
 		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + (tgt.kind == 'fight' && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
@@ -2763,6 +2772,7 @@ function debugPirates(k) {
 if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate(); return game.port }, get station() { return st }, liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
+	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
@@ -3232,11 +3242,14 @@ function toggleRefineFuel() {
 function fuelStep(dt) {
 	if (game.fuelU > fuelCap()) game.fuelU = fuelCap();
 	s.load = Fu.handling(ship, game.P, game.fuelU);
-	let fill = 0;
+	let fill = 0, idle = false;
 	if (scene && game.pcs) for (const b of scene.bodies) { if (b.kind != 'star') continue;
-		const f = Fu.star(b, len(sub(s.p, b.pos)), M.works(fit, 'power') ? ship.scoop : 0);
+		/* (the owner, 2026-12-25) a scoop gathers only in cruise: in normal space the ship is told so, once each time it comes near */
+		const rate = M.works(fit, 'power') ? ship.scoop : 0, f = Fu.star(b, len(sub(s.p, b.pos)), game.cruise.on ? rate : 0);
 		if (f.heat) game.pcs.heat += f.heat * dt;
+		if (f.can && rate && !game.cruise.on) idle = true;
 		fill += f.fill }
+	if (idle) { if (!game.scoopTold && game.fuelU < fuelCap() - 1e-6) { game.scoopTold = true; say(tr('Hydrogen scoop: it gathers only in cruise ({k})', {k: keyOf('cruise')}), '#f2a33a') } } else game.scoopTold = false;
 	const was = game.scooping; game.scooping = 0;
 	if (fill > 0 && game.fuelU < fuelCap() - 1e-6) {
 		game.scooping = fill; game.fuelU = Math.min(fuelCap(), game.fuelU + fill * dt);

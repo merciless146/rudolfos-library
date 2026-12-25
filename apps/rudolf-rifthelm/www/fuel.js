@@ -8,15 +8,15 @@
      each) against its dry weight shortens its jump range and slows its handling (acceleration and turning, not its
      top speed). Fuel in tanks weighs a quarter of fuel in the hold.
    - Refineries make Fuel (fuel mode): Water ice and Coal, two tonnes to a unit, mined or from the hold.
-   - Hydrogen scoops fill the tanks near a star (not a white dwarf, a neutron star or a black hole): within six of its
-     radii, faster the closer; within three, the star heats the ship, more with a scoop open and more from a hotter
-     star; past the ship's heat limit its modules cook (combat.js).
+   - Hydrogen scoops fill the tanks near a star, and only in cruise (the owner, 2026-12-25: play.js fuelStep) (not a white dwarf, a neutron star or a black hole): within six of its
+     radii, faster the closer, down to three, where cruise ends (scene.js); within four, the star heats the ship, more
+     with a scoop open and more from a hotter star (in normal space a ship can go closer, and hotter, but gathers nothing); past the ship's heat limit its modules cook (combat.js).
    Pure functions on plain data. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const FUEL = {perMetre: 0.35, tankK: 0.8, cellW: 0.25, hullPerM2: 0.15, rangeExp: 0.5, handleExp: 0.5,
 	ratio: 0.5, ores: ['Water', 'Coal'], holdRate: 0.25,
-	zone: 6, hotZone: 3, scoopBase: 0.25, scoopGrow: 1.8, heat: 0.6, heatScoop: 1.5, noScoop: ['D', 'NS', 'BH']};
+	zone: 6, hotZone: 4, at: 3, scoopBase: 0.25, scoopGrow: 1.8, heat: 0.6, heatScoop: 1.5, noScoop: ['D', 'NS', 'BH']};
 const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 const r2 = x => Math.round(x * 100) / 100;
 
@@ -59,14 +59,14 @@ function holdOre(P, dt, bins) {
 	return {good, t};
 }
 
-/* a hydrogen scoop's figure (cells a second at two of a star's radii): by its size and grade */
+/* a hydrogen scoop's figure (cells a second at three of a star's radii, as close as cruise goes; two before cruise was needed): by its size and grade */
 const scoopRate = (size, gradeK) => FUEL.scoopBase * Math.pow(FUEL.scoopGrow, (size || 1) - 1) * (gradeK || 1);
 /* near a star (a scene body: cls, radius, T), at distance d from its centre: the scoop's fill (cells/s, rate: its
    figure, 0 with none) and the star's heat on the ship (of its capacity a second) */
 function star(body, d, rate) {
 	if (!body || body.kind != 'star' || body.bh || FUEL.noScoop.includes(body.cls) || !(body.radius > 0)) return {fill: 0, heat: 0, x: 0, can: false};
 	const x = Math.min(1, body.radius / Math.max(d, body.radius)), near = x >= 1 / FUEL.zone;
-	const fill = near && rate ? rate * Math.pow(2 * x, 2) : 0;
+	const fill = near && rate ? rate * Math.pow(FUEL.at * x, 2) : 0;
 	const hot = Math.min(2, Math.max(0.6, Math.sqrt((body.T || 5800) / 5800)));
 	const heat = x >= 1 / FUEL.hotZone ? FUEL.heat * x * x * hot * (fill > 0 ? FUEL.heatScoop : 1) : 0;
 	return {fill, heat, x, can: near};

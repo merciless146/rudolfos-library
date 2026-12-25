@@ -22,7 +22,7 @@ const DEFAULTS = () => ({
 	hud: {size: 100, opacity: 100, messages: 3, msgTime: 8, scanner: true, prograde: true, lead: true},
 	/* the control scheme (Simple: the core keys, the rest in the radial menu, and the assists on; Full: every key) and
 	   the assists, each on or off whatever the scheme */
-	controls: {keys: {}, mice: 1, mouseSens: 100, mouseRoll: false, invertMouse: false, invertPad: false, deadzone: 12, scheme: 'simple', autoGear: true, autoLights: true, landAssist: true, autoRoute: true},
+	controls: {keys: {}, mice: 1, mouseSens: 100, mouseRoll: false, invertMouse: false, invertPad: false, deadzone: 12, scheme: 'simple', autoGear: true, autoLights: true, landAssist: true, routeBy: 'jumps', autoRoute: true},
 	lang: 'os',   /* follow Rudolf OS (or the browser) */
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
@@ -88,7 +88,7 @@ function sanitise(x, actions, langs) {
 			/* (a player from before the schemes keeps Full, the keys they know; a new one starts Simple) */
 			const scheme = one(c.scheme, ['simple', 'full'], x.controls ? 'full' : 'simple'), on = scheme == 'simple';
 			return {keys, mice: 1, mouseSens: num(c.mouseSens, 25, 300, 100), mouseRoll: bool(c.mouseRoll, false), invertMouse: bool(c.invertMouse, false), invertPad: bool(c.invertPad, false), deadzone: num(c.deadzone, 0, 40, 12),
-				scheme, autoGear: bool(c.autoGear, true), autoLights: bool(c.autoLights, on), landAssist: bool(c.landAssist, on), autoRoute: bool(c.autoRoute, on)};
+				scheme, autoGear: bool(c.autoGear, true), autoLights: bool(c.autoLights, on), landAssist: bool(c.landAssist, on), autoRoute: bool(c.autoRoute, on), routeBy: one(c.routeBy, ['jumps', 'fuel'], 'jumps')};
 		})(),
 		touch: Tc.sanitise(x.touch),
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
@@ -150,7 +150,7 @@ function open(el, S, env) {
 		let out = head('Control scheme') + row('Control scheme', pick('controls.scheme', c.scheme, [['simple', T('Simple')], ['full', T('Full')]]))
 			+ '<p class="st-note">' + esc(T(simple ? 'Simple: the core keys only, flight assist always on, and the assists below on. Everything else is in the radial menu (~).' : 'Full: every key, and flight assist yours to switch off.')) + '</p>'
 			+ head('Assists') + row('Automatic landing gear', onOff('controls.autoGear', c.autoGear)) + row('Automatic spotlights', onOff('controls.autoLights', c.autoLights))
-			+ row('Landing assist', onOff('controls.landAssist', c.landAssist)) + row('Automatic jumps along a route', onOff('controls.autoRoute', c.autoRoute))
+			+ row('Landing assist', onOff('controls.landAssist', c.landAssist)) + row('Automatic jumps along a route', onOff('controls.autoRoute', c.autoRoute)) + row('Routes plotted by', pick('controls.routeBy', c.routeBy, [['jumps', T('Fewest jumps')], ['fuel', T('Least fuel')]]))
 			+ head('Wing') + row('Breaker safety', onOff('wing.safety', S.wing.safety)) + '<p class="st-note">' + esc(T('While it is on, no cruisebreaker works between you and your wing. A contest between two of a wing needs both to have it off. It changes nothing about other ships.')) + '</p>'
 			+ head('Keyboard and gamepad') + (wait ? '<p class="st-wait">' + esc(T(wait.slot == 2 ? 'Press a key or gamepad button (Esc cancels)' : 'Press a key, a mouse button or the wheel (Esc cancels)')) + '</p>' : '') + (note ? '<p class="st-note">' + esc(note) + '</p>' : '');
 		for (const [g, acts] of GROUPS) {
