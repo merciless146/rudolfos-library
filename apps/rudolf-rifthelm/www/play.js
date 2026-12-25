@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -902,9 +902,12 @@ function navPickStep(dt) {
 	if (isWake(to)) { wakeNav(to); return }
 	game.nav = to; say(tr('Navigation') + ': ' + pname(to) + ' · ' + H.fmtDist(navDist(to)), '#6cc9e8'); Snd.cue('tick');
 }
+/* each tab's icon, colour and words (navicons.js). A world's type is told once you have found it: explore.js's record, as the
+   orrery shows it (the arrival sweep in your sensor's reach, a nav beacon's data, flying near, a survey or a landing) */
+const navAbout = x => Ni.about(x, {star: game.star, port: game.port, seen: n => X.hasSeen(game.P, game.star.id, n), mine: q => q.colony && !((Co.worldColonyAt(game.P, game.star.id) || {}).foreign)});
 function navPickHud() {
 	const P = game.navPick; if (!P || !P.list.length) return null; const now = navTarget();
-	return {pos: P.pos, sel: P.i, title: tr('Navigation').toUpperCase(), items: P.list.map(x => ({name: isWake(x) ? x.ship || x.name : pname(x), kind: x.kind == 'fight' ? fightCount(x.W) : tr(Np.kindOf(x)) + (isWake(x) ? ' · ' + fmtClock(Kz.wakeLeft(x, game.t)) : ''), dist: H.fmtDist(navDist(x)), now: x == now}))};
+	return {pos: P.pos, sel: P.i, title: tr('Navigation').toUpperCase(), items: P.list.map(x => { const b = navAbout(x); return {icon: b.icon, group: b.group, mine: b.mine, name: isWake(x) ? x.ship || x.name : pname(x), kind: x.kind == 'fight' ? fightCount(x.W) : b.words.map(w => tr(w)).join(' · ') + (isWake(x) ? ' · ' + fmtClock(Kz.wakeLeft(x, game.t)) : ''), dist: H.fmtDist(navDist(x)), now: x == now} })};
 }
 const keyOf = a => (RG.bindings()[a] || []).map(St.keyName)[0] || tr('Unbound');
 /* (cruise plan, Part 8) what the player has in hand, 'touch', 'pad' or 'keys'; and what does an action there: the button's
