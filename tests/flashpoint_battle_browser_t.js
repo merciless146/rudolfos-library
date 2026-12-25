@@ -64,7 +64,7 @@ const errs = [];
 		ok('4. the queue against bots: eight a side, the mercenary among their side', roster && roster.a == 8 && roster.b == 8 && roster.me == 'Kade Morrow', roster);
 		/* the battle */
 		f = await until(() => window.FpBattle && document.getElementById('fpGL') && !document.getElementById('fpBattle').hidden);
-		await sleep(1500);
+		await until(() => FpBattle.S.t > 0.5, 200); await sleep(1000);   /* (it runs: a slow machine draws its first frames slower than a second and a half) */
 		const b0 = await f.evaluate(() => { const d = FpBattle; return {t: d.S.t, units: d.S.units.length, me: d.me.id, name: d.me.name, x: d.me.x, z: d.me.z, R: d.R.kind, w: document.getElementById('fpGL').width, hud: document.getElementById('fpHUD').width} });
 		ok('5. the battle runs: sixteen soldiers, the player one of them, drawn by Rifthelm\'s own renderer (WebGL 2) with the HUD over it', b0.t > 0.5 && b0.units == 16 && b0.me == 'A1' && b0.name == 'Kade Morrow' && b0.R == 'webgl' && b0.w > 100 && b0.hud > 100, b0);
 		await shot('3-battle');
