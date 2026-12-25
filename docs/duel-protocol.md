@@ -172,6 +172,26 @@ nothing of chat.
 - **Limits:** 200 characters (`"long"`), a line a second and three at once after a pause (`"fast"`), besides the connection's own. Control
   characters and line ends become spaces. No line is kept or logged.
 
+### Voice (every protocol)
+
+For the same games (Part D11, step 3). In the Node relay and the Worker; Rudolf OS's `rudolf-duel` has it later. A game that wants it says
+`"voice":1` in its hello, and a relay that has it says `"voice":1` in its `room`, `wait` and `paired`. Without both, nothing of it is sent.
+
+    {"t":"v","on":true|false}                                       a player's voice on or off (off at first)
+    {"t":"v","ch":"room"|"team","n":N,"a":"BASE64","e":1}           a piece of speech; e: the last of a spell (a may then be empty)
+    {"t":"v","f":SEAT,"ch":...,"n":N,"a":"BASE64","e":1}            to each who may hear it, never the speaker
+    {"t":"v","no":"long"|"fast"|"channel"|"side"|"silenced"|"wait"|"off"|"busy"}   to the speaker: not passed on, and why
+
+- **A piece** is one Opus packet of 60 ms (48,000 Hz, one channel, 24 kbit/s: about 180 bytes). The relay looks only at its size
+  (480 bytes at most) and that it is base64. `n` counts up by one a piece, for the hearer to put them in order.
+- **Who hears** is as for typed chat: the same channels, places (`at`), sides (`side`) and host's word (`talk`: `hear` silences voice too, `none`
+  neither hears nor speaks), and besides, only those who have turned voice on. The relay writes the piece anew with the seat it knows, and
+  a game takes one only from a text that begins `{"t":"v",` (`net.js` `seatOk`).
+- **Limits:** 20 pieces a second and 40 at once, apart from the connection's own limit (what is over counts there); four speakers at once
+  in a channel (each side's and each system's counted apart), a place free 0.6 s after the last piece or at `e`. One `no` a second for each
+  reason. The Node relay sends no speech to a player with more than 32 KB still waiting to go out.
+- **No sound is kept or logged.** The pieces go through the relay, so no player learns another's address.
+
 ## The game's part
 
 All of these are `{"t":"g","k":...}` messages.
