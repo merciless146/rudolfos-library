@@ -78,7 +78,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 		await dk.evaluate(() => { g.blur(); document.body.tabIndex = -1; document.body.focus() }); await pause(250);
 		const K = await f.evaluate(() => ({held: document.pointerLockElement === document.getElementById('c'), focus: document.hasFocus(), paused: !!RG.paused, pa: PA.slice(), by: RG.mouseHold.byDesktop, why: RG.mouseHold.why, v: RG.version}));
 		ok('10. kit 1.8.1: the keyboard leaves the frame while the desktop holds the mouse: still held, and the game is not paused (mouseHold.byDesktop says who holds it)',
-			K.v == '1.8.1' && K.held && !K.focus && !K.paused && !K.pa.length && K.by === true && K.why === null, K);
+			K.v == '1.9.0' && K.held && !K.focus && !K.paused && !K.pa.length && K.by === true && K.why === null, K);
 		await f.evaluate(() => { window.KD = []; addEventListener('keydown', e => KD.push([e.code, !!e.relayed])) });
 		await dk.evaluate(() => SEND({op: 'key', code: 'KeyW', key: 'w', down: true})); await pause(80);
 		const L = await f.evaluate(() => ({kd: KD.slice()}));

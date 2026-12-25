@@ -21,7 +21,7 @@ const V = 1;
 const DEFAULTS = () => ({v: V,
 	graphics: {quality: 'high', res: 100, autoRes: true, sharp: 'auto', fov: 62, aa: 'auto', power: 'auto', fps: false},
 	audio: {on: true, master: 80, arms: 80, battle: 80, voices: 90, radio: 90, world: 70, alerts: 90},
-	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, hints: true},
+	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, people: true, hints: true},
 	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right', readout: false},
 	touch: {show: 'auto', size: 100, opacity: 100, left: false, sens: 100},
 	lang: 'os',
@@ -64,7 +64,7 @@ function sanitise(x, langs) {
 		graphics: {quality: one(g.quality, ['high', 'low'], 'high'), res: num(g.res, 50, 150, 100), autoRes: bool(g.autoRes, true), sharp: one(g.sharp, ['auto', 'off', 'low', 'high'], 'auto'), fov: num(g.fov, 50, 90, 62), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), power: one(g.power, ['auto', 'on', 'off'], 'auto'), fps: bool(g.fps, false)},
 		audio: {on: bool(a.on, true)},
 		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), reticle: one(h.reticle, ['cross', 'dot', 'circle'], 'cross'), retCol: one(h.retCol, Object.keys(RETCOL), 'white'), hitMarks: bool(h.hitMarks, true), hurtArcs: bool(h.hurtArcs, true),
-			radio: num(h.radio, 0, 8, 4), feed: bool(h.feed, true), names: bool(h.names, true), hints: bool(h.hints, true)},
+			radio: num(h.radio, 0, 8, 4), feed: bool(h.feed, true), names: bool(h.names, true), people: bool(h.people, true), hints: bool(h.hints, true)},
 		controls: {keys: {}, pad: {}, mouseSens: num(c.mouseSens, 25, 300, 100), adsSens: num(c.adsSens, 40, 150, 100), invertMouse: bool(c.invertMouse, false), padSens: num(c.padSens, 25, 300, 100), invertPad: bool(c.invertPad, false), deadzone: num(c.deadzone, 0, 40, 15),
 			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right'), readout: bool(c.readout, false)},
 		touch: {show: one(t.show, ['auto', 'on', 'off'], 'auto'), size: num(t.size, 75, 150, 100), opacity: num(t.opacity, 20, 100, 100), left: bool(t.left, false), sens: num(t.sens, 25, 300, 100)},
@@ -159,7 +159,7 @@ function open(el, S, env) {
 			+ row('Sights', pick('hud.reticle', h.reticle, [['cross', T('Cross')], ['dot', T('Dot')], ['circle', T('Circle')]])) + row('Sights colour', pick('hud.retCol', h.retCol, [['white', T('White')], ['green', T('Green')], ['yellow', T('Yellow')], ['cyan', T('Cyan')], ['magenta', T('Magenta')]]))
 			+ noteP('The sights\' shape is for firing from the hip; aiming down the sights shows the sight on the weapon.')
 			+ row('Hit marks', onOff('hud.hitMarks', h.hitMarks)) + row('Where hits come from', onOff('hud.hurtArcs', h.hurtArcs)) + row('Radio lines shown', range('hud.radio', h.radio, 0, 8, 1))
-			+ row('Kill feed', onOff('hud.feed', h.feed)) + row('Names over allies', onOff('hud.names', h.names)) + row('Hints at the start', onOff('hud.hints', h.hints));
+			+ row('Kill feed', onOff('hud.feed', h.feed)) + row('Names over allies', onOff('hud.names', h.names)) + row('Other players\' names', onOff('hud.people', h.people)) + noteP('Off: the other people in a battle are shown as Player and their place, not by the names they chose.') + row('Hints at the start', onOff('hud.hints', h.hints));
 	}
 	function page1() {
 		const c = S.controls;

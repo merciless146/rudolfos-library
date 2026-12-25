@@ -29,6 +29,7 @@ const RETCOL = {white: 'rgba(230,240,230,.85)', green: '#7dff9a', yellow: '#ffe4
 const WXN = {none: 'No air', clear: 'Clear', scattered: 'Scattered cloud', overcast: 'Overcast', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Storm', blizzard: 'Blizzard', dust: 'Dust storm', haze: 'Haze'};
 /* H: {ctx, tr (strings), cols ({A, B} rgb), names ({A, B} the powers' short names)}; g: the game's moment (flashpoint.js) */
 function draw(H, S, me, C, g) {
+	const who = g.who || (u => u.name);   /* (0.39.0: people's names hidden, by choice) */
 	const cx = H.ctx, W = cx.canvas.width, Ht = cx.canvas.height, k = Math.min(W / 1280, Ht / 720) * (g.scale || 1), tr = H.tr, t = S.t, O = Object.assign({}, OPT0, H.opt || {});
 	const blink = f => O.noFlash || f;   /* (reduced flashing: a warning steady) */
 	cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, Ht);
@@ -151,7 +152,7 @@ function draw(H, S, me, C, g) {
 	for (const u of S.units) { if (u == me || u.state == 'dead' || u.state == 'pod') continue;
 		const pos = [u.x, u.y + (u.rift ? u.h + 0.3 : u.state == 'downed' ? 0.8 : u.crouch ? 1.5 : 2.05), u.z], s = V.project(C, pos, asp); if (!s) continue; const x = s[0] * W, y = s[1] * Ht, d = s[2];
 		if (u.side == MY) { if (u.state == 'downed') { const pulse = O.noFlash ? 0.9 : 0.6 + 0.4 * Math.sin(t * 6); cx.fillStyle = 'rgba(120,255,170,' + pulse.toFixed(2) + ')'; cx.fillRect(x - 3 * k, y - 9 * k, 6 * k, 18 * k); cx.fillRect(x - 9 * k, y - 3 * k, 18 * k, 6 * k); text(Math.round(d) + ' m', x, y + 22 * k, 'center', '#9ff5bf', 11) }
-			else if (d < 70 && marks) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30 && O.names) text(u.name, x, y - 10 * k, 'center', colA, 11, 500) } }
+			else if (d < 70 && marks) { cx.fillStyle = colA; cx.beginPath(); cx.moveTo(x - 6 * k, y - 6 * k); cx.lineTo(x + 6 * k, y - 6 * k); cx.lineTo(x, y + 1 * k); cx.fill(); if (d < 30 && O.names) text(who(u), x, y - 10 * k, 'center', colA, 11, 500) } }
 		else if (marks && u.state == 'alive' && d < 90 && u.phase <= 0 && (g.spotted[u.id] || 0) > t) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 2 * k; cx.beginPath(); cx.moveTo(x, y - 7 * k); cx.lineTo(x + 6 * k, y); cx.lineTo(x, y + 7 * k); cx.lineTo(x - 6 * k, y); cx.closePath(); cx.stroke() } }
 	/* (0.7.0, Part 3 item 2) the suit's figure when any of its modules is hurt, each where it sits: worn amber, broken red and
 	   flashing, with what each broken one means; the reserve of air while the seal is broken and the air can't be breathed */
@@ -260,13 +261,13 @@ function draw(H, S, me, C, g) {
 		text(tr('VITAL SIGNS FAILING'), W / 2, Ht * 0.38, 'center', '#ff5a48', 30, 800);
 		text(String(Math.max(0, Math.ceil(me.downT))), W / 2, Ht * 0.38 + 48 * k, 'center', '#ffb0a0', 34, 700, MONO);
 		const medic = S.units.find(m => m.reviving == me.id);
-		text(medic ? tr('{n} is coming with the injector', {n: medic.name}) : tr('Wait for a medic, or give up and come back as a clone'), W / 2, Ht * 0.38 + 84 * k, 'center', '#e6e8e0', 14);
+		text(medic ? tr('{n} is coming with the injector', {n: who(medic)}) : tr('Wait for a medic, or give up and come back as a clone'), W / 2, Ht * 0.38 + 84 * k, 'center', '#e6e8e0', 14);
 		if (t - me.downAt >= 3) text(g.hint('giveup'), W / 2, Ht * 0.38 + 110 * k, 'center', '#c4c8b8', 13);
 	} else if (me.state == 'dead' || me.state == 'pod') {
 		if (me.state == 'dead') { cx.fillStyle = 'rgba(10,10,12,.5)'; cx.fillRect(0, 0, W, Ht);
 			text(tr('VITALS TERMINATED'), W / 2, Ht * 0.3, 'center', '#ff5a48', 30, 800);
 			const how = {explosive: 'An explosive', head: 'A shot to the head', twice: 'Downed a second time', executed: 'Finished while downed', bled: 'Bled out', gaveup: 'Gave up', air: 'Out of air'}[me.termHow] || '';
-			const by = me.termBy && B.byId(S, me.termBy); text((how ? tr(how) : '') + (by && me.termHow != 'bled' && me.termHow != 'gaveup' ? ' · ' + by.name : ''), W / 2, Ht * 0.3 + 30 * k, 'center', '#c4c8b8', 14);
+			const by = me.termBy && B.byId(S, me.termBy); text((how ? tr(how) : '') + (by && me.termHow != 'bled' && me.termHow != 'gaveup' ? ' · ' + who(by) : ''), W / 2, Ht * 0.3 + 30 * k, 'center', '#c4c8b8', 14);
 			text(tr('Clone ready in {s}', {s: Math.max(0, Math.ceil(me.respawn))}), W / 2, Ht * 0.3 + 62 * k, 'center', '#efc488', 16, 700) }
 		else text(tr('Drop pod falling…'), W / 2, Ht * 0.3, 'center', '#efc488', 20, 700);
 	}
@@ -288,7 +289,7 @@ function draw(H, S, me, C, g) {
 	for (const r of O.radio > 0 ? g.radio.slice(-O.radio) : []) { const age = t - r.t; if (age > 8) continue; cx.globalAlpha = Math.min(1, (8 - age) / 1.5); text('◢ ' + r.text, 24 * k, ly, 'left', '#d9e8c8', 13, 500); ly += 20 * k } cx.globalAlpha = 1;
 	let fy2 = 92 * k;
 	for (const f of O.feed ? S.kills.slice(-5) : []) { const age = t - f.t; if (age > 7) continue; const a = B.byId(S, f.by), b = B.byId(S, f.of); if (!a || !b) continue;
-		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = b.name, na = a.name, mark = f.term ? '  ✖  ' : '  ↓  ';
+		cx.globalAlpha = Math.min(1, (7 - age) / 1.5); font(12, 600); cx.textAlign = 'right'; const nb = who(b), na = who(a), mark = f.term ? '  ✖  ' : '  ↓  ';
 		const wb = cx.measureText(nb).width, wm = cx.measureText(mark).width; text(nb, W - 24 * k, fy2, 'right', b.side == MY ? colA : colB, 12); text(mark, W - 24 * k - wb, fy2, 'right', '#c4c8b8', 12); text(na, W - 24 * k - wb - wm, fy2, 'right', a.side == MY ? colA : colB, 12); fy2 += 18 * k } cx.globalAlpha = 1;
 	/* ---- (0.4.1) the mouse not held: a click takes it ---- */
 	/* (0.25.0) standing in an enemy's marked strike: the seconds left to get out */
@@ -305,7 +306,7 @@ function draw(H, S, me, C, g) {
 	if (g.scores) { const rows = s => S.units.filter(u => u.side == s && !u.rift).sort((a, b) => B.score(b) - B.score(a)), bw = 560 * k, x0 = W / 2 - bw / 2; let y = Ht * 0.2;
 		cx.fillStyle = 'rgba(8,10,8,.86)'; cx.fillRect(x0 - 16 * k, y - 26 * k, bw + 32 * k, bwk ? 200 * k : 410 * k);
 		for (const s of bwk ? ['A'] : [MY, FOE]) { text(H.names[s] + (tdm ? ' · ' + S.score[s] : ''), x0, y, 'left', s == MY ? colA : colB, 14, 700); text(tr('Kills') + '  ' + tr('Assists') + '  ' + tr('Downed') + '  ' + tr('Revives') + '  ' + tr('Points'), x0 + bw, y, 'right', '#a3a78f', 11); y += 20 * k;
-			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + u.name, x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
+			for (const u of rows(s)) { text((u == me ? '▸ ' : '') + who(u), x0, y, 'left', u == me ? '#efc488' : '#e6e8e0', 12, u == me ? 700 : 500); text([u.pts.kills, u.pts.assists, u.pts.deaths, u.pts.revives, B.score(u)].map(v => String(v).padStart(4)).join('   '), x0 + bw, y, 'right', '#c4c8b8', 12, 500, MONO); y += 18 * k } y += 14 * k } }
 	/* ---- the end ---- */
 	if (S.over) { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(0, Ht * 0.4, W, 90 * k); const won = S.winner == MY;
 		text(won ? tr('VICTORY') : !S.winner ? tr('A DRAW') : tr('DEFEAT'), W / 2, Ht * 0.4 + 46 * k, 'center', won || !S.winner ? '#efc488' : '#ff7a5c', 36, 800);
