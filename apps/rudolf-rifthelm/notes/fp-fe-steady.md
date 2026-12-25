@@ -9,8 +9,9 @@ nothing moving. The same was so of the engine art, the insignia, a hull's skin, 
 its night. All of it is worked out before any branch now.
 
 Measured on GitHub's machines, one renderer drawing one frame twelve times over: 88 of 4,371 frames differed from themselves before, none
-of 2,844 after. Never seen on the machine the games are written on. The pictures are otherwise the same: beside the station at most 3
-shades of 255 in a pixel, in an assault at most 6, over a surface and in Flashpoint's battles none.
+of 5,587 after. Never seen where the games are written, whose browser draws with another software renderer. The pictures are otherwise the
+same: in an assault a few pixels a frame, by 6 shades of 255 at most; beside the station, over a surface and in Flashpoint's battles none.
+The bench's frame rates are as before.
 
 Tests: `rifthelm_shaders_t.js` (3, new) reads every shader the renderer makes and refuses such a use in a branch; it fails the old file.
 `rifthelm_index_browser_t` counts every difference again (it had been letting one go that a redraw did not show). Four more waited a set
