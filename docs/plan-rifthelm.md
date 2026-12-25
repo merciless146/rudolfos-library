@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.117: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
+- **0.9.118: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
   - **The breaker safety:** each pilot's own, in Settings (Controls) and on the radial menu while in a wing, on at first. A contest
     between two of a wing starts only when both have it off; the lights say "Safety on" or "Their safety is on". The Wing screen shows
     each pilot's, and a line tells the wing when one changes. It changes nothing about the computer's ships.

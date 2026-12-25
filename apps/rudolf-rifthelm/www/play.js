@@ -62,7 +62,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
-const BUILD = {name: 'Rifthelm', version: '0.9.117'};
+const BUILD = {name: 'Rifthelm', version: '0.9.118'};
 const $ = id => document.getElementById(id);
 const LOD = {spritePx: 48, stationHi: 20000, stationLo: 500000};
 const JUMP = {charge: 5, tunnel: 2.6, align: 5, hold: 12};   /* (0.3.6: a jump needs the nose within 5° of the system's star, and held within 12° while it charges) */
@@ -1548,7 +1548,7 @@ function requestJump(fromAp) {
 	if (game.jump) { const ph = game.jump.phase; game.jump = null; say(ph ? 'Phase cancelled' : 'Jump cancelled'); return }
 	if (game.autoJumpAt != null) { game.autoJumpAt = null; say('Automatic jump stopped: J to jump on when you\'re ready', '#9fb0cc'); return }
 	if (game.landed) { say('Landed: lift off first (vertical thrust, or throttle up)', '#f2a33a'); Snd.cue('refused'); return }
-	if (cruX()) { say(tr('Held by a cruisebreaker: no jump'), '#f2a33a'); Snd.cue('refused'); return }   /* (0.9.117) */
+	if (cruX()) { say(tr('Held by a cruisebreaker: no jump'), '#f2a33a'); Snd.cue('refused'); return }   /* (0.9.118) */
 	const Tb = navTarget(); if (Tb && Tb.bh) { requestPhase(Tb); return }
 	const leg = nextLeg();
 	if (!leg) { say('No destination: open the map (G), pick a star, and plot a route (Enter)', '#f2a33a'); Snd.cue('refused'); return }
@@ -2088,7 +2088,7 @@ function cruOf() {
 /* you, as the others in cruise see you */
 function cruMe(K) {
 	const me = K.me || (K.me = {id: 'me', me: true, role: 'me'});
-	me.p = s.p; me.f = Fl.forward(s); me.v = game.cruise.v; me.size = ship.size; me.turn = s.spec.rates[0] / 2;   /* (cruise turns at half the stick; 0.9.117: the rates are radians a second already, and were taken for degrees) */
+	me.p = s.p; me.f = Fl.forward(s); me.v = game.cruise.v; me.size = ship.size; me.turn = s.spec.rates[0] / 2;   /* (cruise turns at half the stick; 0.9.118: the rates are radians a second already, and were taken for degrees) */
 	me.breaker = ship.breaker && M.works(fit, 'power') ? ship.breaker : null;
 	{ const c = game.tgt && game.tgt.cz; me.prey = me.breaker && c && c.see == 'seen' && len(sub(c.p, s.p)) < Kz.BREAK.range[me.breaker.grade] * me.v ? c : null }   /* (0.9.99: one you are close behind with a cruisebreaker knows it is hunted) */
 	/* what makes you prey: cargo for a pirate, a bounty here for the police, a price worth a bounty hunter's while */
@@ -2142,7 +2142,7 @@ function wakeLeft(c, p) {
 	game.wakes.push(w); say(tr('It left a low wake: {k} to follow it, for {t}', {k: keyOf('navTarget'), t: fmtClock(Kz.WAKE.life)}), '#6cc9e8'); return w;
 }
 /* a contest's end: the one of the two that you had targeted, if it is out of cruise */
-function wakeOf(D) { const k = D && D.ships.find(q => !Kz.pilot(q.c) && q.c.n && q.c.n == game.tgt);   /* (0.9.117: another of the wing leaves theirs when their own game drops them: farDrop) */ return k ? wakeLeft(k.c, k.p) : null }
+function wakeOf(D) { const k = D && D.ships.find(q => !Kz.pilot(q.c) && q.c.n && q.c.n == game.tgt);   /* (0.9.118: another of the wing leaves theirs when their own game drops them: farDrop) */ return k ? wakeLeft(k.c, k.p) : null }
 /* its name with its time left, for the HUD */
 const wakeText = w => w.name + ' · ' + fmtClock(Kz.wakeLeft(w, game.t));
 /* (0.9.99) is it here for you: a low wake always; a high one while your sensors reach it, in cruise or out, or while you read it */
@@ -2263,7 +2263,7 @@ function cruStep(dt) {
 	wakeStep();
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null, keeps = wingKeeps();
 	if (K.far.size || wingOn()) farAll(K, dt, keeps);   /* (0.9.104) */
-	if (!me && K.me && K.me.X) farOver(K, K.me.X, 'gone');   /* (0.9.117: out of cruise by some other way) */
+	if (!me && K.me && K.me.X) farOver(K, K.me.X, 'gone');   /* (0.9.118: out of cruise by some other way) */
 	const ev = !keeps ? [] : Kz.step(K.C, dt, K.world, me, {count: K.count, skill: Cr.skill(game.P), hunts: CRU.hunts && !game.jump, make: cruDress, ends: p => Sc.cruiseEnds(scene, p)});
 	for (const e of ev) if (e.k == 'jump' && e.c.n) {   /* (0.9.99) */
 		const n = e.c.n, was = game.tgt == n; n.cz = null; e.c.n = null; if (was) game.tgt = K.tg = null;
@@ -2331,7 +2331,7 @@ function cruCard(Tg, target) {
 	target.cb = {range: L.range, los: L.los, speed: L.speed, all: L.all && !wait && !safe, share: L.share, ratio: L.ratio, secs: L.secs, note: safe ? tr(SAFE[safe]) : !L.size ? 'Too big for a size ' + me.breaker.size + ' cruisebreaker' : wait ? 'Cruisebreaker resting: ' + Math.ceil(wait) + ' s' : L.range && L.los && L.speed ? (L.nose ? keyOf('breaker') + ': ' + tr('Cruisebreaker') : 'Bring your nose within ' + Kz.BREAK.cone + '°') : null};
 }
 /* ---- the cruisebreaker (Part 5) ---- */
-/* (0.9.117) the breaker safety between two of the wing (item 28a): whose is on, when this ship is a wing mate's; else null */
+/* (0.9.118) the breaker safety between two of the wing (item 28a): whose is on, when this ship is a wing mate's; else null */
 const SAFE = {mine: 'Safety on', theirs: 'Their safety is on'};
 const safetyWith = n => n && n.member != null ? Kz.safety(game.settings.wing.safety, !(wingOn() && game.wing.off.get(n.member))) : null;
 function toggleSafety() { game.settings.wing.safety = !game.settings.wing.safety; persist(); safetySaid() }
@@ -2348,7 +2348,7 @@ function breakerGo() {
 	if (!M.works(fit, 'power')) return no('The cruisebreaker needs working power');
 	if (breakerWait()) return no('Cruisebreaker resting: ' + Math.ceil(breakerWait()) + ' s');
 	if (!Tg || !Tg.cz || !me || Tg.cz.see != 'seen') return no('Target a ship in cruise first');
-	{ const safe = safetyWith(Tg); if (safe) return no(tr(SAFE[safe])) }   /* (0.9.117) */
+	{ const safe = safetyWith(Tg); if (safe) return no(tr(SAFE[safe])) }   /* (0.9.118) */
 	if (game.wing && game.wing.ask) return;   /* (asked already: the answer is on its way) */
 	if (me.X || Tg.cz.X) return no('That ship is in a contest already');
 	const L = Kz.lights(cruMe(K), Tg.cz, K.world);
@@ -2357,7 +2357,7 @@ function breakerGo() {
 	if (!L.los) return no('Something is between you');
 	if (!L.speed) return no('Too fast to hold: ' + L.share.toFixed(2) + ' times your speed, ' + L.ratio.toFixed(2) + ' at most');
 	if (!L.nose) return no('Bring it within ' + Kz.BREAK.cone + '° of your nose');
-	if (Tg.cz.far && !wingKeeps()) return farAsk(Tg);   /* (0.9.117: the game that keeps the system starts it) */
+	if (Tg.cz.far && !wingKeeps()) return farAsk(Tg);   /* (0.9.118: the game that keeps the system starts it) */
 	breakerCharge(Tg); breakerStart(Tg.cz);
 }
 function breakerCharge(Tg) {
@@ -2373,7 +2373,7 @@ const cruName = n => Mf.tier(stanceOf(n), n).detail ? pname(n) : tr('Unidentifie
 const cruX = () => { const X = game.cru && game.cruise.on && game.cru.me && game.cru.me.X; return X && !X.over ? X : null };
 function contestBegun(X) {
 	const o = X.mine == 'att' ? X.def : X.att; game.ap = null; game.tgt = o.n; o.seenAt = game.t; game.radial = null; game.autoJumpAt = null;
-	if (game.jump) { game.jump = null; say(tr('Held by a cruisebreaker: no jump'), '#f2a33a') }   /* (0.9.117) */
+	if (game.jump) { game.jump = null; say(tr('Held by a cruisebreaker: no jump'), '#f2a33a') }   /* (0.9.118) */
 	say(X.mine == 'att' ? 'Cruisebreaker on ' + cruName(o.n) + ': keep it in the ring' : 'Cruisebreaker on you, from ' + cruName(o.n) + ': steer the crosshair away. Hold ' + keyOf('cruise') + ' to yield', X.mine == 'att' ? '#6cc9e8' : '#e5484d'); Snd.cue(X.mine == 'att' ? 'lock' : 'critical');
 }
 /* one step of yours, in place of cruise's: you steer as ever in cruise, the throttles are held, and the breaker keeps the
@@ -2384,14 +2384,14 @@ function cruContest(input, dt) {
 	me.p = p0; me.f = Fl.forward(s);
 	if (o.puppet) o.puppet(X, o, dt); else if (o.steer) o.steer(dt); else o.f = att ? Kz.slip(X, o, X.ds, dt) : Kz.chase(X, o, X.as, dt);
 	Kz.together(X, dt, K.world); s.p = me.p; cz.v = me.v; s.v = mul(me.f, me.v); o.seenAt = game.t;
-	if (X.net) return farContest(X, dt);   /* (0.9.117: another's game decides it) */
+	if (X.net) return farContest(X, dt);   /* (0.9.118: another's game decides it) */
 	/* too near a world, a port or the star: it throws both out, clean */
 	if (env) { say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + ', the cruisebreaker with you', '#f2a33a'); cruEnd(X, 'yield'); return null }
 	/* the cruise key: held half a second, the defender gives in, in time; the attacker, pressing it, lets go */
 	X.hold = RG.down('cruise') ? (X.hold || 0) + dt : 0; let gives = false;
 	if (att) { if (X.tap || RG.pressed('cruise')) { say('You let go of it', '#9fb0cc'); cruEnd(X, 'escape'); return null } gives = o.steer ? !!o.yields : X.gives != null && X.m >= X.gives }
 	else if (X.tap || X.hold >= 0.5) { if (Kz.canYield(X)) gives = true; else if (!X.late) { X.late = true; say('Too late to yield', '#e5484d'); Snd.cue('refused') } X.tap = false }
-	const was = X.held, how = !att && o.lets ? 'escape' : Kz.contestStep(X, att ? me.f : o.f, att ? o.f : me.f, dt, gives);   /* (lets, 0.9.117: another pilot letting go) */
+	const was = X.held, how = !att && o.lets ? 'escape' : Kz.contestStep(X, att ? me.f : o.f, att ? o.f : me.f, dt, gives);   /* (lets, 0.9.118: another pilot letting go) */
 	contestCues(X, was, att);
 	if (how) cruEnd(X, how);
 	return null;
@@ -2444,7 +2444,7 @@ function cruDropped(D) {
 		if (n.role == 'trader' && n.cs.load.guns.length + (n.cs.load.missiles ? 1 : 0) >= CRU.guns) { n.stand = true; n.ai.fleeAt = 0.3 }
 	}
 	const [a, b] = made; if (a && b) { a.n.rival = b.n; b.n.rival = a.n; C.warFit(a.n.cs); C.warFit(b.n.cs) }   /* (as a war's ships are fitted, and their hits on each other count for more: one against one, their shields came back between passes and neither could ever win) */ else if (a && mine && D.ships.length == 2) a.n.rival = ME;
-	/* (0.9.117) with another of the wing: it goes for them; and you, for the one who came out with you, once their game has them there */
+	/* (0.9.118) with another of the wing: it goes for them; and you, for the one who came out with you, once their game has them there */
 	const mate = D.ships.find(k => k.c.member != null); if (a && mate) { a.n.provoked = true; a.n.rival = game.npcs.find(n => n.member === mate.c.member) || null } else if (mine && mate) farWith(mate.c, D.gap, mine.side);
 	if (mine && a) { game.tgt = a.n; say(cruName(a.n) + ' dropped out of cruise with you, ' + H.fmtDist(D.gap) + (mine.side == 'att' ? ' ahead' : ' behind'), '#6cc9e8') }
 	return made.map(m => m.n);
@@ -4380,7 +4380,7 @@ function wingMember(seat, model, name) {
 	const id = 'w' + seat, had = game.npcs.find(n => n.id == id);
 	const def = S.ships().find(x => x.id == model) || S.hull(model) || S.ships()[0];
 	if (had && had.model == def.id) return had;
-	if (had) game.npcs = game.npcs.filter(n => n != had);   /* (0.9.117: they have changed ships at a port: the old hull stayed on the others' screens, and a contest goes by the hull) */
+	if (had) game.npcs = game.npcs.filter(n => n != had);   /* (0.9.118: they have changed ships at a port: the old hull stayed on the others' screens, and a contest goes by the hull) */
 	const n = {id, member: seat, remote: true, ghost: Ne.ghost(), role: 'wing', faction: null, ship: def, name, kind: 'ship', model: def.id, cloak: 0, docked: false, seenAt: game.t};
 	n.s = Fl.create(def, {p: s.p.slice(), q: s.q.slice(), v: [0, 0, 0]}); n.s.radius = Math.max(2, def.length / 2);
 	n.cs = C.state(O.derive(def)); n.cs.id = id; n.pos = n.s.p; n.radius = n.s.radius; n.ai = {mode: 'hold', base: 'hold', fleeAt: 0}; n.home = n.s.p; n.next = 0; n.foe = null; n.cargo = [];
@@ -4417,7 +4417,7 @@ function wingMissionsHtml() {
 function wingScreen(body, button, close) {
 	const W = game.wing, N = W && W.N, ws = !!RELAY, lan = lanOk();
 	if (N && (N.state == 'ready' || N.state == 'paired' || N.state == 'relay' || N.state == 'connecting')) {
-		const wh = seat => { const x = seat == 0 && N.role == 'host' ? game.star.name : W.where && W.where.get(seat); return (x ? ' · at ' + x : '') + ' · ' + tr(W.off.get(seat) ? 'breaker safety off' : 'breaker safety on') };   /* (0.9.117: the safety) */   /* (0.6.4: where each is) */
+		const wh = seat => { const x = seat == 0 && N.role == 'host' ? game.star.name : W.where && W.where.get(seat); return (x ? ' · at ' + x : '') + ' · ' + tr(W.off.get(seat) ? 'breaker safety off' : 'breaker safety on') };   /* (0.9.118: the safety) */   /* (0.6.4: where each is) */
 		const who = [W.myName + ' (you' + (N.role == 'host' ? ', the host' : '') + ') · at ' + game.star.name + ' · ' + tr(game.settings.wing.safety ? 'breaker safety on' : 'breaker safety off'), ...[...(W.names || new globalThis.Map()).entries()].filter(([seat]) => seat != (N.role == 'host' ? 0 : N.id)).map(([seat, nm]) => shownName(nm) + (seat == 0 ? ' (the host)' : '') + wh(seat))];
 		body.innerHTML = '<h1 id="ovT">Wing</h1>' + (N.state != 'ready' ? '<p id="wingWait">' + esc(W.wait || 'Connecting…') + '</p>' : '')
 			+ (W.code && N.role == 'host' ? '<p>Wing code: <b id="wingCode" class="duel-code">' + esc(W.code) + '</b>' + (W.how == 'lan' ? ' (on this network)' : ' (give it to up to three friends)') + '</p>' : '')
@@ -4476,7 +4476,7 @@ function wingConnect(url, o) {
 		admit: p => hc == 'on' && p.hc != 'on' ? {why: 'hardcore'} : null});
 	const W = game.wing = {N, how: o.how, lan: !!o.lan, code: o.code || null, wait: 'Connecting…', names: new globalThis.Map(), myName: P.name || 'You', called: P.name || 'A pilot',   /* (called: by the others. A pilot without a name was "You" on everyone's screen) */
 		acc: 0, n: 0, full: new Set(), fullAt: 0, ev: [], star: null, days: null, shared: [], sharesSent: '', taken: new globalThis.Map(), offers: [], seen: new Set(), over: new Set(), sent: new globalThis.Map(), mAcc: 0, at: new globalThis.Map(), where: new globalThis.Map(), asked: null, kept: null, spots: new globalThis.Map(), days0: new globalThis.Map(), hopped: new globalThis.Map(), stN: 0, crAt: -9, keep: new globalThis.Map(), since: new globalThis.Map(), keepOf: new globalThis.Map(), whAt: 0, keeperSeen: 0,
-		off: new globalThis.Map(), offIn: new globalThis.Map(), asks: new globalThis.Map(), rest: new globalThis.Map(), ask: null, askN: 0, xn: 0, overs: [], half: false};   /* (off … half: 0.9.117, the breaker safety and the contest) */   /* (keep … keeperSeen: 0.6.5) */   /* (at … kept: 0.6.4, roaming) */   /* (shared … mAcc: 0.6.3, the missions shared) */
+		off: new globalThis.Map(), offIn: new globalThis.Map(), asks: new globalThis.Map(), rest: new globalThis.Map(), ask: null, askN: 0, xn: 0, overs: [], half: false};   /* (off … half: 0.9.118, the breaker safety and the contest) */   /* (keep … keeperSeen: 0.6.5) */   /* (at … kept: 0.6.4, roaming) */   /* (shared … mAcc: 0.6.3, the missions shared) */
 	if (o.want == 'host') W.names.set(0, W.called);
 	chatRoom(N, 'wing');   /* (0.9.112) */
 	/* (0.6.2) a market's change: the host passes it on to the wing; a guest's own trade goes to the host, to record */
@@ -4550,7 +4550,7 @@ function wingStep(dt) {
 	if (wingGuest() && W.kept == game.star.id && !wingKeeps()) { W.kept = null; farYield(); game.npcs = game.npcs.filter(n => n.remote); game.shots = game.shots.filter(x => x.net); if (game.tgt && !game.tgt.remote) game.tgt = null; say(wingAway() ? 'Another of the wing keeps this system: its ships are theirs' : 'The wing\'s host is here: the system is theirs again', '#7fd1a8') }
 	if (wingGuest() && W.asked != game.star.id) { W.asked = game.star.id; N.send({k: 'world?', star: game.star.id}) }   /* (0.6.4: the host's galaxy's records here, wherever you are) */
 	W.acc += dt;
-	/* (0.9.117) in a contest the host decides, your nose goes to it 30 times a second: with your state, and once between. (Away
+	/* (0.9.118) in a contest the host decides, your nose goes to it 30 times a second: with your state, and once between. (Away
 	   from the host, with your state only: the host passes those on, and the relay closes a connection of 90 messages a second) */
 	if (wingGuest() && !wingAway() && !W.half && W.acc >= 0.5 / Wg.WING.rate - 1e-6) { W.half = true; const x = contestTell(); if (x) N.send({k: 'cs', star: game.star.id, cs: x}) }
 	if (W.acc < 1 / Wg.WING.rate - 1e-6) return; W.acc = 0; W.half = false;
@@ -4637,7 +4637,7 @@ function wingFromHost(m) {
 		const wh = m.wh.slice(0, Wg.WING.seats).filter(Wg.whOk);
 		W.where = new globalThis.Map(wh.map(x => [x[0], x[1].slice(0, 60)]));
 		for (const x of wh) if (x[2] && x[2] != m.star && Wz.dayOk(x[4], m.day)) W.days0.set(x[2], x[4]);   /* (0.9.104) */
-		for (const x of wh) offHeard(x[0], x[5] === 1);   /* (0.9.117) */
+		for (const x of wh) offHeard(x[0], x[5] === 1);   /* (0.9.118) */
 		W.keep = new globalThis.Map(wh.filter(x => x[3] === 1 && x[2] && x[0] != 0).map(x => [x[2], x[0]]));
 	}
 	if (m.star != game.star.id) return;
@@ -4648,7 +4648,7 @@ function wingFromHost(m) {
 /* (a guest) the ships of the wing's system as its keeper (the host, or 0.6.5 a guest keeping it) sends them */
 function wingShips(m) {
 	const W = game.wing, now = netNow();
-	if (Array.isArray(m.ct)) for (const x of m.ct.slice(0, Wz.BRK.most)) { const u = Wz.unpackContest(x); if (u) contestHeard(u) }   /* (0.9.117; first: how a contest ended comes with the state that has its loser out of cruise) */
+	if (Array.isArray(m.ct)) for (const x of m.ct.slice(0, Wz.BRK.most)) { const u = Wz.unpackContest(x); if (u) contestHeard(u) }   /* (0.9.118; first: how a contest ended comes with the state that has its loser out of cruise) */
 	{ const V = Ob.unpack(m.as, m.o); game.asNet = V ? {V, at: game.t, star: game.star.id} : null }   /* (0.9.28) */
 	for (const x of Array.isArray(m.ps) ? m.ps.slice(0, Wg.WING.seats) : []) {
 		const u = Wg.unpackMember(x, Wg.centreIn(x, m.o)); if (!u || u.id == W.N.id) continue;
@@ -4688,9 +4688,9 @@ function wingFromGuest(m, f) {
 		for (const [seat, at0] of W.at) if (seat != f && at0 == star && (m.to == null || m.to == seat)) W.N.sendTo(seat, out);
 		return;
 	}
-	if (m.k == 'cs') { if (m.star == game.star.id) farSteer(f, Wz.steerIn(m.cs)); return }   /* (0.9.117) */
+	if (m.k == 'cs') { if (m.star == game.star.id) farSteer(f, Wz.steerIn(m.cs)); return }   /* (0.9.118) */
 	if (m.k != 'in' || !Wg.inOk(m) || !Number.isInteger(f)) return;
-	offHeard(f, Wz.offIn(m));   /* (0.9.117) */
+	offHeard(f, Wz.offIn(m));   /* (0.9.118) */
 	if ((W.spots.get(f) || {}).star != m.star) W.since.set(f, game.t);   /* (0.6.5: since when they're there; 0.9.104: by their own state, as 'world?' comes first and had already set W.at) */
 	{ const me = Ne.unpackShip(m.me, m.o); if (me) wingSpot(f, {star: m.star, p: me.p, f: Fl.forward(me), sd: Wz.dayOk(m.sd, game.day) ? m.sd : null}, Wz.starIn(m)) }   /* (0.9.104) */
 	W.at.set(f, m.star); if (typeof m.sn == 'string') W.where.set(f, m.sn.replace(/[<>]/g, '').slice(0, 60));   /* (0.6.4) */
@@ -4710,7 +4710,7 @@ function wingMemberIn(m, f) {
 	farDrop('w' + f, me.p);
 	const n = wingMember(f, String(m.m || ''), W.names.get(f) || 'Wing pilot');
 	n.seenAt = game.t; n.cloak = [0, 1, 2].includes(m.ck) ? m.ck : 0; n.docked = m.d === 1; n.pad = Wg.padOk(m.pd) ? m.pd : null; wingPad(f, n.pad);
-	if (m.wk !== undefined) farAsked(m.wk, me.p);   /* (0.9.117: once they are here, for the ship that is after them) */
+	if (m.wk !== undefined) farAsked(m.wk, me.p);   /* (0.9.118: once they are here, for the ship that is after them) */
 	if (m.ab !== undefined) { const a = Mf.aboutOk(m.ab); if (a) n.about = a }   /* (0.9.83: checked; a pilot's own ship only) */
 	Ne.ghostSet(n.ghost, me, netNow()); n.cs.shield = Math.min(n.cs.shieldMax, m.c.sh); n.cs.hull = Math.min(n.cs.hullMax, m.c.hu); n.cs.dead = !!m.c.dead;
 	for (const o of Array.isArray(m.sh) ? m.sh.slice(0, 32) : []) { const x = Ne.unpackShot(o, m.o, n.id, null); if (!x) continue; x.relay = f; x.target = null; Array.prototype.push.call(game.shots, x) }
@@ -4777,7 +4777,7 @@ function farAll(K, dt, keeps) {
 	const now = netNow();
 	for (const c of [...K.far.values()]) {
 		if (!wingOn() || game.t - c.heard > Wg.WING.gone || keeps && c.member == null) { farGone(c.id); continue }
-		if (!c.X) Wz.farStep(c, dt, now);   /* (0.9.117: in a contest, the contest has them) */
+		if (!c.X) Wz.farStep(c, dt, now);   /* (0.9.118: in a contest, the contest has them) */
 	}
 	contestsAll(K);
 	if (K.left.length) K.left = K.left.filter(L => game.t - L.t < Kz.WAKE.life);
@@ -4802,7 +4802,7 @@ function farLand(w) {
 function farTell() { const a = game.wkAsk; if (a && game.t > a.until) game.wkAsk = null; return Object.assign(game.wkAsk && !game.cruise.on ? {wk: a.id} : {}, game.leapt != null && game.t - game.leapt < 3 ? {sa: at(game.star)} : {}) }
 /* a ship another's game flew, now yours */
 function farOwn(n) { if (!n.wingNpc) return; n.remote = n.wingNpc = false; n.wingHostile = false; n.wingOn = null; n.ghost = null; n.next = 0 }
-/* ---------- (0.9.117) the cruisebreaker across the wing (wingcruise.js; Part 7, item 37) ----------
+/* ---------- (0.9.118) the cruisebreaker across the wing (wingcruise.js; Part 7, item 37) ----------
    The game that keeps the system decides: it starts a contest one of the wing asks for (farAsks), runs it (cruisers.js step,
    or cruContest when you are in it), turns their ships as their own games say (farSteer), and tells how it stands
    (farTelling). A pilot in one that another's game decides flies a copy (X.net: contestHeard, farContest), and is dropped by
@@ -4987,7 +4987,7 @@ function wingWhereAll() {
 	for (const seat of [...W.at.keys()]) if (!W.names.has(seat)) { W.at.delete(seat); W.since.delete(seat) }
 	W.keepOf = Wg.keepers(W.at, W.since, game.star.id);
 	const keeps = new Set(W.keepOf.values());
-	return [[0, game.star.name, game.star.id, 1, scene.day, game.settings.wing.safety ? 0 : 1], ...[...W.where.entries()].filter(([seat]) => W.names.has(seat)).map(([seat, nm]) => [seat, nm, W.at.get(seat) || null, keeps.has(seat) ? 1 : 0, (W.spots.get(seat) || {}).sd, W.off.get(seat) ? 1 : 0])];   /* (0.9.117: the breaker safety off) */
+	return [[0, game.star.name, game.star.id, 1, scene.day, game.settings.wing.safety ? 0 : 1], ...[...W.where.entries()].filter(([seat]) => W.names.has(seat)).map(([seat, nm]) => [seat, nm, W.at.get(seat) || null, keeps.has(seat) ? 1 : 0, (W.spots.get(seat) || {}).sd, W.off.get(seat) ? 1 : 0])];   /* (0.9.118: the breaker safety off) */
 }
 /* (a guest that keeps its system) one of the wing here, passed on by the host: as the host takes its guests */
 function wingKin(m) {
@@ -5014,7 +5014,7 @@ async function wingEnded(e) {
 	const W = game.wing; if (!W) return;
 	game.wing = {end: e}; E.onRecord = null; for (const C of Object.values(game.atc || {})) for (const x of C.pads) if (/^w\d$/.test(x.who || '')) { x.who = null; x.docked = false }   /* (0.6.2) */
 	if (W.lan && W.N.role == 'host' && RG.lan) RG.lan.stop();
-	{ const X = game.cru && game.cru.me && game.cru.me.X; if (X && (X.net || X.att.member != null || X.def.member != null)) Kz.release(X) }   /* (0.9.117: a contest with one of them) */
+	{ const X = game.cru && game.cru.me && game.cru.me.X; if (X && (X.net || X.att.member != null || X.def.member != null)) Kz.release(X) }   /* (0.9.118: a contest with one of them) */
 	if (game.cru) { game.cru.far.clear(); game.cru.out.clear() } game.wkAsk = null;   /* (0.9.104) */
 	game.npcs = game.npcs.filter(n => !(n.member != null || n.wingNpc)); game.shots = game.shots.filter(x => !x.net); if (game.tgt && (game.tgt.member != null || game.tgt.wingNpc)) game.tgt = null;
 	if (W.days && !game.lostForGood) {

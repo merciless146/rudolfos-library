@@ -1,4 +1,4 @@
-/* Rifthelm 0.9.117: the cruisebreaker's contest and the breaker safety between a wing's pilots (wingcruise.js, cruisers.js;
+/* Rifthelm 0.9.118: the cruisebreaker's contest and the breaker safety between a wing's pilots (wingcruise.js, cruisers.js;
    docs/plan-rifthelm-cruise.md, Part 7, items 28a, 37 and 39), in node: what is asked and refused, the safety's four cases, the
    noses, a contest as it travels, where each comes out, and contests with each ending in rooms of two and of four over the
    relay's own protocol (net.js pipe() and tools/duel-relay's Lobby).

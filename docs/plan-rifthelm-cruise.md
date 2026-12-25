@@ -8,7 +8,7 @@ notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.
 only: its switch comes with Part 7) and the video (Part 9) made, in the owner's conversation; Parts 3 (0.9.92,
 2026-12-23) and 4 (0.9.99, 2026-12-23, which also puts back Part 3's half of `play.js`, lost in a merge) built.
 Part 7 built in two PRs: the first (Rifthelm 0.9.104, 2026-12-24) is sight in cruise, both wakes and the last-player rule between
-a wing's pilots, and the host's cruising ships for its guests; the second (0.9.117, 2026-12-25) is the breaker safety (item 28a) and
+a wing's pilots, and the host's cruising ships for its guests; the second (0.9.118, 2026-12-25) is the breaker safety (item 28a) and
 the contest across the wing. Scheduled track CB builds the rest: Part 8.
 Numbers marked *start* are starting values, to be tuned in play. Lines marked *chosen* are this plan's own, where the notes leave something open: each is for the
 owner to overrule.
@@ -283,7 +283,7 @@ safety which prevents/allows this."
 ## Part 7. Over the network
 
 - **First PR (0.9.104), built:** item 37's space, cruise speed and wakes, and its last line; item 38, as it was; item 39's sight,
-  followed wakes and last-player rule. **Second PR (0.9.117), built:** item 28a's switch, item 37's contest, item 39's contests.
+  followed wakes and last-player rule. **Second PR (0.9.118), built:** item 28a's switch, item 37's contest, item 39's contests.
 - *Chosen:* cruise rides in the wing's own state message, every third one (5 a second), and none of its own: the relay closes a
   connection at 90 messages a second, and a host passing on for three guests in another system already sends about 80.
 - *Chosen:* the host makes a pilot's high wake, at the place it last had from them, once they arrive (a jump can go astray): a few
