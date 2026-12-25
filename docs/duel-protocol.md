@@ -112,6 +112,15 @@ they stay within the relay's reach however far the system's worlds are.
   (the host to each pilot left in a system): one of the wing jumped away from it. `st`, `wing`, `jump`, `in` and `wh`'s fifth item
   carry `sd`, the day the system's worlds stand at in that game. A ship or a shot far from the message's centre has a centre of its
   own (`o`; `at` for an NPC).
+- (0.9.114) The cruisebreaker (`wingcruise.js`). The game that keeps the system decides. `in` carries `so: 1` while the pilot's breaker
+  safety is off (absent: on); `cb`, `{n, on, b}`, an asking to start (their count of askings, the ship's id, the module's size and
+  grade), sent for a second and a half or until it starts; and `cs`, `{x, f, y, l}`, their part in contest `x` (their nose; giving in;
+  letting go). In the host's system `{k:'cs', star, cs}` goes once between two `in`s, so a nose is sent 30 times a second; away from
+  the host 15 times, with `in` only. `st` carries `ct`, at most four contests: `{x, a, d, m, t, b, g, v, p, fa, fd}` (the two ships'
+  ids, the meter, its time, the line between them, how far apart, the speed, the defender's place, the two noses), and for two seconds
+  after one ends `o` (`escape`, `forced`, `yield` or `gone`), `s` (seconds without control) and `pa`, `pd` (where each comes out).
+  `wh`'s sixth item is 1 for a pilot whose safety is off. A pilot's own game has no part in a contest with a wing mate while its own
+  safety is on, nor in one it did not ask for as the attacker.
 
 ### Protocol 3: rooms of up to sixteen (Flashpoint)
 
