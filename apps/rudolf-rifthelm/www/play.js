@@ -104,6 +104,17 @@ function musicMood() {
 	if (hot) game.musicHot = now;
 	return game.musicHot != null && now >= game.musicHot && now - game.musicHot < MUSIC.linger ? 'combat' : 'ambient';
 }
+/* how much danger you are in, for a fighting piece's level (music.js jeopardy; the owner, 2026-12-25): the enemies within 10 km,
+   how well equipped they are on average against your own ship (their guns' damage a second and their hull and shields, each
+   as a share of yours, halved together), and the mass lock you feel (a port's or a world's counts as held) */
+function musicJeopardy() {
+	if (!s || !scene || !game.pcs || game.docked) return {n: 0, gear: 0, lock: 0, j: 0};
+	const guns = cs => cs.load.guns.reduce((a, g) => { const w = C.WEAPONS[g.kind]; return a + (w ? w.dmg * w.rate * (g.k || 1) : 0) }, 0), tough = cs => cs.hullMax + cs.shieldMax, share = (a, b) => b > 0 ? Math.max(0.2, Math.min(3, a / b)) : a > 0 ? 3 : 1;
+	const foes = game.npcs.filter(n => n.cs && !n.cs.dead && n.s && n.member == null && n.role != 'depot' && (isHostile(n) || n.foe == ME) && len(sub(n.s.p, s.p)) < Mu.JEOPARDY.radius), me = game.pcs;
+	const gear = foes.length ? foes.reduce((a, n) => a + (share(guns(n.cs), guns(me)) + share(tough(n.cs), tough(me))) / 2, 0) / foes.length : 0;
+	const lock = game.cruise.on ? 0 : Sc.massLocked(scene, s.p) ? Mu.JEOPARDY.held : lockAt(s.p, ME).level, o = {n: foes.length, gear, lock};
+	o.j = Mu.jeopardy(o); return o;
+}
 /* ---------------- settings (settings.js) ---------------- */
 const fovNow = () => game.settings ? game.settings.graphics.fov : 70;
 const reduceFlash = () => { const f = game.settings.a11y.flash; return f == 'os' ? !!RG.reduceFlash : f == 'on' };
@@ -226,7 +237,7 @@ async function start() {
 	$('load').remove();
 	/* sound starts on the first touch, click or key (browsers insist) */
 	const unlock = () => Snd.unlock();
-	Mu.init({bus: () => Snd.bus(), mood: musicMood});
+	Mu.init({bus: () => Snd.bus(), mood: musicMood, jeopardy: () => musicJeopardy().j});
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
@@ -2777,6 +2788,7 @@ function debugPirates(k) {
 if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate(); return game.port }, get station() { return st }, liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
+	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */

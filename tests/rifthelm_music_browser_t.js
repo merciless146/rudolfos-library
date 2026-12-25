@@ -1,5 +1,5 @@
 /* Rifthelm's music in the game (music.js), in Chromium (Playwright): it sounds; a quiet piece while flying and docked, a fighting one
-   with hostile ships about, the quiet again after; Settings' checkbox and three sliders; nine languages; no errors.
+   with hostile ships about, rising with the danger, the quiet again after; Settings' checkbox and three sliders; nine languages; no errors.
      node tests/rifthelm_music_browser_t.js [PORT] [DIR for pictures] */
 const {start, ok, done, sleep} = require('./cruise_harness.js');
 (async () => {
@@ -14,6 +14,16 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		ok('1. flying, with nothing about: one of the quiet pieces, and it is heard', a.kind == 'ambient' && ['home', 'orbit', 'night'].includes(a.track) && la > 0.004, {a, la});
 		await f.evaluate(() => { const D = RiftDebug; D.pirates(2); D.step(3) }); const c = await until(s => s.kind == 'combat', 4000), lc = await f.evaluate(() => heard(3000));
 		ok('2. pirates ahead: within moments one of the fighting pieces, heard, and louder than the quiet one', c.kind == 'combat' && ['burn', 'dock', 'red'].includes(c.track) && lc > la, {c, lc, la});
+		/* how much danger: the enemies within 10 km, their equipment against yours, the mass lock felt */
+		const j2 = await f.evaluate(() => RiftDebug.musicJeopardy()), i2 = (await st()).intensity;
+		const j8 = await f.evaluate(() => { const D = RiftDebug; D.pirates(6); D.step(3); return D.musicJeopardy() }), up = await until(s => s.intensity > 0 && s.jeopardy > 0.3, 6000);
+		const far = await f.evaluate(() => { const D = RiftDebug, g = D.game, keep = g.npcs.map(n => n.s.p.slice()); g.npcs.forEach(n => { if (n.s) n.s.p = [D.s.p[0] + 10500, D.s.p[1], D.s.p[2]] }); const o = D.musicJeopardy(); g.npcs.forEach((n, i) => { n.s.p = keep[i] });
+			const w = g.npcs.map(n => n.cs.load.guns.map(x => x.k)); g.npcs.forEach(n => n.cs.load.guns.forEach(x => { x.k = (x.k || 1) * 3 })); const armed = D.musicJeopardy(); g.npcs.forEach((n, i) => n.cs.load.guns.forEach((x, k) => { x.k = w[i][k] })); return {o, armed} });
+		/* one weak pirate left: the piece comes down a level at a time */
+		const weak = await f.evaluate(() => { const D = RiftDebug, g = D.game; g.npcs.length = 1; const c = g.npcs[0].cs; c.load.guns.forEach(x => { x.k = 0.01 }); c.hullMax = c.shieldMax = 1; D.step(1); return D.musicJeopardy() }), down = await until(s => s.intensity === 0, 20000);
+		ok('2a. the danger in the game: two pirates count as two, their equipment measured against your ship, with the mass lock you feel; eight are more; the piece plays at the level the danger asks; the same ships 10.5 km off count for nothing; better armed, for more; one weak one left, and the piece comes down to low',
+			j2.n == 2 && j2.gear >= 0.2 && j2.gear <= 3 && j2.lock >= 0 && j2.j > 0 && j2.j <= 1 && j8.n == 8 && j8.gear > 0 && j8.j >= j2.j && up.intensity == await f.evaluate(j => RiftMusic.levelOfJeopardy(j), j8.j) && i2 == await f.evaluate(j => RiftMusic.levelOfJeopardy(j), j2.j) && Math.abs(up.jeopardy - j8.j) < 0.25
+			&& far.o.n == 0 && far.o.j == 0 && far.armed.gear > j8.gear && weak.n == 1 && weak.gear == 0.2 && weak.j < 0.34 && down.intensity === 0, {j2, i2, j8, up, far, weak, down});
 		await f.evaluate(() => { const D = RiftDebug, g = D.game; g.npcs.length = 0; g.hitAt = null; D.step(5 * 60) }); const c2 = await st(); await f.evaluate(() => RiftDebug.step(6 * 60)); const gap = await until(s => s.kind === null, 3000), a2 = await until(s => s.kind == 'ambient', 9000);
 		ok('3. they are gone: the fighting piece for ten seconds more, then a pause, then a quiet piece again', c2.kind == 'combat' && gap.kind === null && a2.kind == 'ambient', {c2, gap, a2});
 		/* Settings */
