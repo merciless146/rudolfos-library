@@ -52,7 +52,9 @@ function compass(ctx, x, y, r, col) {
 }
 /* what fits, with … at its end */
 function fit(ctx, s, room) { if (ctx.measureText(s).width <= room) return s; const c = [...s]; while (c.length > 1 && ctx.measureText(c.join('') + '…').width > room) c.pop(); return c.join('').trimEnd() + '…' }
-/* o: {C (the HUD's colours), text, H, x, w, top, bottom, title, pos, sel, items: [{name, kind, dist, now}]} */
+const icons = () => root.RiftNavIcons;
+/* o: {C (the HUD's colours), text, H, x, w, top, bottom, title, pos, sel, items: [{name, kind, dist, now, icon, group, mine}]}; the
+   icon at a tab's left and the colour of its edge say what it is (navicons.js) */
 function draw(ctx, o) {
 	const {C, text} = o, cy = Math.round(o.H / 2), N = rows(o.H, o.top, o.bottom), lx = o.x + ARROW.w + 8, w = o.w, y0 = cy - (N.up + 0.5) * ROW, y1 = cy + (N.down + 0.5) * ROW, out = {x: o.x, y: cy, lx, w, y0, y1, row: ROW, rows: []};
 	/* (little room: it stands over the panels, so on a ground of its own) */
@@ -64,10 +66,12 @@ function draw(ctx, o) {
 		const x = lx + (1 - near) * 10, ww = w - (1 - near) * 10, hh = ROW - 4; out.rows.push({name: it.name, y, sel: k == o.sel});
 		ctx.fillStyle = C.panel; ctx.fillRect(x, y - hh / 2, ww, hh); if (near > 0) { ctx.fillStyle = 'rgba(108,201,232,' + 0.2 * near + ')'; ctx.fillRect(x, y - hh / 2, ww, hh) }
 		ctx.strokeStyle = near > 0.5 ? C.cyan : C.line; ctx.lineWidth = near > 0.5 ? 1.6 : 1; ctx.strokeRect(x + 0.5, y - hh / 2 + 0.5, ww - 1, hh - 1);
-		text(ctx, it.dist, x + ww - 10, y + 5, {mono: true, size: 12, align: 'right', col: near > 0.5 ? C.text : C.muted}); const room = ww - 30 - ctx.measureText(it.dist).width;
-		ctx.font = '600 13px ' + o.font; text(ctx, fit(ctx, it.name, room), x + 10, y - 1, {size: 13, weight: 600, col: near > 0.5 ? C.text : C.muted});
-		ctx.font = '500 10px ' + o.font; text(ctx, fit(ctx, it.kind, room - (it.now ? 12 : 0)), x + 10 + (it.now ? 12 : 0), y + 12, {size: 10, col: it.now ? C.cyan : C.muted});
-		if (it.now) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.2; const a = x + 14, b = y + 8.5; ctx.beginPath(); ctx.moveTo(a, b - 4); ctx.lineTo(a + 4, b); ctx.lineTo(a, b + 4); ctx.lineTo(a - 4, b); ctx.closePath(); ctx.stroke() }   /* (your navigation target now: its diamond in the view) */
+		const Ic = it.icon && icons(), gc = Ic && Ic.color(C, it.group), tx = x + (Ic ? 40 : 10);
+		if (Ic) { const a = ctx.globalAlpha; ctx.fillStyle = gc; ctx.globalAlpha = a * 0.1; ctx.fillRect(x, y - hh / 2, ww, hh); ctx.globalAlpha = Math.min(1, a * 1.4); ctx.fillRect(x, y - hh / 2, 3, hh); Ic.draw(ctx, it.icon, x + 21, y, gc, {mine: it.mine}); ctx.globalAlpha = a }
+		text(ctx, it.dist, x + ww - 10, y + 5, {mono: true, size: 12, align: 'right', col: near > 0.5 ? C.text : C.muted}); const room = ww - 20 - (tx - x) - ctx.measureText(it.dist).width;
+		ctx.font = '600 13px ' + o.font; text(ctx, fit(ctx, it.name, room), tx, y - 1, {size: 13, weight: 600, col: near > 0.5 ? C.text : C.muted});
+		ctx.font = '500 10px ' + o.font; text(ctx, fit(ctx, it.kind, room - (it.now ? 12 : 0)), tx + (it.now ? 12 : 0), y + 12, {size: 10, col: it.now ? C.cyan : C.muted});
+		if (it.now) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.2; const a = tx + 4, b = y + 8.5; ctx.beginPath(); ctx.moveTo(a, b - 4); ctx.lineTo(a + 4, b); ctx.lineTo(a, b + 4); ctx.lineTo(a - 4, b); ctx.closePath(); ctx.stroke() }   /* (your navigation target now: its diamond in the view) */
 	});
 	ctx.restore(); ctx.save(); arrow(ctx, o.x, cy, C.cyan); ctx.restore();
 	text(ctx, o.title + ' · ' + (o.sel + 1) + '/' + o.items.length, lx + 2, y0 - 6, {mono: true, size: 10, col: C.muted});
