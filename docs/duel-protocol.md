@@ -137,7 +137,8 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
 - `join`: `{"t":"paired","role":"guest","id":1-15,"size","code","mode"}`, and the host `{"t":"joined","id"}`, as protocol 2.
 - `quick`: the fullest open room of the same game, version and mode with a place, as a `join`. With none, the player hosts
   a new one, open: `{"t":"room","code","open":true,"size"}`. On the Worker the room may fill or close on the way: then
-  `"full"` or `"busy"`, and the game asks again.
+  `"full"` or `"busy"`, and the game asks again: once more by `quick`, then as `host`, opening that room itself (`fp-room.js` `quick()`).
+  The game closes its room to quick match when three quarters of the battle are over, and while nobody of its own is there to start the next.
 - **The host's word to the relay:** `{"t":"open","on":true|false}` opens or closes the room to quick match (its code works
   either way). `{"t":"kick","id":N}` removes a player: they get `{"t":"error","why":"removed"}`, the host gets their
   `left`, and their address cannot join that room again. Others behind the same router are kept out by it too, unless
