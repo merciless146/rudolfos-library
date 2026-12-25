@@ -365,6 +365,8 @@ function security(day, ev) {
 			side: who.side, indep: who.indep, mil: who.indep ? Fc.militia(c) : null, foe: 'raiders', raiders: n, full, air: air ? {won: air.won, n: air.n} : null, till, code, rate: E.rate(code, day, {events: ev}), base, seed: (hashStr(c.id + ':raid') + day) >>> 0, star, sysName: c.star.name};
 		skyOf(o, game.gal.day + 1); out.push(o) } catch (e) { /* (a colony the galaxy doesn't know any more) */ } }
 	return out.slice(0, 2) }
+/* what a contract asks for, in a line */
+const taskOf = c => tr(c.mode == 'raid' ? (c.raiders >= 3 ? 'Hold {s}\'s port against a big raid ({n} ships)' : 'Hold {s}\'s port against a raid') : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName, n: c.raiders});
 const condOf = c => { const k = c.W && c.W.kind; return k == 'fog' || k == 'haze' ? 'haze' : k == 'storm' || k == 'blizzard' || k == 'dust' ? 'storm' : 'clear' };
 /* (0.20.2) Core Security's soldiers filling a Bulwark squad's empty slots: at least three (the owner, 2026-12-19) */
 const NPCS = 3;
@@ -391,7 +393,7 @@ function contracts() {
 			+ '<span>' + esc(tr(c.attack ? 'Every battle of the assault on {w}, on the attack, until it ends' : 'Every battle of the defence of {w}, until the assault ends', {w: c.world})) + '</span>' + asLine(c)
 			+ '<span class="pay">' + esc(tr('Each battle paid as a contract · +{a} ({s} SU) if {p} wins the assault', {a: money(c.code, TOUR_SU * c.rate), s: TOUR_SU.toLocaleString(I18.locale()), p: tr(emp.name).replace(/^The /, '')})) + '</span></button>';
 		return '<button class="fp-offer' + (c.tour ? ' fp-mine' : '') + '" data-i="' + i + '"><b>' + (c.tour ? '<em>' + esc(tr('Your tour')) + '</em> ' : '') + imgOf(emp, 16) + esc(tr(emp.name).replace(/^The /, '')) + ' <span class="vs">' + esc(tr('against')) + '</span> ' + imgOf(foe, 16) + esc(tr(foe.name).replace(/^The /, '')) + '</b>'
-			+ '<span>' + esc(tr(c.mode == 'raid' ? (c.raiders >= 3 ? 'Hold {s}\'s port against a big raid ({n} ships)' : 'Hold {s}\'s port against a raid') : c.mode == 'bulwark' ? 'Hold the beacon at {s}' : c.mode == 'dread' ? (c.attack ? 'Escort the Dreadnought at {s}' : 'Stop the Dreadnought at {s}') : c.mode == 'tdm' ? 'Skirmish at {s}' : c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName, n: c.raiders})) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
+			+ '<span>' + esc(taskOf(c)) + ' · ' + esc(c.world + (c.wtype ? ' (' + tr(c.wtype) + ', ' + c.g.toFixed(2) + ' g)' : '')) + '</span>'
 			+ '<span>' + esc(tr(placeOf(c))) + (c.P ? ' · ' + esc(whenText(c)) + ' · ' + esc(wxText(c)) : '') + '</span>' + asLine(c)
 			+ (c.via ? '<span class="fp-as fp-via">' + esc(tr(c.via == 'ally' ? 'Offered here as an ally of {h}' : 'Offered here: {p} is near this port', {h: c.host ? tr(F.byId(c.host).name).replace(/^The /, '') : '', p: tr(emp.name).replace(/^The /, '')})) + '</span>' : '')
 			+ (c.mode == 'raid' && c.air ? '<span class="fp-as fp-air">' + esc(tr(c.air.won ? 'Beaten in the air by pilots today: {n} of the raid\'s {m} ships come down' : 'Lost in the air today: the port was looted from above. Hold it, and half the loot comes back', {n: c.raiders, m: c.full})) + '</span>' : '')
@@ -597,7 +599,13 @@ function openRoom(want, o) {
 function closeRoom() { if (PLAY.lan) { PLAY.lan = false; RG.lan.stop() } if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
 /* the contract's battle as every game in the room makes it: plain values (fp-room.js brief), the bots by their own names */
 function briefOf(c) { const names = rosters(c), used = names.A.concat(names.B); names.A[1] = NAMES.find(n => !used.includes(n)) || 'Halloran';
-	return Object.assign(fieldOf(c, c.mode == 'bulwark'), standing(c), {names, side: c.side, foe: c.foe, star: c.star && c.star.id || null, world: c.world, system: c.sysName, wtype: c.wtype, day: c.day, at: c.battleDay || c.day}) }
+	return Object.assign(planOf(c), standing(c), {names, at: c.battleDay || c.day}) }
+/* (Part D6) what of it is known before it starts: whose battle, where and when; a colony's defence with its colony's name, its militia and
+   what its treasury pays */
+const planOf = c => Object.assign(fieldOf(c, c.mode == 'bulwark'), {side: c.side, foe: c.foe, star: c.star && c.star.id || null, world: c.world, system: c.sysName, wtype: c.wtype, day: c.day, at: c.day}, c.mode == 'raid' ? {mil: c.indep ? c.mil : null, colName: c.colName, pay: c.base} : {});
+/* a brief as a contract of this game's own: null, one this game's galaxy does not know the sides of */
+function contractOf(b) { const c = Object.assign({}, b, {sysName: b.system, indep: !!b.mil}), power = id => { const p = F.byId(id); return !!(p && p.currency) };
+	if (b.mode == 'bulwark' ? c.side != 'core' || c.foe != 'rift' : b.mode == 'raid' ? c.foe != 'raiders' || !(c.indep || power(c.side)) : !power(c.side) || !power(c.foe) || c.side == c.foe) return null; return c }
 /* where a brief's battle is, as this game's galaxy has it (the same as the host's) */
 function skyFrom(b) { try { const star = b.star && G.byId(b.star); if (!star) return null; const P = Sk.place(star, b.world, b.seed, b.day); return {P, day: b.at, W: Sk.weather(P, b.day)} } catch (e) { return null } }
 const netOf = room => ({room, tick: f => { PLAY.beat = f }, rtt: () => room.room.rtt});
@@ -606,7 +614,7 @@ async function hostBattle(room, c, diff) { const b = briefOf(c); if (diff) b.dif
 	const res = await fight(empOf(c), foeOf(c), {battle, fits: c.mode == 'bulwark' ? [] : fitsOf(game.m), sky: skyFrom(room.brief), net: netOf(room)});
 	if (res.left) closeRoom(); else room.done(); return res }
 /* a guest's, when the host has said what battle it is: the copy made, the host told, and shown once the whole of it has come */
-async function joinBattle(room, b) { if (PLAY.room !== room || room.brief !== b) return; const emp = F.byId(b.side), foe = F.byId(b.foe); if (b.mode != 'koth' || !emp || !foe || !emp.currency || !foe.currency) { closeRoom(); home(); return }
+async function joinBattle(room, b) { if (PLAY.room !== room || room.brief !== b) return; const c0 = contractOf(b); if (!c0) { closeRoom(); home(); return } const emp = empOf(c0), foe = foeOf(c0);
 	const sky = skyFrom(b), battle = Object.assign(Rm.options(b), {fit: game.m.fit}); clearCard(); card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small" id="fpJoining">' + esc(tr('Joining the battle…')) + '</p>', [[tr('Leave'), () => { closeRoom(); home() }, false, 'fpBack']]);
 	const N = room.play(window.RiftFpGame.battleOf(battle, sky)); while (!N.ready && !room.gone() && PLAY.room === room) await new Promise(r => { const t = setTimeout(r, 200); PLAY.beat = () => { if (N.ready || room.gone()) { clearTimeout(t); r() } } });
 	PLAY.beat = null; if (PLAY.room !== room || room.brief !== b) return; let res = {S: N.S, left: false, gone: room.gone()};
@@ -630,16 +638,22 @@ const cutPay = (c, e, quiet) => c.secs < 1 ? Promise.resolve(quiet ? null : Lb.t
 async function roomStart(room, c, diff) { const m = game.m; c.battleDay = c.day; const cap = room.cap, res = await hostBattle(room, c, diff); if (!res) { Lb.lobby(); return } if (m.tour && !c.tour) m.tour = null;
 	if (room.lost) closeRoom();   /* (the relay went meanwhile: nobody can come to this room any more) */
 	await payout(c, res, {host: true, diff, cap, secs: res.secs, share: 1, cut: res.left ? tr('You left, and the battle ended for everyone.') : null}) }
-/* a contract as side `mine` of its battle sees it: side B fights for the other power, in its currency, at this game's own rate */
-function seenBy(c, mine) { if (mine == 'A' && c.code) return c; const side = mine == 'A' ? c.side : c.foe, foe = mine == 'A' ? c.foe : c.side, code = F.byId(side).currency.code;
-	return Object.assign({}, c, {side, foe, attack: mine == 'A' ? c.attack : !c.attack, code, rate: E.rate(code, Math.floor(game.gal.day), {events: game.gal.world.warEvents}), base: BASE_SU, tour: false, indep: false}) }
+/* a contract as side `mine` of its battle sees it: side B fights for the other power, in its currency, at this game's own rate. (Part D6) A
+   guest's: Core Security pays in the currency of their home power, as it does its host; a colony the raid's reward as this game reckons it,
+   and no more than its treasury has for the host, in its sponsor's currency (an independent one's scrip is known in the host's galaxy
+   only: the guest's home power's instead) */
+function seenBy(c, mine) { if (mine == 'A' && c.code) return c; const side = mine == 'A' ? c.side : c.foe, foe = mine == 'A' ? c.foe : c.side, code = F.byId(c.mode == 'bulwark' || c.indep ? game.m.origin : side).currency.code;
+	return Object.assign({}, c, {side, foe, attack: mine == 'A' ? c.attack : !c.attack, code, rate: E.rate(code, Math.floor(game.gal.day), {events: game.gal.world.warEvents}), base: baseOf(c), tour: false}) }
+const baseOf = c => c.mode == 'raid' ? Math.min(Rr ? Rr.reward(c.raiders) : BASE_SU, c.pay || 0) : c.mode == 'bulwark' ? BASE_SU * 1.5 : c.mode == 'tdm' ? BASE_SU / 2 : BASE_SU;
+/* how long a battle of its kind may take, for the base fee of the time fought */
+const lengthOf = c => c.mode == 'tdm' ? window.RiftFpTdm.TIME : Bt.LIMIT;
 const clash = side => { const r = game.m.retainer; return r && r.p != side && foesOf(r.p).includes(side) ? r : null }, shortOf = id => tr(F.byId(id).name).replace(/^The /, '');
-const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, power: id => F.byId(id), claim: claimOf, fine: Bt.FINE,
-	contracts: () => offers().filter(c => (!c.mode || c.mode == 'koth') && c.P), diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd,
-	line: c => (c.tour ? tr('Your tour') + ' · ' : '') + tr(c.attack ? 'Attack at {s}' : 'Defend {s}', {s: c.sysName}) + ' · ' + shortOf(c.side) + ' ' + tr('against') + ' ' + shortOf(c.foe),
-	plan: c => Object.assign(fieldOf(c, false), {side: c.side, foe: c.foe, star: c.star && c.star.id || null, world: c.world, system: c.sysName, wtype: c.wtype, day: c.day, at: c.day}),
-	about: b => { const sky = skyFrom(b), c = Object.assign({}, b); if (sky) { const st = Sk.at(sky.P, b.at, 0, Sk.wxAt(sky.W, 0)); Object.assign(c, {P: sky.P, W: sky.W, hour: st.hour, locked: st.hour == null, dayLight: st.light.day}) }
-		return [tr(b.attack ? 'Attack at {s}' : 'Defend {s}', {s: b.system}) + ' · ' + b.world + (b.wtype ? ' (' + tr(b.wtype) + ', ' + b.g.toFixed(2) + ' g)' : ''), tr(placeOf(c)) + (sky ? ' · ' + whenText(c) + ' · ' + wxText(c) : '')] },
+const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, sideOf: (b, s) => { const c = contractOf(b); return c && (s == 'A' ? empOf(c) : foeOf(c)) }, claim: claimOf, fine: Bt.FINE,
+	contracts: () => { const L = offers().filter(c => c.mode != 'tour' && c.mode != 'retainer' && c.P), k = c => c.tour ? 0 : !c.mode || c.mode == 'koth' ? 1 : 2; return L.sort((a, b) => k(a) - k(b)) }, diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd,
+	line: c => (c.tour ? tr('Your tour') + ' · ' : '') + (!c.mode || c.mode == 'koth' ? taskOf(c) : tr(placeOf(c))) + ' · ' + tr(empOf(c).name).replace(/^The /, '') + ' ' + tr('against') + ' ' + tr(foeOf(c).name).replace(/^The /, ''),
+	plan: planOf,
+	about: b => { const sky = skyFrom(b), c = contractOf(b); if (!c) return []; if (sky) { const st = Sk.at(sky.P, b.at, 0, Sk.wxAt(sky.W, 0)); Object.assign(c, {P: sky.P, W: sky.W, hour: st.hour, locked: st.hour == null, dayLight: st.light.day}) }
+		return [taskOf(c) + ' · ' + b.world + (b.wtype ? ' (' + tr(b.wtype) + ', ' + b.g.toFixed(2) + ' g)' : ''), tr(placeOf(c)) + (sky ? ' · ' + whenText(c) + ' · ' + wxText(c) : '')] },
 	/* what this battle ends for the player: the host's tour, by taking another contract; either's retainer, by fighting for its enemy */
 	warn: (c, mine) => { const out = [], host = !!(PLAY.room && PLAY.room.role == 'host'), t = game.m.tour, side = c && (mine == 'A' ? c.side : c.foe), r = side && clash(side); if (host && t && c && !c.tour) out.push(tr('Taking this contract ends your tour for {p}: its completion bonus is lost.', {p: shortOf(t.side)}));
 		if (r) out.push(tr('{e} is at war with {p}: fighting for it ends your retainer.', {e: shortOf(side), p: shortOf(r.p)})); return out }});
@@ -689,7 +703,7 @@ function useStock(m, lost, by, cap) {   /* (0.39.0) cap: a room's, what is over 
 /* r (0.39.0): a battle in a room: {host, diff (its bots'), cap (its gear's), secs (fought), share (of the battle), cut (why it was broken off: paid
    for the time, no win or loss, no standing moved), quiet (no card)}; c is then the host's contract, or a guest's brief of it */
 async function payout(c, res, r) {
-	const m = game.m, S = r && !r.host ? Rm.tally(res.S, res.S.playerId, r.secs) : res.S, me = Bt.player(S), mine = r ? me.side : 'A', diff = r ? r.diff : m.diff; if (r) c = seenBy(c, mine);
+	const m = game.m, S = r && !r.host ? Rm.tally(res.S, res.S.playerId, r.secs) : res.S, me = Bt.player(S), mine = r ? me.side : 'A', diff = r ? r.diff : m.diff, guest = !!r && !r.host; if (r) c = seenBy(guest ? contractOf(c) : c, mine);
 	const emp = empOf(c), foe = foeOf(c), bwk = c.mode == 'bulwark';
 	/* (Part 0, item 5) a contract takes the mercenary a game day, reaching the battle and fighting it: the galaxy's day
 	   moves on with it, as a jump's time does for a pilot */
@@ -702,21 +716,21 @@ async function payout(c, res, r) {
 	const short = o => tr(o.name).replace(/^The /, '');
 	const done = PLAY.room ? [[tr('Back to the room'), () => Lb.lobby(), true, 'fpDone']] : null;
 	if (r && r.cut) {
-		const k = Ca.DIFF[diff] ? {rookie: 0.75, pilot: 1, admiral: 1.25}[diff] : 1, base = c.base * Math.min(1, r.secs / Bt.LIMIT), pts = Bt.score(me), all = Math.round((base + pts * 4) * k), fine = Math.min(all, Bt.FINE * (me.pts.ff || 0)), su = all - fine, paid = Math.round(su * c.rate), n = x => Math.round(x).toLocaleString(I18.locale()) + ' SU';
+		const k = Ca.DIFF[diff] ? {rookie: 0.75, pilot: 1, admiral: 1.25}[diff] : 1, base = c.base * Math.min(1, r.secs / lengthOf(c)), pts = Bt.score(me), all = Math.round((base + pts * 4) * k), fine = Math.min(all, Bt.FINE * (me.pts.ff || 0)), su = Math.min(all - fine, c.till != null ? c.till : Infinity),   /* (a colony's: what its treasury holds) */ paid = Math.round(su * c.rate), n = x => Math.round(x).toLocaleString(I18.locale()) + ' SU';
 		m.wallet[c.code] = (m.wallet[c.code] || 0) + paid; m.rec.paidSU += su; await persist(); if (r.quiet) return;
 		card('<h1 id="ovT">' + esc(tr('The battle was cut short')) + '</h1><p class="small">' + esc(r.cut + ' ' + tr('You are paid for the time you fought: no win or loss, and no standing moved.')) + '</p><h2 class="org-h">' + esc(tr('Pay slip')) + '</h2><dl class="fp-dl" id="fpSlip"><dt>' + esc(tr('Base fee, for {m} min', {m: Math.round(r.secs / 60)})) + '</dt><dd>' + n(base) + '</dd><dt>' + esc(tr('Performance: {p} points × 4 SU', {p: pts})) + '</dt><dd>' + n(pts * 4) + '</dd><dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(diff)})) + '</dt><dd>× ' + k + '</dd>'
 			+ (fine ? '<dt>' + esc(tr('Friendly fire: {f} brought down', {f: me.pts.ff})) + '</dt><dd>' + n(-fine) + '</dd>' : '') + '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, paid)) + '</b> (' + n(su) + ')</dd></dl><dl class="fp-dl">' + usedRow + '</dl>', done || [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	if (res.left) {
-		if (c.indep) Fc.stand(m, c.col, false); else m.rep[c.side] = Math.max(-1000, (m.rep[c.side] || 0) - minus); if (me.pts.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * me.pts.execs);
+		if (c.indep) { if (!guest) Fc.stand(m, c.col, false) } else m.rep[c.side] = Math.max(-1000, (m.rep[c.side] || 0) - minus); if (me.pts.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * me.pts.execs);
 		await persist();
 		card('<h1 id="ovT">' + esc(tr('You left the battle')) + '</h1><p class="small">' + esc(tr('No pay, and the battle counts as a loss with {p}.', {p: short(emp)})) + '</p>'
-			+ '<dl class="fp-dl"><dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp)) + ' −' + minus + '</dd>' + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
+			+ '<dl class="fp-dl">' + (guest && c.indep ? '' : '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp)) + ' −' + minus + '</dd>') + usedRow + '</dl>', [[tr('Done'), home, true, 'fpDone']]);
 		$('fpDone').focus(); return }
 	const slip = Bt.paySlip(S, mine, me.id, {base: r ? Math.round(c.base * r.share) : c.base, rate: c.rate, code: c.code}, diff), won = slip.won;
 	/* (0.20.0) a colony's defence: paid from its treasury, at most what it holds; recorded, for its security; lost, the raiders
 	   away with some of the port's stock */
-	const dfn = c.mode == 'raid' ? defence(c, slip, won) : null;
+	const dfn = c.mode == 'raid' && !guest ? defence(c, slip, won) : null;
 	/* (0.19.0) a retainer's 15% on a battle for its power */
 	if (m.retainer && m.retainer.p == c.side && slip.su > 0) { const up = Math.round(slip.su * RET_UP); slip.lines.push(['retainer', up]); slip.su += up; slip.paid += Math.round(up * c.rate); m.retainer.n++; m.retainer.su += up }
 	m.wallet[c.code] = (m.wallet[c.code] || 0) + slip.paid; m.rec.paidSU += slip.su; if (won) m.rec.wins++;
@@ -726,16 +740,16 @@ async function payout(c, res, r) {
 	   counted towards it */
 	const war = r && !r.host ? null : warRecord(c, S, won, mine == 'B'), onTour = !!(c.tour && m.tour && m.tour.a == c.assault); if (onTour) { m.tour.n++; m.tour.su += slip.su }
 	/* (0.22.0) an independent colony's defence: standing with the colony itself (fp-colony.js), no power's */
-	const dRep = c.indep ? Fc.stand(m, c.col, won) : bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; if (!c.indep) m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
+	const dRep = c.indep ? guest ? 0 : Fc.stand(m, c.col, won) : bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; if (!c.indep) m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	/* (0.39.0) fought for an enemy of the power that retains them (in a room one may be on either side) */
 	const ends = r ? clash(c.side) : null; if (ends) m.retainer = null;
 	await persist();
 	const L = {fine: 'Friendly fire: {f} brought down', treasury: 'All the colony\'s treasury holds', retainer: 'Retainer: +15%', base: r && r.share < 1 ? 'Base fee, for the {s}% of the battle you fought' : 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'raid' ? (S.how == 'time' ? 'The raiders gave up: +50%' : 'The raid driven off: +100%') : c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
 	const line = (k, v) => '<dt>' + esc(tr(L[k], {f: me.pts.ff, s: r ? Math.round(r.share * 100) : 100, p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
-	const said = c.mode == 'dread' ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed on the road.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? tr(won ? 'The beacon held against all six waves.' : S.how == 'walker' ? 'The Hivewalker reached the beacon.' : 'The seed was planted three times: the beacon is lost.') : tdm ? tr('{a} kills to {b}.', {a: S.score.A, b: S.score.B}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.');
+	const said = c.mode == 'raid' ? tr(S.how == 'looted' ? (S.raid && S.raid.kind == 'points' ? 'The raiders stripped the port.' : 'The raiders got away with the stockpile.') : S.how == 'time' ? 'The raiders gave up on the stockpile.' : 'The raid is driven off.') : c.mode == 'dread' ? tr(S.how == 'destroyed' ? 'The Dreadnought was destroyed on the road.' : S.how == 'cannon' ? 'The Dreadnought wrecked the cannon.' : 'The defenders ran out of reinforcements.') : bwk ? tr(won ? 'The beacon held against all six waves.' : S.how == 'walker' ? 'The Hivewalker reached the beacon.' : 'The seed was planted three times: the beacon is lost.') : tdm ? tr('{a} kills to {b}.', {a: S.score[mine], b: S.score[mine == 'A' ? 'B' : 'A']}) : tr(S.how == 'sunk' ? (won ? 'Their carrier is gone.' : 'Our carrier is gone.') : 'Time: decided on the carriers\' hulls.');
 	card('<h1 id="ovT">' + esc(won ? tr('Victory') : slip.draw ? tr('A draw') : tr('Defeat')) + '</h1><p class="small">' + esc(said) + ' ' + esc(bwk ? tr('{m} min', {m: Math.round(S.over / 60)}) : tr('{m} min · {r} of 16 on points', {m: Math.round(S.over / 60), r: slip.rank})) + '</p>'
-		+ '<h2 class="org-h">' + esc(tr('Pay slip')) + '</h2><dl class="fp-dl" id="fpSlip">' + slip.lines.filter(l => l[0] != 'fine').map(([k, v]) => line(k, v)).join('')
+		+ '<h2 class="org-h">' + esc(tr('Pay slip')) + '</h2><dl class="fp-dl" id="fpSlip">' + slip.lines.filter(l => l[0] != 'fine' && !(l[0] == 'share' && c.mode == 'raid'))   /* (a colony's defence has no ship to share in) */.map(([k, v]) => line(k, v)).join('')
 		+ '<dt>' + esc(tr('Difficulty: {d}', {d: diffLabel(diff)})) + '</dt><dd>× ' + slip.k + '</dd>' + slip.lines.filter(l => l[0] == 'fine').map(([k, v]) => line(k, v)).join('')   /* (0.39.0: a fine is whole, whatever the difficulty) */
 		+ '<dt><b>' + esc(tr('Paid')) + '</b></dt><dd><b>' + esc(money(c.code, slip.paid)) + '</b> (' + slip.su.toLocaleString(I18.locale()) + ' SU)</dd></dl>'
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Kills · assists · revives')) + '</dt><dd>' + me.pts.kills + ' · ' + me.pts.assists + ' · ' + me.pts.revives + '</dd>'
@@ -743,7 +757,7 @@ async function payout(c, res, r) {
 		+ (dfn ? '<dt>' + esc(tr('{c}\'s port', {c: c.colName})) + '</dt><dd id="fpDefence">' + esc(won ? (dfn.back.length ? tr('held: half the air raid\'s loot back ({g})', {g: dfn.back.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('held: its security up for the season')) : dfn.air && !dfn.air.won ? tr('looted already from the air: nothing more taken') : dfn.got.length ? tr('looted: {g} taken', {g: dfn.got.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('looted')) + '</dd>' : '')
 		+ (war && war.effort ? '<dt>' + esc(tr('War effort')) + '</dt><dd id="fpEffort">' + esc(tr('+{n} for {p}', {n: war.effort, p: short(emp)})) + '</dd>' : '')
 		+ (war && war.a ? '<dt>' + esc(tr('The assault on {w}', {w: war.a.world})) + '</dt><dd id="fpAssault">' + esc(war.a.state.res ? tr(war.a.state.res.winner == c.side ? 'over: won' : 'over: lost') : tr('our ship {a}%, theirs {b}%', {a: Math.round(war.h.A * 100), b: Math.round(war.h.B * 100)})) + (onTour ? ' · ' + tr('your tour: {n} battles', {n: m.tour.n}) : '') + '</dd>' : '')
-		+ '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>' + (ends ? '<dt>' + esc(tr('Your retainer')) + '</dt><dd id="fpRetEnds">' + esc(tr('ended: you fought for an enemy of {p}', {p: shortOf(ends.p)})) + '</dd>' : '') + usedRow + '</dl>',
+		+ (guest && c.indep ? '' : '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>') + (ends ? '<dt>' + esc(tr('Your retainer')) + '</dt><dd id="fpRetEnds">' + esc(tr('ended: you fought for an enemy of {p}', {p: shortOf(ends.p)})) + '</dd>' : '') + usedRow + '</dl>',
 		done || [[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
 	$('fpDone').focus();
 }
