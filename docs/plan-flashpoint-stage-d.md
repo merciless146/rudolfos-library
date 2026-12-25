@@ -132,7 +132,7 @@ A new file, `fp-net.js`, on `net.js`'s transports.
 ## Part D4. The lobby, and the first battles with people
 **Status:** built, and waiting for its play test: people have not played it yet. First half, the page playing a match (Flashpoint 0.38.0, Rifthelm 0.9.111): `fp-room.js`, `fp-game.js`,
 `fp-hud.js`; `tests/flashpoint_room_t.js` (18), `tests/flashpoint_room_browser_t.js` (15, two pages through the Node relay). Second
-half, the lobby (Flashpoint 0.39.0, Rifthelm 0.9.117): `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_lobby_browser_t.js` (20, by the
+half, the lobby (Flashpoint 0.39.0, Rifthelm 0.9.119): `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_lobby_browser_t.js` (20, by the
 screens a player uses, through the Node relay), nine more in `flashpoint_room_t.js`.
 - **Play together** is on the mercenary's screen and the contract board: open a room (online for a code, or on this network), join by
   code, or join one found on the network. The host picks the contract, the bots' difficulty, the gear and friendly fire in the room itself,

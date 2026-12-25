@@ -1501,12 +1501,24 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.117: Flashpoint 0.39.0, playing together** (docs/plan-flashpoint-stage-d.md Part D4, its second half): king of the hill with
+- **0.9.119: Flashpoint 0.39.0, playing together** (docs/plan-flashpoint-stage-d.md Part D4, its second half): king of the hill with
   up to sixteen people, by a room code online (once the owner sets up the relay) or on a home network with Rudolf OS 1.6.4. The room:
   sides, ready, the host's contract, bots, gear and friendly fire; everyone's own pay, standing and record; a way back in after a lost
   line. Game kit 1.9.0. `tests/flashpoint_lobby_browser_t.js` (20). Not yet played by people.
   And in Rifthelm's wings: a guest arriving in a system another guest keeps was now and then taken for the first there, for a second,
   and the keeper's ships vanished; found by `tests/rifthelm_wing_together_browser_t.js`, which now looks at that moment.
+- **0.9.118: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
+  - **The breaker safety:** each pilot's own, in Settings (Controls) and on the radial menu while in a wing, on at first. A contest
+    between two of a wing starts only when both have it off; the lights say "Safety on" or "Their safety is on". The Wing screen shows
+    each pilot's, and a line tells the wing when one changes. It changes nothing about the computer's ships.
+  - **The contest between two of a wing,** and a guest's on one of the host's ships: the game that keeps the system decides the meter
+    and its end, each pilot steers their own ship, and all three endings are as they are alone. Others near see the line of light.
+  - **Every pilot is thrown for the same time,** by the difficulty of the game that decides, so that neither gains by it.
+  - **Found on the way, and mended:** ships turned in a contest as if their turning rate were in degrees, when it is in radians: every
+    computer's ship at the least rate there is (3 degrees a second), and your own weight against theirs wrong. They now turn as their
+    hulls can, which is what the odds were tuned to; hunters and prey are livelier for it. One of the wing who changed ships at a port
+    kept the old hull on the others' screens. A jump could be charged and made from within a contest: it can't now.
+  - `tests/rifthelm_wingcontest_t.js` (26), `tests/rifthelm_wingcontest_browser_t.js` (15; three pilots; ports 8793 and 8794).
 - **0.9.116: the groundwork of voice** (docs/plan-flashpoint-stage-d.md Part D11, step 3), for Rifthelm and Flashpoint: the relay's
   part, `net.js`'s, and `voice.js` (push to talk, Opus, pieces put in order and played, each speaker's loudness and mute). Nothing
   shows or listens yet: Rudolf OS must record the microphone for a game first, which the plan's measurements explain.

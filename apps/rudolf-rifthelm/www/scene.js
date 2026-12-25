@@ -449,6 +449,13 @@ function cruiseStep(scene, s, cz, input, dt, target, assist) {
 	if (nb.what && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
 	return null;
 }
+/* (0.9.118) would cruise throw a ship out here, whatever it was heading for? (as cruiseStep does: for a ship another's game
+   flies, wingcruise.js) */
+function cruiseEnds(scene, p) {
+	if (massLocked(scene, p)) return true;
+	const {d, what: w} = nearest(scene, p);
+	return !!w && d < (w.bh ? bhSafe(w) : w.kind == 'planet' ? 0.15 * w.radius : w.kind == 'star' ? 2 * w.radius : CRUISE.lock - w.def.radius);
+}
 /* leaving cruise: the ship keeps its heading at up to its top speed; above 300 km/s it's an emergency drop */
 function dropOut(s, cz, forced) {
 	const f = Fl.forward(s), emergency = forced || cz.v > CRUISE.emergency;
@@ -470,7 +477,7 @@ function spawn(scene, dist) {
 }
 
 const RiftScene = {PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
-	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, dropOut, spawn, arrival, lookRotation, rotZ,
+	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
 })(typeof window != 'undefined' ? window : this);

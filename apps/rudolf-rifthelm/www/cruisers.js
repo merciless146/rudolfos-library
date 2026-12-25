@@ -82,13 +82,16 @@ function contest(att, def, seed) {
 		/* a nimble ship in a slow one's hold swings the line less for each degree it turns, so that the hulls do not decide it alone */
 		swing: CONTEST.swing * clamp(Math.sqrt((def.turn || 0.3) / (att.turn || 0.3)), 0.8, 2), r: rng('contest:' + seed), held: false, err: 0};
 }
-/* one step: fa and fd, the two noses; yields: the defender is giving in. Returns how it ended, or null */
-function contestStep(X, fa, fd, dt, yields) {
-	if (X.over) return X.over;
-	X.t += dt;
+/* the line between the two, swung by the two noses (fa, fd), and whether it is held */
+function sway(X, fa, fd, dt) {
 	const side = sub(sub(fd, fa), mul(X.b, dot(sub(fd, fa), X.b)));
 	X.b = norm(add(X.b, mul(side, dt / X.swing)));
 	X.err = angle(fa, X.b) / RAD; X.held = X.err <= CONTEST.cone;
+}
+/* one step: fa and fd, the two noses; yields: the defender is giving in. Returns how it ended, or null */
+function contestStep(X, fa, fd, dt, yields) {
+	if (X.over) return X.over;
+	X.t += dt; sway(X, fa, fd, dt);
 	if (yields && X.m < CONTEST.notch) return X.over = 'yield';
 	X.m = clamp(X.m + (X.held ? X.k : -1) * dt / CONTEST.win, -1, 1);
 	if (X.m >= 1) return X.over = 'forced';
@@ -222,10 +225,12 @@ function step(C, dt, world, me, o) {
 			else { c.gone = true; ev.push({k: 'arrive', c}) }
 		}
 	}
-	/* the contests between the computer's own */
+	/* the contests you have no part in: the computer's own, and (0.9.118) those of a wing's other pilots, whose noses come from
+	   their own games (steer) and who may let go or give in; too near a world (o.ends), a pilot is thrown out of cruise, clean */
 	for (const X of C.contests || []) if (!X.over && !X.mine) {
-		X.att.f = chase(X, X.att, X.as, dt); X.def.f = slip(X, X.def, X.ds, dt); together(X, dt, world);
-		const how = contestStep(X, X.att.f, X.def.f, dt, X.gives != null && X.m >= X.gives); if (how) { finish(C, X, how); ev.push({k: 'end', X, how}) }
+		const A = X.att, D = X.def; if (A.steer) A.steer(dt); else A.f = chase(X, A, X.as, dt); if (D.steer) D.steer(dt); else D.f = slip(X, D, X.ds, dt); together(X, dt, world);
+		const near = (A.steer || D.steer) && o.ends && (o.ends(A.p) || o.ends(D.p));
+		const how = A.lets ? 'escape' : near ? 'yield' : contestStep(X, A.f, D.f, dt, D.steer ? D.yields : X.gives != null && X.m >= X.gives); if (how) { finish(C, X, how); ev.push({k: 'end', X, how}) }
 	}
 	C.contests = (C.contests || []).filter(X => !X.over); C.list = C.list.filter(c => !c.gone);
 	return ev;
@@ -254,12 +259,16 @@ function hunt(C, c, all, dt, world, me, o, ev) {
 	if (!was && c.ready > 0) ev.push({k: 'warn', c, q, on: true}); else if (was && !c.ready) ev.push({k: 'warn', c, q, on: false});
 	if (c.ready >= HUNT.ready) { begin(C, c, q, o); ev.push({k: 'contest', X: c.X, att: c, def: q}) }
 }
+/* flown by a person: you, or (0.9.118) another of the wing (wingcruise.js) */
+const pilot = c => !!c.me || c.member != null;
+/* (0.9.118) a contest let go of with no ending: one of the two has gone */
+function release(X) { if (X.over) return; X.over = 'gone'; for (const c of [X.att, X.def]) { c.X = null; c.state = 'go'; c.prey = null; c.ready = 0 } }
 /* a contest begun. as, ds: how well the computer's pilots fly it; gives: the mark at which its defender gives in */
 function begin(C, att, def, o) {
 	const X = contest(att, def, C.n + ':' + C.t.toFixed(2) + ':' + att.id), K = o && o.skill || 1;
 	X.att = att; X.def = def; X.mine = att.me ? 'att' : def.me ? 'def' : null; att.X = def.X = X; att.ready = 0; def.jc = null; att.state = def.state = 'contest';
 	X.v = Math.max(CRUISE.min, Math.min(att.v, def.v)); X.as = (att.skill || SKILL[att.role] || 1) * K; X.ds = (def.skill || SKILL[def.role] || 1) * K;
-	X.gives = !def.me && X.r() < (YIELD[def.role] || 0) ? 0.25 + X.r() * 0.42 : null;
+	X.gives = !pilot(def) && X.r() < (YIELD[def.role] || 0) ? 0.25 + X.r() * 0.42 : null;
 	(C.contests = C.contests || []).push(X); return X;
 }
 /* the two held together: at one speed, the gap eased to a second and a half of flight; the attacker behind along b */
@@ -272,10 +281,10 @@ function finish(C, X, how) {
 	const E = ENDINGS[how], att = X.att, def = X.def, at = how == 'escape' ? att.p : def.p; X.over = how;
 	att.X = def.X = null; att.state = def.state = 'go'; att.prey = null; att.ready = 0;
 	const gap = CONTEST.gap[0] + X.r() * (CONTEST.gap[1] - CONTEST.gap[0]), ships = [];
-	const p0 = att.me ? att.p : how == 'escape' ? att.p : def.me ? sub(def.p, mul(X.b, gap)) : at;
-	ships.push({c: att, side: 'att', p: p0, thrown: E.thrown}); if (E.def) ships.push({c: def, side: 'def', p: def.me ? def.p : add(p0, mul(X.b, gap)), thrown: E.thrown});
-	for (const k of ships) if (!k.c.me) k.c.gone = true;
-	if (!E.def && !def.me) def.low = 0;
+	const p0 = how == 'escape' ? att.p : pilot(def) ? sub(def.p, mul(X.b, gap)) : pilot(att) ? att.p : at;
+	ships.push({c: att, side: 'att', p: p0, thrown: E.thrown}); if (E.def) ships.push({c: def, side: 'def', p: pilot(def) ? def.p : add(p0, mul(X.b, gap)), thrown: E.thrown});
+	for (const k of ships) if (!pilot(k.c)) k.c.gone = true;   /* (another of the wing leaves cruise in their own game) */
+	if (!E.def && !pilot(def)) def.low = 0;
 	if (att.me || def.me) C.meRest = C.t + HUNT.again;
 	const D = {t: C.t, p: p0, how, ships, gap}; C.drops.push(D); X.drop = D; return D;
 }
@@ -343,6 +352,6 @@ const WORDS = {
 	'Beyond one jump: {k} plots a route': {es: 'A más de un salto: {k} para trazar una ruta', pt: 'A mais de um salto: {k} para traçar uma rota', fr: 'À plus d’un saut : {k} pour tracer une route', de: 'Weiter als ein Sprung: {k} plant eine Route', ru: 'Дальше одного прыжка: {k} — проложить маршрут', zh: '超出一次跃迁：按 {k} 规划路线', ja: '一回のジャンプでは届かない：{k} で航路を設定', ko: '한 번의 도약으로는 닿지 않음: {k} 키로 항로 설정'},
 	'Unidentified ship': {es: 'Nave sin identificar', pt: 'Nave não identificada', fr: 'Vaisseau non identifié', de: 'Unbekanntes Schiff', ru: 'Неопознанный корабль', zh: '未识别飞船', ja: '未確認船', ko: '미확인 함선'}};
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, LEAVE, HIGH, inReach, trim, bound, turnTo, spin, angle, rng};
+const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, sway, release, pilot, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, LEAVE, HIGH, inReach, trim, bound, turnTo, spin, angle, rng};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftCruisers; else root.RiftCruisers = RiftCruisers;
 })(typeof window != 'undefined' ? window : this);
