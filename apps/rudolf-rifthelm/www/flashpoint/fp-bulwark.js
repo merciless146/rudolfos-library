@@ -197,7 +197,7 @@ function endWave(S, won, api) {
 	for (const u of S.units) { if (u.rift) continue; if (u.state != 'alive') { u.respawn = 0; if (u.state == 'downed') { u.state = 'alive'; u.downs = 0 } else api.respawn(S, u) } whole(S, u); u.dirt = Math.max(0, (u.dirt || 0) - 0.3) }
 	if ((bw.walls || []).some(w => w.hp < w.max)) api.say(S, 'A', 'mend');   /* (0.35.0) */
 	botsBuy(S, api) }
-function end(S, who, how, api) { const bw = S.bw; S.over = S.t; S.winner = who; S.how = how; bw.phase = 'over'; api.say(S, 'A', who == 'A' ? 'won' : how == 'walker' ? 'walker' : 'lost'); api.ev(S, 'ended', {winner: who, how}) }
+function end(S, who, how, api) { const bw = S.bw; S.over = S.t; S.winner = who; S.how = how; bw.phase = 'over'; api.say(S, 'A', who == 'A' ? 'won' : how == 'walker' ? 'walker' : 'beaconlost'); api.ev(S, 'ended', {winner: who, how}) }
 /* ---------- the seed ---------- */
 function seed(S, api) {
 	const bw = S.bw, sd = bw.seed, F = S.F, A = F.ANCHOR; if (!sd) return;

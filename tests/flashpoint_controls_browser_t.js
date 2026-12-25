@@ -5,7 +5,7 @@
    battle: 0.8.0 lost most of them between its 30 steps a second. The pause menu's settings: a key rebound and working at once,
    a toggled crouch, aiming with the sprint key held standing still, the mouse's Back button kept from the page, a fast turn of
    the mouse kept, captions; Flashpoint's language and settings in their own save, Rifthelm's untouched.
-     node tests/flashpoint_controls_browser_t.js [PORT] */
+     node tests/flashpoint_controls_browser_t.js [PORT] [SHOTDIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -47,8 +47,15 @@ const errs = [];
 		const s0 = await f.evaluate(() => ({lang: document.documentElement.lang, fs: JSON.parse(JSON.stringify(FpDebug.game.fs))}));
 		ok('1. the first settings: Rifthelm\'s language (German), and nothing else of Rifthelm\'s (its low quality, wider view and faster mouse stay its own)',
 			s0.lang == 'de' && s0.fs.lang == 'de' && s0.fs.graphics.quality == 'high' && s0.fs.graphics.fov == 62 && s0.fs.controls.mouseSens == 100, s0);
+		/* (0.38.1) the contracts in German; the settings' controls named, for a screen reader, as their rows are */
+		await f.click('#fpContracts'); f = await until(() => !!document.querySelector('.fp-offer')); const de = await f.evaluate(() => [...document.querySelectorAll('.fp-offer')].map(b => b.textContent));
+		ok('1a. (0.38.1) the board in German: "Angriff bei" and "verteidigen", no "Attack at" or "Defend"', de.some(t => /Angriff bei |verteidigen/.test(t)) && !de.some(t => /Attack at|Defend /.test(t)), de.slice(0, 4));
+		if (process.argv[3]) { fs.mkdirSync(process.argv[3], {recursive: true}); await pg.screenshot({path: path.join(process.argv[3], 'board-de.png')}) }
+		await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpSettingsHome'));
 		/* the settings from the mercenary's screen: the language to English */
 		await f.click('#fpSettingsHome'); f = await until(() => document.querySelectorAll('#fpSet .st-tabs button').length == 3);
+		const named = []; for (const t of [0, 1, 2]) { await f.click('#fpSet .st-tabs button[data-tab="' + t + '"]'); named.push(...await f.evaluate(() => [...document.querySelectorAll('#fpSetPage [data-set]')].map(c => [c.getAttribute('aria-label'), c.closest('.st-row').querySelector('label').textContent]))) }
+		ok('1b. (0.38.1) each of the settings\' ' + named.length + ' sliders and lists has its row\'s words as its name, not its place in the save', named.length > 40 && named.every(([a, l]) => a && a == l) && named.some(([a]) => a == 'Auflösung'), named.filter(([a, l]) => a != l).slice(0, 5));
 		await f.click('#fpSet .st-tabs button[data-tab="2"]'); await f.selectOption('select[data-set="lang"]', 'en'); await sleep(500);
 		const s1 = await f.evaluate(() => ({lang: document.documentElement.lang, tab: document.querySelector('#fpSet .st-tabs button.on').dataset.tab, title: document.getElementById('ovT').textContent}));
 		await f.click('#fpSetBack'); f = await until(() => !!document.getElementById('fpContracts'));

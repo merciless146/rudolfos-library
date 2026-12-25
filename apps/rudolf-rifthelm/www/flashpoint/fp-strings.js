@@ -3,6 +3,12 @@
 (function (root) {
 'use strict';
 const RiftFpStrings = {
+	/* (0.38.1, docs/plan-flashpoint-stage-d.md Part D10 item 1) shown in English only until now: the board's contracts for the cannon, the raiders'
+	   name, and the gamepad's prompt */
+	'Attack at {s}': {es: 'Ataque en {s}', pt: 'Ataque em {s}', fr: 'Attaque à {s}', de: 'Angriff bei {s}', ru: 'Атака: {s}', zh: '进攻 {s}', ja: '{s} を攻撃', ko: '{s} 공격'},
+	'Defend {s}': {es: 'Defiende {s}', pt: 'Defende {s}', fr: 'Défendez {s}', de: '{s} verteidigen', ru: 'Оборона: {s}', zh: '防守 {s}', ja: '{s} を防衛', ko: '{s} 방어'},
+	'The raiders': {es: 'Los asaltantes', pt: 'Os atacantes', fr: 'Les pillards', de: 'Die Plünderer', ru: 'Налётчики', zh: '袭击者', ja: '襲撃者', ko: '습격자'},
+	'Press a gamepad button (Esc cancels)': {es: 'Pulsa un botón del mando (Esc cancela)', pt: 'Prime um botão do comando (Esc cancela)', fr: 'Appuyez sur un bouton de la manette (Échap annule)', de: 'Drücke eine Taste am Gamepad (Esc bricht ab)', ru: 'Нажмите кнопку геймпада (Esc — отмена)', zh: '按下手柄按键（Esc 取消）', ja: 'ゲームパッドのボタンを押してください（Esc で中止）', ko: '게임패드 버튼을 누르세요(Esc로 취소)'},
 	/* (0.38.0, docs/plan-flashpoint-stage-d.md Part D4) a battle with other people */
 	'The battle goes on while you\'re here: your soldier stands still.': {es: 'La batalla sigue mientras estás aquí: tu soldado se queda quieto.', pt: 'A batalha continua enquanto estás aqui: o teu soldado fica parado.', fr: 'La bataille continue pendant que vous êtes ici : votre soldat reste immobile.', de: 'Die Schlacht geht weiter, während du hier bist: Dein Soldat steht still.', ru: 'Бой продолжается, пока вы здесь: ваш солдат стоит на месте.', zh: '你在此期间战斗仍在继续：你的士兵会原地不动。', ja: 'この画面の間も戦闘は続きます。兵士は立ち止まったままです。', ko: '이 화면에 있는 동안에도 전투는 계속됩니다. 병사는 제자리에 서 있습니다.'},
 	'Leave: the battle ends for everyone?': {es: 'Salir: ¿la batalla termina para todos?', pt: 'Sair: a batalha acaba para todos?', fr: 'Quitter : la bataille se termine pour tout le monde ?', de: 'Verlassen: Die Schlacht endet für alle?', ru: 'Выйти: бой закончится для всех?', zh: '离开：战斗将对所有人结束？', ja: '離脱：全員の戦闘が終わりますが、よろしいですか？', ko: '나가기: 모두의 전투가 끝납니다. 나갈까요?'},
