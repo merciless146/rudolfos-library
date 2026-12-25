@@ -123,10 +123,10 @@ function run(o) {
 		const v0 = Fs.viewOf(FS), cam = {yaw: me.yaw, pitch: 0, ads: 0, side: v0.side, fp: v0.fp, kick: 0, fov: FS.graphics.fov};
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null, caps: [], fps: null};
 		hudOpts();
-		/* (0.9.0) the sounds' captions, where they come from (a kind at most every 1.5 s) */
+		/* (0.9.0) the sounds' captions, where they come from (a kind at most every 1.5 s, or every so many: what goes on and on would push the rest off) */
 		const capAt = {};
 		const where = (x, z) => { const a = ((Math.atan2(x - me.x, z - me.z) - cam.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; return Math.abs(a) < 0.6 ? 'ahead' : Math.abs(a) > 2.5 ? 'behind' : a > 0 ? 'to the right' : 'to the left' };
-		const cap = (kind, text, x, z) => { if (!FS.a11y.captions || (capAt[kind] || -9) > S.t - 1.5) return; capAt[kind] = S.t; g.caps.push({t: S.t, text: tr(text, x == null ? null : {d: tr(where(x, z))})}); if (g.caps.length > 3) g.caps.shift() };
+		const cap = (kind, text, x, z, every) => { if (!FS.a11y.captions || (capAt[kind] || -9) > S.t - (every || 1.5)) return; capAt[kind] = S.t; g.caps.push({t: S.t, text: tr(text, x == null ? null : {d: tr(where(x, z))})}); if (g.caps.length > 3) g.caps.shift() };
 		const keys = () => IN.last();
 		/* (0.9.0) the keys named as they are bound (fp-settings.js) */
 		const keyOf = a => { const k = Fs.keysOf(FS, a).find(Boolean); return k ? Fs.keyName(k, tr, true) : tr('Unbound') }, padName = a => { const p = Fs.padOf(FS, a); return p == null ? tr('Unbound') : Fs.keyName(p, tr, true) };
@@ -251,10 +251,13 @@ function run(o) {
 				else if (e.type == 'reset' && e.id == me.id) SND.reset();
 				else if (e.type == 'dry' && e.id == me.id) SND.dry();
 				else if (e.type == 'round' && e.id == me.id) SND.round(e.w);
-				else if (e.type == 'bounce') SND.clink(dist(e), panOf(e.x, e.z));   /* (0.29.0: a launched grenade, not yet armed, bouncing) */   /* (0.28.0: a shell in through the breech; the action shut) */
+				else if (e.type == 'bounce') { if (e.w) SND.clink(dist(e), panOf(e.x, e.z)); else SND.land(dist(e), panOf(e.x, e.z), e.v || 0); if (dist(e) < 25) cap('bounce', 'A grenade lands {d}', e.x, e.z) }   /* (0.29.0: a launched grenade, not yet armed, bouncing) */   /* (0.28.0: a shell in through the breech; the action shut) */
+				/* (Stage D, Part D10) a weapon changed; a grenade thrown and a ledge climbed, one's own or near by */
+				else if (e.type == 'swap' && e.id == me.id) SND.swap((B.WEAPONS[e.w] || {}).mount);
+				else if (e.type == 'throw' || e.type == 'mantle') { const u = unit(e.id), own = e.id == me.id, d = own ? 0 : u ? dist(u) : 99, p = own || !u ? 0 : panOf(u.x, u.z); if (d < 20) { if (e.type == 'throw') SND.toss(d, p, own); else SND.climb(d, p) } }
 				else if (e.type == 'loaded' && e.id == me.id) SND.shut();
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
-				else if (e.type == 'coiled') { if (e.id == me.id || dist(e) < 70) SND.coiled(e.id == me.id ? 0 : dist(e), e.id == me.id ? 0 : panOf(e.x, e.z)) }   /* (0.30.0: a neutron lancer charged, heard near by) */
+				else if (e.type == 'coiled') { if (e.id == me.id || dist(e) < 70) { SND.coiled(e.id == me.id ? 0 : dist(e), e.id == me.id ? 0 : panOf(e.x, e.z)); if (e.id != me.id) cap('coiled', 'A neutron lancer is charged {d}', e.x, e.z) } }   /* (0.30.0: a neutron lancer charged, heard near by) */
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);
 				else if (e.type == 'stockout' && e.id == me.id) { g.radio.push({t: S.t, text: tr('Your stock has run out: this clone wears Standard gear.')}); SND.radio() }
@@ -265,7 +268,7 @@ function run(o) {
 				else if (e.type == 'land' && e.id == me.id && !e.pod) SND.step(true)
 				/* (0.14.0) Bulwark's */
 				else if (e.type == 'riftshot') { SND.rift('shot', dist(e), panOf(e.x, e.z)); if (dist(e) < 60) cap('riftshot', 'Riftborn fire {d}', e.x, e.z) }
-				else if (e.type == 'claw') { if (dist(e) < 30) SND.rift(e.kind == 'skitter' || e.kind == 'runner' ? 'chitter' : 'slam', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'claw') { if (dist(e) < 30) { SND.rift(e.kind == 'skitter' || e.kind == 'runner' ? 'chitter' : 'slam', dist(e), panOf(e.x, e.z)); cap('claw', 'Claws strike {d}', e.x, e.z, 5) } }
 				else if (e.type == 'riftin') { if (e.kind == 'carapace' || e.kind == 'hivewalker') { SND.rift('screech', dist(e), panOf(e.x, e.z)); cap('giant', e.kind == 'hivewalker' ? 'A Hivewalker screams {d}' : 'A Carapace roars {d}', e.x, e.z) } }
 				else if (e.type == 'burst') { SND.boom(dist(e), panOf(e.x, e.z)); cap('burst', 'A Swellback bursts {d}', e.x, e.z) }
 				else if (e.type == 'deflect' || e.type == 'glance') { if (dist(e) < 50) SND.rift('glance', dist(e), panOf(e.x, e.z)) }
@@ -281,20 +284,22 @@ function run(o) {
 				else if (e.type == 'upgrade' && e.id == me.id) SND.mended()
 				/* (0.15.0) */
 				else if (e.type == 'charge') { SND.rift('charge', dist(e), panOf(e.x, e.z)); if (dist(e) < 80) cap('charge', 'A Lancer\'s lance charging {d}', e.x, e.z) }
-				else if (e.type == 'lance') SND.rift('lance', dist(e), panOf(e.x, e.z));
+				else if (e.type == 'lance') { SND.rift('lance', dist(e), panOf(e.x, e.z)); if (dist(e) < 80) cap('lance', 'A lance is loosed {d}', e.x, e.z) }
 				else if (e.type == 'lob') { if (dist(e) < 50) SND.rift('lob', dist(e), panOf(e.x, e.z)) }
-				else if (e.type == 'splash') { if (dist(e) < 40) SND.rift('splash', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'splash') { if (dist(e) < 40) { SND.rift('splash', dist(e), panOf(e.x, e.z)); cap('splash', 'A spore glob bursts {d}', e.x, e.z) } }
 				else if (e.type == 'keen') { SND.rift('keen', 0, 0); cap('keen', 'A keening from the tear') }
 				else if (e.type == 'brace') { SND.rift('screech', dist(e), panOf(e.x, e.z)); cap('brace', 'A Harrow braces to scream {d}', e.x, e.z) }
-				else if (e.type == 'scream') SND.rift('scream', dist(e), panOf(e.x, e.z));
+				else if (e.type == 'scream') { SND.rift('scream', dist(e), panOf(e.x, e.z)); cap('scream', 'A Harrow screams {d}', e.x, e.z) }
 				else if (e.type == 'leap') { if (dist(e) < 30) SND.rift('chitter', dist(e), panOf(e.x, e.z)) }
-				else if (e.type == 'sentryshot') { if (dist(e) < 60) SND.shot('rotary', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'sentryshot') { if (dist(e) < 60) { SND.shot('rotary', dist(e), panOf(e.x, e.z)); cap('sentry', 'A sentry turret fires {d}', e.x, e.z, 5) } }
+				else if (e.type == 'seedtaken') { const u = unit(e.id); if (u) { SND.rift('seed', dist(u), panOf(u.x, u.z)); cap('seedtaken', 'The Riftborn take up the seed {d}', u.x, u.z) } }
 				else if (e.type == 'sentrydown' || e.type == 'sentryup' || e.type == 'recovered' || e.type == 'lootdrop') SND.click()
 				/* (0.16.0) Dreadnought's */
 				else if (e.type == 'strike') { SND.boom(dist(e) * 0.3, panOf(e.x, e.z)); cap('strike', 'The orbital strike lands {d}', e.x, e.z) }
 				else if (e.type == 'strikecall') SND.rift('horn', 0, 0);
 				else if (e.type == 'siege') { SND.boom(dist(e) * 0.4, panOf(e.x, e.z)); cap('siege', 'The siege gun fires {d}', e.x, e.z) }
-				else if (e.type == 'turret') { if (dist(e) < 120) SND.shot('rotary', dist(e), panOf(e.x, e.z)) }
+				else if (e.type == 'turret') { if (dist(e) < 120) { SND.shot('rotary', dist(e), panOf(e.x, e.z)); cap('turret', 'The Dreadnought\'s turrets fire {d}', e.x, e.z, 5) } }
+				else if (e.type == 'shieldhit') { if (dist(e) < 120) { SND.ward(dist(e), panOf(e.x, e.z)); cap('shieldhit', 'The Dreadnought\'s shield stops the shots {d}', e.x, e.z, 5) } }
 				else if (e.type == 'carrierdown') { SND.boom(dist(e), panOf(e.x, e.z)); cap('carrier', 'A carrier explodes {d}', e.x, e.z) }
 				else if (e.type == 'plant') SND.click();
 				else if (e.type == 'wave') SND.rift('horn', 0, 0);   /* (0.20.0: a raid's wave landing) */
@@ -312,6 +317,8 @@ function run(o) {
 				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == MY && !r.shown) { r.shown = true; if (NET && S.t - r.t > 3) continue; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
+			/* (Stage D, Part D10) the battle's end, however it ended, once */
+			if (S.over && !g.ended) { g.ended = true; SND.end(!S.winner ? 'draw' : S.winner == MY ? 'won' : 'lost') }
 			speak(DV.tick(S, me));
 			/* a charge before the pulse: heard three seconds ahead */
 			if (S.ring.held && !S.over) { const next = B.PULSE - (S.t - S.ring.lastShot); if (next < 2.9 && next > 2.8 - 1 / 25 && g.charged != S.ring.lastShot) { g.charged = S.ring.lastShot; SND.charge(); cap('charge', 'The cannon charges') } }

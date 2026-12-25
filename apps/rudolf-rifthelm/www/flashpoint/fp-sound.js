@@ -9,6 +9,8 @@
    cannon, pods, footsteps, the jets, bashes), voices, radio (its calls and clicks), world (the weather, thunder) and alerts
    (hits, the ring, the suit's warnings and tones).
    (0.10.0, Part 4c item 5) behind(true): what plays next comes through a wall, muffled; others' footsteps near by.
+   (docs/plan-flashpoint-stage-d.md Part D10) a weapon changed, a grenade thrown and landing, a ledge climbed, shots stopped by the
+   Dreadnought's shield, the seed taken up, and the battle's end.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -55,7 +57,7 @@ function create(opts) {
 			cat = q.radio ? 'radio' : 'voices'; g.gain.value = (q.radio ? 0.3 : 0.55 * (q.d > 0 ? near(q.d) : 0.6)) * (q.suit ? 0.8 : 1) * vol(); to(g);
 			if (ctx.createStereoPanner && !q.radio) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)) * Math.min(1, (q.d || 0) / 3); to(p) }
 			at.connect(q.radio ? out : way()); if (q.radio) { cat = 'radio'; nz(0.05, 2000, 2, 0.1, 'bandpass', 0) } s.start(t); const me = talking[q.id] = {s, g}; s.onended = () => { if (talking[q.id] == me) delete talking[q.id] }; return true}
-	let lastShot = 0; const loops = {};
+	let lastShot = 0, lastWard = -9; const loops = {};
 	/* a held tone (made the first time it's wanted): its pitch and level moved as it goes */
 	function held(name, type, f, level, cut) { if (!ctx || (!loops[name] && !level)) return;
 		if (!loops[name]) { const src = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); src.type = type; fl.type = 'lowpass'; fl.frequency.value = cut; g.gain.value = 0; src.connect(fl); fl.connect(g); g.connect(out); src.start(); loops[name] = {src, g, fl} }
@@ -135,6 +137,8 @@ function create(opts) {
 			else if (what == 'splash') { nz(0.3, 500, 0.8, 0.55 * k, 'lowpass', pan); tone(220, 90, 0.25, 0.25 * k, 'sine', pan) }
 			else if (what == 'keen') { tone(1250, 1650, 2.6, 0.18, 'sine', 0); tone(1320, 1580, 2.6, 0.14, 'sine', 0) }
 			else if (what == 'scream') { const kk = near(d * 0.5); tone(900, 300, 1.1, 0.5 * kk, 'sawtooth', pan); tone(960, 340, 1.0, 0.35 * kk, 'square', pan); nz(1, 2600, 0.6, 0.5 * kk, 'bandpass', pan) }
+			/* (Stage D, Part D10) a Seedbearer taking the seed up: a low swell, two voices a little apart */
+			else if (what == 'seed') { const kk = near(d * 0.3); tone(98, 196, 0.9, 0.34 * kk, 'sawtooth', pan); tone(147, 298, 0.9, 0.2 * kk, 'sine', pan, t + 0.06) }
 			else if (what == 'alarm') { for (let i = 0; i < 3; i++) tone(740, 520, 0.22, 0.3, 'square', 0, t + i * 0.3) } },
 		/* (0.26.0) a fighter's strafing pass: its roar rising and its guns' rattle */
 		flyby(d, pan) { const k = near(d * 0.25); nz(2.4, 520, 0.5, 0.55 * k, 'bandpass', pan); nz(1.8, 2600, 0.6, 0.22 * k, 'highpass', pan); tone(150, 70, 2.2, 0.12 * k, 'sawtooth', pan); for (let i = 0; i < 4; i++) nz(0.5, 1500 + 300 * i, 1.2, 0.15 * k, 'bandpass', pan) },
@@ -168,6 +172,21 @@ function create(opts) {
 			nz(0.05, 1100, 2.5, 0.16, 'bandpass', 0, t); nz(0.018, 3600, 6, 0.14, 'bandpass', 0, t + 0.06) },
 		/* (0.29.0) a launched grenade that hadn't armed, striking something and bouncing off it */
 		clink(d, pan) { if (!ctx) return; const k = near(d); nz(0.03, 2800, 5, 0.3 * k, 'bandpass', pan); tone(1500, 1100, 0.05, 0.08 * k, 'triangle', pan) },
+		/* (Stage D, Part D10) the weapon in hand put away and the next brought up, a large one slower and heavier (small: a sidearm, quick
+		   and light): a rustle, the grip taken, and the catch as it comes to the shoulder */
+		swap(mount) { if (!ctx) return; const t = t0(), big = mount == 'large', at = big ? 0.62 : mount == 'small' ? 0.24 : 0.32, h = big ? 0.6 : mount == 'small' ? 1.4 : 1;
+			nz(0.12, 1100 * h, 0.8, 0.09, 'bandpass', 0, t); nz(0.05, 700 * h, 2, 0.17, 'bandpass', 0, t + at * 0.5); nz(0.025, 2700 * h, 5, 0.17, 'bandpass', 0, t + at); if (big) tone(130, 80, 0.1, 0.1, 'sine', 0, t + at) },
+		/* a grenade thrown: the pin's tick (one's own) and the arm's rush of air */
+		toss(d, pan, mine) { if (!ctx) return; const k = near(d), t = t0(); if (mine) nz(0.015, 4300, 7, 0.15, 'bandpass', 0, t); nz(0.16, 780, 0.8, 0.26 * k, 'bandpass', pan, t + 0.03); nz(0.1, 1900, 0.9, 0.09 * k, 'bandpass', pan, t + 0.06) },
+		/* ...and striking the ground, v how hard (0 to 1): a dull knock and the casing's ring */
+		land(d, pan, v) { if (!ctx) return; const k = near(d) * (0.35 + 0.65 * v); nz(0.045, 1250, 2.5, 0.42 * k, 'bandpass', pan); tone(820, 610, 0.07, 0.12 * k, 'triangle', pan) },
+		/* up over a ledge: the hands' slap on it, the suit dragged over, and the feet */
+		climb(d, pan) { if (!ctx) return; const k = near(d * 1.5), t = t0(); nz(0.05, 480, 1.2, 0.34 * k, 'bandpass', pan, t); nz(0.2, 1300, 0.7, 0.1 * k, 'bandpass', pan, t + 0.05); nz(0.06, 260, 0.9, 0.36 * k, 'lowpass', pan, t + 0.22) },
+		/* shots spent on the Dreadnought's shield: a glassy ring that sinks (one at a time, however many strike it) */
+		ward(d, pan) { if (!ctx) return; const t = t0(); if (t - lastWard < 0.09) return; lastWard = t; const k = near(d * 0.5); tone(1150, 520, 0.22, 0.2 * k, 'sine', pan, t); tone(1740, 860, 0.14, 0.08 * k, 'triangle', pan, t); nz(0.06, 3600, 1.5, 0.12 * k, 'bandpass', pan, t) },
+		/* the battle's end, after the radio's click: won, four notes rising; lost, three falling; a draw, one held */
+		end(how) { if (!ctx) return; const t = t0() + 0.35, L = how == 'won' ? [392, 494, 587, 784] : how == 'lost' ? [392, 311, 233] : [392, 392];
+			L.forEach((f, i) => { const last = i == L.length - 1, at = t + i * 0.17; tone(f, f, last ? 1.1 : 0.24, 0.1, 'triangle', 0, at); tone(f / 2, f / 2, last ? 1.2 : 0.24, 0.06, 'sine', 0, at) }) },
 		/* (0.32.0) the Retro Carbine's rear sight pulled back and let fly; its selector's click; the disconnector's small one; the hammer on nothing */
 		rack() { if (!ctx) return; const t = t0(); nz(0.09, 1500, 3, 0.18, 'bandpass', 0, t); nz(0.02, 3300, 6, 0.14, 'bandpass', 0, t + 0.1); nz(0.05, 1100, 3, 0.3, 'bandpass', 0, t + 0.24); nz(0.03, 520, 3, 0.2, 'bandpass', 0, t + 0.26) },
 		selector() { if (!ctx) return; nz(0.012, 4600, 7, 0.14, 'bandpass', 0, t0()); tone(2100, 2000, 0.02, 0.04, 'square', 0, t0() + 0.01) },
@@ -190,8 +209,8 @@ function create(opts) {
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	/* (0.9.0) which volume each sound is played at */
-	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms', rack: 'arms', selector: 'arms', reset: 'arms', dry: 'arms',
-		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts',
+	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms', rack: 'arms', selector: 'arms', reset: 'arms', dry: 'arms', swap: 'arms', ward: 'arms',
+		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts', end: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
 	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }
 	return S }

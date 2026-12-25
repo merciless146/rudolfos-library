@@ -42,7 +42,7 @@ function pack(g) {
 		/* landed (L1.2): the world, and the ship's place and heading in its turning axes */
 		landed: g.landed ? {world: g.landed.world, dir: r(g.landed.dir), h: +g.landed.h.toFixed(3), f: r(g.landed.f), u: r(g.landed.u)} : undefined, gear: g.gear ? true : undefined,
 		/* the settings (settings.js), kept clean */
-		settings: St ? St.sanitise(g.settings, null, I18 && I18.LANGS.map(l => l[0])) : g.settings};
+		settings: St ? St.slim(St.sanitise(g.settings, null, I18 && I18.LANGS.map(l => l[0]))) : g.settings};
 	/* (0.5.5) a pilot's save leaves out the galaxy's part (packGalaxy keeps it), before trimming to the budget */
 	if (g.pilotOnly && out.player) for (const k of WORLD) delete out.player[k];
 	return trim(out);
