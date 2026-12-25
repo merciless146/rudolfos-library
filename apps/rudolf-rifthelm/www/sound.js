@@ -197,6 +197,9 @@ A.cue = function (k, arg, at) {
 	case 'hullHit': burst(t, 0.3, 0.6, 'lowpass', 300); tone(t, 90, 0.2, 'square', 0.05, 50); break;
 	case 'boom': burst(t, 1.4, 0.2 + 0.6 * (arg == null ? 1 : arg), 'lowpass', 260); break;
 	case 'lock': tone(t, 1800, 0.06, 'sine', 0.05); tone(t + 0.08, 1800, 0.06, 'sine', 0.05); tone(t + 0.16, 2400, 0.2, 'sine', 0.05); break;
+	/* (the telescope, scope.js) its ping: arg {hz, vol}; and on a world that can be observed, two quick high notes */
+	case 'scope': { const hz = arg && arg.hz || 400, v = arg && arg.vol || 0.5; tone(t, hz, 0.13, 'sine', 0.025 + 0.05 * v); tone(t, hz * 2, 0.05, 'sine', 0.012 * v); break }
+	case 'scopeLock': tone(t, 1568, 0.07, 'sine', 0.06); tone(t + 0.075, 2093, 0.1, 'sine', 0.06); break;
 	case 'chart': [880, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.12, 'sine', 0.045)); break;
 	case 'hatch': burst(t, 0.6, 0.25, 'lowpass', 500); tone(t, 180, 0.5, 'square', 0.03, 120); break;
 	case 'scoop': tone(t, 520, 0.08, 'triangle', 0.06); tone(t + 0.1, 780, 0.12, 'triangle', 0.06); burst(t, 0.3, 0.2, 'lowpass', 700); break;

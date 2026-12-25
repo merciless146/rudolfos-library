@@ -175,6 +175,10 @@ function deposits(world, planet, dir, r) {
 	return out.sort((a, b) => a.dist - b.dist);
 }
 const surveyed = (P, starId, name) => !!(P.explore && P.explore.pl[keyOf(starId, name)]);
+/* (the owner, 2026-12-25) a world observed through the telescope (scope.js): seen clearly, its readout known. tele: {key: 1} in
+   the record. A world surveyed counts as observed */
+const observed = (P, starId, name) => !!(P.explore && ((P.explore.tele && P.explore.tele[keyOf(starId, name)]) || (P.explore.pl && P.explore.pl[keyOf(starId, name)])));
+function observe(P, star, name) { const X = record(P); X.tele = X.tele || {}; const k = keyOf(star.id, name); if (X.tele[k]) return false; X.tele[k] = 1; see(P, star, [name]); return true }
 const charted_ = (P, starId) => !!(P.explore && P.explore.sys[starId] != null);
 
 /* the data not yet sold: [{key, kind: 'system'|'planet', label, su}] */
@@ -313,6 +317,6 @@ function accept(P, m, day) {
 /* a survey done: mark the contracts it completes */
 function surveyDone(P, starId, planetName) { for (const m of P.missions || []) if (m.kind == 'explore' && m.type != 'excavation' && !m.done && m.star.id == starId && m.planet == planetName) m.surveyed = true }   /* (an excavation is the ground's: L4.3) */
 
-const RiftExplore = {AU_S, bodies, seenOf, hasSeen, found: found, foundBodies: found_, seeAll, see, reachOf, inReach, migrateSeen, excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
+const RiftExplore = {observed, observe, AU_S, bodies, seenOf, hasSeen, found: found, foundBodies: found_, seeAll, see, reachOf, inReach, migrateSeen, excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
 if (isNode) module.exports = RiftExplore; else root.RiftExplore = RiftExplore;
 })(typeof window != 'undefined' ? window : this);
