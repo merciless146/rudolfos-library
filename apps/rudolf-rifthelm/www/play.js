@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -73,7 +73,7 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
-	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
+	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
 	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
@@ -116,13 +116,14 @@ function musicJeopardy() {
 	o.j = Mu.jeopardy(o); return o;
 }
 /* ---------------- settings (settings.js) ---------------- */
-const fovNow = () => game.settings ? game.settings.graphics.fov : 70;
+const fovBase = () => game.settings ? game.settings.graphics.fov : 70;
+const fovNow = () => game.scope ? Tl.fovOf(fovBase(), game.scope.mag) : fovBase();   /* (the telescope narrows the view: scope.js) */
 const reduceFlash = () => { const f = game.settings.a11y.flash; return f == 'os' ? !!RG.reduceFlash : f == 'on' };
 game.captions = []; game.fps = null; game.fpsSlow = null; game.slowN = 0;
 /* what a sound sounds like, for the captions */
 const CAPTION = {warning: 'Warning', critical: 'Critical alarm', clearance: 'Clearance granted', refused: 'Refused', docked: 'Docked', launch: 'Launched', collide: 'Collision', charge: 'Drive charging', cruise: 'Cruise', drop: 'Dropped out of cruise',
 	emergency: 'Emergency drop', faOn: 'Flight assist on', faOff: 'Flight assist off', blackout: 'Blackout', wake: 'Waking', jump: 'Jump', arrive: 'Arrived', destroyed: 'Ship destroyed', pulse: 'Weapons fire', driver: 'Weapons fire', heavy: 'Weapons fire',
-	missile: 'Missile launched', flare: 'Flare', shieldHit: 'Shield hit', hullHit: 'Hull hit', boom: 'Explosion', lock: 'Missile lock', chart: 'System charted', hatch: 'Cargo hatch', scoop: 'Canister scooped', incoming: 'Missile incoming',
+	missile: 'Missile launched', flare: 'Flare', shieldHit: 'Shield hit', hullHit: 'Hull hit', boom: 'Explosion', lock: 'Missile lock', chart: 'System charted', scope: 'Telescope: a ping', scopeLock: 'Telescope: on a world', hatch: 'Cargo hatch', scoop: 'Canister scooped', incoming: 'Missile incoming',
 	wakehum: 'A wake hums', tug: 'Cruisebreaker tone', thrown: 'Forced out of cruise', castout: 'Thrown out of cruise alone', yielded: 'Out of cruise together', slip: 'The hold breaks'};
 /* (0.5.3) low-power mode (Settings › Graphics: Auto, on a phone; On; Off): the 3D view at the screen's CSS pixels (not
    its device pixels) times 0.8, at most 30 frames a second, the low-detail models, no glow, asteroids drawn within 15 km
@@ -240,10 +241,10 @@ async function start() {
 	Mu.init({bus: () => Snd.bus(), mood: musicMood, jeopardy: () => musicJeopardy().j});
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
-	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
+	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (game.scope && !game.radial) { scopeWheel(e.deltaY, e.deltaMode); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
 	   not on the map or while docked; each button on its own (pointer events miss a second button held with a first) */
-	hud.addEventListener('mousedown', e => { if (performance.now() - (chat.click || -1e9) < 400) return; if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
+	hud.addEventListener('mousedown', e => { if (performance.now() - (chat.click || -1e9) < 400) return; if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (game.scope && !game.mapOpen && !game.radial && e.button === 0) { scopeClick(); return } if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
 	addEventListener('mouseup', e => RG.mouse(e.button, false));
 	hud.addEventListener('contextmenu', e => { if (!game.mapOpen) e.preventDefault() });
 	RG.on('pause', () => { game.navPick = null; Snd.hold(true); persist() }); RG.on('resume', () => Snd.hold(false));
@@ -442,6 +443,7 @@ function readPad() {
 function controls(dt) {
 	if (game.thrown) { game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: 0, thrust: 0} }   /* (0.9.90) */
 	if (game.mapOpen || game.radial) return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: game.throttle, thrust: s.fa ? 0 : 0};
+	if (game.scope) { game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: game.throttle, thrust: 0} }   /* (the telescope has the mouse and the keys: scopeStep) */
 	const ease = (cur, want, k) => cur + (want - cur) * Math.min(1, k * dt);
 	const d = a => RG.down(a) ? 1 : 0;
 	const A = game.axes;
@@ -506,6 +508,7 @@ function actions(dt) {
 	const px = padNav(dt); if (px.tap || RG.pressed('target') && !px.on) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
 	if (RG.pressed('navTarget')) nextNav();
 	navPickStep(dt);
+	if (RG.pressed('scope')) toggleScope(); scopeStep(dt);
 	if (RG.pressed('hostile')) game.mode == 'analysis' ? nearestInterest() : nearestHostile();
 	if (RG.pressed('manifest')) manifestTab();   /* (0.9.83) */
 	if (RG.pressed('hatch')) toggleHatch();
@@ -1501,6 +1504,71 @@ function toggleCruise() {
 	cz.charge = Sc.CRUISE.charge; say('Cruise charging…', '#6cc9e8'); Snd.cue('charge');
 }
 
+/* ---------------- the telescope (scope.js; the owner, 2026-12-25) ----------------
+   game.scope: {f (the way it looks), up, mag, pingAt, S: what it sees this frame}. Only in cruise at its lowest speed; it looks
+   where the ship did when it was switched on; the pointer carries the reticle; the wheel or the throttle keys magnify about the
+   pointer; the pointer at an edge, or the steering keys, pan. A world not yet observed pings, nearer the higher; with the
+   reticle's inner circle mostly on its disc it is a glint, and a click observes it: seen sharp from then on, with its readout,
+   and (a world without ruins) surveyed, as from close by */
+const SCOPE_WHY = {cruise: 'Telescope: only in cruise', speed: 'Telescope: only at cruise\'s lowest speed (throttle to zero)', held: 'Telescope: not while a cruisebreaker holds you', sensors: 'Telescope: the sensors are down'};
+const scopeCan = () => Tl.usable({cruise: game.cruise.on && !game.docked && !game.jump, throttle: game.throttle, held: !!cruX() || !!game.duel, sensors: M.works(fit, 'sensors')});
+const scopeView = () => ({fov: fovNow() * Math.PI / 180, H: Hh});
+const scopePtr = () => { const p = game.ptr && !game.ptr.touch ? game.ptr : null; return p ? {x: Math.max(-W / 2, Math.min(W / 2, p.x - W / 2)), y: Math.max(-Hh / 2, Math.min(Hh / 2, p.y - Hh / 2))} : {x: 0, y: 0} };
+const scopeKnown = b => X.observed(game.P, game.star.id, b.name);
+function scopeOff(why) { if (!game.scope) return; game.scope = null; if (why) say(why, '#9fb0cc'); Snd.cue('tick') }
+function toggleScope() {
+	if (game.scope) { scopeOff(tr('Telescope stowed')); return }
+	const u = scopeCan(); if (!u.ok) { say(tr(SCOPE_WHY[u.why]), '#f2a33a'); Snd.cue('refused'); return }
+	const B = R.basis(s.q); game.scope = {f: B.f.slice(), up: B.u.slice(), mag: 1, pingAt: 0, S: null}; game.ap = null; game.navPick = null;
+	const left = scene.bodies.filter(b => b.kind == 'planet' && !scopeKnown(b)).length;
+	say(tr('Telescope') + ': ' + (left ? tr('{n} worlds here not yet observed. Follow the ping', {n: left}) : tr('every world here is observed')), '#6cc9e8'); Snd.cue('tick');
+}
+/* the magnification changed to m: what is under the pointer stays under it */
+function scopeZoomTo(m) {
+	const sc = game.scope; if (!sc || m == sc.mag) return; const p = scopePtr(), d = Tl.dirAt(Tl.basis(sc.f, sc.up), p.x, p.y, scopeView());
+	sc.mag = m; sc.f = Tl.aimKeeping(d, sc.up, p.x, p.y, scopeView());
+}
+function scopeWheel(dy, mode) { const sc = game.scope; if (!sc || !dy) return; const n = -Math.sign(dy) * Math.max(1, Math.min(3, Math.round(Math.abs(dy) / (mode == 1 ? 3 : 100)))); scopeZoomTo(Tl.zoom(sc.mag, n)) }
+function scopeStep(dt) {
+	const sc = game.scope; if (!sc) return;
+	const u = scopeCan(); if (!u.ok) { scopeOff(tr(u.why == 'speed' ? 'Telescope stowed: the ship is under way' : 'Telescope stowed')); return }
+	if (game.mapOpen || game.radial || chatOpen()) return;
+	const d = a => RG.down(a) ? 1 : 0, zk = d('faster') - d('slower'); if (zk) scopeZoomTo(Tl.zoomHeld(sc.mag, zk, dt));
+	const p = scopePtr(), V = scopeView(); sc.f = Tl.pan(Tl.basis(sc.f, sc.up), p.x, p.y, W, V, d('yawRight') - d('yawLeft'), d('pitchUp') - d('pitchDown'), dt);
+	const B = Tl.basis(sc.f, sc.up), look = Tl.dirAt(B, p.x, p.y, V), from = s.p, k = 1 / Tl.tanPerPx(V);
+	const all = scene.bodies.filter(b => b.kind == 'planet').map(b => Object.assign({b, known: scopeKnown(b)}, Tl.sight(b.pos, b.radius, from, look, V)));
+	const fresh = all.filter(x => !x.known), near = Tl.nearest(fresh), glint = Tl.nearest(fresh.filter(x => x.glint)), on = Tl.nearest(all.filter(x => x.known && (x.sep <= x.alpha || x.cover > 0.3)));
+	sc.S = {all, near, glint, on, look, ptr: p, k};
+	/* the ping: for the unobserved world nearest the reticle */
+	if (near && game.t >= sc.pingAt) { const pg = Tl.ping(near.sep, V); if (glint) Snd.cue('scopeLock'); else Snd.cue('scope', {hz: pg.hz, vol: pg.vol}); sc.pingAt = game.t + (glint ? 0.45 : pg.every); sc.pinged = (sc.pinged || 0) + 1; sc.lastPing = pg }
+}
+function scopeClick() {
+	const sc = game.scope, S = sc && sc.S; if (!S) return;
+	if (!S.glint) { if (S.near && S.near.cover > 0.02) say(tr('Telescope: closer in. The inner circle must lie mostly on the world'), '#9fb0cc'); return }
+	scopeObserve(S.glint.b);
+}
+function scopeObserve(b) {
+	const P = game.P, p = b.src; if (!X.observe(P, game.star, b.name)) return;
+	Snd.cue('chart'); say(tr('Observed: {name}', {name: pname(b)}) + ' · ' + (TYPE[p.type] || p.type), '#7fd1a8');
+	/* a world with ruins keeps its survey (and its cache, and its sentinels) for a visit; any other is surveyed from here */
+	if (p.ruins) say(tr('Ruins of an earlier people, seen from here: survey it from close by'), '#f2d36a'); else if (!X.surveyed(P, game.star.id, b.name)) surveyed(b);
+	persist();
+}
+/* what the screen shows of it (scopeview.js) */
+function scopeHud() {
+	const sc = game.scope, S = sc.S || {all: [], ptr: scopePtr(), k: 1 / Tl.tanPerPx(scopeView())}, B = Tl.basis(sc.f, sc.up), cx = W / 2 + S.ptr.x, cy = Hh / 2 + S.ptr.y;
+	const marks = []; for (const x of S.all) { const d = sub(x.b.pos, s.p), z = dot(d, B.f); if (z <= 0) continue; const mx = W / 2 + dot(d, B.r) / z * S.k, my = Hh / 2 - dot(d, B.u) / z * S.k, r = Math.tan(x.alpha) * S.k; if (mx < -r || mx > W + r || my < -r || my > Hh + r) continue; marks.push({x: mx, y: my, r, glint: !x.known && x.glint, seen: x.known, name: pname(x.b)}) }
+	const on = S.on, state = S.glint ? 'glint' : on ? 'seen' : S.near && Tl.ping(S.near.sep, scopeView()).near > 0 ? 'near' : 'search', focus = S.glint || (S.near && S.near.cover > 0.005 ? S.near : null);
+	let rows = null, name = null, sub2 = null;
+	if (on) { const b = on.b, p = b.src, sv = X.surveyed(game.P, game.star.id, b.name), rec = game.P.explore && game.P.explore.pl[X.keyOf(game.star.id, b.name)];
+		rows = Tl.readout(p, {type: TYPE[p.type] || p.type, moon: b.parent ? pname(b.parent) : null, dist: H.fmtDist(on.dist), value: sv && rec && !rec.s ? X.worth(p) * (rec.f ? X.EXPLORE.first : 1) : null, first: !!(rec && rec.f)}).map(([k, v]) => [tr(k), tr(v)]);
+		name = pname(b); sub2 = tr(sv ? 'OBSERVED · SURVEYED' : 'OBSERVED') }
+	const zk = keyOf('faster') + ' / ' + keyOf('slower');
+	return {x: cx, y: cy, mag: sc.mag, state, cover: focus ? focus.cover : 0, fit: Tl.SCOPE.fit, marks, name, sub: sub2, rows, t: performance.now() / 1000, title: tr('Telescope').toUpperCase(),
+		hints: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
+		prompt: S.glint ? tr('Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
+		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))};
+}
 /* ---------------- the Autopilot Computer (autopilot.js) ---------------- */
 const apFitted = () => !!ship.autopilot;
 const apWorks = () => apFitted() && M.works(fit, 'power') && M.works(fit, 'sensors') && !(fit.reboot > 0);
@@ -1660,7 +1728,7 @@ function arrive() {
 	if (a.misjump) say('Misjump! The drive locked onto ' + a.star.name + ', near ' + leg.star.name, '#f2a33a');
 	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + (st.field && !st.world ? ' in its belt' : st.field ? ' in the rings of ' + game.port.world : ' at ' + game.port.world) : ' · no port'), '#7fd1a8');
 	Snd.cue('arrive');
-	if (inCruise) say(tr('In cruise at its lowest speed: throttle up to travel, {k} to drop out', {k: keyOf('cruise')}), '#9fb0cc');
+	if (inCruise) { say(tr('In cruise at its lowest speed: throttle up to travel, {k} to drop out', {k: keyOf('cruise')}), '#9fb0cc'); const left = scene.bodies.filter(b => b.kind == 'planet' && !scopeKnown(b)).length; if (left && M.works(fit, 'sensors')) say(tr('{k}: the telescope. {n} worlds here not yet observed', {k: keyOf('scope'), n: left}), '#9fb0cc') }
 	/* the route: on to the next leg, or plotted again after a misjump */
 	if (game.route) {
 		if (!a.misjump && game.route.legs[0] && game.route.legs[0].star.id == a.star.id) game.route.legs.shift();
@@ -1853,7 +1921,8 @@ function update(dt) {
 	if (game.landed) landedStep(input);
 	else if (cz.on) {
 		const tgt = cruiseTo(), scoopAt = tgt && tgt.kind == 'star' && ship.scoop > 0 && M.works(fit, 'power') && game.fuelU < fuelCap() - 1e-6 && Fu.star(tgt, tgt.radius * 3, 1).can;   /* (2026-12-25: with a scoop and room in the tanks, cruise goes on past a star's drop point, to gather: it ends at three radii as anywhere) */
-		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, scoopAt ? null : tgt, !!(game.ap && game.ap.mode == 'cruise'));
+		/* (the telescope up: the drive holds the ship where it is, a steady place to look from; it gathers way again when it is stowed) */
+		const res = game.scope ? (cz.v = 0, s.v = [0, 0, 0], s.w = [0, 0, 0], null) : cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, scoopAt ? null : tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
 		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + (tgt.kind == 'fight' && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
@@ -2798,6 +2867,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
 	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
+	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
@@ -3796,6 +3866,7 @@ function draw() {
 	/* the cockpit, or (0.4.3) third person: a little above and behind the ship, looking where it looks */
 	const B = R.basis(s.q), cam = game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
 	cam.q = Tc.lookQ(s.q, game.touch);   /* (0.5.3: looking round, by a drag on a touch screen) */
+	if (game.scope) { cam.p = add(s.p, mul(B.f, ship.length * 0.3)); cam.q = Sc.lookRotation(game.scope.f, game.scope.up) }   /* (the telescope: from the nose, the way it looks) */
 	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180);
 	/* how many pixels across a thing of radius r at p looks */
 	/* (a thing behind the camera is out of sight, unless it's so close it reaches round: then in full) */
@@ -3864,9 +3935,9 @@ function draw() {
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
 	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
-	if (game.chase) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.ship && game.P.ship.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
-	if (game.chase && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
-	if (game.chase && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
+	if (game.chase && !game.scope) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.ship && game.P.ship.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
+	if (game.chase && !game.scope && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
+	if (game.chase && !game.scope && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
 	const inCz = game.cruise.on;   /* (0.9.87: from cruise, nothing of normal space but its places) */
 	cruDraw(items, glows, cam, sun);
@@ -3916,7 +3987,9 @@ function draw() {
 	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
-	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : '';
+	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
+	const tb = scopeBlur(); game.scopeBlur = tb;
+	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';
 	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
@@ -3987,7 +4060,13 @@ function sysCard(leg, cam) {
 	return {name: x.name, x: pr.x, y: pr.y, dx: pr.dx, dy: pr.dy, on: pr.z > 0 && pr.x > 0 && pr.x < W && pr.y > 0 && pr.y < Hh, off, aligned: off <= JUMP.align, rows: game.sysInfo.rows,
 		note: off <= JUMP.align ? tr('ALIGNED') : Math.round(off) + '°'};
 }
+function scopeBlur() {
+	const sc = game.scope, S = sc && sc.S; if (!S || !S.near) return 0; const x = S.near, r = Math.tan(x.alpha) * S.k;
+	if (S.on && S.on.sep <= x.sep) return 0;   /* (the reticle is on an observed world) */
+	const inView = x.sep < scopeView().fov * 0.8 + x.alpha; return inView && r > 1.5 ? Math.min(Tl.SCOPE.blur, 1 + r * 0.12) * Hh / 760 : 0;
+}
 function hudDraw(cam) {
+	if (game.scope && Tv) { const ctx = view.begin(); game.scopeShown = Tv.draw(ctx, W, Hh, scopeHud()); return }
 	{ const now = performance.now(); if (game.fpsAt) { const f = 1000 / Math.max(1, now - game.fpsAt); game.fps = game.fps == null ? f : game.fps * 0.95 + f * 0.05 } game.fpsAt = now 
 	  /* (0.9.64, docs/plan-rifthelm-perf.md Part 1) and the slowest 1% of the last 300 frames' times, beside it */
 	  if (game.settings.graphics.fps && window.RiftBench) { const r = game.frameRing || (game.frameRing = RiftBench.ring(300)); r.tick(now); if (++game.slowN >= 30 || game.fpsSlow == null) { game.slowN = 0; const st = r.stats(); game.fpsSlow = st && st.n >= 30 ? st.slow : null } } else if (game.frameRing) { game.frameRing.clear(); game.fpsSlow = null } }
