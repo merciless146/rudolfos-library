@@ -27,6 +27,7 @@ const DEFAULTS = () => ({
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
 	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
+	hints: {on: true, seen: []},   /* the first-time hints (cruisewords.js), and those shown already */
 	wing: {safety: true},   /* (0.9.118) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
@@ -39,7 +40,7 @@ const GROUPS = [
 	['Interface', ['radial', 'view', 'mouse', 'chat', 'chatChannel', 'help', 'pause']]];
 /* the Simple scheme lists only these; the rest are in the radial menu (~), and still work if bound */
 const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'faster', 'slower', 'stop', 'strafeL', 'strafeR', 'strafeU', 'strafeD',
-	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'hostile', 'cruise', 'jump', 'dock', 'map', 'route', 'radial', 'view', 'chat', 'chatChannel', 'help', 'pause'];
+	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'hostile', 'breaker', 'cruise', 'jump', 'dock', 'map', 'route', 'radial', 'view', 'chat', 'chatChannel', 'help', 'pause'];
 /* picking a scheme sets the assists to its defaults (each can be changed after) */
 function applyScheme(S, scheme) { const on = scheme == 'simple'; Object.assign(S.controls, {scheme, autoGear: true, autoLights: on, landAssist: on, autoRoute: on}) }
 const ACTION = {pitchDown: 'Pitch down', pitchUp: 'Pitch up', rollLeft: 'Roll left', rollRight: 'Roll right', yawLeft: 'Yaw left', yawRight: 'Yaw right', faster: 'Throttle up', slower: 'Throttle down', stop: 'Throttle to zero',
@@ -93,10 +94,11 @@ function sanitise(x, actions, langs) {
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
 		chat: (h => ({filter: bool(h.filter, true), blocked: (Array.isArray(h.blocked) ? h.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)}))(x.chat || {}),
+		hints: (h => ({on: bool(h.on, true), seen: [...new Set((Array.isArray(h.seen) ? h.seen : []).filter(n => typeof n == 'string' && /^[a-z]{2,12}$/.test(n)))].slice(0, 40)}))(x.hints || {}),
 		wing: {safety: bool((x.wing || {}).safety, true)},
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
-const NEWER = ['chat', 'chatChannel'];
+const NEWER = ['chat', 'chatChannel', 'breaker'];
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) {
 	const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice();
@@ -140,7 +142,8 @@ function open(el, S, env) {
 			+ row('Effects', range('audio.effects', a.effects, 0, 100, 5, '%')) + row('Alerts and warnings', range('audio.alerts', a.alerts, 0, 100, 5, '%'))
 			+ row('3D sound', pick('audio.space', a.space, [['headphones', T('Headphones (all round)')], ['speakers', T('Speakers (left and right)')], ['off', T('Off')]]))
 			+ head('HUD') + row('HUD size', range('hud.size', h.size, 75, 150, 5, '%')) + row('HUD opacity', range('hud.opacity', h.opacity, 30, 100, 5, '%')) + row('Messages shown', range('hud.messages', h.messages, 0, 8, 1))
-			+ row('Message time', range('hud.msgTime', h.msgTime, 3, 20, 1, ' s')) + row('Scanner', onOff('hud.scanner', h.scanner)) + row('Velocity marker', onOff('hud.prograde', h.prograde)) + row('Lead marker', onOff('hud.lead', h.lead));
+			+ row('Message time', range('hud.msgTime', h.msgTime, 3, 20, 1, ' s')) + row('Scanner', onOff('hud.scanner', h.scanner)) + row('Velocity marker', onOff('hud.prograde', h.prograde)) + row('Lead marker', onOff('hud.lead', h.lead))
+			+ row('First-time hints', onOff('hints.on', S.hints.on)) + '<p class="st-note">' + esc(T('A short note the first time you meet something new in flight. Turned off and on again, they are all shown once more.')) + '</p>';
 	}
 	function page1() {
 		const B = bindings(env.defaults, S), c = S.controls, simple = c.scheme == 'simple';
