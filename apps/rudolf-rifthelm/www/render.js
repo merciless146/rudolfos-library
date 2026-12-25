@@ -186,7 +186,8 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  float cityW = length(fwidth(normalize(vObj) * ${CITY_CELLS.toFixed(1)}));
 #endif
 #ifdef F_SKIN
- if (uSkin >= 0.0 && vT.x >= 0.0 && vT.x < 2.0) base.rgb = textureGrad(uSkinTex, vec3(vT.x, 1.0 - vT.y, uSkin), vec2(tX.x, -tX.y), vec2(tY.x, -tY.y)).rgb;
+ vec3 skin = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, max(uSkin, 0.0))).rgb;   /* (looked up for every pixel: with its slopes given, inside the if, it cost a software renderer a quarter of its frames beside a station) */
+ if (uSkin >= 0.0 && vT.x >= 0.0 && vT.x < 2.0) base.rgb = skin;
  ${PLATES}   /* (the atlas's rows run down; v runs up) */
 #endif
 #ifdef F_PAINT
