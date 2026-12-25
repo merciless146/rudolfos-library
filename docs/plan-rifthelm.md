@@ -1501,6 +1501,8 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **After 0.9.119 the notes are files of their own,** one for each pull request, in `apps/rudolf-rifthelm/notes/` (its README.md says
+  how; `python3 tools/release.py list rudolf-rifthelm` shows them with their versions). Add nothing here.
 - **0.9.119: Flashpoint 0.39.0, playing together** (docs/plan-flashpoint-stage-d.md Part D4, its second half): king of the hill with
   up to sixteen people, by a room code online (once the owner sets up the relay) or on a home network with Rudolf OS 1.6.4. The room:
   sides, ready, the host's contract, bots, gear and friendly fire; everyone's own pay, standing and record; a way back in after a lost

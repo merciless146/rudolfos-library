@@ -1,5 +1,9 @@
 # Flashpoint, Stage D: together and finished (plan)
 
+**Versions and notes (the owner, 2026-12-24), before anything a task's prompt says of them:** a pull request changes no version
+number and adds nothing to `docs/plan-rifthelm.md`. It adds one file of its own to `apps/rudolf-rifthelm/notes/`, whose README.md
+says how; the numbers are counted from those files when the Library is published. GitHub's check "notes" refuses the old way.
+
 Asked for by the owner, 2026-12-24 ("Draft the stage D plan"). It is entry 8 of "The next items" in
 [plan-flashpoint.md](plan-flashpoint.md) and covers what that plan leaves for Stage D: Part 6 (rooms), Part 2c items 6 and
 8 (Contraband drops, the black market between players), Part 5 item 10 (pilots in orbit) and Part 7 (the finish).

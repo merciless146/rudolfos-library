@@ -1,5 +1,9 @@
 # Rifthelm: cruise as its own space, wakes and the cruisebreaker (plan)
 
+**Versions and notes (the owner, 2026-12-24), before anything a task's prompt says of them:** a pull request changes no version
+number and adds nothing to `docs/plan-rifthelm.md`. It adds one file of its own to `apps/rudolf-rifthelm/notes/`, whose README.md
+says how; the numbers are counted from those files when the Library is published. GitHub's check "notes" refuses the old way.
+
 Cruise becomes a space of its own, ships leave wakes that can be followed, and a new module pulls another ship out of
 cruise through a contest between the two pilots. Asked for by the owner on 2026-12-22, in four pages of handwritten
 notes, copied out below word for word. Part of [plan-rifthelm.md](plan-rifthelm.md).
