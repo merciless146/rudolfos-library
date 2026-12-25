@@ -225,7 +225,7 @@ function step(C, dt, world, me, o) {
 			else { c.gone = true; ev.push({k: 'arrive', c}) }
 		}
 	}
-	/* the contests you have no part in: the computer's own, and (0.9.114) those of a wing's other pilots, whose noses come from
+	/* the contests you have no part in: the computer's own, and (0.9.117) those of a wing's other pilots, whose noses come from
 	   their own games (steer) and who may let go or give in; too near a world (o.ends), a pilot is thrown out of cruise, clean */
 	for (const X of C.contests || []) if (!X.over && !X.mine) {
 		const A = X.att, D = X.def; if (A.steer) A.steer(dt); else A.f = chase(X, A, X.as, dt); if (D.steer) D.steer(dt); else D.f = slip(X, D, X.ds, dt); together(X, dt, world);
@@ -259,9 +259,9 @@ function hunt(C, c, all, dt, world, me, o, ev) {
 	if (!was && c.ready > 0) ev.push({k: 'warn', c, q, on: true}); else if (was && !c.ready) ev.push({k: 'warn', c, q, on: false});
 	if (c.ready >= HUNT.ready) { begin(C, c, q, o); ev.push({k: 'contest', X: c.X, att: c, def: q}) }
 }
-/* flown by a person: you, or (0.9.114) another of the wing (wingcruise.js) */
+/* flown by a person: you, or (0.9.117) another of the wing (wingcruise.js) */
 const pilot = c => !!c.me || c.member != null;
-/* (0.9.114) a contest let go of with no ending: one of the two has gone */
+/* (0.9.117) a contest let go of with no ending: one of the two has gone */
 function release(X) { if (X.over) return; X.over = 'gone'; for (const c of [X.att, X.def]) { c.X = null; c.state = 'go'; c.prey = null; c.ready = 0 } }
 /* a contest begun. as, ds: how well the computer's pilots fly it; gives: the mark at which its defender gives in */
 function begin(C, att, def, o) {

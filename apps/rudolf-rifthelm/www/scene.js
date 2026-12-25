@@ -449,7 +449,7 @@ function cruiseStep(scene, s, cz, input, dt, target, assist) {
 	if (nb.what && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
 	return null;
 }
-/* (0.9.114) would cruise throw a ship out here, whatever it was heading for? (as cruiseStep does: for a ship another's game
+/* (0.9.117) would cruise throw a ship out here, whatever it was heading for? (as cruiseStep does: for a ship another's game
    flies, wingcruise.js) */
 function cruiseEnds(scene, p) {
 	if (massLocked(scene, p)) return true;

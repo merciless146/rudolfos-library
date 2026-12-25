@@ -31,6 +31,14 @@
      'hear' | 'none'} ('hear': silenced).
    - a line not passed on is answered {t:'chat', no: 'long' | 'fast' | 'channel' | 'side' | 'silenced' | 'wait'}.
    No line is kept or logged.
+   (The same Part, step 3) Voice, in every protocol, for games whose hello says voice: 1 (the answers then say "voice":1 too):
+   - {t:'v', on: true | false}: the player's voice. Off at first: a player with it off is sent no sound and can send none.
+   - {t:'v', ch: 'room' | 'team', n, a, e}: a piece of speech (a: Opus in base64; n: its number; e: 1, the last one). The relay
+     writes it anew, {"t":"v","f":SEAT,"ch":...,"n":...,"a":...}, for those who would get a line of that channel and have voice on,
+     never the speaker. Channels, places, sides and the host's 'talk' are typed chat's: the same rules, in one place (hears()).
+   - at most four speak at once in a channel; pieces have a limit of their own, so speech never costs the game its messages.
+   - a piece not passed on is answered {t:'v', no: ...} ('off' and 'busy' besides chat's), once a second at most.
+   The sound is passed on and forgotten: never kept, never looked into, never logged.
    GPL-2.0-or-later. ===== */
 export const PROTO = 1, PROTOS = [1, 2, 3], MAXSIZE = 4, MAXROOM = 16;
 /* the games of each protocol */
@@ -47,6 +55,9 @@ export const LIMITS = {
 };
 /* chat: characters a line, lines a second (and at once, after a pause: the game itself keeps to one a second, the line may not) */
 export const CHAT = {chars: 200, rate: 1, burst: 3};
+/* voice: characters of base64 a piece (480 bytes: 60 ms of Opus at 24 kbit/s is about 180), pieces a second (they are 17) and at
+   once (after a hiccup in the line), speakers at once in a channel, seconds without a piece until a speaker's place is free */
+export const VOICE = {chars: 640, rate: 20, burst: 40, talkers: 4, hold: 0.6};
 export const CODE = {chars: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', len: 6};
 export const modeOk = m => typeof m == 'string' && /^[a-z]{2,12}$/.test(m);
 const verOk = v => typeof v == 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v);
@@ -58,7 +69,7 @@ export function makeCode(rnd) { let c = ''; for (let i = 0; i < CODE.len; i++) c
 const TEXT = {
 	bad: 'That is not a duel the relay knows.', version: 'The other player runs another version of the game.', room: 'There is no duel with that code.',
 	full: 'That game is full.', busy: 'The relay is busy.', limit: 'Too much, too fast.', removed: 'The host removed you from this room.', time: 'Nothing heard in time.'};
-const on = c => c.chat ? {chat: 1} : {};   /* (said only to a game that asked) */
+const on = c => ({...(c.chat ? {chat: 1} : {}), ...(c.voice ? {voice: 1} : {})});   /* (said only to a game that asked) */
 const err = (why, more) => JSON.stringify(Object.assign({t: 'error', why, text: TEXT[why]}, more || {}));
 
 /* opt: {now() (seconds), rnd() (0-1: crypto's), single: a code (one room only: a LAN's service, or a Durable Object's
@@ -70,7 +81,7 @@ export class Lobby {
 		this.rooms = new Map(); this.clients = new Set();
 	}
 	connect(sock) {
-		const t = this.now(), c = {sock, room: null, role: null, at: t, heard: t, tokens: LIMITS.burst, filled: t, said: false, gone: false, chat: false, may: 'none', lines: CHAT.burst, wrote: t, place: null, side: null};
+		const t = this.now(), c = {sock, room: null, role: null, at: t, heard: t, tokens: LIMITS.burst, filled: t, said: false, gone: false, chat: false, may: 'none', lines: CHAT.burst, wrote: t, place: null, side: null, voice: false, hearing: false, pieces: VOICE.burst, spoke: t, told: {}};
 		this.clients.add(c); return c;
 	}
 	/* a text message from a player */
@@ -79,7 +90,10 @@ export class Lobby {
 		const t = this.now();
 		if (typeof text != 'string' || text.length > LIMITS.msg) return this.drop(c, 'limit');
 		c.tokens = Math.min(LIMITS.burst, c.tokens + (t - c.filled) * LIMITS.rate); c.filled = t;
-		if (--c.tokens < 0) return this.drop(c, 'limit');
+		const v = c.voice && c.room && text.startsWith('{"t":"v"'); let over = false;
+		if (v) { c.pieces = Math.min(VOICE.burst, c.pieces + (t - c.spoke) * VOICE.rate); c.spoke = t; over = c.pieces < 1; if (!over) c.pieces-- }
+		/* (speech within its own limit costs the game nothing; more than that counts as any other message, and is not passed on) */
+		if ((!v || over) && --c.tokens < 0) return this.drop(c, 'limit');
 		c.heard = t;
 		/* after pairing: the game's messages pass on (protocol 1: to the other, as they are; 2: see route) */
 		if (c.room && c.room.guest && text.startsWith('{"t":"g"')) return this.route(c, text);
@@ -87,14 +101,15 @@ export class Lobby {
 		if (!m || typeof m != 'object') return this.drop(c, 'bad');
 		if (m.t == 'g') return;   /* (not paired yet: nobody to pass it to) */
 		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick' || m.t == 'side')) return this.rule(c, m);
-		if (c.room && c.chat && (m.t == 'chat' || m.t == 'at' || m.t == 'talk')) return this.chat(c, m);
+		if (v && m.t == 'v') return this.voice(c, m, over);
+		if (c.room && (c.chat && m.t == 'chat' || (c.chat || c.voice) && (m.t == 'at' || m.t == 'talk'))) return this.chat(c, m);
 		if (m.t != 'hello' || c.said) return this.drop(c, 'bad');
 		c.said = true;
 		if (!PROTOS.includes(m.proto) || !(m.proto == 3 ? GAMES3 : GAMES).includes(m.game) || !verOk(m.ver) || !['host', 'join', 'quick'].includes(m.want)) return this.drop(c, 'bad');
 		if (m.proto == 2 && m.want == 'quick') return this.drop(c, 'bad');   /* (quick match is for duels) */
 		if (m.proto == 2 && m.want == 'host' && !(Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXSIZE)) return this.drop(c, 'bad');
 		if (m.proto == 3 && (m.want != 'join' && !(modeOk(m.mode) && Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXROOM))) return this.drop(c, 'bad');
-		c.game = m.game; c.ver = m.ver; c.proto = m.proto; c.chat = m.chat === 1;
+		c.game = m.game; c.ver = m.ver; c.proto = m.proto; c.chat = m.chat === 1; c.voice = m.voice === 1;
 		if (m.proto == 3 && m.want == 'quick') { const r = this.fullest(c, m.mode); return r ? this.pair(r, c) : this.host(c, true, m.size, m.mode) }
 		if (m.want == 'host') return this.host(c, false, m.proto == 1 ? 2 : m.size, m.mode);
 		if (m.want == 'join') {
@@ -144,12 +159,40 @@ export class Lobby {
 		c.lines = Math.min(CHAT.burst, c.lines + (t - c.wrote) * CHAT.rate); c.wrote = t;
 		if (c.lines < 1) return no('fast'); c.lines--;
 		const text = JSON.stringify({t: 'chat', f: host ? 0 : r.proto == 1 ? 1 : c.id, ch: m.ch, s});
-		for (const o of [r.host, ...r.guests]) {
-			if (!o || o.gone || !o.chat || (o != r.host && r.proto != 1 && o.may == 'none')) continue;
-			if (m.ch == 'team' ? r.proto == 3 && o.side != c.side : r.proto == 2 && o.place != c.place) continue;
-			o.sock.send(text);
-		}
+		for (const o of this.hears(c, m.ch)) if (o.chat) o.sock.send(text);
 	}
+	/* those of the room whom c reaches on a channel, typed or spoken, c among them */
+	hears(c, ch) {
+		const r = c.room;
+		return [r.host, ...r.guests].filter(o => o && !o.gone && (o == r.host || r.proto == 1 || o.may != 'none') && (ch == 'team' ? r.proto != 3 || o.side == c.side : r.proto != 2 || o.place == c.place));
+	}
+	/* (voice) a player's voice on or off, or a piece of speech */
+	voice(c, m, over) {
+		const r = c.room, host = c.role == 'host', t = this.now(), no = why => { if (!(t - c.told[why] < 1)) { c.told[why] = t; c.sock.send(JSON.stringify({t: 'v', no: why})) } };
+		if (typeof m.on == 'boolean') { c.hearing = m.on; if (!m.on) this.hush(c); return }
+		const a = m.a, may = host || r.proto == 1 ? 'all' : c.may;
+		if (typeof a != 'string' || !Number.isInteger(m.n) || m.n < 0 || m.n > 1e9) return this.drop(c, 'bad');
+		if (a.length > VOICE.chars) return no('long');
+		if (a.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(a) || (!a && m.e !== 1)) return this.drop(c, 'bad');
+		if (m.ch !== 'room' && !(m.ch === 'team' && r.proto != 1)) return no('channel');
+		if (!c.hearing) return no('off');
+		if (may != 'all') return no(may == 'hear' ? 'silenced' : 'wait');
+		if (m.ch == 'team' && r.proto == 3 && !c.side) return no('side');
+		if (over) return no('fast');
+		/* a place among the speakers of that channel (that side's, that system's), kept while the pieces come */
+		const key = m.ch + ':' + (m.ch == 'team' ? r.proto == 3 ? c.side : '' : r.proto == 2 ? c.place || '' : ''), T = r.talk || (r.talk = new Map());
+		if (c.talks !== key) this.hush(c);
+		let at = T.get(key); if (!at) T.set(key, at = new Map());
+		for (const [o, last] of at) if (o != c && t - last > VOICE.hold) this.hush(o);
+		if (!at.has(c) && at.size >= VOICE.talkers) return no('busy');
+		T.set(key, at); at.set(c, t); c.talks = key;
+		const text = JSON.stringify({t: 'v', f: host ? 0 : r.proto == 1 ? 1 : c.id, ch: m.ch, n: m.n, a, ...(m.e === 1 ? {e: 1} : {})});
+		/* (a player whose line is behind is not sent sound that would come too late anyway: the server says so, where it can) */
+		for (const o of this.hears(c, m.ch)) if (o != c && o.voice && o.hearing && !(o.sock.late && o.sock.late())) o.sock.send(text);
+		if (m.e === 1) this.hush(c);
+	}
+	/* c speaks no more: the place is free */
+	hush(c) { const T = c.room && c.room.talk, at = T && T.get(c.talks); if (at) { at.delete(c); if (!at.size) T.delete(c.talks) } c.talks = null }
 	say(r) { if (r.proto == 3 && this.opt.roomSay) try { this.opt.roomSay(r) } catch (e) {} }
 	host(c, quick, size, mode) {
 		const S = this.opt.single;
@@ -186,7 +229,7 @@ export class Lobby {
 	/* a player gone (closed, or dropped): the other is told and let go; the room goes */
 	closed(c) {
 		if (c.gone) return; c.gone = true; this.clients.delete(c);
-		const r = c.room; if (!r) return;
+		const r = c.room; if (!r) return; this.hush(c);
 		/* (protocols 2 and 3) a guest gone: the host is told, the room stays */
 		if (r.proto >= 2 && c.role == 'guest') { r.guests = r.guests.filter(g => g != c); if (!r.guests.length) r.emptied = this.now(); if (!r.host.gone) try { r.host.sock.send(JSON.stringify({t: 'left', id: c.id})) } catch (e) {} this.say(r); return }
 		this.rooms.delete(r.code);

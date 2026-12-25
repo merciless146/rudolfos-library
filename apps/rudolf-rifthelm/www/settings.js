@@ -27,7 +27,7 @@ const DEFAULTS = () => ({
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
 	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
-	wing: {safety: true},   /* (0.9.114) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
+	wing: {safety: true},   /* (0.9.117) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
 /* the actions on the Controls page, in groups (the debug keys aren't listed) */

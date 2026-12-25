@@ -1,4 +1,4 @@
-/* Rifthelm 0.9.114: the cruisebreaker across a wing, in Chromium (Playwright): THREE pages, a host and two guests through the
+/* Rifthelm 0.9.117: the cruisebreaker across a wing, in Chromium (Playwright): THREE pages, a host and two guests through the
    relay (docs/plan-rifthelm-cruise.md, Part 7, items 28a, 37 and 39). The breaker safety on each screen; no contest while
    either's is on; a guest's on the host, the host's on a guest, one guest's on the other with the host deciding, each ending;
    and a guest's on one of the host's ships.

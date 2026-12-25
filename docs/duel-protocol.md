@@ -112,7 +112,7 @@ they stay within the relay's reach however far the system's worlds are.
   (the host to each pilot left in a system): one of the wing jumped away from it. `st`, `wing`, `jump`, `in` and `wh`'s fifth item
   carry `sd`, the day the system's worlds stand at in that game. A ship or a shot far from the message's centre has a centre of its
   own (`o`; `at` for an NPC).
-- (0.9.114) The cruisebreaker (`wingcruise.js`). The game that keeps the system decides. `in` carries `so: 1` while the pilot's breaker
+- (0.9.117) The cruisebreaker (`wingcruise.js`). The game that keeps the system decides. `in` carries `so: 1` while the pilot's breaker
   safety is off (absent: on); `cb`, `{n, on, b}`, an asking to start (their count of askings, the ship's id, the module's size and
   grade), sent for a second and a half or until it starts; and `cs`, `{x, f, y, l}`, their part in contest `x` (their nose; giving in;
   letting go). In the host's system `{k:'cs', star, cs}` goes once between two `in`s, so a nose is sent 30 times a second; away from
@@ -171,6 +171,26 @@ nothing of chat.
   and writing nothing (`"wait"`), until the host's game has welcomed them. `hear` is silenced. A guest who sends it is let go.
 - **Limits:** 200 characters (`"long"`), a line a second and three at once after a pause (`"fast"`), besides the connection's own. Control
   characters and line ends become spaces. No line is kept or logged.
+
+### Voice (every protocol)
+
+For the same games (Part D11, step 3). In the Node relay and the Worker; Rudolf OS's `rudolf-duel` has it later. A game that wants it says
+`"voice":1` in its hello, and a relay that has it says `"voice":1` in its `room`, `wait` and `paired`. Without both, nothing of it is sent.
+
+    {"t":"v","on":true|false}                                       a player's voice on or off (off at first)
+    {"t":"v","ch":"room"|"team","n":N,"a":"BASE64","e":1}           a piece of speech; e: the last of a spell (a may then be empty)
+    {"t":"v","f":SEAT,"ch":...,"n":N,"a":"BASE64","e":1}            to each who may hear it, never the speaker
+    {"t":"v","no":"long"|"fast"|"channel"|"side"|"silenced"|"wait"|"off"|"busy"}   to the speaker: not passed on, and why
+
+- **A piece** is one Opus packet of 60 ms (48,000 Hz, one channel, 24 kbit/s: about 180 bytes). The relay looks only at its size
+  (480 bytes at most) and that it is base64. `n` counts up by one a piece, for the hearer to put them in order.
+- **Who hears** is as for typed chat: the same channels, places (`at`), sides (`side`) and host's word (`talk`: `hear` silences voice too, `none`
+  neither hears nor speaks), and besides, only those who have turned voice on. The relay writes the piece anew with the seat it knows, and
+  a game takes one only from a text that begins `{"t":"v",` (`net.js` `seatOk`).
+- **Limits:** 20 pieces a second and 40 at once, apart from the connection's own limit (what is over counts there); four speakers at once
+  in a channel (each side's and each system's counted apart), a place free 0.6 s after the last piece or at `e`. One `no` a second for each
+  reason. The Node relay sends no speech to a player with more than 32 KB still waiting to go out.
+- **No sound is kept or logged.** The pieces go through the relay, so no player learns another's address.
 
 ## The game's part
 

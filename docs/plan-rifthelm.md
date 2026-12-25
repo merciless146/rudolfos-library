@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.114: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
+- **0.9.117: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
   - **The breaker safety:** each pilot's own, in Settings (Controls) and on the radial menu while in a wing, on at first. A contest
     between two of a wing starts only when both have it off; the lights say "Safety on" or "Their safety is on". The Wing screen shows
     each pilot's, and a line tells the wing when one changes. It changes nothing about the computer's ships.
@@ -1513,6 +1513,10 @@ also arms the first ships and adds fire groups:
     hulls can, which is what the odds were tuned to; hunters and prey are livelier for it. One of the wing who changed ships at a port
     kept the old hull on the others' screens. A jump could be charged and made from within a contest: it can't now.
   - `tests/rifthelm_wingcontest_t.js` (26), `tests/rifthelm_wingcontest_browser_t.js` (15; three pilots; ports 8793 and 8794).
+- **0.9.116: the groundwork of voice** (docs/plan-flashpoint-stage-d.md Part D11, step 3), for Rifthelm and Flashpoint: the relay's
+  part, `net.js`'s, and `voice.js` (push to talk, Opus, pieces put in order and played, each speaker's loudness and mute). Nothing
+  shows or listens yet: Rudolf OS must record the microphone for a game first, which the plan's measurements explain.
+  `tests/rifthelm_voice_t.js` (49), `tests/rifthelm_voice_browser_t.js` (11).
 - **0.9.113: Flashpoint 0.38.1, the words put right** (docs/plan-flashpoint-stage-d.md Part D10, item 1, whose review of sound,
   captions, HUD, words and low detail is there as a table): a cannon lost is told as one again, not as "The beacon is lost. Fall back.",
   and Bulwark's waves are the Riftborn's; the contracts' "Attack at" and "Defend", "The raiders" and the gamepad's prompt in all nine

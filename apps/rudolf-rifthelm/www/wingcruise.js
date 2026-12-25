@@ -15,7 +15,7 @@
      zero player pilots being present"). The place is the one the host had from them, never one they claim with it;
    - a guest who comes to the low wake of one of the computer's ships asks for it (wk: the ship's id). The keeper puts
      it there if it did drop there in the last two minutes and the guest is there too (askOk);
-   - (0.9.114) the cruisebreaker across the wing. The keeper's game decides: a guest asks it to start (cb, askIn; mayHold),
+   - (0.9.117) the cruisebreaker across the wing. The keeper's game decides: a guest asks it to start (cb, askIn; mayHold),
      each pilot's own nose goes to it (cs, steerIn), it runs the contest (cruisers.js) and tells all of the wing in the
      system how it stands and how it ends (st's ct). Each pilot's own game flies its copy of the contest, eased to the
      keeper's (follow), and drops their ship itself when it is told the end. Between two pilots, each one's own game
@@ -114,7 +114,7 @@ function pilotWake(seat, mv, star, last, now) {
 /* the star a message says a jump went to: its id and where it is, for the galaxy to find it by */
 const starIn = m => m && str(m.star, 60) && vec3(m.sa, 1e6) ? {id: m.star, at: m.sa} : null;
 
-/* ---------- (0.9.114) the breaker safety, and the contest ---------- */
+/* ---------- (0.9.117) the breaker safety, and the contest ---------- */
 /* ask (s): a guest's asking lasts this long; tell (s): an ending is told this long; lost (s): a contest not heard of this long
    is over; most: contests in one message; range, speed, nose: how much more than the rule allows the keeper lets pass, for
    what a ship has moved while the message came; turn: a nose is believed to turn this many times what its hull can */

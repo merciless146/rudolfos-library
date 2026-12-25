@@ -20,7 +20,7 @@ const {start, ok, done} = require('./cruise_harness.js');
 		});
 		await shot('attacker');
 		const J = await f.evaluate(() => { const D = RiftDebug, g = D.game, key = k => window.dispatchEvent(new KeyboardEvent(k, {code: 'KeyJ', key: 'j', bubbles: true})); key('keydown'); const heard = RG.pressed('jump'); D.step(1); key('keyup'); D.step(1); return {heard, jump: g.jump, said: said(/^Held by a cruisebreaker: no jump/)} });
-		ok('1a. (0.9.114) no jump from within it', J.heard && !J.jump && J.said == 1, J);
+		ok('1a. (0.9.117) no jump from within it', J.heard && !J.jump && J.said == 1, J);
 		ok('1. the attacker sees the meter, the ring and the marker; both ships go at one speed; held, the meter is theirs', A.on && A.H && A.H.att && A.held && A.m > 0.3 && A.H.ring > 30 && A.H.mark.on && Math.hypot(A.H.mark.x - A.W / 2, A.H.mark.y - A.h / 2) < A.H.ring && A.same && A.cb, A);
 		const B = await f.evaluate(() => {
 			const D = RiftDebug, g = D.game, X = D.cru.X(), n = n1; let i = 0; while (g.cruise.on && i++ < 900) { aim(X.b); D.step(1, false) } D.step(6);
