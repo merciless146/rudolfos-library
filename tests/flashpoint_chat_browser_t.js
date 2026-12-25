@@ -57,8 +57,9 @@ const errs = [];
 		ok('5. the last lines stand clear of the room\'s card: under it, or beside it on a wide screen, and stay', l1.clear && l1.on && l2.clear && l2.on && l1.c[1] > l1.k[3] - 2 && l2.c[0] > l2.k[2] - 2 && (await A.lines()).length == 4 && await C.ev(() => { const b = document.getElementById('chat').getBoundingClientRect(), L = [...document.querySelectorAll('#chat .ch-l')]; return L.length > 2 && L.every(p => p.getBoundingClientRect().top >= b.top - 1) }), [l1, l2]);
 		ok('6. the filter hides a rude name in the room\'s list as in the chat', await A.ev(() => { const t = document.getElementById('fpCols').innerText; return t.includes('********') && !t.includes('Shitface') }) && await C.ev(() => document.getElementById('fpCols').innerText.includes('Shitface')));
 		/* a press outside closes the line and does what it presses */
-		await sleep(1000); await A.pg.keyboard.press('Slash'); await sleep(150); await A.fr().click('#fpLbN'); await sleep(200); const hid = await A.lines(), hs = await A.state(); await A.fr().click('#fpLbN'); await sleep(200);
-		ok('7. a press on the room closes the line and counts; with the others\' names hidden the chat says Player and a number too', !hs.open && hid.some(l => l.startsWith('[Instance] Player 2: <img')) && (await A.lines()).some(l => l.startsWith('[Instance] Bo: ')), [hs, hid]);
+		await sleep(1000); await A.pg.keyboard.press('Slash'); await sleep(150); await A.fr().click('#fpLbF'); await sleep(200); const hs = await A.state(), did = await A.ev(() => document.getElementById('fpLbF').checked); await A.fr().click('#fpLbF');   /* (one the open panel does not lie over, however tall its lines) */
+		await A.fr().click('#fpLbN'); await sleep(200); const hid = await A.lines(); await A.fr().click('#fpLbN'); await sleep(200);
+		ok('7. a press on the room closes the line and counts; with the others\' names hidden the chat says Player and a number too', !hs.open && did && hid.some(l => l.startsWith('[Instance] Player 2: <img')) && (await A.lines()).some(l => l.startsWith('[Instance] Bo: ')), [hs, hid]);
 
 		/* ---- the battle ---- */
 		await C.click('[data-side="A"]'); await A.until(() => FpDebug.PLAY.room.list()[2].side == 'A'); await A.click('#fpLbStart'); await A.until(() => document.getElementById('fpLbStart').textContent != 'Start'); await A.click('#fpLbStart');

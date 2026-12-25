@@ -103,7 +103,8 @@ const errs = [];
 		await G.click('#fpLbReady'); await H.says('Everyone is ready'); await fresh(H); await fresh(G); await H.click('#fpLbStart'); await inBattle(H); const lb = await inBattle(G);
 		ok('16. found on the network, another version\'s kept from; joined, and a battle fought through it', /den <b>/.test(found) && /version 0\.1\.0/.test(found) && dis && !!lb, found);
 		await G.until(() => !FpBattle.me.bot); await sleep(2500);
-		await H.ev(() => { FpBattle.S.hull.B = 0; FpBattle.S.over = FpBattle.S.t; FpBattle.S.winner = 'A'; FpBattle.S.how = 'sunk' }); await H.click('#fpDone'); await H.click('#fpLbLeave'); await H.click('#fpLbLeave'); await H.has('#fpOpen'); const stop = await H.pg.evaluate(() => LANLOG.some(l => l[0] == 'stop'));
+		await H.ev(() => { FpBattle.S.hull.B = 0; FpBattle.S.over = FpBattle.S.t; FpBattle.S.winner = 'A'; FpBattle.S.how = 'sunk' }); await H.click('#fpDone'); await H.click('#fpLbLeave'); await H.click('#fpLbLeave'); await H.has('#fpOpen'); let stop = false; for (let i = 0; i < 50 && !stop; i++) { stop = await H.pg.evaluate(() => LANLOG.some(l => l[0] == 'stop')); if (!stop) await sleep(100) }   /* (the page's word to the desktop is on its way when the next screen shows) */
+		
 		await G.click('#fpDone'); const hl = await G.says('The host left'); ok('17. the host leaves the room: this computer\'s service stopped, the guest told when they look', stop && !!hl, await G.text());
 		/* no relay set, in German, on a phone */
 		const N = await open('Ines', 2, {norelay: true, locale: 'de-DE', view: {width: 390, height: 780}}); await N.click('#fpTogether'); await N.has('#fpOpen'); await sleep(300); const nt = await N.text(), wide = await N.ev(() => { const c = document.querySelector('.card'); return [c.scrollWidth, c.clientWidth] }), offd = await N.ev(() => [document.querySelector('input[value=online]').disabled, document.getElementById('fpJoin').disabled]); await N.shot('10-german-phone');
