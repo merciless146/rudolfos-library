@@ -7,6 +7,11 @@
      markings its skin paints on the wing and the flanks.
    - A port's entrance: green down its right side as you come in, red down its left (the way out), steady. With the
      mouth facing you and the port's own up above, right is the port's -x.
+   - (The owner, 2026-12-25) The lanes: out from the entrance stand two rows of lights, one down the side ships come in by (the
+     port's -x) and one down the side they leave by (its +x), each row flaring away from the axis as it goes out, and turning
+     with the entrance where the entrance turns. Each light has two faces. On the incoming side it shows green outwards (to a
+     ship coming in) and red towards the port (to a ship leaving: not this side); on the departing side green towards the
+     port (to a ship leaving) and red outwards (to a ship coming in: not this side). Steady, and lit by day as well.
    - Ports: white strobes round a ring's rim, one at each joint between its panels, flashing one after another; an
      amber beacon on each pod's outer end; white strobes round the hub's far end; a red beacon on each radiator's
      and mast's tip.
@@ -18,6 +23,7 @@
 (function (root) {
 'use strict';
 const COL = {red: [1, 0.12, 0.08], green: [0.1, 1, 0.3], white: [1, 0.97, 0.9], amber: [1, 0.62, 0.15], comms: [0.6, 0.8, 1], teal: [0.2, 1, 0.78], violet: [0.66, 0.38, 1]};
+const LANE = {n: 5, first: 2.2, step: 2.2, least: 40, side: 1.35, flare: 0.22, day: 0.75};   /* how many a row; the first and the spacing, in half-widths of the mouth (at least so many metres); how far to the side, and how much further per metre out; how bright by day */
 const STROBE = {flux: 0.04, shipFar: 30000, min: 0.0075, bioDay: 0.45,
 	nav: {period: 1.3, on: 0.14}, strobe: {period: 1.9, on: 0.035, gap: 0.1}, comms: {period: 1.1}, beacon: {period: 2.6}, chase: {period: 2.4, on: 0.07}, bio: {period: 3.4, floor: 0.3}};
 const frac = x => x - Math.floor(x);
@@ -65,6 +71,11 @@ function station(def, parts) {
 	/* the entrance: green on the right coming in (the port's -x), red on the left */
 	if (D.slot) { const w = D.slot[0] / 2 + 2, h = D.slot[1] / 2; for (const y of [-h, 0, h]) { add([-w, y, z], D.spins ? 1 : 0, COL.green, 'steady', 0, 1.6, 'in'); add([w, y, z], D.spins ? 1 : 0, COL.red, 'steady', 0, 1.6, 'out') } }
 	else { const rr = D.iris + Math.max(2, D.iris * 0.25) * 0.5, r = Math.max(0.5, D.iris * 0.07); for (const a of [-0.5, 0, 0.5]) { add([-rr * Math.cos(a), rr * Math.sin(a), z], D.spins ? 1 : 0, COL.green, 'steady', 0, r, 'in'); add([rr * Math.cos(a), rr * Math.sin(a), z], D.spins ? 1 : 0, COL.red, 'steady', 0, r, 'out') } }
+	/* the lanes' lights: `back` is the colour of the face towards the port (seen from between it and the port) */
+	{ const w = D.slot ? D.slot[0] / 2 : D.iris, st = Math.max(LANE.least, w * LANE.step), r = Math.max(1.5, w * 0.06), sp = D.spins ? 1 : 0;
+		for (let i = 0; i < LANE.n; i++) { const dz = Math.max(LANE.least, w * LANE.first) + i * st, x = w * LANE.side + dz * LANE.flare;
+			out.push({p: [-x, 0, D.z + dz], spin: sp, col: COL.green, back: COL.red, kind: 'steady', ph: 0, r, what: 'laneIn', day: LANE.day});
+			out.push({p: [x, 0, D.z + dz], spin: sp, col: COL.red, back: COL.green, kind: 'steady', ph: 0, r, what: 'laneOut', day: LANE.day}) } }
 	for (const p of parts) {
 		const rot = p.rot || 0, sp = p.spin || 0;
 		if (p.shape == 'torus') { const n = p.seg || 24; for (let i = 0; i < n; i++) add(rotZ([(p.R + p.a) * 1.01, 0, p.z], rot + i / n * 2 * Math.PI), sp, COL.white, 'chase', i / n, Math.max(1, p.a * 0.07), 'rim') }
@@ -85,6 +96,9 @@ function surface(parts) {
 	}
 	return Object.values(tops);
 }
+/* a two-faced light's colour for an eye at `eye`, the light at `at`, both in the world; out: the port's axis there (the way out of
+   its entrance). Further out than the light: its outward face; between it and the port: the face towards the port */
+const faceCol = (L, at, eye, out) => L.back && (eye[0] - at[0]) * out[0] + (eye[1] - at[1]) * out[1] + (eye[2] - at[2]) * out[2] < 0 ? L.back : L.col;
 /* is it dark at a place? bodies: the scene's (the star first). Dark: the star gives no light (a black hole), or
    too little this far out, or a world stands between the place and the star */
 function dark(pos, bodies, AU) {
@@ -100,6 +114,6 @@ function dark(pos, bodies, AU) {
 	}
 	return false;
 }
-const RiftStrobes = {COL, STROBE, level, ship, riftborn, station, surface, dark};
+const RiftStrobes = {LANE, faceCol, COL, STROBE, level, ship, riftborn, station, surface, dark};
 if (typeof module != 'undefined') module.exports = RiftStrobes; else root.RiftStrobes = RiftStrobes;
 })(this);

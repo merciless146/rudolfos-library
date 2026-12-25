@@ -3750,11 +3750,13 @@ const LAMPS = {list: [], dt: 0, last: 0};
 function lampK(o, pos, dt) { const want = Sb.dark(pos, scene.bodies, Sc.AU_S) ? 1 : 0; o.lampK = o.lampK == null ? want : o.lampK + Math.max(-dt * 1.5, Math.min(dt * 1.5, want - o.lampK)); return o.lampK }
 /* a model's lights into the frame: each from its own frame (ex, ey, ez: the model's axes) to the world */
 function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
-	if (k <= 0.01) return;
+	if (k <= 0.01 && !list.some(L => L.day)) return;
 	const d = len(sub(pos, camP)), fade = far ? Math.max(0, Math.min(1, 2 - 2 * d / far)) : 1; if (fade <= 0) return;
 	for (const L of list) {
-		const a = Sb.level(L.kind, t, (L.ph || 0) + ph0) * k * fade; if (a <= 0.02) continue;
-		LAMPS.list.push({pos: [pos[0] + ex[0] * L.p[0] + ey[0] * L.p[1] + ez[0] * L.p[2], pos[1] + ex[1] * L.p[0] + ey[1] * L.p[1] + ez[1] * L.p[2], pos[2] + ex[2] * L.p[0] + ey[2] * L.p[1] + ez[2] * L.p[2]], radius: L.r, col: L.col, alpha: a, min: Sb.STROBE.min, what: L.what, kind: L.kind});
+		/* (L.day: lit by day too, at least so bright: a port's lane lights. L.back: two-faced, strobes.js faceCol) */
+		const a = Sb.level(L.kind, t, (L.ph || 0) + ph0) * Math.max(k, L.day || 0) * fade; if (a <= 0.02) continue;
+		const at = [pos[0] + ex[0] * L.p[0] + ey[0] * L.p[1] + ez[0] * L.p[2], pos[1] + ex[1] * L.p[0] + ey[1] * L.p[1] + ez[1] * L.p[2], pos[2] + ex[2] * L.p[0] + ey[2] * L.p[1] + ez[2] * L.p[2]];
+		LAMPS.list.push({pos: at, radius: L.r, col: L.back ? Sb.faceCol(L, at, camP, ez) : L.col, alpha: a, min: Sb.STROBE.min, what: L.what, kind: L.kind});
 	}
 }
 const lampCache = {};

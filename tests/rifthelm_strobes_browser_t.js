@@ -51,8 +51,22 @@ async function frame(pg, test, tries, arg) {
 		await f.evaluate(() => { const D = RiftDebug; D.game.chase = true; D.game.npcs.length = 0; window.L0 = D.scene.bodies[0].L });
 		await sleep(1500);
 		/* by the home port, on the day side, in daylight: no lights */
-		const A = await f.evaluate(() => (RiftDebug.game.lampsShown || []).length);
-		ok('1. in daylight no running lights show', A == 0, A);
+		const A = await f.evaluate(() => (RiftDebug.game.lampsShown || []).filter(l => !/^lane/.test(l.what)).length);
+		ok('1. in daylight no running lights show (the port\'s lane lights stay lit)', A == 0, A);
+		/* (the owner, 2026-12-25) the lanes' lights, by day: two rows out from the entrance, two-faced */
+		const lane = () => f.evaluate(async () => { await new Promise(r => setTimeout(r, 400)); const D = RiftDebug, s = D.scene.station, L = D.game.lampsShown || [], loc = p => { const d = p.map((v, i) => v - s.c[i]); return [0, 1, 2].map(k => d[0] * [s.x, s.y, s.axis][k][0] + d[1] * [s.x, s.y, s.axis][k][1] + d[2] * [s.x, s.y, s.axis][k][2]) }, col = l => l.col[1] > 0.9 ? 'green' : l.col[0] > 0.9 ? 'red' : '?';
+			const me = loc(D.s.p), o = w => L.filter(l => l.what == w).map(l => ({col: col(l), p: loc(l.pos)})); return {me, z: s.def.dock.z, spins: !!s.def.dock.spins, w: s.def.dock.slot ? s.def.dock.slot[0] / 2 : s.def.dock.iris, ins: o('laneIn'), outs: o('laneOut')} });
+		const put = z => f.evaluate(z => { const D = RiftDebug, s = D.scene.station, V = RiftScene.v; D.s.p = V.add(s.c, V.mul(s.axis, s.def.dock.z + z)); D.s.v = [0, 0, 0]; D.s.q = RiftScene.lookRotation(V.mul(s.axis, z > 2000 ? -1 : 1), s.y); D.game.chase = false }, z);
+		await put(4000); const O1 = await lane(); if (process.env.KEEP_SHOTS) await pg.screenshot({path: path.join(process.env.KEEP_SHOTS, 'lane-arriving.png')});
+		ok('1a. coming in, out beyond the rows: five lights down each side of the way in, further apart the further out, the incoming side\'s green and the departing side\'s red, by day', O1.ins.length == 5 && O1.outs.length == 5 && O1.ins.every(l => l.col == 'green' && l.p[2] > O1.z) && O1.outs.every(l => l.col == 'red') && O1.ins.every((l, k) => Math.hypot(l.p[0], l.p[1]) > O1.w && (!k || Math.hypot(l.p[0], l.p[1]) > Math.hypot(O1.ins[k - 1].p[0], O1.ins[k - 1].p[1]))) && (O1.spins || (O1.ins.every(l => l.p[0] < 0) && O1.outs.every(l => l.p[0] > 0))), O1);
+		await put(8); const O2 = await lane(); if (process.env.KEEP_SHOTS) await pg.screenshot({path: path.join(process.env.KEEP_SHOTS, 'lane-leaving.png')});
+		ok('1b. leaving, at the mouth with the rows ahead: the same lights show their other faces, the departing side\'s green and the incoming side\'s red', O2.ins.length == 5 && O2.ins.every(l => l.col == 'red') && O2.outs.every(l => l.col == 'green'), O2);
+		const mid = (O1.ins[1].p[2] + O1.ins[2].p[2]) / 2 - O1.z; await put(mid); const O3 = await lane();
+		ok('1c. part way out: the lights already passed show their outward faces, those still ahead their faces towards the port', O3.ins.slice(0, 2).every(l => l.col == 'green') && O3.ins.slice(2).every(l => l.col == 'red') && O3.outs.slice(0, 2).every(l => l.col == 'red') && O3.outs.slice(2).every(l => l.col == 'green'), O3);
+		const T1 = await f.evaluate(async () => { const D = RiftDebug, s = D.scene.station, ang = () => { const L = (D.game.lampsShown || []).find(l => l.what == 'laneIn'); const d = L.pos.map((v, i) => v - s.c[i]), x = d[0] * s.x[0] + d[1] * s.x[1] + d[2] * s.x[2], y = d[0] * s.y[0] + d[1] * s.y[1] + d[2] * s.y[2]; return Math.atan2(y, x) }; const a0 = ang(), t0 = D.game.t; await new Promise(r => setTimeout(r, 1500)); let da = ang() - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); return {spins: !!s.def.dock.spins, da, dt: D.game.t - t0, spin: s.spin} });
+		ok('1d. the rows turn with the entrance: as fast as the port spins where its entrance turns, not at all where it does not', T1.spins ? Math.abs(Math.abs(T1.da) - Math.abs(T1.spin * T1.dt)) < 0.03 && Math.abs(T1.da) > 0.01 : Math.abs(T1.da) < 1e-6, T1);
+		await f.evaluate(() => { const D = RiftDebug, s = D.scene.station, V = RiftScene.v; D.s.p = V.add(s.c, V.add(V.mul(s.axis, s.def.dock.z + 900), V.mul(s.y, 300))); D.s.q = RiftScene.lookRotation(V.norm(V.sub(V.add(s.c, V.mul(s.axis, s.def.dock.z + 200)), D.s.p)), s.y); D.game.chase = true }); await sleep(300);
+		if (process.env.KEEP_SHOTS) await pg.screenshot({path: path.join(process.env.KEEP_SHOTS, 'lane-side.png')});
 		/* the star gone dim (as far out, or in a world's shadow): they come on, within a second or so */
 		const seen = async ms => await f.evaluate(async ms => { const D = RiftDebug, got = {}, t0 = performance.now(); while (performance.now() - t0 < ms) { for (const L of D.game.lampsShown || []) { const k = L.what + ':' + L.col.map(v => v.toFixed(2)).join(','); (got[k] = got[k] || []).push(L.pos.map((v, i) => v - D.s.p[i])) } await new Promise(r => requestAnimationFrame(r)) } return got }, ms);
 		await f.evaluate(() => { RiftDebug.scene.bodies[0].L = 1e-9 });
@@ -70,8 +84,8 @@ async function frame(pg, test, tries, arg) {
 		/* daylight back: they go out */
 		await f.evaluate(() => { RiftDebug.scene.bodies[0].L = L0 });
 		await sleep(1600);
-		const C = await f.evaluate(() => (RiftDebug.game.lampsShown || []).length);
-		ok('6. back in daylight they go out', C == 0, C);
+		const C = await f.evaluate(() => (RiftDebug.game.lampsShown || []).filter(l => !/^lane/.test(l.what)).length);
+		ok('6. back in daylight they go out (but for the lane lights)', C == 0, C);
 		ok('7. no errors', !errs.length, errs);
 	} catch (e) { F++; console.log('FAIL (error) ' + (e.stack || e) + ' errs: ' + JSON.stringify(errs.slice(0, 3))) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
