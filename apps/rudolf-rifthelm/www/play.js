@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -73,7 +73,7 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
-	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
+	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
 	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
@@ -215,13 +215,13 @@ async function start() {
 	const unlock = () => Snd.unlock();
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
-	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
+	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
 	   not on the map or while docked; each button on its own (pointer events miss a second button held with a first) */
 	hud.addEventListener('mousedown', e => { if (performance.now() - (chat.click || -1e9) < 400) return; if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
 	addEventListener('mouseup', e => RG.mouse(e.button, false));
 	hud.addEventListener('contextmenu', e => { if (!game.mapOpen) e.preventDefault() });
-	RG.on('pause', () => { Snd.hold(true); persist() }); RG.on('resume', () => Snd.hold(false));
+	RG.on('pause', () => { game.navPick = null; Snd.hold(true); persist() }); RG.on('resume', () => Snd.hold(false));
 	say('Rendering with ' + (R.kind == 'webgl' ? 'WebGL 2' : 'Canvas 2D (fallback)'), '#9fb0cc');
 	say('Press H for the controls, G for the star map', '#9fb0cc');
 	RG.onPause(() => { if (!$('ov').hidden) return; overlay('pause') });
@@ -367,7 +367,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
 const isWake = x => !!x && (x.kind == 'wake' || x.kind == 'highwake');   /* (0.9.99: a high wake only while sensors reach it, or while you read it) */
-const navList = () => [...(st ? [st] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -450,6 +450,7 @@ function padA(dt) {
 	game.padA = 0; game.padAGear = false;
 }
 function actions(dt) {
+	if (game.navPick && (chatOpen() || Port.isOpen() || game.mapOpen || game.radial || !navPickCan())) game.navPick = null;   /* (put away, nothing taken) */
 	if (chatKeys()) return;   /* (0.9.112) */
 	/* the starport takes the keys while docked, but for the escape menu (0.9.23, the owner, 2026-12-15: in port as in flight) */
 	if (Port.isOpen()) { if (RG.pressed('pause')) RG.pause(); return }
@@ -467,6 +468,7 @@ function actions(dt) {
 	if (RG.pressed('mode')) toggleMode();
 	if (RG.pressed('target')) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
 	if (RG.pressed('navTarget')) nextNav();
+	navPickStep(dt);
 	if (RG.pressed('hostile')) game.mode == 'analysis' ? nearestInterest() : nearestHostile();
 	if (RG.pressed('manifest')) manifestTab();   /* (0.9.83) */
 	if (RG.pressed('hatch')) toggleHatch();
@@ -874,6 +876,23 @@ function nextNav() {
 	const w = (game.wakes || []).filter(x => !x.seen && wakeIn(x)).pop(); if (w) { wakeNav(w); return }
 	const L = navList(), i = L.indexOf(navTarget()), to = L[(i + 1) % L.length]; if (isWake(to)) { wakeNav(to); return }
 	game.nav = to; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (game.nav == st ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick');
+}
+/* the navigation list (navpick.js; the owner, 2026-12-25): held, the system's navigation targets at the left of the screen,
+   moved by the mouse wheel; let go, the one at its middle is the navigation target. The ship flies on meanwhile */
+const navPickCan = () => !game.docked && !(game.jump && game.jump.tunnel != null) && pilot.conscious && !game.thrown;
+const navDist = x => Math.max(0, len(sub(posOf(x), s.p)) - (x == st ? 0 : radiusOf(x) || 0));
+function navPickStep(dt) {
+	const P = game.navPick, held = RG.down('navList'), fresh = held && !game.navHeld; game.navHeld = held;   /* (put away while held, it opens again only at the next press) */
+	if (!P) { if (fresh) { const now = navTarget(); if (now) { game.navPick = Np.open(navList(), now, navDist); Snd.cue('tick') } } return }
+	Np.refresh(P, navList());
+	if (held && P.list.length) { Np.glide(P, dt, game.settings.a11y.motion); return }
+	game.navPick = null; const to = P.list[P.i]; if (!to || to == navTarget()) return;
+	if (isWake(to)) { wakeNav(to); return }
+	game.nav = to; say(tr('Navigation') + ': ' + pname(to) + ' · ' + H.fmtDist(navDist(to)), '#6cc9e8'); Snd.cue('tick');
+}
+function navPickHud() {
+	const P = game.navPick; if (!P || !P.list.length) return null; const now = navTarget();
+	return {pos: P.pos, sel: P.i, title: tr('Navigation').toUpperCase(), items: P.list.map(x => ({name: isWake(x) ? x.ship || x.name : pname(x), kind: x.kind == 'fight' ? fightCount(x.W) : tr(Np.kindOf(x)) + (isWake(x) ? ' · ' + fmtClock(Kz.wakeLeft(x, game.t)) : ''), dist: H.fmtDist(navDist(x)), now: x == now}))};
 }
 const keyOf = a => (RG.bindings()[a] || []).map(St.keyName)[0] || tr('Unbound');
 /* (cruise plan, Part 8) what the player has in hand, 'touch', 'pad' or 'keys'; and what does an action there: the button's
@@ -1787,7 +1806,7 @@ function update(dt) {
 		const tgt = cruiseTo();
 		const res = cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
-		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + Sc.nearest(scene, s.p).what.name + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
+		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + (tgt.kind == 'fight' && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
 	} else {
 		s.grav = Sc.gravityAt(scene, s.p); game.well = Sc.gravityWell(scene, s.p);
@@ -1959,7 +1978,7 @@ function populate() {
 	const wf = En.warFight(game.star, day, game.P, visit);
 	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
 	place(En.cast(game.star, day, game.P, {port: game.port, visit}));
-	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships', '#f2d36a');
+	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships (' + keyOf('navTarget') + ' or ' + keyOf('navList') + ' to target it)', '#f2d36a');
 	asSay();   /* (0.9.28) */
 	/* the Interstellar Marshals: in the main galaxy they find a wanted pilot more often than not, some seconds on */
 	if (!game.star.rift && En.marshalsWant(game.P, game.day) && Math.random() < En.MARSHALS.odds) game.marshalsAt = game.t + En.MARSHALS.delay[0] + Math.random() * (En.MARSHALS.delay[1] - En.MARSHALS.delay[0]);
@@ -2073,6 +2092,25 @@ function npcJump(n, dt) {
 }
 /* (0.7.8) a skirmish's or a battle's reinforcements, out of hyperspace near their side's groups: a side kept to its cap,
    a battle kept above 40 ships, and none once the other side is gone */
+/* (the owner, 2026-12-25) it is a navigation target from your arrival to its end, by its size: an encounter, a skirmish or a
+   battle, and whose. A wing's guest has none: its ships are the host's */
+const FIGHT = {encounter: 'Encounter', skirmish: 'Skirmish', battle: 'Battle'}, FIGHT_REACH = 60000;
+function fightTargets() {
+	const W = game.fight; if (!W || W.over || W.star != game.star.id || !wingKeeps()) return [];
+	if (!W.tgt) { const K = En.WARFIGHT[W.f.size]; W.tgt = {kind: 'fight', W, pos: W.centre, radius: K.sep / 2 + K.spread, get name() { return tr(FIGHT[W.f.size]) + ': ' + W.f.sides.map(powerWord).join(' – ') }} }
+	return [W.tgt];
+}
+/* who is left of each side near it; with none of one, it is over */
+function fightStep() {
+	const W = game.fight; if (!W || W.over || !wingKeeps() || game.t < (W.look || 0)) return; W.look = game.t + 1;
+	W.alive = W.f.sides.map(k => game.npcs.filter(n => n.fight == W.f.size && n.faction == k && !n.cs.dead && !n.gone && len(sub(n.s.p, W.centre)) < FIGHT_REACH).length);
+	if (W.alive.every(k => k > 0)) return;
+	const near = game.nav == W.tgt || len(sub(s.p, W.centre)) < FIGHT_REACH, name = (fightTargets()[0] || {}).name; W.over = true; if (near) say(name + ' · ' + tr('over'), '#f2d36a');
+	if (game.nav == W.tgt && game.ap && game.ap.mode == 'cruise') apOff();   /* (cruise assist does not fly on to somewhere else) */
+}
+/* a power's own word, without its kind of state: "Nyarmos" of the Nyarmos Hegemony (both sides fit on a line) */
+const powerWord = k => { const w = shortName(k).split(' '); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0] };
+const fightCount = W => tr('{n} ships', {n: (W.alive || [W.f.start.length]).reduce((a, b) => a + b, 0)});
 const fightWord = f => f.size == 'battle' ? 'A battle' : f.size == 'skirmish' ? 'A skirmish' : 'An encounter';
 function warWaves() {
 	const W = game.fight;
@@ -2218,7 +2256,7 @@ function hintDue() {
 }
 function hintStep(dt) {
 	const S = game.settings.hints; if (!S.on || game.duel || !scene) { game.hint = null; return }
-	const h = game.hint; if (cruX() || game.thrown || game.mapOpen || game.jump && game.jump.tunnel != null) return;
+	const h = game.hint; if (cruX() || game.thrown || game.navPick || game.mapOpen || game.jump && game.jump.tunnel != null) return;
 	if (!h) { const id = game.t >= (game.hintAt || 0) && hintDue(); if (id) { const [title, text] = Cw.HINTS[id]; game.hint = {id, title, text, t: 0, secs: Cw.secs(tr(text))} } return }
 	h.t += dt; if (h.t > HINT.kept && !S.seen.includes(h.id)) S.seen.push(h.id);
 	if (h.t >= h.secs) hintDone();
@@ -2226,7 +2264,7 @@ function hintStep(dt) {
 function hintDone() { const S = game.settings.hints, h = game.hint; if (!S.seen.includes(h.id)) S.seen.push(h.id); game.hint = null; game.hintAt = game.t + HINT.gap }
 /* what the HUD draws of it */
 function hintHud() {
-	const h = game.hint; if (!h || cruX() || game.thrown) return null; const k = Cw.HINTS[h.id][2];
+	const h = game.hint; if (!h || cruX() || game.thrown || game.navPick) return null; const k = Cw.HINTS[h.id][2];
 	return {title: tr(h.title), text: tr(h.text, {k: k ? inKey(k) : ''}), more: tr('More: {k}', {k: inKey('help')}), fade: Math.min(1, h.t / 0.4, (h.secs - h.t) / 0.8)};
 }
 /* the HUD's marks for them, in cruise (the one you follow has the navigation target's, with its name) */
@@ -2519,7 +2557,7 @@ const outOfIt = () => game.docked || game.cruise.on;
 function combat(dt) {
 	const P = game.P, pc = game.pcs;
 	if (game.marshalsAt != null && game.t >= game.marshalsAt) marshalsArrive();
-	warWaves();
+	warWaves(); fightStep();
 	/* every ship's acceleration, for others' aim (combat.js track); the gimbal's reach from the field of view */
 	C.track(s, dt); for (const n of game.npcs) if (!n.cs.dead) C.track(n.s, dt);
 	pc.gimbalDeg = C.gimbalFor(fovNow());
@@ -3881,7 +3919,7 @@ function hudDraw(cam) {
 	const tp = posOf(Tg), pr = project(cam, Tg.cz && Tg.show || tp), dist = len(sub(tp, s.p)) - (Tg == st ? 0 : radiusOf(Tg));
 	const on = pr.z > 0 && pr.x > 0 && pr.x < W && pr.y > 0 && pr.y < Hh;
 	const isShip = Tg.kind == 'ship', isCan = Tg.kind == 'canister';
-	const target = {name: pname(Tg), kind: Tg == st ? st.def.name + ' · ' + st.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + Tg.role : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
+	const target = {name: pname(Tg), kind: Tg == st ? st.def.name + ' · ' + st.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + Tg.role : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
 		size: on ? radiusOf(Tg) * pr.k / pr.z : 0, dx: pr.dx, dy: pr.dy, closing: dot(cz.on ? sub(mul(Fl.forward(s), cz.v), isShip ? Tg.s.v : [0, 0, 0]) : sub(s.v, isShip ? Tg.s.v : isCan ? Tg.v : [0, 0, 0]), norm(sub(tp, s.p)))};
 	if (Tg == st) target.dock = dockCues(rel);
 	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */
@@ -3898,6 +3936,7 @@ function hudDraw(cam) {
 			: {line1: 'Cruise here: it drops out ' + H.fmtDist(Sc.CRUISE.drop.ring) + ' off the ring', line2: 'Its asteroids can be mined anywhere in its bands', col: '#c9a46a'};
 	}
 	if (Tg.kind == 'deposit') { const dd = len(sub(posOf(Tg), s.p)); target.kind = 'deposit · ' + Tg.dep.res + ' · ' + Tg.dep.tons.toLocaleString('en-US') + ' t'; target.dock = depCard(Tg) }
+	if (Tg.kind == 'fight') { const F0 = Tg.W; target.kind = tr(FIGHT[F0.f.size]) + ' · ' + fightCount(F0); target.dock = {line1: F0.f.sides.map((k, i) => powerWord(k) + (F0.alive ? ' ' + F0.alive[i] : '')).join(' – '), line2: F0.next < F0.f.waves.length ? tr('More ships may come') : '', col: '#f2d36a'} }
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
 	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, ok = d < K.PARK.board;
@@ -3971,7 +4010,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		navMark, system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
+		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
@@ -5144,7 +5183,7 @@ function chatPlace() {
 	if (open && small) return ui.place(Object.assign({top: 'env(safe-area-inset-top,0px)', left: 'env(safe-area-inset-left,0px)', right: 'env(safe-area-inset-right,0px)'}, size), o);
 	if (edge || !A) return ui.place(Object.assign({right: '12px', bottom: game.docked && !card ? '84px' : '12px', width: 'min(' + (open ? 440 : 340) + 'px,calc(100vw - 24px))'}, size), o);
 	if (A.bottom == null) return ui.place(Object.assign({left: px(A.x), top: px(A.y), width: px(A.w), height: px(A.h), overflow: 'hidden', 'justify-content': 'flex-end'}, size, {'font-size': '12px'}), o);
-	const V = !open && A.over || A; ui.place(Object.assign({left: px(A.x), bottom: px(V.bottom), width: px(open ? Math.max(420, A.w) : A.w), 'max-height': px(V.h)}, size), o);
+	const V = !open && A.over || A, nl = H.navPickAt;   /* (beside the navigation list, while it is up) */ ui.place(Object.assign({left: px(nl ? (nl.lx + nl.w + 14) * k : A.x), bottom: px(V.bottom), width: px(open ? Math.max(420, A.w) : A.w), 'max-height': px(V.h)}, size), o);
 }
 /* the Wing screen's names: mute, block, and the host's silencing of one for everyone */
 function chatActs(body, N) {

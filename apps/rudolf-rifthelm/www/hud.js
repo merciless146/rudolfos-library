@@ -632,6 +632,8 @@ function draw(ctx, W, H, h, t) {
 	RiftHUD.hintAt = h.hint ? (r => ({x: r.x * k0, y: r.y * k0, w: r.w * k0, h: r.h * k0, lines: r.lines}))(hint(ctx, lx, PL ? ly : y + 18 + (OPT.messages || 0) * 20, lw, h.hint, !!PL)) : null;
 	if (h.assault && PL) assaultStrip(ctx, at(PL.flight).x, at(PL.flight).y - 38, at(PL.flight).w, h.assault);
 	else if (h.assault) { const w = small2 ? 230 : 290; assaultPanel(ctx, W - w - 16 - (h.showSystems && h.modules ? 276 : 0), 22, w, h.assault) }   /* (0.9.28) */
+	/* ---- left, half-way up: the navigation list, while its key is held (navpick.js) ---- */
+	if (h.navPick && root.RiftNavPick) RiftHUD.navPickAt = root.RiftNavPick.draw(ctx, Object.assign({C, text, font: SANS, H, x: 16, w: small2 ? 230 : 330, top: 120, bottom: (PL ? H : by - (h.combat ? 84 : 0)) - 6}, h.navPick)); else RiftHUD.navPickAt = null;
 	/* ---- right: the system the next jump goes to (0.3.6): distance, government, superpower, population ---- */
 	if (h.system && h.system.rows && (!PL || !h.target)) {
 		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, h.assault ? 134 : 0, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
