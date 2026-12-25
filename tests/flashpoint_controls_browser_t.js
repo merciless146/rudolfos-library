@@ -105,7 +105,7 @@ const errs = [];
 		await f.click('#fpSettings'); f = await until(() => document.querySelectorAll('#fpSet .st-tabs button').length == 3);
 		const pages = [];
 		for (const t of [0, 1, 2]) { await f.click('#fpSet .st-tabs button[data-tab="' + t + '"]'); pages.push(await f.evaluate(() => [...document.querySelectorAll('#fpSetPage h3')].map(h => h.textContent).join(','))) }
-		ok('8. the settings over the battle: three pages, made for the ground battle', pages[0] == 'Graphics,Audio,HUD' && pages[1] == 'How the keys work,Keyboard and gamepad,Mouse,Gamepad,Touch controls' && pages[2] == 'Language,Accessibility', pages);
+		ok('8. the settings over the battle: three pages, made for the ground battle', pages[0] == 'Graphics,Audio,HUD' && pages[1] == 'How the keys work,Keyboard and gamepad,Mouse,Gamepad,Touch controls' && pages[2] == 'Language,Accessibility,Chat', pages);
 		/* jump rebound to F (taken from Inject and repair); crouch to toggle; captions on */
 		await f.click('#fpSet .st-tabs button[data-tab="1"]'); await f.click('.st-key[data-bind="jump"][data-kslot="0"]'); await pg.keyboard.press('KeyF'); await sleep(200);
 		const note = await f.evaluate(() => document.getElementById('fpSetPage').textContent);

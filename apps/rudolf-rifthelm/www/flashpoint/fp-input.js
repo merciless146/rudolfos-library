@@ -57,21 +57,21 @@ function create(canvas, opts) {
 	   counted twice, and after two the keys never asked again: the battle went on with the pointer loose. Now a battle only says
 	   that it wants the mouse, and the game kit (1.8.0, RG.holdMouse) sees to it for as long as it does. */
 	const locked = () => document.pointerLockElement == canvas, Kit = root.RG && root.RG.holdMouse ? root.RG : null;
-	const wants = () => !!I.active && fineMouse() && (locked() || !(I.lastTouch && performance.now() - I.lastTouch < 800));   /* (a touch doesn't ask for it, nor let it go) */
+	const wants = () => !!I.active && !I.typing && fineMouse() && (locked() || !(I.lastTouch && performance.now() - I.lastTouch < 800));   /* (a touch doesn't ask for it, nor let it go) */
 	const hold = () => { if (Kit) Kit.holdMouse(canvas, wants()) };
 	const ask = () => { if (Kit) return hold(); if (locked() || !canvas.requestPointerLock) return; I.asked = performance.now(); try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { I.refused = (I.refused || 0) + 1 }) } catch (er) { I.refused = (I.refused || 0) + 1 } };
-	const md = e => { if (!I.active || (I.lastTouch && performance.now() - I.lastTouch < 800)) return; I.last = 'keys';
+	const md = e => { if (!I.active || I.typing || (I.lastTouch && performance.now() - I.lastTouch < 800)) return; I.last = 'keys';
 		if (!locked() && fineMouse()) ask();   /* (the kit has asked already, in this click) */
 		if (e.button == 1 || e.button > 2) e.preventDefault();   /* (the middle button's scrolling; Back and Forward would leave the battle) */
 		const k = keyMap['mouse:' + e.button]; if (!k || k == 'pause') return; if (!K.has(k)) press(k); if (HELD.has(k)) K.add(k) };
 	const mu = e => { if (e.button > 2 && I.active) e.preventDefault(); const k = keyMap['mouse:' + e.button]; if (k) K.delete(k) };
 	/* (0.9.0) the wheel: a press of what it's bound to */
-	const wh = e => { if (!I.active || !e.deltaY) return; const k = keyMap[e.deltaY < 0 ? 'wheel:up' : 'wheel:down']; if (!k) return; e.preventDefault(); if (k != 'pause') press(k) };
+	const wh = e => { if (!I.active || I.typing || !e.deltaY) return; const k = keyMap[e.deltaY < 0 ? 'wheel:up' : 'wheel:down']; if (!k) return; e.preventDefault(); if (k != 'pause') press(k) };
 	/* (a browser may report the pointer's whole jump as one movement as the lock takes hold: the first tenth of a second's
 	   are dropped. 0.9.0: past that, a movement is dropped only when it leaps out of nowhere (over 300 px straight after
 	   a still or slow mouse); a quick turn, which comes as a run of large movements, is kept, and capped at 1,000 px a
 	   movement, where 0.8.0 dropped every movement over 300 px and a fast flick of the mouse turned the view in jerks) */
-	const mm = e => { if (!I.active) return;
+	const mm = e => { if (!I.active || I.typing) return;
 		if (!locked()) { const r = canvas.getBoundingClientRect(); I.px = (e.clientX - r.left) / (r.width || 1); I.py = (e.clientY - r.top) / (r.height || 1); I.over = I.px >= 0 && I.px <= 1 && I.py >= 0 && I.py <= 1;
 			if (!fineMouse() || !I.over || (I.lastTouch && performance.now() - I.lastTouch < 800)) return }
 		else if (performance.now() - (I.lockedAt || 0) < 120) return;
@@ -81,7 +81,7 @@ function create(canvas, opts) {
 	canvas.addEventListener('mousedown', md); addEventListener('mouseup', mu); addEventListener('mousemove', mm); canvas.addEventListener('wheel', wh, {passive: false});
 	document.addEventListener('pointerlockerror', () => { I.refused = (I.refused || 0) + 1 });
 	canvas.addEventListener('contextmenu', e => e.preventDefault());
-	document.addEventListener('pointerlockchange', () => { if (locked()) I.lockedAt = performance.now(); else K.clear(); if (!locked() && I.active && I.wasLocked && opts.onUnlock) opts.onUnlock(); I.wasLocked = locked() });
+	document.addEventListener('pointerlockchange', () => { const own = I.letGo && !locked(); I.letGo = false; if (locked()) I.lockedAt = performance.now(); else if (!own) K.clear(); if (!locked() && I.active && I.wasLocked && !own && opts.onUnlock) opts.onUnlock(); I.wasLocked = locked() });
 	/* touch: the left half a stick, the right half looking; the buttons (fp-hud draws them) by their own handlers */
 	const T = I.touch;
 	const ts = e => { if (!I.active) return; I.last = 'touch'; I.lastTouch = performance.now(); for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('[data-tb]')) continue; const left = cfg().touch.left ? t.clientX > innerWidth * 0.58 : t.clientX < innerWidth * 0.42;   /* (0.9.0: the stick on the right, left-handed) */
@@ -140,15 +140,19 @@ function create(canvas, opts) {
 		if (C.sprint == 'toggle' && I.tog.sprint && (out.mz < 0.3 || out.ads)) { I.tog.sprint = false; if (I.last != 'touch' || out.mz <= 0.92) out.sprint = false }
 		if (C.aim == 'toggle' && I.tog.ads && out.sprint) { I.tog.ads = false; out.ads = false }
 		out.use = K.has('use') || !!tb.use || !!(g && (g.use || g.held)); out.scores = K.has('scores') || !!tb.scores || !!(g && g.scores);
-		for (const k of ['jump', 'reload', 'swap', 'mode', 'nade', 'bash', 'shoulder', 'view', 'cycle', 'pause', 'w1', 'w2', 'w3', 'lamp', 'nv', 'strike', 'drop', 'strafe']) { out[k] = !!P[k]; P[k] = false }
+		for (const k of ['jump', 'reload', 'swap', 'mode', 'nade', 'bash', 'shoulder', 'view', 'cycle', 'pause', 'w1', 'w2', 'w3', 'lamp', 'nv', 'strike', 'drop', 'strafe', 'chat', 'chatChannel']) { out[k] = !!P[k]; P[k] = false }
 		out.firePress = !!P.fire; P.fire = false;   /* (0.9.0: a click quicker than the battle's step still fires) */
 		/* (0.4.1) unlocked, the pointer held at a window's edge: the view keeps turning that way, faster nearer the edge */
-		if (I.active && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = cfg().controls.mouseSens / 100 * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;
+		if (I.active && !I.typing && !locked() && I.over && I.last == 'keys' && fineMouse()) { const k = cfg().controls.mouseSens / 100 * 2.2 * (dt || 1 / 60), e = (p, lo) => p < lo ? -(lo - p) / lo : p > 1 - lo ? (p - (1 - lo)) / lo : 0;
 			I.dyaw += e(I.px, 0.06) * k; I.dpitch -= e(I.py, 0.06) * k * 0.6 * inv('mouse') }
 		out.dyaw = I.dyaw; out.dpitch = I.dpitch; I.dyaw = 0; I.dpitch = 0; out.dev = I.last; out.locked = locked();
 		I.lastOut = out; return out }
 	/* (0.26.2, the owner's report of 2026-12-21) a battle asks the desktop for its keys wherever the keyboard goes (gamekit 1.7.1) */
 	function setActive(on) { I.active = on; if (root.RG && root.RG.wantKeys) root.RG.wantKeys(on); if (on) hold(); else { K.clear(); I.tog = {}; for (const k in P) P[k] = false; T.move = T.look = null; for (const k in T.btn) T.btn[k] = false; if (Kit) Kit.holdMouse(canvas, false); else if (document.pointerLockElement == canvas) try { document.exitPointerLock() } catch (e) {} } }
+	/* (Stage D, Part D11) chat's line open: its keys never come here (chatui.js); the mouse is let go of, by ourselves (no menu for it), and
+	   turns and fires nothing. A key held as it opened goes on until it is let go */
+	function typing(on) { on = !!on; if (on == !!I.typing) return; I.typing = on; if (!on) return; K.delete('fire'); K.delete('ads'); I.dyaw = I.dpitch = 0;
+		if (locked()) { I.letGo = true; if (Kit) Kit.holdMouse(canvas, false); else try { document.exitPointerLock() } catch (e) {} } }
 	function destroy() { setActive(false); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', f8, true); removeEventListener('blur', lb); removeEventListener('focus', lf); for (const t of LOGGED) removeEventListener(t, logEv, true); removeEventListener('mouseup', mu); removeEventListener('mousemove', mm); canvas.removeEventListener('wheel', wh); removeEventListener('touchmove', tm); removeEventListener('touchend', te); removeEventListener('touchcancel', te) }
 	config();
 	/* the readout's lines */
@@ -157,7 +161,7 @@ function create(canvas, opts) {
 			'held: ' + ([...K].join(' ') || '-') + ' · reads mx ' + (g.mx || 0).toFixed(2) + ' mz ' + (g.mz || 0).toFixed(2) + (g.ads ? ' · aiming' : '') + (g.sprint ? ' · sprint' : '') + (g.crouch ? ' · crouch' : ''),
 			'touch stick: ' + (T.move ? 'held' : '-') + ' · pads: ' + (pads.map(p => (p.id || '?').slice(0, 24) + ' [' + p.axes.slice(0, 4).map(v => v.toFixed(2)).join(' ') + ']').join(', ') || '-')]
 			.concat(LOG.slice().reverse().map(l => ((now - l.t) / 1000).toFixed(1) + ' s  ' + l.s)) }
-	return {readout, read, button, setActive, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && I.last == 'keys' && fineMouse() && !locked() && (Kit ? Kit.mouseHold.waiting && !Kit.mouseHold.never : !I.asked)};   /* (the hint whenever the mouse is loose, but for a host that never gives it) */
+	return {readout, read, button, setActive, typing, active: () => !!I.active, destroy, config, locked, last: () => I.last, lock: ask, wantsClick: () => I.active && !I.typing && I.last == 'keys' && fineMouse() && !locked() && (Kit ? Kit.mouseHold.waiting && !Kit.mouseHold.never : !I.asked)};   /* (the hint whenever the mouse is loose, but for a host that never gives it) */
 }
 const RiftFpInput = {create};
 if (typeof module != 'undefined') module.exports = RiftFpInput; else root.RiftFpInput = RiftFpInput;

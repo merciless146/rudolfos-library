@@ -167,7 +167,7 @@ nothing of chat.
   player is (1 to 24 letters, digits and `._:-`, only compared; nothing said is a place too). Rifthelm sends a code made from
   the star's id (`chatui.js` `placeOf`): the id itself has signs a place may not have.
 - **`team`** is the whole wing; in protocol 3 the writer's side, as the host told it with `side` (`"id":0` for the host's own; no side:
-  `"side"`). A duel has none (`"channel"`).
+  `"side"`). Flashpoint's host tells it from the lobby on, at each change (`fp-room.js`). A duel has none (`"channel"`).
 - **The host's word on a guest** (protocols 2 and 3): `{"t":"talk","id":N,"may":"all"|"hear"|"none"}`. A guest starts at `none`, hearing
   and writing nothing (`"wait"`), until the host's game has welcomed them. `hear` is silenced. A guest who sends it is let go.
 - **Limits:** 200 characters (`"long"`), a line a second and three at once after a pause (`"fast"`), besides the connection's own. Control

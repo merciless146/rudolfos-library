@@ -59,7 +59,7 @@ let fsTimer = 0;
 const saveSettings = () => { clearTimeout(fsTimer); fsTimer = setTimeout(() => { RG.save(JSON.parse(JSON.stringify(game.fs)), 'fp-settings').catch(() => {}) }, 300) };
 const setLang = () => { I18.setLang(I18.resolve(game.fs ? game.fs.lang : 'os', RG.lang, navigator.language)); document.documentElement.lang = I18.lang() };
 const osLangName = () => I18.nameOf(I18.resolve('os', RG.lang, navigator.language));
-const setEnv = (apply, tab) => ({T: (t, v) => tr(t, v), tab, langs: I18.LANGS.map(l => [l[0], l[1]]), osName: osLangName, apply});
+const setEnv = (apply, tab) => ({T: (t, v) => tr(t, v), tab, langs: I18.LANGS.map(l => [l[0], l[1]]), osName: osLangName, unblock: n => Cht.unblock(n), apply});
 /* the settings from the mercenary's screen; changed, kept at once (a new language: the page again in it) */
 function settings(tab) {
 	clearCard();
@@ -71,6 +71,8 @@ const tr = (t, v) => I18.T(t, v);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const STR = window.RiftFpStrings;   /* (fp-strings.js) */
 I18.add(STR); Ch.strings();
+/* (Stage D, Part D11) typed chat, while a room is open (fp-chat.js) */
+const Cht = window.RiftFpChat.make({el: $('chat'), card: $('ov'), tr, RG, settings: () => game.fs, save: () => saveSettings(), keys: a => game.fs ? Fs.keysOf(game.fs, a) : [], keyName: c => Fs.keyName(c, tr, true)});
 const game = {gal: null, slot: null, m: null};
 const DIFF_TEXT = {rookie: 'Bots fight weaker, and pay is ×0.75.', pilot: 'Bots fight as they are.', admiral: 'Bots fight sharper, and pay is ×1.25.'};
 /* the galaxy's records, shared with Rifthelm (galstore.js): what Rifthelm saved meanwhile is taken in; this page's
@@ -569,7 +571,7 @@ async function fight(emp, foe, o) {
 	hideCard(); clearCard();
 	const host = $('fpBattle'); host.hidden = false; document.body.classList.add('in-battle');
 	try { return await window.RiftFpGame.run(Object.assign({host, tr: (t, v) => tr(t, v), cols: {A: colsOf(emp), B: colsOf(foe)}, names: {A: tr(emp.name).replace(/^The /, ''), B: tr(foe.name).replace(/^The /, '')},
-		settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, debug: Q.has('debug') ? d => { window.FpBattle = d } : null}, o)) }
+		settings: game.fs, onSettings: a => { saveSettings(); if (a == 'lang') setLang() }, osFlash: () => !!RG.reduceFlash, langs: () => I18.LANGS.map(l => [l[0], l[1]]), osLangName, card, hideCard, chat: Cht, debug: Q.has('debug') ? d => { window.FpBattle = d } : null}, o)) }
 	finally { host.hidden = true; host.textContent = ''; document.body.classList.remove('in-battle') }
 }
 async function battle(c, names) {
@@ -594,9 +596,9 @@ function openRoom(want, o) {
 	const room = want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back})), hear = tr0.onmessage;
 	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (PLAY.beat) PLAY.beat() });
 	tr0.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() };
-	return room }
+	Cht.room(room); return room }
 /* (a battle still on the page ends with it) */
-function closeRoom() { if (PLAY.lan) { PLAY.lan = false; RG.lan.stop() } if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
+function closeRoom() { Cht.room(null); if (PLAY.lan) { PLAY.lan = false; RG.lan.stop() } if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
 /* the contract's battle as every game in the room makes it: plain values (fp-room.js brief), the bots by their own names */
 function briefOf(c) { const names = rosters(c), used = names.A.concat(names.B); names.A[1] = NAMES.find(n => !used.includes(n)) || 'Halloran';
 	return Object.assign(planOf(c), standing(c), {names, at: c.battleDay || c.day}) }
@@ -648,7 +650,7 @@ const baseOf = c => c.mode == 'raid' ? Math.min(Rr ? Rr.reward(c.raiders) : BASE
 /* how long a battle of its kind may take, for the base fee of the time fought */
 const lengthOf = c => c.mode == 'tdm' ? window.RiftFpTdm.TIME : Bt.LIMIT;
 const clash = side => { const r = game.m.retainer; return r && r.p != side && foesOf(r.p).includes(side) ? r : null }, shortOf = id => tr(F.byId(id).name).replace(/^The /, '');
-const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, sideOf: (b, s) => { const c = contractOf(b); return c && (s == 'A' ? empOf(c) : foeOf(c)) }, claim: claimOf, fine: Bt.FINE,
+const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, sideOf: (b, s) => { const c = contractOf(b); return c && (s == 'A' ? empOf(c) : foeOf(c)) }, claim: claimOf, fine: Bt.FINE, shown: n => Cht.shown(n),
 	contracts: () => { const L = offers().filter(c => c.mode != 'tour' && c.mode != 'retainer' && c.P), k = c => c.tour ? 0 : !c.mode || c.mode == 'koth' ? 1 : 2; return L.sort((a, b) => k(a) - k(b)) }, diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd,
 	line: c => (c.tour ? tr('Your tour') + ' · ' : '') + (!c.mode || c.mode == 'koth' ? taskOf(c) : tr(placeOf(c))) + ' · ' + tr(empOf(c).name).replace(/^The /, '') + ' ' + tr('against') + ' ' + tr(foeOf(c).name).replace(/^The /, ''),
 	plan: planOf,
@@ -773,7 +775,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200)); scripsOn();   /* (0.22.0: the independent colonies' scrips, for the wallet and the exchange) */
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs, openRoom, closeRoom, hostBattle, PLAY, Lb};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs, openRoom, closeRoom, hostBattle, PLAY, Lb, Cht};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }

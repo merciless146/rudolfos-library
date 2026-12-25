@@ -11,7 +11,7 @@
    - What a guest sends is a wish: a side with room, ready or not, their gear (fp-net.js claim). At most a few a second are heard.
    - The guest (guest()): the list and the brief as the host tells them, each looked at (brief(), people()) before the page sees them.
    (0.39.0) The room's rules (friendly fire, the cap on gear) and the battle the host means to start next go with the list; changed, everyone
-   says again that they are ready. tally(): what a guest takes home, out of what the host's game says, held within reason.
+   says again that they are ready. (Part D11) Typed chat is asked for: fp-chat.js has room.room, net.js's. tally(): what a guest takes home, out of what the host's game says, held within reason.
    (Part D6) A room fights whatever its host picks, one battle after another: the mode is the picked battle's. Bulwark and a colony's
    defence have one side for people (one()): everyone is on it, the side each had chosen kept for the next battle with two. Where more
    are in the room than a battle takes, whoever came last waits in it, and comes in when a place is free.
@@ -61,7 +61,7 @@ function host(o) {
 	const seat = (p, kept) => Object.assign(F.claim(p.claim, {cap: H.cap}), {name: p.name}, kept ? {kept} : null);
 	/* two of one name: the later is numbered */
 	const own = n => { n = text(n, 24).trim() || 'Mercenary'; const has = x => [...H.people.values()].some(p => p.name == x); let q = n, i = 2; while (has(q)) q = n.slice(0, 20) + ' ' + i++; return q };
-	const R = Nt.room(o.tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: 'host', size: H.size, now}); H.room = R;
+	const R = Nt.room(o.tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: 'host', size: H.size, chat: true, now}); H.room = R;
 	R.on('room', c => { H.code = c; tell('room', c) });
 	R.on('end', e => { H.lost = e; for (const id of [...H.people.keys()]) if (id) out(id, 'lost'); tell('end', e) });
 	R.on('joined', (id, hi) => { hi = obj(hi) ? hi : {}; const was = typeof hi.back == 'string' ? H.kept.get(hi.back) : null; if (was) H.kept.delete(hi.back);
@@ -100,7 +100,10 @@ function host(o) {
 	H.done = () => { if (H.phase != 'battle') return; H.phase = 'lobby'; H.net = null; H.S = null; H.brief = H.plan = null; for (const p of H.people.values()) { p.ready = !p.id; p.unit = null; p.here = false } dirty = true };
 	H.list = () => [...H.people.values()].sort((a, b) => a.n - b.n).map(p => ({id: p.id, name: p.name, side: on(p), ready: p.ready, in: !!p.unit}));
 	H.gone = () => H.left ? {why: 'bmine', text: ''} : null;   /* (the relay lost: the host's battle goes on, beside bots) */
-	H.tick = () => { const t = now(); R.tick(); for (const [k, v] of H.kept) if (t > v.until) H.kept.delete(k);
+	/* (Part D11) for chat's Team, the relay is told whose side each is on from the lobby on, the host's own too: fp-net.js says it of a guest
+	   only once their page draws the battle. Somebody waiting while a battle is on without a place in it has none */
+	const sided = () => { if (!R.chat || R.ended) return; for (const q of H.list()) { const p = H.people.get(q.id), s = H.phase == 'lobby' || q.in ? q.side : null; if (p.told !== s) { p.told = s; R.side(p.id, s) } } };
+	H.tick = () => { const t = now(); R.tick(); sided(); for (const [k, v] of H.kept) if (t > v.until) H.kept.delete(k);
 		/* whoever waits for a place in a battle that is on: one a second */
 		if (H.S && !H.S.over && t - fillAt > 1) { fillAt = t; const p = [...H.people.values()].sort((a, b) => a.n - b.n).find(q => q.id && !q.unit); if (p && spare() > 0) seatLate(p, null) }
 		if (dirty && t - said >= SAY) { dirty = false; said = t; const m = {k: 'list', l: H.list(), phase: H.phase, mode: H.mode, size: H.size, cap: H.cap, ff: ff(), plan: H.phase == 'lobby' ? H.plan : null}; if (H.people.size > 1) R.send(m); tell('list', m.l) } };
@@ -111,7 +114,7 @@ function host(o) {
 /* o: {tr, ver, code, me (claimOf), back (the key of a place dropped out of), now, on(what, a)}; on: 'paired', 'list', 'battle' (brief), 'end' ({why, text}) */
 function guest(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, G = {role: 'guest', phase: 'joining', id: null, key: o.back || null, code: o.code, list0: [], mode: null, size: null, cap: null, ff: false, plan: null, on: null /* what the host is at: 'lobby' or 'battle' */, brief: null, copy: null, ended: null, heard: now()};
-	const R = Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
+	const R = Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
 	R.on('ready', id => { G.id = id; if (G.phase == 'joining') G.phase = 'lobby'; tell('paired', id) });
 	R.on('end', e => { G.ended = e; tell('end', e) });
 	R.on('msg', m => { G.heard = now();

@@ -153,7 +153,7 @@ screens a player uses, through the Node relay), nine more in `flashpoint_room_t.
   what is called from orbit. Bots never hit their own.
 - **Gear capped at Advanced:** a better item is worn as Advanced and not used up.
 - **Names** can be hidden in the room or in Settings (Player and a number); the host removes someone in the room or from the battle's menu.
-- **Not here:** a list of who may join by name (whoever has the code, or is on the network, may); Flashpoint's chat (track FC).
+- **Not here:** a list of who may join by name (whoever has the code, or is on the network, may).
 - **The room** (`fp-room.js`): the list, sides, ready, the start (a "brief" of plain values from which each game makes the same
   field, sky and colours), coming late on the side with fewer people, a place kept two minutes for whoever brings its key, removal.
 - **The page:** "ours" is one's own side's on either side; the menu, the settings and the quartermaster lie over a battle that
@@ -319,7 +319,7 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
 **Status:** step 1 built (Rifthelm 0.9.110; RudolfOS's `rudolf-duel` in a pull request of its own): typed chat in System or
 Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". Step 2's first half built (Rifthelm 0.9.112): Rifthelm's screens, for wings and
 duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (below), voice at the Library's two relays, in `net.js` and
-`voice.js`. Next: Flashpoint's chat screens, once Part D4's lobby is in; for voice, the microphone from Rudolf OS and voice in `rudolf-duel`
+`voice.js`. Step 2's second half built: Flashpoint's screens (`fp-chat.js`), so typed chat is whole in both games. Next: for voice, the microphone from Rudolf OS and voice in `rudolf-duel`
 (both for 1.6.5: not before 1.6.4 stable), then its screens; then Galaxy.
 - **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
   and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
@@ -352,6 +352,13 @@ duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (belo
   result card. A wing opens on Team. The last six lines (two on a phone) stay 9 seconds. Mute and Block are on every name in the
   open line and on the Wing screen, where the host can also silence one for everyone. The checkbox is in Settings › Language and
   accessibility, with the names blocked. Nothing shows where the relay does not carry chat.
+- **Flashpoint's** (`fp-chat.js`): the lobby opens on Instance, a battle on Team; the channel chosen since stays until the next battle or lobby.
+  Over a battle the lines stand at the left, between the radio's and the suit's figure; on a card (the lobby, the fitting, the slip) they stay, at
+  its foot or beside it. The mouse is let go of while the line is open, so a name can be clicked, and taken again after. The host's
+  Silence is on the names in the open line. The checkbox is in Settings › Language and accessibility. The filter also hides rude names in the
+  room's list, over soldiers, in the scores and in the kill feed.
+- **Sides from the lobby on:** the relay learned a guest's side only once their page drew the battle. The host's game now tells it as soon as one is
+  chosen, its own too, so Team works in the lobby; somebody waiting without a place in a battle has no Team. Only a relay with chat is told so.
 - **Keys:** while the line is open none reaches the ship, and mouse flight lets go of the mouse. The keys Rudolf OS's Chromium
   desktop sends on, when the keyboard is off the game's frame, are written into the line; a language that composes its characters (Chinese, Japanese,
   Korean) needs the keyboard in the frame itself, which is to be tried on a computer.
