@@ -40,7 +40,7 @@ try {
 
 	/* ---- what it offers ---- */
 	const gp = Object.assign({id: 'orbital'}, ringG[1]);
-	ok('13. a starport: ships up to L, modules up to size 5, storage; pads for S, M and L; a market that mines, refines and builds', Hg.yardSizes(gp).pop() == 'L' && Hg.services(gp).outfit.maxSize == 5 && Hg.services(gp).storage && Atc.padsOf(gp).some(p => p.size == 'L') && !Atc.padsOf(gp).some(p => p.size == 'XL') && !!E.PORT_ECON.geode && E.PORT_ECON.geode.mix.extraction >= 0.5 && T.POP.ports.geode > T.POP.ports.trefoil);
+	ok('13. a starport: ships up to L, modules up to size 5, storage; pads for S, M and L, and (2026-12-25, in its drydock) two X-Large berths; a market that mines, refines and builds', Hg.yardSizes(gp).pop() == 'L' && Hg.services(gp).outfit.maxSize == 5 && Hg.services(gp).storage && Atc.padsOf(gp).some(p => p.size == 'L') && Atc.padsOf(gp).filter(p => p.size == 'XL').length == 2 && !!E.PORT_ECON.geode && E.PORT_ECON.geode.mix.extraction >= 0.5 && T.POP.ports.geode > T.POP.ports.trefoil);
 
 	/* ---- colonies ---- */
 	const K = Co.PORTS.asteroid, sum = o => Object.values(o).reduce((a, b) => a + b, 0);

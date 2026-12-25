@@ -82,7 +82,7 @@ const KEYS = {
 const tr = (t, v) => I18.T(t, v);
 const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
 
-let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, ship = null, s = null, fit = null, pilot = null, map = null;
+let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, dd = null, ship = null, s = null, fit = null, pilot = null, map = null;
 const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump: null, lastPort: null, mapOpen: false,
 	cruise: {on: false, v: 0, charge: 0}, throttle: 0, target: 0, clearance: null, docked: false, chase: false, systems: false, mouseFly: false, msgs: [], vision: null, gFelt: null, lastStep: null,
 	axes: {pitch: 0, roll: 0, yaw: 0}, ptr: null, touch: Tc.create(), touchAuto: false,
@@ -279,7 +279,7 @@ function enterSystem(star) {
 	game.surfacePorts = window.RiftSurface ? game.ports.filter(q => q.surface).map(q => ({q, body: scene.bodies.find(b => b.name == q.world), dir: window.RiftSurface.siteDir(q)})).filter(x => x.body) : [];
 	/* their 10 km mass locks (scene.js), where they stand now on their turning worlds */
 	scene.lockPoints = () => (game.surfacePorts || []).map(sp => ({p: surfacePortAt(sp).pos, name: sp.q.name}));
-	st = scene.station;
+	st = scene.station; dd = scene.drydock || null;   /* (the port, and its drydock: scene.js) */
 	carrierHere();   /* (0.9.100) */
 	game.wakes = []; game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
@@ -302,6 +302,7 @@ function meshes() {
 	TILES.world = null; TILES.built.clear(); TILES.used.clear();
 	for (const b of scene.bodies) { R.upload(b.name, b.kind == 'star' ? Me.star(b.T, quality) : Me.planet(b, quality)); if (b.ring) R.upload(b.name + ':rings', Me.rings(b.ring, b.seed, quality)) }
 	if (st) for (const det of ['hi', 'lo']) Me.station(st.def, st.parts, det).forEach(g => R.upload('station:' + det + ':' + g.spin, g.mesh));
+	if (dd) for (const det of ['hi', 'lo']) Me.station(dd.def, dd.parts, det).forEach(g => R.upload('drydock:' + det + ':' + g.spin, g.mesh));
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
 	R.upload('constructor', Me.constructorShip(600, quality));   /* (0.9.97: its own model) */
 	R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));   /* (0.9.100: a pilot's own fleet carrier, in their power's colour) */
@@ -331,11 +332,12 @@ function launch(first) {
 	carrierHere();   /* (0.9.100: a carrier bought, or sold, while docked here) */
 	if (!st) { const a = arrivalPoint(); s = Fl.create(ship, a) }
 	else {
-		const sp = Sc.spawn(scene, first ? (DEBUG && +Q.get('spawn') || 2500) : 30);
+		/* (a hull the port's mouth does not take leaves by the drydock) */
+		const from = dd && needsDry(ship) ? dd : st, sp = Sc.spawn(scene, first ? (DEBUG && +Q.get('spawn') || 2500) : 30 + (from == dd ? ship.length / 2 : 0), from);
 		/* (0.9.101) launched into the lane of those going out */
-		if (!first) { const lp = Ap.lanePoint(st, Ap.laneOf(st, ship.length / 2, -1), game.t, Sc); sp.p = add(sp.p, Sc.toWorldDir(st, lp)) }
-		s = Fl.create(ship, first ? sp : {p: sp.p, q: Sc.lookRotation(st.axis, st.y), v: mul(st.axis, 40)});
-		if (!first) s.q = Sc.lookRotation(st.axis, st.y);
+		if (!first) { const lp = Ap.lanePoint(from, Ap.laneOf(from, ship.length / 2, -1), game.t, Sc); sp.p = add(sp.p, Sc.toWorldDir(from, lp)) }
+		s = Fl.create(ship, first ? sp : {p: sp.p, q: Sc.lookRotation(from.axis, from.y), v: mul(from.axis, 40)});
+		if (!first) s.q = Sc.lookRotation(from.axis, from.y);
 	}
 	s.radius = Math.max(2, ship.length / 2);
 	fit = fit || M.fit(ship); pilot = Pi.create(); M.apply(fit, s); arm();
@@ -393,7 +395,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
 const isWake = x => !!x && (x.kind == 'wake' || x.kind == 'highwake');   /* (0.9.99: a high wake only while sensors reach it, or while you read it) */
-const navList = () => [...(st ? [st] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -426,6 +428,11 @@ function curTarget() { return instTarget() || navTarget() }
 /* set a target of either kind */
 function setTarget(x) { if (navList().includes(x)) game.nav = x; else game.tgt = x }
 const posOf = x => x.pos || x.c;
+/* (the owner, 2026-12-25) the drydock: a hull that does not pass the port's own mouth (the Large and the X-Large) docks there, with
+   the port's clearance, and has the port's services and contacts as if docked at the port; it launches from there too */
+const isPort = x => !!x && (x == st || x == dd);
+const needsDry = hull => !!st && !Sc.mouthTakes(st.def, (hull || baseShip || ship).length);
+const dockAt = () => dd && needsDry() ? dd : st;
 const radiusOf = x => x.radius || x.def.radius;
 /* the frame flight runs in: a station's near it, a world's below its Kármán line (so a hover holds its spot over the
    turning ground), space's otherwise */
@@ -857,7 +864,7 @@ function pulse() {
 /* Analysis U: the nearest point of interest (not a ship): the port, a canister, an asteroid, a mining site, the beacon,
    a world */
 function nearestInterest() {
-	const L = targets().filter(x => x.kind != 'ship').map(x => ({x, d: len(sub(posOf(x), s.p)) - (x == st ? 0 : radiusOf(x) || 0)})).sort((a, b) => a.d - b.d);
+	const L = targets().filter(x => x.kind != 'ship').map(x => ({x, d: len(sub(posOf(x), s.p)) - (isPort(x) ? 0 : radiusOf(x) || 0)})).sort((a, b) => a.d - b.d);
 	if (!L.length) { say('Nothing of interest nearby'); Snd.cue('tick'); return }
 	setTarget(L[0].x); say('Target: ' + tname(L[0].x) + ' · ' + H.fmtDist(Math.max(0, L[0].d)), '#6cc9e8'); Snd.cue('tick');
 }
@@ -915,12 +922,12 @@ function nextNav() {
 	/* (0.9.92) a wake not looked at yet comes first: it does not last */
 	const w = (game.wakes || []).filter(x => !x.seen && wakeIn(x)).pop(); if (w) { wakeNav(w); return }
 	const L = navList(), i = L.indexOf(navTarget()), to = L[(i + 1) % L.length]; if (isWake(to)) { wakeNav(to); return }
-	game.nav = to; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (game.nav == st ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick');
+	game.nav = to; say('Navigation: ' + pname(game.nav) + ' · ' + H.fmtDist(Math.max(0, len(sub(posOf(game.nav), s.p)) - (isPort(game.nav) ? 0 : radiusOf(game.nav) || 0))), '#6cc9e8'); Snd.cue('tick');
 }
 /* the navigation list (navpick.js; the owner, 2026-12-25): held, the system's navigation targets at the left of the screen,
    moved by the mouse wheel; let go, the one at its middle is the navigation target. The ship flies on meanwhile */
 const navPickCan = () => !game.docked && !(game.jump && game.jump.tunnel != null) && pilot.conscious && !game.thrown;
-const navDist = x => Math.max(0, len(sub(posOf(x), s.p)) - (x == st ? 0 : radiusOf(x) || 0));
+const navDist = x => Math.max(0, len(sub(posOf(x), s.p)) - (isPort(x) ? 0 : radiusOf(x) || 0));
 function navPickStep(dt) {
 	const P = game.navPick, held = RG.down('navList') || !!game.padNav, fresh = held && !game.navHeld; game.navHeld = held;   /* (put away while held, it opens again only at the next press) */
 	if (!P) { if (fresh) { const now = navTarget(); if (now) { game.navPick = Np.open(navList(), now, navDist); Snd.cue('tick') } } return }
@@ -1457,6 +1464,7 @@ function requestDock() {
 	if (o && o.id != game.home.id && F.relation(game.home.id, o.id) < 0) { talk(o.id, stName + ': docking denied. ' + o.name.replace(/^The /, '') + ' is at war with you.', '#e5484d'); Snd.cue('refused'); return }
 	/* the controller: a pad of the ship's class (or larger), a place in the queue, or no pad here for it at all;
 	   five minutes to dock once a pad is given, or the clearance is revoked (ask again) */
+	if (!at.port.surface && needsDry() && !dd) { talk(o && o.id, stn + ': our entrance does not take a ship your size, and we have no drydock. Try a larger port, or a surface starport\'s field.', '#f2a33a'); Snd.cue('refused'); return }
 	const C = atcOf(at.port), cls = Atc.classOf(baseShip), r = Atc.request(C, 'me', cls, game.t), oid = o && o.id;
 	if (r.why == 'size') { talk(oid, stn + ': we have no pad for a ship your size (' + padWord(cls) + '). ' + (cls == 'C' ? 'Capital ships set down at a heavy landing field.' : 'Try a larger port.'), '#f2a33a'); Snd.cue('refused'); return }
 	if (r.queued) { game.clearance = {port: at.port.id, queued: r.queued, of: r.of}; talk(oid, stn + ': every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue; hold within 10 km and we will call you.', '#6cc9e8'); Snd.cue('clearance'); return }
@@ -1467,6 +1475,7 @@ function cleared(at, r, oid) {
 	game.clearance = {port: at.port.id, pad: r.pad, size: r.size, until: r.until};
 	if (apFitted() && !game.cruise.on && !game.docked) apEngage('dock', true);
 	if (at.port.surface) { game.nav = at.sp.tgt || (at.sp.tgt = surfaceTarget(at.sp)); talk(oid, at.name + ': cleared to land, pad ' + r.pad + ' (' + padWord(r.size) + '). Set down inside its ring; five minutes.', '#7fd1a8') }
+	else if (dockAt() == dd) { game.nav = dd; talk(oid, at.name + ': clearance granted, berth ' + r.pad + ' in the drydock, ' + H.fmtDist(len(sub(s.p, dd.c))) + ' from you. Its mouth faces away from the port: approach along its axis.', '#7fd1a8') }
 	else { game.nav = st; const D = st.def.dock; talk(oid, at.name + ': clearance granted, pad ' + r.pad + '. Approach along the axis' + (D.spins ? ', and match our spin.' : '.'), '#7fd1a8') }
 	Snd.cue('clearance');
 	if (oid && !O.understands(game.P, ship, oid)) say('(Untranslated, but the docking computer has the pad: ' + r.pad + ')', '#9fb0cc');
@@ -1624,7 +1633,7 @@ function apStep(ctl) {
 		if (!c0 || !c0.pad || game.docked) { game.ap = null; return ctl }
 		if (cz.on || cz.charge > 0) return ctl;
 		let r;
-		if (c0.port == T.ORBITAL) { if (!st) { game.ap = null; return ctl } r = Ap.dockStation(s, st, frameNear(), Sc, {t: game.t, others: mouthOthers(null)}); A.frame = r.frame;
+		if (c0.port == T.ORBITAL) { if (!st) { game.ap = null; return ctl } const to = dockAt(); r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: to == st ? mouthOthers(null) : []}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
 			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + st.name, '#9fb0cc') }   /* (0.9.101) */
 		else {
 			const sp = (game.surfacePorts || []).find(x => x.q.id == c0.port); if (!sp) { game.ap = null; return ctl }
@@ -1940,9 +1949,9 @@ function update(dt) {
 		if (pilot.conscious && game.wasOut) { say('Pilot conscious again', '#7fd1a8'); Snd.cue('wake') }
 		game.wasOut = !pilot.conscious;
 		/* docking */
-		if (st) {
+		for (const st of [scene.station, dd]) if (st) {   /* (the port's mouth, or its drydock's: either gives the port) */
 			const dk = Sc.dockCheck(st, s, game.t, !!(game.clearance && game.clearance.port == T.ORBITAL && game.clearance.pad));
-			if (dk && dk.ok === true) { docked(); return }
+			if (dk && dk.ok === true) { game.dockedAt = st == dd ? 'drydock' : 'port'; docked(); return }
 			if (dk && dk.ok === false) {
 				const why = {clearance: 'no docking clearance (press N)', speed: 'too fast (' + Math.round(dk.speed) + ' m/s, under ' + Sc.DOCK.speed + ')', align: 'nose not along the axis', spin: 'not turning with the port: match its spin'}[dk.why];
 				const L = Sc.toLocal(st, s.p);
@@ -2869,6 +2878,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
+	get drydock() { return dd }, needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
@@ -3921,6 +3931,14 @@ function draw() {
 			}
 		}
 	}
+	/* (the drydock: drawn as the port is; it does not turn; its lights as a port's, the lane lights too) */
+	if (dd) {
+		const sl = norm(sub(sun.pos, dd.c)), sd = len(sub(dd.c, cam.p));
+		if (sd > LOD.stationLo) items.push({id: 'drydock:far', pos: dd.c, light: sl, sprite: {radius: dd.def.radius * 0.4, col: [0.6, 0.62, 0.66]}});
+		else { const det = sd < LOD.stationHi ? 'hi' : 'lo';
+			items.push({id: 'drydock:' + det + ':0', pos: dd.c, rot: mat3(dd.x, dd.y, dd.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port)});
+			if (!(game.port && game.port.maw && game.star.rift)) lampsOf(dd.lamps || (dd.lamps = Sb.station(dd.def, dd.parts)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), game.t, 0, 0, cam.p) }
+	}
 	/* surface ports (L2.3): their models on their levelled sites, upright to the local up; within 50 km (beyond, the
 	   world's sphere stands in), in full detail within 8 km */
 	game.lod.ports = 0;
@@ -4008,7 +4026,7 @@ function wireKeep(k, make) {
 	return e;
 }
 function wireParts(Tg) {
-	if (Tg == st) return wireKeep('st:' + st.def.name + ':' + st.def.size + ':' + st.def.radius, () => { const G = Me.station(st.def, st.parts, 'lo'), r = Math.max(...G.map(g => Wi.radius(g.mesh.p))), n = Math.max(1, G.length); return G.map(g => ({E: Wi.edges(g.mesh.p, {r, max: Math.ceil(Wi.WIRE.max * 1.4 / n)}), spin: g.spin})) });
+	if (isPort(Tg)) return wireKeep('st:' + Tg.def.name + ':' + Tg.def.size + ':' + Tg.def.radius, () => { const G = Me.station(Tg.def, Tg.parts, 'lo'), r = Math.max(...G.map(g => Wi.radius(g.mesh.p))), n = Math.max(1, G.length); return G.map(g => ({E: Wi.edges(g.mesh.p, {r, max: Math.ceil(Wi.WIRE.max * 1.4 / n)}), spin: g.spin})) });
 	if (Tg.kind == 'ship') { const rift = Tg.role == 'riftborn'; return wireKeep((rift ? 'rift:' : 'ship:') + (Tg.ship.id || '') + ':' + Tg.ship.length, () => [{E: Wi.edges((rift ? Me.riftborn(Tg.ship.length, 'low') : Me.ship(Tg.ship.length, 'low', Tg.ship)).p)}]) }
 	if (Tg.kind == 'canister') return wireKeep('can', () => [{E: Wi.edges(Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0, 0, 0, 0]).p)}]);
 	if (Tg.kind == 'asteroid') return wireKeep('rock:' + Tg.radius + ':' + Tg.shape, () => [{E: Wi.edges(Me.rock(Tg.radius, 11 + (Tg.shape || 0) * 17 + Tg.radius, game.field ? game.field.fieldKind : 'rocky').p, {angle: 16})}]);
@@ -4020,7 +4038,7 @@ function wireParts(Tg) {
 	return wireKeep('marker', () => [{E: Wi.marker()}]);
 }
 function wireBasis(Tg, part) {
-	if (Tg == st) { const a = Sc.angleAt(st, game.t, part.spin || 0), c = Math.cos(a), sn = Math.sin(a); return {r: add(mul(st.x, c), mul(st.y, sn)), u: add(mul(st.x, -sn), mul(st.y, c)), f: st.axis} }
+	if (isPort(Tg)) { const a = Sc.angleAt(Tg, game.t, part.spin || 0), c = Math.cos(a), sn = Math.sin(a); return {r: add(mul(Tg.x, c), mul(Tg.y, sn)), u: add(mul(Tg.x, -sn), mul(Tg.y, c)), f: Tg.axis} }
 	if (Tg.kind == 'ship' && Tg.s && Tg.s.q) return R.basis(Tg.s.q);
 	if (Tg.kind == 'canister' && Tg.spin) { const ax = norm(Tg.spin), a = Tg.angle || 0, co = Math.cos(a), si = Math.sin(a), rot = v => add(add(mul(v, co), mul(cross(ax, v), si)), mul(ax, dot(ax, v) * (1 - co))); return {r: rot([1, 0, 0]), u: rot([0, 1, 0]), f: rot([0, 0, 1])} }
 	if (Tg.kind == 'asteroid') { const a = Tg.radius * 0.001 + game.t * 0.02, co = Math.cos(a), si = Math.sin(a); return {r: [co, si, 0], u: [-si, co, 0], f: [0, 0, 1]} }
@@ -4075,12 +4093,12 @@ function hudDraw(cam) {
 	const ctx = view.begin(), Tg = curTarget(), cz = game.cruise;
 	const frame = frameNear(), rel = Fl.relative(s, frame), speed = cz.on ? cz.v : len(rel.v);
 	/* the target */
-	const tp = posOf(Tg), pr = project(cam, Tg.cz && Tg.show || tp), dist = len(sub(tp, s.p)) - (Tg == st ? 0 : radiusOf(Tg));
+	const tp = posOf(Tg), pr = project(cam, Tg.cz && Tg.show || tp), dist = len(sub(tp, s.p)) - (isPort(Tg) ? 0 : radiusOf(Tg));
 	const on = pr.z > 0 && pr.x > 0 && pr.x < W && pr.y > 0 && pr.y < Hh;
 	const isShip = Tg.kind == 'ship', isCan = Tg.kind == 'canister';
-	const target = {name: pname(Tg), kind: Tg == st ? st.def.name + ' · ' + st.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + Tg.role : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
+	const target = {name: pname(Tg), kind: isPort(Tg) ? Tg.def.name + ' · ' + Tg.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + Tg.role : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
 		size: on ? radiusOf(Tg) * pr.k / pr.z : 0, dx: pr.dx, dy: pr.dy, closing: dot(cz.on ? sub(mul(Fl.forward(s), cz.v), isShip ? Tg.s.v : [0, 0, 0]) : sub(s.v, isShip ? Tg.s.v : isCan ? Tg.v : [0, 0, 0]), norm(sub(tp, s.p)))};
-	if (Tg == st) target.dock = dockCues(rel);
+	if (isPort(Tg)) target.dock = dockCues(rel, Tg);
 	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */
 	if (Tg.kind == 'asteroid') { const d = len(sub(s.p, Tg.pos)); target.kind = 'asteroid · ' + Tg.radius * 2 + ' m'; target.dock = Tg.prospected ? {line1: comp(Tg), line2: Tg.left > 0 ? Tg.left + ' t left · fire a mining laser within 600 m' : 'Spent', col: '#c9a46a'} : !ship.utility.prospector ? {line1: 'Composition unknown', line2: 'A resource scanner reads it', col: '#9fb0cc'} : {line1: d < Mi.MINE.scanRange ? 'Prospecting… ' + Math.round((Tg.scanT || 0) / Mi.MINE.scanTime * 100) + '%' : 'Prospect within 3 km', col: '#c9a46a'} }
 	if (Tg.kind == 'wake') { target.name = Tg.ship; target.kind = tr('Low wake'); target.dock = {line1: tr('It fades in {t}', {t: fmtClock(Kz.wakeLeft(Tg, game.t))}), line2: mapHint(), col: '#6cc9e8'} }   /* (0.9.92) */
@@ -4192,8 +4210,9 @@ function hudDraw(cam) {
 		duel: duelHud(), assault: asHud(), chat: chatLive()
 	}, game.t);
 }
-function dockCues(rel) {
-	const d = len(sub(s.p, st.c));
+function dockCues(rel, at) {
+	const st = at || dockAt(), d = len(sub(s.p, st.c));   /* (the port targeted: the starport or its drydock) */
+	if (dd && st != dockAt()) return needsDry() ? {line1: 'Too large for this entrance', line2: 'Dock at the Drydock, ' + H.fmtDist(len(sub(s.p, dd.c))) + ' off', col: '#f2a33a'} : {line1: 'The Drydock: for Large and X-Large ships', line2: 'Yours docks at the port itself', col: '#9fb0cc'};
 	const cl = game.clearance && game.clearance.port == T.ORBITAL ? game.clearance : null;
 	if (cl && cl.queued) return {line1: 'Queued for a pad: ' + ord(cl.queued) + ' of ' + cl.of, line2: 'Hold within 10 km', col: '#6cc9e8'};
 	if (!cl) return d < 10000 ? {line1: 'Press N for docking clearance', col: '#f2a33a'} : {line1: 'Docking: clearance within 10 km', col: '#9fb0cc'};
