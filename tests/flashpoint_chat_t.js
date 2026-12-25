@@ -36,7 +36,8 @@ function world(old) { let T = 0, k = 0, s = 11; const Q = [], at = (t, f) => Q.p
   ok('5. in the battle the same, and everybody is in it', [a, b, c].every(x => x.N && x.N.me) && M.say(a, 'team', 'a3') == 'Ann,Hana' && M.say(b, 'team', 'b3') == 'Bo,Cid' && M.say(h, 'room', 'h3') == 'Ann,Bo,Cid,Hana', [a, b, c].map(x => x.N && x.N.id));
   const d = M.join('Dee', {slow: true}); M.go(1); const side = h.list().find(p => p.name == 'Dee').side, mates = h.list().filter(p => p.side == side).map(p => p.name).sort().join();
   ok('6. somebody who comes late is on their side for chat before their page has drawn the battle', M.say(d, 'team', 'd1') == mates && !d.N, [side, mates]);
-  h.people.get(d.id).unit = null; M.go(0.3); const who = M.say(d, 'team', 'd2'), all = M.say(d, 'room', 'd3'), t = M.say(b, 'team', 'b4');
+  Object.defineProperty(h.people.get(d.id), 'unit', {get: () => null, set: () => {}}); M.go(0.3);   /* (none is given, however many are free) */
+  const who = M.say(d, 'team', 'd2'), all = M.say(d, 'room', 'd3'), t = M.say(b, 'team', 'b4');
   ok('7. waiting without a place in the battle: no side, so no Team, told so; the Instance still', who == '' && d.no.join() == 'side' && all == 'Ann,Bo,Cid,Dee,Hana' && t == 'Bo,Cid', [who, d.no, all, t]);
   h.room.silence(a.id, true); M.go(0.3); const s1 = M.say(a, 'team', 'a4'), s2 = M.say(h, 'team', 'h4'); h.room.silence(a.id, false); M.go(0.2);
   ok('8. silenced by the host: heard by nobody, told so, hears still; and let write again', s1 == '' && a.no.includes('silenced') && s2 == 'Ann,Hana' && M.say(a, 'team', 'a5') == 'Ann,Hana', [s1, a.no, s2]);
