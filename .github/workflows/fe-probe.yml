@@ -6,11 +6,11 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4]}}
+    strategy: {fail-fast: false, matrix: {cpus: ['0-3', '0-1', '0']}}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i -s playwright@1.63.0
           npx playwright install --with-deps chromium >/dev/null 2>&1 || npx playwright install chromium >/dev/null
-      - run: lscpu | grep -i 'model name'; nproc; SECS=240 NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/zz_probe.js 8300
+      - run: lscpu | grep -i 'model name'; nproc; SECS=300 NODE_PATH="$RUNNER_TEMP/pw/node_modules" taskset -c ${{ matrix.cpus }} node tests/zz_probe.js 8300

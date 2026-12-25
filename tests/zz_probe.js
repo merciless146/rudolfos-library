@@ -131,13 +131,17 @@ function note() { /* collect the frame's uploads when the page's __IDX.log is re
 				const shot = G => { fr.call(R, G); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return new Uint32Array(b.buffer) };
 				const a = shot(F); const px = {};
 				for (let k = 0; k < 11; k++) { const b = shot(F); draws++; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) (px[i] = px[i] || []).push(k + ':' + b[i].toString(16)) }
-				const ks = Object.keys(px); if (ks.length) { const e = {px: ks.slice(0, 4).map(i => [i % W, H - 1 - Math.floor(i / W), a[i].toString(16), px[i].join(' ')])};
-					/* which piece: left out, does it still flicker? */
-					e.off = {}; for (const pc of ['sky', 'glows', 'sprites', 'solids', 'lamps']) { const G = Object.assign({}, F, {debugOff: {[pc]: true}}), v = {}; for (let k = 0; k < 12; k++) { const c = shot(G); for (const i of ks) { const s = v[i] = v[i] || {}; const h = c[i].toString(16); s[h] = (s[h] || 0) + 1 } } e.off[pc] = Object.values(v).slice(0, 3) }
-					const v = {}; for (let k = 0; k < 12; k++) { const c = shot(Object.assign({}, F, {batch: false})); for (const i of ks) { const s = v[i] = v[i] || {}; const h = c[i].toString(16); s[h] = (s[h] || 0) + 1 } } e.nobatch = Object.values(v).slice(0, 3);
+				const ks = Object.keys(px); if (ks.length) { const e = {px: ks.slice(0, 2).map(i => [i % W, H - 1 - Math.floor(i / W), a[i].toString(16), px[i].join(' ')])};
+					const i0 = +ks[0], x0 = i0 % W, y0 = Math.floor(i0 / W), one = new Uint8Array(4), base = Object.assign({}, F, {glows: [], lamps: [], batch: false, debugOff: {sky: true, sprites: true, faded: true}});
+					const vals = (G, n) => { const v = {}; for (let k = 0; k < n; k++) { fr.call(R, G); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, all8); const h = new Uint32Array(all8.buffer)[i0].toString(16); v[h] = (v[h] || 0) + 1 } return v }, all8 = new Uint8Array(W * H * 4), flick = G => Object.keys(vals(G, 40)).length > 1;
+					let L = F.items.filter(q => !q.sprite && !q.fade); e.solids = vals(Object.assign({}, base, {items: L}), 40);
+					/* fewer and fewer items, as long as it flickers */
+					if (Object.keys(e.solids).length > 1) { let go = true; while (go && L.length > 1) { go = false; for (let i = 0; i < L.length; i++) { const M = L.filter((_, j) => j != i); if (flick(Object.assign({}, base, {items: M}))) { L = M; go = true; break } } } }
+					e.left = L.map(q => { const o = R.uploadInfo(q.id) || {}, d = q.pos.map((v, i) => v - F.cam.p[i]); return {id: q.id, corners: o.corners, indexed: o.indexed, skin: q.skin, paint: q.paint, liv: !!q.liv, prec: !!q.prec, atmo: !!q.atmo, city: !!q.city, far: Math.round(Math.hypot(...d))} });
+					e.min = vals(Object.assign({}, base, {items: L}), 40); e.noskin = vals(Object.assign({}, base, {items: L, skins: false}), 40); e.allf = vals(Object.assign({}, base, {items: L, allFeatures: true}), 40); e.aa = R.antialias; e.scale = F.scale; e.sharpen = F.sharpen; e.spot = !!F.spot;
 					ev.push(e) } }
-			return {frames, draws, n: ev.length, ev: ev.slice(0, 12)} }, +process.env.SECS || 60);
-		console.log(JSON.stringify(out, null, 1));
+			return {frames, draws, n: ev.length, ev: ev.slice(0, 14)} }, +process.env.SECS || 60);
+		console.log('frames ' + out.frames + ' flicker ' + out.n + '\n' + out.ev.map(e => JSON.stringify(e)).join('\n'));
 	} catch (e) { F++; console.log('FAIL (error) ' + (e && e.stack || e)) }
 	await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true});
 	console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);
