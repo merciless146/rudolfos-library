@@ -1501,7 +1501,7 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
-- **0.9.114: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR). 0.9.113 is Flashpoint's #298.
+- **0.9.114: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR).
   - **The breaker safety:** each pilot's own, in Settings (Controls) and on the radial menu while in a wing, on at first. A contest
     between two of a wing starts only when both have it off; the lights say "Safety on" or "Their safety is on". The Wing screen shows
     each pilot's, and a line tells the wing when one changes. It changes nothing about the computer's ships.
@@ -1513,6 +1513,10 @@ also arms the first ships and adds fire groups:
     hulls can, which is what the odds were tuned to; hunters and prey are livelier for it. One of the wing who changed ships at a port
     kept the old hull on the others' screens. A jump could be charged and made from within a contest: it can't now.
   - `tests/rifthelm_wingcontest_t.js` (26), `tests/rifthelm_wingcontest_browser_t.js` (15; three pilots; ports 8793 and 8794).
+- **0.9.113: Flashpoint 0.38.1, the words put right** (docs/plan-flashpoint-stage-d.md Part D10, item 1, whose review of sound,
+  captions, HUD, words and low detail is there as a table): a cannon lost is told as one again, not as "The beacon is lost. Fall back.",
+  and Bulwark's waves are the Riftborn's; the contracts' "Attack at" and "Defend", "The raiders" and the gamepad's prompt in all nine
+  languages; the settings' sliders and lists named for a screen reader. `tests/flashpoint_words_t.js` (7).
 - **0.9.112: typed chat, on the screen** (docs/plan-flashpoint-stage-d.md Part D11, step 2): in a wing, System (those of it in your
   star system) and Team (all of it); in a duel over a network, the other pilot. / opens the line, \ on the other channel, CHAT on
   touch; the ship flies on and no key typed reaches it. "Filter profanity in chat" in Settings, on at first; Mute and Block on every
