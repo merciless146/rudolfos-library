@@ -6,13 +6,15 @@
    The room itself is fp-room.js's, the battle and its pay flashpoint.js's (env). What the others are called is written as text (esc);
    anyone can have them shown as Player and a number instead. No relay set up (net.js RELAY is empty) and no Rudolf OS: said so, and the
    buttons that need them are off.
+   (Part D6) The host picks any battle of the board; one with a single side for people shows who they are against in the second column,
+   and whoever is past the places it has waits in the room (fp-room.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const SIZES = [2, 4, 6, 8, 10, 12, 14, 16];
 /* env: {game, tr, esc, card, $, RG, Nt, Rm, F, version, PLAY, openRoom, closeRoom, home, fitting, contracts(): the board's that a
    room can fight, line(c): one in a line, plan(c), about(b): a brief's lines, warn(c, side), start(room, c, diff), diffs, diffLabel, cut(why: a room's end, or words): a
-   battle broken off that this ends: true when it has a screen of its own, save, imgOf, power(id)} */
+   battle broken off that this ends: true when it has a screen of its own, save, imgOf, sideOf(b, s): who fights on a brief's side} */
 function make(env) {
 	const {game, tr, esc, card, $, RG, Nt, F, PLAY} = env, X = {}, L = {how: null, size: 16, games: null, c: null, diff: null, cap: '', ff: false, sure: false, note: ''};
 	const MODE = 'koth', lanOk = () => !!(RG.lan && RG.inDesktop), online = () => !!Nt.relayUrl(location.search);
@@ -28,7 +30,7 @@ function make(env) {
 	X.together = said => {
 		if (PLAY.room) return X.lobby(); const on = online(), lan = lanOk(); if (L.how == null || (L.how == 'online' && !on) || (L.how == 'lan' && !lan)) L.how = on ? 'online' : lan ? 'lan' : null;
 		const opt = (v, ok, t, why) => '<label' + (ok ? '' : ' class="fp-off"') + '><input type="radio" name="fpHow" value="' + v + '"' + (L.how == v ? ' checked' : '') + (ok ? '' : ' disabled') + '> <b>' + esc(t) + '</b> <span>' + esc(why) + '</span></label>';
-		card('<h1 id="ovT">' + esc(tr('Play together')) + '</h1><p class="small">' + esc(tr('King of the hill with up to sixteen people, on both sides, bots in the empty places. The host\'s game decides the battle; everyone takes their own pay home.')) + '</p>'
+		card('<h1 id="ovT">' + esc(tr('Play together')) + '</h1><p class="small">' + esc(tr('Any battle of the contract board but the raiders\' and the Riftborn\'s side of it, with up to sixteen people and bots in the empty places. The host\'s game decides the battle; everyone takes their own pay home.')) + '</p>'
 			+ '<p id="fpTgNote" role="status">' + esc(said || '') + '</p>'
 			+ '<h2 class="org-h">' + esc(tr('Host a battle')) + '</h2><div class="cr-diff" id="fpHowL">' + opt('online', on, tr('Online'), on ? tr('you get a code to give your friends') : tr('not set up yet: Rifthelm has no relay online so far')) + opt('lan', lan, tr('On this network'), lan ? tr('for computers with Rudolf OS on the same network') : tr('needs Rudolf OS itself, 1.6.4 or later')) + '</div>'
 			+ '<div class="fp-go"><label>' + esc(tr('People, at most')) + '<select id="fpSize">' + SIZES.map(n => '<option' + (n == L.size ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><button id="fpOpen"' + (L.how ? '' : ' disabled') + '>' + esc(tr('Open the room')) + '</button></div>'
@@ -72,7 +74,7 @@ function make(env) {
 		card('<div id="fpLobby"><h1 id="ovT">' + esc(tr('The room')) + '</h1>'
 			+ (host ? PLAY.lan ? '<p>' + esc(tr('Your friends find it under Play together, on this network.')) + '</p>' : '<p>' + esc(tr('The code to give your friends:')) + ' <b class="fp-code" id="fpRoomCode">' + esc(r.code) + '</b></p>' : '')
 			+ (host ? '<div class="fp-go fp-rules">' + (list.length ? sel('fpLbC', tr('The contract'), L.c, list.map(x => [x.id, env.line(x)])) : '') + sel('fpLbD', tr('The bots'), L.diff, env.diffs.map(d => [d, env.diffLabel(d)])) + sel('fpLbG', tr('Gear'), L.cap, [['', tr('Everything')], ['adv', tr('Advanced at most')]]) + '</div>'
-				+ '<label class="fp-tick"><input type="checkbox" id="fpLbF"' + (L.ff ? ' checked' : '') + '> ' + esc(tr('Friendly fire: people\'s shots and blasts hurt their own side, and bringing one down costs {n} SU', {n: env.fine})) + '</label>' : '')
+				+ '<label class="fp-tick" id="fpLbFw"><input type="checkbox" id="fpLbF"' + (L.ff ? ' checked' : '') + '> ' + esc(tr('Friendly fire: people\'s shots and blasts hurt their own side, and bringing one down costs {n} SU', {n: env.fine})) + '</label>' : '')
 			+ '<div id="fpLbInfo"></div><div class="fp-cols" id="fpCols"></div>'
 			+ '<label class="fp-tick"><input type="checkbox" id="fpLbN"' + (game.fs.hud.people ? '' : ' checked') + '> ' + esc(tr('Hide the other players\' names')) + '</label><p class="small" id="fpLbNote" role="status"></p></div>',
 			[host ? [tr('Start'), start, true, 'fpLbStart'] : [tr('Ready'), ready, true, 'fpLbReady'], [tr('Fitting'), () => env.fitting(null), false, 'fpLbFit'], back]);
@@ -84,16 +86,18 @@ function make(env) {
 	/* what changes while it is shown; the host's choices are left alone under their hand */
 	function paint() {
 		const r = PLAY.room; if (!r || !$('fpCols')) return; const host = r.role == 'host', b = r.plan, list = r.list(), mine = list.find(p => p.id == me()), at = document.activeElement, key = at && at.dataset && (at.dataset.side ? '[data-side="' + at.dataset.side + '"]' : at.dataset.out ? '[data-out="' + at.dataset.out + '"]' : null);
-		const about = b ? env.about(b) : null, col = s => { const L1 = list.filter(p => p.side == s), o = b ? env.power(s == 'A' ? b.side : b.foe) : null, full = L1.length >= 8;
+		const one = env.Rm.one(r.mode), top = env.Rm.places(r.mode), about = b ? env.about(b) : null, away = !host && r.on == 'battle', col = s => { const L1 = list.filter(p => p.side == s), o = b ? env.sideOf(b, s) : null, full = L1.length >= 8;
+			if (one && s == 'B') return '<div data-col="B">' + (o ? '<b>' + env.imgOf(o, 16) + esc(tr(o.name).replace(/^The /, '')) + '</b>' : '') + '<span class="small">' + esc(tr(r.mode == 'bulwark' ? 'Six waves; the last brings a Hivewalker' : 'Bots only: everyone here defends the colony')) + '</span></div>';
 			return '<div data-col="' + s + '"><b>' + (o ? env.imgOf(o, 16) + esc(tr(o.name).replace(/^The /, '')) : esc(tr(s == 'A' ? 'The first side' : 'The second side'))) + '</b>'
-				+ L1.map(p => '<span class="fp-pers' + (p.id == me() ? ' me' : '') + '"><i>' + esc(called(p)) + '</i><em>' + esc(!p.id ? tr('host') : p.ready ? tr('ready') : tr('not ready')) + '</em>' + (host && p.id ? '<button data-out="' + p.id + '" aria-label="' + esc(tr('Remove') + ': ' + called(p)) + '">' + esc(L.out == String(p.id) ? tr('Remove: sure?') : tr('Remove')) + '</button>' : '') + '</span>').join('')
-				+ '<span class="small">' + esc(L1.length < 8 ? tr('and {n} bots', {n: 8 - L1.length}) : '') + '</span>' + (mine && mine.side != s ? '<button class="fp-side" data-side="' + s + '"' + (full ? ' disabled' : '') + '>' + esc(tr('Fight on this side')) + '</button>' : '') + '</div>' };
+				+ L1.map((p, i) => '<span class="fp-pers' + (p.id == me() ? ' me' : '') + '"><i>' + esc(called(p)) + '</i><em>' + esc(away ? tr(p.in ? 'in the battle' : 'waiting for a place') : i >= top ? tr('waits for a place') : !p.id ? tr('host') : p.ready ? tr('ready') : tr('not ready')) + '</em>' + (host && p.id ? '<button data-out="' + p.id + '" aria-label="' + esc(tr('Remove') + ': ' + called(p)) + '">' + esc(L.out == String(p.id) ? tr('Remove: sure?') : tr('Remove')) + '</button>' : '') + '</span>').join('')
+				+ '<span class="small">' + esc(r.mode == 'bulwark' ? L1.length < top ? tr('and {n} of Core Security\'s soldiers', {n: Math.min(3, top - L1.length)}) : '' : L1.length < 8 ? tr('and {n} bots', {n: 8 - L1.length}) : '') + '</span>' + (mine && mine.side != s && !one && !away ? '<button class="fp-side" data-side="' + s + '"' + (full ? ' disabled' : '') + '>' + esc(tr('Fight on this side')) + '</button>' : '') + '</div>' };
 		$('fpCols').innerHTML = col('A') + col('B'); if (key) { const q = $('fpCols').querySelector(key); if (q) q.focus() }
 		const warn = b && mine ? env.warn(host ? chosen() : b, mine.side) : [];
-		$('fpLbInfo').innerHTML = (about ? about.map(t => '<p class="small">' + esc(t) + '</p>').join('') : '<p class="small">' + esc(host ? tr('There is no king of the hill on this port\'s board today: travel to another port, or wait a day.') : tr('The host is choosing the battle.')) + '</p>')
-			+ (host ? '' : '<p class="small">' + esc([tr('Bots: {d}', {d: env.diffLabel(b ? b.diff : 'pilot')}), tr(r.cap ? 'Gear: Advanced at most' : 'Gear: everything'), tr(r.ff ? 'Friendly fire: on' : 'Friendly fire: off')].join(' · ')) + '</p>') + (r.cap ? '<p class="small">' + esc(tr('A better item counts as Advanced here, and is not used up.')) + '</p>' : '') + warn.map(t => '<p class="fp-warn">' + esc(t) + '</p>').join('');
+		$('fpLbInfo').innerHTML = (about ? about.map(t => '<p class="small">' + esc(t) + '</p>').join('') : '<p class="small">' + esc(host ? tr('There is no battle for a room on this port\'s board today: travel to another port, or wait a day.') : tr(away ? 'A battle is on.' : 'The host is choosing the battle.')) + '</p>')
+			+ (host ? '' : '<p class="small">' + esc([tr('Bots: {d}', {d: env.diffLabel(b ? b.diff : 'pilot')}), tr(r.cap ? 'Gear: Advanced at most' : 'Gear: everything'), tr(r.ff ? 'Friendly fire: on' : 'Friendly fire: off')].join(' · ')) + '</p>') + (r.cap ? '<p class="small">' + esc(tr('A better item counts as Advanced here, and is not used up.')) + '</p>' : '') + (list.length > top && one ? '<p class="small">' + esc(tr('This battle takes {n} people: whoever came last waits here, and comes in when a place is free.', {n: top})) + '</p>' : '') + warn.map(t => '<p class="fp-warn">' + esc(t) + '</p>').join('');
+		{ const f = $('fpLbFw'); if (f) f.hidden = one }   /* (a squad's battle has none: "Decided" item 3) */
 		const st = $('fpLbStart'), rd = $('fpLbReady'); if (st) { st.disabled = !b; st.textContent = L.sure ? tr('Start: not everyone is ready. Sure?') : tr('Start') } if (rd) rd.textContent = mine && mine.ready ? tr('Not ready') : tr('Ready');
-		$('fpLbNote').textContent = L.note ? L.note : host ? list.length < 2 ? tr('You can start alone: friends may join while the battle is on.') : r.allReady() ? tr('Everyone is ready.') : '' : r.on == 'battle' ? tr('Joining the battle…') : mine && mine.ready ? tr('Waiting for the host to start.') : '' }
+		$('fpLbNote').textContent = L.note ? L.note : host ? list.length < 2 ? tr('You can start alone: friends may join while the battle is on.') : r.allReady() ? tr('Everyone is ready.') : '' : away ? tr(one && list.filter(p => p.in).length >= top ? 'The battle has all the people it takes: you go in as soon as a place is free.' : 'Joining the battle…') : mine && mine.ready ? tr('Waiting for the host to start.') : '' }
 	function ready() { const r = PLAY.room, p = r && r.list().find(q => q.id == me()); if (!p) return; L.note = ''; r.ready(!p.ready, env.claim()) }
 	function leave() { const r = PLAY.room, b = $('fpLbLeave'); if (r && r.role == 'host' && r.list().length > 1 && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Leave: the room closes for everyone?'); return } env.closeRoom(); if (PLAY.cut && env.cut(null)) return; X.together() }
 	async function start() { const r = PLAY.room, c = chosen(); if (!r || !c) return; if (!r.allReady() && !L.sure) { L.sure = true; paint(); return } L.sure = false; L.note = ''; await env.start(r, c, L.diff) }

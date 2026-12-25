@@ -237,12 +237,12 @@ function joining(S) { for (const id in S.joins) { const u = byId(S, id); if (!u)
 function sit(S, u) { const q = S.joins[u.id].seat; delete S.joins[u.id]; S.seats.push(u.id); u.bot = false; u.npc = false; u.restock = false;
 	u.name = q.name || u.name; u.build = q.build || u.build; u.clones = q.clones != null ? q.clones : null; u.suitStd = q.suitStd || null; u.refit = q.refit || null; u.fit = q.fit || 0; u.fitPick = null; u.spawnPick = null; u.outSaid = false;
 	u.pts = {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}; u.lost = 0; u.lostBy = {}; kept(u, q.kept);
-	if (S.bw) { S.bw.recount = true; if (q.fitting) u.fitting = JSON.parse(JSON.stringify(q.fitting)); u.suit = q.suit || Gr().derive(u.fitting) } else u.suit = q.suit || SUIT0;
+	if (S.bw) { S.bw.recount = true; const own = q.kept && q.kept.fitting || q.fitting; if (own) u.fitting = JSON.parse(JSON.stringify(own)); u.suit = !(q.kept && q.kept.fitting) && q.suit || Gr().derive(u.fitting) }   /* (kept.fitting: what the mission's residue had bought them) */ else u.suit = q.suit || SUIT0;
 	u.fireHeld = u.nadeHeld = u.pull = false; u.yaw = u.yaw || 0; u.pitch = 0; ev(S, 'joined', {id: u.id, name: u.name}) }
 /* a person goes: a bot carries on where they stood, in what they wore till its next clone (at once, if a bot can't use their
    weapon). What was theirs is given back: their score, and the clones lost in each fitting; join()'s seat.kept takes it again */
 function leave(S, id) { if (S.joins[id]) { delete S.joins[id]; return null } const u = byId(S, id); if (!u || u.bot || !S.seats.includes(id)) return null;
-	const was = {name: u.name, pts: u.pts, lost: u.lost, lostBy: u.lostBy, fit: u.fit}, p = u.place; S.seats = S.seats.filter(x => x != id); if (S.playerId == id) S.playerId = null; S.seated = true;
+	const was = {name: u.name, pts: u.pts, lost: u.lost, lostBy: u.lostBy, fit: u.fit, fitting: S.bw ? u.fitting : null}, p = u.place; S.seats = S.seats.filter(x => x != id); if (S.playerId == id) S.playerId = null; S.seated = true;
 	u.bot = true; u.name = p.name; u.pts = {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}; u.lost = 0; u.lostBy = {}; u.clones = null; u.suitStd = null; u.refit = null; u.restock = true;
 	atRest(u); u.reload = 0; u.fireHeld = u.nadeHeld = u.unbraced = false; u.aim = null; u.goal = null; u.goalAt = -9; u.node = null; u.post = null; u.way = null; u.reviving = null; u.repairing = null; u.reviveT = 0; u.crouch = false; u.cloaked = false; u.lob = false;
 	if (S.bw) { u.npc = true; S.bw.recount = true; delete S.bw.ready[id] }

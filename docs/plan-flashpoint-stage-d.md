@@ -188,6 +188,28 @@ private addresses only, and runs only while hosting. Its fuzz test and host test
 Claude before the owner merges, and in a beta before Part D4's LAN button shows.
 
 ## Part D6. The other battles, and quick match
+**Status:** first half built (items 3 and 4, and item 1's battles by code): `fp-room.js`, `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_modes_t.js`
+(24), `tests/flashpoint_modes_browser_t.js` (13). People have not played it. **To do, its own pull request:** quick match (item 1's rest and item 2),
+and item 5 on the owner's computers.
+- **One room, any battle:** the host picks from their contract board (king of the hill, team deathmatch, Dreadnought, Bulwark, a colony's
+  defence; their tour's battle first), and the room's kind is the picked battle's. A battle with one side for people puts everyone on it and has no
+  friendly fire ("Decided" item 3); the sides chosen before come back with the next battle that has two.
+- **More people than it takes** (six in Bulwark, eight in a colony's defence): the host and whoever came first fight, the others wait in the room and
+  are let in as places come free. A place dropped out of is kept its two minutes before that; one the host emptied is free at once.
+- **Bulwark:** the break ends when every person is ready (Core Security's soldiers are not waited for), and the HUD counts them. What a person
+  bought for the mission is theirs again when they come back to it. Each takes the mission's materials home, held to what its Riftborn can leave.
+- **What a guest is paid** for Core Security's contract is in their home power's currency, as it is for its host. A colony pays them the raid's
+  reward as their own game reckons it, and no more than the treasury has for the host. The treasury itself pays the host only, the defence is
+  recorded in the host's galaxy only, and an independent colony, which a guest's galaxy does not have, gives them no scrip and no standing.
+- **Measured** in Node on a two-core cloud machine, every place a person's, through the relay's own code:
+
+  | | King of the hill | Team deathmatch | Dreadnought | Big raid | Bulwark, wave 5 |
+  | --- | --- | --- | --- | --- | --- |
+  | People | 16 | 16 | 16 | 8 | 6 |
+  | The host sends, KB a second | 57 | 49 | 63 | 22 | 22 |
+  | The longest message (the relay takes 8,192 bytes) | 3,383 | 2,995 | 3,562 | 2,781 | 2,977 |
+  | A step of the host's, on average | 0.6 ms | 0.6 ms | 0.6 ms | 0.4 ms | 0.6 ms |
+
 1. Team deathmatch, Dreadnought and king of the hill by quick match and by code. A quick match starts at 16, or after 60 s
    (*start*) with bots, and people may join until three quarters of it is over.
 2. **Gear:** quick match caps every item at Advanced (a better one counts as Advanced there, and is not used up); in a
