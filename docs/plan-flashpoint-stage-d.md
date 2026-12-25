@@ -189,8 +189,8 @@ Claude before the owner merges, and in a beta before Part D4's LAN button shows.
 
 ## Part D6. The other battles, and quick match
 **Status:** first half built (items 3 and 4, and item 1's battles by code): `fp-room.js`, `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_modes_t.js`
-(24), `tests/flashpoint_modes_browser_t.js` (13). People have not played it. **To do, its own pull request:** quick match (item 1's rest and item 2),
-and item 5 on the owner's computers.
+(24), `tests/flashpoint_modes_browser_t.js` (13). Second half built (item 1's quick match, item 2): the same files; `tests/flashpoint_quick_t.js` (21),
+`tests/flashpoint_quick_browser_t.js` (16). People have not played either. **To do:** item 5 on the owner's computers.
 - **One room, any battle:** the host picks from their contract board (king of the hill, team deathmatch, Dreadnought, Bulwark, a colony's
   defence; their tour's battle first), and the room's kind is the picked battle's. A battle with one side for people puts everyone on it and has no
   friendly fire ("Decided" item 3); the sides chosen before come back with the next battle that has two.
@@ -209,6 +209,22 @@ and item 5 on the owner's computers.
   | The host sends, KB a second | 57 | 49 | 63 | 22 | 22 |
   | The longest message (the relay takes 8,192 bytes) | 3,383 | 2,995 | 3,562 | 2,781 | 2,977 |
   | A step of the host's, on average | 0.6 ms | 0.6 ms | 0.6 ms | 0.4 ms | 0.6 ms |
+- **Quick match** (Play together › Find a battle; online only, so off until `RELAY` is set, and it says why). The player picks king of the hill, team
+  deathmatch or Dreadnought. The relay sends them to the fullest open room of that kind, or their own game hosts a new one and is told so:
+  if it leaves, the battle ends ("Decided" item 2). It starts by itself at sixteen people, or 60 s after the host is in the room.
+- **Three quarters over** is by the clock or by whatever ends the battle sooner: a ship's hull, the kills, the Dreadnought's road, its hull or its
+  defenders' clones. From then on the relay sends nobody more to it; whoever dropped out may still come back.
+- **Sides are given,** evened before the start, and nobody changes theirs. So a quick match ends no tour and no retainer, whichever power it was
+  fought for (*start*). Standing and pay are as for the side fought on; nobody is moved to another port.
+- **The battle** is on one of the wars' fronts in the host's galaxy, the host's own power's first, whatever their port's board has. It is outside any
+  assault, so that both carriers start whole; its mark on the war is the host's, as item 2 of Part D4 has it.
+- **The next battle** begins a minute after the host is back in the room; nobody is sent there meanwhile. Whoever still reads their pay slip is
+  not pulled in, and comes in once they are back.
+- **No typed chat in a quick match** (`fp-room.js` `TALK`), since it would be between strangers: it waits for "Still open" below.
+- **A room that fills on the way** (the Worker's relay finds a room in one place and asks at another): asked again once, then a room of one's own,
+  opened to others. That also serves someone removed from the fullest room, whom the Worker would send back to it each time.
+- **Measured** in the same way, sixteen people by quick match: 55, 49 and 62 KB a second sent by the host (king of the hill, team deathmatch,
+  Dreadnought), its longest message 4,054 bytes, a step 0.7 to 0.9 ms.
 
 1. Team deathmatch, Dreadnought and king of the hill by quick match and by code. A quick match starts at 16, or after 60 s
    (*start*) with bots, and people may join until three quarters of it is over.

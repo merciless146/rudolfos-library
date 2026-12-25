@@ -585,18 +585,19 @@ async function battle(c, names) {
 /* ---------- (0.38.0, docs/plan-flashpoint-stage-d.md Part D4) a battle with other people ----------
    The room (fp-room.js) over a relay: the online one (net.js RELAY, or ?relay=), or one on the local network. Its clock runs from the
    room's opening to its close, so that a page not in view keeps its place in it. (0.39.0) The lobby
-   (fp-lobby.js) opens it. o: {url (the relay's; none: the online one), code (joining, or this network's own), mode, cap, ff, size, lan, back,
+   (fp-lobby.js) opens it. o: {url (the relay's; none: the online one), code (joining, or this network's own), mode, cap, ff, size, lan, back, quick,
    on(what, a)}; null: no relay to go through. PLAY.cut: a battle dropped out of, to come back to or be paid for */
 const Rm = window.RiftFpRoom, Nt = window.RiftNet, PLAY = {room: null, clock: null, beat: null, lan: false, at: null, cut: null, last: Promise.resolve()};
 const claimOf = () => window.RiftFpNet.claimOf(game.m, buildOf(game.m.origin));
 function openRoom(want, o) {
 	const url = o.url || Nt.relayUrl(location.search); if (!url) return null; closeRoom();
-	const on = (w, a) => { if (PLAY.room !== room) return; if (o.on) o.on(w, a); if (w == 'battle') PLAY.last = PLAY.last.then(() => joinBattle(room, a)).catch(e => { console.error(e); closeRoom(); home() }) };   /* (one after the other: the next may be told while this one's end is still shown) */
-	const tr0 = Nt.ws(Nt.helloUrl(url, {want, ver: BUILD.version, code: o.code, proto: 3, mode: o.mode})), p = {tr: tr0, ver: BUILD.version, me: claimOf(), on};
-	const room = want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back})), hear = tr0.onmessage;
-	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (PLAY.beat) PLAY.beat() });
-	tr0.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() };
-	Cht.room(room); return room }
+	const on = (w, a) => { if (PLAY.room !== room) return; if (w == 'found') { room = PLAY.room = a; PLAY.at.code = a.room.code; Cht.room(a) }   /* (a quick match: the relay has said which part is ours) */
+		if (o.on) o.on(w, a); if (w == 'battle') PLAY.last = PLAY.last.then(() => joinBattle(room, a)).catch(e => { console.error(e); closeRoom(); home() }) };   /* (one after the other: the next may be told while this one's end is still shown) */
+	const dial = want => Nt.ws(Nt.helloUrl(url, {want, ver: BUILD.version, code: o.code, proto: 3, mode: o.mode})), wired = tr => { const hear = tr.onmessage; tr.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() } };
+	const quick = want == 'quick', tr0 = quick ? null : dial(want), p = {tr: tr0, ver: BUILD.version, me: claimOf(), on};
+	let room = quick ? Rm.quick(Object.assign(p, {mode: o.mode, dial, wired})) : want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back, quick: !!o.quick}));
+	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan, quick: quick || !!o.quick}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (PLAY.beat) PLAY.beat() });
+	if (!quick) { wired(tr0); Cht.room(room) } return room }
 /* (a battle still on the page ends with it) */
 function closeRoom() { Cht.room(null); if (PLAY.lan) { PLAY.lan = false; RG.lan.stop() } if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
 /* the contract's battle as every game in the room makes it: plain values (fp-room.js brief), the bots by their own names */
@@ -621,25 +622,31 @@ async function joinBattle(room, b) { if (PLAY.room !== room || room.brief !== b)
 	const N = room.play(window.RiftFpGame.battleOf(battle, sky)); while (!N.ready && !room.gone() && PLAY.room === room) await new Promise(r => { const t = setTimeout(r, 200); PLAY.beat = () => { if (N.ready || room.gone()) { clearTimeout(t); r() } } });
 	PLAY.beat = null; if (PLAY.room !== room || room.brief !== b) return; let res = {S: N.S, left: false, gone: room.gone()};
 	if (N.ready && !res.gone) res = await fight(emp, foe, {battle, fits: b.mode == 'bulwark' ? [] : fitsOf(game.m), sky, net: netOf(room)});
-	const at = PLAY.at, key = room.key, lan = PLAY.at && PLAY.at.lan; if (res.left || res.gone) closeRoom(); else room.done(b); PLAY.res = res; if (PLAY.after) PLAY.after(res); else await took(b, res, {url: at && at.url, code: at && at.code, lan, back: key}) }
+	const at = PLAY.at, key = room.key, lan = PLAY.at && PLAY.at.lan; if (res.left || res.gone) closeRoom(); else room.done(b); PLAY.res = res; if (PLAY.after) PLAY.after(res); else await took(b, res, {url: at && at.url, code: at && at.code, lan, back: key, quick: !!room.quick}) }
 /* ---------- (0.39.0) after a battle in a room ---------- */
 /* a guest's: the slip; or, the line lost, a way back in while the place is kept, and the time fought paid if it is not taken */
 const sameBattle = (a, b) => a.seed == b.seed && a.day == b.day && a.world == b.world && a.mode == b.mode;
 async function took(b, res, at) { const cut = PLAY.cut; PLAY.cut = null; if (cut && !sameBattle(cut.b, b)) await cutPay(cut, null, true); const secs = (res.secs || 0) + (cut && sameBattle(cut.b, b) ? cut.secs : 0), over = res.S.over > 0;
-	if (res.gone && !over) { if (res.gone.why == 'blost') { PLAY.cut = {b, S: res.S, secs, at, until: performance.now() + Rm.BACK * 1000}; cutCard(); return } await cutPay({b, S: res.S, secs}, res.gone); return }
+	if (res.gone && !over) { if (res.gone.why == 'blost') { PLAY.cut = {b, S: res.S, secs, at, until: performance.now() + Rm.BACK * 1000}; cutCard(); return } await cutPay({b, S: res.S, secs, at}, res.gone); return }
 	if (secs < 1) { if (PLAY.room) { Lb.lobby(); Lb.say(tr('The battle ended before a place came free for you: nothing won or lost.')) } else home(); return }
-	await payout(b, res, {host: false, diff: b.diff, cap: b.cap, secs, share: shareOf(secs, res.S.over)}) }
+	await payout(b, res, {host: false, diff: b.diff, cap: b.cap, secs, share: shareOf(secs, res.S.over), quick: at.quick}) }
 /* the part of a battle fought, for its base pay: whoever was there for nine tenths of it was there for all */
 const shareOf = (secs, over) => !(over > 0) || secs >= over * 0.9 ? 1 : Math.max(0, secs / over);
 function cutCard() { const c = PLAY.cut; card('<h1 id="ovT">' + esc(tr('The connection was lost')) + '</h1><p class="small" id="fpCut">' + esc(tr('A bot has your place. It is kept for you for two minutes: go back in and you have your score again. Otherwise you are paid for the time you fought.')) + '</p>',
 	[[tr('Go back in'), () => { if (performance.now() < c.until) Lb.go('join', c.at); else cutEnd(null) }, true, 'fpBackIn'], [tr('Take the pay'), () => cutEnd(null), false, 'fpCutPay']]); $('fpBackIn').focus() }
 /* it is not gone back to (e: why): paid for the time. true: it has the screen */
 function cutEnd(e) { const c = PLAY.cut; if (!c) return false; PLAY.cut = null; cutPay(c, e).catch(x => { console.error(x); home() }); return true }
-const cutPay = (c, e, quiet) => c.secs < 1 ? Promise.resolve(quiet ? null : Lb.together(whyCut(e))) : payout(c.b, {S: c.S, left: false}, {host: false, diff: c.b.diff, cap: c.b.cap, secs: c.secs, cut: whyCut(e), quiet}), whyCut = e => typeof e == 'string' ? e : e ? Lb.why(e) : tr('You did not go back to the battle.');
+const cutPay = (c, e, quiet) => c.secs < 1 ? Promise.resolve(quiet ? null : Lb.together(whyCut(e))) : payout(c.b, {S: c.S, left: false}, {host: false, diff: c.b.diff, cap: c.b.cap, secs: c.secs, cut: whyCut(e), quiet, quick: c.at && c.at.quick}), whyCut = e => typeof e == 'string' ? e : e ? Lb.why(e) : tr('You did not go back to the battle.');
 /* the host's: the contract taken as on the board (what it ends said in the lobby), the battle, and the slip */
-async function roomStart(room, c, diff) { const m = game.m; c.battleDay = c.day; const cap = room.cap, res = await hostBattle(room, c, diff); if (!res) { Lb.lobby(); return } if (m.tour && !c.tour) m.tour = null;
+async function roomStart(room, c, diff) { const m = game.m; c.battleDay = c.day; const cap = room.cap, res = await hostBattle(room, c, diff); if (!res) { Lb.lobby(); return } if (m.tour && !c.tour && !room.quick) m.tour = null;
 	if (room.lost) closeRoom();   /* (the relay went meanwhile: nobody can come to this room any more) */
-	await payout(c, res, {host: true, diff, cap, secs: res.secs, share: 1, cut: res.left ? tr('You left, and the battle ended for everyone.') : null}) }
+	await payout(c, res, {host: true, diff, cap, secs: res.secs, share: 1, quick: room.quick, cut: res.left ? tr('You left, and the battle ended for everyone.') : null}) }
+/* (Part D6) a quick match's battle, when this game is to host it: one of the war's fronts, whatever this port's board has today; the
+   player's own power's first, if it is at war. Outside any assault, so that both ships start whole and none is opened; null: no war has one */
+function quickOf(mode) { const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents, own = w => w.a == m.origin || w.b == m.origin, live = As ? asAll(day).filter(a => a.state.open) : [];
+	for (const w of F.wars().slice().sort((a, b) => own(b) - own(a) || hashStr(a.id + day) - hashStr(b.id + day))) { const side = own(w) ? m.origin : hashStr(w.id + ':' + day) % 2 ? w.a : w.b, at = [{w, side}];
+		const c = (mode == 'tdm' ? skirmishes(at, day, ev) : mode == 'dread' ? dreadnought(at, day, ev) : warOffers(w, side, day, ev, live).filter(c => !c.assault)).find(c => c.P); if (c) return Object.assign(c, {free: true}) }
+	return null }
 /* a contract as side `mine` of its battle sees it: side B fights for the other power, in its currency, at this game's own rate. (Part D6) A
    guest's: Core Security pays in the currency of their home power, as it does its host; a colony the raid's reward as this game reckons it,
    and no more than its treasury has for the host, in its sponsor's currency (an independent one's scrip is known in the host's galaxy
@@ -651,7 +658,7 @@ const baseOf = c => c.mode == 'raid' ? Math.min(Rr ? Rr.reward(c.raiders) : BASE
 const lengthOf = c => c.mode == 'tdm' ? window.RiftFpTdm.TIME : Bt.LIMIT;
 const clash = side => { const r = game.m.retainer; return r && r.p != side && foesOf(r.p).includes(side) ? r : null }, shortOf = id => tr(F.byId(id).name).replace(/^The /, '');
 const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, sideOf: (b, s) => { const c = contractOf(b); return c && (s == 'A' ? empOf(c) : foeOf(c)) }, claim: claimOf, fine: Bt.FINE, shown: n => Cht.shown(n),
-	contracts: () => { const L = offers().filter(c => c.mode != 'tour' && c.mode != 'retainer' && c.P), k = c => c.tour ? 0 : !c.mode || c.mode == 'koth' ? 1 : 2; return L.sort((a, b) => k(a) - k(b)) }, diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd,
+	contracts: () => { const L = offers().filter(c => c.mode != 'tour' && c.mode != 'retainer' && c.P), k = c => c.tour ? 0 : !c.mode || c.mode == 'koth' ? 1 : 2; return L.sort((a, b) => k(a) - k(b)) }, diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd, quick: quickOf,
 	line: c => (c.tour ? tr('Your tour') + ' · ' : '') + (!c.mode || c.mode == 'koth' ? taskOf(c) : tr(placeOf(c))) + ' · ' + tr(empOf(c).name).replace(/^The /, '') + ' ' + tr('against') + ' ' + tr(foeOf(c).name).replace(/^The /, ''),
 	plan: planOf,
 	about: b => { const sky = skyFrom(b), c = contractOf(b); if (!c) return []; if (sky) { const st = Sk.at(sky.P, b.at, 0, Sk.wxAt(sky.W, 0)); Object.assign(c, {P: sky.P, W: sky.W, hour: st.hour, locked: st.hour == null, dayLight: st.light.day}) }
@@ -702,7 +709,7 @@ function refit(m, i, lost) { if (!m.fits[i]) i = m.fit; const st = Object.assign
 function useStock(m, lost, by, cap) {   /* (0.39.0) cap: a room's, what is over it not used up (fp-net.js spare) */ const used = {}; for (const k in by || {[m.fit]: lost || 0}) if (m.fits[k]) for (const [q, x] of Object.entries(Gr.use(window.RiftFpNet.spare(m.fits[k], cap), m.stock, (by || {[k]: lost})[k]))) used[q] = (used[q] || 0) + x; const n = Object.values(used).reduce((a, x) => a + x, 0);
 	return n ? '<dt>' + esc(tr('Stock used ({n} clones lost)', {n: lost})) + '</dt><dd id="fpUsed">' + esc(Object.entries(used).map(([k, x]) => { const r = Gr.parseKey(k); return x + ' × ' + itemName(r) + ' (' + tr(Gr.TIERS[r.tier].name) + ')' }).join(', ')) + '</dd>' : '' }
 /* ---------- the pay slip (Part 2d, item 2) ---------- */
-/* r (0.39.0): a battle in a room: {host, diff (its bots'), cap (its gear's), secs (fought), share (of the battle), cut (why it was broken off: paid
+/* r (0.39.0): a battle in a room: {host, diff (its bots'), cap (its gear's), secs (fought), share (of the battle), quick (a quick match's), cut (why it was broken off: paid
    for the time, no win or loss, no standing moved), quiet (no card)}; c is then the host's contract, or a guest's brief of it */
 async function payout(c, res, r) {
 	const m = game.m, S = r && !r.host ? Rm.tally(res.S, res.S.playerId, r.secs) : res.S, me = Bt.player(S), mine = r ? me.side : 'A', diff = r ? r.diff : m.diff, guest = !!r && !r.host; if (r) c = seenBy(guest ? contractOf(c) : c, mine);
@@ -711,7 +718,7 @@ async function payout(c, res, r) {
 	   moves on with it, as a jump's time does for a pilot */
 	game.gal.day += 1; m.day = Math.floor(game.gal.day);
 	/* (0.4.0) the transports leave the mercenary at their side's port behind that front */
-	if (!bwk && !c.indep && (!r || (r.host && mine == 'A'))) m.port = window.RiftFpMarket.frontPort(c);   /* (0.22.0: no power's transports from an independent colony: back where they were) */ Shop.settle();   /* (0.14.0: from the Core, back to the port they left from) */
+	if (!bwk && !c.indep && (!r || (r.host && !r.quick && mine == 'A'))) m.port = window.RiftFpMarket.frontPort(c);   /* (0.22.0: no power's transports from an independent colony: back where they were) */ Shop.settle();   /* (0.14.0: from the Core, back to the port they left from) */
 	m.rec.battles++;
 	m.rec.kills += me.pts.kills; m.rec.revives += me.pts.revives; m.rec.downed += me.pts.deaths;
 	const usedRow = useStock(m, me.lost, me.lostBy, r && r.cap), tdm = c.mode == 'tdm', minus = tdm ? 5 : 10;
@@ -745,7 +752,7 @@ async function payout(c, res, r) {
 	const dRep = c.indep ? guest ? 0 : Fc.stand(m, c.col, won) : bwk ? (won ? 25 : 2 * S.bw.wavesWon - 5) : slip.draw ? 0 : won ? (tdm ? 10 : 20) : -minus; if (!c.indep) m.rep[c.side] = Math.max(-1000, Math.min(1000, (m.rep[c.side] || 0) + dRep));
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	/* (0.39.0) fought for an enemy of the power that retains them (in a room one may be on either side) */
-	const ends = r ? clash(c.side) : null; if (ends) m.retainer = null;
+	const ends = r && !r.quick ? clash(c.side) : null;   /* (a quick match's sides are given, not chosen) */ if (ends) m.retainer = null;
 	await persist();
 	const L = {fine: 'Friendly fire: {f} brought down', treasury: 'All the colony\'s treasury holds', retainer: 'Retainer: +15%', base: r && r.share < 1 ? 'Base fee, for the {s}% of the battle you fought' : 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'raid' ? (S.how == 'time' ? 'The raiders gave up: +50%' : 'The raid driven off: +100%') : c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
 	const line = (k, v) => '<dt>' + esc(tr(L[k], {f: me.pts.ff, s: r ? Math.round(r.share * 100) : 100, p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
