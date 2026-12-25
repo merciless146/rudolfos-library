@@ -90,6 +90,8 @@ const tugFreq = m => TUG.f * Math.pow(2, TUG.oct * Math.max(-1, Math.min(1, m)))
 const set = (p, v, tc) => p.setTargetAtTime(v, C.currentTime, tc || 0.06);
 
 A.unlock = () => ctx();
+/* (music.js) the context and where music goes in: past the cockpit's muffling, under the master volume; null until sound has begun */
+A.bus = () => C && master ? {C, out: master} : null;
 A.setOn = on => { A.on = on; if (C) set(master.gain, mv(), 0.05) };
 function mix() { if (!C) return; eng.gain.value = VOL.engines / 80; fx.gain.value = VOL.effects / 80; alr.gain.value = VOL.alerts / 100 }
 A.setVolumes = v => { for (const k in VOL) if (typeof v[k] == 'number') VOL[k] = Math.max(0, Math.min(100, v[k])); if (C) { set(master.gain, mv(), 0.05); mix() } };
