@@ -27,6 +27,7 @@ const DEFAULTS = () => ({
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
 	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
+	wing: {safety: true},   /* (0.9.118) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
 /* the actions on the Controls page, in groups (the debug keys aren't listed) */
@@ -92,6 +93,7 @@ function sanitise(x, actions, langs) {
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
 		chat: (h => ({filter: bool(h.filter, true), blocked: (Array.isArray(h.blocked) ? h.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)}))(x.chat || {}),
+		wing: {safety: bool((x.wing || {}).safety, true)},
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
 const NEWER = ['chat', 'chatChannel'];
@@ -146,6 +148,7 @@ function open(el, S, env) {
 			+ '<p class="st-note">' + esc(T(simple ? 'Simple: the core keys only, flight assist always on, and the assists below on. Everything else is in the radial menu (~).' : 'Full: every key, and flight assist yours to switch off.')) + '</p>'
 			+ head('Assists') + row('Automatic landing gear', onOff('controls.autoGear', c.autoGear)) + row('Automatic spotlights', onOff('controls.autoLights', c.autoLights))
 			+ row('Landing assist', onOff('controls.landAssist', c.landAssist)) + row('Automatic jumps along a route', onOff('controls.autoRoute', c.autoRoute))
+			+ head('Wing') + row('Breaker safety', onOff('wing.safety', S.wing.safety)) + '<p class="st-note">' + esc(T('While it is on, no cruisebreaker works between you and your wing. A contest between two of a wing needs both to have it off. It changes nothing about other ships.')) + '</p>'
 			+ head('Keyboard and gamepad') + (wait ? '<p class="st-wait">' + esc(T(wait.slot == 2 ? 'Press a key or gamepad button (Esc cancels)' : 'Press a key, a mouse button or the wheel (Esc cancels)')) + '</p>' : '') + (note ? '<p class="st-note">' + esc(note) + '</p>' : '');
 		for (const [g, acts] of GROUPS) {
 			if (simple && !acts.some(a => SIMPLE.includes(a))) continue;

@@ -26,9 +26,9 @@ const {start, ok, done} = require('./cruise_harness.js');
 			g.own = {owner: g.P.origin, contested: false}; let c = meet('trader', 'mule', 3, 1, 5); c.n.wanted = null; o.crime = D.cru.crime(c.n); c.n.wanted = {code: 'X', amount: 1}; o.wanted = D.cru.crime(c.n); c.n.wanted = null; g.own = {owner: null}; o.wild = D.cru.crime(c.n); const p = ahead('pirate', 'corsair', 3, 1, 9); g.own = {owner: g.P.origin}; o.pirate = D.cru.crime(p.n); return o;
 		});
 		ok('3. it works only in cruise; on a ship that has done nothing it is a crime where there is law, and none on the wanted, on a pirate or in the wild', /^A cruisebreaker works only in cruise/.test(C.off) && C.crime && !C.wanted && !C.wild && !C.pirate, C);
-		/* (through Part 5's own way of ending it, a yield: both drop together, clean) */
+		/* (through Part 5's own way of ending it, a yield: both drop together, clean; 0.9.118: held on it, as the other ship now turns as its hull can) */
 		const E = await f.evaluate(() => {
-			const D = RiftDebug, g = D.game; g.own = {owner: g.P.origin, contested: false}; const c = meet('trader', 'mule', 3, 1, 5), n = c.n; n.wanted = null; D.cru.go(); let i = 0; while (g.cruise.on && i++ < 60 * 40) D.step(1, false); D.step(1);
+			const D = RiftDebug, g = D.game; g.own = {owner: g.P.origin, contested: false}; const c = meet('trader', 'mule', 3, 1, 5), n = c.n; n.wanted = null; D.cru.go(); const X = D.cru.X(); X.gives = 0.3; let i = 0; while (g.cruise.on && i++ < 60 * 40) { D.s.q = RiftScene.lookRotation(X.b, [0, 0, 1]); D.s.w = [0, 0, 0]; D.step(1, false) } D.step(1);
 			const d = V.len(V.sub(n.s.p, D.s.p)), a = V.dot(V.norm(V.sub(n.s.p, D.s.p)), RiftFlight.forward(D.s)), o = {on: g.cruise.on, inst: D.instList().includes(n), d, a, prov: n.provoked, tgt: g.tgt == n, list: D.cru.list().includes(c), rest: n.restTill - g.t, said: g.msgs.map(m => m.text).filter(t => /crime|with you/.test(t))};
 			D.step(180, false); o.mode = n.ai.mode; o.stand = n.stand; o.rival = n.rival == D.ME || n.rival === null; return o;
 		});
