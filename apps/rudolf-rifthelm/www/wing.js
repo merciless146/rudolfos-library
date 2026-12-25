@@ -188,6 +188,15 @@ function fit(m) {
 	return size() <= WING.max ? m : null;
 }
 
-const RiftWing = {WING, centre, centreIn, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
+/* the fights in a system as its keeper tells the wing of them, for their navigation lists: one of the war's, by its size, and an
+   assault over a world: {size, sides (the two powers), c (its centre), n (how many ships of each side are left), more (others
+   may come), world (an assault's)} */
+const FIGHTS = ['encounter', 'skirmish', 'battle', 'assault'];
+const packFight = q => [FIGHTS.indexOf(q.size), q.sides[0], q.sides[1], q.c.map(v => Math.round(v)), q.n ? q.n.map(v => Math.min(99, v)) : [0, 0], q.more ? 1 : 0, ...(q.world ? [q.world] : [])];
+function unpackFight(x) {
+	if (!Array.isArray(x) || !FIGHTS[x[0]] || !str(x[1], 40) || !str(x[2], 40) || !vec3(x[3], 1e13) || !Array.isArray(x[4]) || x[4].length != 2 || !x[4].every(v => Number.isInteger(v) && v >= 0 && v < 100) || (FIGHTS[x[0]] == 'assault') != (typeof x[6] == 'string' && x[6].length > 0 && x[6].length <= 60)) return null;
+	return {size: FIGHTS[x[0]], sides: [x[1], x[2]], c: x[3].slice(), n: x[4].slice(), more: x[5] === 1, world: x[6] ? x[6].replace(/[<>]/g, '') : null};
+}
+const RiftWing = {packFight, unpackFight, WING, centre, centreIn, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
 if (isNode) module.exports = RiftWing; else root.RiftWing = RiftWing;
 })(typeof window != 'undefined' ? window : globalThis);

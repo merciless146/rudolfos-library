@@ -13,12 +13,15 @@ of the arrow will have an inset static compass icon in the same wireframe style.
 - `.` (the next target) is as it was.
 - A surface port far off was called "STAR, CLASS" on the target's card: it says "Surface port" now.
 
-Tests: `rifthelm_navpick_t.js` (11) and `rifthelm_navpick_browser_t.js` (10, with a real key and wheel), both new.
+Tests: `rifthelm_navpick_t.js` (14) and `rifthelm_navpick_browser_t.js` (13, with a real key and wheel), both new.
 
 **A war's fights are navigation targets** (the owner, the same day: "their nomenclature should follow whether they are a small/medium/large
 battle as encounter/skirmish/battle"). The game had the three sizes and said so on arrival, but a fight could not be targeted. Now it can,
 from your arrival to its end: "Encounter: Nyarmos – Isharroias", "Skirmish: …" or "Battle: …", with its ships counted, by `5`, by `.` and
 by touch. Cruise slows for it and drops out at its edge, about 5 km off; with one side gone it is over, and leaves the list. An assault over a world keeps its
-name and is marked a battle. A wing's guests do not have it: the ships are the host's, and their game is not told of the fight.
+name and is marked a battle. A wing's guests have both too: whoever keeps the system tells them, once a second, where it is and who is left.
 
-Tests: `rifthelm_fightnav_browser_t.js` (7, new); `rifthelm_war_browser_t.js` has one more.
+**By gamepad:** hold the target button (X) for a third of a second and the list opens; the D-pad's up and down turn it (held, it repeats);
+let go to take it. A short press still targets what is in the reticle. The Controls screen says both ways.
+
+Tests: `rifthelm_fightnav_browser_t.js` (7, new), `rifthelm_wingfight_browser_t.js` (5, new: two pilots through the relay); `rifthelm_war_browser_t.js` has one more.

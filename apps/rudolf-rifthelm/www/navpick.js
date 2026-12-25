@@ -3,7 +3,7 @@
    it, and letting the key go takes whatever is at its middle as the navigation target (the owner, 2026-12-25).
    - open(list, now, dist): the list, nearest first as it is at that moment (it does not reorder while you read it), at `now`;
    - refresh(P, list): what is gone leaves it (a wake fades) and what is new comes at its end;
-   - turn(P, dy, mode): the wheel; returns how far it moved. A notch is a step, a trackpad's small moves add up to one;
+   - move(P, n): n steps, by a gamepad's D-pad; turn(P, dy, mode): the wheel; each returns how far it moved. A notch is a step, a trackpad's small moves add up to one;
    - glide(P, dt, still): the list drawn moving to where it is, or there at once with motion reduced;
    - rows(H, top, bottom): how many show above the middle and below it;
    - draw(ctx, o): the arrow, a wireframe with a compass set in it (it never turns), and the tabs.
@@ -26,8 +26,10 @@ function turn(P, dy, mode) {
 	if (!dy) return 0; let n;
 	if (mode || Math.abs(dy) >= NOTCH) { P.acc = 0; n = Math.sign(dy) * (mode ? 1 : clamp(Math.round(Math.abs(dy) / 110), 1, 5)) }
 	else { if (P.acc * dy < 0) P.acc = 0; P.acc += dy; n = Math.trunc(P.acc / NOTCH); P.acc -= n * NOTCH }
-	const to = clamp(P.i + n, 0, P.list.length - 1), by = to - P.i; P.i = to; return by;
+	return move(P, n);
 }
+/* n steps down (or up), as far as its ends; how far it went */
+function move(P, n) { const to = Math.max(0, clamp(P.i + n, 0, P.list.length - 1)), by = to - P.i; P.i = to; return by }
 function glide(P, dt, still) { P.pos = still || Math.abs(P.i - P.pos) < 0.01 ? P.i : P.pos + (P.i - P.pos) * (1 - Math.exp(-18 * dt)) }
 const rows = (H, top, bottom) => ({up: clamp(Math.floor((H / 2 - top) / ROW - 0.5), 1, MOST), down: clamp(Math.floor((bottom - H / 2) / ROW - 0.5), 1, MOST)});
 
@@ -80,6 +82,7 @@ function draw(ctx, o) {
 /* what a target is, said short; in the languages the game offers (wakes: cruisewords.js and cruisers.js have theirs) */
 const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Navigation list (hold + wheel)': ['Lista de navegación (mantener + rueda)', 'Lista de navegação (segurar + roda)', 'Liste de navigation (maintenir + molette)', 'Navigationsliste (halten + Rad)', 'Список навигации (удерживать + колесо)', '导航列表（按住 + 滚轮）', 'ナビ一覧（長押し + ホイール）', '항법 목록 (누른 채 휠)'],
+	'hold {k}, D-pad ↑ ↓': ['mantener {k}, cruceta ↑ ↓', 'segurar {k}, direcional ↑ ↓', 'maintenir {k}, croix ↑ ↓', '{k} halten, Steuerkreuz ↑ ↓', 'удерживать {k}, крестовина ↑ ↓', '按住 {k}，方向键 ↑ ↓', '{k} 長押し、十字キー ↑ ↓', '{k} 누른 채 방향 패드 ↑ ↓'],
 	'Starport': ['Puerto estelar', 'Espaçoporto', 'Port stellaire', 'Raumhafen', 'Звёздный порт', '星港', '宇宙港', '우주항'],
 	'Surface port': ['Puerto de superficie', 'Porto de superfície', 'Port de surface', 'Oberflächenhafen', 'Наземный порт', '地表港口', '地上港', '지상 항구'],
 	'Ground site': ['Emplazamiento en tierra', 'Local em solo', 'Site au sol', 'Bodenanlage', 'Наземный объект', '地面遗址', '地上サイト', '지상 유적'],
@@ -96,6 +99,6 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 const WORDS = Object.fromEntries(Object.entries(LIST).map(([en, l]) => [en, Object.fromEntries(CODES.map((c, i) => [c, l[i]]))]));
 const kindOf = x => ({wake: 'Low wake', highwake: 'High wake', port: 'Surface port', groundsite: 'Ground site', carrier: 'Your fleet carrier', planet: 'Planet', star: x.bh ? 'Black hole' : 'Star', ring: 'Rings', assault: 'Battle', wreck: 'Wreck'})[x.kind] || 'Starport';
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftNavPick = {open, refresh, turn, glide, rows, draw, arrow, compass, kindOf, WORDS, ROW, ARROW};
+const RiftNavPick = {open, refresh, turn, move, glide, rows, draw, arrow, compass, kindOf, WORDS, ROW, ARROW};
 if (typeof module != 'undefined') module.exports = RiftNavPick; else root.RiftNavPick = RiftNavPick;
 })(typeof window != 'undefined' ? window : globalThis);
