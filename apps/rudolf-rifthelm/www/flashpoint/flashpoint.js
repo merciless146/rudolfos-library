@@ -47,7 +47,7 @@
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
-const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.38.0'};
+const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.38.1'};
 const Gr = window.RiftFpGear, Lk = window.RiftFpLook, Ar = window.RiftFpArms, Sk = window.RiftFpSky, HUD = window.RiftFpHud, I18 = window.RiftI18n, F = window.RiftFactions, Sv = window.RiftSave, M = window.RiftMerc, Ca = window.RiftCareer, Ch = window.RiftChoice, Fl = window.RiftFlags, E = window.RiftEconomy, G = window.RiftGalaxy, Bt = window.RiftFpBattle;
 const Q = new URLSearchParams(location.search);
 /* (0.9.0) Flashpoint's own settings (fp-settings.js), kept in their own save: Rifthelm's are Rifthelm's */
@@ -530,7 +530,7 @@ function queue(c) {
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk2); contracts() }, false, 'fpBack']]);
 		let n2 = 3; const tk2 = setInterval(() => { n2--; const el = $('fpCount'); if (el) el.textContent = String(n2); if (n2 <= 0) { clearInterval(tk2); battle(c, names) } }, Q.has('fast') ? 60 : 800); return }
 	card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Against bots: fifteen soldiers fill the battle with you.')) + '</p>'
-		+ '<div class="fp-roster"><div><b>' + esc(emp.name.replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(foe.name.replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
+		+ '<div class="fp-roster"><div><b>' + esc(tr(emp.name).replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(tr(foe.name).replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk); contracts() }, false, 'fpBack']]);
 	let n = 3; const tk = setInterval(() => { n--; const el = $('fpCount'); if (el) el.textContent = String(n); if (n <= 0) { clearInterval(tk); battle(c, names) } }, Q.has('fast') ? 60 : 800);
 }
