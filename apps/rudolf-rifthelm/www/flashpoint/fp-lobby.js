@@ -21,7 +21,7 @@ function make(env) {
 		bunreachable: 'Could not reach the relay.', busy: 'The relay is busy: try again in a minute.', limit: 'Too many messages: the relay closed the connection.', closed: 'The relay closed the connection.', bad: 'The relay did not understand this game.'};
 	X.why = e => !e ? '' : e.why == 'bversion' ? tr('The host runs version {a} and you run {b}: both need the same version.', {a: e.theirs || '?', b: env.version}) : tr(WHY[e.why] || WHY.closed);
 	/* what someone is called */
-	const called = p => p.id == me() || !game.fs || game.fs.hud.people ? p.name : tr('Player {n}', {n: p.id + 1}), me = () => PLAY.room ? PLAY.room.role == 'host' ? 0 : PLAY.room.id : null;
+	const called = p => p.id == me() || !game.fs || game.fs.hud.people ? p.id == me() || !env.shown ? p.name : env.shown(p.name) : tr('Player {n}', {n: p.id + 1}), me = () => PLAY.room ? PLAY.room.role == 'host' ? 0 : PLAY.room.id : null;
 	const note = t => { const n = $('fpTgNote'); if (n) n.textContent = t };
 
 	/* ---------- the way in ---------- */

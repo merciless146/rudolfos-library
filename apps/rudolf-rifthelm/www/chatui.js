@@ -10,8 +10,8 @@
    - The game goes on behind it: nothing here pauses anything.
    env: {T(text, vars), lang(), settings() ({filter, blocked}), save(names), cue(name), want(on) (the page's keys wanted while the
      keyboard is elsewhere), opened(), closed(focus), may() (may the line open now), labels: {channel: name}, who: {channel: who reads it},
-     nameless (what somebody without a name is called)}
-   room({N, kind, me(), names() (seat -> name)}) starts one; room(null) ends it. GPL-2.0-or-later. ===== */
+     nameless (what somebody without a name is called), hide() (true: everyone but oneself is shown as nameless() says; blocks still go by the name)}
+   room({N, kind, me(), names() (seat -> name), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
@@ -25,6 +25,10 @@ const WORDS = {
 	'Team': {es: 'Equipo', pt: 'Equipe', fr: 'Équipe', de: 'Team', ru: 'Команда', zh: '队伍', ja: 'チーム', ko: '팀'},
 	'Read by the pilots of your wing in this star system.': {es: 'Lo leen los pilotos de tu ala en este sistema estelar.', pt: 'Lido pelos pilotos da sua ala neste sistema estelar.', fr: 'Lu par les pilotes de votre escadrille dans ce système stellaire.', de: 'Lesen die Piloten deiner Staffel in diesem Sternsystem.', ru: 'Читают пилоты вашего звена в этой звёздной системе.', zh: '本星系中你编队的飞行员可以看到。', ja: 'この星系にいる編隊のパイロットが読めます。', ko: '이 항성계에 있는 편대 조종사들이 읽습니다.'},
 	'Read by your whole wing, wherever they are.': {es: 'Lo lee toda tu ala, esté donde esté.', pt: 'Lido por toda a sua ala, onde quer que esteja.', fr: 'Lu par toute votre escadrille, où qu’elle soit.', de: 'Liest deine ganze Staffel, wo sie auch ist.', ru: 'Читает всё ваше звено, где бы оно ни было.', zh: '你的整个编队都可以看到，无论身在何处。', ja: 'どこにいても、編隊の全員が読めます。', ko: '어디에 있든 편대 전체가 읽습니다.'},
+	'Instance': {es: 'Instancia', pt: 'Instância', fr: 'Instance', de: 'Instanz', ru: 'Бой', zh: '本局', ja: 'インスタンス', ko: '인스턴스'},
+	'Read by everyone in the room, on both sides.': {es: 'Lo lee toda la sala, de ambos bandos.', pt: 'Lido por todos na sala, dos dois lados.', fr: 'Lu par toute la salle, dans les deux camps.', de: 'Lesen alle im Raum, auf beiden Seiten.', ru: 'Читают все в комнате, обе стороны.', zh: '房间内双方所有人都可以看到。', ja: '部屋の全員、両陣営が読めます。', ko: '방에 있는 양쪽 모두가 읽습니다.'},
+	'Read by your own side only.': {es: 'Solo lo lee tu bando.', pt: 'Lido só pelo seu lado.', fr: 'Lu par votre camp seulement.', de: 'Liest nur deine eigene Seite.', ru: 'Читает только ваша сторона.', zh: '只有己方可以看到。', ja: '自分の陣営だけが読めます。', ko: '우리 편만 읽습니다.'},
+	'You have no side yet: write to the instance.': {es: 'Aún no tienes bando: escribe en la instancia.', pt: 'Ainda não tem um lado: escreva na instância.', fr: 'Vous n’avez pas encore de camp : écrivez dans l’instance.', de: 'Du hast noch keine Seite: Schreib in die Instanz.', ru: 'У вас ещё нет стороны: пишите в канал боя.', zh: '你还没有加入任何一方：请在本局频道发言。', ja: 'まだ陣営がありません。インスタンスに書いてください。', ko: '아직 편이 없습니다. 인스턴스에 쓰세요.'},
 	'Read by the other pilot.': {es: 'Lo lee el otro piloto.', pt: 'Lido pelo outro piloto.', fr: 'Lu par l’autre pilote.', de: 'Liest der andere Pilot.', ru: 'Читает другой пилот.', zh: '对方飞行员可以看到。', ja: '相手のパイロットが読めます。', ko: '상대 조종사가 읽습니다.'},
 	'The other pilot': {es: 'El otro piloto', pt: 'O outro piloto', fr: 'L’autre pilote', de: 'Der andere Pilot', ru: 'Другой пилот', zh: '对方飞行员', ja: '相手のパイロット', ko: '상대 조종사'},
 	'You': {es: 'Tú', pt: 'Você', fr: 'Vous', de: 'Du', ru: 'Вы', zh: '你', ja: 'あなた', ko: '나'},
@@ -91,7 +95,7 @@ function create(el, env) {
 		B = Ch.book({kind: r.kind, lang: env.lang, filtering: () => env.settings().filter !== false, blocked: S.blocked, save: names => env.save(names), now: env.now});
 		if (B.channels.length > 1) B.pick('team');   /* (friends flying together: the wing first) */
 		r.N.on('chat', m => { if (R !== r) return; seats(); const l = B.hear(m); if (l && !l.mine) env.cue('line'); show() });
-		r.N.on('chatno', why => { if (R !== r) return; U.note(why == 'silenced' ? 'The host has silenced you: you can read, not write.' : why == 'fast' ? 'One line a second: send it again.' : 'Your last line was not sent.') });
+		r.N.on('chatno', why => { if (R !== r) return; U.note(why == 'silenced' ? 'The host has silenced you: you can read, not write.' : why == 'fast' ? 'One line a second: send it again.' : why == 'side' ? 'You have no side yet: write to the instance.' : 'Your last line was not sent.') });
 	};
 	/* who sits where, as the game knows it now: a seat with another name is another player, and no longer muted */
 	const at = new Map();
@@ -100,11 +104,12 @@ function create(el, env) {
 		for (const s of [...at.keys()]) if (!now.has(s)) { at.delete(s); B.left(s); if (sel === s) sel = null }
 		for (const [s, n] of now) if (at.get(s) !== n) { if (at.has(s)) B.left(s); at.set(s, n); B.sit(s, n) }
 	}
-	const called = s => s === B.me ? T('You') : B.name(s) || (env.nameless ? env.nameless(s) : '?');
+	const hid = () => !!(env.hide && env.hide() && env.nameless), called = s => s === B.me ? T('You') : (hid() ? '' : B.name(s)) || (env.nameless ? env.nameless(s) : '?');
 	U.live = () => !!(R && R.N.chat && R.N.state == 'ready' && !R.N.ended);
 	U.isOpen = () => open;
 	/* the others in the room, for a screen of the game's own; what may be done about each */
-	U.people = () => { if (!U.live()) return []; seats(); return [...at.keys()].filter(s => s !== B.me).map(s => ({seat: s, name: called(s), muted: B.isMuted(s), blocked: B.isBlocked(s), named: !!at.get(s)})) };
+	U.people = () => { if (!U.live()) return []; seats(); return [...at.keys()].filter(s => s !== B.me).map(s => Object.assign({seat: s, name: called(s), muted: B.isMuted(s), blocked: B.isBlocked(s), named: !!at.get(s)}, R.silence ? {silent: R.silent(s)} : null)) };
+	U.pick = ch => { if (B) { B.pick(ch); show() } };
 	U.mute = (s, on) => { if (B) { B.mute(s, on); show() } };
 	U.block = (s, on) => { if (B) { B.block(s, on); show() } };
 	U.unblock = name => { if (B) { B.unblock(name); show() } };
@@ -159,19 +164,20 @@ function create(el, env) {
 			const act = (text, fn) => { const m = btn('ch-act', () => { fn(); sel = null; show(true); input.focus() }); m.textContent = T(text); menu.append(m) };
 			if (!p.blocked) act(p.muted ? 'Unmute' : 'Mute', () => B.mute(p.seat, !p.muted));
 			if (p.named) act(p.blocked ? 'Unblock' : 'Block', () => B.block(p.seat, !p.blocked));
+			if (R.silence) act(p.silent ? 'Let them write' : 'Silence for everyone', () => R.silence(p.seat, !p.silent));
 			menu.append(mk('p', 'ch-hint', T('Mute hides what they write until they leave; Block, always, by their name. Only on your screen: they are not told.')));
 		}
 	}
 	function show(force) {
 		if (!B) return;
 		if (note && Date.now() - note.at > 6000) note = null;
-		const live = U.live(), L = !live ? [] : open ? B.lines().slice(-40) : B.recent(U.max || 6), P = open ? U.people() : [];
-		const s = JSON.stringify([open, live, env.lang(), B.channel, sel, note && note.text, L.map(l => [l.n, l.who, l.s]), P, !!U.button]);
+		const live = U.live(), L = !live ? [] : open ? B.lines().slice(-40) : U.stay ? B.lines().slice(-(U.max || 6)) : B.recent(U.max || 6), P = open ? U.people() : [];
+		const s = JSON.stringify([open, live, hid(), env.lang(), B.channel, sel, note && note.text, L.map(l => [l.n, l.who, l.s]), P, !!U.button]);
 		if (!force && s === sig) return; sig = s;
 		el.classList.toggle('open', open); el.hidden = !live;
 		/* (a line already there and the same stays as it is: a screen reader says each once, and the place scrolled to is kept) */
 		const end = log.scrollHeight - log.scrollTop - log.clientHeight < 24, had = new Map([...log.children].map(p => [p.dataset.k, p])), keep = new Set();
-		for (const l of L) { const by = l.mine ? T('You') : l.who || called(l.f), tag = '[' + T(env.labels[l.ch] || l.ch) + '] ', k = l.n + tag + by + '\n' + l.s; let p = had.get(k); keep.add(k);
+		for (const l of L) { const by = l.mine ? T('You') : (hid() ? '' : l.who) || called(l.f), tag = '[' + T(env.labels[l.ch] || l.ch) + '] ', k = l.n + tag + by + '\n' + l.s; let p = had.get(k); keep.add(k);
 			if (!p) { p = mk('p', 'ch-l ch-' + l.ch); p.dataset.k = k; p.append(mk('span', 'ch-tag', tag), mk('bdi', 'ch-by', by), ': ', mk('bdi', 'ch-s', l.s)) }
 			const i = keep.size - 1, now = log.children[i]; if (now !== p) log.insertBefore(p, now || null) }
 		for (const p of [...log.children]) if (!keep.has(p.dataset.k)) p.remove();
@@ -185,8 +191,8 @@ function create(el, env) {
 		input.setAttribute('aria-label', T('Your line')); input.placeholder = T('Your line'); go.textContent = T('Send'); shut.textContent = '✕'; shut.setAttribute('aria-label', T('Close')); call.textContent = T('Chat');
 		hint.textContent = T(reads) + ' ' + T(more ? 'Enter sends, Tab changes the channel, Esc closes.' : 'Enter sends, Esc closes.');
 	}
-	/* where it stands: css values; button: whether it has a button of its own; max: how many lines over the HUD */
-	U.place = (css, o) => { U.button = !!(o && o.button); U.max = o && o.max; const k = JSON.stringify([css, o]); if (k === pos) return; pos = k; el.style.cssText = ''; for (const c in css) el.style.setProperty(c, css[c]) };
+	/* where it stands: css values; button: whether it has a button of its own; max: how many lines while closed; stay: they stay, however old */
+	U.place = (css, o) => { U.button = !!(o && o.button); U.max = o && o.max; U.stay = !!(o && o.stay); const k = JSON.stringify([css, o]); if (k === pos) return; pos = k; el.style.cssText = ''; for (const c in css) el.style.setProperty(c, css[c]) };
 	/* a few times a second: lines whose time is up go, a room that ended closes */
 	U.step = () => { if (!R) return; if (open && (!U.live() || !env.may())) U.close(false); show() };
 	return U;

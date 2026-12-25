@@ -89,6 +89,8 @@ function run(o) {
 		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !(FIELD && !FIELD.ROAD_FIELD), flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
+		/* (Stage D, Part D11) chat, in a battle with other people (fp-chat.js): the keys and the mouse while its line is open, a soft click for a line */
+		const CH = NET && o.chat || null; if (CH) CH.battle = {typing: IN.typing, active: IN.active, cue: () => SND.click()};
 		const SND = Snd.create({volume: c => Fs.vol(FS, c)});
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names, opt: null};
 		/* touch's buttons */
@@ -99,6 +101,8 @@ function run(o) {
 		const modeB = document.createElement('button'); modeB.dataset.tb = 'mode'; modeB.textContent = tr('Mode'); modeB.setAttribute('aria-label', tr('Fire mode')); modeB.hidden = true; touch.appendChild(modeB); IN.button(modeB, 'mode');
 		/* (0.25.0) under an assault's orbit, the squad leader's calls */
 		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
+		/* chat's button, while the room carries it: opened as the finger lifts, when a browser shows its keyboard */
+		const chatB = document.createElement('button'); chatB.dataset.tb = 'chat'; chatB.textContent = tr('Chat'); chatB.setAttribute('aria-label', tr('Chat: write a line')); chatB.hidden = true; chatB.onclick = () => { if (CH) CH.open() }; touch.appendChild(chatB);
 		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
 		const touchLook = () => { const T = FS.touch; touch.hidden = T.show == 'off' || (T.show == 'auto' && !coarse); touch.style.opacity = T.opacity / 100; touch.style.zoom = T.size / 100; touch.classList.toggle('lh', T.left) };
 		touchLook();
@@ -147,6 +151,7 @@ function run(o) {
 			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
+		const shown = n => o.chat ? o.chat.shown(n) : n;   /* (rude names hidden, by the filter's checkbox) */
 		let paused = false, done = false, fought = 0;
 		let setUI = null;
 		function pause() { if (paused || S.over) return; paused = true; g.paused = !NET; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
@@ -155,12 +160,12 @@ function run(o) {
 			const b = document.getElementById('fpResume'); if (b) b.focus() }
 		/* (0.39.0) the people in the host's battle: one may be removed, and cannot come back to this room */
 		function players() { const L = ROOM.list().filter(p => p.id);
-			o.card('<h1 id="ovT">' + escT(tr('Players')) + '</h1><p class="small">' + escT(tr('Someone removed cannot come back to this room.')) + '</p><div class="fp-slots" id="fpPeople">' + L.map(p => '<div class="fp-slot"><b>' + escT(FS.hud.people ? p.name : tr('Player {n}', {n: p.id + 1})) + '</b><span>' + escT(o.names[p.side] || '') + '</span><button data-out="' + p.id + '">' + escT(tr('Remove')) + '</button></div>').join('') + '</div>', [[tr('Back'), menu, true, 'fpPeopleBack']]);
+			o.card('<h1 id="ovT">' + escT(tr('Players')) + '</h1><p class="small">' + escT(tr('Someone removed cannot come back to this room.')) + '</p><div class="fp-slots" id="fpPeople">' + L.map(p => '<div class="fp-slot"><b>' + escT(FS.hud.people ? shown(p.name) : tr('Player {n}', {n: p.id + 1})) + '</b><span>' + escT(o.names[p.side] || '') + '</span><button data-out="' + p.id + '">' + escT(tr('Remove')) + '</button></div>').join('') + '</div>', [[tr('Back'), menu, true, 'fpPeopleBack']]);
 			document.getElementById('fpPeople').onclick = e => { const b = e.target.closest('button[data-out]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Remove: sure?'); return } ROOM.remove(+b.dataset.out); if (ROOM.list().length > 1) players(); else menu() };
 			document.getElementById('fpPeopleBack').focus() }
 		/* the settings, over the battle: each change applied at once (env.apply) and kept */
 		function settings(tab) { o.card('<h1 id="ovT">' + tr('Settings') + '</h1><div id="fpSet"></div>', [[tr('Back'), menu, true, 'fpSetBack']]);
-			setUI = Fs.open(document.getElementById('fpSet'), FS, {T: tr, tab: typeof tab == 'number' ? tab : 0, langs: o.langs ? o.langs() : null, osName: o.osLangName, apply: a => { apply(a); if (o.onSettings) o.onSettings(a); if (a == 'lang' && setUI) { const t = setUI.tab; settings(t) } }}) }
+			setUI = Fs.open(document.getElementById('fpSet'), FS, {T: tr, tab: typeof tab == 'number' ? tab : 0, langs: o.langs ? o.langs() : null, osName: o.osLangName, unblock: n => { if (o.chat) o.chat.unblock(n) }, apply: a => { apply(a); if (o.onSettings) o.onSettings(a); if (a == 'lang' && setUI) { const t = setUI.tab; settings(t) } }}) }
 		/* Esc: from the settings back to the menu, from the menu back to the battle (a key being bound takes Esc itself) */
 		function pausedKey(e) { if (!paused || e.code != 'Escape' || e.repeat) return; e.preventDefault(); if (setUI) { if (!setUI.busy()) menu() } else resume() }
 		function resume() { if (setUI) { setUI.close(); setUI = null } removeEventListener('keydown', pausedKey); o.hideCard(); paused = g.paused = false; IN.setActive(true); last = performance.now(); if (matchMedia('(pointer: fine)').matches) IN.lock() }
@@ -195,14 +200,14 @@ function run(o) {
 		g.readout = () => { const r = IN.readout(); if (!r) return null; const me = B.player(S); return me ? r.slice(0, 3).concat(['moving ' + Math.hypot(me.vx, me.vz).toFixed(1) + ' m/s · ' + me.state + (me.onGround ? '' : ' · in the air')], r.slice(3)) : r };
 		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr(NET && !N ? 'Leave: the battle ends for everyone?' : 'Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve(gone ? {S, left, gone, secs: fought} : {S, left, secs: fought}) }
+		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} if (CH) CH.battle = null; resolve(gone ? {S, left, gone, secs: fought} : {S, left, secs: fought}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
 		   lines with its caller's name */
 		const DV = Vo.director(Math.random), unit = id => B.byId(S, id);
 		/* (0.39.0) what someone is called here: a person's name only where the player wants to see them */
-		const who = g.who = u => !u.bot && u.id != me.id && !FS.hud.people ? tr('Player {n}', {n: u.id}) : u.name;
+		const who = g.who = u => !u.bot && u.id != me.id && !FS.hud.people ? tr('Player {n}', {n: u.id}) : !u.bot && u.id != me.id ? shown(u.name) : u.name;
 		function speak(list) { for (const q of list) { const pan = q.d > 0 ? panOf(q.x, q.z) : 0; g.said = (g.said || 0) + 1; g.lastSaid = q;
 			if (q.tone == 'shield') { const u = unit(q.id); SND.shield(q.d, pan, u ? u.sh / (u.suit.sh || 1) : 0); continue }
 			SND.voice(q, pan); if (q.set == 'taken') g.caller = unit(q.id) ? who(unit(q.id)) : null; if (q.text) { const u = unit(q.id); g.radio.push({t: S.t, text: (u ? who(u) + ': ' : '') + tr(q.text, q.v)}); if (g.radio.length > 12) g.radio.shift() } } }
@@ -337,6 +342,7 @@ function run(o) {
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused && !NET) { dt = 0 }
 			const In0 = NET && paused ? NONE : IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }
+			chatB.hidden = !(CH && CH.live()); if (CH && (In0.chat || In0.chatChannel)) CH.open(!!In0.chatChannel);   /* (a mouse button or the wheel bound to it: a key is fp-chat.js's own to hear) */
 			if (!g.hints && In0.dev) { g.hints = hintsFor(In0.dev).map(h => tr(h)) }
 			/* looking (turned at a lower speed aiming down the sights) */
 			const adsK = g.ads ? 0.6 * Math.min(1, (C ? C.fov : 56) / (C && C.fp ? 56 : 52)) * FS.controls.adsSens / 100 : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));

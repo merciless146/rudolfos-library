@@ -7,7 +7,7 @@
 global.window = global;
 const path = require('path'), fs = require('fs');
 const W = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www');
-const Fs = require(W + '/flashpoint/fp-settings.js'), I = require(W + '/i18n.js'), STR = require(W + '/flashpoint/fp-strings.js');
+const Fs = require(W + '/flashpoint/fp-settings.js'), I = require(W + '/i18n.js'), STR = Object.assign({}, require(W + '/chatui.js').WORDS /* (chat's, shared with Rifthelm) */, require(W + '/flashpoint/fp-strings.js'));
 let P = 0, F = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { F++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d) : '')) } };
 const LANGS = I.LANGS.map(l => l[0]);

@@ -139,6 +139,26 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 .st-tabs button:focus-visible,.st-key:focus-visible,.st-reset:focus-visible,.st-row select:focus-visible,.st-r input:focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}
 @media (max-width:600px){.st-r input{width:120px}.st-keys,.st-keys tbody{display:block}.st-keys tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 0;border-bottom:1px solid #23281c}
  .st-keys td{padding:0;border:0}.st-keys td:first-child,.st-keys th:first-child{grid-column:1/-1}.st-keys th:first-child{display:none}.st-key{min-width:0;width:100%}}
+/* (Stage D, Part D11) chat (chatui.js, fp-chat.js): the last lines over the battle or at a card's foot, and the line to write in */
+#chat{position:fixed;z-index:6;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;font:13px/1.4 Inter,system-ui,sans-serif;color:#e6e8e0;pointer-events:none}
+#chat[hidden],#chat [hidden]{display:none!important}
+#chat.open{pointer-events:auto;background:#10130f;border:1px solid #3c4230;padding:10px}
+#chat button{pointer-events:auto;font:600 13px Inter,system-ui,sans-serif;color:#e6e8e0;background:#171b14;border:1px solid #5f6450;min-height:32px;padding:4px 10px;cursor:pointer}
+#chat button:focus-visible,#chat input:focus-visible{outline:2px solid #9fe3c7;outline-offset:1px}
+.ch-log{min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end}
+#chat.open .ch-log{overflow-y:auto;justify-content:flex-start;max-height:min(260px,34vh)}
+.ch-l{margin:0;padding:2px 8px;background:rgba(6,8,5,.78);overflow-wrap:anywhere;flex:none;max-width:100%;box-sizing:border-box}#chat.open .ch-l{background:none;padding:2px 0}
+.ch-tag,.ch-by{font-weight:700}.ch-room .ch-tag,.ch-chan.ch-room{color:#9fc4ff!important}.ch-team .ch-tag,.ch-chan.ch-team{color:#8fd89b!important}
+.ch-row{display:flex;gap:6px}.ch-row .ch-chan{flex:none}.ch-chan:disabled{cursor:default}.ch-in{flex:1 1 0;min-width:0;background:#171b14;color:#e6e8e0;border:1px solid #5f6450;padding:4px 8px;font:14px Inter,system-ui,sans-serif;min-height:32px;box-sizing:border-box}
+.ch-who,.ch-menu{display:flex;flex-wrap:wrap;gap:6px}.ch-name{max-width:100%;overflow-wrap:anywhere}.ch-name.off{opacity:.65}
+.ch-hint{margin:0;color:#a3a78f;font-size:12px}.ch-note{margin:0;padding:2px 8px;background:rgba(6,8,5,.78);color:#efc488;font-size:12px;align-self:flex-start}
+.ch-open{align-self:flex-end}
+/* on a card, where there is no room beside it: a strip of its own at the foot, the card that much shorter */
+#chat.dock:not(.open){flex-direction:row;align-items:flex-end;overflow:hidden}#chat.dock:not(.open) .ch-log{flex:1 1 0;min-width:0;max-height:100%}#chat.dock:not(.open) .ch-open{flex:none}
+body.ch-dock #ov{box-sizing:border-box;padding-bottom:108px}body.ch-dock .card{max-height:calc(94vh - 112px)}
+.st-check input{width:22px;height:22px;accent-color:#e0a24a}
+@media (max-width:600px),(max-height:500px),(pointer:coarse){#chat button,.ch-in{min-height:44px;min-width:44px}.ch-in{font-size:16px}.st-check input{width:44px;height:44px}}
+@media (max-width:699px),(max-height:499px){#chat.open .ch-log{max-height:22vh}body.ch-dock #ov{padding-bottom:58px}body.ch-dock .card{max-height:calc(98vh - 62px)}}
 /* (0.9.0) the touch controls left-handed: the buttons on the left, the stick on the right */
 #fpTouch.lh{right:auto;left:max(8px,env(safe-area-inset-left))}
 #fpTouch.lh button[data-tb=fire]{grid-column:1}#fpTouch.lh button[data-tb=ads]{grid-column:2}
@@ -147,6 +167,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <body>
 <div id="load">&gt; Rifthelm: Flashpoint<br>&gt; reading the galaxy…</div>
 <div id="fpBattle" hidden></div>
+<div id="chat" hidden></div>
 <div id="ov" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="ovT"><div id="ovBody"></div><div class="btns" id="ovBtns"></div></div></div>
 <script src="../gamekit.js"></script>
 <script src="../i18n.js"></script>
@@ -211,6 +232,10 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 <script src="fp-strings.js"></script>
 <script src="fp-shop.js"></script>
 <script src="fp-lobby.js"></script>
+<script src="../chatwords.js"></script>
+<script src="../chat.js"></script>
+<script src="../chatui.js"></script>
+<script src="fp-chat.js"></script>
 <script src="flashpoint.js"></script>
 </body>
 </html>

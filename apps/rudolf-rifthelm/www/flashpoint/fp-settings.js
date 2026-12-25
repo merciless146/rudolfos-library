@@ -24,6 +24,7 @@ const DEFAULTS = () => ({v: V,
 	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, people: true, hints: true},
 	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right', readout: false},
 	touch: {show: 'auto', size: 100, opacity: 100, left: false, sens: 100},
+	chat: {filter: true, blocked: []},   /* (Stage D, Part D11) the profanity filter, and the names blocked (chat.js) */
 	lang: 'os',
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false}});
 /* the actions: their names, their keys (two; mouse buttons and the wheel too) and their gamepad button (the standard
@@ -44,9 +45,14 @@ const ACTIONS = {
 	strike: ['Orbital strike', ['KeyB'], 14], drop: ['Supply drop', ['KeyH'], 15],
 	/* (0.26.0) the strafing run, for the side holding the orbit: J; on a gamepad, the strike's button while aiming down the sights */
 	strafe: ['Strafing run', ['KeyJ']],
-	shoulder: ['Change shoulder', ['KeyV']], view: ['Change view', ['KeyT'], 11], scores: ['Scores', ['Tab'], 8], pause: ['Pause', ['KeyP'], 9]};
+	shoulder: ['Change shoulder', ['KeyV']], view: ['Change view', ['KeyT'], 11], scores: ['Scores', ['Tab'], 8],
+	/* (Stage D, Part D11) in a room: the line to write in, and the same on the other channel */
+	chat: ['Chat: write a line', ['Slash']], chatChannel: ['Chat: change channel', ['Backslash']],
+	pause: ['Pause', ['KeyP'], 9]};
 const GROUPS = [['Moving', ['forward', 'back', 'left', 'right', 'sprint', 'crouch', 'jump']], ['Fighting', ['fire', 'ads', 'reload', 'swap', 'mode', 'w1', 'w2', 'w3', 'nade', 'bash']],
-	['Suit and squad', ['use', 'lamp', 'nv', 'strike', 'drop', 'strafe']], ['View and menus', ['shoulder', 'view', 'scores', 'pause']]];
+	['Suit and squad', ['use', 'lamp', 'nv', 'strike', 'drop', 'strafe']], ['View and menus', ['shoulder', 'view', 'scores', 'chat', 'chatChannel', 'pause']]];
+/* actions that came after players had bound keys of their own: a default of theirs that is taken stays with what the player gave it */
+const NEWER = ['chat', 'chatChannel'];
 const PADDABLE = Object.keys(ACTIONS).filter(a => ACTIONS[a][2] != null).concat(['use', 'mode']);
 /* the two sides' colours for colour-blind players (in place of their powers' own): told apart by lightness and hue */
 const PALETTES = {rg: {A: [0.3, 0.62, 1], B: [1, 0.62, 0.12]}, by: {A: [0.98, 0.36, 0.58], B: [0.16, 0.82, 0.86]}};
@@ -68,6 +74,7 @@ function sanitise(x, langs) {
 		controls: {keys: {}, pad: {}, mouseSens: num(c.mouseSens, 25, 300, 100), adsSens: num(c.adsSens, 40, 150, 100), invertMouse: bool(c.invertMouse, false), padSens: num(c.padSens, 25, 300, 100), invertPad: bool(c.invertPad, false), deadzone: num(c.deadzone, 0, 40, 15),
 			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right'), readout: bool(c.readout, false)},
 		touch: {show: one(t.show, ['auto', 'on', 'off'], 'auto'), size: num(t.size, 75, 150, 100), opacity: num(t.opacity, 20, 100, 100), left: bool(t.left, false), sens: num(t.sens, 25, 300, 100)},
+		chat: {filter: bool(obj(x.chat) ? x.chat.filter : null, true), blocked: (obj(x.chat) && Array.isArray(x.chat.blocked) ? x.chat.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)},
 		lang: typeof x.lang == 'string' && (x.lang == 'os' || (langs || []).includes(x.lang)) ? x.lang : 'os',
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)}};
 	for (const k of Object.keys(D.audio)) if (k != 'on') S.audio[k] = num(a[k], 0, 100, D.audio[k]);
@@ -75,6 +82,7 @@ function sanitise(x, langs) {
 	const seen = new Set();
 	if (obj(c.keys)) for (const act of Object.keys(ACTIONS)) { const k = c.keys[act]; if (!Array.isArray(k)) continue;
 		S.controls.keys[act] = k.slice(0, 2).map(z => typeof z == 'string' && CODE.test(z) && z != 'Escape' && !seen.has(z) ? (seen.add(z), z) : null); while (S.controls.keys[act].length < 2) S.controls.keys[act].push(null) }
+	for (const a of NEWER) if (!S.controls.keys[a] && ACTIONS[a][1].some(c => seen.has(c))) S.controls.keys[a] = ACTIONS[a][1].map(c => seen.has(c) ? null : c).concat([null, null]).slice(0, 2);
 	const pseen = new Set();
 	if (obj(c.pad)) for (const act of PADDABLE) { const p = c.pad[act]; if (p === null) S.controls.pad[act] = null; else if (Number.isInteger(p) && p >= 0 && p < 17 && !pseen.has(p)) { pseen.add(p); S.controls.pad[act] = p } }
 	return S;
@@ -190,7 +198,15 @@ function open(el, S, env) {
 			+ head('Accessibility') + row('Reduce flashing', pick('a11y.flash', y.flash, [['os', T('Follow Rudolf OS')], ['on', T('On')], ['off', T('Off')]])) + noteP('No lightning flashes, and the HUD\'s warnings steady instead of flashing.')
 			+ row('Reduce motion', onOff('a11y.motion', y.motion)) + noteP('The view doesn\'t jolt when you bash or when a capacitor rifle surges (recoil stays as it is: it is where the shots go).')
 			+ row('Colour-blind palette', pick('a11y.palette', y.palette, [['off', T('Off')], ['rg', T('Red–green')], ['by', T('Blue–yellow')]])) + noteP('The two sides in colours everyone can tell apart: their lights and bolts, the ring and the HUD.')
-			+ row('High-contrast HUD', onOff('a11y.contrast', y.contrast)) + row('Sound captions', onOff('a11y.captions', y.captions)) + noteP('Captions name the battle\'s sounds and where they come from: gunfire, explosions, the cannon, drop pods, thunder.');
+			+ row('High-contrast HUD', onOff('a11y.contrast', y.contrast)) + row('Sound captions', onOff('a11y.captions', y.captions)) + noteP('Captions name the battle\'s sounds and where they come from: gunfire, explosions, the cannon, drop pods, thunder.')
+			+ chatPart();
+	}
+	/* (Stage D, Part D11) chat: the filter's checkbox, and the names blocked */
+	function chatPart() {
+		const c = S.chat, name = n => root.RiftChat && c.filter ? root.RiftChat.filter(n, root.RiftI18n ? root.RiftI18n.lang() : 'en') : n;
+		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
+			+ noteP('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')
+			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'));
 	}
 	function draw() {
 		const tabs = ['Graphics, audio and HUD', 'Controls', 'Language and accessibility'], top = el.scrollTop;
@@ -201,10 +217,11 @@ function open(el, S, env) {
 		const b = e.target.closest('button'); if (!b) return;
 		if (b.dataset.tab) { tab = +b.dataset.tab; stop(); draw(); return }
 		if (b.dataset.bind) { stop(); wait = {a: b.dataset.bind, slot: +b.dataset.kslot}; note = ''; draw(); listen(); return }
+		if (b.dataset.unblock) { const n = S.chat.blocked[+b.dataset.unblock]; S.chat.blocked = S.chat.blocked.filter(x => x !== n); if (env.unblock) env.unblock(n); env.apply('chat'); draw(); return }
 		if (b.dataset.reset) { stop(); S.controls = DEFAULTS().controls; note = ''; env.apply('controls'); draw() }
 	};
 	el.oninput = e => { const t = e.target; if (t.type == 'range') { const o = t.nextElementSibling; o.textContent = t.value + o.textContent.replace(/^[\d.]+/, ''); set(t.dataset.set, +t.value, true) } };
-	el.onchange = e => { const t = e.target; if (t.tagName != 'SELECT') return; const v = t.value; set(t.dataset.set, v == '1' ? true : v == '0' ? false : v) };
+	el.onchange = e => { const t = e.target; if (t.type == 'checkbox') { set(t.dataset.set, t.checked, true); return } if (t.tagName != 'SELECT') return; const v = t.value; set(t.dataset.set, v == '1' ? true : v == '0' ? false : v) };
 	/* rebinding: the next key (Esc cancels; Backspace or Delete unbinds), mouse button or wheel, or gamepad button */
 	let raf = 0;
 	function stop() { removeEventListener('keydown', onKey, true); removeEventListener('mousedown', onMouse, true); removeEventListener('wheel', onWheel, true); removeEventListener('contextmenu', noMenu, true); cancelAnimationFrame(raf); wait = null }

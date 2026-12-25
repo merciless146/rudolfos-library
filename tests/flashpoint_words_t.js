@@ -4,12 +4,12 @@
    for the names listed here.
      node tests/flashpoint_words_t.js */
 const path = require('path'), fs = require('fs'), A = path.join(__dirname, '../apps/rudolf-rifthelm/www'), W = A + '/flashpoint';
-const I = require(A + '/i18n.js'), STR = require(W + '/fp-strings.js'), CH = require(A + '/chooser.js').STR, B = require(W + '/fp-battle.js');
+const I = require(A + '/i18n.js'), STR = require(W + '/fp-strings.js'), CH = require(A + '/chooser.js').STR, CU = require(A + '/chatui.js').WORDS /* (chat's, shared with Rifthelm) */, B = require(W + '/fp-battle.js');
 global.window = {}; require(W + '/fp-game.js'); const G = window.RiftFpGame; delete global.window;   /* (the page's own: it needs a window to load into) */
 let P = 0, Fa = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { Fa++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d) : '')) } };
 const LANGS = I.LANGS.map(l => l[0]).filter(l => l != 'en'), bare = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-const gaps = s => { const i = I.EN.indexOf(s); return LANGS.filter(l => !(STR[s] && STR[s][l]) && !(CH[s] && CH[s][l]) && !(i >= 0 && I.TR[l] && I.TR[l][i])) };
+const gaps = s => { const i = I.EN.indexOf(s); return LANGS.filter(l => !(STR[s] && STR[s][l]) && !(CH[s] && CH[s][l]) && !(CU[s] && CU[s][l]) && !(i >= 0 && I.TR[l] && I.TR[l][i])) };
 
 /* ---- the radio ---- */
 const src = bare(fs.readFileSync(W + '/fp-game.js', 'utf8')), at = src.indexOf('const RADIO = {'), block = src.slice(at, src.indexOf('};', at));
@@ -30,7 +30,7 @@ const Fd = require(W + '/fp-field.js');
 
 /* ---- every text ---- what looks like English to be read: a capital then a small letter, or a line that begins with what is filled in.
    What is left in English on purpose: names (people, makers, the game's own), keys as keyboards have them, and what no player sees */
-const NAMES = new Set(('Rifthelm: Flashpoint|English|Escape|Esc|Space|Tab|Home|End|Backspace|Enter|Caps|Ins|Del|Num |View|Inter,system-ui,sans-serif'
+const NAMES = new Set(('Rifthelm: Flashpoint|English|Escape|Esc|Space|Tab|Home|End|Backspace|Enter|Caps|Ins|Del|Num |View|Slash|Backslash|Inter,system-ui,sans-serif'
 	+ '|Vesk|Halloran|Ruuth|Ostrander|Kaile|Merrow|Dunmore|Tasker|Ilith|Saarvo|Quenn|Brask|Tollis|Yvane|Corrow|Hesk|Amsel|Orrin|Talvy|Bexa|Corvin|Dray|Essa|Fenwick'   /* soldiers */
 	+ '|Hal|Ves|Kor|Tam|Oru|Bel|Dra|Ist|Mar|Quo|Sen|Var|Tel|Rhu|Arms|Foundry|Armaments|Works|Defence Systems|Ordnance|Field Equipment|Ironworks'   /* makers' names, put together */
 	+ '|Light|Medium|Heavy|Colony|The port|Drift Shafts|Night Market|The Galleries|Habitat Ring').split('|'));   /* parts of longer names, translated whole */
