@@ -99,14 +99,14 @@ async function resume(x) {
 			   system's old ships. B's ship is kept whole until the pirate is C's to destroy) */
 			const {hull, shield} = RiftDebug.game.pcs; window.WHOLE = setInterval(() => { const c = RiftDebug.game.pcs; c.hull = hull; c.shield = shield }, 50) });
 		await sleep(1500);
-		/* (0.9.115) who the host would name at the very moment C is known to be there: until then C had an arrival time from before */
+		/* (0.9.117) who the host would name at the very moment C is known to be there: until then C had an arrival time from before */
 		await A.f.evaluate(x => { const g = RiftDebug.game, W = g.wing, at = W.at, set = at.set; at.set = function (k, v) { const r = set.call(at, k, v); if (k === 2 && v === x && window.FIRST === undefined) window.FIRST = RiftWing.keepers(at, W.since, g.star.id).get(x); return r } }, sx.x.id);
 		await go(C, sx.x.id);
 		A.f = await frame(A.pg, x => RiftDebug.game.wing.keepOf.get(x) === 1, 60, sx.x.id);
 		C.f = await frame(C.pg, () => RiftDebug.game.wing.keep.get(RiftDebug.game.star.id) === 1 && RiftDebug.game.npcs.some(n => n.member === 1) && RiftDebug.game.npcs.some(n => n.wingNpc && n.role == 'pirate'), 80);
 		const c1 = await C.f.evaluate(() => { const g = RiftDebug.game; return {keeps: RiftDebug.keeps(), own: g.npcs.filter(n => !n.remote).length, b: g.npcs.some(n => n.member === 1), pir: g.npcs.filter(n => n.wingNpc && n.role == 'pirate').map(n => n.id)} });
 		ok('1. two guests in a system the host isn\'t in: the first there keeps it; the second makes no ships of its own and sees the first and its pirate', !c1.keeps && c1.own == 0 && c1.b && c1.pir.length >= 1, c1);
-		const first = await A.f.evaluate(() => window.FIRST); ok('1b. (0.9.115) ...and from the first moment the host knows of the second there: it was named the keeper for a second now and then, and the first one\'s ships were gone', first === 1, first);
+		const first = await A.f.evaluate(() => window.FIRST); ok('1b. (0.9.117) ...and from the first moment the host knows of the second there: it was named the keeper for a second now and then, and the first one\'s ships were gone', first === 1, first);
 		B.f = await frame(B.pg, () => RiftDebug.game.npcs.some(n => n.member === 2), 60);
 		ok('2. the keeper sees the second guest\'s ship (passed on by the host)', await B.f.evaluate(() => RiftDebug.keeps() && RiftDebug.game.npcs.some(n => n.member === 2)));
 		/* C destroys B's pirate */

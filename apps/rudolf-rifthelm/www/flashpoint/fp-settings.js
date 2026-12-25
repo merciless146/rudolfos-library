@@ -134,9 +134,10 @@ function open(el, S, env) {
 	let tab = env.tab || 0, wait = null, note = '';
 	const set = (path, v, quiet) => { const [a, b] = path.split('.'); if (b) S[a][b] = v; else S[a] = v; env.apply(a); if (!quiet) draw() };
 	const onOff = (path, v) => pick(path, v ? 1 : 0, [[1, T('On')], [0, T('Off')]]);
-	const range = (path, v, lo, hi, step, unit) => '<span class="st-r"><input type="range" data-set="' + path + '" min="' + lo + '" max="' + hi + '" step="' + step + '" value="' + v + '" aria-label="' + esc(path) + '"><output>' + v + (unit || '') + '</output></span>';
+	const range = (path, v, lo, hi, step, unit) => '<span class="st-r"><input type="range" data-set="' + path + '" min="' + lo + '" max="' + hi + '" step="' + step + '" value="' + v + '"><output>' + v + (unit || '') + '</output></span>';
 	const pick = (path, v, opts) => '<select data-set="' + path + '">' + opts.map(([k, l]) => '<option value="' + k + '"' + (k == v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
-	const row = (label, ctl) => '<div class="st-row"><label>' + esc(T(label)) + '</label>' + ctl + '</div>';
+	/* (0.38.1) the control named as its row is, for a screen reader: a slider was "graphics.res", a list had no name at all */
+	const row = (label, ctl) => '<div class="st-row"><label>' + esc(T(label)) + '</label>' + ctl.replace(' data-set="', ' aria-label="' + esc(T(label)) + '" data-set="') + '</div>';
 	const head = t => '<h3>' + esc(T(t)) + '</h3>', noteP = t => '<p class="st-note">' + esc(T(t)) + '</p>';
 	/* (0.23.1, docs/plan-rifthelm-perf.md Part 1) what draws the game (bench.js): the graphics chip's name, or that it is drawn in software */
 	const drawnBy = () => { const B = typeof window != 'undefined' && window.RiftBench, r = B && B.renderer(); if (!r || !r.renderer) return '';

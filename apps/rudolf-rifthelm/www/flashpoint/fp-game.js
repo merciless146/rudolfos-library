@@ -32,12 +32,14 @@
 const Sr = root.RiftFpStrike;   /* (0.25.0) */
 const Ar = root.RiftFpArms;   /* (0.32.0: the Retro Carbine's rolling recoil) */
 const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
+/* (0.38.1) each key once: Bulwark's "lost" and a raid's "wave" were written here a second time and spoke for the others too, so a cannon
+   lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's (tests/flashpoint_words_t.js looks) */
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
 	lead: 'We\'ve taken the lead.', behind: 'They\'ve taken the lead.', ten: 'Ten more and it\'s ours.', tenfoe: 'They\'re ten kills from winning.', minute: 'One minute left.', tie: 'All even: one more minute.', wonkills: 'That\'s it. The fight is ours.', lostkills: 'We\'ve lost this one. Fall back.', draw: 'All even. It stands as a draw.',
 	/* (0.14.0) Bulwark's */
 	wave: 'Wave {n} of {of}: the Riftborn are coming.', boss: 'The last wave: a Hivewalker is coming. Bring it down before it reaches the beacon.', carapace: 'A Carapace leads this wave: gatlings, slugs and blasts crack its plates.',
 	held: 'Wave {n} held. Spend your residue at the quartermaster.', again: 'The seed is planted: we\'ve lost the wave. Regroup: it comes again ({left} more and the beacon is lost).', won: 'The beacon holds. The Riftborn are beaten back.',
-	lost: 'The beacon is lost. Fall back.', walker: 'A Hivewalker! It can\'t be stopped, only killed.', walkerdown: 'The Hivewalker is down!', planting: 'They\'re planting the seed at the beacon! Stop them!',
+	beaconlost: 'The beacon is lost. Fall back.', walker: 'A Hivewalker! It can\'t be stopped, only killed.', walkerdown: 'The Hivewalker is down!', planting: 'They\'re planting the seed at the beacon! Stop them!',
 	surge: 'A keening from the tear: a Rift surge! They\'re running, and a Harrow comes with them.', pilfer: 'A Pilferer has taken something: stop it before it reaches the tear!', stolen: 'The Pilferer got away with it.', sentry: 'A sentry is down.',
 	/* (0.35.0) the gates and the wall */
 	gatehit: 'A Carapace is battering a gate!', gatedown: 'A gate is down: they can come through it.', breach: 'The wall is breached: they can come through it.', crash: 'The Hivewalker has smashed a gate!',
@@ -53,7 +55,7 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	destroyed: 'The Dreadnought is down! It\'s burning!', dreadlost: 'We\'ve lost the Dreadnought.', cannonwrecked: 'Their cannon is wrecked. Well done.', cannonlost: 'The cannon is lost.',
 	spentwon: 'They\'ve no one left. The road is ours.', spent: 'We\'re out of reinforcements.',
 	/* (0.20.0) a colony's defence, each side its own */
-	raidin: 'Raiders landing on the field! Hold the stockpile!', wave: 'Wave {n} of {of} coming down!', lastwave: 'Their last wave is landing! Hold on!', landed: 'Down. Go for the stockpile!',
+	raidin: 'Raiders landing on the field! Hold the stockpile!', raidwave: 'Wave {n} of {of} coming down!', lastwave: 'Their last wave is landing! Hold on!', landed: 'Down. Go for the stockpile!',
 	wavedown: 'Wave {n} is down. More coming.', loading: 'They\'re at the stockpile! Get them off it!', atstock: 'At the stockpile. Load it up!', loaded: 'They\'ve loaded {p}% of the stockpile!',
 	loadedus: '{p}% loaded. Keep going!', heldout: 'They\'ve given up. The stockpile is safe.', driven: 'That\'s the last of them. The raid is driven off!', beaten: 'Pull out! We\'re beaten!',
 	looted: 'They\'ve got away with the stockpile.', away: 'Loaded. We\'re away!',

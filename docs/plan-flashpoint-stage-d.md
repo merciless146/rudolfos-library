@@ -132,7 +132,7 @@ A new file, `fp-net.js`, on `net.js`'s transports.
 ## Part D4. The lobby, and the first battles with people
 **Status:** built, and waiting for its play test: people have not played it yet. First half, the page playing a match (Flashpoint 0.38.0, Rifthelm 0.9.111): `fp-room.js`, `fp-game.js`,
 `fp-hud.js`; `tests/flashpoint_room_t.js` (18), `tests/flashpoint_room_browser_t.js` (15, two pages through the Node relay). Second
-half, the lobby (Flashpoint 0.39.0, Rifthelm 0.9.115): `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_lobby_browser_t.js` (20, by the
+half, the lobby (Flashpoint 0.39.0, Rifthelm 0.9.117): `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_lobby_browser_t.js` (20, by the
 screens a player uses, through the Node relay), nine more in `flashpoint_room_t.js`.
 - **Play together** is on the mercenary's screen and the contract board: open a room (online for a code, or on this network), join by
   code, or join one found on the network. The host picks the contract, the bots' difficulty, the gear and friendly fire in the room itself,
@@ -235,7 +235,27 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24); items 1, 2 and 4 to do, in that order (scheduled track FE).
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and green on main since. Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+Rifthelm 0.9.113, 2026-12-24); its sound and captions, HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
+
+### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
+How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
+every translated text swapped for marked letters, so that English left over shows (home, travel, fittings, market, settings, contracts, and a
+battle of each kind but a raid, whose words were read in the code); the HUD's texts measured for overlaps, in the nine languages, at
+1280 by 720 and on a phone (740 by 360), in the same battles; each model's size, and whether it has a lighter version.
+
+| Part 7 asks for | There | Missing |
+| --- | --- | --- |
+| **Every string in the nine languages** | 881 strings, each with its eight translations | **Built in 0.38.1.** English only: "Attack at" and "Defend" on the contracts' board, "The raiders", the gamepad's prompt. **Wrong in every language:** two of the radio's lines were written twice under one key, so a cannon lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's "coming down!". A screen reader heard a slider as "graphics.res", and a list without a name. Left in English on purpose: names (powers, peoples, worlds, makers, soldiers) and keys as keyboards have them |
+| **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end has only the radio's click |
+| **Captions** | 26 kinds of sound, with where they come from; the radio always written | heard but not captioned: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
+| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
+| **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
+
+`tests/flashpoint_words_t.js` keeps the words so: a line written twice, a battle saying another's, or a new text without its eight
+translations fails it.
+
+### Item 3: the games check
 
 What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 read):
 
@@ -262,7 +282,35 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
 
 **Status:** step 1 built (Rifthelm 0.9.110; RudolfOS's `rudolf-duel` in a pull request of its own): typed chat in System or
 Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". Step 2's first half built (Rifthelm 0.9.112): Rifthelm's screens, for wings and
-duels. Next: Flashpoint's, once Part D4's lobby is in; then voice, then Galaxy.
+duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (below), voice at the Library's two relays, in `net.js` and
+`voice.js`. Next: Flashpoint's chat screens, once Part D4's lobby is in; for voice, the microphone from Rudolf OS and voice in `rudolf-duel`
+(both for 1.6.5: not before 1.6.4 stable), then its screens; then Galaxy.
+- **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
+  and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
+  WebKitGTK 2.52.6, the latter in `rudolf-webkit` (Lite) and in `capprobe163` (Native's capture setup):
+
+  | | Chromium | Lite | Native |
+  | --- | --- | --- | --- |
+  | as games are framed today | refused | refused | refused |
+  | the frame allowed `microphone` | **refused**: "Invalid security origin" | refused | refused |
+  | the frame allowed `microphone *` | **refused**, the same | opens, but gave only silence | opens, with sound |
+  | `microphone` taken from the frame again while it records | | goes on recording | goes on recording |
+  | the frame closed | | stops | stops |
+  | the desktop's own page opens it, and stops its track | opens, stops | opens with sound, stops | opens with sound, stops |
+  | Opus coded and decoded inside the game's frame | yes | yes | yes |
+
+  Chromium refuses any page without an origin, whatever it is allowed, and giving a game an origin would give it the desktop's
+  storage. On WebKit it could be opened, but taking the permission back would not close it. So, on all three alike: the desktop opens the
+  microphone, only for the game that was allowed and only while that game has voice on, and hands it the sound through the game kit (a piece
+  of 48,000 Hz, one channel, as `voice.js`'s `feed()` takes it); refusing in Settings, closing the game or locking the
+  screen stops the desktop's own track, which closes it at once. *Not measured:* a real microphone, and Chromium's sound from this
+  machine's made-up one (it opened, and gave silence; with Chromium's own stand-in microphone the sound arrived whole).
+- **Voice at the relay** (docs/duel-protocol.md, "Voice"): the channels, places, sides and the host's word are typed chat's, by the same code. Off
+  until a player turns it on: until then the relay sends them no sound and passes none on from them. Four speak at once in a
+  channel (*start*). Speech has a limit of its own, so it never costs a game its messages; somebody whose line is behind is sent none.
+- **`voice.js`:** 60 ms pieces of about 180 bytes; the first of a spell waits 0.12 s, more (0.4 at most) where they come unevenly; a key
+  held for a minute lets go by itself. Played in all three engines through the Node relay: whole on an even line, and over 50 to 300 ms with
+  5 in 100 lost, 83 to 98 of 100 of it heard.
 - **The screens** (`chatui.js`, made for both games): / opens the line and \ opens it on the other channel (both free in the two
   games, and in Settings › Controls); Tab changes it in the open line; a CHAT button on touch, a Chat button in port, on the map and on a duel's
   result card. A wing opens on Team. The last six lines (two on a phone) stay 9 seconds. Mute and Block are on every name in the

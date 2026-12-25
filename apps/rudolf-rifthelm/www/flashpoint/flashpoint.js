@@ -532,7 +532,7 @@ function queue(c) {
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk2); contracts() }, false, 'fpBack']]);
 		let n2 = 3; const tk2 = setInterval(() => { n2--; const el = $('fpCount'); if (el) el.textContent = String(n2); if (n2 <= 0) { clearInterval(tk2); battle(c, names) } }, Q.has('fast') ? 60 : 800); return }
 	card('<h1 id="ovT">' + esc(tr('Deploying')) + '</h1><p class="small">' + esc(tr('Against bots: fifteen soldiers fill the battle with you.')) + '</p>'
-		+ '<div class="fp-roster"><div><b>' + esc(emp.name.replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(foe.name.replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
+		+ '<div class="fp-roster"><div><b>' + esc(tr(emp.name).replace(/^The /, '')) + '</b>' + names.A.map((n, i) => '<span' + (i == 1 ? ' class="me"' : '') + '>' + esc(n) + '</span>').join('') + '</div><div><b>' + esc(tr(foe.name).replace(/^The /, '')) + '</b>' + names.B.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>'
 		+ '<p class="fp-count" id="fpCount">3</p>', [[tr('Back'), () => { clearInterval(tk); contracts() }, false, 'fpBack']]);
 	let n = 3; const tk = setInterval(() => { n--; const el = $('fpCount'); if (el) el.textContent = String(n); if (n <= 0) { clearInterval(tk); battle(c, names) } }, Q.has('fast') ? 60 : 800);
 }
