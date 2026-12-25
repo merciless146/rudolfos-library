@@ -61,6 +61,9 @@ async function frame(pg, test, tries, arg) {
 			return null;
 		});
 		ok('1. a battle on arrival: upwards of 40 ships, both sides, spread over many km ahead, and the HUD says so', A && A.size == 'battle' && A.n >= 40 && Object.keys(A.sides).length == 2 && A.span > 6000 && A.ahead > 15000 && A.said.length == 1, A);
+		/* (the owner, 2026-12-25) a navigation target by its size, and cruise goes to it */
+		const N = await f.evaluate(() => { const D = RiftDebug, g = D.game, t = D.navList().filter(x => x.kind == 'fight'), T = t[0]; g.nav = T; g.tgt = null; return {n: t.length, name: T && T.name, r: T && T.radius, list: g.fight.alive} });
+		ok('1b. it is one of the navigation targets, named a battle and whose', N.n == 1 && /^Battle: .+ – .+/.test(N.name), N);
 		ok('2. its fleets\' lasers and gatlings are gimballed', A && A.gimbal);
 		/* twenty seconds of it, as it runs */
 		const t0 = Date.now(), g0 = await f.evaluate(() => RiftDebug.game.t);
