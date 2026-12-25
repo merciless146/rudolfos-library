@@ -204,7 +204,7 @@ function open(el, S, env) {
 	/* (Stage D, Part D11) chat: the filter's checkbox, and the names blocked */
 	function chatPart() {
 		const c = S.chat, name = n => root.RiftChat && c.filter ? root.RiftChat.filter(n, root.RiftI18n ? root.RiftI18n.lang() : 'en') : n;
-		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
+		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" aria-label="' + esc(T('Filter profanity in chat')) + '" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
 			+ noteP('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')
 			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'));
 	}
