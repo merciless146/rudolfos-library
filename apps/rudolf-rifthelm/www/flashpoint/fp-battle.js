@@ -140,7 +140,7 @@ const PLAYER = 'A1';
    has it: a cannon pulse takes 1/20 of that ship's hull, not 1/30), calls (false: no strikes or supply drops, for the tests);
    (0.36.0) seats ({A1: seat, B4: seat...}: the people, seat {name, suit, suitStd, clones, fitting, fit, refit, build, kept}, as the
    options of the same names above are for the one player; build the people whose body it is; kept what leave() gave back), me
-   (which of them is this game's own, or none) */
+   (which of them is this game's own, or none); (0.39.0) ff (friendly fire: spares()) */
 function make(opts) {
 	opts = opts || {};
 	const R = rng(opts.seed == null ? 1 : opts.seed), diff = DIFF[opts.diff] ? opts.diff : 'pilot';
@@ -148,6 +148,7 @@ function make(opts) {
 	const S = {F, mode: tdm ? 'tdm' : bwk ? 'bulwark' : drd ? 'dread' : rdd ? 'raid' : 'koth', refit: opts.refit || null, t: 0, seq: 0, R, Rm: rng((opts.seed == null ? 1 : opts.seed) ^ 0x5eed17), Rb: rng((opts.seed == null ? 1 : opts.seed) ^ 0xba5b), breath: opts.breath !== false, diff, g: opts.g || 1, air: opts.air == null ? 1 : opts.air, slugs: [], shells: 0, shellHit: new Set(), trails: [], wx: opts.wx || null, dark: opts.dark || 0, vis: 130, dirt: opts.dirt || {kind: 'mud', rate: 0.45}, units: [], bolts: [], hits: [], events: [], radio: [], kills: [], pods: [], nades: [], pulses: [],
 		ring: {p: 0, held: null, heldAt: 0, contested: false, lastShot: 0, lastSide: null}, hull: {A: opts.hull ? opts.hull.A : 1, B: opts.hull ? opts.hull.B : 1}, said: {}, wave: {A: 0, B: 0}, over: 0, winner: null, how: null, shots: {A: 0, B: 0},
 		playerId: opts.seats ? (opts.me && opts.seats[opts.me] ? opts.me : null) : opts.bots ? null : PLAYER, seated: !!opts.seats, seats: [], joins: {}, executions: 0, stats: {shots: 0, through: 0, broke: {}}, story: []};
+	if (opts.ff) S.ff = true;   /* (0.39.0) */
 	S.h0 = {A: S.hull.A, B: S.hull.B};   /* (0.29.1) the hulls it began with, for its story */
 	const names = opts.names || NAMES, seats = opts.seats || (opts.bots ? {} : {[PLAYER]: {suit: opts.suit, suitStd: opts.suitStd, clones: opts.clones, fitting: opts.fitting, fit: opts.fit, refit: opts.refit, build: opts.peoples && opts.peoples.me}}), manned = Object.keys(seats);
 	/* (0.14.0) Bulwark: the squad alone, the player first (A1), then A0, A2...; each with a fitting the suit comes from */
@@ -280,11 +281,15 @@ function spawnPoint(S, u, at) { const R = S.R, {topAt, groundAt, blocked} = S.F;
 		let m = 1e9, seen = false; for (const e of S.units) if (e.side != u.side && alive(e)) { const dd = Math.hypot(e.x - x, e.z - z); m = Math.min(m, dd); if (dd < 70 && !blocked(e.x, e.y + 1.6, e.z, x, groundAt(x, z) + 1.2, z)) seen = true }
 		const sc = m + (seen ? 0 : 60); if (sc > bs) { bs = sc; best = [x, z] } }
 	return best || [at.x + 3, at.z + 3] }
+/* (0.39.0, docs/plan-flashpoint-stage-d.md Part D4 item 6) whom a shot or a blast passes by: one's own side, but with friendly fire
+   (opts.ff, a room's choice) a person's own fire hurts whoever stands in it, themselves and the downed excepted. A bot's never does */
+const spares = (S, side, from, e) => e.side == side && !(S.ff && e.id != from && e.state == 'alive' && S.seats.includes(from));
 /* a killing blow: downed, or terminated (an explosive, the head, or downed once already in this life) */
 function down(S, u, by, explosive, head) {
 	const term = explosive || head || u.downs >= 1;
 	atRest(u); u.pts.deaths++; u.hp = 0; u.sh = 0; u.aim = null; u.reviving = null; u.reviveT = 0;
-	const k = byId(S, by); if (k) { k.pts.kills++; for (const id of Object.keys(u.dmgBy)) if (id != by && S.t - u.dmgBy[id] < 10) { const a = byId(S, id); if (a && a.side == k.side) a.pts.assists++ } }
+	const k = byId(S, by); if (k && S.ff && k.side == u.side) { k.pts.ff = (k.pts.ff || 0) + 1; ev(S, 'friendly', {id: u.id, by}) }   /* (0.39.0: one's own brought down: no kill, and a fine on the slip) */
+	else if (k) { k.pts.kills++; for (const id of Object.keys(u.dmgBy)) if (id != by && S.t - u.dmgBy[id] < 10) { const a = byId(S, id); if (a && a.side == k.side) a.pts.assists++ } }
 	if (S.mode == 'tdm') Td.kill(S, k, u, API);
 	u.dmgBy = {}; S.kills.push({t: S.t, by, of: u.id, term: term || !!u.rift}); if (S.kills.length > 40) S.kills.shift();
 	ev(S, 'down', {id: u.id, by, term: term || !!u.rift, explosive: !!explosive, head: !!head, x: u.x, z: u.z, rift: u.rift ? u.kind : null});
@@ -350,7 +355,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 	if (W.pierce) return beam(S, u, o, d, yaw, Ws.dmg * k);   /* (0.30.0) */
 	const far = [o[0] + d[0] * W.range, o[1] + d[1] * W.range, o[2] + d[2] * W.range], wb = S.F.blocked(o[0], o[1], o[2], far[0], far[1], far[2]);
 	let best = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range, hit = null, head = false;
-	for (const e of S.units) { if (e.side == u.side || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 2) continue;
+	for (const e of S.units) { if (spares(S, u.side, u.id, e) || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 2) continue;
 		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, B.hr || 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
 		if (th != null && th < best) { best = th; hit = e; head = true } if (tb != null && tb < best - 0.001) { best = tb; hit = e; head = false } }
 	const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], mz = [u.x + Math.sin(yaw) * 0.6, u.y + eyeH(u) - 0.12, u.z + Math.cos(yaw) * 0.6];
@@ -366,7 +371,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 function beam(S, u, o, d, yaw, dmg) {
 	const W = WEAPONS[u.weapon], far = [o[0] + d[0] * W.range, o[1] + d[1] * W.range, o[2] + d[2] * W.range], wb = S.F.blocked(o[0], o[1], o[2], far[0], far[1], far[2]);
 	const wall = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range, line = [];
-	for (const e of S.units) { if (e.side == u.side || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 4) continue;
+	for (const e of S.units) { if (spares(S, u.side, u.id, e) || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 4) continue;
 		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, B.hr || 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
 		if (th == null && tb == null) continue; const head = th != null && (tb == null || th < tb - 0.001), at = head ? th : tb; if (at < wall) line.push({e, at, head}) }
 	line.sort((a, b) => a.at - b.at); const n = Math.min(line.length, W.pierce.n); let end = wall, first = null;
@@ -409,7 +414,7 @@ function stepSlugs(S) {
 		const L = Math.hypot(q.vx, q.vy, q.vz) * DT, n = [q.vx * DT / L, q.vy * DT / L, q.vz * DT / L], far = L + 0.6;
 		/* the first thing on this step's line (looked for a little past it, so that nothing thin falls between two steps) */
 		const wb = S.F.blocked(x0, y0, z0, x0 + n[0] * far, y0 + n[1] * far, z0 + n[2] * far); let best = wb ? wb.k * far : Infinity, hit = null, head = false; if (best > L + 0.5) best = Infinity;
-		for (const e of S.units) { if (e.side == q.side || !(e.state == 'alive' || e.state == 'downed') || e.phase > 0) continue; if (Math.hypot(e.x - x0, e.z - z0) > L + 2) continue;
+		for (const e of S.units) { if (spares(S, q.side, q.from, e) || !(e.state == 'alive' || e.state == 'downed') || e.phase > 0) continue; if (Math.hypot(e.x - x0, e.z - z0) > L + 2) continue;
 			const b = bodyOf(e), th = rayHits([x0, y0, z0], n, b.head, b.head, b.hr || 0.16), tb = rayHits([x0, y0, z0], n, b.a, b.b, b.r);
 			if (th != null && th <= L && th < best) { best = th; hit = e; head = true } if (tb != null && tb <= L && tb < best - 0.001) { best = tb; hit = e; head = false } }
 		const go = best < Infinity ? best : L; q.x = x0 + n[0] * go; q.y = y0 + n[1] * go; q.z = z0 + n[2] * go;
@@ -433,7 +438,7 @@ function trail(S, kind, a, b, side) { S.trails.push({kind, a, b, side, t0: S.t, 
 function blast(S, x, y, z, radius, dmg, from, side, what) {
 	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6) v.dirt = Math.min(1, (v.dirt || 0) + 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
 	if (S.dr) Dr.blast(S, x, y, z, radius, dmg, from, side, what, API);   /* (0.16.0: the convoy in its reach) */
-	for (const v of S.units) { if (v.side == side) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
+	for (const v of S.units) { if (spares(S, side, from, v)) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
 		if (S.F.blocked(x, y + 0.3, z, v.x, v.y + chestH(v), v.z)) continue;
 		if (v.state == 'downed') { terminateDowned(S, v, from); continue }
 		const was = v.state == 'alive' && v.phase <= 0; hurt(S, v, dmg * (1 - d / radius * 0.7), from, true, false); if (was) ev(S, 'hit', {id: v.id, by: from, head: false}) }
@@ -813,12 +818,13 @@ function trim(S) { if (S.events.length > 600) S.events.splice(0, S.events.length
 const score = u => u.pts.kills * 10 + u.pts.assists * 5 + u.pts.revives * 8 + Math.round(u.pts.obj / 60 * 20) + u.pts.caps * 25;
 /* (0.10.0, Part 4c item 8) team deathmatch: no bonus shared (nothing to sink); won on the clock pays half, a draw nothing more */
 /* c: the contract {base (SU), rate (the currency's per SU), code}; diff: the mercenary's difficulty */
+const FINE = 100;   /* SU for each of one's own side brought down (0.39.0; Part 2d item 2), as far as the slip goes */
 function paySlip(S, side, id, c, diff) {
 	const u = byId(S, id), won = S.winner == side, k = {rookie: 0.75, pilot: 1, admiral: 1.25}[diff] || 1, pts = score(u);
 	const mates = S.units.filter(v => v.side == side), tot = mates.reduce((a, v) => a + score(v), 0) || 1;
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
-	const sub = lines.reduce((a, l) => a + l[1], 0), sum = Math.round(sub * k);
+	const sub = lines.reduce((a, l) => a + l[1], 0), all = Math.round(sub * k), fine = Math.min(all, FINE * (u.pts.ff || 0)), sum = all - fine; if (fine) lines.push(['fine', -fine]);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, BACK, stepPlayer, asSeen, ev, byId, score, paySlip, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, BACK, stepPlayer, asSeen, ev, byId, score, paySlip, FINE, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);

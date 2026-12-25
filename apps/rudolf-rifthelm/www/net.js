@@ -237,7 +237,7 @@ function room(tr, o) {
 	const wy = w => P3 ? ({full: 'bfull', room: 'broom', left: 'bleft', lost: 'blost', version: 'bversion', mine: 'bmine', removed: 'bremoved', refused: 'brefused', unreachable: 'bunreachable'})[w] || w : !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
 	function end(why, more) {
 		if (S.ended) return;
-		S.ended = {why: wy(why), text: whyText(wy(why), Object.assign({ver: o.ver, where: tr.url}, more || {}))}; S.state = 'over';
+		S.ended = {why: wy(why), text: whyText(wy(why), Object.assign({ver: o.ver, where: tr.url}, more || {})), theirs: more && more.theirs || null}; S.state = 'over';
 		tr.onmessage = null; tr.onclose = null; try { tr.close() } catch (e) {}
 		emit('end', S.ended);
 	}

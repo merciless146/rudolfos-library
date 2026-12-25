@@ -24,6 +24,8 @@
    settings and the quartermaster lie over a battle that goes on, the soldier standing still; a page not in view goes on stepping by
    the room's clock. What a player asks of a mode goes to the host with their controls (orders), never straight to its rules.
    run() then resolves too when the room is gone ({S, left: false, gone: {why, text}}).
+   (0.39.0) secs in run()'s answer: how long the player fought, themselves, on this computer's clock. The host's menu has the people in
+   the battle, to remove one; the others' names can be hidden (the settings' HUD page); friendly fire is said to whoever did it.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -145,12 +147,17 @@ function run(o) {
 			spawnBox.innerHTML = drawFits() + '<p>' + tr('Where your clone comes back') + '</p><button data-sp="relay" class="' + (spawnPick == 'relay' ? 'on' : '') + '">1 · ' + tr(fwd ? 'The forward relay, at the cannon' : 'The base relay') + '</button><button data-sp="pod" class="' + (spawnPick == 'pod' ? 'on' : '') + '">2 · ' + tr('A drop pod, at the base') + '</button>' };
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
-		let paused = false, done = false;
+		let paused = false, done = false, fought = 0;
 		let setUI = null;
 		function pause() { if (paused || S.over) return; paused = true; g.paused = !NET; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
 		function menu() { if (setUI) { setUI.close(); setUI = null }
-			o.card('<h1 id="ovT">' + tr(NET ? 'Menu' : 'Paused') + '</h1><p class="small">' + tr(NET ? 'The battle goes on while you\'re here: your soldier stands still.' : 'The battle waits while you\'re here.') + '</p>', [[tr('Go on'), resume, true, 'fpResume'], [tr('Settings'), settings, false, 'fpSettings'], [tr('Leave the battle'), leave, false, 'fpLeave']]);
+			o.card('<h1 id="ovT">' + tr(NET ? 'Menu' : 'Paused') + '</h1><p class="small">' + tr(NET ? 'The battle goes on while you\'re here: your soldier stands still.' : 'The battle waits while you\'re here.') + '</p>', [[tr('Go on'), resume, true, 'fpResume'], [tr('Settings'), settings, false, 'fpSettings']].concat(NET && !N && ROOM.list().length > 1 ? [[tr('Players'), players, false, 'fpPlayers']] : [], [[tr('Leave the battle'), leave, false, 'fpLeave']]));
 			const b = document.getElementById('fpResume'); if (b) b.focus() }
+		/* (0.39.0) the people in the host's battle: one may be removed, and cannot come back to this room */
+		function players() { const L = ROOM.list().filter(p => p.id);
+			o.card('<h1 id="ovT">' + escT(tr('Players')) + '</h1><p class="small">' + escT(tr('Someone removed cannot come back to this room.')) + '</p><div class="fp-slots" id="fpPeople">' + L.map(p => '<div class="fp-slot"><b>' + escT(FS.hud.people ? p.name : tr('Player {n}', {n: p.id + 1})) + '</b><span>' + escT(o.names[p.side] || '') + '</span><button data-out="' + p.id + '">' + escT(tr('Remove')) + '</button></div>').join('') + '</div>', [[tr('Back'), menu, true, 'fpPeopleBack']]);
+			document.getElementById('fpPeople').onclick = e => { const b = e.target.closest('button[data-out]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Remove: sure?'); return } ROOM.remove(+b.dataset.out); if (ROOM.list().length > 1) players(); else menu() };
+			document.getElementById('fpPeopleBack').focus() }
 		/* the settings, over the battle: each change applied at once (env.apply) and kept */
 		function settings(tab) { o.card('<h1 id="ovT">' + tr('Settings') + '</h1><div id="fpSet"></div>', [[tr('Back'), menu, true, 'fpSetBack']]);
 			setUI = Fs.open(document.getElementById('fpSet'), FS, {T: tr, tab: typeof tab == 'number' ? tab : 0, langs: o.langs ? o.langs() : null, osName: o.osLangName, apply: a => { apply(a); if (o.onSettings) o.onSettings(a); if (a == 'lang' && setUI) { const t = setUI.tab; settings(t) } }}) }
@@ -188,15 +195,17 @@ function run(o) {
 		g.readout = () => { const r = IN.readout(); if (!r) return null; const me = B.player(S); return me ? r.slice(0, 3).concat(['moving ' + Math.hypot(me.vx, me.vz).toFixed(1) + ' m/s · ' + me.state + (me.onGround ? '' : ' · in the air')], r.slice(3)) : r };
 		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr(NET && !N ? 'Leave: the battle ends for everyone?' : 'Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve(gone ? {S, left, gone} : {S, left}) }
+		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} resolve(gone ? {S, left, gone, secs: fought} : {S, left, secs: fought}) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
 		   lines with its caller's name */
 		const DV = Vo.director(Math.random), unit = id => B.byId(S, id);
+		/* (0.39.0) what someone is called here: a person's name only where the player wants to see them */
+		const who = g.who = u => !u.bot && u.id != me.id && !FS.hud.people ? tr('Player {n}', {n: u.id}) : u.name;
 		function speak(list) { for (const q of list) { const pan = q.d > 0 ? panOf(q.x, q.z) : 0; g.said = (g.said || 0) + 1; g.lastSaid = q;
 			if (q.tone == 'shield') { const u = unit(q.id); SND.shield(q.d, pan, u ? u.sh / (u.suit.sh || 1) : 0); continue }
-			SND.voice(q, pan); if (q.set == 'taken') g.caller = (unit(q.id) || {}).name; if (q.text) { const u = unit(q.id); g.radio.push({t: S.t, text: (u ? u.name + ': ' : '') + tr(q.text, q.v)}); if (g.radio.length > 12) g.radio.shift() } } }
+			SND.voice(q, pan); if (q.set == 'taken') g.caller = unit(q.id) ? who(unit(q.id)) : null; if (q.text) { const u = unit(q.id); g.radio.push({t: S.t, text: (u ? who(u) + ': ' : '') + tr(q.text, q.v)}); if (g.radio.length > 12) g.radio.shift() } } }
 		const dist = e => Math.hypot((e.x == null ? me.x : e.x) - me.x, (e.z == null ? me.z : e.z) - me.z);
 		const panOf = (x, z) => { const a = Math.atan2(x - me.x, z - me.z) - cam.yaw; return Math.sin(a) };
 		/* (0.10.0, Part 4c item 5) whether something solid stands between the player's ears and what's heard, in a confined place */
@@ -210,7 +219,7 @@ function run(o) {
 				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1) * (W.modes && B.modeOf(me, e.w) == 'semi' ? W.semi.kick : 1); if (W.charge) g.charged1 = true;
 						/* (0.32.0, Part 3d item 4) a rolling recoil: the kick let into the view as fp-arms.js rollAt has it, frame by frame (g.rolls) */
 						if (W.roll) { (g.rolls || (g.rolls = [])).push({t: S.t, w: e.w, a: W.kick * k, was: 0}); if (g.rolls.length > 8) g.rolls.shift() } else { cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65 } cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
-				else if (e.type == 'hit') { if (e.by == me.id) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
+				else if (e.type == 'hit') { if (e.by == me.id && !(S.ff && (unit(e.id) || {}).side == MY)) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
 				else if (e.type == 'struck') { if (e.id == me.id && e.loss > 0) SND.hurt() }
 				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id && !FS.a11y.motion) cam.kick += 0.02 }
 				else if (e.type == 'bashed') SND.thud(e.by == me.id || e.id == me.id ? 0 : dist(e), panOf(e.x, e.z))
@@ -223,8 +232,10 @@ function run(o) {
 				else if (e.type == 'lead') { SND.ring(e.side == MY) }
 				else if (e.type == 'phasein') { if (e.id == me.id) SND.phase() }
 				/* (0.38.0) people coming and going */
-				else if (e.type == 'joined') { const u = unit(e.id); if (e.id == me.id) cam.yaw = me.yaw; else note(tr(u && u.side == MY ? '{n} has joined your side.' : '{n} has joined the enemy.', {n: e.name})) }
-				else if (e.type == 'leftseat') note(tr('{n} has left: a bot takes their place.', {n: e.name}));
+				else if (e.type == 'joined') { const u = unit(e.id); if (e.id == me.id) cam.yaw = me.yaw; else note(tr(u && u.side == MY ? '{n} has joined your side.' : '{n} has joined the enemy.', {n: u ? who(u) : e.name})) }
+				else if (e.type == 'leftseat') note(tr('{n} has left: a bot takes their place.', {n: who({id: e.id, name: e.name, bot: false})}));
+				/* (0.39.0) friendly fire */
+				else if (e.type == 'friendly') { const u = unit(e.id), k = unit(e.by); if (e.by == me.id) { SND.click(); note(tr('Friendly fire: you brought down {n}. A fine of {f} SU.', {n: u ? who(u) : '', f: B.FINE})) } else if (e.id == me.id && k) note(tr('Friendly fire: {n} brought you down.', {n: who(k)})) }
 				else if (e.type == 'pod') { if (dist(e) < 60) setTimeout(() => { SND.pod(dist(e), panOf(e.x, e.z)); cap('pod', 'A drop pod lands {d}', e.x, e.z) }, 3600) }
 				else if (e.type == 'injstart' && e.id == me.id) SND.inject();
 				else if (e.type == 'revive' && (e.by == me.id || e.id == me.id)) SND.revived();
@@ -396,7 +407,7 @@ function run(o) {
 		let netAt = performance.now(), held = null, heldAt = 0, netAcc = 0;
 		/* from the time stepped to till now, with these controls: the host's battle stepped (a second at most: a computer that slept
 		   does not run it all at once), or a guest's copy moved on. A press counts in one step only */
-		function go(now, c) { const d = Math.max(0, Math.min(1, (now - netAt) / 1000)); netAt = Math.max(netAt, now); held = c; heldAt = now;
+		function go(now, c) { const d = Math.max(0, Math.min(1, (now - netAt) / 1000)); if (!me.bot && !S.over) fought += d; netAt = Math.max(netAt, now); held = c; heldAt = now;
 			const c1 = c.click ? Object.assign({}, c, {fire: true}) : c; if (N) { N.frame(d, c1); pend = {}; return }
 			netAcc += d; let first = true; while (netAcc >= B.DT) { netAcc -= B.DT; ROOM.step(first ? c1 : quiet(c)); if (first) pend = {}; first = false } }
 		const quiet = c => Object.assign({}, c, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null, orders: null, click: false});

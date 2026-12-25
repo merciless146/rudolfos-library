@@ -130,18 +130,33 @@ A new file, `fp-net.js`, on `net.js`'s transports.
    connections: nobody drifts from the host by more than a set distance, and hits agree with what the shooter saw.
 
 ## Part D4. The lobby, and the first battles with people
-**Status:** its first half built, the page playing a match (Flashpoint 0.38.0, Rifthelm 0.9.111): `fp-room.js`, `fp-game.js`,
-`fp-hud.js`; `tests/flashpoint_room_t.js` (18), `tests/flashpoint_room_browser_t.js` (15, two pages through the Node relay). No
-screen opens a room yet, and it has not been played by people.
+**Status:** built, and waiting for its play test: people have not played it yet. First half, the page playing a match (Flashpoint 0.38.0, Rifthelm 0.9.111): `fp-room.js`, `fp-game.js`,
+`fp-hud.js`; `tests/flashpoint_room_t.js` (18), `tests/flashpoint_room_browser_t.js` (15, two pages through the Node relay). Second
+half, the lobby (Flashpoint 0.39.0, Rifthelm 0.9.119): `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_lobby_browser_t.js` (20, by the
+screens a player uses, through the Node relay), nine more in `flashpoint_room_t.js`.
+- **Play together** is on the mercenary's screen and the contract board: open a room (online for a code, or on this network), join by
+  code, or join one found on the network. The host picks the contract, the bots' difficulty, the gear and friendly fire in the room itself,
+  so that a second battle needs no second room; a change asks everyone to be ready again. A battle is fought at its contract's hour.
+- **Online waits for the relay** (`RELAY` in `net.js`): until then its buttons are off and say why. On a network it needs Rudolf OS
+  1.6.4's service, asked for by the game's own name (game kit 1.9.0: `room`, `seats`); an older one says it holds four, for duels and wings.
+- **What each takes home** is worked out by their own game, at its own rates, for the side they fought on. The host's figures are held
+  to what the time fought allows (`tally`), so a changed host cannot empty a guest's stock. A guest stays at their own port and
+  their tour is left alone. Fighting for an enemy of the power that retains you ends the retainer, said in the room beforehand.
+- *Start* figures: the time fought is paid at the base fee's share of a full battle (25 min), and points as usual; someone who
+  was there for less than nine tenths of a battle has the base fee, and what winning adds to it, for their share.
+- **A line lost:** a way back in for two minutes, with one's score; not taken, the time fought is paid. Leaving by choice pays nothing, as alone.
+- **Friendly fire** is people's own fire only: shots, slugs, beams and blasts, never the shooter nor someone downed, and not bashes or
+  what is called from orbit. Bots never hit their own.
+- **Gear capped at Advanced:** a better item is worn as Advanced and not used up.
+- **Names** can be hidden in the room or in Settings (Player and a number); the host removes someone in the room or from the battle's menu.
+- **Not here:** a list of who may join by name (whoever has the code, or is on the network, may); Flashpoint's chat (track FC).
 - **The room** (`fp-room.js`): the list, sides, ready, the start (a "brief" of plain values from which each game makes the same
   field, sky and colours), coming late on the side with fewer people, a place kept two minutes for whoever brings its key, removal.
 - **The page:** "ours" is one's own side's on either side; the menu, the settings and the quartermaster lie over a battle that
   goes on; what is asked of a mode goes to the host as orders. A worker keeps the room's time while the page is not drawn (a timer,
   and the messages heard, where no worker can be had).
 - **The relay lost to the host:** the guests are gone, and the host fights on beside bots (item 7 is for a host who leaves).
-- **Left for the lobby's PR:** the screens (items 1, 5 and hiding names); `RG.lan` in the game kit with `room` and `seats`; what a
-  guest takes home and the war's mark (items 2, 3, 7); friendly fire and the gear cap as the host's choices (item 6; the cap is in
-  `fp-room.js`); `net.js`'s reasons in the nine languages. Item 4's set radio lines gave way to chat ("Decided" item 6).
+- Item 4's set radio lines gave way to chat ("Decided" item 6).
 
 King of the hill by room code. **The first version to play with real people.**
 
@@ -161,7 +176,7 @@ King of the hill by room code. **The first version to play with real people.**
 
 ## Part D5. The LAN
 **Status:** RudolfOS #1509. `lanHost` and `lanFind` take `room` (`flashpoint`), since the two games share a game id, and
-`lanHost` answers `seats`; the game kit's side comes with Part D4.
+`lanHost` answers `seats`; the game kit's side is in 1.9.0 (Part D4).
 
 Rudolf OS's side: `rudolf-duel.c` takes protocol 3, 16 seats and as many connections, and says what it can hold so a game
 on an older Rudolf OS says "This computer's Rudolf OS hosts up to four". It keeps its confinement, the firewall rule for
