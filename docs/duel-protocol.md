@@ -131,7 +131,8 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
     {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"quick", "size":2-16, "mode":"koth"}
     {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"join", "code":"ABC234"}
 
-- `mode` is the kind of battle, 2 to 12 small letters. The relay only compares it.
+- `mode` is the kind of battle, 2 to 12 small letters. The relay only compares it. It matters to quick match only: a room joined by its
+  code may fight any kind, one after another, as the host tells its guests.
 - `host`: answered `{"t":"room","code","open":false,"size"}`. The room is closed to quick match until the host opens it.
 - `join`: `{"t":"paired","role":"guest","id":1-15,"size","code","mode"}`, and the host `{"t":"joined","id"}`, as protocol 2.
 - `quick`: the fullest open room of the same game, version and mode with a place, as a `join`. With none, the player hosts

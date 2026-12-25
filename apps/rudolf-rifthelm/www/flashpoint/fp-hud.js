@@ -58,7 +58,9 @@ function draw(H, S, me, C, g) {
 	/* (0.14.0, Part 4b) Bulwark: the wave and what's left of it, the waves lost, the residue, the seed; between waves, the clock */
 	if (bwk) { const bw = S.bw, n = Bw().WAVES.length, VIO = '#b48cff';
 		if (bw.phase == 'break') { text(tr('Wave {n} of {of} in {t}', {n: bw.wave + 1, of: n, t: mmss(bw.breakT)}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
-			text(g.nearQm && g.nearQm() ? tr('{k}: the quartermaster (residue {r})', {k: g.useKey ? g.useKey() : 'E', r: Math.floor(me.res || 0)}) : tr('Between waves: the quartermaster\'s console, behind the beacon (residue {r})', {r: Math.floor(me.res || 0)}), W / 2, ty + 32 * k, 'center', VIO, 13, 600) }
+			text(g.nearQm && g.nearQm() ? tr('{k}: the quartermaster (residue {r})', {k: g.useKey ? g.useKey() : 'E', r: Math.floor(me.res || 0)}) : tr('Between waves: the quartermaster\'s console, behind the beacon (residue {r})', {r: Math.floor(me.res || 0)}), W / 2, ty + 32 * k, 'center', VIO, 13, 600);
+			/* (Stage D, Part D6) with others in the squad: how many have called themselves ready */
+			const sq = B.people(S); if (g.net && sq.length > 1) text(tr('Ready: {a} of {b}', {a: sq.filter(u => bw.ready && bw.ready[u.id]).length, b: sq.length}), W / 2, ty + 50 * k, 'center', '#c4c8b8', 12, 600) }
 		else { const left = bw.total ? Math.max(0, bw.total - bw.fell) / bw.total : 0; text(tr('Wave {n} of {of}', {n: bw.wave + 1, of: n}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
 			bar(W / 2 - tw / 2, ty + 18 * k, tw, 7 * k, left, VIO); text(tr('Riftborn left: {n}', {n: Math.max(0, bw.total - bw.fell)}) + ' · ' + tr('residue {r}', {r: Math.floor(me.res || 0)}), W / 2, ty + 40 * k, 'center', '#c4c8b8', 12) }
 		/* the waves lost: three marks, red for each */
