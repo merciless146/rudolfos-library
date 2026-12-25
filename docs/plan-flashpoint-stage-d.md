@@ -335,8 +335,9 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
 **Status:** step 1 built (Rifthelm 0.9.110; RudolfOS's `rudolf-duel` in a pull request of its own): typed chat in System or
 Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". Step 2's first half built (Rifthelm 0.9.112): Rifthelm's screens, for wings and
 duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (below), voice at the Library's two relays, in `net.js` and
-`voice.js`. Step 2's second half built: Flashpoint's screens (`fp-chat.js`), so typed chat is whole in both games. Next: for voice, the microphone from Rudolf OS and voice in `rudolf-duel`
-(both for 1.6.5: not before 1.6.4 stable), then its screens; then Galaxy.
+`voice.js`. Step 2's second half built: Flashpoint's screens (`fp-chat.js`), so typed chat is whole in both games. Voice in `rudolf-duel` built (RudolfOS, 1.6.5): a home network
+carries speech as the Library's two relays do. Next: the microphone from Rudolf OS (item 6, for 1.6.5; a pull request of its own that a fresh
+Claude session reviews before the merge), then voice's screens; then Galaxy.
 - **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
   and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
   WebKitGTK 2.52.6, the latter in `rudolf-webkit` (Lite) and in `capprobe163` (Native's capture setup):
@@ -360,6 +361,9 @@ duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (belo
 - **Voice at the relay** (docs/duel-protocol.md, "Voice"): the channels, places, sides and the host's word are typed chat's, by the same code. Off
   until a player turns it on: until then the relay sends them no sound and passes none on from them. Four speak at once in a
   channel (*start*). Speech has a limit of its own, so it never costs a game its messages; somebody whose line is behind is sent none.
+- **On a home network** (`rudolf-duel`): the Library's own voice checks for a relay (`tests/rifthelm_voice_t.js` 1a to 1p) were run against it and pass
+  unchanged, 16 of 16; RudolfOS's `duelvoice165_t.sh` runs `tests/rifthelm_voice_browser_t.js` through it (so a change to how that
+  test starts or stops its relay wants one there).
 - **`voice.js`:** 60 ms pieces of about 180 bytes; the first of a spell waits 0.12 s, more (0.4 at most) where they come unevenly; a key
   held for a minute lets go by itself. Played in all three engines through the Node relay: whole on an even line, and over 50 to 300 ms with
   5 in 100 lost, 83 to 98 of 100 of it heard.

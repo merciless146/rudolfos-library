@@ -176,7 +176,7 @@ nothing of chat.
 
 ### Voice (every protocol)
 
-For the same games (Part D11, step 3). In the Node relay and the Worker; Rudolf OS's `rudolf-duel` has it later. A game that wants it says
+For the same games (Part D11, step 3). In the Node relay, the Worker and Rudolf OS's `rudolf-duel` (1.6.5). A game that wants it says
 `"voice":1` in its hello, and a relay that has it says `"voice":1` in its `room`, `wait` and `paired`. Without both, nothing of it is sent.
 
     {"t":"v","on":true|false}                                       a player's voice on or off (off at first)
@@ -191,7 +191,7 @@ For the same games (Part D11, step 3). In the Node relay and the Worker; Rudolf 
   a game takes one only from a text that begins `{"t":"v",` (`net.js` `seatOk`).
 - **Limits:** 20 pieces a second and 40 at once, apart from the connection's own limit (what is over counts there); four speakers at once
   in a channel (each side's and each system's counted apart), a place free 0.6 s after the last piece or at `e`. One `no` a second for each
-  reason. The Node relay sends no speech to a player with more than 32 KB still waiting to go out.
+  reason. The Node relay and `rudolf-duel` send no speech to a player with more than 32 KB still waiting to go out.
 - **No sound is kept or logged.** The pieces go through the relay, so no player learns another's address.
 
 ## The game's part
