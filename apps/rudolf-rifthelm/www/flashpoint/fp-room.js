@@ -94,7 +94,7 @@ function host(o) {
 	H.gone = () => H.left ? {why: 'bmine', text: ''} : null;   /* (the relay lost: the host's battle goes on, beside bots) */
 	/* (Part D11) for chat's Team, the relay is told whose side each is on from the lobby on, the host's own too: fp-net.js says it of a guest
 	   only once their page draws the battle. Somebody waiting while a battle is on without a place in it has none */
-	const sided = () => { if (!R.chat || R.ended) return; for (const p of H.people.values()) { const s = H.phase == 'lobby' || p.unit ? p.side : null; if (p.told !== s) { p.told = s; R.side(p.id, s) } } };
+	const sided = () => { if (!R.chat || R.ended) return; for (const q of H.list()) { const p = H.people.get(q.id), s = H.phase == 'lobby' || q.in ? q.side : null; if (p.told !== s) { p.told = s; R.side(p.id, s) } } };
 	H.tick = () => { const t = now(); R.tick(); sided(); for (const [k, v] of H.kept) if (t > v.until) H.kept.delete(k);
 		if (dirty && t - said >= SAY) { dirty = false; said = t; const m = {k: 'list', l: H.list(), phase: H.phase, mode: H.mode, size: H.size, cap: H.cap, ff: H.ff, plan: H.phase == 'lobby' ? H.plan : null}; if (H.people.size > 1) R.send(m); tell('list', m.l) } };
 	H.leave = () => { H.left = true; R.leave() };
