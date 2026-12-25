@@ -41,11 +41,11 @@ try {
 	ok('12. ...working the hold\'s Water into Fuel units in the hold', !Pr.cargo.Water && Pr.cargo.Fuel == 1 && made == 1 && Math.abs((Pr.refinery.Fuel || 0) - 0.5) < 0.02, Pr);
 	/* hydrogen scoops */
 	const sun = {kind: 'star', cls: 'G', radius: 1000, T: 5800}, rate = Fu.scoopRate(2, 1);
-	const at2 = Fu.star(sun, 2000, rate), at4 = Fu.star(sun, 4000, rate), at7 = Fu.star(sun, 7000, rate), at17 = Fu.star(sun, 1700, rate);
-	ok('13. a scoop fills faster the closer: its figure at two radii, nothing past six', Math.abs(at2.fill - rate) < 1e-9 && at4.fill < at2.fill && at4.fill > 0 && at7.fill == 0 && at17.fill > at2.fill);
-	ok('14. close in, the star heats the ship (past the guns\' cooling), more with the scoop open; out past three radii, none', at17.heat > 0.12 && Fu.star(sun, 1700, 0).heat < at17.heat && at4.heat == 0, {h17: at17.heat});
+const at3 = Fu.star(sun, 3000, rate), at5 = Fu.star(sun, 5000, rate), at7 = Fu.star(sun, 7000, rate), at17 = Fu.star(sun, 1700, rate), at35 = Fu.star(sun, 3500, rate);
+	ok('13. a scoop fills faster the closer: its figure at three radii (as close as cruise goes), nothing past six', Math.abs(at3.fill - rate) < 1e-9 && at5.fill < at3.fill && at5.fill > 0 && at7.fill == 0 && at35.fill < at3.fill && at35.fill > at5.fill);
+	ok('14. within four radii the star heats the ship, more the closer and more with the scoop open; out past four, none', at17.heat > 0.12 && Fu.star(sun, 1700, 0).heat < at17.heat && at35.heat > 0 && at35.heat < at17.heat && Fu.star(sun, 3500, 0).heat < at35.heat && at5.heat == 0, {h17: at17.heat, h35: at35.heat});
 	const blue = Fu.star({kind: 'star', cls: 'B', radius: 1000, T: 20000}, 2000, rate);
-	ok('15. a hotter star heats more', blue.heat > at2.heat);
+	ok('15. a hotter star heats more', blue.heat > Fu.star(sun, 2000, rate).heat);
 	ok('16. no scooping at a white dwarf, a neutron star or a black hole', ['D', 'NS', 'BH'].every(c => Fu.star({kind: 'star', cls: c, radius: 1000, T: 9000}, 2000, rate).fill == 0) && Fu.star({kind: 'star', cls: 'G', radius: 1000, bh: true}, 2000, rate).fill == 0);
 	ok('17. a bigger, better scoop fills faster; explorers come with one', Fu.scoopRate(3, 1.3) > Fu.scoopRate(1, 1) && S.ships().filter(h => /explor/.test(h.role)).every(h => O.derive(h).scoop > 0));
 	/* refuelling at a port prices the cells */

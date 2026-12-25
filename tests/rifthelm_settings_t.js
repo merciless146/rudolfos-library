@@ -24,7 +24,7 @@ try {
 	for (const m of cap.matchAll(/'([^']+)'/g)) asked.add(m[1]);
 	/* (what's asked: anything that starts with a capital, as every string shown does; not ids like 'high' or 'audio.on') */
 	/* (0.9.15: or among the keyed strings added beside the list, chooser.js's, in every language) */
-	const CH = Object.assign({}, require(path.join(DIR, 'chooser.js')).STR, require(path.join(DIR, 'manifest.js')).WORDS, require(path.join(DIR, 'cruisers.js')).WORDS, require(path.join(DIR, 'wingcruise.js')).WORDS, require(path.join(DIR, 'cruisewords.js')).WORDS, require(path.join(DIR, 'navpick.js')).WORDS, require(path.join(DIR, 'navicons.js')).WORDS, require(path.join(DIR, 'chatui.js')).WORDS),   /* (0.9.87: and those of these three) */
+	const CH = Object.assign({}, require(path.join(DIR, 'chooser.js')).STR, require(path.join(DIR, 'manifest.js')).WORDS, require(path.join(DIR, 'cruisers.js')).WORDS, require(path.join(DIR, 'wingcruise.js')).WORDS, require(path.join(DIR, 'cruisewords.js')).WORDS, require(path.join(DIR, 'travelwords.js')).WORDS, require(path.join(DIR, 'navpick.js')).WORDS, require(path.join(DIR, 'navicons.js')).WORDS, require(path.join(DIR, 'chatui.js')).WORDS),   /* (0.9.87: and those of these three) */
 		 keyed = x => CH[x] && I.LANGS.slice(1).every(l => CH[x][l[0]]);
 	const missing = [...asked].filter(x => /^[A-Z]/.test(x) && !I.EN.includes(x) && !keyed(x));
 	ok('6. every menu, HUD, control and caption string the game asks for has its translations', !missing.length, missing);

@@ -150,13 +150,15 @@ function create() {
 				text(ctx, 'You', p[0] + 10, p[1] - 8, {size: 11, col: C.cyan, weight: 600});
 			}
 			if (M.route && M.route.legs) {
-				let prev = at(M.here);
+				/* (the owner, 2026-12-25) past the jump after which the tanks are too low for the next, the line is perforated */
+				let prev = at(M.here), k = 0; const dry = T.dry(M.route.legs, M.range, M.fuel).at; M.dryAt = dry;
 				for (const l of M.route.legs) {
-					const a = proj(prev), b = proj(at(l.star)); prev = at(l.star); if (!a || !b) continue;
-					ctx.strokeStyle = l.kind == 'jump' ? C.cyan : C.amber; ctx.lineWidth = l.kind == 'jump' ? 1.6 : 2; ctx.setLineDash(l.kind == 'long' ? [6, 4] : []);
+					const a = proj(prev), b = proj(at(l.star)), out = dry >= 0 && k >= dry; prev = at(l.star); k++; if (!a || !b) continue;
+					ctx.strokeStyle = l.kind == 'jump' ? C.cyan : C.amber; ctx.lineWidth = l.kind == 'jump' ? 1.6 : 2; ctx.setLineDash(out ? [1.5, 5] : l.kind == 'long' ? [6, 4] : []); ctx.lineCap = out ? 'round' : 'butt'; ctx.globalAlpha = out ? 0.8 : 1;
 					ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-					ctx.fillStyle = l.kind == 'jump' ? C.cyan : C.amber; ctx.fillRect(b[0] - 1.5, b[1] - 1.5, 3, 3);
+					ctx.fillStyle = l.kind == 'jump' ? C.cyan : C.amber; if (out) { ctx.strokeStyle = ctx.fillStyle; ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeRect(b[0] - 2, b[1] - 2, 4, 4) } else ctx.fillRect(b[0] - 1.5, b[1] - 1.5, 3, 3);
 				}
+				ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
 				ctx.setLineDash([]);
 			}
 		}
@@ -262,7 +264,7 @@ function create() {
 	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -281,6 +283,12 @@ function create() {
 			const r = M.route;
 			if (r && r.to == s.id) text(ctx, r.ok ? r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
 			else text(ctx, 'Enter: plot a route' + (O ? ' · O: show in orrery' : ''), px + 12, y, {size: 12, col: C.muted});
+			/* how far the tanks go along it, and what routes are plotted by (a button: fewest jumps, or least fuel) */
+			{ const TT = window.RiftI18n ? window.RiftI18n.T : q => q, dry = r && r.ok && r.to == s.id ? T.dry(r.legs, M.range, M.fuel).at : -1;
+			  if (dry >= 0) { y += 18; text(ctx, TT('Fuel for {n} of {m} jumps: dotted beyond', {n: dry, m: r.jumps}), px + 12, y, {size: 12, col: C.amber}) }
+			  const b = {label: TT('Route by') + ': ' + TT(M.routeBy == 'fuel' ? 'Least fuel' : 'Fewest jumps'), act: 'routeBy', x: px + 12, y: y + 10, w: Math.min(pw - 24, 220), h: 30};
+			  ctx.fillStyle = 'rgba(108,201,232,0.10)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+			  textAt(ctx, b.label, b.x + b.w / 2, b.y + 20, {align: 'center', size: 12, weight: 600, col: C.cyan}); M.pbtn.push(b); y += 34 }
 			/* (0.9.20) the star picked, in the orrery: its stars only, unless you have been there */
 			if (O) {
 				const b = {label: window.RiftI18n ? window.RiftI18n.T('Show in orrery') : 'Show in orrery', act: 'orrery', x: px + 12, y: y + 12, w: Math.min(pw - 24, 170), h: 34};

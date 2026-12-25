@@ -10,7 +10,10 @@
      ally's. Enemies' lanes are closed to you. Between the six clusters, old relay chains (the long lanes) make
      jumps of about 100 pc, open to all.
    - Routes: plotted by hops of best progress (fast even where stars crowd), and through the lanes when that takes
-     fewer jumps.
+     fewer jumps. (The owner, 2026-12-25) Or plotted for the least fuel: a jump's fuel goes by the square of its length
+     (a parabola), so a trip of more, shorter jumps burns less in all; such a route takes hops of about two fifths of
+     the range, each chosen for the least fuel for the way it makes, and the lanes when they burn less.
+     dry(): the leg of a route before which the tanks will be too low to go on (the map draws the rest perforated).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -21,7 +24,8 @@ const Sc = () => isNode ? require('./scene.js') : root.RiftScene, Mi = () => isN
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const at = s => s.at || [s.x, s.y, s.z];
 /* (0.2.0: hubs, lanes and relays drawn in with the great powers' smaller claims, about a third as wide) */
-const TRAVEL = {fullJump: 0.25, laneCost: 0.08, laneMax: 16, hubSpacing: 8, longStep: 30, misjumpK: 0.1, misjumpR: 0.05, jumpDays: 1, laneDays: 0.5};
+const TRAVEL = {fullJump: 0.25, laneCost: 0.08, laneMax: 16, hubSpacing: 8, longStep: 30, misjumpK: 0.1, misjumpR: 0.05, jumpDays: 1, laneDays: 0.5,
+	econ: {step: 0.4, last: 1.25, least: 0.3}};   /* a least-fuel route's hops: of the range; the last one up to this many steps; none making less way than this of a step */
 
 /* ---------- fuel ---------- */
 const jumpCost = (d, range) => TRAVEL.fullJump * Math.pow(Math.min(1, d / Math.max(1e-6, range)), 2);
@@ -213,10 +217,23 @@ const laneOpen = (e, origin) => e.kind == 'long' || !origin || e.powers.every(p 
 /* ---------- routes ---------- */
 /* hops of best progress from a star towards a point, each within range: rather than every star in range (tens of
    thousands in the Glow), look in a small ball at the far edge of the range towards the target */
-function hopsToward(from, toP, range, maxHops, finalStar) {
-	const out = []; let cur = from;
-	for (let h = 0; h < (maxHops || 400); h++) {
+function hopsToward(from, toP, range, maxHops, finalStar, econ) {
+	const out = []; let cur = from; const E = TRAVEL.econ, step = range * E.step;
+	for (let h = 0; h < (maxHops || 400) * (econ ? 4 : 1); h++) {
 		const p = at(cur), d = dist(p, toP);
+		/* for the least fuel: the hop, about a step long, that burns the least for the way it makes (its length squared over
+		   its progress); where no star serves, a hop of best progress as below */
+		if (econ && !(finalStar ? d <= Math.min(range, step * E.last) : d <= range * 0.5)) {
+			const u = toP.map((v, i) => (v - p[i]) / d), n = G.numberDensity(...p) + 1e-9; let best = null;
+			for (const reach of [0.8, 0.55]) {
+				const r = Math.min(step * 0.45, Math.max(0.05, Math.cbrt(40 / (n * 4.19)))), c = p.map((v, i) => v + u[i] * step * reach);
+				for (const s of G.starsNear(c[0], c[1], c[2], r)) { const ds = dist(at(s), p); if (s.id == cur.id || ds > range) continue; const way = d - dist(at(s), toP); if (way < step * E.least) continue; const k = ds * ds / way; if (!best || k < best.k) best = {s, k, d: ds} }
+				if (best) break;
+			}
+			/* sparse space: everything in range is few enough to weigh */
+			if (!best && n * 4.19 * range * range * range < 20000) for (const s of G.starsNear(p[0], p[1], p[2], range)) { if (s.id == cur.id) continue; const way = d - dist(at(s), toP); if (way < step * E.least) continue; const k = s.d * s.d / way; if (!best || k < best.k) best = {s, k, d: s.d} }
+			if (best) { out.push({kind: 'jump', star: best.s, d: best.d}); cur = best.s; continue }
+		}
 		if (finalStar && d <= range) { out.push({kind: 'jump', star: finalStar, d}); return {hops: out, ok: true} }
 		if (!finalStar && d <= range * 0.5) return {hops: out, ok: true};
 		const u = toP.map((v, i) => (v - p[i]) / d), n = G.numberDensity(...p) + 1e-9;
@@ -254,25 +271,33 @@ function nearestBeacon(p, origin) {
 }
 /* a route from one star to another for a ship with this range; origin closes enemy lanes. Returns
    {legs: [{kind: 'jump'|'lane'|'long', star, d}], jumps, fuel, ok} */
-function route(from, to, range, origin) {
-	const tp = at(to), direct = hopsToward(from, tp, range, 400, to);
+const legCost = (l, range) => l.kind == 'jump' ? jumpCost(l.d, range) : TRAVEL.laneCost, fuelOf = (legs, range) => legs.reduce((t, l) => t + legCost(l, range), 0);
+/* (by: 'jumps', the fewest jumps, or 'fuel', the least fuel) */
+function route(from, to, range, origin, by) {
+	const econ = by == 'fuel', tp = at(to), direct = hopsToward(from, tp, range, 400, to, econ);
 	let best = direct.ok ? direct.hops : null;
 	/* through the lanes: to the beacon nearest us, along the lanes, from the beacon nearest the target */
 	const bA = !from.rift && !to.rift && nearestBeacon(at(from), origin), bB = bA && nearestBeacon(tp, origin);   /* no lanes in the Rift */
 	if (bA && bB && bA.n.i != bB.n.i) {
 		const path = lanePath(bA.n.i, bB.n.i, origin);
 		if (path) {
-			const L = lanes(), toA = bA.n.star.id == from.id ? {ok: true, hops: []} : hopsToward(from, bA.n.at, range, 200, bA.n.star);
-			const fromB = bB.n.star.id == to.id ? {ok: true, hops: []} : hopsToward(bB.n.star, tp, range, 200, to);
+			const L = lanes(), toA = bA.n.star.id == from.id ? {ok: true, hops: []} : hopsToward(from, bA.n.at, range, 200, bA.n.star, econ);
+			const fromB = bB.n.star.id == to.id ? {ok: true, hops: []} : hopsToward(bB.n.star, tp, range, 200, to, econ);
 			if (toA.ok && fromB.ok) {
 				let prev = bA.n.i; const lane = path.map(v => { const e = L.edges.find(e => (e.a == prev && e.b == v) || (e.b == prev && e.a == v)); prev = v; return {kind: e.kind, star: L.nodes[v].star, d: e.d} });
 				const via = toA.hops.concat(lane, fromB.hops);
-				if (!best || via.length < best.length) best = via;
+				if (!best || (econ ? fuelOf(via, range) < fuelOf(best, range) - 1e-9 : via.length < best.length)) best = via;
 			}
 		}
 	}
 	if (!best) return {ok: false, legs: direct.hops, stuck: direct.stuck};
-	return {ok: true, legs: best, jumps: best.length, fuel: best.reduce((t, l) => t + (l.kind == 'jump' ? jumpCost(l.d, range) : TRAVEL.laneCost), 0)};
+	return {ok: true, legs: best, jumps: best.length, fuel: fuelOf(best, range), by: econ ? 'fuel' : 'jumps'};
+}
+/* how far the fuel in the tanks (in stock tanks) takes a route: the index of the first leg it cannot make (the legs from
+   there on are beyond it), or -1 when it makes them all; left: what is in the tanks then */
+function dry(legs, range, fuel) {
+	let f = fuel; for (let i = 0; i < legs.length; i++) { const c = legCost(legs[i], range); if (f + 1e-9 < c) return {at: i, left: f}; f -= c }
+	return {at: -1, left: f};
 }
 /* can this ship make this leg now (range, lane open, fuel)? */
 function canMake(leg, range, fuel) {
@@ -333,6 +358,6 @@ function fmtPop(n) {
 	const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
 	return (Math.round(n / p) * p).toLocaleString('en-US');
 }
-const RiftTravel = {asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const RiftTravel = {dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);
