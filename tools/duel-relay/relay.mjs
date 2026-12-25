@@ -16,6 +16,7 @@ import {pathToFileURL} from 'node:url';
 import {Lobby, LIMITS} from './protocol.mjs';
 
 const BACKLOG = 1 << 20;   /* bytes waiting to be sent to one player, at most */
+const LATE = 32768;   /* bytes waiting above which a player is sent no speech: it would come too late to be heard */
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 /* one WebSocket connection, server side: text messages in and out, ping answered, close handled */
@@ -31,6 +32,7 @@ function wsConn(sock, ip, onText, onClose) {
 	const c = {
 		send: t => frame(1, Buffer.from(t, 'utf8')),
 		close: (code, why) => { if (done) return; const b = Buffer.alloc(2); b.writeUInt16BE(code || 1000); frame(8, Buffer.concat([b, Buffer.from(String(why || '').slice(0, 60))])); done = true; try { sock.end() } catch (e) {} setTimeout(() => sock.destroy(), 1000).unref(); finish() },
+		late: () => sock.writableLength > LATE,
 		ip
 	};
 	let closed = false; const finish = () => { if (closed) return; closed = true; onClose(c) };
