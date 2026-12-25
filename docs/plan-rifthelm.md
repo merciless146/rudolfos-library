@@ -1501,6 +1501,10 @@ also arms the first ships and adds fire groups:
     2,317 planets near one capital lie past 40 AU); the body-by-body finding is mostly a companion star's worlds
     (20 to 200 AU out). To be tuned in play.
   - Tested in `tests/rifthelm_orrery_t.js` (17 checks) and, in the game, `tests/rifthelm_orrery_browser_t.js` (7 checks; port 8840).
+- **0.9.115: Flashpoint 0.39.0, playing together** (docs/plan-flashpoint-stage-d.md Part D4, its second half): king of the hill with
+  up to sixteen people, by a room code online (once the owner sets up the relay) or on a home network with Rudolf OS 1.6.4. The room:
+  sides, ready, the host's contract, bots, gear and friendly fire; everyone's own pay, standing and record; a way back in after a lost
+  line. Game kit 1.9.0. `tests/flashpoint_lobby_browser_t.js` (20). Not yet played by people.
 - **0.9.114: the cruisebreaker across a wing** (docs/plan-rifthelm-cruise.md, Part 7, its second PR). 0.9.113 is Flashpoint's #298.
   - **The breaker safety:** each pilot's own, in Settings (Controls) and on the radial menu while in a wing, on at first. A contest
     between two of a wing starts only when both have it off; the lights say "Safety on" or "Their safety is on". The Wing screen shows

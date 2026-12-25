@@ -64,6 +64,8 @@ const claimOf = (m, build) => ({name: m.name, build, fit: m.fit, fits: m.fits, s
 const PEOPLES = /^[a-z]{2,16}$/;
 /* the most a tier may be: anything above is worn as that tier (cap 'adv': quick match's), its maker kept */
 function capped(f, cap) { if (!cap) return f; const T = G.TIER_IDS, top = T.indexOf(cap), q = JSON.parse(JSON.stringify(f)); for (const [, x] of G.refs(q)) if (x && T.indexOf(x.tier) > top) x.tier = cap; return G.clean(q) || G.stockFit('medium-assault') }
+/* (0.39.0) what of a fitting the battle uses up: an item worn as a lesser one (capped) is not */
+function spare(f, cap) { if (!cap) return f; const T = G.TIER_IDS, top = T.indexOf(cap), q = JSON.parse(JSON.stringify(f)); for (const [, x] of G.refs(q)) if (x && T.indexOf(x.tier) > top) x.tier = 'std'; return q }
 /* the seat a claim makes (fp-battle.js opts.seats, join), its suits worked out here from fittings the game knows. The stock is the
    guest's word (saves are kept on players' own computers: the plan's honest limit, Part D7) */
 function claim(raw, o) {
@@ -71,7 +73,7 @@ function claim(raw, o) {
 	if (obj(raw.stock)) for (const k of Object.keys(raw.stock).slice(0, 400)) { const n = raw.stock[k]; if (!BAD.has(k) && Number.isInteger(n) && n > 0 && G.parseKey(k)) stock[k] = Math.min(n, 9999) }
 	const std = G.stockFit('medium-assault'); let fit = Number.isInteger(raw.fit) && fits[raw.fit] ? raw.fit : fits.findIndex(Boolean); if (fit < 0) { fits.length = 0; fits.push(std); fit = 0 }
 	const suitOf = (i, st) => G.derive(capped(G.effective(fits[i] || fits[fit], st), o.cap));
-	const refit = (i, lost) => { if (!fits[i]) i = fit; const st = Object.assign({}, stock); for (const k in lost || {}) if (fits[k]) G.use(fits[k], st, lost[k]); return {suit: suitOf(i, st), out: G.clones(fits[i], st) < 1} };
+	const refit = (i, lost) => { if (!fits[i]) i = fit; const st = Object.assign({}, stock); for (const k in lost || {}) if (fits[k]) G.use(spare(fits[k], o.cap), st, lost[k]); return {suit: suitOf(i, st), out: G.clones(spare(fits[i], o.cap), st) < 1} };
 	return {name: text(raw.name, 24).trim() || 'Mercenary', build: typeof raw.build == 'string' && PEOPLES.test(raw.build) ? raw.build : null, fit, suit: suitOf(fit, stock), suitStd: G.derive(G.effective(fits[fit], {})), fitting: capped(G.effective(fits[fit], stock), o.cap), refit} }
 
 /* ---------- what is told of a soldier ---------- */
@@ -237,6 +239,6 @@ function guest(o) {
 /* events a guest's own step makes: not taken again from the host */
 const MINE = new Set(['shot', 'swap', 'reload', 'round', 'loaded', 'rack', 'mode', 'reset', 'dry', 'jump', 'land', 'mantle', 'bash', 'throw', 'vent', 'beam', 'coiled', 'injstart', 'cloak', 'uncloak', 'surge']);
 
-const RiftFpNet = {K, diff, patch, tidy, pack, controls, claimOf, claim, view, own, host, guest, MINE, OWN, text};
+const RiftFpNet = {K, diff, patch, tidy, pack, controls, claimOf, claim, spare, view, own, host, guest, MINE, OWN, text};
 if (isNode) module.exports = RiftFpNet; else root.RiftFpNet = RiftFpNet;
 })(typeof window != 'undefined' ? window : globalThis);
