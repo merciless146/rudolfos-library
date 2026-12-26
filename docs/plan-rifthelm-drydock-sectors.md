@@ -208,6 +208,14 @@ docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md))
 8. Tests: an X-Large ship is given a main pad and a Small one an auxiliary pad, on each; never the other's; a full deck
    queues; docking by autopilot on each; a save docked aboard.
 
+**Built** (2026-12-26, the first stage): the pads of both decks (`meshes.js` `DECK`, on the models), their controller
+(`traffic.js` `DECK_PADS`: mains for Large and X-Large, auxiliary pads for Medium and smaller, never the other's, none for a
+capital ship, no traffic of its own, a pad kept for the owner), where a pad is and when a ship is down on it (`carriers.js`
+`padAt`, `touch`), and on the pilot's carrier in the game: N within 10 km for a pad, flown down by hand, lifted off from the pad,
+the pads' lamps. **Not built:** the autopilot's deck landing (item 3); docking at a constructor ship in the game and its build
+screen (item 5); the wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6); the deck does not
+stop a hull that flies into it.
+
 ## Part 10. The Rift as a way across the galaxy
 
 The owner, 2026-12-25, asked whether black hole travel to and from the Rift works and how fast it makes crossing the main

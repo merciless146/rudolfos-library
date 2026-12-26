@@ -25,6 +25,14 @@ const ATC = {window: 300, dwell: [90, 420], range: 10000};
 const STATION_PADS = {trefoil: {S: 10, M: 8}, bloom: {S: 10, M: 8}, lantern: {S: 9, M: 8}, geode: {S: 10, M: 8}, halo: {S: 8, M: 8}};
 const DRYDOCK_PADS = {anchorage: {L: 2, XL: 1}, trefoil: {L: 4, XL: 2}, bloom: {L: 4, XL: 2}, lantern: {L: 5, XL: 2}, geode: {L: 6, XL: 2}, halo: {L: 5, XL: 3}};
 const DRY_ID = 'drydock', dryClass = cls => cls == 'L' || cls == 'XL';
+/* (the owner, 2026-12-25; plan-rifthelm-drydock-sectors.md Part 9) "Player-owned carriers and construction ships will be able to dock
+   large or XL ships on their main pads, with auxiliary pad access for Medium ships and below." A deck's pads (a port {deck:
+   'carrier' | 'constructor'}): its main pads are X-Large berths, which a Large ship takes too; its auxiliary pads are Medium, which
+   a Small ship takes too; never the other's, and none for a capital ship (the split rule, as a space port's). The mains are numbered
+   first (meshes.js DECK has their places). A deck has no traffic of its own; opts.keep (a pad class: the owner's ship's) keeps the
+   last free pad of that class for the owner: nobody else is given it */
+const DECK_PADS = {carrier: {XL: 2, M: 4}, constructor: {XL: 1, M: 2}}, DECK_ORDER = ['XL', 'M'];
+const padKind = size => size == 'XL' || size == 'L' ? 'main' : 'aux';
 /* a hull's pad class */
 function classOf(hull) {
 	const z = hull && hull.size;
@@ -35,6 +43,7 @@ const allowed = (cls, split) => cls == 'C' ? ['C'] : split ? (cls == 'S' ? ['S',
 /* the pads of a port: a surface port's from its layout (surface.js), a space port's by class; each {n, size} */
 function padsOf(port, layout) {
 	if (port && port.surface && layout) return layout.pads.map(p => ({n: p.n, size: p.size, c: p.c, r: p.r}));
+	if (port && port.deck) { const c = DECK_PADS[port.deck] || DECK_PADS.carrier, out = []; let n = 0; for (const z of DECK_ORDER) for (let i = 0; i < c[z]; i++) out.push({n: ++n, size: z, kind: padKind(z)}); return out }
 	const counts = port && port.drydock ? DRYDOCK_PADS[port.cls] || DRYDOCK_PADS.lantern : STATION_PADS[port && port.cls] || STATION_PADS.lantern, out = []; let n = 0;
 	for (const z of SIZES) for (let i = 0; i < (counts[z] || 0); i++) out.push({n: ++n, size: z});
 	return out;
@@ -46,16 +55,19 @@ function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math
 function make(port, layout, opts) {
 	const o = opts || {}, pads = padsOf(port, layout).map(p => Object.assign(p, {who: null, until: 0, docked: false}));
 	const r = rng((port && (port.id || '') + '|' + (port.world || port.cls)) + '|' + (o.seed || ''));
-	const C = {id: port && port.id || 'orbital', name: port && port.name || '', split: !(port && port.surface && layout), pads, queue: [], r, t: o.t || 0, npc: 0,
-		npcRate: o.npcRate != null ? o.npcRate : pads.filter(p => p.size != 'C').length / 8, events: []};
-	/* NPCs already on some of the pads when the pilot arrives */
-	const busy = o.busy != null ? o.busy : 0.4;
+	const deck = !!(port && port.deck);
+	const C = {id: port && port.id || 'orbital', name: port && port.name || '', split: !(port && port.surface && layout), deck, keep: deck && o.keep || null, pads, queue: [], r, t: o.t || 0, npc: 0,
+		npcRate: o.npcRate != null ? o.npcRate : deck ? 0 : pads.filter(p => p.size != 'C').length / 8, events: []};
+	/* NPCs already on some of the pads when the pilot arrives (none on a deck) */
+	const busy = o.busy != null ? o.busy : deck ? 0 : 0.4;
 	for (const p of pads) if (p.size != 'C' && r() < busy) hold(C, p, 'npc' + (++C.npc), C.t + dwell(C), true);
 	return C;
 }
 const dwell = C => ATC.dwell[0] + C.r() * (ATC.dwell[1] - ATC.dwell[0]);
 function hold(C, p, who, until, docked) { p.who = who; p.until = until; p.docked = !!docked }
-const freePad = (C, cls) => { for (const z of allowed(cls, C.split)) { const p = C.pads.find(x => x.size == z && !x.who); if (p) return p } return null };
+/* (a deck's kept pad) the free pads the owner's ship could take: with one left, and the owner not down on any, it is the owner's */
+const keptFor = C => { if (!C.keep || C.pads.some(p => p.who == 'me')) return null; const mine = C.pads.filter(p => !p.who && allowed(C.keep, C.split).includes(p.size)); return mine.length == 1 ? mine[0] : null };
+const freePad = (C, cls, who) => { const kept = who == 'me' ? null : keptFor(C); for (const z of allowed(cls, C.split)) { const p = C.pads.find(x => x.size == z && !x.who && x != kept); if (p) return p } return null };
 const canEverLand = (C, cls) => allowed(cls, C.split).some(z => C.pads.some(p => p.size == z));
 /* where a ship stands: {pad} (cleared), {queued: place (1 first)}, or null */
 function status(C, who) {
@@ -69,7 +81,7 @@ function request(C, who, cls, t) {
 	if (!canEverLand(C, cls)) return {why: 'size'};
 	/* first come, first served: the queue gets the free pads it can use first; what's left can go to the newcomer */
 	C.events.push(...serve(C, t));
-	const p = freePad(C, cls);
+	const p = freePad(C, cls, who);
 	if (p) { hold(C, p, who, t + ATC.window, false); return {ok: true, pad: p.n, size: p.size, until: p.until} }
 	C.queue.push({who, cls, t}); return {queued: C.queue.length, of: C.queue.length};
 }
@@ -78,7 +90,7 @@ function docked(C, who) { const p = C.pads.find(x => x.who == who); if (p) { p.d
 /* (0.6.2) a pad another wing pilot holds (their own game gave it them): taken here too, from an NPC if one had it;
    never from you. False if it's yours, or the pad doesn't exist */
 function claim(C, who, n) {
-	const p = C.pads.find(x => x.n == n); if (!p || p.who == 'me') return false;
+	const p = C.pads.find(x => x.n == n); if (!p || p.who == 'me' || (!p.who && p == keptFor(C))) return false;   /* (nor a deck's pad kept for its owner) */
 	for (const q of C.pads) if (q.who == who && q != p) { q.who = null; q.docked = false }
 	p.who = who; p.docked = true; p.until = Infinity; C.queue = C.queue.filter(q => q.who != who);
 	return true;
@@ -100,7 +112,7 @@ function tick(C, t) {
 function serve(C, t) {
 	const ev = [];
 	for (let i = 0; i < C.queue.length;) {
-		const q = C.queue[i], p = freePad(C, q.cls);
+		const q = C.queue[i], p = freePad(C, q.cls, q.who);
 		if (!p) { i++; continue }
 		C.queue.splice(i, 1); hold(C, p, q.who, t + ATC.window, false);
 		if (String(q.who).startsWith('npc')) settleNpc(C, q.who, t); else ev.push({k: 'cleared', who: q.who, pad: p.n, size: p.size, until: p.until});
@@ -112,6 +124,6 @@ function serve(C, t) {
    when it leaves, so that play.js can fly the ones near the pilot in and out: 'npcIn' and 'npcOut' events) */
 function settleNpc(C, who, t) { const p = C.pads.find(x => x.who == who); if (p) { p.docked = true; p.until = t + 30 + dwell(C); C.events.push({k: 'npcIn', who, pad: p.n, size: p.size}) } }
 
-const RiftTraffic = {DRYDOCK_PADS, DRY_ID, dryClass, ATC, SIZES, STATION_PADS, classOf, allowed, padsOf, make, request, status, docked, release, claim, tick};
+const RiftTraffic = {DECK_PADS, padKind, keptFor, DRYDOCK_PADS, DRY_ID, dryClass, ATC, SIZES, STATION_PADS, classOf, allowed, padsOf, make, request, status, docked, release, claim, tick};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftTraffic; else root.RiftTraffic = RiftTraffic;
 })(typeof window != 'undefined' ? window : globalThis);

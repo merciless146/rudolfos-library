@@ -14,7 +14,7 @@ try {
 	const c = Me.constructorShip(600, 'high'), cl = Me.constructorShip(600, 'low'), b = box(c), old = Me.ship(600, 'high');
 	ok('1. the construction ship has a model of its own: not the old wedge, and many times its triangles', c.count() > old.count() * 10 && cl.count() > old.count() * 5, [c.count(), cl.count(), old.count()]);
 	ok('2. as long as asked, nose on +z, and every number finite', Math.abs(b.hi[2] - 300) < 2 && Math.abs(b.lo[2] + 300) < 2 && !c.p.some(x => !isFinite(x)) && !c.n.some(x => !isFinite(x)), b);
-	ok('3. a thousand triangles at most, and no more at low quality', c.count() <= 1000 && cl.count() <= c.count(), [c.count(), cl.count()]);
+	ok('3. 1,150 triangles at most (a thousand, and its pads: the auxiliary platform and the mooring booms, 2026-12-26), and no more at low quality', c.count() <= 1150 && cl.count() <= c.count(), [c.count(), cl.count()]);
 	ok('4. its assembly rings and crane booms in hazard yellow, wider than its bridge and its engines', has(c, [0.86, 0.62, 0.12]) && b.hi[0] > 600 * 0.2 && b.hi[1] > 600 * 0.15, b);
 	ok('5. lit: floodlights at the rings\' corners and the booms\' tips, its bridge\'s windows, its engines', lit(c) >= 10 * 12 + 2 && lit(cl) >= 10 * 12, [lit(c), lit(cl)]);
 	ok('6. the same ship every time it is made (its stock of containers is seeded)', JSON.stringify(Me.constructorShip(600, 'high').p) == JSON.stringify(c.p));

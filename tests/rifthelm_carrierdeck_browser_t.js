@@ -16,17 +16,24 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		ok('2. bought at the yard, its hold is loaded there from the ship: 1,200 t of iron go aboard', A.name == 'Long Winter' && A.hold.Iron == 1200 && !A.cargo.Iron && A.cargo.Machinery == 900 && A.rows == 3 && !!A.world, A);
 		await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); await sleep(500);
 		const B = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs; if (!cs) return {cs: false}; const w = D.scene.bodies.find(b => b.name == cs.at.world), d = V.len(V.sub(cs.pos, w.pos)) / w.radius;
-			D.step(2, true); g.nav = cs; D.s.p = V.add(cs.pos, V.mul(cs.at.up, 9000)); D.s.v = [0, 0, 0]; D.step(3, true); D.requestDock(); const far = g.msgs.slice(-1)[0].text;
+			D.step(2, true); g.nav = cs; D.s.p = V.add(cs.pos, V.mul(cs.at.up, 13000)); D.s.v = [0, 0, 0]; D.step(3, true); D.requestDock(); const far = g.msgs.slice(-1)[0].text;
 			g.tgt = null; const T = g.hudData.target;
 			return {cs: true, name: cs.name, radii: d, nav: D.instList ? true : true, far, docked: g.docked, T: T && {name: T.name, kind: T.kind, dock: T.dock && T.dock.line1, wire: T.wire}} });
 		ok('3. launched, it is there: parked 5 radii from the port\'s world, by its name', B.cs && B.name == 'Long Winter' && Math.abs(B.radii - 5) < 0.01, B);
-		ok('4. it is a navigation target, with its picture and what to do: "Go aboard within 3,000 m"', B.T && B.T.name == 'Long Winter' && B.T.kind == 'your fleet carrier' && /Go aboard within 3,000 m/.test(B.T.dock) && !!B.T.wire, B.T && {name: B.T.name, kind: B.T.kind, dock: B.T.dock, wire: !!B.T.wire});
-		ok('5. N from 8 km away is refused, saying how near and how slow', !B.docked && /Go aboard within 3,000 m of Long Winter, under 60 m\/s/.test(B.far), B.far);
-		const C = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs; D.s.p = V.add(cs.pos, V.add(V.mul(cs.at.up, 1500), V.mul(cs.at.fwd, -1500))); D.s.v = V.mul(cs.at.fwd, 200); D.step(1, true); D.requestDock(); const fast = g.msgs.slice(-1)[0].text, d1 = g.docked;
-			D.s.v = [0, 0, 0]; D.step(1, true); const cue = g.hudData.target && g.hudData.target.dock && g.hudData.target.dock.line1; g.frozen = false; D.requestDock(); return {fast, d1, cue, docked: g.docked, aboard: g.aboard, said: g.msgs.slice(-1)[0].text} });
+		ok('4. it is a navigation target, with its picture and what to do: "Ask for a pad within 10.0 km"', B.T && B.T.name == 'Long Winter' && B.T.kind == 'your fleet carrier' && /Ask for a pad within 10/.test(B.T.dock) && !!B.T.wire, B.T && {name: B.T.name, kind: B.T.kind, dock: B.T.dock, wire: !!B.T.wire});
+		ok('5. N from 12 km away is refused, saying how near to come', !B.docked && /Ask Long Winter for a pad within 10/.test(B.far), B.far);
+		/* (2026-12-26, plan-rifthelm-drydock-sectors Part 9) by pad: N within 10 km gives a Large ship a main pad; it is flown down onto it */
+		const C = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs, up = cs.at.up; D.s.p = V.add(cs.pos, V.add(V.mul(up, 1500), V.mul(cs.at.fwd, -1500))); D.s.v = [0, 0, 0]; D.step(1, true); g.msgs.length = 0; D.requestDock(); const said = g.msgs.slice(-1)[0].text, cl = g.clearance && Object.assign({}, g.clearance), pad = D.carrierPad(cl.pad);
+			D.step(1, true); const cue0 = g.hudData.target && g.hudData.target.dock && Object.assign({}, g.hudData.target.dock);
+			/* over the pad, level, nose along the berth, but fast: not yet */
+			D.s.q = RiftScene.lookRotation(cs.at.fwd, up); D.s.p = V.add(pad.pos, V.mul(up, 50)); D.s.v = V.mul(up, -45); D.s.w = [0, 0, 0]; D.carrierStep(); const fast = {docked: g.docked, why: cs.touch && cs.touch.why};
+			/* across the berth: not yet */
+			D.s.v = V.mul(up, -5); D.s.q = RiftScene.lookRotation(cs.at.right, up); D.carrierStep(); const across = {docked: g.docked, why: cs.touch && cs.touch.why};
+			D.s.q = RiftScene.lookRotation(cs.at.fwd, up); g.frozen = false; D.carrierStep();
+			return {said, cl, kind: pad.kind, cue0, fast, across, docked: g.docked, aboard: g.aboard, last: g.msgs.slice(-1)[0].text, lamps: (g.lampsShown || []).filter(l => l.what == 'pad').length} });
 		await sleep(500); await shot('deck');
 		const Dk = await f.evaluate(() => { const r = document.getElementById('port'); return {open: !r.hidden, name: (r.querySelector('.pt-name b') || {}).textContent, rows: [...r.querySelectorAll('#crHold tbody tr')].map(t => t.textContent.replace(/\s+/g, ' ').trim()), bar: !!r.querySelector('.pt-bar'), launch: !!r.querySelector('[data-act="launch"]')} });
-		ok('6. within 3 km but at 200 m/s it is refused; slowed, the target panel says "Press N to go aboard", and N takes you aboard', !C.d1 && /under 60 m\/s/.test(C.fast) && C.cue == 'Press N to go aboard' && C.docked && C.aboard && C.said == 'Aboard Long Winter.', C);
+		ok('6. within 10 km N gives the Large ship a main pad ("clearance granted, main pad 1"); over it too fast, or lying across the berth, it is not down; slow, level and along the berth, the clamps lock and you are aboard', /Long Winter: clearance granted, main pad 1\. Set her down along the berth, under 20 m\/s/.test(C.said) && C.cl.port == 'carrier' && C.cl.pad == 1 && C.kind == 'main' && /^Main pad 1/.test(C.cue0.line1) && !C.fast.docked && C.fast.why == 'fast' && !C.across.docked && C.across.why == 'along' && C.docked && C.aboard && C.last == 'Down on main pad 1: the clamps lock. Aboard Long Winter.', C);
 		ok('7. aboard: its own screen, not a port\'s: its name, its hold\'s rows, a way out; no market, no yard', Dk.open && Dk.name == 'Long Winter' && Dk.rows.length == 3 && /Iron0 t1,200 t/.test(Dk.rows.join('|')) && !Dk.bar && Dk.launch, Dk);
 		await f.click('#crHold [data-act="crload"][data-g="Machinery"]'); await sleep(150); await f.click('#crHold [data-act="crunload"][data-g="Iron"]'); await sleep(150);
 		const E1 = await f.evaluate(() => { const g = RiftDebug.game; return {hold: g.P.carrier.hold, cargo: g.P.cargo, cost: g.P.cost, stat: document.querySelector('#port .pt-stats').textContent.replace(/\s+/g, ' ')} });
@@ -34,8 +41,22 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		const sv = await pg.evaluate(() => { const o = {}; for (const [k, v] of Object.entries(window.SAVES)) o[k] = typeof v == 'string' ? v : JSON.stringify(v); return o });
 		ok('9. saved while aboard, the save has the pilot flying beside it (not docked at a port that is not there) and the carrier with its hold', Object.values(sv).some(s => /"Long Winter"/.test(s) && /"Machinery":900/.test(s)) && !Object.values(sv).some(s => /"docked":true/.test(s)), Object.values(sv).map(s => s.length));
 		await f.click('#port [data-act="launch"]'); await sleep(400);
-		const L = await f.evaluate(() => { const D = RiftDebug, g = D.game; D.step(2, true); return {docked: g.docked, aboard: g.aboard, d: V.len(V.sub(D.s.p, g.cs.pos)), port: document.getElementById('port').hidden, said: g.msgs.slice(-1)[0].text} });
-		ok('10. launched from it: flying again, under a kilometre off its deck', !L.docked && !L.aboard && L.d < 1000 && L.d > 300 && L.port && /Launched from Long Winter/.test(L.said), L);
+		const L = await f.evaluate(() => { const D = RiftDebug, g = D.game; D.step(2, true); return {docked: g.docked, aboard: g.aboard, d: V.len(V.sub(D.s.p, g.cs.pos)), port: document.getElementById('port').hidden, said: g.msgs.slice(-1)[0].text, cl: g.clearance, free: D.carrierAtc().pads.every(p => !p.who)} });
+		ok('10. launched from it: flying again, lifted off its pad, under a kilometre off its deck, the pad given up', !L.docked && !L.aboard && L.d < 1000 && L.d > 150 && L.port && /Launched from Long Winter/.test(L.said) && L.cl == null && L.free, L);
+		/* (plan Part 9) who is given which pad, in the game: an X-Large ship a main pad, a Small one an auxiliary pad, a capital ship none; the pads' lamps */
+		if (process.argv[3]) { await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs, up = cs.at.up; D.useShip('seeker'); D.s.p = V.add(cs.pos, V.add(V.mul(up, 1150), V.mul(cs.at.fwd, -150))); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(V.mul(up, -1), cs.at.fwd); g.nav = cs; D.requestDock(); D.step(3, true) }); await shot('deck-pads') }
+		const Pd = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs, up = cs.at.up, out = {}, ask = id => { D.useShip(id); g.clearance = null; for (const p of D.carrierAtc().pads) { p.who = null; p.docked = false } D.s.p = V.add(cs.pos, V.mul(up, 2500)); D.s.v = [0, 0, 0]; g.msgs.length = 0; D.requestDock(); return {size: D.ship.size, cl: g.clearance && Object.assign({}, g.clearance), said: g.msgs.slice(-1)[0].text} };
+			out.xl = ask('leviathan'); out.cap = ask('bastion'); out.small = ask('seeker');
+			const pad = D.carrierPad(out.small.cl.pad); out.kind = pad.kind; D.step(2, true); const L = (g.lampsShown || []).filter(l => l.what == 'pad'); out.lamps = {n: L.length, mine: L.filter(l => l.pad == pad.n && l.col[1] > 0.9).length, green: L.filter(l => l.col[1] > 0.9).length, red: L.filter(l => l.col[0] > 0.9).length};
+			D.carrierAtc().pads[0].who = 'w1'; D.carrierAtc().pads[0].docked = true; D.step(2, true); out.red = (g.lampsShown || []).filter(l => l.what == 'pad' && l.col[0] > 0.9).length;
+			/* down on the auxiliary pad, any way round */
+			D.s.q = RiftScene.lookRotation(cs.at.right, up); D.s.p = V.add(pad.pos, V.mul(up, 25)); D.s.v = V.mul(up, -4); g.frozen = false; D.carrierStep(); out.docked = g.docked; out.last = g.msgs.slice(-1)[0].text; return out });
+		await sleep(400); await shot('deck-aux');
+		ok('10a. an X-Large ship is given a main pad, a capital ship none ("no pad for a capital ship"), a Small ship an auxiliary pad', Pd.xl.size == 'XL' && Pd.xl.cl && Pd.xl.cl.pad <= 2 && /main pad/.test(Pd.xl.said) && Pd.cap.size == 'Capital' && !Pd.cap.cl && /no pad for a capital ship/.test(Pd.cap.said) && Pd.small.cl && Pd.small.cl.pad >= 3 && Pd.kind == 'aux' && /auxiliary pad \d\. Set down inside the ring/.test(Pd.small.said), Pd);
+		ok('10b. each pad has a lamp at its four corners: green for a free pad and for yours, red for one another ship holds', Pd.lamps.n == 24 && Pd.lamps.mine == 4 && Pd.lamps.green == 24 && Pd.lamps.red == 0 && Pd.red == 4, [Pd.lamps, Pd.red]);
+		ok('10c. the Small ship is set down inside its ring and is aboard', Pd.docked && /^Down on auxiliary pad \d: the clamps lock\. Aboard Long Winter\.$/.test(Pd.last), Pd.last);
+		await f.click('#port [data-act="launch"]'); await sleep(400);
+		await f.evaluate(() => { const D = RiftDebug; D.useShip('caravel'); D.step(2, true) });
 
 		/* the depot: a station claimed in a system in reach, the carrier put there (moving it is the plan's Part 4), its hold full of what the build needs */
 		const G1 = await f.evaluate(() => { const D = RiftDebug, g = D.game, Co = RiftColonies, T = RiftTravel, Gx = RiftGalaxy, Tr = RiftTrade, m = RiftFactions.byId(g.P.origin); let office = null, target = null;
