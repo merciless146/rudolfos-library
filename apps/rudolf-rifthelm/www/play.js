@@ -1438,7 +1438,7 @@ function raidLooted(r, sp, alive) {
 }
 function atcOf(port) {
 	game.atc = game.atc || {};
-	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, {t: game.t, seed: game.star.id + ':' + game.day}) }
+	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, {t: game.t, seed: game.star.id + ':' + Math.floor(game.day)})   /* (the day's number: with the clock running, its minutes changed who was on the pads from one moment to the next) */ }
 	return game.atc[port.id];
 }
 /* the ports within reach and how far: the space port (its centre) and the surface ports (their sites) */
