@@ -304,6 +304,7 @@ function deliver(P, c, day) {
 }
 function finish(P, c, day) {
 	if (c.stage == 'building' && !Object.keys(left(c)).length) {
+		if (c.dry == 'with') c.dry = 'built';   /* (the drydock ordered alongside opens with the port) */
 		c.stage = 'done'; c.opens = Math.floor(day) + 1; c.paid = c.opens; c.last = c.opens; c.pop = 0; c.builds = c.builds || []; c.treas = COL.treasury.seed;
 		c.points = {t2: PORT_TIER[c.port] == 1 ? 1 : 0, t3: PORT_TIER[c.port] == 2 ? 1 : 0};
 		if (c.sponsor) { const got = R.act(P, 'mission', c.sponsor, {amount: COL.finishRep / R.ACTIONS.mission.rep}); if (R.paintBonus) R.paintBonus(P, got[c.sponsor] || 0) } return true;   /* (0.9.62: and your commission's colours' tenth) */
@@ -365,8 +366,8 @@ function portOf(P, star, day) {
 	if (!c || c.stage != 'done' || day < c.opens) return null;
 	/* (0.9.98) a colony whose port is on the ground has none in space, until it builds an asteroid port in a ring of its system */
 	if (isGround(c.port)) { const b = (c.builds || []).find(x => x.done && FAC[x.fac] && FAC[x.fac].geode);
-		return b ? {id: 'orbital', cls: 'geode', world: b.body, field: 'ring', owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: false, foreign: !!c.foreign} : null }
-	return Object.assign({id: 'orbital', cls: PORTS[c.port].cls, world: c.world, owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: !!PORTS[c.port].base, foreign: !!c.foreign}, PORTS[c.port].field ? {field: PORTS[c.port].field} : null);
+		return b ? {id: 'orbital', cls: 'geode', world: b.body, field: 'ring', owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: false, foreign: !!c.foreign, drydock: hasDrydock(c)} : null }
+	return Object.assign({id: 'orbital', cls: PORTS[c.port].cls, world: c.world, owner: c.sponsor, capital: false, contested: false, colony: true, independent: !!c.independent, base: !!PORTS[c.port].base, foreign: !!c.foreign, drydock: hasDrydock(c)}, PORTS[c.port].field ? {field: PORTS[c.port].field} : null);
 }
 
 /* ---------------- part 2: building out ---------------- */
@@ -395,6 +396,12 @@ const FAC = {
 	/* (0.9.98) an asteroid port in a ringed world's ring: where the colony's own port is on the ground, it is the colony's port in
 	   space (portOf); it mines its field */
 	aport: {name: 'Asteroid port', where: 'orbit', tier: 2, t: 6400, pop: 100000, port: true, econ: 'extraction', geode: true, needs: b => T.geodeWorld(b), needsText: 'a ringed world whose ring of stone or metal can hold one'},
+	/* (the owner, 2026-12-25: plan-rifthelm-drydock-sectors.md, Part 8) "Drydocks will only appear in systems with a sufficient
+	   population count by default, or as a separately constructed assets by pilots in their colonies. If constructed by players, it
+	   will be required to be built either on an existing starport or alongside it simultaneously during initial construction."
+	   A colony's drydock: by its port in space, one to a port, no slot of its own. Ordered here once the port stands (canBuild),
+	   or with the port's own order (withDrydock). It brings the big freighters: a little wealth. */
+	drydock: {name: 'Drydock', where: 'orbit', tier: 2, t: 4000, wealth: 0.05, drydock: true},
 	city: {name: 'Surface city', where: 'surface', tier: 3, t: 20000, pop: 500000, port: true, wealth: 0.1},
 	great: {name: 'Great port', where: 'orbit', tier: 3, t: 25000, pop: 500000, port: true, tech: 0.1},
 	/* (0.5.1) a colony's surface port grows where it stands: no slot of its own, on the port's world */
@@ -422,7 +429,7 @@ function slotOf(star, body) { const sl = slots(star).find(x => x.body == body); 
 function colonySlots(c, star) { const sl = slots(star); if (!sl.some(x => x.body == c.world)) { const m = slotOf(star, c.world); if (m) sl.push(m) } return sl }
 /* what's taken: the primary port (an orbital slot at its world, or a surface one for a port on the ground) and the
    builds (mines and a port's growing take none) */
-function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' : 'orbit') && body == c.world ? 1 : 0) + (c.builds || []).filter(b => b.body == body && b.where == where && !FAC[b.fac].deposit && !FAC[b.fac].upgrade).length }
+function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' : 'orbit') && body == c.world ? 1 : 0) + (c.builds || []).filter(b => b.body == body && b.where == where && !FAC[b.fac].deposit && !FAC[b.fac].upgrade && !FAC[b.fac].drydock).length }
 /* ---- (0.4.9) surface mines ---- */
 /* a deposit the ground scan marked, into the record: {id: {star, body, res, tons}} (the latest few hundred) */
 function noteDeposit(P, starId, body, d) {
@@ -455,6 +462,17 @@ function canBuild(c, star, fac, body, where, dep, P) {
 		const sl = slotOf(star, body); if (!sl) return {ok: false, why: 'No such body.'};
 		return {ok: true, goods: facGoods(fac, sl.p, 'surface'), cost: {}};
 	}
+	/* (Part 8) a drydock: on an existing starport of the colony's, by it, and only one */
+	if (F0.drydock) {
+		const sp = spaceBody(c);
+		if (!sp) return {ok: false, why: 'A drydock is built on a starport, and this colony has no port in space. Build an asteroid port first.'};
+		if (body != sp) return {ok: false, why: 'The drydock stands by the port, at ' + sp + '.'};
+		if (hasDrydock(c)) return {ok: false, why: 'This port has its drydock.'};
+		if (c.dry == 'with' || (c.builds || []).some(b => !b.done && FAC[b.fac].drydock)) return {ok: false, why: 'The drydock is being built already.'};
+		const k = cost(c, fac), pts = c.points || {t2: 0, t3: 0};
+		if ((k.t2 || 0) > pts.t2) return {ok: false, why: 'Needs a tier 2 point: build a tier 1 facility first.'};
+		return {ok: true, goods: facGoods(fac, worldOf(star, sp) || {}, 'orbit'), cost: k};
+	}
 	/* (0.5.1) a port growing: the next kind, where it stands, one growth at a time, with room for the bigger site */
 	if (F0.upgrade) {
 		const U = F0.upgrade, p = worldOf(star, c.world), S = Su();
@@ -475,6 +493,22 @@ function canBuild(c, star, fac, body, where, dep, P) {
 	if ((k.t2 || 0) > pts.t2) return {ok: false, why: 'Needs a tier 2 point: build a tier 1 facility first.'};
 	if ((k.t3 || 0) > pts.t3) return {ok: false, why: 'Needs ' + k.t3 + ' tier 3 points (you have ' + pts.t3 + ').'};
 	return {ok: true, goods: facGoods(fac, sl.p, where), cost: k};
+}
+/* (Part 8) the world a colony's port in space is at: its own port's, or its asteroid port's; none for a colony on the ground only */
+function spaceBody(c) { if (!isGround(c.port)) return c.stage == 'done' ? c.world : null; const b = (c.builds || []).find(x => x.done && FAC[x.fac] && FAC[x.fac].geode); return b ? b.body : null }
+const hasDrydock = c => !!c && (c.dry == 'built' || (c.builds || []).some(b => b.done && FAC[b.fac] && FAC[b.fac].drydock));
+/* ...alongside the port, in its first construction: before the port is finished (claimed, or building), for a port in space; the
+   drydock's goods are added to the port's own, and both open together (finish). Once only; never for a port on the ground */
+function canWithDrydock(c) {
+	if (!c || (c.stage != 'claimed' && c.stage != 'building')) return {ok: false, why: c && c.stage == 'done' ? 'The port stands: order the drydock as a facility.' : 'No port is being built.'};
+	if (isGround(c.port)) return {ok: false, why: 'A drydock is built by a port in space: this colony\'s port is on the ground.'};
+	if (c.dry) return {ok: false, why: 'The drydock is in the order already.'};
+	return {ok: true, goods: facGoods('drydock', {}, 'orbit')};
+}
+function withDrydock(c) {
+	const ck = canWithDrydock(c); if (!ck.ok) return ck;
+	for (const g in ck.goods) c.need[g] = (c.need[g] || 0) + ck.goods[g];
+	c.dry = 'with'; return {ok: true, goods: ck.goods};
 }
 function startBuild(c, star, fac, body, where, day, dep, P) {
 	const ck = canBuild(c, star, fac, body, where, dep, P); if (!ck.ok) return ck;
@@ -613,6 +647,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);
