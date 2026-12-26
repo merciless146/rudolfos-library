@@ -176,6 +176,52 @@ function hit(kind, frame, p, rad) {
 }
 const PAD_WORD = {main: 'main pad', aux: 'auxiliary pad'};
 const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', under: 'From the pad\'s own side: this is its back', fast: 'Slower: under ' + DOCK.speed + ' m/s', level: 'Level with the deck', along: 'Turn to lie along the berth'};
+/* ---- moving it (the carriers plan, Part 4; the owner, 2026-12-26, of colony building: "Let the carrier move (already planned), so
+   it can be pre-loaded with 25,000 t and parked at the site") ----
+   An order sends it to another system within MOVE.range parsecs: it prepares for MOVE.prep (ten hours of the clock: ten minutes
+   of play), jumps, and its drive rests MOVE.cool before the next. It burns Fuel out of its own hold: MOVE.fuel tonnes a parsec
+   empty, up to twice that with its hold full. Not into the Maw, not between the galaxy and the Rift (it has no phaser), not onto
+   a front, not to the home system of a power the pilot is at odds with. Farther places are reached in stages.
+   The record: c.move = {star, p, name, world, at (the day it jumps), fuel (t burnt, held back from the hold)}; c.ready: the day
+   its drive is rested. */
+const MOVE = {range: 40, prep: 10 / 24, cool: 5 / 24, fuel: 1, load: 1};
+const distPc = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const fuelFor = (c, d) => Math.max(1, Math.ceil(d * MOVE.fuel * (1 + MOVE.load * Math.min(1, held(c) / CARRIER.hold))));
+/* may it be sent to star (a galaxy.js star)? {ok, d (pc), fuel (t), at (the day it would jump)} or {ok: false, why} */
+function canMove(P, star, day) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (!star || star.id == null) return {ok: false, why: 'Pick a star.'};
+	if (c.move) return {ok: false, why: c.name + ' is under orders already: it jumps to ' + c.move.name + '.'};
+	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
+	if (star.heart) return {ok: false, why: 'Nothing parks at the Maw.'};
+	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
+	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last jump.'};
+	const p = [star.x, star.y, star.z], d = distPc(c.at.p, p);
+	if (d > MOVE.range) return {ok: false, why: star.name + ' is ' + d.toFixed(1) + ' pc from ' + c.name + ': its jump reaches ' + MOVE.range + ' pc. Send it there in stages.'};
+	if (!star.rift) { const cl = F.claimAt(p); if (cl.contested) return {ok: false, why: 'A front is no place to park a carrier.'};
+		const cap = F.majors().find(m => m.star.id == star.id); if (cap && ((P.rep || {})[cap.id] || 0) < 0) return {ok: false, why: 'The ' + cap.name.replace(/^The /, '') + ' will not have your carrier in its home system.'} }
+	const fuel = fuelFor(c, d), have = c.hold.Fuel || 0;
+	if (have < fuel) return {ok: false, d, fuel, why: 'The jump burns ' + fuel.toLocaleString('en') + ' t of Fuel from its hold (' + Math.floor(have).toLocaleString('en') + ' t aboard).'};
+	return {ok: true, d, fuel, at: day + MOVE.prep};
+}
+/* the order: the Fuel is set aside now; it jumps at r.at. world: the body it will park by there (or none: the star) */
+function orderMove(P, star, world, day) {
+	const r = canMove(P, star, day); if (!r.ok) return r; const c = of(P);
+	c.hold.Fuel -= r.fuel; if (c.hold.Fuel <= 0) { delete c.hold.Fuel; if (c.cost) delete c.cost.Fuel }
+	c.move = {star: star.id, p: [star.x, star.y, star.z], name: star.name, world: world || null, at: r.at, fuel: r.fuel};
+	return Object.assign({carrier: c}, r);
+}
+/* the order withdrawn before it jumps: the Fuel goes back in the hold */
+function cancelMove(P) {
+	const c = of(P); if (!c || !c.move) return {ok: false, why: 'It has no orders.'};
+	c.hold.Fuel = (c.hold.Fuel || 0) + c.move.fuel; const to = c.move.name; delete c.move; return {ok: true, to};
+}
+/* as the clock goes: at its hour it jumps and is there. {jumped: true, from (the place it left), to (its record's new place)} or null */
+function moveTick(P, day) {
+	const c = of(P); if (!c || !c.move || day < c.move.at) return null;
+	const from = c.at, m = c.move; c.at = {star: m.star, p: m.p.slice(), port: 'orbital', name: m.name, world: m.world || null}; c.ready = m.at + MOVE.cool; delete c.move;
+	return {jumped: true, from, to: c.at, name: c.name};
+}
 /* a record from a save: itself made safe, or null */
 function clean(x) {
 	const num = v => typeof v == 'number' && isFinite(v), obj = o => o && typeof o == 'object' && !Array.isArray(o), numMap = o => obj(o) && Object.values(o).every(v => num(v) && v >= 0);
@@ -184,8 +230,12 @@ function clean(x) {
 	const services = {}; if (obj(x.services)) for (const k of Object.keys(CARRIER.services)) if (num(x.services[k])) services[k] = x.services[k];
 	const hold = {}; if (numMap(x.hold)) for (const [k, v] of Object.entries(x.hold).slice(0, 60)) if (v > 0) hold[k] = v;
 	const cost = {}; if (numMap(x.cost)) for (const k of Object.keys(hold)) if (x.cost[k] != null) cost[k] = x.cost[k];   /* (0.9.100) */
-	return {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0};
+	/* (its orders, and its drive's rest: 2026-12-26) */
+	const mv = obj(x.move) && typeof x.move.star == 'string' && Array.isArray(x.move.p) && x.move.p.length == 3 && x.move.p.every(num) && typeof x.move.name == 'string' && x.move.name.length <= 60 && num(x.move.at) && num(x.move.fuel) && x.move.fuel >= 0
+		? {star: x.move.star, p: x.move.p.slice(), name: x.move.name, world: typeof x.move.world == 'string' ? x.move.world.slice(0, 60) : null, at: x.move.at, fuel: x.move.fuel} : null;
+	return Object.assign({name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0},
+		mv ? {move: mv} : {}, num(x.ready) ? {ready: x.ready} : {});
 }
-const RiftCarriers = {SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);
