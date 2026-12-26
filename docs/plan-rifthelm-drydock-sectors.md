@@ -3,8 +3,9 @@
 What was left undone when the Drydock (PR #316) and the Sectors (PR #317) were built on 2026-12-25, asked for by the owner
 the same day: "Write the plan for the items above that haven't been done yet." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** nothing here is built. Parts 1 to 4 can each be one PR, in any order; Part 5 is the owner's own checks. Numbers
-marked *start* are starting values, to be tuned in play.
+**Status:** nothing here is built. Parts 1 to 4, 6 and 7 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
+before Part 7. Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
+decisions of 2026-12-25 are in (see "Decided" at the end).
 
 ## What the game has already
 
@@ -23,11 +24,28 @@ marked *start* are starting values, to be tuned in play.
   pilot sees in an unclaimed system only at a colony of their own or a lone outpost; chat (`chat.js`, `chatui.js`); what a
   wing's pilots are told of each other's whereabouts (`wing.js`).
 
-## Part 1. Traffic through the drydock
+## Part 1. The drydock's own controller, and its traffic
 
-1. **Which mouth a ship uses** is decided once, by its hull: `Sc.mouthTakes(port.def, hull.length)`, as it is for the pilot.
-   An arrival or departure whose hull does not pass goes by the drydock; a port with no drydock (an anchorage) gets no such
-   traffic at all (`trafficHull` gives none for those sizes there).
+The owner, 2026-12-25: "Yes, the drydock has separate air-traffic control since the ships docking there are in different
+weight-classes." And of Small and Medium ships using it when the port is full: "No, it may be in proximity to the starport but
+it's a separate structure."
+
+0. **A controller of its own** (`traffic.js` `make`): the drydock's berths (its port's Large and X-Large counts today:
+   `STATION_PADS`, moved to a `DRYDOCK_PADS` table by the port's class) are held and queued by the drydock's controller, with
+   its own queue, its own five-minute window and its own arrivals and departures. The port's controller keeps Small and Medium
+   pads only. `game.atc` holds both, keyed `orbital` and `drydock`.
+   - **Asking:** N within 10 km asks the controller of the structure the hull fits: the drydock's for a hull the port's mouth
+     does not take, the port's otherwise. The answer is in that controller's name ("... Halo Drydock: clearance granted,
+     berth 3").
+   - **Never the other's:** a Small or Medium ship is never given a berth in the drydock, however full the port (it queues at
+     the port); a Large or X-Large ship is never given a pad at the port. Today a small ship can be handed a larger pad when
+     its own size is full (`allowed`): at a space port that stops at Medium.
+   - **Docked:** a ship docked at the drydock is docked at its port (the same screens, storage and contacts), but holds a
+     berth of the drydock's controller, and is released by it on launch.
+   - **The save:** a ship saved docked at a drydock comes back docked there (`dockedAt` goes into the save).
+
+1. **Which mouth a ship uses** follows from which controller sent it: the drydock's arrivals and departures are Large and
+   X-Large hulls and use the drydock; the port's are Small and Medium and use the port.
 2. **Arrivals** spawn round the drydock's axis as they do round the port's (800 to 3,300 m off, *start*), and are flown in with
    `Ap.dockStation(n.s, dd, ...)`; gone when through its mouth.
 3. **Departures** leave from the drydock's outgoing lane (`Ap.laneOf(dd, ...)`), only when its mouth is free
@@ -36,8 +54,9 @@ marked *start* are starting values, to be tuned in play.
    autopilot at the drydock gives way to the drydock's traffic and no longer to the port's.
 5. **The controller's word:** "traffic leaving the mouth" names the drydock when it is the drydock's.
 6. **A wing's guests** see the same ships (the host's game flies them: nothing new to send, the ships' places already go).
-7. Tests: a Large and an X-Large arrival and departure go by the drydock and never touch a wall; a Small one by the port; no
-   Large traffic at an anchorage; the pilot's autopilot holds for a departure in the drydock's mouth.
+7. Tests: the two controllers' pads and queues are apart (a full port does not send a small ship to the drydock, nor the
+   other way); a Large and an X-Large arrival and departure go by the drydock and never touch a wall; a Small one by the
+   port; the pilot's autopilot holds for a departure in the drydock's mouth; a save docked at the drydock.
 
 ## Part 2. Docking at the drydock by hand
 
@@ -92,10 +111,54 @@ marked *start* are starting values, to be tuned in play.
   anywhere (the navigation list's tabs, the target card)?
 - A save made before the sectors: its surveys and landings in unclaimed systems are still there.
 
-## Open questions for the owner
+## Part 6. The anchorages' drydock
 
-1. Should the drydock have its own controller and queue (its berths counted apart from the port's pads), or stay as now,
-   the port's Large and X-Large pads?
-2. Should Small and Medium ships be let into the drydock when the port's own pads are full?
-3. The Precursor anchorages have no drydock: should the big ships have somewhere to dock in the Rift?
-4. May a pilot rename an unclaimed system they colonise (the sector name being its "default name")?
+The owner, 2026-12-25: "The Anchorage will have a Drydock constructed nearby."
+
+1. **A Precursor anchorage gets a drydock** (`scene.js` `hasDrydock`): placed as any port's, 1.75 km to its side, mouth away.
+2. **In the Precursors' style:** cut, not assembled, as the anchorage is (six-sided hall, stepped stelae for gantries, no
+   radiators or pods), with their stone, circuits and lights (`render.js`'s `prec` look) and none of the powers' running
+   lights or lane lights: the anchorage shows none today. To decide in the build: a faint lane of their own glow in place of
+   the red and green, so a pilot can still tell the way in.
+3. **Its controller** (Part 1): berths for Large and X-Large (2 and 1, *start*: an anchorage is a small outpost).
+4. **The Marshals' anchorage at the Maw** has one too, with the Marshals' refusals as the port gives them.
+5. Tests: an anchorage's scene has a drydock; an X-Large ship docks there; its look is the Precursors' (no red or green lamps).
+
+## Part 7. Names of one's own: ports, stars, worlds
+
+The owner, 2026-12-25: "Yes, colonizing pilots may name/rename their owned ports, stars, planets, etc so long as the name is
+not already taken or profane in nature. A random name generator function will be added to the name-changing interface."
+
+Today a pilot may name only a living world or a ruin they discovered first (`explore.js` `rename`: 2 to 24 letters, digits,
+spaces, apostrophes, hyphens), and their carrier (`carriers.js`).
+
+1. **What may be named:** in a system where the pilot has a colony (`colonies.js`: any stage from a finished port on): the
+   star (so the system), each of its worlds and moons, its belts, and each port and facility of the pilot's own. The names
+   already allowed (first discoveries, the carrier) stay.
+2. **Whose name it is:** the name is the pilot's record (`P.explore.names`, keyed by the generated names as now, with new keys
+   for a star and a port), shown through the same place the sector name is (`sectors.js` `show`: a pilot's name for a star
+   comes before its sector name, and its worlds follow it: "Haven b" unless the world has a name of its own). A save and the
+   world's seeds keep the generated names.
+3. **Not already taken:** against the galaxy's own names in the pilot's game (the generated name of any star within 50 pc,
+   *start*, the powers', their capitals', the clusters', the sectors' genera, "The Maw"), against the pilot's other names, and,
+   in a shared galaxy, against other pilots' names (`save.js`'s shared records, where first discoveries already go:
+   `X.taken`). Compared without case, accents or spacing.
+4. **Not profane:** the chat's filter (`chat.js` `marks`, `chatwords.js`, in every language it knows, with its look-alike
+   letters): a name it would hide is refused, whatever the pilot's own chat setting.
+5. **The interface:** where naming is done now (a port's cartographers), and on the pilot's own port's screen: a list of what
+   may be named, each with its present name, a box, **Random** and **Keep**. Random offers a name made by the galaxy's own
+   name maker (`galaxy.js` `starName`, seeded by the clock), already checked against items 3 and 4, a new one each press.
+   Clearing the box gives the default back (the sector name, or the generated one).
+6. **Others see it:** in a shared galaxy the name goes with the shared records, and other pilots see it on the map and on
+   arrival (as first discoveries are shared).
+7. Tests: naming a star renames its worlds on the HUD and the map; a taken name and a profane one are refused (in two
+   languages, and with look-alike letters); Random never offers a refused name in 500 tries; the default comes back; a save
+   round trip; a name does not change a world's orbit.
+
+## Decided (the owner, 2026-12-25)
+
+1. **The drydock has its own traffic control**, its ships being of other weight classes (Part 1, item 0).
+2. **Small and Medium ships are not let into the drydock** when the port is full: it is a separate structure (Part 1, item 0).
+3. **The anchorages get a drydock** nearby (Part 6).
+4. **Colonising pilots may name and rename what they own** (ports, stars, planets and the rest), unless the name is taken or
+   profane; the naming interface gets a random name generator (Part 7).
