@@ -75,7 +75,9 @@ const SHOTS = process.argv[3] || null;
 			return {whole, bare, c0, c1, c2, kept: g.galaxy.world.assaults.find(x => x.id == V.a.id).orbit.length, said: g.msgs.map(m => m.text).filter(t => /shield generator out|shields down/.test(t)).length} });
 		ok('4. a hit takes a thirtieth of its hull, a twentieth once its shield generator is out; and that moves the orbit to the other side (+0.15), in the record', hits && Math.abs(hits.whole - 1 / 30) < 1e-6 && Math.abs(hits.bare - 1 / 20) < 1e-6 && Math.abs(hits.c2 - hits.c1 - 0.15) < 0.021 && hits.kept >= 1, hits);
 		const kill = await f.evaluate(() => { const D = RiftDebug, g = D.game, n = g.npcs.find(x => x.asn && !x.asn.ship && x.asn.side == 'att' && x.ship.size == 'L' && !x.cs.dead) || g.npcs.find(x => x.asn && !x.asn.ship && x.asn.side == 'att' && !x.cs.dead), c = g.as.c; D.destroyed(n, false); return {size: n.ship.size, d: g.as.c - c} });
-		ok('5. a ship of the attacker\'s lost moves the orbit to the defender', kill && Math.abs(kill.d + (/L/.test(kill.size) ? 0.06 : 0.02)) < 1e-6, kill);
+		/* (the clock, 2026-12-26) the clock runs now, so the orbit has drifted a hair (a tenth of the way each game hour, assaults.js) since the
+		   last push it is measured from: within a thousandth, where it was exact */
+		ok('5. a ship of the attacker\'s lost moves the orbit to the defender', kill && Math.abs(kill.d + (/L/.test(kill.size) ? 0.06 : 0.02)) < 1e-3, kill);
 		/* the hulls saved */
 		const rec = await f.evaluate(async () => { const D = RiftDebug, g = D.game; D.asStep(0.02); g.saving = false; D.persist(); await new Promise(r => setTimeout(r, 1200)); const k = (await D.GAL.load()).world.assaults.find(x => x.id == g.as.a.id), e = k && k.log[k.log.length - 1]; return {e, n: k && k.log.length, h: g.as.h} });
 		ok('6. the hulls are in the galaxy\'s record at a save, as one visit', rec.e && rec.e.k == 'o' && rec.n == 1 && Math.abs(rec.e.h[1] - rec.h[1]) < 0.06, rec);
