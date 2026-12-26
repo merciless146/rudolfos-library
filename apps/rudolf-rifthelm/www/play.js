@@ -1728,7 +1728,7 @@ function requestJump(fromAp) {
 	const Tb = navTarget(); if (Tb && Tb.bh) { requestPhase(Tb); return }
 	const leg = nextLeg();
 	if (!leg) { say('No destination: open the map (G), pick a star, and plot a route (Enter)', '#f2a33a'); Snd.cue('refused'); return }
-	if (leg.kind == 'phase') { const b = scene.bodies.find(x => x.bh); if (b) { game.nav = b; requestPhase(b) } else { say('The phase lane starts at this system\'s black hole', '#f2a33a'); Snd.cue('refused') } return }   /* (a phase lane plotted: the black hole here is the way) */
+	if (leg.kind == 'phase' || leg.kind == 'cross') { const b = scene.bodies.find(x => x.bh); if (b) { game.nav = b; requestPhase(b) } else { say(leg.kind == 'cross' ? 'The route crosses at a black hole, and this system has none: plot it again' : 'The phase lane starts at this system\'s black hole', '#f2a33a'); Snd.cue('refused') } return }   /* (a phase lane plotted: the black hole here is the way) */
 	const st0 = M.status(fit);
 	if (!st0.jump) { say('Hyperspace drive inoperable', '#e5484d'); Snd.cue('refused'); return }
 	if (Sc.massLocked(scene, s.p)) { say(lockWhy('a jump'), '#f2a33a'); Snd.cue('refused'); return }
@@ -1768,7 +1768,8 @@ function arrive() {
 		if (!a.misjump && game.route.legs[0] && game.route.legs[0].star.id == a.star.id) game.route.legs.shift();
 		else if (game.route.toStar) plot(game.route.toStar, true);
 		if (game.route && !game.route.legs.length) { say('Route complete'); game.route = null }
-		else if (game.route) { say('Next: ' + game.route.legs[0].star.name + ' (' + game.route.legs.length + ' to go)' + (game.settings.controls.autoRoute ? ' · jumping on in 4 s (J to stop)' : ''), '#6cc9e8'); if (game.settings.controls.autoRoute) game.autoJumpAt = game.t + 4 }
+		else if (game.route) { const l9 = game.route.legs[0], hole = l9.kind == 'cross' || l9.kind == 'phase', auto = game.settings.controls.autoRoute && !hole;   /* (a crossing or a phase is flown by hand, at the black hole: no automatic jump) */
+			say('Next: ' + l9.star.name + (l9.kind == 'cross' ? ' (across: fly to the black hole here, then J)' : l9.kind == 'phase' ? ' (a phase: fly to the black hole here, then J)' : '') + ' (' + game.route.legs.length + ' to go)' + (auto ? ' · jumping on in 4 s (J to stop)' : ''), '#6cc9e8'); if (auto) game.autoJumpAt = game.t + 4 }
 	}
 	if (map) { map.here = game.star; map.sel = null; map.info = null }
 	/* (0.9.20) the orrery's course: arrived in its system, the body becomes the navigation target */
@@ -1781,19 +1782,25 @@ function arrive() {
 const ARRIVE = {k: 0.02};   /* (cruise's least throttle: scene.js cruiseStep) */
 function arriveInCruise() { if (game.duel || !M.status(fit).output.main || Sc.massLocked(scene, s.p)) return false; try { return !lockAt(s.p, ME).blocked } catch (e) { return true } }
 const routeBy = () => game.settings && game.settings.controls.routeBy == 'fuel' ? 'fuel' : 'jumps';
+const ROUTE_RIFT = 8, riftRoutes = () => !!ship.phaser && M.works(fit, 'power') && game.settings.controls.routeRift !== false;
 /* plot a route to a star (needs the lanes, charted with the map): by the fewest jumps, or the least fuel (Settings, and the map's card) */
 function plot(toStar, quiet) {
 	/* (the Rift's black holes are its lanes: from one, with the phaser, a route to another within reach is one phase) */
 	const lane = ship.phaser && game.star.rift ? T.phaseLane(game.star, toStar) : null;
 	if (lane && lane.ok) { game.route = {ok: true, legs: [{kind: 'phase', star: toStar, d: lane.d}], jumps: 1, fuel: 0, by: 'phase', to: toStar.id, toStar}; say('Phase lane to ' + toStar.name + ': ' + lane.d.toFixed(1) + ' pc, a day, no fuel. Phase at the black hole here (target it, then J).', '#c9a0ff'); Snd.cue('tick'); return }
 	if (lane && lane.why == 'far' && !quiet) say(toStar.name + ' is ' + lane.d.toFixed(0) + ' pc off: a phase from black hole to black hole reaches ' + T.WORM.reach + ' pc. Plotting by jumps.', '#9fb0cc');
-	const jr = jumpRange(), r = T.route(game.star, toStar, jr, game.home.id, routeBy());
+	/* (plan Part 10, item 4) with the phaser, and unless the settings forbid it: by way of the Rift where that is fewer jumps (or
+	   less fuel), and between the two galaxies, where it is the only way. Tried for a route of ROUTE_RIFT jumps or more */
+	const jr = jumpRange(), mixed = !!game.star.rift != !!toStar.rift, own = Fu.range(ship, game.P, game.fuelU);
+	let r = mixed ? {ok: false, legs: []} : T.route(game.star, toStar, jr, game.home.id, routeBy());
+	if (riftRoutes() && (mixed || (!game.star.rift && (!r.ok || r.jumps >= ROUTE_RIFT)))) r = T.betterRoute(r, T.riftRoute(game.star, toStar, own, routeBy()), routeBy());
+	if (mixed && !r.ok && !quiet) say(ship.phaser ? (game.settings.controls.routeRift === false ? 'Routes through the Rift are switched off (Settings, Controls)' : 'No way found between here and ' + toStar.name) : toStar.name + ' is in the other galaxy: only a dimensional phaser crosses', '#f2a33a');
 	r.toStar = toStar; r.to = toStar.id;
 	if (!quiet) game.course = null;   /* (0.9.20) a new route forgets the orrery's course (a misjump's new one keeps it) */
 	game.route = r.ok ? r : null;
 	if (map) map.route = r;
 	const dry = r.ok ? T.dry(r.legs, jr, game.fuelU / Fu.stockUnits(ship)).at : -1;
-	if (!quiet || !r.ok) say(r.ok ? 'Route to ' + toStar.name + ' (' + tr(r.by == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase() + '): ' + r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ', ' + cellsWord(Fu.legUnits(r.fuel, ship)) + ' of fuel' + (dry >= 0 ? ' (the tanks make ' + dry + (dry == 1 ? ' jump' : ' jumps') + ' of it: refuel or scoop on the way)' : '') + '. J to jump.' : 'No route to ' + toStar.name + ' within ' + jr + ' pc jumps', r.ok ? '#6cc9e8' : '#f2a33a');
+	if (!quiet || !r.ok) say(r.ok ? 'Route to ' + toStar.name + (r.via == 'rift' ? ' ' + tr('through the Rift') : '') + ' (' + tr(r.by == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase() + '): ' + (r.via == 'rift' ? r.jumps + ' legs (' + (r.jumps - r.crossings - r.phases) + ' jumps, ' + r.crossings + (r.crossings == 1 ? ' crossing' : ' crossings') + (r.phases ? ', ' + r.phases + (r.phases == 1 ? ' phase' : ' phases') : '') + ')' : r.jumps + (r.jumps == 1 ? ' jump' : ' jumps')) + ', ' + cellsWord(Fu.legUnits(r.fuel, ship)) + ' of fuel' + (dry >= 0 ? ' (the tanks make ' + dry + (dry == 1 ? ' jump' : ' jumps') + ' of it: refuel or scoop on the way)' : '') + '. J to jump.' : 'No route to ' + toStar.name + ' within ' + jr + ' pc jumps', r.ok ? '#6cc9e8' : '#f2a33a');
 }
 
 /* (0.9.16) docked at a port (a new pilot's first port too), its system is known whole, as its nav beacon's data
@@ -3440,7 +3447,9 @@ function phaseOut() {
 	const d0 = game.day; game.jump = null; game.day += 1;
 	enterSystem(to);
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
-	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.route = null;
+	/* (a route that goes on from here, through the Rift: plan Part 10, item 4) its crossing or phase is flown: the rest stands */
+	const R9 = game.route, L9 = R9 && R9.ok && R9.legs[0], on9 = L9 && (L9.kind == 'cross' || L9.kind == 'phase') && L9.star.id == to.id && R9.legs.length > 1;
+	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.route = on9 ? (R9.legs.shift(), R9) : null; if (map) map.route = game.route;
 	settle(); colonyTurn(); populate(); asReport(d0);
 	const home = Math.hypot(to.x - game.home.star.x, to.y - game.home.star.y, to.z - game.home.star.z);
 	if (cross && to.rift) {
@@ -3453,6 +3462,7 @@ function phaseOut() {
 	else if (lane) say('Along the phase lane: ' + to.name + ' (the Rift), ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the Maw', '#c9a0ff');
 	else say('Through the wormhole: ' + to.name + (to.rift ? ' (the Rift)' : '') + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the galaxy\'s centre' + (to.rift ? '' : ', ' + Math.round(home) + ' pc from home'), '#c9a0ff'); if (!cross) Snd.cue('arrive');
 	persist();
+	if (game.route) { const l = game.route.legs[0]; say('Next: ' + l.star.name + (l.kind == 'cross' ? ' (across, at the black hole here)' : l.kind == 'phase' ? ' (a phase, at the black hole here)' : '') + ' (' + game.route.legs.length + ' to go)', '#6cc9e8') }
 }
 /* ---------------- mining ---------------- */
 function mine(dt) {

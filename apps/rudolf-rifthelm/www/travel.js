@@ -271,7 +271,8 @@ function nearestBeacon(p, origin) {
 }
 /* a route from one star to another for a ship with this range; origin closes enemy lanes. Returns
    {legs: [{kind: 'jump'|'lane'|'long', star, d}], jumps, fuel, ok} */
-const legCost = (l, range) => l.kind == 'jump' ? jumpCost(l.d, range) : TRAVEL.laneCost, fuelOf = (legs, range) => legs.reduce((t, l) => t + legCost(l, range), 0);
+/* (a wormhole's crossing and a phase lane burn nothing; a leg that carries its own range, l.r, is costed by it: a jump in the Rift) */
+const legCost = (l, range) => l.kind == 'jump' ? jumpCost(l.d, l.r || range) : l.kind == 'cross' || l.kind == 'phase' ? 0 : TRAVEL.laneCost, fuelOf = (legs, range) => legs.reduce((t, l) => t + legCost(l, range), 0);
 /* (by: 'jumps', the fewest jumps, or 'fuel', the least fuel) */
 function route(from, to, range, origin, by) {
 	const econ = by == 'fuel', tp = at(to), direct = hopsToward(from, tp, range, 400, to, econ);
@@ -383,6 +384,71 @@ function phaseLane(from, to) {
 }
 /* a ship's jump range where it is: WORM.jump times its own, in the Rift with the phaser */
 const rangeIn = (range, star, phaser) => range * (star && star.rift && phaser ? WORM.jump : 1);
-const RiftTravel = {WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+/* ---------- (plan Part 10, item 4) routes through the Rift ----------
+   "with the phaser fitted, a route may go through the Rift when that is fewer jumps (or less fuel)". A route between the two
+   galaxies, or from one place in the galaxy to another by way of the Rift: jumps to the black hole nearest the start, across
+   (a leg of kind 'cross', to the star it leads to), through the Rift by jumps WORM.jump times as long and by phases from black
+   hole to black hole, to the black hole whose wormhole comes out nearest the target, across, and jumps to the target.
+   Legs carry r, the range they are jumped with (for their fuel), and rift: true for those in the Rift. */
+const isHole = x => !!x && (x.kind == 'black hole' || !!x.heart);
+/* the black hole nearest a place, in a galaxy ('normal' or 'rift'): looked for in balls of growing size, out to `most` pc */
+function nearestHole(p, realm, most) {
+	return G.inRealm(realm == 'rift' ? 'rift' : 'normal', () => { for (let R0 = 3; R0 <= (most || 96); R0 *= 2) { let best = null, bd = 1e9;
+		for (const x of G.starsNear(p[0], p[1], p[2], R0)) { if (!isHole(x)) continue; const d = dist(at(x), p); if (d < bd || (d == bd && String(x.id) < String(best.id))) { bd = d; best = x } }
+		if (best) return best } return null });
+}
+/* in the Rift, from star S to star `target`: by jumps alone, or to a black hole and from one to the next along phase lanes; the
+   one of fewer legs (of less fuel, for econ). range: the ship's own; {ok, legs} */
+function riftLegs(S, target, range, econ) {
+	return G.inRealm('rift', () => {
+		const R3 = range * WORM.jump, tag = hops => hops.map(l => Object.assign(l, {r: R3, rift: true})), jumps = (a, b) => a.id == b.id ? {ok: true, hops: []} : hopsToward(a, at(b), R3, 200, b, econ);
+		const J = jumps(S, target); if (J.ok) tag(J.hops);
+		/* by the phase lanes: the hole nearest the start, then hole to hole, each the one nearest the target among those ahead and
+		   within reach (looked for in a ball three quarters of a reach on), and jumps from where the holes give out */
+		const h0 = isHole(S) ? S : nearestHole(at(S), 'rift', 48), tp = at(target); let P = null;
+		if (h0 && dist(at(S), tp) > WORM.reach * 0.5) {
+			const pre = jumps(S, h0), legs = pre.ok ? tag(pre.hops) : null; let cur = h0, ok = !!legs;
+			for (let n = 0; ok && n < 60 && cur.id != target.id; n++) {
+				const p = at(cur), D = dist(p, tp);
+				if (isHole(target) && D <= WORM.reach) { legs.push({kind: 'phase', star: target, d: D, rift: true}); cur = target; break }
+				const u = tp.map((v, i) => (v - p[i]) / D); let best = null;
+				if (D > WORM.reach * 0.6) for (const [on, r] of [[0.75, 0.3], [0.5, 0.5]]) {
+					const c = p.map((v, i) => v + u[i] * Math.min(D, WORM.reach * on));
+					for (const x of G.starsNear(c[0], c[1], c[2], WORM.reach * r)) { if (!isHole(x) || x.id == cur.id) continue; const d = dist(at(x), p), left = dist(at(x), tp); if (d > WORM.reach || left > D - WORM.reach * 0.2) continue; if (!best || left < best.left) best = {x, d, left} }
+					if (best) break;
+				}
+				if (!best) { const post = jumps(cur, target); if (post.ok) legs.push(...tag(post.hops)); else ok = false; cur = target; break }
+				legs.push({kind: 'phase', star: best.x, d: best.d, rift: true}); cur = best.x;
+			}
+			if (ok && cur.id == target.id) P = legs;
+		}
+		const pick = !P ? (J.ok ? J.hops : null) : !J.ok ? P : (econ ? fuelOf(P, range) < fuelOf(J.hops, range) - 1e-9 || (Math.abs(fuelOf(P, range) - fuelOf(J.hops, range)) < 1e-9 && P.length < J.hops.length) : P.length < J.hops.length) ? P : J.hops;
+		return pick ? {ok: true, legs: pick} : {ok: false, legs: []};
+	});
+}
+/* the route by way of the Rift, or between the two galaxies. range: the ship's own (not the Rift's longer one).
+   {ok, legs, jumps (legs in all), fuel, by, via: 'rift', crossings, phases, why} */
+function riftRoute(from, to, range, by) {
+	const econ = by == 'fuel', legs = [], N = l => Object.assign(l, {r: range}); let S = from, crossings = 0;
+	const fail = why => ({ok: false, legs: [], via: 'rift', why});
+	if (!from.rift) {   /* to the nearest black hole, and across */
+		const H = isHole(from) ? from : nearestHole(at(from), 'normal', 96); if (!H) return fail('no black hole near');
+		const A = H.id == from.id ? {ok: true, hops: []} : G.inRealm('normal', () => hopsToward(from, at(H), range, 200, H, econ)); if (!A.ok) return fail('no way to the black hole');
+		const R1 = across(H); if (!R1) return fail('the wormhole leads nowhere');
+		legs.push(...A.hops.map(N), {kind: 'cross', star: R1, d: 0, hole: H, rift: true}); S = R1; crossings++;
+	}
+	if (to.rift) { const R = riftLegs(S, to, range, econ); if (!R.ok) return fail('no way through the Rift'); legs.push(...R.legs) }
+	else {   /* through the Rift to the black hole that comes out nearest the target, across, and on */
+		const q = G.toRift(at(to)), X = nearestHole(q, 'rift', 96); if (!X) return fail('no black hole near the target');
+		const E = across(X); if (!E) return fail('the wormhole leads nowhere');
+		const R = riftLegs(S, X, range, econ); if (!R.ok) return fail('no way through the Rift');
+		const C = E.id == to.id ? {ok: true, hops: []} : G.inRealm('normal', () => hopsToward(E, at(to), range, 200, to, econ)); if (!C.ok) return fail('no way on from the wormhole');
+		legs.push(...R.legs, {kind: 'cross', star: E, d: 0, hole: X}, ...C.hops.map(N)); crossings++;
+	}
+	return {ok: true, legs, jumps: legs.length, fuel: fuelOf(legs, range), by: econ ? 'fuel' : 'jumps', via: 'rift', crossings, phases: legs.filter(l => l.kind == 'phase').length};
+}
+/* of a route in the galaxy and one by the Rift, the better: fewer legs, or less fuel (the galaxy's own when they are equal) */
+const betterRoute = (a, b, by) => !b || !b.ok ? a : !a || !a.ok ? b : (by == 'fuel' ? b.fuel < a.fuel - 1e-9 : b.jumps < a.jumps) ? b : a;
+const RiftTravel = {isHole, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

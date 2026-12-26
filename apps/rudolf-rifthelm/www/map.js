@@ -166,9 +166,16 @@ function create() {
 			}
 			if (M.route && M.route.legs) {
 				/* (the owner, 2026-12-25) past the jump after which the tanks are too low for the next, the line is perforated */
-				let prev = at(M.here), k = 0; const dry = T.dry(M.route.legs, M.range, M.fuel).at; M.dryAt = dry;
+				let prev = at(M.here), k = 0, inR = !!M.here.rift; const dry = T.dry(M.route.legs, M.range, M.fuel).at; M.dryAt = dry;
 				for (const l of M.route.legs) {
+					/* (a route through the Rift: plan Part 10, item 4) the map shows one galaxy: the legs in it, the Rift's in the Rift's
+					   colour; a crossing is a ring where the route leaves this galaxy and where it comes back */
+					if (l.kind == 'cross') { const here = inR == rift, p0 = proj(here ? prev : at(l.star)); inR = !inR; prev = at(l.star); k++;
+						if (p0) { ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p0[0], p0[1], 7, 0, 7); ctx.stroke(); text(ctx, here ? (rift ? 'home' : 'to the Rift') : (rift ? 'from home' : 'from the Rift'), p0[0] + 11, p0[1] + 4, {size: 11, col: '#c9a0ff'}) }
+						continue }
+					if (inR != rift) { prev = at(l.star); k++; continue }
 					const a = proj(prev), b = proj(at(l.star)), out = dry >= 0 && k >= dry; prev = at(l.star); k++; if (!a || !b) continue;
+					if (l.rift) { ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = l.kind == 'phase' ? 2.2 : 1.6; ctx.setLineDash(out ? [1.5, 5] : l.kind == 'phase' ? [8, 4] : []); ctx.globalAlpha = out ? 0.8 : 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.fillStyle = '#c9a0ff'; ctx.fillRect(b[0] - 1.5, b[1] - 1.5, 3, 3); continue }
 					ctx.strokeStyle = l.kind == 'jump' ? C.cyan : C.amber; ctx.lineWidth = l.kind == 'jump' ? 1.6 : 2; ctx.setLineDash(out ? [1.5, 5] : l.kind == 'long' ? [6, 4] : []); ctx.lineCap = out ? 'round' : 'butt'; ctx.globalAlpha = out ? 0.8 : 1;
 					ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
 					ctx.fillStyle = l.kind == 'jump' ? C.cyan : C.amber; if (out) { ctx.strokeStyle = ctx.fillStyle; ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeRect(b[0] - 2, b[1] - 2, 4, 4) } else ctx.fillRect(b[0] - 1.5, b[1] - 1.5, 3, 3);
@@ -297,7 +304,7 @@ function create() {
 			text(ctx, i.planets, px + 12, y, {size: 12, col: C.muted}); y += 18;
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
-			if (r && r.to == s.id) text(ctx, r.ok ? r.jumps + (r.jumps == 1 ? ' jump' : ' jumps') + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
+			if (r && r.to == s.id) text(ctx, r.ok ? (r.via == 'rift' ? r.jumps + ' legs through the Rift' : r.jumps + (r.jumps == 1 ? ' jump' : ' jumps')) + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
 			else text(ctx, 'Enter: plot a route' + (O ? ' · O: show in orrery' : ''), px + 12, y, {size: 12, col: C.muted});
 			/* how far the tanks go along it, and what routes are plotted by (a button: fewest jumps, or least fuel) */
 			{ const TT = window.RiftI18n ? window.RiftI18n.T : q => q, dry = r && r.ok && r.to == s.id ? T.dry(r.legs, M.range, M.fuel).at : -1;
