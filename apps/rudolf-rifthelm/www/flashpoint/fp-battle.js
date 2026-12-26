@@ -454,13 +454,16 @@ function bounce(S, q, W, n, hit) {
 	ev(S, 'bounce', {x: q.x, y: q.y, z: q.z, w: q.w, by: q.from}) }
 /* ---------- a grenade: thrown, bouncing, then 4.5 m of blast that cover between stops ---------- */
 function throwNade(S, u) { if (S.ghost) { u.nades--; ev(S, 'throw', {id: u.id}); return } const sp = GRENADE.speed, p = Math.max(-0.2, u.pitch) + 0.35; S.nades.push({side: u.side, from: u.id, x: u.x + Math.sin(u.yaw) * 0.5, y: u.y + eyeH(u) - 0.2, z: u.z + Math.cos(u.yaw) * 0.5, vx: Math.sin(u.yaw) * Math.cos(p) * sp + u.vx, vy: Math.sin(p) * sp, vz: Math.cos(u.yaw) * Math.cos(p) * sp + u.vz, t0: S.t}); u.nades--; ev(S, 'throw', {id: u.id}) }
+const LANDS = 1.5;   /* (m/s: a thrown grenade coming down slower rolls, unheard) */
 function stepNades(S) { const g = 9.81 * S.g, {topAt, solid, CLOSE} = S.F;
-	for (const n of S.nades) { if (n.done) continue; n.vy -= g * DT;
+	for (const n of S.nades) { if (n.done) continue; n.vy -= g * DT; const fell = -n.vy;
 		/* (indoors: off walls, floors and ceilings, whichever it meets) */
 		if (CLOSE) { if (solid(n.x + n.vx * DT, n.y, n.z)) n.vx *= -0.45; else n.x += n.vx * DT; if (solid(n.x, n.y, n.z + n.vz * DT)) n.vz *= -0.45; else n.z += n.vz * DT; if (solid(n.x, n.y + n.vy * DT - 0.05, n.z)) { if (n.vy < 0) { n.vx *= 0.6; n.vz *= 0.6 } n.vy *= -0.35 } else n.y += n.vy * DT }
 		else { const nx = n.x + n.vx * DT, ny = n.y + n.vy * DT, nz = n.z + n.vz * DT, top = topAt(nx, nz);
 		if (ny < top) { if (topAt(nx, n.z) > n.y) n.vx *= -0.4; if (topAt(n.x, nz) > n.y) n.vz *= -0.4; if (n.y >= top - 0.05) { n.vy = Math.abs(n.vy) * 0.35; n.vx *= 0.6; n.vz *= 0.6 } n.y = Math.max(n.y, top + 0.05) }
 		else { n.x = nx; n.y = ny; n.z = nz } }
+		/* (Stage D, Part D10) one thrown, striking what is under it hard enough to be heard (a launcher's says so once, as it bounces) */
+		if (!n.w && fell > LANDS && n.vy > 0) ev(S, 'bounce', {x: n.x, y: n.y, z: n.z, by: n.from, v: Math.round(Math.min(1, fell / 9) * 100) / 100});
 		if (S.t - n.t0 >= (n.fuse || GRENADE.fuse)) { n.done = true; blast(S, n.x, n.y, n.z, n.radius || GRENADE.radius, n.dmg || GRENADE.dmg, n.from, n.side, n.what || 'grenade') } }   /* (0.29.0: or a launcher's, bounced) */
 	S.nades = S.nades.filter(n => !n.done || S.t - n.t0 < (n.fuse || GRENADE.fuse) + 0.2) }
 /* (0.10.0, Part 4c item 4) a heavy frame in a doorway, a narrow passage or on a stair is slower (looked at four times a second) */
