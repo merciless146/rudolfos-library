@@ -1,7 +1,7 @@
 /* Rifthelm, the Rift as a way across (plan Part 10; the owner, 2026-12-26), in Chromium (Playwright): a black hole of the galaxy
    leads to the matching star of the Rift; there the phaser triples the jump range; a phase lane from one black hole of the Rift
    to another; a black hole of the Rift leads home to the matching place; the map's card says where; no errors.
-     node tests/rifthelm_wormways_browser_t.js [PORT] */
+     node tests/rifthelm_wormways_browser_t.js [PORT] [DIR for pictures] */
 const {start, ok, done, sleep} = require('./cruise_harness.js');
 (async () => {
 	const G = await start(+(process.argv[2] || 8975)), {pg, f, errs} = G;
@@ -29,7 +29,24 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		/* the map */
 		const M1 = await f.evaluate(() => { const D = RiftDebug; RiftTravel.lanes(); D.map.ready = true; D.openMap(); D.map.sel = H1; D.map.info = null; D.step(1); const a = D.map.info.planets; D.map.sel = R1; D.map.info = null; D.step(1); const b = D.map.info.planets, ph = D.map.phaser; D.closeMap(); return {a, b, ph} });
 		ok('7. the map\'s card for a black hole names where its wormhole leads, and in the Rift the phase lanes too; with the phaser the map marks the black holes', /^A black hole: a wormhole into the Rift, to \S+, \d+ pc from its Maw, for a ship/.test(M1.a) && /^A black hole: a wormhole home, to .+, \d+ pc from the Maw; and a phase lane to any black hole of the Rift within 60 pc/.test(M1.b) && M1.ph === true, M1);
-		ok('8. no errors', !errs.length, errs);
+		/* (plan Part 10, item 4) a route through the Rift: plotted, drawn, and flown to its end */
+		const Rt = await f.evaluate(() => { const D = RiftDebug, g = D.game, T = RiftTravel, F = RiftFactions, ms = F.majors(), A = ms[0].star; const far = [-A.x - 110 * Math.sign(A.x || 1), -A.y - 60, 0], B = RiftGalaxy.starsNear(far[0], far[1], far[2], 12).filter(x => x.kind == 'star').sort((p, q) => (p.id < q.id ? -1 : 1))[0], fd = T.dist([A.x, A.y, A.z], [B.x, B.y, B.z]);   /* (a star far across the galaxy) */
+			D.useShip('seeker'); g.fuelU = D.ship.cells; D.arriveBy(A); g.cruise.on = false; D.step(2); const jr = D.jumpRange(); const sum = () => g.route && {via: g.route.via || null, n: g.route.legs.length, kinds: g.route.legs.map(l => l.kind[0] + (l.rift ? 'r' : '')).join('')}, last = () => g.msgs.map(m => m.text).pop();
+			D.ship.phaser = false; g.msgs.length = 0; D.plot(B); const plain = sum();
+			D.ship.phaser = true; g.settings.controls.routeRift = false; D.plot(B); const off = sum();
+			g.settings.controls.routeRift = true; g.msgs.length = 0; D.plot(B); const via = sum(), said = last(); window.DEST = B;
+			D.openMap(); D.step(2); const drawn = !!g.mapOpen; D.closeMap(); D.step(1);
+			return {plain, off, via, said, drawn, fd, jr} });
+		ok('9. a long route: without the phaser, or with routes through the Rift switched off in the settings, it keeps to the galaxy; with the phaser it goes through the Rift in fewer legs, and the ship says so', Rt.plain && !Rt.plain.via && Rt.off && !Rt.off.via && Rt.off.n == Rt.plain.n && Rt.via && Rt.via.via == 'rift' && Rt.via.n < Rt.plain.n && /c/.test(Rt.via.kinds) && /^Route to .+ through the Rift \(fewest jumps\): \d+ legs \(\d+ jumps, 2 crossings/.test(Rt.said) && Rt.drawn, Rt);
+		if (process.argv[3]) { await f.evaluate(() => { RiftDebug.openMap(); RiftDebug.map.D = 420; RiftDebug.step(3) }); await pg.screenshot({path: process.argv[3] + '/rift-route-map.png'}); await f.evaluate(() => { RiftDebug.closeMap(); RiftDebug.step(1) }) }
+		const Fl = await f.evaluate(() => { const D = RiftDebug, g = D.game, log = [], seen = []; let guard = 0;
+			while (g.route && g.route.legs.length && guard++ < 60) { const l = g.route.legs[0], n0 = g.route.legs.length, was = g.star.id;
+				if (l.kind == 'jump') { D.arriveBy(l.star); g.cruise.on = false; D.step(2) } else { const r = goPhase(); if (!r.charging) { log.push('not charging: ' + r.said); break } }
+				seen.push(l.kind[0] + (g.star.rift ? 'r' : '')); if (g.star.id != l.star.id) { log.push('at ' + g.star.id + ' not ' + l.star.id); break } if (g.route && g.route.legs.length != n0 - 1) { log.push('route not advanced'); break } }
+			D.openMap(); D.step(2); D.closeMap(); D.step(1);
+			return {log, seen: seen.join(' '), at: g.star.id, want: DEST.id, rift: !!g.star.rift, route: !!g.route, said: g.msgs.map(m => m.text).filter(m => /Route complete|^Next: /.test(m)).slice(-3)} });
+		ok('10. flown: each jump, crossing and phase in turn, the route standing through both crossings ("Next: ... (across, at the black hole here)"), into the Rift and out, to the target: "Route complete"', !Fl.log.length && Fl.at == Fl.want && !Fl.rift && !Fl.route && /r/.test(Fl.seen) && Fl.said.some(m => /Route complete/.test(m)), Fl);
+		ok('11. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();
 })();

@@ -245,7 +245,9 @@ a black hole (some 6,400 in the galaxy, half of them in the Rift too); the neare
 
 **Decided** (the owner, 2026-12-26): "Both." **Built** (items 1, 2, 3(a), 3(b), 6): `travel.js` `WORM`, `across`, `phaseLane`,
 `rangeIn`; in the Rift a phase lane is plotted as a route from one black hole to another (the map, Enter) and taken by phasing
-there. **Not built:** item 4 (routes that go through the Rift by themselves) and a list of the black holes within reach.
+there. **Built later** (item 4): `travel.js` `riftRoute`, `nearestHole`, `betterRoute`: with the phaser, a route of 8 jumps or more is
+also tried by way of the Rift and taken when it is fewer legs (or less fuel); between the two galaxies it is the only route; the
+setting "Routes through the Rift (with a phaser)" forbids it. **Not built:** a list of the black holes within reach.
 
 ## Decided (the owner, 2026-12-25)
 
