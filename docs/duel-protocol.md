@@ -194,6 +194,9 @@ For the same games (Part D11, step 3). In the Node relay, the Worker and Rudolf 
   reason. The Node relay and `rudolf-duel` send no speech to a player with more than 32 KB still waiting to go out.
 - **No sound is kept or logged.** The pieces go through the relay, so no player learns another's address.
 
+**Where the sound comes from:** Rudolf OS's desktop, which alone opens the microphone, for a game that was allowed it (the game kit's `RG.mic`,
+1.10.0; Rudolf OS 1.6.5). A relay and the other players' games see nothing of that.
+
 ## The game's part
 
 All of these are `{"t":"g","k":...}` messages.

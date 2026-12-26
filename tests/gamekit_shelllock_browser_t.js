@@ -40,7 +40,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 		const A = await f.evaluate(async () => { const err = await EARLY; await new Promise(r => setTimeout(r, 50)); return {err, v: RG.version, el: document.pointerLockElement, ev: EV.slice()} });
 		const ops0 = await dk.evaluate(() => OPS.slice());
 		ok('1. kit 1.7.0: the desktop offers the capture; asked without a click it is refused, as a browser refuses it, and the desktop is not asked',
-			A.v >= '1.7.0' && A.err == 'NotAllowedError' && A.el === null && JSON.stringify(A.ev) == '[["error"]]' && !ops0.includes('lock'), {A, ops0});
+			+A.v.split('.')[1] >= 7 && A.err == 'NotAllowedError' && A.el === null && JSON.stringify(A.ev) == '[["error"]]' && !ops0.includes('lock'), {A, ops0});
 		await f.evaluate(() => { EV.length = 0 });
 		await dk.mouse.click(110, 90); await pause(200);
 		const B = await f.evaluate(() => ({el: document.pointerLockElement === document.getElementById('c'), ev: EV.filter(e => e[0] == 'change')}));
@@ -78,7 +78,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 		await dk.evaluate(() => { g.blur(); document.body.tabIndex = -1; document.body.focus() }); await pause(250);
 		const K = await f.evaluate(() => ({held: document.pointerLockElement === document.getElementById('c'), focus: document.hasFocus(), paused: !!RG.paused, pa: PA.slice(), by: RG.mouseHold.byDesktop, why: RG.mouseHold.why, v: RG.version}));
 		ok('10. kit 1.8.1: the keyboard leaves the frame while the desktop holds the mouse: still held, and the game is not paused (mouseHold.byDesktop says who holds it)',
-			K.v == '1.9.0' && K.held && !K.focus && !K.paused && !K.pa.length && K.by === true && K.why === null, K);
+			+K.v.split('.')[1] >= 9 && K.held && !K.focus && !K.paused && !K.pa.length && K.by === true && K.why === null, K);
 		await f.evaluate(() => { window.KD = []; addEventListener('keydown', e => KD.push([e.code, !!e.relayed])) });
 		await dk.evaluate(() => SEND({op: 'key', code: 'KeyW', key: 'w', down: true})); await pause(80);
 		const L = await f.evaluate(() => ({kd: KD.slice()}));
