@@ -33,6 +33,11 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 			D.s.p = V.add(dd.c, V.mul(dd.x, 395 + D.s.radius)); D.s.v = V.mul(dd.x, -30); const h = RiftScene.collide(D.scene, D.s, g.t); out.hit = h && h.what == dd; return out });
 		ok('6. the drydock has the same lane lights as a port: five down each side out from its mouth, green on the incoming side and red on the departing side as you come in; and its walls are solid', Lt.n == 10 && Lt.ins.length == 5 && Lt.ins.every(l => l[0] < 0 && l[1] == 'green') && Lt.outs.every(l => l[0] > 0 && l[1] == 'red') && Lt.hit, Lt);
 		await f.evaluate(() => { const D = RiftDebug, V = RiftScene.v, st = D.scene.station, dd = D.drydock, mid = V.add(V.mul(V.add(st.c, dd.c), 0.5), V.add(V.mul(st.axis, 2600), V.mul(st.y, 900))); D.useShip('seeker'); D.s.p = mid; D.s.q = RiftScene.lookRotation(V.norm(V.sub(V.mul(V.add(st.c, dd.c), 0.5), mid)), st.axis); D.s.v = [0, 0, 0]; D.game.chase = false; D.step(3) }); await shot('drydock-both');
+		/* a small outpost's system: too few people for a drydock */
+		const Sm = await f.evaluate(() => { const D = RiftDebug, g = D.game, T = RiftTravel; let to = null; for (const s of RiftGalaxy.starsNear(g.star.x, g.star.y, g.star.z, 6)) { const p = T.portFor(s, g.day); if (p && p.cls == 'trefoil' && !p.anchorage && T.population(s, g.day, 0) < RiftScene.DRY.pop) { to = s; break } } if (!to) return null;
+			D.arriveBy(to); g.cruise.on = false; g.throttle = 0; D.step(2); const st = D.scene.station, V = RiftScene.v; D.useShip('leviathan'); g.msgs.length = 0; D.s.p = V.add(st.c, V.mul(st.axis, st.def.dock.z + 3000)); D.s.v = [0, 0, 0]; D.step(2); D.requestDock(); D.step(2);
+			return {pop: T.population(to, g.day, 0), cls: st.cls, dry: !!D.drydock, nav: D.navList().some(x => x.drydock), cl: g.clearance, said: g.msgs.map(m => m.text)} });
+		ok('6a. a small outpost\'s system (a few thousand people) has no drydock: none in the scene or the navigation list, and an X-Large ship is told so and sent elsewhere', Sm && Sm.pop < 100000 && Sm.cls == 'trefoil' && !Sm.dry && !Sm.nav && !Sm.cl && Sm.said.some(m => /no drydock/.test(m)), Sm);
 		ok('7. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();

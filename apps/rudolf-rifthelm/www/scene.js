@@ -116,7 +116,13 @@ const DRYDOCK = {name: 'Drydock', size: 'L and XL berths', radius: 520, pads: 'L
 		{shape: 'ell', c: [0, 452, 70], r: [36, 30, 62], n: 2, spin: 0, col: 'hab'},
 		{shape: 'box', c: [150, 0, -362], h: [110, 3, 52], n: 2, spin: 0, col: 'radiator'},
 		{shape: 'cyl', r: 12, z0: -430, z1: -300, spin: 0, col: 'truss'}]};
-const DRY = {off: 1750};
+const DRY = {off: 1750, pop: 100000};
+/* (the owner, 2026-12-25) "Drydocks will only appear in systems with a sufficient population count by default, or as a separately
+   constructed assets by pilots in their colonies." By default: a system of DRY.pop people or more (travel.js population: the
+   capitals, the system ports, the colony ports and the asteroid ports, not the small outposts' few thousand). A pilot's own
+   colony has none until one is built there (own: its port is a pilot's; built: they have built it. Building it is to come:
+   docs/plan-rifthelm-drydock-sectors.md) */
+const drydockBy = (pop, own, built) => own ? !!built : (pop || 0) >= DRY.pop;
 /* which ports have one: every space port of the powers and the players (not a Precursor anchorage, which is no one's to build on) */
 const hasDrydock = cls => !!STATION[cls] && cls != 'anchorage';
 /* a port's drydock, placed: beside the port, its mouth away from it */
@@ -509,7 +515,7 @@ function spawn(scene, dist, at) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
