@@ -69,7 +69,7 @@ function holdRows(cap) {
 function deck() {
 	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship;
 	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(c.name) + '</b><span>Your fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
-		+ stat('Day', Math.floor(env.day)) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
 	const svc = Object.entries(Cr.CARRIER.services).map(([id, s]) => '<div class="pt-claim"><div><b>' + esc(s.name) + '</b><span class="muted small">' + esc(s.text) + '</span></div><span class="' + (c.services[id] != null ? 'good' : 'muted') + ' small">' + (c.services[id] != null ? 'Fitted' : 'Not fitted') + '</span></div>').join('');
 	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><div class="pt-cols">'
 		+ '<section class="pt-card" id="crHold" style="grid-column:span 2"><h2>Hold</h2><p class="small">' + fmt(Cr.CARRIER.hold) + ' t, and it goes where the carrier goes. Parked in a system where you are building, it is the depot: N at the constructor hands over from this hold as well as your ship\'s, and hired haulage there costs less.</p>' + holdRows(ship.cargo) + '</section>'
@@ -101,7 +101,7 @@ function render() {
 	/* (0.9.23, the owner, 2026-12-15: the escape menu in port as in flight) the menu's button first, for the mouse and touch;
 	   Esc, P and a controller's Menu open it too (play.js actions) */
 	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(o ? o.name.replace(/^The /, '') : env.port.maw ? 'The Interstellar Marshals · the Maw · no-fire zone' : env.port.anchorage ? 'Precursor anchorage · the Rift' : 'free traders') + (mkt.contested ? ' · contested' : '') + '</span></div><div class="pt-stats">'
-		+ stat('Day', Math.floor(env.day)) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', 'SU, via free traders'))
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', 'SU, via free traders'))
 		+ stat('Cargo', Tr.held(pl) + '/' + ship.cargo + ' t') + stat('Legal', pl.bounties && Object.keys(pl.bounties).length ? 'Wanted' : 'Clean')
 		+ stat('Wallet', cur != 'SU' ? money(pl.wallet[cur] || 0, cur) : fmt(Tr.walletSU(pl, env.day)) + ' SU in all', true) + '</div></header>';
 	const svc = '<div class="pt-svc">' + svcBtn('refuel', 'Refuel', fuelCost > 0.005 ? money(fuelCost, cur == 'SU' ? 'SU' : cur) + ' · ' + cellsTxt() : 'Tanks full · ' + cellsTxt(), fuelCost <= 0.005)
@@ -119,7 +119,10 @@ function restockCost() {
 	const tons = C.missing(env.ship, P().combat), q = mkt.prices.Munitions, unit = q ? q.price : 35 * 1.5 * (mkt.currency == 'SU' ? 1 : E.rate(mkt.currency, env.day));
 	return {tons, cost: tons * unit};
 }
-const stat = (k, v, gold) => '<div><span>' + esc(k) + '</span><b' + (gold ? ' class="gold"' : '') + '>' + esc(v) + '</b></div>';
+const stat = (k, v, gold, raw) => '<div><span>' + esc(k) + '</span><b' + (gold ? ' class="gold"' : '') + '>' + (raw ? v : esc(v)) + '</b></div>';
+/* (2026-12-26: the clock, travel.js CLOCK) the day with its hour and minute; the port's bar is told each minute (clock) */
+const clockText = day => { const c = window.RiftTravel.clock(day); return c.day + ' · ' + c.time };
+function clockTick(day) { if (!root) return; for (const el of root.querySelectorAll('[data-clock]')) el.textContent = clockText(day) }
 /* (0.9.1) the tanks in cells (fuel.js) */
 const cellsTxt = () => { const c = env.ship.cells || 1, u = env.fuelU ? env.fuelU() : env.fuel() * c; return (Math.round(u * 10) / 10) + '/' + c + ' cells' };
 const svcBtn = (act, label, sub, off) => '<button class="pt-svcb" data-act="' + act + '"' + (off ? ' disabled' : '') + '><b>' + label + '</b><span>' + esc(sub) + '</span></button>';
@@ -993,5 +996,5 @@ function key(e) {
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 
-window.RiftPort = {open, openCarrier, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
+window.RiftPort = {clock: clockTick, open, openCarrier, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
 })();

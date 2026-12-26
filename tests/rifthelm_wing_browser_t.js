@@ -81,7 +81,7 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 		const cday = (await view(C.f)).day;
 		C.f = await wing(C, 'join', a0.code); C.f = await frame(C.pg, () => RiftDebug.game.wing && RiftDebug.game.wing.end);
 		const c1 = await view(C.f), cmsg = await C.f.evaluate(() => RiftDebug.game.wing.end.text);
-		ok('2. a pilot without Hardcore is turned away by a Hardcore host, and told why; they stay where they were, on their own day', c1.end == 'hardcore' && /only Hardcore pilots/.test(cmsg) && c1.day == cday && c1.star != a0.star, {c1, cmsg});
+		ok('2. a pilot without Hardcore is turned away by a Hardcore host, and told why; they stay where they were, on their own day', c1.end == 'hardcore' && /only Hardcore pilots/.test(cmsg) && Math.abs(c1.day - cday) < 0.011 && c1.star != a0.star   /* (2026-12-26: the clock runs: within a quarter of an hour of it) */, {c1, cmsg});
 		/* two Hardcore guests */
 		const B = await pilot(ctxs[1], true, 1), D = await pilot(ctxs[3], true, 2);
 		await sleep(2500);   /* (launching's save, and the one it may queue, done) */
@@ -91,7 +91,7 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 		D.f = await wing(D, 'join', a0.code); D.f = await frame(D.pg, () => RiftDebug.game.wing && RiftDebug.game.wing.days);
 		await sleep(1500);
 		const a1 = await view(A.f), b1 = await view(B.f), d1 = await view(D.f);
-		ok('3. Hardcore guests join: into the host\'s system, onto the host\'s day (30 days on from theirs), next to the host\'s ship', b1.star == a1.star && d1.star == a1.star && b1.day == a1.day && a1.day - bHome.day >= 30 && dist(b1.me, a1.me) < 5000, {a1: [a1.star, a1.day], b1: [b1.star, b1.day], d: dist(b1.me, a1.me), home: bHome.day});
+		ok('3. Hardcore guests join: into the host\'s system, onto the host\'s day (30 days on from theirs), next to the host\'s ship', b1.star == a1.star && d1.star == a1.star && Math.abs(b1.day - a1.day) < 0.011 && a1.day - bHome.day >= 29.9 && dist(b1.me, a1.me) < 5000, {a1: [a1.star, a1.day], b1: [b1.star, b1.day], d: dist(b1.me, a1.me), home: bHome.day});
 		const bseen = a1.members.find(m => m.seat == b1.id);
 		ok('4. everyone sees everyone: the host both guests (by name), each guest the host and the other guest, where they are', a1.members.length == 2 && b1.members.length == 2 && d1.members.length == 2 && b1.members.some(m => m.seat == 0) && b1.members.some(m => m.seat == d1.id) && bseen && dist(bseen.p, b1.me) < 300, {a: a1.members.map(m => m.seat + m.name), b: b1.members.map(m => m.seat), bseen: bseen && dist(bseen.p, b1.me)});
 		/* the host's pirates */
@@ -135,7 +135,7 @@ const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 		const b4 = await view(B.f);
 		await B.f.evaluate(() => RiftDebug.game.wing.N.leave()); await sleep(1200);
 		const b5 = await view(B.f), a5 = await view(A.f), bs = await B.pg.evaluate(() => SAVES['rifthelm-pilot-1'] && SAVES['rifthelm-pilot-1'].day);
-		ok('12. a guest leaving: back on their own galaxy\'s day plus the days lived in the wing; the host hears it, and the wing goes on', b5.day == bHome.day + (b4.day - b1.day) && !b5.members.length && a5.members.length == 1 && a5.state == 'ready', {home: bHome.day, b4: b4.day, b5: b5.day, saved: bs, a: a5.members.length});
+		ok('12. a guest leaving: back on their own galaxy\'s day plus the days lived in the wing; the host hears it, and the wing goes on', Math.abs(b5.day - (bHome.day + (b4.day - b1.day))) < 0.011 && !b5.members.length && a5.members.length == 1 && a5.state == 'ready', {home: bHome.day, b4: b4.day, b5: b5.day, saved: bs, a: a5.members.length});
 		/* the host leaves: the wing is over for the last guest, who's back on their own day */
 		await A.f.evaluate(() => RiftDebug.game.wing.N.leave()); await sleep(1500);
 		const d6 = await view(D.f), dEnd = await D.f.evaluate(() => RiftDebug.game.wing && RiftDebug.game.wing.end && RiftDebug.game.wing.end.text);

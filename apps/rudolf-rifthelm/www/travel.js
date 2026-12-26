@@ -24,7 +24,8 @@ const Sc = () => isNode ? require('./scene.js') : root.RiftScene, Mi = () => isN
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const at = s => s.at || [s.x, s.y, s.z];
 /* (0.2.0: hubs, lanes and relays drawn in with the great powers' smaller claims, about a third as wide) */
-const TRAVEL = {fullJump: 0.25, laneCost: 0.08, laneMax: 16, hubSpacing: 8, longStep: 30, misjumpK: 0.1, misjumpR: 0.05, jumpDays: 1, laneDays: 0.5,
+const TRAVEL = {fullJump: 0.25, laneCost: 0.08, laneMax: 16, hubSpacing: 8, longStep: 30, misjumpK: 0.1, misjumpR: 0.05, jumpDays: 2 / 24, laneDays: 1 / 24,   /* (2026-12-26: a jump two hours and a lane one, where they were a day and half a day: CLOCK below) */
+	
 	econ: {step: 0.4, last: 1.25, least: 0.3}};   /* a least-fuel route's hops: of the range; the last one up to this many steps; none making less way than this of a step */
 
 /* ---------- fuel ---------- */
@@ -367,7 +368,7 @@ function fmtPop(n) {
      the galaxy nearest the matching place (fromRift). The same star every time. The Maw leads to the Maw, as it did.
    - In the Rift a ship with the phaser jumps WORM.jump times as far (the fuel of a jump goes by its share of that longer range).
    - In the Rift a ship phases from one black hole straight to another within WORM.reach parsecs: the black holes are its lanes. */
-const WORM = {jump: 3, reach: 60, days: 1};
+const WORM = {jump: 3, reach: 60, days: 2 / 24};   /* (days: a crossing or a phase takes two hours, 2026-12-26) */
 /* where a black hole's wormhole leads across: a star of the other galaxy */
 function across(star) {
 	if (star.heart) return G.lookup(star.rift ? 'heart' : 'R:heart', [0, 0, 0]);
@@ -449,6 +450,18 @@ function riftRoute(from, to, range, by) {
 }
 /* of a route in the galaxy and one by the Rift, the better: fewer legs, or less fuel (the galaxy's own when they are equal) */
 const betterRoute = (a, b, by) => !b || !b.ok ? a : !a || !a.ok ? b : (by == 'fuel' ? b.fuel < a.fuel - 1e-9 : b.jumps < a.jumps) ? b : a;
-const RiftTravel = {isHole, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+/* ---------- (the owner, 2026-12-26) the clock ----------
+   "Re-adjust how the in-game timeframe is measured so that the minutes and hours are also counted as well, and the clock runs even
+   while a player is docked. Jumps will only take in-game hours now, compared to in-game days."
+   The game's day is a number of days with its fraction: the hour and the minute are in the fraction. It runs all the time the game
+   does, docked or flying (play.js clockStep), CLOCK.rate game seconds to a second: a minute of play is an hour, 24 minutes a day.
+   A jump takes CLOCK.jumpHours, a lane leg CLOCK.laneHours, a wormhole's crossing or a phase CLOCK.phaseHours (TRAVEL.jumpDays,
+   laneDays and WORM.days are these, in days). */
+const CLOCK = {rate: 60, jumpHours: 2, laneHours: 1, phaseHours: 2};
+/* a day number as a date and a time: {day, h, m, text: 'Day 200 · 14:05', time: '14:05'} */
+function clock(day) { const d = Math.floor(day), mins = Math.min(1439, Math.floor((day - d) * 1440 + 1e-6)), h = Math.floor(mins / 60), m = mins % 60, time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return {day: d, h, m, time, text: 'Day ' + d + ' · ' + time} }
+/* a length of time in days, in words: '2 hours', '1 day 6 hours', '45 minutes' */
+function span(days) { const mins = Math.round(days * 1440), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60, w = (n, u) => n + ' ' + u + (n == 1 ? '' : 's'); return [d ? w(d, 'day') : '', h ? w(h, 'hour') : '', !d && m ? w(m, 'minute') : ''].filter(Boolean).join(' ') || '0 minutes' }
+const RiftTravel = {CLOCK, clock, span, isHole, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

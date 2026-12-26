@@ -4,8 +4,8 @@
    and the star map (map.js), on gamekit's fixed 60 Hz loop. Controls: keyboard, mouse, gamepad and touch.
    - Jumping: pick a star on the map (G) and plot a route (Enter); J charges the hyperspace drive for 5 s (out of a
      port's mass lock, with fuel for the leg), then the ship jumps and arrives near the new star, facing its port.
-     Lane legs (a power's beacons, the long lanes between clusters) start from a beacon. Jumps take a day, lanes
-     half a day. Where stars crowd, a jump can misjump onto a neighbour; the route is then plotted again.
+     Lane legs (a power's beacons, the long lanes between clusters) start from a beacon. Jumps take two hours, lanes
+     one (2026-12-26: a day and half a day before; travel.js CLOCK). Where stars crowd, a jump can misjump onto a neighbour; the route is then plotted again.
    - Ports: capitals have a Halo; most claimed systems a Lantern or Trefoil; unclaimed space has none. Docked, the
      starport (port.js): market, exchange, shipyard, paid refuelling and repairs (M3). A lost ship is replaced at
      the last port you docked at, for 5% of its value.
@@ -651,7 +651,7 @@ function liftOff(pin) {
    are marked, and can be targeted (T). Again once you've moved 2.5 km on */
 const GSCAN = {alt: 2000, time: 6, range: 5000, again: 2500};
 /* a deposit on a world, as a target (on the ground, turning with the world) */
-const depositTarget = (b, d, mine) => ({kind: 'deposit', dep: d, world: b, radius: 30, mine: mine || null, name: mine ? 'Surface mine · ' + d.res : d.res + ' deposit', get pos() { const bf = Sc.bodyFrame(b, Sc.turnOf(b, game.day, game.t)), w = add(add(mul(bf.x, d.dir[0]), mul(bf.y, d.dir[1])), mul(bf.z, d.dir[2])); return add(b.pos, mul(w, b.radius + Sc.heightAt(b, d.dir) + 2)) }});
+const depositTarget = (b, d, mine) => ({kind: 'deposit', dep: d, world: b, radius: 30, mine: mine || null, name: mine ? 'Surface mine · ' + d.res : d.res + ' deposit', get pos() { const bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), w = add(add(mul(bf.x, d.dir[0]), mul(bf.y, d.dir[1])), mul(bf.z, d.dir[2])); return add(b.pos, mul(w, b.radius + Sc.heightAt(b, d.dir) + 2)) }});
 /* (0.4.9) your colony's surface mines in this system, as targets */
 /* (0.4.9) a deposit's card: your mine's work, or what a colony could do with it */
 function depCard(Tg) {
@@ -1128,7 +1128,7 @@ function groundSites(star) {
 }
 /* where a place on a site is now, its world turning: {pos, up, rot} (pc: a piece, at its own ground) */
 function gsAt(g, c, pc) {
-	const b = g.body, bf = Sc.bodyFrame(b, Sc.turnOf(b, game.day, game.t)), W = v => add(add(mul(bf.x, v[0]), mul(bf.y, v[1])), mul(bf.z, v[2]));
+	const b = g.body, bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), W = v => add(add(mul(bf.x, v[0]), mul(bf.y, v[1])), mul(bf.z, v[2]));
 	const dir = pc ? pc.dir : norm(add(g.dir, add(mul(g.e, c[0] / b.radius), mul(g.n, c[1] / b.radius)))), h = pc ? pc.h : Te.height(b, dir);
 	const up = W(dir), e1 = norm(sub(W(g.e), mul(up, dot(W(g.e), up)))), n1 = cross(up, e1);
 	return {pos: add(b.pos, mul(up, b.radius + h)), up, rot: mat3(e1, n1, up)};
@@ -1438,7 +1438,7 @@ function raidLooted(r, sp, alive) {
 }
 function atcOf(port) {
 	game.atc = game.atc || {};
-	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, {t: game.t, seed: game.star.id + ':' + game.day}) }
+	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, {t: game.t, seed: game.star.id + ':' + Math.floor(game.day)})   /* (the day's number: with the clock running, its minutes changed who was on the pads from one moment to the next) */ }
 	return game.atc[port.id];
 }
 /* the ports within reach and how far: the space port (its centre) and the surface ports (their sites) */
@@ -1752,7 +1752,7 @@ function requestJump(fromAp) {
 }
 function arrive() {
 	const d0 = game.day, J = game.jump, leg = J.leg, a = leg.kind == 'jump' ? T.arrival(leg.star, Math.random()) : {star: leg.star, misjump: false};
-	game.fuelU = Math.max(0, game.fuelU - Fu.legUnits(J.cost, ship)); game.day += leg.kind == 'jump' ? T.TRAVEL.jumpDays : T.TRAVEL.laneDays;
+	game.fuelU = Math.max(0, game.fuelU - Fu.legUnits(J.cost, ship)); travelTime(leg.kind == 'jump' ? T.TRAVEL.jumpDays : T.TRAVEL.laneDays);
 	game.jump = null;
 	enterSystem(a.star); game.leapt = game.t;   /* (0.9.104: by a jump: a wing's pilots left behind see where to) */
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
@@ -1790,7 +1790,7 @@ const ROUTE_RIFT = 8, riftRoutes = () => !!ship.phaser && M.works(fit, 'power') 
 function plot(toStar, quiet) {
 	/* (the Rift's black holes are its lanes: from one, with the phaser, a route to another within reach is one phase) */
 	const lane = ship.phaser && game.star.rift ? T.phaseLane(game.star, toStar) : null;
-	if (lane && lane.ok) { game.route = {ok: true, legs: [{kind: 'phase', star: toStar, d: lane.d}], jumps: 1, fuel: 0, by: 'phase', to: toStar.id, toStar}; say('Phase lane to ' + toStar.name + ': ' + lane.d.toFixed(1) + ' pc, a day, no fuel. Phase at the black hole here (target it, then J).', '#c9a0ff'); Snd.cue('tick'); return }
+	if (lane && lane.ok) { game.route = {ok: true, legs: [{kind: 'phase', star: toStar, d: lane.d}], jumps: 1, fuel: 0, by: 'phase', to: toStar.id, toStar}; say('Phase lane to ' + toStar.name + ': ' + lane.d.toFixed(1) + ' pc, ' + T.span(T.WORM.days) + ', no fuel. Phase at the black hole here (target it, then J).', '#c9a0ff'); Snd.cue('tick'); return }
 	if (lane && lane.why == 'far' && !quiet) say(toStar.name + ' is ' + lane.d.toFixed(0) + ' pc off: a phase from black hole to black hole reaches ' + T.WORM.reach + ' pc. Plotting by jumps.', '#9fb0cc');
 	/* (plan Part 10, item 4) with the phaser, and unless the settings forbid it: by way of the Rift where that is fewer jumps (or
 	   less fuel), and between the two galaxies, where it is the only way. Tried for a route of ROUTE_RIFT jumps or more */
@@ -1932,6 +1932,7 @@ function damage(amount) {
 function moduleAlert(a) { say(a.text, a.color); Snd.cue(a.level == 'critical' ? 'critical' : 'warning') }
 function update(dt) {
 	if (!s) return;
+	clockStep(dt);   /* (the owner, 2026-12-26: the clock runs all the time, docked or flying) */
 	actions(dt);
 	Tc.step(game.touch, dt);
 	if (game.wing && game.wing.N) wingStep(dt);   /* (0.6.1: the wing, docked or not) */
@@ -2932,7 +2933,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), travelTime: d => travelTime(d), arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3183,7 +3184,7 @@ function asCard(Tg, target) {
 /* every assault of this season and the last, with its state (assaults.js all), worked out once a day */
 function asList() {
 	if (!game.P || !game.galaxy || wingGuest()) return [];
-	const k = game.day + ':' + asStored().length + ':' + (game.P.warEvents || []).length;
+	const k = Math.floor(game.day * 24) + ':' + asStored().length + ':' + (game.P.warEvents || []).length;   /* (worked out again by the hour: the clock runs) */
 	if (game.asAll && game.asAll.k == k) return game.asAll.list;
 	game.asAll = {k, list: As.all(game.day, game.P.warEvents || [], asStored(), asColonies())};
 	return game.asAll.list;
@@ -3278,7 +3279,7 @@ function carrierAboard(pad) {
 	say('Down on ' + Cr.PAD_WORD[pad.kind] + ' ' + pad.n + ': the clamps lock. Aboard ' + cs.name + '.', '#7fd1a8'); persist(); openCarrier();
 }
 function openCarrier() {
-	Port.openCarrier({carrier: true, P: game.P, ship, star: game.star, day: game.day, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
+	Port.openCarrier({carrier: true, P: game.P, ship, star: game.star, get day() { return game.day }, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
 		say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(),
 		onLaunch: () => { const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
 			/* (lifted straight up off its pad, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
@@ -3332,6 +3333,25 @@ function colonyAct() {
 	}
 }
 /* the day's turn for colonies: haulers, finished builds, lapses */
+/* ---------------- (the owner, 2026-12-26) the clock: travel.js CLOCK ----------------
+   The day runs on with play, a minute of play an hour, docked or flying; at each midnight the day's turn is taken (what a jump's
+   arrival always did: insurance, missions, colonies, the assaults' news); the port's screens are told each minute. A wing's guest
+   keeps the host's day (wingState), and runs on from it. */
+function clockStep(dt) {
+	if (!game.P || game.lostForGood) return;
+	const d0 = game.day, m0 = Math.floor(d0 * 1440); game.day += dt * T.CLOCK.rate / 86400;
+	if (Math.floor(game.day) > Math.floor(d0)) dayTurn(d0);
+	if (Math.floor(game.day * 1440) != m0 && Port.isOpen() && Port.clock) Port.clock(game.day);
+}
+/* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
+function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
+/* the time a jump, a lane leg, a crossing or a phase takes. (The owner, 2026-12-26: "For sessions with guests, the clock doesn't
+   shift whenever they jump, only when the host does. This is to simplify the formula before true online play and server support
+   is implemented.") A wing's guest's own travel adds nothing: its clock is its host's (wingFromHost) */
+/* the day a world's turning is reckoned from: the day the scene was built for (a world turns with the seconds of play, game.t;
+   the clock's running day must not turn it too: its ports on the ground would run away from a ship setting down) */
+const spinDay = () => scene && scene.day != null ? scene.day : game.day || 0;
+function travelTime(days) { if (wingGuest()) return; game.day += days }
 function colonyTurn() { for (const n of Co.turn(game.P, game.day)) { say(n.text, n.ok ? '#7fd1a8' : '#e5484d'); Snd.cue(n.ok ? 'clearance' : 'warning') } site() }
 /* ---------------- outfitting in flight: arrival, languages, scanners ---------------- */
 /* a populated system's nav beacon, near its main planet on the sunward side */
@@ -3478,7 +3498,7 @@ function phaseOut() {
 	const lane = phaseLaneNow(), cross = !!game.star.heart && !lane, wasRift = !!game.star.rift;
 	let to = lane || T.across(game.star);
 	if (!to) { const s0 = G.sampleGalaxy(1, Math.floor(Math.random() * 1e9))[0]; for (let R0 = 1; !to && R0 < 200; R0 *= 2) to = G.starsNear(s0.x, s0.y, s0.z, R0).find(x => x.kind == 'star' && x.id != game.star.id) }   /* (none found: anywhere, as it was) */
-	const d0 = game.day; game.jump = null; game.day += 1;
+	const d0 = game.day; game.jump = null; travelTime(T.WORM.days);
 	enterSystem(to);
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
 	/* (a route that goes on from here, through the Rift: plan Part 10, item 4) its crossing or phase is flown: the rest stands */
@@ -3701,7 +3721,7 @@ function openPort() {
 	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
-		fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, day: game.day,
+		fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
 		onRefit: () => { const old = fit; ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); for (const m of fit.modules) { const o = old.modules.find(x => x.id == m.id); if (o) m.hp = Math.min(m.max, o.hp / o.max * m.max) } env.ship = ship; arm(); persist() },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },
@@ -3913,7 +3933,7 @@ function armsItems(sh, cs, shipLen, items, glows) {
    z up (surface.js's model axes) */
 const SURF_LOD = {far: 5e4, hi: 8000};
 function surfacePortAt(sp) {
-	const b = sp.body, d = sp.dir, bf = Sc.bodyFrame(b, Sc.turnOf(b, game.day, game.t)), W = v => add(add(mul(bf.x, v[0]), mul(bf.y, v[1])), mul(bf.z, v[2]));
+	const b = sp.body, d = sp.dir, bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), W = v => add(add(mul(bf.x, v[0]), mul(bf.y, v[1])), mul(bf.z, v[2]));
 	if (sp.h == null) sp.h = Te.height(b, d);
 	const e0 = Math.hypot(d[0], d[1]) > 1e-6 ? [-d[1], d[0], 0] : [1, 0, 0], el = Math.hypot(...e0), e = e0.map(x => x / el), n = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
 	const up = W(d);
@@ -3976,7 +3996,7 @@ function draw() {
 	/* the airless world nearest the camera, within reach of its terrain */
 	let ground = null, gd = Infinity; for (const b of scene.bodies) { if (b.kind != 'planet' || b.atmo) continue; const a = len(sub(cam.p, b.pos)) - b.radius; if (a < Te.prebuildOf(b) && a < gd) { gd = a; ground = b } }
 	for (const b of scene.bodies) {
-		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, game.day, game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
+		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
 		const far = px(b.pos, b.radius * (b.ring ? 2.3 : 1)) < LOD.spritePx, atmo = b.atmo ? Me.atmosphere(b.type) : null;
 		if (b.bh) {
 			/* a black hole: a dark disc in a ring of glowing accretion, far bigger than its horizon */
@@ -4097,7 +4117,7 @@ function draw() {
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';
-	if (game.mapOpen) { const ctx = view.begin(); if (map.day != game.day) map.assaults = asMarks(); map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
+	if (game.mapOpen) { const ctx = view.begin(); if (Math.floor(map.day * 24) != Math.floor(game.day * 24)) map.assaults = asMarks(); map.day = game.day;   /* (the assaults' marks: made again by the hour, now that the clock runs) */ map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
 /* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
@@ -4132,7 +4152,7 @@ function wireBasis(Tg, part) {
 	if (Tg.kind == 'wreck' && Tg.rot) return Tg.rot;
 	if (Tg.kind == 'carrier') return {r: Tg.at.right, u: Tg.at.up, f: Tg.at.fwd};
 	const b = Tg.kind == 'ring' ? Tg.body : Tg.kind == 'planet' || Tg.kind == 'star' ? Tg : null;
-	if (b && b.pos) { const F = Sc.bodyFrame(b, Tg.kind == 'ring' ? 0 : Sc.turnOf(b, game.day || 0, game.t)); return {r: F.x, u: F.y, f: F.z} }
+	if (b && b.pos) { const F = Sc.bodyFrame(b, Tg.kind == 'ring' ? 0 : Sc.turnOf(b, spinDay(), game.t)); return {r: F.x, u: F.y, f: F.z} }
 	return Wi.ID;
 }
 /* the target's lines for this frame: {l: five numbers a line (hud.js's scope), n} */
@@ -4152,9 +4172,9 @@ function project(cam, p) {
    of it (cached per system: ports and claims take a moment) */
 function sysCard(leg, cam) {
 	const x = leg.star, dir = sysDir(x), pr = project(cam, add(cam.p, mul(dir, 1e9))), off = sysOff(x);
-	if (!game.sysInfo || game.sysInfo.id != x.id || game.sysInfo.day != game.day) {
+	if (!game.sysInfo || game.sysInfo.id != x.id || game.sysInfo.day != Math.floor(game.day)) {
 		const gv = T.government(x, game.day), col = Co.worldColonyAt(game.P, x.id), pop = T.population(x, game.day, col && col.pop || 0), d = leg.d;
-		game.sysInfo = {id: x.id, day: game.day, rows: [
+		game.sysInfo = {id: x.id, day: Math.floor(game.day), rows: [
 			[tr('DISTANCE'), d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc'],
 			[tr('GOVERNMENT'), gv.anarchy ? tr('Anarchy') : gv.government],
 			[tr('SUPERPOWER'), gv.superpower || tr('None'), gv.power || null],   /* (0.9.6: and its flag) */
@@ -4277,6 +4297,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
+		clock: T.clock(game.day).text,
 		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
@@ -4994,7 +5015,7 @@ function wingWhere(m) {
 function wingFromHost(m) {
 	const W = game.wing, now = netNow(); W.star = m.star; W.starName = String(m.name || W.starName || ''); W.last = Object.assign({}, W.last || {}, {star: m.star, at: m.at, name: m.name, day: m.day, o: m.o});
 	if (Wz.dayOk(m.sd, m.day)) W.days0.set(m.star, m.sd);
-	game.day = Math.max(game.day, m.day);
+	if (typeof m.day == 'number' && isFinite(m.day)) game.day = m.day;   /* (2026-12-26: the wing's clock is its host's: a guest runs on from it between the host's reports, and is set to it at each) */
 	if (Array.isArray(m.wh)) {   /* (0.6.4: where each is; 0.6.5: who keeps each system) */
 		const wh = m.wh.slice(0, Wg.WING.seats).filter(Wg.whOk);
 		W.where = new globalThis.Map(wh.map(x => [x[0], x[1].slice(0, 60)]));
