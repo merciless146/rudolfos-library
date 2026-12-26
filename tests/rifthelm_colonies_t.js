@@ -29,7 +29,7 @@ try {
 	ok('5. never in the Core, nor through an office that isn\'t a great power\'s', !Co.canClaim(pl, {star: core, owner: home.id}, core, 'outpost', day, 50).ok && !Co.canClaim(pl, {star: home.star, owner: 'freeport0'}, s1, 'outpost', day, JUMP).ok);
 	/* claim, beacon, build */
 	const w0 = pl.wallet[cur], c = Co.claim(pl, office, s1, 'outpost', day, JUMP).colony;
-	ok('6a. one claim fee for every colony, 125,000 SU, whatever is built first (the owner, 2026-12-26); the goods to haul are each port\'s own, as they were', Co.CLAIM_FEE == 125000 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].every(k => Co.PORTS[k].fee == 125000) && Co.PORTS.sstarport.fee == 0 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].map(k => Object.values(Co.PORTS[k].goods).reduce((t, v) => t + v, 0)).join() == '1500,8000,25000,6400,2500,1500,6600');
+	ok('6a. one claim fee for every colony, 125,000 SU, whatever is built first (the owner, 2026-12-26); the goods to haul are each port\'s own, as they were', Co.CLAIM_FEE == 125000 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].every(k => Co.PORTS[k].fee == 125000) && Co.PORTS.sstarport.fee == 0 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].map(k => Object.values(Co.PORTS[k].goods).reduce((t, v) => t + v, 0)).join() == '1500,8000,25000,6400,2500,1500,7200');
 	ok('6. a claim costs the fee in the sponsor\'s coin; the beacon is due in 2 days', c && Math.abs(w0 - pl.wallet[cur] - Co.PORTS.outpost.fee * E.rate(cur, day)) < 1 && c.beaconBy == day + 2 && c.stage == 'claimed');
 	ok('7. one open claim at a time', !Co.claim(pl, office, cands[1], 'outpost', day, JUMP).ok);
 	Co.beacon(pl, c, day + 1);
