@@ -1479,7 +1479,7 @@ function requestDock() {
 	   five minutes to dock once a pad is given, or the clearance is revoked (ask again) */
 	if (!at.port.surface && needsDry() && !dd) { talk(o && o.id, stn + ': our entrance does not take a ship your size, and a port this small has no drydock. Try a port in a system of more people, or a surface starport\'s field.', '#f2a33a'); Snd.cue('refused'); return }
 	const C = atcOf(at.port), cls = Atc.classOf(baseShip), r = Atc.request(C, 'me', cls, game.t), oid = o && o.id;
-	if (r.why == 'size') { talk(oid, stn + ': we have no pad for a ship your size (' + padWord(cls) + '). ' + (cls == 'C' ? 'Capital ships set down at a heavy landing field.' : 'Try a larger port.'), '#f2a33a'); Snd.cue('refused'); return }
+	if (r.why == 'size') { talk(oid, stn + ': we have no pad for a ship your size (' + padWord(cls) + '). ' + (cls == 'C' ? capitalField() : 'Try a larger port.'), '#f2a33a'); Snd.cue('refused'); return }
 	if (r.queued) { game.clearance = {port: at.port.id, queued: r.queued, of: r.of}; talk(oid, stn + ': every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue; hold within 10 km and we will call you.', '#6cc9e8'); Snd.cue('clearance'); return }
 	cleared(at, r, oid);
 }
@@ -1527,6 +1527,12 @@ function toggleCruise() {
 	cz.charge = Sc.CRUISE.charge; say('Cruise charging…', '#6cc9e8'); Snd.cue('charge');
 }
 
+/* (plan-rifthelm-drydock-sectors Part 4, item 4) where a capital ship sets down: the system's heavy landing field nearest the
+   ship, by name; or that this system has none */
+function capitalField() {
+	const fs = (game.ports || []).filter(p => p.surface && p.kind == 'field').map(p => { const b = scene.bodies.find(x => x.kind == 'planet' && x.name == p.world); return {p, d: b ? len(sub(b.pos, s.p)) : Infinity} }).sort((a, b) => a.d - b.d);
+	return fs.length ? 'Capital ships set down at a heavy landing field: the nearest is ' + fs[0].p.name + '.' : 'Capital ships set down at a heavy landing field, and this system has none.';
+}
 /* ---------------- the telescope (scope.js; the owner, 2026-12-25) ----------------
    game.scope: {f (the way it looks), up, mag, pingAt, S: what it sees this frame}. Only in cruise at its lowest speed; it looks
    where the ship did when it was switched on; the pointer carries the reticle; the wheel or the throttle keys magnify about the
