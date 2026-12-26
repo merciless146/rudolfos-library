@@ -270,7 +270,7 @@ function enterSystem(star) {
 	/* (0.9.8) a Precursor anchorage has a shape of its own in the scene (the port stays a small outpost otherwise); not the Marshals' at the Maw */
 	const precursorPort = p => !!(p && p.anchorage && !p.maw);
 	game.leapt = null;
-	scene = Sc.build(star, {day: wingSceneDay(star.id), port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
+	scene = Sc.build(star, {day: wingSceneDay(star.id), drydock: !!game.port && Sc.drydockBy(T.population(star, wingSceneDay(star.id), 0), !!(game.port.colony || game.port.player), !!game.port.drydock), port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
 	/* the surface ports' sites, levelled into their worlds' ground (L2.2), and their models (L2.3: uploaded when first
 	   near, dropped on leaving) */
 	if (window.RiftSurface) window.RiftSurface.level(scene.bodies, game.ports);
@@ -1464,7 +1464,7 @@ function requestDock() {
 	if (o && o.id != game.home.id && F.relation(game.home.id, o.id) < 0) { talk(o.id, stName + ': docking denied. ' + o.name.replace(/^The /, '') + ' is at war with you.', '#e5484d'); Snd.cue('refused'); return }
 	/* the controller: a pad of the ship's class (or larger), a place in the queue, or no pad here for it at all;
 	   five minutes to dock once a pad is given, or the clearance is revoked (ask again) */
-	if (!at.port.surface && needsDry() && !dd) { talk(o && o.id, stn + ': our entrance does not take a ship your size, and we have no drydock. Try a larger port, or a surface starport\'s field.', '#f2a33a'); Snd.cue('refused'); return }
+	if (!at.port.surface && needsDry() && !dd) { talk(o && o.id, stn + ': our entrance does not take a ship your size, and a port this small has no drydock. Try a port in a system of more people, or a surface starport\'s field.', '#f2a33a'); Snd.cue('refused'); return }
 	const C = atcOf(at.port), cls = Atc.classOf(baseShip), r = Atc.request(C, 'me', cls, game.t), oid = o && o.id;
 	if (r.why == 'size') { talk(oid, stn + ': we have no pad for a ship your size (' + padWord(cls) + '). ' + (cls == 'C' ? 'Capital ships set down at a heavy landing field.' : 'Try a larger port.'), '#f2a33a'); Snd.cue('refused'); return }
 	if (r.queued) { game.clearance = {port: at.port.id, queued: r.queued, of: r.of}; talk(oid, stn + ': every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue; hold within 10 km and we will call you.', '#6cc9e8'); Snd.cue('clearance'); return }
