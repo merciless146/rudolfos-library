@@ -14,9 +14,9 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 /* rate: samples a second; piece: seconds; bits a second; max: bytes a piece (the relay's limit); held: seconds a key may be held;
-   wait, most: seconds the first piece waits, at least and at most; gap: seconds without a piece that end a spell of speech;
+   wait, most: seconds the first piece waits, at least and at most; ahead: how long before its time a piece is taken to be decoded; gap: seconds without a piece that end a spell of speech;
    duck: how much of the game's sound is left while others speak; loud: the loudest a speaker can be set */
-const VOICE = {rate: 48000, piece: 0.06, bits: 24000, max: 480, held: 60, wait: 0.12, most: 0.4, gap: 0.6, duck: 0.6, loud: 2, names: 100};
+const VOICE = {rate: 48000, piece: 0.06, bits: 24000, max: 480, held: 60, wait: 0.12, most: 0.4, ahead: 0.08, gap: 0.6, duck: 0.6, loud: 2, names: 100};
 const N = Math.round(VOICE.rate * VOICE.piece);
 
 /* ---------- bytes and base64 ---------- */
@@ -77,13 +77,13 @@ function line() {
 		if (!s) {
 			if (fin) return;
 			/* how unevenly the last spell's pieces came sets this one's wait; it shortens again by and by. Never before the last one is through */
-			L.wait = Math.min(VOICE.most, Math.max(VOICE.wait, L.wait * 0.9, hi - lo + 0.03)); lo = hi = 0;
+			L.wait = Math.min(VOICE.most, Math.max(VOICE.wait, L.wait * 0.9, hi - lo + VOICE.ahead + 0.03)); lo = hi = 0;
 			const p = Q[Q.length - 1], came = p ? Math.max(t, at(p, Math.max(p.next, p.end || 0, ...[...p.got.keys()].map(k => k + 1))) - L.wait) : t;
 			if (Q.length > 3) Q.shift(); Q.push(s = {first: n, next: n, came, wait: L.wait, end: null, got: new Map(), gone: 0});
 		}
 		if (fin) { s.end = n; return }
 		const d = t - s.came - (n - s.first) * VOICE.piece; lo = Math.min(lo, d); hi = Math.max(hi, d);
-		if (n < s.next) { L.late++; L.wait = s.wait = Math.max(s.wait, Math.min(VOICE.most, d + VOICE.piece)); return }   /* (too late to play: the rest wait longer) */
+		if (n < s.next) { L.late++; L.wait = s.wait = Math.max(s.wait, Math.min(VOICE.most, d + VOICE.ahead + 0.03)); return }   /* (too late to play: the rest wait longer, by enough that one as late as this is in time: it must be here `ahead` before its time, and is looked for every 20 ms) */
 		s.got.set(n, b);
 	};
 	L.due = t => {
@@ -150,7 +150,7 @@ function coder(out, failed) {
 }
 /* plays E's speakers on ctx (its clock is E's: give ears() now: () => ctx.currentTime); tick() at least 20 times a second */
 function player(ctx, E, dest) {
-	const S = new Map(), out = ctx.createGain(), AHEAD = 0.08; out.connect(dest || ctx.destination); let dead = false;
+	const S = new Map(), out = ctx.createGain(), AHEAD = VOICE.ahead; out.connect(dest || ctx.destination); let dead = false;
 	const speaker = f => {
 		let s = S.get(f); if (s && s.dec.state == 'configured') return s;
 		s = {gain: s ? s.gain : ctx.createGain(), at: [], pos: 0, dec: null}; s.gain.connect(out);

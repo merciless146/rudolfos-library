@@ -303,7 +303,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 (a fault of the game's own among it: see its second table). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and 26 (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`); its HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -353,6 +353,18 @@ What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 rea
 **A third time, 2026-12-25** (red on main from #309 on, the only failure of four runs): `rifthelm_save` 3, always. The game: the music's settings,
 after the hints' and the wing's, took a new pilot's save past the 1,500 bytes the test allows. Settings groups that are as they begin are left
 out of a save now (`settings.js` slim), and the limit stands.
+
+**A fourth time, 2026-12-26** (red on main from #315 and #316 on; fourteen runs read, main's and branches'):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_navicons` 13 | always | **the game**: the drydock is a new kind of target in the navigation list, and had the port's own icon and words | an icon and words of its own, in nine languages; the test knows eleven kinds, and checks the drydock's at every class of port (2a) |
+| `rifthelm_groundcolony` 8 | always since #323 | the test: the port's screen says an unclaimed system by its sector's name now, and it compared the generated one | it compares with the name as it is shown |
+| `rifthelm_voice` 5 | 2 runs | **the game**: the listener's wait grew by too little on an uneven line, so the latest pieces went on being lost (`voice.js`) | the 80 ms a piece is taken ahead are counted; too late from the third second on: 6.6 in 100 before, under 1 after. `rifthelm_voice_t` 5f2 checks it over 300 lines |
+| `rifthelm_strobes` 2 | 1 run | the test: the strobe is lit for some 66 ms at a time, and a slow machine's frames could miss it for all of 3.2 s | it looks on until each light was seen, for 20 s at most |
+| `rifthelm_wingcruise` 3 | 1 run (and most likely the two above) | the test: it wants both ships looked for and not seen, and could ask before the game had looked | it waits until the game has looked for both |
+
+`rifthelm_deskfocus` 2 (1 run) was a branch's own, mended there before its merge (#326).
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
 the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in

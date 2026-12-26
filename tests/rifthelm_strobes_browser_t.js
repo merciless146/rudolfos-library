@@ -68,11 +68,12 @@ async function frame(pg, test, tries, arg) {
 		await f.evaluate(() => { const D = RiftDebug, s = D.scene.station, V = RiftScene.v; D.s.p = V.add(s.c, V.add(V.mul(s.axis, s.def.dock.z + 900), V.mul(s.y, 300))); D.s.q = RiftScene.lookRotation(V.norm(V.sub(V.add(s.c, V.mul(s.axis, s.def.dock.z + 200)), D.s.p)), s.y); D.game.chase = true }); await sleep(300);
 		if (process.env.KEEP_SHOTS) await pg.screenshot({path: path.join(process.env.KEEP_SHOTS, 'lane-side.png')});
 		/* the star gone dim (as far out, or in a world's shadow): they come on, within a second or so */
-		const seen = async ms => await f.evaluate(async ms => { const D = RiftDebug, got = {}, t0 = performance.now(); while (performance.now() - t0 < ms) { for (const L of D.game.lampsShown || []) { const k = L.what + ':' + L.col.map(v => v.toFixed(2)).join(','); (got[k] = got[k] || []).push(L.pos.map((v, i) => v - D.s.p[i])) } await new Promise(r => requestAnimationFrame(r)) } return got }, ms);
+		/* (a strobe is lit for some 66 ms at a time, which a slow machine's frames can miss: it looks on, for 20 s at most, until each of `want` was lit) */
+		const seen = async (ms, want) => await f.evaluate(async ([ms, want]) => { const D = RiftDebug, got = {}, t0 = performance.now(), all = () => want.every(k => Object.keys(got).some(x => x.startsWith(k))); while (performance.now() - t0 < (all() ? ms : 20000)) { for (const L of D.game.lampsShown || []) { const k = L.what + ':' + L.col.map(v => v.toFixed(2)).join(','); (got[k] = got[k] || []).push(L.pos.map((v, i) => v - D.s.p[i])) } await new Promise(r => requestAnimationFrame(r)) } return got }, [ms, want]);
 		await f.evaluate(() => { RiftDebug.scene.bodies[0].L = 1e-9 });
 		await sleep(1300);
-		const B = await seen(3200), keys = Object.keys(B);
-		ok('2. in the dark the ship\'s lights come on: wingtips, strobe and comms', ['port:', 'starboard:', 'strobe:', 'comms:'].every(k => keys.some(x => x.startsWith(k))), keys);
+		const SHIP = ['port:', 'starboard:', 'strobe:', 'comms:'], B = await seen(3200, SHIP), keys = Object.keys(B);
+		ok('2. in the dark the ship\'s lights come on: wingtips, strobe and comms', SHIP.every(k => keys.some(x => x.startsWith(k))), keys);
 		const side = await f.evaluate(got => { const D = RiftDebug, q = D.s.q, r = [1 - 2 * (q[2] * q[2] + q[3] * q[3]), 2 * (q[1] * q[2] + q[0] * q[3]), 2 * (q[1] * q[3] - q[0] * q[2])]; const dot = p => p[0] * r[0] + p[1] * r[1] + p[2] * r[2]; const k = n => Object.keys(got).find(x => x.startsWith(n)); return {port: dot(got[k('port:')][0]), star: dot(got[k('starboard:')][0]), portCol: k('port:'), starCol: k('starboard:')} }, B);
 		ok('3. ...red on the ship\'s left, green on its right', side.port < -1 && side.star > 1 && /:1\.00,0\.12/.test(side.portCol) && /:0\.10,1\.00/.test(side.starCol), side);
 		ok('4. ...and the port\'s: its entrance green and red, and its own strobes or beacons', keys.some(x => x.startsWith('in:0.10,1.00')) && keys.some(x => x.startsWith('out:1.00,0.12')) && keys.some(x => /^(rim|hub|pod):/.test(x)), keys);

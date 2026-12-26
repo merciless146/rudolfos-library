@@ -114,9 +114,9 @@ async function frame(pg, test) {
 				await sl(16);
 			}
 			await sl(500);
-			return {landed: !!g.landed, docked: g.docked, port: !document.getElementById('port').hidden, name: (document.querySelector('#port .pt-name b') || {}).textContent, secs: Math.round((performance.now() - t0) / 1000), minAlt, gear: g.gear, alt: g.lastAlt, said: g.msgs.slice(-3).map(m => m.text).join(' | ')} });
+			return {landed: !!g.landed, docked: g.docked, port: !document.getElementById('port').hidden, name: (document.querySelector('#port .pt-name b') || {}).textContent, want: RiftSectors.show(x.q.name), secs: Math.round((performance.now() - t0) / 1000), minAlt, gear: g.gear, alt: g.lastAlt, said: g.msgs.slice(-3).map(m => m.text).join(' | ')} });
 		await pg.screenshot({path: path.join(W, 'ground-docked.png')});
-		ok('8. flown down onto its pad, the clamps lock: docked, and the outpost\'s screens open', land.landed && land.docked && land.port && land.name == sp.name, land);
+		ok('8. flown down onto its pad, the clamps lock: docked, and the outpost\'s screens open', land.landed && land.docked && land.port && land.name == land.want, land);   /* (the name as it is shown: an unclaimed system's by its sector, sectors.js) */
 		await f.click('[data-screen="market"]'); await sleep(200);
 		const mk = await f.evaluate(() => ({top: document.querySelector('#port .pt-top').textContent, cur: (document.querySelector('#port .pt-top').textContent.match(/[A-Z]{3}\/SU/) || [''])[0]}));
 		ok('9. its market trades in the sponsor\'s coin', mk.cur == at.code + '/SU', mk);
