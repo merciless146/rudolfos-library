@@ -94,7 +94,7 @@ function marshalGuards(r) { return [0, 1].map(i => ({role: 'marshal', faction: '
 /* the cast at a star on a day. ctx: {port (portFor result or null), visit (a count, so each arrival differs), missions} */
 function cast(star, day, P, ctx) {
 	ctx = ctx || {};
-	const r = rng(hash('enc:' + star.id + ':' + day + ':' + (ctx.visit || 0))), out = [];
+	const r = rng(hash('enc:' + star.id + ':' + Math.floor(day) + ':' + (ctx.visit || 0)))   /* (2026-12-26: the day's number: the clock runs, and its minutes must not change the cast) */, out = [];
 	let n = 0;
 	const add = (o) => { o.id = 'n' + (n++); o.provoked = false; out.push(o); return o };
 	/* the Rift has only the Riftborn; some slip through the Maw to this side too */
@@ -158,7 +158,7 @@ function warFight(star, day, P, visit) {
 	if (star.rift || star.heart || F.majors().some(m => m.star.id == star.id)) return null;
 	const own = T.ownerOf(star, day); if (!own.contested || !own.war) return null;
 	const w = F.wars().find(x => x.id == own.war); if (!w) return null;
-	const r = rng(hash('war:' + star.id + ':' + day + ':' + visit)), h = F.contestedHolder(T.at(star), day, P && P.warEvents);
+	const r = rng(hash('war:' + star.id + ':' + Math.floor(day) + ':' + visit)), h = F.contestedHolder(T.at(star), day, P && P.warEvents);
 	if (!h.fighting && r() >= WARFIGHT.odds.quietDays) return null;
 	const odds = WARFIGHT.odds[h.fighting ? 'fighting' : 'quiet'], size = mixPick(odds, r), K = WARFIGHT[size];
 	const axis = norm3([r() * 2 - 1, (r() * 2 - 1) * 0.3, r() * 2 - 1]), sides = [w.a, w.b];

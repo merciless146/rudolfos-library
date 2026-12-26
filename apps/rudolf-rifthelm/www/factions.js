@@ -358,6 +358,7 @@ const MISSION = {
 /* the war missions a great power offers on a day: attacks on enemy systems it can reach (cut-off ones pay best),
    and the defence of its own systems that are threatened or cut off */
 function warMissions(powerId, day, events) {
+	day = Math.floor(day);   /* (2026-12-26: a day's offers are the same all that day: the clock runs, and its minutes must not make new ones) */
 	const p = byId(powerId), out = [];
 	for (const w of wars().filter(w => w.a == powerId || w.b == powerId)) {
 		const st = warState(w, day, events), enemy = w.a == powerId ? w.b : w.a, side = w.a == powerId ? 1 : -1;
