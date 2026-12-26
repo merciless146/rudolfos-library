@@ -57,6 +57,9 @@ const FORMS = {
 		['pailr', 'C', 8, null, 'C'], ['pbalhotic', 'A', 8, null, 'A2'], ['pbalhot', 'B', 8, null, 'B'], ['Pbao', 'A', 8], ['nPo', 'A', 4], ['n', 'A', 4]],
 	night: k => [['n', 'A', 4], ['nb', 'A', 4], ['nPb', 'A', 8], ['nPbo', 'A', 8], ['Pbo', 'B', 4], ['Pbao', 'B', 8], ['Pbaod', 'A', 8, k], ['pbaode', 'A', 8, k], ['pbaltodc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
 		['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['pbaltedc', 'A', 8, k, 'A'], ['pbalhtod', 'B', 8, k, 'B'], ['Pbao', 'A', 8], ['nPb', 'A', 8], ['n', 'A', 4]]};
+/* (Ascension) the cover's: its sequence comes in low after the drone, pads and bass, and stays to the end */
+FORMS.ascend = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 4], ['Pba', 'A', 8], ['Pbao', 'B', 8], ['pbaod', 'A', 8, k], ['pbaoltedc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
+	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['pbaod', 'A', 8, k], ['Pbao', 'A', 8], ['nPa', 'A', 4], ['n', 'A', 4]];
 /* a fighting piece's: an introduction (skipped when a fight begins), then round and round. l: the melody plays at medium too */
 const fight = (k1, k2) => [['Pb', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['l', 'A', 8, k1], ['', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k1], ['l', 'B', 8, k2], ['l', 'A', 8, k2]];
 /* a band's parts: the chug (palm-muted, by level: x loud, g soft), the power chords' hits [beat, beats], the bass */
@@ -65,6 +68,8 @@ const CHUG = {a: ['x...x...x...x...', 'x.g.x.g.x.g.x.g.', 'xgg.xgg.xgg.xggg'], b
    by OWN. A piece made from someone else's sample or melody, with their leave, is named after it with "(Remix)" or "(Cover)" at
    the end, and its `artist` is the original's: {name: 'Their Tune (Remix)', artist: 'Their Name'}. */
 const OWN = 'Rifthelm';
+/* a cover's original artist, as they are to be credited */
+const COVER = {ascend: 'hijaq'};   /* (the owner, 2026-12-26: "Their name is 'hijaq.'") */
 const TRACKS = [
 	{id: 'home', name: 'Long Way Home', artist: OWN, mood: 'ambient', bpm: 84, root: 33,
 		prog: {A: [0, 5, 2, 6], B: [3, 5, 0, 6], C: [5, 6, 0, 0]}, bass: [[0, 0, 2.7, 1], [3, 0, 0.9, 0.7]], arp: {step: 0.5, seq: [0, 1, 2, 3, 2, 1, 2, 1], v: 0.7},
@@ -85,6 +90,20 @@ const TRACKS = [
 		lead: {A: ['0:11:2 2:9:2', '0:13:3 3:11:1', '0:10:2 2:8:2', '0:9:1 1:7:3'], A2: ['0:14:2 2:11:2', '0:16:1.5 1.5:13:1.5 3:11:1', '0:15:2 2:13:2', '0:14:1 1:12:3'],
 			B: ['0:14:2 2:12:2', '0:13:2 2:10:2', '0:11:4', '2:9:1 3:10:1'], C: ['0:10:2 2:12:2', '0:14:2 2:12:2', '0:13:4', '0:15:2 2:13:2']},
 		form: FORMS.night('sway')},
+	/* (the owner, 2026-12-26) Ascension: a cover of hijaq's demo, "just turn it on and make something." (a friend of the owner's), used with their leave
+	   and credited to them. Its sequence, as measured from the demo: one figure to a beat (a note held half the beat, then two
+	   quick ones), C G B four times, then E G B four times, and so on round; later over F (F C E) and D (D A C); the demo's
+	   bass a held note under each. Here "lowered by an octave, the tempo the same" (the owner): the demo's figures are 0.87 s
+	   apart (138 beats a minute counted in halves, 69 counted as here), and its C3 G3 B3 is played as C2 G2 B2. Around it,
+	   the game's own quiet-piece style: drone, pads, hollow drums, a soft kit, bells, and a lead of the game's own over the
+	   choruses. Key: A minor, so C is its degree 2, D 3, E 4, F 5. */
+	{id: 'ascend', name: 'Ascension (Cover)', artist: COVER.ascend, mood: 'ambient', bpm: 69, root: 33, ao: 24,
+		prog: {A: [2, 4, 2, 4], B: [5, 2, 5, 2], C: [3, 2, 4, 5]}, bass: [[0, -12, 3.7, 1]], bassMin: 24, arp: {v: 0.75},
+		motif: {2: [2, 6, 8], 4: [4, 6, 8], 5: [5, 9, 11], 3: [3, 7, 9]}, motifAt: [[0, 0, 0.5], [0.5, 1, 0.25], [0.75, 2, 0.25]],
+		bell: [[0.5, 4], [1.5, 5], [3, 3]], hol: [[1, 0, 0.8], [2.5, 2, 0.6], [3.5, 0, 0.7]], tap: '....x.......x.g.',
+		lead: {A: ['0:11:2 2:10:1 3:8:1', '0:8:3 3:6:1', '0:9:2 2:11:1 3:13:1', '0:11:4'], A2: ['0:13:1.5 1.5:11:.5 2:9:2', '0:11:2 2:8:2', '0:13:1 1:14:1 2:16:2', '0:13:2 2:11:2'],
+			B: ['0:9:2 2:7:2', '0:9:3 3:6:1', '0:9:1.5 1.5:11:1.5 3:12:1', '0:13:4'], C: ['0:7:2 2:10:2', '0:9:2 2:6:2', '0:8:2 2:11:2', '0:12:2 2:9:2']},
+		form: FORMS.ascend('soft')},
 	{id: 'burn', name: 'Burn Vector', artist: OWN, mood: 'combat', rock: true, bpm: 128, root: 28, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.a, riff: [[[0, 1.4], [2, 1.4]], [[0, 0.7], [0.75, 0.6], [1.5, 1.8], [3.5, 0.45]]],
 		prog: {A: [0, 5, 6, 0], B: [0, 2, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: sixteenths(i => i % 4 == 2 ? 12 : 0), bassLow: [[0, 0, 1.8, 1], [2, 0, 1.8, 0.9]], arp: {step: 0.25, seq: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1], v: 0.36},
 		hol: [[0.75, 0, 0.8], [1.5, 2, 0.7], [2.75, 0, 0.8], [3.25, 2, 0.6], [3.5, 0, 0.7]], stab: [0, 1.5, 3],
@@ -134,8 +153,11 @@ function events(T, bar, level, hit) {
 	if (has('m') && T.chug) { const c = T.chug[lv]; for (let i = 0; i < 16; i++) if (c[i] != '.') out.push({k: 'chug', t: i / 4, d: 0.2, n: [r0 + 12, r0 + 19], v: c[i] == 'x' ? 0.9 : 0.6}) }
 	if (has('g') && T.riff) for (const [t, d] of T.riff[lv - 1] || T.riff[0]) out.push({k: 'gtr', t, d, n: [r0 + 12, r0 + 19, r0 + 24], v: 0.85});
 	if (has('i')) out.push({k: 'air', t: 0, d: 4, n: [ch[0] + 36, ch[2] + 36], v: 0.8});
-	if (has('b')) for (const [t, o, d, v] of Y.low && T.bassLow || lv == 2 && T.bassHi || T.bass) out.push({k: 'bass', t, d, n: r0 + o, v});
-	if (has('a')) { const S = T.arp; S.seq.forEach((i, j) => { if (i < 0) return; const v = S.v * (j % (1 / S.step) == 0 ? 1 : 0.8), pan = j % 2 ? 0.35 : -0.35; out.push({k: 'arp', t: j * S.step, d: S.step, n: X[i] + ao, v, pan, kind: T.arpKind}) }) }
+	if (has('b')) for (const [t, o, d, v] of Y.low && T.bassLow || lv == 2 && T.bassHi || T.bass) out.push({k: 'bass', t, d, n: r0 + o + (T.bassMin && r0 + o < T.bassMin ? 12 : 0), v});   /* (bassMin: a piece whose bass is written an octave down keeps it from going under this) */
+	/* (Ascension) a piece with a written sequence plays that, where the others play their chord's arpeggio: T.motif gives, by the
+	   chord's degree, the sequence's notes (scale degrees) and T.motifAt where each falls in a beat [beat's part, which note, beats] */
+	if (has('a') && T.motif) { const m = T.motif[P[A.k % P.length]]; if (m) for (let b = 0; b < 4; b++) T.motifAt.forEach(([t, i, d], j) => out.push({k: 'arp', t: b + t, d, n: deg(T, m[i]), v: T.arp.v * (j ? 0.8 : 1), pan: j % 2 ? 0.35 : -0.35, kind: T.arpKind})) }
+	else if (has('a')) { const S = T.arp; S.seq.forEach((i, j) => { if (i < 0) return; const v = S.v * (j % (1 / S.step) == 0 ? 1 : 0.8), pan = j % 2 ? 0.35 : -0.35; out.push({k: 'arp', t: j * S.step, d: S.step, n: X[i] + ao, v, pan, kind: T.arpKind}) }) }
 	if (has('e') && T.bell) for (const [t, i] of T.bell) out.push({k: 'bell', t, d: 0.5, n: X[i] + ao + 12, v: 0.7, pan: t % 1 ? 0.4 : -0.4});
 	if (has('l')) { const L = T.lead[f[4] || pk]; for (const w of L[A.k % L.length].split(' ')) { const [t, d0, d] = w.split(':').map(Number); out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0) + (T.lo || 24), v: 0.8, kind: T.leadKind}); if (has('h')) out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0 + 2) + (T.lo || 24), v: 0.42, kind: T.leadKind}) } }
 	if (has('s') && T.stab) for (const t of T.stab) out.push({k: 'stab', t, d: 0.35, n: ch.map(n => n + 36), v: 0.8});
@@ -387,6 +409,6 @@ function set(o) { for (const k of ['vol', 'ambient', 'combat']) if (typeof o[k] 
 const state = () => ({kind: P.cur ? P.cur.kind : null, track: P.cur ? P.cur.T.id : null, name: P.cur ? P.cur.T.name : null, artist: P.cur ? P.cur.T.artist || OWN : null, n: P.cur ? P.cur.n : 0, bar: P.cur ? P.cur.bar : 0, level: P.cur ? P.cur.level : 0, intensity: P.cur && P.cur.kind == 'combat' ? P.cur.lv : null, jeopardy: P.cur ? P.cur.j : 0, settings: Object.assign({}, S)});
 /* (a test's) the next quiet piece now, not after its rest */
 const skipRest = () => { P.restAt = 0 };
-const RiftMusic = {JEOPARDY, jeopardy, levelOfJeopardy, layers, TRACKS, OWN, DR, events, at, chordOf, deg, bars, barLen, seconds, voices, render, init, set, state, tick, skipRest, LEVEL};
+const RiftMusic = {JEOPARDY, jeopardy, levelOfJeopardy, layers, TRACKS, OWN, COVER, DR, events, at, chordOf, deg, bars, barLen, seconds, voices, render, init, set, state, tick, skipRest, LEVEL};
 if (typeof module != 'undefined') module.exports = RiftMusic; else root.RiftMusic = RiftMusic;
 })(typeof window != 'undefined' ? window : globalThis);
