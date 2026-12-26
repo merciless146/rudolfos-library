@@ -39,6 +39,9 @@ const centre = b => b.round ? {x: b.x + b.r, y: b.y + b.r} : {x: b.x + b.w / 2, 
 		const U = Tc.layout(w, h, {size, left}), B = Tc.boxes(U);
 		B.forEach((a, i) => { if (a.x < 0 || a.y < 0 || a.x + a.w > w || a.y + a.h > h) bad.push(w + 'x' + h + '@' + size + (left ? 'L' : '') + ' off: ' + a.id); if (Math.min(a.w, a.h) < Tc.MIN) bad.push(w + 'x' + h + ' small: ' + a.id); B.forEach((b, j) => { if (j > i && Tc.overlap(a, b)) bad.push(w + 'x' + h + '@' + size + ' ' + a.id + '×' + b.id) }) });
 	}
+	/* and with chat's and voice's buttons, and the HUD's panels round them */
+	for (const [w, h] of screens) for (const size of [75, 100, 125, 150]) for (const left of [false, true]) { const U = Tc.layout(w, h, {size, left, chat: true, talk: true}), B = Tc.boxes(U), t = U.buttons.find(b => b.act == 'talk'), c = U.buttons.find(b => b.act == 'chat');
+		if (!t || !c || Math.abs(t.x - c.x) + Math.abs(t.y - c.y) > 90 * 1.5 || !B.every((a, i) => a.x >= 0 && a.y >= 0 && a.x + a.w <= w && a.y + a.h <= h && Math.min(a.w, a.h) >= Tc.MIN && B.every((b, j) => j <= i || !Tc.overlap(a, b)))) bad.push(w + 'x' + h + '@' + size + (left ? 'L' : '') + ' with TALK') }
 	ok('1. the layout fits every screen from 360 × 640 to 1920 × 1080, portrait and landscape, at 75-150% and both hands: nothing overlaps or is off the screen, every control at least 44 px', !bad.length, bad.slice(0, 8));
 	const R = Tc.layout(390, 844, {}), L = Tc.layout(390, 844, {left: true});
 	ok('2. left-handed, the layout is mirrored: the stick on the right, the throttle and FIRE on the left', R.stick.x < 195 && L.stick.x > 195 && R.thr.x > 195 && L.thr.x < 195 && L.buttons.find(b => b.act == 'fire').x < 195);

@@ -90,7 +90,7 @@ function run(o) {
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !(FIELD && !FIELD.ROAD_FIELD), flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
 		/* (Stage D, Part D11) chat, in a battle with other people (fp-chat.js): the keys and the mouse while its line is open, a soft click for a line */
-		const CH = NET && o.chat || null; if (CH) CH.battle = {typing: IN.typing, active: IN.active, cue: () => SND.click()};
+		const CH = NET && o.chat || null; if (CH) CH.battle = {typing: IN.typing, active: IN.active, cue: () => SND.click(), duck: k => SND.duck(k)};
 		const SND = Snd.create({volume: c => Fs.vol(FS, c)});
 		const H = {ctx: hud.getContext('2d'), tr, cols: {A: V.glow.A, B: V.glow.B}, names: o.names, opt: null};
 		/* touch's buttons */
@@ -103,6 +103,9 @@ function run(o) {
 		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
 		/* chat's button, while the room carries it: opened as the finger lifts, when a browser shows its keyboard */
 		const chatB = document.createElement('button'); chatB.dataset.tb = 'chat'; chatB.textContent = tr('Chat'); chatB.setAttribute('aria-label', tr('Chat: write a line')); chatB.hidden = true; chatB.onclick = () => { if (CH) CH.open() }; touch.appendChild(chatB);
+		/* and to talk, held, while voice is on (../voiceui.js): on the channel typed chat is on */
+		const talkB = document.createElement('button'); talkB.dataset.tb = 'talk'; talkB.textContent = tr('TALK'); talkB.setAttribute('aria-label', tr('Hold to talk: {k}', {k: tr('TALK')})); talkB.hidden = true; touch.appendChild(talkB);
+		talkB.onpointerdown = e => { e.preventDefault(); try { talkB.setPointerCapture(e.pointerId) } catch (x) {} if (CH) CH.hold(true); talkB.classList.add('on') }; talkB.onpointerup = talkB.onpointercancel = talkB.onlostpointercapture = () => { if (CH) CH.hold(false); talkB.classList.remove('on') }; talkB.oncontextmenu = e => e.preventDefault();
 		/* (0.9.0) the touch controls: shown as chosen, their size, opacity and side */
 		const touchLook = () => { const T = FS.touch; touch.hidden = T.show == 'off' || (T.show == 'auto' && !coarse); touch.style.opacity = T.opacity / 100; touch.style.zoom = T.size / 100; touch.classList.toggle('lh', T.left) };
 		touchLook();
@@ -349,7 +352,7 @@ function run(o) {
 			let dt = Math.min(0.1, (now - last) / 1000); last = now; if (paused && !NET) { dt = 0 }
 			const In0 = NET && paused ? NONE : IN.read(dt || 1 / 60);
 			if (In0.pause && !paused && !S.over) { pause(); return }
-			chatB.hidden = !(CH && CH.live()); if (CH && (In0.chat || In0.chatChannel)) CH.open(!!In0.chatChannel);   /* (a mouse button or the wheel bound to it: a key is fp-chat.js's own to hear) */
+			chatB.hidden = !(CH && CH.live()); talkB.hidden = !(CH && CH.speaks()); if (CH && (In0.chat || In0.chatChannel)) CH.open(!!In0.chatChannel);   /* (a mouse button or the wheel bound to it: a key is fp-chat.js's own to hear) */
 			if (!g.hints && In0.dev) { g.hints = hintsFor(In0.dev).map(h => tr(h)) }
 			/* looking (turned at a lower speed aiming down the sights) */
 			const adsK = g.ads ? 0.6 * Math.min(1, (C ? C.fov : 56) / (C && C.fp ? 56 : 52)) * FS.controls.adsSens / 100 : 1; cam.yaw += In0.dyaw * adsK; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + In0.dpitch * adsK));

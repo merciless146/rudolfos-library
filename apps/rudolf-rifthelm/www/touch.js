@@ -28,7 +28,7 @@ function sanitise(x) {
 const shown = (S, auto) => S.show == 'on' || (S.show == 'auto' && !!auto);
 
 /* the buttons: [act, label] */
-const BUTTONS = {fire: 'FIRE', fire2: 'FIRE 2', missile: 'MSL', target: 'TARGET', dock: 'DOCK', cruise: 'CRUISE', gear: 'GEAR', fa: 'FA', radial: 'MENU', map: 'MAP', pause: 'II', chat: 'CHAT'};
+const BUTTONS = {fire: 'FIRE', fire2: 'FIRE 2', missile: 'MSL', target: 'TARGET', dock: 'DOCK', cruise: 'CRUISE', gear: 'GEAR', fa: 'FA', radial: 'MENU', map: 'MAP', pause: 'II', chat: 'CHAT', talk: 'TALK'};
 const rect = (x, y, w, h, extra) => Object.assign({x, y, w, h}, extra || {});
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /* every control's box (the stick's as its square; a round button's as its square) */
@@ -38,18 +38,18 @@ function boxes(U) {
 	return out;
 }
 /* the layout for a screen W × H (CSS px). o: {size (%), left (mirrored), inset: {l, r, t, b} (the safe area), chat (0.9.112: a
-   CHAT button, while there is somebody to write to)} */
+   CHAT button, while there is somebody to write to), talk (a TALK button beside it, held to talk, while voice is on)} */
 function layout(W, H, o) {
 	o = o || {};
 	const ins = Object.assign({l: 0, r: 0, t: 0, b: 0}, o.inset || {});
 	let k = (o.size || 100) / 100, U = null;
 	/* (too big for the screen: smaller until it fits, never under the tap targets' size) */
-	for (let i = 0; i < 12; i++) { U = build(W, H, k, ins, o.chat); if (fits(U, W, H) || k <= 0.6) break; k *= 0.92 }
+	for (let i = 0; i < 12; i++) { U = build(W, H, k, ins, o.chat, o.talk); if (fits(U, W, H) || k <= 0.6) break; k *= 0.92 }
 	if (o.left) mirror(U, W);
 	U.k = k; U.W = W; U.H = H; U.left = !!o.left;
 	return U;
 }
-function build(W, H, k, ins, chat) {
+function build(W, H, k, ins, chat, talk) {
 	const land = W >= H, m = 12, L = m + ins.l, Rt = W - m - ins.r, B = H - m - ins.b, T0 = m + ins.t;
 	const bs = Math.max(MIN, Math.round(46 * k)), bw = Math.max(MIN, Math.round((land ? 62 : 56) * k)), gap = Math.max(6, Math.round(8 * k));
 	const r = Math.round(clamp((land ? H : W) * 0.15, 46, 84) * k);
@@ -76,6 +76,7 @@ function build(W, H, k, ins, chat) {
 	/* (0.9.112) CHAT: over the stick (landscape), or at the right edge beside the combat panel (portrait: touch.js places). On that side for
 	   either hand, since that panel stands on the left */
 	if (chat) { if (land) btn('chat', L, stick.y - r - gap - bs); else btn('chat', Rt - bw, T0 + 210).stays = true }
+	if (chat && talk) { if (land) btn('talk', L + bw + gap, stick.y - r - gap - bs); else btn('talk', Rt - bw, T0 + 210 + bs + gap).stays = true }
 	for (const b of buttons) b.label = BUTTONS[b.act];
 	const U = {stick, yaw, thr, vert, buttons, land, gap};
 	/* what the HUD keeps clear of: the top of the controls on each side (its panels go above), px from the top */
@@ -161,7 +162,7 @@ function lookQ(q, T) {
    Returns {msgs, target, combat, flight, scanner: {x, y, w, h}} in screen px (msgs: the console's box, its height the
    most it may take). */
 function places(W, H, U, sz) {
-	const m = 12, g = 8, out = {}, row = U.buttons.filter(b => b.y < H / 3 && b.act != 'chat'), rowL = Math.min(...row.map(b => b.x)), rowR = Math.max(...row.map(b => b.x + b.w));
+	const m = 12, g = 8, out = {}, row = U.buttons.filter(b => b.y < H / 3 && b.act != 'chat' && b.act != 'talk'), rowL = Math.min(...row.map(b => b.x)), rowR = Math.max(...row.map(b => b.x + b.w));
 	const mirrored = U.left, retTop = H / 2 - 36;
 	if (H > W) {
 		/* the console beside the top buttons (on the other side of them when left-handed) */

@@ -17,6 +17,7 @@
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
+const Vu = root.RiftVoiceUI || (typeof module != 'undefined' ? require('../voiceui.js') : null);
 const V = 1;
 const DEFAULTS = () => ({v: V,
 	graphics: {quality: 'high', res: 100, autoRes: true, sharp: 'auto', fov: 62, aa: 'auto', power: 'auto', fps: false},
@@ -25,6 +26,7 @@ const DEFAULTS = () => ({v: V,
 	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right', readout: false},
 	touch: {show: 'auto', size: 100, opacity: 100, left: false, sens: 100},
 	chat: {filter: true, blocked: []},   /* (Stage D, Part D11) the profanity filter, and the names blocked (chat.js) */
+	voice: Vu.DEFAULTS(),   /* (voiceui.js) how one talks, others' loudness together, and each one's own by name */
 	lang: 'os',
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false}});
 /* the actions: their names, their keys (two; mouse buttons and the wheel too) and their gamepad button (the standard
@@ -48,12 +50,14 @@ const ACTIONS = {
 	shoulder: ['Change shoulder', ['KeyV']], view: ['Change view', ['KeyT'], 11], scores: ['Scores', ['Tab'], 8],
 	/* (Stage D, Part D11) in a room: the line to write in, and the same on the other channel */
 	chat: ['Chat: write a line', ['Slash']], chatChannel: ['Chat: change channel', ['Backslash']],
+	/* held to talk, while voice is on (voiceui.js hears them, not fp-input.js) */
+	talk: ['Talk to your team (hold)', ['BracketRight', 'mouse:3']], talkRoom: ['Talk to the instance (hold)', ['Insert', 'mouse:4']],
 	pause: ['Pause', ['KeyP'], 9]};
 const GROUPS = [['Moving', ['forward', 'back', 'left', 'right', 'sprint', 'crouch', 'jump']], ['Fighting', ['fire', 'ads', 'reload', 'swap', 'mode', 'w1', 'w2', 'w3', 'nade', 'bash']],
-	['Suit and squad', ['use', 'lamp', 'nv', 'strike', 'drop', 'strafe']], ['View and menus', ['shoulder', 'view', 'scores', 'chat', 'chatChannel', 'pause']]];
+	['Suit and squad', ['use', 'lamp', 'nv', 'strike', 'drop', 'strafe']], ['View and menus', ['shoulder', 'view', 'scores', 'chat', 'chatChannel', 'talk', 'talkRoom', 'pause']]];
 /* actions that came after players had bound keys of their own: a default of theirs that is taken stays with what the player gave it */
-const NEWER = ['chat', 'chatChannel'];
-const PADDABLE = Object.keys(ACTIONS).filter(a => ACTIONS[a][2] != null).concat(['use', 'mode']);
+const NEWER = ['chat', 'chatChannel', 'talk', 'talkRoom'];
+const PADDABLE = Object.keys(ACTIONS).filter(a => ACTIONS[a][2] != null).concat(['use', 'mode', 'talk', 'talkRoom']);
 /* the two sides' colours for colour-blind players (in place of their powers' own): told apart by lightness and hue */
 const PALETTES = {rg: {A: [0.3, 0.62, 1], B: [1, 0.62, 0.12]}, by: {A: [0.98, 0.36, 0.58], B: [0.16, 0.82, 0.86]}};
 const RETCOL = {white: 'rgba(230,240,230,.9)', green: '#7dff9a', yellow: '#ffe45c', cyan: '#5cf2ff', magenta: '#ff6cf0'};
@@ -75,6 +79,7 @@ function sanitise(x, langs) {
 			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right'), readout: bool(c.readout, false)},
 		touch: {show: one(t.show, ['auto', 'on', 'off'], 'auto'), size: num(t.size, 75, 150, 100), opacity: num(t.opacity, 20, 100, 100), left: bool(t.left, false), sens: num(t.sens, 25, 300, 100)},
 		chat: {filter: bool(obj(x.chat) ? x.chat.filter : null, true), blocked: (obj(x.chat) && Array.isArray(x.chat.blocked) ? x.chat.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)},
+		voice: Vu.sanitise(x.voice),
 		lang: typeof x.lang == 'string' && (x.lang == 'os' || (langs || []).includes(x.lang)) ? x.lang : 'os',
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)}};
 	for (const k of Object.keys(D.audio)) if (k != 'on') S.audio[k] = num(a[k], 0, 100, D.audio[k]);
@@ -206,7 +211,9 @@ function open(el, S, env) {
 		const c = S.chat, name = n => root.RiftChat && c.filter ? root.RiftChat.filter(n, root.RiftI18n ? root.RiftI18n.lang() : 'en') : n;
 		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" aria-label="' + esc(T('Filter profanity in chat')) + '" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
 			+ noteP('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')
-			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'));
+			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'))
+			+ head('Voice') + row('How to talk', pick('voice.mode', S.voice.mode, [['push', T('Hold a key')], ['open', T('Open microphone')]])) + row('Voice chat volume', range('voice.vol', S.voice.vol, 0, 100, 5, '%'))
+			+ noteP('Voice is off until you turn it on in the open chat, and off again when you leave. With the microphone open, your team hears you whenever you speak.');
 	}
 	function draw() {
 		const tabs = ['Graphics, audio and HUD', 'Controls', 'Language and accessibility'], top = el.scrollTop;
@@ -233,7 +240,7 @@ function open(el, S, env) {
 	}
 	function onKey(e) { if (!wait) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.code == 'Escape') return finish(); if ((e.code == 'Backspace' || e.code == 'Delete')) return finish(null); if (wait.slot == 2) return; finish(e.code) }
 	function onMouse(e) { if (!wait || wait.slot == 2) return; e.preventDefault(); e.stopImmediatePropagation(); finish('mouse:' + e.button) }
-	function onWheel(e) { if (!wait || wait.slot == 2 || !e.deltaY) return; e.preventDefault(); e.stopImmediatePropagation(); finish(e.deltaY < 0 ? 'wheel:up' : 'wheel:down') }
+	function onWheel(e) { if (!wait || wait.slot == 2 || !e.deltaY || /^talk/.test(wait.a)) return;   /* (a wheel cannot be held) */ e.preventDefault(); e.stopImmediatePropagation(); finish(e.deltaY < 0 ? 'wheel:up' : 'wheel:down') }
 	function noMenu(e) { e.preventDefault() }
 	function listen() {
 		/* (the click that asked is still going on: the mouse is listened for from the next moment) */
