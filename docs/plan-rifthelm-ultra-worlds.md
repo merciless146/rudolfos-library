@@ -56,10 +56,16 @@ change, and the same world is always the same).
    with deserts, *start*), tan otherwise.
 5. **Ice**: where its ice line lies, from the temperature (the poles of a world with seasons; the night side of a locked
    one).
-6. `flora` is a look and a scan result, not `alive` or `life`: the Rift's worlds stay without living worlds in the game's
-   other sums (the Drake count, markets, ruins, exploration pay) unless the owner decides otherwise (question 3).
+6. **In the Rift, a world with vegetation is a living world** (the owner, 2026-12-26; it replaces "nothing lives there"
+   for these worlds): it counts as one for exploration pay, markets and the population formula. Which of the Rift's
+   habitable worlds have vegetation: a share of them (30%, *start*: about 84,000 worlds of the Rift's 279,000 with water
+   and an ESI of 0.7 or more; question 2), chosen by the world's id. The normal galaxy's living worlds are as they are.
+   **Colonies on them draw the Riftborn:** "colonies on them are more prone to attempted raids by Riftborne due to their
+   high value" (the owner): a colony on a living world in the Rift is raided by the Riftborn twice as often (*start*)
+   as another colony there (`raids.js`).
 7. Tests: every new fact is the same when asked twice, no existing field of any world changes (a sample of 5,000 systems
-   compared before and after), the odds come out as set, and a world in the Rift never gets `alive` from this.
+   compared before and after), the odds come out as set; in the Rift only worlds with vegetation are living, the share as set; the raids on a colony
+   there come as much oftener as set.
 
 ## Part 2. The mapsets
 
@@ -76,22 +82,24 @@ change, and the same world is always the same).
    mountain chains, erosion and coasts. Nothing is drawn by hand or taken from outside, so there is no licence to check,
    and any map can be made again from its seed. The tool also writes the manifest and a contact sheet of small pictures
    for review.
-5. **Size and format** (measured 2026-12-26 on test maps; finished maps with fine detail will be two to four times the
-   lossy figures): at 2048 by 1024 in WebP about 66 MB for all 3,072 (budget 150 to 250 MB); exact PNG about 1 GB; at
-   1024 by 512 in WebP about 27 MB; at 4096 by 2048 in WebP about 170 MB. *Start:* 2048 by 1024, WebP, with a 512 by 256
-   copy of every map for far-off views and the Low setting's benefit (about 15 MB more).
+5. **Size and format** (measured 2026-12-26 on eight test worlds with fine detail, as 8-bit WebP at quality 85): at
+   1024 by 512 about 19 KB a map, 58 MB for all 3,072; at 2048 by 1024 about 43 KB, 135 MB; at 4096 by 2048 about 95 KB,
+   298 MB. Exact PNG is about seven times these. Pictures of the same places at the three sizes were shown to the owner,
+   who chooses (question 1). A height in 8 bits has 256 steps, which show as terraces in the shading from close orbit:
+   the game smooths the map as it reads it (as the test pictures do), or the tool stores finer steps if that proves too
+   soft.
 6. Tests: the tool makes the same file from the same seed; every map's edges join east to west and close at the poles;
    the counts and tags are as the manifest says.
 
 ## Part 3. Getting the maps to the player
 
-1. **A pack of its own**, not part of the game's own files: the game stays small to update, and a player who never turns
-   Ultra on downloads nothing. The pack is fetched a map at a time, the first time a world that uses it is seen, and kept
-   on the device; Settings shows how much is kept and can clear it or fetch the whole pack for playing offline.
-2. **Without a map** (not fetched yet, offline, or the Low and High settings): the world is drawn as it is today, from
-   the same facts, so nothing breaks and no one waits.
-3. The pack is built and published by the Library's release workflow like the game itself; no session handles a key.
-   Which place serves it is question 2.
+1. **Inside the game's own files** (the owner, 2026-12-26): every player has all the maps with the game, with nothing to
+   fetch while playing and nothing missing offline. The game's download grows by the whole set (58, 135 or 298 MB by the
+   size chosen), and so does every update that changes the maps; the maps are kept in files of their own so that an
+   update to the game's code does not send them again where the Library's updates allow it.
+2. **Without Ultra** (the Low and High settings): the maps are not read and a world is drawn as it is today, from the
+   same facts.
+3. The maps are built by the tool in the Library's release workflow with the game; no session handles a key.
 
 ## Part 4. Which map a world gets
 
@@ -152,7 +160,8 @@ change, and the same world is always the same).
    their own).
 6. Low-power mode and the Low and High settings are unchanged. The words in all nine languages.
 7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
-   no errors with the pack absent.
+   no errors at Low and High, which read no maps. Before Ultra is called finished it is checked on the Thinkpad (the
+   machine the development link is on now; the owner, 2026-12-26).
 
 ## Part 8. City lights
 
@@ -196,22 +205,30 @@ produces red, etc)".
    Part 8 (city lights and the two materials) can be built at any time: it needs no maps and no Ultra setting.
 2. Part 6 (clouds) on today's worlds: needs no maps.
 3. Part 2 (the tool and a first hundred maps for review), then the full sets.
-4. Parts 3, 4 and 5, items 1 to 5 (the pack, the choice, the drawing).
+4. Parts 3, 4 and 5, items 1 to 5 (the maps in the game's files, the choice, the drawing).
 5. Part 5, item 6 and Part 6, item 6 (the ground and its sky).
+
+## Other worlds (Desert, Tundra, Barren, Exotic, moons)
+
+The owner, 2026-12-26: no map sets for them ("keep today's look"), "but give them the same atmospheric/weather/climate
+variety. This may change later on." So they keep today's surface, and get what does not need a map: clouds by the air's
+pressure and composition and their slow weather (Part 6), the air's glow by composition, ice by temperature, dust on dry
+windy worlds, tan or black sand (Part 1), Ultra's light (Part 7) and city lights where settled (Part 8).
 
 ## For the owner to decide
 
-1. **Map size and format** (Part 2, item 5): 2048 by 1024 in WebP (about 150 to 250 MB for all) is proposed.
-2. **Where the pack is served from** (Part 3): beside the game in the Library, or a place of its own.
-3. **Vegetation in the Rift and "nothing lives there":** proposed, vegetation there is a look and a scan result only, and
-   the Rift keeps no living worlds in the game's other sums. Or should a Rift world with alien vegetation count as a
-   living world (exploration pay, markets)?
-4. **Maps for other worlds** (Desert, Tundra, Barren, Exotic, moons): not asked for; they keep today's look, with Ultra's
-   light, clouds where they have air, and tan or black sand. Add sets for them later?
-5. **The owner's hardware:** Ultra is checked on the Vivobook and the Dell before it is offered as finished.
+1. **Map size** (Part 2, item 5): 1024 by 512 (58 MB), 2048 by 1024 (135 MB) or 4096 by 2048 (298 MB), all in the game's
+   own files. The comparison pictures are with the owner.
+2. **How many of the Rift's habitable worlds have vegetation**, now that those count as living worlds (Part 1, item 6):
+   30% is proposed (about 84,000 living worlds in the Rift, beside the normal galaxy's 230,000). All of them would be
+   about 279,000.
 
 ## Decided
 
 - 2026-12-26, city lights (Part 8): the adjusted placement goes in; amber is coal's, and the light of a world with no
   other light-giving material; yellow-white is sodium's; lithium is added as a material (bright red), for crafting
   recipes in energy-based modules later; tidally locked worlds have lights where they are habitable.
+- 2026-12-26, the questions: the maps ship inside the game's own files; a Rift world with vegetation counts as a living
+  world, and colonies on such worlds are raided more by the Riftborn; no map sets for the other kinds of world, which get
+  the same air, weather and climate variety (this may change later); Ultra is checked on the Thinkpad, the machine the
+  development link is on now.
