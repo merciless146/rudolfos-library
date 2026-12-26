@@ -4,7 +4,7 @@ What was left undone when the Drydock (PR #316) and the Sectors (PR #317) were b
 the same day: "Write the plan for the items above that haven't been done yet." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** Part 8's item 1 is built (PR #319: a drydock only where a system has 100,000 people); nothing else here is.
-Parts 1 to 4 and 6 to 9 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
+Parts 1 to 4 and 6 to 10 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
 before Part 7. Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
 decisions of 2026-12-25 are in (see "Decided" at the end).
 
@@ -208,6 +208,43 @@ docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md))
 8. Tests: an X-Large ship is given a main pad and a Small one an auxiliary pad, on each; never the other's; a full deck
    queues; docking by autopilot on each; a save docked aboard.
 
+## Part 10. The Rift as a way across the galaxy
+
+The owner, 2026-12-25, asked whether black hole travel to and from the Rift works and how fast it makes crossing the main
+galaxy; told that the Rift is entered and left only at the Maw, so that it shortens nothing, and that the missing piece is a
+way out other than the Maw: "Yes, that's the intention."
+
+Today (`play.js` `requestPhase`, `phaseOut`; `galaxy.js` `toRift`, `fromRift`): with an alien dimensional phaser, the Maw
+leads to the Rift's Maw and back, a day each way and no fuel; any other black hole throws the ship to a random star of the
+galaxy it is in. The Rift is the galaxy turned over at three quarters of its width, with half its stars. About 1 star in 600 is
+a black hole (some 6,400 in the galaxy, half of them in the Rift too); the nearest is 4 pc off near the centre, 18 pc far out.
+
+1. **Every black hole crosses over, to the matching place.** A black hole in the galaxy leads to the Rift, to the star nearest
+   the same place there (`toRift`); one in the Rift leads to the galaxy, to the star nearest the matching place (`fromRift`).
+   The Maw is the one case of this already. No more random throws: where a wormhole leads can be known before it is taken.
+   A day, no fuel, the phaser, as now.
+2. **The map shows it:** a black hole's card names where it leads ("to the Rift: Htevak, 91 pc from the Maw"); with the
+   phaser fitted, black holes are marked on the map in both galaxies.
+3. **How much it shortens.** By item 1 alone the gain is only the Rift's size: a trip of 400 pc is 300 pc in the Rift, a
+   quarter less, less two days for the crossings and the detours to a black hole at each end, through space where everything
+   attacks. For it to be worth taking, travel in the Rift must itself be quicker. To choose (see the question below):
+   - **(a) The phaser carries a jump further in the Rift:** jump range times 3 (*start*) there, fuel as for the shorter jump.
+     A 400 pc trip of 67 jumps becomes about 17 in the Rift, plus 2 crossings. Simple, and every Rift trip gains.
+   - **(b) Black hole to black hole:** in the Rift a ship phases from one black hole straight to another within 60 pc
+     (*start*), a day each. A 400 pc trip is about 5 phases in the Rift, plus 2 crossings: a week instead of two months.
+     The fastest, and it makes the black holes the Rift's lanes.
+   - **(c) A smaller Rift:** `RIFT_SCALE` from 0.75 to 0.25. Changes every place in the Rift, and with it every save there.
+     Not advised.
+4. **Routes** (`travel.js` `route`): with the phaser fitted, a route may go through the Rift when that is fewer jumps (or less
+   fuel), drawn on the map in the Rift's colour, the crossings marked. Never without the phaser; and a setting to forbid it.
+5. **The danger stays:** the Rift's ships attack on sight, and there is nothing there but the anchorages (and, Part 6, their
+   drydocks). The shortcut is for a ship that can fight or run.
+6. **Arriving** from a wormhole is in normal space, well out from the black hole (as now), not in cruise.
+7. Tests: a black hole leads to the same star every time, and its match leads back to within a few parsecs; the Maw as now;
+   a trip across by the Rift takes fewer days than by the lanes; no route through the Rift without the phaser.
+
+**To decide:** which of 3(a), 3(b) or both makes the Rift quicker, and by how much.
+
 ## Decided (the owner, 2026-12-25)
 
 1. **The drydock has its own traffic control**, its ships being of other weight classes (Part 1, item 0).
@@ -219,3 +256,4 @@ docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md))
 6. **A pilot's drydock is built on an existing starport, or alongside it in the first construction** (Part 8, item 2).
 7. **Carriers and construction ships take Large and X-Large ships on their main pads, and Medium ships and smaller on
    auxiliary pads** (Part 9).
+8. **The Rift is meant as a way across the galaxy:** black holes are to lead between the two at matching places (Part 10).
