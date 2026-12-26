@@ -115,7 +115,42 @@ function readout(p, o) {
 	if (o.value != null) rows.push(['Data', Math.round(o.value) + ' SU' + (o.first ? ' (first discovery)' : '')]);
 	return rows;
 }
+/* ---------- orbits (the owner, 2026-12-26: "the orbital lines a planet follows will be visible in the telescope once it is
+   discovered, so as to allow a pilot to easier approximate where other planets and stellar bodies should be") ----------
+   A world's path, from where the scene has put it (scene.js build): a planet's about its star (the companion for a companion's
+   worlds), tilted a little; a moon's about its planet, level. {c (the centre), a (the radius), s (the tilt's rise per a, along
+   y), z (a moon's height off its planet)}; null for what has no path */
+function orbitOf(b, bodies) {
+	if (!b || b.kind != 'planet' || !b.pos) return null;
+	if (b.parent) { const p = (bodies || []).find(x => x.kind == 'planet' && x.name == b.parent); if (!p) return null; const d = sub(b.pos, p.pos), a = Math.hypot(d[0], d[1]); return a > 0 ? {c: p.pos, a, s: 0, z: d[2], moon: true} : null }
+	const B = b.host == 'B' ? (bodies || []).find(x => x.companion) : null, c = B ? B.pos : [0, 0, 0], d = sub(b.pos, c), a = Math.hypot(d[0], d[1]);
+	return a > 0 ? {c, a, s: Math.abs(d[1]) > 1e-6 * a ? clamp(d[2] / d[1], -0.2, 0.2) : 0, z: 0, moon: false} : null;
+}
+const orbitAt = (o, t) => [o.c[0] + o.a * Math.cos(t), o.c[1] + o.a * Math.sin(t), o.c[2] + o.z + o.a * o.s * Math.sin(t)];
+/* an orbit as it is seen: lines on the screen ([[x, y], ...] each, px), from `from` through the basis B, k px to the tangent of
+   one, on a W by H screen. Only the part in view is worked out, finely enough to stay on the world however much it is magnified:
+   an arc is halved until its ends are close on the screen (o: {n (arcs to begin with), px (a chord's most), deep, most (points)}) */
+function orbitLines(orb, from, B, k, W, H, o) {
+	o = o || {}; const n = o.n || 48, px = o.px || 18, deep = o.deep || 22, most = o.most || 1500, lines = []; let cur = null, count = 0;
+	const reach = Math.atan(Math.hypot(W, H) / 2 / k);   /* (the screen's corner, as an angle off the middle) */
+	const pt = t => { const d = sub(orbitAt(orb, t), from), z = dot(d, B.f), L = len(d) || 1; return {t, z, L, off: Math.acos(clamp(z / L, -1, 1)), x: z > 0 ? W / 2 + dot(d, B.r) / z * k : NaN, y: z > 0 ? H / 2 - dot(d, B.u) / z * k : NaN, d} };
+	const put = p => { if (count >= most) return; if (!cur) { cur = []; lines.push(cur) } cur.push([p.x, p.y]); count++ }, cut = () => { cur = null };
+	const arc = (a, b, depth) => {
+		/* how far the arc can stray from its ends, as an angle seen from here: its length over the nearer end's distance */
+		const span = Math.abs(b.t - a.t) * orb.a / Math.max(1e-9, Math.min(a.L, b.L) - Math.abs(b.t - a.t) * orb.a);
+		const wide = !(span >= 0) || span > 1 ? Math.PI : span;
+		if (Math.min(a.off, b.off) - wide > reach) { cut(); return }   /* (out of view, all of it) */
+		const near = a.z > 0 && b.z > 0 && Math.hypot(b.x - a.x, b.y - a.y) <= px;
+		if (near || depth >= deep) { if (a.z > 0 && b.z > 0 && near) { if (!cur) put(a); put(b) } else cut(); return }
+		const m = pt((a.t + b.t) / 2); arc(a, m, depth + 1); arc(m, b, depth + 1);
+	};
+	let a = pt(0); for (let i = 1; i <= n; i++) { const b = pt(i / n * 2 * Math.PI); arc(a, b, 0); a = b }
+	return lines.filter(l => l.length > 1);
+}
+/* how much of a system is discovered: the worlds observed of all its worlds (moons too), as a whole percentage; a system without
+   worlds is all discovered */
+const discovered = (seen, all) => all > 0 ? Math.floor(100 * Math.min(seen, all) / all) : 100;
 const LABELS = ['', 'Type', 'Moon of', 'Distance', 'Radius', 'Mass', 'Gravity', 'Temperature', 'Atmosphere', 'Orbit', 'Year', 'Day', 'Earth similarity', 'Water', 'Life', 'Rings', 'Moons', 'Resources', 'Ruins', 'Data'];
-const RiftScope = {SCOPE, fovOf, magOf, zoom, zoomHeld, tanPerPx, reticle, dirAt, basis, aimKeeping, pan, cover, sight, magToFit, ping, nearest, usable, readout, LABELS};
+const RiftScope = {orbitOf, orbitAt, orbitLines, discovered, SCOPE, fovOf, magOf, zoom, zoomHeld, tanPerPx, reticle, dirAt, basis, aimKeeping, pan, cover, sight, magToFit, ping, nearest, usable, readout, LABELS};
 if (typeof module != 'undefined') module.exports = RiftScope; else root.RiftScope = RiftScope;
 })(this);

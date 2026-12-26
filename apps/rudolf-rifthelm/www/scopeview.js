@@ -14,7 +14,7 @@ const fmtMag = m => '×' + (m >= 100 ? Math.round(m).toLocaleString('en-US') : m
 /* the readout's place: at the right, beside the reticle; on a narrow screen along the bottom. {x, y, w, h, rowH, cols} */
 function panelAt(W, H, n) {
 	const small = W < 700, rowH = small ? 16 : 19, cols = small && n > 8 ? 2 : 1, rows = Math.ceil(n / cols), w = small ? W - 24 : 320, h = 46 + rows * rowH + 10;
-	return {x: small ? 12 : W - w - 16, y: small ? H - h - 12 : Math.max(16, Math.round((H - h) / 2)), w, h, rowH, cols, rows, small};
+	return {x: small ? 12 : W - w - 16, y: small ? H - h - 12 : Math.max(96, Math.round((H - h) / 2)), w, h, rowH, cols, rows, small};
 }
 function draw(ctx, W, H, o) {
 	const K = root.RiftScope.SCOPE, x = o.x, y = o.y, R1 = K.outer * H, R0 = K.inner * H, t = o.t || 0, pulse = 0.5 + 0.5 * Math.sin(t * 6.5);
@@ -23,6 +23,10 @@ function draw(ctx, W, H, o) {
 	/* the dark outside the ring */
 	const g = ctx.createRadialGradient(x, y, R1, x, y, R1 * 1.5); g.addColorStop(0, 'rgba(2,4,10,0)'); g.addColorStop(0.12, 'rgba(2,4,10,0.45)'); g.addColorStop(1, 'rgba(2,4,10,0.72)');
 	ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+	/* the paths of the worlds observed (o.orbits: [{lines: [[[x, y], ...]], moon}]): thin, under everything else */
+	if (o.orbits && o.orbits.length) { ctx.lineWidth = 1; ctx.strokeStyle = C.green; ctx.lineJoin = 'round';
+		for (const ob of o.orbits) { ctx.globalAlpha = ob.moon ? 0.28 : 0.42; ctx.beginPath(); for (const L of ob.lines) { ctx.moveTo(L[0][0], L[0][1]); for (let i = 1; i < L.length; i++) ctx.lineTo(L[i][0], L[i][1]) } ctx.stroke() }
+		ctx.globalAlpha = 1 }
 	/* worlds in view: observed ones named, one that can be observed a pulsing glint */
 	for (const m of o.marks || []) {
 		if (m.glint) {
@@ -56,6 +60,12 @@ function draw(ctx, W, H, o) {
 	let ty = 30; text(ctx, o.title || 'TELESCOPE', 16, ty, {mono: true, size: 13, weight: 600, col: C.cyan}); ty += 20;
 	for (const h of o.hints || []) { text(ctx, h, 16, ty, {size: 12, col: C.muted}); ty += 17 }
 	ty += 6; for (const m of o.msgs || []) { text(ctx, '> ' + m.text, 16, ty, {mono: true, size: 12, col: m.col || C.green}); ty += 18 }
+	/* top right: how much of the system is discovered (o.found: {pct, seen, all, label, sub}) */
+	if (o.found) { const fx = W - 16, done = o.found.pct >= 100;
+		text(ctx, o.found.label, fx, 30, {align: 'right', mono: true, size: 11, col: C.muted});
+		text(ctx, o.found.pct + '%', fx, 56, {align: 'right', mono: true, size: 24, weight: 600, col: done ? C.green : C.cyan});
+		if (o.found.sub) text(ctx, o.found.sub, fx, 74, {align: 'right', size: 12, col: C.muted});
+		const bw = 120; ctx.fillStyle = C.line; ctx.fillRect(fx - bw, 82, bw, 3); ctx.fillStyle = done ? C.green : C.cyan; ctx.fillRect(fx - bw, 82, bw * Math.min(1, o.found.pct / 100), 3) }
 	/* at the right: the observed world's readout */
 	let panel = null;
 	if (o.rows && o.rows.length) {

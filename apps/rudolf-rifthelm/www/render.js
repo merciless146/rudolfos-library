@@ -641,7 +641,9 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 				itemU(u, it, true);
 				gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
-			if (u.uFade) gl.uniform2f(u.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+			/* (u: none when nothing at all was drawn this frame: every solid and every faded item out of view, as through the telescope
+			   at a high magnification with a ring's bands in the scene. It threw here, and the game stopped) */
+			if (u && u.uFade) gl.uniform2f(u.uFade, 0, 0); gl.depthMask(true); gl.disable(gl.BLEND);
 		}
 		/* (0.9.4) running lights (F.lamps: pos, radius, col, alpha, min): added over the scene, tested against its depth
 		   (a little nearer than they are, so one on a hull's skin isn't lost in it), writing none */

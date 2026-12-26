@@ -1583,10 +1583,14 @@ function scopeHud() {
 	const on = S.on, state = S.glint ? 'glint' : on ? 'seen' : S.near && Tl.ping(S.near.sep, scopeView()).near > 0 ? 'near' : 'search', focus = S.glint || (S.near && S.near.cover > 0.005 ? S.near : null);
 	let rows = null, name = null, sub2 = null;
 	if (on) { const b = on.b, p = b.src, sv = X.surveyed(game.P, game.star.id, b.name), rec = game.P.explore && game.P.explore.pl[X.keyOf(game.star.id, b.name)];
-		rows = Tl.readout(p, {type: TYPE[p.type] || p.type, moon: b.parent ? pname(b.parent) : null, dist: H.fmtDist(on.dist), value: sv && rec && !rec.s ? X.worth(p) * (rec.f ? X.EXPLORE.first : 1) : null, first: !!(rec && rec.f)}).map(([k, v]) => [tr(k), tr(v)]);
+		rows = Tl.readout(p, {type: TYPE[p.type] || p.type, moon: b.parent ? X.nameOf(game.P, game.star.id, b.parent) : null, dist: H.fmtDist(on.dist), value: sv && rec && !rec.s ? X.worth(p) * (rec.f ? X.EXPLORE.first : 1) : null, first: !!(rec && rec.f)}).map(([k, v]) => [tr(k), tr(v)]);
 		name = pname(b); sub2 = tr(sv ? 'OBSERVED · SURVEYED' : 'OBSERVED') }
+	/* the paths of the worlds observed, as far as they are in view; and how much of the system is discovered */
+	const orbits = []; for (const x of S.all) if (x.known) { const ob = Tl.orbitOf(x.b, scene.bodies), lines = ob ? Tl.orbitLines(ob, s.p, B, S.k, W, Hh) : []; if (lines.length) orbits.push({lines, moon: ob.moon}) }
+	const worlds = scene.bodies.filter(b => b.kind == 'planet'), seen = worlds.filter(scopeKnown).length;
+	const found = {pct: Tl.discovered(seen, worlds.length), seen, all: worlds.length, label: tr('System discovered').toUpperCase(), sub: worlds.length ? tr('{n} of {m} worlds', {n: seen, m: worlds.length}) : tr('No worlds here')};
 	const zk = keyOf('faster') + ' / ' + keyOf('slower');
-	return {x: cx, y: cy, mag: sc.mag, state, cover: focus ? focus.cover : 0, fit: Tl.SCOPE.fit, marks, name, sub: sub2, rows, t: performance.now() / 1000, title: tr('Telescope').toUpperCase(),
+	return {orbits, found, x: cx, y: cy, mag: sc.mag, state, cover: focus ? focus.cover : 0, fit: Tl.SCOPE.fit, marks, name, sub: sub2, rows, t: performance.now() / 1000, title: tr('Telescope').toUpperCase(),
 		hints: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
 		prompt: S.glint ? tr('Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
 		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))};

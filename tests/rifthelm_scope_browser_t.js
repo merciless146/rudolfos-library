@@ -62,7 +62,29 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		/* the help and the other languages */
 		const L = await f.evaluate(() => { const rows = RiftDebug.helpRows ? RiftDebug.helpRows() : null; RiftI18n.setLang('ja'); const o = ['Telescope', 'Click to observe', 'Gravity', 'Living world'].map(x => RiftI18n.T(x)).join('|'); RiftI18n.setLang('en'); return {o, key: RG.bindings().scope, act: RiftSettings.ACTION ? RiftSettings.ACTION.scope : null} });
 		ok('13. bound to [ (to be changed in Settings, Controls: "Telescope (in cruise, at the lowest speed)"); its words in the other languages (Japanese here)', L.o == '望遠鏡|クリックで観測|重力|生命のある世界' && L.key && L.key[0] == 'BracketLeft', L);
-		ok('14. no errors', !errs.length, errs);
+		/* (the owner, 2026-12-26) how much of the system is discovered, and the orbits of the worlds observed */
+		const O = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, Tl = RiftScope, X = RiftExplore;
+			const star = RiftGalaxy.starsNear(g.star.x, g.star.y, g.star.z, 30).find(s => s.id != g.star.id && s.kind == 'star' && RiftGalaxy.system(s).planets.length >= 3 && !RiftGalaxy.system(s).planets.some(p => p.ruins) && RiftGalaxy.system(s).planets.every(p => !X.observed(g.P, s.id, p.name)));
+			D.enterStar(star); g.cruise.on = true; g.throttle = 0; D.step(3); if (!g.scope) D.toggleScope(); g.ptr = {x: innerWidth / 2, y: innerHeight / 2}; D.step(2);
+			const worlds = D.scene.bodies.filter(b => b.kind == 'planet'), h0 = D.scopeHud(), seenAt = [];
+			const see = b => { D.scopeAim(V.norm(V.sub(b.pos, D.s.p))); D.step(2); const x = g.scope.S.all.find(q => q.b == b); D.scopeZoomTo(Tl.magToFit(x.alpha, D.fovNow() * 0 + 60) * 1.6); D.step(2); D.scopeClick(); D.step(2); const h = D.scopeHud(), m = h.marks.find(q => q.seen && Math.hypot(q.x - innerWidth / 2, q.y - innerHeight / 2) < 3);
+				let d = 1e9; for (const o of h.orbits) for (const l of o.lines) for (const p of l) d = Math.min(d, Math.hypot(p[0] - innerWidth / 2, p[1] - innerHeight / 2)); seenAt.push({pct: h.found.pct, seen: h.found.seen, orbits: h.orbits.length, d, mark: !!m}) };
+			const planets = worlds.filter(b => !b.parent); see(planets[0]); see(planets[1]); D.scopeZoomTo(1); D.step(2); const wide = D.scopeHud();
+			return {n: worlds.length, h0: {found: h0.found, orbits: h0.orbits.length}, seenAt, wide: {orbits: wide.orbits.length, pts: wide.orbits.reduce((t, o) => t + o.lines.reduce((u, l) => u + l.length, 0), 0), found: wide.found}} });
+		ok('15. the telescope shows how much of the system is discovered: 0% of its worlds at first, and no orbits; each world observed raises it and shows that world\'s orbit, running through the world', O.h0.found.pct == 0 && O.h0.found.all == O.n && O.h0.orbits == 0 && /SYSTEM DISCOVERED/.test(O.h0.found.label) && O.h0.found.sub == '0 of ' + O.n + ' worlds' && O.seenAt[0].seen == 1 && O.seenAt[0].orbits >= 1 && O.seenAt[0].d < 12 && O.seenAt[1].seen == 2 && O.seenAt[1].pct > O.seenAt[0].pct && O.seenAt[1].pct == Math.floor(200 / O.n) && O.seenAt[1].d < 12, O);
+		await step(2); await shot('scope-orbits-close');
+		ok('16. zoomed out again, the orbits of the worlds observed are drawn (and only theirs), in a few hundred points', O.wide.orbits >= 1 && O.wide.orbits <= 2 && O.wide.pts > 20 && O.wide.pts < 3000 && O.wide.found.seen == 2, O.wide);
+		await f.evaluate(() => { const D = RiftDebug, g = D.game; D.scopeZoomTo(6); D.step(2) }); await shot('scope-orbits-wide');
+		/* the crash (the owner, 2026-12-26: "The telescope function seems to crash the game during use on occasion"): the renderer threw
+		   when nothing at all was in view and a ring's bands were in the scene. Every world of a few ringed systems, magnified */
+		const CR = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, Tl = RiftScope; let frames = 0, worlds = 0, threw = null;
+			const near = RiftGalaxy.starsNear(g.star.x, g.star.y, g.star.z, 30), stars = ['0,2,20/#1', '6,-2,17/#5'].map(id => near.find(s => s.id == id)).filter(Boolean).concat(near.filter(s => s.id != g.star.id && s.kind == 'star' && RiftGalaxy.system(s).planets.some(p => p.ring)).slice(0, 1));   /* (the two where it was found, and a ringed one) */
+			try { for (const star of stars) { D.enterStar(star); g.cruise.on = true; g.throttle = 0; D.step(3); if (!g.scope) D.toggleScope(); g.ptr = {x: innerWidth / 2, y: innerHeight / 2};
+				for (const b of D.scene.bodies.filter(b => b.kind == 'planet')) { D.scopeAim(V.norm(V.sub(b.pos, D.s.p))); D.step(2); const x = g.scope.S.all.find(q => q.b == b); for (const m of [Tl.magToFit(x.alpha, 60) * 3, 60000, 1]) { D.scopeZoomTo(m); D.step(2); frames += 2 } worlds++ }
+				for (const f of [[0, 0, 1], [0, 0, -1], [1, 0, 0]]) { D.scopeAim(f); D.scopeZoomTo(60000); D.step(2); frames += 2 } } } catch (e) { threw = String(e && e.stack || e).slice(0, 300) }
+			if (g.scope) D.toggleScope(); return {stars: stars.length, worlds, frames, threw} });
+		ok('17. it no longer stops the game: every world of three systems (two where it stopped), magnified past filling the view and to the most, and empty sky at the most: every frame is drawn', CR.stars == 3 && CR.worlds > 6 && CR.frames > 40 && !CR.threw, CR);
+		ok('18. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();
 })();
