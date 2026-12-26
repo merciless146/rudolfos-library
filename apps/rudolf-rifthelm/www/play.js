@@ -272,6 +272,7 @@ function enterSystem(star) {
 	const precursorPort = p => !!(p && p.anchorage && !p.maw);
 	game.leapt = null;
 	scene = Sc.build(star, {day: wingSceneDay(star.id), drydock: !!game.port && Sc.drydockBy(T.population(star, wingSceneDay(star.id), 0), !!(game.port.colony || game.port.player), !!game.port.drydock, !!game.port.anchorage), port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
+	if (window.RiftNaming) RiftNaming.atPort(game.P, star.id, game.port && game.port.colony && !game.port.foreign && scene.station ? scene.station.name : null);   /* (the pilot's own names, shown from here on: naming.js) */
 	/* the surface ports' sites, levelled into their worlds' ground (L2.2), and their models (L2.3: uploaded when first
 	   near, dropped on leaving) */
 	if (window.RiftSurface) window.RiftSurface.level(scene.bodies, game.ports);
