@@ -36,6 +36,8 @@ function make(env) {
 	function settle() {
 		for (const x of Mk.settle(game.m, L(), day())) { const r = Gr.parseKey(x.listing.key), name = r ? refText(r) : '';
 			told.push(x.sold ? tr('Sold on the black market: {i}, for {a}.', {i: name, a: money(x.listing.code, x.listing.price)}) : tr('Unsold after 30 days, and back in your stock: {i}.', {i: name})) }
+		/* (Stage D, Part D9) what was held aside from a trade cut off, too long ago */
+		for (const x of root.RiftFpTrade.expire(game.m, day())) told.push(tr('Your trade with {n} was never finished: what you gave is yours again.', {n: x.name || tr('Mercenary')}));
 		game.gal.world.listings = Mk.tidy(L(), game.gal.mercs.filter(Boolean).map(x => x.id), day());
 	}
 	const news = () => told.splice(0).map(t => '<p class="fp-news">' + esc(t) + '</p>').join('');
@@ -86,7 +88,7 @@ function make(env) {
 		function black() {
 			const list = Mk.forSale(L(), day()), others = list.filter(x => x.by != m.id), my = Mk.mine(m, L()), cb = Object.entries(m.stock).filter(([k]) => /\|cb\|/.test(k)), code = F.byId(m.origin).currency.code;
 			const left = x => tr('{n} days left', {n: Math.max(1, Math.ceil(x.until - day()))}), ware = x => '<b>' + esc(refText(Gr.parseKey(x.key))) + '</b>';
-			return '<p class="small">' + esc(tr('Contraband, the top tier, is never sold on the market. The mercenaries of one galaxy on this computer can trade it with each other here. Winning it in battles against other people, and trading with them, come with the game\'s online play.')) + '</p>'
+			return '<p class="small">' + esc(tr('Contraband, the top tier, is never sold on the market. The mercenaries of one galaxy on this computer can trade it with each other here. It is won now and then in battles with other people, and can be traded with them in a room (Play together).')) + '</p>'
 				+ '<h2 class="org-h">' + esc(tr('For sale')) + '</h2><div class="fp-shelf" id="fpBlack">' + (others.map(x => '<div class="fp-ware"><div class="fp-who">' + ware(x) + '<span>' + esc(tr('Listed by {n}', {n: x.name || tr('Mercenary')})) + ' · ' + esc(left(x)) + '</span></div><div class="fp-buy"><button data-take="' + esc(x.id) + '"' + ((m.wallet[x.code] || 0) >= x.price ? '' : ' disabled title="' + esc(why({why: 'money', code: x.code, need: x.price, have: m.wallet[x.code] || 0})) + '"') + '><span>' + esc(tr('Buy')) + '</span><b>' + esc(money(x.code, x.price)) + '</b></button></div></div>').join('') || '<p class="small">' + esc(tr('Nobody is selling anything.')) + '</p>') + '</div>'
 				+ '<h2 class="org-h">' + esc(tr('Your listings')) + '</h2><div class="fp-shelf" id="fpMine">' + (my.map(x => '<div class="fp-ware"><div class="fp-who">' + ware(x) + '<span>' + esc(money(x.code, x.price)) + ' · ' + esc(left(x)) + '</span></div></div>').join('') || '<p class="small">' + esc(tr('None.')) + '</p>') + '</div>'
 				+ '<h2 class="org-h">' + esc(tr('Your Contraband')) + '</h2>' + (cb.length ? '<div class="fp-ex" id="fpSell"><label>' + esc(tr('Item')) + ' <select id="fpSellKey">' + cb.map(([k, n]) => '<option value="' + esc(k) + '">' + esc(refText(Gr.parseKey(k)) + ' × ' + n) + '</option>').join('') + '</select></label><label>' + esc(tr('Asking price')) + ' <input id="fpSellN" type="number" min="1" step="1" inputmode="numeric"></label><label>' + esc(tr('Currency')) + ' <select id="fpSellCode">' + majors.map(c => opt(c, code)).join('') + '</select></label></div>'
@@ -142,7 +144,7 @@ function make(env) {
 	/* (0.23.0) going to a port: a game day's way (no fare: the mercenary rides with the transports); the black market's
 	   returns settled there, and saved */
 	async function go(p) { const m = game.m; m.port = p; game.gal.day += 1; m.day = day(); settle(); await persist(); return tr('Arrived at {p}. Day {d}.', {p: where(p), d: day()}) }
-	return {open, settle, news, where: p => where(p || game.m.port), go, ui};
+	return {open, settle, news, tell: t => told.push(t), where: p => where(p || game.m.port), go, ui};
 }
 const RiftFpShop = {make, STAT, CATS};
 root.RiftFpShop = RiftFpShop;

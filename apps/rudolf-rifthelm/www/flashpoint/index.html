@@ -118,6 +118,7 @@ body.in-battle #ov{background:rgba(4,5,4,.7);z-index:20}
 .fp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0;font-size:13px}.fp-cols>div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#171b14;border:1px solid #3c4230;min-width:0}.fp-cols>div>b{margin-bottom:4px}
 .fp-pers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:28px}.fp-pers i{font-style:normal;flex:1 1 90px;min-width:0;overflow-wrap:anywhere}.fp-pers em{font-style:normal;font-size:12px;color:#a3a78f}.fp-pers.me i{color:#efc488;font-weight:700}
 .fp-cols button{min-height:36px;padding:0 10px;border:1px solid #5f6450;background:transparent;color:#c4c8b8;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}.fp-cols button.fp-side{margin-top:6px;border-color:#e0a24a;color:#efc488}.fp-cols button:disabled{opacity:.45;cursor:not-allowed}
+.fp-ex button{min-height:40px;padding:0 14px;border:1px solid #3c4230;background:#171b14;color:#efc488;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}.fp-ex button:disabled{opacity:.45;cursor:not-allowed}.fp-ex[hidden]{display:none}#fpTrSay{min-height:20px;color:#efc488;font-size:13px}#fpLbAsk .fp-go{align-items:center;padding:8px 10px;background:#141a12;border-left:3px solid #e0a24a}
 .fp-cols button:focus-visible,.fp-go input:focus-visible,.fp-tick input:focus-visible,.cr-diff input:focus-visible{outline:2px solid #9fe3c7;outline-offset:2px}.card p.fp-warn{color:#ffb08a;font-size:13px}
 /* (0.9.0) the settings (fp-settings.js), in Flashpoint's colours */
 .st-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
@@ -201,6 +202,7 @@ body.ch-dock #ov{box-sizing:border-box;padding-bottom:108px}body.ch-dock .card{m
 <script src="fp-look.js"></script>
 <script src="fp-market.js"></script>
 <script src="fp-colony.js"></script>
+<script src="fp-trade.js"></script>
 <script src="merc.js"></script>
 <script src="fp-sky.js"></script>
 <script src="fp-field.js"></script>
@@ -227,6 +229,7 @@ body.ch-dock #ov{box-sizing:border-box;padding-bottom:108px}body.ch-dock .card{m
 <script src="fp-hud.js"></script>
 <script src="../net.js"></script>
 <script src="fp-net.js"></script>
+<script src="fp-drop.js"></script>
 <script src="fp-room.js"></script>
 <script src="fp-game.js"></script>
 <script src="fp-strings.js"></script>

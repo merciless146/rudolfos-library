@@ -12,12 +12,13 @@
    home capital at first, fp-market.js portOk), and the ids of their black-market listings not yet settled; (0.18.0,
    0.19.0) a tour and a retainer; (0.22.0) their standing with independent colonies (cols: {colony id: standing},
    fp-colony.js), which are no faction of reputation.js's.
+   (Stage D, Part D9) trades: the trades with other people that are not settled yet (fp-trade.js records).
    unpack() checks everything and gives null for anything it can't trust.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const F = isNode ? require('../factions.js') : root.RiftFactions, R = isNode ? require('../reputation.js') : root.RiftReputation, Ca = isNode ? require('../career.js') : root.RiftCareer, Gr = isNode ? require('./fp-gear.js') : root.RiftFpGear, Mk = isNode ? require('./fp-market.js') : root.RiftFpMarket, Fc = isNode ? require('./fp-colony.js') : root.RiftFpColony;
+const F = isNode ? require('../factions.js') : root.RiftFactions, R = isNode ? require('../reputation.js') : root.RiftReputation, Ca = isNode ? require('../career.js') : root.RiftCareer, Gr = isNode ? require('./fp-gear.js') : root.RiftFpGear, Mk = isNode ? require('./fp-market.js') : root.RiftFpMarket, Fc = isNode ? require('./fp-colony.js') : root.RiftFpColony, Tx = isNode ? require('./fp-trade.js') : root.RiftFpTrade;
 const MAX_FITS = 6;
 const MV = 1;
 const num = v => typeof v == 'number' && isFinite(v);
@@ -33,7 +34,7 @@ function make(id, originId, o, day) {
 	o = o || {};
 	const P = R.newPlayer(originId);
 	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, cols: {}, mats: {}, tour: null, retainer: null, start: P.start,
-		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0}, Gr.starting(P.origin));
+		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0, trades: []}, Gr.starting(P.origin));
 }
 const pack = m => JSON.parse(JSON.stringify(m));
 function unpack(raw) {
@@ -43,7 +44,7 @@ function unpack(raw) {
 	return Object.assign({mv: MV, id: raw.id, name: Ca.cleanName(raw.name), diff: Ca.DIFF[raw.diff] ? raw.diff : 'pilot', origin: raw.origin, species: typeof raw.species == 'string' ? raw.species : '',
 		rep: nums(raw.rep), cols: Fc.clean(raw.cols), mats: nums(raw.mats), tour: tourOf(raw.tour), retainer: retOf(raw.retainer), start: nums(raw.start),   /* (0.15.0: mats, Bulwark's materials) */ wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
 		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {}),
-		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0}, gear);
+		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0, trades: Tx.records(raw.trades)}, gear);
 }
 /* (0.18.0, Part 2d item 1) a tour under way: its assault, war, system, world, the side and its currency, from when, the battles
    fought on it and their pay in SU; null if none or not sound */

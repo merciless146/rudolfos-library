@@ -46,6 +46,8 @@
    grid changes in the battle: fp-halls.js setBroken); the quartermaster mends them between waves, a residue a 50 points.
    (0.39.0, docs/plan-flashpoint-stage-d.md Part D4) Playing together: the lobby (fp-lobby.js), and what each takes home from a
    battle in a room (payout's r): paid here, by this game's own rates, for the side fought on; the war's mark in the host's galaxy only.
+   (Stage D, Parts D7 and D9) A Contraband item now and then after a battle with people (fp-drop.js, in payout); trades with the people
+   of a room (fp-trade.js; its screen is fp-lobby.js's).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -152,7 +154,7 @@ function home() {
 	const wars = F.wars().filter(w => w.a == o.id || w.b == o.id), ev = game.gal.world.warEvents;
 	const warRows = wars.map(w => { const st = F.warState(w, day, ev), foe = F.byId(w.a == o.id ? w.b : w.a), n = w.systems.length;
 		return '<div class="fp-war"><b>' + (Fl ? Fl.img(foe, 16) : '') + esc(foe.name.replace(/^The /, '')) + '</b><span>' + esc(tr('{a} hold {n} of the front\'s {t} systems', {a: o.name.replace(/^The /, ''), n: st.held[o.id] || 0, t: n})) + '</span></div>' }).join('');
-	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>' + (arrived ? '<p class="fp-news" id="fpArrived" role="status">' + esc(arrived) + '</p>' : '') + Shop.news()
+	card('<h1 id="ovT">' + esc(m.name || tr('Mercenary')) + '</h1><p class="small">' + esc([o.name.replace(/^The /, ''), m.species, diffLabel(m.diff), tr('Day {d}', {d: day})].join(' · ')) + '</p>' + (arrived ? '<p class="fp-news" id="fpArrived" role="status">' + esc(arrived) + '</p>' : '') + Shop.news() + Tx.heldBy(m).map(x => '<p class="small fp-held">' + esc(tr('Held aside, from a trade with {n} that was cut off: {w}. It is settled when the two of you next meet in a room, or comes back to you after {d} days.', {n: Cht.shown(x.name), w: Lb.goods(x.give), d: Tx.K.HOLD})) + '</p>').join('')
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Money')) + '</dt><dd id="fpMoney">' + esc(Object.entries(m.wallet).filter(([, n]) => n > 0).map(([c, n]) => money(c, n)).join(', ') || money(code, 0)) + '</dd>'
 		+ '<dt>' + esc(tr('Standing at home')) + '</dt><dd>' + Math.round(m.rep[o.id] || 0) + '</dd>'
 		+ '<dt>' + esc(tr('At')) + '</dt><dd id="fpWhere">' + esc(Shop.where()) + '</dd></dl>'
@@ -586,8 +588,9 @@ async function battle(c, names) {
    The room (fp-room.js) over a relay: the online one (net.js RELAY, or ?relay=), or one on the local network. Its clock runs from the
    room's opening to its close, so that a page not in view keeps its place in it. (0.39.0) The lobby
    (fp-lobby.js) opens it. o: {url (the relay's; none: the online one), code (joining, or this network's own), mode, cap, ff, size, lan, back, quick,
-   on(what, a)}; null: no relay to go through. PLAY.cut: a battle dropped out of, to come back to or be paid for */
+   on(what, a), tick() (with the room's clock)}; null: no relay to go through. PLAY.cut: a battle dropped out of, to come back to or be paid for */
 const Rm = window.RiftFpRoom, Nt = window.RiftNet, PLAY = {room: null, clock: null, beat: null, lan: false, at: null, cut: null, last: Promise.resolve()};
+const Drp = window.RiftFpDrop, Tx = window.RiftFpTrade, dice = () => PLAY.rnd ? PLAY.rnd() : crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;   /* (PLAY.rnd: the tests') */
 const claimOf = () => window.RiftFpNet.claimOf(game.m, buildOf(game.m.origin));
 function openRoom(want, o) {
 	const url = o.url || Nt.relayUrl(location.search); if (!url) return null; closeRoom();
@@ -596,7 +599,7 @@ function openRoom(want, o) {
 	const dial = want => Nt.ws(Nt.helloUrl(url, {want, ver: BUILD.version, code: o.code, proto: 3, mode: o.mode})), wired = tr => { const hear = tr.onmessage; tr.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() } };
 	const quick = want == 'quick', tr0 = quick ? null : dial(want), p = {tr: tr0, ver: BUILD.version, me: claimOf(), on};
 	let room = quick ? Rm.quick(Object.assign(p, {mode: o.mode, dial, wired})) : want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back, quick: !!o.quick}));
-	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan, quick: quick || !!o.quick}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (PLAY.beat) PLAY.beat() });
+	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan, quick: quick || !!o.quick}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (o.tick) o.tick(); if (PLAY.beat) PLAY.beat() });
 	if (!quick) { wired(tr0); Cht.room(room) } return room }
 /* (a battle still on the page ends with it) */
 function closeRoom() { Cht.room(null); if (PLAY.lan) { PLAY.lan = false; RG.lan.stop() } if (PLAY.room) { const r = PLAY.room; PLAY.room = null; r.leave(); if (PLAY.beat) PLAY.beat() } if (PLAY.clock) PLAY.clock.stop(); PLAY.clock = PLAY.beat = null }
@@ -626,10 +629,10 @@ async function joinBattle(room, b) { if (PLAY.room !== room || room.brief !== b)
 /* ---------- (0.39.0) after a battle in a room ---------- */
 /* a guest's: the slip; or, the line lost, a way back in while the place is kept, and the time fought paid if it is not taken */
 const sameBattle = (a, b) => a.seed == b.seed && a.day == b.day && a.world == b.world && a.mode == b.mode;
-async function took(b, res, at) { const cut = PLAY.cut; PLAY.cut = null; if (cut && !sameBattle(cut.b, b)) await cutPay(cut, null, true); const secs = (res.secs || 0) + (cut && sameBattle(cut.b, b) ? cut.secs : 0), over = res.S.over > 0;
-	if (res.gone && !over) { if (res.gone.why == 'blost') { PLAY.cut = {b, S: res.S, secs, at, until: performance.now() + Rm.BACK * 1000}; cutCard(); return } await cutPay({b, S: res.S, secs, at}, res.gone); return }
+async function took(b, res, at) { const cut = PLAY.cut; PLAY.cut = null; if (cut && !sameBattle(cut.b, b)) await cutPay(cut, null, true); const same = cut && sameBattle(cut.b, b), secs = (res.secs || 0) + (same ? cut.secs : 0), crowd = (res.crowd || 0) + (same ? cut.crowd : 0), over = res.S.over > 0;
+	if (res.gone && !over) { if (res.gone.why == 'blost') { PLAY.cut = {b, S: res.S, secs, crowd, at, until: performance.now() + Rm.BACK * 1000}; cutCard(); return } await cutPay({b, S: res.S, secs, at}, res.gone); return }
 	if (secs < 1) { if (PLAY.room) { Lb.lobby(); Lb.say(tr('The battle ended before a place came free for you: nothing won or lost.')) } else home(); return }
-	await payout(b, res, {host: false, diff: b.diff, cap: b.cap, secs, share: shareOf(secs, res.S.over), quick: at.quick}) }
+	await payout(b, res, {host: false, diff: b.diff, cap: b.cap, secs, crowd, share: shareOf(secs, res.S.over), quick: at.quick}) }
 /* the part of a battle fought, for its base pay: whoever was there for nine tenths of it was there for all */
 const shareOf = (secs, over) => !(over > 0) || secs >= over * 0.9 ? 1 : Math.max(0, secs / over);
 function cutCard() { const c = PLAY.cut; card('<h1 id="ovT">' + esc(tr('The connection was lost')) + '</h1><p class="small" id="fpCut">' + esc(tr('A bot has your place. It is kept for you for two minutes: go back in and you have your score again. Otherwise you are paid for the time you fought.')) + '</p>',
@@ -640,7 +643,7 @@ const cutPay = (c, e, quiet) => c.secs < 1 ? Promise.resolve(quiet ? null : Lb.t
 /* the host's: the contract taken as on the board (what it ends said in the lobby), the battle, and the slip */
 async function roomStart(room, c, diff) { const m = game.m; c.battleDay = c.day; const cap = room.cap, res = await hostBattle(room, c, diff); if (!res) { Lb.lobby(); return } if (m.tour && !c.tour && !room.quick) m.tour = null;
 	if (room.lost) closeRoom();   /* (the relay went meanwhile: nobody can come to this room any more) */
-	await payout(c, res, {host: true, diff, cap, secs: res.secs, share: 1, quick: room.quick, cut: res.left ? tr('You left, and the battle ended for everyone.') : null}) }
+	await payout(c, res, {host: true, diff, cap, secs: res.secs, crowd: res.crowd, share: 1, quick: room.quick, cut: res.left ? tr('You left, and the battle ended for everyone.') : null}) }
 /* (Part D6) a quick match's battle, when this game is to host it: one of the war's fronts, whatever this port's board has today; the
    player's own power's first, if it is at war. Outside any assault, so that both ships start whole and none is opened; null: no war has one */
 function quickOf(mode) { const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents, own = w => w.a == m.origin || w.b == m.origin, live = As ? asAll(day).filter(a => a.state.open) : [];
@@ -658,6 +661,9 @@ const baseOf = c => c.mode == 'raid' ? Math.min(Rr ? Rr.reward(c.raiders) : BASE
 const lengthOf = c => c.mode == 'tdm' ? window.RiftFpTdm.TIME : Bt.LIMIT;
 const clash = side => { const r = game.m.retainer; return r && r.p != side && foesOf(r.p).includes(side) ? r : null }, shortOf = id => tr(F.byId(id).name).replace(/^The /, '');
 const Lb = window.RiftFpLobby.make({game, tr, esc, card, $, RG, Nt, Rm, F, version: BUILD.version, PLAY, openRoom, closeRoom, home, fitting, imgOf, sideOf: (b, s) => { const c = contractOf(b); return c && (s == 'A' ? empOf(c) : foeOf(c)) }, claim: claimOf, fine: Bt.FINE, shown: n => Cht.shown(n),
+	/* (Part D9) a trade: the mercenary written to its save (that record alone, so that a step is written whole or not at all; the slot's summary follows) */
+	Tx, refText, money, tellHome: t => Shop.tell(t), keep: async () => { await RG.save(M.pack(game.m), 'merc-' + (game.slot + 1)); persist().catch(() => {}) }, blocked: n => { const k = window.RiftChat.nameKey(n); return !!k && (game.fs.chat.blocked || []).some(b => window.RiftChat.nameKey(b) == k) },
+	
 	contracts: () => { const L = offers().filter(c => c.mode != 'tour' && c.mode != 'retainer' && c.P), k = c => c.tour ? 0 : !c.mode || c.mode == 'koth' ? 1 : 2; return L.sort((a, b) => k(a) - k(b)) }, diffs: Ca.DIFFS, diffLabel, save: saveSettings, start: roomStart, cut: cutEnd, quick: quickOf,
 	line: c => (c.tour ? tr('Your tour') + ' · ' : '') + (!c.mode || c.mode == 'koth' ? taskOf(c) : tr(placeOf(c))) + ' · ' + tr(empOf(c).name).replace(/^The /, '') + ' ' + tr('against') + ' ' + tr(foeOf(c).name).replace(/^The /, ''),
 	plan: planOf,
@@ -709,7 +715,7 @@ function refit(m, i, lost) { if (!m.fits[i]) i = m.fit; const st = Object.assign
 function useStock(m, lost, by, cap) {   /* (0.39.0) cap: a room's, what is over it not used up (fp-net.js spare) */ const used = {}; for (const k in by || {[m.fit]: lost || 0}) if (m.fits[k]) for (const [q, x] of Object.entries(Gr.use(window.RiftFpNet.spare(m.fits[k], cap), m.stock, (by || {[k]: lost})[k]))) used[q] = (used[q] || 0) + x; const n = Object.values(used).reduce((a, x) => a + x, 0);
 	return n ? '<dt>' + esc(tr('Stock used ({n} clones lost)', {n: lost})) + '</dt><dd id="fpUsed">' + esc(Object.entries(used).map(([k, x]) => { const r = Gr.parseKey(k); return x + ' × ' + itemName(r) + ' (' + tr(Gr.TIERS[r.tier].name) + ')' }).join(', ')) + '</dd>' : '' }
 /* ---------- the pay slip (Part 2d, item 2) ---------- */
-/* r (0.39.0): a battle in a room: {host, diff (its bots'), cap (its gear's), secs (fought), share (of the battle), quick (a quick match's), cut (why it was broken off: paid
+/* r (0.39.0): a battle in a room: {host, diff (its bots'), cap (its gear's), secs (fought), crowd (of them, with enough people in it: fp-drop.js), share (of the battle), quick (a quick match's), cut (why it was broken off: paid
    for the time, no win or loss, no standing moved), quiet (no card)}; c is then the host's contract, or a guest's brief of it */
 async function payout(c, res, r) {
 	const m = game.m, S = r && !r.host ? Rm.tally(res.S, res.S.playerId, r.secs) : res.S, me = Bt.player(S), mine = r ? me.side : 'A', diff = r ? r.diff : m.diff, guest = !!r && !r.host; if (r) c = seenBy(guest ? contractOf(c) : c, mine);
@@ -753,6 +759,9 @@ async function payout(c, res, r) {
 	if (slip.execs) m.rep[c.foe] = Math.max(-1000, (m.rep[c.foe] || 0) - 5 * slip.execs);
 	/* (0.39.0) fought for an enemy of the power that retains them (in a room one may be on either side) */
 	const ends = r && !r.quick ? clash(c.side) : null;   /* (a quick match's sides are given, not chosen) */ if (ends) m.retainer = null;
+	/* (Part D7) a Contraband item, now and then: rolled by this game for its own mercenary, by the scoreboard as tally() holds it */
+	const drop = r ? Drp.roll(S, me.id, r.crowd, dice) : null; if (drop && drop.r) { const k = Gr.key(drop.r); m.stock[k] = Math.min(9999, (m.stock[k] || 0) + 1) }
+	const dropRow = !drop ? '' : '<dt>' + esc(tr('Contraband')) + '</dt><dd id="fpDrop">' + (drop.r ? '<b class="good">' + esc(tr('Found: {i}. It is in your stock.', {i: refText(drop.r)})) + '</b>' : esc(drop.p ? tr('none this time (the chance was {p}%)', {p: (drop.p * 100).toFixed(1)}) : (r.crowd || 0) < Drp.K.secs ? tr(Rm.one(c.mode || 'koth') ? 'none: it takes four people in the squad, for five minutes of your battle' : 'none: it takes four people, on both sides, for five minutes of your battle') : tr('none: you scored nothing'))) + '</dd>';
 	await persist();
 	const L = {fine: 'Friendly fire: {f} brought down', treasury: 'All the colony\'s treasury holds', retainer: 'Retainer: +15%', base: r && r.share < 1 ? 'Base fee, for the {s}% of the battle you fought' : 'Base fee', result: slip.draw ? 'A draw: nothing more' : won ? (c.mode == 'raid' ? (S.how == 'time' ? 'The raiders gave up: +50%' : 'The raid driven off: +100%') : c.mode == 'dread' ? (c.attack ? 'The Dreadnought got through: +100%' : 'The Dreadnought was stopped: +100%') : bwk ? 'The beacon held: +100%' : S.how == 'time' ? 'Held to time: +50%' : 'Won: +100%') : 'Lost', perf: 'Performance: {p} points × 4 SU', share: S.how == 'destroyed' ? 'Objective share: the Dreadnought destroyed' : S.how == 'cannon' ? 'Objective share: the cannon wrecked' : 'Objective share: the carrier sunk', waves: 'Waves held: {w} of {n}'};
 	const line = (k, v) => '<dt>' + esc(tr(L[k], {f: me.pts.ff, s: r ? Math.round(r.share * 100) : 100, p: slip.pts, w: S.bw ? S.bw.wavesWon : 0, n: S.bw ? Bt.Bw.WAVES.length : 0})) + '</dt><dd>' + esc(Math.round(v).toLocaleString(I18.locale()) + ' SU') + '</dd>';
@@ -766,7 +775,7 @@ async function payout(c, res, r) {
 		+ (dfn ? '<dt>' + esc(tr('{c}\'s port', {c: c.colName})) + '</dt><dd id="fpDefence">' + esc(won ? (dfn.back.length ? tr('held: half the air raid\'s loot back ({g})', {g: dfn.back.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('held: its security up for the season')) : dfn.air && !dfn.air.won ? tr('looted already from the air: nothing more taken') : dfn.got.length ? tr('looted: {g} taken', {g: dfn.got.map(x => x.tons.toLocaleString(I18.locale()) + ' t ' + tr(x.good)).join(', ')}) : tr('looted')) + '</dd>' : '')
 		+ (war && war.effort ? '<dt>' + esc(tr('War effort')) + '</dt><dd id="fpEffort">' + esc(tr('+{n} for {p}', {n: war.effort, p: short(emp)})) + '</dd>' : '')
 		+ (war && war.a ? '<dt>' + esc(tr('The assault on {w}', {w: war.a.world})) + '</dt><dd id="fpAssault">' + esc(war.a.state.res ? tr(war.a.state.res.winner == c.side ? 'over: won' : 'over: lost') : tr('our ship {a}%, theirs {b}%', {a: Math.round(war.h.A * 100), b: Math.round(war.h.B * 100)})) + (onTour ? ' · ' + tr('your tour: {n} battles', {n: m.tour.n}) : '') + '</dd>' : '')
-		+ (guest && c.indep ? '' : '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>') + (ends ? '<dt>' + esc(tr('Your retainer')) + '</dt><dd id="fpRetEnds">' + esc(tr('ended: you fought for an enemy of {p}', {p: shortOf(ends.p)})) + '</dd>' : '') + usedRow + '</dl>',
+		+ (guest && c.indep ? '' : '<dt>' + esc(tr('Standing')) + '</dt><dd>' + esc(short(emp) + ' ' + (dRep < 0 ? '−' : '+') + Math.abs(dRep) + (slip.execs && !bwk ? ' · ' + short(foe) + ' −' + 5 * slip.execs + ' (' + tr('executions') + ')' : '')) + '</dd>') + (ends ? '<dt>' + esc(tr('Your retainer')) + '</dt><dd id="fpRetEnds">' + esc(tr('ended: you fought for an enemy of {p}', {p: shortOf(ends.p)})) + '</dd>' : '') + dropRow + usedRow + '</dl>',
 		done || [[tr('Done'), home, true, 'fpDone'], [tr('Another contract'), contracts, false, 'fpAgain']]);
 	$('fpDone').focus();
 }
@@ -782,7 +791,7 @@ async function start() {
 	if (which != 'flashpoint') { location.replace(Ch.url(which, 'flashpoint')); return }
 	let gal = null; try { gal = Sv.unpackGalaxy(await GAL.load()) } catch (e) { gal = null }
 	game.gal = gal || Sv.newGalaxy(+(Q.get('day') || 200)); scripsOn();   /* (0.22.0: the independent colonies' scrips, for the wallet and the exchange) */
-	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs, openRoom, closeRoom, hostBattle, PLAY, Lb, Cht};   /* (the tests' hooks) */
+	if (Q.has('debug')) window.FpDebug = {game, GAL, persist, M, Sv, Gr, offers, contracts, battle, scripsOn, payout, fitting, suitOf, home, Shop, Mk: window.RiftFpMarket, settings, Fs, openRoom, closeRoom, hostBattle, PLAY, Lb, Cht, F};   /* (the tests' hooks) */
 	/* which mercenary: the one played last; the mercenaries' screen when asked for (?mercs) or when none was */
 	let slot = game.gal.mcur, m = null, fresh = false;
 	if (slot == null || Q.has('mercs')) { const c = await chooseMerc(); slot = c.slot; fresh = c.fresh }
