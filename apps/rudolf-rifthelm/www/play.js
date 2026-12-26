@@ -96,6 +96,13 @@ const owner = () => game.port ? F.byId(game.port.owner) : null;
    a hit in the last 8 s, a war's fight or an assault's ships about you, a duel, a cruisebreaker's contest), and for 10 s after;
    the quiet ones otherwise: docked, flying, in cruise */
 const MUSIC = {near: 9000, fight: 12000, hit: 8, linger: 10};
+/* (the owner, 2026-12-26) "Now Playing:": the piece of music that has just begun, with who it is by, and how long ago (real
+   seconds: it shows the same paused or flying). music.js counts each piece's start (state().n) */
+function nowPlaying() {
+	const m = Mu.state(), N = game.nowPlay || (game.nowPlay = {n: 0}), now = performance.now() / 1000;
+	if (m.n && m.n != N.n) { N.n = m.n; N.name = m.name; N.artist = m.artist; N.at = now }
+	return N.name && (N.age == null ? now - N.at : N.age) < H.NOW.show + H.NOW.wipe * 2 ? {name: N.name, artist: N.artist, age: N.age == null ? now - N.at : N.age} : null;
+}
 function musicMood() {
 	if (!s || !scene || !game.pcs) return 'ambient';
 	if (game.docked) return null;   /* (the owner, 2026-12-26: no music docked; a quiet piece from its beginning on leaving) */
@@ -2934,7 +2941,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), travelTime: d => travelTime(d), arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -4327,7 +4334,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		clock: T.clock(game.day).text,
+		clock: T.clock(game.day).text, nowPlaying: nowPlaying(),
 		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),

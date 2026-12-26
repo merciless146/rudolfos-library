@@ -12,6 +12,9 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 			window.heard = async ms => { let m = 0; for (let t = 0; t < ms; t += 100) { m = Math.max(m, loud()); await new Promise(r => setTimeout(r, 100)) } return m }; RiftDebug.step(2) });
 		const a = await until(s => s.kind == 'ambient', 4000), la = await f.evaluate(() => heard(5000));
 		ok('1. flying, with nothing about: one of the quiet pieces, and it is heard', a.kind == 'ambient' && ['home', 'orbit', 'night'].includes(a.track) && la > 0.004, {a, la});
+		/* (2026-12-26) "Now Playing:" with the piece's own name and artist, as it begins */
+		const np = await f.evaluate(() => { const D = RiftDebug; D.step(1); const h = D.game.hudData.nowPlaying, m = RiftMusic.state(); return {h, name: m.name, artist: m.artist, at: !!RiftHUD.nowAt} });
+		ok('1a. as it begins, "Now Playing:" with its name and who it is by', np.h && np.h.name == np.name && np.h.artist == np.artist && np.artist == 'Rifthelm' && np.at, np);
 		await f.evaluate(() => { const D = RiftDebug; D.pirates(2); D.step(3) }); const c = await until(s => s.kind == 'combat', 4000), lc = await f.evaluate(() => heard(3000));
 		ok('2. pirates ahead: within moments one of the fighting pieces, heard, and louder than the quiet one', c.kind == 'combat' && ['burn', 'dock', 'red'].includes(c.track) && lc > la, {c, lc, la});
 		/* how much danger: the enemies within 10 km, their equipment against yours, the mass lock felt */
