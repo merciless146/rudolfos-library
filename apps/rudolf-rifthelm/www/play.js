@@ -1818,7 +1818,7 @@ function openMap() {
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
 	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
 	map.assaults = asMarks();   /* (0.9.32) */
-	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.phaser = !!ship.phaser; map.grid = !!game.settings.mapGrid;
+	mapCarrier(); map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.phaser = !!ship.phaser; map.grid = !!game.settings.mapGrid;
 	if (!map.opened) { map.opened = true; map.home() }
 	map.high = highMark(); if (map.high) map.showHigh();   /* (0.9.99) a high wake read: the star it leads to, picked, with you in the view */
 	if (!map.ready) { map.charting = 1; setTimeout(() => { T.lanes(); map.ready = true; map.charting = 0; if (game.pendingRoute) { const t = T.starAt(game.pendingRoute.id, game.pendingRoute.p); game.pendingRoute = null; if (t) plot(t, true) } }, 60) }
@@ -1828,6 +1828,7 @@ function mapAct(act) {
 	if (act == 'close') closeMap();
 	else if (act == 'home') map.home();
 	else if (act == 'in') map.zoom(1 / 1.6);
+	else if (act == 'carrier') { if (map.sel) carrierOrder(map.sel); mapCarrier() }   /* (your carrier, sent to the star picked: carriers.js MOVE) */
 	else if (act == 'grid') { map.grid = !map.grid; game.settings.mapGrid = map.grid; persist(); Snd.cue('tick') }   /* (the sectors' grid: sectors.js) */
 	else if (act == 'out') map.zoom(1.6);
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
@@ -2933,7 +2934,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), travelTime: d => travelTime(d), arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), travelTime: d => travelTime(d), arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3246,6 +3247,34 @@ function carrierHere() {
 	const at = Cr.parkedPos(game.P, scene.bodies, G.hashStr); if (!at) return;
 	game.cs = {kind: 'carrier', name: c.name, pos: at.pos, radius: Cr.PARK.radius, at, rec: c};
 }
+/* ---------------- (the carriers plan, Part 4; the owner, 2026-12-26) moving the carrier ----------------
+   Ordered from the star map (a star picked, "Move carrier here"); it makes ready for ten hours of the clock, jumps, and is there.
+   Aboard when it jumps, the pilot goes with it; flying beside it, they are left; elsewhere, its arrival is told. */
+const mapCarrier = () => { const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (map) map.carrier = c ? {name: c.name, at: c.at.star, move: c.move ? c.move.star : null} : null };
+function carrierOrder(star) {
+	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P); if (!c) return;
+	if (c.move && c.move.star == star.id) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
+	/* where it parks there: by the world of your claim or colony, else by the port's world, else by the best world */
+	const col = (game.P.colonies || []).find(x => x.id == star.id && x.stage != 'lapsed' && x.stage != 'lost'), pt = T.portFor(star, game.day), world = col ? col.world : pt && pt.world ? pt.world : Co.portWorld(star);
+	const r = Cr.orderMove(game.P, star, world, game.day);
+	say(r.ok ? c.name + ': making ready to jump to ' + star.name + ' (' + r.d.toFixed(1) + ' pc, ' + r.fuel.toLocaleString('en') + ' t of Fuel). It jumps at ' + T.clock(r.at).text + '. Be aboard to go with it.' : r.why, r.ok ? '#7fd1a8' : '#f2a33a'); Snd.cue(r.ok ? 'clearance' : 'refused');
+	if (r.ok) { persist(); if (Port.isOpen() && Port.refresh) Port.refresh() }
+	mapCarrier();
+}
+function carrierMoveStep() {
+	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !c.move || !scene) return;
+	const r = Cr.moveTick(game.P, game.day); if (!r) return;
+	const to = T.starAt(r.to.star, r.to.p);
+	if (game.aboard && game.docked && to && !wingOn()) {   /* (aboard: with it) */
+		enterSystem(to); if (game.cs) { s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0] } populate();
+		if (Port.isOpen()) Port.close(); if (game.cs) openCarrier();
+		say(r.name + ' has jumped to ' + to.name + ', and you with it' + (r.to.world ? ': parked by ' + r.to.world : '') + '.', '#7fd1a8'); Snd.cue('arrive');
+	} else {
+		const was = game.cs; carrierHere(); if (!game.cs) { if (game.nav && game.nav.kind == 'carrier') game.nav = null; if (game.tgt && game.tgt.kind == 'carrier') game.tgt = null; if (game.clearance && game.clearance.port == CARRIER_ID) game.clearance = null; if (game.atc) delete game.atc[CARRIER_ID] }
+		say(r.to.star == game.star.id ? r.name + ' has arrived here' + (r.to.world ? ': parked by ' + r.to.world : '') + '.' : was ? r.name + ' has jumped to ' + r.to.name + ', without you.' : r.name + ' has arrived at ' + r.to.name + '.', '#7fd1a8'); Snd.cue('clearance');
+	}
+	mapCarrier(); persist();
+}
 /* (2026-12-26; plan-rifthelm-drydock-sectors.md Part 9) its deck: two main pads for Large and X-Large hulls, four auxiliary pads for
    Medium ships and smaller (carriers.js, meshes.js DECK), a controller of its own with no traffic but the wing's, a pad always kept
    for its owner. N within 10 km asks for a pad; the ship is flown down onto it by hand: slow, level, inside it, a big hull along
@@ -3342,6 +3371,7 @@ function clockStep(dt) {
 	const d0 = game.day, m0 = Math.floor(d0 * 1440); game.day += dt * T.CLOCK.rate / 86400;
 	if (Math.floor(game.day) > Math.floor(d0)) dayTurn(d0);
 	if (Math.floor(game.day * 1440) != m0 && Port.isOpen() && Port.clock) Port.clock(game.day);
+	carrierMoveStep();
 }
 /* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
 function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }

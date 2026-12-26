@@ -286,7 +286,7 @@ function create() {
 	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.carrier ? 46 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -317,8 +317,15 @@ function create() {
 				const b = {label: window.RiftI18n ? window.RiftI18n.T('Show in orrery') : 'Show in orrery', act: 'orrery', x: px + 12, y: y + 12, w: Math.min(pw - 24, 170), h: 34};
 				ctx.fillStyle = 'rgba(108,201,232,0.16)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
 				textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600});
-				M.pbtn.push(b);
+				M.pbtn.push(b); y += 44;
 			}
+			/* (the carriers plan, Part 4; 2026-12-26) the pilot's own carrier: send it to the star picked, or withdraw that order; where
+			   it is and where it is bound are said */
+			if (M.carrier) { const K = M.carrier, here = K.at == s.id, bound = K.move == s.id;
+				if (here) { text(ctx, K.name + ' is parked here' + (K.move ? ', under orders' : ''), px + 12, y + 24, {size: 12, col: C.green}); y += 30 }
+				else { const b = {label: bound ? 'Withdraw the carrier\'s order' : 'Move carrier here', act: 'carrier', x: px + 12, y: y + 12, w: Math.min(pw - 24, 220), h: 34};
+					ctx.fillStyle = 'rgba(127,209,168,0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.green; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+					textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600}); M.pbtn.push(b); y += 44 } }
 		} else {
 			text(ctx, 'Star map', px + 12, y, {size: 17, weight: 600}); y += 22;
 			for (const l of ['Drag to turn, wheel or pinch to zoom', 'Tap a star to pick it; Enter plots a route', 'Home: back to you · G: close the map · Tab: the orrery', 'Long lanes: dashed amber · lanes: in each power\'s colour', 'Contested space: dashed red · borders: grey']) { text(ctx, l, px + 12, y, {size: 12, col: C.muted}); y += 18 }

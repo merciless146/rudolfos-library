@@ -150,6 +150,13 @@ Still to build here: a flown docking on its pads and its hull as something solid
    a build; selling back refused while it holds goods (built in 0.9.96).
 
 ### Part 4. Moving a carrier
+**Built in part** (2026-12-26, on the owner's word that the carrier should move so that it can be loaded and parked at a build
+site): the jump to another system (`carriers.js` `MOVE`, `canMove`, `orderMove`, `cancelMove`, `moveTick`), ordered from the star
+map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making ready and five resting, Fuel burnt from its own hold
+(a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
+places of item 4 but the safety distance, and the save. **Not built:** the short move within a system and the orrery's button
+(item 1), a route of several jumps given at once (item 2), the power's notice on arrival (item 5), the map's mark of where it is.
+
 1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
    preparation, no Fuel), or a body in another system within range (a jump).
 2. Jump range and Fuel: *start* 40 pc per jump (8 times a light ship's), Fuel by distance and by what it carries (as
