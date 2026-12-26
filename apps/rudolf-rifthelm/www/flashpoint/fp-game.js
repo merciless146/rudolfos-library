@@ -31,7 +31,7 @@
 'use strict';
 const Sr = root.RiftFpStrike;   /* (0.25.0) */
 const Ar = root.RiftFpArms;   /* (0.32.0: the Retro Carbine's rolling recoil) */
-const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
+const Fs = root.RiftFpSettings, Dm = root.RiftFpDamage, Drp = root.RiftFpDrop, Sk = root.RiftFpSky, B = root.RiftFpBattle, Vw = root.RiftFpView, Vo = root.RiftFpVoice, Hd = root.RiftFpHud, In = root.RiftFpInput, Snd = root.RiftFpSound, Hl = root.RiftFpHalls, Rn = root.RiftRender;
 /* (0.38.1) each key once: Bulwark's "lost" and a raid's "wave" were written here a second time and spoke for the others too, so a cannon
    lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's (tests/flashpoint_words_t.js looks) */
 const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost the cannon. Take it back.', hit: 'A hit on their carrier: {p}% of its hull left.', struck: 'We\'re hit: {p}% of our hull left.',
@@ -152,7 +152,7 @@ function run(o) {
 		spawnBox.onclick = e => { const b = e.target.closest('button[data-sp],button[data-fit]'); if (!b) return; if (b.dataset.fit != null) fitPick = +b.dataset.fit; else spawnPick = b.dataset.sp; drawSpawn(); SND.click() };
 		/* pausing: the card with the settings, going on, or leaving (no pay; a loss for standing) */
 		const shown = n => o.chat ? o.chat.shown(n) : n;   /* (rude names hidden, by the filter's checkbox) */
-		let paused = false, done = false, fought = 0;
+		let paused = false, done = false, fought = 0; g.crowd = 0;   /* (Part D7: how long enough people were in it while this player fought, for a Contraband drop) */
 		let setUI = null;
 		function pause() { if (paused || S.over) return; paused = true; g.paused = !NET; IN.setActive(false); pend = {}; menu(); addEventListener('keydown', pausedKey) }
 		function menu() { if (setUI) { setUI.close(); setUI = null }
@@ -200,7 +200,7 @@ function run(o) {
 		g.readout = () => { const r = IN.readout(); if (!r) return null; const me = B.player(S); return me ? r.slice(0, 3).concat(['moving ' + Math.hypot(me.vx, me.vz).toFixed(1) + ' m/s · ' + me.state + (me.onGround ? '' : ' · in the air')], r.slice(3)) : r };
 		g.nearQm = () => BWK && S.bw.phase == 'break' && me.state == 'alive' && Math.hypot(me.x - S.F.QM.x, me.z - (S.F.QM.z - 1.5)) < 3;
 		function leave() { const b = document.getElementById('fpLeave'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr(NET && !N ? 'Leave: the battle ends for everyone?' : 'Leave: no pay, and a loss for your standing?'); return } o.hideCard(); finish(true) }
-		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} if (CH) CH.battle = null; resolve(gone ? {S, left, gone, secs: fought} : {S, left, secs: fought}) }
+		function finish(left, gone) { if (done) return; done = true; if (NET) NET.tick(null); if (paused) o.hideCard(); removeEventListener('keydown', qmKey); if (setUI) setUI.close(); removeEventListener('keydown', pausedKey); IN.destroy(); SND.quiet(); removeEventListener('resize', fit); try { R.clear() } catch (e) {} if (CH) CH.battle = null; resolve(Object.assign({S, left, secs: fought, crowd: g.crowd}, gone ? {gone} : null)) }
 		/* sounds and the HUD's marks from the battle's events */
 		let seq = 0, lastHurt = -9, stepT = 0;
 		/* (0.8.0, Part 2b item 5) the voices: who says what (fp-voice.js), played from where they are; a call captioned on the radio's
@@ -420,7 +420,7 @@ function run(o) {
 		let netAt = performance.now(), held = null, heldAt = 0, netAcc = 0;
 		/* from the time stepped to till now, with these controls: the host's battle stepped (a second at most: a computer that slept
 		   does not run it all at once), or a guest's copy moved on. A press counts in one step only */
-		function go(now, c) { const d = Math.max(0, Math.min(1, (now - netAt) / 1000)); if (!me.bot && !S.over) fought += d; netAt = Math.max(netAt, now); held = c; heldAt = now;
+		function go(now, c) { const d = Math.max(0, Math.min(1, (now - netAt) / 1000)); if (!me.bot && !S.over) { fought += d; if (Drp.crowd(S)) g.crowd += d } netAt = Math.max(netAt, now); held = c; heldAt = now;
 			const c1 = c.click ? Object.assign({}, c, {fire: true}) : c; if (N) { N.frame(d, c1); pend = {}; return }
 			netAcc += d; let first = true; while (netAcc >= B.DT) { netAcc -= B.DT; ROOM.step(first ? c1 : quiet(c)); if (first) pend = {}; first = false } }
 		const quiet = c => Object.assign({}, c, {jump: false, reload: false, swap: false, mode: false, pick: null, nade: false, bash: false, call: null, orders: null, click: false});

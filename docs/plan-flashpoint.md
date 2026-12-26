@@ -375,9 +375,9 @@ Standard item by item, the fitting screen showing how many clones' worth it has 
 worth of an Advanced fitting from a home maker (Part 2d, item 8), given too to a mercenary saved before 0.3.0. The
 market (Flashpoint 0.4.0, `fp-market.js`: Part 2d, item 6), and item 7, the black market's menu, between the mercenaries
 of one galaxy on one computer: listings in the galaxy record, the 2% fee, 30 days, the seller paid when next played. The
-makers' own looks on the models (item 4; Flashpoint 0.33.0, Rifthelm 0.9.86, `fp-look.js`: "The next items" entry 6). Not
-yet: Contraband drops (item 6: none against bots, so they come with
-Part 6's rooms) and the service between players (item 8, Stage D).
+makers' own looks on the models (item 4; Flashpoint 0.33.0, Rifthelm 0.9.86, `fp-look.js`: "The next items" entry 6). Contraband
+drops (item 6) and trade between two people of a room: Stage D, Parts D7 and D9 ([its plan](plan-flashpoint-stage-d.md)). Not yet:
+the service between players (item 8).
 The owner, 2026-12-13.
 1. **Four tiers,** for every item a mercenary wears or carries (frames, modules, weapons, optics and utility items),
    each better than the one before (*start*: Standard ×1, Advanced ×1.15, Prototype ×1.3, Contraband ×1.45 on the

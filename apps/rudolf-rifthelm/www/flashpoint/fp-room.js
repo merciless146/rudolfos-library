@@ -20,12 +20,15 @@
    but that: sides are given, not chosen; gear is capped at Advanced and there is no friendly fire; the battle starts by itself, WAIT s
    after the host is in the room or as soon as it is full; the relay sends newcomers until LATE of it is over (through()); a battle ended,
    whoever is back in the room is in the next one, and it waits for the host only. No chat between strangers yet (TALK).
+   (Part D9) Two people of the room may trade (fp-trade.js): what one says to the other goes by the host's game, which passes on what
+   fp-trade.js clean() makes of it, with the number it really came from, and only so much of it. In a quick match only a trade broken off
+   before is settled; none is begun, since its people are strangers.
    Times in seconds. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
-const Nt = isNode ? require('../net.js') : root.RiftNet, F = isNode ? require('./fp-net.js') : root.RiftFpNet, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
-const GAME = 'flashpoint', SIZE = 16, BACK = 120 /* s a place is kept */, SAY = 0.25 /* s between two tellings of the list */, WISH = 8 /* wishes heard from one guest a second */;
+const Nt = isNode ? require('../net.js') : root.RiftNet, F = isNode ? require('./fp-net.js') : root.RiftFpNet, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Tx = isNode ? require('./fp-trade.js') : root.RiftFpTrade;
+const GAME = 'flashpoint', SIZE = 16, BACK = 120 /* s a place is kept */, SAY = 0.25 /* s between two tellings of the list */, WISH = 8 /* wishes heard from one guest a second */, DEAL = 6, DEALS = 30 /* a trade's messages passed on a second: one guest's, and everybody's */;
 /* quick match: the kinds of battle; how long a room waits before bots fill it; how far a battle may be for someone still to be sent to it; times
    the relay is asked before we open a room of our own; typed chat, off until the owner says (the plan's "Still open": the law on chat
    between strangers) */
@@ -66,7 +69,7 @@ function through(S) {
 
 /* ---------- the host's room ---------- */
 /* o: {tr (net.js ws()), or room (net.js's, opened already: quick()), quick, ver, mode, size, me (fp-net.js claimOf: the host's own), cap (gear's best tier), now, rnd (0 to 1), on(what, a)}
-   on: 'room' (code), 'list', 'end' ({why, text}: the relay lost), 'in' / 'out' (someone, by name), 'go' (a quick match: start it now) */
+   on: 'room' (code), 'list', 'trade' ({from, m}), 'end' ({why, text}: the relay lost), 'in' / 'out' (someone, by name), 'go' (a quick match: start it now) */
 function host(o) {
 	const now = o.now || (() => performance.now() / 1000), key = o.key || (() => Array.from(root.crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('')), tell = (w, a) => { if (o.on) o.on(w, a) };
 	const quick = !!o.quick, H = {role: 'host', quick, phase: 'lobby', code: null, size: Math.max(2, Math.min(SIZE, o.size || SIZE)), mode: o.mode, brief: null, S: null, net: null, people: new Map(), kept: new Map(), over: null, unit: null, cap: o.cap == 'adv' ? 'adv' : null, ff: !!o.ff, plan: null};
@@ -86,11 +89,17 @@ function host(o) {
 	R.on('left', (id, why) => out(id, why));
 	R.on('msg', (m, id) => { const p = H.people.get(id); if (!p) return;
 		if (m.k == 'in') { if (H.net) H.net.hear(id, m); return }
+		if (m.k == 'tr') { deal(id, m.to, m.m); return }
 		if (m.k == 'here') { if (H.net && p.unit && !p.here) { p.here = true; H.net.add(id, p.unit) } return }
 		const t = now(); if (t - p.wishAt > 1) { p.wishAt = t; p.wish = 0 } if (++p.wish > WISH) return;
 		if (m.k == 'side') choose(id, m.side); else if (m.k == 'ready') { if (obj(m.claim)) p.claim = m.claim; ready(id, m.on) } });
 	function choose(id, s) { const p = H.people.get(id); if (!p || quick || H.phase != 'lobby' || one(H.mode) || (s != 'A' && s != 'B') || p.side == s || !room(s)) return false; p.side = s; if (id) p.ready = false; dirty = true; return true }
 	function ready(id, on) { const p = H.people.get(id); if (!p || (H.phase != 'lobby' && !quick) || !id) return; p.ready = !!on; dirty = true; if (quick && p.ready && H.phase == 'battle' && !p.unit && spare() > 0) seatLate(p, null) }
+	/* (Part D9) what one says to another of a trade; true: passed on, or heard here */
+	let deals = 0, dealAt = -9;
+	function deal(from, to, raw) { const p = H.people.get(from), t = now(); if (!p || to === from || !H.people.has(to)) return false; if (from) { if (t - (p.dealAt || -9) > 1) { p.dealAt = t; p.deals = 0 } if (t - dealAt > 1) { dealAt = t; deals = 0 } if (++p.deals > DEAL || ++deals > DEALS) return false }
+		const m = Tx.clean(raw); if (!m || (quick && !Tx.settles(m))) return false; if (to) R.sendTo(to, {k: 'tr', by: from, m}); else tell('trade', {from, m}); return true }
+	H.trade = (to, m) => deal(0, to, m);
 	/* someone gone: a bot has their place; what was theirs is kept a while, but for whoever was removed */
 	function out(id, why) { const p = H.people.get(id); if (!p || !id) return; H.people.delete(id); dirty = true; let was = null;
 		if (H.net) { H.net.drop(id); if (H.S && !H.S.over && p.unit) was = B.leave(H.S, p.unit) || p.was || null }
@@ -141,7 +150,7 @@ function host(o) {
 	return H }
 
 /* ---------- a guest's ---------- */
-/* o: {tr, or room (net.js's, let in already: quick()), quick, ver, code, me (claimOf), back (the key of a place dropped out of), now, on(what, a)}; on: 'paired', 'list', 'battle' (brief), 'end' ({why, text}) */
+/* o: {tr, or room (net.js's, let in already: quick()), quick, ver, code, me (claimOf), back (the key of a place dropped out of), now, on(what, a)}; on: 'paired', 'list', 'battle' (brief), 'trade' ({from, m}), 'end' ({why, text}) */
 function guest(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, quick = !!o.quick, G = {role: 'guest', quick, starts: null /* when a quick match's next battle starts, by this computer's clock */, phase: 'joining', id: null, key: o.back || null, code: o.code, list0: [], mode: null, size: null, cap: null, ff: false, plan: null, on: null /* what the host is at: 'lobby' or 'battle' */, brief: null, copy: null, ended: null, heard: now()};
 	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
@@ -152,10 +161,12 @@ function guest(o) {
 	R.on('end', e => { G.ended = e; tell('end', e) });
 	R.on('msg', m => { G.heard = now();
 		if (m.k == 'st' || m.k == 'full') { if (G.copy) G.copy.hear(m); return }
+		if (m.k == 'tr') { const q = Tx.clean(m.m); if (q && Number.isInteger(m.by) && m.by >= 0 && m.by < SIZE && m.by !== G.id && (!quick || Tx.settles(q))) tell('trade', {from: m.by, m: q}); return }
 		if (m.k == 'you') { if (typeof m.key == 'string' && /^[0-9a-z]{8,64}$/.test(m.key)) G.key = m.key; G.cap = quick || m.cap == 'adv' ? 'adv' : null; return }
 		if (m.k == 'list') { G.list0 = people(m.l); G.mode = Object.prototype.hasOwnProperty.call(FIELDS, m.mode) ? m.mode : null; G.size = num(m.size, 2, SIZE, SIZE); G.cap = quick || m.cap == 'adv' ? 'adv' : null; G.ff = !quick && !!m.ff; G.plan = ruled(brief(m.plan)); G.starts = quick && fin(m.s) ? now() + num(m.s, 0, WAIT, WAIT) : null; G.on = m.phase == 'battle' ? 'battle' : 'lobby'; tell('list', G.list0); return }
 		if (m.k == 'battle') { const b = ruled(brief(m.b)); if (!b) return; G.brief = b; G.phase = 'battle'; G.copy = null; tell('battle', b) } });
 	G.list = () => G.list0;
+	G.trade = (to, m) => R.send({k: 'tr', to, m});
 	G.choose = s => R.send({k: 'side', side: s}); G.ready = (on, claim) => R.send({k: 'ready', on: !!on, claim});
 	/* the copy of the battle to draw (options: options(brief), with the page's sky), and word to the host that the page is ready for it */
 	G.play = battle => { G.copy = F.guest({battle, send: m => R.send(m), now}); R.send({k: 'here'}); return G.copy };

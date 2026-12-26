@@ -237,6 +237,16 @@ Claude before the owner merges, and in a beta before Part D4's LAN button shows.
    late a hit feels) written here before any thought of more than sixteen.
 
 ## Part D7. Contraband drops
+**Status:** built: `fp-drop.js`, `flashpoint.js` (`payout`), `fp-game.js` (how long enough people were there); `tests/flashpoint_trade_t.js` (1 to 6 of its 22),
+`tests/flashpoint_trade_browser_t.js` (9 to 11 of its 14). People have not played it. The figures are all *start*.
+- **When:** four people in the battle together, on both sides (in a squad's battle, four on it), for five minutes of the player's own time in it. A line
+  lost and gone back into counts as one battle. None from a battle left or cut short; one at most from any.
+- **The chance** goes from 1% to 5%: four fifths of the way by place on the scoreboard (the share of the others with fewer points, bots among them; in a
+  squad's battle, one's own side only), one fifth for the win, half of that for a draw. Someone who scored nothing at all has none.
+- **What:** any of the 44 items as likely as another, the needle lance among them, by any of its makers. The pay slip says what was found, or that it was none and
+  what the chance was, or what it takes.
+- **Who rolls:** each player's own game, for its own mercenary, by the scoreboard as `fp-room.js` `tally()` holds it.
+
 Part 2c item 6 as decided: at most one a match, 1% to 5% by how well you played, none against bots alone. *Start*: at least
 four people, on both sides in PvP or one squad in co-op, for at least five minutes. The needle lance comes this way.
 
@@ -258,6 +268,22 @@ Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of 
 5. **Tests:** both layers on a pretended network; the ground's balance with pilots absent, even and one-sided.
 
 ## Part D9. The black market between players
+**Status:** the trade inside a room is built: `fp-trade.js` (the rules, and the change in the save), `fp-room.js` (what the host passes on), `fp-lobby.js` (its
+screen), `merc.js` (`trades`); `tests/flashpoint_trade_t.js` (7 to 22), `tests/flashpoint_trade_browser_t.js` (four pages through the Node relay). People have not used it.
+- **Trade** is beside each name in a room by code or on the network. Each offers up to eight kinds of item above Standard and one sum in a power's
+  currency (a colony's scrip is known in its own galaxy only). A changed offer undoes both agreements, and can be agreed to two seconds later at the soonest (*start*).
+- **Not in a quick match,** whose people are strangers (*start*; `fp-room.js` `deal`). A trade cut off before is settled there too.
+- **The change is made in two steps,** each saved before the next word is said: one side puts what it gives aside, the other makes the trade, the first
+  takes what it gets. Cut off before the second step, neither has lost anything, or the goods put aside come back when the two next meet; after it, the
+  trade is finished then. Tried with the line cut, or a page lost, at sixteen moments, 448 times: done for both or for neither, nothing lost or there twice.
+- **Never met again:** what was put aside comes back after 30 days of the game (*start*), so that nobody can keep another's goods by staying away. If
+  the other had made the trade just then, the goods are there twice; that takes a line cut within a fraction of a second.
+- **What the two saves keep** of a trade is its number and, until it is settled, what was put aside. Nothing is stored anywhere else.
+- **Through the host:** between two guests the host's game passes the words on, checked and bounded (6 a second from one guest, 30 in all), with the number of whoever really
+  sent them. A changed host could lie to both; each still gives and gets only what their own screen showed. The same limit as Part D7's holds: a changed
+  game can offer what it made up.
+- **Measured:** a trade's longest message is under 1 KB, two a second at most while offers change; nothing of it is sent in a battle, whose figures are Part D6's.
+
 **Trade inside a room** (the owner, 2026-12-24): two players in one lobby offer items and money, both agree, and each
 game changes its own save. Nothing is stored anywhere. A trade broken off half way leaves both as they were, or, where a
 connection is lost at the last step, is finished or undone when the two next meet. No fee: nothing is listed.
@@ -465,7 +491,7 @@ One pull request a line, each marking its part here and moving both versions on.
 | 5 | D5: the LAN service (RudolfOS) | Claude | 2 |
 | | **The owner and friends play. What they find comes before the next line.** | the owner | 4, and 5 or the relay |
 | 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
-| 7 | D7: Contraband drops; D9: trade in a room | free agent | 6 |
+| 7 | D7: Contraband drops; D9: trade in a room (built) | free agent | 6 |
 | 8 | D8: pilots in orbit (three PRs) | Claude, with a free agent | 6 |
 | C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
 | C2 | D11: voice in the same channels; the microphone's permission | Claude | C1, 5 |
