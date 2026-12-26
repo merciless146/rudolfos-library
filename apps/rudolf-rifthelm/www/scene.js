@@ -109,27 +109,39 @@ const STATION = {
    x), and its mouth looks straight away from the port, so the two ports' traffic never crosses. Not one of the port classes
    (STATION): it has no people, pads of its own or spin; the port's controller gives its berths (traffic.js). */
 const DRYDOCK = {name: 'Drydock', size: 'L and XL berths', radius: 520, pads: 'L, XL', drydock: true,
-	dock: {z: 300, slot: [560, 320], spins: false},
+	dock: {z: 300, slot: [560, 320], spins: false, deep: 0.25},   /* (deep: docked with a quarter of the hull's length inside, not at its centre's crossing: plan Part 2) */
 	parts: [{shape: 'cyl', r: 420, z0: 120, z1: 300, spin: 0, col: 'dock'},
 		{shape: 'cyl', r: 380, z0: -300, z1: 120, spin: 0, col: 'hull'},
 		{shape: 'box', c: [0, 440, -90], h: [10, 62, 200], n: 4, spin: 0, col: 'truss'},
 		{shape: 'ell', c: [0, 452, 70], r: [36, 30, 62], n: 2, spin: 0, col: 'hab'},
 		{shape: 'box', c: [150, 0, -362], h: [110, 3, 52], n: 2, spin: 0, col: 'radiator'},
 		{shape: 'cyl', r: 12, z0: -430, z1: -300, spin: 0, col: 'truss'}]};
+/* (the owner, 2026-12-25: "The Anchorage will have a Drydock constructed nearby"; plan Part 6) a Precursor anchorage's: cut, not
+   assembled, as the anchorage is: a six-sided hall with the same mouth, three stepped stelae down its sides, a spire aft; no pods,
+   no radiators, and none of the powers' lights (play.js draws its stone and circuits as the anchorage's) */
+const DRYDOCK_PREC = {name: 'Drydock', size: 'Precursor drydock', radius: 560, pads: 'L, XL', drydock: true, prec: true,
+	dock: {z: 300, slot: [560, 320], spins: false, deep: 0.25},
+	parts: [{shape: 'cyl', r: 420, z0: 120, z1: 300, spin: 0, col: 'dock', seg: 6},
+		{shape: 'cyl', r: 380, z0: -300, z1: 120, spin: 0, col: 'hull', seg: 6},
+		{shape: 'box', c: [0, 430, -40], h: [40, 70, 170], n: 3, spin: 0, col: 'hull'},
+		{shape: 'box', c: [0, 500, -40], h: [26, 40, 110], n: 3, spin: 0, col: 'hull'},
+		{shape: 'box', c: [0, 540, -40], h: [14, 20, 60], n: 3, spin: 0, col: 'hull'},
+		{shape: 'cyl', r: 90, z0: -420, z1: -300, spin: 0, col: 'hull', seg: 6},
+		{shape: 'cyl', r: 34, z0: -540, z1: -420, spin: 0, col: 'hull', seg: 6}]};
 const DRY = {off: 1750, pop: 100000};
 /* (the owner, 2026-12-25) "Drydocks will only appear in systems with a sufficient population count by default, or as a separately
    constructed assets by pilots in their colonies." By default: a system of DRY.pop people or more (travel.js population: the
    capitals, the system ports, the colony ports and the asteroid ports, not the small outposts' few thousand). A pilot's own
    colony has none until one is built there (own: its port is a pilot's; built: they have built it. Building it is to come:
    docs/plan-rifthelm-drydock-sectors.md) */
-const drydockBy = (pop, own, built) => own ? !!built : (pop || 0) >= DRY.pop;
-/* which ports have one: every space port of the powers and the players (not a Precursor anchorage, which is no one's to build on) */
-const hasDrydock = cls => !!STATION[cls] && cls != 'anchorage';
+const drydockBy = (pop, own, built, anchorage) => anchorage ? true : own ? !!built : (pop || 0) >= DRY.pop;   /* (an anchorage's is the Precursors' own: whatever the head count) */
+/* which classes of port can have one: every one (a Precursor anchorage's is of its own kind) */
+const hasDrydock = cls => !!STATION[cls];
 /* a port's drydock, placed: beside the port, its mouth away from it */
 function drydockOf(station) {
 	if (!station || !hasDrydock(station.cls)) return null;
-	const axis = station.x, c = add(station.c, mul(axis, DRY.off)), xAx = norm(cross(station.axis, axis)), yAx = cross(axis, xAx);
-	return {cls: 'drydock', def: DRYDOCK, name: station.name + ' ' + DRYDOCK.name, c, axis, x: xAx, y: yAx, spin: 0, parts: partsOfDef(DRYDOCK), world: station.world, field: station.field, of: station, drydock: true};
+	const def = station.cls == 'anchorage' ? DRYDOCK_PREC : DRYDOCK, axis = station.x, c = add(station.c, mul(axis, DRY.off)), xAx = norm(cross(station.axis, axis)), yAx = cross(axis, xAx);
+	return {cls: 'drydock', def, name: station.name + ' ' + def.name, c, axis, x: xAx, y: yAx, spin: 0, parts: partsOfDef(def), world: station.world, field: station.field, of: station, drydock: true};
 }
 /* does a hull pass a port's mouth? (as inMouth: the ship's centre on the axis, three tenths of its radius to spare each side) */
 const mouthTakes = (def, length) => { const D = def.dock, r = Math.max(2, length / 2) * 0.3; return D.iris ? r < D.iris : r < Math.min(D.slot[0], D.slot[1]) / 2 };
@@ -296,7 +308,7 @@ function partVelocity(st, p, part) { return part && part.spin ? cross(mul(st.axi
 /* is the point in the dock mouth (just outside to just inside the mouth plane)? */
 function inMouth(st, p, t, shipR) {
 	const D = st.def.dock, L = toLocal(st, p);
-	if (L[2] > D.z + Math.max(10, shipR) || L[2] < D.z - 40) return false;
+	if (L[2] > D.z + Math.max(10, shipR) || L[2] < D.z - 40 - (D.deep ? shipR * 2 * D.deep : 0)) return false;
 	const q = D.spins ? rotZ(L, -st.spin * t) : L;
 	return D.iris ? Math.hypot(q[0], q[1]) < D.iris - shipR * 0.3 : Math.abs(q[0]) < D.slot[0] / 2 - shipR * 0.3 && Math.abs(q[1]) < D.slot[1] / 2 - shipR * 0.3;
 }
@@ -313,7 +325,7 @@ function dockCheck(st, s, t, clearance) {
 	if (speed > DOCK.speed) return {ok: false, why: 'speed', speed};
 	if (off > DOCK.align) return {ok: false, why: 'align', off};
 	if (spinErr > DOCK.spin) return {ok: false, why: 'spin', spinErr};
-	return L[2] <= D.z ? {ok: true} : {ok: null, through: false};
+	return L[2] <= D.z - (D.deep ? shipR * 2 * D.deep : 0) ? {ok: true} : {ok: null, through: false};   /* (a drydock: with a quarter of its length inside) */
 }
 
 /* ---------- collisions: the ship as a sphere; returns the impact (relative speed into the surface) ---------- */
@@ -515,7 +527,7 @@ function spawn(scene, dist, at) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;

@@ -110,6 +110,7 @@ function render() {
 		+ svcBtn('restock', 'Restock', !C.loadout(ship).guns.length ? 'No weapons fitted' : stock.tons > 0.001 ? money(stock.cost, cur == 'SU' ? 'SU' : cur) + ' · ' + fmt(stock.tons, 1) + ' t munitions' : 'Magazines full', stock.tons <= 0.001) + '<div class="pt-fill"></div><span class="pt-ship">Docked · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
 	const bar = '<nav class="pt-bar" aria-label="Starport">' + SCREENS.map(([k, label], i) => '<button data-screen="' + k + '" class="' + (k == screen ? 'on' : '') + '"' + (k == screen ? ' aria-current="page"' : '') + '><small>F' + (i + 1) + '</small>' + svg(k) + '<span>' + label + '</span></button>').join('') + '</nav>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + body() + '</main>' + bar + '</div>';
+	if (window.RiftSectors) window.RiftSectors.showIn(root);   /* (an unclaimed system by its sector's name: the text only, never the attributes) */
 	roleDraw(); sizeHook(); paintHook();
 }
 const hull = () => P().combat && typeof P().combat.hull == 'number' ? P().combat.hull : 1;
@@ -632,7 +633,7 @@ function roleSvg(el, v) {
 	if (pv) h += '<polygon class="pt-role-pin" points="' + rolePts(cx, cy, r, pv) + '" fill="' + ROLE.lav + '" fill-opacity="0.08" stroke="' + ROLE.lav + '" stroke-width="1.6" stroke-linejoin="round"/>';
 	h += '<polygon class="pt-role-it" points="' + rolePts(cx, cy, r, v) + '" fill="' + col + '" fill-opacity="0.2" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/>';
 	v.forEach((x, k) => { h += '<circle cx="' + (cx + Math.cos(roleAng[k]) * r * x).toFixed(1) + '" cy="' + (cy + Math.sin(roleAng[k]) * r * x).toFixed(1) + '" r="3.4" fill="' + col + '" stroke="#101a2d" stroke-width="1.5"/>' });
-	el.innerHTML = h;
+	el.innerHTML = h; if (window.RiftSectors) window.RiftSectors.showIn(el);
 }
 function roleDraw() {
 	cancelAnimationFrame(ROLE.anim);

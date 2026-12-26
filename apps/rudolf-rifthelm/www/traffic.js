@@ -17,18 +17,25 @@ const SIZES = ['S', 'M', 'L', 'XL', 'C'];
 const ATC = {window: 300, dwell: [90, 420], range: 10000};
 /* a space port's pads: by size (the larger stations have more large pads); no capital berths in space. (2026-12-25) The Large and
    X-Large ones are berths in the port's drydock (scene.js), the asteroid port's too, which had no X-Large pad before it */
-const STATION_PADS = {trefoil: {S: 10, M: 8, L: 4, XL: 2}, bloom: {S: 10, M: 8, L: 4, XL: 2}, lantern: {S: 9, M: 8, L: 5, XL: 2}, geode: {S: 10, M: 8, L: 6, XL: 2}, halo: {S: 8, M: 8, L: 5, XL: 3}};
+/* (2026-12-25, the owner: "the drydock has separate air-traffic control since the ships docking there are in different
+   weight-classes"; and of small ships there when the port is full: "No, it may be in proximity to the starport but it's a separate
+   structure") A space port's own controller has its Small and Medium pads; its drydock's controller (a port {drydock: true, cls})
+   has the Large and X-Large berths. Neither gives the other's: a Small ship may take a Medium pad, a Large ship an X-Large berth,
+   and that is all. (A surface port keeps one controller for every size, a small ship taking a larger pad when its own are full.) */
+const STATION_PADS = {trefoil: {S: 10, M: 8}, bloom: {S: 10, M: 8}, lantern: {S: 9, M: 8}, geode: {S: 10, M: 8}, halo: {S: 8, M: 8}};
+const DRYDOCK_PADS = {anchorage: {L: 2, XL: 1}, trefoil: {L: 4, XL: 2}, bloom: {L: 4, XL: 2}, lantern: {L: 5, XL: 2}, geode: {L: 6, XL: 2}, halo: {L: 5, XL: 3}};
+const DRY_ID = 'drydock', dryClass = cls => cls == 'L' || cls == 'XL';
 /* a hull's pad class */
 function classOf(hull) {
 	const z = hull && hull.size;
 	return z == 'XS' || z == 'S' ? 'S' : z == 'M' ? 'M' : z == 'L' ? 'L' : z == 'XL' ? 'XL' : z == 'Capital' ? 'C' : 'S';
 }
 /* the pads a ship of a class may be given, in the order they're tried: its own, then larger; capital: berths only */
-const allowed = cls => cls == 'C' ? ['C'] : SIZES.slice(SIZES.indexOf(cls), 4);
+const allowed = (cls, split) => cls == 'C' ? ['C'] : split ? (cls == 'S' ? ['S', 'M'] : cls == 'M' ? ['M'] : cls == 'L' ? ['L', 'XL'] : ['XL']) : SIZES.slice(SIZES.indexOf(cls), 4);   /* (split: a space port's or a drydock's) */
 /* the pads of a port: a surface port's from its layout (surface.js), a space port's by class; each {n, size} */
 function padsOf(port, layout) {
 	if (port && port.surface && layout) return layout.pads.map(p => ({n: p.n, size: p.size, c: p.c, r: p.r}));
-	const counts = STATION_PADS[port && port.cls] || STATION_PADS.lantern, out = []; let n = 0;
+	const counts = port && port.drydock ? DRYDOCK_PADS[port.cls] || DRYDOCK_PADS.lantern : STATION_PADS[port && port.cls] || STATION_PADS.lantern, out = []; let n = 0;
 	for (const z of SIZES) for (let i = 0; i < (counts[z] || 0); i++) out.push({n: ++n, size: z});
 	return out;
 }
@@ -39,7 +46,7 @@ function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math
 function make(port, layout, opts) {
 	const o = opts || {}, pads = padsOf(port, layout).map(p => Object.assign(p, {who: null, until: 0, docked: false}));
 	const r = rng((port && (port.id || '') + '|' + (port.world || port.cls)) + '|' + (o.seed || ''));
-	const C = {id: port && port.id || 'orbital', name: port && port.name || '', pads, queue: [], r, t: o.t || 0, npc: 0,
+	const C = {id: port && port.id || 'orbital', name: port && port.name || '', split: !(port && port.surface && layout), pads, queue: [], r, t: o.t || 0, npc: 0,
 		npcRate: o.npcRate != null ? o.npcRate : pads.filter(p => p.size != 'C').length / 8, events: []};
 	/* NPCs already on some of the pads when the pilot arrives */
 	const busy = o.busy != null ? o.busy : 0.4;
@@ -48,8 +55,8 @@ function make(port, layout, opts) {
 }
 const dwell = C => ATC.dwell[0] + C.r() * (ATC.dwell[1] - ATC.dwell[0]);
 function hold(C, p, who, until, docked) { p.who = who; p.until = until; p.docked = !!docked }
-const freePad = (C, cls) => { for (const z of allowed(cls)) { const p = C.pads.find(x => x.size == z && !x.who); if (p) return p } return null };
-const canEverLand = (C, cls) => allowed(cls).some(z => C.pads.some(p => p.size == z));
+const freePad = (C, cls) => { for (const z of allowed(cls, C.split)) { const p = C.pads.find(x => x.size == z && !x.who); if (p) return p } return null };
+const canEverLand = (C, cls) => allowed(cls, C.split).some(z => C.pads.some(p => p.size == z));
 /* where a ship stands: {pad} (cleared), {queued: place (1 first)}, or null */
 function status(C, who) {
 	const p = C.pads.find(x => x.who == who); if (p) return {pad: p.n, size: p.size, until: p.until, docked: p.docked};
@@ -105,6 +112,6 @@ function serve(C, t) {
    when it leaves, so that play.js can fly the ones near the pilot in and out: 'npcIn' and 'npcOut' events) */
 function settleNpc(C, who, t) { const p = C.pads.find(x => x.who == who); if (p) { p.docked = true; p.until = t + 30 + dwell(C); C.events.push({k: 'npcIn', who, pad: p.n, size: p.size}) } }
 
-const RiftTraffic = {ATC, SIZES, STATION_PADS, classOf, allowed, padsOf, make, request, status, docked, release, claim, tick};
+const RiftTraffic = {DRYDOCK_PADS, DRY_ID, dryClass, ATC, SIZES, STATION_PADS, classOf, allowed, padsOf, make, request, status, docked, release, claim, tick};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftTraffic; else root.RiftTraffic = RiftTraffic;
 })(typeof window != 'undefined' ? window : globalThis);
