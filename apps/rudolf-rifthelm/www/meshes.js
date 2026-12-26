@@ -878,6 +878,19 @@ function ship(length, quality, spec) {
    yellow, joined by beams and braced to the spine, a floodlight at each corner; four crane booms reaching forward from
    the front ring to a hull plate they hold between them; containers of building stock stacked round the spine aft,
    fuel tanks beside them, and radiators either side of the engines. Nose on +z, `length` long. */
+/* (the owner, 2026-12-25: plan-rifthelm-drydock-sectors.md, Part 9) "Player-owned carriers and construction ships will be able to
+   dock large or XL ships on their main pads, with auxiliary pad access for Medium ships and below."
+   Where their pads are, in the ship's own frame (x to starboard, y up, z to the bow), in lengths of the ship: a main pad is a
+   berth, x and z its middle, hw and hl its half width and half length, the hull lying along it; an auxiliary pad a ring of radius
+   r. y: the deck there. A constructor ship's main pad is a mooring alongside (open: held from either side of its plane).
+   The mains come first: their numbers are the controller's (traffic.js DECK_PADS). */
+const DECK = {
+	carrier: {length: 1800, pads: [
+		{n: 1, kind: 'main', x: -0.085, y: 0.0335, z: 0.11, hw: 0.075, hl: 0.225}, {n: 2, kind: 'main', x: 0.085, y: 0.0335, z: 0.11, hw: 0.075, hl: 0.225},
+		...[-0.125, -0.045, 0.045, 0.125].map((x, i) => ({n: 3 + i, kind: 'aux', x, y: 0.0335, z: -0.215, r: 0.035}))]},
+	constructor: {length: 600, pads: [
+		{n: 1, kind: 'main', x: -0.62, y: 0, z: 0, hw: 0.3, hl: 0.75, open: true},
+		{n: 2, kind: 'aux', x: -0.1, y: 0.069, z: -0.26, r: 0.075}, {n: 3, kind: 'aux', x: 0.1, y: 0.069, z: -0.26, r: 0.075}]}};
 function constructorShip(length, quality) {
 	const hi = quality != 'low', m = new Mesh(), Y = [0.86, 0.62, 0.12, 0], R = seedOf('constructor');
 	const stock = [[0.58, 0.3, 0.16, 0], [0.26, 0.36, 0.5, 0], [0.7, 0.7, 0.66, 0], [0.32, 0.42, 0.3, 0]];
@@ -907,6 +920,16 @@ function constructorShip(length, quality) {
 	for (const s of [-1, 1]) { beam(m, [s * 0.016, 0, -0.3], [s * 0.07, 0, -0.3], 0.005, COL.truss); block(m, -0.47, -0.36, ends(s * 0.2, 0.07, -0.003, 0.003), null, COL.radiator) }
 	block(m, -0.5, -0.42, ends(0, 0.07, -0.05, 0.05), ends(0, 0.05, -0.04, 0.04), HC.dark);
 	for (let i = 0; i < 3; i++) glow(m, (i - 1) * 0.045, 0, 0.018, 0.03, -0.501);
+	/* (DECK.constructor) its pads: a platform over the stock aft with two auxiliary pads; and to port two mooring booms with a rail
+	   of lights between their tips, where a Large or X-Large hull lies alongside */
+	{ const [M0, A1, A2] = DECK.constructor.pads;
+		block(m, -0.36, -0.16, ends(0, 0.19, A1.y - 0.007, A1.y - 0.001), null, HC.mid);
+		for (const s of [-1, 1]) beam(m, [s * 0.1, 0.02, -0.26], [s * 0.1, A1.y - 0.006, -0.26], 0.006, COL.truss);
+		for (const a of [A1, A2]) m.add(box([a.x, a.y, a.z], [a.r * 0.82, 0.001, a.r * 0.82], [0.19, 0.2, 0.23, 0]));
+		const rail = M0.x + M0.hw;   /* (the mooring's inner edge) */
+		for (const z of [-0.2, 0.22]) { beam(m, [0, 0, z], [rail, 0, z], 0.007, Y); glowBox(m, [rail, 0, z], 0.009) }
+		block(m, -0.2, 0.22, ends(rail, 0.004, -0.004, 0.004), null, COL.truss);
+		if (hi) glowBox(m, [rail, 0.008, 0.01], 0.005) }
 	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
 	return m;
 }
@@ -937,11 +960,14 @@ function ownCarrier(length, quality, col) {
 	block(m, -0.4, 0.34, ends(0, 0.17, 0.02, 0.032), null, deck);
 	for (const s of [-1, 1]) block(m, -0.39, 0.33, ends(s * 0.165, 0.002, 0.032, 0.035), null, COL.window);
 	if (hi) for (let i = 0; i < 10; i++) block(m, -0.36 + i * 0.07, -0.335 + i * 0.07, ends(0, 0.004, 0.032, 0.0345), null, COL.light);
-	/* twelve pads: four large to port, four medium and four small to starboard */
-	const pads = [[-0.085, 0.05, 0.032, 4, -0.33, 0.165], [0.05, 0.03, 0.022, 4, -0.33, 0.165], [0.125, 0.018, 0.013, 4, -0.33, 0.165]];
-	for (const [x, hw, hz, n, z0, dz] of pads) for (let i = 0; i < n; i++) { const z = z0 + i * dz + hz;
-		block(m, z - hz, z + hz, ends(x, hw, 0.032, 0.0335), null, pad);
-		if (hi) for (const e of [z - hz - 0.002, z + hz]) block(m, e, e + 0.002, ends(x, hw, 0.032, 0.0355), null, COL.light) }
+	/* (2026-12-26, DECK.carrier: the twelve pads in three sizes made way) two main pads forward, side by side, each a berth for a
+	   Large or an X-Large hull lying along it, a bar of light at each end and a line of lamps down its outer edge; four auxiliary
+	   pads abreast aft of them, before the tower, for Medium ships and smaller */
+	for (const p of DECK.carrier.pads) {
+		if (p.kind == 'main') { block(m, p.z - p.hl, p.z + p.hl, ends(p.x, p.hw, 0.032, 0.0335), null, pad);
+			if (hi) { for (const e of [p.z - p.hl - 0.002, p.z + p.hl]) block(m, e, e + 0.002, ends(p.x, p.hw, 0.032, 0.0355), null, COL.light);
+				for (let i = 0; i <= 8; i++) m.add(box([p.x + Math.sign(p.x) * p.hw, 0.0345, p.z - p.hl + i * p.hl / 4], [0.0015, 0.0012, 0.0015], COL.light)) } }
+		else { m.add(box([p.x, 0.03275, p.z], [p.r * 0.86, 0.00075, p.r * 0.86], pad)); if (hi) for (const e of [-1, 1]) block(m, p.z + e * p.r * 0.9 - 0.001, p.z + e * p.r * 0.9 + 0.001, ends(p.x, p.r * 0.8, 0.032, 0.0355), null, COL.light) } }
 	/* the dock for big hulls: between the hulls under the deck at the bow, open ahead, lit inside */
 	block(m, 0.1, 0.34, ends(0, 0.064, -0.05, -0.046), null, HC.dark);
 	block(m, 0.1, 0.104, ends(0, 0.064, -0.046, 0.02), null, COL.window);
@@ -1030,6 +1056,6 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);

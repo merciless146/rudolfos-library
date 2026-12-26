@@ -1453,12 +1453,12 @@ function requestDock() {
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
-		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed) { apEngage('dock'); return }
+		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed && c0.port != CARRIER_ID) { apEngage('dock'); return }   /* (a deck's pad is flown by hand: the autopilot's deck landing comes later) */
 	}
 	/* (0.9.100) your own carrier: N goes aboard in its reach when no port is nearer; with it as the navigation target, within 10 km
 	   (or anywhere, where there is nothing else to ask) N says how near to come */
 	if (game.cs && !game.docked) { const dC = len(sub(s.p, game.cs.pos)) - game.cs.radius, pn = portsNear()[0];
-		if ((dC < window.RiftCarriers.PARK.board && (!pn || pn.d > dC + game.cs.radius)) || (game.nav == game.cs && (dC < 10000 || (!game.site && !pn)))) { carrierAct(); return } }
+		if ((dC < window.RiftCarriers.DOCK.range && (!pn || pn.d > dC + game.cs.radius)) || (game.nav == game.cs && (dC < window.RiftCarriers.DOCK.range || !game.site))) { carrierAct(); return } }   /* (with it as the navigation target it answers from anywhere, but by a build site, where N is the site's) */
 	if (!st && game.site) { colonyAct(); return }   /* (0.5.1: a claim or build here; a built colony's surface port is docked at like any) */
 	const near = portsNear();
 	if (!near.length) { say('There is no port in this system', '#f2a33a'); Snd.cue('refused'); return }
@@ -1937,7 +1937,7 @@ function update(dt) {
 	game.nvK = Math.max(0, Math.min(1, (game.nvK || 0) + (game.nv ? 1 : -1) * dt * 4));
 	/* the route's next jump, by itself (an assist) */
 	if (game.autoJumpAt != null && game.t >= game.autoJumpAt) { game.autoJumpAt = null; if (!game.jump && !game.landed && game.route && game.route.legs.length) requestJump() }   /* (night vision fades in and out over a quarter of a second) */
-	atcStep();
+	atcStep(); carrierStep();
 	M.apply(fit, s);
 	s.hatch = hatchOpen();
 	/* a jump: charging (flying on), then the tunnel (the ship out of normal space) */
@@ -2925,7 +2925,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3238,18 +3238,45 @@ function carrierHere() {
 	const at = Cr.parkedPos(game.P, scene.bodies, G.hashStr); if (!at) return;
 	game.cs = {kind: 'carrier', name: c.name, pos: at.pos, radius: Cr.PARK.radius, at, rec: c};
 }
-/* N at it: taken aboard within its reach, slowly (a flown docking on its deck comes with its pads' traffic) */
+/* (2026-12-26; plan-rifthelm-drydock-sectors.md Part 9) its deck: two main pads for Large and X-Large hulls, four auxiliary pads for
+   Medium ships and smaller (carriers.js, meshes.js DECK), a controller of its own with no traffic but the wing's, a pad always kept
+   for its owner. N within 10 km asks for a pad; the ship is flown down onto it by hand: slow, level, inside it, a big hull along
+   its berth; down, the clamps lock and the pilot is aboard */
+const CARRIER_ID = 'carrier';
+const carrierFrame = () => ({pos: game.cs.pos, right: game.cs.at.right, up: game.cs.at.up, fwd: game.cs.at.fwd});
+const carrierAtc = () => { game.atc = game.atc || {}; return game.atc[CARRIER_ID] || (game.atc[CARRIER_ID] = Atc.make({id: CARRIER_ID, deck: 'carrier', name: game.cs.name}, null, {t: game.t, keep: Atc.classOf(baseShip)})) };
+const carrierPad = n => window.RiftCarriers.padAt('carrier', n, carrierFrame());
+const carrierMine = () => game.cs && game.clearance && game.clearance.port == CARRIER_ID && game.clearance.pad && !game.clearance.queued ? carrierPad(game.clearance.pad) : null;
 function carrierAct() {
 	const Cr = window.RiftCarriers, cs = game.cs, d = len(sub(s.p, cs.pos)) - cs.radius;
-	if (d > Cr.PARK.board || len(s.v) > Cr.PARK.speed) { game.tgt = cs; say('Go aboard within ' + H.fmtDist(Cr.PARK.board) + ' of ' + cs.name + ', under ' + Cr.PARK.speed + ' m/s (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
+	if (d > Cr.DOCK.range) { game.tgt = cs; say('Ask ' + cs.name + ' for a pad within ' + H.fmtDist(Cr.DOCK.range) + ' (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
+	const cls = Atc.classOf(baseShip), C = carrierAtc(); C.keep = cls; const r = Atc.request(C, 'me', cls, game.t);   /* (the pad kept is one for the ship flown now) */
+	if (r.why == 'size') { say(cs.name + ': no pad for a capital ship. The main pads take Large and X-Large hulls, the auxiliary pads Medium ships and smaller.', '#f2a33a'); Snd.cue('refused'); return }
+	if (r.queued) { game.clearance = {port: CARRIER_ID, queued: r.queued, of: r.of}; say(cs.name + ': every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue.', '#6cc9e8'); Snd.cue('clearance'); return }
+	const kind = Atc.padKind(r.size); game.clearance = {port: CARRIER_ID, pad: r.pad, size: r.size, until: r.until}; game.nav = cs;
+	say(cs.name + ': ' + (r.again ? 'you have ' : 'clearance granted, ') + Cr.PAD_WORD[kind] + ' ' + r.pad + '. ' + (kind == 'main' ? 'Set her down along the berth, under ' : 'Set down inside the ring, under ') + Cr.DOCK.speed + ' m/s.', '#7fd1a8'); Snd.cue('clearance');
+}
+/* each step with a pad given: is the ship down on it? */
+function carrierStep() {
+	if (!game.cs || game.docked || game.landed) { if (game.cs) game.cs.touch = null; return }
+	const pad = carrierMine(); if (!pad) { game.cs.touch = null; return }
+	const B = R.basis(s.q), t = window.RiftCarriers.touch(pad, {p: s.p, v: s.v, up: B.u, fwd: B.f, length: ship.length}); game.cs.touch = t;
+	if (t.down) carrierAboard(pad);
+}
+function carrierAboard(pad) {
+	const Cr = window.RiftCarriers, cs = game.cs;
 	cloakDown(); game.docked = true; game.aboard = true; s.v = [0, 0, 0]; s.w = [0, 0, 0]; game.ap = null; fit.o2 = fit.o2Max;
+	Atc.docked(carrierAtc(), 'me'); if (game.clearance) game.clearance.until = Infinity; game.cs.pad = pad.n;
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
-	say('Aboard ' + cs.name + '.', '#7fd1a8'); persist(); openCarrier();
+	say('Down on ' + Cr.PAD_WORD[pad.kind] + ' ' + pad.n + ': the clamps lock. Aboard ' + cs.name + '.', '#7fd1a8'); persist(); openCarrier();
 }
 function openCarrier() {
 	Port.openCarrier({carrier: true, P: game.P, ship, star: game.star, day: game.day, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
 		say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(),
-		onLaunch: () => { const cs = game.cs; game.docked = false; game.aboard = false; s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30); s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, cs.at.up);
+		onLaunch: () => { const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
+			/* (lifted straight up off its pad, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
+			if (pad) { s.p = add(pad.pos, mul(cs.at.up, Math.max(160, ship.length * 0.45))); s.v = mul(cs.at.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
+			s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, cs.at.up); Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
 			game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus() }});
 }
 /* the claim here: the beacon site (a world), or the constructor once the beacon is down */
@@ -4023,7 +4050,13 @@ function draw() {
 	/* (0.9.100) your own carrier where it is parked: its model, or a point of light from afar */
 	if (game.cs) { const A = game.cs.at, sl = norm(sub(sun.pos, game.cs.pos));
 		if (len(sub(game.cs.pos, cam.p)) > LOD.stationLo) items.push({id: 'owncarrier:far', pos: game.cs.pos, light: sl, sprite: {radius: 500, col: [0.6, 0.62, 0.66]}});
-		else items.push({id: 'owncarrier', pos: game.cs.pos, rot: mat3(A.right, A.up, A.fwd), light: sl, amb: 0.18}) }
+		else { items.push({id: 'owncarrier', pos: game.cs.pos, rot: mat3(A.right, A.up, A.fwd), light: sl, amb: 0.18});
+			/* its pads' lamps (plan Part 9, item 6): at each pad's corners, green for a free pad, red for one taken; the pilot's own
+			   pad pulses green */
+			const C9 = game.atc && game.atc[CARRIER_ID], mine = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance.pad : null, K9 = window.RiftCarriers, D9 = K9.deckOf('carrier');
+			if (D9) for (const p0 of D9.pads) { const pad = carrierPad(p0.n), held = C9 && C9.pads.find(x => x.n == p0.n && x.who), me = mine == p0.n, col = me || !held ? [0.25, 0.95, 0.4] : [0.95, 0.2, 0.15], a = me ? 0.55 + 0.45 * Math.sin(game.t * 5) : 0.8;
+				const hx = pad.kind == 'main' ? pad.hw : pad.r * 0.8, hz = pad.kind == 'main' ? pad.hl : pad.r * 0.8;
+				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'pad', pad: p0.n}) } } }
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') {
 		/* (0.9.97) level with its world: its keel towards the ground it builds on (it had lain as the galaxy's axes fell) */
 		const w = game.site.world, up = w && w.pos ? norm(sub(game.site.pos, w.pos)) : [0, 1, 0], f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = norm(cross(up, f0)), f = cross(r, up);
@@ -4163,8 +4196,11 @@ function hudDraw(cam) {
 	if (Tg.kind == 'fight') { const F0 = Tg.W; target.kind = tr(FIGHT[F0.f.size]) + ' · ' + fightCount(F0); target.dock = {line1: F0.f.sides.map((k, i) => powerWord(k) + (F0.alive ? ' ' + F0.alive[i] : '')).join(' – '), line2: F0.next < F0.f.waves.length ? tr('More ships may come') : '', col: '#f2d36a'} }
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
-	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, ok = d < K.PARK.board;
-		target.kind = 'your fleet carrier'; target.dock = {line1: ok ? 'Press N to go aboard' : 'Go aboard within ' + H.fmtDist(K.PARK.board), line2: 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t', col: ok ? '#7fd1a8' : '#6cc9e8'} }
+	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, pad = carrierMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance : null;
+		target.kind = 'your fleet carrier';
+		target.dock = pad ? {line1: K.PAD_WORD[pad.kind].replace(/^./, c => c.toUpperCase()) + ' ' + pad.n + (t ? ' · ' + H.fmtDist(t.off) + ' off · ' + H.fmtDist(Math.abs(t.h)) + (t.h < 0 ? ' under' : ' up') : ''), line2: t && t.why ? K.TOUCH_SAY[t.why] : 'Set down slowly', col: t && !t.why ? '#7fd1a8' : t && (t.why == 'out' || t.why == 'high') ? '#6cc9e8' : '#f2a33a'}
+			: cl && cl.queued ? {line1: 'In the queue: ' + ord(cl.queued), line2: 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t', col: '#6cc9e8'}
+			: {line1: d < K.DOCK.range ? 'Press N for a pad' : 'Ask for a pad within ' + H.fmtDist(K.DOCK.range), line2: 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t', col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'} }
 	if (Tg.kind == 'site') {
 		const c = Tg.colony, d = len(sub(s.p, Tg.pos)) - (c.stage == 'building' ? Tg.radius : 0);
 		target.kind = c.stage == 'building' ? 'constructor · ' + Co.PORTS[c.port].name.toLowerCase() : 'your claim · ' + Co.PORTS[c.port].name.toLowerCase();

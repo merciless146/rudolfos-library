@@ -129,6 +129,34 @@ function parkedPos(P, bodies, hash) {
 	const fwd = [rr[1] * up[2] - rr[2] * up[1], rr[2] * up[0] - rr[0] * up[2], rr[0] * up[1] - rr[1] * up[0]];
 	return {pos: b.pos.map((x, i) => x + up[i] * b.radius * (w ? PARK.radii : PARK.star)), up, right: rr, fwd, world: w ? w.name : null};
 }
+/* ---- (the owner, 2026-12-25; plan-rifthelm-drydock-sectors.md Part 9) the decks: main pads for Large and X-Large ships, auxiliary
+   pads for Medium ships and smaller, on a carrier and on a constructor ship. Their places are the model's (meshes.js DECK); their
+   numbers the controller's (traffic.js DECK_PADS: the mains first). Docking is by pad, as at a port on the ground: slow, level,
+   inside it; a main pad's hull lies along it ---- */
+const Me = () => req('meshes.js', 'RiftMeshes');
+const DOCK = {speed: 20, level: 0.8, along: 0.8, up: [60, 0.35], range: 10000};   /* m/s; cosines; the height it may be down from: 60 m or 0.35 of the ship's length */
+const deckOf = kind => { const M0 = Me(); return (M0 && M0.DECK && M0.DECK[kind]) || null };
+/* which pads a class of ship is given: 'main' (L, XL), 'aux' (S, M), or null (a capital ship: none) */
+const padKindFor = cls => cls == 'L' || cls == 'XL' ? 'main' : cls == 'S' || cls == 'M' ? 'aux' : null;
+/* a pad in the world: frame {pos, right, up, fwd} (the ship the deck is on). {n, kind, pos (its middle, on the deck), right, up, fwd,
+   hw, hl (m, a main pad) or r (m, an auxiliary one), open} */
+function padAt(kind, n, frame) {
+	const D = deckOf(kind), p = D && D.pads.find(x => x.n == n); if (!p || !frame) return null; const L = D.length, k = v => v * L;
+	const pos = [0, 1, 2].map(i => frame.pos[i] + frame.right[i] * k(p.x) + frame.up[i] * k(p.y) + frame.fwd[i] * k(p.z));
+	return Object.assign({n: p.n, kind: p.kind, pos, right: frame.right, up: frame.up, fwd: frame.fwd, open: !!p.open}, p.kind == 'main' ? {hw: k(p.hw), hl: k(p.hl)} : {r: k(p.r)});
+}
+/* is a ship down on its pad? pad: padAt's; ship: {p, v, up, fwd, length}. {down, why: null | 'out' | 'high' | 'under' | 'fast' |
+   'level' | 'along', off (m, from the pad's middle, over the deck), h (m, above the deck)} */
+function touch(pad, ship) {
+	const d = [0, 1, 2].map(i => ship.p[i] - pad.pos[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+	const x = dot(d, pad.right), h = dot(d, pad.up), z = dot(d, pad.fwd), off = Math.hypot(x, z), top = Math.max(DOCK.up[0], DOCK.up[1] * (ship.length || 0));
+	const inside = pad.kind == 'main' ? Math.abs(x) <= pad.hw && Math.abs(z) <= pad.hl : off <= pad.r;
+	const why = !inside ? 'out' : (pad.open ? Math.abs(h) : h) > top ? 'high' : !pad.open && h < 0 ? 'under' : Math.hypot(...ship.v) > DOCK.speed ? 'fast'
+		: !pad.open && dot(ship.up, pad.up) < DOCK.level ? 'level' : pad.kind == 'main' && Math.abs(dot(ship.fwd, pad.fwd)) < DOCK.along ? 'along' : null;
+	return {down: !why, why, off, h, x, z};
+}
+const PAD_WORD = {main: 'main pad', aux: 'auxiliary pad'};
+const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', under: 'From above: this is the deck\'s underside', fast: 'Slower: under ' + DOCK.speed + ' m/s', level: 'Level with the deck', along: 'Turn to lie along the berth'};
 /* a record from a save: itself made safe, or null */
 function clean(x) {
 	const num = v => typeof v == 'number' && isFinite(v), obj = o => o && typeof o == 'object' && !Array.isArray(o), numMap = o => obj(o) && Object.values(o).every(v => num(v) && v >= 0);
@@ -139,6 +167,6 @@ function clean(x) {
 	const cost = {}; if (numMap(x.cost)) for (const k of Object.keys(hold)) if (x.cost[k] != null) cost[k] = x.cost[k];   /* (0.9.100) */
 	return {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0};
 }
-const RiftCarriers = {PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);
