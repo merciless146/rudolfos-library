@@ -97,7 +97,8 @@ const owner = () => game.port ? F.byId(game.port.owner) : null;
    the quiet ones otherwise: docked, flying, in cruise */
 const MUSIC = {near: 9000, fight: 12000, hit: 8, linger: 10};
 function musicMood() {
-	if (!s || !scene || !game.pcs || game.docked) return 'ambient';
+	if (!s || !scene || !game.pcs) return 'ambient';
+	if (game.docked) return null;   /* (the owner, 2026-12-26: no music docked; a quiet piece from its beginning on leaving) */
 	const now = game.t, near = (n, r) => len(sub(n.s.p, s.p)) < r; let hot = !!game.duel || !!cruX();
 	if (!hot && !game.cruise.on) hot = (game.hitAt != null && now - game.hitAt < MUSIC.hit) || !!(game.as && game.as.on && !game.as.over)
 		|| game.npcs.some(n => n.cs && !n.cs.dead && n.s && n.member == null && (((isHostile(n) || n.foe == ME) && n.role != 'depot' && near(n, MUSIC.near)) || (n.fight && near(n, MUSIC.fight))));
@@ -3198,10 +3199,12 @@ function wreckStep() {
 /* ---------------- colonies ---------------- */
 /* (0.9.98) an asteroid port sits in a field: the field's asteroids that would lie in it, or in the way to its mouth, are not there
    (the port's builders cleared them) */
+/* (2026-12-26, the owner: "Asteroids should never obstruct the traffic lanes for a starport or drydock") the port's and its
+   drydock's: none in either's hull, none in the space either's lanes take out to past their last lights (strobes.js inTheWay),
+   whether the port is counted as in the field or only near it */
 function clearOfPort(rocks) {
-	if (!st || !st.field) return rocks;
-	const keep = st.def.radius + 260, mouth = add(st.c, mul(st.axis, st.def.dock.z + 1500));
-	return rocks.filter(r => len(sub(r.pos, st.c)) > keep + r.radius && distSeg(r.pos, st.c, mouth) > 420 + r.radius);
+	const at = [st, dd].filter(Boolean); if (!at.length) return rocks;
+	return rocks.filter(r => !at.some(o => Sb.inTheWay(o.def, Sc.toLocal(o, r.pos), r.radius)));
 }
 const distSeg = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab))); return len(sub(p, add(a, mul(ab, t)))) };
 /* ---------------- (0.9.100) the pilot's own fleet carrier, where it is parked (carriers.js; the carriers plan, Part 3) ---------------- */

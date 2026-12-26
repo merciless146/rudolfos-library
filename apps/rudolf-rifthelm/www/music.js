@@ -365,7 +365,10 @@ function tick() {
 	let want = S.on && S.vol > 0 ? P.env.mood() : null; if (want && !(levelOf(want) > 0)) want = null;
 	const c = P.cur;
 	if (c && c.kind != want) { leave(now, FADE[c.kind]); P.restAt = now + (want == 'ambient' ? REST.after : 0); return }
-	if (!c) { if (want && now >= P.restAt) start(C, B.out, want, now); return }
+	/* (the owner, 2026-12-26: "the music should stop for a pilot when they dock and play from the beginning of a random non-combat
+	   track when they exit") with no music wanted (docked: mood() gives none) any rest between pieces is over, so the next piece
+	   wanted begins at once, from its beginning */
+	if (!c) { if (!want) P.restAt = 0; else if (now >= P.restAt) start(C, B.out, want, now); return }
 	const lv = levelOf(c.kind); if (Math.abs(lv - c.level) > 1e-4 && now - c.since > 0.3) { c.level = lv; c.V.mus.gain.cancelScheduledValues(now); c.V.mus.gain.setTargetAtTime(lv, now, 0.08) }
 	while (c.next < now + AHEAD) {
 		/* a fight's level, bar by bar: up at once (with a crash), down only when two bars running ask for less */
