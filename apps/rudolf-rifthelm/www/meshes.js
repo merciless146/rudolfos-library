@@ -889,9 +889,12 @@ const DECK = {
 	   to keep its 2 XL (able to dock L and XL ships) pads while having 8 M (able to dock M, S, and XS ships) pads") one main pad and
 	   four auxiliary pads on each face: side 1 the upper face, -1 the lower, where "up" for a ship setting down is the carrier's down.
 	   half: its half width, for a ship getting out from between its faces */
-	carrier: {length: 1800, half: 0.182, pads: [
-		{n: 1, kind: 'main', side: 1, x: 0, y: 0.04, z: 0.11, hw: 0.075, hl: 0.225}, {n: 2, kind: 'main', side: -1, x: 0, y: -0.04, z: 0.11, hw: 0.075, hl: 0.225},
-		...[1, -1].flatMap((side, k) => [-0.105, -0.035, 0.035, 0.105].map((x, i) => ({n: 3 + k * 4 + i, kind: 'aux', side, x, y: side * 0.04, z: -0.2, r: 0.032})))]},
+	carrier: {length: 1800, half: 0.185, pads: [
+		/* (the owner, 2026-12-26, later: "Have the Medium landing pads lined-up along the pontoons on the sides ... Move the large pads
+		   back so that they are directly in front of the bridge (top-side) and the comms array (bottom-side)") the main pad aft on the
+		   lattice, its after end at the bridge; the auxiliary pads in a line on each pontoon, two to a pontoon on each face */
+		{n: 1, kind: 'main', side: 1, x: 0, y: 0.04, z: -0.215, hw: 0.075, hl: 0.225}, {n: 2, kind: 'main', side: -1, x: 0, y: -0.04, z: -0.215, hw: 0.075, hl: 0.225},
+		...[1, -1].flatMap((side, k) => [[-0.15, -0.32], [-0.15, -0.12], [0.15, -0.32], [0.15, -0.12]].map(([x, z], i) => ({n: 3 + k * 4 + i, kind: 'aux', side, x, y: side * 0.04, z, r: 0.032})))]},
 	constructor: {length: 600, pads: [
 		{n: 1, kind: 'main', x: -0.62, y: 0, z: 0, hw: 0.3, hl: 0.75, open: true},
 		{n: 2, kind: 'aux', x: -0.1, y: 0.069, z: -0.26, r: 0.075}, {n: 3, kind: 'aux', x: 0.1, y: 0.069, z: -0.26, r: 0.075}]}};
@@ -940,59 +943,71 @@ function constructorShip(length, quality) {
 /* (0.9.100; rebuilt 2026-12-26) a pilot's own fleet carrier (carriers.js): its own design, in the pilot's colours, not the small
    factions' Bastion. The owner, 2026-12-26: "the carriers should have a pontoon-style construction which the cargo containers fit
    between inside of a lattice of trusses instead of a barge-style hull. The carrier should also have the pads on both sides, not
-   just the top, so as to appear almost symmetrical except for the comms arrays and the bridge."
-   Two long pontoons, round, each with its engines aft and a tapered bow; between them a lattice of trusses (four longerons, a
-   frame every bay, the bays braced), and in the lattice the cargo containers of its hold, in the open. On the lattice's upper
-   and lower faces alike (DECK.carrier): a main pad forward, a berth for a Large or X-Large hull, and four auxiliary pads abreast
-   aft of it. Only the upper face has the bridge, aft on the centre line, with its mast and dishes. A red lamp to port and a green
-   to starboard; a band of the pilot's colour (`col`, [r, g, b]) down each pontoon and round the bridge. Nose on +z, `length` long
-   (1,800 m). */
+   just the top, so as to appear almost symmetrical except for the comms arrays and the bridge." And, the same day: "Have the Medium
+   landing pads lined-up along the pontoons on the sides, then shift the bridge back so that it's slightly behind the engines. Move
+   the large pads back so that they are directly in front of the bridge (top-side) and the comms array (bottom-side). ... The space
+   forward of the XL pads and the tips of the pontoons will be where the cargo containers go."
+   Two long pontoons, round, each with its engines aft and a tapered bow; between them, their whole length, a lattice of trusses
+   (four longerons, a frame every bay, the bays braced). Aft on the lattice, on its upper and lower faces alike (DECK.carrier), a
+   main pad, a berth for a Large or X-Large hull; on each pontoon, above and below, two auxiliary pads in a line. Forward of the
+   main pads, as far as the pontoons' tips, the lattice holds the cargo containers of its hold, in the open. Right aft on the centre
+   line, a little behind the engines, the bridge above and the comms arrays (a mast and its dishes) below. A red lamp to port and a
+   green to starboard; a band of the pilot's colour (`col`, [r, g, b]) down each pontoon and round the bridge. Nose on +z, `length`
+   long (1,800 m). */
 function ownCarrier(length, quality, col) {
 	const hi = quality != 'low', m = new Mesh(), C = (col || [0.2, 0.55, 0.85]).concat(0), pad = [0.19, 0.2, 0.23, 0];
 	const R = seedOf('owncarrier'), stock = [[0.58, 0.3, 0.16, 0], [0.26, 0.36, 0.5, 0], [0.66, 0.66, 0.62, 0], [0.32, 0.42, 0.3, 0]];
-	const PX = 0.15, PR = 0.032, LX = 0.11, LY = 0.036, Z0 = -0.42, Z1 = 0.36, sides = hi ? 10 : 8;
+	const PX = 0.15, PR = 0.032, LX = 0.11, LY = 0.036, Z0 = -0.44, Z1 = 0.44, ZE = -0.44, sides = hi ? 10 : 8;
+	const main = DECK.carrier.pads[0], cargo0 = main.z + main.hl + 0.012;   /* (the containers begin just forward of the main pads) */
 	for (const s of [-1, 1]) {
 		/* a pontoon: its body, its bow, its engines; the pilot's band and a row of lit ports down its outer side; its running lamp */
-		tube(m, s * PX, 0, [PR, PR], [PR, PR], -0.44, 0.38, sides, HC.mid, null, HC.dark);
+		tube(m, s * PX, 0, [PR, PR], [PR, PR], -0.38, 0.38, sides, HC.mid, null, HC.dark);
 		tube(m, s * PX, 0, [PR, PR], [PR * 0.25, PR * 0.25], 0.38, 0.5, sides, HC.mid, null, HC.dark);
-		tube(m, s * PX, 0, [PR * 1.08, PR * 1.08], [PR * 1.02, PR * 1.02], -0.5, -0.44, sides, HC.dark);
-		for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) glow(m, s * PX + (i - 0.5) * 0.028, (r - 0.5) * 0.028, 0.011, 0.011, -0.501);
-		block(m, -0.36, 0.34, ends(s * (PX + PR + 0.0006), 0.0012, -0.007, 0.004), null, C);
-		block(m, -0.32, 0.3, ends(s * (PX + PR * 0.94), 0.0012, 0.009, 0.014), null, COL.window);
+		tube(m, s * PX, 0, [PR * 1.08, PR * 1.08], [PR * 1.02, PR * 1.02], ZE, -0.38, sides, HC.dark);
+		for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) glow(m, s * PX + (i - 0.5) * 0.028, (r - 0.5) * 0.028, 0.011, 0.011, ZE - 0.001);
+		block(m, -0.34, 0.34, ends(s * (PX + PR + 0.0006), 0.0012, -0.007, 0.004), null, C);
+		block(m, -0.3, 0.3, ends(s * (PX + PR * 0.94), 0.0012, 0.009, 0.014), null, COL.window);
 		m.add(box([s * (PX + PR + 0.003), 0.0, 0.3], [0.004, 0.004, 0.004], s < 0 ? [0.95, 0.15, 0.12, 1] : [0.15, 0.9, 0.3, 1]));
 		/* the lattice's longerons on this side, upper and lower */
 		for (const u of [-1, 1]) beam(m, [s * LX, u * LY, Z0], [s * LX, u * LY, Z1], 0.004, COL.truss);
 	}
-	/* the frames: at each, a bar across from pontoon to pontoon above and below, and a post either side; the bays between them
-	   braced on each side, one way and then the other */
-	const bays = hi ? 10 : 5, dz = (Z1 - Z0) / bays;
-	for (let k = 0; k <= bays; k++) { const z = Z0 + k * dz;
-		for (const u of [-1, 1]) beam(m, [-PX, u * LY, z], [PX, u * LY, z], 0.0035, COL.truss);
+	/* the frames: at each, a bar across above and below (from pontoon to pontoon, but between the bows only the lattice's width),
+	   and a post either side; the bays between them braced on each side, one way and then the other */
+	const bays = hi ? 12 : 6, dz = (Z1 - Z0) / bays;
+	for (let k = 0; k <= bays; k++) { const z = Z0 + k * dz, w = z > 0.38 ? LX : PX;
+		for (const u of [-1, 1]) beam(m, [-w, u * LY, z], [w, u * LY, z], 0.0035, COL.truss);
 		for (const s of [-1, 1]) beam(m, [s * LX, -LY, z], [s * LX, LY, z], 0.0035, COL.truss);
 		if (hi && k < bays) for (const s of [-1, 1]) beam(m, [s * LX, k % 2 ? LY : -LY, z], [s * LX, k % 2 ? -LY : LY, z + dz], 0.0025, HC.dark);
 	}
-	/* its hold: the containers in the lattice's bays, three abreast and two high, in the open (some bays not full) */
-	for (let k = 0; k < bays; k++) { const z = Z0 + (k + 0.5) * dz;
-		if (!hi) { m.add(box([0, 0, z], [LX * 0.86, LY * 0.8, dz * 0.4], stock[Math.floor(R() * stock.length)])); continue }
-		for (let q = 0; q < 3; q++) for (const u of [-1, 1]) { if (R() < 0.14) continue; m.add(box([(q - 1) * 0.068, u * 0.0165, z], [0.03, 0.0145, dz * 0.4], stock[Math.floor(R() * stock.length)])) } }
+	/* its hold: the containers in the lattice forward of the main pads, as far as the pontoons' tips, three abreast and two high,
+	   in the open (some places empty) */
+	{ const rows = hi ? 6 : 3, cz = (Z1 - 0.006 - cargo0) / rows;
+		for (let k = 0; k < rows; k++) { const z = cargo0 + (k + 0.5) * cz;
+			if (!hi) { m.add(box([0, 0, z], [LX * 0.86, LY * 0.8, cz * 0.42], stock[Math.floor(R() * stock.length)])); continue }
+			for (let q = 0; q < 3; q++) for (const u of [-1, 1]) { if (R() < 0.1) continue; m.add(box([(q - 1) * 0.068, u * 0.0165, z], [0.03, 0.0145, cz * 0.42], stock[Math.floor(R() * stock.length)])) } } }
 	/* the pads, on both faces alike (DECK.carrier): a main pad's plate with a bar of light at each end and lamps down its edges;
-	   an auxiliary pad's plate with a bar of light fore and aft */
+	   an auxiliary pad's plate on a saddle over its pontoon, a bar of light fore and aft */
 	for (const p of DECK.carrier.pads) { const y0 = p.side * 0.0365, y1 = p.side * 0.04, lo = Math.min(y0, y1), up = Math.max(y0, y1), lit = [Math.min(y1, p.side * 0.0425), Math.max(y1, p.side * 0.0425)];
 		if (p.kind == 'main') { block(m, p.z - p.hl, p.z + p.hl, ends(p.x, p.hw, lo, up), null, pad);
 			for (const e of [p.z - p.hl - 0.002, p.z + p.hl]) block(m, e, e + 0.002, ends(p.x, p.hw, lit[0], lit[1]), null, COL.light);
 			if (hi) for (const sx of [-1, 1]) for (let i = 1; i < 4; i++) m.add(box([p.x + sx * p.hw, p.side * 0.041, p.z - p.hl + i * p.hl / 2], [0.0015, 0.0012, 0.0015], COL.light)) }
-		else { m.add(box([p.x, (y0 + y1) / 2, p.z], [p.r * 0.86, Math.abs(y1 - y0) / 2, p.r * 0.86], pad));
+		else { const sy = [p.side * PR * 0.8, y0].sort((a, b) => a - b);
+			block(m, p.z - p.r * 0.7, p.z + p.r * 0.7, ends(p.x, p.r * 0.6, sy[0], sy[1]), null, HC.dark);
+			m.add(box([p.x, (y0 + y1) / 2, p.z], [p.r * 0.86, Math.abs(y1 - y0) / 2, p.r * 0.86], pad));
 			if (hi) for (const e of [-1, 1]) block(m, p.z + e * p.r * 0.9 - 0.001, p.z + e * p.r * 0.9 + 0.001, ends(p.x, p.r * 0.8, lit[0], lit[1]), null, COL.light) } }
-	/* the bridge: on the upper face only, aft on the centre line, stepped; its windows all round, the pilot's band, the mast and
-	   the dishes of its comms arrays */
-	block(m, -0.42, -0.34, ends(0, 0.045, 0.036, 0.08), ends(0, 0.038, 0.036, 0.075), HC.hull);
-	block(m, -0.407, -0.353, ends(0, 0.032, 0.08, 0.112), ends(0, 0.027, 0.075, 0.104), HC.mid);
-	block(m, -0.409, -0.351, ends(0, 0.034, 0.089, 0.1), ends(0, 0.029, 0.083, 0.093), COL.window);
-	block(m, -0.422, -0.338, ends(0, 0.047, 0.054, 0.061), ends(0, 0.04, 0.052, 0.058), C);
-	block(m, -0.385, -0.375, ends(0, 0.004, 0.112, 0.162), null, HC.dark);
-	glowBox(m, [0, 0.164, -0.38], 0.005);
-	if (hi) { for (const s of [-1, 1]) { beam(m, [s * 0.02, 0.112, -0.395], [s * 0.05, 0.13, -0.395], 0.003, COL.truss); m.add(box([s * 0.054, 0.132, -0.395], [0.012, 0.012, 0.002], HC.hull)) }
-		block(m, -0.365, -0.355, ends(0, 0.02, 0.112, 0.124), null, HC.hull) }
+	/* right aft, a little behind the engines, on the centre line: the bridge above, stepped, its windows all round and the pilot's
+	   band; below it the comms arrays, a mast with its dishes; both carried on a short spine from the lattice's after end */
+	const B0 = -0.5, B1 = -0.452;
+	block(m, B0, B1, ends(0, 0.045, -0.036, 0.08), ends(0, 0.04, -0.036, 0.076), HC.hull);
+	for (const s of [-1, 1]) beam(m, [s * 0.03, 0, B1], [s * 0.03, 0, Z0], 0.006, COL.truss);
+	block(m, B0 + 0.008, B1 - 0.006, ends(0, 0.032, 0.08, 0.112), ends(0, 0.028, 0.076, 0.106), HC.mid);
+	block(m, B0 + 0.006, B1 - 0.004, ends(0, 0.034, 0.089, 0.1), ends(0, 0.03, 0.085, 0.095), COL.window);
+	block(m, B0 - 0.002, B1 + 0.002, ends(0, 0.047, 0.054, 0.061), ends(0, 0.042, 0.052, 0.058), C);
+	glowBox(m, [0, 0.118, (B0 + B1) / 2], 0.004);
+	block(m, B0 + 0.019, B0 + 0.029, ends(0, 0.004, -0.165, -0.036), null, HC.dark);
+	glowBox(m, [0, -0.167, B0 + 0.024], 0.005);
+	for (const s of [-1, 1]) { beam(m, [s * 0.004, -0.09, B0 + 0.024], [s * 0.04, -0.11, B0 + 0.024], 0.003, COL.truss); m.add(box([s * 0.045, -0.112, B0 + 0.024], [0.013, 0.013, 0.002], HC.hull)) }
+	if (hi) { block(m, B0 + 0.004, B0 + 0.014, ends(0, 0.022, -0.06, -0.036), null, HC.mid); m.add(box([0, -0.14, B0 + 0.03], [0.01, 0.01, 0.002], HC.hull)) }
 	for (let i = 0; i < m.p.length; i++) m.p[i] *= length;
 	return m;
 }

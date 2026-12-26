@@ -217,6 +217,10 @@ fit between inside of a lattice of trusses instead of a barge-style hull. The ca
 just the top, so as to appear almost symmetrical except for the comms arrays and the bridge. This should allow the carrier to keep
 its 2 XL (able to dock L and XL ships) pads while having 8 M (able to dock M, S, and XS ships) pads"): built so; item 1's "two on
 the deck" and item 2's "four" are now one main and four auxiliary pads on each of its two faces.
+And (the owner, later that day): "Have the Medium landing pads lined-up along the pontoons on the sides, then shift the bridge back
+so that it's slightly behind the engines. Move the large pads back so that they are directly in front of the bridge (top-side) and
+the comms array (bottom-side). The cargo containers will occupy the front of the ship in the open space left. The space forward of
+the XL pads and the tips of the pontoons will be where the cargo containers go.": built so.
 
 **Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
 (`carriers.js` `SOLID`, `hit`). **Not built:** docking at a constructor ship in the game and its build screen (item 5); the

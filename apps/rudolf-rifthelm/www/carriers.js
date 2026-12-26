@@ -158,7 +158,7 @@ function touch(pad, ship) {
 }
 /* the carrier as a solid (plan Part 9: a hull that flies into it is stopped): its lattice, its two pontoons and its bridge, as
    boxes in its own frame, in lengths of the ship: [x0, x1, y0, y1, z0, z1] (meshes.js ownCarrier) */
-const SOLID = {carrier: [[-0.118, 0.118, -0.04, 0.04, -0.42, 0.36], [-0.182, -0.118, -0.032, 0.032, -0.5, 0.5], [0.118, 0.182, -0.032, 0.032, -0.5, 0.5], [-0.045, 0.045, 0.04, 0.112, -0.42, -0.34]]};   /* (2026-12-26: the lattice with its pads on both faces, the two pontoons, the bridge) */
+const SOLID = {carrier: [[-0.118, 0.118, -0.04, 0.04, -0.44, 0.44], [-0.185, -0.118, -0.04, 0.04, -0.44, 0.5], [0.118, 0.185, -0.04, 0.04, -0.44, 0.5], [-0.045, 0.045, -0.04, 0.112, -0.5, -0.44]]};   /* (2026-12-26: the lattice with its main pads, the two pontoons with their pads' saddles, the bridge aft; the comms mast below it is not in it) */
 /* how big a ball stands for a hull against a deck: a hull lies flat on it, so far less than half its length */
 const hullBall = length => Math.max(6, Math.min(length / 2, 0.12 * length + 8));
 /* does a ball at p of radius rad touch it? frame: the ship the deck is on. {normal (out of it, in the world), depth, box} or null */
