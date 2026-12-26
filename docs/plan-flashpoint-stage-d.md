@@ -340,8 +340,9 @@ and team. Galaxy chat channel is available while docked at a port or in the Flas
 Instance and Team at all three relays, `net.js`, `chat.js`, the filter; docs/duel-protocol.md, "Typed chat". Step 2's first half built (Rifthelm 0.9.112): Rifthelm's screens, for wings and
 duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (below), voice at the Library's two relays, in `net.js` and
 `voice.js`. Step 2's second half built: Flashpoint's screens (`fp-chat.js`), so typed chat is whole in both games. Voice in `rudolf-duel` built (RudolfOS, 1.6.5): a home network
-carries speech as the Library's two relays do. Next: the microphone from Rudolf OS (item 6, for 1.6.5; a pull request of its own that a fresh
-Claude session reviews before the merge), then voice's screens; then Galaxy.
+carries speech as the Library's two relays do. The microphone from Rudolf OS built (item 6; RudolfOS, 1.6.5, `desktop/gamemic165.js`, in a pull
+request a fresh Claude session reviews before the merge; the game kit's `RG.mic`, 1.10.0). Next: voice's screens in both games, kept off where
+typed chat is off (quick match); then Galaxy.
 - **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
   and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
   WebKitGTK 2.52.6, the latter in `rudolf-webkit` (Lite) and in `capprobe163` (Native's capture setup):
@@ -362,6 +363,13 @@ Claude session reviews before the merge), then voice's screens; then Galaxy.
   of 48,000 Hz, one channel, as `voice.js`'s `feed()` takes it); refusing in Settings, closing the game or locking the
   screen stops the desktop's own track, which closes it at once. *Not measured:* a real microphone, and Chromium's sound from this
   machine's made-up one (it opened, and gave silence; with Chromium's own stand-in microphone the sound arrived whole).
+- **The microphone, as built:** the desktop asks "Rifthelm wants to use the microphone", once, only for a game the Library signed whose PKGINFO says
+  `permissions = microphone`, after a click or a key (a gamepad's button is not one to a browser, so turning voice on wants a click or key; talking
+  by a gamepad's button then works). It opens as voice is turned on, hands over sound only while the player talks, and is closed after 60 s
+  (*start*) without a word, by the lock, the screen saver, the window minimised or on another workspace: the next word opens it again. Taken
+  back in Settings, or the game closed or its frame gone to another page (from one game to the other too), it is over and must be turned on again.
+  Flashpoint and Rifthelm are one package, so one answer is for both. Tried in all three engines with a made-up microphone: a tone arrived whole,
+  48,000 a second, and `voice.js` packed it. *Not tried:* a real microphone, and what its echo cancelling does on Lite and Native.
 - **Voice at the relay** (docs/duel-protocol.md, "Voice"): the channels, places, sides and the host's word are typed chat's, by the same code. Off
   until a player turns it on: until then the relay sends them no sound and passes none on from them. Four speak at once in a
   channel (*start*). Speech has a limit of its own, so it never costs a game its messages; somebody whose line is behind is sent none.
