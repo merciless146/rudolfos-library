@@ -10,18 +10,25 @@ try {
 	ok('1. pad classes by hull size: XS and S use S pads, M, L and XL their own, capital ships capital berths', cls('wren') == 'S' && A.classOf({size: 'S'}) == 'S' && A.classOf({size: 'M'}) == 'M' && A.classOf({size: 'L'}) == 'L' && A.classOf({size: 'XL'}) == 'XL' && A.classOf({size: 'Capital'}) == 'C');
 	ok('2. a ship may be given its own class or larger, never smaller; capital ships only berths', A.allowed('S').join() == 'S,M,L,XL' && A.allowed('M').join() == 'M,L,XL' && A.allowed('XL').join() == 'XL' && A.allowed('C').join() == 'C');
 	/* a quiet station: its own class first */
-	const st = {id: 'orbital', cls: 'lantern'};
+	const st = {id: 'orbital', cls: 'lantern'}, dry = {id: 'drydock', cls: 'lantern', drydock: true};   /* (2026-12-25: a space port, and its drydock, each with a controller of its own) */
 	let C = A.make(st, null, {busy: 0, npcRate: 0});
-	ok('3. a space port has 24 pads (S to XL, no capital berth)', C.pads.length == 24 && !C.pads.some(p => p.size == 'C'), C.pads.map(p => p.size).join(''));
+	{ const D = A.make(dry, null, {busy: 0, npcRate: 0});
+	ok('3. a space port\'s controller has its Small and Medium pads (17), its drydock\'s the Large and X-Large berths (7); no capital berth at either', C.pads.length == 17 && C.pads.every(p => p.size == 'S' || p.size == 'M') && D.pads.length == 7 && D.pads.every(p => p.size == 'L' || p.size == 'XL') && D.id == 'drydock', [C.pads.map(p => p.size).join(''), D.pads.map(p => p.size).join('')]) }
 	const r1 = A.request(C, 'me', 'M', 0);
 	ok('4. a pad of the ship\'s own class first, with five minutes to dock', r1.ok && r1.size == 'M' && r1.until == 300, r1);
 	/* every M pad taken: a larger one; every S, M, L and XL taken: the queue */
 	C = A.make(st, null, {busy: 0, npcRate: 0}); C.pads.filter(p => p.size == 'M').forEach((p, i) => { p.who = 'x' + i; p.docked = true; p.until = 1e9 });
 	const r2 = A.request(C, 'me', 'M', 0);
-	ok('5. with its class full, a smaller ship gets a larger pad', r2.ok && r2.size == 'L', r2);
-	C = A.make(st, null, {busy: 0, npcRate: 0}); C.pads.filter(p => p.size == 'XL').forEach((p, i) => { p.who = 'x' + i; p.docked = true; p.until = 1e9 });
-	const r3 = A.request(C, 'me', 'XL', 0), r3b = A.request(C, 'tiny', 'S', 0);
-	ok('6. a larger ship is never given a smaller pad: with the XL pads full it queues, while a small ship still lands', r3.queued == 1 && r3b.ok && r3b.size == 'S', [r3, r3b]);
+	{ const C2 = A.make(st, null, {busy: 0, npcRate: 0}); C2.pads.filter(p => p.size == 'S').forEach((p, i) => { p.who = 'x' + i; p.docked = true; p.until = 1e9 }); const s2 = A.request(C2, 'tiny', 'S', 0);
+	  const D2 = A.make(dry, null, {busy: 0, npcRate: 0}); D2.pads.filter(p => p.size == 'L').forEach((p, i) => { p.who = 'x' + i; p.docked = true; p.until = 1e9 }); const l2 = A.request(D2, 'big', 'L', 0);
+	  ok('5. with its class full, a Small ship gets a Medium pad and a Large ship an X-Large berth; a Medium ship with the Medium pads full queues at the port (the drydock is not for it)', s2.ok && s2.size == 'M' && l2.ok && l2.size == 'XL' && r2.queued == 1, [s2, l2, r2]) }
+	C = A.make(dry, null, {busy: 0, npcRate: 0}); C.pads.filter(p => p.size == 'XL').forEach((p, i) => { p.who = 'x' + i; p.docked = true; p.until = 1e9 });
+	const r3 = A.request(C, 'me', 'XL', 0), r3b = A.request(C, 'large', 'L', 0);
+	ok('6. a larger ship is never given a smaller pad: with the X-Large berths full it queues, while a Large ship still docks', r3.queued == 1 && r3b.ok && r3b.size == 'L', [r3, r3b]);
+	{ const Pt = A.make(st, null, {busy: 0, npcRate: 0}), Dk = A.make(dry, null, {busy: 0, npcRate: 0});
+	  ok('6a. neither controller ever gives the other\'s: the port refuses a Large and an X-Large ship outright, the drydock a Small and a Medium one, however empty it is', A.request(Pt, 'l', 'L', 0).why == 'size' && A.request(Pt, 'x', 'XL', 0).why == 'size' && A.request(Dk, 's', 'S', 0).why == 'size' && A.request(Dk, 'm', 'M', 0).why == 'size' && A.dryClass('L') && A.dryClass('XL') && !A.dryClass('M') && !A.dryClass('S'));
+	  let pin = new Set(), din = new Set(); const P2 = A.make(st, null, {seed: 'a'}), D3 = A.make(dry, null, {seed: 'a'}); for (let t2 = 0; t2 <= 3600; t2 += 5) { for (const e of A.tick(P2, t2)) if (e.k == 'npcIn') pin.add(e.size); for (const e of A.tick(D3, t2)) if (e.k == 'npcIn') din.add(e.size) }
+	  ok('6b. each has its own traffic: over an hour the port\'s arrivals are Small and Medium, the drydock\'s Large and X-Large', pin.size > 0 && [...pin].every(z => z == 'S' || z == 'M') && din.size > 0 && [...din].every(z => z == 'L' || z == 'XL'), [[...pin], [...din]]) }
 	ok('7. a capital ship can\'t land at a space port at all (no berth): refused', A.request(C, 'cap', 'C', 0).why == 'size');
 	/* the queue: first come, first served, players and NPCs alike */
 	C = A.make(st, null, {busy: 0, npcRate: 0}); C.pads.forEach((p, i) => { p.who = 'npcx' + i; p.docked = true; p.until = 100 + i });
@@ -39,7 +46,7 @@ try {
 	const r5 = A.request(C, 'me', 'S', 302); A.docked(C, 'me'); const held = A.tick(C, 2000);
 	ok('11. once docked the pad is held with no clock, until the ship leaves', r5.ok && !held.some(e => e.who == 'me') && A.status(C, 'me').docked && (A.release(C, 'me'), A.status(C, 'me') === null));
 	/* a revoked pad goes to the next in the queue */
-	C = A.make(st, null, {busy: 0, npcRate: 0}); C.pads.forEach((p, i) => { if (p.size != 'XL') { p.who = 'x' + i; p.docked = true; p.until = 1e9 } });
+	C = A.make(dry, null, {busy: 0, npcRate: 0}); C.pads.forEach((p, i) => { if (p.size != 'XL') { p.who = 'x' + i; p.docked = true; p.until = 1e9 } });
 	const ra = A.request(C, 'me', 'XL', 0), rb = A.request(C, 'me2', 'XL', 0), rc = A.request(C, 'me3', 'XL', 0);
 	const rev = A.tick(C, 301);
 	ok('12. a revoked pad goes to the next in the queue', ra.ok && rb.ok && rc.queued == 1 && rev.some(e => e.k == 'revoked' && e.who == 'me') && rev.some(e => e.k == 'cleared' && e.who == 'me3'), rev);
