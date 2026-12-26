@@ -453,6 +453,9 @@ const betterRoute = (a, b, by) => !b || !b.ok ? a : !a || !a.ok ? b : (by == 'fu
 /* ---------- (the owner, 2026-12-26) the clock ----------
    "Re-adjust how the in-game timeframe is measured so that the minutes and hours are also counted as well, and the clock runs even
    while a player is docked. Jumps will only take in-game hours now, compared to in-game days."
+   (The owner, 2026-12-26, of the clock stopping while the game is paused or closed: "Option 1, but leave this open to be changed
+   later with the planned full online play and server support": it runs only while the game's own step does (play.js clockStep),
+   and nothing else advances it; when a server keeps the time, that one function is where its clock comes in.)
    The game's day is a number of days with its fraction: the hour and the minute are in the fraction. It runs all the time the game
    does, docked or flying (play.js clockStep), CLOCK.rate game seconds to a second: a minute of play is an hour, 24 minutes a day.
    A jump takes CLOCK.jumpHours, a lane leg CLOCK.laneHours, a wormhole's crossing or a phase CLOCK.phaseHours (TRAVEL.jumpDays,

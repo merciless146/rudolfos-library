@@ -62,13 +62,13 @@ const errs = [];
 		/* travel to a free port */
 		await f.click('#fpTravelHome'); f = await until(() => !!document.getElementById('fpPlaces'));
 		const T = await f.evaluate(() => ({here: document.getElementById('fpHere').textContent, rows: [...document.querySelectorAll('#fpPlaces button[data-p]')].map(b => b.textContent), places: RiftFpMarket.places(FpDebug.game.m)}));
-		ok('4. Travel lists where they can go, each with who hires there, and where they are now', /^You are at /.test(T.here) && /hires here/.test(T.here) && T.rows.length == T.places.length && T.rows.every(r => /hires here|No power holds it/.test(r) && /Go: a day/.test(r)), T.rows.slice(0, 3));
+		ok('4. Travel lists where they can go, each with who hires there, and where they are now', /^You are at /.test(T.here) && /hires here/.test(T.here) && T.rows.length == T.places.length && T.rows.every(r => /hires here|No power holds it/.test(r) && /Go: two hours/.test(r)), T.rows.slice(0, 3));
 		await shot('3-travel');
 		const fi = T.places.findIndex(p => p.k == 'free'), d0 = await f.evaluate(() => FpDebug.game.gal.day);
 		await f.click('#fpPlaces button[data-p="' + fi + '"]'); f = await until(() => /^Arrived at /.test((document.getElementById('fpArrived') || {}).textContent || ''));
 		const A1 = await f.evaluate(() => ({port: FpDebug.game.m.port, day: FpDebug.game.gal.day, where: document.getElementById('fpWhere').textContent}));
 		for (let i = 0; i < 40; i++) { g = await bg(); if (g && g.paint == 'minor-' + T.places[fi].id) break; await sleep(100) }
-		ok('5. a day\'s way to a free port: there, the background its own paint and mark', A1.port.k == 'free' && A1.day == d0 + 1 && g.paint == 'minor-' + T.places[fi].id && g.wall && g.mark, {A1, g});
+		ok('5. two hours\' way to a free port (2026-12-26: a day before): there, the background its own paint and mark', A1.port.k == 'free' && Math.abs(A1.day - (d0 + 2 / 24)) < 1e-9 && g.paint == 'minor-' + T.places[fi].id && g.wall && g.mark, {A1, g});
 		await shot('4-freeport');
 		const B1 = await board();
 		ok('6. a free port\'s board: the powers near it, a few each (no holder there)', B1.length > 0 && B1.length <= 4 && B1.every(c => c.via == 'near') && Object.values(B1.reduce((a, c) => (a[c.side] = (a[c.side] || 0) + 1, a), {})).every(n => n <= 2), B1);

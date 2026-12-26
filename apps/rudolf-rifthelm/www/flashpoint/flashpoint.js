@@ -199,9 +199,9 @@ function travel(back) {
 	const who = p => { const H = Mk.hosts(p, m, day), own = H.find(h => h.role == 'owner'), rest = H.filter(h => h.role != 'owner');
 		return (own ? tr('{p} hires here', {p: nm(own.id)}) : tr('No power holds it')) + (rest.length ? ' · ' + tr('a few contracts from {l}', {l: rest.map(h => nm(h.id)).join(', ')}) : '') };
 	const pic = p => { const st = Mk.station(p), o = F.byId(st.holder || p.id); return o && o.kind == 'major' ? imgOf(o, 16) : '' };
-	card('<h1 id="ovT">' + esc(tr('Travel')) + '</h1><p class="small">' + esc(tr('Going to another port takes a day. Its holder offers its contracts there, and its allies and the powers near it a few of theirs; its market is there too.')) + '</p>'
+	card('<h1 id="ovT">' + esc(tr('Travel')) + '</h1><p class="small">' + esc(tr('Going to another port takes two hours. Its holder offers its contracts there, and its allies and the powers near it a few of theirs; its market is there too.')) + '</p>'
 		+ '<p id="fpHere"><b>' + pic(m.port) + esc(tr('You are at {p}', {p: Shop.where()})) + '</b><br><span class="small">' + esc(who(m.port)) + '</span></p>'
-		+ '<div class="fp-offers" id="fpPlaces">' + places.map((p, i) => '<button class="fp-offer fp-place" data-p="' + i + '"><b>' + pic(p) + esc(Shop.where(p)) + '</b><span>' + esc(who(p)) + '</span><span class="pay">' + esc(tr('Go: a day')) + '</span></button>').join('') + '</div>',
+		+ '<div class="fp-offers" id="fpPlaces">' + places.map((p, i) => '<button class="fp-offer fp-place" data-p="' + i + '"><b>' + pic(p) + esc(Shop.where(p)) + '</b><span>' + esc(who(p)) + '</span><span class="pay">' + esc(tr('Go: two hours')) + '</span></button>').join('') + '</div>',
 		[[tr('Back'), back || home, false, 'fpBack']]);
 	$('ovBody').onclick = async e => { const b = e.target.closest('button[data-p]'); if (!b) return; $('ovBody').onclick = null; arrived = await Shop.go(places[+b.dataset.p]); home() };
 	const f = $('ovBody').querySelector('button[data-p]'); (f || $('fpBack')).focus();
@@ -722,9 +722,9 @@ function useStock(m, lost, by, cap) {   /* (0.39.0) cap: a room's, what is over 
 async function payout(c, res, r) {
 	const m = game.m, S = r && !r.host ? Rm.tally(res.S, res.S.playerId, r.secs) : res.S, me = Bt.player(S), mine = r ? me.side : 'A', diff = r ? r.diff : m.diff, guest = !!r && !r.host; if (r) c = seenBy(guest ? contractOf(c) : c, mine);
 	const emp = empOf(c), foe = foeOf(c), bwk = c.mode == 'bulwark';
-	/* (Part 0, item 5) a contract takes the mercenary a game day, reaching the battle and fighting it: the galaxy's day
-	   moves on with it, as a jump's time does for a pilot */
-	game.gal.day += 1; m.day = Math.floor(game.gal.day);
+	/* (Part 0, item 5) a contract takes the mercenary time, reaching the battle and fighting it: the galaxy's clock moves on with
+	   it, as a jump's time does for a pilot. (2026-12-26, the owner: hours, not days) two hours, a jump's time, where it was a day */
+	game.gal.day += window.RiftTravel && RiftTravel.CLOCK ? RiftTravel.CLOCK.jumpHours / 24 : 2 / 24; m.day = Math.floor(game.gal.day);
 	/* (0.4.0) the transports leave the mercenary at their side's port behind that front */
 	if (!bwk && !c.indep && (!r || (r.host && !r.quick && mine == 'A'))) m.port = window.RiftFpMarket.frontPort(c);   /* (0.22.0: no power's transports from an independent colony: back where they were) */ Shop.settle();   /* (0.14.0: from the Core, back to the port they left from) */
 	m.rec.battles++;
