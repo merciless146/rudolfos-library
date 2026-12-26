@@ -57,6 +57,25 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		ok('10c. the Small ship is set down inside its ring and is aboard', Pd.docked && /^Down on auxiliary pad \d: the clamps lock\. Aboard Long Winter\.$/.test(Pd.last), Pd.last);
 		await f.click('#port [data-act="launch"]'); await sleep(400);
 		await f.evaluate(() => { const D = RiftDebug; D.useShip('caravel'); D.step(2, true) });
+		/* (plan Part 9, item 3, and the deck as a solid) the autopilot's deck landing, and what a hull does that flies into the carrier */
+		const Ap9 = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs, up = cs.at.up, out = {};
+			const land = (id, from, q) => { D.useShip(id); D.ship.autopilot = true; g.clearance = null; g.ap = null; for (const p of D.carrierAtc().pads) { p.who = null; p.docked = false } D.s.p = from; D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; if (q) D.s.q = q; g.frozen = false; g.nav = cs; g.msgs.length = 0;
+				D.requestDock(); const pad = g.clearance && g.clearance.pad; D.requestDock(); const ap = g.ap && g.ap.mode, said = g.msgs.map(m => m.text).filter(m => /^Autopilot/.test(m))[0]; let n = 0, vmax = 0, stages = new Set(); while (!g.docked && n < 60 * 300) { D.step(30, false); n += 30; if (g.ap) stages.add(g.ap.stage); vmax = Math.max(vmax, V.len(D.s.v)) }
+				const r = {pad, ap, said, docked: g.docked, secs: n / 60, hull: g.pcs.hull / g.pcs.hullMax, stages: [...stages].join(','), last: g.msgs.slice(-1)[0].text};
+				if (g.docked) { document.querySelector('#port [data-act="launch"]').click() } return r };
+			out.xl = land('leviathan', V.add(cs.pos, V.add(V.mul(up, 1800), V.mul(cs.at.right, 2500))), RiftScene.lookRotation(cs.at.right, up));
+			out.small = land('seeker', V.add(cs.pos, V.add(V.mul(up, 200), V.mul(cs.at.fwd, -2600))));   /* (from astern, level with the tower) */
+			out.under = land('caravel', V.add(cs.pos, V.mul(up, -700)));   /* (from under the deck) */
+			return out });
+		ok('10d. the autopilot lands on the deck: an X-Large ship from abeam onto a main pad, along its berth; a Small ship from astern onto an auxiliary pad, over the tower; a Large ship from under the carrier, out from beneath it and round; each undamaged', ['xl', 'small', 'under'].every(k => Ap9[k].ap == 'dock' && Ap9[k].docked && Ap9[k].hull > 0.999) && Ap9.xl.pad <= 2 && Ap9.small.pad >= 3 && /^Autopilot: taking her in to main pad \d of Long Winter/.test(Ap9.xl.said) && /climb/.test(Ap9.under.stages) && /descend/.test(Ap9.xl.stages), Ap9);
+		const So = await f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs, up = cs.at.up, K = RiftCarriers, out = {}; D.useShip('seeker'); g.clearance = null; g.ap = null; for (const p of D.carrierAtc().pads) { p.who = null; p.docked = false }
+			const pad = D.carrierPad(1), fly = (from, v, secs) => { D.s.p = from; D.s.v = v; D.s.w = [0, 0, 0]; D.s.fa = false; g.throttle = 0; g.msgs.length = 0; const h0 = g.pcs.hull; let minH = 1e9, maxH = -1e9; for (let i = 0; i < secs * 60; i += 6) { D.step(6, false); const h = V.dot(V.sub(D.s.p, pad.pos), up); minH = Math.min(minH, h); maxH = Math.max(maxH, h) } return {minH, maxH, hurt: h0 - g.pcs.hull + (g.pcs.shield != null ? 0 : 0), said: g.msgs.map(m => m.text).filter(m => /Collision/.test(m))[0] || null, docked: g.docked} };
+			out.above = fly(V.add(pad.pos, V.mul(up, 400)), V.mul(up, -90), 8);   /* (down onto the deck at 90 m/s, with no pad given) */
+			D.useShip('seeker'); out.below = fly(V.add(pad.pos, V.mul(up, -500)), V.mul(up, 90), 9);   /* (up at it from underneath, between the hulls) */
+			out.ball = K.hullBall(D.ship.length); D.s.fa = true; return out });
+		ok('10e. the carrier is solid: a ship flown down onto its deck at 90 m/s is stopped at it (a collision, never through it), and one flown up at it from underneath never comes out above the deck', So.above.minH > 0 && /Collision with Long Winter at \d+ m\/s/.test(So.above.said || '') && !So.above.docked && So.below.maxH < 0 && /Collision with Long Winter/.test(So.below.said || ''), So);
+		await f.evaluate(() => { const D = RiftDebug, g = D.game; D.useShip('caravel'); g.clearance = null; g.ap = null; for (const p of D.carrierAtc().pads) { p.who = null; p.docked = false } D.s.p = V.add(g.cs.pos, V.mul(g.cs.at.up, 2000)); D.s.v = [0, 0, 0]; D.step(2, true) });
+
 
 		/* the depot: a station claimed in a system in reach, the carrier put there (moving it is the plan's Part 4), its hold full of what the build needs */
 		const G1 = await f.evaluate(() => { const D = RiftDebug, g = D.game, Co = RiftColonies, T = RiftTravel, Gx = RiftGalaxy, Tr = RiftTrade, m = RiftFactions.byId(g.P.origin); let office = null, target = null;

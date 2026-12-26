@@ -1453,7 +1453,7 @@ function requestDock() {
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
-		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed && c0.port != CARRIER_ID) { apEngage('dock'); return }   /* (a deck's pad is flown by hand: the autopilot's deck landing comes later) */
+		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed) { apEngage('dock'); return }
 	}
 	/* (0.9.100) your own carrier: N goes aboard in its reach when no port is nearer; with it as the navigation target, within 10 km
 	   (or anywhere, where there is nothing else to ask) N says how near to come */
@@ -1609,7 +1609,7 @@ const AP_SAY = {cruise: 'Cruise assist: flying to ', dock: 'Autopilot: taking he
 function apEngage(mode, quiet, extra) {
 	if (!apWorks()) { if (!quiet) { say('Autopilot offline: ' + (!M.works(fit, 'power') ? 'no power' : fit.reboot > 0 ? 'rebooting' : 'the sensors are down'), '#e5484d'); Snd.cue('refused') } return false }
 	game.ap = Object.assign({mode, at: game.t}, extra || {});
-	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (orbClear(game.clearance) ? (game.clearance.port == DRY_ID && dd ? dd.name : st && st.name) : 'pad ' + game.clearance.pad) : extra.leg.star.name;
+	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (game.clearance.port == CARRIER_ID && game.cs ? window.RiftCarriers.PAD_WORD[Atc.padKind(game.clearance.size)] + ' ' + game.clearance.pad + ' of ' + game.cs.name : orbClear(game.clearance) ? (game.clearance.port == DRY_ID && dd ? dd.name : st && st.name) : 'pad ' + game.clearance.pad) : extra.leg.star.name;
 	if (!(extra && extra.silent)) { say(AP_SAY[mode] + to + (mode == 'align' ? '' : ' · touch the stick to take over'), '#6cc9e8'); Snd.cue('tick') }
 	return true;
 }
@@ -1657,7 +1657,10 @@ function apStep(ctl) {
 		if (!c0 || !c0.pad || game.docked) { game.ap = null; return ctl }
 		if (cz.on || cz.charge > 0) return ctl;
 		let r;
-		if (orbClear(c0)) { if (!st) { game.ap = null; return ctl } const to = c0.port == DRY_ID && dd ? dd : st; r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: mouthOthers(null, to)}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
+		if (c0.port == CARRIER_ID) {   /* (a pad on your carrier's deck: autopilot.js dockDeck) */
+			const pad = carrierMine(); if (!pad) { game.ap = null; return ctl }
+			r = Ap.dockDeck(s, pad, frameNear(), {length: ship.length, centre: game.cs.pos, half: 0.17 * 1800});
+		} else if (orbClear(c0)) { if (!st) { game.ap = null; return ctl } const to = c0.port == DRY_ID && dd ? dd : st; r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: mouthOthers(null, to)}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
 			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + to.name, '#9fb0cc') }   /* (0.9.101) */
 		else {
 			const sp = (game.surfacePorts || []).find(x => x.q.id == c0.port); if (!sp) { game.ap = null; return ctl }
@@ -2012,6 +2015,10 @@ function update(dt) {
 		/* (0.9.9) a station's wall: a crash by the speed, through the shields to the hull, as any other (before, the modules alone) */
 		if (dmg > 0) { say('Collision with ' + st.name + ' at ' + Math.round(hit.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', hit.impact); bumped(hit.impact, 1, 'a collision with ' + st.name) }
 	}
+	/* (plan Part 9) your carrier is solid: its deck, hulls and tower stop a hull that flies into them, and a hard meeting is a crash */
+	if (game.cs && !cz.on && !game.docked) { const Cr9 = window.RiftCarriers, h9 = len(sub(s.p, game.cs.pos)) < 1400 + s.radius ? Cr9.hit('carrier', carrierFrame(), s.p, Cr9.hullBall(ship.length)) : null;
+		if (h9) { const impact = Math.max(0, -dot(s.v, h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact});
+			if (dmg > 0) { say('Collision with ' + game.cs.name + ' at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with ' + game.cs.name) } } }
 	game.lastStep = r;
 	cargo(dt, cz.on);
 	if (!cz.on) mine(dt);

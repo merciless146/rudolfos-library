@@ -155,6 +155,22 @@ function touch(pad, ship) {
 		: !pad.open && dot(ship.up, pad.up) < DOCK.level ? 'level' : pad.kind == 'main' && Math.abs(dot(ship.fwd, pad.fwd)) < DOCK.along ? 'along' : null;
 	return {down: !why, why, off, h, x, z};
 }
+/* the carrier as a solid (plan Part 9: a hull that flies into it is stopped): its deck, its two hulls and its tower, as boxes in
+   its own frame, in lengths of the ship: [x0, x1, y0, y1, z0, z1] (meshes.js ownCarrier's blocks) */
+const SOLID = {carrier: [[-0.17, 0.17, 0.02, 0.0335, -0.4, 0.34], [-0.155, -0.065, -0.06, 0.02, -0.5, 0.5], [0.065, 0.155, -0.06, 0.02, -0.5, 0.5], [-0.05, 0.05, 0.0335, 0.11, -0.44, -0.33]]};
+/* how big a ball stands for a hull against a deck: a hull lies flat on it, so far less than half its length */
+const hullBall = length => Math.max(6, Math.min(length / 2, 0.12 * length + 8));
+/* does a ball at p of radius rad touch it? frame: the ship the deck is on. {normal (out of it, in the world), depth, box} or null */
+function hit(kind, frame, p, rad) {
+	const D = deckOf(kind), B = SOLID[kind]; if (!D || !B || !frame) return null; const L = D.length, d = [0, 1, 2].map(i => p[i] - frame.pos[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+	const q = [dot(d, frame.right), dot(d, frame.up), dot(d, frame.fwd)]; let best = null;
+	B.forEach((b, k) => { const lo = [b[0] * L, b[2] * L, b[4] * L], hi = [b[1] * L, b[3] * L, b[5] * L], c = q.map((v, i) => Math.max(lo[i], Math.min(hi[i], v))), e = q.map((v, i) => v - c[i]), dist = Math.hypot(...e); let n, depth;
+		if (dist > 1e-9) { if (dist >= rad) return; n = e.map(v => v / dist); depth = rad - dist }
+		else { let m = Infinity, ax = 0, sg = 1; for (let i = 0; i < 3; i++) { if (q[i] - lo[i] < m) { m = q[i] - lo[i]; ax = i; sg = -1 } if (hi[i] - q[i] < m) { m = hi[i] - q[i]; ax = i; sg = 1 } } n = [0, 0, 0]; n[ax] = sg; depth = m + rad }   /* (inside it: out by the nearest face) */
+		if (!best || depth > best.depth) best = {n, depth, box: k} });
+	if (!best) return null;
+	return {normal: [0, 1, 2].map(i => frame.right[i] * best.n[0] + frame.up[i] * best.n[1] + frame.fwd[i] * best.n[2]), depth: best.depth, box: best.box};
+}
 const PAD_WORD = {main: 'main pad', aux: 'auxiliary pad'};
 const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', under: 'From above: this is the deck\'s underside', fast: 'Slower: under ' + DOCK.speed + ' m/s', level: 'Level with the deck', along: 'Turn to lie along the berth'};
 /* a record from a save: itself made safe, or null */
@@ -167,6 +183,6 @@ function clean(x) {
 	const cost = {}; if (numMap(x.cost)) for (const k of Object.keys(hold)) if (x.cost[k] != null) cost[k] = x.cost[k];   /* (0.9.100) */
 	return {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0};
 }
-const RiftCarriers = {DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);
