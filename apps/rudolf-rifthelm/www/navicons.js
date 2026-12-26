@@ -30,6 +30,8 @@ const ICONS = {
 	anchorage: [...turn(3, a => { const q = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; return ['p', ...q(-2.8, -5), ...q(-2.8, -8), ...q(-1.3, -8), ...q(-1.3, -11.5), ...q(1.3, -11.5), ...q(1.3, -8), ...q(2.8, -8), ...q(2.8, -5)] }), ['p', ...turn(6, a => at(4.6, a + Math.PI / 6)).flat()]],
 	/* the Marshals': a shield with a star in it */
 	marshals: [['p', 0, -11, 9, -8, 9, 0, 6, 6.5, 0, 11, -6, 6.5, -9, 0, -9, -8], ['p', ...turn(10, (a, k) => { const [x, y] = at(k % 2 ? 2.1 : 5.2, a); return [x, y - 1] }).flat()]],
+	/* a drydock (scene.js drydockOf): a hall open at one end, gantries down its sides, a long hull run in, its mast behind */
+	drydock: [['l', 11.5, -8.5, -8, -8.5, -8, 8.5, 11.5, 8.5], ['l', -8, 0, -11.5, 0], ...[-3, 2.5, 8].flatMap(x => [['l', x, -8.5, x, -5], ['l', x, 8.5, x, 5]]), ['p', -4.5, -2.4, 6, -2.4, 11, 0, 6, 2.4, -4.5, 2.4]],
 	carrier: [['p', -11.5, -4.5, 5, -4.5, 11.5, -1.5, 11.5, 1.5, 5, 4.5, -11.5, 4.5], ['c', -7.5, 0, 2], ['c', -2.2, 0, 2], ['c', 3.1, 0, 2], ['l', 8, -3, 8, 3], ['l', -9, -4.5, -9, -7, -4, -7, -3, -4.5]],
 	/* ports on the ground (surface.js KIND), all standing on it */
 	camp: [ground, ['l', -9, 8, -4.5, -8, 0, 8], ['l', -7.5, 2.5, -1.5, 2.5], ['l', -6.2, -2, -2.8, -2], ['p', 3.5, 8, 3.5, -1, 9.5, -1, 9.5, 8], ['l', 3.5, 2, 9.5, 2]],
@@ -115,7 +117,8 @@ function about(x, o) {
 		return is(WORLD[x.type] ? x.type : 'unknown', 'body', ...(x.parent ? ['Moon'] : []), WORLD[x.type] || 'Planet');
 	case 'star': { const s = o.star || {}, S = STAR[x.companion ? (s.companion || {}).kind : x.bh ? 'black hole' : s.kind] || STAR.star; return x.bh && s.heart && !x.companion ? is('maw', 'body', 'Black hole') : is(S[0], 'body', S[1]) }
 	}
-	const p = o.port, m = mine(p); if (p && p.maw) return is('marshals', 'structure', 'Marshals’ anchorage');
+	const p = o.port, m = mine(p); if (x.drydock) return is('drydock', m ? 'yours' : 'structure', ...(m ? ['Your colony'] : []), x.def && x.def.prec ? 'Precursor drydock' : 'Drydock');   /* (beside the port, and its owner's) */
+	if (p && p.maw) return is('marshals', 'structure', 'Marshals’ anchorage');
 	const c = classOf(x, p); return is(c, m ? 'yours' : 'structure', ...(m ? ['Your colony'] : []), PORT[c]);
 }
 /* ---------- the words, in the languages the game offers ---------- */
@@ -127,6 +130,8 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Capital port': ['Puerto capital', 'Porto capital', 'Port capital', 'Hauptstadthafen', 'Столичный порт', '首府港', '首都港', '수도 항구'],
 	'Precursor anchorage': ['Fondeadero precursor', 'Ancoradouro precursor', 'Mouillage des Précurseurs', 'Ankerplatz der Vorläufer', 'Якорная стоянка Предтеч', '先驱者锚地', '先駆者の停泊地', '선구자 정박지'],
 	'Marshals’ anchorage': ['Fondeadero de los alguaciles', 'Ancoradouro dos xerifes', 'Mouillage des marshals', 'Ankerplatz der Marshals', 'Стоянка маршалов', '执法官锚地', 'マーシャルの停泊地', '보안관 정박지'],
+	'Drydock': ['Dique seco', 'Doca seca', 'Cale sèche', 'Trockendock', 'Сухой док', '干船坞', '乾ドック', '드라이독'],
+	'Precursor drydock': ['Dique seco precursor', 'Doca seca precursora', 'Cale sèche des Précurseurs', 'Trockendock der Vorläufer', 'Сухой док Предтеч', '先驱者干船坞', '先駆者の乾ドック', '선구자 드라이독'],
 	'Mining camp': ['Campamento minero', 'Acampamento de mineração', 'Camp minier', 'Bergbaulager', 'Шахтёрский лагерь', '采矿营地', '採掘キャンプ', '채굴 캠프'],
 	'Surface outpost': ['Puesto de superficie', 'Posto de superfície', 'Avant-poste au sol', 'Oberflächenposten', 'Наземный аванпост', '地表前哨站', '地上前哨基地', '지상 전초기지'],
 	'Settlement': ['Asentamiento', 'Assentamento', 'Colonie', 'Siedlung', 'Поселение', '定居点', '居住地', '정착지'],
