@@ -3,7 +3,8 @@
 What was left undone when the Drydock (PR #316) and the Sectors (PR #317) were built on 2026-12-25, asked for by the owner
 the same day: "Write the plan for the items above that haven't been done yet." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** nothing here is built. Parts 1 to 4, 6 and 7 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
+**Status:** Part 8's item 1 is built (PR #319: a drydock only where a system has 100,000 people); nothing else here is.
+Parts 1 to 4 and 6 to 9 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
 before Part 7. Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
 decisions of 2026-12-25 are in (see "Decided" at the end).
 
@@ -155,6 +156,58 @@ spaces, apostrophes, hyphens), and their carrier (`carriers.js`).
    languages, and with look-alike letters); Random never offers a refused name in 500 tries; the default comes back; a save
    round trip; a name does not change a world's orbit.
 
+## Part 8. Where drydocks are: by population, and built by pilots
+
+The owner, 2026-12-25: "Drydocks will only appear in systems with a sufficient population count by default, or as a separately
+constructed assets by pilots in their colonies. If constructed by players, it will be required to be built either on an existing
+starport or alongside it simultaneously during initial construction."
+
+1. **By default, by population** (built, PR #319: `scene.js` `drydockBy`, `DRY.pop`): a port has a drydock in a system of
+   100,000 people or more (*start*). Capitals, system ports, colony ports and asteroid ports pass; small outposts do not. A
+   pilot's own colony has none until item 2.
+2. **A colony facility, "Drydock"** (`colonies.js` `FAC`): in orbit, tier 2, 4,000 t (*start*: more than an industrial yard,
+   less than a surface port), with the usual haulage and season. It may be ordered only:
+   - **on an existing starport:** the colony's space port is built and open (any class: outpost, colony port, asteroid port
+     and up); or
+   - **alongside it:** in the colony's first order, with the port itself; the two are built together, the drydock's tonnes
+     added to the port's, and both open the same day. A drydock is never built alone, before or without a space port, and never
+     for a colony whose only port is on the ground.
+   One to a space port.
+3. **What it gives:** the drydock in the scene (`port.drydock`, which `play.js` already passes to `drydockBy`), its controller
+   and berths (Part 1; 2 Large and 1 X-Large, *start*, more with the port's class), and so Large and X-Large ships at the
+   pilot's colony: their own, and the traffic's, which brings the port's market its big freighters (a small lift to the
+   port's trade, *start* +5%).
+4. **Shown:** on the colony's screen with the other facilities; on the map's card ("with a drydock"); on the orrery.
+5. **If the port is lost** (a syndicate, a front), its drydock goes with it.
+6. **The Precursor anchorages** (Part 6) get theirs whatever the head count: it is the Precursors' own.
+7. Tests: the facility cannot be ordered without a space port, can be with one and in the first order; built, the scene has
+   the drydock and an X-Large ship docks; a save round trip; a colony with only a surface port is refused.
+
+## Part 9. Carriers and construction ships take the big ships
+
+The owner, 2026-12-25: "Player-owned carriers and construction ships will be able to dock large or XL ships on their main pads,
+with auxiliary pad access for Medium ships and below."
+
+Today a pilot goes aboard their own carrier within 3 km of it (`carriers.js` `PARK.board`, N), with no pads, and a
+constructor ship (`meshes.js` `constructorShip`, 600 m) cannot be docked at; the carriers plan's Part 3 has "its model, pads and
+docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md)).
+
+1. **Main pads:** on the carrier's deck, two (*start*), each taking a Large or an X-Large hull. On a constructor ship, one.
+2. **Auxiliary pads:** four on a carrier, two on a constructor ship (*start*), in the deck's sides, for Medium ships and
+   smaller. A Medium or smaller ship is given an auxiliary pad and never a main one; a Large or X-Large ship a main pad and
+   never an auxiliary one. Capital ships, none.
+3. **Docking** is by pad, as at a surface port (`landing.js`'s touch-down on a ring: slow, level, inside it), not through a
+   mouth: these are decks. With the autopilot: flown to the pad given.
+4. **A controller** of the carrier's own (`traffic.js` `make`, with these pads): N within 10 km (or within reach, as now) asks
+   it; the pilot's own ship always has a pad kept; a wing's guests take the others.
+5. **Aboard:** as now for a carrier (its services, hold, hangar). Aboard a constructor ship: the colony's build screen
+   (deliveries to the build straight from the ship's hold, with no fall to a surface site).
+6. **Lights:** pad rings lit by size, green for free and red for taken; the deck's edge marked with the lane lights' two
+   faces on the approach side.
+7. **Other pilots' carriers** (a shared galaxy): their owner decides who may dock (the wing, anyone, no one).
+8. Tests: an X-Large ship is given a main pad and a Small one an auxiliary pad, on each; never the other's; a full deck
+   queues; docking by autopilot on each; a save docked aboard.
+
 ## Decided (the owner, 2026-12-25)
 
 1. **The drydock has its own traffic control**, its ships being of other weight classes (Part 1, item 0).
@@ -162,3 +215,7 @@ spaces, apostrophes, hyphens), and their carrier (`carriers.js`).
 3. **The anchorages get a drydock** nearby (Part 6).
 4. **Colonising pilots may name and rename what they own** (ports, stars, planets and the rest), unless the name is taken or
    profane; the naming interface gets a random name generator (Part 7).
+5. **Drydocks stand by default only where a system has enough people**, or are built by pilots in their colonies (Part 8).
+6. **A pilot's drydock is built on an existing starport, or alongside it in the first construction** (Part 8, item 2).
+7. **Carriers and construction ships take Large and X-Large ships on their main pads, and Medium ships and smaller on
+   auxiliary pads** (Part 9).
