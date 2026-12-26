@@ -29,6 +29,7 @@ try {
 	ok('5. never in the Core, nor through an office that isn\'t a great power\'s', !Co.canClaim(pl, {star: core, owner: home.id}, core, 'outpost', day, 50).ok && !Co.canClaim(pl, {star: home.star, owner: 'freeport0'}, s1, 'outpost', day, JUMP).ok);
 	/* claim, beacon, build */
 	const w0 = pl.wallet[cur], c = Co.claim(pl, office, s1, 'outpost', day, JUMP).colony;
+	ok('6a. one claim fee for every colony, 125,000 SU, whatever is built first (the owner, 2026-12-26); the goods to haul are each port\'s own, as they were', Co.CLAIM_FEE == 125000 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].every(k => Co.PORTS[k].fee == 125000) && Co.PORTS.sstarport.fee == 0 && ['outpost', 'station', 'great', 'asteroid', 'base', 'soutpost', 'ssettle'].map(k => Object.values(Co.PORTS[k].goods).reduce((t, v) => t + v, 0)).join() == '1500,8000,25000,6400,2500,1500,6600');
 	ok('6. a claim costs the fee in the sponsor\'s coin; the beacon is due in 2 days', c && Math.abs(w0 - pl.wallet[cur] - Co.PORTS.outpost.fee * E.rate(cur, day)) < 1 && c.beaconBy == day + 2 && c.stage == 'claimed');
 	ok('7. one open claim at a time', !Co.claim(pl, office, cands[1], 'outpost', day, JUMP).ok);
 	Co.beacon(pl, c, day + 1);
@@ -196,7 +197,7 @@ try {
 		const pind = Tr.newPlayer(home.id); pind.wallet[cur] = 1e9; const ci = Co.claim(pind, office, gs, 'soutpost', day, JUMP, true).colony;
 		const rift = {id: 'R:test', name: 'Rift star', rift: true, x: 0, y: 0, z: 0};
 		ok('53. a surface settlement can be claimed at once (the station\'s fee; 7,200 t); an independent claim on the ground pays SU and mints its scrip; there are no surface claims in the Rift, nor a starport claimed outright',
-			(!sw.length || (cs2.ok && Math.abs(cs2.fee - 300000 * E.rate(cur, day)) < 2 && Math.abs(sum(Co.portGoods('ssettle', gs, sw[0].name)) - 7200 * (sw[0].g > 1.5 ? 1.25 : 1)) <= 10)) && ci && ci.independent && ci.site && /^X[A-Z]{2}$/.test(ci.scrip)
+			(!sw.length || (cs2.ok && Math.abs(cs2.fee - Co.PORTS.ssettle.fee * E.rate(cur, day)) < 2 && Math.abs(sum(Co.portGoods('ssettle', gs, sw[0].name)) - 7200 * (sw[0].g > 1.5 ? 1.25 : 1)) <= 10)) && ci && ci.independent && ci.site && /^X[A-Z]{2}$/.test(ci.scrip)
 			&& /Rift has no surface ports/.test(Co.canClaim(pind, {star: rift, owner: null}, rift, 'soutpost', day, JUMP, false, true).why || '') && !Co.canClaim(ps, office, gs, 'sstarport', day, JUMP).ok, cs2);
 		/* (step 3) a settlement grows into a surface starport, with its heavy landing field */
 		const pst = Tr.newPlayer(home.id); pst.wallet[cur] = 1e9; pst.rep[home.id] = 400;

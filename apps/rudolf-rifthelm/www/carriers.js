@@ -19,15 +19,16 @@
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), Hg = req('hangar.js', 'RiftHangar');
-/* (starting values, to be tuned in play) */
+/* (starting values, to be tuned in play; 2026-12-26, the owner: the carrier at 250 million SU, and "Scale the carrier service costs
+   down accordingly": each a twelfth of what it was, to the half million: 66.5 million for all six, where it was 800) */
 const CARRIER = {price: 250e6, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 25000, tank: 2000,
 	services: {
-		hangar: {name: 'Hangar', price: 150e6, text: 'Your ships and modules kept aboard, moving with the carrier.'},
-		refuel: {name: 'Refuel', price: 50e6, text: 'Fuel for your ships from the carrier\'s tank.'},
-		repair: {name: 'Repair and rearm', price: 100e6, text: 'Hull, modules and magazines.'},
-		refinery: {name: 'Refinery', price: 200e6, text: 'Fuel from Water ice and Coal.'},
-		market: {name: 'Market', price: 250e6, text: 'You set what it buys and sells, and at what price.'},
-		carto: {name: 'Cartographics', price: 50e6, text: 'Sell survey data aboard.'}}};
+		hangar: {name: 'Hangar', price: 12.5e6, text: 'Your ships and modules kept aboard, moving with the carrier.'},
+		refuel: {name: 'Refuel', price: 4e6, text: 'Fuel for your ships from the carrier\'s tank.'},
+		repair: {name: 'Repair and rearm', price: 8.5e6, text: 'Hull, modules and magazines.'},
+		refinery: {name: 'Refinery', price: 16.5e6, text: 'Fuel from Water ice and Coal.'},
+		market: {name: 'Market', price: 21e6, text: 'You set what it buys and sells, and at what price.'},
+		carto: {name: 'Cartographics', price: 4e6, text: 'Sell survey data aboard.'}}};
 const of = P => (P && P.carrier) || null;
 /* a name as the pilot typed it: trimmed, one space at a time, letters, digits and - ' . only */
 const cleanName = s => String(s == null ? '' : s).replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, CARRIER.nameMax);

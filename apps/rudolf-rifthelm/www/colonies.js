@@ -70,17 +70,21 @@ const req = (n, g) => isNode ? require('./' + n) : root[g];
 const Ca = req('career.js', 'RiftCareer'), G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), R = req('reputation.js', 'RiftReputation'), T = req('travel.js', 'RiftTravel');
 
 /* the primary ports: fee (SU), station class when built, and the goods (tonnes, with the first port's +20% in) */
+/* (the owner, 2026-12-26: "The claim fee for colonies is going to be a flat fee of 125,000 SU, but the hauling requirements for
+   whatever asset is selected as the starting structure will remain the same") one fee for every claim, whatever is built first (it
+   was 120,000 to 750,000 by the port); the goods to haul are each port's own, as before */
+const CLAIM_FEE = 125000;
 const PORTS = {
-	outpost: {name: 'Outpost', cls: 'trefoil', fee: 120000, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
-	station: {name: 'Station', cls: 'lantern', fee: 300000, goods: {Iron: 2000, Aluminum: 1600, Titanium: 900, Machinery: 1200, Electronics: 700, Food: 700, Water: 600, Fuel: 300}},
-	great: {name: 'Great port', cls: 'halo', fee: 750000, goods: {Iron: 6000, Aluminum: 5000, Titanium: 3000, Machinery: 4000, Electronics: 2500, Food: 2000, Water: 1800, Fuel: 700}},
+	outpost: {name: 'Outpost', cls: 'trefoil', fee: CLAIM_FEE, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
+	station: {name: 'Station', cls: 'lantern', fee: CLAIM_FEE, goods: {Iron: 2000, Aluminum: 1600, Titanium: 900, Machinery: 1200, Electronics: 700, Food: 700, Water: 600, Fuel: 300}},
+	great: {name: 'Great port', cls: 'halo', fee: CLAIM_FEE, goods: {Iron: 6000, Aluminum: 5000, Titanium: 3000, Machinery: 4000, Electronics: 2500, Food: 2000, Water: 1800, Fuel: 700}},
 	/* (0.9.98) an asteroid port (scene.js geode): in the ring of a world whose ring of stone or metal can hold one. The asteroid is
 	   its shell, so it takes less metal than a station and more machinery to hollow it: 6,400 t for the station's 8,000 */
-	asteroid: {name: 'Asteroid port', cls: 'geode', field: 'ring', fee: 300000, goods: {Iron: 900, Aluminum: 700, Titanium: 500, Machinery: 1800, Electronics: 800, Food: 700, Water: 600, Fuel: 400}},
-	base: {name: 'Forward base', cls: 'trefoil', fee: 200000, goods: {Iron: 625, Titanium: 500, Machinery: 375, Electronics: 375, Munitions: 625}, base: true},
+	asteroid: {name: 'Asteroid port', cls: 'geode', field: 'ring', fee: CLAIM_FEE, goods: {Iron: 900, Aluminum: 700, Titanium: 500, Machinery: 1800, Electronics: 800, Food: 700, Water: 600, Fuel: 400}},
+	base: {name: 'Forward base', cls: 'trefoil', fee: CLAIM_FEE, goods: {Iron: 625, Titanium: 500, Machinery: 375, Electronics: 375, Munitions: 625}, base: true},
 	/* (0.5.1) on the ground: surface.js's kind in `surface`; a settlement also grows from an outpost (FAC usettle) */
-	soutpost: {name: 'Surface outpost', cls: 'trefoil', surface: 'outpost', fee: 120000, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
-	ssettle: {name: 'Surface settlement', cls: 'bloom', surface: 'settlement', fee: 300000, goods: {Iron: 1800, Aluminum: 1400, Titanium: 700, Machinery: 1100, Electronics: 600, Food: 700, Water: 600, Fuel: 300}},
+	soutpost: {name: 'Surface outpost', cls: 'trefoil', surface: 'outpost', fee: CLAIM_FEE, goods: {Iron: 400, Aluminum: 300, Titanium: 150, Machinery: 200, Electronics: 100, Food: 150, Water: 150, Fuel: 50}},
+	ssettle: {name: 'Surface settlement', cls: 'bloom', surface: 'settlement', fee: CLAIM_FEE, goods: {Iron: 1800, Aluminum: 1400, Titanium: 700, Machinery: 1100, Electronics: 600, Food: 700, Water: 600, Fuel: 300}},
 	/* (0.5.1 L3.5 step 3) only grown from a settlement (FAC ustarport), never claimed outright: no fee, no goods of its own */
 	sstarport: {name: 'Surface starport', cls: 'lantern', surface: 'starport', fee: 0, goods: {}, grown: true}};
 const COL = {treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
@@ -647,6 +651,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);

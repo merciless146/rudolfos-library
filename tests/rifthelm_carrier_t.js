@@ -30,6 +30,7 @@ try {
 	/* ---- services ---- */
 	const ids = Object.keys(Cr.CARRIER.services);
 	ok('8. six services, each with a price: hangar, refuel, repair and rearm, refinery, market, cartographics', ids.join() == 'hangar,refuel,repair,refinery,market,carto' && ids.every(k => Cr.CARRIER.services[k].price > 0 && Cr.CARRIER.services[k].name));
+	ok('8a. scaled with the carrier (the owner, 2026-12-26): 66.5 million SU for all six, each a twelfth of what it was to the half million', ids.reduce((t, k) => t + Cr.CARRIER.services[k].price, 0) == 66.5e6 && ids.map(k => Cr.CARRIER.services[k].price / 1e6).join() == '12.5,4,8.5,16.5,21,4' && ids.every(k => Cr.CARRIER.services[k].price < Cr.CARRIER.price));
 	const before = p.wallet[code], fq = Cr.canFit(p, 'hangar', place, home.id, day), fr = Cr.fit(p, 'hangar', place, home.id, day);
 	ok('9. a service is fitted where the carrier is parked, for its price in that port\'s coin, once', fq.ok && fr.ok && p.wallet[code] == before - fq.price && fq.price == Math.round(Cr.CARRIER.services.hangar.price * E.rate(code, day)) && Cr.has(p, 'hangar') && !Cr.has(p, 'market') && !Cr.fit(p, 'hangar', place, home.id, day).ok && p.wallet[code] == before - fq.price);
 	const elsewhere = Hg.placeOf(other.star, lantern, 'Far Lantern');
