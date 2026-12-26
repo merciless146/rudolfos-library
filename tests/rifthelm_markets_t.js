@@ -30,8 +30,10 @@ try {
 	ok('8. a wild system has no market: no people, nothing traded', (() => { const w = G.starsNear(home.star.x, home.star.y, home.star.z, 30).find(x => x.kind == 'star' && T.wildAt(x, day)), m = E.market(w, day); return m.people == 0 && Object.values(m.prices).every(q => q.none && (!q.buy || E.RIFT_GOODS.length)) })());
 
 	/* sizes: supply and demand against the people */
-	const vol = x => Object.values(x.m.prices).reduce((t, q) => t + q.supplyCap + q.demandCap, 0);
+	const vol = x => Object.entries(x.m.prices).reduce((t, [g, q]) => t + q.supplyCap / (E.BULK.goods[g] || 1) + q.demandCap, 0);   /* (2026-12-26: Iron and Food are made in bulk, BULK: counted here at their plain measure) */
 	const size = n => E.MKT.per * Math.log10(n) ** 2;
+	{ const cap = (people, mix, res) => E.capacities({id: 'x', FeH: 0, x: 0, y: 0, z: 0}, null, mix, people), S0 = F.majors()[0].star, plain = E.capacities(S0, null, {agriculture: 1}, 1e5), farm = plain.supply.Food, mineS = G.starsNear(S0.x, S0.y, S0.z, 12).find(x => G.system(x).planets.some(p => (p.res || []).includes('Iron'))), mine = E.capacities(mineS, null, {extraction: 1}, 1e5), town = E.capacities(S0, null, {industrial: 1}, 1e5);
+		ok('9a. the building goods in bulk (the owner, 2026-12-26): a farming port sells Food by the hundred tonnes and feeds its own people out of the rest; a mining port sells its Iron eight times over; a port that neither farms nor mines sells none, and its people still buy Food', E.BULK.goods.Iron == 8 && E.BULK.goods.Food == 6 && farm > 1000 && !plain.demand.Food && mine.supply.Iron > 300 && !town.supply.Food && town.demand.Food > 0 && !town.supply.Iron, [plain.supply, mine.supply, town.supply, town.demand]) }
 	ok('9. a market\'s size: about 25 × log10(people)² tonnes each way (less what a port makes and uses itself), so a capital trades many times what a camp does', ports.every(x => !x.m.people || (vol(x) > 0.5 * size(x.m.people) && vol(x) < 2.5 * size(x.m.people)))
 		&& Math.min(...of('halo').map(vol)) > 5 * Math.max(...of('camp').map(vol)), {halo: of('halo').map(vol).map(Math.round), camp: of('camp').map(vol).map(Math.round)});
 

@@ -90,7 +90,15 @@ const PORTS = {
 const COL = {treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
 	raid: {unclaimed: 0.10, claimed: 0.05}, baseEffort: 5, rent: {fee: 40000, cut: 0.3}, scrip: {drift: 0.15}, takeover: 2, indep: {share: [0.10, 0.15], security: -0.15},
 	mine: {rate: 25, metals: 1.2, keep: 400},
-	haul: {over: [0.10, 0.25], perPc: 0.004, fleet: [{ship: 'Aurochs', t: 600, jump: 5}, {ship: 'Woolly-Rhino', t: 3000, jump: 6}, {ship: 'Brontosaur', t: 30000, jump: 6}]}};
+	/* (the owner, 2026-12-26: "Make all of the suggested changes above": "Limit hired haulers ... to one 3,000 t contract per day. Then
+	   they help but can't build a great port overnight") day: the tonnes of contracts a build may be sent in a day, all goods
+	   together; depot: times that with a carrier there as its depot (a rented one, or your own). The 30,000 t Brontosaur is no
+	   longer for hire: a contract is a Woolly-Rhino's load at most */
+	haul: {over: [0.10, 0.25], perPc: 0.004, day: 3000, depot: 2, fleet: [{ship: 'Aurochs', t: 600, jump: 5}, {ship: 'Woolly-Rhino', t: 3000, jump: 6}]},
+	/* ("Scale the deadline by structure: 30 days for an outpost, 60 for a station, asteroid port or settlement, 120 for a great
+	   port") the days from the beacon to deliver a first port's goods; seasonDays stays the season of pay, rent and raids */
+	build: {outpost: 30, soutpost: 30, base: 30, station: 60, asteroid: 60, ssettle: 60, great: 120}};
+const buildDays = kind => COL.build[kind] || COL.seasonDays;
 const at = s => s.at || [s.x, s.y, s.z];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const total = o => Object.values(o).reduce((t, v) => t + v, 0);
@@ -288,7 +296,7 @@ function claim(P, office, star, kind, day, jumpRange, independent, world) {
 function beacon(P, c, day) {
 	if (c.stage != 'claimed') return {ok: false, why: 'The beacon is already down.'};
 	if (day > c.beaconBy + 1) return {ok: false, why: 'The claim has lapsed.'};
-	c.stage = 'building'; c.beacon = Math.floor(day); c.due = Math.floor(day) + COL.seasonDays;
+	c.stage = 'building'; c.beacon = Math.floor(day); c.due = Math.floor(day) + buildDays(c.port);
 	return {ok: true};
 }
 /* what's still wanted */
@@ -319,6 +327,8 @@ function finish(P, c, day) {
 /* (0.9.100: P, the pilot, where their own fleet carrier may be the depot: parked in the colony's system it gives what a rented one does) */
 const Cr = () => isNode ? require('./carriers.js') : root.RiftCarriers;
 const ownDepot = (P, c) => { const K = Cr(); return !!(P && K && K.inSystem(P, c.star.id)) };
+/* how many more tonnes of haulage a build may be sent today: COL.haul.day in all, twice that with a carrier there as its depot */
+function haulRoom(c, day, P) { const d = Math.floor(day), used = c.hauled && c.hauled.day == d ? c.hauled.t : 0; return Math.max(0, COL.haul.day * (rented(c, day) || ownDepot(P, c) ? COL.haul.depot : 1) - used) }
 function haulQuote(office, mkt, c, good, tons, day, P) {
 	const q = mkt.prices[good]; if (!q) return null;
 	const d = dist(at(office.star), c.star.at), r = G.rng(G.hashStr('haul:' + office.star.id + ':' + good + ':' + Math.floor(day)))();
@@ -333,12 +343,15 @@ function postHaul(P, office, mkt, c, good, tons, day, jobId) {
 	const job = jobId && jobId != 'port' ? (c.builds || []).find(b => b.id == jobId && !b.done) : c.stage == 'building' ? c : null;
 	if (!job) return {ok: false, why: c.stage == 'claimed' ? 'Drop the beacon first: haulers deliver to a constructor.' : 'Nothing is being built there.'};
 	tons = Math.min(Math.floor(tons), (left(job)[good] || 0) - ((job.coming || {})[good] || 0)); if (tons <= 0) return {ok: false, why: 'The build doesn\'t need more ' + good + '.'};
+	const room = haulRoom(c, day, P); if (room <= 0) return {ok: false, why: 'The haulers here carry ' + (COL.haul.day * (rented(c, day) || ownDepot(P, c) ? COL.haul.depot : 1)).toLocaleString('en') + ' t a day to one build: more tomorrow.'};
+	tons = Math.min(tons, room);
 	const q = haulQuote(office, mkt, c, good, tons, day, P), code = q.currency;
 	if (code == 'SU' || (P.wallet[code] || 0) < q.cost) return {ok: false, why: code == 'SU' ? 'Haulers here want a power\'s coin.' : 'The contract is ' + q.cost.toLocaleString('en') + ' ' + code + '.'};
 	P.wallet[code] -= q.cost;
 	(P.hauls = P.hauls || []).push({colony: c.id, job: job == c ? 'port' : job.id, good, tons, eta: Math.floor(day) + q.days, ship: q.ship});
 	/* counted as promised, so you don't over-order */
 	job.coming = job.coming || {}; job.coming[good] = (job.coming[good] || 0) + tons;
+	{ const d = Math.floor(day); c.hauled = c.hauled && c.hauled.day == d ? {day: d, t: c.hauled.t + tons} : {day: d, t: tons} }
 	return {ok: true, quote: q};
 }
 /* the day's turn: haulers arrive, builds finish, claims lapse. Returns news [{text, ok}] */
@@ -360,7 +373,7 @@ function turn(P, day) {
 	for (const c of list(P)) if (c.stage == 'done' && day >= c.opens) out.push(...grow(P, c, day));
 	for (const c of list(P)) {
 		if (c.stage == 'claimed' && day > c.beaconBy) { c.stage = 'lapsed'; out.push({text: 'Claim on ' + c.star.name + ' lapsed: no beacon in time', ok: false}) }
-		else if (c.stage == 'building' && day > c.due) { c.stage = 'lapsed'; out.push({text: 'The season ran out at ' + c.star.name + '. What you delivered stays as salvage.', ok: false}) }
+		else if (c.stage == 'building' && day > c.due) { c.stage = 'lapsed'; out.push({text: 'The time to build ran out at ' + c.star.name + '. What you delivered stays as salvage.', ok: false}) }
 	}
 	return out;
 }
@@ -651,6 +664,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {buildDays, haulRoom, CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);
