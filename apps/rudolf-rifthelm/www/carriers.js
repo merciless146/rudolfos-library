@@ -143,7 +143,8 @@ const padKindFor = cls => cls == 'L' || cls == 'XL' ? 'main' : cls == 'S' || cls
 function padAt(kind, n, frame) {
 	const D = deckOf(kind), p = D && D.pads.find(x => x.n == n); if (!p || !frame) return null; const L = D.length, k = v => v * L;
 	const pos = [0, 1, 2].map(i => frame.pos[i] + frame.right[i] * k(p.x) + frame.up[i] * k(p.y) + frame.fwd[i] * k(p.z));
-	return Object.assign({n: p.n, kind: p.kind, pos, right: frame.right, up: frame.up, fwd: frame.fwd, open: !!p.open}, p.kind == 'main' ? {hw: k(p.hw), hl: k(p.hl)} : {r: k(p.r)});
+	const sd = p.side == -1 ? -1 : 1, flip = v => sd == 1 ? v : v.map(x => -x);   /* (a pad on the lower face: its up is the ship's down, its right the ship's left) */
+	return Object.assign({n: p.n, kind: p.kind, side: sd, pos, right: flip(frame.right), up: flip(frame.up), fwd: frame.fwd, open: !!p.open}, p.kind == 'main' ? {hw: k(p.hw), hl: k(p.hl)} : {r: k(p.r)});
 }
 /* is a ship down on its pad? pad: padAt's; ship: {p, v, up, fwd, length}. {down, why: null | 'out' | 'high' | 'under' | 'fast' |
    'level' | 'along', off (m, from the pad's middle, over the deck), h (m, above the deck)} */
@@ -155,9 +156,9 @@ function touch(pad, ship) {
 		: !pad.open && dot(ship.up, pad.up) < DOCK.level ? 'level' : pad.kind == 'main' && Math.abs(dot(ship.fwd, pad.fwd)) < DOCK.along ? 'along' : null;
 	return {down: !why, why, off, h, x, z};
 }
-/* the carrier as a solid (plan Part 9: a hull that flies into it is stopped): its deck, its two hulls and its tower, as boxes in
-   its own frame, in lengths of the ship: [x0, x1, y0, y1, z0, z1] (meshes.js ownCarrier's blocks) */
-const SOLID = {carrier: [[-0.17, 0.17, 0.02, 0.0335, -0.4, 0.34], [-0.155, -0.065, -0.06, 0.02, -0.5, 0.5], [0.065, 0.155, -0.06, 0.02, -0.5, 0.5], [-0.05, 0.05, 0.0335, 0.11, -0.44, -0.33]]};
+/* the carrier as a solid (plan Part 9: a hull that flies into it is stopped): its lattice, its two pontoons and its bridge, as
+   boxes in its own frame, in lengths of the ship: [x0, x1, y0, y1, z0, z1] (meshes.js ownCarrier) */
+const SOLID = {carrier: [[-0.118, 0.118, -0.04, 0.04, -0.44, 0.44], [-0.185, -0.118, -0.04, 0.04, -0.44, 0.5], [0.118, 0.185, -0.04, 0.04, -0.44, 0.5], [-0.045, 0.045, -0.04, 0.112, -0.5, -0.44]]};   /* (2026-12-26: the lattice with its main pads, the two pontoons with their pads' saddles, the bridge aft; the comms mast below it is not in it) */
 /* how big a ball stands for a hull against a deck: a hull lies flat on it, so far less than half its length */
 const hullBall = length => Math.max(6, Math.min(length / 2, 0.12 * length + 8));
 /* does a ball at p of radius rad touch it? frame: the ship the deck is on. {normal (out of it, in the world), depth, box} or null */
@@ -172,7 +173,7 @@ function hit(kind, frame, p, rad) {
 	return {normal: [0, 1, 2].map(i => frame.right[i] * best.n[0] + frame.up[i] * best.n[1] + frame.fwd[i] * best.n[2]), depth: best.depth, box: best.box};
 }
 const PAD_WORD = {main: 'main pad', aux: 'auxiliary pad'};
-const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', under: 'From above: this is the deck\'s underside', fast: 'Slower: under ' + DOCK.speed + ' m/s', level: 'Level with the deck', along: 'Turn to lie along the berth'};
+const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', under: 'From the pad\'s own side: this is its back', fast: 'Slower: under ' + DOCK.speed + ' m/s', level: 'Level with the deck', along: 'Turn to lie along the berth'};
 /* a record from a save: itself made safe, or null */
 function clean(x) {
 	const num = v => typeof v == 'number' && isFinite(v), obj = o => o && typeof o == 'object' && !Array.isArray(o), numMap = o => obj(o) && Object.values(o).every(v => num(v) && v >= 0);

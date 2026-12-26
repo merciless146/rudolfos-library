@@ -31,7 +31,7 @@ const DRY_ID = 'drydock', dryClass = cls => cls == 'L' || cls == 'XL';
    a Small ship takes too; never the other's, and none for a capital ship (the split rule, as a space port's). The mains are numbered
    first (meshes.js DECK has their places). A deck has no traffic of its own; opts.keep (a pad class: the owner's ship's) keeps the
    last free pad of that class for the owner: nobody else is given it */
-const DECK_PADS = {carrier: {XL: 2, M: 4}, constructor: {XL: 1, M: 2}}, DECK_ORDER = ['XL', 'M'];
+const DECK_PADS = {carrier: {XL: 2, M: 8}, constructor: {XL: 1, M: 2}}, DECK_ORDER = ['XL', 'M'];
 const padKind = size => size == 'XL' || size == 'L' ? 'main' : 'aux';
 /* a hull's pad class */
 function classOf(hull) {
