@@ -11,10 +11,10 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 			window.loud = () => { const d = new Float32Array(AN.fftSize); let m = 0; for (let k = 0; k < 12; k++) { AN.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; m = Math.max(m, Math.sqrt(q / d.length)) } return m };
 			window.heard = async ms => { let m = 0; for (let t = 0; t < ms; t += 100) { m = Math.max(m, loud()); await new Promise(r => setTimeout(r, 100)) } return m }; RiftDebug.step(2) });
 		const a = await until(s => s.kind == 'ambient', 4000), la = await f.evaluate(() => heard(5000));
-		ok('1. flying, with nothing about: one of the quiet pieces, and it is heard', a.kind == 'ambient' && ['home', 'orbit', 'night'].includes(a.track) && la > 0.004, {a, la});
+		ok('1. flying, with nothing about: one of the quiet pieces, and it is heard', a.kind == 'ambient' && ['home', 'orbit', 'night', 'ascend'].includes(a.track) && la > 0.004, {a, la});
 		/* (2026-12-26) "Now Playing:" with the piece's own name and artist, as it begins */
 		const np = await f.evaluate(() => { const D = RiftDebug; D.step(1); const h = D.game.hudData.nowPlaying, m = RiftMusic.state(); return {h, name: m.name, artist: m.artist, at: !!RiftHUD.nowAt} });
-		ok('1a. as it begins, "Now Playing:" with its name and who it is by', np.h && np.h.name == np.name && np.h.artist == np.artist && np.artist == 'Rifthelm' && np.at, np);
+		ok('1a. as it begins, "Now Playing:" with its name and who it is by', np.h && np.h.name == np.name && np.h.artist == np.artist && np.artist && np.at, np);
 		await f.evaluate(() => { const D = RiftDebug; D.pirates(2); D.step(3) }); const c = await until(s => s.kind == 'combat', 4000), lc = await f.evaluate(() => heard(3000));
 		ok('2. pirates ahead: within moments one of the fighting pieces, heard, and louder than the quiet one', c.kind == 'combat' && ['burn', 'dock', 'red'].includes(c.track) && lc > la, {c, lc, la});
 		/* how much danger: the enemies within 10 km, their equipment against yours, the mass lock felt */
@@ -31,7 +31,7 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		/* (the owner, 2026-12-26) docked: no music; leaving: a quiet piece from its beginning */
 		{ const before = await st(); await f.evaluate(() => { const D = RiftDebug, g = D.game; g.npcs.length = 0; g.hitAt = null; g.musicHot = null; D.dock() }); const dk = await until(s => s.kind === null, 6000), still = (await sleep(2500), await st());
 		  await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); const out = await until(s => s.kind == 'ambient', 4000);
-		  ok('2b. docking stops the music and none plays in port; launching, a quiet piece begins at once from its first bars', dk.kind === null && still.kind === null && out.kind == 'ambient' && out.bar <= 2 && ['home', 'orbit', 'night'].includes(out.track), {before, dk, still, out}) }
+		  ok('2b. docking stops the music and none plays in port; launching, a quiet piece begins at once from its first bars', dk.kind === null && still.kind === null && out.kind == 'ambient' && out.bar <= 2 && ['home', 'orbit', 'night', 'ascend'].includes(out.track), {before, dk, still, out}) }
 		ok('3. they are gone: the fighting piece for ten seconds more, then a pause, then a quiet piece again', c2.kind == 'combat' && gap.kind === null && a2.kind == 'ambient', {c2, gap, a2});
 		/* Settings */
 		await f.evaluate(() => RG.pause()); await f.waitForSelector('#ovBtns button'); await f.evaluate(() => [...document.querySelectorAll('#ovBtns button')].find(b => /Settings/.test(b.textContent)).click()); await f.waitForSelector('#stMusic');

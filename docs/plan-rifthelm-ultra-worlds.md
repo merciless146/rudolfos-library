@@ -1,0 +1,174 @@
+# Rifthelm: Ultra graphics and mapped worlds (plan)
+
+An "Ultra" graphics setting, and pre-generated maps for the worlds people could live on. Asked for by the owner on
+2026-12-26, after concept pictures made from the game's own screenshots: "Would it be possible to replicate these
+visuals as 'ultra' graphics settings for Rifthelm?", then "1,024 pre-generated maps for Earthlike planets, 512
+pre-generated maps for other categories of 'living worlds', 512 pre-generated maps for 'worlds with traces of life', and
+1,024 pre-generated maps for 'liquid water and close to Earth's conditions'", the map for a planet "narrowed depending
+on factors such as heat, light exposure, tidal-locking, atmospheric pressure/composition, sea level, etc", and:
+
+> "Habitable planets in the rift will be more likely to have alien foliage/vegetation while habitable worlds in the
+> normal galaxy will be more likely to have green, carbon-based vegetation. mapsets may also show deserts of either tan
+> or black/volcanic sand. Clouds will be dependent on atmospheric pressure/composition and will be able to change
+> dynamically, but very very slowly, and significant or noticeable changes in cloud/weather patterns will only be
+> apparent from orbit as the in-game clock progresses (to give the scope of how the weather on appropriate planets will
+> be dynamic but slow)"
+
+Part of [plan-rifthelm.md](plan-rifthelm.md).
+
+**Status:** a plan; nothing built. Numbers marked *start* are starting values, to be tuned in play. The questions under
+"For the owner to decide" come before Part 2 is built; Parts 1, 6 and 7 do not wait on them.
+
+## What the game has already
+
+- **Every world is made from the galaxy's seed** (`galaxy.js`): nothing is stored. A world has its type (`EarthLike`,
+  `Forest`, `Terra`, `Ocean`, `Tundra`, `Desert`, `Barren`, `Exotic`, `Gas`), surface temperature (`Ts`, `Teq`), air (`atmo`,
+  `bars`), gravity, whether it is tidally locked (`locked`), in the habitable zone (`inHZ`), has liquid water (`water`),
+  its likeness to Earth (`esi`), and life (`alive`: a living world; `life`: traces of life). It has **no sea level and no
+  air composition**.
+- **The Rift's worlds** (`galaxy.js` `riftWorlds`): "nothing lives there": `alive` and `life` are cleared, and a world
+  that would be Earth-like, Forest or Terran becomes an Ocean world.
+- **How a world is drawn** (`meshes.js`, `render.js`): a sphere of coloured points from a two-colour palette by type and a
+  noise of its own, with an air glow at its limb (`uAtmo`) and city lights at night on settled worlds (`uCity`,
+  `lights.js`). No clouds, no map, no sea level. The ground when landed is made separately (`terrain.js`, `surface.js`).
+- **Graphics settings** (`settings.js`): quality `high` or `low`, resolution, antialiasing, glow, automatic resolution,
+  low-power mode.
+- **The clock** (`travel.js` `CLOCK`, 0.9.155): a minute of play is an hour of the game's day; it runs flying and docked.
+- **How many worlds** (measured on 60,000 sampled systems, 2026-12-26): about 55,000 Earth-like worlds, 230,000 living
+  worlds of all types and 347,000 with traces of life in the normal galaxy; none of these in the Rift; worlds with liquid
+  water and an ESI of 0.8 or more: about 437,000 in the normal galaxy and 215,000 in the Rift.
+
+## Part 1. What a world needs to know about itself
+
+New facts about a world, each made from a hash of the world's own id (so no existing world's type, orbit or numbers
+change, and the same world is always the same).
+
+1. **Sea level** (`sea`, 0 to 1: the share of the surface under water): from the type, the water, the temperature and the
+   air. Ocean worlds high (0.85 to 1), Earth-like and Terran in the middle (0.45 to 0.8), Forest lower, a habitable world
+   with water but no life anywhere from 0.1 to 0.9.
+2. **Air composition** (`air`): one of a small list (nitrogen-oxygen, nitrogen, carbon dioxide, methane, sulphur,
+   water vapour, thin), from the type, temperature, mass and life. A living world breathes nitrogen-oxygen.
+3. **Vegetation** (`flora`: `green`, `alien` or none). Worlds it applies to: living worlds, worlds with traces of life
+   (sparse), and in the Rift the habitable worlds (water and an ESI of 0.7 or more, *start*). Odds (*start*): in the normal
+   galaxy 85% green and 15% alien; in the Rift 90% alien and 10% green. Alien vegetation has a colour of its own from the
+   star's light (a short list: violet, crimson, rust, teal, near-black under a dim red star).
+4. **Sand** (`sand`: `tan` or `black`): black, volcanic sand on worlds that are young, heavy or volcanic (30% of worlds
+   with deserts, *start*), tan otherwise.
+5. **Ice**: where its ice line lies, from the temperature (the poles of a world with seasons; the night side of a locked
+   one).
+6. `flora` is a look and a scan result, not `alive` or `life`: the Rift's worlds stay without living worlds in the game's
+   other sums (the Drake count, markets, ruins, exploration pay) unless the owner decides otherwise (question 3).
+7. Tests: every new fact is the same when asked twice, no existing field of any world changes (a sample of 5,000 systems
+   compared before and after), the odds come out as set, and a world in the Rift never gets `alive` from this.
+
+## Part 2. The mapsets
+
+1. **Four sets, 3,072 maps** (the owner's numbers): `earthlike` 1,024; `living` 512 (Forest, Terran and Ocean living
+   worlds); `traces` 512; `habitable` 1,024 (liquid water, close to Earth's conditions, no life).
+2. **What a map is:** a height map of the whole world (longitude by latitude), land and sea bed together, with no sea
+   level, no colour and no clouds in it. Colour, sea, ice, vegetation, sand and clouds are put on by the game (Parts 4
+   and 5), so one map serves many worlds.
+3. **Tags with each map** (a manifest, `maps.json`): how rough, how much of it is high ground, continents or islands,
+   whether it is made for a tidally locked world (one hemisphere's basin or highland at the sub-stellar point), how
+   volcanic, how many craters. A share of each set is made for locked worlds (a quarter, *start*: red dwarfs' habitable
+   worlds are locked).
+4. **Made by a tool in the repository** (`tools/worldmaps.py`): from a seed per map, with plate-like continents,
+   mountain chains, erosion and coasts. Nothing is drawn by hand or taken from outside, so there is no licence to check,
+   and any map can be made again from its seed. The tool also writes the manifest and a contact sheet of small pictures
+   for review.
+5. **Size and format** (measured 2026-12-26 on test maps; finished maps with fine detail will be two to four times the
+   lossy figures): at 2048 by 1024 in WebP about 66 MB for all 3,072 (budget 150 to 250 MB); exact PNG about 1 GB; at
+   1024 by 512 in WebP about 27 MB; at 4096 by 2048 in WebP about 170 MB. *Start:* 2048 by 1024, WebP, with a 512 by 256
+   copy of every map for far-off views and the Low setting's benefit (about 15 MB more).
+6. Tests: the tool makes the same file from the same seed; every map's edges join east to west and close at the poles;
+   the counts and tags are as the manifest says.
+
+## Part 3. Getting the maps to the player
+
+1. **A pack of its own**, not part of the game's own files: the game stays small to update, and a player who never turns
+   Ultra on downloads nothing. The pack is fetched a map at a time, the first time a world that uses it is seen, and kept
+   on the device; Settings shows how much is kept and can clear it or fetch the whole pack for playing offline.
+2. **Without a map** (not fetched yet, offline, or the Low and High settings): the world is drawn as it is today, from
+   the same facts, so nothing breaks and no one waits.
+3. The pack is built and published by the Library's release workflow like the game itself; no session handles a key.
+   Which place serves it is question 2.
+
+## Part 4. Which map a world gets
+
+1. **Narrow, then pick.** The world's set comes from what it is (Part 2, item 1). Within the set, the tags narrow the
+   pool: locked or not, its sea level against the map's share of low ground, its gravity and age against roughness and
+   craters, volcanic or not. The world's id picks one of what is left, and a turn and a mirroring of it.
+2. The same world always gets the same map, on every device and for a wing's host and guests alike.
+3. With about 55,000 Earth-like worlds on 1,024 maps, a map is used about 53 times; the turn, the mirroring, the sea
+   level and the colours of Part 5 make each use look its own. A test measures how alike two worlds on one map are.
+
+## Part 5. Drawing a mapped world (Ultra)
+
+1. **Land and sea:** the sea at the world's own level on the height map, shallows lighter, an ocean's glint towards the
+   star.
+2. **Colour by climate:** from height, latitude, the temperature and the air: ice, tundra, vegetation, desert, rock.
+   Vegetation in the world's own colour (green, or its alien colour), thick or sparse by its life; deserts in tan or
+   black sand.
+3. **A locked world:** its day side and night side for good, ice on the night side, the living band at the edge between.
+4. **Light:** a true day and night line, the air's glow at the limb and its colour by composition, city lights at night
+   (as today).
+5. **Rings and shadows:** a ringed world's shadow on its rings and the rings' shadow on the world, worked out exactly (a
+   sphere and a flat ring).
+6. **Landing:** the ground made on landing (`terrain.js`) takes its height, sea, sand and vegetation colour from the same
+   map and facts, so what was seen from orbit is what is landed on. A stage of its own, after the view from orbit.
+
+## Part 6. Clouds and slow weather
+
+1. **How much cloud** from the air's pressure: none under 0.05 bar, wisps to 0.3, an Earth-like cover (40 to 60%) about
+   1 bar, heavy cover over 3, a whole veil over 10 (*start*). Warm, wet worlds have more; a dry one fewer.
+2. **What they look like** from the composition: white water clouds; pale yellow sulphur veils; orange methane haze;
+   thin white carbon-dioxide ice clouds high up; dust on a dry world with wind.
+3. **Their pattern** from the world itself: bands by latitude with the world's spin (a fast spinner has more bands),
+   swirls along the bands' edges, cloud heaped against high ground, and on a locked world one great storm under the
+   star.
+4. **Slow, by the game's clock:** the clouds are a function of the world's id and the game's day, nothing stored. Bands
+   drift round the world once in about 12 game days (*start*); a storm forms and fades over 2 to 4 game days. In an hour of
+   play (two and a half game days) a pilot in orbit sees the pattern has changed; in a minute, nothing. Coming back a
+   week of game time later, the weather is different.
+5. The same for everyone: a wing's guests see the host's clock, so the same clouds. Paused or closed, the weather waits
+   with the clock (as the owner decided for the clock, open to change with online play).
+6. Clouds cast soft shadows on the ground from orbit. On the ground the sky follows the same cloud field over the
+   landing place (clear, broken or overcast): a later stage, with Part 5, item 6.
+7. Tests: the same world and day give the same clouds; cover follows pressure; an hour of game time moves a cloud by
+   less than a hundredth of the way round; ten game days change the picture measurably.
+
+## Part 7. The Ultra setting and the frame's effects
+
+1. **Settings, Graphics, Quality: Low, High, Ultra.** Ultra is never chosen by itself: off by default. If the frame rate
+   stays under 30 with automatic resolution at its lowest, the game offers to go back to High.
+2. **Effects over the finished frame:** a wide range of light kept through the frame and brought down at the end, bloom,
+   a lens flare on the star, light shafts when the star is near a limb, colour grading, a slight vignette, film grain.
+   Each can be turned off on its own; Reduce flashing and Reduce motion turn the flare's flicker and the grain off.
+3. **The sky:** a nebula band and a denser starfield, made in code from the place in the galaxy (the same sky from the
+   same place).
+4. **Particles:** engine exhaust and sparks, dust near stations, ice in rings.
+5. **Not in this plan:** hardware ray tracing (a browser game cannot use it; reflections and shadows between ships would
+   be approximations, a plan of their own), and more detailed ships and stations (new models and materials, a plan of
+   their own).
+6. Low-power mode and the Low and High settings are unchanged. The words in all nine languages.
+7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
+   no errors with the pack absent.
+
+## Order of building
+
+1. Part 1 (the facts) and Part 7, items 1 to 3 (the setting and the frame's effects): no download, and visible at once.
+2. Part 6 (clouds) on today's worlds: needs no maps.
+3. Part 2 (the tool and a first hundred maps for review), then the full sets.
+4. Parts 3, 4 and 5, items 1 to 5 (the pack, the choice, the drawing).
+5. Part 5, item 6 and Part 6, item 6 (the ground and its sky).
+
+## For the owner to decide
+
+1. **Map size and format** (Part 2, item 5): 2048 by 1024 in WebP (about 150 to 250 MB for all) is proposed.
+2. **Where the pack is served from** (Part 3): beside the game in the Library, or a place of its own.
+3. **Vegetation in the Rift and "nothing lives there":** proposed, vegetation there is a look and a scan result only, and
+   the Rift keeps no living worlds in the game's other sums. Or should a Rift world with alien vegetation count as a
+   living world (exploration pay, markets)?
+4. **Maps for other worlds** (Desert, Tundra, Barren, Exotic, moons): not asked for; they keep today's look, with Ultra's
+   light, clouds where they have air, and tan or black sand. Add sets for them later?
+5. **The owner's hardware:** Ultra is checked on the Vivobook and the Dell before it is offered as finished.
