@@ -23,7 +23,7 @@
 (function (root) {
 'use strict';
 const COL = {red: [1, 0.12, 0.08], green: [0.1, 1, 0.3], white: [1, 0.97, 0.9], amber: [1, 0.62, 0.15], comms: [0.6, 0.8, 1], teal: [0.2, 1, 0.78], violet: [0.66, 0.38, 1]};
-const LANE = {n: 5, first: 2.2, step: 2.2, least: 40, side: 1.35, flare: 0.22, day: 0.75};   /* how many a row; the first and the spacing, in half-widths of the mouth (at least so many metres); how far to the side, and how much further per metre out; how bright by day */
+const LANE = {n: 5, first: 2.2, step: 2.2, least: 40, side: 1.35, flare: 0.22, day: 0.75, keep: 260, beside: 150, beyond: 400, way: [420, 1500]};   /* how many a row; the first and the spacing, in half-widths of the mouth (at least so many metres); how far to the side, and how much further per metre out; how bright by day */
 const STROBE = {flux: 0.04, shipFar: 30000, min: 0.0075, bioDay: 0.45,
 	nav: {period: 1.3, on: 0.14}, strobe: {period: 1.9, on: 0.035, gap: 0.1}, comms: {period: 1.1}, beacon: {period: 2.6}, chase: {period: 2.4, on: 0.07}, bio: {period: 3.4, floor: 0.3}};
 const frac = x => x - Math.floor(x);
@@ -96,6 +96,17 @@ function surface(parts) {
 	}
 	return Object.values(tops);
 }
+/* (the owner, 2026-12-26: "Asteroids should never obstruct the traffic lanes for a starport or drydock") Is a ball (its centre L in
+   the port's or the drydock's own frame, its radius r) in that structure's way? In its way: within LANE.keep of its hull's
+   sphere; or in the space its lanes take, from its mouth out to LANE.beyond past the last lane light, as wide at each distance as
+   the two rows of lights there and LANE.beside more (and never narrower or shorter than the old approach, LANE.way: 420 m by
+   1,500 m). The space is round the axis, so it holds however the entrance has turned. */
+function lanesReach(def) { const D = def.dock, w = D.slot ? D.slot[0] / 2 : D.iris, first = Math.max(LANE.least, w * LANE.first), st = Math.max(LANE.least, w * LANE.step); return {w, far: Math.max(LANE.way[1], first + (LANE.n - 1) * st + LANE.beyond)} }
+function inTheWay(def, L, r) {
+	r = r || 0; if (Math.hypot(L[0], L[1], L[2]) < def.radius + LANE.keep + r) return true;
+	const R = lanesReach(def), dz = L[2] - def.dock.z; if (dz < -r || dz > R.far + r) return false;
+	return Math.hypot(L[0], L[1]) < Math.max(LANE.way[0], R.w * LANE.side + Math.max(0, dz) * LANE.flare + LANE.beside) + r;
+}
 /* a two-faced light's colour for an eye at `eye`, the light at `at`, both in the world; out: the port's axis there (the way out of
    its entrance). Further out than the light: its outward face; between it and the port: the face towards the port */
 const faceCol = (L, at, eye, out) => L.back && (eye[0] - at[0]) * out[0] + (eye[1] - at[1]) * out[1] + (eye[2] - at[2]) * out[2] < 0 ? L.back : L.col;
@@ -114,6 +125,6 @@ function dark(pos, bodies, AU) {
 	}
 	return false;
 }
-const RiftStrobes = {LANE, faceCol, COL, STROBE, level, ship, riftborn, station, surface, dark};
+const RiftStrobes = {lanesReach, inTheWay, LANE, faceCol, COL, STROBE, level, ship, riftborn, station, surface, dark};
 if (typeof module != 'undefined') module.exports = RiftStrobes; else root.RiftStrobes = RiftStrobes;
 })(this);
