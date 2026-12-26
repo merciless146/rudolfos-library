@@ -39,7 +39,7 @@ function make(env) {
 		clearInterval(timer); timer = 0; room = r; if (!r) { if (ui) ui.room(null); place(); return }
 		if (!ui) build(); said = false; phase = null;
 		const N = r.room, host = r.role == 'host';
-		ui.room({N, kind: 'battle', me: () => host ? 0 : r.id, names: () => new Map(r.list().map(p => [p.id, p.name])), silent: host ? s => { const m = N.members.get(s); return !!m && !!m.silent } : null, silence: host ? (s, on) => N.silence(s, on) : null});
+		ui.room({N, kind: 'battle', me: () => host ? 0 : r.id, names: () => new Map(r.list().concat(r.flyers ? r.flyers() : []).map(p => [p.id, p.name])), silent: host ? s => { const m = N.members.get(s); return !!m && !!m.silent } : null, silence: host ? (s, on) => N.silence(s, on) : null});
 		timer = setInterval(step, 200); step() };
 	function step() {
 		if (!room) return; const ph = X.battle ? 'battle' : 'lobby';

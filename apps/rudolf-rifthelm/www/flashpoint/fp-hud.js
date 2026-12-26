@@ -46,6 +46,8 @@ function draw(H, S, me, C, g) {
 		const p = Math.round(f * 100); text(c > 0.1 ? tr('Orbit: ours ({p}%)', {p}) : c < -0.1 ? tr('Orbit: theirs ({p}%)', {p}) : tr('Orbit: contested'), x, y + h + 14 * k, 'left', c > 0.1 ? colA : c < -0.1 ? colB : '#c4c8b8', 11, 600);
 		/* (0.25.0, "The next items" entry 3) a ship stripped of its shields; the squad leader's calls, ready or how long to wait */
 		let ly = y + h + 30 * k; for (const s of [FOE, MY]) if (S.stripped && S.stripped[s]) { text(tr(s == FOE ? 'Their ship\'s shields are down' : 'Our ship\'s shields are down'), x, ly, 'left', s == FOE ? colA : '#ff7a5c', 11, 600); ly += 15 * k }
+		/* (Stage D, Part D8) people flying in it, a side each: ours first */
+		if (Orb.air) for (const s of [MY, FOE]) if (Orb.air[s] > 0) { text(tr(s == MY ? 'Our pilots in orbit: {n}' : 'Their pilots in orbit: {n}', {n: Orb.air[s]}), x, ly, 'left', s == MY ? colA : colB, 11, 600); ly += 15 * k }
 		const st = S.calls && Sr() ? Sr().status(S, me.side) : null; if (!st || !st.lead) return;
 		const line = (q, ready, wait, col) => { text(q.ok ? tr(ready) : q.why == 'lost' ? tr('No orbital strikes: orbit lost') : tr(wait, {s: Math.ceil(q.s || 0)}), x, ly, 'left', q.ok ? col : '#a3a78f', 11, q.ok ? 700 : 600); ly += 15 * k };
 		line(st.strike, 'Orbital strike ready', 'Orbital strike in {s} s', '#ffd27a'); line(st.drop, 'Supply drop ready', 'Supply drop in {s} s', '#9fe0a8');

@@ -40,7 +40,8 @@ function begin(o) {
 	return {c, c0: c, level: clamp(num(o.level) ? o.level : c, -1, 1), seed: (o.seed >>> 0) || 1, moved: 0, hits: {A: 0, B: 0}, t: 0} }
 /* the control some seconds on, with nobody's pulses landing: item 5's drift (a battle's second is the world's) */
 const driftBy = (c, level, hours) => { const A = As(); return A && A.drift ? A.drift(c, level, hours) : level + (c - level) * Math.pow(1 - ORB.DRIFT, hours) };
-function step(O, dt) { if (!O) return; O.t += dt; O.c = clamp(driftBy(O.c, O.level, dt / 3600), -1, 1) }
+/* (Stage D, Part D8) air: people are flying in it ({A, B}: how many a side, fp-air.js), and it is theirs to move: no drift */
+function step(O, dt) { if (!O) return; O.t += dt; if (!O.air) O.c = clamp(driftBy(O.c, O.level, dt / 3600), -1, 1) }
 /* a cannon pulse of side's landed on the other's ship: the orbit tilts its way */
 function hit(O, side) { if (!O) return 0; const was = O.c; O.c = clamp(O.c + (side == 'A' ? 1 : -1) * ORB.HIT, -1, 1); O.moved += O.c - was; O.hits[side]++; return O.c - was }
 /* the control as a side sees it (+ held by that side), and its share of the fight overhead (0 to 1) */

@@ -20,6 +20,15 @@
      {"t":"g","to":"A", goes to that side only: what one side may not know is never sent to it;
    - the host removes a player ({t:'kick', id}), whose address cannot join that room again. Addresses are held in memory
      for the room's life only, and told to nobody.
+   (The same plan's Part D8) A second layer in a room of protocol 3: up to eight pilots of Rifthelm in the orbit over the battle,
+   seats 16 to 23, let in with the room's code and {layer: 'orbit'} while the room's host says so ({t:'air', on}; off at first). The
+   answer to a host, {t:'room'}, says "orbit":1: a relay that does not would take {t:'air'} for an error, and let the host go.
+   - one of them, the lead, runs the orbit for the others: the pilot who has been there longest, or whom the room's host names
+     ({t:'lead', id}). All of the orbit and the room's host are told who ({t:'lead', id, ids: who is there}).
+   - a pilot's message goes to the lead, the lead's to every other pilot or to one ("to":16-23), each with "f", its sender; one that
+     begins {"t":"g","to":0, goes to the room's host. The host's go to the ground only, as they always did, to the whole orbit when they
+     begin {"t":"g","to":"O", or to one pilot by seat. So neither layer hears the other's own messages.
+   - the host's kick, side and talk are for pilots too, and chat's channels take them in.
    (Flashpoint and Rifthelm, the same plan's Part D11) Typed chat, in every protocol, for games whose hello says chat: 1 (the
    relay's answers then say "chat":1 too; a relay or a game that does not say it is as it was):
    - {t:'chat', ch: 'room' | 'team', s}: a line. The relay writes it anew, {"t":"chat","f":SEAT,"ch":...,"s":...}, and
@@ -40,7 +49,7 @@
    - a piece not passed on is answered {t:'v', no: ...} ('off' and 'busy' besides chat's), once a second at most.
    The sound is passed on and forgotten: never kept, never looked into, never logged.
    GPL-2.0-or-later. ===== */
-export const PROTO = 1, PROTOS = [1, 2, 3], MAXSIZE = 4, MAXROOM = 16;
+export const PROTO = 1, PROTOS = [1, 2, 3], MAXSIZE = 4, MAXROOM = 16, AIR = {first: 16, max: 8};
 /* the games of each protocol */
 export const GAMES = ['rifthelm'], GAMES3 = ['flashpoint'];
 export const LIMITS = {
@@ -51,7 +60,7 @@ export const LIMITS = {
 	quiet: 60,          /* seconds a paired player may say nothing */
 	rooms: 2000,        /* rooms at once */
 	alone: 7200,        /* (protocol 3) seconds a host may play on with no guest: it fights beside bots meanwhile */
-	perIp: 20           /* connections from one address at once (the servers count them): a full room behind one router */
+	perIp: 24           /* connections from one address at once (the servers count them): a full room, its orbit too, behind one router */
 };
 /* chat: characters a line, lines a second (and at once, after a pause: the game itself keeps to one a second, the line may not) */
 export const CHAT = {chars: 200, rate: 1, burst: 3};
@@ -59,6 +68,8 @@ export const CHAT = {chars: 200, rate: 1, burst: 3};
    once (after a hiccup in the line), speakers at once in a channel, seconds without a piece until a speaker's place is free */
 export const VOICE = {chars: 640, rate: 20, burst: 40, talkers: 4, hold: 0.6};
 export const CODE = {chars: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', len: 6};
+/* everyone in a room but its host: the ground's guests, then the orbit's pilots; is there anybody */
+const all = r => r.air.length ? [...r.guests, ...r.air] : r.guests, peopled = r => r.guests.length > 0 || r.air.length > 0;
 export const modeOk = m => typeof m == 'string' && /^[a-z]{2,12}$/.test(m);
 const verOk = v => typeof v == 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v);
 const atOk = a => typeof a == 'string' && /^[0-9A-Za-z._:-]{1,24}$/.test(a);
@@ -68,7 +79,7 @@ export const codeOk = c => typeof c == 'string' && c.length == CODE.len && [...c
 export function makeCode(rnd) { let c = ''; for (let i = 0; i < CODE.len; i++) c += CODE.chars[Math.floor(rnd() * CODE.chars.length)]; return c }
 const TEXT = {
 	bad: 'That is not a duel the relay knows.', version: 'The other player runs another version of the game.', room: 'There is no duel with that code.',
-	full: 'That game is full.', busy: 'The relay is busy.', limit: 'Too much, too fast.', removed: 'The host removed you from this room.', time: 'Nothing heard in time.'};
+	full: 'That game is full.', air: 'That battle takes no pilots now.', busy: 'The relay is busy.', limit: 'Too much, too fast.', removed: 'The host removed you from this room.', time: 'Nothing heard in time.'};
 const on = c => ({...(c.chat ? {chat: 1} : {}), ...(c.voice ? {voice: 1} : {})});   /* (said only to a game that asked) */
 const err = (why, more) => JSON.stringify(Object.assign({t: 'error', why, text: TEXT[why]}, more || {}));
 
@@ -96,11 +107,11 @@ export class Lobby {
 		if ((!v || over) && --c.tokens < 0) return this.drop(c, 'limit');
 		c.heard = t;
 		/* after pairing: the game's messages pass on (protocol 1: to the other, as they are; 2: see route) */
-		if (c.room && c.room.guest && text.startsWith('{"t":"g"')) return this.route(c, text);
+		if (c.room && peopled(c.room) && text.startsWith('{"t":"g"')) return this.route(c, text);
 		let m; try { m = JSON.parse(text) } catch (e) { return this.drop(c, 'bad') }
 		if (!m || typeof m != 'object') return this.drop(c, 'bad');
 		if (m.t == 'g') return;   /* (not paired yet: nobody to pass it to) */
-		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick' || m.t == 'side')) return this.rule(c, m);
+		if (c.room && c.proto == 3 && c.role == 'host' && (m.t == 'open' || m.t == 'kick' || m.t == 'side' || m.t == 'air' || m.t == 'lead')) return this.rule(c, m);
 		if (v && m.t == 'v') return this.voice(c, m, over);
 		if (c.room && (c.chat && m.t == 'chat' || (c.chat || c.voice) && (m.t == 'at' || m.t == 'talk'))) return this.chat(c, m);
 		if (m.t != 'hello' || c.said) return this.drop(c, 'bad');
@@ -109,6 +120,7 @@ export class Lobby {
 		if (m.proto == 2 && m.want == 'quick') return this.drop(c, 'bad');   /* (quick match is for duels) */
 		if (m.proto == 2 && m.want == 'host' && !(Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXSIZE)) return this.drop(c, 'bad');
 		if (m.proto == 3 && (m.want != 'join' && !(modeOk(m.mode) && Number.isInteger(m.size) && m.size >= 2 && m.size <= MAXROOM))) return this.drop(c, 'bad');
+		if (m.layer !== undefined && !(m.layer === 'orbit' && m.proto == 3 && m.want == 'join')) return this.drop(c, 'bad');
 		c.game = m.game; c.ver = m.ver; c.proto = m.proto; c.chat = m.chat === 1; c.voice = m.voice === 1;
 		if (m.proto == 3 && m.want == 'quick') { const r = this.fullest(c, m.mode); return r ? this.pair(r, c) : this.host(c, true, m.size, m.mode) }
 		if (m.want == 'host') return this.host(c, false, m.proto == 1 ? 2 : m.size, m.mode);
@@ -116,9 +128,10 @@ export class Lobby {
 			const r = codeOk(m.code) ? this.rooms.get(m.code) : null;
 			if (!r || (r.quick && r.proto != 3) || !r.host || r.host.gone || r.proto != c.proto) return this.drop(c, 'room');
 			if (this.barred(r, c)) return this.drop(c, 'removed');
-			if (r.guests.length >= r.size - 1) return this.drop(c, 'full');
+			const up = m.layer === 'orbit'; if (up && !r.airs) return this.drop(c, 'air');
+			if (up ? r.air.length >= AIR.max : r.guests.length >= r.size - 1) return this.drop(c, 'full');
 			if (r.game != c.game || r.ver != c.ver) return this.drop(c, 'version', {ver: r.ver});
-			return this.pair(r, c);
+			return up ? this.fly(r, c) : this.pair(r, c);
 		}
 		/* quick match: the first waiting room of the same game and version, or a new one */
 		for (const r of this.rooms.values()) if (r.quick && !r.guest && r.host && !r.host.gone && r.game == c.game && r.ver == c.ver) return this.pair(r, c);
@@ -136,7 +149,9 @@ export class Lobby {
 		const r = c.room;
 		if (m.t == 'open') { r.open = m.on === true; this.say(r); return }
 		if (m.t == 'side' && m.id === 0) { c.side = m.side === 'A' || m.side === 'B' ? m.side : null; return }   /* (the host's own: for chat) */
-		const g = r.guests.find(g => g.id === m.id); if (!g) return;   /* (gone already) */
+		if (m.t == 'air') { r.airs = m.on === true; return }   /* (whoever is up there stays) */
+		const g = all(r).find(g => g.id === m.id); if (!g) return;   /* (gone already) */
+		if (m.t == 'lead') { if (r.air.includes(g) && r.lead != g) this.lead(r, g); return }
 		if (m.t == 'side') { g.side = m.side === 'A' || m.side === 'B' ? m.side : null; return }
 		if (g.sock.ip) (r.bars || (r.bars = new Set())).add(g.sock.ip);
 		this.drop(g, 'removed');
@@ -148,7 +163,7 @@ export class Lobby {
 		if (m.t == 'at') { c.place = atOk(m.at) ? m.at : null; return }
 		if (m.t == 'talk') {
 			if (!host || r.proto == 1) return this.drop(c, 'bad');
-			const g = r.guests.find(g => g.id === m.id); if (g) g.may = m.may === 'all' || m.may === 'hear' ? m.may : 'none'; return;
+			const g = all(r).find(g => g.id === m.id); if (g) g.may = m.may === 'all' || m.may === 'hear' ? m.may : 'none'; return;
 		}
 		if (typeof m.s != 'string') return this.drop(c, 'bad');
 		const s = chatText(m.s), may = host || r.proto == 1 ? 'all' : c.may, t = this.now(); if (!s) return;
@@ -164,7 +179,7 @@ export class Lobby {
 	/* those of the room whom c reaches on a channel, typed or spoken, c among them */
 	hears(c, ch) {
 		const r = c.room;
-		return [r.host, ...r.guests].filter(o => o && !o.gone && (o == r.host || r.proto == 1 || o.may != 'none') && (ch == 'team' ? r.proto != 3 || o.side == c.side : r.proto != 2 || o.place == c.place));
+		return [r.host, ...all(r)].filter(o => o && !o.gone && (o == r.host || r.proto == 1 || o.may != 'none') && (ch == 'team' ? r.proto != 3 || o.side == c.side : r.proto != 2 || o.place == c.place));
 	}
 	/* (voice) a player's voice on or off, or a piece of speech */
 	voice(c, m, over) {
@@ -198,9 +213,9 @@ export class Lobby {
 		const S = this.opt.single;
 		if (S ? this.rooms.size : this.rooms.size >= LIMITS.rooms) return this.drop(c, 'busy');
 		let code = S; if (!S) { do code = makeCode(this.rnd); while (this.rooms.has(code)) }
-		const r = {code, game: c.game, ver: c.ver, proto: c.proto, quick, size, mode: mode || null, open: quick, host: c, guests: [], get guest() { return this.guests[0] || null }, made: this.now()};
+		const r = {code, game: c.game, ver: c.ver, proto: c.proto, quick, size, mode: mode || null, open: quick, host: c, guests: [], air: [], airs: false, lead: null, get guest() { return this.guests[0] || null }, made: this.now()};
 		this.rooms.set(code, r); c.room = r; c.role = 'host';
-		if (c.proto == 3) { c.sock.send(JSON.stringify({t: 'room', code, open: r.open, size, ...on(c)})); this.say(r) }
+		if (c.proto == 3) { c.sock.send(JSON.stringify({t: 'room', code, open: r.open, size, orbit: 1, ...on(c)})); this.say(r) }
 		else if (quick) { c.sock.send(JSON.stringify({t: 'wait', ...on(c)})); if (this.opt.quickWait) this.opt.quickWait(code, c.ver) }
 		else c.sock.send(JSON.stringify({t: 'room', code, ...on(c)}));
 	}
@@ -211,6 +226,15 @@ export class Lobby {
 		c.id = id; r.guests.push(c);
 		c.sock.send(JSON.stringify({t: 'paired', role: 'guest', id, size: r.size, ...(r.proto == 3 ? {code: r.code, mode: r.mode} : {}), ...on(c)})); r.host.sock.send(JSON.stringify({t: 'joined', id})); this.say(r);
 	}
+	/* (protocol 3) a pilot into the orbit over the battle: the lowest free seat from 16 */
+	fly(r, c) {
+		c.room = r; c.role = 'guest'; c.up = true; let id = AIR.first; while (r.air.some(g => g.id == id)) id++;
+		c.id = id; r.air.push(c); if (!r.lead) r.lead = c;
+		c.sock.send(JSON.stringify({t: 'paired', role: 'guest', layer: 'orbit', id, size: AIR.max, code: r.code, mode: r.mode, ...on(c)}));
+		r.host.sock.send(JSON.stringify({t: 'joined', id, layer: 'orbit'})); this.lead(r, r.lead);
+	}
+	/* who runs the orbit, and who is in it: said to all of it and to the room's host whenever either changes */
+	lead(r, g) { r.lead = g; const s = JSON.stringify({t: 'lead', id: g ? g.id : null, ids: r.air.map(a => a.id)}); for (const o of [r.host, ...r.air]) if (!o.gone) o.sock.send(s) }
 	/* a game's message: protocol 1, to the other as it is; protocol 2, the host's to every guest (or to one: "to"),
 	   a guest's to the host with "f" (who) added */
 	route(c, text) {
@@ -221,20 +245,30 @@ export class Lobby {
 		   read. Written only first, a guest that sent an "f" of its own was heard as another seat. A text that does
 		   not end as an object does is not passed on. The kind ("t":"g") is written last too: a guest's own
 		   "t":"left","id":1 told the host that another pilot had gone, as if the relay had said so. */
-		if (c.role == 'guest') { if (!r.host.gone && text.endsWith('}')) r.host.sock.send('{"t":"g","f":' + c.id + text.slice(8, -1) + ',"t":"g","f":' + c.id + '}'); return }
+		if (c.role == 'guest') {
+			if (!text.endsWith('}')) return; const said = '{"t":"g","f":' + c.id + text.slice(8, -1) + ',"t":"g","f":' + c.id + '}';
+			if (!c.up || text.startsWith('{"t":"g","to":0,')) { if (!r.host.gone) r.host.sock.send(said); return }
+			/* (the orbit: a pilot to the lead, the lead to the others) */
+			if (c != r.lead) { if (r.lead && !r.lead.gone) r.lead.sock.send(said); return }
+			const one = /^\{"t":"g","to":(1[6-9]|2[0-3]),/.exec(text); if (!one && text.startsWith('{"t":"g","to":')) return;
+			for (const g of r.air) if (g != c && !g.gone && (!one || g.id == +one[1])) g.sock.send(said);
+			return;
+		}
+		if (r.proto == 3 && text.startsWith('{"t":"g","to":"O",')) { for (const g of r.air) if (!g.gone) g.sock.send(text); return }
 		if (r.proto == 3 && text.startsWith('{"t":"g","to":"')) { const s = /^\{"t":"g","to":"([AB])",/.exec(text); for (const g of s ? r.guests : []) if (!g.gone && g.side == s[1]) g.sock.send(text); return }
-		const to = (r.proto == 3 ? /^\{"t":"g","to":([1-9]|1[0-5]),/ : /^\{"t":"g","to":([1-3]),/).exec(text);
-		for (const g of r.guests) if (!g.gone && (!to || g.id == +to[1])) g.sock.send(text);
+		const to = (r.proto == 3 ? /^\{"t":"g","to":([1-9]|1\d|2[0-3]),/ : /^\{"t":"g","to":([1-3]),/).exec(text);
+		for (const g of to ? all(r) : r.guests) if (!g.gone && (!to || g.id == +to[1])) g.sock.send(text);
 	}
 	/* a player gone (closed, or dropped): the other is told and let go; the room goes */
 	closed(c) {
 		if (c.gone) return; c.gone = true; this.clients.delete(c);
 		const r = c.room; if (!r) return; this.hush(c);
 		/* (protocols 2 and 3) a guest gone: the host is told, the room stays */
-		if (r.proto >= 2 && c.role == 'guest') { r.guests = r.guests.filter(g => g != c); if (!r.guests.length) r.emptied = this.now(); if (!r.host.gone) try { r.host.sock.send(JSON.stringify({t: 'left', id: c.id})) } catch (e) {} this.say(r); return }
+		if (r.proto >= 2 && c.role == 'guest') { if (c.up) r.air = r.air.filter(g => g != c); else r.guests = r.guests.filter(g => g != c); if (!peopled(r)) r.emptied = this.now(); if (!r.host.gone) try { r.host.sock.send(JSON.stringify({t: 'left', id: c.id})) } catch (e) {}
+			if (c.up) this.lead(r, r.lead == c ? r.air[0] || null : r.lead); else this.say(r); return }
 		this.rooms.delete(r.code);
 		if (this.opt.roomGone) try { this.opt.roomGone(r) } catch (e) {}
-		for (const o of c.role == 'host' ? r.guests : [r.host]) if (o && !o.gone) { o.gone = true; this.clients.delete(o); try { o.sock.send('{"t":"left"}') } catch (e) {} try { o.sock.close(1000, 'left') } catch (e) {} }
+		for (const o of c.role == 'host' ? all(r) : [r.host]) if (o && !o.gone) { o.gone = true; this.clients.delete(o); try { o.sock.send('{"t":"left"}') } catch (e) {} try { o.sock.close(1000, 'left') } catch (e) {} }
 	}
 	drop(c, why, more) {
 		if (c.gone) return;
@@ -247,8 +281,8 @@ export class Lobby {
 		const t = this.now();
 		for (const c of [...this.clients]) {
 			if (!c.said && t - c.at > LIMITS.hello) this.drop(c, 'time');
-			else if (c.room && !c.room.guest && t - (c.room.emptied || c.room.made) > (c.proto == 3 ? LIMITS.alone : LIMITS.waiting)) this.drop(c, 'time');
-			else if (c.room && (c.room.guest || c.proto == 3) && t - c.heard > LIMITS.quiet) this.drop(c, 'time');
+			else if (c.room && !peopled(c.room) && t - (c.room.emptied || c.room.made) > (c.proto == 3 ? LIMITS.alone : LIMITS.waiting)) this.drop(c, 'time');
+			else if (c.room && (peopled(c.room) || c.proto == 3) && t - c.heard > LIMITS.quiet) this.drop(c, 'time');
 		}
 	}
 	stats() { let paired = 0; for (const r of this.rooms.values()) if (r.guest) paired++; return {clients: this.clients.size, rooms: this.rooms.size, paired} }

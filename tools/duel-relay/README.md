@@ -15,12 +15,15 @@ What it promises:
 - It never tells a player the other's address.
 - It logs nothing about players and stores nothing. (In a room of protocol 3, the address of a player the host removed is
   held in memory while that room lasts, so that they cannot join it again. Nobody is told it.) A match's room exists only while the match does.
-- Limits: 8 KB a message; 90 messages a second, with a burst of 180; 2,000 rooms; 20 connections from one address
+- Limits: 8 KB a message; 90 messages a second, with a burst of 180; 2,000 rooms; 24 connections from one address
   (Node). Ten seconds to say hello, ten minutes waiting for a second player, sixty seconds of silence in a match.
 - Both players must run the same version of the game. The relay checks it, and so do the games.
 
 `load.mjs` fills one room with sixteen players at a battle's full rate and measures it:
 `node tools/duel-relay/load.mjs [SECONDS]`.
+
+Over a room of protocol 3 it carries a second layer, the orbit: up to eight pilots beside the sixteen (docs/duel-protocol.md, "The orbit over a
+room"; `tests/flashpoint_air_t.js`).
 
 It carries voice for games that ask for it ("Voice", there), by the same rules on who hears whom, and keeps none.
 

@@ -125,7 +125,7 @@ they stay within the relay's reach however far the system's worlds are.
 ### Protocol 3: rooms of up to sixteen (Flashpoint)
 
 For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node relay and the Worker; Rudolf OS's
-`rudolf-duel` follows (Part D5) and answers `"bad"` until then. Protocols 1 and 2 are exactly as above.
+`rudolf-duel` has it since 1.6.4 (Part D5). Protocols 1 and 2 are exactly as above.
 
     {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"host", "size":2-16, "mode":"koth"}
     {"t":"hello", "proto":3, "game":"flashpoint", "ver":"0.36.0", "want":"quick", "size":2-16, "mode":"koth"}
@@ -149,6 +149,31 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
 - **Time:** a host may play on alone for two hours (beside bots). Anyone silent for 60 s is let go, the lone host too.
 - **A slow line:** the Node relay lets go a player with more than 1 MB waiting to be sent to them.
 - **The Worker's address** carries the routing: `?want=quick&proto=3&ver=...&mode=koth`; `host` and `join` as before.
+
+#### The orbit over a room (Flashpoint's Part D8)
+
+A second layer in a room of protocol 3: up to eight pilots of Rifthelm over the battle, on seats 16 to 23, beside the sixteen below. In the
+Node relay and the Worker; Rudolf OS's `rudolf-duel` does not have it yet. A relay that has it says `"orbit":1` in its `{"t":"room"}` to a host
+of protocol 3; the game says nothing of pilots to one that does not, which would take it for an error.
+
+    {"t":"hello", "proto":3, "game":"flashpoint", "ver":..., "want":"join", "code":"ABC234", "layer":"orbit"}
+
+- **Let in** while the host says so: `{"t":"air","on":true|false}`, off at first; whoever is up there stays. Else `{"t":"error","why":"air"}`.
+  `"layer"` with another `want`, value or protocol is `"bad"`.
+- **Answered** `{"t":"paired","role":"guest","layer":"orbit","id":16-23,"size":8,"code","mode"}`; the host gets `{"t":"joined","id","layer":"orbit"}`
+  and, when they go, `{"t":"left","id"}`.
+- **The lead:** one pilot's game runs the orbit for the others: whoever has been there longest, or whom the host names with `{"t":"lead","id"}`.
+  The host and every pilot get `{"t":"lead","id","ids":[who is there]}` whenever either changes (`"id":null`, nobody left).
+- **Messages:** a pilot's `{"t":"g"...}` go to the lead; the lead's to every other pilot, or to one that begin `{"t":"g","to":16-23,`; anyone's
+  that begin `{"t":"g","to":0,` to the host. All with `"f"` and the kind written first and last, as a guest's. The host's go to the ground
+  only, as before; to the whole orbit when they begin `{"t":"g","to":"O",`, to one pilot by seat. A side's (`"to":"A"`) never reach pilots.
+- `kick`, `side` and `talk` take a pilot's seat too, and chat and voice count them in: Instance is everyone, Team one's own side above and below.
+
+What the two layers say (`fp-air.js`), four times a second: `{"k":"gr","T","c","h":[A,B],"x":[A,B],"g","q":[[side, age]],"m":[marks],"o","w"}` from the
+ground's host to all of the orbit (the control, side A's way; the capital ships' hulls; whose shields are down; who holds the cannon; its pulses
+rising; what the squads have called: `{n, s, k: strike | strafe | drop, x, z, l (seconds left), dx, dz}`; over, and who won), and from the lead to
+the ground's host `{"k":"ob","u":[seats flying],"l":[[fighters, escorts, shield generators, turrets], [...]],"d":[A,B],"x":[A,B]}`: what each side has lost, the share of each
+hull people's guns took (both since that game took the orbit over) and whose shields are down. The host's game bounds what a report does.
 
 ### Typed chat (every protocol)
 

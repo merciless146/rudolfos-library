@@ -257,6 +257,35 @@ is why the online black market (Part D9) is a separate choice.
 ## Part D8. Pilots in orbit
 Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of the same room.
 
+**Status:** first of its three pull requests built: item 1, and item 3 but for what pilots do for the ground (item 4). `tools/duel-relay/protocol.mjs`, `net.js`,
+`fp-air.js` (new), `fp-room.js` (the host's side, and `pilot()`), the HUD and the lobby; `tests/flashpoint_air_t.js` (39), `tests/flashpoint_air_browser_t.js` (13).
+**Nobody can fly yet:** Rifthelm's side comes next, so a room takes no pilots until `PLAY.pilots` (`flashpoint.js`) is turned on with it. People have not played it.
+- **One room, one code, 16 + 8.** Pilots have seats of their own (16 to 23), so a full battle still takes them. Neither layer hears the other's own
+  messages; one pilot's game runs the orbit (the lead: the longest there, then the next), and tells the ground's host what came of it.
+- **Where:** battles joined to an assault only (king of the hill and Dreadnought), since only those have an orbit; so not in quick match.
+- **The ground's host decides what a report counts for** (all *start*). A loss moves the control as in Rifthelm (a fighter 0.02, an escort 0.06, turrets
+  0.1, a shield generator 0.15), only so fast, and by 0.3 at most in a battle. People's guns take at most a quarter of a capital ship and never its last
+  tenth: the cannon sinks it. A stripped ship takes half again from the cannon, as before.
+- **While people fly, the computer's orbit does not drift;** when the last is gone, or nothing is heard for 5 s, it goes on from there, and a stripped ship
+  has its shields back in two minutes. What pilots did goes into the host's war with the rest.
+- **All pilots are on one side for now,** the first one's (`PVP` in `fp-room.js`).
+- **Chat:** a pilot is in Instance and in their side's Team.
+- **A home network waits for `rudolf-duel`** (RudolfOS, a pull request of its own): a relay says that it has an orbit (`"orbit":1`), and one that does not is not asked.
+- **Measured** in Node on a two-core cloud machine: the ground is told to the pilots in 0.5 KB a second, whoever is there; a step of the host's stays at 0.7 ms.
+- **Balance,** bots below and a stand-in for the pilots' doings above (a fighter lost every 20 s for each pilot, now and then an escort, a ship stripped most of
+  the time), from an even orbit:
+
+  | | No pilots | As many for both | Four for side A | Four for side B |
+  | --- | --- | --- | --- | --- |
+  | King of the hill: side A won, of 16 | 5 | 7 | 11 | 1 |
+  | ...minutes a battle | 16.3 | 8.8 | 10.5 | 9.0 |
+  | Dreadnought (A escorts it): side A won, of 12 | 11 | 8 | 11 | 12 |
+
+  So pilots on one side alone go far towards winning a king of the hill (11 and 15 of 16 for the side that has them), and stripped ships nearly halve it; a
+  Dreadnought hardly feels them. Sixteen battles say only roughly how much. **To look at in play.**
+- **Next:** Rifthelm's side: joining by the code, the assault flown by one side against the computer's pilots (item 2's first half), the ground and the squads' calls on the
+  pilots' HUD. A game that takes the orbit over must begin from what the ground says (whose shields are down). Then both sides, and item 4.
+
 1. **Two layers in a room** (protocol 3): the ground's host and the orbit's host, each heard by its own layer, and a line
    between the two hosts. Pilots and mercenaries run the same version of the same app.
 2. **Orbit first with people on one side** against the computer's pilots, then both sides.
@@ -512,7 +541,7 @@ One pull request a line, each marking its part here and moving both versions on.
 | | **The owner and friends play. What they find comes before the next line.** | the owner | 4, and 5 or the relay |
 | 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
 | 7 | D7: Contraband drops; D9: trade in a room (built) | free agent | 6 |
-| 8 | D8: pilots in orbit (three PRs) | Claude, with a free agent | 6 |
+| 8 | D8: pilots in orbit (three PRs; the first built) | Claude, with a free agent | 6 |
 | C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
 | C2 | D11: voice in the same channels; the microphone's permission | Claude | C1, 5 |
 | C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |

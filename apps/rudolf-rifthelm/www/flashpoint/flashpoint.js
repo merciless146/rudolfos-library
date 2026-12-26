@@ -592,13 +592,15 @@ async function battle(c, names) {
 const Rm = window.RiftFpRoom, Nt = window.RiftNet, PLAY = {room: null, clock: null, beat: null, lan: false, at: null, cut: null, last: Promise.resolve()};
 const Drp = window.RiftFpDrop, Tx = window.RiftFpTrade, dice = () => PLAY.rnd ? PLAY.rnd() : crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;   /* (PLAY.rnd: the tests') */
 const claimOf = () => window.RiftFpNet.claimOf(game.m, buildOf(game.m.origin));
+/* (Part D8) may pilots of Rifthelm join a room's orbit: off until Rifthelm has its side of it (the tests turn it on) */
+PLAY.pilots = false;
 function openRoom(want, o) {
 	const url = o.url || Nt.relayUrl(location.search); if (!url) return null; closeRoom();
 	const on = (w, a) => { if (PLAY.room !== room) return; if (w == 'found') { room = PLAY.room = a; PLAY.at.code = a.room.code; Cht.room(a) }   /* (a quick match: the relay has said which part is ours) */
 		if (o.on) o.on(w, a); if (w == 'battle') PLAY.last = PLAY.last.then(() => joinBattle(room, a)).catch(e => { console.error(e); closeRoom(); home() }) };   /* (one after the other: the next may be told while this one's end is still shown) */
 	const dial = want => Nt.ws(Nt.helloUrl(url, {want, ver: BUILD.version, code: o.code, proto: 3, mode: o.mode})), wired = tr => { const hear = tr.onmessage; tr.onmessage = m => { hear(m); if (PLAY.clock) PLAY.clock.poke() } };
 	const quick = want == 'quick', tr0 = quick ? null : dial(want), p = {tr: tr0, ver: BUILD.version, me: claimOf(), on};
-	let room = quick ? Rm.quick(Object.assign(p, {mode: o.mode, dial, wired})) : want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back, quick: !!o.quick}));
+	let room = quick ? Rm.quick(Object.assign(p, {mode: o.mode, dial, wired})) : want == 'host' ? Rm.host(Object.assign(p, {mode: o.mode || 'koth', size: o.size, cap: o.cap, ff: o.ff, pilots: PLAY.pilots})) : Rm.guest(Object.assign(p, {code: o.code, back: o.back, quick: !!o.quick}));
 	PLAY.room = room; PLAY.lan = want == 'host' && !!o.lan; PLAY.at = {url: o.url || null, code: o.code || null, lan: !!o.lan, quick: quick || !!o.quick}; PLAY.beat = null; PLAY.clock = Rm.clock(() => { room.tick(); if (o.tick) o.tick(); if (PLAY.beat) PLAY.beat() });
 	if (!quick) { wired(tr0); Cht.room(room) } return room }
 /* (a battle still on the page ends with it) */
