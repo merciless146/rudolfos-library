@@ -332,7 +332,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and 26 (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and twice on the 26th (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`); its HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -394,6 +394,18 @@ out of a save now (`settings.js` slim), and the limit stands.
 | `rifthelm_wingcruise` 3 | 1 run (and most likely the two above) | the test: it wants both ships looked for and not seen, and could ask before the game had looked | it waits until the game has looked for both |
 
 `rifthelm_deskfocus` 2 (1 run) was a branch's own, mended there before its merge (#326).
+
+**A fifth time, 2026-12-26** (since the clock with hours, #339 and #343; seventeen failed runs read, main's and branches'):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `flashpoint_quick` 8 | always since #343 | **the game**: a battle was drawn from the day, and contracts take two hours now, so the next one that day was the same battle again, on the port's board too | drawn from the battles the mercenary has fought as well (`flashpoint.js` seedOf) |
+| `flashpoint_orbit` (stopped before 7) | always since #343 | the test: its first battle wins the assault outright, and it looked for another on that world, which can open the next day | it waits for the next day; 6b checks that the same day's board has other battles |
+| `rifthelm_duel` 4 | 2 runs | the test: a shot of the rival's still in the air landed on top of the crash (seen here: 27 with one, 17.4 in each of 40 crashes without) | the rival is turned away and the air cleared before the crash |
+| `rifthelm_assault` 5 | always since #339 | the test: the orbit drifts now that the clock runs | mended in #343 already |
+
+**For the owner, not changed:** an assault won outright (the enemy's ship sunk) leaves its system on the board for the rest of that day, as a
+front outside any assault: it can be fought there again, both ships whole, for the same pay, until a new assault may open the next day.
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
 the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in

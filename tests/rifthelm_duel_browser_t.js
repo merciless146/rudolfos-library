@@ -48,9 +48,9 @@ async function frame(pg, test) {
 		await fire(1500);
 		const hit = await f.evaluate(() => ({dealt: RiftDebug.game.duel.m.dealt.slice(), sh: RiftDebug.game.npcs[0].cs.shield, max: RiftDebug.game.npcs[0].cs.shieldMax}));
 		ok('3. your hits on the rival are counted as damage done', hit.dealt[0] > 5 && hit.sh < hit.max, hit);
-		/* a ram: both take it */
+		/* a ram: both take it. (The rival's own shots are out of it: one still in the air came on top of the crash; it is turned away, and the air cleared) */
 		const ram = await f.evaluate(async () => { const g = RiftDebug.game, s = RiftDebug.s, n = g.npcs[0], fw = RiftFlight.forward(s), a0 = g.pcs.shield + g.pcs.hull, b0 = n.cs.shield + n.cs.hull;
-			n.s.p = s.p.map((v, i) => v + fw[i] * (s.radius + n.s.radius + 1)); n.s.v = [0, 0, 0]; s.v = fw.map(v => v * 60); n.pos = n.s.p; await new Promise(r => setTimeout(r, 300));
+			n.s.p = s.p.map((v, i) => v + fw[i] * (s.radius + n.s.radius + 1)); n.s.v = [0, 0, 0]; n.s.q = s.q.slice(); n.s.w = [0, 0, 0]; g.shots.length = 0; s.v = fw.map(v => v * 60); n.pos = n.s.p; await new Promise(r => setTimeout(r, 300));
 			return {me: a0 - (g.pcs.shield + g.pcs.hull), them: b0 - (n.cs.shield + n.cs.hull), mMe: s.mass, mThem: n.s.mass, shMe: g.pcs.shieldMax, shThem: n.cs.shieldMax, said: g.msgs.some(m => /^Collision with Rival/.test(m.text))} });
 		/* (0.9.9: a crash costs a share of the shields: at 60 m/s 0.4 x 55/345 / 1.3 of them in a duel, shared by weight, never more than the whole; the speed met at a little over 60 when the rival is moving) */
 		const f60 = 0.4 * 55 / 345 / 1.3;
