@@ -599,6 +599,8 @@ function draw(ctx, W, H, h, t) {
 	const al = h.alerts || [];
 	const lx = PL ? at(PL.msgs).x : 16, ly = PL ? at(PL.msgs).y : 16, lw = PL ? at(PL.msgs).w : small2 ? Math.min(W - 32, 300) : 340;
 	let y = ly;
+	/* (2026-12-26) the clock: the day and the time, top right (a phone's layout has no room for it: the port's bar has it) */
+	if (h.clock && !PL) text(ctx, h.clock, W - 16, 18, {mono: true, size: 11, col: C.muted, align: 'right'});
 	if (al.length) {
 		box(ctx, lx, y, lw, 120);
 		text(ctx, (h.shipName || 'SHIP').toUpperCase() + ' · ' + TT('SIDE PROFILE'), lx + 10, y + 16, {mono: true, size: 10, col: C.muted});
