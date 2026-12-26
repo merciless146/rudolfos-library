@@ -17,7 +17,7 @@ on factors such as heat, light exposure, tidal-locking, atmospheric pressure/com
 Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** a plan; nothing built. Numbers marked *start* are starting values, to be tuned in play. The questions under
-"For the owner to decide" come before Part 2 is built; Parts 1, 6 and 7 do not wait on them.
+"For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 
 ## What the game has already
 
@@ -111,7 +111,7 @@ change, and the same world is always the same).
    black sand.
 3. **A locked world:** its day side and night side for good, ice on the night side, the living band at the edge between.
 4. **Light:** a true day and night line, the air's glow at the limb and its colour by composition, city lights at night
-   (as today).
+   (Part 8).
 5. **Rings and shadows:** a ringed world's shadow on its rings and the rings' shadow on the world, worked out exactly (a
    sphere and a flat ring).
 6. **Landing:** the ground made on landing (`terrain.js`) takes its height, sea, sand and vegetation colour from the same
@@ -154,9 +154,46 @@ change, and the same world is always the same).
 7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
    no errors with the pack absent.
 
+## Part 8. City lights
+
+The owner, 2026-12-26, after pictures of the night sides: the placement below, and "Planets may show yellow-white, amber,
+bright red, or cyan lights depending on the planet's available materials/resources (copper would produce cyan, lithium
+produces red, etc)".
+
+1. **How many stays as it is** (`lights.js`): by the system's head count on a logarithmic scale (nothing under about
+   3,000 people, everything at 3 billion), times the world's kind (a living world all of it, traces of life 0.8, another
+   habitable one 0.6); a colony's own world counts as settled.
+2. **Where, adjusted:** today lamps fill patches evenly. Instead they gather into towns of many sizes (a few great
+   cities, many small towns), likeliest on coasts and lowlands and in mild, watered country, and absent from high
+   mountains, ice and deep desert. With a map (Part 5) the towns follow its coasts; without one they follow the world's
+   own land and ice as today. The same world always has the same towns.
+3. **Under cloud** (Part 6) the points fade into a soft glow.
+4. **Colour by the world's materials** (its `res`):
+   - **cyan** where the world has copper;
+   - **bright red** where it has lithium;
+   - **yellow-white** where it has sodium;
+   - **amber** where it has coal, and on any world with none of the others (the owner: "Coal or (when no other metals
+     appropriate for electric light filament are present ...)").
+   A world with several of these shows each, its towns shared among the colours (equal shares, *start*).
+5. **Two new materials: lithium and sodium.** Neither is in the game today (`economy.js` `MINED`, the worlds' `res`).
+   Both are added as mined goods with prices, to the worlds and rings that would hold them, each from a hash of the
+   world's own id so that no world's present materials change. Lithium "will be used for crafting recipes in
+   energy-based modules later on in development" (the owner); until then both are trade goods. Sodium follows from the
+   owner's "yellow-white will be when sodium is present".
+6. **A tidally locked world** (the owner: "Tidally-locked worlds should still have lights where they are habitable"): its
+   towns stand in its habitable band, where the star never sets, so there is no night to show them. Their lights are
+   drawn there all the same, at full strength in the dusk towards the night side and fading towards the full day; the
+   frozen night side beyond the band stays dark.
+7. The far-off glow of a settled world takes the same colours. Low-power mode keeps its glow only.
+8. Tests: the thickness for a head count is unchanged; the same world gives the same towns; no lamp on sea, ice or high
+   mountain; a copper world's are cyan, a lithium world's red, a sodium world's yellow-white, a coal world's and a plain
+   world's amber, a world with two shows both; a locked world has lamps in its band and none on its night ice; adding
+   the two materials changes no world's other materials (5,000 systems compared).
+
 ## Order of building
 
 1. Part 1 (the facts) and Part 7, items 1 to 3 (the setting and the frame's effects): no download, and visible at once.
+   Part 8 (city lights and the two materials) can be built at any time: it needs no maps and no Ultra setting.
 2. Part 6 (clouds) on today's worlds: needs no maps.
 3. Part 2 (the tool and a first hundred maps for review), then the full sets.
 4. Parts 3, 4 and 5, items 1 to 5 (the pack, the choice, the drawing).
@@ -172,3 +209,9 @@ change, and the same world is always the same).
 4. **Maps for other worlds** (Desert, Tundra, Barren, Exotic, moons): not asked for; they keep today's look, with Ultra's
    light, clouds where they have air, and tan or black sand. Add sets for them later?
 5. **The owner's hardware:** Ultra is checked on the Vivobook and the Dell before it is offered as finished.
+
+## Decided
+
+- 2026-12-26, city lights (Part 8): the adjusted placement goes in; amber is coal's, and the light of a world with no
+  other light-giving material; yellow-white is sodium's; lithium is added as a material (bright red), for crafting
+  recipes in energy-based modules later; tidally locked worlds have lights where they are habitable.
