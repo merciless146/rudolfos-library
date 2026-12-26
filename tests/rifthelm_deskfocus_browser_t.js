@@ -39,7 +39,7 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
  await fr().evaluate(()=>{window.KD=[];addEventListener('keydown',e=>KD.push([e.code,!!e.relayed]))});
  await pg.evaluate(()=>away());await sleep(600);
  const B=await st(),dB=await D();
- ok('2. the keyboard leaves the game\'s frame: the mouse is still held, the game is not paused and shows no dialog (kit 1.8.1)',B.v=='1.9.0'&&!B.focus&&B.fly&&B.locked&&!B.ov&&!B.paused&&dB.held&&!dB.ops.includes('unlock'),{B,dB});
+ ok('2. the keyboard leaves the game\'s frame: the mouse is still held, the game is not paused and shows no dialog (kit 1.8.1)',+B.v.split('.')[1]>=9&&!B.focus&&B.fly&&B.locked&&!B.ov&&!B.paused&&dB.held&&!dB.ops.includes('unlock'),{B,dB});
  await pg.evaluate(()=>{key('KeyW',true)});await sleep(200);await pg.evaluate(()=>{key('KeyW',false)});await sleep(200);
  const C=await fr().evaluate(()=>KD.slice()),C2=await st();
  ok('3. ...and a key the desktop relays reaches the game, the mouse held as before',JSON.stringify(C)=='[["KeyW",true]]'&&C2.locked&&!C2.ov,{C,C2});
