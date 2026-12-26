@@ -23,7 +23,7 @@ const ATC = {window: 300, dwell: [90, 420], range: 10000};
    has the Large and X-Large berths. Neither gives the other's: a Small ship may take a Medium pad, a Large ship an X-Large berth,
    and that is all. (A surface port keeps one controller for every size, a small ship taking a larger pad when its own are full.) */
 const STATION_PADS = {trefoil: {S: 10, M: 8}, bloom: {S: 10, M: 8}, lantern: {S: 9, M: 8}, geode: {S: 10, M: 8}, halo: {S: 8, M: 8}};
-const DRYDOCK_PADS = {trefoil: {L: 4, XL: 2}, bloom: {L: 4, XL: 2}, lantern: {L: 5, XL: 2}, geode: {L: 6, XL: 2}, halo: {L: 5, XL: 3}};
+const DRYDOCK_PADS = {anchorage: {L: 2, XL: 1}, trefoil: {L: 4, XL: 2}, bloom: {L: 4, XL: 2}, lantern: {L: 5, XL: 2}, geode: {L: 6, XL: 2}, halo: {L: 5, XL: 3}};
 const DRY_ID = 'drydock', dryClass = cls => cls == 'L' || cls == 'XL';
 /* a hull's pad class */
 function classOf(hull) {

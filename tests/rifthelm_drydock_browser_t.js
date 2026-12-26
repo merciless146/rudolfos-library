@@ -26,6 +26,14 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		const E = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock, L = RiftScene.toLocal(dd, D.s.p), fwd = RiftFlight.forward(D.s); D.step(2);
 			return {docked: g.docked, L, z: dd.def.dock.z, out: V.dot(fwd, dd.axis), fromPort: V.len(V.sub(D.s.p, st.c)), hit: !!RiftScene.collide(D.scene, D.s, g.t)} });
 		ok('5. the port\'s screens are the port\'s own (market, missions and the rest); launched, the ship is outside the drydock\'s mouth, heading out of it, away from the port', /launch/.test(sc) && sc.split(',').length >= 5 && !E.docked && E.L[2] > E.z && Math.hypot(E.L[0], E.L[1]) < 280 && E.out > 0.99 && E.fromPort > 1750 && !E.hit, {sc, E});
+		/* (plan Part 2) by hand: no autopilot, the ship coasting in along the axis; too fast is refused in the drydock's name */
+		const Hd = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, dd = D.drydock, out = {}; D.useShip('leviathan'); g.npcs.length = 0; g.ap = null; D.ship.autopilot = false; g.msgs.length = 0;
+			const put = (z, v) => { D.s.p = V.add(dd.c, V.mul(dd.axis, dd.def.dock.z + z)); D.s.q = RiftScene.lookRotation(V.mul(dd.axis, -1), dd.y); D.s.v = V.mul(dd.axis, -v); D.s.w = [0, 0, 0]; g.throttle = 0; D.s.fa = false };
+			put(900, 0); D.step(2); D.requestDock(); D.step(2); g.ap = null; out.cl = g.clearance && g.clearance.port;
+			put(60, 110); D.step(120, false); out.fast = {docked: g.docked, said: g.msgs.map(m => m.text).filter(m => /refused/.test(m)), z: RiftScene.toLocal(dd, D.s.p)[2] - dd.def.dock.z, hull: g.pcs.hull / g.pcs.hullMax};
+			g.ap = null; put(120, 40); let n = 0, zAt = null; while (!g.docked && n < 60 * 30) { D.step(1, false); n++; if (!g.docked) zAt = RiftScene.toLocal(dd, D.s.p)[2] - dd.def.dock.z } out.slow = {docked: g.docked, at: g.dockedAt, zAt, secs: n / 60, len: D.ship.length}; return out });
+		ok('4a. by hand, with the drydock\'s clearance: coasting in at 110 m/s is refused in the drydock\'s name and the ship pushed back out; at 40 m/s it docks, once a quarter of its length is inside', Hd.cl == 'drydock' && !Hd.fast.docked && Hd.fast.said.some(m => /^Docking refused at the drydock: too fast/.test(m)) && Hd.fast.z > 0 && Hd.slow.docked && Hd.slow.at == 'drydock' && Hd.slow.zAt < -Hd.slow.len * 0.2 && Hd.slow.zAt > -Hd.slow.len * 0.3, Hd);
+		await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); await sleep(400);
 		/* the two controllers are apart, and each has its own traffic */
 		const Tr = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock, A = RiftTraffic, out = {};
 			out.ctl = Object.keys(g.atc).sort().join(); out.portPads = [...new Set(g.atc.orbital.pads.map(p => p.size))].join(); out.dryPads = [...new Set(g.atc.drydock.pads.map(p => p.size))].join();
@@ -52,6 +60,15 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 			D.arriveBy(to); g.cruise.on = false; g.throttle = 0; D.step(2); const st = D.scene.station, V = RiftScene.v; D.useShip('leviathan'); g.msgs.length = 0; D.s.p = V.add(st.c, V.mul(st.axis, st.def.dock.z + 3000)); D.s.v = [0, 0, 0]; D.step(2); D.requestDock(); D.step(2);
 			return {pop: T.population(to, g.day, 0), cls: st.cls, dry: !!D.drydock, nav: D.navList().some(x => x.drydock), cl: g.clearance, said: g.msgs.map(m => m.text)} });
 		ok('6a. a small outpost\'s system (a few thousand people) has no drydock: none in the scene or the navigation list, and an X-Large ship is told so and sent elsewhere', Sm && Sm.pop < 100000 && Sm.cls == 'trefoil' && !Sm.dry && !Sm.nav && !Sm.cl && Sm.said.some(m => /no drydock/.test(m)), Sm);
+		/* (plan Part 6) a Precursor anchorage, in the Rift: a drydock of the Precursors' own */
+		const An = await f.evaluate(() => { const D = RiftDebug, g = D.game, T = RiftTravel, V = RiftScene.v; let to = null; for (const id of T.havens()) { const s0 = RiftGalaxy.lookup(id); if (s0 && T.portFor(s0, g.day) && T.portFor(s0, g.day).anchorage && !s0.heart) { to = s0; break } } if (!to) return null;
+			D.arriveBy(to); g.cruise.on = false; g.throttle = 0; D.step(2); const st = D.scene.station, dd = D.drydock; if (!dd) return {cls: st && st.cls, dry: false};
+			D.useShip('leviathan'); D.ship.autopilot = true; g.msgs.length = 0; g.npcs.length = 0; D.s.p = V.add(dd.c, V.mul(dd.axis, dd.def.dock.z + 2200)); D.s.q = RiftScene.lookRotation(V.mul(dd.axis, -1), dd.y); D.s.v = [0, 0, 0]; D.step(2); D.requestDock(); D.step(2); const cl = g.clearance && Object.assign({}, g.clearance); if (!g.ap) D.apEngage('dock'); let n = 0; while (!g.docked && n < 60 * 240) { D.step(60, false); n += 60 }
+			const lamps = (g.lampsShown || []).filter(l => V.len(V.sub(l.pos, dd.c)) < 1500).length;
+			window.AN = {st, dd};
+			return {rift: !!to.rift, cls: st.cls, dry: true, prec: !!dd.def.prec, d: V.len(V.sub(dd.c, st.c)), pads: g.atc.drydock && g.atc.drydock.pads.map(p => p.size).join(''), cl, docked: g.docked, at: g.dockedAt, lamps, said: g.msgs.map(m => m.text).slice(0, 3)} });
+		ok('6b. a Precursor anchorage in the Rift has a drydock of its own kind, 1.75 km off, with two Large berths and one X-Large; an X-Large ship is cleared by it and docks there; it shows none of the powers\' lights', An && An.rift && An.cls == 'anchorage' && An.dry && An.prec && Math.abs(An.d - 1750) < 1 && An.pads == 'LLXL' && An.cl && An.cl.port == 'drydock' && An.docked && An.at == 'drydock' && An.lamps == 0, An);
+		await f.evaluate(() => { const D = RiftDebug, V = RiftScene.v, {st, dd} = AN; if (D.game.docked) return; }); 
 		ok('7. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();
