@@ -212,9 +212,9 @@ docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md))
 (`traffic.js` `DECK_PADS`: mains for Large and X-Large, auxiliary pads for Medium and smaller, never the other's, none for a
 capital ship, no traffic of its own, a pad kept for the owner), where a pad is and when a ship is down on it (`carriers.js`
 `padAt`, `touch`), and on the pilot's carrier in the game: N within 10 km for a pad, flown down by hand, lifted off from the pad,
-the pads' lamps. **Not built:** the autopilot's deck landing (item 3); docking at a constructor ship in the game and its build
-screen (item 5); the wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6); the deck does not
-stop a hull that flies into it.
+the pads' lamps. **Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
+(`carriers.js` `SOLID`, `hit`). **Not built:** docking at a constructor ship in the game and its build screen (item 5); the
+wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6).
 
 ## Part 10. The Rift as a way across the galaxy
 

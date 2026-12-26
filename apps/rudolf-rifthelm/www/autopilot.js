@@ -19,7 +19,11 @@ const AP = {
 	gain: 2.2,                    /* turn rate asked per radian off (1/s) */
 	cruise: {T: 2.5, floor: 0.06, align: 0.3, slowAlign: 0.04, margin: 1.03},
 	dock: {side: 1200, stand: 1500, line: 400, onAxis: 6, cone: 0.05, final: 30, through: 60, lateral: 0.6, cap: 0.45},
-	ground: {hover: 350, slope: 0.2, over: 6, cap: 90, vzMax: 30, settle: 0.6}};
+	ground: {hover: 350, slope: 0.2, over: 6, cap: 90, vzMax: 30, settle: 0.6},
+	/* a deck (dockDeck): the height held over the pad (m, or this share of the ship's length), how near its middle counts as over it,
+	   the most speed across and down, the speed it comes down at last, the speed it climbs clear at, and how far off the line it may
+	   lie before it comes down */
+	deck: {hover: 300, hoverK: 0.5, over: 12, cap: 110, vzMax: 14, touch: 5, climb: 45, side: 60, lined: 0.12}};
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -164,6 +168,35 @@ function dockGround(s, pad, up, groundV, frame, touchVz, gearH) {
 	return {input: {pitch: A.pitch, yaw: A.yaw, roll: A.roll, throttle: V.throttle, strafe: V.strafe}, stage, h, hd, off: A.off};
 }
 
+/* ---- docking on a deck (2026-12-26; plan-rifthelm-drydock-sectors.md Part 9, item 3: a carrier's or a constructor ship's pad;
+   carriers.js padAt gives pad: {pos, right, up, fwd, kind, hw, hl | r}). The deck stands still. From under the deck's height it
+   climbs first (from under the deck itself, out from beneath it sideways: o.centre the ship the deck is on, o.half its half
+   width); then across at a height that clears the tower, to over the pad; there it turns level, a big hull along its berth, and
+   comes down slowly until the clamps take it (carriers.js touch). o: {length (the ship's), centre, half} */
+function dockDeck(s, pad, frame, o) {
+	o = o || {}; const D = AP.deck, hover = Math.max(D.hover, (o.length || 0) * D.hoverK), r = sub(s.p, pad.pos), h = dot(r, pad.up), hv = sub(r, mul(pad.up, h)), hd = len(hv);
+	const f0 = Fl.forward(s), flat = v => sub(v, mul(pad.up, dot(v, pad.up)));
+	let stage, v, fwd;
+	if (h < hover * 0.7 && (hd > D.over || h < 0)) {   /* (below the deck's height even straight under the pad: never up through the deck) */
+		stage = 'climb';
+		const x = o.centre ? dot(sub(s.p, o.centre), pad.right) : 1e9, under = h < 0 && Math.abs(x) < (o.half || 0) + (o.length || 0) * 0.5;
+		v = under ? mul(pad.right, (x < 0 ? -1 : 1) * D.side) : mul(pad.up, D.climb);
+		fwd = flat(f0);
+	} else if (hd > D.over) {
+		stage = 'approach';
+		v = add(mul(norm(hv), -approachSpeed(s, hd, D.cap, 0)), mul(pad.up, clamp((hover - h) * 0.4, -D.vzMax, D.vzMax)));
+		fwd = hd > 600 ? mul(hv, -1) : pad.kind == 'main' ? mul(pad.fwd, dot(f0, pad.fwd) < 0 ? -1 : 1) : flat(f0);
+	} else {
+		stage = 'descend';
+		fwd = pad.kind == 'main' ? mul(pad.fwd, dot(f0, pad.fwd) < 0 ? -1 : 1) : flat(f0);
+	}
+	if (len(fwd) < 0.1) fwd = pad.fwd;
+	const A = attitude(s, fwd, pad.up), level = Fl.toBody(s.q, pad.up), tilt = Math.acos(clamp(level[1], -1, 1));
+	if (stage == 'descend') { const lined = A.off < D.lined && tilt < D.lined; v = add(mul(hv, -0.6), mul(pad.up, lined ? -clamp(h * 0.1, D.touch, D.vzMax) : clamp((hover - h) * 0.4, -D.vzMax, D.vzMax))); if (!lined) stage = 'line up' }
+	const V = velocityInput(s, v, frame);
+	return {input: {pitch: A.pitch, yaw: A.yaw, roll: A.roll, throttle: V.throttle, strafe: V.strafe}, stage, h, hd, off: A.off};
+}
+
 /* ---- leaving (0.3.11: NPC traffic, flown by the same computer). From a space port: out of the mouth along the
    axis, turning with the port, then away in space's frame. Returns the inputs, the frame, and how far out it is */
 function departStation(s, st, Sc, opt) {
@@ -185,6 +218,6 @@ function departGround(s, pad, up, groundV, frame, away) {
 /* has the pilot taken the stick? (keys, a pad, the mouse, the touch stick: what play.js's controls read) */
 const touched = (c, thr) => Math.abs(c.pitch) > 0.25 || Math.abs(c.yaw) > 0.25 || Math.abs(c.roll) > 0.25 || Math.abs(c.strafe[0]) > 0.25 || Math.abs(c.strafe[1]) > 0.25 || Math.abs(thr || 0) > 0.25;
 
-const RiftAutopilot = {LANE, laneOf, lanePoint, giveWay, mouthFree, AP, attitude, velocityInput, approachSpeed, cruise, dockStation, dockGround, departStation, departGround, touched};
+const RiftAutopilot = {dockDeck, LANE, laneOf, lanePoint, giveWay, mouthFree, AP, attitude, velocityInput, approachSpeed, cruise, dockStation, dockGround, departStation, departGround, touched};
 if (typeof module != 'undefined') module.exports = RiftAutopilot; else root.RiftAutopilot = RiftAutopilot;
 })(typeof window != 'undefined' ? window : this);
