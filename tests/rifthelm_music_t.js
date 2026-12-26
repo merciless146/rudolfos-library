@@ -72,4 +72,7 @@ ok('17. a quiet piece played out is followed by 22 to 40 s of none, then another
   const picks = new Set(); for (let k = 0; k < 14; k++) { mood = null; run(1); mood = 'ambient'; picks.add(run(0.3).track) }
   ok('17c. over many dockings every quiet piece comes up, and never a fighting one', picks.size == 3 && [...picks].every(id => M.TRACKS.find(x => x.id == id).mood == 'ambient'), [...picks]) }
 ok('18. half as loud at 50% as at 100%, and the quiet pieces a little under the fighting ones', (M.set({vol: 100}), run(1), M.state().level) > 0 && Math.abs((M.set({vol: 50}), run(1), M.state().level) / (M.set({vol: 100}), run(1), M.state().level) - 0.5) < 1e-6 && M.state().level < M.LEVEL, M.state());
+/* (the owner, 2026-12-26) "Now Playing:": every piece has a name and who it is by; the player says which began, and counts the starts */
+{ M.set({on: true, vol: 100}); mood = null; run(1); const n0 = M.state().n; mood = 'ambient'; const a = run(0.5), T = M.TRACKS.find(x => x.id == a.track); mood = null; run(1); mood = 'ambient'; const b = run(0.5);
+  ok('19. every piece has a name and an artist; the player gives the one playing, and each start counts one more', M.TRACKS.every(x => x.name && typeof x.artist == 'string' && x.artist) && a.name == T.name && a.artist == T.artist && a.artist == M.OWN && a.n > (n0 || 0) && b.n == a.n + 1 && M.state().n == b.n, {a: [a.name, a.artist, a.n], b: [b.name, b.n], n0}) }
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

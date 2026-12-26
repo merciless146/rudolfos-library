@@ -61,39 +61,43 @@ const FORMS = {
 const fight = (k1, k2) => [['Pb', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['l', 'A', 8, k1], ['', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k1], ['l', 'B', 8, k2], ['l', 'A', 8, k2]];
 /* a band's parts: the chug (palm-muted, by level: x loud, g soft), the power chords' hits [beat, beats], the bass */
 const CHUG = {a: ['x...x...x...x...', 'x.g.x.g.x.g.x.g.', 'xgg.xgg.xgg.xggg'], b: ['x.....x.x.......', 'x.gxg.x.x.gxg.x.', 'x.gxg.xgx.gxg.xg'], c: ['x...x...x...x...', 'xg..xg..xg..xg..', 'xgxgxgxgxgxgxgxg']};
+/* (the owner, 2026-12-26) who a piece is by, shown with its name as it begins ("Now Playing:", hud.js). The game's own pieces are
+   by OWN. A piece made from someone else's sample or melody, with their leave, is named after it with "(Remix)" or "(Cover)" at
+   the end, and its `artist` is the original's: {name: 'Their Tune (Remix)', artist: 'Their Name'}. */
+const OWN = 'Rifthelm';
 const TRACKS = [
-	{id: 'home', name: 'Long Way Home', mood: 'ambient', bpm: 84, root: 33,
+	{id: 'home', name: 'Long Way Home', artist: OWN, mood: 'ambient', bpm: 84, root: 33,
 		prog: {A: [0, 5, 2, 6], B: [3, 5, 0, 6], C: [5, 6, 0, 0]}, bass: [[0, 0, 2.7, 1], [3, 0, 0.9, 0.7]], arp: {step: 0.5, seq: [0, 1, 2, 3, 2, 1, 2, 1], v: 0.7},
 		keys: [[0, 1.4, 0.9], [1.5, 0.9, 0.6], [2.5, 1.4, 0.75]],
 		bell: [[1, 4], [2.5, 5], [3.5, 3]], hol: [[0.75, 0, 0.8], [1.5, 2, 0.6], [2.75, 0, 0.8], [3.5, 2, 0.6]], tap: '....x..g....x.g.',
 		lead: {A: ['0:11:2 2:10:1 3:9:1', '0:9:3 3:7:1', '0:13:2 2:11:1 3:13:1', '0:10:4'], A2: ['0:14:1.5 1.5:13:.5 2:11:2', '0:12:2 2:14:1 3:12:1', '0:13:1 1:11:1 2:9:2', '0:10:2 2:8:1 3:10:1'],
 			B: ['0:10:1.5 1.5:12:1.5 3:14:1', '0:12:3 3:11:1', '0:11:2 2:9:2', '0:8:2 2:10:2'], C: ['0:9:2 2:12:2', '0:10:2 2:13:2', '0:14:4', '0:11:2 2:9:2']},
 		form: FORMS.home('soft')},
-	{id: 'orbit', name: 'Parking Orbit', mood: 'ambient', bpm: 72, root: 38, lo: 12, ao: 24, leadKind: 'sine', arpKind: 'harp', holV: 1.25,
+	{id: 'orbit', name: 'Parking Orbit', artist: OWN, mood: 'ambient', bpm: 72, root: 38, lo: 12, ao: 24, leadKind: 'sine', arpKind: 'harp', holV: 1.25,
 		prog: {A: [0, 5, 2, 6], B: [0, 3, 5, 4], C: [5, 2, 6, 0]}, bass: [[0, 0, 3.6, 1]], arp: {step: 0.5, seq: [0, 2, 1, 3, 2, 4, 3, 2], v: 0.65},
 		bell: [[0.5, 5], [2, 4], [3, 3]], hol: [[1, 0, 0.8], [2.5, 2, 0.6], [3.5, 0, 0.7]], tap: '....g.......x..g',
 		lead: {A: ['0:11:3 3:10:1', '0:9:2 2:7:2', '0:11:1.5 1.5:13:1.5 3:11:1', '0:10:4'], A2: ['0:14:2 2:11:2', '0:12:1.5 1.5:14:1.5 3:12:1', '0:11:2 2:9:2', '0:10:3 3:8:1'],
 			B: ['0:14:2 2:11:2', '0:12:3 3:10:1', '0:9:2 2:12:2', '0:8:4'], C: ['0:9:2 2:12:2', '0:11:3 3:9:1', '0:10:2 2:13:2', '0:11:4']},
 		form: FORMS.orbit()},
-	{id: 'night', name: 'Night Side', mood: 'ambient', bpm: 92, root: 30, ao: 24, leadKind: 'square', arpKind: 'mute',
+	{id: 'night', name: 'Night Side', artist: OWN, mood: 'ambient', bpm: 92, root: 30, ao: 24, leadKind: 'square', arpKind: 'mute',
 		prog: {A: [0, 2, 6, 5], B: [5, 6, 0, 0], C: [3, 5, 6, 6]}, bass: [[0, 0, 1.4, 1], [1.5, 0, 0.9, 0.7], [2.5, 0, 1.4, 0.85]], arp: {step: 0.25, seq: [0, -1, 2, -1, 1, -1, 3, -1, 2, -1, 1, -1, 2, -1, 4, -1], v: 0.6},
 		bell: [[0.75, 5], [1.75, 4], [3.25, 5]], hol: [[0.5, 0, 0.8], [1.25, 0, 0.5], [2.5, 2, 0.8], [3.75, 0, 0.6]], tap: '....x.g.....x..g',
 		lead: {A: ['0:11:2 2:9:2', '0:13:3 3:11:1', '0:10:2 2:8:2', '0:9:1 1:7:3'], A2: ['0:14:2 2:11:2', '0:16:1.5 1.5:13:1.5 3:11:1', '0:15:2 2:13:2', '0:14:1 1:12:3'],
 			B: ['0:14:2 2:12:2', '0:13:2 2:10:2', '0:11:4', '2:9:1 3:10:1'], C: ['0:10:2 2:12:2', '0:14:2 2:12:2', '0:13:4', '0:15:2 2:13:2']},
 		form: FORMS.night('sway')},
-	{id: 'burn', name: 'Burn Vector', mood: 'combat', rock: true, bpm: 128, root: 28, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.a, riff: [[[0, 1.4], [2, 1.4]], [[0, 0.7], [0.75, 0.6], [1.5, 1.8], [3.5, 0.45]]],
+	{id: 'burn', name: 'Burn Vector', artist: OWN, mood: 'combat', rock: true, bpm: 128, root: 28, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.a, riff: [[[0, 1.4], [2, 1.4]], [[0, 0.7], [0.75, 0.6], [1.5, 1.8], [3.5, 0.45]]],
 		prog: {A: [0, 5, 6, 0], B: [0, 2, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: sixteenths(i => i % 4 == 2 ? 12 : 0), bassLow: [[0, 0, 1.8, 1], [2, 0, 1.8, 0.9]], arp: {step: 0.25, seq: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1], v: 0.36},
 		hol: [[0.75, 0, 0.8], [1.5, 2, 0.7], [2.75, 0, 0.8], [3.25, 2, 0.6], [3.5, 0, 0.7]], stab: [0, 1.5, 3],
 		lead: {A: ['0:11:1 1:14:1.5 2.5:13:.5 3:11:1', '0:12:2 2:11:1 3:9:1', '0:10:1.5 1.5:13:1.5 3:10:1', '0:11:3'], B: ['0:14:1 1:13:.5 1.5:11:1.5 3:9:1', '0:13:2 2:11:2', '0:10:1 1:13:1 2:15:2', '0:15:1.5 1.5:14:.5 2:15:2'],
 			C: ['0:12:1 1:14:1 2:16:2', '0:15:1 1:13:1 2:10:2', '0:11:1.5 1.5:14:.5 2:16:2', '0:14:2 2:11:2']},
 		form: fight('rock', 'punk')},
-	{id: 'dock', name: 'Hard Dock', mood: 'combat', rock: true, bpm: 120, root: 33, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.b, riff: [[[0, 2.4], [3, 0.9]], [[0, 1.4], [1.5, 0.45], [2, 1.4], [3.5, 0.45]]],
+	{id: 'dock', name: 'Hard Dock', artist: OWN, mood: 'combat', rock: true, bpm: 120, root: 33, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.b, riff: [[[0, 2.4], [3, 0.9]], [[0, 1.4], [1.5, 0.45], [2, 1.4], [3.5, 0.45]]],
 		prog: {A: [0, 5, 2, 6], B: [3, 5, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: gallop, bassLow: [[0, 0, 0.9, 1], [1.5, 0, 0.4, 0.8], [2, 0, 0.9, 0.9], [3.5, 0, 0.4, 0.8]], arp: {step: 0.5, seq: [3, 2, 1, 2, 4, 2, 1, 2], v: 0.4},
 		hol: [[0.5, 0, 0.8], [1.5, 0, 0.6], [2.5, 2, 0.8], [3, 0, 0.6], [3.5, 2, 0.7]], stab: [0.5, 2, 3.5],
 		lead: {A: ['0:11:1.5 1.5:9:.5 2:10:1 3:11:1', '0:12:2 2:14:2', '0:13:1.5 1.5:11:.5 2:9:2', '0:10:2 2:8:2'], B: ['0:14:1 1:12:1 2:10:2', '0:12:1 1:14:1 2:16:2', '0:15:2 2:13:2', '0:15:2 2:11:2'],
 			C: ['0:16:2 2:14:1 3:12:1', '0:15:2 2:13:2', '0:14:1 1:11:1 2:9:2', '0:11:4']},
 		form: fight('punk', 'rock')},
-	{id: 'red', name: 'Red Line', mood: 'combat', rock: true, bpm: 136, root: 30, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.c, riff: [[[0, 0.9], [1, 0.9], [2, 1.8]], [[0, 0.45], [0.5, 0.45], [1, 0.9], [2, 0.45], [2.5, 1.4]]],
+	{id: 'red', name: 'Red Line', artist: OWN, mood: 'combat', rock: true, bpm: 136, root: 30, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.c, riff: [[[0, 0.9], [1, 0.9], [2, 1.8]], [[0, 0.45], [0.5, 0.45], [1, 0.9], [2, 0.45], [2.5, 1.4]]],
 		prog: {A: [0, 5, 6, 4], B: [0, 2, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: sixteenths(i => [3, 6, 11, 14].includes(i) ? 12 : 0), bassLow: [[0, 0, 0.9, 1], [1, 0, 0.9, 0.8], [2, 0, 0.9, 0.9], [3, 0, 0.9, 0.8]], arp: {step: 0.25, seq: [0, 2, 1, 2, 3, 2, 1, 2, 0, 2, 1, 2, 4, 2, 3, 2], v: 0.34},
 		hol: [[0.75, 0, 0.8], [1.75, 0, 0.6], [2.5, 2, 0.8], [3.25, 0, 0.6], [3.75, 2, 0.7]], stab: [0, 0.75, 2.5],
 		lead: {A: ['0:14:.5 .5:13:.5 1:11:1 2:9:2', '0:12:1.5 1.5:11:.5 2:9:2', '0:10:1 1:13:1 2:15:2', '0:11:2 2:8:1 3:11:1'], B: ['0:11:1 1:14:1 2:16:2', '0:16:1.5 1.5:15:.5 2:13:2', '0:15:2 2:13:1 3:10:1', '0:15:1 1:11:1 2:15:2'],
@@ -356,7 +360,7 @@ const danger = () => { try { return P.env && P.env.jeopardy ? clamp(+P.env.jeopa
 function start(C, out, kind, now) {
 	const T = pickTrack(kind), V = voices(C, out), from = kind == 'combat' ? T.enter || 0 : 0; V.tempo(T);
 	V.mus.gain.setValueAtTime(0, now); V.mus.gain.linearRampToValueAtTime(levelOf(kind), now + (kind == 'combat' ? 0.25 : 2.5));
-	P.cur = {T, V, kind, bar: from, next: now + 0.12, level: levelOf(kind), since: now, lv: kind == 'combat' ? levelOfJeopardy(danger()) : 1, down: 0, j: 0};
+	P.cur = {T, V, kind, bar: from, next: now + 0.12, level: levelOf(kind), since: now, lv: kind == 'combat' ? levelOfJeopardy(danger()) : 1, down: 0, j: 0, n: P.n = (P.n || 0) + 1};
 }
 function leave(now, tc) { const c = P.cur; if (!c) return; c.V.mus.gain.cancelScheduledValues(now); c.V.mus.gain.setTargetAtTime(0, now, tc); P.old.push({V: c.V, at: now + tc * 5 + 4}); P.cur = null }
 function tick() {
@@ -380,9 +384,9 @@ function tick() {
 /* env: {bus(): {C, out} or null (no sound yet), mood(): 'ambient' | 'combat' | null, jeopardy(): 0 to 1 (a fight's danger)} */
 function init(env) { P.env = env; if (!P.timer && typeof setInterval == 'function') P.timer = setInterval(() => { try { tick() } catch (e) { if (!P.failed) { P.failed = true; console.warn('music', e) } } }, 100) }
 function set(o) { for (const k of ['vol', 'ambient', 'combat']) if (typeof o[k] == 'number') S[k] = Math.max(0, Math.min(100, o[k])); if (o.on != null) S.on = !!o.on }
-const state = () => ({kind: P.cur ? P.cur.kind : null, track: P.cur ? P.cur.T.id : null, name: P.cur ? P.cur.T.name : null, bar: P.cur ? P.cur.bar : 0, level: P.cur ? P.cur.level : 0, intensity: P.cur && P.cur.kind == 'combat' ? P.cur.lv : null, jeopardy: P.cur ? P.cur.j : 0, settings: Object.assign({}, S)});
+const state = () => ({kind: P.cur ? P.cur.kind : null, track: P.cur ? P.cur.T.id : null, name: P.cur ? P.cur.T.name : null, artist: P.cur ? P.cur.T.artist || OWN : null, n: P.cur ? P.cur.n : 0, bar: P.cur ? P.cur.bar : 0, level: P.cur ? P.cur.level : 0, intensity: P.cur && P.cur.kind == 'combat' ? P.cur.lv : null, jeopardy: P.cur ? P.cur.j : 0, settings: Object.assign({}, S)});
 /* (a test's) the next quiet piece now, not after its rest */
 const skipRest = () => { P.restAt = 0 };
-const RiftMusic = {JEOPARDY, jeopardy, levelOfJeopardy, layers, TRACKS, DR, events, at, chordOf, deg, bars, barLen, seconds, voices, render, init, set, state, tick, skipRest, LEVEL};
+const RiftMusic = {JEOPARDY, jeopardy, levelOfJeopardy, layers, TRACKS, OWN, DR, events, at, chordOf, deg, bars, barLen, seconds, voices, render, init, set, state, tick, skipRest, LEVEL};
 if (typeof module != 'undefined') module.exports = RiftMusic; else root.RiftMusic = RiftMusic;
 })(typeof window != 'undefined' ? window : globalThis);

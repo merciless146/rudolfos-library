@@ -32,6 +32,10 @@ function setOptions(o) {
 const KNOWN = {'#e5484d': 'red', '#f2a33a': 'amber', '#7fd1a8': 'green', '#6cc9e8': 'cyan', '#9fb0cc': 'muted', '#e8edf6': 'text'};
 const pal = col => col && KNOWN[col.toLowerCase()] ? C[KNOWN[col.toLowerCase()]] : col;
 const TT = t => root.RiftI18n ? root.RiftI18n.T(t) : t;
+/* (2026-12-26) "Now Playing:": how long its progress bar runs and each wipe takes (seconds), and its heading in the game's languages */
+const NOW = {show: 7, wipe: 0.45};
+const WORDS = {'Now Playing:': {es: 'Suena ahora:', pt: 'Tocando agora:', fr: 'En cours de lecture :', de: 'Aktueller Titel:', ru: 'Сейчас играет:', zh: '正在播放：', ja: '再生中：', ko: '지금 재생 중:'}};
+if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
 /* (0.7.8) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
 const slowed = h => h.lockK > 1.05 ? ' ×' + h.lockK.toFixed(1) : '';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', SANS = 'Inter, system-ui, sans-serif';
@@ -659,6 +663,32 @@ function draw(ctx, W, H, h, t) {
 			text(ctx, inop ? TT('INOP') : Math.ceil(m.hp) + '/' + m.max, x + w - 12, yy + 13, {mono: true, size: 11, col: inop ? col : C.muted, align: 'right', weight: inop ? 700 : 400});
 		});
 	}
+	/* ---- (the owner, 2026-12-26) "Now Playing:" as a piece of music begins: its name in white, who it is by smaller and grey
+	   under it, at the bottom of the screen in the room between the scanner and the target's panel; where that room is too
+	   narrow (a small window, touch controls, a phone), over the scanner, above the sound captions' lines.
+	   (The same day) "a small progress bar with an orange or blue wireframe point (depending on if Combat or Analysis mode is
+	   selected at the time), moving left to right. The notification wipes up from the edge of the screen as soon as it starts,
+	   then at the end of the progress bar it recedes back down": the bar runs for NOW.show seconds, the wipes take NOW.wipe
+	   each, before and after it (with Reduce motion it appears and goes without the wipe). ---- */
+	if (h.nowPlaying && h.nowPlaying.name && h.nowPlaying.age >= 0 && h.nowPlaying.age < NOW.show + NOW.wipe * 2) {
+		const N = h.nowPlaying, a = N.age, still = h.reduceMotion, ease = v => v * v * (3 - 2 * v), up = still ? 1 : ease(Math.max(0, Math.min(1, a / NOW.wipe, (NOW.show + NOW.wipe * 2 - a) / NOW.wipe))), prog = Math.max(0, Math.min(1, (a - NOW.wipe) / NOW.show)), head = TT('Now Playing:');
+		const tgt = h.target && !PL ? (small2 ? 210 : 280) + 16 : 0, scanR = h.scanner && !PL ? cxk + (small2 ? 110 : 150) + 34 : 16, room = W - 16 - tgt - scanR, wide = !PL && !h.touch && room >= 170, most = (wide ? room : Math.min(W - 16, 320)) - 24;
+		/* a long name (a sample's, with "(Remix)" after it) goes onto a second line where the room is narrow */
+		ctx.font = '600 13px ' + SANS; const mw = t => ctx.measureText(t).width, words = N.name.split(' '), lines = ['']; for (const wd of words) { const L = lines.length - 1, t = lines[L] ? lines[L] + ' ' + wd : wd; if (mw(t) <= most || !lines[L] || lines.length == 2) lines[L] = t; else lines.push(wd) }
+		const wn = Math.min(most, Math.max(...lines.map(mw))); ctx.font = '500 11px ' + SANS; const wa = Math.min(most, ctx.measureText(N.artist || '').width); ctx.font = '500 10px ' + MONO; const wh = ctx.measureText(head).width;
+		const two = lines.length > 1 ? 16 : 0, w = Math.max(170, Math.ceil(Math.max(wn, wa, wh)) + 24), hh = (N.artist ? 54 : 40) + 14 + two;
+		const x = wide ? W - 16 - tgt - w : Math.round(Math.max(8, Math.min(W - w - 8, cxk - w / 2))), y = wide ? H - 16 - hh : PL ? Math.max(8, at(PL.flight).y - 12 - 66 - hh - (h.assault ? 38 : 0)) : H - (h.touch ? H - lift('all') + 150 : 150) - 66 - hh;
+		/* at the screen's edge it rises from below the edge; elsewhere it is wiped up within its own place */
+		const dy = (1 - up) * (wide ? hh + 16 : hh); ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, w + 4, (wide ? hh + 16 : hh) + 4); ctx.clip(); ctx.translate(0, dy);
+		ctx.fillStyle = 'rgba(3,6,12,0.8)'; ctx.fillRect(x, y, w, hh); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hh - 1);
+		text(ctx, head, x + 12, y + 15, {mono: true, size: 10, col: C.muted}); ctx.save(); ctx.beginPath(); ctx.rect(x, y, w - 10, hh); ctx.clip(); lines.forEach((l, i) => text(ctx, l, x + 12, y + 32 + i * 16, {size: 13, weight: 600, col: '#ffffff'})); if (N.artist) text(ctx, N.artist, x + 12, y + 46 + two, {size: 11, col: '#9aa3b2'}); ctx.restore();
+		/* the progress bar: a thin line, and on it a wireframe point (a diamond's outline) in the mode's colour */
+		const bx0 = x + 14, bx1 = x + w - 14, byy = y + hh - 11, px = bx0 + (bx1 - bx0) * prog, pc = h.mode == 'analysis' ? C.cyan : C.amber;
+		ctx.strokeStyle = 'rgba(159,176,204,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx0, byy + 0.5); ctx.lineTo(bx1, byy + 0.5); ctx.stroke();
+		ctx.strokeStyle = pc; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(bx0, byy + 0.5); ctx.lineTo(px, byy + 0.5); ctx.stroke(); ctx.globalAlpha = 1;
+		ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px, byy - 4.5); ctx.lineTo(px + 5, byy + 0.5); ctx.lineTo(px, byy + 5.5); ctx.lineTo(px - 5, byy + 0.5); ctx.closePath(); ctx.stroke();
+		ctx.restore(); RiftHUD.nowAt = {x: x * k0, y: (y + dy) * k0, rest: y * k0, w: w * k0, h: hh * k0, wide, up, prog, lines: lines.length, point: {x: px * k0, y: (byy + dy) * k0, col: pc}};
+	} else RiftHUD.nowAt = null;
 	ctx.restore(); W = W0; H = H0;
 	/* ---- touch controls (0.5.3, touch.js: where the touches land, so not scaled), and the radial menu by touch ---- */
 	if (Tch && h.touch && h.touchUI) Tch.draw(ctx, h.touchUI, h, C, text);
@@ -667,6 +697,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);
