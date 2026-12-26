@@ -278,7 +278,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 (a fault of the game's own among it: see its second table). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24); its sound and captions, HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`); its HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -289,8 +289,8 @@ battle of each kind but a raid, whose words were read in the code); the HUD's te
 | Part 7 asks for | There | Missing |
 | --- | --- | --- |
 | **Every string in the nine languages** | 881 strings, each with its eight translations | **Built in 0.38.1.** English only: "Attack at" and "Defend" on the contracts' board, "The raiders", the gamepad's prompt. **Wrong in every language:** two of the radio's lines were written twice under one key, so a cannon lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's "coming down!". A screen reader heard a slider as "graphics.res", and a list without a name. Left in English on purpose: names (powers, peoples, worlds, makers, soldiers) and keys as keyboards have them |
-| **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end has only the radio's click |
-| **Captions** | 26 kinds of sound, with where they come from; the radio always written | heard but not captioned: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
+| **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | **Built 2026-12-25** (a thrown grenade's landing too). It was silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end had only the radio's click |
+| **Captions** | 26 kinds of sound, with where they come from; the radio always written | **Built 2026-12-25** (and for the new sounds). Heard but not captioned were: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
 | **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
 | **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
 
@@ -323,6 +323,10 @@ What was red on main, and whose fault it was (nine runs of 2026-12-23 and 24 rea
 | `flashpoint_battle` 5 | 1 run | the test: a slow machine's first frames took longer than its second and a half | it waits until the battle runs |
 | `rifthelm_wingcruise` 3 | 2 runs | the test, most likely: a ship the host told of just before its system was emptied stays a second and a half with a guest | it waits for none in sight, as long as for the rest; if one stays, the failure names it |
 | `flashpoint_lobby` 17 | 5 runs | the test | track FM's, in #303 |
+
+**A third time, 2026-12-25** (red on main from #309 on, the only failure of four runs): `rifthelm_save` 3, always. The game: the music's settings,
+after the hints' and the wing's, took a new pilot's save past the 1,500 bytes the test allows. Settings groups that are as they begin are left
+out of a save now (`settings.js` slim), and the limit stands.
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
 the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in

@@ -16,6 +16,10 @@ try {
 	const fit2 = Sv.restoreModules(M.fit(wren), back.modules);
 	ok('2. module damage comes back: the broken canopy, the dented engines', M.get(fit2, 'canopy').hp == 0 && Math.abs(M.get(fit2, 'engines').hp - (M.get(fit2, 'engines').max - 4.5)) < 1e-9 && M.alerts(fit2).length == 1);
 	ok('3. it stays small (well under gamekit\'s limit)', json.length < 1500, json.length + ' bytes');
+	{ const St = require(path.join(DIR, 'settings.js')), kept = x => { const j = JSON.parse(JSON.stringify(Sv.pack(Object.assign({}, g, {settings: x})))); return {raw: j.settings, back: Sv.unpack(j, known).settings} };
+		const a = kept({quality: 'low', sound: false}), x = St.sanitise({chat: {filter: false}, hints: {seen: ['cruise']}, wing: {safety: false}, yard: {tab: 'paint'}}), b = kept(x);
+		ok('3b. the chat, hints, wing and shipyard settings are left out while they are as they begin, and come back so; each once changed is kept', ['chat', 'hints', 'wing', 'yard'].every(k => !(k in a.raw) && JSON.stringify(a.back[k]) == JSON.stringify(St.DEFAULTS()[k]) && JSON.stringify(b.back[k]) == JSON.stringify(x[k]))
+			&& b.back.wing.safety === false && b.back.hints.seen[0] == 'cruise' && b.back.chat.filter === false && b.back.yard.tab == 'paint', [a.raw, b.back]) }
 	ok('4. a docked save keeps its pad', Sv.unpack(JSON.parse(JSON.stringify(Sv.pack(Object.assign({}, g, {docked: true, pad: 7})))), known).pad == 7);
 	const bad = [null, 7, {}, Object.assign(JSON.parse(json), {v: 5}), Object.assign(JSON.parse(json), {ship: 'nosuch'}), Object.assign(JSON.parse(json), {port: 'castle'}),
 		Object.assign(JSON.parse(json), {power: 99}), Object.assign(JSON.parse(json), {p: [1, 2]}), Object.assign(JSON.parse(json), {q: [0, 0, 0, 0]}), Object.assign(JSON.parse(json), {modules: {canopy: -3}}),

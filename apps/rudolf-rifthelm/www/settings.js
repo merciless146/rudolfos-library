@@ -98,6 +98,10 @@ function sanitise(x, actions, langs) {
 		wing: {safety: bool((x.wing || {}).safety, true)},
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
+/* what a save keeps of them: the newer groups only once something in one was changed. sanitise() gives a group left out as it
+   begins, so they come back the same, and a new setting does not make every pilot's save longer */
+const SPARE = ['chat', 'hints', 'wing', 'yard'];
+function slim(S) { const D = DEFAULTS(), out = Object.assign({}, S); for (const k of SPARE) if (JSON.stringify(out[k]) == JSON.stringify(D[k])) delete out[k]; return out }
 const NEWER = ['chat', 'chatChannel', 'breaker'];
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) {
@@ -226,6 +230,6 @@ function open(el, S, env) {
 	return {redraw: draw};
 }
 
-const RiftSettings = {SIMPLE, applyScheme, DEFAULTS, GROUPS, ACTION, keyName, sanitise, bindings, rebind, open};
+const RiftSettings = {SIMPLE, applyScheme, DEFAULTS, GROUPS, ACTION, keyName, sanitise, slim, bindings, rebind, open};
 if (typeof module != 'undefined') module.exports = RiftSettings; else root.RiftSettings = RiftSettings;
 })(typeof window != 'undefined' ? window : globalThis);
