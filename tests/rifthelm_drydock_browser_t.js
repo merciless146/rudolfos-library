@@ -1,0 +1,39 @@
+/* Rifthelm's drydock in the game (scene.js DRYDOCK; the owner, 2026-12-25), in Chromium (Playwright): it stands 1.75 km from its
+   port with its mouth away from it; a Large or X-Large ship is cleared to it, flown there by the autopilot, docked there with the
+   port's services, and launched from it; its lane lights; no errors.
+     node tests/rifthelm_drydock_browser_t.js [PORT] [DIR for pictures] */
+const {start, ok, done, sleep} = require('./cruise_harness.js');
+(async () => {
+	const G = await start(+(process.argv[2] || 8870)), {pg, f, errs} = G, shot = n => process.argv[3] ? pg.screenshot({path: process.argv[3] + '/' + n + '.png'}) : null;
+	try {
+		const A = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock; g.cruise.on = false; g.throttle = 0; g.ap = null;
+			return {has: !!dd, name: dd && dd.name, port: st.name, d: V.len(V.sub(dd.c, st.c)), away: V.dot(dd.axis, V.norm(V.sub(dd.c, st.c))), spins: dd.def.dock.spins, small: [D.needsDry(), D.dockAt() == st], nav: D.navList().includes(dd), takes: [RiftScene.mouthTakes(dd.def, 800), RiftScene.mouthTakes(st.def, 420)]} });
+		ok('1. the port has a drydock: 1.5 to 2 km from it, named for it, its mouth looking straight away from the port, not turning, and in the navigation list', A.has && A.name == A.port + ' Drydock' && A.d >= 1500 && A.d <= 2000 && A.away > 0.999 && !A.spins && A.nav, A);
+		ok('2. its mouth takes the longest X-Large hull (800 m), which the port\'s own does not; a small ship still docks at the port', A.takes[0] && !A.takes[1] && !A.small[0] && A.small[1], A);
+		/* an X-Large ship asks to dock */
+		const B = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock; D.useShip('leviathan'); g.npcs.length = 0; g.msgs.length = 0;
+			D.s.p = V.add(dd.c, V.add(V.mul(dd.axis, dd.def.dock.z + 2500), V.mul(dd.x, 200))); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(V.mul(dd.axis, -1), dd.y); g.ap = null; D.step(2); D.requestDock(); D.step(2);
+			return {ship: D.ship.name, size: D.ship.size, len: D.ship.length, needs: D.needsDry(), at: D.dockAt() == dd, cl: g.clearance, said: g.msgs.map(m => m.text), nav: g.nav == dd, ap: g.ap && g.ap.mode} });
+		ok('3. an X-Large ship (the Leviathan, 700 m) asking the port for clearance is given a berth in the drydock, which becomes its navigation target', B.size == 'XL' && B.needs && B.at && B.cl && B.cl.pad && B.said.some(m => /berth \d+ in the drydock/.test(m)) && B.nav, B);
+		await shot('drydock-approach');
+		/* the autopilot takes it in */
+		const C = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, dd = D.drydock, d0 = V.len(V.sub(D.s.p, dd.c)); D.ship.autopilot = true; if (!g.ap) D.apEngage('dock'); let n = 0; while (!g.docked && n < 60 * 240) { D.step(60, false); n += 60 } return {docked: g.docked, at: g.dockedAt, secs: n / 60, d0, d1: V.len(V.sub(D.s.p, dd.c)), ap: g.ap && g.ap.mode, port: g.port && g.port.id, portId: g.portId, hull: g.pcs && g.pcs.hull / g.pcs.hullMax, open: !!document.querySelector('#port [data-screen]')} });
+		ok('4. the autopilot flies it to the drydock and in through its mouth: docked there, undamaged, with the port\'s own screens (its services and contacts)', C.docked && C.at == 'drydock' && C.hull > 0.99 && C.open && C.portId != null, C);
+		await shot('drydock-docked');
+		/* and out again */
+		const sc = await f.evaluate(() => [...document.querySelectorAll('#port [data-screen]')].map(b => b.dataset.screen).join());
+		await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); await sleep(400);
+		const E = await f.evaluate(() => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock, L = RiftScene.toLocal(dd, D.s.p), fwd = RiftFlight.forward(D.s); D.step(2);
+			return {docked: g.docked, L, z: dd.def.dock.z, out: V.dot(fwd, dd.axis), fromPort: V.len(V.sub(D.s.p, st.c)), hit: !!RiftScene.collide(D.scene, D.s, g.t)} });
+		ok('5. the port\'s screens are the port\'s own (market, missions and the rest); launched, the ship is outside the drydock\'s mouth, heading out of it, away from the port', /launch/.test(sc) && sc.split(',').length >= 5 && !E.docked && E.L[2] > E.z && Math.hypot(E.L[0], E.L[1]) < 280 && E.out > 0.99 && E.fromPort > 1750 && !E.hit, {sc, E});
+		/* its lights, and its walls */
+		const Lt = await f.evaluate(async () => { const D = RiftDebug, g = D.game, V = RiftScene.v, st = D.scene.station, dd = D.drydock; D.s.p = V.add(dd.c, V.mul(dd.axis, dd.def.dock.z + 4000)); D.s.q = RiftScene.lookRotation(V.mul(dd.axis, -1), dd.y); D.s.v = [0, 0, 0]; D.step(2);
+			const near = (l, o) => V.len(V.sub(l.pos, o.c)), L = (g.lampsShown || []).filter(l => /^lane/.test(l.what)), mine = L.filter(l => near(l, dd) < near(l, st)), x = l => V.dot(V.sub(l.pos, dd.c), dd.x), col = l => l.col[1] > 0.9 ? 'green' : 'red';
+			const out = {n: mine.length, ins: mine.filter(l => l.what == 'laneIn').map(l => [Math.round(x(l)), col(l)]), outs: mine.filter(l => l.what == 'laneOut').map(l => [Math.round(x(l)), col(l)])};
+			D.s.p = V.add(dd.c, V.mul(dd.x, 395 + D.s.radius)); D.s.v = V.mul(dd.x, -30); const h = RiftScene.collide(D.scene, D.s, g.t); out.hit = h && h.what == dd; return out });
+		ok('6. the drydock has the same lane lights as a port: five down each side out from its mouth, green on the incoming side and red on the departing side as you come in; and its walls are solid', Lt.n == 10 && Lt.ins.length == 5 && Lt.ins.every(l => l[0] < 0 && l[1] == 'green') && Lt.outs.every(l => l[0] > 0 && l[1] == 'red') && Lt.hit, Lt);
+		await f.evaluate(() => { const D = RiftDebug, V = RiftScene.v, st = D.scene.station, dd = D.drydock, mid = V.add(V.mul(V.add(st.c, dd.c), 0.5), V.add(V.mul(st.axis, 2600), V.mul(st.y, 900))); D.useShip('seeker'); D.s.p = mid; D.s.q = RiftScene.lookRotation(V.norm(V.sub(V.mul(V.add(st.c, dd.c), 0.5), mid)), st.axis); D.s.v = [0, 0, 0]; D.game.chase = false; D.step(3) }); await shot('drydock-both');
+		ok('7. no errors', !errs.length, errs);
+	} catch (x) { ok('no exception', false, String(x.stack || x)) }
+	await G.close(); done();
+})();

@@ -99,11 +99,40 @@ const STATION = {
 			{shape: 'cyl', r: 110, z0: 260, z1: 330, spin: 0, col: 'dock'}]}
 };
 /* spin rate for 1 g at the floor (rad/s) */
+/* ---------- (the owner, 2026-12-25) the drydock ----------
+   "Large and X-Large ships will be able to dock at a Drydock, an orbital structure built as a separate but complementary
+   structure to an orbital port that is positionally locked at 1.5-2km away within the same instance. The entrance to the
+   drydock will face away from the starport in the opposite direction and entering it with a Large or X-Large ship will grant
+   access to the starport's services and contacts the same as docking with the starport itself."
+   A hall that does not turn, 760 m across, its mouth a slot 560 m by 320 m (a hull of up to 1,000 m passes: inMouth), gantries
+   down its sides, control pods, radiators and a mast behind. It stands DRY.off from its port's centre, to the port's side (its
+   x), and its mouth looks straight away from the port, so the two ports' traffic never crosses. Not one of the port classes
+   (STATION): it has no people, pads of its own or spin; the port's controller gives its berths (traffic.js). */
+const DRYDOCK = {name: 'Drydock', size: 'L and XL berths', radius: 520, pads: 'L, XL', drydock: true,
+	dock: {z: 300, slot: [560, 320], spins: false},
+	parts: [{shape: 'cyl', r: 420, z0: 120, z1: 300, spin: 0, col: 'dock'},
+		{shape: 'cyl', r: 380, z0: -300, z1: 120, spin: 0, col: 'hull'},
+		{shape: 'box', c: [0, 440, -90], h: [10, 62, 200], n: 4, spin: 0, col: 'truss'},
+		{shape: 'ell', c: [0, 452, 70], r: [36, 30, 62], n: 2, spin: 0, col: 'hab'},
+		{shape: 'box', c: [150, 0, -362], h: [110, 3, 52], n: 2, spin: 0, col: 'radiator'},
+		{shape: 'cyl', r: 12, z0: -430, z1: -300, spin: 0, col: 'truss'}]};
+const DRY = {off: 1750};
+/* which ports have one: every space port of the powers and the players (not a Precursor anchorage, which is no one's to build on) */
+const hasDrydock = cls => !!STATION[cls] && cls != 'anchorage';
+/* a port's drydock, placed: beside the port, its mouth away from it */
+function drydockOf(station) {
+	if (!station || !hasDrydock(station.cls)) return null;
+	const axis = station.x, c = add(station.c, mul(axis, DRY.off)), xAx = norm(cross(station.axis, axis)), yAx = cross(axis, xAx);
+	return {cls: 'drydock', def: DRYDOCK, name: station.name + ' ' + DRYDOCK.name, c, axis, x: xAx, y: yAx, spin: 0, parts: partsOfDef(DRYDOCK), world: station.world, field: station.field, of: station, drydock: true};
+}
+/* does a hull pass a port's mouth? (as inMouth: the ship's centre on the axis, three tenths of its radius to spare each side) */
+const mouthTakes = (def, length) => { const D = def.dock, r = Math.max(2, length / 2) * 0.3; return D.iris ? r < D.iris : r < Math.min(D.slot[0], D.slot[1]) / 2 };
 const spinOf = cls => Math.sqrt(G0 / STATION[cls].floor);
 /* every part, its repeats placed (each with its own rotation about z) */
-function partsOf(cls) {
+function partsOf(cls) { return partsOfDef(STATION[cls]) }
+function partsOfDef(def) {
 	const out = [];
-	STATION[cls].parts.forEach((p, pi) => { const n = p.n || 1; for (let k = 0; k < n; k++) out.push(Object.assign({}, p, {rot: (p.rot || 0) + k * 2 * Math.PI / n, n: 1, pi})) });   /* (0.7.7: pi, the part's place in its class, for its skin) */
+	def.parts.forEach((p, pi) => { const n = p.n || 1; for (let k = 0; k < n; k++) out.push(Object.assign({}, p, {rot: (p.rot || 0) + k * 2 * Math.PI / n, n: 1, pi})) });   /* (0.7.7: pi, the part's place in its class, for its skin) */
 	return out;
 }
 
@@ -186,7 +215,7 @@ function build(star, opts) {
 	const xAx = norm(cross([0, 0, 1], axis).every(v => Math.abs(v) < 1e-9) ? [1, 0, 0] : cross([0, 0, 1], axis)), yAx = cross(axis, xAx);
 	const inBelt = field && field.belt;
 	const station = {cls, def: STATION[cls], name: (inBelt ? field.name : portWorld ? portWorld.name : star.name) + ' ' + STATION[cls].name, c, axis, x: xAx, y: yAx, spin: spinOf(cls), parts: partsOf(cls), world: inBelt ? null : portWorld, field: field ? field.id : null};
-	return {star, bodies, station, day};
+	return {star, bodies, station, drydock: opts.drydock === false ? null : drydockOf(station), day};
 }
 /* ---------- (0.9.98) where an asteroid port sits ---------- */
 const Rg = () => isNode ? require('./rings.js') : root.RiftRings, Mi = () => isNode ? require('./mining.js') : root.RiftMining;
@@ -283,18 +312,21 @@ function dockCheck(st, s, t, clearance) {
 
 /* ---------- collisions: the ship as a sphere; returns the impact (relative speed into the surface) ---------- */
 function collide(scene, s, t) {
-	const shipR = s.radius || 5, st = scene.station;
+	const shipR = s.radius || 5;
 	/* planets and stars */
 	for (const b of scene.bodies) {
 		const d = sub(s.p, b.pos), r = len(d);
 		if (r < b.radius + shipR) return {what: b, kind: b.kind, normal: norm(d), depth: b.radius + shipR - r, impact: Math.max(0, -dot(s.v, norm(d)))};
 	}
-	if (!st || len(sub(s.p, st.c)) > st.def.radius + 200) return null;
-	if (inMouth(st, s.p, t, shipR)) return null;   /* the mouth is open: dockCheck decides */
-	const n = nearestPart(st, s.p, t);
-	if (n.d > shipR) return null;
-	const vrel = sub(s.v, partVelocity(st, s.p, n.part));
-	return {what: st, kind: 'station', part: n.part, normal: n.normal, depth: shipR - n.d, impact: Math.max(0, -dot(vrel, n.normal)), partV: partVelocity(st, s.p, n.part)};
+	for (const st of [scene.station, scene.drydock]) {   /* (the port, and its drydock) */
+		if (!st || len(sub(s.p, st.c)) > st.def.radius + 200 + shipR) continue;
+		if (inMouth(st, s.p, t, shipR)) continue;   /* the mouth is open: dockCheck decides */
+		const n = nearestPart(st, s.p, t);
+		if (n.d > shipR) continue;
+		const vrel = sub(s.v, partVelocity(st, s.p, n.part));
+		return {what: st, kind: 'station', part: n.part, normal: n.normal, depth: shipR - n.d, impact: Math.max(0, -dot(vrel, n.normal)), partV: partVelocity(st, s.p, n.part)};
+	}
+	return null;
 }
 /* push the ship out and bounce it (30% of the impact kept); returns the module damage the impact does */
 function resolve(s, hit) {
@@ -379,7 +411,7 @@ const CRUISE = {k: 1, cap: 200 * C, min: 2000, charge: 3, lock: 10000, drop: {st
 function nearest(scene, p) {
 	let best = {d: Infinity, what: null};
 	for (const b of scene.bodies) { const d = len(sub(p, b.pos)) - b.radius; if (d < best.d) best = {d, what: b} }
-	if (scene.station) { const ds = len(sub(p, scene.station.c)) - scene.station.def.radius; if (ds < best.d) best = {d: ds, what: scene.station} }
+	for (const st of [scene.station, scene.drydock]) if (st) { const ds = len(sub(p, st.c)) - st.def.radius; if (ds < best.d) best = {d: ds, what: st} }
 	return best;
 }
 /* a port's mass lock: no cruise (nor a jump) within 10 km of a space port, or of a surface port (0.3.6: 20 km
@@ -446,7 +478,8 @@ function cruiseStep(scene, s, cz, input, dt, target, assist) {
 	/* too close to anything else: drop out (a star throws you out sooner, from three of its radii); a targeted world
 	   you could land on is left to its own drop point above */
 	const nb = nearest(scene, s.p);
-	if (nb.what && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
+	/* (a drydock is within its port's lock, which ends cruise at its own edge: not a second, wider one round the drydock) */
+	if (nb.what && !nb.what.drydock && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
 	return null;
 }
 /* (0.9.118) would cruise throw a ship out here, whatever it was heading for? (as cruiseStep does: for a ship another's game
@@ -454,7 +487,7 @@ function cruiseStep(scene, s, cz, input, dt, target, assist) {
 function cruiseEnds(scene, p) {
 	if (massLocked(scene, p)) return true;
 	const {d, what: w} = nearest(scene, p);
-	return !!w && d < (w.bh ? bhSafe(w) : w.kind == 'planet' ? 0.15 * w.radius : w.kind == 'star' ? 2 * w.radius : CRUISE.lock - w.def.radius);
+	return !!w && !w.drydock && d < (w.bh ? bhSafe(w) : w.kind == 'planet' ? 0.15 * w.radius : w.kind == 'star' ? 2 * w.radius : CRUISE.lock - w.def.radius);
 }
 /* leaving cruise: the ship keeps its heading at up to its top speed; above 300 km/s it's an emergency drop */
 function dropOut(s, cz, forced) {
@@ -471,12 +504,12 @@ function arrival(scene) {
 	return {p: add(sun.pos, mul(u, D)), q: lookRotation(u, Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])};
 }
 /* where a ship starts: outside the mouth, facing it */
-function spawn(scene, dist) {
-	const st = scene.station, D = st.def.dock, p = toWorldPt(st, [0, 0, D.z + (dist || 2500)]);
+function spawn(scene, dist, at) {
+	const st = at || scene.station, D = st.def.dock, p = toWorldPt(st, [0, 0, D.z + (dist || 2500)]);
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
