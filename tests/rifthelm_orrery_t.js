@@ -65,5 +65,10 @@ try {
 	const hull = S.ships().find(s => O.stock(s).utility.some(m => m && m.id == 'carto')), fit = O.stock(hull);
 	const fitA = JSON.parse(JSON.stringify(fit)); fitA.utility.find(m => m && m.id == 'carto').grade = 'A';
 	ok('16. the cartographic sensor comes in grades C, B and A; the ship knows its best', O.CAT.carto.grades == 'CBA' && O.derive(hull, fit).carto == 'C' && O.derive(hull, fitA).carto == 'A' && O.valid(hull, fitA) && O.price({id: 'carto', grade: 'A'}) > O.price({id: 'carto', grade: 'C'}));
+	/* (plan-rifthelm-drydock-sectors Part 4, item 2) a port with a drydock says so; a small system's does not */
+	{ const T2 = require(path.join(DIR, 'travel.js')), G2 = require(path.join(DIR, 'galaxy.js')), Sc2 = require(path.join(DIR, 'scene.js')), Or = require(path.join(DIR, 'orrery.js')), F2 = require(path.join(DIR, 'factions.js'));
+		const home = F2.majors()[0].star, near = G2.starsNear(home.x, home.y, home.z, 25).filter(s => T2.portsAt(s, 200).some(q => !q.surface)), pop = s => T2.population(s, 200, 0);
+		const big = near.find(s => pop(s) >= Sc2.DRY.pop), small = near.find(s => pop(s) < Sc2.DRY.pop), seen = st => ({explore: {sys: {}, pl: {}, sold: {}, names: {}, seen: {[st.id]: 1}}}), Lb = Or.layout(seen(big), big, 200), Ls = Or.layout(seen(small), small, 200), sp = L => L.ports.filter(q => !q.surface);
+		ok('17. the orrery\'s port line says "with a drydock" where the system has the people for one, and not at a small port; a port on the ground never', big && small && sp(Lb).length && sp(Lb).every(q => q.dry === true) && sp(Ls).length && sp(Ls).every(q => q.dry === false) && [...Lb.ports, ...Ls.ports].filter(q => q.surface).every(q => !q.dry), [big && pop(big), small && pop(small), Lb.ports, Ls.ports]) }
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);

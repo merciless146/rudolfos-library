@@ -66,7 +66,8 @@ function layout(P, star, day) {
 	/* ports at the bodies found (a system with a port is found whole), the colony there, and the small factions'
 	   fleet carriers in the system today (each by a world of its own choosing, or by the star) */
 	const atWorld = w => !w || byName.has(w);
-	for (const q of T.portsAt(star, day)) if (atWorld(q.world)) out.ports.push({name: q.surface ? q.name : q.maw ? 'The Interstellar Marshals\' anchorage' : q.anchorage ? 'Precursor anchorage' : (q.field && q.field != 'ring' ? star.name + ' belt ' : q.world ? q.world + ' ' : '') + (PORT[q.cls] || 'port'), world: q.field && q.field != 'ring' ? null : q.world || null,   /* (0.9.98: an asteroid port in a belt is at no world) */ cls: q.cls, surface: !!q.surface});
+	for (const q of T.portsAt(star, day)) if (atWorld(q.world)) out.ports.push({name: q.surface ? q.name : q.maw ? 'The Interstellar Marshals\' anchorage' : q.anchorage ? 'Precursor anchorage' : (q.field && q.field != 'ring' ? star.name + ' belt ' : q.world ? q.world + ' ' : '') + (PORT[q.cls] || 'port'), world: q.field && q.field != 'ring' ? null : q.world || null,   /* (0.9.98: an asteroid port in a belt is at no world) */ cls: q.cls, surface: !!q.surface,
+		dry: !q.surface && !q.maw && Sc.drydockBy(T.population(star, day, 0), !!(q.colony || q.player), !!q.drydock, !!q.anchorage)});   /* (plan-rifthelm-drydock-sectors Part 4, item 2: said on the port's line; no marker of its own) */
 	const C = Co(), col = C && P ? C.worldColonyAt(P, star.id) : null;
 	if (col && atWorld(col.world)) out.colony = {world: col.world || null, stage: col.stage, port: col.port, mine: !col.foreign && !col.orphan && !(P.others || []).includes(col), orphan: !!col.orphan};
 	for (const m of F.minors()) {
@@ -226,7 +227,7 @@ function view(M) {
 			if (!L.visited) out.push({t: tr('Not visited: only its stars are known'), col: C.amber});
 			else {
 				out.push({t: tr('Bodies found: {n}', {n: L.found}), col: C.cyan});
-				for (const q of L.ports) out.push({t: 'Port: ' + q.name});
+				for (const q of L.ports) out.push({t: 'Port: ' + q.name + (q.dry ? ', with a drydock' : '')});
 				if (L.colony) out.push({t: (L.colony.mine ? 'Your colony' : L.colony.orphan ? 'An independent colony' : 'Another pilot\'s colony') + (L.colony.world ? ' at ' + L.colony.world : ''), col: C.green});
 				for (const c of L.carriers) out.push({t: c.faction + '\'s ' + c.cls + ' ' + c.name + (c.world ? ' by ' + c.world : ''), col: C.cyan});
 			}
@@ -248,7 +249,7 @@ function view(M) {
 		if (!isMoon) out.push({t: o.au.toFixed(o.au < 10 ? 2 : 1) + ' AU from ' + host.name + (o.ring ? ' · ' + o.ring + ' rings' : '') + (o.moons.length ? ' · ' + o.moons.length + (o.moons.length == 1 ? ' moon' : ' moons') + ' found' : '')});
 		const sv = P && X.surveyed(P, s.id, o.name), ld = P && X.landedOn(P, s.id, o.name);
 		out.push({t: sv && ld ? 'Surveyed and landed on by you' : sv ? 'Surveyed by you' : ld ? 'Landed on by you' : 'Not surveyed', col: sv || ld ? C.green : C.muted});
-		const here = [...L.ports.filter(q => q.world == o.name).map(q => q.name), ...(L.colony && L.colony.world == o.name ? [(L.colony.mine ? 'your colony' : 'a colony') + (L.colony.port ? ' (' + L.colony.port + ')' : '')] : []), ...L.carriers.filter(c => c.world == o.name).map(c => c.name + ' (' + c.cls + ')')];
+		const here = [...L.ports.filter(q => q.world == o.name).map(q => q.name + (q.dry ? ', with a drydock' : '')), ...(L.colony && L.colony.world == o.name ? [(L.colony.mine ? 'your colony' : 'a colony') + (L.colony.port ? ' (' + L.colony.port + ')' : '')] : []), ...L.carriers.filter(c => c.world == o.name).map(c => c.name + ' (' + c.cls + ')')];
 		if (here.length) out.push({t: 'Here: ' + here.join(', '), col: C.amber});
 		out.push(hint);
 		return out;
