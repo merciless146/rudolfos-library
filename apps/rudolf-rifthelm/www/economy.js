@@ -104,6 +104,11 @@ const PORT_ECON = {
 	trefoil: {mix: {refinery: 1}, world: 0.7}, maw: {mix: {military: 1}, world: 0.3}, anchorage: {mix: {refinery: 1}, world: 0.6},
 	starport: {mix: {industrial: 0.6, hightech: 0.4}, world: 0.4}, field: {mix: {industrial: 0.5, refinery: 0.5}, world: 0.3}, settlement: {mix: {agriculture: 0.5, industrial: 0.5}, world: 0.6},
 	outpost: {mix: {refinery: 0.5, industrial: 0.5}, world: 0.6}, camp: {mix: {extraction: 1}, world: 0}, base: {mix: {military: 1}, world: 0}};
+/* (the owner, 2026-12-26, of colony building: "Make all of the suggested changes above": the first, "Make Food and Iron buyable in
+   bulk at farming and mining systems, so self-hauling can actually finish") what a port makes of these it sells this many times
+   over: the goods a colony's port is built of by the thousand tonnes, which the markets sold by the ten. farm: the share of
+   agriculture in a port's mix from which it counts as a farming port */
+const BULK = {goods: {Iron: 8, Food: 6}, farm: 0.15};
 const PEOPLE = {Food: 0.15, Water: 0.1, Medicine: 0.05};   /* what every port's people use, as shares of its market */
 const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500};
 const Tv = () => isNode ? require('./travel.js') : root.RiftTravel;
@@ -139,9 +144,12 @@ function capacities(star, q, mix, people) {
 		for (const g of makes) net[g] = (net[g] || 0) + share / makes.length;
 		for (const g of L.uses) net[g] = (net[g] || 0) - share / L.uses.length * 0.6;
 	}
-	for (const [g, k] of Object.entries(PEOPLE)) net[g] = (net[g] || 0) - k;
+	/* (2026-12-26: a port that farms feeds its own people out of what it does not sell: their food and water come off a farm's
+	   output only where it makes none to speak of. Before, the people ate every farm's surplus and almost no port sold Food) */
+	const farms = (mix.agriculture || 0) >= BULK.farm;
+	for (const [g, k] of Object.entries(PEOPLE)) { if (farms && (g == 'Food' || g == 'Water') && (net[g] || 0) > 0) continue; net[g] = (net[g] || 0) - k }
 	const metals = Math.pow(10, star.FeH || 0), supply = {}, demand = {};
-	for (const [g, v] of Object.entries(net)) { if (v > 0.005) supply[g] = Math.round(C * v * (MINED.includes(g) ? Math.sqrt(metals) : 1)); else if (v < -0.005) demand[g] = Math.round(-C * v) }
+	for (const [g, v] of Object.entries(net)) { if (v > 0.005) supply[g] = Math.round(C * v * (MINED.includes(g) ? Math.sqrt(metals) : 1) * (BULK.goods[g] || 1)); else if (v < -0.005) demand[g] = Math.round(-C * v) }
 	return {supply, demand, size: C};
 }
 /* a port market's key in the save, and its record of the player's trades there */
@@ -214,6 +222,6 @@ function market(star, day, ctx) {
 	return {star: star.id, key, port: q && q.id, again: P => market(star, day, Object.assign({}, ctx, {P: P || ctx.P})), people, economy: mix, economyName: econLabel(mix), holder, contested: claim.contested, currency: code || 'SU', prices};
 }
 
-const RiftEconomy = {onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
+const RiftEconomy = {BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
 if (isNode) module.exports = RiftEconomy; else root.RiftEconomy = RiftEconomy;
 })(typeof window != 'undefined' ? window : this);
