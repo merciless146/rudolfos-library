@@ -439,6 +439,6 @@ function whereIs(m, day) {
 	return {site: to, moving: false};
 }
 
-const RiftFactions = {pull, WAR, BAND, CONTESTED_SHARE, bandOf, depthOf, calibrate, contestedHolder, supplied, depthMult, border: (a, b) => border(byId(a), byId(b)), SEASON_DAYS, seasonOf, majors, minors, byId, relations, relation, strength, claimAt, wars, warState, warMissions, whereIs, MISSION};
+const RiftFactions = {ready: () => !!MAJORS, pull, WAR, BAND, CONTESTED_SHARE, bandOf, depthOf, calibrate, contestedHolder, supplied, depthMult, border: (a, b) => border(byId(a), byId(b)), SEASON_DAYS, seasonOf, majors, minors, byId, relations, relation, strength, claimAt, wars, warState, warMissions, whereIs, MISSION};
 if (typeof module != 'undefined') module.exports = RiftFactions; else root.RiftFactions = RiftFactions;
 })(typeof window != 'undefined' ? window : this);

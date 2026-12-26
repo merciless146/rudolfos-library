@@ -37,6 +37,7 @@ const LIST = {
 	'Magnify until the inner circle lies on the world': ['Aumenta hasta que el círculo interior quede sobre el mundo', 'Amplie até o círculo interior ficar sobre o mundo', 'Grossissez jusqu’à ce que le cercle intérieur tienne sur le monde', 'Vergrößern, bis der innere Kreis auf der Welt liegt', 'Увеличивайте, пока внутренний круг не ляжет на мир', '放大至内圈落在天体上', '内側の円が天体に重なるまで拡大', '안쪽 원이 천체 위에 놓일 때까지 확대'],
 	'Telescope: a ping': ['Telescopio: un pitido', 'Telescópio: um sinal', 'Télescope : un signal', 'Teleskop: ein Ton', 'Телескоп: сигнал', '望远镜：提示音', '望遠鏡：信号音', '망원경: 신호음'],
 	'Telescope: on a world': ['Telescopio: sobre un mundo', 'Telescópio: sobre um mundo', 'Télescope : sur un monde', 'Teleskop: auf einer Welt', 'Телескоп: на мире', '望远镜：对准天体', '望遠鏡：天体を捕捉', '망원경: 천체 포착'],
+	'Grid': ['Cuadrícula', 'Grade', 'Grille', 'Raster', 'Сетка', '网格', 'グリッド', '격자'],
 	'Type': ['Tipo', 'Tipo', 'Type', 'Typ', 'Тип', '类型', '種類', '유형'],
 	'Moon of': ['Luna de', 'Lua de', 'Lune de', 'Mond von', 'Спутник', '所属行星', '母惑星', '모행성'],
 	'Distance': ['Distancia', 'Distância', 'Distance', 'Entfernung', 'Расстояние', '距离', '距離', '거리'],

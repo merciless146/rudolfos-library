@@ -87,7 +87,7 @@ const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump
 	cruise: {on: false, v: 0, charge: 0}, throttle: 0, target: 0, clearance: null, docked: false, chase: false, systems: false, mouseFly: false, msgs: [], vision: null, gFelt: null, lastStep: null,
 	axes: {pitch: 0, roll: 0, yaw: 0}, ptr: null, touch: Tc.create(), touchAuto: false,
 	tgt: null, npcs: [], shots: [], beams: [], booms: [], cans: [], hatch: false, spill: {}, fields: [], field: null, rocks: [], sweep: 0, surveyT: 0, surveyKey: null, guarded: {}, pcs: null, cloak: null, visits: 0, own: null};
-const say = (text, col) => { game.msgs.push({text, col, t: game.t}); if (game.msgs.length > 12) game.msgs.shift() };
+const say = (text, col) => { if (window.RiftSectors) text = RiftSectors.show(text);   /* (an unclaimed system by its sector's name: sectors.js) */ game.msgs.push({text, col, t: game.t}); if (game.msgs.length > 12) game.msgs.shift() };
 const at = x => [x.x, x.y, x.z];
 const owner = () => game.port ? F.byId(game.port.owner) : null;
 
@@ -1779,7 +1779,7 @@ function openMap() {
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
 	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
 	map.assaults = asMarks();   /* (0.9.32) */
-	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy();
+	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.grid = !!game.settings.mapGrid;
 	if (!map.opened) { map.opened = true; map.home() }
 	map.high = highMark(); if (map.high) map.showHigh();   /* (0.9.99) a high wake read: the star it leads to, picked, with you in the view */
 	if (!map.ready) { map.charting = 1; setTimeout(() => { T.lanes(); map.ready = true; map.charting = 0; if (game.pendingRoute) { const t = T.starAt(game.pendingRoute.id, game.pendingRoute.p); game.pendingRoute = null; if (t) plot(t, true) } }, 60) }
@@ -1789,6 +1789,7 @@ function mapAct(act) {
 	if (act == 'close') closeMap();
 	else if (act == 'home') map.home();
 	else if (act == 'in') map.zoom(1 / 1.6);
+	else if (act == 'grid') { map.grid = !map.grid; game.settings.mapGrid = map.grid; persist(); Snd.cue('tick') }   /* (the sectors' grid: sectors.js) */
 	else if (act == 'out') map.zoom(1.6);
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
 	else if (act == 'routeBy') { game.settings.controls.routeBy = routeBy() == 'fuel' ? 'jumps' : 'fuel'; map.routeBy = routeBy(); persist(); Snd.cue('tick'); if (game.route && game.route.toStar && map.ready) plot(game.route.toStar); else say(tr('Routes plotted by') + ': ' + tr(routeBy() == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase(), '#6cc9e8') }

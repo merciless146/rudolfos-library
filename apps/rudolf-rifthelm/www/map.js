@@ -109,6 +109,20 @@ function create() {
 			ctx.strokeStyle = 'rgba(159,176,204,0.25)'; ctx.lineWidth = 1;
 			for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { ctx.beginPath(); for (let k = 0; k <= 64; k++) { const a = k / 64 * 2 * Math.PI, q = [0, 0, 0]; q[i] = ax[i] * Math.cos(a); q[j] = ax[j] * Math.sin(a); const p = proj(q); if (p) k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]) } ctx.stroke() }
 		}
+		/* (the owner, 2026-12-25) the sectors' grid, for measuring: the layer of 100 pc cubes the view's centre is in (its floor and
+		   ceiling, and the uprights between), each cube named at its middle; the sector the centre is in drawn brighter */
+		M.gridShown = null;
+		if (M.grid && !rift && window.RiftSectors) {
+			const Se = window.RiftSectors, S = Se.SECTOR, z = S.size, here = Se.sectorAt(M.focus), k = Math.max(S.k0, Math.min(S.k0 + S.nz - 1, here.k)), x0 = S.i0 * z, x1 = (S.i0 + S.nx) * z, y0 = S.j0 * z, y1 = (S.j0 + S.ny) * z;
+			const line = (a, b) => { const n = 12; let pen = false; ctx.beginPath(); for (let q = 0; q <= n; q++) { const p = proj([a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n, a[2] + (b[2] - a[2]) * q / n]); if (!p) { pen = false; continue } pen ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); pen = true } ctx.stroke() };
+			ctx.lineWidth = 1; ctx.setLineDash([]);
+			for (const zz of [k * z, (k + 1) * z]) { ctx.strokeStyle = zz == k * z ? 'rgba(108,201,232,0.34)' : 'rgba(108,201,232,0.16)'; for (let i = 0; i <= S.nx; i++) line([x0 + i * z, y0, zz], [x0 + i * z, y1, zz]); for (let j = 0; j <= S.ny; j++) line([x0, y0 + j * z, zz], [x1, y0 + j * z, zz]) }
+			ctx.strokeStyle = 'rgba(108,201,232,0.12)'; for (let i = 0; i <= S.nx; i++) for (let j = 0; j <= S.ny; j++) line([x0 + i * z, y0 + j * z, k * z], [x0 + i * z, y0 + j * z, (k + 1) * z]);
+			if (Se.inBlock(here.i, here.j, k)) { ctx.strokeStyle = 'rgba(108,201,232,0.8)'; ctx.lineWidth = 1.4; const a = here.lo[0], b = here.lo[1]; for (const zz of [k * z, (k + 1) * z]) { line([a, b, zz], [a + z, b, zz]); line([a + z, b, zz], [a + z, b + z, zz]); line([a + z, b + z, zz], [a, b + z, zz]); line([a, b + z, zz], [a, b, zz]) } for (const [dx, dy] of [[0, 0], [z, 0], [z, z], [0, z]]) line([a + dx, b + dy, k * z], [a + dx, b + dy, (k + 1) * z]) }
+			const names = []; for (let i = S.i0; i < S.i0 + S.nx; i++) for (let j = S.j0; j < S.j0 + S.ny; j++) { const p = proj([(i + 0.5) * z, (j + 0.5) * z, (k + 0.5) * z]); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const px = z * p[3], mine = i == here.i && j == here.j; if (px < 46 && !mine) continue;
+				const nm = Se.nameOf(i, j, k); names.push(nm); text(ctx, px >= 110 || mine ? nm + ' Sector' : nm, p[0], p[1], {align: 'center', size: mine ? 13 : 11, weight: mine ? 600 : 500, col: mine ? C.cyan : 'rgba(159,176,204,0.75)'}) }
+			M.gridShown = {k, here: here.name, names, size: z};
+		}
 		/* the long lanes and the clusters */
 		const L = M.ready && !rift ? T.lanes() : null;
 		if (L && D > 40) {
@@ -202,8 +216,8 @@ function create() {
 	}
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
-		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], ['−', 'out'], ['+', 'in']], n = acts.length;
-		const bw = Math.max(44, Math.min(74, Math.floor((W - 32 - 24) / 5))), bh = 44, by = 16, bx = W - 16 - bw * n - 6 * (n - 1);
+		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], [window.RiftI18n ? window.RiftI18n.T('Grid') : 'Grid', 'grid'], ['−', 'out'], ['+', 'in']], n = acts.length;
+		const bw = Math.max(40, Math.min(74, Math.floor((W - 32 - 6 * (n - 1)) / n))), bh = 44, by = 16, bx = W - 16 - bw * n - 6 * (n - 1);
 		const T = window.RiftI18n ? window.RiftI18n.T : s => s, tw = Math.max(72, Math.min(96, Math.floor((W - 38) / 4))), th = 36, under = bx < 16 + 2 * tw + 6 + 12, ty = under ? by + bh + 8 : by + (bh - th) / 2;
 		const tabs = [['galaxy', T('Galaxy')], ['orrery', T('Orrery')]].map(([id, label], i) => ({label, act: 'tab:' + id, tab: id, x: 16 + i * (tw + 6), y: ty, w: tw, h: th}));
 		return {buttons: acts.map(([label, act], i) => ({label, act, x: bx + i * (bw + 6), y: by, w: bw, h: bh})), tabs, top: Math.max(by + bh, ty + th) + 8};
@@ -264,7 +278,7 @@ function create() {
 	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -272,7 +286,8 @@ function create() {
 		if (M.sel) {
 			const s = M.sel, i = M.info || (M.info = describe(s));
 			text(ctx, s.name, px + 12, y, {size: 17, weight: 600}); y += 20;
-			text(ctx, i.kind, px + 12, y, {size: 12, col: C.muted}); y += 20;
+			text(ctx, i.kind, px + 12, y, {size: 12, col: C.muted}); y += i.sector ? 16 : 20;
+			if (i.sector) { text(ctx, i.sector, px + 12, y, {size: 12, col: C.muted, mono: true}); y += 20 }
 			text(ctx, i.owner, px + 12, y, {size: 12, col: i.ownerCol}); y += 18;
 			text(ctx, i.port, px + 12, y, {size: 12}); y += 18;
 			if (i.surface) { text(ctx, i.surface, px + 12, y, {size: 12}); y += 18 }
@@ -307,7 +322,8 @@ function create() {
 		const o = T.ownerOf(s, M.day), ports = T.portsAt(s, M.day), port = T.portById(ports, T.ORBITAL), sys = G.system(s), live = sys.planets.filter(p => p.life || p.alive).length;
 		const m = o.owner ? F.byId(o.owner) : null, rel = m && M.origin && m.id != M.origin ? F.relation(M.origin, m.id) : 0;
 		const d = M.here ? dist(at(M.here), at(s)) : 0, mj = T.misjumpChance(s);
-		return {kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
+		const Se = window.RiftSectors, sec = Se && !s.rift && !s.heart ? Se.sectorAt(at(s)) : null;   /* (its sector, and where in it) */
+		return {sector: sec ? sec.name + ' Sector · ' + sec.at.map(v => v.toFixed(1)).join(', ') + ' pc' : null, kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
 			owner: o.owner ? (o.contested ? 'Contested, held by ' : '') + m.name.replace(/^The /, '') + (rel < 0 ? ' (at war with you)' : rel > 0 ? ' (allied)' : '') : (s.rift ? 'The Rift: nobody\'s' : 'Unclaimed space'), ownerCol: rel < 0 ? C.red : rel > 0 ? C.green : C.text,
 			port: port && port.maw ? 'The Interstellar Marshals\' anchorage: a no-fire zone; fuel, repairs, trade' : port && port.anchorage ? 'Precursor anchorage at ' + port.world + ': fuel, repairs, trade' : col ? (col.orphan ? 'An independent colony (its founder is gone): ' : col.foreign ? 'Another pilot\'s colony: ' : 'Your colony: ') + {claimed: 'claimed, beacon by day ' + col.beaconBy, building: 'building, ' + Math.round(100 * Co.progress(col)) + '%', done: col.port + ' built'}[col.stage] : port ? 'Port: ' + {halo: 'Halo (capital)', lantern: 'Lantern', trefoil: 'Trefoil outpost', bloom: 'Bloom'}[port.cls] + ' at ' + port.world : 'No port',
 			planets: s.heart ? (s.rift ? 'The Maw: the way home, for a ship with a dimensional phaser' : 'The Maw: ' + Math.round(G.GAL.MBH).toLocaleString('en-US') + ' suns, and the way into the Rift, for a ship with a dimensional phaser') : s.kind == 'black hole' ? 'A black hole: a wormhole to ' + (s.rift ? 'anywhere in the Rift' : 'anywhere') + ', for a ship with a dimensional phaser' : sys.planets.length + (sys.planets.length == 1 ? ' planet' : ' planets') + (live ? ' · ' + live + ' living' : '') + (M.explore && M.explore.sys[s.id] != null ? ' · charted by you' : !o.owner ? ' · uncharted' : ''),
@@ -328,7 +344,7 @@ function create() {
 	}
 	function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
 	function textAt(ctx, s, x, y, o) { return text(ctx, s, x, y, o) }
-	function text(ctx, s, x, y, o) { o = o || {}; ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.fillText(s, x, y) }
+	function text(ctx, s, x, y, o) { o = o || {}; if (typeof s == 'string' && window.RiftSectors) s = window.RiftSectors.show(s);   /* (an unclaimed system by its sector's name: sectors.js) */ ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.fillText(s, x, y) }
 
 	/* ---- control ---- */
 	function zoom(f) { if (orr()) return O.zoom(f); M.D = Math.max(0.3, Math.min(DMAX, M.D * f)) }

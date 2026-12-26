@@ -182,8 +182,17 @@ function star(id, x, y, z) {
 	/* companions: commoner for heavier stars (about 44% of Sun-like stars, a quarter of red dwarfs) */
 	const pBin = s.kind == 'star' ? Math.min(0.6, 0.2 + 0.25 * s.M) : 0.15;
 	const companion = r() < pBin ? evolve(M0 * (0.1 + 0.9 * r()), age, r) : null;
-	return Object.assign({id, x, y, z, m, age: born, M0, FeH, companion: born < 1e8 ? null : companion, name: starName(hashStr('name:' + id))}, s);
+	return named(Object.assign({id, x, y, z, m, age: born, M0, FeH, companion: born < 1e8 ? null : companion}, s), starName(hashStr('name:' + id)));
 }
+/* a star's name is its generated one, always: it seeds its worlds and keys the saves. But reading it tells whoever asked to be told
+   (onName: sectors.js, which shows an unclaimed star by its sector's name wherever text is drawn) of the star, once. A copy of a
+   star (Object.assign) has the name as a plain value */
+const HOOK = {onName: null};
+/* (one getter and one setter for every star: a pair of closures to each of millions of stars would cost far more memory) */
+const NAME = {enumerable: true, configurable: true,
+	get() { if (HOOK.onName && !this._told) { let ok = false; try { ok = HOOK.onName(this) !== false } catch (e) {} if (ok) Object.defineProperty(this, '_told', {value: 1, enumerable: false}) } return this.base },
+	set(v) { Object.defineProperty(this, 'name', {value: v, writable: true, enumerable: true, configurable: true}) }};
+function named(o, base) { Object.defineProperty(o, 'base', {value: base, enumerable: false}); Object.defineProperty(o, 'name', NAME); return o }
 function starsNear(x, y, z, R) {
 	const out = [], rift = REALM == 'rift' && !LEGACY;
 	/* in the Rift: look where its stars were drawn from (a box the Rift's scale larger), keep the Rift's half */
@@ -571,6 +580,6 @@ function civilizations0() {
 	return CIVS;
 }
 
-const RiftGalaxy = {STARS_WANTED, SCALE, WORLD_SCALE, RIFT_SCALE, RIFT_KEEP, RIFT_STARS, inRift, fromRift, toRift, densityHere, spin, HEART, RIFT_HEART, RIFT, realm, inRealm, normal, riftOf, lookup, byId, legacy, capitalIds, KGF, MIN_CIVS, northPoint, clusters, claimFor, nearestStars, starName, sampleRegion, REGIONS, regionAt, latitude, quietAt: (x, y, z) => quietChance({x, y, z, m: mRad(x, y, z), M: 1, L: 1}, 20, 4e9), civilizations, GAL, A, MEAN, STARS_TOTAL, DRAKE, rho, numberDensity, massInside, mRad, expectIn, forLeaves, cellStars, starsNear, star, system, hz, esi, radiusOf, quietChance, drake, sampleGalaxy, IMF, evolve, msLife, rng, hash, hashStr, popAt, sigmaAt};
+const RiftGalaxy = {get onName() { return HOOK.onName }, set onName(v) { HOOK.onName = v }, STARS_WANTED, SCALE, WORLD_SCALE, RIFT_SCALE, RIFT_KEEP, RIFT_STARS, inRift, fromRift, toRift, densityHere, spin, HEART, RIFT_HEART, RIFT, realm, inRealm, normal, riftOf, lookup, byId, legacy, capitalIds, KGF, MIN_CIVS, northPoint, clusters, claimFor, nearestStars, starName, sampleRegion, REGIONS, regionAt, latitude, quietAt: (x, y, z) => quietChance({x, y, z, m: mRad(x, y, z), M: 1, L: 1}, 20, 4e9), civilizations, GAL, A, MEAN, STARS_TOTAL, DRAKE, rho, numberDensity, massInside, mRad, expectIn, forLeaves, cellStars, starsNear, star, system, hz, esi, radiusOf, quietChance, drake, sampleGalaxy, IMF, evolve, msLife, rng, hash, hashStr, popAt, sigmaAt};
 if (typeof module != 'undefined') module.exports = RiftGalaxy; else root.RiftGalaxy = RiftGalaxy;
 })(typeof window != 'undefined' ? window : this);

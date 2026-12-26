@@ -1,0 +1,27 @@
+/* Rifthelm: sectors and unclaimed systems' names (sectors.js; the owner, 2026-12-25).   node tests/rifthelm_sectors_t.js */
+const D0 = '../apps/rudolf-rifthelm/www/', Se = require(D0 + 'sectors.js'), G = require(D0 + 'galaxy.js'), F = require(D0 + 'factions.js'), T = require(D0 + 'travel.js'), Sc = require(D0 + 'scene.js'), X = require(D0 + 'explore.js');
+let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' - ' + JSON.stringify(x))) };
+const S = Se.SECTOR, all = Se.all();
+ok('1. a sector is a cube 100 pc on a side, on a grid through the galaxy\'s centre: a place just inside a corner and one just short of the next belong to the same', S.size == 100 && [[0, 0, 0], [99.99, 99.99, 99.99], [50, 1, 77]].every(p => { const s = Se.sectorAt(p); return s.i == 0 && s.j == 0 && s.k == 0 }) && Se.sectorAt([100, 0, 0]).i == 1 && Se.sectorAt([-0.01, -100, -100.01]).i == -1 && Se.sectorAt([-0.01, -100, -100.01]).j == -1 && Se.sectorAt([-0.01, -100, -100.01]).k == -2);
+ok('2. the galaxy (out to its edge on each axis) lies inside the block of 6 by 6 by 4 sectors', all.length == 144 && [0, 1, 2].every(a => { const r = G.GAL.rMax * G.GAL.axes[a], p = [0, 0, 0], q = [0, 0, 0]; p[a] = r; q[a] = -r; const s1 = Se.sectorAt(p), s2 = Se.sectorAt(q); return Se.inBlock(s1.i, s1.j, s1.k) && Se.inBlock(s2.i, s2.j, s2.k) }));
+ok('3. every sector of the block has a name of its own, a genus (one capitalised word): Canis, Felis, Homo and Pongo among them', new Set(all.map(s => s.name)).size == 144 && all.every(s => /^[A-Z][a-z]+$/.test(s.name)) && ['Canis', 'Felis', 'Homo', 'Pongo'].every(n => all.some(s => s.name == n)));
+ok('4. a sector\'s name is fixed: the same from any place in it, and by its indices', all.every(s => Se.sectorAt([s.lo[0] + 3, s.lo[1] + 97, s.lo[2] + 50]).name == s.name && Se.nameOf(s.i, s.j, s.k) == s.name));
+ok('5. a place\'s name: its sector, the word Sector, and its x, y and z from the sector\'s low corner in hundredths of a parsec', Se.placeName([45.123, 7.31, 99.8]) == Se.nameOf(0, 0, 0) + ' Sector 4512-0731-9980' && Se.placeName([-0.5, -150.2, -30]) == Se.nameOf(-1, -2, -1) + ' Sector 9950-4980-7000' && Se.placeName([100, 200, 0]) == Se.nameOf(1, 2, 0) + ' Sector 0000-0000-0000');
+/* stars */
+const home = F.majors()[0], claimed = T.starNear(home.at), far = [150, 20, 10], wild = G.starsNear(far[0], far[1], far[2], 8).slice(0, 60), rift = G.riftOf ? G.riftOf(wild[0]) : null;
+ok('6. a star in a power\'s space keeps its own name; stars far out, in no one\'s, are unclaimed', !Se.unclaimed(claimed) && Se.label(claimed) == claimed.name && wild.length > 10 && wild.every(s => Se.unclaimed(s)), [claimed.name, wild.length]);
+ok('7. an unclaimed star is called by its sector and its place in it', wild.every(s => { const sec = Se.sectorAt([s.x, s.y, s.z]); return Se.label(s) == Se.placeName([s.x, s.y, s.z]) && Se.label(s).startsWith(sec.name + ' Sector ') && /^[A-Z][a-z]+ Sector \d{4}-\d{4}-\d{4}$/.test(Se.label(s)) }), wild.slice(0, 3).map(s => Se.label(s)));
+ok('8. no two of them have the same name', new Set(wild.map(s => Se.label(s))).size == wild.length);
+ok('9. the Rift\'s stars and the Maw keep their own names', (!rift || (!Se.unclaimed(rift) && Se.label(rift) == rift.name)) && !Se.unclaimed(G.lookup('heart')) && Se.label(G.lookup('heart')) == 'The Maw', rift && rift.name);
+/* what the game works with does not change */
+const w0 = wild.find(s => G.system(s).planets.length > 1), gen = w0.name, sys = G.system(w0);
+ok('10. underneath, a star\'s name is its generated one, and its worlds\' names come from that: what seeds their orbits and keys a save is as it was', /^[A-Z][a-z]+$/.test(gen) && gen != Se.label(w0) && sys.planets.every(p => p.name.startsWith(gen + ' ')) && Object.assign({}, w0).name == gen && JSON.parse(JSON.stringify(w0)).name == gen && Sc.build(w0, {port: null}).bodies.filter(b => b.kind == 'planet').every(b => b.name.startsWith(gen + ' ')), [gen, sys.planets[0].name]);
+/* shown */
+const shown = Se.show('Arrived: ' + w0.name + ' · unclaimed space'), pl = sys.planets[0];
+ok('11. shown, the generated name is written as the sector name wherever it stands as a word: the star, its worlds, its moons', shown == 'Arrived: ' + Se.label(w0) + ' · unclaimed space' && Se.show('Survey of ' + pl.name + ': Barren') == 'Survey of ' + Se.label(w0) + pl.name.slice(gen.length) + ': Barren' && Se.show(gen + ' c II') == Se.label(w0) + ' c II', [shown]);
+ok('12. a claimed star\'s name is shown as it is; so is other text, and a word that only contains a name', Se.show('Arrived: ' + claimed.name) == 'Arrived: ' + claimed.name && Se.show('Press H for the controls') == 'Press H for the controls' && Se.show('x' + gen + 'ian') == 'x' + gen + 'ian' && Se.show('') === '' && Se.show(null) === null && Se.show(42) === 42);
+const P = {explore: {sys: {}, pl: {}, sold: {}, names: {}}}; X.survey(P, w0, pl, null, 10);
+ok('13. a survey is recorded under the generated names (a save made before sectors reads the same), and reads back by them', Object.keys(P.explore.pl)[0] == w0.id + '|' + pl.name && X.surveyed(P, w0.id, pl.name) && pl.name.startsWith(gen + ' '));
+Se.setOn(false); const off = Se.show('Arrived: ' + w0.name); Se.setOn(true);
+ok('14. (a switch, for tests) with the showing off the text is as written', off == 'Arrived: ' + gen && Se.show('Arrived: ' + w0.name) != off);
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
