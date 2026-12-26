@@ -212,7 +212,13 @@ docking" still to build ([plan-rifthelm-carriers.md](plan-rifthelm-carriers.md))
 (`traffic.js` `DECK_PADS`: mains for Large and X-Large, auxiliary pads for Medium and smaller, never the other's, none for a
 capital ship, no traffic of its own, a pad kept for the owner), where a pad is and when a ship is down on it (`carriers.js`
 `padAt`, `touch`), and on the pilot's carrier in the game: N within 10 km for a pad, flown down by hand, lifted off from the pad,
-the pads' lamps. **Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
+the pads' lamps. **The carrier's design** (the owner, 2026-12-26: "the carriers should have a pontoon-style construction which the cargo containers
+fit between inside of a lattice of trusses instead of a barge-style hull. The carrier should also have the pads on both sides, not
+just the top, so as to appear almost symmetrical except for the comms arrays and the bridge. This should allow the carrier to keep
+its 2 XL (able to dock L and XL ships) pads while having 8 M (able to dock M, S, and XS ships) pads"): built so; item 1's "two on
+the deck" and item 2's "four" are now one main and four auxiliary pads on each of its two faces.
+
+**Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
 (`carriers.js` `SOLID`, `hit`). **Not built:** docking at a constructor ship in the game and its build screen (item 5); the
 wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6).
 

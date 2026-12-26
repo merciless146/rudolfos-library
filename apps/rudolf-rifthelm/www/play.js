@@ -1659,7 +1659,7 @@ function apStep(ctl) {
 		let r;
 		if (c0.port == CARRIER_ID) {   /* (a pad on your carrier's deck: autopilot.js dockDeck) */
 			const pad = carrierMine(); if (!pad) { game.ap = null; return ctl }
-			r = Ap.dockDeck(s, pad, frameNear(), {length: ship.length, centre: game.cs.pos, half: 0.17 * 1800});
+			r = Ap.dockDeck(s, pad, frameNear(), {length: ship.length, centre: game.cs.pos, half: window.RiftCarriers.deckOf('carrier').half * 1800});
 		} else if (orbClear(c0)) { if (!st) { game.ap = null; return ctl } const to = c0.port == DRY_ID && dd ? dd : st; r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: mouthOthers(null, to)}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
 			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + to.name, '#9fb0cc') }   /* (0.9.101) */
 		else {
@@ -3282,8 +3282,8 @@ function openCarrier() {
 		say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(),
 		onLaunch: () => { const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
 			/* (lifted straight up off its pad, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
-			if (pad) { s.p = add(pad.pos, mul(cs.at.up, Math.max(160, ship.length * 0.45))); s.v = mul(cs.at.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
-			s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, cs.at.up); Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
+			if (pad) { s.p = add(pad.pos, mul(pad.up, Math.max(160, ship.length * 0.45))); s.v = mul(pad.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
+			s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, pad ? pad.up : cs.at.up);   /* (off a pad of the lower face: out from that face, the ship's up the pad's) */ Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
 			game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus() }});
 }
 /* the claim here: the beacon site (a world), or the constructor once the beacon is down */
