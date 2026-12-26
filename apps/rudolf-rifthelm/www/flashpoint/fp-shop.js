@@ -141,9 +141,11 @@ function make(env) {
 		}
 		draw();
 	}
-	/* (0.23.0) going to a port: a game day's way (no fare: the mercenary rides with the transports); the black market's
-	   returns settled there, and saved */
-	async function go(p) { const m = game.m; m.port = p; game.gal.day += 1; m.day = day(); settle(); await persist(); return tr('Arrived at {p}. Day {d}.', {p: where(p), d: day()}) }
+	/* (0.23.0) going to a port (no fare: the mercenary rides with the transports); the black market's returns settled there, and
+	   saved. (The owner, 2026-12-26: "make the same time adjustments for travel within Flashpoint as well so that it's on a scale of
+	   hours, not days") the way takes two hours of the galaxy's clock, as a pilot's jump does (travel.js CLOCK), where it took a day;
+	   the arrival is told with the day and the time */
+	async function go(p) { const m = game.m, T0 = root.RiftTravel; m.port = p; game.gal.day += T0 && T0.CLOCK ? T0.CLOCK.jumpHours / 24 : 2 / 24; m.day = day(); settle(); await persist(); const c = T0 && T0.clock ? T0.clock(game.gal.day) : null; return tr('Arrived at {p}. Day {d}.', {p: where(p), d: c ? c.day + ' · ' + c.time : day()}) }
 	return {open, settle, news, tell: t => told.push(t), where: p => where(p || game.m.port), go, ui};
 }
 const RiftFpShop = {make, STAT, CATS};

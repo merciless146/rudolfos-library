@@ -91,7 +91,7 @@ const errs = [];
 		await f.click('#fpMarket'); f = await until(() => !!document.getElementById('fpTab'));
 		await f.click('#fpTab [data-tab="gear"]'); f = await until(() => !!document.getElementById('fpShelf')); await sleep(300);
 		const t1 = await look(f), svg = await S();
-		ok('8. a day\'s way to a free port: prices in SU, the galaxy\'s day moved on, saved', t1.day == d0 + 1 && t1.m.port.k == 'free' && /free port/.test(t1.at) && / SU/.test(await f.evaluate(() => document.querySelector('.fp-buy').textContent)) && svg['rifthelm-merc-1'].port.k == 'free' && svg['rifthelm-galaxy'].day == d0 + 1, t1.at);
+		ok('8. two hours\' way to a free port: prices in SU, the galaxy\'s day moved on, saved', Math.abs(t1.day - (d0 + 2 / 24)) < 1e-9 && t1.m.port.k == 'free' && /free port/.test(t1.at) && / SU/.test(await f.evaluate(() => document.querySelector('.fp-buy').textContent)) && svg['rifthelm-merc-1'].port.k == 'free' && Math.abs(svg['rifthelm-galaxy'].day - (d0 + 2 / 24)) < 1e-9, t1.at);
 		await shot('4-freeport');
 		/* Contraband listed (put in the stock here: it is only won against people) */
 		const cb = await f.evaluate(() => { const G = FpDebug.Gr, m = FpDebug.game.m, k = G.key(G.ref('carbine', 'cb', m.origin)); m.stock[k] = 1; return k });
