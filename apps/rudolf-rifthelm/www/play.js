@@ -431,8 +431,13 @@ const posOf = x => x.pos || x.c;
 /* (the owner, 2026-12-25) the drydock: a hull that does not pass the port's own mouth (the Large and the X-Large) docks there, with
    the port's clearance, and has the port's services and contacts as if docked at the port; it launches from there too */
 const isPort = x => !!x && (x == st || x == dd);
-const needsDry = hull => !!st && !Sc.mouthTakes(st.def, (hull || baseShip || ship).length);
+const needsDry = hull => { const h = hull || baseShip || ship; return !!st && (Atc.dryClass(Atc.classOf(h)) || !Sc.mouthTakes(st.def, h.length)) };   /* (the Large and the X-Large, by their class; and any hull the mouth does not take) */
 const dockAt = () => dd && needsDry() ? dd : st;
+/* (plan-rifthelm-drydock-sectors.md, Part 1) the drydock has a controller of its own: asked as a port of its own (id 'drydock'),
+   with the port's holder and name; a clearance from it is for the drydock's mouth, one from the port's for the port's */
+const DRY_ID = Atc.DRY_ID, orbClear = c => !!c && (c.port == T.ORBITAL || c.port == DRY_ID);
+const dryPort = () => dd && game.port ? (dd.port && dd.port.of == game.port ? dd.port : (dd.port = {id: DRY_ID, cls: game.port.cls, drydock: true, name: dd.name, owner: game.port.owner, world: game.port.world, of: game.port})) : null;
+const clearFor = at => at == dd ? DRY_ID : T.ORBITAL;
 const radiusOf = x => x.radius || x.def.radius;
 /* the frame flight runs in: a station's near it, a world's below its Kármán line (so a hover holds its spot over the
    turning ground), space's otherwise */
@@ -986,29 +991,32 @@ function trafficHull(size) {
 }
 /* (0.9.101) the other ships about the port's mouth, for the lanes and the giving way (autopilot.js): everyone but `me`
    (an NPC, or null for the pilot) */
-function mouthOthers(me) {
-	const out = []; if (!st) return out;
+function mouthOthers(me, at) {
+	const out = [], st = at || scene.station; if (!st) return out;   /* (the ships about that mouth: the port's, or its drydock's) */
 	if (me && s && !game.docked) out.push({p: s.p, v: s.v, r: s.radius || ship.length / 2});
-	for (const n of game.npcs) { if (n === me || n.gone || n.cz || !n.s || len(sub(n.s.p, st.c)) > 6000) continue; out.push({p: n.s.p, v: n.s.v, r: n.s.radius || n.ship.length / 2}) }
+	for (const n of game.npcs) { if (n === me || n.gone || n.cz || !n.s || len(sub(n.s.p, st.c)) > 6000 || (dd && n.traffic && !n.traffic.surface && (n.traffic.port == DRY_ID) != (st == dd))) continue; out.push({p: n.s.p, v: n.s.v, r: n.s.radius || n.ship.length / 2}) }
 	return out;
 }
 function trafficEvent(portId, e) {
 	if (!wingKeeps()) return;   /* (0.6.3: a guest's traffic, like its other ships, comes from the host's game; 0.6.4: unless it's away) */
 	if (!s || game.docked || game.jump || game.npcs.filter(n => n.traffic).length >= TRAFFIC.max) return;
-	const at = portsNear().find(x => x.port.id == portId); if (!at || at.d > TRAFFIC.near) return;
+	const dry = portId == DRY_ID, at = dry ? (dd && dryPort() ? {port: dryPort(), name: dd.name, d: len(sub(s.p, dd.c))} : null) : portsNear().find(x => x.port.id == portId); if (!at || at.d > TRAFFIC.near) return;
 	const hull = trafficHull(e.size); if (!hull) return;
 	const surface = !!at.port.surface, owner = surface ? at.port.owner : game.port && game.port.owner, rnd = Math.random;
 	let p, q, away = null;
 	if (!surface) {
-		if (!st) return;
+		const st = dry ? dd : scene.station; if (!st) return;   /* (the drydock's traffic by the drydock's mouth) */
+		/* (hulls this long do not pass each other in the mouth: the drydock's controller moves one at a time; another due meanwhile
+		   comes or goes unseen) */
+		if (dry && game.npcs.some(n => n.traffic && n.traffic.port == DRY_ID && !n.gone)) return;
 		const D = st.def.dock;
 		if (e.k == 'npcIn') { const a = rnd() * 2 * Math.PI, r = 800 + rnd() * 2500, L = [Math.cos(a) * r, Math.sin(a) * r, D.z + TRAFFIC.spawn[0] + rnd() * (TRAFFIC.spawn[1] - TRAFFIC.spawn[0])]; p = Sc.toWorldPt(st, L); q = Sc.lookRotation(norm(sub(st.c, p)), st.y) }
 		else {
 			/* (0.9.101) out in its own lane, and only when nothing coming in would meet it in the mouth (it leaves unseen otherwise) */
-			const mine = mouthOthers(null); if (s && !game.docked) mine.push({p: s.p, v: s.v, r: s.radius || ship.length / 2});
+			const mine = mouthOthers(null, st); if (s && !game.docked) mine.push({p: s.p, v: s.v, r: s.radius || ship.length / 2});
 			if (!Ap.mouthFree(st, Sc, mine, hull.length / 2)) return;
 			const lp = Ap.lanePoint(st, Ap.laneOf(st, hull.length / 2, -1), game.t, Sc); p = Sc.toWorldPt(st, [lp[0], lp[1], D.z - 30]); q = Sc.lookRotation(st.axis, st.y);
-			if (game.clearance && game.clearance.port == T.ORBITAL && !game.docked && len(sub(s.p, st.c)) < 5000) say(st.name + ': traffic leaving the mouth', '#9fb0cc');
+			if (game.clearance && game.clearance.port == clearFor(st) && !game.docked && len(sub(s.p, st.c)) < 5000) say(st.name + ': traffic leaving the mouth', '#9fb0cc');
 		}
 	} else {
 		const P = padWorld(at.sp, e.pad), e0 = Math.abs(P.up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], h0 = norm(sub(e0, mul(P.up, dot(e0, P.up)))), h1 = cross(P.up, h0), a = rnd() * 2 * Math.PI;
@@ -1025,11 +1033,11 @@ function trafficFly(n, dt) {
 	if (game.t - T.born > TRAFFIC.life) { n.gone = true; return }
 	n.s.grav = Sc.gravityAt(scene, n.s.p);
 	if (!T.surface) {
-		if (!st) { n.gone = true; return }
+		const st = T.port == DRY_ID ? dd : scene.station; if (!st) { n.gone = true; return }
 		if (T.way == 'in') {
-			const r = Ap.dockStation(n.s, st, null, Sc, {t: game.t, others: mouthOthers(n)}); Fl.step(n.s, r.input, dt, r.frame);   /* (0.9.101: its lane, and giving way) */
+			const r = Ap.dockStation(n.s, st, null, Sc, {t: game.t, others: mouthOthers(n, st)}); Fl.step(n.s, r.input, dt, r.frame);   /* (0.9.101: its lane, and giving way) */
 			const dk = Sc.dockCheck(st, n.s, game.t, true); if (dk && dk.ok === true) n.gone = true;
-		} else { const r = Ap.departStation(n.s, st, Sc, {t: game.t, others: mouthOthers(n)}); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone && !cruDepart(n)) n.gone = true }   /* (0.9.88: into cruise) */
+		} else { const r = Ap.departStation(n.s, st, Sc, {t: game.t, others: mouthOthers(n, st)}); Fl.step(n.s, r.input, dt, r.frame); if (r.out > TRAFFIC.gone && !cruDepart(n)) n.gone = true }   /* (0.9.88: into cruise) */
 	} else {
 		const sp = T.sp, P = padWorld(sp, T.pad), wf = Sc.worldFrame(sp.body), gv = Fl.frameAt(wf, n.s.p).v, frame = Sc.gravityWell(scene, n.s.p) ? wf : null;
 		if (T.way == 'in') {
@@ -1452,7 +1460,10 @@ function requestDock() {
 	if (!st && game.site) { colonyAct(); return }   /* (0.5.1: a claim or build here; a built colony's surface port is docked at like any) */
 	const near = portsNear();
 	if (!near.length) { say('There is no port in this system', '#f2a33a'); Snd.cue('refused'); return }
-	const at = near[0], d = at.d;
+	let at = near[0];
+	/* (a Large or X-Large ship at a space port asks the drydock's controller: never the port's) */
+	if (!at.port.surface && at.port == game.port && needsDry() && dd) at = {port: dryPort(), name: dd.name, d: Math.min(at.d, len(sub(s.p, dd.c)))};
+	const d = at.d;
 	if (d > Atc.ATC.range) { say('Docking clearance is given within 10 km of a port (' + at.name + ': ' + H.fmtDist(d) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
 	const cl = game.clearance;
 	if (cl && cl.port == at.port.id) { say(cl.queued ? at.name + ': you are ' + ord(cl.queued) + ' in the queue for a pad' : 'Clearance already granted: pad ' + cl.pad + ' at ' + at.name); return }
@@ -1475,7 +1486,7 @@ function cleared(at, r, oid) {
 	game.clearance = {port: at.port.id, pad: r.pad, size: r.size, until: r.until};
 	if (apFitted() && !game.cruise.on && !game.docked) apEngage('dock', true);
 	if (at.port.surface) { game.nav = at.sp.tgt || (at.sp.tgt = surfaceTarget(at.sp)); talk(oid, at.name + ': cleared to land, pad ' + r.pad + ' (' + padWord(r.size) + '). Set down inside its ring; five minutes.', '#7fd1a8') }
-	else if (dockAt() == dd) { game.nav = dd; talk(oid, at.name + ': clearance granted, berth ' + r.pad + ' in the drydock, ' + H.fmtDist(len(sub(s.p, dd.c))) + ' from you. Its mouth faces away from the port: approach along its axis.', '#7fd1a8') }
+	else if (at.port.drydock) { game.nav = dd; talk(oid, at.name + ': clearance granted, berth ' + r.pad + ', ' + H.fmtDist(len(sub(s.p, dd.c))) + ' from you. Our mouth faces away from the port: approach along the axis.', '#7fd1a8') }
 	else { game.nav = st; const D = st.def.dock; talk(oid, at.name + ': clearance granted, pad ' + r.pad + '. Approach along the axis' + (D.spins ? ', and match our spin.' : '.'), '#7fd1a8') }
 	Snd.cue('clearance');
 	if (oid && !O.understands(game.P, ship, oid)) say('(Untranslated, but the docking computer has the pad: ' + r.pad + ')', '#9fb0cc');
@@ -1485,10 +1496,11 @@ const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd',
 function atcStep() {
 	/* (0.3.11) the ports near you keep their controllers running, so their traffic comes and goes in sight */
 	for (const x of portsNear()) if (x.d < TRAFFIC.near) atcOf(x.port);
+	if (dd && dryPort() && len(sub(s.p, dd.c)) < TRAFFIC.near) atcOf(dryPort());   /* (the drydock's own) */
 	for (const id in game.atc || {}) for (const e of Atc.tick(game.atc[id], game.t)) {
 		if (e.k == 'npcIn' || e.k == 'npcOut') { trafficEvent(id, e); continue }
 		if (e.who != 'me') continue;
-		const at = portsNear().find(x => x.port.id == id) || {port: {id}, name: 'The port'}, oid = at.port.surface ? at.port.owner : owner() && owner().id;
+		const at = (id == DRY_ID && dd && dryPort() ? {port: dryPort(), name: dd.name} : portsNear().find(x => x.port.id == id)) || {port: {id}, name: 'The port'}, oid = at.port.surface ? at.port.owner : owner() && owner().id;
 		if (e.k == 'cleared') cleared(at, e, oid);
 		else if (e.k == 'moved' && game.clearance && game.clearance.port == id) { game.clearance.queued = e.place; game.clearance.of = e.of; talk(oid, at.name + ': you are now ' + ord(e.place) + ' in the queue.', '#6cc9e8') }
 		else if (e.k == 'revoked' && game.clearance && game.clearance.port == id && !game.docked) { game.clearance = null; say('Docking clearance revoked: not down on the pad within 5 minutes. Request again (N).', '#f2a33a'); Snd.cue('refused') }
@@ -1585,7 +1597,7 @@ const AP_SAY = {cruise: 'Cruise assist: flying to ', dock: 'Autopilot: taking he
 function apEngage(mode, quiet, extra) {
 	if (!apWorks()) { if (!quiet) { say('Autopilot offline: ' + (!M.works(fit, 'power') ? 'no power' : fit.reboot > 0 ? 'rebooting' : 'the sensors are down'), '#e5484d'); Snd.cue('refused') } return false }
 	game.ap = Object.assign({mode, at: game.t}, extra || {});
-	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (game.clearance.port == T.ORBITAL ? st && st.name : 'pad ' + game.clearance.pad) : extra.leg.star.name;
+	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (orbClear(game.clearance) ? (game.clearance.port == DRY_ID && dd ? dd.name : st && st.name) : 'pad ' + game.clearance.pad) : extra.leg.star.name;
 	if (!(extra && extra.silent)) { say(AP_SAY[mode] + to + (mode == 'align' ? '' : ' · touch the stick to take over'), '#6cc9e8'); Snd.cue('tick') }
 	return true;
 }
@@ -1633,8 +1645,8 @@ function apStep(ctl) {
 		if (!c0 || !c0.pad || game.docked) { game.ap = null; return ctl }
 		if (cz.on || cz.charge > 0) return ctl;
 		let r;
-		if (c0.port == T.ORBITAL) { if (!st) { game.ap = null; return ctl } const to = dockAt(); r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: to == st ? mouthOthers(null) : []}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
-			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + st.name, '#9fb0cc') }   /* (0.9.101) */
+		if (orbClear(c0)) { if (!st) { game.ap = null; return ctl } const to = c0.port == DRY_ID && dd ? dd : st; r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: mouthOthers(null, to)}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
+			if (r.stage == 'hold' && A.stage != 'hold') say('Autopilot: holding for traffic leaving ' + to.name, '#9fb0cc') }   /* (0.9.101) */
 		else {
 			const sp = (game.surfacePorts || []).find(x => x.q.id == c0.port); if (!sp) { game.ap = null; return ctl }
 			const P = padWorld(sp, c0.pad), gv = Fl.frameAt(Sc.worldFrame(sp.body), s.p).v, touchVz = Ld.TOUCH[Ld.padFor(ship.size)].vz;
@@ -1951,7 +1963,7 @@ function update(dt) {
 		game.wasOut = !pilot.conscious;
 		/* docking */
 		for (const st of [scene.station, dd]) if (st) {   /* (the port's mouth, or its drydock's: either gives the port) */
-			const dk = Sc.dockCheck(st, s, game.t, !!(game.clearance && game.clearance.port == T.ORBITAL && game.clearance.pad));
+			const dk = Sc.dockCheck(st, s, game.t, !!(game.clearance && game.clearance.port == clearFor(st) && game.clearance.pad));
 			if (dk && dk.ok === true) { game.dockedAt = st == dd ? 'drydock' : 'port'; docked(); return }
 			if (dk && dk.ok === false) {
 				const why = {clearance: 'no docking clearance (press N)', speed: 'too fast (' + Math.round(dk.speed) + ' m/s, under ' + Sc.DOCK.speed + ')', align: 'nose not along the axis', spin: 'not turning with the port: match its spin'}[dk.why];
@@ -2879,7 +2891,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
-	get drydock() { return dd }, needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
+	get drydock() { return dd }, trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
@@ -3608,7 +3620,7 @@ function dockedWorld() {
 function docked() {
 	cloakDown();   /* (0.5.9) */
 	game.docked = true; portSeen(); s.v = [0, 0, 0]; s.w = [0, 0, 0]; game.ap = null; fit.o2 = fit.o2Max; game.lastPort = game.star; game.portId = game.lastPortId = game.port ? game.port.id : T.ORBITAL; game.dockPort = game.port;
-	if (game.port) Atc.docked(atcOf(game.port), 'me');
+	if (game.port) Atc.docked(atcOf(game.dockedAt == 'drydock' && dryPort() ? dryPort() : game.port), 'me');
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
@@ -4214,7 +4226,7 @@ function hudDraw(cam) {
 function dockCues(rel, at) {
 	const st = at || dockAt(), d = len(sub(s.p, st.c));   /* (the port targeted: the starport or its drydock) */
 	if (dd && st != dockAt()) return needsDry() ? {line1: 'Too large for this entrance', line2: 'Dock at the Drydock, ' + H.fmtDist(len(sub(s.p, dd.c))) + ' off', col: '#f2a33a'} : {line1: 'The Drydock: for Large and X-Large ships', line2: 'Yours docks at the port itself', col: '#9fb0cc'};
-	const cl = game.clearance && game.clearance.port == T.ORBITAL ? game.clearance : null;
+	const cl = game.clearance && game.clearance.port == clearFor(st) ? game.clearance : null;
 	if (cl && cl.queued) return {line1: 'Queued for a pad: ' + ord(cl.queued) + ' of ' + cl.of, line2: 'Hold within 10 km', col: '#6cc9e8'};
 	if (!cl) return d < 10000 ? {line1: 'Press N for docking clearance', col: '#f2a33a'} : {line1: 'Docking: clearance within 10 km', col: '#9fb0cc'};
 	const L = Sc.toLocal(st, s.p), off = Math.hypot(L[0], L[1]), nose = -dot(Fl.forward(s), st.axis), sp = len(rel.v), D = st.def.dock;
