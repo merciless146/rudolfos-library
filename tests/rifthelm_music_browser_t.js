@@ -1,4 +1,4 @@
-/* Rifthelm's music in the game (music.js), in Chromium (Playwright): it sounds; a quiet piece while flying and docked, a fighting one
+/* Rifthelm's music in the game (music.js), in Chromium (Playwright): it sounds; a quiet piece while flying, none docked, a fighting one
    with hostile ships about, rising with the danger, the quiet again after; Settings' checkbox and three sliders; nine languages; no errors.
      node tests/rifthelm_music_browser_t.js [PORT] [DIR for pictures] */
 const {start, ok, done, sleep} = require('./cruise_harness.js');
@@ -25,6 +25,10 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 			j2.n == 2 && j2.gear >= 0.2 && j2.gear <= 3 && j2.lock >= 0 && j2.j > 0 && j2.j <= 1 && j8.n == 8 && j8.gear > 0 && j8.j >= j2.j && up.intensity == await f.evaluate(j => RiftMusic.levelOfJeopardy(j), j8.j) && i2 == await f.evaluate(j => RiftMusic.levelOfJeopardy(j), j2.j) && Math.abs(up.jeopardy - j8.j) < 0.25
 			&& far.o.n == 0 && far.o.j == 0 && far.armed.gear > j8.gear && weak.n == 1 && weak.gear == 0.2 && weak.j < 0.34 && down.intensity === 0, {j2, i2, j8, up, far, weak, down});
 		await f.evaluate(() => { const D = RiftDebug, g = D.game; g.npcs.length = 0; g.hitAt = null; D.step(5 * 60) }); const c2 = await st(); await f.evaluate(() => RiftDebug.step(6 * 60)); const gap = await until(s => s.kind === null, 3000), a2 = await until(s => s.kind == 'ambient', 9000);
+		/* (the owner, 2026-12-26) docked: no music; leaving: a quiet piece from its beginning */
+		{ const before = await st(); await f.evaluate(() => { const D = RiftDebug, g = D.game; g.npcs.length = 0; g.hitAt = null; g.musicHot = null; D.dock() }); const dk = await until(s => s.kind === null, 6000), still = (await sleep(2500), await st());
+		  await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); const out = await until(s => s.kind == 'ambient', 4000);
+		  ok('2b. docking stops the music and none plays in port; launching, a quiet piece begins at once from its first bars', dk.kind === null && still.kind === null && out.kind == 'ambient' && out.bar <= 2 && ['home', 'orbit', 'night'].includes(out.track), {before, dk, still, out}) }
 		ok('3. they are gone: the fighting piece for ten seconds more, then a pause, then a quiet piece again', c2.kind == 'combat' && gap.kind === null && a2.kind == 'ambient', {c2, gap, a2});
 		/* Settings */
 		await f.evaluate(() => RG.pause()); await f.waitForSelector('#ovBtns button'); await f.evaluate(() => [...document.querySelectorAll('#ovBtns button')].find(b => /Settings/.test(b.textContent)).click()); await f.waitForSelector('#stMusic');

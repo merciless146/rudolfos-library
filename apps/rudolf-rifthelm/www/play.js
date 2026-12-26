@@ -97,7 +97,8 @@ const owner = () => game.port ? F.byId(game.port.owner) : null;
    the quiet ones otherwise: docked, flying, in cruise */
 const MUSIC = {near: 9000, fight: 12000, hit: 8, linger: 10};
 function musicMood() {
-	if (!s || !scene || !game.pcs || game.docked) return 'ambient';
+	if (!s || !scene || !game.pcs) return 'ambient';
+	if (game.docked) return null;   /* (the owner, 2026-12-26: no music docked; a quiet piece from its beginning on leaving) */
 	const now = game.t, near = (n, r) => len(sub(n.s.p, s.p)) < r; let hot = !!game.duel || !!cruX();
 	if (!hot && !game.cruise.on) hot = (game.hitAt != null && now - game.hitAt < MUSIC.hit) || !!(game.as && game.as.on && !game.as.over)
 		|| game.npcs.some(n => n.cs && !n.cs.dead && n.s && n.member == null && (((isHostile(n) || n.foe == ME) && n.role != 'depot' && near(n, MUSIC.near)) || (n.fight && near(n, MUSIC.fight))));
@@ -1716,6 +1717,7 @@ function requestJump(fromAp) {
 	const Tb = navTarget(); if (Tb && Tb.bh) { requestPhase(Tb); return }
 	const leg = nextLeg();
 	if (!leg) { say('No destination: open the map (G), pick a star, and plot a route (Enter)', '#f2a33a'); Snd.cue('refused'); return }
+	if (leg.kind == 'phase') { const b = scene.bodies.find(x => x.bh); if (b) { game.nav = b; requestPhase(b) } else { say('The phase lane starts at this system\'s black hole', '#f2a33a'); Snd.cue('refused') } return }   /* (a phase lane plotted: the black hole here is the way) */
 	const st0 = M.status(fit);
 	if (!st0.jump) { say('Hyperspace drive inoperable', '#e5484d'); Snd.cue('refused'); return }
 	if (Sc.massLocked(scene, s.p)) { say(lockWhy('a jump'), '#f2a33a'); Snd.cue('refused'); return }
@@ -1770,6 +1772,10 @@ function arriveInCruise() { if (game.duel || !M.status(fit).output.main || Sc.ma
 const routeBy = () => game.settings && game.settings.controls.routeBy == 'fuel' ? 'fuel' : 'jumps';
 /* plot a route to a star (needs the lanes, charted with the map): by the fewest jumps, or the least fuel (Settings, and the map's card) */
 function plot(toStar, quiet) {
+	/* (the Rift's black holes are its lanes: from one, with the phaser, a route to another within reach is one phase) */
+	const lane = ship.phaser && game.star.rift ? T.phaseLane(game.star, toStar) : null;
+	if (lane && lane.ok) { game.route = {ok: true, legs: [{kind: 'phase', star: toStar, d: lane.d}], jumps: 1, fuel: 0, by: 'phase', to: toStar.id, toStar}; say('Phase lane to ' + toStar.name + ': ' + lane.d.toFixed(1) + ' pc, a day, no fuel. Phase at the black hole here (target it, then J).', '#c9a0ff'); Snd.cue('tick'); return }
+	if (lane && lane.why == 'far' && !quiet) say(toStar.name + ' is ' + lane.d.toFixed(0) + ' pc off: a phase from black hole to black hole reaches ' + T.WORM.reach + ' pc. Plotting by jumps.', '#9fb0cc');
 	const jr = jumpRange(), r = T.route(game.star, toStar, jr, game.home.id, routeBy());
 	r.toStar = toStar; r.to = toStar.id;
 	if (!quiet) game.course = null;   /* (0.9.20) a new route forgets the orrery's course (a misjump's new one keeps it) */
@@ -1791,7 +1797,7 @@ function openMap() {
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
 	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
 	map.assaults = asMarks();   /* (0.9.32) */
-	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.grid = !!game.settings.mapGrid;
+	map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.phaser = !!ship.phaser; map.grid = !!game.settings.mapGrid;
 	if (!map.opened) { map.opened = true; map.home() }
 	map.high = highMark(); if (map.high) map.showHigh();   /* (0.9.99) a high wake read: the star it leads to, picked, with you in the view */
 	if (!map.ready) { map.charting = 1; setTimeout(() => { T.lanes(); map.ready = true; map.charting = 0; if (game.pendingRoute) { const t = T.starAt(game.pendingRoute.id, game.pendingRoute.p); game.pendingRoute = null; if (t) plot(t, true) } }, 60) }
@@ -2891,7 +2897,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
-	get drydock() { return dd }, trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
+	get drydock() { return dd }, pressJump: () => requestJump(), trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
@@ -3198,10 +3204,12 @@ function wreckStep() {
 /* ---------------- colonies ---------------- */
 /* (0.9.98) an asteroid port sits in a field: the field's asteroids that would lie in it, or in the way to its mouth, are not there
    (the port's builders cleared them) */
+/* (2026-12-26, the owner: "Asteroids should never obstruct the traffic lanes for a starport or drydock") the port's and its
+   drydock's: none in either's hull, none in the space either's lanes take out to past their last lights (strobes.js inTheWay),
+   whether the port is counted as in the field or only near it */
 function clearOfPort(rocks) {
-	if (!st || !st.field) return rocks;
-	const keep = st.def.radius + 260, mouth = add(st.c, mul(st.axis, st.def.dock.z + 1500));
-	return rocks.filter(r => len(sub(r.pos, st.c)) > keep + r.radius && distSeg(r.pos, st.c, mouth) > 420 + r.radius);
+	const at = [st, dd].filter(Boolean); if (!at.length) return rocks;
+	return rocks.filter(r => !at.some(o => Sb.inTheWay(o.def, Sc.toLocal(o, r.pos), r.radius)));
 }
 const distSeg = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab))); return len(sub(p, add(a, mul(ab, t)))) };
 /* ---------------- (0.9.100) the pilot's own fleet carrier, where it is parked (carriers.js; the carriers plan, Part 3) ---------------- */
@@ -3341,7 +3349,7 @@ function restOnGround(c) {
 }
 /* ---------------- fuel (0.9.1, fuel.js) ---------------- */
 const fuelCap = () => ship.cells || 1, fuelFrac = () => Math.max(0, Math.min(1, game.fuelU / fuelCap()));
-const jumpRange = () => Fu.range(ship, game.P, game.fuelU);
+const jumpRange = () => T.rangeIn(Fu.range(ship, game.P, game.fuelU), game.star, ship.phaser && M.works(fit, 'power'));   /* (in the Rift the phaser carries a jump three times as far: travel.js WORM) */
 const cellsWord = u => { const r = Math.round(u * 10) / 10; return r + (r == 1 ? ' cell' : ' cells') };
 /* Fuel from the hold into the tanks: whole units, never back */
 function tankFromHold() {
@@ -3405,17 +3413,19 @@ function requestPhase(b) {
 	const d = len(sub(s.p, b.pos)); if (d > phaseRange(b)) { say('Phase within ' + H.fmtDist(phaseRange(b)) + ' of ' + b.name + ' (' + H.fmtDist(d) + ' now)', '#f2a33a'); Snd.cue('refused'); return true }
 	shutHatch('the phase');
 	game.jump = {phase: true, leg: {star: {name: 'somewhere'}, kind: 'phase', d: 0}, charge: PHASE.charge, tunnel: null, cost: 0};
-	say(game.star.heart ? (game.star.rift ? 'Dimensional phaser: charging. The Maw leads home.' : 'Dimensional phaser: charging. The Maw leads one way only: into the Rift.') : 'Dimensional phaser: charging. Where the wormhole leads, nobody can say.', '#c9a0ff'); Snd.cue('charge');
+	const lane = phaseLaneNow(), over = lane ? null : T.across(game.star);
+	say('Dimensional phaser: charging. ' + (lane ? 'Along the phase lane to ' + lane.name + '.' : game.star.heart ? (game.star.rift ? 'The Maw leads home.' : 'The Maw leads into the Rift.') : over ? (game.star.rift ? 'This wormhole leads home, to ' + over.name + '.' : 'This wormhole leads into the Rift, to ' + over.name + '.') : 'Where the wormhole leads, nobody can say.'), '#c9a0ff'); Snd.cue('charge');
 	return true;
 }
 /* out of the wormhole: a random star, anywhere the galaxy has stars (by its own density) */
+/* the phase lane plotted from here, if there is one and it still holds */
+const phaseLaneNow = () => { const r = game.route, l = r && r.ok && r.legs[0]; return l && l.kind == 'phase' && T.phaseLane(game.star, l.star).ok ? l.star : null };
+/* out of the wormhole (2026-12-26, plan Part 10): along a phase lane plotted in the Rift, to its black hole; else across, to the
+   matching place in the other galaxy (the same star every time); the Maw to the Maw */
 function phaseOut() {
-	const r = Math.random, cross = !!game.star.heart, s0 = G.sampleGalaxy(1, Math.floor(r() * 1e9))[0], sample = game.star.rift ? (([x, y, z]) => ({x, y, z}))(G.toRift([s0.x, s0.y, s0.z])) : s0;   /* (in the Rift, a place in the Rift) */
-	/* the Maw: through to its other side (the Rift, or home); any other black hole: a random star, in whichever
-	   galaxy you're in */
-	let to = null;
-	if (cross) to = G.lookup(game.star.rift ? 'heart' : 'R:heart', [0, 0, 0]);
-	else for (let R0 = 1; !to && R0 < 200; R0 *= 2) to = G.starsNear(sample.x, sample.y, sample.z, R0).find(x => x.kind == 'star' && x.id != game.star.id);
+	const lane = phaseLaneNow(), cross = !!game.star.heart && !lane, wasRift = !!game.star.rift;
+	let to = lane || T.across(game.star);
+	if (!to) { const s0 = G.sampleGalaxy(1, Math.floor(Math.random() * 1e9))[0]; for (let R0 = 1; !to && R0 < 200; R0 *= 2) to = G.starsNear(s0.x, s0.y, s0.z, R0).find(x => x.kind == 'star' && x.id != game.star.id) }   /* (none found: anywhere, as it was) */
 	const d0 = game.day; game.jump = null; game.day += 1;
 	enterSystem(to);
 	const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0];
@@ -3427,6 +3437,9 @@ function phaseOut() {
 		if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, and nothing alive on any world. What crews the ships here attacks everything.', '#c9a0ff') }
 		say('Through the Maw, into the Rift. The anchorage here at the Maw is a haven: fuel, repairs and trade. Out there, about 1,600 more lie scattered, far apart; nothing else is safe but what you build. The Maw leads home.', '#c9a0ff'); Snd.cue('arrive');
 	} else if (cross) { say('Through the Maw: home, at the heart of the galaxy', '#c9a0ff'); Snd.cue('arrive') }
+	else if (!wasRift && to.rift) { const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++; if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, and nothing alive on any world. What crews the ships here attacks everything.', '#c9a0ff') }
+		say('Through the wormhole, into the Rift: ' + to.name + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from its Maw. A black hole here leads back to the matching place at home; from one, a phase reaches another within ' + T.WORM.reach + ' pc.', '#c9a0ff') }
+	else if (lane) say('Along the phase lane: ' + to.name + ' (the Rift), ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the Maw', '#c9a0ff');
 	else say('Through the wormhole: ' + to.name + (to.rift ? ' (the Rift)' : '') + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the galaxy\'s centre' + (to.rift ? '' : ', ' + Math.round(home) + ' pc from home'), '#c9a0ff'); if (!cross) Snd.cue('arrive');
 	persist();
 }
