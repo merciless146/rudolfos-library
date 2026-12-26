@@ -34,7 +34,8 @@ const pal = col => col && KNOWN[col.toLowerCase()] ? C[KNOWN[col.toLowerCase()]]
 const TT = t => root.RiftI18n ? root.RiftI18n.T(t) : t;
 /* (2026-12-26) "Now Playing:": how long its progress bar runs and each wipe takes (seconds), and its heading in the game's languages */
 const NOW = {show: 7, wipe: 0.45};
-if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add({'Now Playing:': {es: 'Suena ahora:', pt: 'Tocando agora:', fr: 'En cours de lecture :', de: 'Aktueller Titel:', ru: 'Сейчас играет:', zh: '正在播放：', ja: '再生中：', ko: '지금 재생 중:'}});
+const WORDS = {'Now Playing:': {es: 'Suena ahora:', pt: 'Tocando agora:', fr: 'En cours de lecture :', de: 'Aktueller Titel:', ru: 'Сейчас играет:', zh: '正在播放：', ja: '再生中：', ko: '지금 재생 중:'}};
+if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
 /* (0.7.8) a charge slowed by nearby mass (masslock.js): how many times as long it takes */
 const slowed = h => h.lockK > 1.05 ? ' ×' + h.lockK.toFixed(1) : '';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', SANS = 'Inter, system-ui, sans-serif';
@@ -696,6 +697,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {NOW, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);
