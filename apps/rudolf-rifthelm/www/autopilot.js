@@ -114,7 +114,8 @@ function dockStation(s, st, frame0, Sc, opt) {
 	/* on the axis in front of the mouth (within a cone that narrows to it, so a little drift doesn't cut the run in
 	   short): in; tucked in beside or behind the port: out clear of it; behind its face: round to the front, wide;
 	   in front but off the axis: across onto it, well out */
-	if (L[2] > D.z - 20 && rhoL <= P.onAxis + (D.spins ? Math.abs(k) : 0) + P.cone * Math.max(0, L[2] - D.z)) stage = 'final';
+	/* (a drydock's ship is docked with a quarter of its length inside: scene.js dock.deep. The run in goes on that far) */
+	if (L[2] > D.z - 20 - (D.deep ? (s.radius || 10) * 2 * D.deep : 0) && rhoL <= P.onAxis + (D.spins ? Math.abs(k) : 0) + P.cone * Math.max(0, L[2] - D.z)) stage = 'final';
 	else if (L[2] < D.z + 200 && rho < R + P.side * 0.5) { stage = 'clear'; goal = [u[0] * out, u[1] * out, L[2]] }
 	else if (L[2] < D.z + P.line * 2) { stage = 'round'; goal = [u[0] * out, u[1] * out, D.z + P.stand] }
 	else { stage = 'line'; goal = [lc[0], lc[1], clamp(L[2], D.z + P.line * 2.5, D.z + P.stand)] }

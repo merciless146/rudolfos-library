@@ -270,7 +270,7 @@ function enterSystem(star) {
 	/* (0.9.8) a Precursor anchorage has a shape of its own in the scene (the port stays a small outpost otherwise); not the Marshals' at the Maw */
 	const precursorPort = p => !!(p && p.anchorage && !p.maw);
 	game.leapt = null;
-	scene = Sc.build(star, {day: wingSceneDay(star.id), drydock: !!game.port && Sc.drydockBy(T.population(star, wingSceneDay(star.id), 0), !!(game.port.colony || game.port.player), !!game.port.drydock), port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
+	scene = Sc.build(star, {day: wingSceneDay(star.id), drydock: !!game.port && Sc.drydockBy(T.population(star, wingSceneDay(star.id), 0), !!(game.port.colony || game.port.player), !!game.port.drydock, !!game.port.anchorage), port: game.port ? (precursorPort(game.port) ? 'anchorage' : game.port.cls) : null, portWorld: game.port ? game.port.world : undefined, portField: game.port ? game.port.field : undefined});   /* (0.9.98: portField, an asteroid port's field) */
 	/* the surface ports' sites, levelled into their worlds' ground (L2.2), and their models (L2.3: uploaded when first
 	   near, dropped on leaving) */
 	if (window.RiftSurface) window.RiftSurface.level(scene.bodies, game.ports);
@@ -436,7 +436,7 @@ const dockAt = () => dd && needsDry() ? dd : st;
 /* (plan-rifthelm-drydock-sectors.md, Part 1) the drydock has a controller of its own: asked as a port of its own (id 'drydock'),
    with the port's holder and name; a clearance from it is for the drydock's mouth, one from the port's for the port's */
 const DRY_ID = Atc.DRY_ID, orbClear = c => !!c && (c.port == T.ORBITAL || c.port == DRY_ID);
-const dryPort = () => dd && game.port ? (dd.port && dd.port.of == game.port ? dd.port : (dd.port = {id: DRY_ID, cls: game.port.cls, drydock: true, name: dd.name, owner: game.port.owner, world: game.port.world, of: game.port})) : null;
+const dryPort = () => dd && game.port ? (dd.port && dd.port.of == game.port ? dd.port : (dd.port = {id: DRY_ID, cls: game.port.anchorage ? 'anchorage' : game.port.cls, drydock: true, name: dd.name, owner: game.port.owner, world: game.port.world, of: game.port})) : null;
 const clearFor = at => at == dd ? DRY_ID : T.ORBITAL;
 const radiusOf = x => x.radius || x.def.radius;
 /* the frame flight runs in: a station's near it, a world's below its Kármán line (so a hover holds its spot over the
@@ -1971,7 +1971,7 @@ function update(dt) {
 				if (L[2] < st.def.dock.z + s.radius) {
 					const imp = Math.max(0, -dot(sub(s.v, Sc.frame(st).w.every(v => !v) ? [0, 0, 0] : cross(Sc.frame(st).w, sub(s.p, st.c))), st.axis));
 					s.p = add(s.p, mul(st.axis, st.def.dock.z + s.radius + 1 - L[2])); s.v = add(s.v, mul(st.axis, imp * 1.3));
-					if (!game.lastRefuse || game.t - game.lastRefuse > 2) { say('Docking refused: ' + why, '#f2a33a'); Snd.cue('refused') } game.lastRefuse = game.t;
+					if (!game.lastRefuse || game.t - game.lastRefuse > 2) { say((st == dd ? 'Docking refused at the drydock: ' : 'Docking refused: ') + why, '#f2a33a'); Snd.cue('refused') } game.lastRefuse = game.t;
 					if (imp > 5) damage((imp - 5) * 0.6);
 				}
 			}
@@ -3949,8 +3949,8 @@ function draw() {
 		const sl = norm(sub(sun.pos, dd.c)), sd = len(sub(dd.c, cam.p));
 		if (sd > LOD.stationLo) items.push({id: 'drydock:far', pos: dd.c, light: sl, sprite: {radius: dd.def.radius * 0.4, col: [0.6, 0.62, 0.66]}});
 		else { const det = sd < LOD.stationHi ? 'hi' : 'lo';
-			items.push({id: 'drydock:' + det + ':0', pos: dd.c, rot: mat3(dd.x, dd.y, dd.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port)});
-			if (!(game.port && game.port.maw && game.star.rift)) lampsOf(dd.lamps || (dd.lamps = Sb.station(dd.def, dd.parts)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), game.t, 0, 0, cam.p) }
+			items.push({id: 'drydock:' + det + ':0', pos: dd.c, rot: mat3(dd.x, dd.y, dd.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port), prec: dd.def.prec ? [1, game.t, st.precSeed || 7, 5.5] : null});   /* (a Precursor one: their stone, circuits and lights) */
+			if (!dd.def.prec && !(game.port && game.port.maw && game.star.rift)) lampsOf(dd.lamps || (dd.lamps = Sb.station(dd.def, dd.parts)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), game.t, 0, 0, cam.p) }
 	}
 	/* surface ports (L2.3): their models on their levelled sites, upright to the local up; within 50 km (beyond, the
 	   world's sphere stands in), in full detail within 8 km */
