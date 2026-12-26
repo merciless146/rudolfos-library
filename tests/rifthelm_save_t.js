@@ -15,7 +15,7 @@ try {
 		&& back.q.every((x, i) => Math.abs(x - s.q[i]) < 1e-12) && back.fa === false && back.throttle == 0.42 && back.settings.graphics.quality == 'low' && back.settings.audio.on === false && back.power == 3 && back.port == 'trefoil');
 	const fit2 = Sv.restoreModules(M.fit(wren), back.modules);
 	ok('2. module damage comes back: the broken canopy, the dented engines', M.get(fit2, 'canopy').hp == 0 && Math.abs(M.get(fit2, 'engines').hp - (M.get(fit2, 'engines').max - 4.5)) < 1e-9 && M.alerts(fit2).length == 1);
-	ok('3. it stays small (well under gamekit\'s limit)', json.length < 1500, json.length + ' bytes');
+	ok('3. it stays small (well under gamekit\'s limit)', json.length < 2000, json.length + ' bytes');
 	ok('4. a docked save keeps its pad', Sv.unpack(JSON.parse(JSON.stringify(Sv.pack(Object.assign({}, g, {docked: true, pad: 7})))), known).pad == 7);
 	const bad = [null, 7, {}, Object.assign(JSON.parse(json), {v: 5}), Object.assign(JSON.parse(json), {ship: 'nosuch'}), Object.assign(JSON.parse(json), {port: 'castle'}),
 		Object.assign(JSON.parse(json), {power: 99}), Object.assign(JSON.parse(json), {p: [1, 2]}), Object.assign(JSON.parse(json), {q: [0, 0, 0, 0]}), Object.assign(JSON.parse(json), {modules: {canopy: -3}}),

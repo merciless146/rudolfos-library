@@ -85,7 +85,7 @@ function tColor(T0) { const t = Math.max(2400, Math.min(30000, T0 || 5800)); ret
 const TYPE_COL = {Barren: '#a59c94', Desert: '#d8b27a', Ocean: '#4f8fd8', Tundra: '#bcd3df', Terra: '#7fb36a', Forest: '#4f9a5a', EarthLike: '#5fb0e0', Exotic: '#c9a0ff', Ice: '#d6ecff', Lava: '#ff7a4a'};
 const typeCol = b => TYPE_COL[b.type] || (b.gas ? '#e0b98a' : '#b9b2aa');
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = v => { const l = Math.hypot(...v); return v.map(q => q / l) };
-function text(ctx, s, x, y, o) { o = o || {}; ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.fillText(s, x, y) }
+function text(ctx, s, x, y, o) { o = o || {}; if (typeof s == 'string' && window.RiftSectors) s = window.RiftSectors.show(s); ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.fillText(s, x, y) }
 
 /* M: the star map (map.js): player, day, here (the current system), lowPower */
 function view(M) {

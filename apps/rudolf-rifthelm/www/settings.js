@@ -28,6 +28,7 @@ const DEFAULTS = () => ({
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
 	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
 	hints: {on: true, seen: []},   /* the first-time hints (cruisewords.js), and those shown already */
+	mapGrid: false,   /* (the star map's sector grid: sectors.js) */
 	wing: {safety: true},   /* (0.9.118) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
@@ -95,6 +96,7 @@ function sanitise(x, actions, langs) {
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
 		chat: (h => ({filter: bool(h.filter, true), blocked: (Array.isArray(h.blocked) ? h.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)}))(x.chat || {}),
 		hints: (h => ({on: bool(h.on, true), seen: [...new Set((Array.isArray(h.seen) ? h.seen : []).filter(n => typeof n == 'string' && /^[a-z]{2,12}$/.test(n)))].slice(0, 40)}))(x.hints || {}),
+		mapGrid: bool(x.mapGrid, false),
 		wing: {safety: bool((x.wing || {}).safety, true)},
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
