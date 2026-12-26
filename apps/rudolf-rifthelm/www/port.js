@@ -197,6 +197,14 @@ function bulletin() {
 		+ '<button class="pt-ghost" data-act="accept" data-m="' + esc(m.id) + '"' + (held >= En.ENC.maxMissions ? ' disabled' : '') + '>Accept</button></div>' };
 	return h1('Bulletin board', 'The ' + nm(o) + '\'s war office') + '<section class="pt-card"><div class="pt-list">' + (ms.length ? ms.map(ad).join('') : '<p class="muted">No war contracts today.</p>') + '</div><h2>Cartographers</h2><div class="pt-list">' + (xs.length ? xs.map(xad).join('') : '<p class="muted">No survey contracts today.</p>') + '</div><h2>Surface work</h2><div class="pt-list">' + (ss.length ? ss.map(sad).join('') : '<p class="muted">No surface contracts today.</p>') + '</div><p class="muted small">Deliveries pay a premium on the goods: bring them in your own hold and dock on one of the port\'s pads. Ground surveys: land on the world and let the scan run.</p><p class="muted small">' + (held ? 'You hold ' + held + ' of ' + En.ENC.maxMissions + ' war missions (Status, F9). ' : '') + 'Missions are due in 10 days (orbital cover when its assault ends); the work counts on the front, double with a commission. Taking one makes its enemy\'s ships fight you there.</p></section>';
 }
+/* (plan-rifthelm-drydock-sectors.md, Part 7; naming.js) what a colony's pilot may name: the system, its worlds and moons, the
+   port; each with a box, Random and Keep. The labels are the generated names, which are shown as they are named (sectors.js) */
+function namesBlock(c) {
+	const N = window.RiftNaming, ts = N ? N.targets(P()).filter(t => t.col == c.id) : []; if (!ts.length) return '';
+	const kind = {star: 'The star and its system', world: 'World', moon: 'Moon', port: 'Your port'};
+	return '<h3>Names</h3><p class="muted small">Yours to name: the system, its worlds and your port. A name already taken or a profane one is refused. An empty box gives the default back.</p>'
+		+ ts.map(t => '<div class="pt-name-row" data-nrow="' + esc(t.key) + '"><span>' + kind[t.kind] + ' · ' + esc(t.gen) + '</span><input data-name="' + esc(t.key) + '" maxlength="24" placeholder="A name" value="' + esc(naming[t.key] != null ? naming[t.key] : t.named || '') + '"><button class="pt-ghost" data-act="namernd" data-k="' + esc(t.key) + '">Random</button><button class="pt-ghost" data-act="nameset" data-k="' + esc(t.key) + '">Keep</button></div>').join('');
+}
 /* Universal Cartographics: sell the data; name your first discoveries */
 function carto() {
 	const me = P(), items = X.unsold(me), su = items.reduce((t, x) => t + x.su, 0), cur = here(), rate = cur == 'SU' ? 0.92 : E.rate(cur, env.day);
@@ -208,6 +216,7 @@ function carto() {
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="selldata"' + (items.length ? '' : ' disabled') + '>Sell all for ' + money(su * rate, cur == 'SU' ? (F.byId(me.origin).currency.code + ' (via free traders)') : cur) + '</button></div></section>'
 		+ '<aside class="pt-card pt-side"><h2>Explorer</h2><dl><dt>Systems charted</dt><dd>' + Object.keys(X0.sys).length + '</dd><dt>Planets surveyed</dt><dd>' + Object.keys(X0.pl).length + '</dd><dt>First discoveries</dt><dd>' + firsts + '</dd></dl>'
 		+ '<h2>Name your discoveries</h2>' + (names || '<p class="muted small">Living worlds and ruins you are first to survey can be named here.</p>')
+		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>Your colony at ' + esc(x.c.star.name) + '</h2>' + namesBlock(x.c)).join('') : '')
 		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>';
 }
 /* the artifact broker: builds alien modules from the blueprints you found in ruins */
@@ -315,7 +324,7 @@ function colonies() {
 		+ (c.stage == 'building' ? '<h3>Haulage from here</h3>' + (mkt.currency == 'SU' ? '<p class="muted small">Haulers here want a power\'s coin.</p>' : '<div class="pt-btns pt-wrap">' + (haulBtns(c) || '<span class="muted small">Everything is delivered or on its way.</span>') + '</div><p class="muted small">10–25% over this market, more the farther they go; paid now, delivered after the days shown.</p>') : '')
 		+ ((c.stage == 'building' || c.stage == 'claimed') && !Co.isGround(c.port) ? (c.dry ? '<p class="small">With a drydock, for Large and X-Large ships: built with the port, and open with it.</p>' : '<div class="pt-btns"><button class="pt-btn" data-act="withdry" data-c="' + esc(c.id) + '">Add a drydock to this order (+' + fmt(Object.values(Co.canWithDrydock(c).goods || {}).reduce((a, b) => a + b, 0)) + ' t)</button></div><p class="muted small">A drydock takes Large and X-Large ships. Built now, alongside the port, or later as a facility.</p>') : '')
 		+ (c.stage == 'claimed' ? '<p class="small">Fly to ' + esc(c.star.name) + ' and press N near ' + esc(c.world) + ' to drop the beacon.</p>' : '')
-		+ (c.stage == 'done' && d >= c.opens ? buildOut(c, office) : '') + '</section>';
+		+ (c.stage == 'done' && d >= c.opens ? buildOut(c, office) : '') + (c.stage == 'done' ? namesBlock(c) : '') + '</section>';
 	/* the planner */
 	const rift = !!env.star.rift, cands = o || rift ? Co.candidates(me, office, d, jump, 10) : [];   /* (a Rift anchorage files independent claims) */
 	if (!colSel || !cands.some(s => s.id == colSel)) colSel = cands[0] && cands[0].id;
@@ -860,7 +869,10 @@ function click(e) {
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }
-	if (act == 'rename') { const k = t.dataset.k, r = X.rename(me, k, naming[k] || ''); env.say(r.ok ? 'Named: ' + r.name + '. The name goes in the charts.' : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
+	/* (Part 7) names of one's own: Keep (an empty box gives the default back), and Random (a name already checked, into the box) */
+	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? 'Named: ' + r.name + '. The name goes in the charts.' : 'The default name is back.') : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
+	if (act == 'namernd') { const k = t.dataset.k, n = RiftNaming.random(me, k, Date.now()); if (n) naming[k] = n; env.cue(n ? 'tick' : 'refused') }
+	if (act == 'rename') { const k = t.dataset.k, ck = window.RiftNaming && naming[k] ? RiftNaming.check(me, naming[k], k) : {ok: true}, r = ck.ok ? X.rename(me, k, naming[k] || '') : ck; if (r.ok && window.RiftNaming) RiftNaming.apply(me); env.say(r.ok ? 'Named: ' + r.name + '. The name goes in the charts.' : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
 	if (act == 'claim' && env.wingGuest) { env.say('In a wing the galaxy is the host\'s: a colony is claimed in your own galaxy, once you leave the wing.'); env.cue('refused'); return }   /* (0.6.4) */
 	if (act == 'claim') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, false, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Claim filed on ' + st.name + ': fly there by day ' + r.colony.beaconBy + ' and press N near ' + r.colony.world + ' to drop the beacon.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	if (act && act.startsWith('of')) { outfitAct(act, t, me, d); }

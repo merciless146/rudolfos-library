@@ -67,19 +67,35 @@ function know(star) {
 }
 /* text as it is shown: every noted generated name, standing as a word, written as its sector name */
 function show(text) {
-	if (!on || !ALIAS.size || typeof text != 'string' || text.length < 3) return text;
-	return text.replace(/[A-Z][a-z]{2,}/g, w => { const p = ALIAS.get(w); return p ? placeName(p) : w });
+	if (typeof text != 'string' || text.length < 3 || (!OWN.size && (!on || !ALIAS.size))) return text;
+	if (!OWN.size) return text.replace(/[A-Z][a-z]{2,}/g, w => { const p = ALIAS.get(w); return p ? placeName(p) : w });
+	/* (plan Part 7) a pilot's own names come first: the longest of them that stands here ("Vesh b Lantern" before "Vesh b" before
+	   "Vesh"), then the sector's */
+	const re = /[A-Z][a-z]{2,}/g; let out = '', last = 0, m;
+	while ((m = re.exec(text))) { const w = m[0], i = m.index, L = FIRST.get(w); let rep = null, len = w.length;
+		if (L) for (const ph of L) if (text.startsWith(ph, i) && !/[\p{L}\p{N}]/u.test(text[i + ph.length] || '')) { rep = OWN.get(ph); len = ph.length; break }
+		if (rep == null && on) { const p = ALIAS.get(w); if (p) rep = placeName(p) }
+		if (rep != null) { out += text.slice(last, i) + rep; last = i + len; re.lastIndex = last } }
+	return out + text.slice(last);
 }
+/* a pilot's own names (naming.js): [[what the game writes, the name]] */
+const OWN = new Map(), FIRST = new Map();
+function own(list) {
+	OWN.clear(); FIRST.clear();
+	for (const [ph, name] of list || []) { if (!ph || !name || !/^[A-Z][a-z]{2,}/.test(ph)) continue; OWN.set(ph, name); const w = ph.match(/^[A-Z][a-z]{2,}/)[0]; if (!FIRST.has(w)) FIRST.set(w, []); FIRST.get(w).push(ph) }
+	for (const L of FIRST.values()) L.sort((a, b) => b.length - a.length);
+}
+const owns = w => FIRST.has(w);
 const setOn = v => { on = !!v };
 if (G && 'onName' in G) G.onName = know; else if (G) G.onName = know;
 /* (plan Part 3, item 1) a page's text, as it is shown: every text node under el rewritten where a noted name stands in it. Only
    text: attributes (which the port screens use as keys) keep the generated names. Returns how many nodes changed */
 function showIn(el) {
-	if (!on || !ALIAS.size || !el || typeof document == 'undefined') return 0;
+	if ((!OWN.size && (!on || !ALIAS.size)) || !el || typeof document == 'undefined') return 0;
 	const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0, node;
 	while ((node = w.nextNode())) { const t = node.nodeValue, u = t && t.length > 2 ? show(t) : t; if (u !== t) { node.nodeValue = u; n++ } }
 	return n;
 }
-const RiftSectors = {word, showIn, SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
+const RiftSectors = {own, owns, word, showIn, SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
 if (isNode) module.exports = RiftSectors; else root.RiftSectors = RiftSectors;
 })(this);
