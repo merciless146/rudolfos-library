@@ -17,7 +17,7 @@ try {
 	/* ---- where, and for how much ---- */
 	ok('1. sold only where capital ships are built: a great port and a living world\'s station, not a bloom station or an outpost', Cr.sellsCarriers(halo) && Cr.sellsCarriers(lantern) && !Cr.sellsCarriers(bloom) && !Cr.sellsCarriers(trefoil) && !Cr.canBuy(fresh(), bloom, home.id, day).ok);
 	let p = fresh(), q = Cr.canBuy(p, halo, home.id, day);
-	ok('2. the quote: 3,000,000,000 SU in the port\'s coin', q.ok && q.currency == code && q.price == price && Cr.CARRIER.price == 3e9, q);
+	ok('2. the quote: 250,000,000 SU in the port\'s coin (the owner, 2026-12-26)', q.ok && q.currency == code && q.price == price && Cr.CARRIER.price == 250e6, q);
 	ok('3. not without the money, and not from a power you are at odds with', !Cr.canBuy(fresh(price - 1), halo, home.id, day).ok && (() => { const x = fresh(); x.rep[home.id] = -5; const r = Cr.canBuy(x, halo, home.id, day); return !r.ok && /at odds/.test(r.why) })());
 
 	/* ---- buying and naming ---- */
@@ -47,6 +47,7 @@ try {
 	ok('15. sold back only where it is parked, and not with goods in its hold', !Cr.sell(p, elsewhere).ok && (() => { p.carrier.hold = {Iron: 40}; const x = Cr.sell(p, place); p.carrier.hold = {}; return !x.ok && /40 t/.test(x.why) && !!p.carrier })());
 	const w0 = p.wallet[code], sr = Cr.sell(p, place);
 	ok('16. sold back: half its price, in the coin it was bought in (the services\' prices are not returned), and the pilot owns none', sr.ok && sr.amount == Math.round(price / 2) && sr.currency == code && p.wallet[code] == w0 + sr.amount && Cr.of(p) === null);
+	p.wallet[code] += price;   /* (2026-12-26: at 250 million the services fitted above cost more than the carrier itself: money for the second) */
 	ok('17. and may buy another', Cr.buy(p, at, 'Second Wind', day + 9).ok && p.carrier.name == 'Second Wind' && Object.keys(p.carrier.services).length == 0);
 
 	/* ---- (0.9.100) its hold, and the carrier as a colony build's depot ---- */

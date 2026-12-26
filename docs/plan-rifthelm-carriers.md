@@ -126,7 +126,7 @@ its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it i
 in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
 (the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
 Still to build here: a flown docking on its pads and its hull as something solid, and the services' work aboard.
-1. Buying: at a great port's shipyard, *start* 3,000,000,000 SU (the dearest capital ships today are 1 to 2 billion), one
+1. Buying: at a great port's shipyard, 250,000,000 SU (the owner, 2026-12-26; it began at 3,000,000,000), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
    pads, a dock for big hulls; the pilot's colours (the great power they flew for, or their own choice) and its running

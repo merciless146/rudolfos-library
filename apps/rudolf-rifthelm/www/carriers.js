@@ -2,7 +2,8 @@
    Owning one, as far as this file goes (its model, its pads and docking, what its services do, its hold and moving it
    come in the plan's next PRs):
    - Bought at a shipyard that sells capital ships (a capital's great port, a living world's station), in that
-     port's coin: 3,000,000,000 SU (a starting value). Not from a power you are at odds with.
+     port's coin: 250,000,000 SU (the owner, 2026-12-26: "Reduce the cost to 250 million SU"; it began at 3,000,000,000). Not from a
+     power you are at odds with.
    - One per pilot, named by the pilot. It is delivered to that port's system and parks by the port's world.
    - No upkeep: it costs its price and its services' prices, and nothing while it sits.
    - Services are fitted for a price, once each: hangar, refuel, repair and rearm, refinery, market, cartographics.
@@ -19,7 +20,7 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), Hg = req('hangar.js', 'RiftHangar');
 /* (starting values, to be tuned in play) */
-const CARRIER = {price: 3e9, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 25000, tank: 2000,
+const CARRIER = {price: 250e6, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 25000, tank: 2000,
 	services: {
 		hangar: {name: 'Hangar', price: 150e6, text: 'Your ships and modules kept aboard, moving with the carrier.'},
 		refuel: {name: 'Refuel', price: 50e6, text: 'Fuel for your ships from the carrier\'s tank.'},

@@ -1668,7 +1668,7 @@ also arms the first ships and adds fire groups:
   - 11 checks in `tests/rifthelm_yardmodels_t.js`. A pilot's own carrier gets its model with its docking (the carriers plan,
     Part 3, items 2 and 3).
 - **0.9.96: a fleet carrier of your own, to buy** (docs/plan-rifthelm-carriers.md Part 3, its first PR; the owner, 2026-12-23).
-  At a shipyard that builds capital ships, a "Fleet carrier" card: 3,000,000,000 SU in the port's coin (a starting value), named
+  At a shipyard that builds capital ships, a "Fleet carrier" card: 250,000,000 SU in the port's coin (the owner, 2026-12-26; 3,000,000,000 at first), named
   by the pilot, one to a pilot, no upkeep; six services fitted once each for a price; sold back for half. Kept in the save.
   It cannot be seen, docked at, loaded or moved yet: those are the plan's next PRs (`carriers.js`; 17 checks in
   `tests/rifthelm_carrier_t.js`).
