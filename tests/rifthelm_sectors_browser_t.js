@@ -38,6 +38,12 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		/* a claimed system is as it was */
 		const K = await f.evaluate(() => { const D = RiftDebug, g = D.game, home = RiftTravel.starNear(RiftFactions.majors()[0].at); g.msgs.length = 0; D.arriveBy(home); D.step(2); return {name: home.name, msgs: g.msgs.map(m => m.text), wild: RiftSectors.unclaimed(home)} });
 		ok('9. a system in a power\'s space keeps its own name', !K.wild && K.msgs.some(m => m.startsWith('Arrived: ' + K.name + ' ·')), K);
+		/* (plan Part 3) a page's text: the port screens are written through this */
+		const Pg = await f.evaluate(() => { const Se = RiftSectors, gen = WILD.name, el = document.createElement('div'); el.innerHTML = '<h2 data-world="' + gen + ' b">' + gen + ' b Outpost</h2><p>Welcome to <b>' + gen + '</b>. <button data-act="go" data-star="' + gen + '">Launch</button></p><input value="' + gen + '">';
+			const n = Se.showIn(el), label = Se.label(WILD); const out = {n, h2: el.querySelector('h2').textContent, b: el.querySelector('b').textContent, attr: el.querySelector('h2').dataset.world, star: el.querySelector('button').dataset.star, input: el.querySelector('input').value, gen, label, btn: el.querySelector('button').textContent};
+			RiftI18n.setLang('ja'); out.ja = Se.label(WILD); out.jaShow = Se.show('Arrived: ' + gen); out.word = Se.word(); RiftI18n.setLang('en'); out.en = Se.show('Arrived: ' + gen); return out });
+		ok('9a. a page\'s text shows the sector name (a heading, a word in bold), while its attributes and a box\'s contents keep the generated one, and other text is left alone', Pg.n == 2 && Pg.h2 == Pg.label + ' b Outpost' && Pg.b == Pg.label && Pg.attr == Pg.gen + ' b' && Pg.star == Pg.gen && Pg.input == Pg.gen && Pg.btn == 'Launch', Pg);
+		ok('9b. the word Sector is in the game\'s language (Japanese here), the genus and the numbers the same; back in English it reads as before', Pg.word == 'セクター' && Pg.ja == Pg.label.replace(' Sector ', ' セクター ') && Pg.jaShow == 'Arrived: ' + Pg.ja && Pg.en == 'Arrived: ' + Pg.label, Pg);
 		ok('10. no errors', !errs.length, errs);
 	} catch (x) { ok('no exception', false, String(x.stack || x)) }
 	await G.close(); done();
