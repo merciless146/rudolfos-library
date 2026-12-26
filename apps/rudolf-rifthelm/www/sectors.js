@@ -45,7 +45,9 @@ function nameOf(i, j, k) {
 function all() { const S = SECTOR, out = []; for (let k = S.k0; k < S.k0 + S.nz; k++) for (let j = S.j0; j < S.j0 + S.ny; j++) for (let i = S.i0; i < S.i0 + S.nx; i++) out.push({i, j, k, name: nameOf(i, j, k), lo: [i * S.size, j * S.size, k * S.size]}); return out }
 const pad = v => String(Math.min(Math.pow(10, SECTOR.digits) - 1, Math.max(0, Math.floor(v * 100)))).padStart(SECTOR.digits, '0');
 /* a place's name within its sector: "Canis Sector 4512-0731-9980" (the owner, 2026-12-25: "[Name] Sector [Designation]") */
-function placeName(p) { const s = sectorAt(p); return s.name + ' Sector ' + s.at.map(pad).join('-') }
+/* the word, in the language the game is in (plan Part 3, item 5: the genus is the same in all of them) */
+const word = () => { const I = !isNode && root.RiftI18n; return I && I.T ? I.T('Sector') : 'Sector' };
+function placeName(p) { const s = sectorAt(p); return s.name + ' ' + word() + ' ' + s.at.map(pad).join('-') }
 /* is a star unclaimed: in no power's space and on no front, and of the galaxy itself (not the Rift, not the Maw)? */
 function unclaimed(star) {
 	if (!star || star.rift || star.heart || String(star.id).startsWith('R:')) return false;
@@ -60,16 +62,24 @@ const ALIAS = new Map(); let busy = false, on = true;
    false: not now (the powers' claims are being worked out, which reads stars' names itself): ask again */
 function know(star) {
 	if (busy || !F.ready || !F.ready()) return false; busy = true;   /* (the powers not yet worked out: their working out reads names itself) */
-	try { if (unclaimed(star)) { if (ALIAS.size > 40000) ALIAS.clear(); ALIAS.set(base(star), placeName([star.x, star.y, star.z])) } } catch (e) { busy = false; return false }
+	try { if (unclaimed(star)) { if (ALIAS.size > 40000) ALIAS.clear(); ALIAS.set(base(star), [star.x, star.y, star.z])   /* (its place: the name is made as it is shown, in the language of the moment) */ } } catch (e) { busy = false; return false }
 	busy = false; return true;
 }
 /* text as it is shown: every noted generated name, standing as a word, written as its sector name */
 function show(text) {
 	if (!on || !ALIAS.size || typeof text != 'string' || text.length < 3) return text;
-	return text.replace(/[A-Z][a-z]{2,}/g, w => ALIAS.get(w) || w);
+	return text.replace(/[A-Z][a-z]{2,}/g, w => { const p = ALIAS.get(w); return p ? placeName(p) : w });
 }
 const setOn = v => { on = !!v };
 if (G && 'onName' in G) G.onName = know; else if (G) G.onName = know;
-const RiftSectors = {SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
+/* (plan Part 3, item 1) a page's text, as it is shown: every text node under el rewritten where a noted name stands in it. Only
+   text: attributes (which the port screens use as keys) keep the generated names. Returns how many nodes changed */
+function showIn(el) {
+	if (!on || !ALIAS.size || !el || typeof document == 'undefined') return 0;
+	const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0, node;
+	while ((node = w.nextNode())) { const t = node.nodeValue, u = t && t.length > 2 ? show(t) : t; if (u !== t) { node.nodeValue = u; n++ } }
+	return n;
+}
+const RiftSectors = {word, showIn, SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
 if (isNode) module.exports = RiftSectors; else root.RiftSectors = RiftSectors;
 })(this);
