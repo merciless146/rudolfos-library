@@ -243,7 +243,9 @@ a black hole (some 6,400 in the galaxy, half of them in the Rift too); the neare
 7. Tests: a black hole leads to the same star every time, and its match leads back to within a few parsecs; the Maw as now;
    a trip across by the Rift takes fewer days than by the lanes; no route through the Rift without the phaser.
 
-**To decide:** which of 3(a), 3(b) or both makes the Rift quicker, and by how much.
+**Decided** (the owner, 2026-12-26): "Both." **Built** (items 1, 2, 3(a), 3(b), 6): `travel.js` `WORM`, `across`, `phaseLane`,
+`rangeIn`; in the Rift a phase lane is plotted as a route from one black hole to another (the map, Enter) and taken by phasing
+there. **Not built:** item 4 (routes that go through the Rift by themselves) and a list of the black holes within reach.
 
 ## Decided (the owner, 2026-12-25)
 
@@ -257,3 +259,4 @@ a black hole (some 6,400 in the galaxy, half of them in the Rift too); the neare
 7. **Carriers and construction ships take Large and X-Large ships on their main pads, and Medium ships and smaller on
    auxiliary pads** (Part 9).
 8. **The Rift is meant as a way across the galaxy:** black holes are to lead between the two at matching places (Part 10).
+9. **Both ways of making the Rift quicker** (2026-12-26): the longer jumps there, and black hole to black hole (Part 10).

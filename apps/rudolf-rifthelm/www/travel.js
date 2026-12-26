@@ -358,6 +358,31 @@ function fmtPop(n) {
 	const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
 	return (Math.round(n / p) * p).toLocaleString('en-US');
 }
-const RiftTravel = {dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+/* ---------- (the owner, 2026-12-25 and 26) the Rift as a way across the galaxy: docs/plan-rifthelm-drydock-sectors.md, Part 10 ----------
+   "Yes, that's the intention", of black holes leading between the galaxy and the Rift at matching places; and "Both", of the two
+   ways to make travel in the Rift quicker.
+   - Every black hole crosses over, to the matching place: one in the galaxy leads to the star of the Rift nearest the same place
+     there (the Rift is the galaxy turned over at three quarters of its width: galaxy.js toRift), one in the Rift to the star of
+     the galaxy nearest the matching place (fromRift). The same star every time. The Maw leads to the Maw, as it did.
+   - In the Rift a ship with the phaser jumps WORM.jump times as far (the fuel of a jump goes by its share of that longer range).
+   - In the Rift a ship phases from one black hole straight to another within WORM.reach parsecs: the black holes are its lanes. */
+const WORM = {jump: 3, reach: 60, days: 1};
+/* where a black hole's wormhole leads across: a star of the other galaxy */
+function across(star) {
+	if (star.heart) return G.lookup(star.rift ? 'heart' : 'R:heart', [0, 0, 0]);
+	const to = star.rift ? 'normal' : 'rift', p = star.rift ? G.fromRift([star.x, star.y, star.z]) : G.toRift([star.x, star.y, star.z]);
+	return G.inRealm(to, () => { for (let R0 = 0.5; R0 < 300; R0 *= 2) { let best = null, bd = 1e9; for (const x of G.starsNear(p[0], p[1], p[2], R0)) { if (x.kind != 'star' || x.heart) continue; const d = Math.hypot(x.x - p[0], x.y - p[1], x.z - p[2]); if (d < bd || (d == bd && String(x.id) < String(best.id))) { bd = d; best = x } } if (best) return best } return null });
+}
+/* may a ship at black hole `from` phase straight to `to`? Both black holes of the Rift, not the same, within reach. {ok, d, why} */
+function phaseLane(from, to) {
+	const bh = x => !!x && (x.kind == 'black hole' || x.heart), d = from && to ? dist(at(from), at(to)) : 0;
+	if (!from || !to || from.id == to.id) return {ok: false, d, why: 'same'};
+	if (!from.rift || !to.rift) return {ok: false, d, why: 'rift'};
+	if (!bh(from) || !bh(to)) return {ok: false, d, why: 'hole'};
+	return d <= WORM.reach ? {ok: true, d, why: null} : {ok: false, d, why: 'far'};
+}
+/* a ship's jump range where it is: WORM.jump times its own, in the Rift with the phaser */
+const rangeIn = (range, star, phaser) => range * (star && star.rift && phaser ? WORM.jump : 1);
+const RiftTravel = {WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);
