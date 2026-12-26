@@ -16,14 +16,14 @@
 'use strict';
 function create(opts) {
 	opts = opts || {};
-	let ctx = null, out = null, noise = null;
+	let ctx = null, out = null, noise = null, low = null, duck = 1;
 	let cat = 'battle', wall = null, muffled = false;
 	/* where a sound goes: straight out, or through a wall first (its highs gone and half its level) */
 	const way = () => { if (!muffled) return out; if (!wall) { wall = ctx.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 620; const g = ctx.createGain(); g.gain.value = 0.55; wall.connect(g); g.connect(out) } return wall };
 	const vol = () => (opts.volume ? opts.volume(cat) : 0.8);
 	function start() { if (ctx) { if (ctx.state == 'suspended') ctx.resume().catch(() => {}); return true }
 		try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return false }
-		out = ctx.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; out.connect(ctx.destination);
+		out = ctx.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; low = ctx.createGain(); low.gain.value = duck; out.connect(low); low.connect(ctx.destination);
 		const n = ctx.sampleRate * 1.5, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let s = 7; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1 } noise = b; return true }
 	const t0 = () => ctx.currentTime;
 	function env(g, a, peak, hold, rel, at) { const t = at || t0(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel) }
@@ -64,6 +64,8 @@ function create(opts) {
 		loops[name].src.frequency.setTargetAtTime(f, t0(), 0.03); loops[name].g.gain.setTargetAtTime(level * vol(), t0(), 0.04) }
 	const S = {
 		start,
+		/* everything lower while others speak (../voiceui.js): 1 as it is */
+		duck(k) { duck = k; if (low) low.gain.setTargetAtTime(k, t0(), 0.03) },
 		shot(w, d, pan, mine, c) { if (!ctx) return; const k = near(d), t = t0(); if (!mine && t - lastShot < 0.012) return; lastShot = t;
 			if (w == 'pistol') { tone(1400, 380, 0.09, 0.32 * k, 'square', pan); nz(0.08, 2600, 0.8, 0.5 * k, 'bandpass', pan) }
 			else if (w == 'rotary') { nz(0.05, 1500, 0.8, 0.42 * k, 'bandpass', pan); nz(0.07, 260, 0.8, 0.4 * k, 'lowpass', pan) }

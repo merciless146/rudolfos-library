@@ -74,7 +74,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const STR = window.RiftFpStrings;   /* (fp-strings.js) */
 I18.add(STR); Ch.strings();
 /* (Stage D, Part D11) typed chat, while a room is open (fp-chat.js) */
-const Cht = window.RiftFpChat.make({el: $('chat'), card: $('ov'), tr, RG, settings: () => game.fs, save: () => saveSettings(), keys: a => game.fs ? Fs.keysOf(game.fs, a) : [], keyName: c => Fs.keyName(c, tr, true)});
+const Cht = window.RiftFpChat.make({el: $('chat'), card: $('ov'), tr, RG, settings: () => game.fs, save: () => saveSettings(), keys: a => game.fs ? Fs.keysOf(game.fs, a) : [], pad: a => game.fs ? Fs.padOf(game.fs, a) : null, keyName: c => Fs.keyName(c, tr, true)});
 const game = {gal: null, slot: null, m: null};
 const DIFF_TEXT = {rookie: 'Bots fight weaker, and pay is ×0.75.', pilot: 'Bots fight as they are.', admiral: 'Bots fight sharper, and pay is ×1.25.'};
 /* the galaxy's records, shared with Rifthelm (galstore.js): what Rifthelm saved meanwhile is taken in; this page's

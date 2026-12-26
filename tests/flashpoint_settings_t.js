@@ -7,7 +7,7 @@
 global.window = global;
 const path = require('path'), fs = require('fs');
 const W = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www');
-const Fs = require(W + '/flashpoint/fp-settings.js'), I = require(W + '/i18n.js'), STR = Object.assign({}, require(W + '/chatui.js').WORDS /* (chat's, shared with Rifthelm) */, require(W + '/flashpoint/fp-strings.js'));
+const Fs = require(W + '/flashpoint/fp-settings.js'), I = require(W + '/i18n.js'), STR = Object.assign({}, require(W + '/chatui.js').WORDS /* (chat's, shared with Rifthelm) */, require(W + '/voiceui.js').WORDS /* (and voice's) */, require(W + '/flashpoint/fp-strings.js'));
 let P = 0, F = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { F++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d) : '')) } };
 const LANGS = I.LANGS.map(l => l[0]);
@@ -43,7 +43,7 @@ ok('7. a key rebound: taken from the action that had it (F from Inject and repai
 const t2 = Fs.rebind(S2, 'jump', 1, 'mouse:4'), t3 = Fs.rebind(S2, 'swap', 0, 'wheel:down'), t4 = Fs.rebind(S2, 'use', 2, 0), t5 = Fs.rebind(S2, 'nade', 1, null);
 const k3 = Fs.keyMap(S2), p3 = Fs.padMap(S2);
 ok('8. a mouse button, the wheel; a gamepad button taken from another action (A from jump to the injector); unbinding', k3['mouse:4'] == 'jump' && k3['wheel:down'] == 'swap' && !k3.KeyQ
-	&& p3.use == 0 && !('jump' in p3) && t4.join() == 'jump' && JSON.stringify(Fs.keysOf(S2, 'nade')) == '["KeyG",null]' && !t2.length && !t3.length && !t5.length, {k3, p3});
+	&& p3.use == 0 && !('jump' in p3) && t4.join() == 'jump' && JSON.stringify(Fs.keysOf(S2, 'nade')) == '["KeyG",null]' && t2.join() == 'talkRoom' /* (Mouse 5 talks to everyone, until it is given to something else) */ && !t3.length && !t5.length, {k3, p3});
 { const R2 = Fs.sanitise(JSON.parse(JSON.stringify(S2)), LANGS), srt = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
 	ok('9. what was rebound survives being kept and read again', srt(Fs.keyMap(R2)) == srt(Fs.keyMap(S2)) && srt(Fs.padMap(R2)) == srt(Fs.padMap(S2)), R2.controls) }
 ok('10. keys as they read', Fs.keyName('KeyW') == 'W' && Fs.keyName('Digit2') == '2' && Fs.keyName('ShiftLeft') == 'L Shift' && Fs.keyName('mouse:0') == '🖱 Left click' && Fs.keyName('mouse:0', null, true) == 'Left click'

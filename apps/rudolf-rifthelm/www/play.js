@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -76,7 +76,7 @@ const KEYS = {
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
-	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
+	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], talk: ['BracketRight', 'mouse:3'], talkRoom: ['Insert', 'mouse:4'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
@@ -4381,8 +4381,8 @@ function safeInset() {
 	try { const cs = getComputedStyle($('safe')), v = k => parseFloat(cs[k]) || 0; return {l: v('paddingLeft'), r: v('paddingRight'), t: v('paddingTop'), b: v('paddingBottom')} } catch (e) { return {} }
 }
 function touchLayout() {
-	const S = game.settings.touch, chats = chatLive(), key = W + 'x' + Hh + ':' + S.size + ':' + S.left + ':' + (chats ? I18.lang() : '');
-	if (!game.touchU || game.touchU.key != key) { game.touchU = Tc.layout(W, Hh, {size: S.size, left: S.left, inset: safeInset(), chat: chats}); game.touchU.key = key; for (const b of game.touchU.buttons) if (b.act == 'chat') b.label = tr('CHAT') }
+	const S = game.settings.touch, chats = chatLive(), talks = !!(chat.voice && chat.voice.on && chat.voice.mic()), key = W + 'x' + Hh + ':' + S.size + ':' + S.left + ':' + (chats ? I18.lang() : '') + (talks ? ':t' : '');
+	if (!game.touchU || game.touchU.key != key) { game.touchU = Tc.layout(W, Hh, {size: S.size, left: S.left, inset: safeInset(), chat: chats, talk: talks}); game.touchU.key = key; for (const b of game.touchU.buttons) if (b.act == 'chat' || b.act == 'talk') b.label = tr(b.act == 'chat' ? 'CHAT' : 'TALK') }
 	{ const m = game.touchU.buttons.find(b => b.act == 'missile'); if (m) m.label = game.cruise.on && ship.breaker ? tr('BREAK') : Tc.BUTTONS.missile }   /* (cruise plan, Part 8) */
 	return game.touchU;
 }
@@ -4403,12 +4403,13 @@ function targetAhead() {
 /* what the HUD needs of it */
 function touchHud(cam) {
 	const on = touchShown(), T = game.touch, out = {touch: on, touchUI: on ? touchLayout() : null};
-	if (on) { out.touchState = T; out.touchOpacity = game.settings.touch.opacity; out.touchOn = {cruise: game.cruise.on, gear: game.gear, fa: s.fa, missile: game.locked, radial: !!game.radial, dock: !!game.clearance} }
+	if (on) { out.touchState = T; out.touchOpacity = game.settings.touch.opacity; out.touchOn = {cruise: game.cruise.on, gear: game.gear, fa: s.fa, missile: game.locked, radial: !!game.radial, dock: !!game.clearance, talk: !!(chat.voice && chat.talkId != null)} }
 	if (T.lookYaw || T.lookPitch) { const p = project(cam, add(cam.p, mul(Fl.forward(s), 1e6))); out.nose = {x: p.x, y: p.y, on: p.z > 0} }
 	if (game.radial && game.radial.touch) { const L = radialList(); out.radial = {touch: true, rects: Tc.radialRects(W, Hh, L.length), items: L.map(([id, name]) => { const v = radialOn(id); return {name: tr(name), on: v, onText: v == null ? '' : tr(v ? 'On' : 'Off')} })} }
 	return out;
 }
-function touchAct(act) {
+function touchAct(act, id) {
+	if (act == 'talk') { chat.talkId = id; chat.voice.hold('finger', true); return }   /* (held: let go in up(), below) */
 	if (act == 'chat') { chat.tap = true; return }   /* (0.9.112: opened as the finger lifts, when a browser shows its keyboard) */
 	if ((!pilot.conscious || game.thrown) && act != 'pause' && act != 'map') return;
 	const busy = game.docked || (game.jump && game.jump.tunnel != null);
@@ -4436,9 +4437,9 @@ function pointers() {
 		/* the touch radial menu: an item tapped runs it; anywhere else closes it */
 		if (game.radial && game.radial.touch) { const L = radialList(), i = Tc.radialHit(Tc.radialRects(W, Hh, L.length), p); game.radial = null; if (i >= 0) L[i][2](); return }
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
-		if (r.act) touchAct(r.act);
+		if (r.act) touchAct(r.act, e.pointerId);
 	});
-	const up = e => { Tc.up(Tt, e.pointerId); if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
+	const up = e => { Tc.up(Tt, e.pointerId); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
 	hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up);
 	/* a key or a gamepad in use hides the touch controls (Auto); the page hidden lets go of everything */
 	addEventListener('keydown', () => { if (!chatOpen()) game.touchAuto = false }, true);   /* (0.9.112: not a phone's own keyboard, writing a line) */
@@ -4624,7 +4625,7 @@ async function duelLanHost() {
 function duelNetConnect(url, o) {
 	const D = game.duel;
 	D.netHow = o.how; D.netWait = {text: 'Connecting…'}; D.again = null; D.netOut = []; D.netEv = []; D.netAcc = 0; D.netN = 0;
-	const N = Ne.session(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, ship: D.pick, chat: true});
+	const N = Ne.session(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, ship: D.pick, chat: true, voice: true});
 	D.net = N; chatRoom(N, 'duel');   /* (0.9.112) */
 	N.on('room', code => { D.netWait = o.how == 'lan' ? {text: 'Hosting a duel on this network: waiting for the other pilot to join…'} : {code, text: 'Waiting for the other pilot to join with it…'}; overlay('duelWait') })
 		.on('waiting', () => { D.netWait = {text: 'Looking for a pilot running Rifthelm ' + BUILD.version + '…'}; overlay('duelWait') })
@@ -4892,7 +4893,7 @@ async function wingLanHost() {
 function wingConnect(url, o) {
 	if (game.wing && game.wing.N && !game.wing.N.ended) game.wing.N.leave();
 	const P = game.P, hc = Cr.hcOf(P);
-	const N = Ne.room(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, size: Wg.WING.seats, chat: true, pilot: {name: P.name || 'A pilot', hc, diff: Cr.diffOf(P)},
+	const N = Ne.room(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, size: Wg.WING.seats, chat: true, voice: true, pilot: {name: P.name || 'A pilot', hc, diff: Cr.diffOf(P)},
 		admit: p => hc == 'on' && p.hc != 'on' ? {why: 'hardcore'} : null});
 	const W = game.wing = {N, how: o.how, lan: !!o.lan, code: o.code || null, wait: 'Connecting…', names: new globalThis.Map(), myName: P.name || 'You', called: P.name || 'A pilot',   /* (called: by the others. A pilot without a name was "You" on everyone's screen) */
 		acc: 0, n: 0, full: new Set(), fullAt: 0, ev: [], star: null, days: null, shared: [], sharesSent: '', taken: new globalThis.Map(), offers: [], seen: new Set(), over: new Set(), sent: new globalThis.Map(), mAcc: 0, at: new globalThis.Map(), where: new globalThis.Map(), asked: null, kept: null, spots: new globalThis.Map(), days0: new globalThis.Map(), hopped: new globalThis.Map(), stN: 0, crAt: -9, keep: new globalThis.Map(), since: new globalThis.Map(), keepOf: new globalThis.Map(), whAt: 0, keeperSeen: 0,
@@ -5465,7 +5466,7 @@ function wingBg() {
    In a wing (System: those of it in your star system; Team: all of it) and in a duel (the other pilot), once the relay says it carries
    chat (an older Rudolf OS's or relay's does not, and nothing shows). The last lines stand over the HUD, the starport and the map; / opens
    the line, \ opens it on the other channel, and so does the CHAT button on touch. The ship flies on behind it, on what it was doing */
-const chat = {ui: null, room: null, at: 0};
+const chat = {ui: null, room: null, at: 0, voice: null, talkId: null};
 const chatLive = () => !!(chat.ui && chat.ui.live());
 const chatOpen = () => !!(chat.ui && chat.ui.isOpen());
 /* a pilot's name as this player should see it: the filter hides rude ones too */
@@ -5474,18 +5475,22 @@ const shownName = n => game.settings.chat.filter ? ChB.filter(n, I18.lang()) : S
 const chatMay = () => $('ov').hidden || game.ovKind == 'duelOver' || (game.ovKind == 'duelWait' && duelNetLive());
 function chatMake() {
 	chat.ui = ChU.create($('chat'), {T: tr, lang: () => I18.lang(), settings: () => game.settings.chat, save: L => { game.settings.chat.blocked = L; persist() }, cue: () => Snd.cue('tick'), want: on => RG.wantKeys(on),
-		opened: () => { game.radial = null; Tc.release(game.touch); chatPlace(); mouseLock.sync() },
-		closed: focus => { if (focus) { const b = $('ov').hidden ? null : $('ovBtns').querySelector('button'); if (b) b.focus(); else if (Port.isOpen()) Port.focus(); else hud.focus() } chatPlace(); mouseLock.sync() },
+		opened: () => { game.radial = null; Tc.release(game.touch); chatPlace(); chat.voice.draw(true); mouseLock.sync() },
+		closed: focus => { if (focus) { const b = $('ov').hidden ? null : $('ovBtns').querySelector('button'); if (b) b.focus(); else if (Port.isOpen()) Port.focus(); else hud.focus() } chatPlace(); chat.voice.draw(true); mouseLock.sync() },
 		may: chatMay, labels: {room: 'System', team: 'Team'},
 		who: (kind, ch) => kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : 'Read by the pilots of your wing in this star system.',
 		nameless: seat => chat.kind == 'duel' ? tr('The other pilot') : tr('Pilot {n}', {n: seat + 1})});
+	/* and voice beside it (voiceui.js): the same channels and names; the game's sound a little lower while others speak */
+	chat.voice = VoU.create({T: tr, RG, chat: chat.ui, settings: () => game.settings.voice, save: persist, codes: a => RG.bindings()[a] || [], keyName: St.keyName, deaf: () => !$('ov').hidden && !!document.querySelector('#ovBody .st-page'), duck: k => Snd.duck(k), coarse: () => !!game.phone || matchMedia('(pointer: coarse)').matches, labels: {room: 'System', team: 'Team'},
+		who: {wing: 'With voice on you hear the others who have it on. Team is heard by your whole wing, System by those of it in this star system.', duel: 'With voice on you and the other pilot hear each other, once both have it on.'}});
 	/* the key, as it is pressed: what is typed right after it is the line's already, not the ship's */
 	RG.on('key', e => { if (e.repeat || !chatLive() || !chatMay()) return; const B = RG.bindings(), next = (B.chatChannel || []).includes(e.code); if ((next || (B.chat || []).includes(e.code)) && chat.ui.open(next)) chat.byKey = true });
 }
 function chatRoom(N, kind) {
 	if (!chat.ui) chatMake();
 	chat.room = N; chat.kind = kind; chat.said = false; chat.star = null;
-	chat.ui.room({N, kind, me: () => N.role == 'host' ? 0 : kind == 'duel' ? 1 : N.id, names: () => kind == 'duel' ? new globalThis.Map([[N.role == 'host' ? 1 : 0, '']]) : game.wing && game.wing.N === N && game.wing.names || new globalThis.Map()});
+	const me = () => N.role == 'host' ? 0 : kind == 'duel' ? 1 : N.id, names = () => kind == 'duel' ? new globalThis.Map([[N.role == 'host' ? 1 : 0, '']]) : game.wing && game.wing.N === N && game.wing.names || new globalThis.Map();
+	chat.ui.room({N, kind, me, names}); chat.voice.room({N, kind, names});
 }
 /* a mouse button or the wheel bound to chat; true while the line is open, when no action's key is the ship's */
 function chatKeys() {
@@ -5497,11 +5502,11 @@ function chatKeys() {
 /* each frame: which system you are in (the relay compares), where the lines stand, and what has run out */
 function chatStep(now) {
 	const N = chat.room; if (!N) return;
-	if (N.ended) { chat.room = null; chat.ui.room(null); return }
+	if (N.ended) { chat.room = null; chat.voice.room(null); chat.ui.room(null); return }
 	if (N.place && N.state == 'ready' && game.star && chat.star !== game.star.id) { chat.star = game.star.id; N.place(ChU.placeOf(game.star.id)) }
 	if (now - chat.at < 200) return; chat.at = now;
-	if (chatLive() && !chat.said) { chat.said = true; const k = RG.bindings().chat || []; if (k.length && !touchShown() && !game.phone) chat.ui.note('Chat is on: {k} to write.', {k: St.keyName(k[0])}) }
-	chatPlace(); chat.ui.step();
+	if (chatLive() && !chat.said) { chat.said = true; const k = RG.bindings().chat || []; if (k.length && !touchShown() && !game.phone) chat.ui.note(chat.voice.can() ? 'Chat is on: {k} to write, or to turn voice on.' : 'Chat is on: {k} to write.', {k: St.keyName(k[0])}) }
+	chatPlace(); chat.ui.step(); chat.voice.draw();
 }
 function chatPlace() {
 	const open = chatOpen(), small = W < 700 || Hh < 500, card = !$('ov').hidden, k = game.settings.hud.size / 100, px = v => Math.round(v) + 'px', edge = game.docked || game.mapOpen || card, A = H.chatAt, ui = chat.ui;

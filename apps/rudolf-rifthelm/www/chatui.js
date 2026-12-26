@@ -11,7 +11,8 @@
    env: {T(text, vars), lang(), settings() ({filter, blocked}), save(names), cue(name), want(on) (the page's keys wanted while the
      keyboard is elsewhere), opened(), closed(focus), may() (may the line open now), labels: {channel: name}, who: {channel: who reads it},
      nameless (what somebody without a name is called), hide() (true: everyone but oneself is shown as nameless() says; blocks still go by the name)}
-   room({N, kind, me(), names() (seat -> name), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later. ===== */
+   room({N, kind, me(), names() (seat -> name), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later.
+   Voice's screens (voiceui.js) stand in it: slot, their part of the open panel; mark; extra(seat, menu), a name's own loudness. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
@@ -78,14 +79,14 @@ function typed(v, from, to, key) {
 }
 
 function create(el, env) {
-	const doc = el.ownerDocument, T = env.T, U = {}, mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+	const doc = el.ownerDocument, T = env.T, U = {el, mark: null, extra: null, voiced: false, button: false}, mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
 	const btn = (cls, fn) => { const b = mk('button', cls); b.type = 'button'; b.onclick = fn; return b };
 	let R = null, B = null, open = false, sel = null, sig = '', note = null, psig = '', held = null, drop = null, pos = '';
-	const log = mk('div', 'ch-log'), who = mk('div', 'ch-who'), menu = mk('div', 'ch-menu'), row = mk('div', 'ch-row'), hint = mk('p', 'ch-hint'), st = mk('p', 'ch-note');
+	const log = mk('div', 'ch-log'), who = mk('div', 'ch-who'), menu = mk('div', 'ch-menu'), row = mk('div', 'ch-row'), hint = mk('p', 'ch-hint'), st = mk('p', 'ch-note'), slot = U.slot = mk('div', 'ch-voice');
 	log.setAttribute('role', 'log'); st.setAttribute('role', 'status');
 	const chan = btn('ch-chan', () => { B.next(); show(); input.focus() }), input = mk('input', 'ch-in'), go = btn('ch-send', () => submit()), shut = btn('ch-shut', () => U.close()), call = btn('ch-open', () => U.open());
 	input.type = 'text'; input.id = 'chatIn'; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('enterkeyhint', 'send');
-	row.append(chan, input, go, shut); el.append(log, who, menu, row, hint, st, call); el.hidden = true;
+	row.append(chan, input, go, shut); el.append(log, who, menu, slot, row, hint, st, call); el.hidden = true;
 
 	/* ---------- the room ---------- */
 	U.room = r => {
@@ -109,6 +110,8 @@ function create(el, env) {
 	U.isOpen = () => open;
 	/* the others in the room, for a screen of the game's own; what may be done about each */
 	U.people = () => { if (!U.live()) return []; seats(); return [...at.keys()].filter(s => s !== B.me).map(s => Object.assign({seat: s, name: called(s), muted: B.isMuted(s), blocked: B.isBlocked(s), named: !!at.get(s)}, R.silence ? {silent: R.silent(s)} : null)) };
+	/* for voice (voiceui.js), which has the same channels, names, mute and block */
+	U.channels = () => B ? B.channels : ['room']; U.channel = () => B ? B.channel : 'room'; U.called = s => B ? called(s) : ''; U.muted = s => !!B && B.isMuted(s);
 	U.pick = ch => { if (B) { B.pick(ch); show() } };
 	U.mute = (s, on) => { if (B) { B.mute(s, on); show() } };
 	U.block = (s, on) => { if (B) { B.block(s, on); show() } };
@@ -118,9 +121,13 @@ function create(el, env) {
 	/* ---------- the line ---------- */
 	U.open = next => {
 		if (open || !U.live() || !env.may()) return false;
-		seats(); if (next) B.next(); open = true; sel = null; held = last; input.value = ''; note = null; el.hidden = false; show();
+		seats(); if (next) B.next(); open = true; pressed = false; sel = null; held = last; input.value = ''; note = null; el.hidden = false; show();
 		env.opened(); env.want(true); input.focus(); log.scrollTop = log.scrollHeight; return true;
 	};
+	/* a finger that opened it by a button of the game's is let go over the panel, which now lies there: the click that makes is no press of
+	   what is under it (the panel's own ✕, say). Only what was pressed in the panel since it opened counts */
+	let pressed = false; el.addEventListener('pointerdown', () => { pressed = true }, true);
+	el.addEventListener('click', e => { if (open && !pressed && e.isTrusted && e.detail) { e.preventDefault(); e.stopImmediatePropagation() } }, true);
 	/* focus: false when something else has taken the keyboard already */
 	U.close = focus => { if (!open) return; open = false; sel = null; drop = last; input.value = ''; input.blur(); env.want(false); show(); env.closed(focus !== false) };
 	function submit() {
@@ -165,6 +172,7 @@ function create(el, env) {
 			if (!p.blocked) act(p.muted ? 'Unmute' : 'Mute', () => B.mute(p.seat, !p.muted));
 			if (p.named) act(p.blocked ? 'Unblock' : 'Block', () => B.block(p.seat, !p.blocked));
 			if (R.silence) act(p.silent ? 'Let them write' : 'Silence for everyone', () => R.silence(p.seat, !p.silent));
+			if (U.extra) U.extra(p.seat, menu);
 			menu.append(mk('p', 'ch-hint', T('Mute hides what they write until they leave; Block, always, by their name. Only on your screen: they are not told.')));
 		}
 	}
@@ -183,7 +191,7 @@ function create(el, env) {
 		for (const p of [...log.children]) if (!keep.has(p.dataset.k)) p.remove();
 		if (end || !open) log.scrollTop = log.scrollHeight;
 		const ps = JSON.stringify([P, sel, env.lang()]); if (force || ps !== psig) { psig = ps; people() }
-		who.hidden = !open || !P.length; menu.hidden = sel === null; row.hidden = hint.hidden = !open; call.hidden = open || !U.button;
+		who.hidden = !open || !P.length; menu.hidden = sel === null; row.hidden = hint.hidden = !open; slot.hidden = !open || !U.voiced; call.hidden = open || !U.button;
 		st.hidden = !note; st.textContent = note ? T(note.text, note.vars) : '';
 		const ch = T(env.labels[B.channel] || B.channel), more = B.channels.length > 1;
 		chan.textContent = ch; chan.className = 'ch-chan ch-' + B.channel; chan.disabled = !more; chan.setAttribute('aria-label', T('Channel: {ch}', {ch}));
@@ -192,7 +200,23 @@ function create(el, env) {
 		hint.textContent = T(reads) + ' ' + T(more ? 'Enter sends, Tab changes the channel, Esc closes.' : 'Enter sends, Esc closes.');
 	}
 	/* where it stands: css values; button: whether it has a button of its own; max: how many lines while closed; stay: they stay, however old */
-	U.place = (css, o) => { U.button = !!(o && o.button); U.max = o && o.max; U.stay = !!(o && o.stay); const k = JSON.stringify([css, o]); if (k === pos) return; pos = k; el.style.cssText = ''; for (const c in css) el.style.setProperty(c, css[c]) };
+	U.place = (css, o) => { U.button = !!(o && o.button); U.max = o && o.max; U.stay = !!(o && o.stay); at0 = css; const k = JSON.stringify([css, o]); if (k === pos) return; pos = k; put() };
+	/* voice's mark (U.mark), while the line is closed: at the foot of the lines' own place, which stand that much higher, so that it is as clear of
+	   the rest of the screen as they are; over every card, since it says that the microphone is open. With the line open it is in the panel.
+	   In a strip (.dock) it stands over the strip's buttons, or, where that is as low as they are (a phone), under them, the strip that much higher */
+	const FOOT = 30; let at0 = null;
+	function put() {
+		if (!at0) return; const css = Object.assign({}, at0), m = U.mark, on = m && !m.hidden && !open, less = v => 'calc(' + v + ' - ' + FOOT + 'px)', strip = el.classList.contains('dock'), low = strip && parseFloat(css.height) < 60;
+		if (on) {
+			const c = {'font-size': css['font-size'] || ''}, right = css.right !== undefined || strip && !low; c[right ? 'right' : 'left'] = strip && !low ? css.left : right ? css.right : css.left;
+			if (css.top !== undefined) { c.top = 'calc(' + css.top + ' + ' + css.height + ' - ' + (FOOT - 4) + 'px)'; css.height = less(css.height) }
+			else { c.bottom = strip && !low ? 'calc(' + css.bottom + ' + 50px)' : css.bottom; if (!strip || low) { css.bottom = 'calc(' + css.bottom + ' + ' + FOOT + 'px)'; if (css['max-height']) css['max-height'] = less(css['max-height']) } }
+			m.style.cssText = ''; for (const k in c) m.style.setProperty(k, c[k]);
+		} else if (m) m.style.cssText = '';
+		if (open && !css['max-height']) css['max-height'] = css.top !== undefined ? '100vh' : 'calc(100vh - (' + (css.bottom || '0px') + ') - 12px)';   /* (a room full of names, on a small screen: it scrolls) */
+		el.classList.toggle('voiced', !!on); el.classList.toggle('low', low); doc.body.classList.toggle('ch-voiced', !!on); el.style.cssText = ''; for (const c in css) el.style.setProperty(c, css[c]);
+	}
+	U.replace = put;
 	/* a few times a second: lines whose time is up go, a room that ended closes */
 	U.step = () => { if (!R) return; if (open && (!U.live() || !env.may())) U.close(false); show() };
 	return U;

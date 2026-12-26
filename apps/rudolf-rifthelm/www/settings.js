@@ -15,6 +15,7 @@
 const I = root.RiftI18n || (typeof module != 'undefined' ? require('./i18n.js') : null), T = (s, v) => I ? I.T(s, v) : s;
 /* (0.5.3) the touch controls' own settings: touch.js */
 const Tc = root.RiftTouch || (typeof module != 'undefined' ? require('./touch.js') : null);
+const Vu = root.RiftVoiceUI || (typeof module != 'undefined' ? require('./voiceui.js') : null);
 
 const DEFAULTS = () => ({
 	graphics: {quality: 'high', res: 100, fov: 70, glow: true, fps: false, aa: 'auto', autoRes: true, power: 'auto'},
@@ -27,6 +28,7 @@ const DEFAULTS = () => ({
 	touch: Tc.DEFAULTS(),   /* (0.5.3) shown (auto, on, off), size, left-handed, opacity, sensitivity */
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false},
 	chat: {filter: true, blocked: []},   /* (0.9.112) the profanity filter, and the names blocked (chat.js) */
+	voice: Vu.DEFAULTS(),   /* (voiceui.js) how one talks, others' loudness together, and each one's own by name */
 	hints: {on: true, seen: []},   /* the first-time hints (cruisewords.js), and those shown already */
 	mapGrid: false,   /* (the star map's sector grid: sectors.js) */
 	wing: {safety: true},   /* (0.9.118) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
@@ -38,15 +40,15 @@ const GROUPS = [
 	['Combat and analysis', ['mode', 'fire', 'fire2', 'missile', 'flare', 'target', 'navTarget', 'hostile', 'manifest', 'breaker']],
 	['Navigation', ['navList', 'cruise', 'jump', 'dock', 'map', 'route', 'home', 'showOrrery', 'scope']],
 	['Ship', ['hatch', 'lights', 'nightVision', 'cloak', 'systems']],
-	['Interface', ['radial', 'view', 'mouse', 'chat', 'chatChannel', 'help', 'pause']]];
+	['Interface', ['radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause']]];
 /* the Simple scheme lists only these; the rest are in the radial menu (~), and still work if bound */
 const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'faster', 'slower', 'stop', 'strafeL', 'strafeR', 'strafeU', 'strafeD',
-	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'navList', 'hostile', 'breaker', 'cruise', 'jump', 'dock', 'map', 'route', 'scope', 'radial', 'view', 'chat', 'chatChannel', 'help', 'pause'];
+	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'navList', 'hostile', 'breaker', 'cruise', 'jump', 'dock', 'map', 'route', 'scope', 'radial', 'view', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
 /* picking a scheme sets the assists to its defaults (each can be changed after) */
 function applyScheme(S, scheme) { const on = scheme == 'simple'; Object.assign(S.controls, {scheme, autoGear: true, autoLights: on, landAssist: on, autoRoute: on}) }
 const ACTION = {pitchDown: 'Pitch down', pitchUp: 'Pitch up', rollLeft: 'Roll left', rollRight: 'Roll right', yawLeft: 'Yaw left', yawRight: 'Yaw right', faster: 'Throttle up', slower: 'Throttle down', stop: 'Throttle to zero',
 	strafeL: 'Strafe left', strafeR: 'Strafe right', strafeU: 'Strafe up', strafeD: 'Strafe down', fa: 'Flight assist', gear: 'Landing gear', lights: 'Spotlights', nightVision: 'Night vision', cloak: 'Cloaking device', mode: 'Combat / analysis mode', radial: 'Radial menu', fire: 'Fire', fire2: 'Fire secondary', missile: 'Missile', flare: 'Flare', target: 'Target in reticle (hold + wheel: module)', hostile: 'Nearest hostile',
-	navTarget: 'Next navigation target', navList: 'Navigation list (hold + wheel)', scope: 'Telescope (in cruise, at the lowest speed)', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', chat: 'Chat: write a line', chatChannel: 'Chat: change channel', help: 'Controls help', pause: 'Pause'};
+	navTarget: 'Next navigation target', navList: 'Navigation list (hold + wheel)', scope: 'Telescope (in cruise, at the lowest speed)', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', chat: 'Chat: write a line', chatChannel: 'Chat: change channel', talk: 'Talk to your team (hold)', talkRoom: 'Talk to the system (hold)', help: 'Controls help', pause: 'Pause'};
 
 /* how a key or gamepad button reads */
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-stick', 'R-stick', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →'];
@@ -95,6 +97,7 @@ function sanitise(x, actions, langs) {
 		lang: x.lang == 'os' || (langs || ['en']).includes(x.lang) ? x.lang : D.lang,
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)},
 		chat: (h => ({filter: bool(h.filter, true), blocked: (Array.isArray(h.blocked) ? h.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)}))(x.chat || {}),
+		voice: Vu.sanitise(x.voice),
 		hints: (h => ({on: bool(h.on, true), seen: [...new Set((Array.isArray(h.seen) ? h.seen : []).filter(n => typeof n == 'string' && /^[a-z]{2,12}$/.test(n)))].slice(0, 40)}))(x.hints || {}),
 		mapGrid: bool(x.mapGrid, false),
 		wing: {safety: bool((x.wing || {}).safety, true)},
@@ -102,9 +105,9 @@ function sanitise(x, actions, langs) {
 }
 /* what a save keeps of them: the newer groups only once something in one was changed. sanitise() gives a group left out as it
    begins, so they come back the same, and a new setting does not make every pilot's save longer */
-const SPARE = ['chat', 'hints', 'wing', 'yard'];
+const SPARE = ['chat', 'voice', 'hints', 'wing', 'yard'];
 function slim(S) { const D = DEFAULTS(), out = Object.assign({}, S); for (const k of SPARE) if (JSON.stringify(out[k]) == JSON.stringify(D[k])) delete out[k]; return out }
-const NEWER = ['chat', 'chatChannel', 'breaker'];
+const NEWER = ['chat', 'chatChannel', 'talk', 'talkRoom', 'breaker'];
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) {
 	const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice();
@@ -191,7 +194,9 @@ function open(el, S, env) {
 		const c = S.chat, name = n => { const h = root.RiftChat; return h && c.filter ? h.filter(n, I ? I.lang() : 'en') : n };
 		return head('Chat') + '<div class="st-row st-check"><label for="stFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="stFilter" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
 			+ '<p class="st-note">' + esc(T('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')) + '</p>'
-			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : '<p class="st-note">' + esc(T('Nobody. Block someone by their name in the chat.')) + '</p>');
+			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : '<p class="st-note">' + esc(T('Nobody. Block someone by their name in the chat.')) + '</p>')
+			+ head('Voice') + row('How to talk', pick('voice.mode', S.voice.mode, [['push', T('Hold a key')], ['open', T('Open microphone')]])) + row('Voice chat volume', range('voice.vol', S.voice.vol, 0, 100, 5, '%'))
+			+ '<p class="st-note">' + esc(T('Voice is off until you turn it on in the open chat, and off again when you leave. With the microphone open, your team hears you whenever you speak.')) + '</p>';
 	}
 	function draw() {
 		const tabs = ['Graphics, audio and HUD', 'Controls', 'Language and accessibility'];
@@ -216,7 +221,7 @@ function open(el, S, env) {
 	function onKey(e) { e.preventDefault(); e.stopImmediatePropagation(); if (e.code == 'Escape') return finish(); if ((e.code == 'Backspace' || e.code == 'Delete') && wait.slot < 2) return finish(null); if (wait.slot == 2) return; finish(e.code) }
 	/* (a mouse button or the wheel, for a keyboard slot; the click that asked for it is already over) */
 	function onMouse(e) { if (!wait || wait.slot == 2) return; e.preventDefault(); e.stopImmediatePropagation(); finish('mouse:' + e.button) }
-	function onWheel(e) { if (!wait || wait.slot == 2 || !e.deltaY) return; e.preventDefault(); e.stopImmediatePropagation(); finish(e.deltaY < 0 ? 'wheel:up' : 'wheel:down') }
+	function onWheel(e) { if (!wait || wait.slot == 2 || !e.deltaY || /^talk/.test(wait.a)) return;   /* (a wheel cannot be held) */ e.preventDefault(); e.stopImmediatePropagation(); finish(e.deltaY < 0 ? 'wheel:up' : 'wheel:down') }
 	function noMenu(e) { e.preventDefault() }
 	function listen() {
 		addEventListener('keydown', onKey, true); addEventListener('mousedown', onMouse, true); addEventListener('wheel', onWheel, {capture: true, passive: false}); addEventListener('contextmenu', noMenu, true);

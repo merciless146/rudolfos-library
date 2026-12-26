@@ -35,7 +35,7 @@ const isNode = typeof module != 'undefined';
 const Nt = isNode ? require('../net.js') : root.RiftNet, F = isNode ? require('./fp-net.js') : root.RiftFpNet, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Tx = isNode ? require('./fp-trade.js') : root.RiftFpTrade, Ai = isNode ? require('./fp-air.js') : root.RiftFpAir;
 const GAME = 'flashpoint', SIZE = 16, BACK = 120 /* s a place is kept */, SAY = 0.25 /* s between two tellings of the list */, WISH = 8 /* wishes heard from one guest a second */, DEAL = 6, DEALS = 30 /* a trade's messages passed on a second: one guest's, and everybody's */;
 /* quick match: the kinds of battle; how long a room waits before bots fill it; how far a battle may be for someone still to be sent to it; times
-   the relay is asked before we open a room of our own; typed chat, off until the owner says (the plan's "Still open": the law on chat
+   the relay is asked before we open a room of our own; typed chat and voice, off until the owner says (the plan's "Still open": the law on chat
    between strangers) */
 const QUICK = ['koth', 'tdm', 'dread'], WAIT = 60, LATE = 0.75, ASK = 2, TALK = false;
 /* pilots of both sides in one orbit: not yet (the plan's Part D8, item 2: against the computer's first) */
@@ -90,7 +90,7 @@ function host(o) {
 	const seat = (p, kept) => Object.assign(F.claim(p.claim, {cap: H.cap}), {name: p.name}, kept ? {kept} : null);
 	/* two of one name: the later is numbered */
 	const own = n => { n = text(n, 24).trim() || 'Mercenary'; const has = x => [...H.people.values(), ...H.pilots.values()].some(p => p.name == x); let q = n, i = 2; while (has(q)) q = n.slice(0, 20) + ' ' + i++; return q };
-	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: 'host', size: H.size, chat: true, now}); H.room = R; H.code = R.code;
+	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: 'host', size: H.size, chat: true, voice: true, now}); H.room = R; H.code = R.code;
 	R.on('room', c => { H.code = c; tell('room', c) });
 	R.on('end', e => { H.lost = e; for (const id of [...H.people.keys()]) if (id) out(id, 'lost'); for (const id of [...H.pilots.keys()]) down(id); tell('end', e) });
 	R.on('joined', (id, hi) => { hi = obj(hi) ? hi : {}; if (Ai.pilot(id)) return board(id, hi); const was = typeof hi.back == 'string' ? H.kept.get(hi.back) : null; if (was) H.kept.delete(hi.back);
@@ -181,7 +181,7 @@ function host(o) {
 /* o: {tr, or room (net.js's, let in already: quick()), quick, ver, code, me (claimOf), back (the key of a place dropped out of), now, on(what, a)}; on: 'paired', 'list', 'battle' (brief), 'trade' ({from, m}), 'end' ({why, text}) */
 function guest(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, quick = !!o.quick, G = {role: 'guest', quick, starts: null /* when a quick match's next battle starts, by this computer's clock */, phase: 'joining', id: null, key: o.back || null, code: o.code, list0: [], mode: null, size: null, cap: null, ff: false, plan: null, on: null /* what the host is at: 'lobby' or 'battle' */, brief: null, copy: null, ended: null, heard: now(), pilots: []};
-	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
+	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, voice: true, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
 	if (o.room) { G.id = R.id; G.phase = 'lobby' }
 	/* (a quick match's rules are the same whatever the host's game says) */
 	const ruled = b => { if (b && quick) { b.ff = false; b.cap = 'adv' } return b };
@@ -211,7 +211,7 @@ function guest(o) {
    game's to run the orbit), 'air' (m, seat: from the lead, or to it: Rifthelm's own), 'end' ({why, text}) */
 function pilot(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a, b) => { if (o.on) o.on(w, a, b) }, P = {role: 'pilot', phase: 'joining', id: null, list0: [], pilots: [], mode: null, plan: null, brief: null, ground: null, lead: false, ended: null, said: -9};
-	const R = Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', layer: 'orbit', code: o.code, chat: true, now, pilot: {name: text(o.name, 24)}}); P.room = R;
+	const R = Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', layer: 'orbit', code: o.code, chat: true, voice: true, now, pilot: {name: text(o.name, 24)}}); P.room = R;
 	R.on('ready', id => { P.id = id; if (P.phase == 'joining') P.phase = 'lobby'; tell('paired', id) });
 	R.on('lead', id => { const was = P.lead; P.lead = id != null && id === R.id; if (P.lead != was) tell('lead', P.lead) });
 	R.on('air', (m, id) => tell('air', m, id)); R.on('end', e => { P.ended = e; tell('end', e) });
@@ -235,7 +235,7 @@ const AGAIN = ['bfull', 'broom', 'busy', 'bleft', 'blost', 'brefused'];
 function quick(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, Q = {role: 'quick', quick: true, phase: 'finding', mode: o.mode, room: null, ended: null, tries: 0}; let next = null, dead = false;
 	const more = R => Object.assign({}, o, {tr: null, room: R, quick: true, size: SIZE, cap: 'adv', ff: false, back: null}), found = r => { dead = true; tell('found', r) };
-	function ask() { const own = Q.tries++ >= ASK, tr = o.dial(own ? 'host' : 'quick'), R = Nt.room(tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: own ? 'host' : 'quick', size: SIZE, chat: TALK, now, pilot: Object.assign({}, o.me)}); Q.room = R;
+	function ask() { const own = Q.tries++ >= ASK, tr = o.dial(own ? 'host' : 'quick'), R = Nt.room(tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: own ? 'host' : 'quick', size: SIZE, chat: TALK, voice: TALK, now, pilot: Object.assign({}, o.me)}); Q.room = R;
 		R.on('room', () => found(host(more(R)))); R.on('ready', () => found(guest(Object.assign(more(R), {code: R.code}))));
 		R.on('end', e => { if (dead) return; if (!own && AGAIN.includes(e.why)) { next = now() + 0.4; return } Q.ended = e; tell('end', e) });
 		if (o.wired) o.wired(tr) }

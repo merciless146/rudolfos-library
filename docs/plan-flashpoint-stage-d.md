@@ -410,6 +410,8 @@ duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (belo
 carries speech as the Library's two relays do. The microphone from Rudolf OS built (item 6; RudolfOS, 1.6.5, `desktop/gamemic165.js`, in a pull
 request a fresh Claude session reviews before the merge; the game kit's `RG.mic`, 1.10.0). Next: voice's screens in both games, kept off where
 typed chat is off (quick match); then Galaxy.
+**Voice's screens built** (`voiceui.js`, both games), so steps 1 to 3 are whole. Next: Galaxy (step 4), which waits for the online relay and for
+the question under "Still open".
 - **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
   and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
   WebKitGTK 2.52.6, the latter in `rudolf-webkit` (Lite) and in `capprobe163` (Native's capture setup):
@@ -451,6 +453,16 @@ typed chat is off (quick match); then Galaxy.
   result card. A wing opens on Team. The last six lines (two on a phone) stay 9 seconds. Mute and Block are on every name in the
   open line and on the Wing screen, where the host can also silence one for everyone. The checkbox is in Settings › Language and
   accessibility, with the names blocked. Nothing shows where the relay does not carry chat.
+- **Voice's screens** (`voiceui.js`, made for both games): *Turn voice on* is in chat's open panel, with a sentence saying who hears
+  whom; it is off again when the wing, the duel or the room is left. Hold ] or Mouse 4 for Team, Insert or Mouse 5 for System or Instance (in
+  Settings › Controls, a gamepad's button too, none at first; the letters are all taken in Rifthelm); a TALK button on touch, on the channel typed chat is on. The mark, MIC OPEN
+  or TALKING: Team, stands at the foot of chat's lines and over every card, with the names of those who talk beside it. A name in the panel has a
+  loudness of its own (0 to 200%, kept by name); Mute and Block silence the voice too. Settings › Language and accessibility: How to
+  talk (a key held, or the microphone open) and the volume, which is apart from the game's own sound. Without a microphone, or refused one, a
+  player may still listen.
+- **The open microphone** sends only what is well over the quietest of the last five seconds, and always to Team (in a duel, the other
+  pilot), never by itself to the other side.
+- **Not tried:** a real microphone or headset, voice between two real computers, Lite and Native with these screens.
 - **Flashpoint's** (`fp-chat.js`): the lobby opens on Instance, a battle on Team; the channel chosen since stays until the next battle or lobby.
   Over a battle the lines stand at the left, between the radio's and the suit's figure; on a card (the lobby, the fitting, the slip) they stay, at
   its foot or beside it. The mouse is let go of while the line is open, so a name can be clicked, and taken again after. The host's
@@ -543,7 +555,7 @@ One pull request a line, each marking its part here and moving both versions on.
 | 7 | D7: Contraband drops; D9: trade in a room (built) | free agent | 6 |
 | 8 | D8: pilots in orbit (three PRs; the first built) | Claude, with a free agent | 6 |
 | C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
-| C2 | D11: voice in the same channels; the microphone's permission | Claude | C1, 5 |
+| C2 | D11: voice in the same channels; the microphone's permission (built) | Claude | C1, 5 |
 | C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |
 | later | D11: Report | Claude | the first major patch after launch |
 | any | D10: the finish (several small PRs) | free agent | nothing |

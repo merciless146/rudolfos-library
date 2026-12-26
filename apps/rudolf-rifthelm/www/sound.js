@@ -34,7 +34,8 @@ const SP = {voices: 24, c: 2200, dullAt: 1600, dullMin: 450, ref: {gun: 140, hit
 let resumedAt = 0;
 let eng, fx, alr, dest, VOL = {master: 80, engines: 80, effects: 80, alerts: 100};
 const MASTER = 0.6, ALERTS = ['warning', 'critical', 'clearance', 'refused', 'lock', 'incoming', 'blackout'];
-const mv = () => A.on ? MASTER * VOL.master / 80 : 0;
+let DUCK = 1;   /* (voiceui.js: lower while others speak) */
+const mv = () => A.on ? MASTER * VOL.master / 80 * DUCK : 0;
 function ctx() {
 	/* (0.9.10: while the browser holds sound back, asked again at most once a second, not on every frame) */
 	if (C) { if (C.state == 'suspended' && !held) { const t = Date.now(); if (t - resumedAt > 1000) { resumedAt = t; C.resume().catch(() => {}) } } return C }
@@ -92,6 +93,7 @@ const set = (p, v, tc) => p.setTargetAtTime(v, C.currentTime, tc || 0.06);
 A.unlock = () => ctx();
 /* (music.js) the context and where music goes in: past the cockpit's muffling, under the master volume; null until sound has begun */
 A.bus = () => C && master ? {C, out: master} : null;
+A.duck = k => { DUCK = k; if (C) set(master.gain, mv(), 0.03) };
 A.setOn = on => { A.on = on; if (C) set(master.gain, mv(), 0.05) };
 function mix() { if (!C) return; eng.gain.value = VOL.engines / 80; fx.gain.value = VOL.effects / 80; alr.gain.value = VOL.alerts / 100 }
 A.setVolumes = v => { for (const k in VOL) if (typeof v[k] == 'number') VOL[k] = Math.max(0, Math.min(100, v[k])); if (C) { set(master.gain, mv(), 0.05); mix() } };

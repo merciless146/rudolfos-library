@@ -12,7 +12,7 @@ const {Lobby} = await import(R + '/tools/duel-relay/protocol.mjs');
 /* old: a relay from before chat (what a game asks of it is taken off, as it would not be read) */
 function world(old) { let T = 0, k = 0, s = 11; const Q = [], at = (t, f) => Q.push([t, k++, f]), L = new Lobby({now: () => T, rnd: () => (s = s * 16807 % 2147483647) / 2147483647}), M = {rooms: [], sent: [], now: () => T};
 	M.plug = who => { const tr = {closed: false}; let c = null; const w = () => T + 0.01, sock = {ip: who, send: t => at(w(), () => { if (tr.closed || !tr.onmessage) return; const m = JSON.parse(t); if (N.seatOk(t, m)) tr.onmessage(m) }), close: () => at(w(), () => { if (!tr.closed) { tr.closed = true; if (tr.onclose) tr.onclose('closed') } })};
-		tr.send = m => { if (tr.closed) return false; if (old && m.t == 'hello') m = Object.assign({}, m, {chat: undefined}); M.sent.push([who, m]); const t = js(m); at(w(), () => { if (c && !c.gone) L.message(c, t) }); return true };
+		tr.send = m => { if (tr.closed) return false; if (old && m.t == 'hello') m = Object.assign({}, m, {chat: undefined, voice: undefined}); M.sent.push([who, m]); const t = js(m); at(w(), () => { if (c && !c.gone) L.message(c, t) }); return true };
 		tr.close = () => { if (!tr.closed) { tr.closed = true; at(w(), () => { if (c) L.closed(c) }) } }; at(w(), () => { c = L.connect(sock); if (tr.onopen) tr.onopen() }); return tr };
 	const hear = (x, name) => { x.got = []; x.no = []; x.nm = name; x.room.on('chat', m => x.got.push(m)); x.room.on('chatno', w => x.no.push(w)); M.rooms.push(x); return x };
 	let n = 0; M.host = o => M.h = hear(Rm.host(Object.assign({tr: M.plug('Hana'), ver: 't', mode: 'koth', me: me('Hana'), now: M.now, key: () => 'key0000' + n++}, o)), 'Hana');
