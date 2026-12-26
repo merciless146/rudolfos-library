@@ -11,7 +11,7 @@ name following the sector they are within, adding their defined x/y/z coordinate
 - **The map's Grid button** (beside Route) draws the layer of sectors the view is in, their names at their middles, the view's own
   sector outlined; pressed again it is gone. The choice is kept with the settings. A star's card names its sector and its place in it.
 - **Unclaimed systems** (in no power's space and on no front; not the Rift's stars, nor the Maw) are shown by their sector and their
-  x, y and z in it in hundredths of a parsec: "Canis 4512-0731-9980", its worlds "Canis 4512-0731-9980 b". Systems in a power's
+  x, y and z in it in hundredths of a parsec: "Canis Sector 4512-0731-9980" (the owner: "[Name] Sector [Designation]"), its worlds "Canis Sector 4512-0731-9980 b". Systems in a power's
   space or on a front keep their own names.
 - **Nothing in a save changes.** A star's generated name seeds its worlds' orbits, spins and rings and keys every record (surveys,
   landings, colonies), so the game still works with it; the sector name is written in its place where text is shown: the ship's
