@@ -69,7 +69,7 @@ const CHUG = {a: ['x...x...x...x...', 'x.g.x.g.x.g.x.g.', 'xgg.xgg.xgg.xggg'], b
    the end, and its `artist` is the original's: {name: 'Their Tune (Remix)', artist: 'Their Name'}. */
 const OWN = 'Rifthelm';
 /* a cover's original artist, as they are to be credited */
-const COVER = {ascend: 'from the demo "just turn it on and make something."'};
+const COVER = {ascend: 'hijaq'};   /* (the owner, 2026-12-26: "Their name is 'hijaq.'") */
 const TRACKS = [
 	{id: 'home', name: 'Long Way Home', artist: OWN, mood: 'ambient', bpm: 84, root: 33,
 		prog: {A: [0, 5, 2, 6], B: [3, 5, 0, 6], C: [5, 6, 0, 0]}, bass: [[0, 0, 2.7, 1], [3, 0, 0.9, 0.7]], arp: {step: 0.5, seq: [0, 1, 2, 3, 2, 1, 2, 1], v: 0.7},
@@ -90,7 +90,7 @@ const TRACKS = [
 		lead: {A: ['0:11:2 2:9:2', '0:13:3 3:11:1', '0:10:2 2:8:2', '0:9:1 1:7:3'], A2: ['0:14:2 2:11:2', '0:16:1.5 1.5:13:1.5 3:11:1', '0:15:2 2:13:2', '0:14:1 1:12:3'],
 			B: ['0:14:2 2:12:2', '0:13:2 2:10:2', '0:11:4', '2:9:1 3:10:1'], C: ['0:10:2 2:12:2', '0:14:2 2:12:2', '0:13:4', '0:15:2 2:13:2']},
 		form: FORMS.night('sway')},
-	/* (the owner, 2026-12-26) Ascension: a cover of a friend's demo, "just turn it on and make something.", used with their leave
+	/* (the owner, 2026-12-26) Ascension: a cover of hijaq's demo, "just turn it on and make something." (a friend of the owner's), used with their leave
 	   and credited to them. Its sequence, as measured from the demo: one figure to a beat (a note held half the beat, then two
 	   quick ones), C G B four times, then E G B four times, and so on round; later over F (F C E) and D (D A C); the demo's
 	   bass a held note under each. Here "lowered by an octave, the tempo the same" (the owner): the demo's figures are 0.87 s

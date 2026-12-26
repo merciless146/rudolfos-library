@@ -79,7 +79,7 @@ ok('18. half as loud at 50% as at 100%, and the quiet pieces a little under the 
 /* (the owner, 2026-12-26) Ascension, a cover: the demo's sequence an octave lower at the demo's pace, credited to its artist */
 { const T = M.TRACKS.find(t => t.id == 'ascend'), nn = n => 'C C# D D# E F F# G G# A A# B'.split(' ')[n % 12] + (Math.floor(n / 12) - 1), fig = b => M.events(T, b).filter(e => e.k == 'arp').map(e => e.t + ':' + nn(e.n) + ':' + e.d).join(' ');
   const one = M.barLen(T) / 4, bs = b => M.events(T, b).filter(e => e.k == 'bass').map(e => nn(e.n)).join();
-  ok('20. Ascension (Cover): the figure a beat (a half-beat note, two quarter-beat ones), C2 G2 B2 then E2 G2 B2, four to a bar, 0.87 s apart; over F and D too; the bass under it at C1, E1, F1; its artist not the game', T.name == 'Ascension (Cover)' && T.artist && T.artist != M.OWN && T.artist == M.COVER.ascend
+  ok('20. Ascension (Cover): the figure a beat (a half-beat note, two quarter-beat ones), C2 G2 B2 then E2 G2 B2, four to a bar, 0.87 s apart; over F and D too; the bass under it at C1, E1, F1; its artist not the game', T.name == 'Ascension (Cover)' && T.artist && T.artist != M.OWN && T.artist == M.COVER.ascend && T.artist == 'hijaq'
 	&& fig(12) == [0, 1, 2, 3].map(b => b + ':C2:0.5 ' + (b + 0.5) + ':G2:0.25 ' + (b + 0.75) + ':B2:0.25').join(' ') && fig(13).startsWith('0:E2:0.5 0.5:G2:0.25 0.75:B2:0.25') && fig(20).startsWith('0:F2:0.5 0.5:C3:0.25 0.75:E3:0.25') && fig(60).startsWith('0:D2:0.5 0.5:A2:0.25 0.75:C3:0.25')
 	&& Math.abs(one - 0.8696) < 0.001 && bs(12) == 'C1' && bs(13) == 'E1' && bs(20) == 'F1', [fig(12), one, bs(12), bs(20), T.artist]) }
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);
