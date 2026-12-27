@@ -294,8 +294,9 @@ merge is put back (Part 5's Built): the halls are in 14 m pieces again. Measured
     points rose from 123k to 215k a frame. The hall piece-count checks in the tests expect over 20 pieces a place again.
   - **The test:** `tests/rifthelm_batch_browser_t.js` (10 checks; port 8947): the bench's five scenes from its three views
     each, batching off and on, the same picture pixel for pixel on every view; draws and settings before and after; items
-    with their own light (`lc/ac`) in one instanced batch, the same picture; the halls' 14 m pieces; the 2D-canvas
-    fallback.
+    with their own light (`lc/ac`) in one instanced batch, the same picture, each own-light box different from the
+    frame-coloured one, an item with `lc` alone using the frame's ambient colour, a different `ac` with the same `lc`
+    changing the picture; the halls' 14 m pieces; the 2D-canvas fallback.
   - **Before and after** (bench, software drawing, this workspace; frame rates there mean nothing; the after column from
     a run after the put-back, traffic and terrain streaming differ a little run to run):
 

@@ -6,7 +6,9 @@
    - Check: the same picture, pixel for pixel, on all five scenes (every view).
    - Report the draws and setting changes per frame, before and after, as the bench measures them; the aim is team
      deathmatch's ~95 draws down to a few dozen.
-   - Items with their own light (lc/ac): drawn in one instanced batch, the same picture pixel for pixel as one by one.
+   - Items with their own light (lc/ac): drawn in one instanced batch, the same picture pixel for pixel as one by one; each
+     own-light box differs from the frame-coloured one; an item with lc but no ac uses the frame's ambient colour; a
+     different ac with the same lc changes the picture.
    - Flashpoint's halls: the fixed scenery stays in 14 m pieces (47 or 48 a place, 30 in the market; one plain shader
      version), its far versions kept past 28 m and still culled by area.
    - The 2D-canvas fallback still draws.
@@ -45,26 +47,38 @@ window.shot2d = batch => { try {
   for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 30) n++; h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0 }
   return {kind: R.kind, n, h} } catch (e) { return {err: String(e.stack || e)} } };
 </script>`);
-/* items with their own light and ambient colours (lc/ac): render.js alone in WebGL, three boxes of one mesh id (one with
-   the frame's colours, two with their own), drawn one frame with batching on and one off; the draws counted and the
-   pictures compared pixel for pixel */
+/* items with their own light and ambient colours (lc/ac): render.js alone in WebGL, four boxes of one mesh id (one with
+   the frame's colours, two with their own light and ambient colours, one with a light of its own and no ac), drawn one
+   frame with batching on and one off; the draws counted and the pictures compared pixel for pixel. Each box is also
+   drawn alone at the middle of the view (one item draws on its own, so this is the single-draw path; the four-box
+   on/off comparison covers the batch path for all four): the own-light boxes must differ from the frame-coloured box
+   there, the box with lc alone (no ac) must match one whose ac is the frame's ambient colour, and one with a different
+   ac (the same lc) must differ from it. */
 fs.writeFileSync(path.join(W, 'www/batchlight.html'), `<!doctype html><canvas id=c width=200 height=150></canvas><script src="render.js"></script><script>
 const R = RiftRender.create(document.getElementById('c'), {canvas2d: false, antialias: 'off'});
 const box = (s, col) => { const p = [], n = [], c = []; const F = [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
  for (const [nn, a, b] of F) { const o = nn.map(v => v * s), q = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]; for (const [u, v] of q) { p.push(o[0] + (a[0] * u + b[0] * v) * s, o[1] + (a[1] * u + b[1] * v) * s, o[2] + (a[2] * u + b[2] * v) * s); n.push(...nn); c.push(...col, 0) } } return {p, n, c} };
 R.upload('box', box(0.55, [0.75, 0.55, 0.35]));
-const I3 = [1,0,0, 0,1,0, 0,0,1], light = [0.3, 0.8, -0.5];
-const items = [[-2, 0, 9, null, null], [0, 0.2, 8, [1, 0.3, 0.2], [0.1, 0.1, 0.5]], [2, -0.2, 9, [0.2, 0.9, 0.3], [0.5, 0.15, 0.1]]]
-  .map(([x, y, z, lc, ac]) => lc ? {id: 'box', pos: [x, y, z], rot: I3, light, amb: 0.35, lc, ac} : {id: 'box', pos: [x, y, z], rot: I3, light, amb: 0.35});
+const I3 = [1,0,0, 0,1,0, 0,0,1], light = [0.3, 0.8, -0.5], AMB = 0.35;
+const LC1 = [1, 0.3, 0.2], AC1 = [0.1, 0.1, 0.5], LC2 = [0.2, 0.9, 0.3], AC2 = [0.5, 0.15, 0.1], LC3 = [0.4, 0.3, 0.9], AC3 = [1, 1, 1];
+const FRAME = {lightCol: [0.9, 0.8, 0.6], ambCol: [0.15, 0.2, 0.3]};
+const mk = (x, y, z, lc, ac) => { const it = {id: 'box', pos: [x, y, z], rot: I3, light, amb: AMB}; if (lc) it.lc = lc; if (ac) it.ac = ac; return it };
+const items = [mk(-3, 0, 9), mk(-1, 0.2, 8, LC1, AC1), mk(1, -0.2, 9, LC2, AC2), mk(3, 0, 9, LC3)];
+const plainItems = items.map(it => { const o = Object.assign({}, it); delete o.lc; delete o.ac; return o });
 const gl = document.getElementById('c').getContext('webgl2');
-window.shotL = batch => { try { let a = 0, i = 0; const da = gl.drawArrays, di = gl.drawArraysInstanced, de = gl.drawElements, dei = gl.drawElementsInstanced;
+const draw = (its, batch) => { let a = 0, i = 0; const da = gl.drawArrays, di = gl.drawArraysInstanced, de = gl.drawElements, dei = gl.drawElementsInstanced;
   gl.drawArrays = function () { a++; return da.apply(gl, arguments) }; gl.drawArraysInstanced = function () { i++; return di.apply(gl, arguments) };
   gl.drawElements = function () { a++; return de.apply(gl, arguments) }; gl.drawElementsInstanced = function () { i++; return dei.apply(gl, arguments) };
-  R.frame({cam: {p: [0, 0, 0], q: [0, 0, 0, 1]}, fov: 70, items, batch, lightCol: [0.9, 0.8, 0.6], ambCol: [0.15, 0.2, 0.3]});
+  R.frame({cam: {p: [0, 0, 0], q: [0, 0, 0, 1]}, fov: 70, items: its, batch, lightCol: FRAME.lightCol, ambCol: FRAME.ambCol});
   gl.drawArrays = da; gl.drawArraysInstanced = di; gl.drawElements = de; gl.drawElementsInstanced = dei;
   const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
   let n = 0, x = 0; for (let k = 0; k < px.length; k += 4) if (px[k] + px[k + 1] + px[k + 2] > 30) n++; for (let k = 0; k < px.length; k++) x = (x * 31 + px[k]) >>> 0;
-  return {kind: R.kind, n, h: x, a, i} } catch (e) { return {err: String(e.stack || e)} } };
+  const c = ((h >> 1) * w + (w >> 1)) * 4;
+  return {kind: R.kind, n, h: x, mid: [px[c], px[c + 1], px[c + 2]], a, i} };
+window.shotL = batch => { try { return draw(items, batch) } catch (e) { return {err: String(e.stack || e)} } };
+window.shotLplain = batch => { try { return draw(plainItems, batch) } catch (e) { return {err: String(e.stack || e)} } };
+const SOLO = [mk(0, 0, 8), mk(0, 0, 8, LC1, AC1), mk(0, 0, 8, LC2, AC2), mk(0, 0, 8, LC3), mk(0, 0, 8, LC3, FRAME.ambCol), mk(0, 0, 8, LC3, AC3)];
+window.shotOne = k => { try { return draw([SOLO[k]], false) } catch (e) { return {err: String(e.stack || e)} } };
 </script>`);
 const errs = [];
 /* the page's helpers: a frame captured from the live loop; meters with batching off (before) and on (after); one frame
@@ -171,10 +185,20 @@ const report = (name, s) => { s.scene = name; console.log('  ' + name + ': befor
       tdmInfo && tdmInfo.hall > 20 && tdmInfo.far >= tdmInfo.hall - 2 && tdmInfo.inFrame > 0 && tdmInfo.inFrame < tdmInfo.hall, tdmInfo);
     ok('7. repeated items and the lamps draw with drawArraysInstanced (team deathmatch: ' + (s5 && s5.instanced) + ' instanced draws over its views; assault: ' + (s2 && s2.instanced) + ')',
       s5 && s5.instanced > 0 && s2 && s2.instanced > 0, {tdm: s5 && {arrays: s5.arrays, instanced: s5.instanced}, assault: s2 && {arrays: s2.arrays, instanced: s2.instanced}});
-    /* 8. items with their own light (lc/ac) in one batch */
+    /* 8. items with their own light (lc/ac) in one batch; each own-light box differs from the frame-coloured one; lc alone uses the frame's ambient colour */
     await pg.goto(`http://127.0.0.1:${PORT}/www/batchlight.html`);
-    const cL = await pg.evaluate(() => ({on: shotL(true), off: shotL(false)}));
-    ok('8. items with their own light and ambient colours (lc/ac) draw in one instanced batch, the same picture pixel for pixel (' + cL.on.i + ' instanced draw, ' + cL.off.a + ' single draws)', !cL.on.err && !cL.off.err && cL.on.kind == 'webgl' && cL.on.n > 0 && cL.on.h == cL.off.h && cL.on.i == 1 && cL.on.a == 0 && cL.off.i == 0 && cL.off.a == 3, cL);
+    const cL = await pg.evaluate(() => { const base = shotOne(0), own = [1, 2, 3].map(k => shotOne(k));
+      return {on: shotL(true), off: shotL(false), plain: shotLplain(true), base, own, lcAmb: shotOne(4), acDiff: shotOne(5)} });
+    const mid = r => r && r.mid ? r.mid.join(',') : '', ownLc = cL.own[2];
+    const cLbatch = !cL.on.err && !cL.off.err && cL.on.kind == 'webgl' && cL.on.n > 0 && cL.on.h == cL.off.h && cL.on.i == 1 && cL.on.a == 0 && cL.off.i == 0 && cL.off.a == 4;
+    const cLplain = !cL.plain.err && cL.plain.kind == 'webgl' && cL.plain.h != cL.on.h;
+    const cLown = !cL.base.err && cL.base.kind == 'webgl' && cL.base.n > 0
+      && cL.own.every(o => !o.err && o.kind == 'webgl' && o.n > 0 && o.h != cL.base.h && mid(o) != mid(cL.base));
+    const cLfallback = !cL.lcAmb.err && cL.lcAmb.kind == 'webgl' && cL.lcAmb.n > 0 && !ownLc.err && ownLc.kind == 'webgl'
+      && ownLc.h == cL.lcAmb.h && mid(ownLc) == mid(cL.lcAmb) && mid(ownLc) != mid(cL.base);
+    const cLac = !cL.acDiff.err && cL.acDiff.kind == 'webgl' && cL.acDiff.n > 0 && !ownLc.err && cL.acDiff.h != ownLc.h && mid(cL.acDiff) != mid(ownLc);
+    ok('8. items with their own light and ambient colours (lc/ac) draw in one instanced batch, the same picture pixel for pixel, each own-light box differs from the frame-coloured box, lc without ac uses the frame\'s ambient colour, and a different ac with the same lc changes the picture (' + cL.on.i + ' instanced draw, ' + cL.off.a + ' single draws)',
+      cLbatch && cLplain && cLown && cLfallback && cLac, {cL, checks: {cLbatch, cLplain, cLown, cLfallback, cLac}});
     /* 9. the 2D-canvas fallback */
     await pg.goto(`http://127.0.0.1:${PORT}/www/batch2d.html`);
     const c2 = await pg.evaluate(() => ({on: shot2d(true), off: shot2d(false)}));
