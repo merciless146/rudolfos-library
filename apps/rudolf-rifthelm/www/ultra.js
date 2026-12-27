@@ -13,8 +13,8 @@
 (function (root) {
 'use strict';
 /* the frame's effects, in the order Settings lists them */
-const FX = ['hdr', 'bloom', 'flare', 'shafts', 'grade', 'vignette', 'grain', 'particles'];   /* (particles: Part 7 item 4, particles.js; not a pass over the frame, but switched with them) */
-const LABEL = {hdr: 'Wide range of light', bloom: 'Bloom', flare: 'Lens flare', shafts: 'Light shafts', grade: 'Colour grading', vignette: 'Vignette', grain: 'Film grain', particles: 'Particles'};
+const FX = ['hdr', 'bloom', 'flare', 'shafts', 'grade', 'vignette', 'grain', 'particles', 'clouds'];   /* (particles: Part 7 item 4, particles.js; clouds: Part 6, clouds.js; not passes over the frame, but switched with them) */
+const LABEL = {hdr: 'Wide range of light', bloom: 'Bloom', flare: 'Lens flare', shafts: 'Light shafts', grade: 'Colour grading', vignette: 'Vignette', grain: 'Film grain', particles: 'Particles', clouds: 'Clouds'};
 const DEFAULTS = () => Object.fromEntries(FX.map(k => [k, true]));
 const sanitise = x => Object.fromEntries(FX.map(k => [k, !x || typeof x[k] != 'boolean' ? true : x[k]]));
 /* whether Ultra is in force: chosen, not in low-power mode, and drawn by WebGL */
@@ -85,6 +85,7 @@ const LIST = {
 	'Colour grading': ['Gradación de color', 'Gradação de cor', 'Étalonnage des couleurs', 'Farbkorrektur', 'Цветокоррекция', '调色', 'カラーグレーディング', '색 보정'],
 	'Vignette': ['Viñeta', 'Vinheta', 'Vignettage', 'Vignette', 'Виньетка', '暗角', 'ビネット', '비네트'],
 	'Particles': ['Partículas', 'Partículas', 'Particules', 'Partikel', 'Частицы', '粒子', 'パーティクル', '입자'],
+	'Clouds': ['Nubes', 'Nuvens', 'Nuages', 'Wolken', 'Облака', '云层', '雲', '구름'],
 	'Film grain': ['Grano de película', 'Granulado de filme', 'Grain de pellicule', 'Filmkorn', 'Зернистость плёнки', '胶片颗粒', 'フィルムグレイン', '필름 그레인'],
 	'Ultra adds effects over the finished frame, a nebula and a denser starfield. It needs a graphics chip, and low-power mode turns it off.': [
 		'Ultra añade efectos sobre la imagen terminada, una nebulosa y un campo de estrellas más denso. Necesita un chip gráfico, y el modo de bajo consumo lo desactiva.',

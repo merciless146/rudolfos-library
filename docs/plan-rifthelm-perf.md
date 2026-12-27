@@ -117,6 +117,7 @@ by its numbers.
 1. Running lights (`F.lamps`), bullets and tracers, rocks and debris drawn with instancing: one draw per kind of
    shape, each copy's place and colour in a buffer.
 2. The halls' fixed scenery merged into a few large meshes, by area and by Part 3's version, still culled by area.
+   (Put back to the 14 m pieces: see Built.)
 3. Check: the same picture, and the draws and setting changes per frame (the aim: 260 draws down to a few dozen).
 
 ### Part 6. Simpler distant ships in Rifthelm
@@ -149,8 +150,9 @@ Part 1's station scene is the slowest (about 10 frames a second in software) wit
 
 ### Part 9. The halls' culling
 The owner, 2026-12-21: "Set scheduled tasks to finish the remaining optimization work on Rifthelm and Flashpoint."
-Part 5 merged the halls' fixed scenery into 42 m pieces: team deathmatch went from about 120k points a frame to 208k,
-because a larger piece is drawn whole where only a corner of it is on the screen, and is near for longer.
+Part 5 first merged the halls' fixed scenery into 42 m pieces: team deathmatch went from about 120k points a frame to
+208k, because a larger piece is drawn whole where only a corner of it is on the screen, and is near for longer. That
+merge is put back (Part 5's Built): the halls are in 14 m pieces again. Measured while the 42 m pieces were in main:
 1. Split the merged pieces into smaller squares (`fp-hallview.js` `PIECE`), so culling leaves out more of what is off the
    screen, while the draws stay low.
 2. Near or far is still chosen by the 42 m area each piece lies in, as Part 5 chose it, so the picture stays the same.
@@ -275,38 +277,42 @@ because a larger piece is drawn whole where only a corner of it is on the screen
   - Parts 2 and 3's tests count indexed draws too, and leave Part 5's batching off (`batch: false`), since they check
     the order.
   - **The bench after all of it** (software drawing, this workspace): draws per frame 11, 27, 39, 66 and 60 (Part 1's
-    11, 225, 44, 111 and 95). Team deathmatch now draws 208k points, against 120k, because the halls' larger pieces are
-    culled less. Its frame rate here held, but the owner's computers will say whether that trade is right.
+    11, 225, 44, 111 and 95). Team deathmatch drew 208k points, against 120k, with the halls' 42 m pieces; those are
+    put back to 14 m below (points 125k).
 - **Part 5:** Rifthelm 0.9.69, Flashpoint 0.24.1.
   - **`render.js`:**
     - `F.lamps` in one `drawArraysInstanced`; each light's centre, size, colour, alpha and depth in an instance buffer.
-    - Solid items that share a mesh id and need none of the per-item extras (`lc/ac`, `liv`, `city`, `paint`, `atmo`,
-      `prec`, `vein`, `fade`; the same skin and fog) draw in one `drawArraysInstanced` per batch: each copy's offset,
-      rotation, light and ambient in an instance buffer, the copies nearest first, the batch drawn where its first copy
-      stood. The caller's order of solid items is kept (Parts 2-3's grouping and nearest-first order when they are in).
+    - Solid items that share a mesh id and need none of the extras the instance buffer does not carry (`liv`, `city`,
+      `paint`, `atmo`, `prec`, `vein`, `fade`; the same skin and fog) draw in one instanced call per batch: each copy's
+      offset, rotation, light, ambient and own light and ambient colours (`lc`/`ac`, 22 floats a copy) in an instance
+      buffer, the copies nearest first, the batch drawn where its first copy stood. The caller's order of solid items is
+      kept (Parts 2-3's grouping and nearest-first order when they are in).
     - `F.batch false` draws every item and every lamp on its own as before, for the picture check.
-  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery's pieces 14 m → 42 m square, merged by area into 8 meshes
-    (one plain shader version), still culled by area (`Hv.ahead`), the far versions kept and drawn past 28 m.
-  - **The test:** `tests/rifthelm_batch_browser_t.js` (9 checks; port 8947): the bench's five scenes from its three views
-    each, batching off and on, the same picture pixel for pixel on every view; draws and settings before and after; the
-    halls; the 2D-canvas fallback.
-  - **Before and after** (bench, software drawing, this workspace; frame rates there mean nothing):
+  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery stays in 14 m pieces (47 or 48 a place, 30 in the market; one
+    plain shader version each), still culled by area (`Hv.ahead`), the far versions kept and drawn past 28 m. Part 5
+    first merged them into 42 m pieces (8 a place, 4 in the market); that was put back: with 42 m, team deathmatch's
+    points rose from 123k to 215k a frame. The hall piece-count checks in the tests expect over 20 pieces a place again.
+  - **The test:** `tests/rifthelm_batch_browser_t.js` (10 checks; port 8947): the bench's five scenes from its three views
+    each, batching off and on, the same picture pixel for pixel on every view; draws and settings before and after; items
+    with their own light (`lc/ac`) in one instanced batch, the same picture; the halls' 14 m pieces; the 2D-canvas
+    fallback.
+  - **Before and after** (bench, software drawing, this workspace; frame rates there mean nothing; the after column from
+    a run after the put-back, traffic and terrain streaming differ a little run to run):
 
     | Scene | Draws | Settings | Points |
     | --- | --- | --- | --- |
-    | Rifthelm, by the station | 12 → 11 | 143 → 125 | 25k → 24k |
-    | Rifthelm, an assault | 217 → 26 | 1,190 → 235 | 26k → 26k |
-    | Rifthelm, over a surface | 42 → 39 | 504 → 512 | 61k → 66k |
-    | Flashpoint, king of the hill | 103 → 65 | 1,385 → 787 | 29k → 29k |
-    | Flashpoint, team deathmatch | 100 → 64 | 1,410 → 982 | 123k → 215k |
+    | Rifthelm, by the station | 12 → 13 | 143 → 123 | 25k → 26k |
+    | Rifthelm, an assault | 217 → 26 | 1,190 → 227 | 26k → 26k |
+    | Rifthelm, over a surface | 42 → 40 | 504 → 260 | 61k → 67k |
+    | Flashpoint, king of the hill | 103 → 70 | 1,385 → 310 | 29k → 32k |
+    | Flashpoint, team deathmatch | 100 → 53 | 1,410 → 261 | 123k → 125k |
 
-    The new test's own run (live game, the same three views): station 12 → 12 draws; assault 211 → 25; surface 38 → 34;
-    king of the hill 100 → 66; team deathmatch 78 → 59.
-  - **What is left:** team deathmatch falls from 100 to 64 draws a frame, not to a few dozen: in the halls' front view the
-    remaining draws are the soldiers' parts, each with its own light (`lc/ac`) and per-unit extras, which item 1 leaves
-    out of the batches by its rule. Its points rise (123k → 215k) because the 42 m merged areas are farther from the
-    camera before their far versions take over (28 m from the piece's edge). The hall piece-count checks in the tests were
-    written for the old 14 m pieces (over 20 a place); they now accept the few large area meshes (4 to 12 a place).
+    The new test's own run (live game, the same three views): station 21 → 12 draws; assault 220 → 26; surface 41 → 36;
+    king of the hill 118 → 77; team deathmatch 105 → 61 (settings 662 → 285; 9 instanced draws over its views).
+  - **What is left:** with `lc/ac` in the instance buffer, the soldiers' parts and everything else lit where it stands
+    join the batches (main before the put-back: team deathmatch 97 → 68 draws and 622 → 470 settings, 5 instanced draws;
+    now 105 → 61 and 662 → 285, 9 instanced). The halls' 14 m pieces cost a few more draws than 42 m but draw fewer points
+    (125k against 215k).
 
 - **Parts 6 and 7: measured, and not built** (2026-12-21). By the plan's second decision, a part that gains nothing is
   closed. Both were measured first, and neither has anything to gain.
@@ -375,9 +381,10 @@ because a larger piece is drawn whole where only a corner of it is on the screen
 
 - **Part 9: measured, and not built** (2026-12-22). Smaller pieces draw the same picture with far fewer points, but no
   faster here, so by the plan's second decision the part is closed. The code is kept, unmerged, on the branch
-  `perf-hallcull-measured`, for the hardware session.
+  `perf-hallcull-measured`, for the hardware session. (Measured with Part 5's 42 m pieces in main; the halls are back at
+  14 m, the 14 m row's numbers below.)
   - **How it was made the same picture:**
-    - Each smaller piece's corners are given round its 42 m area's middle, the very numbers Part 5's pieces had.
+    - Each smaller piece's corners are given round its 42 m area's middle, the very numbers Part 5's pieces had then.
       Pieces made round their own middles differed by 26 to 91 pixels a frame, from the corners' rounding.
     - Near or far is chosen by that area, as before.
     - `render.js` keeps a second, tighter reach for culling, from the middle of each mesh's box. A mesh is off the screen
@@ -390,16 +397,16 @@ because a larger piece is drawn whole where only a corner of it is on the screen
 
     | Pieces | Meshes | Points | Draws | Frame, run 1 | Frame, run 2 |
     | --- | --- | --- | --- | --- | --- |
-    | 42 m (Part 5, today) | 8 | 212k | 184 / 22 / 22 | 200 ms | 207 ms |
+    | 42 m (Part 5 then, put back) | 8 | 212k | 184 / 22 / 22 | 200 ms | 207 ms |
     | 21 m | 24 | 169k | 198 / 23 / 26 | 199 ms | 201 ms |
-    | 14 m | 48 | 150k | 218 / 26 / 29 | 201 ms | 200 ms |
+    | 14 m (today) | 48 | 150k | 218 / 26 / 29 | 201 ms | 200 ms |
     | 10.5 m | 79 | 145k | 243 / 29 / 36 | 202 ms | 198 ms |
     | 7 m | 140 | 142k | 297 / 34 / 45 | 200 ms | 204 ms |
 
     In the second view the points fall from 191k to 89k at 14 m; the frame's time stays within about 3%, run to run.
-  - **The bench, team deathmatch** (whole game; main and 14 m pieces run in turn): main 11.9, 12.7, 12.6 and 12.7 frames a
-    second at about 210k points and 62 draws; 14 m pieces 11.2, 13.9, 14.0, 13.2 and 11.8 at about 130k points and 73
-    draws. The difference is within the bench's own spread.
+  - **The bench, team deathmatch** (whole game; main then with 42 m pieces, and 14 m pieces, run in turn): main 11.9,
+    12.7, 12.6 and 12.7 frames a second at about 210k points and 62 draws; 14 m pieces 11.2, 13.9, 14.0, 13.2 and 11.8
+    at about 130k points and 73 draws. The difference is within the bench's own spread.
   - **Why nothing is gained here:** software drawing spends its time colouring pixels, not on points (Part 8: the solid
     items' colouring is most of the frame). A graphics chip that is held back by points might gain, so the hardware
     session can run the test from the branch: `CHROME=<Rudolf OS's Chromium> node tests/rifthelm_hallcull_browser_t.js`.
@@ -414,4 +421,5 @@ because a larger piece is drawn whole where only a corner of it is on the screen
 - Part 8: whether to build the faces turned away (above), which changes 0 to 4 pixels a frame for up to half the
   station scene's time.
 - Part 9: whether the hardware session's numbers make the smaller hall pieces worth building (the branch
-  `perf-hallcull-measured`; the same picture, about 30% fewer points, no gain in software).
+  `perf-hallcull-measured`; the same picture, about 30% fewer points, no gain in software; 14 m are the halls' pieces
+  today, 42 m having been put back).
