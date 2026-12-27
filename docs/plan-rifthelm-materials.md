@@ -19,7 +19,8 @@ materials it will draw on. Numbers marked *start* are starting values, to be tun
   economy uses Uranium today. A market moves with what a player buys and sells and comes back 5% a day.
 - **Fitting recipes that use materials** (`outfit.js`): the alien fitting (Artefacts, Beryllium, Electronics) and the
   phaser (Artefacts, Uranium, Diamond, Electronics).
-- **No plutonium, no lithium, no sodium, no crafting, and no ship graveyards** anywhere.
+- **No plutonium, no lithium, no sodium, no crafting, and no ship graveyards** anywhere. Wars between powers are in the
+  game (`factions.js`, `assaults.js`): a system's war begins and ends on the galaxy's own days.
 
 ## Part 1. Beryllium
 
@@ -38,23 +39,34 @@ normal space and the rift, and it will be an essential crafting material for pre
 1. **A new good, never mined:** no world, ring or asteroid holds it.
 2. **High-tech markets want uranium.** A high-tech economy gains Uranium among what it uses (it uses none today), so
    those markets buy it at a good price.
-3. **Made from the uranium a market receives:** the uranium sold to a high-tech market during one week of the game's
-   clock (7 game days) puts plutonium on that market's shelf the following week, in proportion: 1 t of plutonium for
-   every 250 t of uranium received (*start*; "very low amounts"), less than a tonne counted towards the next week. It
-   is sold there at a high price (2,500 SU a tonne, *start*; uranium is 30) until bought or until four weeks have
-   passed (*start*).
-4. **Whose uranium:** what the pilot sells there, and in a wing what the host and guests sell at the host's market. The
-   market's own trade with nobody flying adds none, so a market shows plutonium only where pilots have brought uranium.
-   (With online play and servers this becomes every pilot's uranium at that market: open to change then.)
-5. **From ship graveyards, in both galaxies:** a graveyard's canisters may hold plutonium (rarely, and a few tonnes at
-   most). The Rift's graveyards are those of Wasteland systems (the Ultra worlds plan, Part 9, item 2). **The normal
-   galaxy has no graveyards yet**: they are added as sites of old battles, in systems where wars have been fought or
-   pirates hold a port (question 1), on the same rules (found, flown to, scooped, refilled over 30 game days).
+3. **Made from the uranium a market receives:** the uranium a high-tech market receives during one week of the game's
+   clock (7 game days) puts plutonium on that market's shelf the following week: **1 unit of plutonium for every 128
+   units of uranium** (the owner, 2026-12-26), what is left under 128 counted towards the next week. It is sold there at
+   a high price (2,500 SU a tonne, *start*; uranium is 30) until bought or until four weeks have passed (*start*).
+4. **Whose uranium:** what pilots sell there counts in full (the pilot's, and in a wing the host's and guests' at the
+   host's market). The market's own background trade counts too, at a quarter: "Background trades can still count
+   towards it but will only cause 25% of the value change that player trading does" (the owner). So every high-tech
+   market that takes uranium shows a little plutonium now and then, and a market pilots supply shows much more.
+5. **From ship graveyards, in both galaxies** (the owner, 2026-12-26): "Ship graveyards for both normal and Rift space will
+   appear in systems exiting/recovering from war and they will persist for up to two weeks. Graveyards in the Rift will
+   produce some of the Rift's own unique commodities and have a slightly higher occurrence of Plutonium cargo canisters.
+   Plutonium will be the rarest commodity produced by ship graveyards in normal space."
+   - **Where and when:** when a war in a system ends, one to three graveyards appear there (fields of wrecks of the
+     sides that fought, with canisters to scoop) and last up to 14 game days, thinning as they are picked over; then
+     they are gone. The same for every pilot, from the war's own record.
+   - **Normal space:** the canisters hold what the fleets carried (munitions, fuel, machinery, electronics, metals);
+     plutonium is the rarest thing found, in about one canister in forty (*start*).
+   - **The Rift:** the same, with some canisters of the Rift's own goods (Nullite, Voidglass, Aetherium), and plutonium
+     a little oftener, about one canister in thirty (*start*).
+   - **Wasteland systems** (the Ultra worlds plan, Part 9, item 2) keep their own standing graveyards, refilled over 30
+     game days: those are the old ruin of those systems, not a war's (question 1 asks the owner to confirm).
 6. **What it is for:** "an essential crafting material for precursor ships, weapons, and modules": every Precursor
    ship, weapon and module made in the crafting work needs it.
 7. Tests: no world holds it; a high-tech market buys uranium; the uranium sold in a week gives its share the week after
    and not before; none where no uranium was sold; a market without a high-tech economy makes none; the save keeps what
-   is owed and what is on the shelf; a graveyard's canisters hold it at the set odds.
+   is owed and what is on the shelf; background trade counts a quarter; a graveyard appears when a system's war ends
+   and is gone 14 days later; plutonium is the rarest find in normal space and a little commoner in the Rift, whose
+   graveyards also give the Rift's own goods.
 
 ## Part 3. Lithium and sodium
 
@@ -66,17 +78,21 @@ modules later on in development" (the owner); sodium colours them yellow-white a
 
 1. Part 3 (lithium and sodium) with the city lights' colours.
 2. Part 2, items 1 to 4 (plutonium from high-tech markets).
-3. Part 2, item 5 with the graveyards (the Rift's first, with Wasteland worlds; the normal galaxy's after question 1).
+3. Part 2, item 5: the graveyards of ended wars, in both galaxies.
 4. Parts 1 and 2, item 6 with the crafting work, which has its own plan to come.
 
 ## For the owner to decide
 
-1. **Where the normal galaxy's ship graveyards are** (Part 2, item 5): proposed, in systems where the game's wars have
-   been fought and where pirates hold a port; about one system in fifty (*start*).
-2. **The plutonium a market makes** (Part 2, item 3): 1 t for every 250 t of uranium, at 2,500 SU a tonne, are proposed.
+1. **Wasteland systems' graveyards:** the Ultra worlds plan gives every Wasteland system standing graveyards that refill
+   over a month. Proposed: those stay as they are, beside the two-week graveyards of ended wars. Or should Wasteland
+   systems, too, have graveyards only after a war?
+2. **Plutonium's price** (Part 2, item 3): 2,500 SU a tonne is proposed.
 
 ## Decided
 
 - 2026-12-26: beryllium keeps its present abundance and goes into internal modules, power plants above all; plutonium is
   made in very low amounts by high-tech markets from the uranium they received the week before, is recovered from ship
   graveyards in both galaxies, and is essential to Precursor ships, weapons and modules.
+- 2026-12-26: 128 units of uranium make 1 of plutonium; background trade counts a quarter of what pilots' trade does.
+  Ship graveyards appear in systems coming out of a war, in both galaxies, and last up to two weeks; the Rift's give
+  some of the Rift's own goods and plutonium a little oftener; in normal space plutonium is the rarest thing they give.
