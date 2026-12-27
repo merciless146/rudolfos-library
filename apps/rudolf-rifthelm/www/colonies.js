@@ -417,8 +417,10 @@ const FAC = {
 	   population count by default, or as a separately constructed assets by pilots in their colonies. If constructed by players, it
 	   will be required to be built either on an existing starport or alongside it simultaneously during initial construction."
 	   A colony's drydock: by its port in space, one to a port, no slot of its own. Ordered here once the port stands (canBuild),
-	   or with the port's own order (withDrydock). It brings the big freighters: a little wealth. */
-	drydock: {name: 'Drydock', where: 'orbit', tier: 2, t: 4000, wealth: 0.05, drydock: true},
+	   or with the port's own order (withDrydock). It brings the port's market the big freighters (Part 8, item 3): the colony's
+	   trade is `trade` more (tradeLift), whichever way the drydock was built. (Until then it added a little wealth instead, and
+	   only when ordered as a facility.) */
+	drydock: {name: 'Drydock', where: 'orbit', tier: 2, t: 4000, trade: 0.05, drydock: true},
 	city: {name: 'Surface city', where: 'surface', tier: 3, t: 20000, pop: 500000, port: true, wealth: 0.1},
 	great: {name: 'Great port', where: 'orbit', tier: 3, t: 25000, pop: 500000, port: true, tech: 0.1},
 	/* (0.5.1) a colony's surface port grows where it stands: no slot of its own, on the port's world */
@@ -623,10 +625,12 @@ function treasury(c, defence) { return Math.max(0, Math.round((c.treas == null ?
 function stats(c, star, defence, day) {
 	const done = (c.builds || []).filter(b => b.done).map(b => FAC[b.fac]), add = k => done.reduce((t, f) => t + (f[k] || 0), 0), cl = v => Math.max(0, Math.min(1, v));
 	return {security: cl(0.35 + (defence ? groundSecurity(c, defence, day) : 0) + add('security') + 0.1 * ((PORT_TIER[c.port] || 1) - 1) + (c.independent ? COL.indep.security : 0) + (PORTS[c.port].base ? 0.25 : 0)), wealth: cl(0.3 + add('wealth') + 0.02 * done.length), tech: cl(0.3 + add('tech') + 0.1 * (PORT_TIER[c.port] - 1)),
-		cap: popCap(c, star), econ: economy(c, star), facilities: done.length};
+		cap: popCap(c, star), econ: economy(c, star), facilities: done.length, lift: tradeLift(c)};
 }
-/* a season's trade, in SU, and the architect's share (5-10% by wealth) */
-const tradeOf = (c, st) => (c.pop || 0) * 2 + 5000 * (1 + st.facilities);
+/* a season's trade, in SU, and the architect's share (5-10% by wealth). With its drydock the port takes the Large and X-Large
+   freighters: 5% more trade (plan-rifthelm-drydock-sectors.md, Part 8, item 3; a starting value) */
+const tradeLift = c => hasDrydock(c) ? 1 + FAC.drydock.trade : 1;
+const tradeOf = (c, st) => ((c.pop || 0) * 2 + 5000 * (1 + st.facilities)) * tradeLift(c);
 function payment(c, star) { const st = stats(c, star), trade = tradeOf(c, st), sh = c.independent ? COL.indep.share : [0.05, 0.10]; return Math.round(trade * (sh[0] + (sh[1] - sh[0]) * st.wealth)) }
 /* the days since the last turn: population grows towards its cap (about 30% of the gap a season); each full season
    since opening pays the architect */
@@ -664,6 +668,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {buildDays, haulRoom, CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {tradeLift, buildDays, haulRoom, CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);
