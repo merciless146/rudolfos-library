@@ -179,7 +179,7 @@ function view(M) {
 		for (const c of L.carriers) mark(c.world, slot(c.world), C.cyan, 'diamond', null);
 		/* (the carriers plan, Part 4, item 1) the pilot's own carrier: where it is parked, by its name, and where it is bound */
 		{ const K = ownHere(L); if (K) { const at = (w, col, label, hollow) => { const p = proj(placeOf(L, w)); if (!p) return; const i = slot(w), x = p[0] + 10 + i * 9, y = p[1] + 9; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); if (hollow) { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke() } else { ctx.fillStyle = col; ctx.fill() } if (label) text(ctx, label, x + 8, y + 4, {size: 10, col}) };
-			at(K.world || null, C.green, K.name, false); if (K.local) at(K.moveWorld || null, C.green, null, true); V.own = {world: K.world || null, to: K.local ? K.moveWorld || null : undefined} } else V.own = null }
+			at(K.world || null, C.green, K.name, false); if (K.local) at(K.moveWorld || null, C.green, null, true); V.own = {world: K.world || null, to: K.local ? K.moveWorld || null : undefined, guest: !!K.guest} } else V.own = null }
 		/* the picked one */
 		if (V.sel) {
 			const o = V.sel, pl = o.kind == 'moon' ? L.bodies.find(b => b.name == o.parent) : null;
@@ -222,7 +222,7 @@ function view(M) {
 	function placeOf(L, w) { if (!w) return [0, 0, 0]; const b = L.bodies.find(x => x.name == w); if (b) return b.p; const st = L.stars.find(x => x.name == w); if (st) return st.p; const pl = L.bodies.find(x => x.moons.some(m => m.name == w)); return pl ? pl.p : [0, 0, 0] }
 	/* the button under the picked body: 'Move carrier here', or the order to it withdrawn; none where it is parked, or for a belt */
 	function carrierAct(L, o) {
-		const K = ownHere(L); if (!K || !o || o.kind == 'belt') return null; const w = worldOf(o);
+		const K = ownHere(L); if (!K || K.guest || !o || o.kind == 'belt') return null; const w = worldOf(o);   /* (a wing's guest sees the host's carrier, and does not order it about) */
 		if (K.local && (K.moveWorld || null) == w) return 'withdraw';
 		return (K.world || null) == w ? null : 'move';
 	}
@@ -249,7 +249,7 @@ function view(M) {
 				if (L.colony) out.push({t: (L.colony.mine ? 'Your colony' : L.colony.orphan ? 'An independent colony' : 'Another pilot\'s colony') + (L.colony.world ? ' at ' + L.colony.world : ''), col: C.green});
 				for (const c of L.carriers) out.push({t: c.faction + '\'s ' + c.cls + ' ' + c.name + (c.world ? ' by ' + c.world : ''), col: C.cyan});
 			}
-			{ const K = ownHere(L); if (K) out.push({t: tr('Your carrier: {n}, by {w}', {n: K.name, w: K.world || s.name}), col: C.green}) }
+			{ const K = ownHere(L); if (K) out.push({t: tr(K.guest ? 'The wing\'s carrier: {n}, by {w}' : 'Your carrier: {n}, by {w}', {n: K.name, w: K.world || s.name}), col: C.green}) }
 			out.push({t: 'Drag to turn · wheel or pinch to zoom · Tab: the galaxy', col: C.muted});
 			return out;
 		}
@@ -275,8 +275,8 @@ function view(M) {
 	}
 	/* the pilot's own carrier at the body picked: parked there, or under orders to move there */
 	function ownLine(L, o, out) { const K = ownHere(L); if (!K) return; const w = worldOf(o);
-		if ((K.world || null) == w) out.push({t: tr('Your carrier {n} is parked here', {n: K.name}), col: C.green});
-		else if (K.local && (K.moveWorld || null) == w) out.push({t: tr('Your carrier {n} is under orders to move here', {n: K.name}), col: C.green}) }
+		if ((K.world || null) == w) out.push({t: tr(K.guest ? 'The wing\'s carrier {n} is parked here' : 'Your carrier {n} is parked here', {n: K.name}), col: C.green});
+		else if (K.local && (K.moveWorld || null) == w) out.push({t: tr(K.guest ? 'The wing\'s carrier {n} is under orders to move here' : 'Your carrier {n} is under orders to move here', {n: K.name}), col: C.green}) }
 	/* ---- control ---- */
 	function zoom(f) { V.auto = false; V.D = Math.max(0.05, Math.min(60, V.D * f)) }
 	function turn(dx, dy) { if (!dx && !dy) return; V.auto = false; V.yaw += dx; V.pitch = Math.max(-ORRERY.top, Math.min(ORRERY.top, V.pitch + dy)) }

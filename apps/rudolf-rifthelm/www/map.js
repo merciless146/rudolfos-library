@@ -184,6 +184,19 @@ function create() {
 				ctx.setLineDash([]);
 			}
 		}
+		/* (the carriers plan, Part 4: "the map shows where it is"; track C) the carrier's mark: a green diamond by its name under the
+		   star it is parked at, and a hollow one, joined to it by a dashed line, under the star it is under orders to jump to. A
+		   wing's guest has the host's carrier marked the same way (M.carrier.guest). Each picks its star. M.carrier: play.js mapCarrier */
+		M.carrierAt = null;
+		if (M.carrier && Array.isArray(M.carrier.p) && String(M.carrier.at).startsWith('R:') == rift) {
+			const K0 = M.carrier, a = proj(K0.p), jump = K0.move && !K0.local && Array.isArray(K0.moveP) && String(K0.move).startsWith('R:') == rift, b = jump ? proj(K0.moveP) : null;
+			const dia = (x, y, hollow) => { ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); if (hollow) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.5; ctx.stroke() } else { ctx.fillStyle = C.green; ctx.fill(); ctx.strokeStyle = '#020409'; ctx.lineWidth = 1; ctx.stroke() } };
+			const hit = (id, at0, x, y) => { const k = id + '|' + at0.join(','); if (!M.carrierStars || M.carrierStars.k != k + '|' + (K0.move || '')) M.carrierStars = {k: k + '|' + (K0.move || ''), by: {}}; const by = M.carrierStars.by; if (!(id in by)) by[id] = T.starAt(id, at0) || null; if (by[id]) M.hits.push({x, y, kind: 'star', s: by[id]}) };
+			if (a && b) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.2; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1] + 14); ctx.lineTo(b[0], b[1] + 14); ctx.stroke(); ctx.setLineDash([]) }
+			if (b) { dia(b[0], b[1] + 14, true); hit(K0.move, K0.moveP, b[0], b[1] + 14) }
+			if (a) { dia(a[0], a[1] + 14, false); text(ctx, K0.name, a[0] + 10, a[1] + 18, {size: 11, weight: 600, col: C.green}); hit(K0.at, K0.p, a[0], a[1] + 14) }
+			M.carrierAt = {x: a ? a[0] : null, y: a ? a[1] + 14 : null, name: K0.name, guest: !!K0.guest, to: b ? {x: b[0], y: b[1] + 14} : null};
+		}
 		/* (0.9.99) where the high wake you are reading leads */
 		M.highAt = null;
 		if (M.high) {
@@ -321,8 +334,10 @@ function create() {
 			}
 			/* (the carriers plan, Part 4; 2026-12-26) the pilot's own carrier: send it to the star picked, or withdraw that order; where
 			   it is and where it is bound are said */
-			if (M.carrier) { const K = M.carrier, here = K.at == s.id, bound = K.move == s.id && !K.local;
-				if (here) { text(ctx, K.name + ' is parked here' + (K.move ? ', under orders' : ''), px + 12, y + 24, {size: 12, col: C.green}); y += 30 }
+			if (M.carrier) { const K = M.carrier, here = K.at == s.id, bound = K.move == s.id && !K.local, TT = window.RiftI18n ? window.RiftI18n.T : (x, v) => x.replace(/\{(\w+)\}/g, (m, k) => v && v[k] != null ? v[k] : m);
+				if (here) { text(ctx, TT(K.guest ? (K.move ? 'The wing\'s carrier {n} is parked here, under orders' : 'The wing\'s carrier {n} is parked here') : (K.move ? 'Your carrier {n} is parked here, under orders' : 'Your carrier {n} is parked here'), {n: K.name}), px + 12, y + 24, {size: 12, col: C.green}); y += 30 }
+				/* (a wing's guest: the host's carrier is the host's to order; where it is bound is said) */
+				else if (K.guest) { text(ctx, bound ? TT('The wing\'s carrier {n} is under orders to jump here', {n: K.name}) : TT('The wing\'s carrier: {n}, by {w}', {n: K.name, w: K.atName || '…'}), px + 12, y + 24, {size: 12, col: bound ? C.green : C.muted}); y += 30 }
 				else { const b = {label: (window.RiftI18n ? window.RiftI18n.T : x => x)(bound ? 'Withdraw the carrier\'s order' : 'Move carrier here'), act: 'carrier', x: px + 12, y: y + 12, w: Math.min(pw - 24, 220), h: 34};
 					ctx.fillStyle = 'rgba(127,209,168,0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.green; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
 					textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600}); M.pbtn.push(b); y += 44 } }
