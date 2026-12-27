@@ -39,6 +39,9 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
   (copper cyan, lithium bright red, sodium yellow-white, coal or none amber), a locked world's in its habitable band, the
   far-off glow in the same colours. At every quality. **Item 3 (dimmed under cloud) waits for Part 6.** "Part 8 as built"
   under Part 8.
+- **Part 5, item 5: built** (track U, branch `tu-ring-shadows`; `render.js` `F_RSH`, `meshes.js`): at Ultra a ringed world's
+  shadow on its rings and the rings' on the world, each band of the rings shading as much as it is thick. "Item 5 as built"
+  under Part 5.
 
 **Part 2 (the maps):** the tool is built (the PR of branch `tt-worldmaps`: `tools/worldmaps.py`, `tests/worldmaps_t.py`,
 the manifest's format and the first hundred maps as contact sheets: [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
@@ -183,6 +186,12 @@ WebP's grey runs from 16 to 235): see "Found in the making" there.
    (Part 8).
 5. **Rings and shadows:** a ringed world's shadow on its rings and the rings' shadow on the world, worked out exactly (a
    sphere and a flat ring).
+   **Item 5 as built, where the plan was silent:** at Ultra only (Part 5 is Ultra's drawing; Low and High are unchanged),
+   on a world drawn as a model and on its rings (a far-off world drawn as one dot has no shadows). The world's shadow on the
+   rings is soft over 1.5% of its radius at the edge, as the star is not a point. A dense band keeps 0.72 of the light from
+   the world under it, a moderate one 0.52, a sparse one 0.32, a gap none. The rings in the world's shadow keep a little of
+   their own scattered light. An airless ringed world seen from close to its ground is drawn from terrain tiles, which do
+   not take the rings' shadow yet; the ring's asteroids do not either.
 6. **Landing:** the ground made on landing (`terrain.js`) takes its height, sea, sand and vegetation colour from the same
    map and facts, so what was seen from orbit is what is landed on. A stage of its own, after the view from orbit.
 

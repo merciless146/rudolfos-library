@@ -4306,6 +4306,14 @@ function cityOf(b) {
 	}
 	return b.city;
 }
+/* (Ultra worlds Part 5 item 5) a ringed world's shadows for the renderer: mode 1 the world (shaded by its rings, each band as
+   dark as it is thick: none through a gap), mode 2 its rings (shaded by the world). The bands are the ring's own (rings.js),
+   the same that are drawn and that hold its asteroids. */
+const RING_SHADE = {dense: 0.9, moderate: 0.65, sparse: 0.4, world: 0.8, rings: 0.94};
+function ringShadow(b, mode) {
+	const B = b.ringSh || (b.ringSh = Rg.bands(b.seed).map(x => x.gap ? 0 : RING_SHADE[x.density] || 0.5));
+	return {mode, inner: Rg.RING.inner, outer: Rg.RING.outer, k: mode == 1 ? RING_SHADE.world : RING_SHADE.rings, bands: B};
+}
 /* a planet's average colour, for its sprite and the Canvas fallback's disc */
 function avgColour(b) {
 	const f = Me.planetColour(b.type, b.seed), c = [0, 0, 0], r = G.rng(7); let n = 0;
@@ -4420,6 +4428,7 @@ function draw() {
 	}
 	/* the airless world nearest the camera, within reach of its terrain */
 	let ground = null, gd = Infinity; for (const b of scene.bodies) { if (b.kind != 'planet' || b.atmo) continue; const a = len(sub(cam.p, b.pos)) - b.radius; if (a < Te.prebuildOf(b) && a < gd) { gd = a; ground = b } }
+	const ringSh = ultraOn() && !game.noRingSh;   /* (Ultra worlds Part 5 item 5: at Ultra a ringed world and its rings shade each other; noRingSh: the tests', to compare) */
 	for (const b of scene.bodies) {
 		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
 		const far = px(b.pos, b.radius * (b.ring ? 2.3 : 1)) < LOD.spritePx, atmo = b.atmo ? Me.atmosphere(b.type) : null;
@@ -4443,13 +4452,13 @@ function draw() {
 		} else {
 			const pal = b.pal || (b.pal = avgColour(b));
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
-			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE}); game.lod.meshes++; continue }
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
+			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
+			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
 				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: pal} : null});
 			/* (M6.1, "Crowded light") mid-pass: the neighbour's light on the far side of every world, in its colour (the
 			   starlight the renderer already puts opposite the sun, made that much stronger: no new light in the shader) */
 			if (game.pass) { const pc = Me.starColour(game.pass.T), k = Core.CORE.pass.light * game.pass.k, it = items[items.length - 1]; it.lc = [1, 1, 1]; it.ac = [1 + pc[0] * k, 1 + pc[1] * k, 1 + pc[2] * k] }
-			if (b.ring && !far) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE});   /* rings scatter light: lit even edge-on; (L3.2) their flat bands fade out up close, where their asteroids are */
+			if (b.ring && !far) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null});   /* rings scatter light: lit even edge-on; (L3.2) their flat bands fade out up close, where their asteroids are */
 		}
 		game.lod[far ? 'sprites' : 'meshes']++;
 	}
