@@ -64,6 +64,10 @@ function fields(scene, star) {
 			const t2 = th + j * 6.283 / m + (rs() - 0.5) * 1.2, a2 = a * (0.97 + rs() * 0.06);
 			out.push({id: id + ':' + j, name: name + ' · site ' + (j + 1), kind, rift: !!star.rift, pos: add(sun.pos, [a2 * Math.cos(t2), a2 * Math.sin(t2), 0]), normal: [0, 0, 1], belt: id, hidden: true, density: 'dense', rich: 1.35});
 		}
+		/* (M6.1, docs/plan-rifthelm-core.md: "Rich veins") a Core belt, one time in two: one more site on a seed of its
+		   own, hidden as the others are and richer than any of them (core.js) */
+		const Kc = typeof module != 'undefined' ? require('./core.js') : root.RiftCore, vn = Kc ? Kc.beltVein(id, star) : null;
+		if (vn) out.push({id: vn.id, name: name + ' · rich vein', kind, rift: false, pos: add(sun.pos, [a * vn.a * Math.cos(th + vn.angle), a * vn.a * Math.sin(th + vn.angle), 0]), normal: [0, 0, 1], belt: id, hidden: true, density: 'dense', rich: vn.rich, vein: true});
 	}
 	return out;
 }

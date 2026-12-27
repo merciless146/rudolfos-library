@@ -205,16 +205,17 @@ function canvas(ctx, F, B, S0, w, h) {
 	const toH = mul(S.o, -1 / len(S.o)), zc = dot(toH, B.f); if (zc <= 0.05) return false;
 	const cx = w / 2 + dot(toH, B.r) * S0 / zc, cy = h / 2 - dot(toH, B.u) * S0 / zc, k = S0 / zc / S.ro, out = H.out || MAW.out;   /* (k: pixels a radius) */
 	const rSh = Math.tan(Math.min(S.angle, 1.4)) * S0 / zc, tilt = Math.abs(dot(H.axis, toH)), ax = [dot(H.axis, B.r), -dot(H.axis, B.u)], rot = Math.atan2(ax[1], ax[0]) + Math.PI / 2;
-	const turn = ((H.t || 0) % MAW.wrap) * 2 * Math.PI / MAW.period / (H.slow ? MAW.slow : 1), sense = dot(cross(H.axis, toH), B.r) * Math.cos(rot) - dot(cross(H.axis, toH), B.u) * Math.sin(rot) > 0 ? 1 : -1;
+	const turn = ((H.t || 0) % MAW.wrap) * 2 * Math.PI / MAW.period / (H.slow ? MAW.slow : 1), sense = dot(cross(H.axis, toH), B.r) * Math.cos(rot) - dot(cross(H.axis, toH), B.u) * Math.sin(rot) > 0 ? -1 : 1;
 	ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-	const halfDisc = far => { ctx.save(); ctx.beginPath(); ctx.rect(-out * k * 1.1, far ? -out * k * 1.1 : 0, out * k * 2.2, out * k * 1.1); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
-		for (let i = 0; i < 7; i++) { const rho = MAW.isco + (i + 0.5) * (out - MAW.isco) / 7, I = Math.pow(MAW.isco / rho, 1.6), g = ctx.createLinearGradient(-rho * k, 0, rho * k, 0), c = [255, 235 - 16 * i | 0, 205 - 26 * i | 0];
+	/* (the far half lies on the side its axis leans to when the axis points at the viewer, the other side when it points away) */
+	const farUp = dot(H.axis, toH) > 0, W = (out - MAW.isco) / 7;
+	const halfDisc = far => { ctx.save(); ctx.beginPath(); ctx.rect(-out * k * 1.1, far == farUp ? -out * k * 1.1 : 0, out * k * 2.2, out * k * 1.1); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+		for (let i = 0; i < 7; i++) { const r0 = MAW.isco + i * W, r1 = r0 + W, rho = (r0 + r1) / 2, I = Math.pow(MAW.isco / rho, 1.6), g = ctx.createLinearGradient(-rho * k, 0, rho * k, 0), c = [255, 235 - 16 * i | 0, 205 - 26 * i | 0];
 			/* the side turning towards the viewer brighter */
 			g.addColorStop(sense > 0 ? 0 : 1, 'rgba(' + c + ',' + Math.min(1, I * 1.25).toFixed(3) + ')'); g.addColorStop(sense > 0 ? 1 : 0, 'rgba(' + c.map((v, j) => v * [0.8, 0.5, 0.3][j] | 0) + ',' + (I * 0.3).toFixed(3) + ')');
-			ctx.strokeStyle = g; ctx.lineWidth = Math.max(1, (out - MAW.isco) / 7 * k * Math.max(0.25, tilt) * 1.05);
-			ctx.beginPath(); ctx.ellipse(0, 0, rho * k, Math.max(0.5, rho * k * tilt), 0, 0, 2 * Math.PI); ctx.stroke();
+			ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r1 * k, Math.max(0.5, r1 * k * tilt), 0, 0, 2 * Math.PI); ctx.ellipse(0, 0, r0 * k, Math.max(0.3, r0 * k * tilt), 0, 0, 2 * Math.PI); ctx.fill('evenodd');
 			/* its turning: a brighter stretch going round each ring in its own time */
-			const a = sense * turn * Math.pow(MAW.isco / rho, 1.5) + i * 2.4; ctx.strokeStyle = 'rgba(255,250,235,' + (I * 0.5).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(0, 0, rho * k, Math.max(0.5, rho * k * tilt), 0, a, a + 0.9); ctx.stroke() }
+			const a = sense * turn * Math.pow(MAW.isco / rho, 1.5) + i * 2.4; ctx.strokeStyle = 'rgba(255,250,235,' + (I * 0.45).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, W * k * Math.max(0.2, tilt) * 0.8); ctx.beginPath(); ctx.ellipse(0, 0, rho * k, Math.max(0.5, rho * k * tilt), 0, a, a + 0.9); ctx.stroke() }
 		ctx.restore() };
 	halfDisc(true);
 	ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, rSh, 0, 7); ctx.fill();

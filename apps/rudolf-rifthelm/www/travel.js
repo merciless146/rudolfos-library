@@ -40,13 +40,15 @@ const hasPlanets = s => G.system(s).planets.length > 0;
 
 /* ---------- misjumps ---------- */
 /* the chance of locking onto the wrong star: from the stars expected within 0.05 pc of the target */
-function misjumpChance(target) {
+/* (M6.1, docs/plan-rifthelm-core.md) k: what a chart leaves of it (core.js misjumpK: a quarter for a Core system in a
+   chart pack the pilot holds; 1 when not given) */
+function misjumpChance(target, k) {
 	const n = G.numberDensity(...at(target)), lam = n * 4 / 3 * Math.PI * Math.pow(TRAVEL.misjumpR, 3);
-	return 1 - Math.exp(-TRAVEL.misjumpK * lam);
+	return (1 - Math.exp(-TRAVEL.misjumpK * lam)) * (k == null ? 1 : k);
 }
 /* where a jump to target lands, from a random number: the target, or (by the chance above) a neighbour of it */
-function arrival(target, rnd) {
-	if (rnd >= misjumpChance(target)) return {star: target, misjump: false};
+function arrival(target, rnd, k) {
+	if (rnd >= misjumpChance(target, k)) return {star: target, misjump: false};
 	const p = at(target), near = G.starsNear(p[0], p[1], p[2], 0.3).filter(s => s.id != target.id);
 	return near.length ? {star: near[Math.floor((rnd * 7919) % 1 * near.length)], misjump: true} : {star: target, misjump: false};
 }

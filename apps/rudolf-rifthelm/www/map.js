@@ -336,7 +336,7 @@ function create() {
 		const Co = window.RiftColonies, col = M.player && Co ? Co.worldColonyAt(M.player, s.id) : null;
 		const o = T.ownerOf(s, M.day), ports = T.portsAt(s, M.day), port = T.portById(ports, T.ORBITAL), sys = G.system(s), live = sys.planets.filter(p => p.life || p.alive).length;
 		const m = o.owner ? F.byId(o.owner) : null, rel = m && M.origin && m.id != M.origin ? F.relation(M.origin, m.id) : 0;
-		const d = M.here ? dist(at(M.here), at(s)) : 0, mj = T.misjumpChance(s);
+		const d = M.here ? dist(at(M.here), at(s)) : 0, Kc = window.RiftCore, mj = T.misjumpChance(s, Kc && M.player ? Kc.misjumpK(M.player, s) : 1);   /* (M6.1: a quarter where a chart pack covers it) */
 		const Se = window.RiftSectors, sec = Se && !s.rift && !s.heart ? Se.sectorAt(at(s)) : null;   /* (its sector, and where in it) */
 		return {sector: sec ? sec.name + ' ' + Se.word() + ' · ' + sec.at.map(v => v.toFixed(1)).join(', ') + ' pc' : null, kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
 			owner: o.owner ? (o.contested ? 'Contested, held by ' : '') + m.name.replace(/^The /, '') + (rel < 0 ? ' (at war with you)' : rel > 0 ? ' (allied)' : '') : (s.rift ? 'The Rift: nobody\'s' : 'Unclaimed space'), ownerCol: rel < 0 ? C.red : rel > 0 ? C.green : C.text,

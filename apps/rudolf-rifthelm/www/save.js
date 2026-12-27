@@ -211,6 +211,8 @@ function cleanExplore(e) {
 	/* (0.9.13) an older save has no bodies found: every system it charted counts as found whole (explore.js) */
 	if (e.seen === undefined) { e.seen = {}; for (const id in e.sys) e.seen[id] = 1 }
 	if (e.site !== undefined) e.site = obj(e.site) ? Object.fromEntries(Object.entries(e.site).filter(([k, v]) => typeof k == 'string' && k.length <= 160 && siteOk(v))) : {};
+	/* (M6.1) the Core's chart packs held: {pack id: day bought}; anything else there is dropped */
+	if (e.charts !== undefined) e.charts = obj(e.charts) ? Object.fromEntries(Object.entries(e.charts).filter(([k, v]) => /^cp:-?\d{1,3}:-?\d{1,3}:-?\d{1,3}$/.test(k) && num(v)).slice(0, 2000)) : {};
 	return e;
 }
 /* put saved module health back on a fresh fit (unknown modules are ignored; health never above the pool) */
@@ -493,7 +495,7 @@ function absorb(P, gal, id) {
 	return P;
 }
 
-const RiftSave = {get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
+const RiftSave = {cleanExplore, get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
 	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey};
 if (typeof module != 'undefined') module.exports = RiftSave; else root.RiftSave = RiftSave;
 })(typeof window != 'undefined' ? window : this);
