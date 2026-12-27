@@ -8,10 +8,11 @@ planets themselves have been discovered by the player - otherwise, only the main
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
-(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), all but **Move carrier here**,
-which comes with Part 4; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
-back, the save; `carriers.js`); the rest of Part 3 (its model, pads and docking, what the services do, its hold) and Parts 4
-to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), and **Move carrier here** with
+Part 4's move within a system; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
+back, the save; `carriers.js`); its model, pads, docking and hold since; **what its services do aboard** (Part 3, item 4: the
+owner, 2026-12-26, "Services that work"; see "As built: the services" under Part 3); Part 4 in part; the rest of Parts 4 to 7
+not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -125,7 +126,38 @@ form** (N within 3 km of it, under 60 m/s, takes the ship aboard: no pads are fl
 its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it is parked by; the depot: N at a constructor
 in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
 (the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
-Still to build here: a flown docking on its pads and its hull as something solid, and the services' work aboard.
+Its pads, the flown docking and its hull as something solid came with plan-rifthelm-drydock-sectors.md Part 9.
+**As built: the services** (the owner, 2026-12-26: "Services that work"; `carriers.js`, `port.js` `deck()` / `deckClick`, `play.js`
+`openCarrier`; 34 checks in `tests/rifthelm_carriersvc_t.js`, 21 in `tests/rifthelm_carriersvc_browser_t.js`). Docked on the
+deck of their own carrier, the pilot has each fitted service on the carrier's screen: a services row as a port's (Refuel,
+Repair, Rearm, Refine Fuel) and, along the bottom, the screens Deck, Market, Hangar, Outfitting and Cartographics (only those
+fitted). The port's own screens are used where it has them, with the carrier as a port no power holds. Where this plan was
+silent, the simplest rule consistent with a starport's was taken, and is recorded here:
+- **Hangar.** Ships and modules are kept aboard as at a port with storage (`hangar.js`): the place is the carrier's own berth,
+  which goes where the carrier goes (after a jump everything stowed is where it is). The Hangar screen is the shipyard's list
+  of stored ships (fly one, the one you came in stowed in its place; send for one kept at a port); Outfitting is the port's
+  screen with nothing sold, bought, recycled or loaded: modules are taken out to storage aboard and fitted from it. Transfers
+  to and from the carrier cost what they do between ports (a flat 100 SU within a system, by distance and size from farther).
+  The carrier is not sold back while a ship or a module is stowed (as with goods in its hold): they are sent for first.
+- **Refuel.** The ship's tanks are filled from the Fuel in the carrier's hold, a tonne a cell, as from the ship's own hold
+  (`fuel.js` transfer). No charge. (The jump burns Fuel from the hold too: the record's separate `fuel` tank is unused.)
+- **Repair and rearm.** Repairs at a port's rate (8% of the ship's value for a wreck from full: `trade.js` repairCost), paid in
+  SU as at a port no power holds (free traders: the coin you hold most of, at their 8% cut). Rearming takes Munitions from the
+  carrier's hold in whole tonnes, all that is missing or none; no charge.
+- **Refinery.** The Water and Coal in the carrier's hold are made into Fuel there, two tonnes to one (a ship's refinery's
+  ratio), at once, at a button; what the ores cost is carried into the Fuel's cost.
+- **Market.** Standing orders, good by good, in SU a tonne: a price it pays (until so many tonnes are aboard) and a price it
+  asks (keeping so many back), never asking less than it pays. Once a day, at midnight, free traders work the orders while it
+  is parked in a system with a port: they sell to it where it pays no less than that port's price for a good the port has in
+  stock, and buy from it where it asks no more for a good the port wants; *start* 1,000 t a day each way, never more than that
+  port has or wants, nor than the pilot can pay for or the hold has room for; at most 30 days are made up after an absence; in
+  a system with no port nobody comes. The pilot pays and is paid in SU through free traders (their 8% cut each way), which
+  with the port's own price as the bound leaves no profit in trading against the same port. The traders' day is told as a
+  message. The port's own stock and demand are not moved by it. (This is Part 5, item 2's traffic in its first form: there is
+  no "open to them" switch yet, an order is the switch.)
+- **Cartographics.** Survey data is sold aboard as at a port no power holds (`explore.js` sell: in the pilot's home coin, at
+  92%), and discoveries are named there.
+Not built here: a wing guest's use of the services (Part 5, item 3), and a permission list.
 1. Buying: at a great port's shipyard, 250,000,000 SU (the owner, 2026-12-26; it began at 3,000,000,000), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
@@ -154,11 +186,35 @@ Still to build here: a flown docking on its pads and its hull as something solid
 site): the jump to another system (`carriers.js` `MOVE`, `canMove`, `orderMove`, `cancelMove`, `moveTick`), ordered from the star
 map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making ready and five resting, Fuel burnt from its own hold
 (a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
-places of item 4 but the safety distance, and the save. **Not built:** the short move within a system and the orrery's button
-(item 1), a route of several jumps given at once (item 2), the power's notice on arrival (item 5), the map's mark of where it is.
+places of item 4 but the safety distance, and the save. **The short move within a system and the orrery's button (item 1)**
+built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **Not built:** a
+route of several jumps given at once (item 2), the power's notice on arrival (item 5), the star map's mark of where it is.
+
+**As built: the move within a system** (`carriers.js` `SHIFT`, `canShift`, `orderShift`; `orrery.js`'s panel button; `play.js`
+`carrierShift`, `carrierMoveStep`; `carrierwords.js`; 19 checks in `tests/rifthelm_carriershift_t.js`, 16 in
+`tests/rifthelm_carriershift_browser_t.js`):
+- In the orrery, with the carrier in the system shown, a body picked has the button **Move carrier here** under its details: a
+  star (the main star or the companion), a world or a moon; not a belt. Only bodies the pilot has found can be picked, as the
+  orrery shows no others. The orrery marks where the carrier is (a green diamond with its name) and, hollow, where it is
+  bound; its lines say "Your carrier: NAME, by WORLD", and at a body "parked here" or "under orders to move here".
+- Time and Fuel, in the spirit of the jump's, shorter (*start*): two hours of the clock to make ready (two minutes of play,
+  as item 1 had it), one hour's rest after, and **5 t of Fuel** from its own hold, up to 10 t with its hold full (the jump's rule
+  for its load). Item 1 first said "no Fuel"; the owner's word of 2026-12-26 asks for a time and a Fuel cost, so it has one.
+  The Fuel is set aside at the order and given back if it is withdrawn.
+- One order at a time, of either kind: no move while a jump is ordered, no jump while a move is; neither while its drive
+  rests. The record is the jump's own (`c.move`) with `local: true`; a save's is believed only when it names the carrier's own
+  system.
+- Shown and withdrawn like a jump: the carrier's screen says "Under orders: it moves to WORLD, in this system, at day …" with
+  **Withdraw the order**; in the orrery the same button on the body it is bound for reads **Withdraw the carrier's order**.
+- At its hour it is by the new body: 5 radii from a world or a moon, 20 of its radii from a star (the companion too). It stays
+  parked by the same port for fitting and selling (only the body changes). Docked aboard, the pilot goes with it and its
+  screen stays open; flying beside it they are left where they were ("without you"), their pad given up; a navigation target
+  set on it follows it. What is stowed in its hangar stays aboard.
+- The button's and the orrery's new words are in all nine languages (`carrierwords.js`; the star map's "Move carrier here" too).
+  It has no key or controller button of its own, as the star map's has none: mouse and touch.
 
 1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
-   preparation, no Fuel), or a body in another system within range (a jump).
+   preparation, no Fuel; as built, 5 t of Fuel: see above), or a body in another system within range (a jump).
 2. Jump range and Fuel: *start* 40 pc per jump (8 times a light ship's), Fuel by distance and by what it carries (as
    0.9.1's weight: the hold, the hangar's ships, the tank), about 1 cell a parsec empty. Several jumps make a route, one
    at a time, as Elite's.
