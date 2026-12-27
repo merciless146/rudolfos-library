@@ -16,7 +16,7 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		const np = await f.evaluate(() => { const D = RiftDebug; D.step(1); const h = D.game.hudData.nowPlaying, m = RiftMusic.state(); return {h, name: m.name, artist: m.artist, at: !!RiftHUD.nowAt} });
 		ok('1a. as it begins, "Now Playing:" with its name and who it is by', np.h && np.h.name == np.name && np.h.artist == np.artist && np.artist && np.at, np);
 		await f.evaluate(() => { const D = RiftDebug; D.pirates(2); D.step(3) }); const c = await until(s => s.kind == 'combat', 4000), lc = await f.evaluate(() => heard(3000));
-		ok('2. pirates ahead: within moments one of the fighting pieces, heard, and louder than the quiet one', c.kind == 'combat' && ['burn', 'dock', 'red'].includes(c.track) && lc > la, {c, lc, la});
+		ok('2. pirates ahead: within moments one of the fighting pieces, heard, and louder than the quiet one', c.kind == 'combat' && ['burn', 'dock', 'red', 'reckon'].includes(c.track) && lc > la, {c, lc, la});
 		/* how much danger: the enemies within 10 km, their equipment against yours, the mass lock felt */
 		const j2 = await f.evaluate(() => RiftDebug.musicJeopardy()), i2 = (await st()).intensity;
 		const j8 = await f.evaluate(() => { const D = RiftDebug; D.pirates(6); D.step(3); return D.musicJeopardy() }), up = await until(s => s.intensity > 0 && s.jeopardy > 0.3, 6000);

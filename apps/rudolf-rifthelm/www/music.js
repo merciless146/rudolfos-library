@@ -41,12 +41,21 @@ const DR = {
 	punk: {k: 'x...x...x...x...', s: '..x...x...x...x.', h: 'x.x.x.x.x.x.x.x.', v: 1},
 	dbeat: {k: 'x..xx...x..xx...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.xo', v: 1},
 	blast: {k: 'x.x.x.x.x.x.x.x.', s: '..x...x...x...x.', h: 'x.xxx.xxx.xxx.xo', v: 1}};
-const HIGH = {rock: 'dbeat', punk: 'blast'};
+/* a synth fight's (Dead Reckoning): the kick off the beat, 3 + 3 + 2; the same with a push; a heartbeat for its breaks; and the fast ones */
+Object.assign(DR, {
+	roll: {k: 'x..x..x...x..x..', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', v: 1},
+	push: {k: 'x..x..x.x..x..x.', s: '....x.......x...', h: '..x...x...x...x.', v: 1},
+	heart: {k: 'x.....x...x.....', h: '....x.......x...', v: 0.9},
+	rush: {k: 'x..x..x.x.xx..x.', s: '....x..x.x..x...', h: 'xxxxxxoxxxxxxxox', v: 1},
+	storm: {k: 'x.x...x.x.xx..x.', s: '....x.......x.xx', h: 'x.oxx.oxx.oxx.ox', v: 1},
+	pound: {k: 'x...x...x...x...', h: '..x...x...x...x.', v: 1}});
+const HIGH = {rock: 'dbeat', punk: 'blast', roll: 'rush', push: 'storm', heart: 'pound'};
 const sixteenths = f => Array.from({length: 16}, (_, i) => [i / 4, f(i), 0.21, i % 4 == 0 ? 1 : 0.8]);
 const gallop = [0, 1, 2, 3].flatMap(b => [[b, 0, 0.42, 1], [b + 0.5, 0, 0.2, 0.8], [b + 0.75, 12, 0.2, 0.85]]);
 const eighths = Array.from({length: 8}, (_, i) => [i / 2, 0, 0.42, i % 2 ? 0.75 : 1]);
 /* a section's letters: n a low drone, P the pads low, p the pads, y keys, b bass, a arpeggio, l lead, h its harmony, d drums
-   (its kit), t snare taps, o hollow drums, e bells, i the airy pad, c a crash at its start, r a riser through its last bar.
+   (its kit), t snare taps, o hollow drums, e bells, i the airy pad, c a crash at its start, r a riser through its last bar;
+   q (a synth fight's) the one high note that pulses through it all.
    A quiet piece comes in low (drone, low pads, bass, then its own middle instrument), gathers towards the middle, where the
    bells, the taps and the lead arrive for the first chorus; a verse, a bridge on other chords, the chorus again and fuller,
    with the lead in harmony; and out as it came in. Each piece has its own (FORMS) */
@@ -62,6 +71,10 @@ FORMS.ascend = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 4], ['Pba', 'A'
 	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['pbaod', 'A', 8, k], ['Pbao', 'A', 8], ['nPa', 'A', 4], ['n', 'A', 4]];
 /* a fighting piece's: an introduction (skipped when a fight begins), then round and round. l: the melody plays at medium too */
 const fight = (k1, k2) => [['Pb', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['l', 'A', 8, k1], ['', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k1], ['l', 'B', 8, k2], ['l', 'A', 8, k2]];
+/* a synth fight's (Dead Reckoning): as a band's, with two breaks (x), where the drums fall back to a heartbeat, the sequence is left
+   almost alone and a riser brings the rest back in */
+const fightSynth = (k1, k2) => [['P', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['x', 'C', 4, 'heart'], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['x', 'B', 4, 'heart'], ['l', 'A', 8, k2], ['l', 'C', 8, k1], ['', 'B', 8, k2],
+	['l', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2]];
 /* a band's parts: the chug (palm-muted, by level: x loud, g soft), the power chords' hits [beat, beats], the bass */
 const CHUG = {a: ['x...x...x...x...', 'x.g.x.g.x.g.x.g.', 'xgg.xgg.xgg.xggg'], b: ['x.....x.x.......', 'x.gxg.x.x.gxg.x.', 'x.gxg.xgx.gxg.xg'], c: ['x...x...x...x...', 'xg..xg..xg..xg..', 'xgxgxgxgxgxgxgxg']};
 /* (the owner, 2026-12-26) who a piece is by, shown with its name as it begins ("Now Playing:", hud.js). The game's own pieces are
@@ -121,7 +134,23 @@ const TRACKS = [
 		hol: [[0.75, 0, 0.8], [1.75, 0, 0.6], [2.5, 2, 0.8], [3.25, 0, 0.6], [3.75, 2, 0.7]], stab: [0, 0.75, 2.5],
 		lead: {A: ['0:14:.5 .5:13:.5 1:11:1 2:9:2', '0:12:1.5 1.5:11:.5 2:9:2', '0:10:1 1:13:1 2:15:2', '0:11:2 2:8:1 3:11:1'], B: ['0:11:1 1:14:1 2:16:2', '0:16:1.5 1.5:15:.5 2:13:2', '0:15:2 2:13:1 3:10:1', '0:15:1 1:11:1 2:15:2'],
 			C: ['0:9:1 1:12:1 2:14:2', '0:10:1 1:13:1 2:15:2', '0:16:2 2:14:2', '0:11:2 2:14:2']},
-		form: fight('punk', 'rock')}];
+		form: fight('punk', 'rock')},
+	/* (the owner, 2026-12-27) Dead Reckoning: a fast fight on synthesisers, not a band. Its character was taken from a clip the owner
+	   gave as inspiration, by measuring it: a rolling sub bass, a kick off the beat, one high note pulsing through everything, a
+	   sequence whose groups of three run across the bar, now and then left almost alone. No note, tune or sound of the clip is in
+	   it: the key, the pace (140 against its 117), the chords, the sequence, the bass line and the melody are the game's own.
+	   ping: the pulsing note (a scale degree: the fifth, which sits with every chord here) and its hits by level;
+	   arp.mask: which of the sequence's notes play below high; arp.acc: the ones struck harder (doubled an octave up at high) */
+	{id: 'reckon', name: 'Dead Reckoning', artist: OWN, mood: 'combat', synth: true, bpm: 140, root: 29, ao: 24, bassMin: 24, leadKind: 'hero', arpKind: 'seq', enter: 4,
+		prog: {A: [0, 0, 5, 6], B: [3, 0, 5, {r: 4, maj: true}], C: [5, 6, 0, 2]},
+		bass: [[0, 0, 0.3, 1], [0.5, 0, 0.22, 0.75], [0.75, 12, 0.2, 0.8], [1.5, 0, 0.45, 1], [2, 0, 0.3, 0.85], [2.5, 0, 0.45, 1], [3.25, 0, 0.22, 0.85], [3.5, 12, 0.4, 0.8]],
+		bassHi: [[0, 0, 0.21, 1], [2, 0, 0.21, 0.9]].concat([0, 1, 2, 3].flatMap(b => [[b + 0.25, 0, 0.21, 0.85], [b + 0.5, b % 2 ? 12 : 0, 0.21, 1], [b + 0.75, 0, 0.21, 0.85]])), bassLow: [[0, 0, 1.4, 1], [1.5, 0, 0.9, 0.8], [2.5, 0, 1.3, 0.9]],
+		arp: {step: 0.25, seq: [0, 3, 2, 0, 4, 2, 1, 5, 2, 3, 0, 4, 2, 3, 1, 2], v: 0.6, mask: 'x.xx.xx.x.xx.xx.', acc: [0, 3, 6, 9, 12, 14]},
+		ping: {d: 4, o: 48, at: [[0, 1, 2, 3], [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], Array.from({length: 16}, (_, i) => i / 4)]},
+		hol: [[0.75, 0, 0.8], [1.5, 2, 0.7], [2.75, 0, 0.8], [3.5, 2, 0.7]], stab: [0, 1.5, 3],
+		lead: {A: ['0:11:1.5 1.5:9:.5 2:7:2', '0:9:1 1:10:1 2:11:2', '0:12:1.5 1.5:11:.5 2:9:2', '0:10:1.5 1.5:8:.5 2:13:2'], B: ['0:12:1 1:14:1 2:10:2', '0:11:1 1:9:1 2:14:2', '0:16:1.5 1.5:14:.5 2:12:2', '0:15:1.5 1.5:14:.5 2:15:2'],
+			C: ['0:12:3 3:14:1', '0:13:3 3:15:1', '0:16:2 2:14:1 3:11:1', '0:13:2 2:11:2']},
+		form: fightSynth('roll', 'push')}];
 const beat = T => 60 / T.bpm, barLen = T => 240 / T.bpm, bars = T => T.form.reduce((n, f) => n + f[2], 0), seconds = T => bars(T) * barLen(T);
 /* where a bar is in the piece: its section, its place in it, whether it is the section's last. A fighting piece has no end */
 function at(T, bar) {
@@ -134,6 +163,11 @@ function layers(T, f, level, intro) {
 	if (T.mood != 'combat') return {on: f[0], kit: f[3], low: false, lv: 1};
 	if (intro) return {on: f[0], kit: null, low: false, lv: 0};
 	const l = f[0].includes('l');
+	/* a synth fight. low: low pads, a slow sub bass, half-time drums, hollow drums, the high note on each beat; medium: the rolling bass,
+	   the off-beat kick, snare and claps, the sequence with gaps in it, the high note twice as often, the lead in some sections; high: the
+	   sequence whole and doubled an octave up, the bass in sixteenths, a fast kit, stabs, the lead throughout and in harmony. In a break (x)
+	   the snare and the lead drop out at medium, and the bass is the slow one; at high both stay but the snare */
+	if (T.synth) { const x = f[0].includes('x'); return level <= 0 ? {on: 'Pbdoq', kit: 'half', low: true, lv: 0} : level == 1 ? {on: x ? 'Ppbadqr' : 'Pbadkq' + (l ? 'l' : ''), kit: f[3], low: x, lv: 1} : {on: x ? 'Ppbadlqr' : 'Ppbadkqslc' + (l ? 'h' : ''), kit: HIGH[f[3]] || 'rush', low: false, lv: 2} }
 	/* low: low pads, a held bass, half-time drums, hollow drums and a slow chug; medium: the band (driving bass, chug, power chords, its
 	   kit and claps, the lead guitar in some sections); high: all of it harder (the lead throughout and in harmony, a faster kit, the
 	   synth arpeggio over the top, a crash at each section) */
@@ -147,8 +181,8 @@ function events(T, bar, level, hit) {
 	const X = [...ch, ...ch.map(n => n + 12)], ao = T.ao || 36;
 	const r0 = ch[0] - T.root > 7 ? ch[0] - 12 : ch[0], lv = Y.lv;   /* (the bass's note under the chord) */
 	if (has('n')) out.push({k: 'drone', t: 0, d: 4, n: [r0, r0 + ch[2] - ch[0]], v: has('b') ? 0.5 : 1});
-	if (has('P')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 12), v: T.rock ? (lv == 0 ? 0.85 : 0.5) : has('p') ? 0.6 : 1});
-	if (has('p')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 24), v: has('P') ? (T.rock ? 0.35 : 0.55) : has('d') ? 0.8 : 1});
+	if (has('P')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 12), v: T.rock || T.synth ? (lv == 0 ? 0.85 : 0.5) : has('p') ? 0.6 : 1});
+	if (has('p')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 24), v: has('P') ? (T.rock || T.synth ? 0.35 : 0.55) : has('d') ? 0.8 : 1});
 	if (has('y') && T.keys) for (const [t, d, v] of T.keys) out.push({k: 'keys', t, d, n: ch.map(n => n + (has('P') ? 12 : 24)), v});   /* (low while the pads are) */
 	if (has('m') && T.chug) { const c = T.chug[lv]; for (let i = 0; i < 16; i++) if (c[i] != '.') out.push({k: 'chug', t: i / 4, d: 0.2, n: [r0 + 12, r0 + 19], v: c[i] == 'x' ? 0.9 : 0.6}) }
 	if (has('g') && T.riff) for (const [t, d] of T.riff[lv - 1] || T.riff[0]) out.push({k: 'gtr', t, d, n: [r0 + 12, r0 + 19, r0 + 24], v: 0.85});
@@ -157,9 +191,12 @@ function events(T, bar, level, hit) {
 	/* (Ascension) a piece with a written sequence plays that, where the others play their chord's arpeggio: T.motif gives, by the
 	   chord's degree, the sequence's notes (scale degrees) and T.motifAt where each falls in a beat [beat's part, which note, beats] */
 	if (has('a') && T.motif) { const m = T.motif[P[A.k % P.length]]; if (m) for (let b = 0; b < 4; b++) T.motifAt.forEach(([t, i, d], j) => out.push({k: 'arp', t: b + t, d, n: deg(T, m[i]), v: T.arp.v * (j ? 0.8 : 1), pan: j % 2 ? 0.35 : -0.35, kind: T.arpKind})) }
+	/* a synth fight's sequence: its filter opens through each section (open, 0 to 1); below high some of its notes are left out */
+	else if (has('a') && T.arp.mask) { const S = T.arp, open = clamp((A.k + 1) / f[2] * 0.7 + (lv == 2 ? 0.3 : 0), 0, 1); S.seq.forEach((i, j) => { if (lv < 2 && S.mask[j] != 'x') return; const hard = S.acc.includes(j), e = {k: 'arp', t: j * S.step, d: S.step, n: X[i] + ao, v: S.v * (hard ? 1 : 0.7), pan: j % 2 ? 0.35 : -0.35, kind: T.arpKind, open}; out.push(e); if (lv == 2 && hard) out.push(Object.assign({}, e, {n: e.n + 12, v: S.v * 0.5, pan: -e.pan})) }) }
 	else if (has('a')) { const S = T.arp; S.seq.forEach((i, j) => { if (i < 0) return; const v = S.v * (j % (1 / S.step) == 0 ? 1 : 0.8), pan = j % 2 ? 0.35 : -0.35; out.push({k: 'arp', t: j * S.step, d: S.step, n: X[i] + ao, v, pan, kind: T.arpKind}) }) }
 	if (has('e') && T.bell) for (const [t, i] of T.bell) out.push({k: 'bell', t, d: 0.5, n: X[i] + ao + 12, v: 0.7, pan: t % 1 ? 0.4 : -0.4});
 	if (has('l')) { const L = T.lead[f[4] || pk]; for (const w of L[A.k % L.length].split(' ')) { const [t, d0, d] = w.split(':').map(Number); out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0) + (T.lo || 24), v: 0.8, kind: T.leadKind}); if (has('h')) out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0 + 2) + (T.lo || 24), v: 0.42, kind: T.leadKind}) } }
+	if (has('q') && T.ping) for (const t of T.ping.at[lv]) out.push({k: 'ping', t, d: 0.12, n: deg(T, T.ping.d) + T.ping.o, v: t % 1 ? 0.5 : 0.8});
 	if (has('s') && T.stab) for (const t of T.stab) out.push({k: 'stab', t, d: 0.35, n: ch.map(n => n + 36), v: 0.8});
 	if (has('o') && T.hol) for (const [t, i, v] of T.hol) out.push({k: 'hollow', t, n: ch[i] + 12 - (ch[i] - T.root > 7 ? 12 : 0), v: Math.min(1, v * (T.holV || 1))});
 	if (has('t') && T.tap) for (let i = 0; i < 16; i++) if (T.tap[i] != '.') out.push({k: 'tap', t: i / 4, v: T.tap[i] == 'x' ? 0.8 : 0.4});
@@ -197,7 +234,7 @@ function levelOfJeopardy(j, was) {
 }
 
 /* ---------- the instruments ---------- */
-const ROCK = {kick: 'rkick', snare: 'rsnare', bass: 'rbass'};   /* (a band's piece plays these in place of the drum machine's and the synth bass) */
+const SYNTH = {bass: 'sub'}, ROCK = {kick: 'rkick', snare: 'rsnare', bass: 'rbass'};   /* (a band's piece plays these in place of the drum machine's and the synth bass) */
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 function voices(C, out, raw) {
 	const g = (v, to) => { const x = C.createGain(); x.gain.value = v; if (to) x.connect(to); return x };
@@ -227,6 +264,19 @@ function voices(C, out, raw) {
 			a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.17 * v, t + 0.006); a.gain.setValueAtTime(0.17 * v, t + d * 0.8); a.gain.linearRampToValueAtTime(0, e);
 			osc('sawtooth', f, t, e).connect(lp); osc('sine', f, t, e).connect(g(0.8, a));
 		},
+		/* a synth fight's bass: a deep sine, and over it two saws a little apart through a filter that growls shut on each note, driven */
+		sub(t, d, n, v) {
+			const f = hz(n), e = t + d + 0.05, lp = flt('lowpass', 300, 7), a = g(0, amps().bass); lp.connect(a);
+			lp.frequency.setValueAtTime(180, t); lp.frequency.linearRampToValueAtTime(700 + 1300 * v, t + 0.02); lp.frequency.exponentialRampToValueAtTime(170, t + Math.max(0.12, Math.min(d, 0.5)));
+			a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.75 * v, t + 0.006); a.gain.setValueAtTime(0.66 * v, t + d * 0.85); a.gain.linearRampToValueAtTime(0, e);
+			osc('sawtooth', f, t, e, -14).connect(lp); osc('sawtooth', f, t, e, 14).connect(lp); osc('square', f * 2, t, e).connect(g(0.25, lp));
+			const s = g(0, pump); osc('sine', f, t, e).connect(s); osc('sine', f * 2, t, e).connect(g(0.35, s)); s.gain.setValueAtTime(0, t); s.gain.linearRampToValueAtTime(0.26 * v, t + 0.006); s.gain.setValueAtTime(0.26 * v, t + d * 0.85); s.gain.linearRampToValueAtTime(0, e);
+		},
+		/* the one high note: a short glassy tick, a little of it in the echo */
+		ping(t, d, n, v) {
+			const f = hz(n), e = t + 0.16, a = g(0); a.connect(pan(0.12, dry)); a.connect(g(0.35, echo)); osc('sine', f, t, e).connect(a); osc('triangle', f * 2, t, e).connect(g(0.18, a));
+			a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.085 * v, t + 0.003); a.gain.exponentialRampToValueAtTime(0.0006, t + 0.14); a.gain.linearRampToValueAtTime(0, e);
+		},
 		pad(t, d, ns, v) {
 			const at = Math.min(0.9, d * 0.3), e = t + d + 1.5, lp = flt('lowpass', 650, 0.8), a = g(0); lp.connect(a); a.connect(pump); a.connect(g(0.5, room));
 			lp.frequency.setValueAtTime(650, t); lp.frequency.linearRampToValueAtTime(1500, t + d * 0.6); lp.frequency.linearRampToValueAtTime(800, e);
@@ -234,7 +284,11 @@ function voices(C, out, raw) {
 			const L = pan(-0.55, lp), R = pan(0.55, lp);
 			for (const n of ns) { osc('sawtooth', hz(n), t, e, -9).connect(g(0.14, L)); osc('sawtooth', hz(n), t, e, 9).connect(g(0.14, R)) }
 		},
-		arp(t, d, n, v, p, kind) {
+		arp(t, d, n, v, p, kind, open) {
+			/* a sequencer's voice: two saws and a resonant filter that snaps shut, opened wider as the section goes on */
+			if (kind == 'seq') { const f = hz(n), len = 0.17, e = t + len + 0.02, top = 900 + 4200 * (open || 0) * (0.5 + v * 0.5), lp = flt('lowpass', top, 6), a = g(0), o = pan(p || 0, pump); lp.connect(a); a.connect(o); a.connect(g(0.4, echo)); a.connect(g(0.12, room));
+				lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(420, t + len); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.42 * v, t + 0.004); a.gain.exponentialRampToValueAtTime(0.003, t + len); a.gain.linearRampToValueAtTime(0, e);
+				osc('sawtooth', f, t, e, -8).connect(lp); osc('sawtooth', f, t, e, 8).connect(lp); osc('square', f / 2, t, e).connect(g(0.3, lp)); return }
 			/* a harp: a soft pluck that rings on in the hall */
 			if (kind == 'harp') { const f = hz(n), e = t + 1.3, a = g(0), o = pan(p || 0, dry); a.connect(g(0.7, o)); a.connect(g(0.35, echo)); a.connect(g(0.7, room)); osc('triangle', f, t, e).connect(a); osc('sine', f * 2, t, e).connect(g(0.35, a)); osc('sine', f * 3, t, t + 0.2).connect(g(0.12, a));
 				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.3 * v, t + 0.004); a.gain.exponentialRampToValueAtTime(0.002, e - 0.03); a.gain.linearRampToValueAtTime(0, e); return }
@@ -253,6 +307,11 @@ function voices(C, out, raw) {
 				for (const o of [o1, o2]) { o.frequency.setValueAtTime(f * 0.97, t); o.frequency.linearRampToValueAtTime(f, t + 0.05) }
 				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.5 * v, t + 0.012); a.gain.setValueAtTime(0.42 * v, t + d); a.gain.linearRampToValueAtTime(0, e);
 				if (d > 0.45) { const vib = g(0), lfo = osc('sine', 5.8, t, e); lfo.connect(vib); vib.connect(o1.detune); vib.connect(o2.detune); vib.gain.setValueAtTime(0, t + 0.2); vib.gain.linearRampToValueAtTime(22, t + 0.5) } return }
+			/* a synth fight's lead: five saws spread wide, its filter opening as the note is struck: broad and bright */
+			if (kind == 'hero') { const lp = flt('lowpass', 1200, 1.5), a = g(0); lp.connect(a); a.connect(dry); a.connect(g(0.5, echo)); a.connect(g(0.45, room)); lp.frequency.setValueAtTime(1200, t); lp.frequency.linearRampToValueAtTime(4600, t + 0.06); lp.frequency.exponentialRampToValueAtTime(2400, t + Math.max(0.2, d));
+				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.2 * v, t + 0.012); a.gain.setValueAtTime(0.17 * v, t + d); a.gain.linearRampToValueAtTime(0, e);
+				const vib = d > 0.45 ? g(0) : null; if (vib) { const lfo = osc('sine', 5.6, t, e); lfo.connect(vib); vib.gain.setValueAtTime(0, t + 0.2); vib.gain.linearRampToValueAtTime(14, t + 0.5) }
+				for (const dt of [-16, -7, 0, 7, 16]) { const o = osc('sawtooth', f, t, e, dt); o.connect(g(dt ? 0.6 : 0.9, lp)); if (vib) vib.connect(o.detune) } return }
 			/* a whistle: nearly a sine, breathy at its start, with a slow deep vibrato */
 			if (kind == 'sine') { const a = g(0); a.connect(dry); a.connect(g(0.45, echo)); a.connect(g(0.6, room)); const o1 = osc('sine', f, t, e), o2 = osc('triangle', f, t, e); o1.connect(a); o2.connect(g(0.25, a));
 				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.14 * v, t + 0.07); a.gain.setValueAtTime(0.12 * v, t + d); a.gain.linearRampToValueAtTime(0, e);
@@ -361,8 +420,10 @@ function voices(C, out, raw) {
 		bar(T, bar, t0, level, hit) {
 			const E = events(T, bar, level, hit); if (!E) return false; const b = 60 / T.bpm;
 			for (const e of E) { const t = t0 + e.t * b, k = e.k;
-				if (T.rock && ROCK[k]) V[ROCK[k]](t, k == 'bass' ? e.d * b : e.v, k == 'bass' ? e.n : undefined, e.v);
-				else if (k == 'pad' || k == 'air' || k == 'stab' || k == 'keys' || k == 'drone' || k == 'gtr') V[k](t, e.d * b, e.n, e.v); else if (k == 'chug') V.chug(t, e.d, e.n, e.v); else if (k == 'bass' || k == 'lead') V[k](t, e.d * b, e.n, e.v, e.kind); else if (k == 'arp') V.arp(t, e.d * b, e.n, e.v, e.pan, e.kind); else if (k == 'bell') V.bell(t, e.n, e.v, e.pan);
+				if (T.synth && SYNTH[k]) V[SYNTH[k]](t, e.d * b, e.n, e.v);
+				else if (k == 'ping') V.ping(t, e.d * b, e.n, e.v);
+				else if (T.rock && ROCK[k]) V[ROCK[k]](t, k == 'bass' ? e.d * b : e.v, k == 'bass' ? e.n : undefined, e.v);
+				else if (k == 'pad' || k == 'air' || k == 'stab' || k == 'keys' || k == 'drone' || k == 'gtr') V[k](t, e.d * b, e.n, e.v); else if (k == 'chug') V.chug(t, e.d, e.n, e.v); else if (k == 'bass' || k == 'lead') V[k](t, e.d * b, e.n, e.v, e.kind); else if (k == 'arp') V.arp(t, e.d * b, e.n, e.v, e.pan, e.kind, e.open); else if (k == 'bell') V.bell(t, e.n, e.v, e.pan);
 				else if (k == 'tom' || k == 'hollow') V[k](t, e.n, e.v); else if (k == 'hat') V.hat(t, e.v, e.open); else if (k == 'rise') V.rise(t, e.d * b, e.v); else V[k](t, e.v) }
 			return true;
 		}};
