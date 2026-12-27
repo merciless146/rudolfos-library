@@ -836,6 +836,7 @@ function contacts() {
 		+ '<section class="pt-card"><h2>War office</h2>' + (o ? fronts.map(w => { const en = w.a == o ? w.b : w.a; return '<div class="pt-front"><span>Front vs ' + esc(nm(en)) + '</span><span class="gold">' + w.systems.length + ' systems</span></div>' }).join('') || '<p class="muted">At peace.</p>' : '<p class="muted">None here.</p>')
 		+ (o ? warAssaults(o, d) : '')
 		+ (o ? '<p class="small">' + (me.commission ? 'Commissioned with the ' + esc(nm(me.commission)) + '.' : 'A commission makes your kills on contested ground count double for this power, and its enemies\' ships fight you on sight.') + '</p><button class="pt-ghost" data-act="enlist"' + (me.commission == o || rel(o) < 0 ? ' disabled' : '') + '>' + (me.commission == o ? 'Commissioned here' : 'Enlist with the ' + esc(nm(o))) + '</button>' : '') + '</section>'
+		+ stewardCard()
 		+ insurance()
 		+ broker()
 		+ merchant()
@@ -870,6 +871,22 @@ function insurance() {
 		+ (I && I.owed > 0 ? ' <button class="pt-ghost" data-act="inspay"' + ((me.wallet[I.code] || 0) <= 0 ? ' disabled' : '') + '>Pay what\'s owed</button>' : '')
 		+ (I ? ' <button class="pt-ghost" data-act="inscancel">Cancel the policy</button>' : '') + '</section>';
 }
+/* (M6.3, docs/plan-rifthelm-core.md: "The journal") the Core's story on the Status screen: the act, what is under way and
+   where, what is done and what has been learned (story.js journal). Nothing before the story begins */
+function journalBlock() {
+	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
+	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(Y.text('story.none')) + '</p>')
+		+ (j.current.some(c => c.place) && env.storyPlot ? '<button class="pt-ghost" data-act="storyplot">Plot a route to ' + esc(j.current.find(c => c.place).place.name) + '</button>' : '')
+		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
+		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
+}
+/* (M6.3: "The voice: the Steward") the Steward contact at a Precursor anchorage: silent until a lodestone is aboard */
+function stewardCard() {
+	const Y = window.RiftStory, s = Y && !env.carrier ? Y.steward(P(), env.port) : null; if (!s || !s.present) return '';
+	return '<section class="pt-card" id="steward"><h2>' + esc(Y.text('story.steward')) + '</h2><p class="small">' + esc(Y.text(s.line)) + '</p>'
+		+ (s.canHear ? '<button class="pt-primary" data-act="steward">' + esc(Y.text('story.steward.hear')) + '</button>' : '') + '</section>';
+}
 function status() {
 	const me = P(), d = env.day;
 	const reps = F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
@@ -878,6 +895,7 @@ function status() {
 		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + (Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') || '<span class="muted">empty</span>') + '</div>'
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
+		+ journalBlock()
 		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
 }
@@ -952,6 +970,8 @@ function click(e) {
 	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'steward') { const r = env.storyHear ? env.storyHear() : []; env.cue(r.length ? 'docked' : 'refused') }
+	if (act == 'storyplot') { env.cue(env.storyPlot && env.storyPlot() ? 'tick' : 'refused') }
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	/* (Part 7) names of one's own: Keep (an empty box gives the default back), and Random (a name already checked, into the box) */
 	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? 'Named: ' + r.name + '. The name goes in the charts.' : 'The default name is back.') : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
