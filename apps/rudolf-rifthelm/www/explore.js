@@ -32,7 +32,10 @@ const req = (n, g) => isNode ? require('./' + n) : root[g];
 const Ca = req('career.js', 'RiftCareer'), G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), R = req('reputation.js', 'RiftReputation');
 
 const EXPLORE = {reach: {C: 40, B: 80, A: Infinity}, longSweep: 30, longK: 2, still: 5, sweep: 8, survey: 12, surveyRadii: 6, first: 2.5, chart: 40, days: 20, ruinSearch: 20, worldSearch: 8, excavation: {base: 3500, pc: 250},
-	value: {Gas: 120, Barren: 90, Exotic: 160, Desert: 140, Tundra: 160, Ocean: 450, EarthLike: 700, Forest: 900, Terra: 900, Wasteland: 500}, life: 1500, ruin: 6000};
+	value: {Gas: 120, Barren: 90, Exotic: 160, Desert: 140, Tundra: 160, Ocean: 450, EarthLike: 700, Forest: 900, Terra: 900, Wasteland: 500}, life: 1500, ruin: 6000,
+	/* (the Ultra worlds plan, Part 9 item 7) exploration data from a system with a Wasteland world "will also pay 150%": its
+	   chart, its worlds' surveys and landings, and its sites' data */
+	wasteland: 1.5};
 const keyOf = (starId, planetName) => starId + '|' + planetName;
 const at = s => s.at || [s.x, s.y, s.z];
 const record = P => { P.explore = P.explore || {sys: {}, pl: {}, sold: {}, names: {}}; P.explore.land = P.explore.land || {}; return P.explore };
@@ -47,7 +50,11 @@ function charted(star, planet, port) {
 }
 /* what a planet's survey is worth, in SU (before the first-discovery bonus) */
 /* (the Rift's worlds: twice as much; a Precursor ruin three times a ruin's) */
-function worth(p) { return ((EXPLORE.value[p.type] || 100) * (1 + p.esi) + (p.alive ? EXPLORE.life : 0) + (p.ruins ? EXPLORE.ruin * (p.precursor ? 3 : 1) : 0)) * (p.rift ? 2 : 1) }
+/* (and every world of a system with a Wasteland world half again as much: galaxy.js marks them, wastes) */
+function worth(p) { return ((EXPLORE.value[p.type] || 100) * (1 + p.esi) + (p.alive ? EXPLORE.life : 0) + (p.ruins ? EXPLORE.ruin * (p.precursor ? 3 : 1) : 0)) * (p.rift ? 2 : 1) * (p.wastes ? EXPLORE.wasteland : 1) }
+/* the same for what is sold by the system and not by a world (its chart, its sites' data): 1.5 in a system with a Wasteland world */
+const WASTE = new Map();
+function wasteK(id) { if (!String(id).startsWith('R:')) return 1; if (!WASTE.has(id)) { const s = starById(id); WASTE.set(id, s && G.wasteland(s) ? EXPLORE.wasteland : 1) } return WASTE.get(id) }
 
 /* lone surface ports (landing L2.2: surface.js), which no beacon shows: found by a ground scan on their world, or
    from a cartographer's charts. Kept by star and port id, with the day found */
@@ -184,7 +191,7 @@ const charted_ = (P, starId) => !!(P.explore && P.explore.sys[starId] != null);
 /* the data not yet sold: [{key, kind: 'system'|'planet', label, su}] */
 function unsold(P) {
 	const X = record(P), out = [];
-	for (const id in X.sys) if (!X.sold[id]) out.push({key: id, kind: 'system', label: 'System chart', su: EXPLORE.chart});
+	for (const id in X.sys) if (!X.sold[id]) out.push({key: id, kind: 'system', label: 'System chart', su: EXPLORE.chart * wasteK(id)});
 	for (const k in X.land) {
 		const e = X.land[k]; if (e.s) continue;
 		const [id, name] = k.split('|'), p = planetByKey(id, name);
@@ -199,7 +206,7 @@ function unsold(P) {
 	const St = siteWorth();
 	for (const k in X.site || {}) {
 		const e = X.site[k]; if (!e.b || !St) continue;
-		const [id, sid] = k.split('|'), worth = St.dataWorth({kind: e.k, rift: id.startsWith('R:')}, e.b) * (e.f ? EXPLORE.first : 1), su = Math.max(0, worth - (e.s || 0));
+		const [id, sid] = k.split('|'), worth = St.dataWorth({kind: e.k, rift: id.startsWith('R:'), waste: wasteK(id) > 1}, e.b) * (e.f ? EXPLORE.first : 1), su = Math.max(0, worth - (e.s || 0));
 		if (su < 1) continue;
 		out.push({key: k, kind: 'site', label: siteLabel(sid, e) + (e.f ? ' · first' : ''), su, first: !!e.f, worth});
 	}
@@ -211,7 +218,7 @@ function unsold(P) {
 const siteWorth = () => isNode ? require('./sites.js') : root.RiftSites;
 const artifactsMod = () => isNode ? require('./artifacts.js') : root.RiftArtifacts;
 /* a site's name in the data list: "Vela b, ruin field" */
-function siteLabel(sid, e) { const m = /^site:(.+):(field|outlier|precursor)$/.exec(sid); return m ? m[1] + ', ' + ({field: 'ruin field', outlier: 'outlying ruin', precursor: 'Precursor site'})[m[2]] + ' · site data' : sid }
+function siteLabel(sid, e) { const m = /^site:(.+):(field|outlier|precursor)\d*$/.exec(sid);   /* (precursor2: a Wasteland system's second, sites.js) */ return m ? m[1] + ', ' + ({field: 'ruin field', outlier: 'outlying ruin', precursor: 'Precursor site'})[m[2]] + ' · site data' : sid }
 /* a planet from its key (the star's id holds its sector and index) */
 function planetByKey(id, name) { const s = starById(id); if (!s) return null; const pl = G.system(s).planets; return pl.find(p => p.name == name) || pl.flatMap(p => p.moons || []).find(m => m.name == name) || null }
 const STARS = new Map();
@@ -317,6 +324,6 @@ function accept(P, m, day) {
 /* a survey done: mark the contracts it completes */
 function surveyDone(P, starId, planetName) { for (const m of P.missions || []) if (m.kind == 'explore' && m.type != 'excavation' && !m.done && m.star.id == starId && m.planet == planetName) m.surveyed = true }   /* (an excavation is the ground's: L4.3) */
 
-const RiftExplore = {observed, observe, AU_S, bodies, seenOf, hasSeen, found: found, foundBodies: found_, seeAll, see, reachOf, inReach, migrateSeen, excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
+const RiftExplore = {wasteK, observed, observe, AU_S, bodies, seenOf, hasSeen, found: found, foundBodies: found_, seeAll, see, reachOf, inReach, migrateSeen, excavated, groundDone, ruinsNear, siteKey, siteRec, siteSeen, siteMark, find, landed, landWorth, landedOn, deposits, EXPLORE, keyOf, charted, worth, chartSystem, survey, surveyed, isCharted: charted_, unsold, sell, nameable, rename, nameOf, offers, ruinsNear, accept, surveyDone, starById, planetByKey};
 if (isNode) module.exports = RiftExplore; else root.RiftExplore = RiftExplore;
 })(typeof window != 'undefined' ? window : this);
