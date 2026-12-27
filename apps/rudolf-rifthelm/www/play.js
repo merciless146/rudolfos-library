@@ -4144,7 +4144,7 @@ function cityOf(b) {
 	if (b.cityDay !== day) {
 		b.cityDay = day;
 		const col = Co.worldColonyAt(game.P, scene.star.id), d = Li.density(b.src, T.population(scene.star, game.day, col && col.pop || 0), col ? col.world : null);
-		b.city = d > 0 ? [d, (b.seed || 1) % 4096] : null;
+		b.city = d > 0 ? [d, (b.seed || 1) % 4096] : null; b.cityC = d > 0 ? Li.look(b.src) : null;   /* (Ultra worlds Part 8: their colours by the world's materials, and whether it is locked) */
 	}
 	return b.city;
 }
@@ -4280,7 +4280,7 @@ function draw() {
 			const pal = b.pal || (b.pal = avgColour(b));
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
 			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE}); game.lod.meshes++; continue }
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b),   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
+			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
 				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: pal} : null});
 			if (b.ring && !far) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE});   /* rings scatter light: lit even edge-on; (L3.2) their flat bands fade out up close, where their asteroids are */
 		}
