@@ -69,6 +69,9 @@ const FORMS = {
 /* (Ascension) the cover's: its sequence comes in low after the drone, pads and bass, and stays to the end */
 FORMS.ascend = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 4], ['Pba', 'A', 8], ['Pbao', 'B', 8], ['pbaod', 'A', 8, k], ['pbaoltedc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
 	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['pbaod', 'A', 8, k], ['Pbao', 'A', 8], ['nPa', 'A', 4], ['n', 'A', 4]];
+/* (Above the Asteroids) its sequence waits until the low instruments have stood alone, then stays to the end */
+FORMS.above = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 8], ['nPbo', 'B', 8], ['Pbao', 'A', 8], ['pbaod', 'B', 8, k], ['pbaoltedc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
+	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['Pbao', 'A', 8], ['nPb', 'A', 4], ['n', 'A', 4]];
 /* a fighting piece's: an introduction (skipped when a fight begins), then round and round. l: the melody plays at medium too */
 const fight = (k1, k2) => [['Pb', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['l', 'A', 8, k1], ['', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k1], ['l', 'B', 8, k2], ['l', 'A', 8, k2]];
 /* a synth fight's (Dead Reckoning): as a band's, with two breaks (x), where the drums fall back to a heartbeat, the sequence is left
@@ -117,6 +120,19 @@ const TRACKS = [
 		lead: {A: ['0:11:2 2:10:1 3:8:1', '0:8:3 3:6:1', '0:9:2 2:11:1 3:13:1', '0:11:4'], A2: ['0:13:1.5 1.5:11:.5 2:9:2', '0:11:2 2:8:2', '0:13:1 1:14:1 2:16:2', '0:13:2 2:11:2'],
 			B: ['0:9:2 2:7:2', '0:9:3 3:6:1', '0:9:1.5 1.5:11:1.5 3:12:1', '0:13:4'], C: ['0:7:2 2:10:2', '0:9:2 2:6:2', '0:8:2 2:11:2', '0:12:2 2:9:2']},
 		form: FORMS.ascend('soft')},
+	/* (the owner, 2026-12-27) Above the Asteroids: an answer to "Below the Asteroids" by RealX (Jon H Haraldsson), a released song.
+	   What it keeps of that song is its character, by measuring it: its pace, a minor key's four chords going round a bar each (i, VI,
+	   VII, v), and a sequence turning over a deep bass. The song is in C minor and its sequence runs in sixes; this is in D minor, ten
+	   semitones lower, and in plain fours. The melody, the sequence, the other chords and the form are the game's own: none of the
+	   song's tune or sound is in it */
+	{id: 'above', name: 'Above the Asteroids', artist: OWN + ', inspired by RealX', mood: 'ambient', bpm: 73, root: 26, ao: 36, arpKind: 'seq', leadKind: 'hero',
+		prog: {A: [0, 5, 6, 4], B: [3, 5, 0, 6], C: [5, 6, 3, 4]}, bassMin: 26,
+		bass: [[0, 0, 1.4, 1], [1.5, 0, 0.45, 0.7], [2, 0, 1.4, 0.9], [3.5, 12, 0.45, 0.6]],
+		arp: {step: 0.25, seq: [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 3, 1, 4, 2, 1, 2], v: 0.45},
+		bell: [[0.5, 3], [1.75, 5], [3.5, 4]], hol: [[0, 0, 0.8], [1.5, 2, 0.6], [2.5, 0, 0.7], [3.25, 1, 0.5]], tap: '....x..g....x...',
+		lead: {A: ['0:9:1.5 1.5:10:.5 2:11:2', '0:12:1 1:11:1 2:9:2', '0:10:1.5 1.5:11:.5 2:13:2', '0:11:3 3:10:1'], A2: ['0:14:1.5 1.5:12:.5 2:11:2', '0:12:1.5 1.5:14:.5 2:16:2', '0:15:2 2:13:2', '0:13:1 1:15:1 2:11:2'],
+			B: ['0:10:2 2:12:2', '0:14:3 3:12:1', '0:11:1.5 1.5:12:.5 2:14:2', '0:13:2 2:10:2'], C: ['0:9:4', '0:10:2 2:13:2', '0:12:2 2:14:2', '0:15:2 2:13:2']},
+		form: FORMS.above('soft')},
 	{id: 'burn', name: 'Burn Vector', artist: OWN, mood: 'combat', rock: true, bpm: 128, root: 28, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.a, riff: [[[0, 1.4], [2, 1.4]], [[0, 0.7], [0.75, 0.6], [1.5, 1.8], [3.5, 0.45]]],
 		prog: {A: [0, 5, 6, 0], B: [0, 2, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: sixteenths(i => i % 4 == 2 ? 12 : 0), bassLow: [[0, 0, 1.8, 1], [2, 0, 1.8, 0.9]], arp: {step: 0.25, seq: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1], v: 0.36},
 		hol: [[0.75, 0, 0.8], [1.5, 2, 0.7], [2.75, 0, 0.8], [3.25, 2, 0.6], [3.5, 0, 0.7]], stab: [0, 1.5, 3],
@@ -180,7 +196,7 @@ function events(T, bar, level, hit) {
 	const f = A.f, pk = f[1], Y = layers(T, f, level == null ? 1 : level, T.mood == 'combat' && bar < (T.enter || 0)), on = Y.on, P = T.prog[pk], ch = chordOf(T, P[A.k % P.length]), out = [], has = c => on.includes(c);
 	const X = [...ch, ...ch.map(n => n + 12)], ao = T.ao || 36;
 	const r0 = ch[0] - T.root > 7 ? ch[0] - 12 : ch[0], lv = Y.lv;   /* (the bass's note under the chord) */
-	if (has('n')) out.push({k: 'drone', t: 0, d: 4, n: [r0, r0 + ch[2] - ch[0]], v: has('b') ? 0.5 : 1});
+	if (has('n')) { const dn = r0 + (T.bassMin && r0 < T.bassMin ? 12 : 0); out.push({k: 'drone', t: 0, d: 4, n: [dn, dn + ch[2] - ch[0]], v: has('b') ? 0.5 : 1}) }
 	if (has('P')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 12), v: T.rock || T.synth ? (lv == 0 ? 0.85 : 0.5) : has('p') ? 0.6 : 1});
 	if (has('p')) out.push({k: 'pad', t: 0, d: 4, n: ch.map(n => n + 24), v: has('P') ? (T.rock || T.synth ? 0.35 : 0.55) : has('d') ? 0.8 : 1});
 	if (has('y') && T.keys) for (const [t, d, v] of T.keys) out.push({k: 'keys', t, d, n: ch.map(n => n + (has('P') ? 12 : 24)), v});   /* (low while the pads are) */
@@ -198,7 +214,7 @@ function events(T, bar, level, hit) {
 	if (has('l')) { const L = T.lead[f[4] || pk]; for (const w of L[A.k % L.length].split(' ')) { const [t, d0, d] = w.split(':').map(Number); out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0) + (T.lo || 24), v: 0.8, kind: T.leadKind}); if (has('h')) out.push({k: 'lead', t, d: d * 0.94, n: deg(T, d0 + 2) + (T.lo || 24), v: 0.42, kind: T.leadKind}) } }
 	if (has('q') && T.ping) for (const t of T.ping.at[lv]) out.push({k: 'ping', t, d: 0.12, n: deg(T, T.ping.d) + T.ping.o, v: t % 1 ? 0.5 : 0.8});
 	if (has('s') && T.stab) for (const t of T.stab) out.push({k: 'stab', t, d: 0.35, n: ch.map(n => n + 36), v: 0.8});
-	if (has('o') && T.hol) for (const [t, i, v] of T.hol) out.push({k: 'hollow', t, n: ch[i] + 12 - (ch[i] - T.root > 7 ? 12 : 0), v: Math.min(1, v * (T.holV || 1))});
+	if (has('o') && T.hol) for (const [t, i, v] of T.hol) out.push({k: 'hollow', t, n: ch[i] + 12 - (ch[i] - T.root > 7 && ch[i] >= 36 ? 12 : 0), v: Math.min(1, v * (T.holV || 1))});
 	if (has('t') && T.tap) for (let i = 0; i < 16; i++) if (T.tap[i] != '.') out.push({k: 'tap', t: i / 4, v: T.tap[i] == 'x' ? 0.8 : 0.4});
 	if ((has('c') && A.k == 0) || hit) out.push({k: 'crash', t: 0, v: T.mood == 'combat' ? 0.9 : 0.45});
 	if (has('r') && A.last) out.push({k: 'rise', t: 0, d: 4, v: 0.8});
