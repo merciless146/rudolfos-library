@@ -102,7 +102,7 @@ const ECON = {extraction: {makes: 'res', uses: ['Food', 'Machinery', 'Water']}, 
 	tourism: {makes: [], uses: ['Food', 'Medicine', 'Artefacts']}, contraband: {makes: [], uses: []},
 	ice: {makes: ['Water'], uses: ['Machinery', 'Fuel']}, ruins: {makes: ['Artefacts'], uses: ['Machinery', 'Food']}};
 /* what each kind of world gives a port on or over it */
-const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4},
+const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4}, Wasteland: {extraction: 1},
 	Ocean: {agriculture: 0.8, ice: 0.2}, Terra: {agriculture: 0.7, tourism: 0.3}, Forest: {agriculture: 0.7, tourism: 0.3}, EarthLike: {agriculture: 0.5, hightech: 0.2, tourism: 0.3}};
 /* what each kind of port runs, and how much of its mix comes from its world instead */
 const PORT_ECON = {

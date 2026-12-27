@@ -12,19 +12,22 @@ const pct = x => (100 * x).toFixed(1) + '%';
 
 /* ---- before and after ---- */
 const OLD = ['i', 'a', 'M', 'R', 'rho', 've', 'g', 'Teq', 'Ts', 'atmo', 'bars', 'gas', 'inHZ', 'locked', 'esi', 'water', 'life', 'alive', 'type', 'ring', 'res', 'name', 'year', 'day', 'ringDensity', 'dried', 'host', 'ruins', 'rift', 'precursor', 'moon', 'parent', 'dist', 'titan'];
-const BEFORE = {normal: 'f17af11f81ebfd3ba8f1486b6e3e38f32acbd512d5408bbc43a90a77831593d7', rift: '50fe480e803a8270c3958b34eea1a59b9f65ae9a085aeb15c1eaa3a3626d6d77'};
+/* (rift: with the type and the life of its habitable worlds left out, water and an ESI of 0.7 or more: those became
+   living worlds and Wastelands, Part 1 item 6 and Part 9, tests/rifthelm_riftlife_t.js; riftAll, with them in, is what
+   the Rift was before that) */
+const BEFORE = {normal: 'f17af11f81ebfd3ba8f1486b6e3e38f32acbd512d5408bbc43a90a77831593d7', rift: '6f619162589f7a524bf0c12ba31bdbe61342c15f13693900f26224bf3194798b', riftAll: '50fe480e803a8270c3958b34eea1a59b9f65ae9a085aeb15c1eaa3a3626d6d77'};
 const val = v => typeof v == 'number' ? v.toPrecision(9) : Array.isArray(v) ? '[' + v.join(',') + ']' : String(v);
 /* (materials added after these facts, from draws of their own, are left out of a world's list: the rest must be as it was) */
 const LATER = ['Lithium', 'Sodium'];
-function digest(stars) {
+function digest(stars, mask) {
 	const h = crypto.createHash('sha256');
-	const one = p => { let s = ''; for (const k of OLD) if (k in p) s += k + '=' + val(k == 'res' ? p.res.filter(g => !LATER.includes(g)) : p[k]) + ';'; return s };
+	const one = p => { const skip = mask ? mask(p) : []; let s = ''; for (const k of OLD) if (k in p && !skip.includes(k)) s += k + '=' + val(k == 'res' ? p.res.filter(g => !LATER.includes(g)) : p[k]) + ';'; return s };
 	for (const s of stars) { const sy = G.system(s); h.update(s.id + '|' + sy.planets.length + '\n'); for (const p of sy.planets) { h.update(one(p) + '\n'); for (const m of p.moons || []) h.update(' ' + one(m) + '\n') } }
 	return h.digest('hex');
 }
 const S5 = G.sampleGalaxy(5000, 4242);
 ok('1. no field a world had before has changed: 5,000 sampled systems of the normal galaxy, compared with before', digest(S5) == BEFORE.normal);
-ok('2. nor in the Rift: the same 5,000 systems\' other selves', digest(S5.map(G.riftOf)) == BEFORE.rift);
+ok('2. nor in the Rift, but the type and the life of its habitable worlds (now living worlds or Wastelands): the same 5,000 systems\' other selves', digest(S5.map(G.riftOf), p => p.water && p.esi >= 0.7 ? ['type', 'alive'] : []) == BEFORE.rift && digest(S5.map(G.riftOf)) != BEFORE.riftAll);
 
 /* ---- the facts ---- */
 const FACT = ['sea', 'air', 'flora', 'floraCol', 'floraThin', 'sand', 'ice'];

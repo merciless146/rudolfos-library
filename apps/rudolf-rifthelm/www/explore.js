@@ -32,7 +32,7 @@ const req = (n, g) => isNode ? require('./' + n) : root[g];
 const Ca = req('career.js', 'RiftCareer'), G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), R = req('reputation.js', 'RiftReputation');
 
 const EXPLORE = {reach: {C: 40, B: 80, A: Infinity}, longSweep: 30, longK: 2, still: 5, sweep: 8, survey: 12, surveyRadii: 6, first: 2.5, chart: 40, days: 20, ruinSearch: 20, worldSearch: 8, excavation: {base: 3500, pc: 250},
-	value: {Gas: 120, Barren: 90, Exotic: 160, Desert: 140, Tundra: 160, Ocean: 450, EarthLike: 700, Forest: 900, Terra: 900}, life: 1500, ruin: 6000};
+	value: {Gas: 120, Barren: 90, Exotic: 160, Desert: 140, Tundra: 160, Ocean: 450, EarthLike: 700, Forest: 900, Terra: 900, Wasteland: 500}, life: 1500, ruin: 6000};
 const keyOf = (starId, planetName) => starId + '|' + planetName;
 const at = s => s.at || [s.x, s.y, s.z];
 const record = P => { P.explore = P.explore || {sys: {}, pl: {}, sold: {}, names: {}}; P.explore.land = P.explore.land || {}; return P.explore };

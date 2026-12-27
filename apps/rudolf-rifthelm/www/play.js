@@ -49,7 +49,7 @@
    - Black holes are wormholes: with an alien dimensional phaser fitted, J within 2,000 km of one phases through to
      a random star anywhere in the galaxy. Phasers and alien relay boosters are built from blueprints found in
      ruins, by an artifact broker (a station contact).
-   - The Maw, the black hole at the centre, leads into the Rift (galaxy.js): the galaxy upside down, lifeless, with
+   - The Maw, the black hole at the centre, leads into the Rift (galaxy.js): the galaxy upside down (its habitable worlds living worlds or Wastelands: galaxy.js riftLife), with
      no powers, only about 1,600 Precursor anchorages (one at the Maw) and the Riftborn (encounters.js), its own ores and the Precursors' ruins,
      whose blueprints a broker builds into Precursor modules and hulls (outfit.js, ships.js). The Maw there leads home.
    GPL-2.0-or-later. ===== */
@@ -3666,10 +3666,10 @@ function phaseOut() {
 	const home = Math.hypot(to.x - game.home.star.x, to.y - game.home.star.y, to.z - game.home.star.z);
 	if (cross && to.rift) {
 		const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++;
-		if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, and nothing alive on any world. What crews the ships here attacks everything.', '#c9a0ff') }
+		if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, its worlds grown over with strange life or laid waste. What crews the ships here attacks everything.', '#c9a0ff') }
 		say('Through the Maw, into the Rift. The anchorage here at the Maw is a haven: fuel, repairs and trade. Out there, about 1,600 more lie scattered, far apart; nothing else is safe but what you build. The Maw leads home.', '#c9a0ff'); Snd.cue('arrive');
 	} else if (cross) { say('Through the Maw: home, at the heart of the galaxy', '#c9a0ff'); Snd.cue('arrive') }
-	else if (!wasRift && to.rift) { const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++; if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, and nothing alive on any world. What crews the ships here attacks everything.', '#c9a0ff') }
+	else if (!wasRift && to.rift) { const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++; if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, its worlds grown over with strange life or laid waste. What crews the ships here attacks everything.', '#c9a0ff') }
 		say('Through the wormhole, into the Rift: ' + to.name + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from its Maw. A black hole here leads back to the matching place at home; from one, a phase reaches another within ' + T.WORM.reach + ' pc.', '#c9a0ff') }
 	else if (lane) say('Along the phase lane: ' + to.name + ' (the Rift), ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the Maw', '#c9a0ff');
 	else say('Through the wormhole: ' + to.name + (to.rift ? ' (the Rift)' : '') + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the galaxy\'s centre' + (to.rift ? '' : ', ' + Math.round(home) + ' pc from home'), '#c9a0ff'); if (!cross) Snd.cue('arrive');
@@ -3792,6 +3792,7 @@ function surveyed(b) {
 	if (!r.new) return;
 	const atmo = p.atmo ? Math.round(p.bars * 10) / 10 + ' bar' : 'no air', facts = [TYPE[p.type] || p.type, p.g.toFixed(2) + ' g', Math.round(p.Ts) + ' K', atmo, 'ESI ' + p.esi.toFixed(2)];
 	say('Survey of ' + pname(b) + ': ' + facts.join(' · '), '#6cc9e8');
+	if (p.type == 'Wasteland') say(tr('A wasteland: the Riftborn are said to have held this world and ruined it.'), '#c9a0ff');
 	say((p.alive ? 'Life! ' : p.life ? 'Traces of life. ' : '') + (p.ruins ? 'Ruins of an earlier people. ' : '') + 'Resources: ' + (p.res || []).slice(0, 4).join(', ') + ' · data worth ' + Math.round(r.value) + ' SU', p.ruins || p.alive ? '#f2d36a' : '#9fb0cc');
 	if (r.first) { say('First discovery: ' + pname(b) + ' is credited to you' + (p.alive || p.ruins ? '. Name it at a port\'s cartographers.' : '.'), '#7fd1a8'); Snd.cue('docked') } else Snd.cue('chart');
 	X.surveyDone(P, game.star.id, p.name); settle();
