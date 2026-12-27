@@ -52,9 +52,15 @@ function open(e) {
 function close() { root.hidden = true; root.innerHTML = ''; env = null; ROLE.pin = null }
 /* ---------- (0.9.100) aboard the pilot's own fleet carrier (carriers.js; the carriers plan, Part 3): its hold, loaded from
    and to the ship, its services, and the way back out. Not a port: no market, no yard ---------- */
+/* (the carriers plan, Part 3, item 4: "Services that work") each fitted service does its work here. The port's own screens are
+   used where it has them (the hangar's list, outfitting from storage, cartographics), with the carrier as a port no power holds:
+   what is paid aboard is paid in SU. `cscr`: the screen shown, of CSCR; e.keep: the same screen again (a ship taken out) */
+const CSCR = [['deck', 'Deck', null, 'station'], ['cmarket', 'Market', 'market', 'market'], ['hangar', 'Hangar', 'hangar', 'shipyard'], ['outfit', 'Outfitting', 'hangar', 'outfitting'], ['carto', 'Cartographics', 'carto', 'carto']];
+let cscr = 'deck', cord = {};
 function openCarrier(e) {
-	env = e; root = document.getElementById('port'); root.hidden = false; mkt = null;
-	root.onclick = deckClick; root.onkeydown = null; root.oninput = null;
+	const keep = e.keep && env && env.carrier ? cscr : 'deck';
+	env = e; root = document.getElementById('port'); root.hidden = false; mkt = {carrier: true, currency: 'SU', holder: null, prices: {}}; cscr = keep; cord = {};
+	root.onclick = deckClick; root.onkeydown = null; root.oninput = input;
 	deck(); const b = root.querySelector('[data-act="launch"]'); if (b) b.focus();
 }
 /* the rows of the hold: every good in the ship or aboard, and the buttons that move it. `cap`: the ship's hold */
@@ -66,33 +72,88 @@ function holdRows(cap) {
 		return '<tr><td>' + esc(g) + '</td><td class="num">' + fmt(a) + ' t</td><td class="num">' + fmt(b) + ' t</td><td><button class="pt-ghost" data-act="crload" data-g="' + esc(g) + '"' + (a > 0 && !full ? '' : ' disabled') + '>To the carrier</button> <button class="pt-ghost" data-act="crunload" data-g="' + esc(g) + '"' + (b > 0 && !shipFull ? '' : ' disabled') + '>To your ship</button></td></tr>' }).join('') + '</tbody></table>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crloadall"' + (Tr.held(me) > 0 && !full ? '' : ' disabled') + '>All to the carrier</button></div>';
 }
-function deck() {
+/* the carrier's market: the pilot's standing orders, good by good (carriers.js setOrder), beside what the port in its system
+   asks today (env.refPrices(): economy.js market's prices, or null where there is no port: no traders come) */
+function cmarket() {
+	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ord = Cr.orders(me), ref = env.refPrices ? env.refPrices() : null, goods = Object.keys(E.GOODS);
+	const g = goods.includes(sel.good) ? sel.good : (sel.good = Object.keys(ord)[0] || goods[0]), o = ord[g] || {}, q = ref && ref[g];
+	const pr = v => v == null ? '—' : fmt(v, 1), val = (k, d) => cord[g + ':' + k] != null ? cord[g + ':' + k] : d == null ? '' : String(d);
+	const rows = goods.map(k => { const x = ord[k] || {}, r = ref && ref[k]; return '<button class="pt-row' + (k == g ? ' on' : '') + '" data-good="' + k + '"><span>' + k + '</span><span class="num">' + fmt(c.hold[k] || 0) + '</span><span class="num muted">' + (r ? fmt(r.su, 1) : '—') + '</span><span class="num">' + (x.buy != null ? pr(x.buy) : '') + '</span><span class="num">' + (x.sell != null ? pr(x.sell) : '') + '</span><span class="num muted">' + (x.buy != null ? 'to ' + fmt(x.upTo) + ' t' : x.sell != null && x.keep ? 'keeps ' + fmt(x.keep) + ' t' : '') + '</span></button>' }).join('');
+	const will = !q ? 'No port in this system: no traders come while it is parked here.'
+		: [o.buy != null ? (q.none ? 'Nobody here has ' + g + ' to sell.' : o.buy >= q.su ? 'Traders will sell it ' + g + ' at ' + pr(o.buy) + ' SU.' : 'It pays less than the port here asks (' + pr(q.su) + ' SU): no trader sells to it.') : '', o.sell != null ? (!q.buy ? 'Nobody here wants ' + g + '.' : o.sell <= q.su ? 'Traders will buy ' + g + ' from it at ' + pr(o.sell) + ' SU.' : 'It asks more than the port here pays (' + pr(q.su) + ' SU): no trader buys from it.') : ''].filter(Boolean).join(' ') || 'No order for ' + g + '.';
+	return h1('Market', 'Your orders, in SU a tonne · free traders work them once a day, up to ' + fmt(Cr.MARKET.day) + ' t each way, taking their 8% cut')
+		+ '<div class="pt-split"><section class="pt-card pt-table" role="list"><div class="pt-thead"><span>Good</span><span class="num">Aboard t</span><span class="num">Port here SU</span><span class="num">It pays</span><span class="num">It asks</span><span class="num">Tonnes</span></div>' + rows + '</section>'
+		+ '<aside class="pt-card pt-side" id="crOrder"><span class="pt-label">Order</span><div class="pt-big">' + esc(g) + '</div><dl><dt>Aboard</dt><dd>' + fmt(c.hold[g] || 0) + ' t</dd><dt>The port here</dt><dd>' + (q ? fmt(q.su, 1) + ' SU' + (q.none ? ' · none to sell' : ' · ' + fmt(q.stock) + ' t in stock') + (q.buy ? ' · wants ' + fmt(q.demand) + ' t' : '') : 'none') + '</dd></dl>'
+		+ '<div class="pt-form"><label>It pays, SU a tonne<input data-cord="' + esc(g) + ':buy" inputmode="decimal" maxlength="12" value="' + esc(val('buy', o.buy)) + '" placeholder="does not buy"></label><label>until it holds, t<input data-cord="' + esc(g) + ':upTo" inputmode="numeric" maxlength="6" value="' + esc(val('upTo', o.buy != null ? o.upTo : null)) + '" placeholder="' + Cr.CARRIER.hold + '"></label>'
+		+ '<label>It asks, SU a tonne<input data-cord="' + esc(g) + ':sell" inputmode="decimal" maxlength="12" value="' + esc(val('sell', o.sell)) + '" placeholder="does not sell"></label><label>keeping back, t<input data-cord="' + esc(g) + ':keep" inputmode="numeric" maxlength="6" value="' + esc(val('keep', o.sell != null ? o.keep : null)) + '" placeholder="0"></label></div>'
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="crorder" data-g="' + esc(g) + '">Set the order</button><button class="pt-ghost" data-act="crnoorder" data-g="' + esc(g) + '"' + (ord[g] ? '' : ' disabled') + '>Withdraw it</button></div>'
+		+ '<p class="small" id="crWill">' + esc(will) + '</p><p class="muted small">Traders sell to the carrier where it pays no less than the port in its system, and buy where it asks no more; never more than that port has or wants. You pay and are paid in SU, through free traders.</p></aside></div>';
+}
+const notFitted = id => { const s = window.RiftCarriers.CARRIER.services[id]; return h1(s.name) + '<section class="pt-card pt-narrow"><p>Not fitted. A shipyard that builds capital ships fits it, where the carrier is parked: ' + money(s.price, 'SU') + ', once.</p></section>' };
+function deckMain() {
 	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship;
-	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(c.name) + '</b><span>Your fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
-		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
+	if (cscr == 'cmarket') return Cr.has(me, 'market') ? cmarket() : notFitted('market');
+	if (cscr == 'hangar') { const st = Cr.stowed(me); return Cr.has(me, 'hangar') ? h1('Hangar', 'Ships and modules kept aboard go where the carrier goes') + '<section class="pt-card" id="crHangar">' + hangarList() + '<p class="muted small">A stored ship keeps its fit, its modules\' health, its fuel and anything in its hold. One kept at a port is sent for from here, as between ports (with an empty hold; ' + money(Hg.HANGAR.local, 'SU') + ' at once within a system). ' + st.modules + (st.modules == 1 ? ' module is' : ' modules are') + ' stored aboard: Outfitting fits them and takes them out.</p></section>' : notFitted('hangar') }
+	if (cscr == 'outfit') return Cr.has(me, 'hangar') ? outfitting() : notFitted('hangar');
+	if (cscr == 'carto') return Cr.has(me, 'carto') ? carto() : notFitted('carto');
 	const svc = Object.entries(Cr.CARRIER.services).map(([id, s]) => '<div class="pt-claim"><div><b>' + esc(s.name) + '</b><span class="muted small">' + esc(s.text) + '</span></div><span class="' + (c.services[id] != null ? 'good' : 'muted') + ' small">' + (c.services[id] != null ? 'Fitted' : 'Not fitted') + '</span></div>').join('');
-	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><div class="pt-cols">'
+	return '<div class="pt-cols">'
 		+ '<section class="pt-card" id="crHold" style="grid-column:span 2"><h2>Hold</h2><p class="small">' + fmt(Cr.CARRIER.hold) + ' t, and it goes where the carrier goes. Parked in a system where you are building, it is the depot: N at the constructor hands over from this hold as well as your ship\'s, and hired haulage there costs less.</p>' + holdRows(ship.cargo) + '</section>'
-		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. What they do aboard comes with a later build.</p>'
+		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. Each does its work here, aboard.</p>'
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
 		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it jumps to <b>' + esc(c.move.name) + '</b> at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside). Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after.</p>')
-		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div></main></div>';
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div>';
 }
+function deck() {
+	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship, has = id => Cr.has(me, id);
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(c.name) + '</b><span>Your fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
+	/* the services row, as a port's: what each fitted one would do now */
+	let svc = '';
+	if (env.fit && (has('refuel') || has('repair') || has('refinery'))) {
+		const cells = ship.cells || 1, free = cells - env.fuelU(), fuel = Math.floor(c.hold.Fuel || 0), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), tons = C.missing(ship, me.combat), mun = Math.floor(c.hold.Munitions || 0), rf = Cr.refinable(me);
+		svc = '<div class="pt-svc" id="crSvc">' + (has('refuel') ? svcBtn('crrefuel', 'Refuel', free > 0.05 ? (fuel ? 'From the carrier\'s hold · ' : 'No Fuel aboard · ') + cellsTxt() : 'Tanks full · ' + cellsTxt(), free <= 0.05 || !fuel) : '')
+			+ (has('repair') ? svcBtn('crrepair', 'Repair', repCost > 0.005 ? money(repCost, 'SU') + ' · hull ' + Math.round(hull() * 100) + '%' : 'Hull and modules whole', repCost <= 0.005)
+				+ svcBtn('crrearm', 'Rearm', !C.loadout(ship).guns.length ? 'No weapons fitted' : tons > 0.001 ? Math.ceil(tons - 1e-9) + ' t of Munitions · ' + fmt(mun) + ' t aboard' : 'Magazines full', tons <= 0.001 || mun < Math.ceil(tons - 1e-9)) : '')
+			+ (has('refinery') ? svcBtn('crrefine', 'Refine Fuel', rf ? fmt(rf) + ' t from the Water and Coal aboard' : 'No Water or Coal aboard', !rf) : '')
+			+ '<div class="pt-fill"></div><span class="pt-ship">Aboard · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
+	}
+	const tabs = CSCR.filter(([k, , need]) => !need || has(need)); if (!tabs.some(([k]) => k == cscr)) cscr = 'deck';
+	const bar = tabs.length > 1 ? '<nav class="pt-bar" aria-label="Fleet carrier">' + tabs.map(([k, label, , icon]) => '<button data-cscr="' + k + '" class="' + (k == cscr ? 'on' : '') + '"' + (k == cscr ? ' aria-current="page"' : '') + '>' + svg(icon) + '<span>' + label + '</span></button>').join('') + '</nav>' : '';
+	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + deckMain() + '</main>' + bar + '</div>';
+}
+/* what the port's own click may do aboard: the hangar's ships, modules in and out of storage, the survey data and its names */
+const ABOARD_ACTS = ['hgswap', 'hgsend', 'ofstore', 'offitstore', 'ofsend', 'ofcloakin', 'selldata', 'rename', 'nameset', 'namernd'];
 function deckClick(e) {
-	const t = e.target.closest && e.target.closest('[data-act]'); if (!t || t.disabled) return;
-	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act;
+	const tab = e.target.closest && e.target.closest('[data-cscr]');
+	if (tab) { cscr = tab.dataset.cscr; env.cue('tick'); deck(); const b = root.querySelector('[data-cscr="' + cscr + '"]'); if (b) b.focus(); return }
+	const t = e.target.closest && e.target.closest('[data-act]');
+	if (!t) { if (env.carrier && e.target.closest && e.target.closest('button, [data-ofpick]')) click(e); return }   /* (a row, a tab or a slot of the port's own screens) */
+	if (t.disabled) return;
+	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act, done = (r, yes) => { env.say(r.ok ? yes : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])'); if (b) b.focus() };
 	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	/* (2026-12-26) its orders withdrawn, from its own screen */
 	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn: its Fuel is back in the hold.' : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
+	/* (the services' work) */
+	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
+	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
+	if (act == 'crrearm') { const r = Cr.rearm(me, C.missing(env.ship, me.combat)); if (r.ok) me.combat = C.refill(env.ship, me.combat); done(r, r.ok && 'Rearmed from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.tons) + ' t of Munitions.'); return }
+	if (act == 'crrefine') { const r = Cr.refine(me); done(r, r.ok && 'Refined aboard: ' + fmt(r.fuel) + ' t of Fuel from ' + Object.entries(r.used).map(([g, n]) => fmt(n) + ' t of ' + g).join(' and ') + '.'); return }
+	if (act == 'crorder' || act == 'crnoorder') { const g = t.dataset.g, v = k => { const el = root.querySelector('[data-cord="' + g + ':' + k + '"]'); return el ? el.value.trim().replace(/,/g, '') : '' };
+		const r = Cr.setOrder(me, g, act == 'crnoorder' ? {} : {buy: v('buy'), upTo: v('upTo'), sell: v('sell'), keep: v('keep')}, env.day); if (r.ok) for (const k of Object.keys(cord)) if (k.startsWith(g + ':')) delete cord[k];
+		done(r, r.ok && (r.cleared ? 'No order for ' + g + ' now.' : g + ': ' + [r.order.buy != null ? 'it pays ' + fmt(r.order.buy, 1) + ' SU a tonne until it holds ' + fmt(r.order.upTo) + ' t' : '', r.order.sell != null ? 'it asks ' + fmt(r.order.sell, 1) + ' SU a tonne' + (r.order.keep ? ', keeping ' + fmt(r.order.keep) + ' t' : '') : ''].filter(Boolean).join('; ') + '.')); return }
 	if (act == 'crload' || act == 'crunload' || act == 'crloadall') {
 		const r = act == 'crloadall' ? (() => { let n = 0; for (const g of Object.keys(me.cargo || {})) { const x = Cr.load(me, g); if (x.ok) n += x.tons } return n ? {ok: true, tons: n, good: 'cargo'} : {ok: false, why: 'Nothing was moved.'} })()
 			: act == 'crload' ? Cr.load(me, t.dataset.g) : Cr.unload(me, t.dataset.g, null, env.ship.cargo);
 		env.say(r.ok ? fmt(r.tons) + ' t ' + r.good + (act == 'crunload' ? ' to your ship.' : ' to ' + Cr.of(me).name + '.') : r.why); env.cue(r.ok ? 'tick' : 'refused');
 		if (r.ok && env.onChange) env.onChange();
 		if (env.carrier) deck(); else render();
+		return;
 	}
+	/* the port's own, of the screens shared with it */
+	if (env.carrier && ABOARD_ACTS.includes(act) && Cr.has(me, act == 'selldata' || act == 'rename' || act == 'nameset' || act == 'namernd' ? 'carto' : 'hangar')) { click(e); if (env && env.onChange) env.onChange() }
 }
 const P = () => env.P;
 const holder = () => mkt.holder;
@@ -101,6 +162,7 @@ const rel = id => !id ? 0 : id == P().origin ? 1 : F.relation(P().origin, id);
 
 /* ---------- the screen ---------- */
 function render() {
+	if (env.carrier) { deck(); return }   /* (aboard the pilot's own carrier: its own screen, with the port's inside it) */
 	const pl = P(), ship = env.ship, cur = here(), o = holder() ? F.byId(holder()) : null;
 	const fuelCost = Tr.refuelCost(ship, env.fuel(), mkt), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), stock = restockCost();
 	/* (0.9.23, the owner, 2026-12-15: the escape menu in port as in flight) the menu's button first, for the mouse and touch;
@@ -438,12 +500,12 @@ function outfitting() {
 	if (ofSlot) {
 		const cur0 = O.at(me.ship.fit, ofSlot), offers = O.offers(env.hullShip, ofSlot, env.port, env.star.id), stored = Hg.modulesAt(me, env.place, env.day).filter(x => O.CAT[x.m.id].cat == ofSlot.cat), away = Hg.modulesElsewhere(me, env.place, env.day).filter(x => O.CAT[x.m.id].cat == ofSlot.cat);
 		side = '<span class="pt-label">' + esc(ofSlot.cat == 'core' ? 'Core' : ofSlot.cat == 'internal' ? 'Internal' : ofSlot.cat == 'external' ? 'External' : 'Utility') + '</span><div class="pt-big">' + esc(gname(cur0)) + '</div>'
-			+ (cur0 ? '<p class="small">' + esc(effect(cur0)) + (cur0.id == 'cloak' ? ' · <span class="gold">yours for good: never stored or sold</span>' : cur0.cb ? ' · <span class="gold">contraband: bound to you, never sold</span>' : ' · sells for ' + money(O.price(cur0) * 0.8 * rate, cur)) + '</p>' + (ofSlot.cat != 'core' ? '<div class="pt-btns">' + (cur0.id == 'cloak' ? '<button class="pt-ghost" data-act="ofstore">Take out (it stays yours)</button>' : '<button class="pt-ghost" data-act="ofstore">Take out (store)</button>' + (cur0.cb ? '' : '<button class="pt-ghost" data-act="ofsell">Take out and sell</button>')) + '</div>' : '') : '')
+			+ (cur0 ? '<p class="small">' + esc(effect(cur0)) + (cur0.id == 'cloak' ? ' · <span class="gold">yours for good: never stored or sold</span>' : cur0.cb ? ' · <span class="gold">contraband: bound to you, never sold</span>' : env.carrier ? '' : ' · sells for ' + money(O.price(cur0) * 0.8 * rate, cur)) + '</p>' + (ofSlot.cat != 'core' ? '<div class="pt-btns">' + (cur0.id == 'cloak' ? '<button class="pt-ghost" data-act="ofstore">Take out (it stays yours)</button>' : '<button class="pt-ghost" data-act="ofstore">Take out (store)</button>' + (cur0.cb || env.carrier ? '' : '<button class="pt-ghost" data-act="ofsell">Take out and sell</button>')) + '</div>' : '') : '')
 			+ (ofSlot.cat == 'utility' && Cl.where(me) == 'free' ? '<div class="pt-btns"><button class="pt-ghost" data-act="ofcloakin">Fit your Precursor cloaking device here' + (cur0 ? ' (' + esc(gname(cur0)) + ' to storage)' : '') + '</button></div>' : '')
-			+ (cur0 && cur0.id == 'decoder' ? langLoader(cur0) : '')
-			+ (stored.length ? '<h3>In storage</h3>' + stored.map(x => '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(effect(x.m)) + '</span><span><button class="pt-ghost" data-act="offitstore" data-j="' + x.j + '">Fit</button> ' + (O.CAT[x.m.id].ruins || x.m.cb ? '' : '<button class="pt-ghost" data-act="ofsellstore" data-j="' + x.j + '">Sell · ' + money(O.price(x.m) * 0.8 * rate, cur) + '</button> ') + (x.m.cb ? '' : '<button class="pt-ghost" data-act="ofrecycle" data-j="' + x.j + '" title="' + esc(recycleText(x.m)) + '">Recycle</button>') + '</span></div>').join('') + '<p class="muted small">Recycling: ' + recycleNote() + '</p>' : '')
+			+ (cur0 && cur0.id == 'decoder' && !env.carrier ? langLoader(cur0) : '')
+			+ (stored.length ? '<h3>In storage</h3>' + stored.map(x => '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(effect(x.m)) + '</span><span><button class="pt-ghost" data-act="offitstore" data-j="' + x.j + '">Fit</button> ' + (env.carrier ? '' : (O.CAT[x.m.id].ruins || x.m.cb ? '' : '<button class="pt-ghost" data-act="ofsellstore" data-j="' + x.j + '">Sell · ' + money(O.price(x.m) * 0.8 * rate, cur) + '</button> ') + (x.m.cb ? '' : '<button class="pt-ghost" data-act="ofrecycle" data-j="' + x.j + '" title="' + esc(recycleText(x.m)) + '">Recycle</button>')) + '</span></div>').join('') + (env.carrier ? '' : '<p class="muted small">Recycling: ' + recycleNote() + '</p>') : '')
 			+ (away.length ? '<h3>Stored elsewhere</h3>' + away.map(x => { const q = Hg.moduleQuote(me, x.j, env.place, env.day); return '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(x.m.at ? (Hg.ready(x.m, env.day) ? 'at ' + x.m.at.name : 'arrives ' + (Hg.samePlace(x.m.at, env.place) ? 'here' : 'at ' + x.m.at.name) + ' on day ' + x.m.ready) : '') + '</span><span>' + (q.ok ? '<button class="pt-ghost" data-act="ofsend" data-j="' + x.j + '">Transfer here · ' + esc(transferText(q)) + '</button>' : '') + '</span></div>' }).join('') : '')
-			+ '<h3>For sale here</h3>' + (offers.length ? offers.map((o, j) => { const ck = O.install(env.hullShip, me.ship.fit, ofSlot, o); return '<div class="pt-claim"><div><b>' + esc(gname(o)) + '</b><span class="muted small">' + esc(effect(o)) + ' · ' + fmt(O.drawOf(o), 1) + ' MW</span></div><button class="pt-ghost" data-act="ofbuy" data-j="' + j + '"' + (ck.ok ? '' : ' disabled title="' + esc(ck.why) + '"') + '>Buy and fit · ' + money(o.price * rate, cur) + '</button>' + (ck.ok ? '' : '<span class="bad small">' + esc(ck.why) + '</span>') + '</div>' }).join('') : '<p class="muted small">Nothing for this slot here.</p>');
+			+ (env.carrier ? '<p class="muted small">Nothing is sold or bought aboard: a port\'s outfitter does that. Modules stored aboard go where the carrier goes.</p>' : '<h3>For sale here</h3>' + (offers.length ? offers.map((o, j) => { const ck = O.install(env.hullShip, me.ship.fit, ofSlot, o); return '<div class="pt-claim"><div><b>' + esc(gname(o)) + '</b><span class="muted small">' + esc(effect(o)) + ' · ' + fmt(O.drawOf(o), 1) + ' MW</span></div><button class="pt-ghost" data-act="ofbuy" data-j="' + j + '"' + (ck.ok ? '' : ' disabled title="' + esc(ck.why) + '"') + '>Buy and fit · ' + money(o.price * rate, cur) + '</button>' + (ck.ok ? '' : '<span class="bad small">' + esc(ck.why) + '</span>') + '</div>' }).join('') : '<p class="muted small">Nothing for this slot here.</p>'));
 	}
 	return h1('Outfitting', sh.name + ' · power ' + pw.draw.toFixed(1) + ' / ' + pw.out.toFixed(1) + ' MW')
 		+ '<div class="pt-chips">' + fittedChip() + '<span>Hold ' + fmt(sh.cargo) + ' t</span><span>Fuel ' + fmt(sh.cells || 0) + ' cells</span>' + (sh.scoop ? '<span>Scoop ' + sh.scoop.toFixed(2) + '/s</span>' : '') + '<span>Shields ' + fmt(sh.shield) + '</span><span>Hull ' + fmt(sh.hull) + '</span><span>Jump ' + (sh.jump ? sh.jump.toFixed(1) + ' pc' : 'none') + '</span><span>Tank ×' + sh.tank.toFixed(2) + '</span><span>' + (sh.guns.length ? sh.guns.length + ' weapons' : 'unarmed') + '</span>' + (sh.langs.length ? '<span>Speaks ' + sh.langs.map(O.langName).join(', ') + '</span>' : '') + '</div>'
@@ -689,7 +751,7 @@ const transferCost = q => q.su * (here() == 'SU' ? 1 : E.rate(here(), env.day));
 const transferText = q => q.local ? money(transferCost(q), here()) + ', at once (same system)' : money(transferCost(q), here()) + (q.capped ? ' (the cap)' : '') + ' · ' + q.days + (q.days == 1 ? ' day' : ' days') + ' · ' + q.d.toFixed(1) + ' pc';
 function hangarList() {
 	const me = P(), d = env.day, svc = Hg.services(env.port), list = me.hangar || [];
-	if (!list.length) return '<h2>Your stored ships</h2><p class="muted small">' + (svc.storage ? 'None. Buy a ship and store yours here, or keep one here for later.' : 'None.') + '</p>';
+	if (!list.length) return '<h2>Your stored ships</h2><p class="muted small">' + (env.carrier ? 'None. A ship kept at a port is sent for from here; taking one out stows the one you came in.' : svc.storage ? 'None. Buy a ship and store yours here, or keep one here for later.' : 'None.') + '</p>';
 	return '<h2>Your stored ships · ' + list.length + '</h2>' + list.map(x => {
 		const h = S.hull(x.ship.model), here0 = Hg.samePlace(x.at, env.place), ok = Hg.ready(x, d), hold = Object.values(x.cargo || {}).reduce((a, b) => a + b, 0);
 		let act = '';
@@ -697,7 +759,7 @@ function hangarList() {
 		else if (!ok) act = '<span class="muted small">Arrives ' + (here0 ? 'here' : 'at ' + esc(x.at.name)) + ' on day ' + x.ready + '</span>';
 		else if (!svc.storage) act = '<span class="muted small">No storage at this port</span>';
 		else { const q = Hg.quote('ship', x, env.place, d); act = q.ok ? '<button class="pt-ghost" data-act="hgsend" data-id="' + x.id + '">Transfer here · ' + esc(transferText(q)) + '</button>' : '<span class="muted small">' + esc(q.why) + '</span>' }
-		act += (h && h.id != (env.hullShip || env.ship).id ? ' <button class="pt-ghost" data-act="' + (ROLE.pin == h.id ? 'unpin' : 'pin') + '" data-pin="' + h.id + '" data-from="hangar" aria-pressed="' + (ROLE.pin == h.id) + '">' + (ROLE.pin == h.id ? 'Unpin' : 'Compare') + '</button>' : '');   /* (0.9.54) */
+		act += (h && !env.carrier && h.id != (env.hullShip || env.ship).id ? ' <button class="pt-ghost" data-act="' + (ROLE.pin == h.id ? 'unpin' : 'pin') + '" data-pin="' + h.id + '" data-from="hangar" aria-pressed="' + (ROLE.pin == h.id) + '">' + (ROLE.pin == h.id ? 'Unpin' : 'Compare') + '</button>' : '');   /* (0.9.54) */
 		return '<div class="pt-claim"><div><b>' + (h ? roleMini(h.id) : '') + esc(h ? h.name : x.ship.model) + '</b><span class="muted small">' + esc((h ? h.size + ' ' + h.role : '') + ' · ' + (here0 ? 'here' : 'at ' + x.at.name) + (hold ? ' · ' + hold + ' t aboard' : '') + ' · fuel ' + Math.round((x.fuel == null ? 1 : x.fuel) * 100) + '%') + '</span></div><span>' + act + '</span></div>';
 	}).join('');
 }
@@ -720,7 +782,7 @@ function carrierCard() {
 	return '<section class="pt-card" id="crCard"><h2>Your fleet carrier</h2><dl><dt>Name</dt><dd>' + esc(c.name) + '</dd><dt>Parked</dt><dd>' + esc((c.at.world ? 'by ' + c.at.world + ', ' : '') + c.at.name) + (here0 ? ' · here' : '') + '</dd><dt>Bought</dt><dd>day ' + c.bought + ' · ' + esc(money(c.paid.amount, c.paid.code)) + '</dd><dt>Hold</dt><dd>' + fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t</dd></dl>'
 		+ (here0 ? '<h3>Its hold</h3><p class="muted small">Loaded here, from and to your ship, while it is parked by this port.</p>' + holdRows(env.ship.cargo) : '')   /* (0.9.100) */
 		+ '<h3>Services</h3>' + rows
-		+ '<p class="muted small">Each service is fitted once, where the carrier is parked, and costs nothing after. What they do aboard, docking, its hold and moving it come with the next builds.</p>'
+		+ '<p class="muted small">Each service is fitted once, where the carrier is parked, and costs nothing after. Each does its work aboard, docked on its deck.</p>'
 		+ '<div class="pt-form"><label>Rename<input data-name="~carrier" maxlength="' + Cr.CARRIER.nameMax + '" value="' + esc(naming['~carrier'] == null ? c.name : naming['~carrier']) + '"></label></div>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crname">Rename</button><button class="pt-ghost" data-act="crsell"' + (sq.ok ? '' : ' disabled') + '>Sell back · ' + esc(money(sq.amount, sq.currency)) + '</button></div>'
 		+ (sq.ok ? '<p class="muted small">Half its price, in the coin it was bought in. The services\' prices are not returned.</p>' : '<p class="small">' + esc(here0 ? sq.why : 'It is sold back, and its services fitted, at the port it is parked by.') + '</p>') + '</section>';
@@ -984,6 +1046,7 @@ function outfitAct(act, t, me, d) {
 	}
 }
 function input(e) {
+	if (e.target.dataset.cord) { cord[e.target.dataset.cord] = e.target.value; return }   /* (the carrier's market: an order being typed) */
 	if (e.target.dataset.oflang) { ofLang = e.target.value; return }
 	if (e.target.dataset.yref != null) { const y = yardPrefs(); y.ref = e.target.value; if (env.savePrefs) env.savePrefs(); render(); const s = root.querySelector('[data-yref]'); if (s) s.focus(); return }   /* (0.9.53) */
 	if (e.target.dataset.pick) { const id = e.target.dataset.c, k = e.target.dataset.pick; pick[id] = pick[id] || {}; pick[id][k] = e.target.value; render(); const el = root.querySelector('[data-pick="' + k + '"][data-c="' + id + '"]'); if (el) el.focus(); return }

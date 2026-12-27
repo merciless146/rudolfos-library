@@ -3314,14 +3314,33 @@ function carrierAboard(pad) {
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
 	say('Down on ' + Cr.PAD_WORD[pad.kind] + ' ' + pad.n + ': the clamps lock. Aboard ' + cs.name + '.', '#7fd1a8'); persist(); openCarrier();
 }
-function openCarrier() {
-	Port.openCarrier({carrier: true, P: game.P, ship, star: game.star, get day() { return game.day }, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
+function openCarrier(keep) {
+	const Cr = window.RiftCarriers;
+	/* (the services aboard: the carriers plan, Part 3, item 4) the ship, for the port's own screens used aboard; the berth its
+	   hangar keeps things at; the market of the port in this system, which the traders who work its orders go by */
+	Port.openCarrier(shipEnv({carrier: true, keep: !!keep, P: game.P, ship, hullShip: baseShip, fit, star: game.star, get day() { return game.day }, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
+		port: {cls: 'carrier', id: Cr.BERTH, name: game.cs.name}, place: Cr.berth(game.P), pilotId: game.pilotId, yard: () => game.settings.yard, savePrefs: () => persist(), reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),
+		refPrices: () => carrierRef(),
 		say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(),
 		onLaunch: () => { const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
 			/* (lifted straight up off its pad, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
 			if (pad) { s.p = add(pad.pos, mul(pad.up, Math.max(160, ship.length * 0.45))); s.v = mul(pad.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
 			s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, pad ? pad.up : cs.at.up);   /* (off a pad of the lower face: out from that face, the ship's up the pad's) */ Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
-			game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus() }});
+			game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus() }}, () => openCarrier(true)));
+}
+/* the market the carrier's traders go by: the port's in the system it is parked in (none: nobody comes) */
+function carrierRef() {
+	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c) return null;
+	const star = c.at.star == game.star.id ? game.star : T.starAt(c.at.star, c.at.p), port = star && T.portFor(star, game.day);
+	return port ? E.market(star, game.day, {port}).prices : null;
+}
+/* the day's turn at its market (carriers.js marketTick): what the traders bought and sold is told */
+function carrierMarketTurn() {
+	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !c.market || wingGuest()) return;
+	const r = Cr.marketTick(game.P, game.day, carrierRef()); if (!r) return;
+	const list = o => Object.entries(o).map(([g, t]) => t.toLocaleString('en') + ' t of ' + g).join(', ');
+	say(c.name + '\'s market: ' + [Object.keys(r.sold).length ? 'traders bought ' + list(r.sold) + ' for ' + Math.round(r.got).toLocaleString('en') + ' SU' : '', Object.keys(r.bought).length ? 'traders sold it ' + list(r.bought) + ' for ' + Math.round(r.paid).toLocaleString('en') + ' SU' : ''].filter(Boolean).join('; ') + '.', '#7fd1a8');
+	persist(); if (Port.isOpen() && Port.refresh) Port.refresh();
 }
 /* the claim here: the beacon site (a world), or the constructor once the beacon is down */
 function site() {
@@ -3381,7 +3400,7 @@ function clockStep(dt) {
 	carrierMoveStep();
 }
 /* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
-function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
+function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); carrierMarketTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
 /* the time a jump, a lane leg, a crossing or a phase takes. (The owner, 2026-12-26: "For sessions with guests, the clock doesn't
    shift whenever they jump, only when the host does. This is to simplify the formula before true online play and server support
    is implemented.") A wing's guest's own travel adds nothing: its clock is its host's (wingFromHost) */
@@ -3758,24 +3777,30 @@ function openPort() {
 	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
-		fuel: () => fuelFrac(), setFuel: f => { game.fuelU = f * fuelCap(); persist() }, fuelU: () => game.fuelU, tankFromHold: () => tankFromHold(), star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
+		star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
-		onRefit: () => { const old = fit; ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); for (const m of fit.modules) { const o = old.modules.find(x => x.id == m.id); if (o) m.hp = Math.min(m.max, o.hp / o.max * m.max) } env.ship = ship; arm(); persist() },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },
 		/* (0.3.8) storage and transfers (hangar.js): where this port is, the ship's state to store with it, and taking
 		   out a stored one */
 		place: window.RiftHangar.placeOf(game.star, dp, onGround ? dp.name : st.name),
 		world: onGround ? (typeof dp.world == 'string' ? dp.world : dp.world && dp.world.name) || null : st && st.world ? st.world.name : null,   /* (0.9.96: where a carrier bought here parks) */
-		state: () => ({modules: Object.fromEntries(fit.modules.map(m => [m.id, m.hp])), fuel: fuelFrac(), o2: fit.o2}),
-		onSwap: r => {
-			baseShip = S.hull(game.P.ship.model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
-			ship = O.derive(baseShip, game.P.ship.fit); fit = Sv.restoreModules(M.fit(ship), r.modules || {}); if (r.o2 != null) fit.o2 = Math.min(fit.o2Max, r.o2);
-			game.fuelU = (r.fuel == null ? 1 : r.fuel) * fuelCap(); if (!game.P.combat) game.P.combat = C.refill(ship, {hull: 1});
-			env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality, baseShip)); openPortAgain(); persist();
-		},
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	Port.open(env);
+	shipEnv(env, openPortAgain); Port.open(env);
+}
+/* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
+   and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
+function shipEnv(env, again) {
+	env.fuel = () => fuelFrac(); env.setFuel = f => { game.fuelU = f * fuelCap(); persist() }; env.fuelU = () => game.fuelU; env.tankFromHold = () => tankFromHold();
+	env.onRefit = () => { const old = fit; ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); for (const m of fit.modules) { const o = old.modules.find(x => x.id == m.id); if (o) m.hp = Math.min(m.max, o.hp / o.max * m.max) } env.ship = ship; arm(); persist() };
+	env.state = () => ({modules: Object.fromEntries(fit.modules.map(m => [m.id, m.hp])), fuel: fuelFrac(), o2: fit.o2});
+	env.onSwap = r => {
+		baseShip = S.hull(game.P.ship.model); if (!game.P.ship.fit || !O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
+		ship = O.derive(baseShip, game.P.ship.fit); fit = Sv.restoreModules(M.fit(ship), r.modules || {}); if (r.o2 != null) fit.o2 = Math.min(fit.o2Max, r.o2);
+		game.fuelU = (r.fuel == null ? 1 : r.fuel) * fuelCap(); if (!game.P.combat) game.P.combat = C.refill(ship, {hull: 1});
+		env.ship = ship; env.hullShip = baseShip; env.fit = fit; arm(); R.upload('ship', Me.ship(ship.length, quality, baseShip)); again(); persist();
+	};
+	return env;
 }
 /* after buying a ship, reopen with the new one (same screen) */
 function openPortAgain() { const scr = document.querySelector('#port [aria-current="page"]'), k = scr && scr.dataset.screen; openPort(); if (k) { const b = document.querySelector('#port [data-screen="' + k + '"]'); if (b) b.click() } }
