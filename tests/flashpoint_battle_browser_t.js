@@ -143,6 +143,9 @@ const errs = [];
 		g = await u2(() => !!document.getElementById('fpDeploy')); await g.tap('#fpDeploy');
 		g = await u2(() => window.FpBattle && FpBattle.S && FpBattle.S.t > 1 && !document.getElementById('fpBattle').hidden);
 		const tb = await g.evaluate(() => ({shown: !document.getElementById('fpTouch').hidden, n: document.querySelectorAll('#fpTouch button:not([hidden])').length, calls: !!(window.FpBattle && FpBattle.S && FpBattle.S.calls), fire: (() => { const r = document.querySelector('#fpTouch [data-tb=fire]').getBoundingClientRect(); return [r.width, r.height] })()}));
+		/* (Stage D, Part D10) the buttons along the top in columns beside the HUD's middle, and the HUD told where they are */
+		await sleep(500); const top = await g.evaluate(() => { const q = [...document.querySelectorAll('#fpTouch button')].filter(b => !b.hidden).map(b => b.getBoundingClientRect()), t = FpBattle.g.touch; return {in: ['scores', 'pause', 'lamp', 'nv'].every(k => document.querySelector('#fpTop > [data-tb=' + k + ']')), on: q.every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight), r: t && [t.top.r, document.getElementById('fpHUD').width / 2, t.grid.l], n: q.length} });
+		ok('(Part D10) a phone: every button on the screen, the top ones clear of the HUD\'s middle, the HUD told where they stand', top.in && top.on && top.r && (top.r[0] < top.r[1] - 200) && top.r[2] > top.r[1], top);
 		/* a drag on the left half: the stick */
 		const b1 = await g.evaluate(() => ({x: FpBattle.me.x, z: FpBattle.me.z}));
 		const cdp = await ph.newCDPSession(pp);
