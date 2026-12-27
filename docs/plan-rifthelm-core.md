@@ -202,6 +202,11 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
 
 ### How it's built
 
+**Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
+missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). **The story is closed to players**
+(`STORY.open` false; `?story=1` opens it for a try-out) until M6.4 gives it its first act. M6.4 to M6.8: not built.
+
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
   setting; `travel.js` the Core chart; `reputation.js` and `economy.js` the endings' standing and shocks).
@@ -347,7 +352,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 |---|---|---|---|
 | **M6.1** | The Maw and the Core, polished: shadow, photon ring, disc; lensing on WebGL; the Core's sky; chart packs, rich veins, crowded light and heat | | medium · **built** |
 | **M6.2** | Night lights | | small |
-| **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large |
+| **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large · **built** (closed until M6.4) |
 | **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium |
 | **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large |
 | **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large |
