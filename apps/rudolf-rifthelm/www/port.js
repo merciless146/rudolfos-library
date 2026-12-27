@@ -103,19 +103,47 @@ function deckMain() {
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
 		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside). Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
-		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div>';
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
 }
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
    the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
 function guestDeck() {
-	const g = env.guest, ship = env.ship;
+	const g = env.guest, ship = env.ship, me = env.P, sv = g.svc || [], has = id => sv.includes(id), busy = !!(g.busy && g.busy());
 	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(g.owner) + '\'s fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
 		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(env.P) + '/' + ship.cargo + ' t') + '</div></header>';
-	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="crGuest"><h2>Aboard as a guest of the wing</h2>'
-		+ '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>'
+	/* (Part 5, item 3's rest; track C) the services a guest may use, of those its owner has fitted: refuel and rearm out of the owner's
+	   hold (asked of the owner's game: env.guest.ask; closed where the owner keeps the stores), repairs paid by the guest, and
+	   cartographics for the guest's own data. The hold, the market, the hangar and the refinery are the owner's */
+	let svc = '';
+	if (env.fit && (has('refuel') || has('repair'))) {
+		const cells = ship.cells || 1, free = cells - env.fuelU(), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), tons = C.missing(ship, me.combat), kept = 'Kept for its owner';
+		svc = '<div class="pt-svc" id="crSvc">' + (has('refuel') ? svcBtn('gsrefuel', 'Refuel', !g.stores ? kept : free > 0.05 ? 'From the carrier\'s hold · ' + cellsTxt() : 'Tanks full · ' + cellsTxt(), !g.stores || free <= 0.05 || busy) : '')
+			+ (has('repair') ? svcBtn('gsrepair', 'Repair', repCost > 0.005 ? money(repCost, 'SU') + ' · hull ' + Math.round(hull() * 100) + '%' : 'Hull and modules whole', repCost <= 0.005)
+				+ svcBtn('gsrearm', 'Rearm', !C.loadout(ship).guns.length ? 'No weapons fitted' : !g.stores ? kept : tons > 0.001 ? Math.ceil(tons - 1e-9) + ' t of Munitions from the carrier\'s hold' : 'Magazines full', !g.stores || tons <= 0.001 || busy) : '')
+			+ '<div class="pt-fill"></div><span class="pt-ship">Aboard · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
+	}
+	const tabs = CSCR.filter(([k]) => k == 'deck' || (k == 'carto' && has('carto'))); if (!tabs.some(([k]) => k == cscr)) cscr = 'deck';
+	const bar = tabs.length > 1 ? '<nav class="pt-bar" aria-label="Fleet carrier">' + tabs.map(([k, label, , icon]) => '<button data-cscr="' + k + '" class="' + (k == cscr ? 'on' : '') + '"' + (k == cscr ? ' aria-current="page"' : '') + '>' + svg(icon) + '<span>' + label + '</span></button>').join('') + '</nav>' : '';
+	const open = [has('refuel') ? 'Refuel' + (g.stores ? ' (from its hold, no charge)' : ' (not now: its Fuel is kept for its owner)') : '', has('repair') ? 'Repair (you pay, in SU)' : '', has('repair') ? 'Rearm' + (g.stores ? ' (from its hold, no charge)' : ' (not now: its Munitions are kept for its owner)') : '', has('carto') ? 'Cartographics (your own data)' : ''].filter(Boolean);
+	const card = '<section class="pt-card pt-narrow" id="crGuest"><h2>Aboard as a guest of the wing</h2>'
+		+ (open.length ? '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold, its market, its hangar and its refinery are its owner\'s.</p><p class="small" id="crOpen">Open to you aboard: ' + esc(open.join('; ')) + '.</p>'
+			: '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>')
 		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
 		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
-		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></main></div>';
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>';
+	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + (cscr == 'carto' && has('carto') ? carto() : card) + '</main>' + bar + '</div>';
+}
+/* (Part 5, item 3's rest; track C) who may dock: the owner's list. Wing only, friends (the pilots named), or everyone; and whether
+   guests may draw Fuel and Munitions from the hold. env.wingPilots(): the pilots flying with the owner now, offered for the list */
+function dockCard() {
+	const Cr = window.RiftCarriers, c = Cr.of(env.P), a = Cr.allowOf(c), fr = Cr.friendsOf(c), low = x => String(x).toLowerCase(), wing = (env.wingPilots ? env.wingPilots() : []).map(Cr.friendName).filter(n => n && !fr.some(f => low(f) == low(n)));
+	const WHO = {wing: ['Wing only', 'Every pilot flying in your wing may dock.'], friends: ['Friends', 'Only the pilots on your list may dock, in your wing or not.'], everyone: ['Everyone', 'Any pilot who can reach it may dock. Today that is your wing: only a wing shares a galaxy.']};
+	return '<section class="pt-card" id="crDock"><h2>Who may dock</h2><div class="pt-btns">' + Cr.ALLOW.map(k => '<button class="' + (k == a ? 'pt-primary' : 'pt-ghost') + '" data-act="crallow" data-who="' + k + '" aria-pressed="' + (k == a) + '">' + WHO[k][0] + '</button>').join('') + '</div><p class="small" id="crAllow">' + WHO[a][1] + '</p>'
+		+ '<h2>Friends</h2>' + (fr.length ? fr.map(f => '<div class="pt-claim"><span>' + esc(f) + '</span><button class="pt-ghost" data-act="crunfriend" data-n="' + esc(f) + '">Take off</button></div>').join('') : '<p class="muted small">Nobody on the list.</p>')
+		+ (wing.length ? '<div class="pt-btns">' + wing.map(n => '<button class="pt-ghost" data-act="crfriend" data-n="' + esc(n) + '">Add ' + esc(n) + '</button>').join('') + '</div>' : '')
+		+ '<div class="pt-form"><label>A pilot\'s name, as the wing shows it<input id="crFriendIn" maxlength="40" autocomplete="off"></label></div><div class="pt-btns"><button class="pt-ghost" data-act="crfriendadd"' + (fr.length >= Cr.FRIENDS ? ' disabled' : '') + '>Add to the list</button></div>'
+		+ '<h2>Guests and the hold</h2><p class="small" id="crStores">' + (Cr.storesOpen(c) ? 'Guests aboard may refuel and rearm from the Fuel and Munitions in its hold, at no charge, where those services are fitted.' : 'Its Fuel and Munitions are kept for you: guests may dock, repair and sell their data, but draw nothing from the hold.') + '</p>'
+		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crstores">' + (Cr.storesOpen(c) ? 'Keep the stores for yourself' : 'Open the stores to guests') + '</button></div></section>';
 }
 function deck() {
 	if (env.guest) { guestDeck(); return }
@@ -140,9 +168,18 @@ function deck() {
 const ABOARD_ACTS = ['hgswap', 'hgsend', 'ofstore', 'offitstore', 'ofsend', 'ofcloakin', 'selldata', 'rename', 'nameset', 'namernd'];
 function deckClick(e) {
 	const tab = e.target.closest && e.target.closest('[data-cscr]');
+	if (tab && env.guest && !(tab.dataset.cscr == 'deck' || (tab.dataset.cscr == 'carto' && (env.guest.svc || []).includes('carto')))) return;
 	if (tab) { cscr = tab.dataset.cscr; env.cue('tick'); deck(); const b = root.querySelector('[data-cscr="' + cscr + '"]'); if (b) b.focus(); return }
 	const t = e.target.closest && e.target.closest('[data-act]');
-	if (env.guest && !(t && !t.disabled && (t.dataset.act == 'menu' || t.dataset.act == 'launch'))) return;   /* (a guest aboard: the menu and the way out) */
+	/* (a guest aboard: the menu, the way out, and the services its owner has fitted and opened: Part 5, item 3's rest) */
+	if (env.guest) { const g = env.guest, sv = g.svc || [], act = t && !t.disabled ? t.dataset.act : null, me = env.P, again = () => { deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus() };
+		if (act == 'menu' || act == 'launch') { /* below */ }
+		else if (act == 'gsrefuel' && sv.includes('refuel') && g.stores) { const free = (env.ship.cells || 1) - env.fuelU(); if (free > 0.05 && g.ask('fuel', Math.ceil(free - 0.05))) { env.cue('tick'); again() } return }
+		else if (act == 'gsrearm' && sv.includes('repair') && g.stores) { const tons = C.missing(env.ship, me.combat); if (tons > 0.001 && g.ask('arm', Math.ceil(tons - 1e-9))) { env.cue('tick'); again() } return }
+		else if (act == 'gsrepair' && sv.includes('repair')) { const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = c > 0.005 ? Tr.pay(me, c, 'SU', env.day) : {ok: false, code: 'SU'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); if (env.onChange) env.onChange() }
+			env.say(p.ok ? 'Repaired aboard ' + env.stationName + ': ' + money(p.amount, p.code) : c > 0.005 ? 'Not enough ' + p.code + ' to repair' : 'Hull and modules whole'); env.cue(p.ok ? 'clearance' : 'refused'); again(); return }
+		else if (['selldata', 'rename', 'nameset', 'namernd'].includes(act) && sv.includes('carto') && cscr == 'carto') { click(e); if (env && env.onChange) env.onChange(); return }
+		else return }
 	if (!t) { if (env.carrier && e.target.closest && e.target.closest('button, [data-ofpick]')) click(e); return }   /* (a row, a tab or a slot of the port's own screens) */
 	if (t.disabled) return;
 	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act, done = (r, yes) => { env.say(r.ok ? yes : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])'); if (b) b.focus() };
@@ -154,6 +191,11 @@ function deckClick(e) {
 	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
 	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
 	if (act == 'crrearm') { const r = Cr.rearm(me, C.missing(env.ship, me.combat)); if (r.ok) me.combat = C.refill(env.ship, me.combat); done(r, r.ok && 'Rearmed from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.tons) + ' t of Munitions.'); return }
+	/* (who may dock: Part 5, item 3's rest) */
+	if (act == 'crallow') { const r = Cr.setAllow(me, t.dataset.who); done(r, r.ok && ({wing: 'Its deck is open to your wing.', friends: 'Its deck is open to the pilots on your list only.', everyone: 'Its deck is open to everyone.'})[r.allow]); const b = root.querySelector('[data-act="crallow"][data-who="' + t.dataset.who + '"]'); if (b) b.focus(); return }
+	if (act == 'crfriend' || act == 'crfriendadd') { const el = root.querySelector('#crFriendIn'), r = Cr.addFriend(me, act == 'crfriend' ? t.dataset.n : el ? el.value : ''); done(r, r.ok && r.name + ' is on the list of who may dock.'); return }
+	if (act == 'crunfriend') { const r = Cr.dropFriend(me, t.dataset.n); done(r, r.ok && r.name + ' is off the list.'); return }
+	if (act == 'crstores') { const r = Cr.setStores(me, !Cr.storesOpen(Cr.of(me))); done(r, r.ok && (r.stores ? 'Guests may refuel and rearm from its hold.' : 'Its Fuel and Munitions are kept for you.')); return }
 	if (act == 'crrefine') { const r = Cr.refine(me); done(r, r.ok && 'Refined aboard: ' + fmt(r.fuel) + ' t of Fuel from ' + Object.entries(r.used).map(([g, n]) => fmt(n) + ' t of ' + g).join(' and ') + '.'); return }
 	if (act == 'crorder' || act == 'crnoorder') { const g = t.dataset.g, v = k => { const el = root.querySelector('[data-cord="' + g + ':' + k + '"]'); return el ? el.value.trim().replace(/,/g, '') : '' };
 		const r = Cr.setOrder(me, g, act == 'crnoorder' ? {} : {buy: v('buy'), upTo: v('upTo'), sell: v('sell'), keep: v('keep')}, env.day); if (r.ok) for (const k of Object.keys(cord)) if (k.startsWith(g + ':')) delete cord[k];

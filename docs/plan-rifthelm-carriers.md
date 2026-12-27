@@ -15,8 +15,8 @@ aboard ("As built: the services" under Part 3); the market is standard and free.
 several jumps given at once (item 2), the power's notice on arrival (item 5) and the star map's mark of where it is: the jump
 from the star map and the move within a system from the orrery are in. **Part 5 in part:** nothing attacks it, free traders
 work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
-carried along (item 3, in its first form); not built are the security patrols about it (item 1), a guest's use of its
-services and the permission list (item 3), and the host's carrier on a guest's orrery and star map. **Parts 6 and 7 are not
+carried along, may use the services open to a guest, and the owner's list says who may dock (item 3); not built are the
+security patrols about it (item 1) and the host's carrier on a guest's orrery and star map. **Parts 6 and 7 are not
 built. Part 8** (the Rift drive) is planned only and waits on the owner's answers at its end. Numbers marked *start* are
 starting values, to be tuned in play. The owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
@@ -168,7 +168,7 @@ silent, the simplest rule consistent with a starport's was taken, and is recorde
   no "open to them" switch yet, an order is the switch.)
 - **Cartographics.** Survey data is sold aboard as at a port no power holds (`explore.js` sell: in the pilot's home coin, at
   92%), and discoveries are named there.
-Not built here: a wing guest's use of the services (Part 5, item 3), and a permission list. The record's separate `fuel`
+A wing guest's use of the services and the permission list are under Part 5, item 3 ("As built: who may dock"). The record's separate `fuel`
 tank (`CARRIER.tank`) is kept in the save and used by nothing: its Fuel is the Fuel in its hold.
 1. Buying: at a great port's shipyard, 250,000,000 SU (the owner, 2026-12-26; it began at 3,000,000,000), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
@@ -250,7 +250,8 @@ tests: all but the notice and the route (`tests/rifthelm_carriermove_t.js`, `tes
 **Built in part.** Item 1: nothing attacks it (no ship targets it and its hull takes no damage; fighting near it is under
 the system's own rules); **the security patrols about it are not built.** Item 2: free traders work its market by the
 pilot's standing orders (an order is the switch: "As built: the services", Market), and parked in a system where the pilot
-builds it is the depot (Part 3, item 7). Item 3: in its first form, below. Item 4's tests: the depot and the traffic in
+builds it is the depot (Part 3, item 7). Item 3: built, below (seen, docked at, carried along; who may dock and a guest's
+services). Item 4's tests: the depot and the traffic in
 `tests/rifthelm_carrier_t.js` and `tests/rifthelm_carriersvc_t.js`, the wing's docking in `tests/rifthelm_carrierwing_t.js`
 and its browser test.
 1. Never attacked (the owner, 2026-12-08): no NPC targets it or its market, and its hull takes no damage. It is
@@ -285,7 +286,29 @@ and its browser test.
      not drawn in the host's, and not ordered about from the map there (its record still follows its own orders). If the
      carrier is sold, or the wing ends, a guest aboard is put off where they were, flying free. In a system away from the
      host (a guest carried there alone), the wing's roaming rules apply as after any jump of the guest's own.
-   Not built: the services for a wingmate, the permission list, the host's carrier on a guest's orrery and star map.
+   **As built: who may dock, and a guest's services** (track C, 2026-12-27; `carriers.js` `setAllow` / `mayDock` / `guestFuel` /
+   `guestArm`, `wing.js` `packCarrier`'s `dk`, `sv`, `st` and `askOk` / `ansOk`, `play.js` `wingCarrierAsk` / `wingCarrierServe`,
+   `port.js` `dockCard` / `guestDeck`; 20 checks in `tests/rifthelm_carrierguest_t.js`, 13 in
+   `tests/rifthelm_carrierguest_browser_t.js`, two pages through the relay):
+   - **The list** is on the owner's Deck screen: **Wing only** (every pilot of the owner's wing: as it was, and what a carrier
+     starts with), **Friends** (only the pilots named, up to sixteen, by the name the wing shows, whatever its case; the pilots
+     flying with the owner are offered with one press) or **Everyone**. The host's game works out which seats of the wing may
+     dock and tells them with the carrier; a pilot left out is given no pad, in their own game and by the host's controller.
+   - **Choices where the plan was silent.** The three are sets, not rungs: with Friends, a wing pilot who is not named is left
+     out. "Everyone" admits the same pilots as "Wing only" today, since only a wing's pilots share a galaxy; it is kept so that
+     it means what it says when others can. There is no "nobody": Friends with an empty list is that. A pilot already aboard
+     when the list changes is not thrown off, but the hold answers them no more.
+   - **A guest's services,** of those the owner has fitted: **Refuel** and **Rearm** from the Fuel and Munitions in the owner's
+     hold, at no charge (the guest's game asks, the host's game takes the tonnes out of its hold and answers, and only then
+     are the tanks or magazines filled; rearming is all that is missing in whole tonnes, or none); **Repair**, paid by the
+     guest in SU as at a port no power holds; **Cartographics**, for the guest's own data. The owner is told who took what.
+   - **The stores** can be kept for the owner with one button: guests still dock, repair and sell data, and draw nothing.
+   - **Not a guest's:** the hold, the market and its orders, the hangar and outfitting (a berth in another pilot's galaxy would
+     strand a guest's ships there), the refinery. A guest trading with the carrier's market would move money between two
+     pilots, which nothing in the game does yet: left for the owner to ask for.
+   - Only the seats, the open services and whether the stores are open travel: no friends' names, no hold, no prices. A host
+     running an older game says none of it, and is taken as before (the whole wing may dock, no services).
+   Not built: the host's carrier on a guest's orrery and star map.
 4. Tests: depot savings at a colony, traffic using the market, the wing's docking.
 
 ### Part 6. Handed on: a Hardcore pilot's beneficiary
