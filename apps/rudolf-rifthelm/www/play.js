@@ -3629,6 +3629,11 @@ function safety() {
 		if (!game.saidSafe || game.t - game.saidSafe > 6) { game.saidSafe = game.t; say('Proximity safety: holding off ' + pname(b) + (b.bh ? ' (a black hole)' : b.kind == 'star' ? '' : b.atmo ? ': its atmosphere' : !Ld.landable(b.src).ok ? ': ' + Ld.landable(b.src).why.toLowerCase() : ': lower the landing gear (L) to land'), '#f2a33a'); Snd.cue('warning') }
 	}
 }
+/* (M6.1) a black hole's disc lies near its system's plane, tilted 12 to 28 degrees by its own seed (the same every visit);
+   the light is bent round it where a graphics card draws (not a software renderer, low quality or low power; ?lens=0 or 1
+   says otherwise, for the tests) */
+function holeAxis(b) { if (!b.axis) { const r = G.rng(G.hashStr('holeaxis:' + game.star.id)), t = (12 + 16 * r()) * Math.PI / 180, a = r() * 2 * Math.PI; b.axis = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)] } return b.axis }
+const holeLens = () => Q.get('lens') != null ? Q.get('lens') == '1' && R.kind == 'webgl' : R.kind == 'webgl' && !R.software && quality != 'low' && !lowPower();
 const PHASE = {range: 2.5e6, charge: 8};
 /* within reach of a black hole's throat: 2,500 km, or (the Maw) a little past the safety's hold */
 const phaseRange = b => Math.max(PHASE.range, Sc.bhSafe(b) * 1.25);
@@ -4141,7 +4146,7 @@ function draw() {
 	const B = R.basis(s.q), cam = game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
 	cam.q = Tc.lookQ(s.q, game.touch);   /* (0.5.3: looking round, by a drag on a touch screen) */
 	if (game.scope) { cam.p = add(s.p, mul(B.f, ship.length * 0.3)); cam.q = Sc.lookRotation(game.scope.f, game.scope.up) }   /* (the telescope: from the nose, the way it looks) */
-	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180);
+	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180); let hole = null;
 	/* how many pixels across a thing of radius r at p looks */
 	/* (a thing behind the camera is out of sight, unless it's so close it reaches round: then in full) */
 	const px = (p, r) => { const d = sub(p, cam.p), z = dot(d, CB.f); return z > 0 ? r / z * kpx : len(d) < 3 * r ? Infinity : 0 };
@@ -4162,10 +4167,16 @@ function draw() {
 		if (b.bh) {
 			/* a black hole: a dark disc in a ring of glowing accretion, far bigger than its horizon */
 			/* (the Maw is a hundred thousand times as wide: its glow stays close in, and up close it's drawn as a disc only) */
-			const huge = b.radius > 1e8, sh = huge ? 1.5 : 3;
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 0, disc: {radius: b.radius * sh, col: [0, 0, 0]}, sprite: {radius: b.radius * sh, col: [0, 0, 0]}});
-			glows.push({pos: b.pos, radius: b.radius * (huge ? 4 : 60), col: [1, 0.55, 0.25], alpha: 0.85, scale: 4, min: 0.03});
-			glows.push({pos: b.pos, radius: b.radius * (huge ? 2.5 : 20), col: [0.75, 0.6, 1], alpha: 0.5 + 0.15 * Math.sin(game.t * 0.7), scale: 3, min: 0.012});
+			/* (M6.1, docs/plan-rifthelm-core.md: "The Maw drawn right") once it is more than a point: its shadow at its true
+			   size (2.6 radii from afar, 45 degrees each way from the safety's three), the photon ring, the disc from three
+			   radii out, turning, the near side brighter (maw.js); with a graphics card the sky bent round it. The glow of
+			   before fades as it grows, and is all there is from far off */
+			const huge = b.radius > 1e8, sh = huge ? 1.5 : 3, Mw = window.RiftMaw, hs = Mw ? Mw.seen({pos: b.pos, rs: b.radius}, cam.p, fovNow(), Hh) : null, far = hs && hs.draw ? hs.far : 1;
+			if (hs && hs.draw) hole = {pos: b.pos, rs: b.radius, axis: holeAxis(b), t: game.t, lens: holeLens(), slow: !!game.settings.a11y.motion, out: huge ? Mw.MAW.out : 14};
+			else items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 0, disc: {radius: b.radius * sh, col: [0, 0, 0]}, sprite: {radius: b.radius * sh, col: [0, 0, 0]}});
+			game.hole = hole ? {lens: hole.lens, px: hs.px, ro: hs.ro} : null;
+			if (far > 0.01) { glows.push({pos: b.pos, radius: b.radius * (huge ? 4 : 60), col: [1, 0.55, 0.25], alpha: 0.85 * far, scale: 4, min: 0.03});
+				glows.push({pos: b.pos, radius: b.radius * (huge ? 2.5 : 20), col: [0.75, 0.6, 1], alpha: (0.5 + 0.15 * Math.sin(game.t * 0.7)) * far, scale: 3, min: 0.012}) }
 		} else if (b.kind == 'star') {
 			const c = Me.starColour(b.T);
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 1, disc: {radius: b.radius, col: c, glow: true}, sprite: far ? {radius: b.radius, col: c, glow: true} : null});
@@ -4274,7 +4285,7 @@ function draw() {
 	/* (0.9.4: the Canvas fallback has no lamps of its own: there they go in with the glows) */
 	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
-	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
+	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK, hole});
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';
