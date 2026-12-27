@@ -1,7 +1,7 @@
 /* Voice in real pages (docs/plan-flashpoint-stage-d.md Part D11, step 3): four Chromium pages (Playwright), each a frame closed off as the
    Rudolf OS desktop closes off a game's (no origin), with net.js and voice.js, through the Node relay on loopback: a wing of four,
    one of them in another star system. Tones stand for speech (Rudolf OS is to record the microphone; the game's frame cannot): coded as
-   Opus, sent, put in order and played, then measured where they come out. Then through a line of 50 to 300 ms with pieces lost.
+   Opus, sent, put in order and played, then measured where they come out. Then through a line of 50 to 300 ms with pieces lost, and to a page that draws slowly.
      node tests/rifthelm_voice_browser_t.js [PORT]   (uses PORT and PORT+1) */
 const {chromium} = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const {notice} = require('./notices.js');
@@ -23,6 +23,10 @@ let hz = 0, ph = 0, t0 = 0, sent = 0; setInterval(() => { if (!hz) return; const
 V.tone = h => { hz = h; t0 = performance.now(); sent = 0 };
 /* what comes out: the strongest frequency and its strength */
 V.peak = () => { const a = new Float32Array(V.an.frequencyBinCount); V.an.getFloatFrequencyData(a); let b = 0; a.forEach((x, i) => { if (x > a[b]) b = i }); return {hz: Math.round(b * 48000 / 8192), db: Math.round(a[b])} };
+/* a page that draws for so many ms at a time, with no more than a moment between */
+V.busy = ms => { V.hold = ms; const f = () => { if (!V.hold) return; const t = performance.now(); while (performance.now() - t < V.hold); setTimeout(f, 4) }; f() };
+/* how much of s seconds is speech as it was handed to be played (a busy page cannot measure its own sound) */
+V.played = async s => { const S = [], st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (w) { S.push([Math.max(w, ctx.currentTime), this.buffer.duration]); return st.apply(this, arguments) }; const a = ctx.currentTime + 1, b = a + s; await new Promise(r => { const q = () => ctx.currentTime > b ? r() : setTimeout(q, 20); q() }); AudioBufferSourceNode.prototype.start = st; let t = a, n = 0; for (const [w, d] of S.sort((x, y) => x[0] - y[0])) { const p = Math.max(w, t), q = Math.min(w + d, b); if (q > p) { n += q - p; t = q } } return n / s };
 /* and how much of ms is sound, in steps of 10 ms */
 V.share = async ms => { const b = new Float32Array(480), end = performance.now() + ms, an = ctx.createAnalyser(); an.fftSize = 512; V.W.out.connect(an); const c = new Float32Array(512); let n = 0, k = 0; while (performance.now() < end) { await new Promise(r => setTimeout(r, 10)); an.getFloatTimeDomainData(c); n++; if (Math.max(...c) > 0.1) k++ } return k / n };
 </script>`;
@@ -49,6 +53,8 @@ V.share = async ms => { const b = new Float32Array(480), end = performance.now()
 		const n1 = await D.evaluate(() => { V.S.voiceOn(false); return 0 }); await wait(300); const n2 = await D.evaluate(() => V.heard.length); await wait(400); const n3 = await D.evaluate(() => V.heard.length); await A.evaluate(() => V.S.silence(1, true)); await wait(400); ok('9. voice turned off: the relay sends no more; the host silences one: told so', n2 == n3 && (await B.evaluate(() => V.no)).includes('silenced'), [n1, n2, n3]);
 		await A.evaluate(() => { V.M.release(); V.S.silence(1, false) }); await wait(600); await C.evaluate(() => V.ctx.suspend()); await wait(100); await B.evaluate(() => { V.M.press('team'); V.tone(880) }); await wait(1500); await B.evaluate(() => V.M.release()); await wait(300); await C.evaluate(() => V.ctx.resume()); const old = await C.evaluate(() => V.share(800)); await B.evaluate(() => { V.M.press('team'); V.tone(880) }); await wait(600); const live = await C.evaluate(() => V.share(500));
 		ok('10. said while a page could not play: not heard afterwards; what comes next is', old == 0 && live > 0.95, [old, live]);
+		await C.evaluate(() => V.busy(200)); await wait(2500); const slow = await C.evaluate(() => V.played(4)), st = await C.evaluate(() => V.E.stats()); await C.evaluate(() => { V.hold = 0 });
+		ok('10a. to a page that draws slowly (0.2 s a picture): heard with little missing (' + Math.round(slow * 100) + ' of 100)', slow > 0.85, [slow, st]);
 		ok('11. no errors', !errs.length, errs);
 	} catch (e) { ok('(error) ' + e.stack, false, errs) }
 	await b.close(); web.close(); R.server.close(); R.server.closeAllConnections && R.server.closeAllConnections();

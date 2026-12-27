@@ -6,7 +6,7 @@
    - mouth(o): speaking, by push to talk. press(channel) and release(); feed(sound) while held. Off until turn(true). A key held longer
      than a minute (or stuck) lets go by itself. open says whether speech is being taken: the mark on the screen follows it.
    - line(o): one speaker's pieces put back in order and given a time each. The first waits a moment (0.12 s), and longer where
-     the pieces come unevenly; one lost is a gap of silence; one that comes after its time is left out.
+     the pieces come unevenly or the page is slow to look; one lost is a gap of silence; one that comes after its time is left out.
    - ears(o): everyone heard: who speaks now, each one's own loudness (kept by name) and mute, and the game's sound a little lower meanwhile.
    - player(ctx, E): plays them (WebCodecs' Opus, in Chromium and in WebKit from 2.52). can(): whether this page can do both.
    Nothing is kept: a piece is played and forgotten. GPL-2.0-or-later. ===== */
@@ -14,9 +14,10 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 /* rate: samples a second; piece: seconds; bits a second; max: bytes a piece (the relay's limit); held: seconds a key may be held;
-   wait, most: seconds the first piece waits, at least and at most; ahead: how long before its time a piece is taken to be decoded; gap: seconds without a piece that end a spell of speech;
+   wait, most: seconds the first piece waits, at least and at most; ahead: how long before its time a piece is taken to be decoded, at least;
+   slow: the longest wait on a page slow to look (pace() below); gap: seconds without a piece that end a spell of speech;
    duck: how much of the game's sound is left while others speak; loud: the loudest a speaker can be set */
-const VOICE = {rate: 48000, piece: 0.06, bits: 24000, max: 480, held: 60, wait: 0.12, most: 0.4, ahead: 0.08, gap: 0.6, duck: 0.6, loud: 2, names: 100};
+const VOICE = {rate: 48000, piece: 0.06, bits: 24000, max: 480, held: 60, wait: 0.12, most: 0.4, slow: 0.9, ahead: 0.08, gap: 0.6, duck: 0.6, loud: 2, names: 100};
 const N = Math.round(VOICE.rate * VOICE.piece);
 
 /* ---------- bytes and base64 ---------- */
@@ -66,10 +67,11 @@ function mouth(o) {
 
 /* ---------- hearing: one speaker's pieces in order, each with its time ---------- */
 /* hear(n, b, last, t): piece n came at t (last: nothing more of this spell, from n on). due(t): those to play by t, in order,
-   {n, b (null: it has not come), at}. Times are the player's clock, in seconds */
+   {n, b (null: it has not come), at}. least({wait, ahead}) (pace() below): waits at least so long from now on, what waits already too. Times are the player's clock, in seconds */
 function line() {
-	const L = {wait: VOICE.wait, lost: 0, late: 0}; let Q = [], last = -1e9, lo = 0, hi = 0;   /* Q: spells of speech, each {first, next, came, wait, end, got, gone} */
+	const L = {wait: VOICE.wait, lost: 0, late: 0}; let Q = [], last = -1e9, lo = 0, hi = 0, floor = 0, ahead = VOICE.ahead, most = VOICE.most;   /* Q: spells of speech, each {first, next, came, wait, end, got, gone} */
 	const at = (s, n) => s.came + s.wait + (n - s.first) * VOICE.piece;
+	L.least = p => { floor = p.wait; ahead = p.ahead; most = Math.max(VOICE.most, floor + 0.2); for (const s of Q) s.wait = Math.max(s.wait, floor) };
 	L.hear = (n, b, fin, t) => {
 		/* a new spell: after the last one's end or a pause, or with numbers far from those before */
 		let s = Q[Q.length - 1]; if (s && (s.end !== null && n >= s.end || t - last > VOICE.gap || Math.abs(n - s.next) > 50)) s = null;
@@ -77,13 +79,13 @@ function line() {
 		if (!s) {
 			if (fin) return;
 			/* how unevenly the last spell's pieces came sets this one's wait; it shortens again by and by. Never before the last one is through */
-			L.wait = Math.min(VOICE.most, Math.max(VOICE.wait, L.wait * 0.9, hi - lo + VOICE.ahead + 0.03)); lo = hi = 0;
+			L.wait = Math.max(floor, Math.min(most, Math.max(VOICE.wait, L.wait * 0.9, hi - lo + ahead + 0.03))); lo = hi = 0;
 			const p = Q[Q.length - 1], came = p ? Math.max(t, at(p, Math.max(p.next, p.end || 0, ...[...p.got.keys()].map(k => k + 1))) - L.wait) : t;
 			if (Q.length > 3) Q.shift(); Q.push(s = {first: n, next: n, came, wait: L.wait, end: null, got: new Map(), gone: 0});
 		}
 		if (fin) { s.end = n; return }
 		const d = t - s.came - (n - s.first) * VOICE.piece; lo = Math.min(lo, d); hi = Math.max(hi, d);
-		if (n < s.next) { L.late++; L.wait = s.wait = Math.max(s.wait, Math.min(VOICE.most, d + VOICE.ahead + 0.03)); return }   /* (too late to play: the rest wait longer, by enough that one as late as this is in time: it must be here `ahead` before its time, and is looked for every 20 ms) */
+		if (n < s.next) { L.late++; L.wait = s.wait = Math.max(s.wait, Math.min(most, d + ahead + 0.03)); return }   /* (too late to play: the rest wait longer, by enough that one as late as this is in time: it must be here `ahead` before its time, and is looked for every 20 ms) */
 		s.got.set(n, b);
 	};
 	L.due = t => {
@@ -100,18 +102,33 @@ function line() {
 	return L;
 }
 
+/* how seldom the page gets round to playing: a slow computer in a big battle draws for a tenth of a second and more at a time, and what was
+   due meanwhile is past. look(t) -> {ahead, wait}: how long before its time a piece must be taken, and how long speech must wait for that.
+   By the third longest pause of the last two seconds: a single stumble makes nobody wait */
+function pace() {
+	let G = [], was = null;
+	return t => {
+		if (was !== null && t - was > 0.05) G.push([t, t - was]); was = t; G = G.filter(g => t - g[0] < 2);
+		const g = G.length > 2 ? G.map(g => g[1]).sort((a, b) => b - a)[2] : 0;
+		return g ? {ahead: Math.min(VOICE.slow, Math.max(VOICE.ahead, 2 * g + 0.03)), wait: Math.min(VOICE.slow, Math.max(VOICE.wait, 2.5 * g + 0.05))} : {ahead: VOICE.ahead, wait: VOICE.wait};
+	};
+}
+
 /* ---------- everyone heard ---------- */
 /* o: {muted(f) (typed chat's mute and block, chat.js: they hold for the voice too), loud ([[name, loudness]], as saved), save(loud), now} */
 function ears(o) {
 	o = o || {}; const now = o.now || (() => performance.now() / 1000), P = new Map(), key = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 40);
 	const fit = x => typeof x == 'number' && x >= 0 && x <= VOICE.loud ? x : 1;
 	const saved = new Map((Array.isArray(o.loud) ? o.loud : []).filter(x => Array.isArray(x) && key(x[0])).slice(-VOICE.names).map(x => [key(x[0]), fit(x[1])]));
-	const who = f => { let p = P.get(f); if (!p) P.set(f, p = {line: line(), name: '', loud: 1, mute: false, ch: null, at: -1e9}); return p };
-	const E = {on: true, ducked: 1};
+	const fresh = () => { const l = line(); l.least(least); return l };
+	const who = f => { let p = P.get(f); if (!p) P.set(f, p = {line: fresh(), name: '', loud: 1, mute: false, ch: null, at: -1e9}); return p };
+	let least = {ahead: VOICE.ahead, wait: VOICE.wait}; const E = {on: true, ducked: 1};
+	/* the page is slow to look (pace): everyone waits so long at least */
+	E.least = w => { if (w.wait === least.wait) return; least = w; for (const p of P.values()) p.line.least(w) };
 	E.sit = (f, name) => { const p = who(f); p.name = key(name); p.loud = saved.has(p.name) ? saved.get(p.name) : 1 };
 	E.left = f => P.delete(f);
 	/* what waits to be played let go: nobody hears later what was said while this page could not play */
-	E.clear = () => { for (const p of P.values()) { p.line = line(); p.at = -1e9 } };
+	E.clear = () => { for (const p of P.values()) { p.line = fresh(); p.at = -1e9 } };
 	E.loud = f => who(f).loud;
 	E.setLoud = (f, x) => { const p = who(f); p.loud = Math.max(0, Math.min(VOICE.loud, +x || 0)); if (p.name) { saved.delete(p.name); if (p.loud != 1) saved.set(p.name, p.loud); while (saved.size > VOICE.names) saved.delete(saved.keys().next().value); if (o.save) o.save([...saved]) } };
 	E.mute = (f, yes) => { who(f).mute = !!yes };
@@ -150,7 +167,7 @@ function coder(out, failed) {
 }
 /* plays E's speakers on ctx (its clock is E's: give ears() now: () => ctx.currentTime); tick() at least 20 times a second */
 function player(ctx, E, dest) {
-	const S = new Map(), out = ctx.createGain(), AHEAD = VOICE.ahead; out.connect(dest || ctx.destination); let dead = false;
+	const S = new Map(), out = ctx.createGain(), look = pace(); out.connect(dest || ctx.destination); let dead = false;
 	const speaker = f => {
 		let s = S.get(f); if (s && s.dec.state == 'configured') return s;
 		s = {gain: s ? s.gain : ctx.createGain(), at: [], pos: 0, dec: null}; s.gain.connect(out);
@@ -168,12 +185,12 @@ function player(ctx, E, dest) {
 	};
 	return {
 		out,
-		tick() { if (dead) return; if (ctx.state != 'running') return E.clear(); for (const d of E.due(ctx.currentTime + AHEAD)) { if (d.at < ctx.currentTime - 0.02) continue; let s = speaker(d.f); if (s.at.length > 20) { this.left(d.f); s = speaker(d.f) } s.gain.gain.value = d.loud; s.at.push(d.at); try { s.dec.decode(new EncodedAudioChunk({type: 'key', timestamp: d.n * VOICE.piece * 1e6, duration: VOICE.piece * 1e6, data: d.b})) } catch (e) {} } },
+		tick() { if (dead) return; if (ctx.state != 'running') return E.clear(); const p = look(ctx.currentTime); E.least(p); for (const d of E.due(ctx.currentTime + p.ahead)) { if (d.at < ctx.currentTime - 0.02) continue; let s = speaker(d.f); if (s.at.length > 20) { this.left(d.f); s = speaker(d.f) } s.gain.gain.value = d.loud; s.at.push(d.at); try { s.dec.decode(new EncodedAudioChunk({type: 'key', timestamp: d.n * VOICE.piece * 1e6, duration: VOICE.piece * 1e6, data: d.b})) } catch (e) {} } },
 		left(f) { const s = S.get(f); if (!s) return; S.delete(f); try { s.dec.close() } catch (e) {} s.gain.disconnect() },
 		close() { dead = true; for (const f of [...S.keys()]) this.left(f); out.disconnect() }
 	};
 }
 
-const RiftVoice = {VOICE, pack, unpack, mouth, line, ears, can, coder, player};
+const RiftVoice = {VOICE, pack, unpack, mouth, line, pace, ears, can, coder, player};
 if (isNode) module.exports = RiftVoice; else root.RiftVoice = RiftVoice;
 })(typeof window != 'undefined' ? window : globalThis);
