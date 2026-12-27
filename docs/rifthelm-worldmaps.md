@@ -1,0 +1,116 @@
+# Rifthelm's world maps: the tool and the manifest
+
+The tool of [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 2: `tools/worldmaps.py` makes a
+height map of a whole world from a seed. **Nothing here is in the game yet**: no map is among the game's files, and the
+full sets are not in the repository. What is here is the tool, its test (`tests/worldmaps_t.py`), this description of
+the manifest, and the first hundred maps as contact sheets for the owner's review.
+
+## The first hundred, for review
+
+The first 25 maps of each of the four sets (so that every set is seen; maps 3, 7, 11, 15, 19 and 23 of each are the
+ones made for tidally locked worlds).
+
+- [worldmaps-first-hundred/sheet.jpg](worldmaps-first-hundred/sheet.jpg): **a guess at the look**, for judging the
+  shapes: a sea put at each map's natural shore, the land tinted by height and lit from the north-west. The colours are
+  the sheet's only. In the game a world brings its own sea level, colours, ice and clouds (the plan's Parts 4 to 6).
+- [worldmaps-first-hundred/grey.jpg](worldmaps-first-hundred/grey.jpg): **the heights as they are stored**, black the
+  lowest and white the highest.
+- [worldmaps-first-hundred/maps.json](worldmaps-first-hundred/maps.json): their manifest, as the tool wrote it.
+
+Under each small picture: the map's name, continents or islands, whether it is made for a locked world, and its tags.
+
+To make them again, or to look at more:
+
+    python3 tools/worldmaps.py build /tmp/maps --per-set 25 --jobs 2
+    python3 tools/worldmaps.py sheet /tmp/maps sheet.jpg
+    python3 tools/worldmaps.py sheet /tmp/maps grey.jpg --grey
+    python3 tools/worldmaps.py one earthlike 17 /tmp/one.webp       # a single map, its entry printed
+    python3 tools/worldmaps.py build /tmp/all --jobs 4              # all 3,072
+    python3 tests/worldmaps_t.py                                    # the test, about a minute
+
+It needs Python with numpy and OpenCV (`pip install numpy opencv-python-headless`).
+
+## What a map is
+
+- A picture of 1024 by 512, 8-bit WebP at quality 85, one height a pixel: 0 the map's lowest point, 255 its highest.
+  Land and sea bed together; no sea level, no colour, no cloud.
+- Longitude runs left to right (the middle column is longitude 0), latitude top to bottom (north at the top), evenly
+  spaced both ways.
+- **East joins west**: the last column continues into the first. **Closed at the poles**: the top row is one height and
+  so is the bottom row, and the rows next to them draw together towards it.
+- A map **made for a tidally locked world** has one great basin or one great highland about the map's middle
+  (longitude 0 on the equator): the game turns that point to face the star.
+- The same seed always gives the same file. The seed comes from the set's name and the map's number in it, so any map
+  can be made again alone.
+
+How it is made, in the order the tool works: plates with a drift each, some carrying continents; where two plates
+close, a range (two continents), a coastal range and a trench (a continent and an ocean) or an arc of islands (two
+oceans); where they part, a rift or a mid-ocean ridge; old worn ranges, plateaus and hills inside the continents;
+chains of volcanoes over hot spots; craters; then rivers, every piece of land draining to the sea by the easiest way
+down and cutting its valley by the water it gathers; and a last smoothing at the shore.
+
+## The manifest (`maps.json`)
+
+    {
+     "format": 1,
+     "tool": "worldmaps.py 1",
+     "width": 1024, "height": 512,
+     "encoding": "webp-q85-8bit",
+     "complete": true,
+     "sets": {"earthlike": {"count": 1024, "of": 1024, "locked": 256}, "living": {...}, "traces": {...}, "habitable": {...}},
+     "maps": [
+      {"id":"earthlike-0000","set":"earthlike","file":"earthlike/0000.webp","seed":3516727314,"form":"continents",
+       "locked":null,"volcanic":0.05,"craters":0,"rough":0.31,"high":0.37,"lands":7,"largest":0.35,"shore":104,
+       "levels":[25,33,43,55,76,103,112,119,125],"bytes":18660,"sha256":"..."},
+      ...
+     ]
+    }
+
+At the top:
+
+| Field | Meaning |
+|---|---|
+| `format` | 1. Raised when a field changes its meaning. |
+| `tool` | The tool and the version of its making. The version is raised when the same seed would give another map. |
+| `width`, `height`, `encoding` | The same for every map. |
+| `complete` | `true` when every set is whole; `false` for a part (`--per-set`), like the first hundred. |
+| `sets` | For each set: `count` maps here, `of` how many the set has, `locked` how many here are made for locked worlds. The sets: `earthlike` 1,024; `living` 512 (Forest, Terran and Ocean living worlds); `traces` 512 (traces of life); `habitable` 1,024 (liquid water, close to Earth's conditions, no life). |
+| `maps` | One entry a map, set by set, in order of number. |
+
+A map's entry:
+
+| Field | Meaning |
+|---|---|
+| `id`, `set`, `file` | Its name (`SET-NNNN`), its set, and its file beside the manifest. |
+| `seed` | What it was made from. |
+| `form` | `continents` or `islands`: how it was made (few plates and much land, or many plates and little). |
+| `locked` | `null`, or `basin` or `highland`: made for a tidally locked world, with that under the star. Every fourth map of a set (numbers 3, 7, 11 ...), a quarter. |
+| `volcanic` | 0 to 1: how volcanic it was made (0 none; 1 about fourteen chains of volcanoes). |
+| `craters` | How many craters were put on it. |
+| `rough` | 0 to 1, measured: how steep the high ground is on average. |
+| `high` | 0 to 1, measured: the share of the surface that is high ground, that is, above the map's natural shore. |
+| `lands`, `largest` | Measured: how many separate pieces of high ground there are (each over a 2000th of the surface), and the largest one's share of the surface. |
+| `shore` | 0 to 255: the map's **natural shore**, the height at which the continents' edge lies as the map was made. A world whose sea stands there has the coasts, shelves and beaches the map was shaped for. |
+| `levels` | Nine heights: the heights below which a tenth, two tenths ... nine tenths of the surface lie. With them the game can put a world's sea at any share of the surface (the plan's Part 1, `sea`) without reading the picture first, and can choose maps whose natural shore is near the world's own sea. |
+| `bytes`, `sha256` | The file's size and checksum. |
+
+The shares are of the sphere's surface, not of the picture's pixels (a row near a pole counts for little).
+
+How the game is to use the tags (the plan's Part 4, not built): the set from what the world is; `locked` from whether
+it is locked; the world's sea level against `high` and `levels`; its gravity and age against `rough` and `craters`;
+volcanic or not against `volcanic`.
+
+## Found in the making
+
+- **8 bits come out as about 218 steps, not 256.** A WebP of quality 85 stores a grey picture's brightness in the range
+  16 to 235, so two neighbouring heights can come back as one. The plan (Part 2, item 5) already has the game smooth the
+  map as it reads it; if the shading from close orbit proves too soft, the next step is the one named there, finer
+  steps from the tool.
+- **The same heights on another computer.** The making uses only whole-number hashing and exactly rounded arithmetic,
+  with its few sines and cosines rounded, so that the heights do not depend on the computer; the test keeps the
+  checksums of two maps' heights and GitHub's check makes them again. The WebP file itself can differ in its bytes from
+  one version of OpenCV's WebP writer to another, which is why the release workflow is to build the sets (Part 3,
+  item 3) and nobody is to mix files from two computers into one manifest.
+- **Near the poles** a pixel is a thin sliver from east to west. The tool evens each row there over as many pixels as
+  make it as wide as it is tall, so the map is no finer one way than the other, and rivers cut nothing in the last
+  degrees.

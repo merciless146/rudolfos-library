@@ -16,8 +16,11 @@ on factors such as heat, light exposure, tidal-locking, atmospheric pressure/com
 
 Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** a plan; nothing built. Numbers marked *start* are starting values, to be tuned in play. The questions under
-"For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
+**Status:** a plan. Numbers marked *start* are starting values, to be tuned in play. **Part 2's tool is built**
+(`tools/worldmaps.py`, its test, the manifest's format and the first hundred maps as contact sheets:
+[rifthelm-worldmaps.md](rifthelm-worldmaps.md)); **the first hundred wait for the owner's look**, and the full sets
+and everything that puts a map into the game (Parts 3 to 5) come after it. No map is in the game's files. The other
+parts' state is in their own pull requests.
 
 ## What the game has already
 
@@ -91,6 +94,13 @@ change, and the same world is always the same).
    soft.
 6. Tests: the tool makes the same file from the same seed; every map's edges join east to west and close at the poles;
    the counts and tags are as the manifest says.
+
+**Status of Part 2:** the tool, its test and the manifest are built (items 2 to 6, [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
+Item 1's full sets are not made into the repository: the first hundred (25 of each set) are under
+`docs/worldmaps-first-hundred/` for the owner's review. Measured with the tool as built: a map comes to about 19 KB,
+all 3,072 to about 58 MB (as the plan estimated), and the full sets take about an hour and a half to make
+on two processors (about 3.3 seconds a map on one). The stored heights come back in about 218 steps, not 256 (a
+WebP's grey runs from 16 to 235): see "Found in the making" there.
 
 ## Part 3. Getting the maps to the player
 
