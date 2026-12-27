@@ -18,10 +18,11 @@
    (Rifthelm 0.9.65, docs/plan-rifthelm-perf.md Part 2) order: the solid items are drawn grouped by program, nearest
    the camera first within each group (a copy is sorted; F.items is not changed). F.order false keeps the given order.
    (Rifthelm 0.9.69, Flashpoint 0.24.1, docs/plan-rifthelm-perf.md Part 5) F.lamps draw in one instanced call; solid
-   items that share a mesh id and need none of the per-item extras (lc/ac, liv, city, paint, atmo, prec, vein, fade;
-   and the same skin and fog) draw instanced too, in the caller's order of the solid items (Parts 2-3's grouping and
-   nearest-first order kept), each batch where its first copy stood and its copies nearest first. F.batch false draws
-   each item and each lamp on its own, as before (Part 5's check compares the pictures).
+   items that share a mesh id and need none of the extras the instance buffer does not carry (liv, city, paint, atmo,
+   prec, vein, fade; and the same skin and fog) draw instanced too, in the caller's order of the solid items (Parts
+   2-3's grouping and nearest-first order kept), each batch where its first copy stood and its copies nearest first;
+   each copy's own light and ambient colours (lc/ac) go in the instance buffer as well. F.batch false draws each item
+   and each lamp on its own, as before (Part 5's check compares the pictures).
    (M6.1, docs/plan-rifthelm-core.md) hole: a black hole drawn by maw.js, {pos, rs, axis, t, lens, slow, out}.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -416,19 +417,21 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	for (let k = 0; k < 4096; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
 	const variant = fx => { const defs = FXD.filter(([b]) => fx & b).map(([, n]) => '#define ' + n + '\n').join(''); return MESH.map(src => src.replace('#version 300 es\n', '#version 300 es\n' + defs)) };   /* (both shaders: 0.9.12's glow works at the vertices) */
 	for (const v of VERSIONS) P[v] = prog(...variant(v));
-	/* (0.9.69, Part 5) the plain mesh shader with each copy's offset, rotation, light and ambient in an instance buffer
-	   (aP..aT from the mesh at 0..3, iOff 4, the rotation's three columns 5..7, iL 8, iAmb 9); only the plain version
-	   has instanced items (an item with any other version has an extra the buffer does not carry) */
-	const instOf = v => variant(v).map((src, i) => i ? src.replace('in vec3 vN; in vec4 vC; in float vW;', 'in vec3 vN; in vec4 vC; in float vW; flat in vec3 vL; flat in float vAmb;')
-		.replace('uniform vec3 uL; uniform float uAmb; ', '').replace(/\buL\b/g, 'vL').replace(/\buAmb\b/g, 'vAmb')
-		: src.replace('uniform vec3 uOff; uniform mat3 uRot;', 'in vec3 iOff; in vec3 iRx; in vec3 iRy; in vec3 iRz; in vec3 iL; in float iAmb; flat out vec3 vL; flat out float vAmb;')
+	/* (0.9.69, Part 5) the plain mesh shader with each copy's offset, rotation, light, ambient and own light and
+	   ambient colours in an instance buffer (aP..aT from the mesh at 0..3, iOff 4, the rotation's three columns 5..7,
+	   iL 8, iAmb 9, iLC 10, iAC 11); only the plain version has instanced items (an item with any other version has
+	   an extra the buffer does not carry) */
+	const instOf = v => variant(v).map((src, i) => i ? src.replace('in vec3 vN; in vec4 vC; in float vW;', 'in vec3 vN; in vec4 vC; in float vW; flat in vec3 vL; flat in float vAmb; flat in vec3 vLC; flat in vec3 vAC;')
+		.replace('uniform vec3 uL; uniform float uAmb; ', '').replace('uniform vec3 uLC, uAC;', '')
+		.replace(/\buL\b/g, 'vL').replace(/\buAmb\b/g, 'vAmb').replace(/\buLC\b/g, 'vLC').replace(/\buAC\b/g, 'vAC')
+		: src.replace('uniform vec3 uOff; uniform mat3 uRot;', 'in vec3 iOff; in vec3 iRx; in vec3 iRy; in vec3 iRz; in vec3 iL; in float iAmb; in vec3 iLC; in vec3 iAC; flat out vec3 vL; flat out float vAmb; flat out vec3 vLC; flat out vec3 vAC;')
 		.replace('vec3 rX = uRot[0], rY = uRot[1], rZ = uRot[2];', 'vec3 rX = iRx, rY = iRy, rZ = iRz;')
 		.replace('vec3 c = uOff + rX * aP.x', 'vec3 c = iOff + rX * aP.x')
-		.replace('vObj = aP;', 'vObj = aP; vL = iL; vAmb = iAmb;'));
+		.replace('vObj = aP;', 'vObj = aP; vL = iL; vAmb = iAmb; vLC = iLC; vAC = iAC;'));
 	/* (with Part 3) one instanced program for each version a pooled item can have: plain, skinned, and each with the
 	   spotlights; drawn as 'i' + its version */
 	const INST = [0, FX.skin, FX.spot, FX.skin | FX.spot];
-	for (const v of INST) { const src = instOf(v); P['i' + v] = prog(src[0], src[1], [['aP', 0], ['aN', 1], ['aC', 2], ['aT', 3], ['iOff', 4], ['iRx', 5], ['iRy', 6], ['iRz', 7], ['iL', 8], ['iAmb', 9]]) }
+	for (const v of INST) { const src = instOf(v); P['i' + v] = prog(src[0], src[1], [['aP', 0], ['aN', 1], ['aC', 2], ['aT', 3], ['iOff', 4], ['iRx', 5], ['iRy', 6], ['iRz', 7], ['iL', 8], ['iAmb', 9], ['iLC', 10], ['iAC', 11]]) }
 	/* (0.9.69, Part 5) the running light's shader with each light's centre, size, colour, alpha and depth in one buffer */
 	P.lampI = prog(head + `in vec2 aP; in vec2 iC; in vec2 iS; in vec4 iCol; in float iW; out vec2 vQ; flat out vec3 vCol; flat out float vA, vW;\nvoid main() { vQ = aP; vCol = iCol.rgb; vA = iCol.a; vW = iW; gl_Position = vec4(iC + aP * iS, 0.0, 1.0); }`,
 		head + NV + `in vec2 vQ; flat in vec3 vCol; flat in float vA, vW; out vec4 o;\nvoid main() { float r = length(vQ); if (r > 1.0) discard; float a = vA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.5, 0.15, r)); o = vec4(nightVision(mix(vCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`,
@@ -532,7 +535,8 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	const quadFor = pg => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); const l = gl.getAttribLocation(pg, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); return vao };
 	const quad = quadFor(P.glow), squad = quadFor(P.sprite), lquad = quadFor(P.lamp);
 	/* (0.9.69, Part 5) the buffers the repeated copies go in: one for mesh instances (offset, rotation, light,
-	   ambient: 16 floats each) and one for the running lights (centre, size, colour, alpha, depth: 9 each) */
+	   ambient, own light and ambient colours: 22 floats each) and one for the running lights (centre, size, colour,
+	   alpha, depth: 9 each) */
 	const instBuf = gl.createBuffer(), lampBuf = gl.createBuffer();
 	let instData = new Float32Array(1024), lampData = new Float32Array(1024), lampVaoI = null;
 	function instancedVao(m) {
@@ -544,7 +548,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 48, 40);
 		if (m.ibuf) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibuf);   /* (Part 4: an indexed mesh's copies drawn from its indices) */
 		gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-		for (const [l, n, o] of [[4, 3, 0], [5, 3, 12], [6, 3, 24], [7, 3, 36], [8, 3, 48], [9, 1, 60]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 64, o); gl.vertexAttribDivisor(l, 1) }
+		for (const [l, n, o] of [[4, 3, 0], [5, 3, 12], [6, 3, 24], [7, 3, 36], [8, 3, 48], [9, 1, 60], [10, 3, 64], [11, 3, 76]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 88, o); gl.vertexAttribDivisor(l, 1) }
 		gl.bindVertexArray(null); return (m.ivao = v);
 	}
 	function lampVao() {
@@ -808,12 +812,13 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		/* with F.allFeatures every item is drawn by the version with every feature on, in the same groups and order (the check compares the pictures: the shader alone) */
 		const progOf = k => all ? FX_LAMPS | (k & FX.glow) : k;
 		const fog = F.fog ? [F.fog.col[0], F.fog.col[1], F.fog.col[2], F.fog.k] : [0, 0, 0, 0];   /* (Flashpoint 0.2.0: {col, k}) */
+		const LC0 = F.lightCol || [1, 1, 1], AC0 = F.ambCol || [1, 1, 1];   /* the frame's light and ambient colours (an item's own are lc/ac) */
 		const use = k => { if (cur !== k) { cur = k; u = U[k]; gl.useProgram(P[k]); if (!ready[k]) { ready[k] = true; camUniforms(k, B, K); gl.uniform1f(u.uNV, nv); gl.uniform1f(u.uEm, em);
 			if (u.uSkinTex) gl.uniform1i(u.uSkinTex, 0); if (u.uPaintTex) gl.uniform1i(u.uPaintTex, 2);
 			/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
 			if (u.uSpot) { if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0) }
 			if (u.uFade) gl.uniform2f(u.uFade, 0, 0);
-			gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]) } } return u };
+			if (u.uLC) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0) } } } return u };
 		/* an item's own settings, each only where the version has that feature (the others are switched off by their uniforms) */
 		/* the way to the star in an item's own frame, from its rotation (Part 5 item 5, Part 6) */
 		const objL = it => { const q = it.rot, L = it.light || [0, 0, 1], lo = [q[0] * L[0] + q[1] * L[1] + q[2] * L[2], q[3] * L[0] + q[4] * L[1] + q[5] * L[2], q[6] * L[0] + q[7] * L[1] + q[8] * L[2]], n = Math.hypot(lo[0], lo[1], lo[2]) || 1; return [lo[0] / n, lo[1] / n, lo[2] / n] };
@@ -866,25 +871,27 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		if (ordered) for (const g of groups.values()) g.sort((a, b) => { const ax = a.pos[0] - F.cam.p[0], ay = a.pos[1] - F.cam.p[1], az = a.pos[2] - F.cam.p[2], bx = b.pos[0] - F.cam.p[0], by = b.pos[1] - F.cam.p[1], bz = b.pos[2] - F.cam.p[2]; return ax * ax + ay * ay + az * az - (bx * bx + by * by + bz * bz) });
 		const drawSolid = it => { const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return } drawSolidIn(it) };
 		const drawSolidIn = it => { const m = meshes[it.id];
-			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]); own = null }
+			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac || AC0); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0); own = null }
 			itemU(u, it, false);
 			gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		};
 		/* (0.9.69, docs/plan-rifthelm-perf.md Part 5) within a group whose version an instanced program has (plain or
-		   skinned, with or without the spotlights), items of one mesh id, skin and fog that need none of the per-item
-		   extras (pooled) make a batch: drawn once, where the first of them stood in the group's nearest-first order, its
-		   copies nearest first, each copy's offset, rotation, light and ambient in the instance buffer. F.batch false draws
-		   each item on its own (the check compares the pictures). */
+		   skinned, with or without the spotlights), items of one mesh id, skin and fog that need none of the extras the
+		   instance buffer does not carry (pooled) make a batch: drawn once, where the first of them stood in the group's
+		   nearest-first order, its copies nearest first, each copy's offset, rotation, light, ambient and own light and
+		   ambient colours (lc/ac) in the instance buffer. F.batch false draws each item on its own (the check compares the
+		   pictures). */
 		const batch = F.batch !== false && !all;
-		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC && !it.rsh && !it.cloud;
+		const pooled = it => !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC && !it.rsh && !it.cloud;
 		const drawBatch = (k, b) => { const m = meshes[b.id], n = b.list.length; u = use('i' + k);
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], b.nofog ? 0 : fog[3]); if (u.uSkin) gl.uniform1f(u.uSkin, b.skin);
-			if (n * 16 > instData.length) instData = new Float32Array(n * 32);
-			for (let i = 0; i < n; i++) { const it = b.list[i], o = i * 16, p = it.pos, R = it.rot, L = it.light || [0, 0, 1];
+			if (n * 22 > instData.length) instData = new Float32Array(n * 44);
+			for (let i = 0; i < n; i++) { const it = b.list[i], o = i * 22, p = it.pos, R = it.rot, L = it.light || [0, 0, 1], LC = it.lc || LC0, AC = it.lc ? (it.ac || AC0) : AC0;
 				instData[o] = p[0] - F.cam.p[0]; instData[o + 1] = p[1] - F.cam.p[1]; instData[o + 2] = p[2] - F.cam.p[2];
 				for (let j = 0; j < 9; j++) instData[o + 3 + j] = R[j];
-				instData[o + 12] = L[0]; instData[o + 13] = L[1]; instData[o + 14] = L[2]; instData[o + 15] = it.amb == null ? 0.07 : it.amb }
-			gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, instData.subarray(0, n * 16), gl.DYNAMIC_DRAW);
+				instData[o + 12] = L[0]; instData[o + 13] = L[1]; instData[o + 14] = L[2]; instData[o + 15] = it.amb == null ? 0.07 : it.amb;
+				instData[o + 16] = LC[0]; instData[o + 17] = LC[1]; instData[o + 18] = LC[2]; instData[o + 19] = AC[0]; instData[o + 20] = AC[1]; instData[o + 21] = AC[2] }
+			gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, instData.subarray(0, n * 22), gl.DYNAMIC_DRAW);
 			gl.bindVertexArray(instancedVao(m)); if (m.ibuf) gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, n); else gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n) };
 		if (ordered) for (const [k, g] of groups) {
 			if (!batch || !INST.includes(k)) { u = use(progOf(k)); for (const it of g) drawSolid(it); continue }

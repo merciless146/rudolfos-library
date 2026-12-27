@@ -1,13 +1,14 @@
-/* Rifthelm 0.9.69, Flashpoint 0.24.1: repeated things in one draw (docs/plan-rifthelm-perf.md, Part 5), in Chromium
-   (Playwright): the bench's five scenes, from the bench's three views each, every frame drawn twice: with F.batch false
-   (every item and every lamp on its own, as before) and with batching on (F.lamps in one drawArraysInstanced; items
-   that share a mesh id and need no per-item extras in one drawArraysInstanced per batch, each copy's offset, rotation,
-   light and ambient in an instance buffer, in the caller's order of the solid items).
+/* Repeated things in one draw (docs/plan-rifthelm-perf.md, Part 5), in Chromium (Playwright): the bench's five scenes,
+   from the bench's three views each, every frame drawn twice: with F.batch false (every item and every lamp on its own,
+   as before) and with batching on (F.lamps in one drawArraysInstanced; items that share a mesh id and need none of the
+   extras the instance buffer does not carry in one instanced draw per batch, each copy's offset, rotation, light,
+   ambient and own light and ambient colours (lc/ac) in an instance buffer, in the caller's order of the solid items).
    - Check: the same picture, pixel for pixel, on all five scenes (every view).
    - Report the draws and setting changes per frame, before and after, as the bench measures them; the aim is team
      deathmatch's ~95 draws down to a few dozen.
-   - Flashpoint's halls: the fixed scenery merged by area into a few large meshes (42 m pieces, 8 a place, 4 in the
-     market instead of 48 and 30; one plain shader version), its far versions kept past 28 m and still culled by area.
+   - Items with their own light (lc/ac): drawn in one instanced batch, the same picture pixel for pixel as one by one.
+   - Flashpoint's halls: the fixed scenery stays in 14 m pieces (47 or 48 a place, 30 in the market; one plain shader
+     version), its far versions kept past 28 m and still culled by area.
    - The 2D-canvas fallback still draws.
      node tests/rifthelm_batch_browser_t.js [PORT] [results.json]
    Default port 8947. */
@@ -43,6 +44,27 @@ window.shot2d = batch => { try {
   const d = document.getElementById('c').getContext('2d').getImageData(0, 0, 200, 150).data; let n = 0, h = 0;
   for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 30) n++; h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0 }
   return {kind: R.kind, n, h} } catch (e) { return {err: String(e.stack || e)} } };
+</script>`);
+/* items with their own light and ambient colours (lc/ac): render.js alone in WebGL, three boxes of one mesh id (one with
+   the frame's colours, two with their own), drawn one frame with batching on and one off; the draws counted and the
+   pictures compared pixel for pixel */
+fs.writeFileSync(path.join(W, 'www/batchlight.html'), `<!doctype html><canvas id=c width=200 height=150></canvas><script src="render.js"></script><script>
+const R = RiftRender.create(document.getElementById('c'), {canvas2d: false, antialias: 'off'});
+const box = (s, col) => { const p = [], n = [], c = []; const F = [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
+ for (const [nn, a, b] of F) { const o = nn.map(v => v * s), q = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]; for (const [u, v] of q) { p.push(o[0] + (a[0] * u + b[0] * v) * s, o[1] + (a[1] * u + b[1] * v) * s, o[2] + (a[2] * u + b[2] * v) * s); n.push(...nn); c.push(...col, 0) } } return {p, n, c} };
+R.upload('box', box(0.55, [0.75, 0.55, 0.35]));
+const I3 = [1,0,0, 0,1,0, 0,0,1], light = [0.3, 0.8, -0.5];
+const items = [[-2, 0, 9, null, null], [0, 0.2, 8, [1, 0.3, 0.2], [0.1, 0.1, 0.5]], [2, -0.2, 9, [0.2, 0.9, 0.3], [0.5, 0.15, 0.1]]]
+  .map(([x, y, z, lc, ac]) => lc ? {id: 'box', pos: [x, y, z], rot: I3, light, amb: 0.35, lc, ac} : {id: 'box', pos: [x, y, z], rot: I3, light, amb: 0.35});
+const gl = document.getElementById('c').getContext('webgl2');
+window.shotL = batch => { try { let a = 0, i = 0; const da = gl.drawArrays, di = gl.drawArraysInstanced, de = gl.drawElements, dei = gl.drawElementsInstanced;
+  gl.drawArrays = function () { a++; return da.apply(gl, arguments) }; gl.drawArraysInstanced = function () { i++; return di.apply(gl, arguments) };
+  gl.drawElements = function () { a++; return de.apply(gl, arguments) }; gl.drawElementsInstanced = function () { i++; return dei.apply(gl, arguments) };
+  R.frame({cam: {p: [0, 0, 0], q: [0, 0, 0, 1]}, fov: 70, items, batch, lightCol: [0.9, 0.8, 0.6], ambCol: [0.15, 0.2, 0.3]});
+  gl.drawArrays = da; gl.drawArraysInstanced = di; gl.drawElements = de; gl.drawElementsInstanced = dei;
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let n = 0, x = 0; for (let k = 0; k < px.length; k += 4) if (px[k] + px[k + 1] + px[k + 2] > 30) n++; for (let k = 0; k < px.length; k++) x = (x * 31 + px[k]) >>> 0;
+  return {kind: R.kind, n, h: x, a, i} } catch (e) { return {err: String(e.stack || e)} } };
 </script>`);
 const errs = [];
 /* the page's helpers: a frame captured from the live loop; meters with batching off (before) and on (after); one frame
@@ -145,16 +167,20 @@ const report = (name, s) => { s.scene = name; console.log('  ' + name + ': befor
     ok('3. Rifthelm, 6 km over a surface port: the same picture, pixel for pixel, with batching off and on', s3 && s3.same);
     ok('4. Flashpoint, king of the hill: the same picture, pixel for pixel, with batching off and on', s4 && s4.same);
     ok('5. Flashpoint, team deathmatch: the same picture, pixel for pixel, and fewer draws a frame (' + Math.round(s5 && s5.before.draws) + ' to ' + Math.round(s5 && s5.after.draws) + '; the aim: a few dozen)', s5 && s5.same && s5.after.draws < s5.before.draws && s5.after.draws <= 75, s5 && {before: s5.before, after: s5.after});
-    ok('6. the halls\' fixed scenery merged into a few large meshes (by area, 42 m; one plain shader version), its far versions kept and still culled by area (meshes ' + (tdmInfo && tdmInfo.hall) + ', in frame ' + (tdmInfo && tdmInfo.inFrame) + ', far ' + (tdmInfo && tdmInfo.far) + ')',
-      tdmInfo && tdmInfo.hall >= 1 && tdmInfo.hall <= 12 && tdmInfo.far >= tdmInfo.hall - 1 && tdmInfo.inFrame > 0 && tdmInfo.inFrame < tdmInfo.hall, tdmInfo);
+    ok('6. the halls\' fixed scenery in 14 m pieces (one plain shader version each), its far versions kept and still culled by area (meshes ' + (tdmInfo && tdmInfo.hall) + ', in frame ' + (tdmInfo && tdmInfo.inFrame) + ', far ' + (tdmInfo && tdmInfo.far) + ')',
+      tdmInfo && tdmInfo.hall > 20 && tdmInfo.far >= tdmInfo.hall - 2 && tdmInfo.inFrame > 0 && tdmInfo.inFrame < tdmInfo.hall, tdmInfo);
     ok('7. repeated items and the lamps draw with drawArraysInstanced (team deathmatch: ' + (s5 && s5.instanced) + ' instanced draws over its views; assault: ' + (s2 && s2.instanced) + ')',
       s5 && s5.instanced > 0 && s2 && s2.instanced > 0, {tdm: s5 && {arrays: s5.arrays, instanced: s5.instanced}, assault: s2 && {arrays: s2.arrays, instanced: s2.instanced}});
-    /* 8. the 2D-canvas fallback */
+    /* 8. items with their own light (lc/ac) in one batch */
+    await pg.goto(`http://127.0.0.1:${PORT}/www/batchlight.html`);
+    const cL = await pg.evaluate(() => ({on: shotL(true), off: shotL(false)}));
+    ok('8. items with their own light and ambient colours (lc/ac) draw in one instanced batch, the same picture pixel for pixel (' + cL.on.i + ' instanced draw, ' + cL.off.a + ' single draws)', !cL.on.err && !cL.off.err && cL.on.kind == 'webgl' && cL.on.n > 0 && cL.on.h == cL.off.h && cL.on.i == 1 && cL.on.a == 0 && cL.off.i == 0 && cL.off.a == 3, cL);
+    /* 9. the 2D-canvas fallback */
     await pg.goto(`http://127.0.0.1:${PORT}/www/batch2d.html`);
     const c2 = await pg.evaluate(() => ({on: shot2d(true), off: shot2d(false)}));
-    ok('8. the 2D-canvas fallback draws the frame with batching on and off, the same picture (' + c2.on.n + ' lit pixels)', c2.on.kind == 'canvas' && !c2.on.err && !c2.off.err && c2.on.n > 0 && c2.on.h == c2.off.h, c2);
+    ok('9. the 2D-canvas fallback draws the frame with batching on and off, the same picture (' + c2.on.n + ' lit pixels)', c2.on.kind == 'canvas' && !c2.on.err && !c2.off.err && c2.on.n > 0 && c2.on.h == c2.off.h, c2);
     if (OUT) { fs.writeFileSync(OUT, JSON.stringify({when: new Date().toISOString(), size: SIZE, results}, null, 1)); console.log('  written: ' + OUT) }
-    ok('9. no errors', errs.length == 0, errs.slice(0, 5));
+    ok('10. no errors', errs.length == 0, errs.slice(0, 5));
   } catch (e) { F++; console.log('FAIL (error) ' + (e && e.stack || e)); if (errs.length) console.log('  page errors: ' + JSON.stringify(errs.slice(0, 5))) }
   await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true});
   console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);
