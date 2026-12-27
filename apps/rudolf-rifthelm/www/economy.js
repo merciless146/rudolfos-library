@@ -20,13 +20,20 @@ const {rng, hashStr} = G;
 /* goods: base value in SU per unit. The WOS resource set, then food, fuel and made goods */
 const GOODS = {
 	Iron: 4, Copper: 6, Coal: 3, Lead: 5, Aluminum: 7, Titanium: 14, Uranium: 30, Beryllium: 22, Jade: 40, Gold: 60, Diamond: 90,
+	/* (the materials plan, Part 3) lithium, for the energy modules of the crafting to come, and sodium, a trade good */
+	Lithium: 26, Sodium: 5,
 	Food: 8, Water: 2, Fuel: 10, Medicine: 45, Munitions: 35, Machinery: 55, Electronics: 70, Artefacts: 400,
 	/* found only in the Rift (galaxy.js): mined there, or taken from the Precursors' ruins */
 	Nullite: 180, Voidglass: 320, Aetherium: 260, 'Precursor Relics': 1500};
 const RIFT_GOODS = ['Nullite', 'Voidglass', 'Aetherium', 'Precursor Relics'];
 /* the basket that defines one SU: its cost at base values is exactly 1 */
 const BASKET = (() => { const q = {Iron: 10, Copper: 5, Food: 10, Water: 20, Fuel: 5, Machinery: 1, Electronics: 1}; let c = 0; for (const g in q) c += q[g] * GOODS[g]; for (const g in q) q[g] /= c; return q })();
-const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond'];
+const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond', 'Lithium', 'Sodium'];
+/* (the materials plan, Part 3) the two materials added on 2026-12-27 come on top of a market, so that no port's stock
+   or demand of anything it traded before moves: a mining port sells them beside its other ores (each as much as one of
+   those), and ALSO_USES is what an economy uses of them beside its own list (a share of that economy, as one of its
+   own goods is of two) */
+const ADDED = ['Lithium', 'Sodium'], ALSO_USES = {hightech: {Lithium: 0.5}, industrial: {Sodium: 0.5}};
 const basketCost = price => Object.entries(BASKET).reduce((t, [g, q]) => t + q * price(g), 0);
 
 /* ---------- exchange rates ---------- */
@@ -95,7 +102,7 @@ const ECON = {extraction: {makes: 'res', uses: ['Food', 'Machinery', 'Water']}, 
 	tourism: {makes: [], uses: ['Food', 'Medicine', 'Artefacts']}, contraband: {makes: [], uses: []},
 	ice: {makes: ['Water'], uses: ['Machinery', 'Fuel']}, ruins: {makes: ['Artefacts'], uses: ['Machinery', 'Food']}};
 /* what each kind of world gives a port on or over it */
-const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4},
+const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4}, Wasteland: {extraction: 1},
 	Ocean: {agriculture: 0.8, ice: 0.2}, Terra: {agriculture: 0.7, tourism: 0.3}, Forest: {agriculture: 0.7, tourism: 0.3}, EarthLike: {agriculture: 0.5, hightech: 0.2, tourism: 0.3}};
 /* what each kind of port runs, and how much of its mix comes from its world instead */
 const PORT_ECON = {
@@ -109,6 +116,16 @@ const PORT_ECON = {
    over: the goods a colony's port is built of by the thousand tonnes, which the markets sold by the ten. farm: the share of
    agriculture in a port's mix from which it counts as a farming port */
 const BULK = {goods: {Iron: 8, Food: 6}, farm: 0.15};
+/* (docs/plan-rifthelm-materials.md, Part 2) plutonium: a good no world, ring or asteroid holds. A high-tech economy uses
+   uranium (`uses`: its share, as one of its two own goods is; on top of them, so no port's demand for beryllium or gold
+   moves), and a high-tech market that takes uranium makes plutonium of what it receives: `per` tonnes of uranium received
+   in one week of the clock (`week` game days) put 1 tonne on its shelf the week after, what is left under `per` counted
+   on. Pilots' uranium counts in full (the pilot's own, and in a wing everyone's at the host's market); the market's own
+   background trade, taken as its usual demand once a week, counts `bg` of that. A tonne stays on the shelf until bought,
+   or `shelf` weeks; the price is `price` SU a tonne, at every port, and the ports that make it buy it back (`wants`
+   tonnes at their usual level). `back`: how many weeks of a market's record are kept and reckoned over. */
+const PU = {good: 'Plutonium', from: 'Uranium', per: 128, price: 1800, week: 7, shelf: 4, bg: 0.25, uses: 0.5, wants: 6, back: 8};
+GOODS[PU.good] = PU.price;
 const PEOPLE = {Food: 0.15, Water: 0.1, Medicine: 0.05};   /* what every port's people use, as shares of its market */
 const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500};
 const Tv = () => isNode ? require('./travel.js') : root.RiftTravel;
@@ -136,18 +153,22 @@ const econLabel = mix => Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0
 /* the tonnes a port supplies and demands of each good at its usual level: {supply: {g: t}, demand: {g: t}} */
 function capacities(star, q, mix, people) {
 	const C = MKT.per * Math.pow(Math.log10(Math.max(10, people)), 2), pl = G.system(star).planets, w = q && pl.find(p => p.name == q.world);
-	const ores = ((w && w.res) || []).filter(g => MINED.includes(g)), sysOres = [...new Set(pl.flatMap(p => p.res || []))].filter(g => MINED.includes(g)), res = ores.length ? ores : sysOres;
+	const old = l => l.filter(g => MINED.includes(g) && !ADDED.includes(g)), all = [...new Set(pl.flatMap(p => p.res || []))];
+	const ores = old((w && w.res) || []), res = ores.length ? ores : old(all), more = ADDED.filter(g => (ores.length ? w.res : all).includes(g));
 	const net = {};
 	for (const [e, share] of Object.entries(mix)) {
 		const L = ECON[e]; if (!L) continue;
 		const makes = L.makes === 'res' ? res : L.makes;
 		for (const g of makes) net[g] = (net[g] || 0) + share / makes.length;
+		if (L.makes === 'res') for (const g of more) net[g] = (net[g] || 0) + share / Math.max(1, makes.length);
 		for (const g of L.uses) net[g] = (net[g] || 0) - share / L.uses.length * 0.6;
+		for (const [g, k] of Object.entries(ALSO_USES[e] || {})) net[g] = (net[g] || 0) - share * k * 0.6;
 	}
 	/* (2026-12-26: a port that farms feeds its own people out of what it does not sell: their food and water come off a farm's
 	   output only where it makes none to speak of. Before, the people ate every farm's surplus and almost no port sold Food) */
 	const farms = (mix.agriculture || 0) >= BULK.farm;
 	for (const [g, k] of Object.entries(PEOPLE)) { if (farms && (g == 'Food' || g == 'Water') && (net[g] || 0) > 0) continue; net[g] = (net[g] || 0) - k }
+	if (mix.hightech > 0) net[PU.from] = (net[PU.from] || 0) - mix.hightech * PU.uses * 0.6;   /* (materials Part 2, item 2: high tech uses uranium) */
 	const metals = Math.pow(10, star.FeH || 0), supply = {}, demand = {};
 	for (const [g, v] of Object.entries(net)) { if (v > 0.005) supply[g] = Math.round(C * v * (MINED.includes(g) ? Math.sqrt(metals) : 1) * (BULK.goods[g] || 1)); else if (v < -0.005) demand[g] = Math.round(-C * v) }
 	return {supply, demand, size: C};
@@ -161,9 +182,46 @@ function offsets(P, key, day) {
 	const k = Math.pow(MKT.recover, Math.max(0, day - e.day)), f = o => Object.fromEntries(Object.entries(o || {}).map(([g, v]) => [g, v * k]));
 	return {s: f(e.s), d: f(e.d)};
 }
+/* ---- plutonium's record (materials Part 2, items 3 and 4) ----
+   Beside a market's record P.markets[key] there is one more, P.markets[key + '#pu'], of the same shape (so the save and
+   the wing carry it as they carry any market's): d: {w<week>: tonnes of uranium pilots sold there that week, old: what
+   older weeks left under `per`}, s: {b<week>: tonnes of plutonium bought there that week}. It does not fade. */
+const puKey = key => key + '#pu', puWeek = day => Math.floor(Math.max(0, day) / PU.week);
+const puRec = (P, key) => { const e = P && P.markets && P.markets[puKey(key)]; return e && typeof e == 'object' ? {s: e.s || {}, d: e.d || {}} : {s: {}, d: {}} };
+/* everything a market has counted up to the end of week w: its background trade (rate: tonnes counted a week; it starts
+   part of the way to its first tonne, by the port) and the pilots' uranium */
+function puCounted(rec, key, rate, w) {
+	let t = rate * (w + 1) + PU.per * rng(hashStr('pu:' + key))() + (rec.d.old || 0);
+	for (const [k, v] of Object.entries(rec.d)) if (k[0] == 'w' && +k.slice(1) <= w) t += v;
+	return t;
+}
+/* the tonnes of plutonium a market puts on its shelf in week w: from what it received in week w - 1 */
+const puMade = (rec, key, rate, w) => w < 1 ? 0 : Math.max(0, Math.floor(puCounted(rec, key, rate, w - 1) / PU.per) - Math.floor(puCounted(rec, key, rate, w - 2) / PU.per));
+/* the shelf on a day: {stock, lots: {week made: tonnes left}}. What was bought came off the oldest tonnes first */
+function puShelf(rec, key, rate, day) {
+	const c = puWeek(day), from = c - PU.back + 1, lots = {};
+	for (let w = from; w <= c; w++) lots[w] = puMade(rec, key, rate, w);
+	for (let p = from; p <= c; p++) { let n = rec.s['b' + p] || 0; for (let w = Math.max(from, p - PU.shelf + 1); w <= p && n > 0; w++) { const k = Math.min(n, lots[w]); lots[w] -= k; n -= k } }
+	const out = {stock: 0, lots: {}};
+	for (let w = c - PU.shelf + 1; w <= c; w++) if (lots[w] > 0) { out.lots[w] = lots[w]; out.stock += lots[w] }
+	return out;
+}
+function puNote(P, key, part, name, qty, day) {
+	const m = P.markets = P.markets || {}, pk = puKey(key), was = puRec(P, key), e = {day, s: Object.assign({}, was.s), d: Object.assign({}, was.d)}, c = puWeek(day);
+	e[part][name] = (e[part][name] || 0) + qty;
+	/* weeks too old to matter: their uranium goes to what is carried (whole tonnes of plutonium's worth dropped: they were made long ago), their purchases go */
+	for (const k of Object.keys(e.d)) if (k[0] == 'w' && +k.slice(1) < c - PU.back - 2) { e.d.old = ((e.d.old || 0) + e.d[k]) % PU.per; delete e.d[k] }
+	for (const k of Object.keys(e.s)) if (+k.slice(1) < c - PU.back + 1) delete e.s[k];
+	m[pk] = e;
+	if (RiftEconomy.onRecord) try { RiftEconomy.onRecord(P, pk, PU.good, qty, false, day) } catch (x) {}
+}
 /* a trade at a port: tonnes bought take from its stock, tonnes sold fill its demand (the market comes back by itself) */
 function record(P, mkt, good, qty, sold, day) {
-	if (!P || !mkt.key) return;
+	if (!P || !mkt.key || /#pu$/.test(mkt.key)) return;
+	/* (materials Part 2) uranium sold counts towards next week's plutonium (mkt.pu: false where the port makes none; not
+	   known for a wing guest's trade, which the host records by the market's key alone); plutonium bought comes off the shelf */
+	if (good == PU.from && sold && mkt.pu !== false) puNote(P, mkt.key, 'd', 'w' + puWeek(day), qty, day);
+	if (good == PU.good && !sold) return puNote(P, mkt.key, 's', 'b' + puWeek(day), qty, day);
 	const o = offsets(P, mkt.key, day), m = P.markets = P.markets || {}, w = sold ? 'd' : 's';
 	o[w][good] = (o[w][good] || 0) - qty;
 	for (const x of ['s', 'd']) for (const g in o[x]) if (Math.abs(o[x][g]) < 0.5) delete o[x][g];
@@ -196,7 +254,10 @@ function market(star, day, ctx) {
 	const people = ctx.people != null ? Math.max(50, ctx.people) : q ? Math.max(colony ? 50 : 0, q.anchorage ? 2000 : 0, T.portPop(star, q)) : colony ? 50 : 0, mix = q || colony ? portEconomy(star, q, ctx.econ) : {};
 	const cap = people ? capacities(star, q, mix, people) : {supply: {}, demand: {}, size: 0}, key = keyOf(star, q), off = offsets(ctx.P, key, day);
 	/* (0.4.9) a colony's surface mines feed their goods to its port: ten days of their output in stock */
-	for (const [g, t] of Object.entries(ctx.feed || {})) if (GOODS[g]) cap.supply[g] = (cap.supply[g] || 0) + Math.round(t * MKT.feedDays);
+	for (const [g, t] of Object.entries(ctx.feed || {})) if (GOODS[g] && g != PU.good) cap.supply[g] = (cap.supply[g] || 0) + Math.round(t * MKT.feedDays);
+	/* (materials Part 2) a high-tech market that takes uranium makes plutonium of it, and buys plutonium back */
+	const pu = (mix.hightech || 0) > 0 && (cap.demand[PU.from] || 0) >= 1, puRate = pu ? PU.bg * cap.demand[PU.from] : 0, puHas = pu ? puShelf(puRec(ctx.P, key), key, puRate, day) : null;
+	delete cap.supply[PU.good]; if (pu) cap.demand[PU.good] = PU.wants; else delete cap.demand[PU.good];
 	const metals = Math.pow(10, star.FeH || 0), popK = 1 + MKT.popK * Math.log10(Math.max(1, people)), prices = {};
 	for (const [g, base] of Object.entries(GOODS)) {
 		const sc = cap.supply[g] || 0, dc = cap.demand[g] || 0;
@@ -216,12 +277,19 @@ function market(star, day, ctx) {
 			const mined = G.system(star).planets.some(p => (p.res || []).includes(g));
 			if (star.rift) { f *= 0.5; buy = true; none = !mined } else { f *= 1.25; buy = true; none = true }
 		}
+		/* plutonium: one price everywhere; in stock only where it is made, what its shelf holds */
+		const made = g == PU.good, has = made && puHas ? puHas.stock : 0;
+		if (made) { f = 1; none = has < 1 }
 		const su = base * f;
-		prices[g] = {su, price: code ? su * rate(code, day, ctx) : su, buy, none, stock: Math.floor(stock), demand: RIFT_GOODS.includes(g) && buy ? MKT.riftDemand : Math.floor(want), supplyCap: sc, demandCap: dc};
+		prices[g] = {su, price: code ? su * rate(code, day, ctx) : su, buy, none, stock: made ? has : Math.floor(stock), demand: RIFT_GOODS.includes(g) && buy ? MKT.riftDemand : Math.floor(want), supplyCap: made ? has : sc, demandCap: dc};
 	}
-	return {star: star.id, key, port: q && q.id, again: P => market(star, day, Object.assign({}, ctx, {P: P || ctx.P})), people, economy: mix, economyName: econLabel(mix), holder, contested: claim.contested, currency: code || 'SU', prices};
+	/* what the market screen says of it: the uranium counted this week (pilots' in full, its own trade's quarter), and what that puts on the shelf next week */
+	let plutonium = null;
+	if (pu) { const rec = puRec(ctx.P, key), c = puWeek(day); plutonium = {week: c, daysLeft: (c + 1) * PU.week - day, pilots: rec.d['w' + c] || 0, own: puRate, next: puMade(rec, key, puRate, c + 1), lots: puHas.lots, per: PU.per} }
+	return {pu, plutonium, star: star.id, key, port: q && q.id, again: P => market(star, day, Object.assign({}, ctx, {P: P || ctx.P})), people, economy: mix, economyName: econLabel(mix), holder, contested: claim.contested, currency: code || 'SU', prices};
 }
 
-const RiftEconomy = {BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
+const RiftEconomy = {MINED, ADDED, ALSO_USES, BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
+Object.assign(RiftEconomy, {PU, puKey, puWeek, puRec, puCounted, puMade, puShelf});
 if (isNode) module.exports = RiftEconomy; else root.RiftEconomy = RiftEconomy;
 })(typeof window != 'undefined' ? window : this);

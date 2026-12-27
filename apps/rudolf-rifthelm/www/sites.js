@@ -20,6 +20,11 @@
    - Peoples (the owner, 2026-11-25): ruins are grouped into the peoples who built them, by a 30 pc cell, each with
      a generated name and a style of its own (terraces, spires, shells, rings or a grid), so a people's sites look
      alike.
+   - Wasteland systems (the Ultra worlds plan, Part 9 item 3: "Precursor sites and structures in higher amounts than
+     systems without at least one wasteland world"): twice as many. Where a system of the Rift with a Wasteland world
+     has a Precursor site, it has a second, as large and as guarded, with a vault of its own: on another body that
+     can be landed on where there is one (by a draw of its own), else elsewhere on the same world. Placed after every
+     other site, so none of those moves.
    Every site is on a body that can be landed on, keeps to its world's 3% share as ports do, and stands clear of
    every port's site. Every draw has its own seed (site:, outlier:, hulk:, crash:, people:): no star, world, ruin or
    port moves. Local metres: z up, the ground at z = 0, the site's centre at the origin.
@@ -39,7 +44,9 @@ const SITES = {
 	/* an outlier's body: a gas giant's moon most often, then the ruin world's own moons and other moons; with no moon, a
 	   planet, the farthest from the star six times as likely as any other */
 	outlierWeight: {giantMoon: 8, ruinMoon: 5, moon: 3, farthest: 6, planet: 1},
-	loose: 0.25, polar: 70, share: 0.03, people: 30, margin: 8, seasonDays: 30};
+	loose: 0.25, polar: 70, share: 0.03, people: 30, margin: 8, seasonDays: 30,
+	/* (the Ultra worlds plan, Part 9 item 3) Precursor sites in a system with a Wasteland world: this many times as many */
+	wasteland: 2};
 const CONE = Sf.CONE;
 /* the structures: footprint radius and height (m), as ranges */
 const STRUCT = {
@@ -97,7 +104,7 @@ function sitesAt(star, season, ctx) {
 	};
 	/* a site's radius, kept to its world's share (none if the world is too small for half the least) */
 	const sized = (p, range, r) => { const want = span(r, range), cap = SITES.share * worldR(p); return want <= cap ? want : cap >= range[0] * 0.5 ? cap : 0 };
-	const base = p => ({world: p.name, rift: !!star.rift, moon: !!p.moon, parent: p.parent || null, giantMoon: !!(p.moon && (sy.planets.find(q => q.name == p.parent) || {}).gas), g: p.g, Ts: p.Ts});
+	const waste = G.wasteland(star), base = p => ({world: p.name, rift: !!star.rift, waste, moon: !!p.moon, parent: p.parent || null, giantMoon: !!(p.moon && (sy.planets.find(q => q.name == p.parent) || {}).gas), g: p.g, Ts: p.Ts});
 	/* ruins */
 	const ruin = sy.planets.find(p => p.ruins);
 	if (ruin) {
@@ -139,6 +146,12 @@ function sitesAt(star, season, ctx) {
 			if (at) out.push(Object.assign({id: 'wreck:' + p.name + ':' + season, kind: 'wreck'}, base(p), at, {radius, seed: G.hashStr('crash:' + star.id + ':' + season + ':site'), ship: ship.id, length: ship.length, size: ship.size, day, season,
 				faction: ship.who.includes('pirate') ? 'pirate' : ctx.holder || null, pod: r() < C.pod, recorder: true}));
 		}
+	}
+	/* a Wasteland system's Precursor sites, twice over: a second for each (placed last: no other site moves) */
+	if (waste) for (const first of out.filter(x => x.kind == 'precursor')) for (let n = 2; n <= SITES.wasteland; n++) {
+		const r = G.rng(G.hashStr('site:waste:' + star.id + ':' + n)), others = land.filter(p => p.name != first.world), p = others.length ? others[Math.floor(r() * others.length)] : land.find(q => q.name == first.world);
+		const radius = p && sized(p, SITES.precursor.r, r), at = radius && place(p, radius, r);
+		if (at) out.push(Object.assign({id: 'site:' + p.name + ':precursor' + n, kind: 'precursor'}, base(p), at, {radius, seed: G.hashStr('site:waste:' + star.id + ':' + p.name + ':' + n), age: 0, people: null, peopleName: null, style: 'precursor', stone: null, second: n}));
 	}
 	return out;
 }
@@ -347,7 +360,7 @@ function sealed(site, Lo, bits) {
 	let k = 0; for (const st of Lo.structs) if (bits & BITS.struct(st.n)) k++;
 	const left = Math.max(0, Lo.structs.length - 1 - k); return {sealed: left > 0, left};
 }
-const SURVEY = {hover: 80, land: 150, time: 8, vault: 20, data: {base: 4000, struct: 800, vault: 2000}, outlier: 0.5, rift: 2,
+const SURVEY = {hover: 80, land: 150, time: 8, vault: 20, data: {base: 4000, struct: 800, vault: 2000}, outlier: 0.5, rift: 2, waste: 1.5,
 	cache: [4, 8], structTon: 0.5, bp: {phaser: 0.2, alien: 0.4},
 	/* (L4.5) a Precursor site: three times the data; its vault 3-6 t of Precursor relics and its own Precursor blueprint
 	   (a hull 15%, a weapon 20%, a module 50%: outfit.js precursorFrom's cut points), and always a lodestone */
@@ -372,7 +385,7 @@ function dataWorth(site, bits) {
 	let n = 0; for (let i = 0; i < 7; i++) if (bits & (1 << i)) n++;
 	for (let i = 16; i < 20; i++) if (bits & (1 << i)) n++;   /* (a warden's remains count as a structure) */
 	const D = SURVEY.data, su = bits ? D.base + D.struct * n + (bits & VAULT_BIT ? D.vault : 0) : 0;
-	return su * (site.kind == 'outlier' ? SURVEY.outlier : 1) * (site.rift ? SURVEY.rift : 1) * (site.kind == 'precursor' ? SURVEY.pre.k : 1);
+	return su * (site.kind == 'outlier' ? SURVEY.outlier : 1) * (site.rift ? SURVEY.rift : 1) * (site.kind == 'precursor' ? SURVEY.pre.k : 1) * (site.waste ? SURVEY.waste : 1);   /* (a Wasteland system's data: half again as much) */
 }
 /* (L4.2b) a warden's remains, surveyed: bits 16 to 19 */
 const BITS = {VAULT: VAULT_BIT, struct: n => 1 << (n - 1), warden: n => 1 << (15 + n)};

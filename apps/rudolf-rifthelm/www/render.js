@@ -28,6 +28,11 @@
 const LIV_WEDGE = [0, 0.72, -0.82, -0.74];   /* (0.9.57) the wedge's livery: render.js uLivG, meshes.js liveryFit */
 const NEAR = 0.5, FAR = 1e14;
 const CITY_CELLS = 220;   /* (0.9.2) city lights: cells across a world's radius */
+/* (Ultra worlds Part 8) where the lamps gather into towns, and a locked world's lit band: lights.js's numbers (TOWNS, BAND), which
+   the shader below is written from; kept here as well for a page that draws without lights.js (Flashpoint's) */
+const LI = typeof window != 'undefined' && window.RiftLights || (typeof module != 'undefined' && typeof require != 'undefined' ? require('./lights.js') : null);
+const TW = LI && LI.TOWNS || {oct: [[3, 0.34], [8, 0.28], [21, 0.22], [55, 0.16]], at: [0.66, 0.31], edge: 0.13, district: 6, turns: 7}, BD = LI && LI.BAND || {night: [-0.42, -0.26], day: [0.04, 0.34]};
+const AMBER = [1, 0.8, 0.48];
 /* the camera's basis from a quaternion: right, up, forward */
 function basis(q) {
 	const [w, x, y, z] = q;
@@ -102,13 +107,17 @@ float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cR
  return smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
 /* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
 float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
-float cityLights(vec3 dn, float wide, float dens, float seed, float glowOnly) { uint s = uint(seed);
+/* (Ultra worlds Part 8) the lamps gather into towns: where a field of noise at four sizes stands above a level that falls as the
+   world fills (lights.js TOWNS: a few great cities, many small towns), thicker the further above it; times how good the place
+   is to live on (suit: meshes.js planetSettle). A size of noise too fine for the pixels it is seen through gives its average.
+   Low-power mode's program keeps its regions, worked out at the vertices. */
+float cityLights(vec3 dn, float wide, float dens, float seed, float glowOnly, float suit) { uint s = uint(seed);
 #ifdef F_CITY_GLOW
- float region = vRegion;
+ float share = clamp((vRegion - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens) * suit;
 #else
- float region = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
+ float field = ${TW.oct.map(([n, w], k) => `${w.toFixed(3)} * mix(cNoise(dn * ${n.toFixed(1)}, s + ${k}u), 0.5, smoothstep(0.35, 0.7, wide * ${(n / CITY_CELLS).toFixed(5)}))`).join(' + ')};
+ float level = ${TW.at[0].toFixed(3)} - ${TW.at[1].toFixed(3)} * dens, share = smoothstep(level, level + ${TW.edge.toFixed(3)}, field) * (0.35 + 0.65 * dens) * suit;
 #endif
- float share = clamp((region - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens);
  /* (0.9.10: the work only where there is light to draw: none outside the regions; the glow alone far off, and in
     low-power mode; one size of cells where the next is all but faded) */
  if (share <= 0.0) return 0.0;
@@ -138,7 +147,7 @@ void main() { vec3 rX = uRot[0], rY = uRot[1], rZ = uRot[2]; vec3 c = uOff + rX 
  vec3 dn = normalize(aP); uint s = uint(uCity.y); vRegion = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
 #endif
 }`,
-		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec3 uL; uniform float uAmb; uniform vec3 uLC, uAC; uniform vec4 uFog; out vec4 o;
+		head + NV + CITY + `in vec3 vN; in vec4 vC; in float vW; in vec3 vPos; in vec2 vT; in vec3 vObj; uniform vec3 uL; uniform float uAmb; uniform vec3 uLC, uAC; uniform vec4 uFog; uniform float uEm; out vec4 o;
 #ifdef F_SKIN
 uniform mediump sampler2DArray uSkinTex; uniform float uSkin;
 #endif
@@ -149,7 +158,7 @@ uniform mediump sampler2DArray uPaintTex; uniform float uPaint; uniform vec4 uPa
 uniform vec4 uLivA, uLivB, uLivG;
 #endif
 #ifdef F_CITY
-uniform vec3 uCity;
+uniform vec3 uCity, uCityA; uniform vec4 uCityK; uniform vec3 uCityC[4];   /* (Part 8: its lights' average colour; how many colours and whether it is locked; the colours) */
 #endif
 #ifdef F_ATMO
 uniform vec4 uAtmo;
@@ -245,7 +254,7 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  if (uSpot.x > 0.0) { vec3 L = uSpotP - vPos; float dl = length(L); vec3 l = L / max(dl, 0.001); float cone = smoothstep(uSpot.y, mix(uSpot.y, 1.0, 0.35), dot(-l, uSpotD));
   lit += base.rgb * vec3(1.0, 0.95, 0.85) * uSpot.x * cone * max(dot(n, l), 0.0) / (1.0 + (dl / uSpot.z) * (dl / uSpot.z)); }
 #endif
- o = vec4(mix(lit, base.rgb * 1.15, base.a), 1.0);
+ o = vec4(mix(lit, base.rgb * (1.15 * uEm), base.a), 1.0);   /* (uEm: what gives light of its own, brighter in Ultra's wide range of light; 1 otherwise) */
 #ifdef F_FADE
  /* (L3.2) a faded item (a ring's flat bands): nothing within uFade.x of the camera, whole beyond uFade.y */
  if (uFade.y > 0.0) { o.a = smoothstep(uFade.x, uFade.y, length(vPos)); if (o.a < 0.01) discard; }
@@ -255,7 +264,18 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
 
 #ifdef F_CITY
- if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), cityW, uCity.x, uCity.y, uCity.z)); }
+ /* (Ultra worlds Part 8) a locked world's lights show in its band (uCityK.y): all of them in the dusk, fading towards the full
+    day, none on the night side beyond. Each town in one of the world's colours (uCityC, uCityK.x of them), by its district;
+    low-power mode's glow in their average */
+ if (uCity.x > 0.0) { float mu = dot(n, uL), night = (uCityK.y > 0.5 ? smoothstep(${BD.night[0].toFixed(3)}, ${BD.night[1].toFixed(3)}, mu) * (1.0 - smoothstep(${BD.day[0].toFixed(3)}, ${BD.day[1].toFixed(3)}, mu)) : smoothstep(0.08, -0.12, mu)) * smoothstep(0.4, 0.6, vT.y);
+  if (night > 0.0) { vec3 dn = normalize(vObj); float lamps = cityLights(dn, cityW, uCity.x, uCity.y, uCity.z, clamp((vT.x + 1.99) / 0.99, 0.0, 1.0));   /* (how good a place it is: meshes.js planet) */
+   if (lamps > 0.0) {
+#ifdef F_CITY_GLOW
+    vec3 cc = uCityA;
+#else
+    vec3 cc = uCityC[0]; if (uCityK.x > 1.5) { float d = fract(cNoise(dn * ${TW.district.toFixed(1)}, uint(uCity.y) + 90u) * ${TW.turns.toFixed(1)}); cc = uCityC[int(min(d * uCityK.x, uCityK.x - 1.0))]; }
+#endif
+    o.rgb += cc * (1.7 * night * lamps); } } }
 #endif
 
 
@@ -293,11 +313,12 @@ void main() { vec4 p = project(aP * 1e9); p.z = p.w * 0.99999; gl_Position = p; 
 		sprite: prog(head + proj + `
 in vec2 aP; uniform vec3 uOff; uniform float uRad; out vec2 vQ; out float vW;
 void main() { vec3 c = uOff + (uR * aP.x + uU * aP.y) * uRad; vec4 p = project(c); gl_Position = p / p.w; vW = dot(uOff, uF); vQ = aP; }`,   /* (the quad faces the camera, all at one distance: divided through here, so huge far-off ones clip cleanly) */
-		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA, uCity; uniform vec4 uAtmo; out vec4 o;
+		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA, uCity, uEm; uniform vec4 uAtmo, uCityS; out vec4 o;
 void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ.y, -sqrt(max(0.0, 1.0 - r * r)));
- float d = max(dot(n, uLv), 0.0); vec3 c = mix(uCol * (0.05 + 0.95 * d), uCol * 1.1, uGlow);
+ float d = max(dot(n, uLv), 0.0); vec3 c = mix(uCol * (0.05 + 0.95 * d), uCol * (1.1 * uEm), uGlow);
  c += uAtmo.rgb * uAtmo.a * pow(r, 6.0) * (0.15 + 0.85 * smoothstep(-0.2, 0.4, d));
- c += vec3(1.0, 0.8, 0.48) * (0.05 * uCity * smoothstep(0.08, -0.12, dot(n, uLv)));   /* (0.9.2) its cities, as one faint glow */
+ float cmu = dot(n, uLv);   /* (0.9.2) its cities, as one faint glow; (Part 8) in their own colour (uCityS), a locked world's in its band */
+ c += uCityS.rgb * (0.05 * uCity * (uCityS.a > 0.5 ? smoothstep(${BD.night[0].toFixed(3)}, ${BD.night[1].toFixed(3)}, cmu) * (1.0 - smoothstep(${BD.day[0].toFixed(3)}, ${BD.day[1].toFixed(3)}, cmu)) : smoothstep(0.08, -0.12, cmu)));
  o = vec4(nightVision(c), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`),
 		glow: prog(head + `in vec2 aP; uniform vec3 uC; uniform vec2 uS; out vec2 vQ; void main() { vQ = aP; gl_Position = vec4(uC.xy + aP * uS, 0.0, 1.0); }`,
 		head + `in vec2 vQ; uniform vec3 uCol; uniform float uA; out vec4 o; void main() { float r = length(vQ); float a = uA * pow(max(0.0, 1.0 - r), 2.6); o = vec4(uCol * a, 1.0); }`),
@@ -472,26 +493,185 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		gl.bindVertexArray(null); return (lampVaoI = v);
 	}
 	function camUniforms(p, B, K) { gl.uniform1f(U[p].uNear, nearP); gl.uniform3fv(U[p].uR, B.r); gl.uniform3fv(U[p].uU, B.u); gl.uniform3fv(U[p].uF, B.f); gl.uniform2fv(U[p].uK, K) }
+	/* ---------- Ultra (docs/plan-rifthelm-ultra-worlds.md Part 7) ----------
+	   F.post, set only at the Ultra quality: the scene is drawn into a frame of its own (in half floats with post.hdr: what
+	   gives light of its own is drawn uEm times as bright, and the whole range is brought down to the screen's at the end),
+	   and brought to the canvas through these passes, each left out when its switch is off:
+	   - bloom: what is brighter than the threshold, halved four times over and added back up, each size blurred;
+	   - light shafts: that same bright part smeared towards the star (post.sun), shown as far as the star stands at a limb:
+	     some of the ring of sky round it lit and some of it covered;
+	   - a lens flare on the star, as far as its disc is uncovered: a streak, a ring and ghosts along the line through the
+	     middle of the picture; post.flicker lets it shimmer;
+	   - colour grading, a slight vignette, film grain (post.grain; it moves with post.t).
+	   How much of the star shows is read from the finished frame itself (at the vertices of the pass: a few points on its disc
+	   and round it), so a world, a station, a hull or a hill hides it alike.
+	   F.nebula (0 to 1): the sky's nebula, drawn before the stars from a cube baked once for the place (setNebula). */
+	const floatExt = gl.getExtension('EXT_color_buffer_float'); let floatOK = !!floatExt;
+	const TRI = `#version 300 es
+out vec2 vUv; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+	/* the same triangle, with how much of the star shows (x: its disc, 0 to 1) and how far it stands at a limb (y) */
+	const TRI_SUN = `#version 300 es
+precision highp float; uniform sampler2D uT; uniform vec4 uSun; uniform float uAsp; out vec2 vUv; flat out vec2 vVis;
+float lumAt(vec2 q) { return dot(textureLod(uT, q, 0.0).rgb, vec3(0.3, 0.59, 0.11)); }
+bool outside(vec2 q) { return q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0; }
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); vVis = vec2(0.0);
+ if (uSun.w > 0.5) { float r = max(uSun.z, 0.004), v = 0.0, w = 0.0;
+  for (int i = 0; i < 12; i++) { float a = 0.5236 * float(i) + 0.3, k = (i & 1) == 0 ? 0.4 : 0.8; vec2 q = uSun.xy + vec2(cos(a) / uAsp, sin(a)) * (r * k); if (outside(q)) v += 1.0; else v += step(0.45, lumAt(q)); }
+  /* (the ring: inside the star's corona, which is 3.5 of its radii wide and never under 0.025 of the picture's height. The corona
+     there is far brighter than a world's night side, its city lights and all) */
+  float R = max(3.5 * r, 0.025);
+  for (int i = 0; i < 16; i++) { float a = 0.3927 * float(i), k = (i & 1) == 0 ? 0.35 : 0.5; vec2 q = uSun.xy + vec2(cos(a) / uAsp, sin(a)) * (R * k); if (outside(q)) w += 1.0; else w += step(0.1, lumAt(q)); }
+  v /= 12.0; w /= 16.0; float edge = max(abs(uSun.x * 2.0 - 1.0), abs(uSun.y * 2.0 - 1.0)), on = 1.0 - smoothstep(1.0, 1.3, edge);
+  vVis = vec2(v * on, 4.0 * w * (1.0 - w) * on); } }`;
+	const locs = p => { const o = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); o[u.name] = gl.getUniformLocation(p, u.name) } return o };
+	let PP = null, triVao = null, chain = null;
+	function postProgs() {
+		if (PP) return PP;
+		const mk = (vs, fs) => { const p = prog(vs, fs, []); return {p, u: locs(p)} }, hp = '#version 300 es\nprecision highp float;\n';
+		triVao = gl.createVertexArray();
+		return (PP = {
+			/* what is brighter than uK.x (eased in over uK.y below it), from four points (a frame half the size) */
+			bright: mk(TRI, hp + `uniform sampler2D uT; uniform vec2 uPx, uK; in vec2 vUv; out vec4 o;
+void main() { vec3 c = 0.25 * (texture(uT, vUv + uPx * vec2(-1.0, -1.0)).rgb + texture(uT, vUv + uPx * vec2(1.0, -1.0)).rgb + texture(uT, vUv + uPx * vec2(-1.0, 1.0)).rgb + texture(uT, vUv + uPx).rgb);
+ c = min(c, vec3(16.0)); float l = max(c.r, max(c.g, c.b)), k = clamp(l - uK.x + uK.y, 0.0, 2.0 * uK.y), soft = k * k / (4.0 * uK.y + 1e-4);
+ o = vec4(c * (max(soft, l - uK.x) / max(l, 1e-4)), 1.0); }`),
+			/* halved: the middle and four corners */
+			down: mk(TRI, hp + `uniform sampler2D uT; uniform vec2 uPx; in vec2 vUv; out vec4 o;
+void main() { o = vec4((texture(uT, vUv).rgb * 4.0 + texture(uT, vUv + uPx * vec2(-1.0, -1.0)).rgb + texture(uT, vUv + uPx * vec2(1.0, -1.0)).rgb + texture(uT, vUv + uPx * vec2(-1.0, 1.0)).rgb + texture(uT, vUv + uPx).rgb) / 8.0, 1.0); }`),
+			/* and added back to the size above, softly */
+			up: mk(TRI, hp + `uniform sampler2D uT; uniform vec2 uPx; uniform float uA; in vec2 vUv; out vec4 o;
+void main() { o = vec4(uA * 0.25 * (texture(uT, vUv + uPx * vec2(-0.5, -0.5)).rgb + texture(uT, vUv + uPx * vec2(0.5, -0.5)).rgb + texture(uT, vUv + uPx * vec2(-0.5, 0.5)).rgb + texture(uT, vUv + uPx * 0.5).rgb), 1.0); }`),
+			shafts: mk(TRI_SUN, hp + `uniform sampler2D uB; uniform vec4 uSun; in vec2 vUv; flat in vec2 vVis; out vec4 o;
+void main() { vec3 acc = vec3(0.0); vec2 dir = uSun.xy - vUv; float wgt = 1.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+ for (int i = 0; i < 24; i++) { acc += texture(uB, vUv + dir * ((float(i) + j) / 24.0)).rgb * wgt; wgt *= 0.93; }
+ o = vec4(acc * (vVis.y / 24.0), 1.0); }`),
+			/* the frame, with everything over it, brought to the screen (uOn: wide range, bloom, flare, shafts; uOn2: grading, vignette, grain, flicker) */
+			comp: mk(TRI_SUN, hp + `uniform sampler2D uT, uB, uS; uniform vec4 uSun, uOn, uOn2; uniform vec3 uSunCol; uniform float uAsp, uTime; in vec2 vUv; flat in vec2 vVis; out vec4 o;
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 ghost(vec2 p, vec2 s, float k, float size, vec3 col) { return col * smoothstep(size, size * 0.55, length(p - s * k)); }
+void main() { vec3 c = texture(uT, vUv).rgb;
+ c += texture(uB, vUv).rgb * uOn.y + texture(uS, vUv).rgb * uOn.w;
+ float fl = vVis.x * uOn.z * (1.0 + uOn2.w * (0.05 * sin(uTime * 11.0) + 0.04 * sin(uTime * 23.7 + 1.3)));
+ if (fl > 0.0) { vec2 p = (vUv - 0.5) * vec2(uAsp, 1.0), s = (uSun.xy - 0.5) * vec2(uAsp, 1.0), d = p - s; float dist = length(d);
+  vec3 f = uSunCol * (0.2 * exp(-abs(d.y) * 110.0) * exp(-abs(d.x) * 2.4) + 0.045 * smoothstep(0.035, 0.0, abs(dist - 0.27)) + 0.1 * exp(-dist * 9.0));
+  f += ghost(p, s, -0.42, 0.06, vec3(0.2, 0.32, 0.5) * 0.14) + ghost(p, s, -0.95, 0.12, vec3(0.16, 0.42, 0.3) * 0.1) + ghost(p, s, -1.5, 0.045, vec3(0.5, 0.28, 0.18) * 0.16)
+   + ghost(p, s, 0.38, 0.028, vec3(0.4, 0.4, 0.55) * 0.16) + ghost(p, s, -0.2, 0.018, vec3(0.5, 0.45, 0.3) * 0.2);
+  c += f * fl; }
+ /* the wide range brought down: as it is up to 0.6, the rest eased into what is left (a light far past white goes white) */
+ if (uOn.x > 0.5) { vec3 h = max(c - 0.6, 0.0); c = min(c, vec3(0.6)) + 0.4 * (1.0 - exp(-h / 0.4)); }
+ c = clamp(c, 0.0, 1.0);
+ if (uOn2.x > 0.5) { float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.1); c = mix(c, c * c * (3.0 - 2.0 * c), 0.2);
+  c *= mix(vec3(0.95, 1.0, 1.07), vec3(1.05, 1.0, 0.95), smoothstep(0.0, 0.7, l)); }
+ if (uOn2.y > 0.5) { c *= 1.0 - 0.24 * smoothstep(0.42, 1.0, length((vUv - 0.5) * 1.55)); }
+ if (uOn2.z > 0.5) { float l = dot(c, vec3(0.3, 0.59, 0.11)); c += (h21(gl_FragCoord.xy + fract(uTime * 7.31) * vec2(131.0, 271.0)) - 0.5) * 0.05 * (0.3 + 0.7 * smoothstep(0.0, 0.5, l)) * (1.0 - 0.5 * l); }
+ c += (h21(gl_FragCoord.xy * 1.7 + 19.0) - 0.5) / 255.0;   /* (so the sky's faint slopes do not show as steps) */
+ o = vec4(clamp(c, 0.0, 1.0), 1.0); }`)});
+	}
+	/* the bloom's frames: a half, a quarter, an eighth and a sixteenth of the picture, and the shafts' (a quarter) */
+	function bloomChain(w, h, fl) {
+		if (chain && chain.w == w && chain.h == h && chain.float == fl) return chain;
+		if (chain) for (const t of chain.all) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex) }
+		const mk = (tw, th) => { const t = {w: Math.max(1, tw), h: Math.max(1, th), fb: gl.createFramebuffer(), tex: gl.createTexture()};
+			gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texImage2D(gl.TEXTURE_2D, 0, fl ? gl.RGBA16F : gl.RGBA8, t.w, t.h, 0, gl.RGBA, fl ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+			for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); return t };
+		const B = [1, 2, 3, 4].map(i => mk(w >> i, h >> i)), S = mk(w >> 2, h >> 2);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null);
+		return (chain = {w, h, float: fl, B, S, all: B.concat([S])});
+	}
+	function postPass(O, W, H, F, B, K) {
+		const X = postProgs(), po = F.post, C = bloomChain(O.w, O.h, O.float), hdr = !!po.hdr && O.float;
+		if (O.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, O.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, O.fb); gl.blitFramebuffer(0, 0, O.w, O.h, 0, 0, O.w, O.h, gl.COLOR_BUFFER_BIT, gl.NEAREST) }
+		gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(triVao); gl.activeTexture(gl.TEXTURE1);
+		/* where the star is in the picture: [x, y (0 to 1), its radius as a share of the picture's height, whether it is ahead] */
+		let sun = [0, 0, 0, 0], sc = [1, 1, 1];
+		if (po.sun) { const d = [po.sun.pos[0] - F.cam.p[0], po.sun.pos[1] - F.cam.p[1], po.sun.pos[2] - F.cam.p[2]], z = dot(d, B.f);
+			if (z > 0) { sun = [0.5 + 0.5 * dot(d, B.r) * K[0] / z, 0.5 + 0.5 * dot(d, B.u) * K[1] / z, 0.5 * po.sun.radius / z * K[1], 1]; sc = po.sun.col || sc } }
+		const draw = (pg, to, tex, tw, th) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(pg.p); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(pg.u.uT || pg.u.uB, 1); if (pg.u.uPx) gl.uniform2f(pg.u.uPx, 1 / tw, 1 / th) };
+		const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+		const bloom = !!po.bloom, shafts = !!po.shafts && sun[3] > 0;
+		if (bloom || shafts) {
+			draw(X.bright, C.B[0], O.tex, O.w, O.h); gl.uniform2f(X.bright.u.uK, hdr ? 1.0 : 0.82, hdr ? 0.5 : 0.12); tri();
+			for (let i = 0; i < 3; i++) { draw(X.down, C.B[i + 1], C.B[i].tex, C.B[i].w, C.B[i].h); tri() }
+		}
+		if (shafts) {
+			gl.bindFramebuffer(gl.FRAMEBUFFER, C.S.fb); gl.viewport(0, 0, C.S.w, C.S.h); gl.useProgram(X.shafts.p);
+			gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, O.tex); gl.uniform1i(X.shafts.u.uT, 3); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, C.B[1].tex); gl.uniform1i(X.shafts.u.uB, 1);
+			gl.uniform4fv(X.shafts.u.uSun, sun); gl.uniform1f(X.shafts.u.uAsp, W / H); tri();
+		}
+		if (bloom) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+			for (let i = 3; i > 0; i--) { draw(X.up, C.B[i - 1], C.B[i].tex, C.B[i].w, C.B[i].h); gl.uniform1f(X.up.u.uA, 0.85); tri() }
+			gl.disable(gl.BLEND) }
+		const c = X.comp; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(c.p);
+		gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, O.tex); gl.uniform1i(c.u.uT, 3);
+		gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, shafts ? C.S.tex : O.tex); gl.uniform1i(c.u.uS, 4);
+		gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloom ? C.B[0].tex : O.tex); gl.uniform1i(c.u.uB, 1);
+		gl.uniform4fv(c.u.uSun, sun); gl.uniform3fv(c.u.uSunCol, sc); gl.uniform1f(c.u.uAsp, W / H); gl.uniform1f(c.u.uTime, (po.t || 0) % 1000);
+		gl.uniform4f(c.u.uOn, hdr ? 1 : 0, bloom ? (hdr ? 0.55 : 0.5) : 0, po.flare && sun[3] > 0 ? 1 : 0, shafts ? 1.9 : 0); gl.uniform4f(c.u.uOn2, po.grade ? 1 : 0, po.vignette ? 1 : 0, po.grain ? 1 : 0, po.flicker ? 1 : 0);
+		tri();
+		gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
+		stats.post = {float: O.float, hdr, bloom, shafts, flare: !!po.flare && sun[3] > 0, grade: !!po.grade, vignette: !!po.vignette, grain: !!po.grain, flicker: !!po.flicker, sun: sun.slice()};
+	}
+	/* (Part 7 item 3) the nebula: a band of lit gas and dark dust along the galaxy's flattened plane (across z), thicker
+	   towards its centre (N.core), in two colours, with the centre's own warm light; made from noise in the direction
+	   looked along and from N alone, so the same place has the same sky. Baked into a cube when first drawn (six pictures
+	   NEB.cube across), and drawn from it before the stars. N: ultra.js nebula() */
+	let neb = null, nebP = null;
+	function setNebula(N) { if (neb && neb.tex) { gl.deleteTexture(neb.tex) } neb = N ? {N, tex: null} : null }
+	function nebulaTex() {
+		if (!neb) return null; if (neb.tex) return neb.tex;
+		if (!nebP) { triVao = triVao || gl.createVertexArray(); const hp = '#version 300 es\nprecision highp float;\n', mk = (vs, fs) => { const p = prog(vs, fs, []); return {p, u: locs(p)} };
+			nebP = {bake: mk(TRI, hp + CITY_NOISE + `uniform int uFace; uniform vec3 uCore, uA, uB; uniform vec4 uP; in vec2 vUv; out vec4 o;
+float fbm(vec3 p, uint s) { float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * cNoise(p, s + uint(i) * 13u); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
+void main() { float s = vUv.x * 2.0 - 1.0, t = vUv.y * 2.0 - 1.0;
+ vec3 d = normalize(uFace == 0 ? vec3(1.0, -t, -s) : uFace == 1 ? vec3(-1.0, -t, s) : uFace == 2 ? vec3(s, 1.0, t) : uFace == 3 ? vec3(s, -1.0, -t) : uFace == 4 ? vec3(s, -t, 1.0) : vec3(-s, -t, -1.0));
+ uint sd = uint(uP.w); vec3 q = d * 2.2 + 40.0; float warp = fbm(q, sd) - 0.48, lat = d.z + 0.24 * warp, band = exp(-lat * lat / (uP.z * uP.z));
+ float clouds = smoothstep(0.34, 0.72, fbm(q * 1.9 + warp * 1.5, sd + 101u)), dust = smoothstep(0.44, 0.6, fbm(q * 2.7 + 5.0, sd + 211u)) * exp(-lat * lat / 0.05);
+ float to = dot(d, uCore), w = (1.0 - uP.y) + uP.y * (0.5 + 0.5 * to) * (0.5 + 0.5 * to);
+ vec3 col = mix(uA, uB, smoothstep(0.38, 0.62, fbm(q * 0.9 + 21.0, sd + 307u)));
+ vec3 c = col * (band * (0.1 + 0.9 * clouds) * w * (1.0 - 0.8 * dust) * 0.42 * uP.x);
+ c += vec3(1.0, 0.82, 0.6) * (0.06 * uP.x * pow(max(to, 0.0), 6.0) * band) + vec3(0.85, 0.88, 1.0) * (0.022 * uP.x * band * w * (1.0 - 0.6 * dust));
+ o = vec4(c, 1.0); }`),
+				sky: mk(`#version 300 es
+uniform vec3 uR, uU, uF; uniform vec2 uK; out vec3 vD; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vD = uF + uR * (p.x / uK.x) + uU * (p.y / uK.y); gl_Position = vec4(p, 0.0, 1.0); }`,
+				hp + NV + `uniform samplerCube uC; uniform float uA; in vec3 vD; out vec4 o; void main() { o = vec4(nightVision(texture(uC, normalize(vD)).rgb * uA), 1.0); }`)} }
+		const N = neb.N, S = (typeof window != 'undefined' && window.RiftUltra ? window.RiftUltra.NEB.cube : 512), tex = gl.createTexture(), fb = gl.createFramebuffer(), fl = floatOK;
+		gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, tex);
+		for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, fl ? gl.RGBA16F : gl.RGBA8, S, S, 0, gl.RGBA, fl ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, v);
+		const b = nebP.bake; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, S, S); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(b.p); gl.bindVertexArray(triVao);
+		gl.uniform3fv(b.u.uCore, N.core); gl.uniform3fv(b.u.uA, N.a); gl.uniform3fv(b.u.uB, N.b); gl.uniform4f(b.u.uP, N.strength, N.gather, N.width, N.seed);
+		for (let i = 0; i < 6; i++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, tex, 0); gl.uniform1i(b.u.uFace, i); gl.drawArrays(gl.TRIANGLES, 0, 3) }
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
+		return (neb.tex = tex);
+	}
 	/* (Flashpoint 0.19.2, the owner's report of 2026-12-19: a battle soft even at 100% resolution) F.scale: the scene drawn at
 	   that share of the canvas (under 1 for speed, over 1 to draw more than the screen shows) in a frame of its own (multisampled
 	   as the canvas is), then brought to the canvas's own size through a contrast-adaptive sharpening pass (F.sharpen, 0 to 1):
 	   where the browser stretched a small canvas, softly, the battle is now at the screen's own pixels, its edges kept. Without
 	   F.scale or F.sharpen, as before, straight onto the canvas */
 	let ofs = null, up = null, upVao = null;
-	function offscreen(w, h) {
-		if (ofs && ofs.w == w && ofs.h == h) return ofs;
-		if (ofs) { gl.deleteFramebuffer(ofs.fb); gl.deleteTexture(ofs.tex); if (ofs.depth) gl.deleteRenderbuffer(ofs.depth); if (ofs.ms) { gl.deleteFramebuffer(ofs.ms); gl.deleteRenderbuffer(ofs.msC); gl.deleteRenderbuffer(ofs.msD) } }
-		const o = {w, h, fb: gl.createFramebuffer(), tex: gl.createTexture()}, at = gl.getContextAttributes(), n = at && at.antialias ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0) : 0;
-		gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+	/* (Ultra worlds Part 7) fl: the frame kept in half floats, so that light brighter than the screen's white is kept through the
+	   frame (the browser must be able to draw into such a frame: where it cannot, an ordinary one, and no wide range) */
+	const freeOfs = () => { if (!ofs) return; gl.deleteFramebuffer(ofs.fb); gl.deleteTexture(ofs.tex); if (ofs.depth) gl.deleteRenderbuffer(ofs.depth); if (ofs.ms) { gl.deleteFramebuffer(ofs.ms); gl.deleteRenderbuffer(ofs.msC); gl.deleteRenderbuffer(ofs.msD) } ofs = null };
+	function offscreen(w, h, fl) {
+		fl = !!fl && floatOK;
+		if (ofs && ofs.w == w && ofs.h == h && ofs.float == fl) return ofs;
+		freeOfs();
+		const o = {w, h, float: fl, fb: gl.createFramebuffer(), tex: gl.createTexture()}, at = gl.getContextAttributes(), n = at && at.antialias ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0) : 0, RGBA8 = fl ? gl.RGBA16F : gl.RGBA8;
+		gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.texImage2D(gl.TEXTURE_2D, 0, RGBA8, w, h, 0, gl.RGBA, fl ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
 		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.tex, 0);
 		const rb = (fmt, samples) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); if (samples) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, fmt, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, fmt, w, h); return r };
-		if (n > 1) { o.ms = gl.createFramebuffer(); o.msC = rb(gl.RGBA8, n); o.msD = rb(gl.DEPTH_COMPONENT24, n); gl.bindFramebuffer(gl.FRAMEBUFFER, o.ms);
+		if (n > 1) { o.ms = gl.createFramebuffer(); o.msC = rb(RGBA8, n); o.msD = rb(gl.DEPTH_COMPONENT24, n); gl.bindFramebuffer(gl.FRAMEBUFFER, o.ms);
 			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.msD) }
 		else { o.depth = rb(gl.DEPTH_COMPONENT24, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.depth) }
 		/* (Part 8) the plain frame's own depth when multisampled, made only when F.debugOff.msaa draws straight into it */
 		o.plainDepth = () => { if (!o.depth) { o.depth = rb(gl.DEPTH_COMPONENT24, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.depth) } };
-		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); return (ofs = o) }
+		ofs = o;
+		if (fl) { let whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) == gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); whole = whole && gl.checkFramebufferStatus(gl.FRAMEBUFFER) == gl.FRAMEBUFFER_COMPLETE;
+			if (!whole) { floatOK = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); freeOfs(); return offscreen(w, h, false) } }
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); return o }
 	/* the pass: AMD's contrast-adaptive sharpening, its small form (a pixel's four neighbours; the sharpening eased where the
 	   contrast is already high, so edges don't ring); a picture drawn larger than the canvas is sampled at four points */
 	function toCanvas(o, W, H, k, noMs) {
@@ -509,30 +689,35 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		const big = o.w > W * 1.1; gl.uniform2f(gl.getUniformLocation(up, 'uPx'), big ? 1 / W : 1 / o.w, big ? 1 / H : 1 / o.h); gl.uniform1f(gl.getUniformLocation(up, 'uS'), k); gl.uniform1f(gl.getUniformLocation(up, 'uBig'), big ? 1 : 0);
 		gl.bindVertexArray(upVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST) }
 	function frame(F) {
-		const W0 = cv.width, H0 = cv.height, sc = F.scale > 0 ? F.scale : 1, O = sc != 1 || F.sharpen > 0 ? offscreen(Math.max(1, Math.round(W0 * sc)), Math.max(1, Math.round(H0 * sc))) : null;
+		const W0 = cv.width, H0 = cv.height, sc = F.scale > 0 ? F.scale : 1, post = F.post || null, O = post ? offscreen(W0, H0, !!post.hdr) : sc != 1 || F.sharpen > 0 ? offscreen(Math.max(1, Math.round(W0 * sc)), Math.max(1, Math.round(H0 * sc))) : null;
+		/* (Ultra) em: how many times as bright what gives light of its own is drawn, in a frame that keeps it */
+		const em = post && post.hdr && O.float ? 2 : 1; stats.post = null;
 		/* (docs/plan-rifthelm-perf.md Part 8) F.debugOff, for the tests and the measuring only: each piece of the frame left out
 		   in turn (clear, sky, glows, sprites, solids, faded, lamps; upscale, the sharpening pass to the canvas; msaa, the
 		   multisampled frame and its resolve, where the scene is drawn in a frame of its own), to find what the frame's time
 		   goes to. They change the picture, so no game sets them. */
 		const OFF = F.debugOff || {};
+		const nebT = F.nebula > 0 && !OFF.sky ? nebulaTex() : null;   /* (baked here, before the frame is bound, the first time) */
 		const w = O ? O.w : W0, h = O ? O.h : H0; if (O && OFF.msaa && O.ms) O.plainDepth(); if (O) gl.bindFramebuffer(gl.FRAMEBUFFER, OFF.msaa ? O.fb : O.ms || O.fb); gl.viewport(0, 0, w, h);
 		gl.clearColor(0.004, 0.006, 0.012, 1); gl.clearDepth(1); if (!OFF.clear) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		const B = basis(F.cam.q), fy = 1 / Math.tan((F.fov || 70) * Math.PI / 360), K = [fy * h / w, fy]; nearP = F.near || NEAR;
 		/* the sky: stars at infinity */
 		gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
 		const nv = F.nightVision || 0;
+		if (nebT) { const s2 = nebP.sky; gl.useProgram(s2.p); gl.uniform3fv(s2.u.uR, B.r); gl.uniform3fv(s2.u.uU, B.u); gl.uniform3fv(s2.u.uF, B.f); gl.uniform2fv(s2.u.uK, K); gl.uniform1f(s2.u.uNV, nv); gl.uniform1f(s2.u.uA, Math.min(1, F.nebula));
+			gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, nebT); gl.uniform1i(s2.u.uC, 3); gl.bindVertexArray(triVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); gl.activeTexture(gl.TEXTURE0) }
 		if (sky && !OFF.sky) { gl.useProgram(P.pts); camUniforms('pts', B, K); gl.uniform1f(U.pts.uNV, nv); gl.uniform1f(U.pts.uPx, Math.max(1, h / 900)); gl.bindVertexArray(sky.vao); gl.drawArrays(gl.POINTS, 0, sky.n) }
 		/* glows (stars' coronae), behind the solid things */
 		gl.useProgram(P.glow); gl.bindVertexArray(quad);
 		for (const g of OFF.glows ? [] : F.glows || []) {
 			const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= 0) continue;
 			const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.03, g.radius / z * K[1] * (g.scale || 6));
-			gl.uniform3f(U.glow.uC, sx, sy, 0); gl.uniform2f(U.glow.uS, s * h / w, s); gl.uniform3fv(U.glow.uCol, g.col); gl.uniform1f(U.glow.uA, g.alpha || 1);
+			gl.uniform3f(U.glow.uC, sx, sy, 0); gl.uniform2f(U.glow.uS, s * h / w, s); gl.uniform3fv(U.glow.uCol, g.col); gl.uniform1f(U.glow.uA, (g.alpha || 1) * em);
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE);
 		/* bodies from afar, as sprites */
-		gl.useProgram(P.sprite); camUniforms('sprite', B, K); gl.uniform1f(U.sprite.uNV, nv); gl.bindVertexArray(squad);
+		gl.useProgram(P.sprite); camUniforms('sprite', B, K); gl.uniform1f(U.sprite.uNV, nv); gl.uniform1f(U.sprite.uEm, em); gl.bindVertexArray(squad);
 		for (const it of F.items) {
 			if (!it.sprite || OFF.sprites) continue;
 			const off = [it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]], z = dot(off, B.f); if (z <= 0) continue;
@@ -541,6 +726,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			gl.uniform3f(U.sprite.uOff, off[0], off[1], off[2]); gl.uniform1f(U.sprite.uRad, rad); gl.uniform3fv(U.sprite.uCol, it.sprite.col);
 			gl.uniform3f(U.sprite.uLv, dot(L, B.r), dot(L, B.u), dot(L, B.f)); gl.uniform1f(U.sprite.uGlow, it.sprite.glow ? 1 : 0);
 			gl.uniform4fv(U.sprite.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.sprite.uCity, it.city ? it.city[0] : 0);
+			{ const cc = it.cityC, a = cc && cc.avg || AMBER; gl.uniform4f(U.sprite.uCityS, a[0], a[1], a[2], cc && cc.locked ? 1 : 0) }
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		/* (0.9.66) each item's version: only the features it uses (skinOf, paintOf, it.liv, it.city, it.atmo, F.spot,
@@ -555,7 +741,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		/* with F.allFeatures every item is drawn by the version with every feature on, in the same groups and order (the check compares the pictures: the shader alone) */
 		const progOf = k => all ? FX_LAMPS | (k & FX.glow) : k;
 		const fog = F.fog ? [F.fog.col[0], F.fog.col[1], F.fog.col[2], F.fog.k] : [0, 0, 0, 0];   /* (Flashpoint 0.2.0: {col, k}) */
-		const use = k => { if (cur !== k) { cur = k; u = U[k]; gl.useProgram(P[k]); if (!ready[k]) { ready[k] = true; camUniforms(k, B, K); gl.uniform1f(u.uNV, nv);
+		const use = k => { if (cur !== k) { cur = k; u = U[k]; gl.useProgram(P[k]); if (!ready[k]) { ready[k] = true; camUniforms(k, B, K); gl.uniform1f(u.uNV, nv); gl.uniform1f(u.uEm, em);
 			if (u.uSkinTex) gl.uniform1i(u.uSkinTex, 0); if (u.uPaintTex) gl.uniform1i(u.uPaintTex, 2);
 			/* the spotlights (camera-relative): F.spot = {pos, dir, strength, cos, range} */
 			if (u.uSpot) { if (sp) { gl.uniform3f(u.uSpotP, sp.pos[0] - F.cam.p[0], sp.pos[1] - F.cam.p[1], sp.pos[2] - F.cam.p[2]); gl.uniform3fv(u.uSpotD, sp.dir); gl.uniform4f(u.uSpot, sp.strength, sp.cos, sp.range, 0) } else gl.uniform4f(u.uSpot, 0, 0, 1, 0) }
@@ -570,12 +756,16 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			if (u.uFade) gl.uniform2f(u.uFade, fading ? it.fade[0] : 0, fading ? it.fade[1] : 0);
 			if (u.uSkin) gl.uniform1f(u.uSkin, skinOf(it));
 			if (u.uPaint) { gl.uniform1f(u.uPaint, paintOf(it)); if (it.paintB) gl.uniform4f(u.uPaintB, it.paintB[0], it.paintB[1], it.paintB[2], 0); else gl.uniform4f(u.uPaintB, 9, 9, 1, 0) }
-			if (u.uCity) gl.uniform3f(u.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0);
+			if (u.uCity) { gl.uniform3f(u.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0);
+				/* (Part 8) its lights' colours (it.cityC: lights.js look(); amber alone when not given) */
+				const cc = it.cityC, cols = cc && cc.cols && cc.cols.length ? cc.cols : [AMBER], n = Math.min(4, cols.length);
+				for (let i = 0; i < 4; i++) { const c = cols[Math.min(i, n - 1)]; cityCols[i * 3] = c[0]; cityCols[i * 3 + 1] = c[1]; cityCols[i * 3 + 2] = c[2] }
+				if (u['uCityC[0]']) gl.uniform3fv(u['uCityC[0]'], cityCols); if (u.uCityK) gl.uniform4f(u.uCityK, n, cc && cc.locked ? 1 : 0, 0, 0); if (u.uCityA) gl.uniform3fv(u.uCityA, cc && cc.avg || cols[0]) }
 			if (u.uLivA) { if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L); gl.uniform4fv(u.uLivG, it.liv.g || LIV_WEDGE) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0) }
 			if (u.uVein) { gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uVeinC, it.veinC ? it.veinC[0] : 0, it.veinC ? it.veinC[1] : 0, it.veinC ? it.veinC[2] : 0, it.veinC ? 1 : 0) }
 			if (u.uPrec) gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 		};
-		const faded = []; let own = null;   /* (own: the program last given an item's own light) */
+		const faded = [], cityCols = new Float32Array(12); let own = null;   /* (own: the program last given an item's own light) */
 		/* (Part 2's order, 0.9.65, is now Part 3's: below, by version) */
 		/* (Rifthelm 0.9.34, Flashpoint 0.11.1) what is wholly off the screen (behind, or past an edge) is not drawn: its
 		   reach from its origin, times its rotation's largest scale, against the view's four sides and the near plane, with
@@ -655,7 +845,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 					const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
 					const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2), o = n * 9;
 					lampData[o] = sx; lampData[o + 1] = sy; lampData[o + 2] = s * h / w; lampData[o + 3] = s;
-					lampData[o + 4] = g.col[0]; lampData[o + 5] = g.col[1]; lampData[o + 6] = g.col[2]; lampData[o + 7] = g.alpha == null ? 1 : g.alpha;
+					lampData[o + 4] = g.col[0]; lampData[o + 5] = g.col[1]; lampData[o + 6] = g.col[2]; lampData[o + 7] = (g.alpha == null ? 1 : g.alpha) * em;
 					lampData[o + 8] = Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)); n++;
 				}
 				if (n) {
@@ -669,17 +859,18 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 				for (const g of F.lamps) {
 					const d = [g.pos[0] - F.cam.p[0], g.pos[1] - F.cam.p[1], g.pos[2] - F.cam.p[2]], z = dot(d, B.f); if (z <= nearP) continue;
 					const sx = dot(d, B.r) * K[0] / z, sy = dot(d, B.u) * K[1] / z, s = Math.max(g.min || 0.003, g.radius / z * K[1] * 3.2);
-					gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, g.alpha == null ? 1 : g.alpha); gl.uniform1f(U.lamp.uW, Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)));
+					gl.uniform3f(U.lamp.uC, sx, sy, 0); gl.uniform2f(U.lamp.uS, s * h / w, s); gl.uniform3fv(U.lamp.uCol, g.col); gl.uniform1f(U.lamp.uA, (g.alpha == null ? 1 : g.alpha) * em); gl.uniform1f(U.lamp.uW, Math.max(nearP, z - Math.max(0.3, g.radius * 2.5)));
 					gl.drawArrays(gl.TRIANGLES, 0, 6);
 				}
 				gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
 			}
 		}
 		gl.bindVertexArray(null); stats.culled = culled; stats.items = F.items.length;
-		if (O && !OFF.upscale) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)), !!OFF.msaa);
+		if (post) postPass(O, W0, H0, F, B, K);
+		else if (O && !OFF.upscale) toCanvas(O, W0, H0, Math.max(0, Math.min(1, F.sharpen || 0)), !!OFF.msaa);
 	}
-	const stats = {culled: 0, items: 0};
-	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), uploadInfo: id => upInfo[id] ? Object.assign({}, upInfo[id]) : null, stats, setSky, setSkins, skins: () => skinN, setPaints, paints: () => paintN, frame, basis};
+	const stats = {culled: 0, items: 0, post: null};
+	return {kind: 'webgl', upload, clear, drop, ids: () => Object.keys(meshes), uploadInfo: id => upInfo[id] ? Object.assign({}, upInfo[id]) : null, stats, setSky, setNebula, floatFrames: () => floatOK, setSkins, skins: () => skinN, setPaints, paints: () => paintN, frame, basis};
 }
 
 /* ---------------- Canvas 2D fallback ---------------- */
@@ -736,7 +927,7 @@ function canvas2d(cv) {
 			ctx.globalAlpha = d.a == null ? 1 : d.a; ctx.fillStyle = d.fill; ctx.strokeStyle = d.fill; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(d.tri[0][0], d.tri[0][1]); ctx.lineTo(d.tri[1][0], d.tri[1][1]); ctx.lineTo(d.tri[2][0], d.tri[2][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
 		}
 	}
-	return {kind: 'canvas', upload: (id, m) => { meshes[id] = m }, clear: () => { for (const id of Object.keys(meshes)) delete meshes[id] }, drop: id => { delete meshes[id] }, ids: () => Object.keys(meshes), setSky: a => { sky = a }, frame, basis};
+	return {kind: 'canvas', upload: (id, m) => { meshes[id] = m }, clear: () => { for (const id of Object.keys(meshes)) delete meshes[id] }, drop: id => { delete meshes[id] }, ids: () => Object.keys(meshes), setSky: a => { sky = a }, setNebula: () => {}, frame, basis};
 }
 
 /* (0.9.64, docs/plan-rifthelm-perf.md Part 1) the renderer's name, and whether it draws in software, found once */
