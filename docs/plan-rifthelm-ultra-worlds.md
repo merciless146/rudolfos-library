@@ -207,8 +207,11 @@ planet specific to only the Rift that the Riftborne have supposedly occupied and
 follows is for a system with at least one of them. Numbers are *start*.
 
 1. **The world:** a type of its own (`Wasteland`), with its name, icon and scan text in every language. It is drawn from
-   the `habitable` mapset in wasteland colours: ash and scorched ground, seas fouled or dried to salt, old burn scars,
-   a thick haze; no vegetation; no city lights but a colony's own.
+   the `habitable` mapset in wasteland colours (the owner, 2026-12-26): "The seas of Wasteland planets will be brown or
+   brownish-gray (depending on what contrasts best with the majority of the present landmass) and the land itself will
+   be dried or de-saturated." So the sea is brown where the land is mostly grey or pale, and brownish-grey where the
+   land is mostly brown or tan (whichever stands further from the land's average colour); the land keeps its map's
+   shapes with its colours dried and drained; a thick haze; no vegetation.
 2. **Ship graveyards:** "fields of debris with destroyed/mangled ships of both Humanoid and Riftborne origin, spawning
    cargo canisters of high-value/rare crafting resources that refresh over a month of in-game time". One to three fields
    in the system, each a place to fly to (on the navigation list once found), with wrecks of both makes and canisters to
@@ -225,12 +228,17 @@ follows is for a system with at least one of them. Numbers are *start*.
 6. **Missions:** "more missions specifically designed for research and anti-riftborne combat": the boards there carry
    these kinds oftener, and new missions of both kinds are written for them.
 7. **Exploration data** from such a system "will also pay 150%".
-8. Each item is built on what the game has when it is built (the Riftborn's raids, sites, canisters, contracts, the
+8. **People come slowly** (the owner, 2026-12-26: "Population in the system and city lights on the surface of the
+   wasteland planets will grow less quickly"): a colony in such a system gains people at half the usual pace
+   (`colonies.js`), and a Wasteland world shows half the lights another world would for the same head count (Part 8,
+   item 1), so its night side fills in late.
+9. Each item is built on what the game has when it is built (the Riftborn's raids, sites, canisters, contracts, the
    shipyard and outfitter); what is not there yet (crafting, the Precursors' gear on sale) waits for its own work, and
    this part says so in its PRs.
-9. Tests: the share is 30% of the Rift's habitable worlds and none in the normal galaxy; a system with one has its
+10. Tests: the share is 30% of the Rift's habitable worlds and none in the normal galaxy; a system with one has its
    graveyards, the same for everyone, refilled in 30 days; twice the sites; raids three times as often; the full
-   shipyard and outfitter; exploration pay at 150%; nothing changes in a system without one.
+   shipyard and outfitter; exploration pay at 150%; the sea's colour is the one further from the land's; a colony's
+   people and a Wasteland world's lights grow at half pace; nothing changes in a system without one.
 
 ## Order of building
 
