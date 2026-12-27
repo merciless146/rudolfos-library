@@ -106,7 +106,7 @@ function view(S, side) {
 		if (own && !m.rift) { for (const [k, n] of OURS) if (m[k] != null) o[k] = r(m[k], n); for (const k of SIDE) if (m[k] != null && m[k] !== false) o[k] = flat(m[k]); o.ammo = flat(m.ammo, 1); o.mods = m.mods ? flat(m.mods, 1) : null; if (m.fitting && S.bw) o.fitting = flat(m.fitting) }
 		u[m.id] = o }
 	const s = {}; for (const k of TOP) if (S[k] !== undefined) s[k] = flat(S[k]);
-	if (S.calls) { s.calls = flat(S.calls); s.calls[side == 'A' ? 'B' : 'A'] = {strike: 0, drop: 0, strafe: 0, n: {strike: 0, drop: 0, strafe: 0}} }
+	if (S.calls) { s.calls = flat(S.calls); s.calls.asks = s.calls.asks.filter(q => q.side == side); s.calls[side == 'A' ? 'B' : 'A'] = {strike: 0, drop: 0, strafe: 0, n: {strike: 0, drop: 0, strafe: 0}} }
 	s.pulses = S.pulses.slice(-8).map(q => flat(q)); s.pods = S.pods.filter(q => S.t - q.t0 < q.dur + 2).map(q => flat(q));
 	s.slugs = S.slugs.filter(q => !q.done).map(q => flat(q)); s.nades = S.nades.filter(q => !q.done).map(q => flat(q));
 	return {u, s} }

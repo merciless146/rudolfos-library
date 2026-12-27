@@ -3,9 +3,50 @@
 What was left undone when the Drydock (PR #316) and the Sectors (PR #317) were built on 2026-12-25, asked for by the owner
 the same day: "Write the plan for the items above that haven't been done yet." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 8's item 1 is built (PR #319: a drydock only where a system has 100,000 people); nothing else here is.
-Parts 1 to 4 and 6 to 10 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
-before Part 7. Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
+**Status** (2026-12-27, judged from the code in main, part by part; it replaces the line of 2026-12-25, which said only Part 8's
+item 1 was built):
+
+- **Part 1, the drydock's controller and traffic: built** (PR #321). Left: a save made docked at a drydock does not keep
+  `dockedAt` (item 0's last point): the ship comes back docked at the port and leaves by the drydock, its berth's number taken at
+  the port's controller.
+
+- **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal). Left: the cues read at
+  three places (items 1 and 6), a launch beside a waiting ship (item 3), cruise dropping out by the drydock from each side (item 5).
+
+- **Part 3, the sector name everywhere: built.** Items 1, 2 and 5 (PR #323); item 3, chat's line for the System channel, which
+  names the system it is read in, and item 4, the Wing screen's "at ..." and "Your wing is at ..." (track D, `play.js`
+  `placeShown`, `starMet`; `chatui.js`). The word "Sector" was found in all eight other languages wherever it is written
+  (the system's name, the map's grid and card): nothing was missing. Item 6 needs nothing until a search exists.
+
+- **Part 4, loose ends:** items 1 (PR #327), 2 and 4 (PR #333) and 3 (PR #328) built. Item 5 (the cost of a frame) goes with the
+  owner's checks: it cannot be measured without a graphics card.
+
+- **Part 5:** the owner's own checks, open.
+
+- **Part 6, the anchorages' drydock: built** (PR #322). Left: the faint lane of the Precursors' own glow (item 2), and the
+  Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
+  the orrery do not say it has one.
+
+- **Part 7, names of one's own: built.** The star, the worlds and moons and the port (PR #331); the belts and the colony's
+  finished facilities, and the naming list's words in the other eight languages (track D: `naming.js` `facilities`, `facName`,
+  `WORDS`; `port.js` `namesBlock`). A facility is a line of the colony's books, no place in space: its name heads it in the
+  colony's list and shows nowhere else. Left: an asteroid port can be named only once the game has been to it in the session.
+
+- **Part 8, where drydocks are: built** (PRs #319 and #330), the 5% lift to the port's trade too (item 3; track D:
+  `colonies.js` `tradeLift`, `FAC.drydock.trade`, in place of the little wealth it gave; it counts for a drydock built alongside
+  the port as well, which gave nothing before; the colony's card has a Trade line that says so).
+
+- **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
+  solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Docking at a
+  constructor ship in the game and its build screen (item 5) are built (track D: `play.js` `siteAsk`, `siteStep`, `siteAboard`,
+  `openBuild`; `port.js` `openBuild`). Left: the constructor is not a solid yet (a hull flies through it), its pads are not
+  shared among a wing's pilots, and the deck's edge lights (item 6); who may dock at another pilot's carrier (item 7) is the
+  carriers' (track C, plan-rifthelm-carriers.md).
+
+- **Part 10, the Rift as a way across: built** (PRs #329 and #334), the list of the black holes within reach too (track D:
+  `travel.js` `holesNear`, `map.js` `holesPanel`, the map's Holes button with the phaser).
+
+Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
 decisions of 2026-12-25 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -223,8 +264,13 @@ the comms array (bottom-side). The cargo containers will occupy the front of the
 the XL pads and the tips of the pontoons will be where the cargo containers go.": built so.
 
 **Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
-(`carriers.js` `SOLID`, `hit`). **Not built:** docking at a constructor ship in the game and its build screen (item 5); the
-wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6).
+(`carriers.js` `SOLID`, `hit`). **Built last** (item 5, track D): docking at a constructor ship in the game, and its build screen. N within
+10 km of a colony's constructor asks its controller for a pad (the mooring for a Large or an X-Large hull, an auxiliary pad for a
+smaller one, none for a capital ship); set down by hand, or by the autopilot with N again, the ship is moored and the build's own
+screen opens (what the build needs, has, and what the hold has of it; Hand over; Cast off), over a site on the ground too, where
+the constructor turns with the world. The old way stays: within 3 km and under 60 m/s N hands over without setting down.
+**Not built:** the constructor as a solid; its pads shared in a wing; other pilots' carriers (item 7, the carriers' plan);
+the deck's edge lights (item 6).
 
 ## Part 10. The Rift as a way across the galaxy
 
@@ -265,7 +311,12 @@ a black hole (some 6,400 in the galaxy, half of them in the Rift too); the neare
 `rangeIn`; in the Rift a phase lane is plotted as a route from one black hole to another (the map, Enter) and taken by phasing
 there. **Built later** (item 4): `travel.js` `riftRoute`, `nearestHole`, `betterRoute`: with the phaser, a route of 8 jumps or more is
 also tried by way of the Rift and taken when it is fewer legs (or less fuel); between the two galaxies it is the only route; the
-setting "Routes through the Rift (with a phaser)" forbids it. **Not built:** a list of the black holes within reach.
+setting "Routes through the Rift (with a phaser)" forbids it. **Built last** (the list of the black holes within reach, track D):
+with the phaser the star map's Holes button lists the black holes within `WORM.reach` (60 pc) of the ship, the ten nearest, each
+with its distance, how it is reached (one phase from a black hole of the Rift, else about so many jumps) and the star its wormhole
+leads to; a line picks it on the map, and Route plots to it. The nearest are listed, not the farthest: near the centre thousands
+lie within reach, and finding the farthest means reading every star within 60 pc. To choose later, if wanted: the list ordered
+toward a destination picked.
 
 ## Decided (the owner, 2026-12-25)
 

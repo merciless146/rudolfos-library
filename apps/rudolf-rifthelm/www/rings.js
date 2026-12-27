@@ -32,6 +32,19 @@ const GOODS = {
 const RIFT = {Stone: {Nullite: 1.5, Voidglass: 0.5}, Ice: {Aetherium: 2, Voidglass: 0.4}, Metal: {Nullite: 2.5, Voidglass: 0.5}};
 const METALLIC = ['Iron', 'Titanium', 'Aluminum', 'Copper', 'Gold', 'Diamond', 'Nullite'], ICY = ['Water', 'Beryllium', 'Aetherium'];
 const DENSER = {sparse: 'moderate', moderate: 'dense', dense: 'dense'};
+/* (the materials plan, Part 3) a ring that holds lithium or sodium (galaxy.js: the world's ringRes) has lodes of it: one
+   asteroid in twelve for each, by a draw of the asteroid's own, carries it as 15 to 35% of what it holds, its other
+   goods in the proportions they had. Every other asteroid, and every asteroid of a ring without them, is as it was */
+const LODE = {chance: 1 / 12, share: [0.15, 0.35]};
+function lodes(comp, id, res) {
+	for (const g of res) {
+		const r = G.rng(G.hashStr('lode:' + g + ':' + id)); if (r() >= LODE.chance) continue;
+		const s = LODE.share[0] + (LODE.share[1] - LODE.share[0]) * r();
+		for (const k in comp) comp[k] = Math.round(comp[k] * (1 - s) * 100) / 100;
+		comp[g] = Math.round(s * 100) / 100;
+	}
+	return comp;
+}
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -61,8 +74,11 @@ function mixOf(kind, frac, rift) {
 function ringOf(b, star) {
 	const ax = norm(b.axis || [0, 0, 1]), e1 = norm(cross(ax, Math.abs(ax[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), e2 = cross(ax, e1);
 	const kind = b.ring, R = b.radius, rift = !!(star && star.rift), B = bands(b.seed == null ? G.hashStr(b.name) : b.seed, b.ringDensity);
-	const ring = {id: 'ring:' + b.name, name: b.name + ' rings', body: b.name, kind, rift, density: b.ringDensity || 'moderate', R, c: b.pos, ax, e1, e2, bands: B};
+	const ring = {id: 'ring:' + b.name, name: b.name + ' rings', body: b.name, kind, rift, res: Array.isArray(b.ringRes) ? b.ringRes.slice() : [], density: b.ringDensity || 'moderate', R, c: b.pos, ax, e1, e2, bands: B};
 	ring.hotspots = hotspots(ring); ring.site = siteOf(ring);
+	/* (M6.1, docs/plan-rifthelm-core.md: "Rich veins") a Core ring with none takes one more draw, on a seed of its own (core.js) */
+	const Kc = isNode ? require('./core.js') : root.RiftCore;
+	if (Kc && star && Kc.ringVein(ring, star)) ring.hotspots = veinHotspot(ring, Kc.veinRng(ring.id + ':at'));
 	return ring;
 }
 /* a point in the ring's own terms: radius (m), angle, height above the plane, and the band it's in (or null) */
@@ -88,6 +104,7 @@ function cellRocks(ring, B, ri, ai, mined) {
 		const comp = {}; for (let j = 0; j < 2 + (r() < 0.4 ? 1 : 0); j++) { const g = pickW(w, r); comp[g] = (comp[g] || 0) + 0.3 + r() }
 		const t = Object.values(comp).reduce((x, y) => x + y, 0); for (const g in comp) comp[g] = Math.round(comp[g] / t * 100) / 100;
 		const id = ring.id + '#' + B.i + '.' + ri + '.' + ai + '.' + k, yieldT = Math.round((size / 6 + r() * size / 6) * (hot ? RING.hotYield : 1));
+		if (ring.res && ring.res.length) lodes(comp, id, ring.res);
 		out.push({id, kind: 'asteroid', name: 'Asteroid ' + ring.body.slice(0, 2).toUpperCase() + '-' + B.i + '.' + (ai % 1000) + '.' + k, pos, radius: size, shape, comp, yield: yieldT,
 			left: Math.max(0, yieldT - ((mined && mined[id]) || 0)), hits: 0, prospected: false, hot: hot ? hot.id : null});
 	}
@@ -121,6 +138,12 @@ function hotspots(ring) {
 	}
 	return out;
 }
+/* (M6.1) a Core ring's one hotspot from its extra draw: placed as the others are, from its own stream */
+function veinHotspot(ring, r) {
+	const full = ring.bands.filter(B => !B.gap), rare = (ring.rift ? RARE_RIFT : RARE)[ring.kind] || RARE.Stone; if (!full.length) return [];
+	const B = full[Math.floor(r() * full.length)], rr = (B.r0 + (B.r1 - B.r0) * (0.25 + 0.5 * r())) * ring.R, a = r() * 2 * Math.PI, good = rare[Math.floor(r() * rare.length)];
+	return [{id: ring.id + ':vein0', n: 0, band: B.i, good, pos: worldAt(ring, rr, a, 0), radius: RING.hotR, vein: true}];
+}
 /* the ring's mining site: in its densest band (the first of them), the same every visit */
 function siteOf(ring) {
 	const r = G.rng(G.hashStr('site:' + ring.id)), rank = {dense: 2, moderate: 1, sparse: 0}, full = ring.bands.filter(B => !B.gap);
@@ -141,6 +164,6 @@ function nearestPoint(ring, p) {
 /* (L3.2) how far p is from the ring's sheet (m): 0 inside it (gaps and all) */
 function sheetDist(ring, p) { const L = locate(ring, p), rad = Math.max(0, RING.inner * ring.R - L.r, L.r - RING.outer * ring.R); return Math.hypot(rad, Math.max(0, Math.abs(L.z) - RING.thick / 2)) }
 
-const RiftRings = {nearestPoint, sheetDist, RING, RARE, RARE_RIFT, siteOf, GOODS, hash3, bands, mixOf, ringOf, locate, worldAt, cellsOf, cellRocks, rocksAround, hotspots};
+const RiftRings = {LODE, nearestPoint, sheetDist, RING, RARE, RARE_RIFT, siteOf, GOODS, hash3, bands, mixOf, ringOf, locate, worldAt, cellsOf, cellRocks, rocksAround, hotspots};
 if (isNode) module.exports = RiftRings; else root.RiftRings = RiftRings;
 })(typeof window != 'undefined' ? window : this);

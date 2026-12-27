@@ -12,6 +12,10 @@
    - Not driven off in three minutes, or left to it (you more than 25 km away), the raiders loot the port: some of its
      stock of two goods taken (its market short of them, prices up) and they leave.
    - While a raid is on, the port gives no landing clearance.
+   - (the Ultra worlds plan, Part 1 item 6 and Part 9 item 4) In the Rift a colony draws the Riftborn: on a living world
+     it is raided twice as often as another colony there ("due to their high value"), and anywhere in a system with a
+     Wasteland world three times as often. Worked out here from the port's star and world (riftRate), so both games roll
+     the same day.
    The flight screen (play.js) places the raiders and keeps the raid; this file decides.
    (0.9.81, Flashpoint plan Part 5 item 11, "The next items" entry 5) Raids from both sides: a colony's raid is one raid on its
    day, fought from the air here and on the ground in Flashpoint (its security contracts). The galaxy record keeps both: the air
@@ -32,20 +36,34 @@ const G = req('galaxy.js', 'RiftGalaxy');
 const RAID = {near: 20000, keep: 25000, last: 180, alt: [1200, 2600], spread: 900,
 	odds: {independent: 0.2, held: 0.08, capital: 0.04, base: 0.12, colony: [0.05, 0.3]},
 	ships: {camp: 2, outpost: 2, settlement: 3, base: 3, field: 3, starport: 4},
-	pay: 1500, loot: {share: [0.15, 0.35], min: 5, goods: 2}};
+	pay: 1500, loot: {share: [0.15, 0.35], min: 5, goods: 2},
+	rift: {living: 2, wasteland: 3}};
 
 /* the chance a surface port is raided on a day. ctx: {capital (the system is a great power's capital), security (a
-   colony's, 0..1)} */
+   colony's, 0..1), rift (a colony's in the Rift: how many times as often, riftRate)} */
 function odds(q, ctx) {
 	ctx = ctx || {};
-	if (q.colony) { const sec = Math.max(0, Math.min(1, ctx.security == null ? 0.35 : ctx.security)); return Math.max(RAID.odds.colony[0], RAID.odds.colony[1] * (1 - sec)) }
+	if (q.colony) { const sec = Math.max(0, Math.min(1, ctx.security == null ? 0.35 : ctx.security)); return Math.min(1, Math.max(RAID.odds.colony[0], RAID.odds.colony[1] * (1 - sec)) * (ctx.rift > 1 ? ctx.rift : 1)) }
 	if (q.kind == 'base') return RAID.odds.base;
 	if (ctx.capital || q.kind == 'starport' || q.kind == 'field') return RAID.odds.capital;
 	return q.owner ? RAID.odds.held : RAID.odds.independent;
 }
 /* is a port raided today? (the same answer all day, for everyone) */
 const roll = (starId, q, day, salt) => G.rng(G.hashStr('raid:' + starId + ':' + q.id + ':' + Math.floor(day) + (salt || '')))();
-function under(starId, q, day, ctx) { return roll(starId, q, day) < odds(q, ctx) }
+/* how many times as often a colony's port is raided for where it stands in the Rift: 3 in a system with a Wasteland
+   world, 2 on a living world, else 1 (and 1 anywhere in the normal galaxy). star: the star, or its id; q: the port
+   (its world: q.world, or the world its id names, "surface:<world>:colony") */
+const RATE = new Map();
+function riftRate(star, q) {
+	const id = typeof star == 'string' ? star : star && star.id; if (!id || !String(id).startsWith('R:') || !q || !q.colony) return 1;
+	const world = q.world || (/^surface:(.+):[a-z]+$/.exec(q.id || '') || [])[1] || '', key = id + '|' + world;
+	if (RATE.has(key)) return RATE.get(key);
+	const s = typeof star == 'string' ? G.lookup(id, null) : star; let k = 1;
+	if (s) { const pl = G.system(s).planets; k = pl.some(p => p.type == 'Wasteland') ? RAID.rift.wasteland : pl.concat(...pl.map(p => p.moons || [])).some(p => p.name == world && p.alive) ? RAID.rift.living : 1 }
+	RATE.set(key, k); return k;
+}
+/* (ctx.rift given: that rate; else worked out from the star and the port) */
+function under(starId, q, day, ctx) { return roll(starId, q, day) < odds(q, ctx && ctx.rift != null ? ctx : Object.assign({}, ctx, {rift: riftRate(starId, q)})) }
 /* how many raiders */
 function size(q) { return RAID.ships[q.kind] || 2 }
 /* what they carry off: [{good, tons}], from a market's prices (economy.js market): the goods it has most of */
@@ -91,6 +109,6 @@ function days(rec, col, from, to) {
 	return [...ds].sort((a, b) => b - a).map(d => Object.assign({day: d}, both(rec, col, d)));
 }
 
-const RiftRaids = {RAID, odds, under, size, loot, reward, BOTH, airId, airOk, airsOf, keep, merge, both, before, groundSize, halve, airLoot, groundLoot, giveBack, days};
+const RiftRaids = {RAID, riftRate, odds, under, size, loot, reward, BOTH, airId, airOk, airsOf, keep, merge, both, before, groundSize, halve, airLoot, groundLoot, giveBack, days};
 if (isNode) module.exports = RiftRaids; else root.RiftRaids = RiftRaids;
 })(typeof window != 'undefined' ? window : globalThis);

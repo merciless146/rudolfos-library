@@ -93,7 +93,9 @@ function strike(S, api) { const dr = S.dr, t = S.t;
 	const ok = S.orbit && Sr() ? Sr().dread(S) : {rate: 1, delay: 0};
 	const held = dr.beacons.filter(b => b.phase == dr.phase && b.held == 'def').length; if (!held || dr.dead) return; dr.charge = Math.min(1, dr.charge + DT * held / CHARGE * ok.rate);
 	for (const m of [0.5]) if (dr.charge >= m && !dr.said['c' + dr.windows + m]) { dr.said['c' + dr.windows + m] = 1; api.say(S, dr.def, 'charging', {p: Math.round(m * 100)}) }
-	if (dr.charge >= 1) { dr.charge = 0; dr.strike = {t0: t, land: t + LAND + ok.delay, delay: ok.delay}; api.say(S, dr.def, 'strike'); api.say(S, dr.att, 'strikecoming'); api.ev(S, 'strikecall', {}) } }
+	if (dr.charge >= 1) { api.say(S, dr.def, 'strike'); fire(S, ok.delay, api) } }
+/* it is fired: by itself once charged, or (Stage D, Part D8) sooner, and with no delay, by a pilot in the orbit (fp-strike.js runs) */
+function fire(S, delay, api) { const dr = S.dr, t = S.t; dr.charge = 0; dr.strike = {t0: t, land: t + LAND + delay, delay}; api.say(S, dr.att, 'strikecoming'); api.ev(S, 'strikecall', {}) }
 /* the hull hurt (only in a window): dmg as dealt, what: 'heavy' (coil, rocket), 'gatling', 'charge', 'blast' */
 function hurtHull(S, dmg, by, what, api) { const dr = S.dr; if (dr.dead || dr.shield) return 0; const k = what == 'gatling' ? 0.15 : what == 'blast' ? 0.5 : what == 'heavy' || what == 'charge' ? 1 : 0, d = dmg * k; if (d <= 0) return 0;
 	dr.hp = Math.max(0, dr.hp - d); dr.hull = dr.hp / HULL; const u = by && api.byId(S, by); if (u) u.pts.obj += d / 40;
@@ -158,6 +160,6 @@ function botHull(S, u, api) { const dr = S.dr; if (dr.shield || dr.dead || u.sid
 	S.slugs.push({mz: [u.x, u.y + 1.4, u.z], w: u.weapon, side: u.side, from: u.id, x: u.x, y: u.y + 1.5, z: u.z, vx: (bk.x - u.x) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, vy: (bk.y - u.y - 1.5) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, vz: (bk.z - u.z) / Math.hypot(bk.x - u.x, bk.y - u.y - 1.5, bk.z - u.z) * W.speed, off: [0, 0, 0], d: 0, t0: S.t, dmg: Ws.dmg, k: 1});
 	api.ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); return true }
 /* the pay slip's lines: as a battle's (base, the result, the points) */
-const RiftFpDread = {defAt, SPEED, HULL, WINDOW, LAND, CHARGE, BEACON_R, REINF, CARRIER, BACK, SIEGE, CHARGE_DMG, FUSE, TURRET, CRAWLER, CARRIERS, CARR, TURRETS, heavy, begin, place, spawnAt, tick, hurtHull, struck, blast, plant, think, botHull, end};
+const RiftFpDread = {defAt, SPEED, HULL, WINDOW, LAND, CHARGE, BEACON_R, REINF, CARRIER, BACK, SIEGE, CHARGE_DMG, FUSE, TURRET, CRAWLER, CARRIERS, CARR, TURRETS, heavy, begin, fire, place, spawnAt, tick, hurtHull, struck, blast, plant, think, botHull, end};
 if (isNode) module.exports = RiftFpDread; else root.RiftFpDread = RiftFpDread;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -107,7 +107,7 @@ function readout(p, o) {
 	if (p.day != null) rows.push(['Day', p.locked ? 'Tidally locked' : (p.day >= 2 ? n1(p.day) + ' days' : n1(p.day * 24) + ' hours')]);
 	if (p.esi != null) rows.push(['Earth similarity', n2(p.esi)]);
 	rows.push(['Water', p.water ? 'Yes' : 'No']);
-	rows.push(['Life', p.alive ? 'Living world' : p.life ? 'Traces' : 'None found']);
+	rows.push(['Life', p.alive ? 'Living world' : p.type == 'Wasteland' ? 'Laid waste' : p.life ? 'Traces' : 'None found']);   /* (a Wasteland: the Ultra worlds plan, Part 9) */
 	if (p.ring) rows.push(['Rings', 'Yes']);
 	if (p.moons && p.moons.length) rows.push(['Moons', String(p.moons.length)]);
 	if (p.res && p.res.length) { const L = p.res.slice(0, 6); rows.push(['Resources', L.slice(0, 3).join(', ')]); if (L.length > 3) rows.push(['', L.slice(3).join(', ')]) }   /* (three to a line: the panel is narrow) */

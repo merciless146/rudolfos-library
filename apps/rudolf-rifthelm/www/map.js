@@ -220,6 +220,7 @@ function create() {
 			if (p) { ctx.strokeStyle = C.amber; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, 7); ctx.stroke(); text(ctx, M.sel.name, p[0] + 14, p[1] - 10, {size: 12, weight: 600, col: C.amber}) }
 		}
 		panel(ctx, t);
+		if (M.holes && M.phaser) holesPanel(ctx, B);
 		chrome(ctx, B);
 		textAt(ctx, scaleText(), 16, B.top + 14, {mono: true, size: 12, col: C.muted});
 		ctx.restore();
@@ -243,7 +244,7 @@ function create() {
 	}
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
-		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], [window.RiftI18n ? window.RiftI18n.T('Grid') : 'Grid', 'grid'], ['−', 'out'], ['+', 'in']], n = acts.length;
+		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], [window.RiftI18n ? window.RiftI18n.T('Grid') : 'Grid', 'grid'], ...(M.phaser ? [[window.RiftI18n ? window.RiftI18n.T('Holes') : 'Holes', 'holes']] : []) /* (with the phaser: the list of the black holes within reach) */, ['−', 'out'], ['+', 'in']], n = acts.length;
 		const bw = Math.max(40, Math.min(74, Math.floor((W - 32 - 6 * (n - 1)) / n))), bh = 44, by = 16, bx = W - 16 - bw * n - 6 * (n - 1);
 		const T = window.RiftI18n ? window.RiftI18n.T : s => s, tw = Math.max(72, Math.min(96, Math.floor((W - 38) / 4))), th = 36, under = bx < 16 + 2 * tw + 6 + 12, ty = under ? by + bh + 8 : by + (bh - th) / 2;
 		const tabs = [['galaxy', T('Galaxy')], ['orrery', T('Orrery')]].map(([id, label], i) => ({label, act: 'tab:' + id, tab: id, x: 16 + i * (tw + 6), y: ty, w: tw, h: th}));
@@ -357,7 +358,7 @@ function create() {
 		const Co = window.RiftColonies, col = M.player && Co ? Co.worldColonyAt(M.player, s.id) : null;
 		const o = T.ownerOf(s, M.day), ports = T.portsAt(s, M.day), port = T.portById(ports, T.ORBITAL), sys = G.system(s), live = sys.planets.filter(p => p.life || p.alive).length;
 		const m = o.owner ? F.byId(o.owner) : null, rel = m && M.origin && m.id != M.origin ? F.relation(M.origin, m.id) : 0;
-		const d = M.here ? dist(at(M.here), at(s)) : 0, mj = T.misjumpChance(s);
+		const d = M.here ? dist(at(M.here), at(s)) : 0, Kc = window.RiftCore, mj = T.misjumpChance(s, Kc && M.player ? Kc.misjumpK(M.player, s) : 1);   /* (M6.1: a quarter where a chart pack covers it) */
 		const Se = window.RiftSectors, sec = Se && !s.rift && !s.heart ? Se.sectorAt(at(s)) : null;   /* (its sector, and where in it) */
 		return {sector: sec ? sec.name + ' ' + Se.word() + ' · ' + sec.at.map(v => v.toFixed(1)).join(', ') + ' pc' : null, kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
 			owner: o.owner ? (o.contested ? 'Contested, held by ' : '') + m.name.replace(/^The /, '') + (rel < 0 ? ' (at war with you)' : rel > 0 ? ' (allied)' : '') : (s.rift ? 'The Rift: nobody\'s' : 'Unclaimed space'), ownerCol: rel < 0 ? C.red : rel > 0 ? C.green : C.text,
@@ -404,6 +405,46 @@ function create() {
 	}
 	/* (0.9.99) opened while you read a high wake: its star picked, and the view wide enough for it and you */
 	function showHigh() { const x = M.high.star, d = M.here ? dist(at(M.here), at(x)) : 0; M.sel = x; M.info = null; M.focus = M.here ? at(M.here).map((v, i) => (v + at(x)[i]) / 2) : at(x).slice(); M.D = Math.max(4, d * 2.4) }
+	/* ---- (plan-rifthelm-drydock-sectors.md, Part 10) the black holes within reach of where the ship is, for a ship with the phaser:
+	   those within a phase's reach (travel.js WORM.reach), the nearest first, each with how far it is, how it is reached (one phase,
+	   from a black hole of the Rift; else so many jumps) and where its wormhole leads. A row picks its black hole on the map, the
+	   view wide enough for it and the ship: Route (or Enter) then plots the phase lane or the jumps, as for any star picked ---- */
+	const HOLES = {rows: 10, row: 36};
+	function holeList() {
+		const s = M.here; if (!s) return null;
+		if (!M.holeList || M.holeList.id != s.id || M.holeList.range != M.range) { const all = T.holesNear(s, T.WORM.reach, HOLES.rows);
+			M.holeList = {id: s.id, range: M.range, at: T.isHole(s), reach: T.WORM.reach, more: !!all.more, rows: all.map(e => Object.assign(e, {to: T.across(e.star), jumps: Math.max(1, Math.ceil(e.d / Math.max(0.1, M.range) - 1e-9))}))} }
+		return M.holeList;
+	}
+	function pickHole(x) { const d = M.here ? dist(at(M.here), at(x)) : 0; M.sel = x; M.info = null; M.focus = M.here ? at(M.here).map((v, i) => (v + at(x)[i]) / 2) : at(x).slice(); M.D = Math.max(4, d * 2.4) }
+	/* the next one of the list (k: 1 or -1) picked; the list opened if it was not. false: there is none */
+	function stepHole(k) {
+		if (!M.phaser) return false; M.holes = true; const L = holeList(), n = L ? L.rows.length : 0; if (!n) return false;
+		const i = L.rows.findIndex(e => M.sel && e.star.id == M.sel.id); pickHole(L.rows[i < 0 ? (k > 0 ? 0 : n - 1) : (i + k + n) % n].star); return true;
+	}
+	function holesPanel(ctx, B) {
+		const L = holeList(); if (!L) return;
+		const TT = window.RiftI18n ? window.RiftI18n.T : (q, v) => { let s = q; for (const k in v || {}) s = s.replace('{' + k + '}', () => v[k]); return s };
+		const small = W < 700, pw = small ? W - 32 : 330, px = small ? 16 : W - 16 - pw, py = B.top + 4, room = (small ? H - 16 - 300 : H - 16) - py - 62, rows = L.rows.slice(0, Math.max(1, Math.min(HOLES.rows, Math.floor(room / HOLES.row)))), ph = 62 + Math.max(1, rows.length) * HOLES.row - (rows.length ? 6 : 14);
+		const fit = (s, x, y, o, w) => { ctx.font = (o.weight || 500) + ' ' + (o.size || 12) + 'px ' + (o.mono ? MONO : SANS); const m = ctx.measureText(window.RiftSectors ? window.RiftSectors.show(s) : s).width; textAt(ctx, s, x, y, m > w ? Object.assign({}, o, {size: Math.max(9, Math.floor((o.size || 12) * w / m))}) : o) };
+		/* a star's name as it is shown, from the star itself: the pilot's own for it, its sector's where it is unclaimed. (Not by the
+		   name's letters, as other text is: two stars far apart can have one generated name, and the list names stars of both galaxies) */
+		const nm = x => { const Se = window.RiftSectors; return !x ? '' : !Se ? x.name : Se.owns(x.name) ? Se.show(x.name) : Se.label(x) };
+		box(ctx, px, py, pw, ph);
+		fit(TT('Black holes within reach'), px + 12, py + 22, {size: 14, weight: 600, col: '#c9a0ff'}, pw - 24);
+		fit(TT('Within {n} pc of {name}', {n: L.reach, name: nm(M.here)}) + (L.more || L.rows.length > rows.length ? ' · ' + TT('the nearest {n}', {n: rows.length}) : ''), px + 12, py + 40, {size: 11, col: C.muted}, pw - 24);
+		M.holeRows = [];
+		if (!rows.length) { fit(TT('No black hole within {n} pc', {n: L.reach}), px + 12, py + 62, {size: 12, col: C.amber}, pw - 24); return }
+		rows.forEach((e, i) => {
+			const y = py + 50 + i * HOLES.row, on = M.sel && M.sel.id == e.star.id, name = nm(e.star), to = nm(e.to), b = {label: name, act: 'hole', hole: e.star, x: px + 6, y, w: pw - 12, h: HOLES.row - 4};
+			ctx.fillStyle = on ? 'rgba(201,160,255,0.20)' : 'rgba(201,160,255,0.06)'; ctx.fillRect(b.x, b.y, b.w, b.h); if (on) { ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1) }
+			const how = e.phase ? TT('one phase') : e.jumps == 1 ? TT('1 jump') : TT('about {n} jumps', {n: e.jumps}), right = e.d.toFixed(1) + ' pc · ' + how;
+			ctx.font = '500 11px ' + MONO; const rw = ctx.measureText(right).width;
+			fit(name, b.x + 6, y + 13, {size: 12, weight: 600}, b.w - 18 - rw); textAt(ctx, right, b.x + b.w - 6, y + 13, {size: 11, mono: true, align: 'right', col: e.phase ? '#c9a0ff' : C.text});
+			fit(e.to ? TT(e.star.rift ? 'leads home, to {name}' : 'leads into the Rift, to {name}', {name: to}) : TT('leads to somewhere'), b.x + 6, y + 27, {size: 11, col: C.muted}, b.w - 12);
+			M.pbtn.push(b); M.holeRows.push({name, id: e.star.id, d: e.d, how, to: e.to ? to : null, x: b.x + b.w / 2, y: b.y + b.h / 2});
+		});
+	}
 	function focusSel() { if (orr()) return O.focusSel(); if (M.sel) { M.focus = at(M.sel).slice(); if (M.D > 80) M.D = 40 } }
 	/* pointer input from play.js, in HUD pixels; returns an action for buttons */
 	let drag = null, pinch = null;
@@ -412,6 +453,8 @@ function create() {
 		const b = (M.buttons || []).find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
 		if (b && b.tab) { setTab(b.tab); return null }
 		if (b && b.act == 'orrery') { showInOrrery(); return null }
+		if (b && b.act == 'holes') { M.holes = !M.holes; return null }
+		if (b && b.hole) { pickHole(b.hole); return null }
 		if (b) return b.act;
 		pts.set(p.id, p);
 		if (pts.size == 2) { const [a, c] = [...pts.values()]; pinch = {d: Math.hypot(a.x - c.x, a.y - c.y), D: 1}; drag = null }
@@ -431,7 +474,7 @@ function create() {
 		if (drag && drag.moved < 6) pick(p.x, p.y);
 		drag = null;
 	}
-	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.showHigh = showHigh; M.down = down; M.move = move; M.up = up; M.describe = describe;
+	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.showHigh = showHigh; M.holeList = null; M.holesOf = holeList; M.stepHole = stepHole; M.pickHole = pickHole; M.down = down; M.move = move; M.up = up; M.describe = describe;
 	M.setTab = setTab; M.nextTab = nextTab; M.showInOrrery = showInOrrery; M.orrery = O;
 	return M;
 }
