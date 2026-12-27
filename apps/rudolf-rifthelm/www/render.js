@@ -800,7 +800,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		if (ordered) for (const g of groups.values()) g.sort((a, b) => { const ax = a.pos[0] - F.cam.p[0], ay = a.pos[1] - F.cam.p[1], az = a.pos[2] - F.cam.p[2], bx = b.pos[0] - F.cam.p[0], by = b.pos[1] - F.cam.p[1], bz = b.pos[2] - F.cam.p[2]; return ax * ax + ay * ay + az * az - (bx * bx + by * by + bz * bz) });
 		const drawSolid = it => { const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return } drawSolidIn(it) };
 		const drawSolidIn = it => { const m = meshes[it.id];
-			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0); own = null }
+			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac || AC0); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0); own = null }
 			itemU(u, it, false);
 			gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		};

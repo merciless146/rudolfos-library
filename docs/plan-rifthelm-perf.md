@@ -288,7 +288,7 @@ merge is put back (Part 5's Built): the halls are in 14 m pieces again. Measured
       buffer, the copies nearest first, the batch drawn where its first copy stood. The caller's order of solid items is
       kept (Parts 2-3's grouping and nearest-first order when they are in).
     - `F.batch false` draws every item and every lamp on its own as before, for the picture check.
-  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery stays in 14 m pieces (48 a place, 30 in the market; one
+  - **Flashpoint's halls** (`fp-hallview.js`): the fixed scenery stays in 14 m pieces (47 or 48 a place, 30 in the market; one
     plain shader version each), still culled by area (`Hv.ahead`), the far versions kept and drawn past 28 m. Part 5
     first merged them into 42 m pieces (8 a place, 4 in the market); that was put back: with 42 m, team deathmatch's
     points rose from 123k to 215k a frame. The hall piece-count checks in the tests expect over 20 pieces a place again.

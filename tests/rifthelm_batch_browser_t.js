@@ -7,7 +7,7 @@
    - Report the draws and setting changes per frame, before and after, as the bench measures them; the aim is team
      deathmatch's ~95 draws down to a few dozen.
    - Items with their own light (lc/ac): drawn in one instanced batch, the same picture pixel for pixel as one by one.
-   - Flashpoint's halls: the fixed scenery stays in 14 m pieces (48 a place, 30 in the market; one plain shader
+   - Flashpoint's halls: the fixed scenery stays in 14 m pieces (47 or 48 a place, 30 in the market; one plain shader
      version), its far versions kept past 28 m and still culled by area.
    - The 2D-canvas fallback still draws.
      node tests/rifthelm_batch_browser_t.js [PORT] [results.json]
