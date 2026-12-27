@@ -5,14 +5,17 @@ gathered here so the crafting plan, the markets and the worlds agree. Part of [p
 lights that some of these colour and the Wasteland worlds' ship graveyards are in
 [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md) (Parts 8 and 9).
 
-**Status:** a plan; nothing built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
+**Status:** Part 3 built as data (2026-12-27, the PR of branch `tw-lithium-sodium`; "Part 3 as built" below): lithium and
+sodium are goods, in the worlds' and rings' materials and in the markets. The lights' colours from them are the Ultra
+worlds plan's Part 8 (another piece of work). Nothing else built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
 materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
 
 **Status of Part 2:** items 1 to 4 built (2026-12-27, the PR of branch `tm-plutonium`; "Part 2 as built" below):
 plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 built for ended wars
 in both galaxies (2026-12-27, the PR of branch `tm-graveyards`; "Item 5 as built" below). Not built: Wasteland systems'
-standing graveyards, which wait for the Wasteland type (the Ultra worlds plan, Part 9); item 6, which waits for the
-crafting plan.
+standing graveyards (the Ultra worlds plan, Part 9, item 2: the Wasteland type they waited for is in main since
+2026-12-27, so they can be started as a piece of their own; they can use `canisters.js`'s wrecks and cargo); item 6,
+which waits for the crafting plan.
 
 ## What the game has already
 
@@ -139,6 +142,29 @@ normal space and the rift, and it will be an essential crafting material for pre
 From the Ultra worlds plan, Part 8, items 4 and 5: two new mined materials, added without changing any world's present
 materials. Lithium colours a world's city lights bright red and "will be used for crafting recipes in energy-based
 modules later on in development" (the owner); sodium colours them yellow-white and is a trade good.
+
+### Part 3 as built
+
+- **The goods** (`economy.js` `GOODS`, `MINED`): Lithium 26 SU a tonne (*start*: between titanium's 14 and uranium's 30),
+  Sodium 5 SU (*start*: a bulk good, as lead). The basket that defines the SU is unchanged.
+- **Which worlds hold them** (`galaxy.js` `FACTS.lithium`, `FACTS.sodium`; from the world's own draws, added last to its
+  `res`, *start*): lithium on 40% of Desert worlds, 20% of Barren, 25% of Exotic, 15% of Tundra, 12% of Terran, Forest
+  and Earth-like, 8% of Ocean worlds; sodium on 60% of Ocean worlds, 45% of Desert, 40% of Terran, Forest and
+  Earth-like, 30% of Tundra and Exotic, 25% of Barren. A world that lost its water (dried out or frozen) is half again
+  as likely to hold each. One moon in ten holds each (not a moon with Titan's air); no gas giant does. In all, about
+  23% of rocky worlds hold lithium and 30% sodium, in both galaxies.
+- **Rings** (a ringed world's new `ringRes`): lithium in 20% of stone rings, 15% of metal rings, 5% of ice rings; sodium
+  in 30% of ice rings, 20% of stone, 5% of metal. In such a ring one asteroid in twelve (for each material, by the
+  asteroid's own draw) carries a lode of it, 15 to 35% of what the asteroid holds, its other goods in the proportions
+  they had (`rings.js` `LODE`). Every other asteroid, and every ring without them, is as it was.
+- **Markets:** a port with an extraction economy sells them beside its other ores, each as much as one of those, on top
+  of what it sold (no other ore's stock shrinks). A high-tech economy buys lithium and an industrial one sodium
+  (`ALSO_USES`), on top of what they bought. No market's price, stock or demand of any other good moved (325 ports
+  compared with before).
+- **Not built here:** asteroid belts, the deposits found on the ground (`surface.js`, colonies' surface mines) and
+  hotspots do not hold them yet; the city lights' colours (Ultra worlds plan, Part 8, items 1 to 4, 6 and 7).
+- Tests: `tests/rifthelm_lithium_t.js`, `tests/rifthelm_lithium_browser_t.js`; that no world's other materials moved is
+  `tests/rifthelm_worldfacts_t.js` 1 and 2 (5,000 systems, the two new materials left out of each list).
 
 ## Order of building
 

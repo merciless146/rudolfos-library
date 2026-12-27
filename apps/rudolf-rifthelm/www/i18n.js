@@ -256,7 +256,7 @@ function setLang(code) { LANG = LANGS.some(l => l[0] == code) ? code : 'en'; ret
 const lang = () => LANG;
 const locale = () => (LANGS.find(l => l[0] == LANG) || LANGS[0])[2];
 /* the text in the current language; {a}-style holes filled from vars */
-function T(en, vars) { let s = LANG != 'en' && MAP[LANG] && MAP[LANG][en] || en; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s }
+function T(en, vars) { let s = LANG != 'en' && MAP[LANG] && MAP[LANG][en] || en; if (vars) for (const k in vars) s = s.replace('{' + k + '}', () => vars[k]);   /* (as it stands: a pilot's name with $& in it is no pattern) */ return s }
 /* the language a new pilot starts in: the browser's, if Rudolf OS offers it, else English */
 function guess(nav) { const l = String(nav || '').slice(0, 2).toLowerCase(); return LANGS.some(x => x[0] == l) ? l : 'en' }
 

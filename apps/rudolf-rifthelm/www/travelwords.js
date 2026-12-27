@@ -68,6 +68,8 @@ const LIST = {
 	'Tidally locked': ['Rotación sincrónica', 'Rotação sincronizada', 'Rotation synchrone', 'Gebundene Rotation', 'Приливный захват', '潮汐锁定', '潮汐固定', '조석 고정'],
 	'Living world': ['Mundo vivo', 'Mundo vivo', 'Monde vivant', 'Lebende Welt', 'Живой мир', '有生命的世界', '生命のある世界', '생명이 있는 세계'],
 	'Traces': ['Indicios', 'Vestígios', 'Traces', 'Spuren', 'Следы', '痕迹', '痕跡', '흔적'],
+	'Laid waste': ['Arrasado', 'Devastado', 'Dévasté', 'Verwüstet', 'Опустошён', '已成废土', '荒廃', '황폐화됨'],
+	'A wasteland: the Riftborn are said to have held this world and ruined it.': ['Un páramo: se dice que los Riftborn ocuparon este mundo y lo arruinaron.', 'Uma terra devastada: diz-se que os Riftborn ocuparam este mundo e o arruinaram.', 'Une terre dévastée : on dit que les Riftborn ont occupé ce monde et l’ont ruiné.', 'Ein Ödland: Die Riftborn sollen diese Welt besetzt und zugrunde gerichtet haben.', 'Пустошь: говорят, Riftborn владели этим миром и погубили его.', '一片废土：据说 Riftborn 曾占据这个世界并将其毁掉。', '荒廃した地：Riftborn がこの星を占領し、荒らし尽くしたと言われている。', '황무지: Riftborn이 이 세계를 차지하고 망가뜨렸다고 전해진다.'],
 	'None found': ['No se halló', 'Nenhuma encontrada', 'Aucune trouvée', 'Keines gefunden', 'Не найдена', '未发现', '未発見', '발견되지 않음'],
 	'Gas giant': ['Gigante gaseoso', 'Gigante gasoso', 'Géante gazeuse', 'Gasriese', 'Газовый гигант', '气态巨行星', 'ガス惑星', '가스 행성'],
 	'Seen from here: survey from close by': ['Vistas desde aquí: explorar de cerca', 'Vistas daqui: sondar de perto', 'Vues d’ici : sonder de près', 'Von hier gesehen: aus der Nähe vermessen', 'Видны отсюда: обследовать вблизи', '此处可见：请抵近勘测', 'ここから見える：近くで調査', '여기서 보임: 가까이에서 조사']
