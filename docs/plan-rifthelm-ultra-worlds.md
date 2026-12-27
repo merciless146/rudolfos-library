@@ -20,7 +20,7 @@ Part of [plan-rifthelm.md](plan-rifthelm.md).
 `tests/rifthelm_worldfacts_t.js`): every world has `sea`, `air`, `flora` (with `floraCol` and `floraThin`), `sand` and
 `ice`, data only, nothing drawn from them yet. What was chosen where this plan was silent is under "Part 1 as built".
 Part 8, item 5 (lithium and sodium as materials) built as data (the PR of branch `tw-lithium-sodium`; what was chosen
-is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are not.
+is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are in the list below.
 Part 1, item 6 (but its raids) and Part 9, item 1 as data (not the drawing) built (the PR of branch `tw-rift-living`;
 `galaxy.js` `riftLife`, `tests/rifthelm_riftlife_t.js`, `tests/rifthelm_riftlife_browser_t.js`; "Part 9 as built"
 below). Part 1, item 6's raids and Part 9, items 3, 4, 7 and 8 (the colony's pace; not the lights' half) built (the PR
@@ -34,6 +34,11 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
   pictures, the bench at Ultra and the check on the Thinkpad. What was chosen where this plan is silent is under Part 7.
 - **Part 7, item 4: built** (track U, branch `tu-particles`; `particles.js`, `meshes.js` `engines`): engine exhaust, sparks,
   dust near stations and ice (or grit) in rings, at Ultra, with a switch of their own. "Item 4 as built" under Part 7.
+- **Part 8, items 1, 2, 4, 6 and 7: built** (track U, branch `tu-city-lights`; `lights.js`, `meshes.js` `planetSettle`,
+  `render.js`): the lights gathered into towns of many sizes where a world is good to live on, coloured by its materials
+  (copper cyan, lithium bright red, sodium yellow-white, coal or none amber), a locked world's in its habitable band, the
+  far-off glow in the same colours. At every quality. **Item 3 (dimmed under cloud) waits for Part 6.** "Part 8 as built"
+  under Part 8.
 
 ## What the game has already
 
@@ -266,6 +271,23 @@ produces red, etc)".
    drawn there all the same, at full strength in the dusk towards the night side and fading towards the full day; the
    frozen night side beyond the band stays dark.
 7. The far-off glow of a settled world takes the same colours. Low-power mode keeps its glow only.
+   **Part 8 as built (items 1, 2, 4, 6 and 7), where the plan was silent:**
+   - **At every quality**, not only Ultra (the plan: "it needs no maps and no Ultra setting"). Low-power mode keeps its
+     glow of whole regions, now in the lights' average colour.
+   - **Towns:** a field of noise at four sizes over the world, and a town wherever it stands above a level that falls as
+     the world fills; so there are a few great cities and many small towns, thick with lamps in the middle and thinning to
+     the edge. The level was set so that a world shows about as many lamps as it did for the same head count (within a
+     quarter at every thickness: `tests/rifthelm_lights_t.js` 12).
+   - **Where:** a world's model now says how good each place is to live on: on a living world the coasts and lowlands
+     most, less with height and towards the cold, none on the high mountains, the ice or the sea; on a desert, tundra,
+     barren or exotic world the low country, none on the high ground (a desert's deep dunes); an ocean world its ice caps,
+     as before. The world's model is a sphere of a few thousand points, so a coast is followed as closely as it is drawn.
+   - **Colours:** a world with several light-giving materials shares its towns among them by district (a town is one
+     colour; a great city can have quarters of two), equal shares.
+   - **A locked world:** all of its lights from the edge of day to about 15 degrees into the night side, fading out by 25
+     degrees into it and by 20 degrees into the day.
+   - **A Wasteland world's half lights** (Part 9, item 8) and the dark rings about the Riftborn's marks (Part 9, item 1)
+     are not built here: they belong to Part 9's drawing.
 8. Tests: the thickness for a head count is unchanged; the same world gives the same towns; no lamp on sea, ice or high
    mountain; a copper world's are cyan, a lithium world's red, a sodium world's yellow-white, a coal world's and a plain
    world's amber, a world with two shows both; a locked world has lamps in its band and none on its night ice; adding

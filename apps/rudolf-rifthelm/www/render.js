@@ -28,6 +28,11 @@
 const LIV_WEDGE = [0, 0.72, -0.82, -0.74];   /* (0.9.57) the wedge's livery: render.js uLivG, meshes.js liveryFit */
 const NEAR = 0.5, FAR = 1e14;
 const CITY_CELLS = 220;   /* (0.9.2) city lights: cells across a world's radius */
+/* (Ultra worlds Part 8) where the lamps gather into towns, and a locked world's lit band: lights.js's numbers (TOWNS, BAND), which
+   the shader below is written from; kept here as well for a page that draws without lights.js (Flashpoint's) */
+const LI = typeof window != 'undefined' && window.RiftLights || (typeof module != 'undefined' && typeof require != 'undefined' ? require('./lights.js') : null);
+const TW = LI && LI.TOWNS || {oct: [[3, 0.34], [8, 0.28], [21, 0.22], [55, 0.16]], at: [0.66, 0.31], edge: 0.13, district: 6, turns: 7}, BD = LI && LI.BAND || {night: [-0.42, -0.26], day: [0.04, 0.34]};
+const AMBER = [1, 0.8, 0.48];
 /* the camera's basis from a quaternion: right, up, forward */
 function basis(q) {
 	const [w, x, y, z] = q;
@@ -102,13 +107,17 @@ float cityCells(vec3 q, float share, uint s) { ivec3 c = ivec3(floor(q)); if (cR
  return smoothstep(size, size * 0.3, length(f)) * (0.45 + 0.55 * cRnd(c, s + 4u)); }
 /* three sets of cells, turned against each other and of different sizes, so no set's rows can be followed */
 float cityLayer(vec3 q, float share, uint s) { return max(max(cityCells(q, share, s), cityCells(q.zxy * 0.83 + 3.1, share, s + 17u)), cityCells(vec3(0.36 * q.x + 0.8 * q.y + 0.48 * q.z, -0.8 * q.x + 0.52 * q.y - 0.3 * q.z, -0.48 * q.x - 0.3 * q.y + 0.83 * q.z) * 1.31 + 7.3, share, s + 31u)); }
-float cityLights(vec3 dn, float wide, float dens, float seed, float glowOnly) { uint s = uint(seed);
+/* (Ultra worlds Part 8) the lamps gather into towns: where a field of noise at four sizes stands above a level that falls as the
+   world fills (lights.js TOWNS: a few great cities, many small towns), thicker the further above it; times how good the place
+   is to live on (suit: meshes.js planetSettle). A size of noise too fine for the pixels it is seen through gives its average.
+   Low-power mode's program keeps its regions, worked out at the vertices. */
+float cityLights(vec3 dn, float wide, float dens, float seed, float glowOnly, float suit) { uint s = uint(seed);
 #ifdef F_CITY_GLOW
- float region = vRegion;
+ float share = clamp((vRegion - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens) * suit;
 #else
- float region = cNoise(dn * 3.0, s) * 0.6 + cNoise(dn * 9.0, s + 1u) * 0.4;
+ float field = ${TW.oct.map(([n, w], k) => `${w.toFixed(3)} * mix(cNoise(dn * ${n.toFixed(1)}, s + ${k}u), 0.5, smoothstep(0.35, 0.7, wide * ${(n / CITY_CELLS).toFixed(5)}))`).join(' + ')};
+ float level = ${TW.at[0].toFixed(3)} - ${TW.at[1].toFixed(3)} * dens, share = smoothstep(level, level + ${TW.edge.toFixed(3)}, field) * (0.35 + 0.65 * dens) * suit;
 #endif
- float share = clamp((region - (0.72 - 0.42 * dens)) * 5.0, 0.0, 1.0) * (0.35 + 0.65 * dens);
  /* (0.9.10: the work only where there is light to draw: none outside the regions; the glow alone far off, and in
     low-power mode; one size of cells where the next is all but faded) */
  if (share <= 0.0) return 0.0;
@@ -149,7 +158,7 @@ uniform mediump sampler2DArray uPaintTex; uniform float uPaint; uniform vec4 uPa
 uniform vec4 uLivA, uLivB, uLivG;
 #endif
 #ifdef F_CITY
-uniform vec3 uCity;
+uniform vec3 uCity, uCityA; uniform vec4 uCityK; uniform vec3 uCityC[4];   /* (Part 8: its lights' average colour; how many colours and whether it is locked; the colours) */
 #endif
 #ifdef F_ATMO
 uniform vec4 uAtmo;
@@ -255,7 +264,18 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
 
 #ifdef F_CITY
- if (uCity.x > 0.0) { float night = smoothstep(0.08, -0.12, dot(n, uL)) * smoothstep(0.4, 0.6, vT.y); if (night > 0.0) o.rgb += vec3(1.0, 0.8, 0.48) * (1.7 * night * cityLights(normalize(vObj), cityW, uCity.x, uCity.y, uCity.z)); }
+ /* (Ultra worlds Part 8) a locked world's lights show in its band (uCityK.y): all of them in the dusk, fading towards the full
+    day, none on the night side beyond. Each town in one of the world's colours (uCityC, uCityK.x of them), by its district;
+    low-power mode's glow in their average */
+ if (uCity.x > 0.0) { float mu = dot(n, uL), night = (uCityK.y > 0.5 ? smoothstep(${BD.night[0].toFixed(3)}, ${BD.night[1].toFixed(3)}, mu) * (1.0 - smoothstep(${BD.day[0].toFixed(3)}, ${BD.day[1].toFixed(3)}, mu)) : smoothstep(0.08, -0.12, mu)) * smoothstep(0.4, 0.6, vT.y);
+  if (night > 0.0) { vec3 dn = normalize(vObj); float lamps = cityLights(dn, cityW, uCity.x, uCity.y, uCity.z, clamp((vT.x + 1.99) / 0.99, 0.0, 1.0));   /* (how good a place it is: meshes.js planet) */
+   if (lamps > 0.0) {
+#ifdef F_CITY_GLOW
+    vec3 cc = uCityA;
+#else
+    vec3 cc = uCityC[0]; if (uCityK.x > 1.5) { float d = fract(cNoise(dn * ${TW.district.toFixed(1)}, uint(uCity.y) + 90u) * ${TW.turns.toFixed(1)}); cc = uCityC[int(min(d * uCityK.x, uCityK.x - 1.0))]; }
+#endif
+    o.rgb += cc * (1.7 * night * lamps); } } }
 #endif
 
 
@@ -293,11 +313,12 @@ void main() { vec4 p = project(aP * 1e9); p.z = p.w * 0.99999; gl_Position = p; 
 		sprite: prog(head + proj + `
 in vec2 aP; uniform vec3 uOff; uniform float uRad; out vec2 vQ; out float vW;
 void main() { vec3 c = uOff + (uR * aP.x + uU * aP.y) * uRad; vec4 p = project(c); gl_Position = p / p.w; vW = dot(uOff, uF); vQ = aP; }`,   /* (the quad faces the camera, all at one distance: divided through here, so huge far-off ones clip cleanly) */
-		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA, uCity, uEm; uniform vec4 uAtmo; out vec4 o;
+		head + NV + `in vec2 vQ; in float vW; uniform vec3 uCol, uLv; uniform float uGlow, uMinA, uCity, uEm; uniform vec4 uAtmo, uCityS; out vec4 o;
 void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ.y, -sqrt(max(0.0, 1.0 - r * r)));
  float d = max(dot(n, uLv), 0.0); vec3 c = mix(uCol * (0.05 + 0.95 * d), uCol * (1.1 * uEm), uGlow);
  c += uAtmo.rgb * uAtmo.a * pow(r, 6.0) * (0.15 + 0.85 * smoothstep(-0.2, 0.4, d));
- c += vec3(1.0, 0.8, 0.48) * (0.05 * uCity * smoothstep(0.08, -0.12, dot(n, uLv)));   /* (0.9.2) its cities, as one faint glow */
+ float cmu = dot(n, uLv);   /* (0.9.2) its cities, as one faint glow; (Part 8) in their own colour (uCityS), a locked world's in its band */
+ c += uCityS.rgb * (0.05 * uCity * (uCityS.a > 0.5 ? smoothstep(${BD.night[0].toFixed(3)}, ${BD.night[1].toFixed(3)}, cmu) * (1.0 - smoothstep(${BD.day[0].toFixed(3)}, ${BD.day[1].toFixed(3)}, cmu)) : smoothstep(0.08, -0.12, cmu)));
  o = vec4(nightVision(c), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`),
 		glow: prog(head + `in vec2 aP; uniform vec3 uC; uniform vec2 uS; out vec2 vQ; void main() { vQ = aP; gl_Position = vec4(uC.xy + aP * uS, 0.0, 1.0); }`,
 		head + `in vec2 vQ; uniform vec3 uCol; uniform float uA; out vec4 o; void main() { float r = length(vQ); float a = uA * pow(max(0.0, 1.0 - r), 2.6); o = vec4(uCol * a, 1.0); }`),
@@ -705,6 +726,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			gl.uniform3f(U.sprite.uOff, off[0], off[1], off[2]); gl.uniform1f(U.sprite.uRad, rad); gl.uniform3fv(U.sprite.uCol, it.sprite.col);
 			gl.uniform3f(U.sprite.uLv, dot(L, B.r), dot(L, B.u), dot(L, B.f)); gl.uniform1f(U.sprite.uGlow, it.sprite.glow ? 1 : 0);
 			gl.uniform4fv(U.sprite.uAtmo, it.atmo || [0, 0, 0, 0]); gl.uniform1f(U.sprite.uCity, it.city ? it.city[0] : 0);
+			{ const cc = it.cityC, a = cc && cc.avg || AMBER; gl.uniform4f(U.sprite.uCityS, a[0], a[1], a[2], cc && cc.locked ? 1 : 0) }
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		/* (0.9.66) each item's version: only the features it uses (skinOf, paintOf, it.liv, it.city, it.atmo, F.spot,
@@ -734,12 +756,16 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			if (u.uFade) gl.uniform2f(u.uFade, fading ? it.fade[0] : 0, fading ? it.fade[1] : 0);
 			if (u.uSkin) gl.uniform1f(u.uSkin, skinOf(it));
 			if (u.uPaint) { gl.uniform1f(u.uPaint, paintOf(it)); if (it.paintB) gl.uniform4f(u.uPaintB, it.paintB[0], it.paintB[1], it.paintB[2], 0); else gl.uniform4f(u.uPaintB, 9, 9, 1, 0) }
-			if (u.uCity) gl.uniform3f(u.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0);
+			if (u.uCity) { gl.uniform3f(u.uCity, it.city ? it.city[0] : 0, it.city ? it.city[1] : 0, it.city && it.city[2] ? 1 : 0);
+				/* (Part 8) its lights' colours (it.cityC: lights.js look(); amber alone when not given) */
+				const cc = it.cityC, cols = cc && cc.cols && cc.cols.length ? cc.cols : [AMBER], n = Math.min(4, cols.length);
+				for (let i = 0; i < 4; i++) { const c = cols[Math.min(i, n - 1)]; cityCols[i * 3] = c[0]; cityCols[i * 3 + 1] = c[1]; cityCols[i * 3 + 2] = c[2] }
+				if (u['uCityC[0]']) gl.uniform3fv(u['uCityC[0]'], cityCols); if (u.uCityK) gl.uniform4f(u.uCityK, n, cc && cc.locked ? 1 : 0, 0, 0); if (u.uCityA) gl.uniform3fv(u.uCityA, cc && cc.avg || cols[0]) }
 			if (u.uLivA) { if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L); gl.uniform4fv(u.uLivG, it.liv.g || LIV_WEDGE) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0) }
 			if (u.uVein) { gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uVeinC, it.veinC ? it.veinC[0] : 0, it.veinC ? it.veinC[1] : 0, it.veinC ? it.veinC[2] : 0, it.veinC ? 1 : 0) }
 			if (u.uPrec) gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 		};
-		const faded = []; let own = null;   /* (own: the program last given an item's own light) */
+		const faded = [], cityCols = new Float32Array(12); let own = null;   /* (own: the program last given an item's own light) */
 		/* (Part 2's order, 0.9.65, is now Part 3's: below, by version) */
 		/* (Rifthelm 0.9.34, Flashpoint 0.11.1) what is wholly off the screen (behind, or past an edge) is not drawn: its
 		   reach from its origin, times its rotation's largest scale, against the view's four sides and the near plane, with
