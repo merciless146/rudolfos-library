@@ -425,6 +425,7 @@ request a fresh Claude session reviews before the merge; the game kit's `RG.mic`
 typed chat is off (quick match); then Galaxy.
 **Voice's screens built** (`voiceui.js`, both games), so steps 1 to 3 are whole. Next: Galaxy (step 4), which waits for the online relay and for
 the question under "Still open".
+Mended after it: speech broke up on a computer that draws slowly (`voice.js`, below).
 - **May a game in its closed-off frame open the microphone? No, so the desktop records** (item 6). Measured on 2026-12-24 with a page served
   and framed as rudolfd and the desktop do a Library game (a sandbox without an origin), in Chromium 159.0.8154.112 and in
   WebKitGTK 2.52.6, the latter in `rudolf-webkit` (Lite) and in `capprobe163` (Native's capture setup):
@@ -461,6 +462,9 @@ the question under "Still open".
 - **`voice.js`:** 60 ms pieces of about 180 bytes; the first of a spell waits 0.12 s, more (0.4 at most) where they come unevenly; a key
   held for a minute lets go by itself. Played in all three engines through the Node relay: whole on an even line, and over 50 to 300 ms with
   5 in 100 lost, 83 to 98 of 100 of it heard.
+- **On a page that draws slowly** (a weak computer in a big battle) speech broke up, since a page looks for what is to be played only
+  between two pictures: at 0.1 s a picture 93 of 100 was heard, at 0.2 s 48, at 0.3 s 29. `pace()` measures the page's pauses, takes pieces
+  sooner and lets speech wait longer (0.9 s at most), only while it is that slow: now 100, 98 and 96.
 - **The screens** (`chatui.js`, made for both games): / opens the line and \ opens it on the other channel (both free in the two
   games, and in Settings › Controls); Tab changes it in the open line; a CHAT button on touch, a Chat button in port, on the map and on a duel's
   result card. A wing opens on Team. The last six lines (two on a phone) stay 9 seconds. Mute and Block are on every name in the
