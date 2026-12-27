@@ -33,6 +33,10 @@ const CITY_CELLS = 220;   /* (0.9.2) city lights: cells across a world's radius 
 const LI = typeof window != 'undefined' && window.RiftLights || (typeof module != 'undefined' && typeof require != 'undefined' ? require('./lights.js') : null);
 const TW = LI && LI.TOWNS || {oct: [[3, 0.34], [8, 0.28], [21, 0.22], [55, 0.16]], at: [0.66, 0.31], edge: 0.13, district: 6, turns: 7}, BD = LI && LI.BAND || {night: [-0.42, -0.26], day: [0.04, 0.34]};
 const AMBER = [1, 0.8, 0.48];
+/* (Ultra worlds Part 6) the clouds' field: clouds.js's numbers (CLOUD), which the shader below is written from; kept here as well for
+   a page that draws without clouds.js (Flashpoint's) */
+const CLI = typeof window != 'undefined' && window.RiftClouds || (typeof module != 'undefined' && typeof require != 'undefined' ? require('./clouds.js') : null);
+const CL = CLI && CLI.CLOUD || {warp: [2, 0.7], oct: [[2.4, 0.5], [6.5, 0.32], [14.6, 0.18]], band: 0.45, high: 0.03, eye: [0.55, 0.95, 0.35], shadow: [0.012, 0.45], under: 0.85};
 const RSH_BANDS = 14;   /* (Ultra worlds Part 5 item 5) a ring's bands, each with its own shadow (rings.js RING.bands) */
 /* the camera's basis from a quaternion: right, up, forward */
 function basis(q) {
@@ -179,6 +183,22 @@ uniform vec4 uVein, uVeinC;
 #ifdef F_RSH
 uniform vec4 uRsh; uniform vec3 uRshL; uniform float uRshP[${RSH_BANDS}];
 #endif
+#ifdef F_CLOUD
+/* (Ultra worlds Part 6, clouds.js) a world's clouds. uCloud: the level the field must stand above, how soft the edge, how many
+   bands, how far the pattern has drifted round (an angle); uCloudS: the world's seed, the storms' count and how far the next
+   set has faded in, whether the world is locked; uCloudC: their colour and how solid (0: none); uCloudL: the way to the
+   star in the world's own frame. The field is clouds.js's field(), sum for sum: the point turned by the drift, pulled about
+   by a noise (the swirls), stretched into bands, then noise at three sizes, the middle one fading from one set of storms
+   to the next; more over high ground; a locked world's great storm under the star. */
+uniform vec4 uCloud, uCloudS, uCloudC; uniform vec3 uCloudL;
+float cloudAt(vec3 dn, float fine, float high) { uint s = uint(uCloudS.x), e = uint(uCloudS.y); float ca = cos(uCloud.w), sa = sin(uCloud.w); vec3 q = vec3(dn.x * ca - dn.y * sa, dn.x * sa + dn.y * ca, dn.z);
+ float w = cNoise(q * ${(CL.warp[0]).toFixed(4)} + 7.3, s + 60u) - 0.5;
+ vec3 p = vec3(q.x, q.y, q.z * (1.0 + ${(CL.band).toFixed(4)} * uCloud.z)) * ${(CL.oct[0][0]).toFixed(4)} + w * ${(CL.warp[1]).toFixed(4)}, p2 = p * ${(CL.oct[1][0] / CL.oct[0][0]).toFixed(4)} + 13.1;
+ float f = ${(CL.oct[0][1]).toFixed(4)} * cNoise(p, s + 61u) + ${(CL.oct[1][1]).toFixed(4)} * mix(cNoise(p2, s + 70u + e), cNoise(p2, s + 71u + e), uCloudS.z) + ${(CL.oct[2][1]).toFixed(4)} * mix(cNoise(p * ${(CL.oct[2][0] / CL.oct[0][0]).toFixed(4)} + 3.7, s + 62u), 0.5, fine) + ${(CL.high).toFixed(4)} * high;
+ if (uCloudS.w > 0.5) { float g = dot(dn, uCloudL); vec3 e1 = normalize(cross(uCloudL, abs(uCloudL.z) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0))), e2 = cross(uCloudL, e1);
+  f += ${(CL.eye[2]).toFixed(4)} * smoothstep(${(CL.eye[0]).toFixed(4)}, ${(CL.eye[1]).toFixed(4)}, g) * (0.1 + 0.45 * (1.0 + sin(2.0 * atan(dot(dn, e2), dot(dn, e1)) + 14.0 * (1.0 - g) + uCloud.w))); }
+ return smoothstep(uCloud.x - uCloud.y, uCloud.x + uCloud.y, f); }
+#endif
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (Ultra worlds Part 5 item 5) a ringed world's shadows, worked out exactly from a sphere and a flat ring, in the world's own
     frame (its radius 1, its rings in the plane across z; uRshL: the way to the star there). uRsh: which (1: the world, shaded
@@ -212,6 +232,9 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
 #endif
 #ifdef F_CITY
  float cityW = length(fwidth(normalize(vObj) * ${CITY_CELLS.toFixed(1)}));
+#endif
+#ifdef F_CLOUD
+ float cfine = smoothstep(0.35, 0.7, length(fwidth(normalize(vObj))) * ${(CL.oct[2][0] * 1.5).toFixed(4)});   /* (the finest size of cloud, left out where a pixel covers more than one of it) */
 #endif
 #ifdef F_SKIN
  vec3 skin = texture(uSkinTex, vec3(vT.x, 1.0 - vT.y, max(uSkin, 0.0))).rgb;   /* (looked up for every pixel: with its slopes given, inside the if, it cost a software renderer a quarter of its frames beside a station) */
@@ -283,6 +306,15 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* (0.5.9) a ghost (a ship under a cloaking field): wholly at uFade.x, a cool shimmer */
  if (uFade.y < 0.0) { o.a = uFade.x; o.rgb = mix(o.rgb, vec3(0.55, 0.7, 1.0), 0.35); }
 #endif
+ /* (Ultra worlds Part 6) the clouds over the world: their shadow on the ground (the cloud that stands a little towards the
+    star from here), then the clouds themselves, lit as the ground is */
+#ifdef F_CLOUD
+ float cloud = 0.0;
+ if (uCloudC.a > 0.0) { vec3 cdn = normalize(vObj); float chigh = step(0.5, vT.y) * (1.0 - clamp((vT.x + 1.99) / 0.99, 0.0, 1.0));
+  cloud = cloudAt(cdn, cfine, chigh);
+  o.rgb *= 1.0 - ${(CL.shadow[1]).toFixed(4)} * cloudAt(normalize(cdn + uCloudL * ${(CL.shadow[0]).toFixed(4)}), cfine, chigh) * (1.0 - cloud);
+  o.rgb = mix(o.rgb, uCloudC.rgb * (uAmb * uAC * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * d * uLC), cloud * uCloudC.a); }
+#endif
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
 
 #ifdef F_CITY
@@ -291,6 +323,10 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
     low-power mode's glow in their average */
  if (uCity.x > 0.0) { float mu = dot(n, uL), night = (uCityK.y > 0.5 ? smoothstep(${BD.night[0].toFixed(3)}, ${BD.night[1].toFixed(3)}, mu) * (1.0 - smoothstep(${BD.day[0].toFixed(3)}, ${BD.day[1].toFixed(3)}, mu)) : smoothstep(0.08, -0.12, mu)) * smoothstep(0.4, 0.6, vT.y);
   if (night > 0.0) { vec3 dn = normalize(vObj); float lamps = cityLights(dn, cityW, uCity.x, uCity.y, uCity.z, clamp((vT.x + 1.99) / 0.99, 0.0, 1.0));   /* (how good a place it is: meshes.js planet) */
+#ifdef F_CLOUD
+   /* (Part 8 item 3) under cloud the lamps fade into a soft glow: the region's own, as from afar */
+   if (cloud > 0.02 && lamps > 0.0) lamps = mix(lamps, 1.2 * cityLights(dn, cityW, uCity.x, uCity.y, 1.0, clamp((vT.x + 1.99) / 0.99, 0.0, 1.0)), cloud * ${(CL.under).toFixed(4)});
+#endif
    if (lamps > 0.0) {
 #ifdef F_CITY_GLOW
     vec3 cc = uCityA;
@@ -355,8 +391,8 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	   (0.9.66, docs/plan-rifthelm-perf.md Part 3) a #define for each feature, and the versions compiled here, once, at
 	   create(), each with its own uniform locations: nothing compiles mid-battle. A version is a set of bits, one for
 	   each feature (skin, paint, livery, city lights, atmosphere, spotlight, fade; and Precursor stone, veins). */
-	const FX = {skin: 1, paint: 2, liv: 4, city: 8, glow: 16, atmo: 32, spot: 64, fade: 128, prec: 256, vein: 512, rsh: 1024}, FX_ALL = 2047, FX_LAMPS = FX_ALL & ~FX.glow;   /* (rsh: Ultra worlds Part 5 item 5, a ringed world's shadows) */   /* (the glow is low power's city lights, the item's own mode, not a feature) */
-	const FXD = [[1, 'F_SKIN'], [2, 'F_PAINT'], [4, 'F_LIV'], [8, 'F_CITY'], [16, 'F_CITY_GLOW'], [32, 'F_ATMO'], [64, 'F_SPOT'], [128, 'F_FADE'], [256, 'F_PREC'], [512, 'F_VEIN'], [1024, 'F_RSH']];
+	const FX = {skin: 1, paint: 2, liv: 4, city: 8, glow: 16, atmo: 32, spot: 64, fade: 128, prec: 256, vein: 512, rsh: 1024, cloud: 2048}, FX_ALL = 4095, FX_LAMPS = FX_ALL & ~FX.glow;   /* (rsh: Ultra worlds Part 5 item 5, a ringed world's shadows; cloud: Part 6, a world's clouds) */   /* (the glow is low power's city lights, the item's own mode, not a feature) */
+	const FXD = [[1, 'F_SKIN'], [2, 'F_PAINT'], [4, 'F_LIV'], [8, 'F_CITY'], [16, 'F_CITY_GLOW'], [32, 'F_ATMO'], [64, 'F_SPOT'], [128, 'F_FADE'], [256, 'F_PREC'], [512, 'F_VEIN'], [1024, 'F_RSH'], [2048, 'F_CLOUD']];
 	/* the versions the games use: the plain one, each feature alone, the combinations the ships, worlds, stations,
 	   rings and cloaked hulls make (with and without the spotlights), and all of them together. Any other combination
 	   draws with the smallest version that has every one of its features (the extras stay off through their uniforms,
@@ -366,15 +402,17 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 			FX.city, FX.city | FX.glow, FX.atmo, FX.city | FX.atmo, FX.city | FX.glow | FX.atmo,
 			FX.prec, FX.skin | FX.prec, FX.vein, FX.skin | FX.vein, FX.skin | FX.liv | FX.vein, FX.skin | FX.liv | FX.paint | FX.vein],
 			/* (a ringed world at Ultra: the world, with its air and its cities, and its rings) */
-			rsh = [FX.rsh, FX.atmo | FX.rsh, FX.city | FX.atmo | FX.rsh, FX.fade | FX.rsh],
+			rsh = [FX.rsh, FX.atmo | FX.rsh, FX.city | FX.atmo | FX.rsh, FX.fade | FX.rsh,
+				/* (a world with clouds at Ultra: with its air, with and without cities and rings) */
+				FX.atmo | FX.cloud, FX.city | FX.atmo | FX.cloud, FX.atmo | FX.cloud | FX.rsh, FX.city | FX.atmo | FX.cloud | FX.rsh],
 			fade = [FX.fade, FX.skin | FX.fade, FX.skin | FX.paint | FX.fade, FX.skin | FX.liv | FX.fade, FX.skin | FX.liv | FX.paint | FX.fade,
 				FX.skin | FX.liv | FX.vein | FX.fade, FX.skin | FX.liv | FX.paint | FX.vein | FX.fade];
 		const set = new Set([FX_ALL, FX_LAMPS]);
 		for (const v of base.concat(fade, rsh)) { set.add(v); set.add(v | FX.spot) }
 		return [...set].sort((a, b) => a - b) })();
 	/* the version drawn for any set of bits: itself when it is compiled, else the smallest compiled one that has them all */
-	const COVER = new Int16Array(2048);
-	for (let k = 0; k < 2048; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
+	const COVER = new Int16Array(4096);
+	for (let k = 0; k < 4096; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
 	const variant = fx => { const defs = FXD.filter(([b]) => fx & b).map(([, n]) => '#define ' + n + '\n').join(''); return MESH.map(src => src.replace('#version 300 es\n', '#version 300 es\n' + defs)) };   /* (both shaders: 0.9.12's glow works at the vertices) */
 	for (const v of VERSIONS) P[v] = prog(...variant(v));
 	/* (0.9.69, Part 5) the plain mesh shader with each copy's offset, rotation, light and ambient in an instance buffer
@@ -761,7 +799,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, paintTex || noPaint); gl.activeTexture(gl.TEXTURE0);
 		const paintOf = it => paintTex && skinOn && it.paint != null && it.paint >= 0 && it.paint < paintN ? it.paint : -1;
 		const sp = F.spot, ready = {}, all = F.allFeatures === true; let cur = null, u = null;
-		const verOf = it => { let k = 0; if (skinOf(it) >= 0) k |= FX.skin; if (paintOf(it) >= 0) k |= FX.paint; if (it.liv) k |= FX.liv; if (it.city) k |= FX.city | (it.city[2] ? FX.glow : 0); if (it.atmo) k |= FX.atmo; if (sp) k |= FX.spot; if (it.fade) k |= FX.fade; if (it.prec) k |= FX.prec; if (it.vein) k |= FX.vein; if (it.rsh) k |= FX.rsh; return COVER[k] };
+		const verOf = it => { let k = 0; if (skinOf(it) >= 0) k |= FX.skin; if (paintOf(it) >= 0) k |= FX.paint; if (it.liv) k |= FX.liv; if (it.city) k |= FX.city | (it.city[2] ? FX.glow : 0); if (it.atmo) k |= FX.atmo; if (sp) k |= FX.spot; if (it.fade) k |= FX.fade; if (it.prec) k |= FX.prec; if (it.vein) k |= FX.vein; if (it.rsh) k |= FX.rsh; if (it.cloud) k |= FX.cloud; return COVER[k] };
 		/* with F.allFeatures every item is drawn by the version with every feature on, in the same groups and order (the check compares the pictures: the shader alone) */
 		const progOf = k => all ? FX_LAMPS | (k & FX.glow) : k;
 		const fog = F.fog ? [F.fog.col[0], F.fog.col[1], F.fog.col[2], F.fog.k] : [0, 0, 0, 0];   /* (Flashpoint 0.2.0: {col, k}) */
@@ -772,6 +810,8 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			if (u.uFade) gl.uniform2f(u.uFade, 0, 0);
 			gl.uniform3fv(u.uLC, F.lightCol || [1, 1, 1]); gl.uniform3fv(u.uAC, F.ambCol || [1, 1, 1]) } } return u };
 		/* an item's own settings, each only where the version has that feature (the others are switched off by their uniforms) */
+		/* the way to the star in an item's own frame, from its rotation (Part 5 item 5, Part 6) */
+		const objL = it => { const q = it.rot, L = it.light || [0, 0, 1], lo = [q[0] * L[0] + q[1] * L[1] + q[2] * L[2], q[3] * L[0] + q[4] * L[1] + q[5] * L[2], q[6] * L[0] + q[7] * L[1] + q[8] * L[2]], n = Math.hypot(lo[0], lo[1], lo[2]) || 1; return [lo[0] / n, lo[1] / n, lo[2] / n] };
 		const itemU = (u, it, fading) => {
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], it.nofog ? 0 : fog[3]);
 			gl.uniform3f(u.uOff, it.pos[0] - F.cam.p[0], it.pos[1] - F.cam.p[1], it.pos[2] - F.cam.p[2]);
@@ -788,9 +828,12 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			if (u.uLivA) { if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L); gl.uniform4fv(u.uLivG, it.liv.g || LIV_WEDGE) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0) }
 			if (u.uVein) { gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uVeinC, it.veinC ? it.veinC[0] : 0, it.veinC ? it.veinC[1] : 0, it.veinC ? it.veinC[2] : 0, it.veinC ? 1 : 0) }
 			/* (Part 5 item 5) it.rsh: {mode (1 the world, 2 its rings), inner, outer, k (how dark), bands (each band's thickness, 0 to 1)}; the way to the star in the item's own frame, from its rotation */
-			if (u.uRsh) { const r = it.rsh; if (r) { const q = it.rot, L = it.light || [0, 0, 1], lo = [q[0] * L[0] + q[1] * L[1] + q[2] * L[2], q[3] * L[0] + q[4] * L[1] + q[5] * L[2], q[6] * L[0] + q[7] * L[1] + q[8] * L[2]], n = Math.hypot(lo[0], lo[1], lo[2]) || 1;
-					gl.uniform4f(u.uRsh, r.mode, r.inner, r.outer, r.k); gl.uniform3f(u.uRshL, lo[0] / n, lo[1] / n, lo[2] / n); if (u['uRshP[0]']) { for (let i = 0; i < RSH_BANDS; i++) rshBands[i] = r.bands && r.bands[i] || 0; gl.uniform1fv(u['uRshP[0]'], rshBands) } }
+			if (u.uRsh) { const r = it.rsh; if (r) { const lo = objL(it);
+					gl.uniform4f(u.uRsh, r.mode, r.inner, r.outer, r.k); gl.uniform3fv(u.uRshL, lo); if (u['uRshP[0]']) { for (let i = 0; i < RSH_BANDS; i++) rshBands[i] = r.bands && r.bands[i] || 0; gl.uniform1fv(u['uRshP[0]'], rshBands) } }
 				else gl.uniform4f(u.uRsh, 0, 1, 2, 0) }
+			/* (Part 6) it.cloud: clouds.js params() (level, edge, bands, drift, seed, epoch, blend, locked, col, alpha) */
+			if (u.uCloud) { const c = it.cloud; if (c) { gl.uniform4f(u.uCloud, c.level, c.edge, c.bands, c.drift); gl.uniform4f(u.uCloudS, c.seed, c.epoch, c.blend, c.locked ? 1 : 0); gl.uniform4f(u.uCloudC, c.col[0], c.col[1], c.col[2], c.alpha); gl.uniform3fv(u.uCloudL, objL(it)) }
+				else gl.uniform4f(u.uCloudC, 0, 0, 0, 0) }
 			if (u.uPrec) gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 		};
 		const faded = [], cityCols = new Float32Array(12), rshBands = new Float32Array(RSH_BANDS); let own = null;   /* (own: the program last given an item's own light) */
@@ -828,7 +871,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		   copies nearest first, each copy's offset, rotation, light and ambient in the instance buffer. F.batch false draws
 		   each item on its own (the check compares the pictures). */
 		const batch = F.batch !== false && !all;
-		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC && !it.rsh;
+		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC && !it.rsh && !it.cloud;
 		const drawBatch = (k, b) => { const m = meshes[b.id], n = b.list.length; u = use('i' + k);
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], b.nofog ? 0 : fog[3]); if (u.uSkin) gl.uniform1f(u.uSkin, b.skin);
 			if (n * 16 > instData.length) instData = new Float32Array(n * 32);

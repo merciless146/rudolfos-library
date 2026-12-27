@@ -37,11 +37,16 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
 - **Part 8, items 1, 2, 4, 6 and 7: built** (track U, branch `tu-city-lights`; `lights.js`, `meshes.js` `planetSettle`,
   `render.js`): the lights gathered into towns of many sizes where a world is good to live on, coloured by its materials
   (copper cyan, lithium bright red, sodium yellow-white, coal or none amber), a locked world's in its habitable band, the
-  far-off glow in the same colours. At every quality. **Item 3 (dimmed under cloud) waits for Part 6.** "Part 8 as built"
+  far-off glow in the same colours. At every quality. Item 3 (dimmed under cloud) is built with the clouds, below. "Part 8 as built"
   under Part 8.
 - **Part 5, item 5: built** (track U, branch `tu-ring-shadows`; `render.js` `F_RSH`, `meshes.js`): at Ultra a ringed world's
   shadow on its rings and the rings' on the world, each band of the rings shading as much as it is thick. "Item 5 as built"
   under Part 5.
+- **Part 6, items 1 to 5 and 7, and item 6's shadows from orbit; Part 8, item 3: built** (track U, branch `tu-clouds`;
+  `clouds.js`, `render.js` `F_CLOUD`): at Ultra, clouds by the air's pressure and composition on every world with air but
+  the gas giants, in bands by the world's spin, one great storm on a locked world, drifting and re-forming by the game's
+  day, their shadow on the ground, and a city's lamps faded to a glow under them. **Not built:** item 6's sky on the
+  ground (a later stage, with Part 5 item 6). "Part 6 as built" under Part 6.
 
 **Part 2 (the maps):** the tool is built (the PR of branch `tt-worldmaps`: `tools/worldmaps.py`, `tests/worldmaps_t.py`,
 the manifest's format and the first hundred maps as contact sheets: [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
@@ -212,6 +217,25 @@ WebP's grey runs from 16 to 235): see "Found in the making" there.
    with the clock (as the owner decided for the clock, open to change with online play).
 6. Clouds cast soft shadows on the ground from orbit. On the ground the sky follows the same cloud field over the
    landing place (clear, broken or overcast): a later stage, with Part 5, item 6.
+   **Part 6 as built, where the plan was silent:**
+   - **At Ultra only**, with a ninth switch, "Clouds" (Low and High are to stay as they are; a world far enough off to be
+     drawn as one dot takes its clouds' colour as far as they cover it, so it does not change colour as it is neared).
+   - **How much:** straight lines by the logarithm of the pressure through 0 at 0.05 bar, 15% at 0.3, 50% at 1, 75% at 3
+     and all of it at 10. A world with water between 285 and 330 K has 15% more; one without water 40% fewer, the dryness
+     counting for less from 3 bars up and for nothing at 10 (thick air veils any world).
+   - **What:** water clouds for nitrogen-oxygen, nitrogen and water-vapour air where there is water; dust for dry nitrogen
+     air and for dry carbon-dioxide air over 1 bar; ice clouds for other carbon-dioxide air; wisps for thin air. Gas giants
+     have none of these: their bands are already their own surface.
+   - **Bands:** three on a world that turns once a day, up to seven on a fast one, one on a slow or locked one.
+   - **Cloud heaped against high ground:** the world's model does not carry height to the drawing, only how good each
+     place is to live on (Part 8); so there is more cloud over land where that is low: the mountains and the cold country
+     of a living world. When the maps (Part 5) bring heights, this should use them.
+   - **Slow:** the whole pattern turns once round the world in 12 game days, rigidly (winds that differ by band would wind
+     the pattern up without end, as nothing is kept from day to day); the storms are sets that last 3 game days each, one
+     fading out as the next fades in.
+   - **Shadows:** the ground is darkened by the cloud that stands a little towards the star from it. Soft, and from orbit
+     only, as the plan says.
+   - **Part 8, item 3:** under cloud a city's lamps keep 15% of themselves, the rest becoming the region's soft glow.
 7. Tests: the same world and day give the same clouds; cover follows pressure; an hour of game time moves a cloud by
    less than a hundredth of the way round; ten game days change the picture measurably.
 
