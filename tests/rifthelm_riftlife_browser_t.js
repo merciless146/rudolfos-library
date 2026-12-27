@@ -25,7 +25,7 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		const lv = await f.evaluate(id => { const G = RiftGalaxy, D = RiftDebug, g = D.game, X = RiftExplore; const s = G.lookup(id, null); D.go(s); D.step(3); X.chartSystem(g.P, s, g.day, {wild: true}); X.seeAll(g.P, s); D.step(30);
 			const p = G.system(s).planets.find(x => x.alive), b = D.scene.bodies.find(x => x.name == p.name), a = RiftNavIcons.about(b, {star: s, seen: () => true}), dead = Object.assign({}, p, {alive: false});
 			return {type: p.type, flora: p.flora, icon: a.icon, life: RiftScope.readout(p, {}).find(r => r[0] == 'Life')[1], more: X.worth(p) - X.worth(dead), pop: RiftTravel.worldsOf(s).n.alive} }, found.l);
-		ok('4. a living world of the Rift: a living world\'s type and icon, vegetation, "Living world" in the telescope, life\'s worth in its data and its count among the system\'s worlds', /EarthLike|Forest|Terra|Ocean/.test(lv.type) && lv.icon == lv.type && !!lv.flora && lv.life == 'Living world' && Math.abs(lv.more - 2 * 1500) < 1e-6 && lv.pop >= 1, lv);
+		ok('4. a living world of the Rift: a living world\'s type and icon, vegetation, "Living world" in the telescope, life\'s worth in its data and its count among the system\'s worlds', /EarthLike|Forest|Terra|Ocean/.test(lv.type) && lv.icon == lv.type && !!lv.flora && lv.life == 'Living world' && Math.abs(lv.more - 2 * 1500) < 1e-6   /* (its system has no Wasteland world: no half again) */ && lv.pop >= 1, lv);
 		await f.evaluate(() => { RiftGalaxy.realm('normal') });
 		ok('5. no errors', !errs.length, errs.join(' | '));
 	} catch (e) { ok('ran to the end', false, String(e)) }

@@ -30,8 +30,9 @@ ok('5. the normal galaxy has no Wasteland world (and nothing of it has changed: 
 /* what counts a living world */
 {
 	const lw = live.find(w => w.p.type == 'Forest'), ww = waste[0], dead = Object.assign({}, lw.p, {alive: false});
-	ok('8. exploration pay: a living world of the Rift pays as a living world (its type\'s worth and the worth of life, twice over as all the Rift\'s data)', Math.abs(X.worth(lw.p) - ((X.EXPLORE.value.Forest) * (1 + lw.p.esi) + X.EXPLORE.life + (lw.p.ruins ? X.EXPLORE.ruin * 3 : 0)) * 2) < 1e-6 && Math.abs(X.worth(lw.p) - X.worth(dead) - 2 * X.EXPLORE.life) < 1e-6, Math.round(X.worth(lw.p)));
-	ok('9. a Wasteland world\'s data has a worth of its own (500 SU by its type, as an ocean world\'s 450)', X.EXPLORE.value.Wasteland == 500 && Math.abs(X.worth(ww.p) - (500 * (1 + ww.p.esi) * 2 + (ww.p.ruins ? X.EXPLORE.ruin * 3 * 2 : 0))) < 1e-6);
+	const wk = p => p.wastes ? X.EXPLORE.wasteland || 1 : 1;   /* (a Wasteland system's data pays half again as much: Part 9 item 7, rifthelm_wasteland_t.js) */
+	ok('8. exploration pay: a living world of the Rift pays as a living world (its type\'s worth and the worth of life, twice over as all the Rift\'s data)', Math.abs(X.worth(lw.p) - ((X.EXPLORE.value.Forest) * (1 + lw.p.esi) + X.EXPLORE.life + (lw.p.ruins ? X.EXPLORE.ruin * 3 : 0)) * 2 * wk(lw.p)) < 1e-6 && Math.abs(X.worth(lw.p) - X.worth(dead) - 2 * X.EXPLORE.life * wk(lw.p)) < 1e-6, Math.round(X.worth(lw.p)));
+	ok('9. a Wasteland world\'s data has a worth of its own (500 SU by its type, as an ocean world\'s 450)', X.EXPLORE.value.Wasteland == 500 && Math.abs(X.worth(ww.p) - (500 * (1 + ww.p.esi) * 2 + (ww.p.ruins ? X.EXPLORE.ruin * 3 * 2 : 0)) * wk(ww.p)) < 1e-6);
 	const n = T.worldsOf(lw.s), nw = T.worldsOf(ww.s), count = (s, f) => G.system(s).planets.filter(f).length;
 	ok('10. the population formula counts it as a living world, and a Wasteland as another habitable one', n.n.alive == count(lw.s, p => p.alive) && n.n.alive >= 1 && n.k >= 1 + T.POP.worlds.alive && nw.n.habitable >= 1 && nw.n.alive == count(ww.s, p => p.alive));
 	ok('11. city lights: a living world of the Rift is lit as a living world is, a Wasteland as another habitable one', L.kindOf(lw.p) == 'alive' && L.kindOf(ww.p) == 'habitable' && L.density(lw.p, 1e8) > L.density(ww.p, 1e8));

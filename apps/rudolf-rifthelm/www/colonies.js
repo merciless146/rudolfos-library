@@ -87,7 +87,7 @@ const PORTS = {
 	ssettle: {name: 'Surface settlement', cls: 'bloom', surface: 'settlement', fee: CLAIM_FEE, goods: {Iron: 1800, Aluminum: 1400, Titanium: 700, Machinery: 1100, Electronics: 600, Food: 700, Water: 600, Fuel: 300}},
 	/* (0.5.1 L3.5 step 3) only grown from a settlement (FAC ustarport), never claimed outright: no fee, no goods of its own */
 	sstarport: {name: 'Surface starport', cls: 'lantern', surface: 'starport', fee: 0, goods: {}, grown: true}};
-const COL = {treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
+const COL = {wastelandPace: 0.5, treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
 	raid: {unclaimed: 0.10, claimed: 0.05}, baseEffort: 5, rent: {fee: 40000, cut: 0.3}, scrip: {drift: 0.15}, takeover: 2, indep: {share: [0.10, 0.15], security: -0.15},
 	mine: {rate: 25, metals: 1.2, keep: 400},
 	/* (the owner, 2026-12-26: "Make all of the suggested changes above": "Limit hired haulers ... to one 3,000 t contract per day. Then
@@ -633,7 +633,8 @@ function payment(c, star) { const st = stats(c, star), trade = tradeOf(c, st), s
 function grow(P, c, day) {
 	const out = [], star = starOf(c); if (!star) return out;
 	const days = Math.max(0, Math.floor(day) - (c.last == null ? c.opens : c.last)); c.last = Math.floor(day);
-	if (days) { const cap = popCap(c, star); c.pop = Math.round(cap - (cap - (c.pop || 0)) * Math.pow(0.7, days / COL.seasonDays)) }
+	/* (the Ultra worlds plan, Part 9 item 8) in a system with a Wasteland world people come at half the pace */
+	if (days) { const cap = popCap(c, star), pace = G.wasteland(star) ? COL.wastelandPace : 1; c.pop = Math.round(cap - (cap - (c.pop || 0)) * Math.pow(0.7, days * pace / COL.seasonDays)) }
 	while (day - c.paid >= COL.seasonDays && c.stage == 'done') {
 		c.paid += COL.seasonDays;
 		const st = stats(c, star, P.defence, c.paid);

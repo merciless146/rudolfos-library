@@ -328,6 +328,9 @@ function system(s) {
 		}
 	}
 	factsOf(s, out.planets.filter(p => !p.host));
+	/* (the Ultra worlds plan, Part 9) a system with a Wasteland world: each of its worlds and moons knows (wastes), for
+	   what goes by the system and is asked of a world (explore.js: its data pays half again as much) */
+	if (s.rift && out.planets.some(p => p.type == 'Wasteland')) for (const p of out.planets) { p.wastes = true; for (const m of p.moons || []) m.wastes = true }
 	return out;
 }
 /* one planet at distance a from its star s (draws from r in a fixed order) */

@@ -23,7 +23,10 @@ Part 8, item 5 (lithium and sodium as materials) built as data (the PR of branch
 is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are not.
 Part 1, item 6 (but its raids) and Part 9, item 1 as data (not the drawing) built (the PR of branch `tw-rift-living`;
 `galaxy.js` `riftLife`, `tests/rifthelm_riftlife_t.js`, `tests/rifthelm_riftlife_browser_t.js`; "Part 9 as built"
-below). Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
+below). Part 1, item 6's raids and Part 9, items 3, 4, 7 and 8 (the colony's pace; not the lights' half) built (the PR
+of branch `tw-wasteland-rules`; `tests/rifthelm_wasteland_t.js`, `tests/rifthelm_wasteland_browser_t.js`; "Part 9, items
+3, 4, 7 and 8 as built" below). **Open in Part 9:** items 2, 5 and 6 (graveyards, markets, missions), the drawing of
+item 1, and item 8's half lights. Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 
 ## What the game has already
@@ -301,6 +304,25 @@ follows is for a system with at least one of them. Numbers are *start*.
   this world and ruined it." All in the nine languages; "Riftborn" is left as a name, as everywhere in the game.
 - **Not built:** the drawing (its colours, haze and the Riftborn's marks: with the maps and Ultra; until then it is drawn
   with the plain rock colours), and items 2, 5 and 6 (graveyards, markets, missions).
+
+### Part 9, items 3, 4, 7 and 8 as built (with Part 1, item 6's raids)
+
+- **Twice the Precursor sites** (`sites.js` `SITES.wasteland`): where a system with a Wasteland world has a Precursor
+  site, it has a second: as large, with its own guardians, sealed vault and cache (so twice the structures too). It
+  stands on another body that can be landed on where the system has one (by a draw of its own), else elsewhere on the
+  same world, and is placed after every other site, so none of those moves. A Wasteland system without a Precursor
+  ruin still has none: the galaxy's ruins (one system in ten) were not moved.
+- **Raids** (`raids.js` `RAID.rift`, `riftRate`): a colony's surface port is raided three times as often in a system
+  with a Wasteland world, twice as often on a living world of the Rift (three times where both hold), on the same
+  daily roll, so a day that was a raid day stays one. The rate is worked out in `raids.js` from the port's star and
+  world, so Rifthelm and Flashpoint roll the same days without either passing it. The raiders themselves are still
+  the ships every raid has: Riftborn raiders in the Rift are a piece of their own.
+- **Exploration data at 150%** (`explore.js` `EXPLORE.wasteland`, `sites.js` `SURVEY.waste`): the system's chart (60 SU
+  for 40), its worlds' and moons' survey and landing data (each knows through a new `wastes` mark from `galaxy.js`),
+  and its sites' data. On top of the Rift's doubling. Not the inscriptions and relics found there, which are goods.
+- **People at half pace** (`colonies.js` `COL.wastelandPace`): the gap to the colony's cap closes by 30% in two seasons
+  where another colony's closes in one. The cap is unchanged.
+- **Not built here:** a Wasteland world's half lights (item 8's second half: `lights.js`, the lights' track).
 
 ## Order of building
 
