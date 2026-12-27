@@ -60,6 +60,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
 	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
+const Core = window.RiftCore, Mw = window.RiftMaw;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
@@ -354,12 +355,17 @@ function meshes() {
 /* the sky: real neighbours by their light, out to 30 pc (closer where stars crowd: at most a few thousand); and
    the glow of the galaxy's core */
 function sky(home) {
-	const out = [], n = G.densityHere(home.x, home.y, home.z) + 1e-9, Rr = Math.min(30, Math.cbrt(7000 / (n * 4.19)));
+	/* (M6.1, "The Core's sky": a wall of light) in the Core more of the nearest stars and each brighter (on low quality
+	   fewer, and a brighter backdrop instead: frame()); its nearest neighbours are discs, not points, and now and then one
+	   is passing close (core.js near, pass) */
+	const sk = Core ? Core.sky(home, quality) : null; game.coreSky = sk; game.nearStars = Core ? Core.near(home) : []; game.pass = Core ? Core.pass(home, game.day) : null;
+	const discs = new Set(game.nearStars.map(x => x.id)); if (game.pass) discs.add(game.pass.id);
+	const out = [], n = G.densityHere(home.x, home.y, home.z) + 1e-9, Rr = Math.min(30, Math.cbrt((sk ? sk.stars : 7000) / (n * 4.19)));
 	for (const x of G.starsNear(home.x, home.y, home.z, Rr)) {
-		if (x.id == home.id || x.d < 1e-6) continue;
+		if (x.id == home.id || x.d < 1e-6 || discs.has(x.id)) continue;
 		const flux = Math.max(1e-9, (x.L || 0.001) / (x.d * x.d)), lg = Math.log10(flux);
 		if (lg < (quality == 'low' ? -5.6 : -6.3)) continue;
-		const c = Me.starColour(x.T), b = Math.max(0.12, Math.min(1, (lg + 6.3) / 5)), dir = norm([x.x - home.x, x.y - home.y, x.z - home.z]);
+		const c = Me.starColour(x.T), b = Math.min(1, Math.max(0.12, Math.min(1, (lg + 6.3) / 5)) * (sk ? sk.boost : 1)), dir = norm([x.x - home.x, x.y - home.y, x.z - home.z]);
 		out.push(dir[0], dir[1], dir[2], c[0] * b, c[1] * b, c[2] * b, Math.max(1, Math.min(4, 1 + (lg + 4) * 0.8)));
 	}
 	game.coreDir = norm([-home.x, -home.y, -home.z]);
@@ -1791,7 +1797,7 @@ function requestJump(fromAp) {
 	say((leg.kind == 'jump' ? 'Hyperspace: charging for ' : leg.kind == 'long' ? 'Long lane relay: charging for ' : 'Lane beacon: charging for ') + leg.star.name + ' (' + leg.d.toFixed(1) + ' pc)', '#6cc9e8'); Snd.cue('charge');
 }
 function arrive() {
-	const d0 = game.day, J = game.jump, leg = J.leg, a = leg.kind == 'jump' ? T.arrival(leg.star, Math.random()) : {star: leg.star, misjump: false};
+	const d0 = game.day, J = game.jump, leg = J.leg, a = leg.kind == 'jump' ? T.arrival(leg.star, Math.random(), Core ? Core.misjumpK(game.P, leg.star) : 1) : {star: leg.star, misjump: false};
 	game.fuelU = Math.max(0, game.fuelU - Fu.legUnits(J.cost, ship)); travelTime(leg.kind == 'jump' ? T.TRAVEL.jumpDays : T.TRAVEL.laneDays);
 	game.jump = null;
 	enterSystem(a.star); game.leapt = game.t;   /* (0.9.104: by a jump: a wing's pilots left behind see where to) */
@@ -2875,6 +2881,8 @@ function combat(dt) {
 	if (!game.cruise.on) { asStep(dt); wreckStep(); turretsNear(); raidsStep() }   /* (0.6.6; 0.9.104: not from cruise, as ever) */
 	/* your guns */
 	for (const a of C.tick(pc, game.t, dt)) moduleAlert(a);
+	/* (M6.1, "Heat") in a Core system's open space the gauge creeps up to a twentieth and the ship cools a little slower (core.js heat) */
+	if (Core && Core.inCore(game.star) && !game.docked && !game.landed) pc.heat = Core.heat(pc.heat, dt, game.coreHeat || (game.coreHeat = {warm: 0})); else if (game.coreHeat) game.coreHeat.warm = 0;
 	{ const cf = Cl.step(game.cloak, pc, game.P.ship.fit, dt); if (cf == 'failed') say('Cloaking field failed: overheated', '#e5484d'); else if (cf == 'lost') say('Cloaking field down: the device is gone', '#f2a33a') }   /* (0.5.9) */
 	if (pc.hot && !game.wasHot) say('Weapons overheated: guns locked until they cool', '#f2a33a');
 	game.wasHot = pc.hot;
@@ -3706,6 +3714,11 @@ function safety() {
 		if (!game.saidSafe || game.t - game.saidSafe > 6) { game.saidSafe = game.t; say('Proximity safety: holding off ' + pname(b) + (b.bh ? ' (a black hole)' : b.kind == 'star' ? '' : b.atmo ? ': its atmosphere' : !Ld.landable(b.src).ok ? ': ' + Ld.landable(b.src).why.toLowerCase() : ': lower the landing gear (L) to land'), '#f2a33a'); Snd.cue('warning') }
 	}
 }
+/* (M6.1) a black hole's disc lies near its system's plane, tilted 12 to 28 degrees by its own seed (the same every visit);
+   the light is bent round it where a graphics card draws (not a software renderer, low quality or low power; ?lens=0 or 1
+   says otherwise, for the tests) */
+function holeAxis(b) { if (!b.axis) { const r = G.rng(G.hashStr('holeaxis:' + game.star.id)), t = (12 + 16 * r()) * Math.PI / 180, a = r() * 2 * Math.PI; b.axis = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)] } return b.axis }
+const holeLens = () => Q.get('lens') != null ? Q.get('lens') == '1' && R.kind == 'webgl' : R.kind == 'webgl' && !R.software && quality != 'low' && !lowPower();
 const PHASE = {range: 2.5e6, charge: 8};
 /* within reach of a black hole's throat: 2,500 km, or (the Maw) a little past the safety's hold */
 const phaseRange = b => Math.max(PHASE.range, Sc.bhSafe(b) * 1.25);
@@ -3951,7 +3964,7 @@ function docked() {
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
-	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
+	const env = {coreTarget: game.route && game.route.toStar ? game.route.toStar : null, P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
 		star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
@@ -4247,7 +4260,7 @@ function draw() {
 	const B = R.basis(s.q), cam = game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
 	cam.q = Tc.lookQ(s.q, game.touch);   /* (0.5.3: looking round, by a drag on a touch screen) */
 	if (game.scope) { cam.p = add(s.p, mul(B.f, ship.length * 0.3)); cam.q = Sc.lookRotation(game.scope.f, game.scope.up) }   /* (the telescope: from the nose, the way it looks) */
-	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180);
+	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180); let hole = null;
 	/* how many pixels across a thing of radius r at p looks */
 	/* (a thing behind the camera is out of sight, unless it's so close it reaches round: then in full) */
 	const px = (p, r) => { const d = sub(p, cam.p), z = dot(d, CB.f); return z > 0 ? r / z * kpx : len(d) < 3 * r ? Infinity : 0 };
@@ -4268,10 +4281,16 @@ function draw() {
 		if (b.bh) {
 			/* a black hole: a dark disc in a ring of glowing accretion, far bigger than its horizon */
 			/* (the Maw is a hundred thousand times as wide: its glow stays close in, and up close it's drawn as a disc only) */
-			const huge = b.radius > 1e8, sh = huge ? 1.5 : 3;
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 0, disc: {radius: b.radius * sh, col: [0, 0, 0]}, sprite: {radius: b.radius * sh, col: [0, 0, 0]}});
-			glows.push({pos: b.pos, radius: b.radius * (huge ? 4 : 60), col: [1, 0.55, 0.25], alpha: 0.85, scale: 4, min: 0.03});
-			glows.push({pos: b.pos, radius: b.radius * (huge ? 2.5 : 20), col: [0.75, 0.6, 1], alpha: 0.5 + 0.15 * Math.sin(game.t * 0.7), scale: 3, min: 0.012});
+			/* (M6.1, docs/plan-rifthelm-core.md: "The Maw drawn right") once it is more than a point: its shadow at its true
+			   size (2.6 radii from afar, 45 degrees each way from the safety's three), the photon ring, the disc from three
+			   radii out, turning, the near side brighter (maw.js); with a graphics card the sky bent round it. The glow of
+			   before fades as it grows, and is all there is from far off */
+			const huge = b.radius > 1e8, sh = huge ? 1.5 : 3, hs = Mw ? Mw.seen({pos: b.pos, rs: b.radius}, cam.p, fovNow(), Hh) : null, far = hs && hs.draw ? hs.far : 1;
+			if (hs && hs.draw) hole = {pos: b.pos, rs: b.radius, axis: holeAxis(b), t: game.t, lens: holeLens(), slow: !!game.settings.a11y.motion, out: huge ? Mw.MAW.out : 14};
+			else items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 0, disc: {radius: b.radius * sh, col: [0, 0, 0]}, sprite: {radius: b.radius * sh, col: [0, 0, 0]}});
+			game.hole = hole ? {lens: hole.lens, px: hs.px, ro: hs.ro} : null;
+			if (far > 0.01) { glows.push({pos: b.pos, radius: b.radius * (huge ? 4 : 60), col: [1, 0.55, 0.25], alpha: 0.85 * far, scale: 4, min: 0.03});
+				glows.push({pos: b.pos, radius: b.radius * (huge ? 2.5 : 20), col: [0.75, 0.6, 1], alpha: (0.5 + 0.15 * Math.sin(game.t * 0.7)) * far, scale: 3, min: 0.012}) }
 		} else if (b.kind == 'star') {
 			const c = Me.starColour(b.T);
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 1, disc: {radius: b.radius, col: c, glow: true}, sprite: far ? {radius: b.radius, col: c, glow: true} : null});
@@ -4282,6 +4301,9 @@ function draw() {
 			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE}); game.lod.meshes++; continue }
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
 				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: pal} : null});
+			/* (M6.1, "Crowded light") mid-pass: the neighbour's light on the far side of every world, in its colour (the
+			   starlight the renderer already puts opposite the sun, made that much stronger: no new light in the shader) */
+			if (game.pass) { const pc = Me.starColour(game.pass.T), k = Core.CORE.pass.light * game.pass.k, it = items[items.length - 1]; it.lc = [1, 1, 1]; it.ac = [1 + pc[0] * k, 1 + pc[1] * k, 1 + pc[2] * k] }
 			if (b.ring && !far) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE});   /* rings scatter light: lit even edge-on; (L3.2) their flat bands fade out up close, where their asteroids are */
 		}
 		game.lod[far ? 'sprites' : 'meshes']++;
@@ -4373,6 +4395,15 @@ function draw() {
 	for (const b of inCz ? [] : game.booms) { const k = (game.t - b.t) / b.life; fx.push({pos: b.pos, radius: b.r * (0.4 + k), col: b.col, alpha: Math.max(0, 1 - k), scale: 3, min: 0.01}) }
 	if (over) for (const g of fx) LAMPS.list.push({pos: g.pos, radius: g.radius * g.scale / 3.2, col: g.col, alpha: g.alpha, min: g.min});
 	glows.push({pos: add(cam.p, mul(game.coreDir, 1e18)), radius: 1e16, col: [1, 0.85, 0.6], alpha: 0.22, scale: 1, min: 0.6});
+	/* (M6.1) in the Core: the backdrop's glow from every side, strongest towards the centre; the neighbours under 0.02 pc
+	   as small discs in their own light; a star passing close, larger */
+	if (game.coreSky) for (const d of Core.HAZE) glows.push({pos: add(cam.p, mul(d, 1e18)), radius: 1e16, col: [1, 0.86, 0.66], alpha: game.coreSky.haze * (1 + 0.8 * Math.max(0, dot(d, game.coreDir))), scale: 1, min: 1.5});
+	for (const x of (game.nearStars || []).concat(game.pass ? [Object.assign({big: true, flux: 1e4}, game.pass)] : [])) {
+		if (game.pass && !x.big && x.id == game.pass.id) continue;
+		const c = Me.starColour(x.T), npx = x.big ? 5 + 4 * x.k : 1.6 + 0.5 * Math.log10(x.flux + 1), at = add(cam.p, mul(x.dir, 4e13)), r = 4e13 * npx / kpx;
+		items.push({id: 'near:' + x.id, pos: at, light: x.dir, sprite: {radius: r, col: c, glow: true}});
+		glows.push({pos: at, radius: r, col: c, alpha: x.big ? 0.9 : 0.5, scale: x.big ? 9 : 5, min: x.big ? 0.05 : 0.012});
+	}
 	const upost = ultraOn() ? Ux.post(game.settings.graphics, {flash: reduceFlash(), motion: !!game.settings.a11y.motion}, {lowPower: lowP, webgl: R.kind == 'webgl'}) : null;
 	if (upost) { upost.t = game.t; upost.sun = sun && sun.kind == 'star' && !sun.bh ? {pos: sun.pos, radius: sun.radius, col: Me.starColour(sun.T)} : null }
 	if (upost && upost.particles) particles(cam, CB, upost, inCz);
@@ -4385,7 +4416,7 @@ function draw() {
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	/* (Ultra worlds Part 7) at Ultra: the frame's effects (ultra.js post: each by its switch, calmer with Reduce flashing or
 	   Reduce motion), the star they are worked out about, and the nebula */
-	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK, post: upost, nebula: upost ? 1 : 0});
+	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK, hole, post: upost, nebula: upost ? 1 : 0});
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';

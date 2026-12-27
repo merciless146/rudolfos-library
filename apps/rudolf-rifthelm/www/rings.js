@@ -76,6 +76,9 @@ function ringOf(b, star) {
 	const kind = b.ring, R = b.radius, rift = !!(star && star.rift), B = bands(b.seed == null ? G.hashStr(b.name) : b.seed, b.ringDensity);
 	const ring = {id: 'ring:' + b.name, name: b.name + ' rings', body: b.name, kind, rift, res: Array.isArray(b.ringRes) ? b.ringRes.slice() : [], density: b.ringDensity || 'moderate', R, c: b.pos, ax, e1, e2, bands: B};
 	ring.hotspots = hotspots(ring); ring.site = siteOf(ring);
+	/* (M6.1, docs/plan-rifthelm-core.md: "Rich veins") a Core ring with none takes one more draw, on a seed of its own (core.js) */
+	const Kc = isNode ? require('./core.js') : root.RiftCore;
+	if (Kc && star && Kc.ringVein(ring, star)) ring.hotspots = veinHotspot(ring, Kc.veinRng(ring.id + ':at'));
 	return ring;
 }
 /* a point in the ring's own terms: radius (m), angle, height above the plane, and the band it's in (or null) */
@@ -134,6 +137,12 @@ function hotspots(ring) {
 		out.push({id: ring.id + ':hot' + k, n: k, band: B.i, good, pos: worldAt(ring, rr, a, 0), radius: RING.hotR});
 	}
 	return out;
+}
+/* (M6.1) a Core ring's one hotspot from its extra draw: placed as the others are, from its own stream */
+function veinHotspot(ring, r) {
+	const full = ring.bands.filter(B => !B.gap), rare = (ring.rift ? RARE_RIFT : RARE)[ring.kind] || RARE.Stone; if (!full.length) return [];
+	const B = full[Math.floor(r() * full.length)], rr = (B.r0 + (B.r1 - B.r0) * (0.25 + 0.5 * r())) * ring.R, a = r() * 2 * Math.PI, good = rare[Math.floor(r() * rare.length)];
+	return [{id: ring.id + ':vein0', n: 0, band: B.i, good, pos: worldAt(ring, rr, a, 0), radius: RING.hotR, vein: true}];
 }
 /* the ring's mining site: in its densest band (the first of them), the same every visit */
 function siteOf(ring) {

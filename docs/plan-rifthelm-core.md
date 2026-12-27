@@ -7,7 +7,11 @@ polish and phones (Rudolf OS 1.6.0), are planned with the touch and small-screen
 [plan-rifthelm.md](plan-rifthelm.md); it builds on the ground sites of
 [plan-rifthelm-sites.md](plan-rifthelm-sites.md) (L4).
 
-Nothing here is built yet. Numbers are starting values for playtests.
+**Status (2026-12-27):** M6.1 is built (track K; `maw.js`, `core.js`, the note `tk-maw-core.md`): the Maw and every black
+hole drawn right, the light bent round it on WebGL with a graphics card, the Core's sky, chart packs, rich veins, crowded
+light and heat. Of its list only the optional tidal flares are left out. Chart packs are sold by the Glow's ports, since no
+nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earlier as city lights (0.9.2). M6.3 and on:
+not built. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -341,7 +345,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 
 | Step | What | Depends on | Size |
 |---|---|---|---|
-| **M6.1** | The Maw and the Core, polished: shadow, photon ring, disc; lensing on WebGL; the Core's sky; chart packs, rich veins, crowded light and heat | | medium |
+| **M6.1** | The Maw and the Core, polished: shadow, photon ring, disc; lensing on WebGL; the Core's sky; chart packs, rich veins, crowded light and heat | | medium · **built** |
 | **M6.2** | Night lights | | small |
 | **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large |
 | **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium |

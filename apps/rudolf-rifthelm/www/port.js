@@ -358,7 +358,16 @@ function carto() {
 		+ '<aside class="pt-card pt-side"><h2>Explorer</h2><dl><dt>Systems charted</dt><dd>' + Object.keys(X0.sys).length + '</dd><dt>Planets surveyed</dt><dd>' + Object.keys(X0.pl).length + '</dd><dt>First discoveries</dt><dd>' + firsts + '</dd></dl>'
 		+ '<h2>Name your discoveries</h2>' + (names || '<p class="muted small">Living worlds and ruins you are first to survey can be named here.</p>')
 		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>' + esc(NT('Your colony at {name}', {name: x.c.star.name})) + '</h2>' + namesBlock(x.c)).join('') : '')
-		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>';
+		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>' + corePacks();
+}
+/* (M6.1, docs/plan-rifthelm-core.md: "Chart packs") a port in the Glow sells charts of the Core: each pack the systems
+   within half a parsec of a point, six a season, and the one round where the plotted route ends (core.js) */
+function corePacks() {
+	const Kc = window.RiftCore, me = P(); if (!Kc || env.carrier || !Kc.sells(env.star, env.port)) return '';
+	const list = Kc.offers(me, env.star, env.port, env.day, env.coreTarget), price = Kc.CORE.pack.price * rateHere(), held = Object.keys((me.explore && me.explore.charts) || {}).length;
+	const rows = list.map(o => '<div class="pt-claim"><div><b>' + esc(o.name) + '</b><span class="muted small">' + (o.target ? 'Round the end of your plotted route · ' : '') + 'Core systems within ' + Kc.CORE.pack.pc + ' pc of ' + o.at.map(v => v.toFixed(1)).join(', ') + ' pc</span></div>'
+		+ (o.owned ? '<span class="good">Held</span>' : '<button class="pt-primary" data-act="corepack" data-k="' + esc(o.id) + '">Buy · ' + money(price, here()) + '</button>') + '</div>').join('');
+	return '<section class="pt-card" id="corepacks"><h2>Charts of the Core · ' + held + ' held</h2><p class="muted small">Stars crowd the Core, and a jump there locks onto the wrong one more often than not. A jump to a charted system misjumps a quarter as often. The star map shows the chance for each star.</p>' + rows + '</section>';
 }
 /* the artifact broker: builds alien modules from the blueprints you found in ruins */
 function broker() {
@@ -1010,6 +1019,11 @@ function click(e) {
 	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'corepack') {
+		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
+		const p = Tr.pay(me, Kc.CORE.pack.price * rateHere(), here(), d); if (!p.ok) { env.say('Not enough ' + p.code + ' for the charts'); env.cue('refused'); return }
+		const r = Kc.buy(me, id, d); env.say(r.ok ? 'Charts of the Core bought: ' + r.name + ' · ' + money(p.amount, p.code) : r.why); env.cue(r.ok ? 'docked' : 'refused');
+	}
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	/* (Part 7) names of one's own: Keep (an empty box gives the default back), and Random (a name already checked, into the box) */
 	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? NT('Named: {name}. The name goes in the charts.', {name: r.name}) : NT('The default name is back.')) : nameWhy(r)); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
