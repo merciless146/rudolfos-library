@@ -335,34 +335,115 @@ const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', 
 const MOVE = {range: 40, prep: 10 / 24, cool: 5 / 24, fuel: 1, load: 1};
 const distPc = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const fuelFor = (c, d) => Math.max(1, Math.ceil(d * MOVE.fuel * (1 + MOVE.load * Math.min(1, held(c) / CARRIER.hold))));
-/* may it be sent to star (a galaxy.js star)? {ok, d (pc), fuel (t), at (the day it would jump)} or {ok: false, why} */
-function canMove(P, star, day) {
+/* a place it may not park, whatever the distance (the plan's Part 4, item 4): why not, or null */
+function stopWhy(P, star) {
+	if (star.heart) return 'Nothing parks at the Maw.';
+	if (!star.rift) { const p = [star.x, star.y, star.z], cl = F.claimAt(p); if (cl.contested) return 'A front is no place to park a carrier.';
+		const cap = F.majors().find(m => m.star.id == star.id); if (cap && ((P.rep || {})[cap.id] || 0) < 0) return 'The ' + cap.name.replace(/^The /, '') + ' will not have your carrier in its home system.' }
+	return null;
+}
+const routeEnd = c => c && c.route && c.route.stops.length ? c.route.stops[c.route.stops.length - 1] : null;
+const ordersSay = c => c.name + ' is under orders already: it ' + (c.move ? (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + (routeEnd(c) ? ', on its way to ' + routeEnd(c).name : '') : 'is on its way to ' + routeEnd(c).name) + '.';
+/* may it be sent to star (a galaxy.js star)? {ok, d (pc), fuel (t), at (the day it would jump)} or {ok: false, why}. leg: the next
+   jump of the route it is on (routeTick), which its route does not refuse */
+function canMove(P, star, day, leg) {
 	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
 	if (!star || star.id == null) return {ok: false, why: 'Pick a star.'};
-	if (c.move) return {ok: false, why: c.name + ' is under orders already: it ' + (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + '.'};
+	if (c.move || (routeEnd(c) && !leg)) return {ok: false, why: ordersSay(c)};
 	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
-	if (star.heart) return {ok: false, why: 'Nothing parks at the Maw.'};
+	if (star.heart) return {ok: false, why: stopWhy(P, star)};
 	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
 	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last jump.'};
 	const p = [star.x, star.y, star.z], d = distPc(c.at.p, p);
 	if (d > MOVE.range) return {ok: false, why: star.name + ' is ' + d.toFixed(1) + ' pc from ' + c.name + ': its jump reaches ' + MOVE.range + ' pc. Send it there in stages.'};
-	if (!star.rift) { const cl = F.claimAt(p); if (cl.contested) return {ok: false, why: 'A front is no place to park a carrier.'};
-		const cap = F.majors().find(m => m.star.id == star.id); if (cap && ((P.rep || {})[cap.id] || 0) < 0) return {ok: false, why: 'The ' + cap.name.replace(/^The /, '') + ' will not have your carrier in its home system.'} }
+	{ const bad = stopWhy(P, star); if (bad) return {ok: false, why: bad} }
 	const fuel = fuelFor(c, d), have = c.hold.Fuel || 0;
 	if (have < fuel) return {ok: false, d, fuel, why: 'The jump burns ' + fuel.toLocaleString('en') + ' t of Fuel from its hold (' + Math.floor(have).toLocaleString('en') + ' t aboard).'};
 	return {ok: true, d, fuel, at: day + MOVE.prep};
 }
 /* the order: the Fuel is set aside now; it jumps at r.at. world: the body it will park by there (or none: the star) */
-function orderMove(P, star, world, day) {
-	const r = canMove(P, star, day); if (!r.ok) return r; const c = of(P);
+function orderMove(P, star, world, day, leg) {
+	const r = canMove(P, star, day, leg); if (!r.ok) return r; const c = of(P);
 	c.hold.Fuel -= r.fuel; if (c.hold.Fuel <= 0) { delete c.hold.Fuel; if (c.cost) delete c.cost.Fuel }
 	c.move = {star: star.id, p: [star.x, star.y, star.z], name: star.name, world: world || null, at: r.at, fuel: r.fuel};
 	return Object.assign({carrier: c}, r);
 }
 /* the order withdrawn before it jumps: the Fuel goes back in the hold */
 function cancelMove(P) {
-	const c = of(P); if (!c || !c.move) return {ok: false, why: 'It has no orders.'};
-	c.hold.Fuel = (c.hold.Fuel || 0) + c.move.fuel; const to = c.move.local ? c.move.world || c.move.name : c.move.name; delete c.move; return {ok: true, to};
+	const c = of(P), end = routeEnd(c); if (!c || (!c.move && !end)) return {ok: false, why: 'It has no orders.'};
+	if (!c.move) { delete c.route; return {ok: true, to: end.name, route: true} }   /* (resting between two jumps of a route: the route is given up) */
+	c.hold.Fuel = (c.hold.Fuel || 0) + c.move.fuel; const to = end ? end.name : c.move.local ? c.move.world || c.move.name : c.move.name; delete c.move; delete c.route; return Object.assign({ok: true, to}, end ? {route: true} : {});
+}
+/* ---- a route of several jumps given at once (the carriers plan, Part 4, item 2: "Several jumps make a route, one at a time"; track C) ----
+   A star farther than one jump is reached by stops, each within MOVE.range of the last: planRoute finds them (the star that makes the
+   most way towards the end, looked for in a small ball at the far edge of the jump's reach, as travel.js does for a ship: every star in
+   reach is tens of thousands in the Glow), never at a place it may not park. orderRoute orders the first jump as any jump and keeps the
+   rest: c.route = {stops: [{star, p, name}] (the end last), world (the body it parks by at the end)}. As the clock goes, routeTick orders
+   the next once its drive has rested; between stops it parks by the star. Its Fuel is set aside jump by jump, but the route is refused
+   unless the Fuel for all of it is aboard; a jump that cannot be ordered when its turn comes (the Fuel gone, a front come) ends the route
+   where it is. Withdrawing the order gives up the route. */
+const ROUTE = {max: 16, reach: [0.92, 0.8, 0.65, 0.5, 0.35]};
+const Gx = () => req('galaxy.js', 'RiftGalaxy');
+function planRoute(P, star, day) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (!star || star.id == null) return {ok: false, why: 'Pick a star.'};
+	if (c.move || routeEnd(c)) return {ok: false, why: ordersSay(c)};
+	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
+	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
+	{ const bad = stopWhy(P, star); if (bad) return {ok: false, why: bad} }
+	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last jump.'};
+	const tp = [star.x, star.y, star.z], G = Gx(), legs = []; let cur = c.at.p, curId = c.at.star;
+	for (let h = 0; h < ROUTE.max; h++) {
+		const d = distPc(cur, tp); if (d <= MOVE.range) { legs.push({star, d}); break }
+		if (!G || !G.starsNear || (G.realm && (G.realm() == 'rift') != rift)) return {ok: false, why: star.name + ' is ' + d.toFixed(1) + ' pc from ' + c.name + ': plot its route from a map of the galaxy it is in.'};
+		const u = tp.map((v, i) => (v - cur[i]) / d); let best = null;
+		for (const reach of ROUTE.reach) {
+			const ctr = cur.map((v, i) => v + u[i] * MOVE.range * reach), n = (G.densityHere ? G.densityHere(...ctr) : 0) + 1e-9, r = Math.min(MOVE.range * (1 - reach), Math.max(0.6, Math.cbrt(60 / (n * 4.19))));
+			for (const x of G.starsNear(ctr[0], ctr[1], ctr[2], r)) { if (x.id == curId || x.id == star.id || x.heart || x.kind != 'star') continue; const xp = [x.x, x.y, x.z], ds = distPc(cur, xp), way = d - distPc(xp, tp); if (ds > MOVE.range || way <= 0 || (best && way <= best.way) || stopWhy(P, x)) continue; best = {star: x, d: ds, way, p: xp} }
+			if (best) break;
+		}
+		if (!best) return {ok: false, why: 'No star to stop at was found on the way to ' + star.name + ' (' + d.toFixed(1) + ' pc to go): send it there in stages.'};
+		legs.push({star: best.star, d: best.d}); cur = best.p; curId = best.star.id;
+	}
+	if (!legs.length || legs[legs.length - 1].star.id != star.id) return {ok: false, why: star.name + ' is more than ' + ROUTE.max + ' jumps from ' + c.name + ': send it there in stages.'};
+	const fuel = legs.reduce((t, l) => t + fuelFor(c, l.d), 0), have = c.hold.Fuel || 0, total = legs.reduce((t, l) => t + l.d, 0);
+	if (have < fuel) return {ok: false, legs, d: total, fuel, why: (legs.length > 1 ? 'The route of ' + legs.length + ' jumps burns ' : 'The jump burns ') + fuel.toLocaleString('en') + ' t of Fuel from its hold (' + Math.floor(have).toLocaleString('en') + ' t aboard).'};
+	return {ok: true, legs, d: total, fuel, at: day + MOVE.prep, arrive: day + legs.length * MOVE.prep + (legs.length - 1) * MOVE.cool};
+}
+/* the order: one jump as before; farther, the first jump now and the rest kept. world: the body it parks by at the end */
+function orderRoute(P, star, world, day) {
+	const r = planRoute(P, star, day); if (!r.ok) return r;
+	if (r.legs.length == 1) return orderMove(P, star, world, day);
+	const c = of(P), o = orderMove(P, r.legs[0].star, null, day); if (!o.ok) return o;
+	c.route = {stops: r.legs.slice(1).map(l => ({star: l.star.id, p: [l.star.x, l.star.y, l.star.z], name: l.star.name})), world: world || null};
+	return {ok: true, carrier: c, route: true, jumps: r.legs.length, d: r.d, fuel: r.fuel, first: {name: r.legs[0].star.name, d: o.d, fuel: o.fuel}, at: o.at, arrive: r.arrive, to: star.name};
+}
+/* as the clock goes: the route's next jump ordered once the drive has rested. lookup(id, p): the star of a stop (travel.js starAt).
+   {ordered: true, to, at, fuel, left (jumps after this one), end} or {stopped: true, why, end} or null */
+function routeTick(P, day, lookup) {
+	const c = of(P), end = routeEnd(c); if (!c || !c.route) return null;
+	if (!end) { delete c.route; return null }
+	if (c.move || day < (c.ready || 0)) return null;
+	const nx = c.route.stops[0], last = c.route.stops.length == 1, star = lookup ? lookup(nx.star, nx.p) : null;
+	const r = star ? orderMove(P, star, last ? c.route.world : null, day, true) : {ok: false, why: nx.name + ' is not on the charts.'};
+	if (!r.ok) { delete c.route; return {stopped: true, why: r.why, end: end.name} }
+	c.route.stops.shift(); const left = c.route.stops.length; if (!left) delete c.route;
+	return {ordered: true, to: star.name, at: r.at, fuel: r.fuel, left, end: end.name};
+}
+/* ---- the power's notice on arrival (the carriers plan, Part 4, item 5: "the local power notices (its reputation's rules for a large
+   armed object, start: none for friendly powers, a fine in a hostile one's space)"; track C) ----
+   When it has jumped into a system a great power holds: that power says so. Where the pilot is Hostile to it (reputation.js hostile:
+   at -500 or below, or commissioned by its enemy), the carrier is fined NOTICE.fine SU in that power's coin, owed as a bounty there
+   is (paid at its ports), once for each arrival. Nothing in space no power holds, nor in the Rift; a move within a system is no arrival.
+   place: its record's new place (moveTick's `to`). {owner, name, tier, fine: null | {amount, code}, text} or null */
+const NOTICE = {fine: 50000};
+function notice(P, place, day) {
+	const c = of(P); if (!c || !place || !Array.isArray(place.p) || String(place.star).startsWith('R:')) return null;
+	const cl = F.claimAt(place.p), id = cl && !cl.contested ? cl.owner : null, m = id && F.byId(id); if (!m) return null;
+	const Rp = req('reputation.js', 'RiftReputation'), rep = (P.rep || {})[id] || 0, tier = Rp.tier(rep), nm = m.name;
+	if (Rp.hostile(P, id)) { const code = m.currency ? m.currency.code : 'SU', amount = inCoin(NOTICE.fine, code, day); P.bounties = P.bounties || {}; P.bounties[code] = (P.bounties[code] || 0) + amount;
+		return {owner: id, name: nm, tier, fine: {amount, code}, text: nm + ' has marked ' + c.name + ' in its space: the carrier of a pilot it holds hostile is fined ' + amount.toLocaleString('en') + ' ' + code + ', owed at its ports.'} }
+	return {owner: id, name: nm, tier, fine: null, text: nm + (id == P.origin || rep >= 100 ? ' welcomes ' + c.name + ' to its space.' : rep < -100 ? ' has marked ' + c.name + ' in its space. It is watched: no fine while you are not hostile to it.' : ' notes ' + c.name + '\'s arrival in its space.')};
 }
 /* ---- a move within a system (the carriers plan, Part 4, item 1; the owner, 2026-12-26: "Moves within a system") ----
    Ordered from the orrery ("Move carrier here", a body picked): to a star, a world or a moon of the system it is parked in, one
@@ -378,7 +459,7 @@ function canShift(P, starId, body, day) {
 	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
 	if (c.at.star != starId) return {ok: false, why: c.name + ' is not in this system: send it here from the star map first.'};
 	if (!body || typeof body.name != 'string' || !body.name || !['star', 'planet', 'moon'].includes(body.kind)) return {ok: false, why: 'A carrier parks by a star, a world or a moon.'};
-	if (c.move) return {ok: false, why: c.name + ' is under orders already: it ' + (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + '.'};
+	if (c.move || routeEnd(c)) return {ok: false, why: ordersSay(c)};
 	const world = body.main ? null : body.name;
 	if ((c.at.world || null) == world) return {ok: false, why: c.name + ' is parked there.'};
 	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last move.'};
@@ -418,9 +499,12 @@ function clean(x) {
 	return Object.assign(market ? {market} : {}, {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0},
 		mv ? {move: mv} : {}, num(x.ready) ? {ready: x.ready} : {},
 		/* (who may dock, and the stores: Part 5, item 3) */
+		/* (a route's stops still to come: Part 4, item 2) */
+		(() => { const st = []; if (obj(x.route) && Array.isArray(x.route.stops)) for (const q of x.route.stops.slice(0, ROUTE.max)) { if (!obj(q) || typeof q.star != 'string' || q.star.length > 60 || !Array.isArray(q.p) || q.p.length != 3 || !q.p.every(num) || typeof q.name != 'string' || q.name.length > 60) return {}; st.push({star: q.star, p: q.p.slice(), name: q.name}) }
+			return st.length ? {route: {stops: st, world: typeof x.route.world == 'string' ? x.route.world.slice(0, 60) : null}} : {} })(),
 		ALLOW.includes(x.allow) && x.allow != 'wing' ? {allow: x.allow} : {}, x.stores === false ? {stores: false} : {},
 		(() => { const fr = []; if (Array.isArray(x.friends)) for (const f of x.friends.slice(0, FRIENDS * 2)) { const n = typeof f == 'string' ? friendName(f) : ''; if (n && fr.length < FRIENDS && !fr.some(g => sameName(g, n))) fr.push(n) } return fr.length ? {friends: fr} : {} })());
 }
-const RiftCarriers = {ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {ROUTE, stopWhy, routeEnd, planRoute, orderRoute, routeTick, NOTICE, notice, ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);

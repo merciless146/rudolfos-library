@@ -41,6 +41,6 @@ try {
 	/* the game's side, by its source: who tells, who hears, and what a guest may not do */
 	const play = fs.readFileSync(path.join(DIR, 'play.js'), 'utf8');
 	ok('12. the host tells the wing of its carrier when a pilot joins, each second when it has changed, and at once when it moves; a guest hears it only once in the wing', /if \(seat != null\) wingCarrierTell\(seat\)/.test(play) && /wingMissions\(\); wingCarrierTell\(\)/.test(play) && (play.match(/persist\(\); wingCarrierTell\(\)/g) || []).length == 2 && play.indexOf('if (!W.days) return;') < play.indexOf('if (m.k == \'fc\') return wingCarrierIn(m);') && /if \(!wingHost\(\)\) return; const W = game\.wing/.test(play));
-	ok('13. a guest\'s own carrier is not in the host\'s galaxy: not drawn there, not ordered about from its map', /const mapCarrier = \(\) => \{ const Cr = window\.RiftCarriers, c = wingGuest\(\) \? null :/.test(play) && /if \(wingGuest\(\)\) \{ persist\(\); return \}/.test(play));
+	ok('13. a guest\'s own carrier is not in the host\'s galaxy: not drawn there, not ordered about from its map', /const mapCarrier = \(\) => \{ const Cr = window\.RiftCarriers, fc = wingGuest\(\) \? game\.wing\.fc : null, c = wingGuest\(\) \? null :/.test(play) && /if \(map\.sel && !wingGuest\(\)\) carrierOrder\(map\.sel\)/.test(play) && /if \(!c \|\| wingGuest\(\)\) return;/.test(play) && /if \(wingGuest\(\)\) \{ persist\(\); return \}/.test(play));
 } catch (e) { ok('ran to the end', false, String(e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed'); process.exit(N ? 1 : 0);

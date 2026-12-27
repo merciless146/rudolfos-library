@@ -101,8 +101,10 @@ function deckMain() {
 		+ '<section class="pt-card" id="crHold" style="grid-column:span 2"><h2>Hold</h2><p class="small">' + fmt(Cr.CARRIER.hold) + ' t, and it goes where the carrier goes. Parked in a system where you are building, it is the depot: N at the constructor hands over from this hold as well as your ship\'s, and hired haulage there costs less.</p>' + holdRows(ship.cargo) + '</section>'
 		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. Each does its work here, aboard.</p>'
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
-		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside). Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
-			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
+		/* (Part 4, item 2) a route of several jumps: the jump in hand, how many follow and where it ends; or, resting between two, the next */
+		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside).' + (Cr.routeEnd(c) ? ' Then ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + ' to <b>' + esc(Cr.routeEnd(c).name) + '</b>, each when its drive has rested.' : '') + ' Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
+			: Cr.routeEnd(c) ? '<p class="small" id="crMove">On a route to <b>' + esc(Cr.routeEnd(c).name) + '</b>: ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + '. Its drive rests until day ' + clockText(c.ready || 0) + ', then it makes ready for <b>' + esc(c.route.stops[0].name) + '</b>. Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
+			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star and press "Move carrier here": one jump within ' + Cr.MOVE.range + ' pc, a route of several to a star farther off. Each jump burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
 }
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
@@ -145,6 +147,40 @@ function dockCard() {
 		+ '<h2>Guests and the hold</h2><p class="small" id="crStores">' + (Cr.storesOpen(c) ? 'Guests aboard may refuel and rearm from the Fuel and Munitions in its hold, at no charge, where those services are fitted.' : 'Its Fuel and Munitions are kept for you: guests may dock, repair and sell their data, but draw nothing from the hold.') + '</p>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crstores">' + (Cr.storesOpen(c) ? 'Keep the stores for yourself' : 'Open the stores to guests') + '</button></div></section>';
 }
+/* ---------- (plan-rifthelm-drydock-sectors.md, Part 9, item 5) moored to a colony's constructor ship: the build's own screen.
+   What the build needs, what it has, what the pilot's hold has of it; the goods go over from the hold as they are (no flying
+   them down to a site on the ground); and the way out. Not a port: no market, no services. env: {build: true, colony, world,
+   ground, padWord, carrier (the pilot's own carrier's name when it is parked here: its hold gives too), give() -> {ok, text,
+   done}, onLaunch} (the flag is "build": "constructor" is every object's own) ---------- */
+function openBuild(e) {
+	env = e; root = document.getElementById('port'); root.hidden = false; mkt = {build: true, currency: 'SU', holder: null, prices: {}};
+	root.onclick = buildClick; root.onkeydown = null; root.oninput = null;
+	buildDeck(); const b = root.querySelector('[data-act="cbgive"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus();
+}
+function buildDeck() {
+	const c = env.colony, me = env.P, ship = env.ship, K = Co.PORTS[c.port], built = c.stage != 'building', left = built ? {} : Co.left(c), goods = Object.keys(c.need || {}).sort();
+	const have = g => Math.min(left[g] || 0, (me.cargo || {})[g] || 0), can = goods.reduce((t, g) => t + have(g), 0), Cr = window.RiftCarriers, dep = env.carrier && Cr && Cr.of(me) ? Cr.of(me).hold : null, depCan = dep ? goods.reduce((t, g) => t + Math.min(Math.max(0, (left[g] || 0) - have(g)), Math.floor(dep[g] || 0)), 0) : 0;
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>Building your ' + esc(K.name.toLowerCase()) + (env.ground ? ' on ' : ' at ') + esc(env.world) + '</span></div><div class="pt-stats">'
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Built', Math.round(Co.progress(c) * 100) + '%', true) + '</div></header>';
+	const rows = goods.map(g => { const need = c.need[g], got = Math.min(need, c.got[g] || 0), l = left[g] || 0, h = (me.cargo || {})[g] || 0;
+		return '<div class="pt-rep" data-cbgood="' + esc(g) + '"><span>' + esc(g) + (h ? ' <span class="' + (l ? 'gold' : 'muted') + '" data-cbhold>· ' + fmt(h) + ' t in your hold</span>' : '') + '</span><span class="num">' + fmt(got) + ' / ' + fmt(need) + ' t</span><span class="' + (l ? 'muted' : 'good') + '">' + (l ? fmt(l) + ' t to come' : 'all in') + '</span></div>' }).join('');
+	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="cbBuild"><h2>The build</h2>'
+		+ (built ? '<p id="cbDone">The ' + esc(K.name.toLowerCase()) + ' is built. It opens tomorrow.</p>'
+			: '<p>Moored' + (env.padWord ? ' at ' + esc(env.padWord) : '') + '. The goods the build needs go over straight from your hold' + (env.ground ? ': nothing has to be flown down to the site.' : '.') + '</p>'
+				+ '<p class="small" id="cbDue">' + Math.round(Co.progress(c) * 100) + '% built · to be finished by day ' + c.due + ' (' + Math.max(0, Math.ceil(c.due - env.day)) + ' days)' + (c.dry == 'with' ? ' · a drydock is built with it' : '') + '</p>')
+		+ '<div id="cbGoods">' + rows + '</div>'
+		+ (built ? '' : '<p class="small" id="cbCan">' + (can ? fmt(can) + ' t in your hold are wanted.' : 'Nothing in your hold is wanted here.') + (dep ? ' ' + esc(env.carrier) + ', parked here, gives from its hold too' + (depCan ? ': ' + fmt(depCan) + ' t.' : ' (nothing wanted is aboard it).') : '') + '</p>')
+		+ '<div class="pt-btns">' + (built ? '' : '<button class="pt-primary" data-act="cbgive"' + (can || depCan ? '' : ' disabled') + '>Hand over from the hold</button>') + '<button class="' + (built ? 'pt-primary' : 'pt-ghost') + '" data-act="launch">Cast off</button></div>'
+		+ '<p class="muted small">A constructor is no port: nothing is bought, sold or mended here. Hired haulage and your own carrier deliver here as well.</p></section></main></div>';
+}
+function buildClick(e) {
+	const t = e.target.closest && e.target.closest('[data-act]'); if (!t || t.disabled) return;
+	const act = t.dataset.act;
+	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
+	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
+	if (act == 'cbgive') { const E0 = env, r = E0.give(); E0.say(r.text, r.ok ? '#7fd1a8' : '#f2a33a'); E0.cue(r.ok ? 'scoop' : 'refused'); if (env !== E0) return;   /* (the port built: the constructor cast the ship off, and this screen is shut) */
+		buildDeck(); const b = root.querySelector('[data-act="cbgive"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus() }
+}
 function deck() {
 	if (env.guest) { guestDeck(); return }
 	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship, has = id => Cr.has(me, id);
@@ -186,7 +222,7 @@ function deckClick(e) {
 	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	/* (2026-12-26) its orders withdrawn, from its own screen */
-	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn: its Fuel is back in the hold.' : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
+	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn' + (r.route ? ', and its route with it' : '') + ': its Fuel is back in the hold.' : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
 	/* (the services' work) */
 	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
 	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
@@ -358,7 +394,16 @@ function carto() {
 		+ '<aside class="pt-card pt-side"><h2>Explorer</h2><dl><dt>Systems charted</dt><dd>' + Object.keys(X0.sys).length + '</dd><dt>Planets surveyed</dt><dd>' + Object.keys(X0.pl).length + '</dd><dt>First discoveries</dt><dd>' + firsts + '</dd></dl>'
 		+ '<h2>Name your discoveries</h2>' + (names || '<p class="muted small">Living worlds and ruins you are first to survey can be named here.</p>')
 		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>' + esc(NT('Your colony at {name}', {name: x.c.star.name})) + '</h2>' + namesBlock(x.c)).join('') : '')
-		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>';
+		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>' + corePacks();
+}
+/* (M6.1, docs/plan-rifthelm-core.md: "Chart packs") a port in the Glow sells charts of the Core: each pack the systems
+   within half a parsec of a point, six a season, and the one round where the plotted route ends (core.js) */
+function corePacks() {
+	const Kc = window.RiftCore, me = P(); if (!Kc || env.carrier || !Kc.sells(env.star, env.port)) return '';
+	const list = Kc.offers(me, env.star, env.port, env.day, env.coreTarget), price = Kc.CORE.pack.price * rateHere(), held = Object.keys((me.explore && me.explore.charts) || {}).length;
+	const rows = list.map(o => '<div class="pt-claim"><div><b>' + esc(o.name) + '</b><span class="muted small">' + (o.target ? 'Round the end of your plotted route · ' : '') + 'Core systems within ' + Kc.CORE.pack.pc + ' pc of ' + o.at.map(v => v.toFixed(1)).join(', ') + ' pc</span></div>'
+		+ (o.owned ? '<span class="good">Held</span>' : '<button class="pt-primary" data-act="corepack" data-k="' + esc(o.id) + '">Buy · ' + money(price, here()) + '</button>') + '</div>').join('');
+	return '<section class="pt-card" id="corepacks"><h2>Charts of the Core · ' + held + ' held</h2><p class="muted small">Stars crowd the Core, and a jump there locks onto the wrong one more often than not. A jump to a charted system misjumps a quarter as often. The star map shows the chance for each star.</p>' + rows + '</section>';
 }
 /* the artifact broker: builds alien modules from the blueprints you found in ruins */
 function broker() {
@@ -894,6 +939,7 @@ function contacts() {
 		+ '<section class="pt-card"><h2>War office</h2>' + (o ? fronts.map(w => { const en = w.a == o ? w.b : w.a; return '<div class="pt-front"><span>Front vs ' + esc(nm(en)) + '</span><span class="gold">' + w.systems.length + ' systems</span></div>' }).join('') || '<p class="muted">At peace.</p>' : '<p class="muted">None here.</p>')
 		+ (o ? warAssaults(o, d) : '')
 		+ (o ? '<p class="small">' + (me.commission ? 'Commissioned with the ' + esc(nm(me.commission)) + '.' : 'A commission makes your kills on contested ground count double for this power, and its enemies\' ships fight you on sight.') + '</p><button class="pt-ghost" data-act="enlist"' + (me.commission == o || rel(o) < 0 ? ' disabled' : '') + '>' + (me.commission == o ? 'Commissioned here' : 'Enlist with the ' + esc(nm(o))) + '</button>' : '') + '</section>'
+		+ stewardCard()
 		+ insurance()
 		+ broker()
 		+ merchant()
@@ -928,6 +974,22 @@ function insurance() {
 		+ (I && I.owed > 0 ? ' <button class="pt-ghost" data-act="inspay"' + ((me.wallet[I.code] || 0) <= 0 ? ' disabled' : '') + '>Pay what\'s owed</button>' : '')
 		+ (I ? ' <button class="pt-ghost" data-act="inscancel">Cancel the policy</button>' : '') + '</section>';
 }
+/* (M6.3, docs/plan-rifthelm-core.md: "The journal") the Core's story on the Status screen: the act, what is under way and
+   where, what is done and what has been learned (story.js journal). Nothing before the story begins */
+function journalBlock() {
+	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
+	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(Y.text('story.none')) + '</p>')
+		+ (j.current.some(c => c.place) && env.storyPlot ? '<button class="pt-ghost" data-act="storyplot">Plot a route to ' + esc(j.current.find(c => c.place).place.name) + '</button>' : '')
+		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
+		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
+}
+/* (M6.3: "The voice: the Steward") the Steward contact at a Precursor anchorage: silent until a lodestone is aboard */
+function stewardCard() {
+	const Y = window.RiftStory, s = Y && !env.carrier ? Y.steward(P(), env.port) : null; if (!s || !s.present) return '';
+	return '<section class="pt-card" id="steward"><h2>' + esc(Y.text('story.steward')) + '</h2><p class="small">' + esc(Y.text(s.line)) + '</p>'
+		+ (s.canHear ? '<button class="pt-primary" data-act="steward">' + esc(Y.text('story.steward.hear')) + '</button>' : '') + '</section>';
+}
 function status() {
 	const me = P(), d = env.day;
 	const reps = F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
@@ -936,6 +998,7 @@ function status() {
 		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + (Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') || '<span class="muted">empty</span>') + '</div>'
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
+		+ journalBlock()
 		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
 }
@@ -1010,6 +1073,11 @@ function click(e) {
 	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'corepack') {
+		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
+		const p = Tr.pay(me, Kc.CORE.pack.price * rateHere(), here(), d); if (!p.ok) { env.say('Not enough ' + p.code + ' for the charts'); env.cue('refused'); return }
+		const r = Kc.buy(me, id, d); env.say(r.ok ? 'Charts of the Core bought: ' + r.name + ' · ' + money(p.amount, p.code) : r.why); env.cue(r.ok ? 'docked' : 'refused');
+	}
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	/* (Part 7) names of one's own: Keep (an empty box gives the default back), and Random (a name already checked, into the box) */
 	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? NT('Named: {name}. The name goes in the charts.', {name: r.name}) : NT('The default name is back.')) : nameWhy(r)); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
@@ -1064,6 +1132,8 @@ function click(e) {
 	if (act == 'inspay') { const I = me.insurance, take = Math.min(I.owed, me.wallet[I.code] || 0); me.wallet[I.code] -= take; I.owed -= take; if (I.owed < 1e-6) I.owed = 0; env.say('Paid ' + money(take, I.code) + ' on your policy' + (I.owed ? '; ' + money(I.owed, I.code) + ' still owed.' : '.')); env.cue('tick') }
 	if (act == 'inscancel') { Ins.cancel(me); env.say('Policy cancelled. Lose the ship now and you start again at home in a starter ship.'); env.cue('refused') }
 	if (act == 'exchange') { const r = Tr.exchange(me, +ex.amount, ex.from, ex.to, d, holder()); if (r.ok) { env.say('Changed ' + money(+ex.amount, ex.from) + ' into ' + money(r.got, ex.to)); ex.amount = ''; env.cue('tick') } else env.say(r.why || 'The exchange refused') }
+	if (act == 'steward') { const r = env.storyHear ? env.storyHear() : []; env.cue(r.length ? 'docked' : 'refused') }   /* (M6.3: the Steward heard) */
+	if (act == 'storyplot') { env.cue(env.storyPlot && env.storyPlot() ? 'tick' : 'refused') }
 	if (act == 'paybounty') { const c = F.byId(holder()).currency.code, b = me.bounties[c]; if (Tr.pay(me, b, c, d).ok) { delete me.bounties[c]; env.say('Bounty paid') } }
 	if (act == 'enlist') { R.enlist(me, holder()); env.say('Commissioned with the ' + nm(holder())) }
 	const keep = act; render();
@@ -1136,5 +1206,5 @@ function key(e) {
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 
-window.RiftPort = {refresh: () => { if (env) { if (env.carrier) deck(); else render() } }, clock: clockTick, open, openCarrier, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
+window.RiftPort = {refresh: () => { if (env) { if (env.build) buildDeck(); else if (env.carrier) deck(); else render() } }, clock: clockTick, open, openCarrier, openBuild, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
 })();
