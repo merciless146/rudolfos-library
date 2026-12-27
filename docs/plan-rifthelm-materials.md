@@ -9,9 +9,10 @@ lights that some of these colour and the Wasteland worlds' ship graveyards are i
 materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
 
 **Status of Part 2:** items 1 to 4 built (2026-12-27, the PR of branch `tm-plutonium`; "Part 2 as built" below):
-plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 (the graveyards of
-ended wars) is track M's next PR; Wasteland systems' standing graveyards wait for the Wasteland type; item 6 waits for
-the crafting plan.
+plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 built for ended wars
+in both galaxies (2026-12-27, the PR of branch `tm-graveyards`; "Item 5 as built" below). Not built: Wasteland systems'
+standing graveyards, which wait for the Wasteland type (the Ultra worlds plan, Part 9); item 6, which waits for the
+crafting plan.
 
 ## What the game has already
 
@@ -104,6 +105,34 @@ normal space and the rift, and it will be an essential crafting material for pre
 - **The market screen** (`port.js` `plutoniumNote`): under Plutonium and Uranium, what the port has counted this week,
   what that makes next week, when the week ends, and how long each tonne on the shelf stays.
 - Tests: `tests/rifthelm_plutonium_t.js` (27), `tests/rifthelm_plutonium_browser_t.js` (8).
+
+### Item 5 as built (the graveyards of ended wars)
+
+- **When a system's war ends** (`canisters.js` `warEnded`): a system in a contested zone is fought over while the
+  front's key system nearest to it is (`factions.js` `contestedHolder`, `fighting`). The first day that is no longer
+  so, its war has ended. Without pilots that happens as a season begins (about three key systems a season across the
+  sixteen wars, each with the systems of its part of the front); pilots' war effort can end it on the day it is made
+  (sinking a capital ship in an assault often does: the graveyards then lie beside that ship's own wreck).
+  If the fighting comes back within the 14 days, the graveyards are gone.
+- **The Rift** has no powers and no wars of its own (the plan was silent on what "a war" is there): a star of the Rift
+  has graveyards when its other self in the normal galaxy does, on the same days, of the same two sides' ships.
+- **What appears** (`graveyards`): one to three fields, each over a different world of the system where it has that
+  many (none in a system without planets), of three to five wrecks of the two sides. A wreck holds 6 to 20 t as the
+  fighting ends (*start*), the first of each field, a larger ship, up to 32 t.
+- **Thinning** (`graveLeft`): others pick each wreck over evenly, clean after 7 to 14 days (*start*; one wreck of the
+  first field lasts the whole 14), and what this galaxy's pilots took is gone too (`P.mined`, as for a sunk capital
+  ship's wreck). A wreck picked clean is no longer there on the next arrival; after 14 days none is.
+- **The cargo** (`graveGood`): munitions (3 in 12), fuel, machinery and iron (2 each), electronics, titanium and
+  aluminum (1 each); plutonium in 1 canister in 40. In the Rift plutonium in 1 in 30, and three in ten of the rest are
+  the Rift's own (Nullite twice as often as Voidglass or Aetherium; never the Precursors' relics).
+- **In the game** (`play.js` `gyHere`): the wrecks are set out over the world where an assault's ships would fly, 1.5
+  to 5 km from the field's middle; each is a wreck as a sunk capital ship's is (a navigation target, drawn, salvaged
+  within 5 km with the hatch open). The pilot is told on arriving. A wing's guests see and salvage them in their own
+  games.
+- **Not built:** nothing on the star map or at a port says where graveyards are (a pilot finds them by going where a
+  front has gone quiet); no salvagers or scavengers fly there; the wrecks do not show whose ships they were but by
+  name.
+- Tests: `tests/rifthelm_graveyards_t.js` (19), `tests/rifthelm_graveyards_browser_t.js` (11).
 
 ## Part 3. Lithium and sodium
 
