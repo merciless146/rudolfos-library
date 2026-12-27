@@ -22,6 +22,7 @@ const PORT = +(process.argv[2] || 8640);
 			window.atSun = () => { const sun = D.scene.bodies[0]; window.open0(); const d = V.norm(V.sub(sun.pos, D.s.p)), up = [0, 0, 1]; D.s.q = RiftScene.lookRotation(V.norm(V.add(d, V.mul(V.norm(V.cross(d, up)), 0.3))), up); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0] };
 			/* away from the star, along the galaxy's plane */
 			window.atSky = () => { const sun = D.scene.bodies[0]; window.open0(); const d = V.norm(V.sub(D.s.p, sun.pos)), flat = V.norm([d[0], d[1], 0]); D.s.q = RiftScene.lookRotation(flat, [0, 0, 1]); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0] };
+			GS().graphics.autoRes = false;   /* (it goes by the real clock: on a busy machine it made the second of two pictures smaller, and no pixel matched) */
 			allOn(); D.game.npcs.length = 0;
 		});
 		const A = await f.evaluate(() => { atSun(); shot(); const p = RiftDebug.ultra.stats.post; return {on: RiftDebug.ultra.on(), q: RiftDebug.game.settings.graphics.quality, post: p, float: RiftDebug.ultra.float()} });
