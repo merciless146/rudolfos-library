@@ -33,6 +33,7 @@ const SERVICE = {
 	starport: {yard: 'L', outfit: {maxSize: 5, grades: 'CB'}, storage: true}, geode: {yard: 'L', outfit: {maxSize: 5, grades: 'CB'}, storage: true},   /* (0.9.98: an asteroid port, as a surface starport) */
 	 field: {yard: 'XL', outfit: {maxSize: 5, grades: 'CB'}, storage: true},
 	lantern: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true}, halo: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true},
+	carrier: {yard: null, outfit: {maxSize: -1, grades: ''}, storage: true},   /* (a pilot's own fleet carrier with a hangar fitted, carriers.js: storage and fitting from it, nothing for sale) */
 	camp: {yard: null, outfit: null, storage: false}, outpost: {yard: null, outfit: null, storage: false}, base: {yard: null, outfit: null, storage: false}};
 const kindOf = port => !port ? null : port.surface ? port.kind : port.cls;
 function services(port) {

@@ -10,8 +10,9 @@ it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 **Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
 (its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), all but **Move carrier here**,
 which comes with Part 4; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
-back, the save; `carriers.js`); the rest of Part 3 (its model, pads and docking, what the services do, its hold) and Parts 4
-to 7 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+back, the save; `carriers.js`); its model, pads, docking and hold since; **what its services do aboard** (Part 3, item 4: the
+owner, 2026-12-26, "Services that work"; see "As built: the services" under Part 3); Part 4 in part; the rest of Parts 4 to 7
+not yet built. Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -125,7 +126,38 @@ form** (N within 3 km of it, under 60 m/s, takes the ship aboard: no pads are fl
 its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it is parked by; the depot: N at a constructor
 in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
 (the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
-Still to build here: a flown docking on its pads and its hull as something solid, and the services' work aboard.
+Its pads, the flown docking and its hull as something solid came with plan-rifthelm-drydock-sectors.md Part 9.
+**As built: the services** (the owner, 2026-12-26: "Services that work"; `carriers.js`, `port.js` `deck()` / `deckClick`, `play.js`
+`openCarrier`; 34 checks in `tests/rifthelm_carriersvc_t.js`, 21 in `tests/rifthelm_carriersvc_browser_t.js`). Docked on the
+deck of their own carrier, the pilot has each fitted service on the carrier's screen: a services row as a port's (Refuel,
+Repair, Rearm, Refine Fuel) and, along the bottom, the screens Deck, Market, Hangar, Outfitting and Cartographics (only those
+fitted). The port's own screens are used where it has them, with the carrier as a port no power holds. Where this plan was
+silent, the simplest rule consistent with a starport's was taken, and is recorded here:
+- **Hangar.** Ships and modules are kept aboard as at a port with storage (`hangar.js`): the place is the carrier's own berth,
+  which goes where the carrier goes (after a jump everything stowed is where it is). The Hangar screen is the shipyard's list
+  of stored ships (fly one, the one you came in stowed in its place; send for one kept at a port); Outfitting is the port's
+  screen with nothing sold, bought, recycled or loaded: modules are taken out to storage aboard and fitted from it. Transfers
+  to and from the carrier cost what they do between ports (a flat 100 SU within a system, by distance and size from farther).
+  The carrier is not sold back while a ship or a module is stowed (as with goods in its hold): they are sent for first.
+- **Refuel.** The ship's tanks are filled from the Fuel in the carrier's hold, a tonne a cell, as from the ship's own hold
+  (`fuel.js` transfer). No charge. (The jump burns Fuel from the hold too: the record's separate `fuel` tank is unused.)
+- **Repair and rearm.** Repairs at a port's rate (8% of the ship's value for a wreck from full: `trade.js` repairCost), paid in
+  SU as at a port no power holds (free traders: the coin you hold most of, at their 8% cut). Rearming takes Munitions from the
+  carrier's hold in whole tonnes, all that is missing or none; no charge.
+- **Refinery.** The Water and Coal in the carrier's hold are made into Fuel there, two tonnes to one (a ship's refinery's
+  ratio), at once, at a button; what the ores cost is carried into the Fuel's cost.
+- **Market.** Standing orders, good by good, in SU a tonne: a price it pays (until so many tonnes are aboard) and a price it
+  asks (keeping so many back), never asking less than it pays. Once a day, at midnight, free traders work the orders while it
+  is parked in a system with a port: they sell to it where it pays no less than that port's price for a good the port has in
+  stock, and buy from it where it asks no more for a good the port wants; *start* 1,000 t a day each way, never more than that
+  port has or wants, nor than the pilot can pay for or the hold has room for; at most 30 days are made up after an absence; in
+  a system with no port nobody comes. The pilot pays and is paid in SU through free traders (their 8% cut each way), which
+  with the port's own price as the bound leaves no profit in trading against the same port. The traders' day is told as a
+  message. The port's own stock and demand are not moved by it. (This is Part 5, item 2's traffic in its first form: there is
+  no "open to them" switch yet, an order is the switch.)
+- **Cartographics.** Survey data is sold aboard as at a port no power holds (`explore.js` sell: in the pilot's home coin, at
+  92%), and discoveries are named there.
+Not built here: a wing guest's use of the services (Part 5, item 3), and a permission list.
 1. Buying: at a great port's shipyard, 250,000,000 SU (the owner, 2026-12-26; it began at 3,000,000,000), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
