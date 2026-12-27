@@ -56,10 +56,17 @@ change, and the same world is always the same).
    with deserts, *start*), tan otherwise.
 5. **Ice**: where its ice line lies, from the temperature (the poles of a world with seasons; the night side of a locked
    one).
-6. `flora` is a look and a scan result, not `alive` or `life`: the Rift's worlds stay without living worlds in the game's
-   other sums (the Drake count, markets, ruins, exploration pay) unless the owner decides otherwise (question 3).
+6. **In the Rift, a world with vegetation is a living world** (the owner, 2026-12-26; it replaces "nothing lives there"
+   for these worlds): it counts as one for exploration pay, markets and the population formula. Which of the Rift's
+   habitable worlds have vegetation: 70% of them (the owner, 2026-12-26: about 195,000 worlds of the Rift's 279,000 with
+   water and an ESI of 0.7 or more), chosen by the world's id; the other 30% are Wasteland worlds (Part 9). The normal
+   galaxy's living worlds are as they are.
+   **Colonies on them draw the Riftborn:** "colonies on them are more prone to attempted raids by Riftborne due to their
+   high value" (the owner): a colony on a living world in the Rift is raided by the Riftborn twice as often (*start*)
+   as another colony there (`raids.js`).
 7. Tests: every new fact is the same when asked twice, no existing field of any world changes (a sample of 5,000 systems
-   compared before and after), the odds come out as set, and a world in the Rift never gets `alive` from this.
+   compared before and after), the odds come out as set; in the Rift only worlds with vegetation are living, the share as set; the raids on a colony
+   there come as much oftener as set.
 
 ## Part 2. The mapsets
 
@@ -76,22 +83,24 @@ change, and the same world is always the same).
    mountain chains, erosion and coasts. Nothing is drawn by hand or taken from outside, so there is no licence to check,
    and any map can be made again from its seed. The tool also writes the manifest and a contact sheet of small pictures
    for review.
-5. **Size and format** (measured 2026-12-26 on test maps; finished maps with fine detail will be two to four times the
-   lossy figures): at 2048 by 1024 in WebP about 66 MB for all 3,072 (budget 150 to 250 MB); exact PNG about 1 GB; at
-   1024 by 512 in WebP about 27 MB; at 4096 by 2048 in WebP about 170 MB. *Start:* 2048 by 1024, WebP, with a 512 by 256
-   copy of every map for far-off views and the Low setting's benefit (about 15 MB more).
+5. **Size and format** (measured 2026-12-26 on eight test worlds with fine detail, as 8-bit WebP at quality 85): at
+   1024 by 512 about 19 KB a map, 58 MB for all 3,072; at 2048 by 1024 about 43 KB, 135 MB; at 4096 by 2048 about 95 KB,
+   298 MB. Exact PNG is about seven times these. **Chosen: 1024 by 512** (the owner, 2026-12-26, from pictures of the same
+   places at the three sizes): about 58 MB for all the maps. A height in 8 bits has 256 steps, which show as terraces in the shading from close orbit:
+   the game smooths the map as it reads it (as the test pictures do), or the tool stores finer steps if that proves too
+   soft.
 6. Tests: the tool makes the same file from the same seed; every map's edges join east to west and close at the poles;
    the counts and tags are as the manifest says.
 
 ## Part 3. Getting the maps to the player
 
-1. **A pack of its own**, not part of the game's own files: the game stays small to update, and a player who never turns
-   Ultra on downloads nothing. The pack is fetched a map at a time, the first time a world that uses it is seen, and kept
-   on the device; Settings shows how much is kept and can clear it or fetch the whole pack for playing offline.
-2. **Without a map** (not fetched yet, offline, or the Low and High settings): the world is drawn as it is today, from
-   the same facts, so nothing breaks and no one waits.
-3. The pack is built and published by the Library's release workflow like the game itself; no session handles a key.
-   Which place serves it is question 2.
+1. **Inside the game's own files** (the owner, 2026-12-26): every player has all the maps with the game, with nothing to
+   fetch while playing and nothing missing offline. The game's download grows by the whole set (about 58 MB at the size
+   chosen), and so does every update that changes the maps; the maps are kept in files of their own so that an
+   update to the game's code does not send them again where the Library's updates allow it.
+2. **Without Ultra** (the Low and High settings): the maps are not read and a world is drawn as it is today, from the
+   same facts.
+3. The maps are built by the tool in the Library's release workflow with the game; no session handles a key.
 
 ## Part 4. Which map a world gets
 
@@ -152,7 +161,8 @@ change, and the same world is always the same).
    their own).
 6. Low-power mode and the Low and High settings are unchanged. The words in all nine languages.
 7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
-   no errors with the pack absent.
+   no errors at Low and High, which read no maps. Before Ultra is called finished it is checked on the Thinkpad (the
+   machine the development link is on now; the owner, 2026-12-26).
 
 ## Part 8. City lights
 
@@ -190,28 +200,68 @@ produces red, etc)".
    world's amber, a world with two shows both; a locked world has lamps in its band and none on its night ice; adding
    the two materials changes no world's other materials (5,000 systems compared).
 
+## Part 9. Wasteland worlds (the Rift only)
+
+The owner, 2026-12-26: the 30% of the Rift's habitable worlds without vegetation are "Wasteland Worlds - A new type of
+planet specific to only the Rift that the Riftborne have supposedly occupied and ruined" (about 84,000 worlds). What
+follows is for a system with at least one of them. Numbers are *start*.
+
+1. **The world:** a type of its own (`Wasteland`), with its name, icon and scan text in every language. It is drawn from
+   the `habitable` mapset in wasteland colours: ash and scorched ground, seas fouled or dried to salt, old burn scars,
+   a thick haze; no vegetation; no city lights but a colony's own.
+2. **Ship graveyards:** "fields of debris with destroyed/mangled ships of both Humanoid and Riftborne origin, spawning
+   cargo canisters of high-value/rare crafting resources that refresh over a month of in-game time". One to three fields
+   in the system, each a place to fly to (on the navigation list once found), with wrecks of both makes and canisters to
+   scoop. What a pilot has taken comes back over 30 game days (12 hours of play by the clock); the same field for every
+   pilot, each pilot's own takings. The crafting materials are those of the crafting work to come (lithium among them,
+   Part 8); until then the canisters hold the rarest trade goods.
+3. **Precursor sites and structures** "in higher amounts than systems without at least one wasteland world": twice as
+   many (`sites.js`).
+4. **Colonies:** such a system "can still be colonized but will be considerably more prone to attacks by Riftborne":
+   three times as often as another colony in the Rift (a colony on a living world in the Rift: twice, Part 1, item 6).
+5. **Markets:** "guaranteed to have the widest shipyard/outfitting markets with cutting-edge human and precursor gear":
+   a port in such a system, a colony's included once it has a shipyard or outfitter, stocks every hull and module the
+   game has, and the Precursors' gear.
+6. **Missions:** "more missions specifically designed for research and anti-riftborne combat": the boards there carry
+   these kinds oftener, and new missions of both kinds are written for them.
+7. **Exploration data** from such a system "will also pay 150%".
+8. Each item is built on what the game has when it is built (the Riftborn's raids, sites, canisters, contracts, the
+   shipyard and outfitter); what is not there yet (crafting, the Precursors' gear on sale) waits for its own work, and
+   this part says so in its PRs.
+9. Tests: the share is 30% of the Rift's habitable worlds and none in the normal galaxy; a system with one has its
+   graveyards, the same for everyone, refilled in 30 days; twice the sites; raids three times as often; the full
+   shipyard and outfitter; exploration pay at 150%; nothing changes in a system without one.
+
 ## Order of building
 
 1. Part 1 (the facts) and Part 7, items 1 to 3 (the setting and the frame's effects): no download, and visible at once.
    Part 8 (city lights and the two materials) can be built at any time: it needs no maps and no Ultra setting.
 2. Part 6 (clouds) on today's worlds: needs no maps.
 3. Part 2 (the tool and a first hundred maps for review), then the full sets.
-4. Parts 3, 4 and 5, items 1 to 5 (the pack, the choice, the drawing).
+4. Parts 3, 4 and 5, items 1 to 5 (the maps in the game's files, the choice, the drawing).
 5. Part 5, item 6 and Part 6, item 6 (the ground and its sky).
+6. Part 9 (Wasteland worlds): the type and its look with Part 1; its graveyards, sites, raids, markets, missions and pay
+   each as a PR of its own, in that order.
+
+## Other worlds (Desert, Tundra, Barren, Exotic, moons)
+
+The owner, 2026-12-26: no map sets for them ("keep today's look"), "but give them the same atmospheric/weather/climate
+variety. This may change later on." So they keep today's surface, and get what does not need a map: clouds by the air's
+pressure and composition and their slow weather (Part 6), the air's glow by composition, ice by temperature, dust on dry
+windy worlds, tan or black sand (Part 1), Ultra's light (Part 7) and city lights where settled (Part 8).
 
 ## For the owner to decide
 
-1. **Map size and format** (Part 2, item 5): 2048 by 1024 in WebP (about 150 to 250 MB for all) is proposed.
-2. **Where the pack is served from** (Part 3): beside the game in the Library, or a place of its own.
-3. **Vegetation in the Rift and "nothing lives there":** proposed, vegetation there is a look and a scan result only, and
-   the Rift keeps no living worlds in the game's other sums. Or should a Rift world with alien vegetation count as a
-   living world (exploration pay, markets)?
-4. **Maps for other worlds** (Desert, Tundra, Barren, Exotic, moons): not asked for; they keep today's look, with Ultra's
-   light, clouds where they have air, and tan or black sand. Add sets for them later?
-5. **The owner's hardware:** Ultra is checked on the Vivobook and the Dell before it is offered as finished.
+Nothing open: the map size and the Rift's shares were decided on 2026-12-26 (below).
 
 ## Decided
 
 - 2026-12-26, city lights (Part 8): the adjusted placement goes in; amber is coal's, and the light of a world with no
   other light-giving material; yellow-white is sodium's; lithium is added as a material (bright red), for crafting
   recipes in energy-based modules later; tidally locked worlds have lights where they are habitable.
+- 2026-12-26, the questions: the maps ship inside the game's own files; a Rift world with vegetation counts as a living
+  world, and colonies on such worlds are raided more by the Riftborn; no map sets for the other kinds of world, which get
+  the same air, weather and climate variety (this may change later); Ultra is checked on the Thinkpad, the machine the
+  development link is on now.
+- 2026-12-26: the maps are 1024 by 512; 70% of the Rift's habitable worlds have vegetation and are living worlds, the
+  other 30% are Wasteland worlds (Part 9).
