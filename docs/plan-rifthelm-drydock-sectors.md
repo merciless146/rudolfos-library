@@ -25,8 +25,10 @@ item 1 was built):
   Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
   the orrery do not say it has one.
 
-- **Part 7, names of one's own:** built for the star, the worlds and moons and the port (PR #331). Left, track D's third piece:
-  belts and the pilot's other facilities (item 1), and the naming screen's words in the other eight languages.
+- **Part 7, names of one's own: built.** The star, the worlds and moons and the port (PR #331); the belts and the colony's
+  finished facilities, and the naming list's words in the other eight languages (track D: `naming.js` `facilities`, `facName`,
+  `WORDS`; `port.js` `namesBlock`). A facility is a line of the colony's books, no place in space: its name heads it in the
+  colony's list and shows nowhere else. Left: an asteroid port can be named only once the game has been to it in the session.
 
 - **Part 8, where drydocks are:** built (PRs #319 and #330). Left, track D's fourth piece: the 5% lift to the port's trade (item
   3; today the facility adds a little wealth instead).
