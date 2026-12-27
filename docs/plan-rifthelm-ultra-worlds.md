@@ -214,8 +214,8 @@ follows is for a system with at least one of them. Numbers are *start*.
    shapes with its colours dried and drained; a thick haze; no vegetation.
    **The Riftborn's marks** (the owner, 2026-12-26: "To more heavily imply Riftborne presence, there will be a handful of
    small black or blackish-purple splotches on wasteland planets as well, usually in areas of high elevation. City lights
-   will not develop in close proximity to them."): three to seven to a world (*start*), each small (a hundredth to a
-   fiftieth of the world's width), black or blackish-purple with a ragged edge, placed from the world's id, most on its
+   will not develop in close proximity to them."): three to seven to a world (*start*), each small (1.5 to 2.5
+   hundredths of the world's width: the owner, 2026-12-26, "1.5-2.5% is good"), black or blackish-purple with a ragged edge, placed from the world's id, most on its
    high ground and a few lower. No town and no lamp stands within three times a mark's own width of it (*start*), so the
    lights leave a dark ring about each.
 2. **Ship graveyards:** "fields of debris with destroyed/mangled ships of both Humanoid and Riftborne origin, spawning
