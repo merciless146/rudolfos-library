@@ -1894,6 +1894,9 @@ function mapKeys(dt) {
 	if (RG.pressed('yawLeft') || RG.pressed('yawRight')) map.nextTab();
 	if (RG.pressed('showOrrery') && map.tab == 'galaxy') { if (!map.showInOrrery()) say('Pick a star first', '#f2a33a') }
 	if (map.tab == 'orrery' && (RG.pressed('strafeL') || RG.pressed('strafeR'))) map.orrery.step(RG.pressed('strafeR') ? 1 : -1);
+	/* (plan-rifthelm-drydock-sectors.md, Part 10) with the phaser, on the galaxy's tab the same keys open the list of the black holes
+	   within reach and step through it */
+	else if (map.tab != 'orrery' && map.phaser && (RG.pressed('strafeL') || RG.pressed('strafeR'))) { if (map.stepHole(RG.pressed('strafeR') ? 1 : -1)) Snd.cue('tick'); else say(tr('No black hole within reach to pick'), '#f2a33a') }
 	if (RG.pressed('jump')) { closeMap(); requestJump() }
 }
 
@@ -2946,7 +2949,7 @@ function debugPirates(k) {
 if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate(); return game.port }, get station() { return st }, liveryOf: n => liveryOf(n), get duel() { return game.duel }, duelBegin: () => duelBegin(), seesSites: () => seesSites(), navList: () => navList(), scanNow: () => scanNow(), shownFields: () => shownFields(), trafficEvent: (id, e) => trafficEvent(id, e), reboot: () => reboot(), sysDir: x => sysDir(x), navTarget: () => navTarget(), surfacePortAt: sp => surfacePortAt(sp), touchLayout: () => touchLayout(), toClient: (x, y) => { const a = view.toGame(0, 0), b = view.toGame(1000, 1000); return {x: (x - a.x) / (b.x - a.x) * 1000, y: (y - a.y) / (b.y - a.y) * 1000} }, get renderer() { return {software: R.software, antialias: R.antialias, renderer: R.renderer} }, meshIds: () => R.ids(), lose: how => lost(how || 'a test'), BUILD, game, pirates: debugPirates, get s() { return s }, get st() { return st }, lowPower: () => lowPower(), applySettings: w => applySettings(w), get quality() { return quality }, get ship() { return ship }, get fit() { return fit }, settle,
 	/* jump straight to a star (no fuel or time), and dock at once where there's a port */
 	go: star => { enterSystem(star); const p = arrivalPoint(); s.p = p.p; s.q = p.q; s.v = [0, 0, 0]; s.w = [0, 0, 0]; populate() }, dock: () => { if (st) docked() }, near: (b, k) => { s.p = add(b.pos, mul(norm(sub(s.p, b.pos)), b.radius * k)); s.v = [0, 0, 0]; game.tgt = b; game.cruise = {on: false, v: 0, charge: 0} },
-	plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
+	mapAct: a => mapAct(a), plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
 	get drydock() { return dd }, pressJump: () => requestJump(), trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
