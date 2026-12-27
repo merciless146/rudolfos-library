@@ -88,6 +88,11 @@ const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump
 	axes: {pitch: 0, roll: 0, yaw: 0}, ptr: null, touch: Tc.create(), touchAuto: false,
 	tgt: null, npcs: [], shots: [], beams: [], booms: [], cans: [], hatch: false, spill: {}, fields: [], field: null, rocks: [], sweep: 0, surveyT: 0, surveyKey: null, guarded: {}, pcs: null, cloak: null, visits: 0, own: null};
 const say = (text, col) => { if (window.RiftSectors) text = RiftSectors.show(text);   /* (an unclaimed system by its sector's name: sectors.js) */ game.msgs.push({text, col, t: game.t}); if (game.msgs.length > 12) game.msgs.shift() };
+/* (plan-rifthelm-drydock-sectors.md, Part 3, items 3 and 4) a system's name as it is shown: its sector's when it is unclaimed, the
+   pilot's own when they named it. id: the star's own, where the name came from another pilot's game: a star this game has not met
+   is met here, so that its sector is known. Only a system's name is given to this: never what a pilot typed */
+const starMet = id => { const st = id != null && G.byId ? G.byId(id) : null; if (st) void st.name; return st };
+const placeShown = (name, id) => { if (id != null) starMet(id); return window.RiftSectors && name ? RiftSectors.show(String(name)) : name || '' };
 const at = x => [x.x, x.y, x.z];
 const owner = () => game.port ? F.byId(game.port.owner) : null;
 
@@ -4962,12 +4967,12 @@ function wingMissionsHtml() {
 function wingScreen(body, button, close) {
 	const W = game.wing, N = W && W.N, ws = !!RELAY, lan = lanOk();
 	if (N && (N.state == 'ready' || N.state == 'paired' || N.state == 'relay' || N.state == 'connecting')) {
-		const wh = seat => { const x = seat == 0 && N.role == 'host' ? game.star.name : W.where && W.where.get(seat); return (x ? ' · at ' + x : '') + ' · ' + tr(W.off.get(seat) ? 'breaker safety off' : 'breaker safety on') };   /* (0.9.118: the safety) */   /* (0.6.4: where each is) */
-		const who = [W.myName + ' (you' + (N.role == 'host' ? ', the host' : '') + ') · at ' + game.star.name + ' · ' + tr(game.settings.wing.safety ? 'breaker safety on' : 'breaker safety off'), ...[...(W.names || new globalThis.Map()).entries()].filter(([seat]) => seat != (N.role == 'host' ? 0 : N.id)).map(([seat, nm]) => shownName(nm) + (seat == 0 ? ' (the host)' : '') + wh(seat))];
+		const wh = seat => { const x = seat == 0 && N.role == 'host' ? placeShown(game.star.name) : seat == 0 && W.starName ? placeShown(W.starName, W.star) /* (the wing is where its host is: a guest elsewhere hears nothing else of it) */ : W.where && placeShown(W.where.get(seat), W.at && W.at.get(seat)); return (x ? ' · at ' + x : '') + ' · ' + tr(W.off.get(seat) ? 'breaker safety off' : 'breaker safety on') };   /* (0.9.118: the safety) */   /* (0.6.4: where each is) */
+		const who = [W.myName + ' (you' + (N.role == 'host' ? ', the host' : '') + ') · at ' + placeShown(game.star.name) + ' · ' + tr(game.settings.wing.safety ? 'breaker safety on' : 'breaker safety off'), ...[...(W.names || new globalThis.Map()).entries()].filter(([seat]) => seat != (N.role == 'host' ? 0 : N.id)).map(([seat, nm]) => shownName(nm) + (seat == 0 ? ' (the host)' : '') + wh(seat))];
 		body.innerHTML = '<h1 id="ovT">Wing</h1>' + (N.state != 'ready' ? '<p id="wingWait">' + esc(W.wait || 'Connecting…') + '</p>' : '')
 			+ (W.code && N.role == 'host' ? '<p>Wing code: <b id="wingCode" class="duel-code">' + esc(W.code) + '</b>' + (W.how == 'lan' ? ' (on this network)' : ' (give it to up to three friends)') + '</p>' : '')
 			+ (N.state == 'ready' ? '<p class="small">In the wing:</p><ul id="wingWho">' + who.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
-			+ (wingAway() ? '<p class="small" id="wingAway">Your wing is at ' + esc(W.starName || 'another system') + '. Away from it you fly on your own, still in the host\'s galaxy: its markets and colonies wherever you go (your trades go into them), the ships in your system your game\'s.</p>' : '')
+			+ (wingAway() ? '<p class="small" id="wingAway">Your wing is at ' + esc(placeShown(W.starName, W.star) || 'another system') + '. Away from it you fly on your own, still in the host\'s galaxy: its markets and colonies wherever you go (your trades go into them), the ships in your system your game\'s.</p>' : '')
 			+ (N.state == 'ready' ? wingMissionsHtml() : '')
 			+ '<p class="muted small">In a wing, the host\'s galaxy is the world: its markets (your trades go into them) and its colonies. Each of you keeps your own ship, money, cargo and missions; a guest\'s own galaxy waits, untouched, until they leave.</p>';
 		if (N.state == 'ready') chatActs(body, N);   /* (0.9.112: mute and block, and the host's silencing) */
@@ -5172,7 +5177,7 @@ function wingNames(L) {
 function wingWhere(m) {
 	const W = game.wing;
 	if (typeof m.star != 'string' || !Array.isArray(m.at) || !fin(m.day) || !Array.isArray(m.o) || m.o.length != 3 || !m.o.every(fin)) return;
-	W.last = m; W.star = m.star; if (Wz.dayOk(m.sd, m.day)) W.days0.set(m.star, m.sd); W.starName = String(m.name || '').slice(0, 60);
+	W.last = m; W.star = m.star; if (Wz.dayOk(m.sd, m.day)) W.days0.set(m.star, m.sd); W.starName = String(m.name || '').slice(0, 60); starMet(m.star);
 	wingNames(m.names);
 	if (!W.days) {
 		W.days = Wg.joinDays(game.P, game.day, m.day, Sv.shiftDays); game.day = m.day; wingWorld(m, true);   /* (0.6.2) */
@@ -5182,7 +5187,7 @@ function wingWhere(m) {
 }
 /* (a guest) the host's state */
 function wingFromHost(m) {
-	const W = game.wing, now = netNow(); W.star = m.star; W.starName = String(m.name || W.starName || ''); W.last = Object.assign({}, W.last || {}, {star: m.star, at: m.at, name: m.name, day: m.day, o: m.o});
+	const W = game.wing, now = netNow(); W.star = m.star; W.starName = String(m.name || W.starName || ''); starMet(m.star); W.last = Object.assign({}, W.last || {}, {star: m.star, at: m.at, name: m.name, day: m.day, o: m.o});
 	if (Wz.dayOk(m.sd, m.day)) W.days0.set(m.star, m.sd);
 	if (typeof m.day == 'number' && isFinite(m.day)) game.day = m.day;   /* (2026-12-26: the wing's clock is its host's: a guest runs on from it between the host's reports, and is set to it at each) */
 	if (Array.isArray(m.wh)) {   /* (0.6.4: where each is; 0.6.5: who keeps each system) */
@@ -5246,7 +5251,7 @@ function wingFromGuest(m, f) {
 	offHeard(f, Wz.offIn(m));   /* (0.9.118) */
 	if ((W.spots.get(f) || {}).star != m.star) W.since.set(f, game.t);   /* (0.6.5: since when they're there; 0.9.104: by their own state, as 'world?' comes first and had already set W.at) */
 	{ const me = Ne.unpackShip(m.me, m.o); if (me) wingSpot(f, {star: m.star, p: me.p, f: Fl.forward(me), sd: Wz.dayOk(m.sd, game.day) ? m.sd : null}, Wz.starIn(m)) }   /* (0.9.104) */
-	W.at.set(f, m.star); if (typeof m.sn == 'string') W.where.set(f, m.sn.replace(/[<>]/g, '').slice(0, 60));   /* (0.6.4) */
+	W.at.set(f, m.star); starMet(m.star); if (typeof m.sn == 'string') W.where.set(f, m.sn.replace(/[<>]/g, '').slice(0, 60));   /* (0.6.4) */
 	if (m.star != game.star.id) {   /* (not here: away from the wing) */
 		farGone('w' + f); game.npcs = game.npcs.filter(n => n.member !== f); wingPad(f, null);
 		const k = W.keepOf.get(m.star); if (k != null && k !== f) W.N.sendTo(k, Object.assign({}, m, {k: 'kin', fs: f}));   /* (0.6.5: to the one keeping their system) */
@@ -5756,7 +5761,7 @@ function chatMake() {
 		opened: () => { game.radial = null; Tc.release(game.touch); chatPlace(); chat.voice.draw(true); mouseLock.sync() },
 		closed: focus => { if (focus) { const b = $('ov').hidden ? null : $('ovBtns').querySelector('button'); if (b) b.focus(); else if (Port.isOpen()) Port.focus(); else hud.focus() } chatPlace(); chat.voice.draw(true); mouseLock.sync() },
 		may: chatMay, labels: chatWords,
-		who: (kind, ch) => kind == 'battle' ? ch == 'team' ? 'Read by your own side only.' : 'Read by everyone in the room, on both sides.' : kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : 'Read by the pilots of your wing in this star system.',
+		who: (kind, ch) => kind == 'battle' ? ch == 'team' ? 'Read by your own side only.' : 'Read by everyone in the room, on both sides.' : kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : game.star ? ['Read by the pilots of your wing in this star system: {name}.', {name: placeShown(game.star.name)}] : 'Read by the pilots of your wing in this star system.',   /* (plan-rifthelm-drydock-sectors.md, Part 3, item 3: the system by the name it is shown by) */
 		nameless: seat => chat.kind == 'duel' ? tr('The other pilot') : tr('Pilot {n}', {n: seat + 1})});
 	/* and voice beside it (voiceui.js): the same channels and names; the game's sound a little lower while others speak */
 	chat.voice = VoU.create({T: tr, RG, chat: chat.ui, settings: () => game.settings.voice, save: persist, codes: a => RG.bindings()[a] || [], keyName: St.keyName, deaf: () => !$('ov').hidden && !!document.querySelector('#ovBody .st-page'), duck: k => Snd.duck(k), coarse: () => !!game.phone || matchMedia('(pointer: coarse)').matches, labels: chatWords,
