@@ -57,7 +57,7 @@ try {
 	ok('17. a jump is as it was: to the other star, ten hours to make ready, five to rest', j.ok && tj && tj.jumped && !tj.local && p.carrier.at.star == far.id && Math.abs(p.carrier.ready - (j.at + 5 / 24)) < 1e-12 && Cr.cancelMove(fresh(1)).ok === false);
 	/* the words */
 	const langs = I.LANGS.slice(1).map(l => l[0]), words = Object.keys(W.WORDS);
-	ok('18. the map\'s carrier words are in all nine languages, each keeping its {n} and {w}', words.length == 5 && words.every(en => langs.every(l => { const t = W.WORDS[en][l]; return typeof t == 'string' && t && (en.match(/\{\w\}/g) || []).every(v => t.includes(v)) })), words);
+	ok('18. the map\'s carrier words are in all nine languages, each keeping its {n} and {w}', words.length >= 11 && words.every(en => langs.every(l => { const t = W.WORDS[en][l]; return typeof t == 'string' && t && (en.match(/\{\w\}/g) || []).every(v => t.includes(v)) })), words);
 	const src = ['orrery.js', 'map.js'].map(f => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n'), asked = [...src.matchAll(/'((?:Move carrier here|Withdraw the carrier\\'s order|Your carrier[^']*))'/g)].map(m => m[1].replace(/\\'/g, '\''));
 	ok('19. every carrier string the orrery and the star map ask for is among them, and index.html loads them', asked.length >= 5 && asked.every(x => W.WORDS[x]) && /<script src="carrierwords\.js"><\/script>/.test(fs.readFileSync(path.join(DIR, 'index.html'), 'utf8')), asked);
 } catch (e) { ok('ran to the end', false, String(e && e.stack || e)) }
