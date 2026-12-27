@@ -11,9 +11,9 @@ it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 drawing, 0.9.16, PR #175; its controls, 0.9.20), with the orrery's **Move carrier here**. **Part 3 is built:** owning one
 (0.9.96: buying, naming, one to a pilot, services fitted, selling back, the save; `carriers.js`), its model and its hold
 (0.9.100), its pads, the flown docking and its solid hull (plan-rifthelm-drydock-sectors.md Part 9), and what its services do
-aboard ("As built: the services" under Part 3); the market is standard and free. **Part 4 is built but for** a route of
-several jumps given at once (item 2) and the power's notice on arrival (item 5): the jump from the star map, the move
-within a system from the orrery and the star map's mark of where it is are in. **Part 5 in part:** nothing attacks it, free traders
+aboard ("As built: the services" under Part 3); the market is standard and free. **Part 4 is built:** the jump from the
+star map, the move within a system from the orrery, the star map's mark of where it is, a route of several jumps given at
+once (item 2) and the power's notice on arrival (item 5). **Part 5 in part:** nothing attacks it, free traders
 work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
 carried along, may use the services open to a guest, have it on their star map and orrery, and the owner's list says who
 may dock (item 3); not built are the security patrols about it (item 1). **Parts 6 and 7 are not
@@ -201,15 +201,46 @@ site): the jump to another system (`carriers.js` `MOVE`, `canMove`, `orderMove`,
 map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making ready and five resting, Fuel burnt from its own hold
 (a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
 places of item 4 but the safety distance, and the save. **The short move within a system and the orrery's button (item 1)**
-built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **Not built:** a
-route of several jumps given at once (item 2), the power's notice on arrival (item 5). **The star map's mark of where it
+built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **A route of
+several jumps given at once (item 2) and the power's notice on arrival (item 5)** are built (track C, 2026-12-27: "As built:
+the route" and "As built: the power's notice" below). **The star map's mark of where it
 is** is built (track C, 2026-12-27; `map.js` `M.carrierAt`, `play.js` `mapCarrier`; 6 checks in
 `tests/rifthelm_carriermark_t.js`, 12 in `tests/rifthelm_carriermark_browser_t.js`): a green diamond with its name under the
 star it is parked at and, ordered to jump, a hollow one under the star it is bound for, joined to it by a dashed line; each
 picks its star; drawn only in the galaxy the carrier is in (the map shows the galaxy or the Rift). The star's card says "Your
 carrier NAME is parked here" (", under orders"), in nine languages.
-Of item 3: a pilot flying nearby is not told beforehand to land; they are told when it has gone ("without you"). Of item 6's
-tests: all but the notice and the route (`tests/rifthelm_carriermove_t.js`, `tests/rifthelm_carriermove_browser_t.js`).
+Of item 3: a pilot flying nearby is not told beforehand to land; they are told when it has gone ("without you"). Item 6's
+tests: `tests/rifthelm_carriermove_t.js`, `tests/rifthelm_carriermove_browser_t.js`, and the route's and the notice's below.
+
+**As built: the route** (`carriers.js` `planRoute`, `orderRoute`, `routeTick`, `ROUTE`; `play.js` `carrierOrder`,
+`carrierMoveStep`; `map.js`; `port.js`; 19 checks in `tests/rifthelm_carrierroute_t.js`, 11 in
+`tests/rifthelm_carrierroute_browser_t.js`):
+- **Move carrier here** on a star farther than one jump orders a route to it: stops each within 40 pc of the last, each the
+  star that makes the most way towards the end (looked for in a small ball at the far edge of the jump's reach, as a ship's
+  route is), never the Maw, a front, or the home system of a power the pilot is at odds with; *start* sixteen jumps at most.
+  The ship is told the jumps, the parsecs, the Fuel in all, the first stop and its hour, and the hour it is at the end.
+- One jump at a time, by the jump's own rules: ten hours making ready, five resting, then the next is ordered by itself.
+  The record is `c.route = {stops: [{star, p, name}], world}`, the end last; the jump in hand is `c.move` as ever. At a stop
+  it parks by the star; at the end by the world a single jump would have chosen.
+- **Fuel:** refused unless the Fuel for the whole route is in its hold at the order (reckoned by its load then); set aside
+  jump by jump. A jump that cannot be ordered when its turn comes ends the route where the carrier is, and says why.
+- On a route it takes no other order, of either kind, also while resting at a stop. Withdrawn from the star map (the same
+  button on the end star) or from the carrier's screen, the jump in hand's Fuel is given back and the route given up.
+- The star map joins the stops in turn from the carrier's mark, a dot at each, the hollow mark at the end. The carrier's
+  screen says the jump in hand, how many follow and where it ends; at a stop, when its drive is rested and what comes next.
+- **Choices where the plan was silent.** The route is the fewest stops this search finds, not the least Fuel. It does not
+  go round a hostile power's space: each arrival there is fined (below). A wing's guests are told of each jump as it is
+  ordered, as of any jump, not of the route. The route is found in the galaxy the pilot's map shows; a carrier in the other
+  one is refused as before (it has no phaser).
+
+**As built: the power's notice** (`carriers.js` `notice`, `NOTICE`; `play.js` `carrierMoveStep`; the same tests): when it
+has jumped into a system in a great power's space, that power says so. *Start:* a welcome where the pilot is Friendly or
+better, or of that power's own people; a note where Neutral; "it is watched" where Unfriendly; and where the pilot is Hostile
+(-500 or below, or commissioned by its enemy) **a fine of 50,000 SU in that power's coin, owed as a bounty there is** (paid at
+its ports; its patrols treat the pilot as wanted), once for each arrival. None in space no power holds, on a front (it cannot
+park there), or in the Rift; a move within a system is no arrival. The capital's own system is still refused to a pilot at
+odds with that power (item 4). Choices where the plan was silent: the fine is a bounty because the game has no other debt to
+a power; an Unfriendly pilot is warned and not fined ("a fine in a hostile one's space").
 
 **As built: the move within a system** (`carriers.js` `SHIFT`, `canShift`, `orderShift`; `orrery.js`'s panel button; `play.js`
 `carrierShift`, `carrierMoveStep`; `carrierwords.js`; 19 checks in `tests/rifthelm_carriershift_t.js`, 16 in
