@@ -22,6 +22,7 @@
    and the same skin and fog) draw instanced too, in the caller's order of the solid items (Parts 2-3's grouping and
    nearest-first order kept), each batch where its first copy stood and its copies nearest first. F.batch false draws
    each item and each lamp on its own, as before (Part 5's check compares the pictures).
+   (M6.1, docs/plan-rifthelm-core.md) hole: a black hole drawn by maw.js, {pos, rs, axis, t, lens, slow, out}.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -394,6 +395,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	P.lampI = prog(head + `in vec2 aP; in vec2 iC; in vec2 iS; in vec4 iCol; in float iW; out vec2 vQ; flat out vec3 vCol; flat out float vA, vW;\nvoid main() { vQ = aP; vCol = iCol.rgb; vA = iCol.a; vW = iW; gl_Position = vec4(iC + aP * iS, 0.0, 1.0); }`,
 		head + NV + `in vec2 vQ; flat in vec3 vCol; flat in float vA, vW; out vec4 o;\nvoid main() { float r = length(vQ); if (r > 1.0) discard; float a = vA * (pow(1.0 - r, 2.4) * 0.7 + smoothstep(0.5, 0.15, r)); o = vec4(nightVision(mix(vCol, vec3(1.0), smoothstep(0.2, 0.0, r) * 0.6) * a), 1.0); gl_FragDepth = log2(1.0 + max(vW, 0.0)) / log2(1.0 + ${FAR.toExponential()}); }`,
 		[['aP', 0], ['iC', 1], ['iS', 2], ['iCol', 3], ['iW', 4]]);
+	const MAW_GL = typeof window != 'undefined' && window.RiftMaw ? window.RiftMaw.webgl(gl, {prog, NV, FAR}) : null;   /* (M6.1: its programs are made the first time a hole is drawn) */
 	const U = {}; for (const k in P) { U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } }
 	const meshes = {};
 	/* a mesh's GPU memory goes when it's replaced or the system is left (before 0.1.2 every system's meshes were kept, about
@@ -740,6 +742,9 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
 		}
 		gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE);
+		/* (M6.1, docs/plan-rifthelm-core.md) F.hole: a black hole drawn right (maw.js: its shadow, photon ring and turning
+		   disc; with F.hole.lens the sky drawn so far bent round it), over the sky and the glows and under everything else */
+		if (F.hole && MAW_GL && !OFF.hole) MAW_GL.draw(F, B, K, w, h, {fb: O ? (OFF.msaa ? O.fb : O.ms || O.fb) : null, ms: !!(O && O.ms && !OFF.msaa), float: !!(O && O.float)});
 		/* bodies from afar, as sprites */
 		gl.useProgram(P.sprite); camUniforms('sprite', B, K); gl.uniform1f(U.sprite.uNV, nv); gl.uniform1f(U.sprite.uEm, em); gl.bindVertexArray(squad);
 		for (const it of F.items) {
@@ -916,6 +921,7 @@ function canvas2d(cv) {
 			const r = Math.max((g.min || 0.03) * h / 2, g.radius / p[2] * S * (g.scale || 6)), gr = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
 			gr.addColorStop(0, rgb(g.col, g.alpha || 1)); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r); ctx.globalCompositeOperation = 'source-over';
 		}
+		if (F.hole && typeof window != 'undefined' && window.RiftMaw) window.RiftMaw.canvas(ctx, F, B, S, w, h);   /* (M6.1: a black hole's shadow, ring and disc) */
 		/* everything solid as a list of polygons and discs, far to near */
 		const draw = [];
 		for (const it of F.items) {
