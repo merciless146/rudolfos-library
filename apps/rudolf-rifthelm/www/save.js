@@ -498,6 +498,7 @@ function absorb(P, gal, id) {
 }
 
 const RiftSave = {get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
-	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey, story};
+	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey};
 if (typeof module != 'undefined') module.exports = RiftSave; else root.RiftSave = RiftSave;
+RiftSave.story = story;   /* (M6.3: the story's saved form, for the tests) */
 })(typeof window != 'undefined' ? window : this);
