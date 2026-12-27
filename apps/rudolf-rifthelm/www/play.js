@@ -1883,7 +1883,7 @@ function mapAct(act) {
 	if (act == 'close') closeMap();
 	else if (act == 'home') map.home();
 	else if (act == 'in') map.zoom(1 / 1.6);
-	else if (act == 'carrier') { if (map.sel) carrierOrder(map.sel); mapCarrier() }   /* (your carrier, sent to the star picked: carriers.js MOVE) */
+	else if (act == 'carrier') { if (map.sel && !wingGuest()) carrierOrder(map.sel); mapCarrier() }   /* (your carrier, sent to the star picked: carriers.js MOVE) */
 	else if (act == 'grid') { map.grid = !map.grid; game.settings.mapGrid = map.grid; persist(); Snd.cue('tick') }   /* (the sectors' grid: sectors.js) */
 	else if (act == 'out') map.zoom(1.6);
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
@@ -3366,7 +3366,13 @@ function carrierHere() {
 /* ---------------- (the carriers plan, Part 4; the owner, 2026-12-26) moving the carrier ----------------
    Ordered from the star map (a star picked, "Move carrier here"); it makes ready for ten hours of the clock, jumps, and is there.
    Aboard when it jumps, the pilot goes with it; flying beside it, they are left; elsewhere, its arrival is told. */
-const mapCarrier = () => { const Cr = window.RiftCarriers, c = wingGuest() ? null : Cr && game.P && Cr.of(game.P);   /* (a wing's guest: their own carrier is not in the host's galaxy, and is not ordered about from it) */ if (map) map.carrier = c ? {name: c.name, at: c.at.star, world: c.at.world || null, move: c.move ? c.move.star : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null} : null };   /* (world, local, moveWorld: for the orrery, its move within a system) */
+/* (track C: Part 4's mark on the star map, and Part 5, item 3's "the host's carrier on a guest's orrery and star map") what the map is told of
+   the carrier: the pilot's own; for a wing's guest the host's, as the host tells it (wing.js packCarrier), marked `guest` so that it is
+   shown and not ordered about. p, moveP: where it is and where it is bound, in parsecs, for the star map's mark; atName: its system's name */
+const mapCarrier = () => { const Cr = window.RiftCarriers, fc = wingGuest() ? game.wing.fc : null, c = wingGuest() ? null : Cr && game.P && Cr.of(game.P);   /* (a wing's guest: their own carrier is not in the host's galaxy, and is not ordered about from it) */
+	if (!map) return;
+	map.carrier = c ? {name: c.name, at: c.at.star, p: c.at.p.slice(), atName: c.at.name, world: c.at.world || null, move: c.move ? c.move.star : null, moveP: c.move ? c.move.p.slice() : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null}   /* (world, local, moveWorld: for the orrery, its move within a system) */
+		: fc ? {name: fc.name, at: fc.star, p: fc.at.slice(), atName: (T.starAt(fc.star, fc.at) || {}).name || null, world: fc.world || null, move: fc.move ? fc.move.star : null, moveP: fc.move ? fc.move.at.slice() : null, local: !!(fc.move && fc.move.local), moveWorld: fc.move ? fc.move.world || null : null, guest: true, owner: shownName(game.wing.names.get(0) || 'the wing\'s host')} : null };
 function carrierOrder(star) {
 	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P); if (!c) return;
 	if (c.move && c.move.star == star.id) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
@@ -3380,7 +3386,7 @@ function carrierOrder(star) {
 /* (the carriers plan, Part 4, item 1; the owner, 2026-12-26) a move within its system, ordered from the orrery: the body picked
    there, "Move carrier here"; the same button on the body it is bound for withdraws the order */
 function carrierShift() {
-	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P), t = map && map.orrery && map.orrery.target(); if (!c) return;
+	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P), t = map && map.orrery && map.orrery.target(); if (!c || wingGuest()) return;   /* (a guest's own carrier is not in the host's galaxy) */
 	if (!t || !t.o) { say('Pick a body in the orrery first', '#f2a33a'); Snd.cue('refused'); return }
 	const o = t.o, body = {name: o.name, kind: o.main || o.companion ? 'star' : o.kind, main: !!o.main}, world = body.main ? null : body.name;
 	if (c.move && c.move.local && c.at.star == t.star.id && (c.move.world || null) == world) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
@@ -3427,7 +3433,7 @@ function wingCarrierTell(seat) {
    off where they were */
 function wingCarrierIn(m) {
 	const W = game.wing, was = W.fc || null, fc = m.c == null ? null : Wg.unpackCarrier(m.c); if (m.c != null && !fc) return;
-	W.fc = fc; if (!scene) return;
+	W.fc = fc; mapCarrier(); if (!scene) return;   /* (the map, open or not, has it where it is now) */
 	if (fc && Wz.dayOk(fc.sd, game.day)) W.days0.set(fc.star, fc.sd);
 	if (JSON.stringify(was && was.col) != JSON.stringify(fc && fc.col)) R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));
 	const aboard = game.aboard && game.docked && game.cs && game.cs.guest, pad = game.cs && game.cs.pad;

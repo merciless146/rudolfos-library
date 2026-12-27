@@ -12,11 +12,11 @@ drawing, 0.9.16, PR #175; its controls, 0.9.20), with the orrery's **Move carrie
 (0.9.96: buying, naming, one to a pilot, services fitted, selling back, the save; `carriers.js`), its model and its hold
 (0.9.100), its pads, the flown docking and its solid hull (plan-rifthelm-drydock-sectors.md Part 9), and what its services do
 aboard ("As built: the services" under Part 3); the market is standard and free. **Part 4 is built but for** a route of
-several jumps given at once (item 2), the power's notice on arrival (item 5) and the star map's mark of where it is: the jump
-from the star map and the move within a system from the orrery are in. **Part 5 in part:** nothing attacks it, free traders
+several jumps given at once (item 2) and the power's notice on arrival (item 5): the jump from the star map, the move
+within a system from the orrery and the star map's mark of where it is are in. **Part 5 in part:** nothing attacks it, free traders
 work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
-carried along, may use the services open to a guest, and the owner's list says who may dock (item 3); not built are the
-security patrols about it (item 1) and the host's carrier on a guest's orrery and star map. **Parts 6 and 7 are not
+carried along, may use the services open to a guest, have it on their star map and orrery, and the owner's list says who
+may dock (item 3); not built are the security patrols about it (item 1). **Parts 6 and 7 are not
 built. Part 8** (the Rift drive) is planned only and waits on the owner's answers at its end. Numbers marked *start* are
 starting values, to be tuned in play. The owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
@@ -202,8 +202,12 @@ map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making re
 (a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
 places of item 4 but the safety distance, and the save. **The short move within a system and the orrery's button (item 1)**
 built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **Not built:** a
-route of several jumps given at once (item 2), the power's notice on arrival (item 5), the star map's mark of where it is
-(its card says "is parked here" and "is under orders to jump here" for the star picked; nothing is drawn on the map itself).
+route of several jumps given at once (item 2), the power's notice on arrival (item 5). **The star map's mark of where it
+is** is built (track C, 2026-12-27; `map.js` `M.carrierAt`, `play.js` `mapCarrier`; 6 checks in
+`tests/rifthelm_carriermark_t.js`, 12 in `tests/rifthelm_carriermark_browser_t.js`): a green diamond with its name under the
+star it is parked at and, ordered to jump, a hollow one under the star it is bound for, joined to it by a dashed line; each
+picks its star; drawn only in the galaxy the carrier is in (the map shows the galaxy or the Rift). The star's card says "Your
+carrier NAME is parked here" (", under orders"), in nine languages.
 Of item 3: a pilot flying nearby is not told beforehand to land; they are told when it has gone ("without you"). Of item 6's
 tests: all but the notice and the route (`tests/rifthelm_carriermove_t.js`, `tests/rifthelm_carriermove_browser_t.js`).
 
@@ -308,7 +312,10 @@ and its browser test.
      pilots, which nothing in the game does yet: left for the owner to ask for.
    - Only the seats, the open services and whether the stores are open travel: no friends' names, no hold, no prices. A host
      running an older game says none of it, and is taken as before (the whole wing may dock, no services).
-   Not built: the host's carrier on a guest's orrery and star map.
+   **As built: the host's carrier on a guest's maps** (track C, 2026-12-27; the same tests as the star map's mark): a guest's
+   star map marks the host's carrier as it marks a pilot's own, and the guest's orrery shows it by its world, both as "the
+   wing's carrier" (in nine languages), with where it is bound; they follow the host's orders as they are told. A guest has no
+   "Move carrier here" on either map. The guest's own carrier is on their maps again when they leave the wing.
 4. Tests: depot savings at a colony, traffic using the market, the wing's docking.
 
 ### Part 6. Handed on: a Hardcore pilot's beneficiary
