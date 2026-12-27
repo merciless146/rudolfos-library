@@ -58,7 +58,7 @@ function coloniesOk(cl, star) { return Array.isArray(cl) && cl.length <= 8 && cl
 function packNpc(n, o, full, hostile, on, main) {
 	const x = {i: n.id, me: Ne.packShip(n.s, o), c: Ne.packCond(n.cs), h: hostile ? 1 : 0};
 	if (main && main != o) x.at = o;   /* (0.9.104) its own centre */
-	if (Number.isInteger(on) && on >= 0 && on <= 3) x.o = on;   /* (0.9.82) which of the wing it is after (its seat: 0 the host), for the target display's colours */
+	if (Number.isInteger(on) && on >= 0 && on < WING.seats) x.o = on;   /* (0.9.82) which of the wing it is after (its seat: 0 the host), for the target display's colours */
 	if (full) {
 		x.s = n.ship.id; x.r = n.role; x.f = n.faction; x.nm = n.name;
 		if (n.wanted) x.wa = {code: n.wanted.code, amount: n.wanted.amount};
@@ -68,7 +68,7 @@ function packNpc(n, o, full, hostile, on, main) {
 function unpackNpc(x, o) {
 	if (!x || !str(x.i, 40) || !Ne.condOk(x.c)) return null;
 	const me = Ne.unpackShip(x.me, o); if (!me) return null;
-	const out = {id: x.i, me, cond: x.c, hostile: x.h === 1, on: Number.isInteger(x.o) && x.o >= 0 && x.o <= 3 ? x.o : null};
+	const out = {id: x.i, me, cond: x.c, hostile: x.h === 1, on: Number.isInteger(x.o) && x.o >= 0 && x.o < WING.seats ? x.o : null};
 	if (x.s !== undefined) {
 		if (!str(x.s, 40) || !str(x.r, 20) || !(x.f == null || str(x.f, 40)) || !str(x.nm, 80)) return null;
 		out.full = {ship: x.s, role: x.r, faction: x.f || null, name: x.nm.replace(/[<>]/g, ''), wanted: x.wa && str(x.wa.code, 8) && fin(x.wa.amount) && x.wa.amount >= 0 && x.wa.amount < 1e10 ? {code: x.wa.code, amount: x.wa.amount} : null};

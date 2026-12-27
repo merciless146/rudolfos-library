@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -165,14 +165,14 @@ async function start() {
 	/* (0.5.5) the saves: the game's own value holds the settings; 'galaxy' the galaxy the pilots share; 'pilot-1' to
 	   'pilot-6' a pilot each (save.js). The save, unless the URL asks for a particular system, port or ship */
 	const known = {powers: majors.length, ports: Object.keys(Sc.STATION), ships: [...S.ships(), ...S.precursors()].map(x => x.id)};
-	const fresh = ['power', 'port', 'ship', 'day'].some(k => Q.has(k)), duel = Q.has('duel');
+	const fresh = ['power', 'port', 'ship', 'day'].some(k => Q.has(k)), duel = Q.has('duel'), air = !duel && Q.has('orbit'), own = duel || air;   /* (own: a game of its own, nothing of it saved) */
 	let base = null, gal = null, oldGalaxy = false;
 	try { base = await RG.load() } catch (e) { base = null }
 	try { gal = Sv.unpackGalaxy(await loadGalaxy()) } catch (e) { gal = null }
 	{ const b = Sv.unpack(base, known); if (b && b.oldGalaxy) oldGalaxy = true;
 	  /* a save from before 0.5.5 (one value, its pilot in it), or one loaded from such a file: the galaxy and pilot 1 */
-	  if (!duel && b && b.ship && b.player) { const m = Sv.migrate(base, migrateNames(base)); if (m) { gal = m.galaxy; await savesReset(); await RG.save(m.pilot, 'pilot-1'); await saveGalaxy(gal) } }
-	  if (base && !base.settingsOnly) { base = {settingsOnly: true, settings: b && b.settings || base.settings}; if (!duel) await RG.save(base) } }
+	  if (!own && b && b.ship && b.player) { const m = Sv.migrate(base, migrateNames(base)); if (m) { gal = m.galaxy; await savesReset(); await RG.save(m.pilot, 'pilot-1'); await saveGalaxy(gal) } }
+	  if (base && !base.settingsOnly) { base = {settingsOnly: true, settings: b && b.settings || base.settings}; if (!own) await RG.save(base) } }
 	/* the settings: the account's (a first game follows Rudolf OS's language, or the browser's) */
 	const set0 = Sv.unpack(base, known);
 	game.settings = St.sanitise(set0 && set0.settings, Object.keys(KEYS), I18.LANGS.map(l => l[0]));
@@ -185,11 +185,11 @@ async function start() {
 	/* Rudolf OS's language changed, or stopped being shared: follow it if that's the choice */
 	RG.on('settings', () => { if (game.settings.lang == 'os') applySettings('lang') });
 	/* (0.9.15) the app's two games (chooser.js): the choice when none is remembered; Flashpoint's page if it's the one */
-	if (!duel) { const which = await RiftChoice.pick({RG, Q, here: 'rifthelm'}); if (which != 'rifthelm') { location.replace(RiftChoice.url(which, 'rifthelm')); return } }
+	if (!own) { const which = await RiftChoice.pick({RG, Q, here: 'rifthelm'}); if (which != 'rifthelm') { location.replace(RiftChoice.url(which, 'rifthelm')); return } }
 	/* (0.5.5) which pilot: the one played last; the pilots' screen when asked for (?pilots) or when none was; a new
 	   pilot in the first free slot when there's none at all, or when the URL asks for a particular start */
 	let slot = null, sv = null;
-	if (!duel) {
+	if (!own) {
 		const any = gal.slots.some(Boolean), free = gal.slots.findIndex(x => !x);
 		if (fresh) slot = free >= 0 ? free : 0;
 		else if (Q.has('pilots') || (gal.cur == null && any)) { $('load').style.display = 'none'; slot = await choosePilot(); $('load').style.display = ''; try { history.replaceState(null, '', location.pathname + (pilotsUrl(false) ? '?' + pilotsUrl(false) : '')) } catch (e) {} }
@@ -203,14 +203,16 @@ async function start() {
 	/* the player: from the save; or, for a new pilot, the origin from the URL or chosen here */
 	/* (0.5.0) duels: their own game, nothing saved but the settings */
 	if (duel) game.duel = {m: null, pick: Du.ROSTER[0].id, opp: null, seed: 1 + Math.floor(Math.random() * 1e6)};
-	let originIdx = duel ? 0 : ok ? sv.power : Q.has('power') ? Math.max(0, Math.min(majors.length - 1, +Q.get('power'))) : null;
+	/* (the Stage D plan, Part D8) over a Flashpoint battle: a galaxy of its own too, so that nothing said by another's game reaches this one's */
+	if (air) { const me = gal.slots[gal.cur]; game.air = {name: me && me.name || '', pick: Du.ROSTER[0].id, P: null, on: false, end: null}; game.galaxy = gal = Sv.newGalaxy(200); Wg.WING.seats = Af.AF.seats }
+	let originIdx = own ? 0 : ok ? sv.power : Q.has('power') ? Math.max(0, Math.min(majors.length - 1, +Q.get('power'))) : null;
 	if (originIdx == null) { $('load').style.display = 'none'; originIdx = await chooseOrigin(oldGalaxy); $('load').style.display = '' }
 	game.power = originIdx;
 	game.home = majors[game.power];
-	game.P = !duel && ok && sv.player ? sv.player : Tr.newPlayer(game.home.id);
-	if (!duel && !ok) Sv.joinGalaxy(game.P, gal, game.pilotId);   /* (a new pilot arrives in the galaxy as it is) */
+	game.P = !own && ok && sv.player ? sv.player : Tr.newPlayer(game.home.id);
+	if (!own && !ok) Sv.joinGalaxy(game.P, gal, game.pilotId);   /* (a new pilot arrives in the galaxy as it is) */
 	/* (0.5.6) a new pilot's name, difficulty and Hardcore (career.js): asked for here, or from the URL for a set start */
-	if (!duel && !ok) Cr.make(game.P, fresh ? {name: Q.get('name'), diff: Q.get('diff'), hardcore: Q.has('hardcore')} : await chooseCareer(game.home));
+	if (!own && !ok) Cr.make(game.P, fresh ? {name: Q.get('name'), diff: Q.get('diff'), hardcore: Q.has('hardcore')} : await chooseCareer(game.home));
 	if (Q.has('ship') && !ok) game.P.ship.model = Q.get('ship');
 	Co.registerScrips(game.P);
 	game.homePort = !ok && Sc.STATION[Q.get('port')] ? Q.get('port') : ok && sv.version == 1 ? sv.port : 'halo';
@@ -222,13 +224,13 @@ async function start() {
 	ship = O.derive(baseShip, game.P.ship.fit);
 	game.day = ok ? sv.day : Q.has('day') ? +Q.get('day') : (gal.day || 200);
 	game.fuelU = ok ? Math.min(ship.cells, sv.fuelU != null ? sv.fuelU : sv.fuel * ship.cells) : ship.cells;   /* (0.9.1: cells, fuel.js; a save from before, its fraction of the tank) */
-	const here = !duel && ok && sv.star ? T.starAt(sv.star.id, sv.star.p) : null;
+	const here = !own && ok && sv.star ? T.starAt(sv.star.id, sv.star.p) : null;
 	game.lastPort = ok && sv.lastPort ? T.starAt(sv.lastPort.id, sv.lastPort.p) : null; game.lastPortId = ok && sv.lastPort && sv.lastPort.port || T.ORBITAL;
 	/* renderer, then the system */
 	R = Re.create(gl, {canvas2d: Q.has('canvas'), antialias: game.settings.graphics.aa});
 	loadSkins();   /* (0.7.7) */
 	loadPaints();   /* (0.9.60) */
-	enterSystem(duel ? duelStar() : here || game.home.star);
+	enterSystem(own ? duelStar() : here || game.home.star);
 	view = RG.fit(hud, (w, h) => ({w, h}));
 	/* (the 3D view's resolution: the screen's, times the Resolution setting) */
 	RG.on('resize', v => { game.lastView = v; W = v.w; Hh = v.h; sizeCanvas() });
@@ -236,13 +238,14 @@ async function start() {
 	map = Map.create();
 	pointers();
 	if (duel) duelArena();
+	else if (air) { airShip(); game.sweep = 0 }
 	else if (ok) resume(sv);
 	else {
 		/* a new game starts docked at the capital, in the starport */
 		launch(true); game.lastPort = game.star; game.lastPortId = T.ORBITAL;
 		if (st && !Q.has('spawn')) { game.docked = true; portSeen(); game.dockPort = game.port; { const C = atcOf(game.port), r = Atc.request(C, 'me', Atc.classOf(baseShip), game.t); Atc.docked(C, 'me'); game.clearance = {port: T.ORBITAL, pad: r.pad || 1, until: Infinity} } say('Welcome to ' + st.name + '. Your ' + ship.name + ' is ready.') }
 	}
-	if (ok && sv.routeTo && !duel) game.pendingRoute = sv.routeTo;
+	if (ok && sv.routeTo && !own) game.pendingRoute = sv.routeTo;
 	$('load').remove();
 	/* sound starts on the first touch, click or key (browsers insist) */
 	const unlock = () => Snd.unlock();
@@ -263,7 +266,7 @@ async function start() {
 	if (game.docked) openPort();
 	/* (0.9.87: a debug session's clock can be stopped and stepped, for the tests and the film: RiftDebug.step) */
 	RG.loop(DEBUG ? dt => { if (!game.frozen) update(dt) } : update, DEBUG ? () => { if (!game.frozen) draw() } : draw, DUEL_LOOP);
-	if (duel) overlay('duel');
+	if (duel) overlay('duel'); else if (air) overlay('air');
 	hud.focus();
 }
 /* a star system: its bodies, its port (if any), meshes and sky */
@@ -378,7 +381,7 @@ function resume(sv) {
 }
 /* save now (gamekit keeps it); quietly, at most once a second */
 function persist() {
-	if (!s || !fit || game.duel || game.lostForGood) return;   /* (0.5.6: nothing of a lost Hardcore pilot is saved again) */
+	if (!s || !fit || game.duel || game.air || game.lostForGood) return;   /* (0.5.6: nothing of a lost Hardcore pilot is saved again) */
 	if (game.saving) { game.savePending = true; return }   /* (a save asked for meanwhile follows the one under way, so the last word is kept) */
 	game.savePending = false;
 	game.saving = true; game.savedAt = game.t;
@@ -1310,7 +1313,7 @@ const gsBit = pc => isGuard(pc.struct.type) ? window.RiftSites.BITS.warden(pc.st
 const gsBitDone = (pc, rec) => !!(rec.b & gsBit(pc));
 function wardenDown(g, n) { const r = X.siteRec(game.P, game.star.id, g.x.id); return !!(r && r.w != null && r.ws == F.seasonOf(game.day) && (r.w & (1 << (n - 1)))) }
 function wardensNear() {
-	if (!s || game.docked || game.duel || !wingKeeps()) return;
+	if (!s || game.docked || game.duel || game.air || !wingKeeps()) return;
 	const Wd = window.RiftSites.WARDEN;
 	for (const g of game.gsites || []) {
 		const have = game.npcs.filter(n => n.warden && n.warden.g == g), d = len(sub(s.p, gsAt(g, [0, 0]).pos));
@@ -1374,7 +1377,7 @@ function raidCtx(q) {
 }
 const raidOn = portId => Object.values(game.raids || {}).some(r => r.on && r.port == portId && r.star == game.star.id);
 function raidsStep() {
-	if (!s || game.docked || game.duel || !wingKeeps() || !window.RiftSurface) return;
+	if (!s || game.docked || game.duel || game.air || !wingKeeps() || !window.RiftSurface) return;
 	game.raids = game.raids || {};
 	const day = Math.floor(game.day);
 	for (const sp of game.surfacePorts || []) {
@@ -1457,6 +1460,7 @@ function portsNear() {
 }
 const padWord = z => ({S: 'small', M: 'medium', L: 'large', XL: 'extra-large', C: 'capital'})[z] || z;
 function requestDock() {
+	if (game.air) return airStay();
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
@@ -1520,6 +1524,7 @@ function surfaceTarget(sp) { return {kind: 'port', surface: true, sp, name: sp.q
 /* why the ship is mass locked, for a refusal: below a world's Kármán line, or within 10 km of a port */
 function lockWhy(what) { const L = Sc.lockedBy(scene, s.p); return !L ? '' : L.alt != null ? 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(L.alt) + ' of height (its Kármán line)' : 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(Sc.CRUISE.lock) + ' clear' }
 function toggleCruise() {
+	if (game.air) return airStay();
 	if (game.duel) { say('No cruise in a duel', '#f2a33a'); Snd.cue('refused'); return }
 	const cz = game.cruise; if (cruX()) { cruX().tap = true; return }   /* (0.9.90: from a touch button, a tap yields, or lets go) */
 	if (cz.on) { const r = Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say(r.emergency ? 'Emergency drop out: the drive took a knock' : 'Dropped out of cruise', r.emergency ? '#f2a33a' : undefined); Snd.cue(r.emergency ? 'emergency' : 'drop'); if (r.emergency) damage(25); return }
@@ -1729,6 +1734,7 @@ function nextLeg() {
 }
 function requestJump(fromAp) {
 	if ((game.driveRest || 0) > game.t && !game.jump) { driveRest('a jump'); return }   /* (0.9.89) */
+	if (game.air) return airStay();
 	if (game.duel) { say('No jumping out of a duel', '#f2a33a'); Snd.cue('refused'); return }
 	if (!fromAp && game.ap && game.ap.mode == 'align') { apOff('Jump cancelled'); if (game.jump) game.jump = null; return }
 	if (game.jump) { const ph = game.jump.phase; game.jump = null; say(ph ? 'Phase cancelled' : 'Jump cancelled'); return }
@@ -1820,6 +1826,7 @@ function portSeen() { if (game.P && game.star && game.ports && game.ports.length
 
 /* ---------------- the map ---------------- */
 function openMap() {
+	if (game.air) return airStay();
 	if (game.duel) { say('No star map in a duel', '#f2a33a'); return }
 	game.mapOpen = true;
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
@@ -1943,6 +1950,7 @@ function update(dt) {
 	clockStep(dt);   /* (the owner, 2026-12-26: the clock runs all the time, docked or flying) */
 	actions(dt);
 	Tc.step(game.touch, dt);
+	if (game.air) airStep(dt);   /* (the pilots over a Flashpoint battle: before the wing they are) */
 	if (game.wing && game.wing.N) wingStep(dt);   /* (0.6.1: the wing, docked or not) */
 	if (game.docked) { if (wingKeeper() && game.wingKept) { game.t += dt; const pc = game.pcs; cruStep(dt); combat(dt); if (game.pcs !== pc) return } return }   /* (0.6.2: docked, a host's system goes on for the wing out in it) */
 	game.t += dt;
@@ -1975,7 +1983,7 @@ function update(dt) {
 		else if (lk.blocked) { cz.charge = 0; say('Cruise interrupted: ' + ML.why(lk), '#f2a33a') }
 		else if (cz.charge <= 0) { cz.on = true; cz.v = len(s.v); game.throttle = Math.max(game.throttle, 0.5); say('Cruise engaged'); cruEnter(); Snd.cue('cruise'); if (apFitted() && !game.ap) apEngage('cruise', true) }
 	}
-	if (!game.docked && !game.duel) fuelStep(dt);   /* (0.9.1) */
+	if (!game.docked && !game.duel && !game.air) fuelStep(dt);   /* (0.9.1) */
 	if (game.landed) landedStep(input);
 	else if (cz.on) {
 		const tgt = cruiseTo(), scoopAt = tgt && tgt.kind == 'star' && ship.scoop > 0 && M.works(fit, 'power') && game.fuelU < fuelCap() - 1e-6 && Fu.star(tgt, tgt.radius * 3, 1).can;   /* (2026-12-25: with a scoop and room in the tanks, cruise goes on past a star's drop point, to gather: it ends at three radii as anywhere) */
@@ -2033,7 +2041,7 @@ function update(dt) {
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
 	hintStep(dt);
-	explore(dt, cz.on);
+	if (!game.air) explore(dt, cz.on);
 	groundScan(dt, cz.on);
 	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return; bigBumps() }
 	else if (wingKeeper() && game.npcs.some(n => n.member != null && !n.cs.dead && !n.docked)) { combat(dt); bigBumps() }   /* (0.9.104: you in cruise, normal space goes on for those of the wing in it) */
@@ -2459,7 +2467,7 @@ function hintDue() {
 	return null;
 }
 function hintStep(dt) {
-	const S = game.settings.hints; if (!S.on || game.duel || !scene) { game.hint = null; return }
+	const S = game.settings.hints; if (!S.on || game.duel || game.air || !scene) { game.hint = null; return }
 	const h = game.hint; if (cruX() || game.thrown || game.navPick || game.mapOpen || game.jump && game.jump.tunnel != null) return;
 	if (!h) { const id = game.t >= (game.hintAt || 0) && hintDue(); if (id) { const [title, text] = Cw.HINTS[id]; game.hint = {id, title, text, t: 0, secs: Cw.secs(tr(text))} } return }
 	h.t += dt; if (h.t > HINT.kept && !S.seen.includes(h.id)) S.seen.push(h.id);
@@ -2514,7 +2522,7 @@ function highMade(o, was, left) {
 }
 /* followed: those that jumped here a little before you are in cruise across the system, somewhere (item 21: nothing says where) */
 function wakeMeet() {
-	const L = (game.bound || []).filter(b => b.star == game.star.id && game.t - b.t < Kz.HIGH.meet); game.bound = []; if (!L.length || game.duel || !wingKeeps() || !scene) return [];
+	const L = (game.bound || []).filter(b => b.star == game.star.id && game.t - b.t < Kz.HIGH.meet); game.bound = []; if (!L.length || game.duel || game.air || !wingKeeps() || !scene) return [];
 	const K = cruOf(), off = q => len(sub(q.p, s.p)), P = K.world.places.slice().sort((a, b) => off(b) - off(a)), far = P.filter((q, i) => !i || off(q) > 1e9); if (P.length < 2) return [];
 	return L.map(b => {
 		const n = b.n, r = Math.random, to = far[Math.floor(r() * far.length)], line = sub(to.p, s.p), p = add(s.p, mul(line, 0.05 + 0.4 * r()));
@@ -2530,7 +2538,7 @@ function highMark() { const w = game.nav; return w && w.kind == 'highwake' && ga
 function wakeMark() { const w = game.nav; return w && w.kind == 'wake' && game.wakes.includes(w) ? {p: w.p.slice(), name: wakeText(w), star: game.star.id} : null }
 /* (Part 2) and into it: a trader that has flown out from a port of this system goes on in cruise, the same ship */
 function cruDepart(n) {
-	if (game.duel || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
+	if (game.duel || game.air || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
 	const K = cruOf(); if (K.count === 0 || K.C.list.length >= CRU.most) return null;
 	const sp = n.traffic && n.traffic.sp, from = K.world.places.find(q => sp ? q.body == sp.body : q.port); if (!from || K.world.places.length < 2) return null;
 	const out = norm(sub(n.s.p, from.p)), d = Math.max(len(sub(n.s.p, from.p)), from.stop * 1.03), f = Fl.forward(n.s);
@@ -2551,7 +2559,7 @@ function cruEnter() {
 	game.tgt = null; game.sub = null; say(T0.kind == 'ship' && !T0.known && !['friend', 'wing'].includes(stanceOf(T0)) ? tr('In cruise: your target left behind in normal space') : tr('In cruise: {ship} left behind in normal space', {ship: pname(T0)}), '#9fb0cc');
 }
 function cruStep(dt) {
-	if (game.duel || !scene) { game.cru = null; game.wakes = []; return }
+	if (game.duel || game.air || !scene) { game.cru = null; game.wakes = []; return }
 	wakeStep();
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null, keeps = wingKeeps();
 	if (K.far.size || wingOn()) farAll(K, dt, keeps);   /* (0.9.104) */
@@ -2757,7 +2765,7 @@ function marshalsArrive() {
 	Snd.cue('critical');
 }
 /* (0.9.104) your ship is out of normal space's fighting: docked, or in cruise, while a wing's pilots are still in it */
-const outOfIt = () => game.docked || game.cruise.on;
+const outOfIt = () => game.docked || game.cruise.on || !!(game.air && game.air.down);   /* (down: your ship lost over a Flashpoint battle, the next not yet there) */
 function combat(dt) {
 	const P = game.P, pc = game.pcs;
 	if (game.marshalsAt != null && game.t >= game.marshalsAt) marshalsArrive();
@@ -2782,6 +2790,7 @@ function combat(dt) {
 			let best = null, bd = 25000; n.foes = [];
 			if (n.role != 'trader') {
 				if (!outOfIt() && (n.duel || En.hostile(P, n))) { const d = len(sub(s.p, n.s.p));   /* (0.6.2: a docked host isn't a target) */ if (d < bd || n.duel) { bd = d * 0.8; best = ME } }
+				if (game.air && wingHost() && En.hostile(P, n)) for (const m of game.npcs) if (m.member != null && !m.cs.dead) { const d = len(sub(m.s.p, n.s.p)); if (d < bd) { bd = d * 0.8; best = m } }   /* (over a Flashpoint battle: the pilots' enemies, wherever the lead is) */
 				/* (0.7.8) against other ships, the nearest weighed by what's left of its shields, and the one it's on already
 				   kept unless another is much better: a wing piles onto one whose shields are down, so they stay down (they
 				   come back 2.5 s after the last hit) and it can be finished */
@@ -2905,7 +2914,8 @@ function combat(dt) {
 		if (h.ship.id == 'me') { hitMe(pr); if (game.pcs !== pc) return; continue }
 		const n = h.ship.n;
 		const own = pr.owner == 'me' || (game.npcs.find(k => k.id == pr.owner) || {}).member != null, hull = n.asn && n.asn.ship && !own, was = n.cs.lastHit;   /* (0.9.28: an assault's capital ship: the computer's ships wear it only a little, and don't keep its shields down) */
-		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : n.rival && n.rival != ME && n.rival.id == pr.owner ? pr.dmg * CRU.rival : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was;   /* (0.8.2: a sub-target takes most of it) */
+		if (game.air && own && !airFair(n)) continue;
+		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : n.rival && n.rival != ME && n.rival.id == pr.owner ? pr.dmg * CRU.rival : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was; if (game.air) airHurt(n, own ? done.hull : 0);   /* (0.8.2: a sub-target takes most of it) */
 		if (pr.owner == 'me' && pr.kind != 'mining') Snd.cue('hitmark', done.hull > 0 ? 'hull' : 'shield');   /* (0.8.1: your hit, heard) */
 		if (n.duel && pr.owner == 'me') duelHit(0, done.shield + done.hull);
 		if (pr.owner == 'me' && !n.duel && !n.provoked && !En.hostile(P, n)) provoke(n);
@@ -2947,6 +2957,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead 
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
 if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, highLeft, highMark, meet: wakeMeet, npcJump, wakesOf, cruiseTo, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
+	if (game.air) return;   /* (whose side everyone is on is settled) */
 	En.provoke(n, game.npcs); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');
 }
@@ -2983,6 +2994,7 @@ function hitMe(pr) {
 	if (game.pcs.dead) { const src = game.npcs.find(o => o.id == pr.owner); lost('destroyed by ' + (src ? src.name : 'gunfire')) }
 }
 function destroyed(n, byMe) {
+	if (game.air && n.asn) return airFell(n, byMe);
 	if (n.asn) asFell(n, byMe);   /* (0.9.28) */
 	if (!(n.asn && n.asn.ship)) game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 4, col: [1, 0.72, 0.4], life: 1.8});
 	if (n.duel) { Snd.cue('boom', 1); if (game.tgt == n) game.tgt = null; duelDown(1); return }
@@ -3038,7 +3050,7 @@ const asNews = (text, col, cue) => { say(text, col || '#f2d36a'); if (cue) Snd.c
 /* into a system: the assault under way there, and the wrecks this season's left */
 function asHere() {
 	game.as = null; game.wrecks = []; game.asNet = null;
-	if (!game.P || !game.galaxy || game.duel || wingGuest() || game.star.rift || game.star.heart) return;
+	if (!game.P || !game.galaxy || game.duel || game.air || wingGuest() || game.star.rift || game.star.heart) return;
 	const day = game.day, ev = game.P.warEvents = game.P.warEvents || [], kept = asStored(), cols = asColonies(), world = n => scene.bodies.find(b => b.kind == 'planet' && b.name == n);
 	As.settle(kept, ev, day);
 	const at = (id, b) => Ob.spot({id}, b, scene.bodies[0], st ? [{p: st.c, r: st.def.radius}] : [], En.ASSAULT.sep);
@@ -3061,7 +3073,7 @@ function asSay() {
 }
 /* what it has come to, into the galaxy's record */
 function asRecord() {
-	const V = game.as; if (!V || !V.dirty || !game.P || wingGuest()) return;
+	const V = game.as; if (!V || !V.dirty || !game.P || wingGuest() || game.air) return;
 	/* (0.9.79) less what a battle's story has still to take: the record already has it */
 	const owe = Ob.owed ? Ob.owed(V.G) : [0, 0];
 	V.dirty = false; As.inOrbit(asStored(), game.P.warEvents, V.a, {day: game.day, h: V.h.map((v, i) => Math.max(0, v - owe[i])), x: ['att', 'def'].map(q => !!V.shown[q])});   /* (0.9.70: and whose shields are stripped, for Flashpoint's cannon) */
@@ -3075,6 +3087,7 @@ function asPush(side, by) {
 	if (l != lost(was)) asNews(l ? asName(l) + ' has lost the orbit: no more strikes from it' : 'The orbit is contested again: both sides can call strikes', '#f2d36a');
 }
 function asStep(dt) {
+	if (game.air) return airFight(dt);
 	const V = game.as; if (!V || !wingKeeps() || wingGuest() || game.duel) return;
 	const d = Math.min(len(sub(s.p, V.S.c)), ...game.npcs.filter(n => n.member != null && !n.cs.dead && !n.docked).map(n => len(sub(n.s.p, V.S.c))));
 	if (!V.on) { if (d < Ob.ORB.near && !V.over) asBegin(); else if (!V.sink) return }
@@ -3105,17 +3118,26 @@ function asStep(dt) {
 	/* (0.9.32) orbital cover: the time the orbit is held past the mark for the mission's side */
 	if (V.on && !V.over) for (const m of En.cover(game.P, V.a, V.c, dt)) { asNews('Orbital cover held over ' + X.nameOf(game.P, game.star.id, V.a.world) + ' for the ' + shortName(m.issuer), '#7fd1a8', 'clearance'); settle() }
 	if (!V.over) ['att', 'def'].forEach((side, i) => { const m = [0.1, 0.25, 0.5, 0.75].find(x => V.h[i] <= x); if (m && m < V.told[i]) { V.told[i] = m; asNews(asName(side) + ' capital ship at ' + Math.ceil(V.h[i] * 100) + '% of its hull', m <= 0.25 ? '#f2a33a' : '#9fb0cc') } });
-	/* its point defence on the pulses climbing to it */
+	asFlak(V, dt); asWaves(V);
+	/* the ship going down */
+	asSink(V, dt);
+}
+/* its point defence on the pulses climbing to it */
+function asFlak(V, dt) {
 	if (!V.over) for (const q of V.G.pulses) { const age = V.G.t - q.t0; if (q.landed || age < Ob.GND.climb - 2) continue; const n = asShip(Ob.other(q.side)); if (!n || Math.random() > dt * 14) continue;
 		const a = add(n.s.p, mul(V.S.up, -n.ship.length * 0.07)), w = norm(add(norm(sub(asPulse(V.S.site, n.s.p, age), a)), [0, 0, 0].map(() => (Math.random() - 0.5) * 0.03))); game.beams.push({a, b: add(a, mul(w, 2600)), kind: 'burst', t: game.t}) }
-	/* more ships, while both capital ships stand */
+}
+/* more ships, while both capital ships stand */
+function asWaves(V) {
+	const low = lowPower();
 	if (V.on && !V.over && V.t >= V.next) {
 		const K = En.ASSAULT; V.next = V.t + K.every[0] + Math.random() * (K.every[1] - K.every[0]);
 		const alive = {att: 0, def: 0}; for (const n of game.npcs) if (n.asn && !n.asn.ship && !n.cs.dead) alive[n.asn.side]++;
 		const w = En.assaultWave(V.a, Math.random, alive, low);
 		if (w.ships.length) { place(w.ships); for (const n of w.ships) game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 3, col: [0.6, 0.75, 1], life: 1.2}); say('Reinforcements: ' + w.ships.length + ' ' + asName(w.side) + ' ship' + (w.ships.length > 1 ? 's' : '') + ' out of hyperspace', '#9fb0cc') }
 	}
-	/* the ship going down */
+}
+function asSink(V, dt) {
 	const k = V.sink; if (k) { k.age += dt; while (k.booms < 6 && k.age > k.booms * 0.45) { k.booms++; Snd.cue('boom', 0.6, atOf(k.pos, [0, 0, 0])) }
 		if (!k.wreck && k.age >= Ob.ORB.sink + 0.15) { k.wreck = true; Snd.cue('boom', 1, atOf(k.pos, [0, 0, 0])); asWreck({assault: V.a.id, power: Ob.powerOf(V.a, k.side), cls: V.a.ships[k.side].cls, side: k.side}, V.S) }
 		if (k.age > Ob.ORB.sink + Ob.ORB.blast) V.sink = null }
@@ -3381,7 +3403,7 @@ function clockStep(dt) {
 	carrierMoveStep();
 }
 /* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
-function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
+function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || game.air || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
 /* the time a jump, a lane leg, a crossing or a phase takes. (The owner, 2026-12-26: "For sessions with guests, the clock doesn't
    shift whenever they jump, only when the host does. This is to simplify the formula before true online play and server support
    is implemented.") A wing's guest's own travel adds nothing: its clock is its host's (wingFromHost) */
@@ -3704,6 +3726,7 @@ function settle() {
 /* the ship is lost: a new one at the last port docked at */
 function lost(how) {
 	if (game.lostForGood) return;
+	if (game.air) return airLost(how);
 	if (!game.duel && Cr.diesForGood(game.P)) { say('Ship destroyed: ' + how, '#e5484d'); hardcoreLost(how); return }   /* (0.5.6: Hardcore) */
 	say('Ship destroyed: ' + how, '#e5484d'); Snd.cue('destroyed');
 	/* the cargo goes down with her. The insurer (insurance.js) says where you wake up, and in what: the ship as it
@@ -4349,13 +4372,13 @@ function hudDraw(cam) {
 		refinery: Object.keys(game.P.refinery || {}).length ? Object.entries(game.P.refinery).map(([g, t]) => g + ' ' + t.toFixed(1)).join(' · ') : null,
 		hatch: !hasHatch() ? null : !M.works(fit, 'hatch') ? 'jammed' : game.hatch ? 'open' : null,
 		surface: !cz.on && game.well ? (() => { const ss = Sc.surfaceState(scene, s, game.t, ship); return ss ? {world: ss.world, alt: ss.alt, vz: ss.vz, vh: ss.vh, pitch: ss.pitch, bank: ss.bank, limit: Ld.TOUCH[Ld.padFor(ship.size)].vz, landable: ss.landable && ss.landable.ok} : null })() : null,
-		scanner: M.works(fit, 'sensors') && game.settings.hud.scanner ? {range: cz.on ? Kz.reachOf(cz.v) : game.duel ? 25000 : game.t < (game.pulseUntil || 0) ? PULSE.range : 8000, blips} : null, well: game.well ? {g: game.well.g, alt: game.well.alt, name: game.well.body.name} : null, incoming: game.incoming > 0, hitAge: game.hitAt != null ? game.t - game.hitAt : null,
+		scanner: M.works(fit, 'sensors') && game.settings.hud.scanner ? {range: cz.on ? Kz.reachOf(cz.v) : game.duel || game.air ? 25000 : game.t < (game.pulseUntil || 0) ? PULSE.range : 8000, blips} : null, well: game.well ? {g: game.well.g, alt: game.well.alt, name: game.well.body.name} : null, incoming: game.incoming > 0, hitAge: game.hitAt != null ? game.t - game.hitAt : null,
 		/* the gimballed guns' circle: 40% of the screen's height across */
 		gimbal: pc.load.guns.some(g => g.mount == 'gimbal') && game.mode != 'analysis' && !cz.on && !game.docked ? {r: 0.2 * Hh, charge: railCharge(pc)} : railCharge(pc) ? {r: 0, charge: railCharge(pc)} : null,
 		combat: {shield: pc.shield / Math.max(1, pc.shieldMax), hull: pc.hull / pc.hullMax, heat: Math.min(1, pc.heat), hot: pc.hot, armed: pc.load.guns.length > 0,
 			ammo: ammoGuns.length ? ammoGuns.reduce((t, g) => t + g.ammo, 0) : null, missiles: pc.load.missiles + pc.load.guns.filter(g => g.kind == 'torpedo').reduce((t, g) => t + g.ammo, 0),
 			missileMax: full.missiles + full.guns.filter(g => g.kind == 'torpedo').length, flares: pc.load.flares},
-		duel: duelHud(), assault: asHud(), chat: chatLive()
+		duel: duelHud() || airHud(), assault: asHud(), chat: chatLive()
 	}, game.t);
 }
 function dockCues(rel, at) {
@@ -4550,7 +4573,7 @@ const duelGuest = () => !!(game.duel && game.duel.net && game.duel.net.role == '
 const duelSide = i => duelGuest() ? 1 - i : i;
 const duelNetLive = () => !!(game.duel && game.duel.net && game.duel.net.state == 'ready');
 /* (the duel goes on while the window is hidden or the menu is up: the other pilot's doesn't stop) */
-const DUEL_LOOP = {get whilePaused() { return duelNetLive() || wingOn() }};   /* (0.6.1: a wing doesn't stop either) */
+const DUEL_LOOP = {get whilePaused() { return duelNetLive() || wingOn() || airOn() }};   /* (0.6.1: a wing doesn't stop either) */
 const RELAY = Ne.relayUrl(location.search);
 const netNow = () => performance.now() / 1000;
 const r2 = x => Math.round(x * 100) / 100;
@@ -4890,14 +4913,18 @@ async function wingLanHost() {
 	if (!r || r.error || !r.url) { say(!r ? 'This computer did not answer: LAN wings need Rudolf OS 1.6.2' : 'The game service could not start: ' + r.error, '#f2a33a'); return }
 	wingConnect(r.url, {want: 'host', how: 'lan', code: r.code, lan: true});
 }
+/* what the game keeps of a wing, as it begins. N: net.js room() (or airfight.js link()) */
+function wingState(N, o, name) {
+	return {N, how: o.how, lan: !!o.lan, code: o.code || null, wait: 'Connecting…', names: new globalThis.Map(), myName: name || 'You', called: name || 'A pilot',   /* (called: by the others. A pilot without a name was "You" on everyone's screen) */
+		acc: 0, n: 0, full: new Set(), fullAt: 0, ev: [], star: null, days: null, shared: [], sharesSent: '', taken: new globalThis.Map(), offers: [], seen: new Set(), over: new Set(), sent: new globalThis.Map(), mAcc: 0, at: new globalThis.Map(), where: new globalThis.Map(), asked: null, kept: null, spots: new globalThis.Map(), days0: new globalThis.Map(), hopped: new globalThis.Map(), stN: 0, crAt: -9, keep: new globalThis.Map(), since: new globalThis.Map(), keepOf: new globalThis.Map(), whAt: 0, keeperSeen: 0,
+		off: new globalThis.Map(), offIn: new globalThis.Map(), asks: new globalThis.Map(), rest: new globalThis.Map(), ask: null, askN: 0, xn: 0, overs: [], half: false};   /* (off … half: 0.9.118, the breaker safety and the contest) */   /* (keep … keeperSeen: 0.6.5) */   /* (at … kept: 0.6.4, roaming) */   /* (shared … mAcc: 0.6.3, the missions shared) */
+}
 function wingConnect(url, o) {
 	if (game.wing && game.wing.N && !game.wing.N.ended) game.wing.N.leave();
 	const P = game.P, hc = Cr.hcOf(P);
 	const N = Ne.room(Ne.ws(Ne.helloUrl(url, {want: o.want, ver: BUILD.version, code: o.code})), {ver: BUILD.version, want: o.want, code: o.code, size: Wg.WING.seats, chat: true, voice: true, pilot: {name: P.name || 'A pilot', hc, diff: Cr.diffOf(P)},
 		admit: p => hc == 'on' && p.hc != 'on' ? {why: 'hardcore'} : null});
-	const W = game.wing = {N, how: o.how, lan: !!o.lan, code: o.code || null, wait: 'Connecting…', names: new globalThis.Map(), myName: P.name || 'You', called: P.name || 'A pilot',   /* (called: by the others. A pilot without a name was "You" on everyone's screen) */
-		acc: 0, n: 0, full: new Set(), fullAt: 0, ev: [], star: null, days: null, shared: [], sharesSent: '', taken: new globalThis.Map(), offers: [], seen: new Set(), over: new Set(), sent: new globalThis.Map(), mAcc: 0, at: new globalThis.Map(), where: new globalThis.Map(), asked: null, kept: null, spots: new globalThis.Map(), days0: new globalThis.Map(), hopped: new globalThis.Map(), stN: 0, crAt: -9, keep: new globalThis.Map(), since: new globalThis.Map(), keepOf: new globalThis.Map(), whAt: 0, keeperSeen: 0,
-		off: new globalThis.Map(), offIn: new globalThis.Map(), asks: new globalThis.Map(), rest: new globalThis.Map(), ask: null, askN: 0, xn: 0, overs: [], half: false};   /* (off … half: 0.9.118, the breaker safety and the contest) */   /* (keep … keeperSeen: 0.6.5) */   /* (at … kept: 0.6.4, roaming) */   /* (shared … mAcc: 0.6.3, the missions shared) */
+	const W = game.wing = wingState(N, o, P.name);
 	if (o.want == 'host') W.names.set(0, W.called);
 	chatRoom(N, 'wing');   /* (0.9.112) */
 	/* (0.6.2) a market's change: the host passes it on to the wing; a guest's own trade goes to the host, to record */
@@ -5139,7 +5166,8 @@ function wingMemberIn(m, f) {
 	for (const e of Array.isArray(m.ev) ? m.ev.slice(0, 32) : []) {
 		if (!Wg.claimOk(e)) continue;
 		const t = game.npcs.find(k => k.id == e.i && !k.remote); if (!t || t.cs.dead) continue;
-		C.damage(t.cs, e.dmg, e.kind, game.t); t.cs.lastHit = game.t;
+		if (game.air && !airFair(t)) continue;
+		{ const d = C.damage(t.cs, e.dmg, e.kind, game.t); if (game.air) airHurt(t, d.hull) } t.cs.lastHit = game.t;
 		if (!isHostile(t) && !t.provoked && t.role != 'wing') { t.provoked = true; t.foe = n; t.next = game.t + 2 } else if (t.foe == ME && Math.random() < 0.3) t.foe = n;
 		if (t.cs.dead) { t.byWing = true; destroyed(t, false); wingSendTo(f, {k: 'kill', i: t.id}); const mine = wingHost() ? W.shared : [...W.taken.values()]; En.credit(game.P, t, game.star.id, x => mine.includes(x)) }   /* (0.6.3: it counts for the missions you share; 0.6.5: a keeper guest, the shared ones it took) */
 	}
@@ -5456,12 +5484,154 @@ function wingBg() {
 	let last = performance.now();
 	wingBgT = setInterval(() => {
 		const t = performance.now();
-		if (!document.hidden || !wingOn()) { last = t; return }
+		if (!document.hidden || !(wingOn() || airOn())) { last = t; return }
 		let k = Math.min(240, Math.floor((t - last) / 1000 * 60)); last += k * 1000 / 60;
 		while (k-- > 0) { update(1 / 60); RG.frame() }
 	}, 100);
-	addEventListener('pagehide', () => { const N = game.wing && game.wing.N; if (N && !N.ended) N.leave() });
+	addEventListener('pagehide', () => { const N = game.wing && game.wing.N; if (N && !N.ended) N.leave(); if (airOn()) game.air.P.leave() });
 }
+/* ---------------- over a Flashpoint battle (airfight.js; docs/plan-flashpoint-stage-d.md Part D8) ----------------
+   Its own page (?orbit): pilots join a Flashpoint room by its code and fly the assault over its battle, all on one side for now. game.air: {P (the
+   room: flashpoint/fp-room.js pilot()), on (in the fight), b (the battle's brief), of, side ('att' or 'def': ours), g (the last word from the
+   ground), pick (the ship), K (what each side has lost while this game runs the orbit), fleet (its ships are out), down (when a lost ship is
+   replaced), kills, lost, banner, over, end}. The fight is game.as, as an assault come to alone is, but that the ground is the room's; the other
+   pilots are game.wing, over the orbit's own line. A lent ship, and nothing is saved (persist) */
+const airOn = () => !!(game.air && game.air.P && !game.air.P.gone());
+const airStay = () => { if (game.t - (game.air.stayed || -9) < 2) return; game.air.stayed = game.t; say(tr('Over a battle there is no cruise, no jump and no dock: stay with your side'), '#f2a33a'); Snd.cue('refused') };
+const airQuit = () => { if (airOn()) game.air.P.leave(); location.href = location.pathname };
+/* may a pilot's shot hurt it: not a ship of their own side */
+const airFair = n => !n.asn || n.asn.side != game.air.side;
+/* everyone in the room by seat, but yourself: for chat and voice */
+const airNames = () => { const P = game.air && game.air.P; return new globalThis.Map(P ? [...P.list(), ...P.flyers()].filter(q => q.id !== P.id).map(q => [q.id, q.name]) : []) };
+/* the ship lent, whole and armed, at p (or where a jump would arrive) */
+function airShip(p) {
+	const b = Du.build(game.air.pick), was = s; baseShip = b.hull; game.P.ship.model = b.hull.id; game.P.ship.fit = b.fit; ship = b.ship; R.upload('ship', Me.ship(ship.length, quality, baseShip));
+	s = Fl.create(ship, p || Sc.arrival(scene)); s.radius = Math.max(2, ship.length / 2); s.mass = ship.mass; if (was) s.fa = was.fa; airReady();
+	game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; game.ap = null; game.jump = null; game.hatch = false; game.gear = false; game.landed = null; game.docked = false;
+}
+function airReady() { fit = M.fit(ship); pilot = Pi.create(); M.apply(fit, s); game.pcs = C.state(ship, fit); game.pcs.id = 'me'; game.cloak = Cl.state(); game.fuelU = ship.cells }
+/* at our capital ship, facing the enemy's */
+function airPlace() { const A = game.air, V = game.as, N = A.P, p = Ob.placeAt(V.S, Af.start(A.side, N.id - Af.AF.FIRST, En.ASSAULT.sep)); airShip({p, q: Sc.lookRotation(norm(sub(V.S[Ob.other(A.side)], p)), V.S.up), v: [0, 0, 0]}); game.throttle = 0.3; A.down = 0; A.dock = 0 }
+/* the room says there is a battle with an orbit: to its world, with the ground as it stands. false: no war this galaxy knows */
+function airBegin() {
+	const A = game.air, P = A.P, b = A.b = P.brief, q = Af.assault(b), star = q && T.starAt(b.star); A.on = false; if (!star) return false;
+	const foe = q.of[P.side() == 'A' ? 'B' : 'A']; A.of = q.of; A.side = Ob.other(foe); A.g = null; A.K = Af.count(); A.fleet = false; A.kills = A.lost = 0; A.over = 0; A.said = {}; A.banner = null;
+	const old = game.P; game.P = Tr.newPlayer(Ob.powerOf(q.a, A.side)); game.P.turretMode = old && old.turretMode; game.P.warEvents = []; Cr.make(game.P, {name: A.name}); game.day = b.day; game.wing = null; game.as = null; X.seeAll(game.P, star); enterSystem(star); game.sweep = 0; game.fields = []; game.ringNav = []; game.mines = [];
+	const w = scene.bodies.find(x => x.kind == 'planet' && x.name == b.world); if (!w) return false;
+	game.as = {a: q.a, b: w, S: Ob.spot({id: q.a.id}, w, scene.bodies[0], st ? [{p: st.c, r: st.def.radius}] : [], En.ASSAULT.sep), h: [1, 1], c: 0, G: Af.quiet(), t: 0, on: true, next: En.ASSAULT.first, down: {att: {}, def: {}}, shown: {}, told: [1, 1], angry: {[foe]: true}, sink: null, over: false, dirty: false};
+	game.as.tgt = {kind: 'assault', name: 'Assault on ' + b.world, pos: game.as.S.c, radius: Ob.ORB.radius};
+	A.on = true; airPlace(); game.nav = game.as.tgt; $('ov').hidden = true; RG.resume(); hud.focus(); airSay('OVER {world}', {world: b.world}, 'Hold the orbit for the {side}', {side: shortName(Ob.powerOf(q.a, A.side))}, '#6cc9e8', 6); Snd.cue('launch'); P.ready(true); return true }
+const airSay = (t, v, t2, v2, col, secs) => { game.air.banner = {text: tr(t, v).toUpperCase(), sub: t2 ? tr(t2, v2) : '', until: game.t + (secs || 4), col} };
+/* back to the room's screen (the battle over, or the room gone) */
+function airIdle() { const A = game.air; A.on = false; A.fleet = false; A.down = 0; game.wing = null; game.as = null; game.npcs = []; game.shots = []; game.tgt = null; game.asNet = null; A.banner = null }
+/* whose game runs the orbit, and so who is whose wing. A change: the others' ships are made anew (their seats go by the lead) */
+function airRole() {
+	const A = game.air, P = A.P, lead = P.room.lead, had = game.wing; if (lead == null || P.id == null || (had && had.N.lead === lead)) return;
+	const N = Af.link(P, P.id, lead), W = wingState(N, {how: 'orbit'}, A.name); W.days = {home: game.day, joined: game.day}; W.star = W.told = W.asked = game.star.id; W.starName = game.star.name; W.wait = null; W.sharesSent = '[]'; game.wing = W;
+	game.npcs = game.npcs.filter(n => n.member == null); game.shots = game.shots.filter(x => !x.net);
+	if (N.role == 'host') { A.K = Af.count(); A.fleet = false; if (had) say(tr('Your game runs the orbit now'), '#9fb0cc') } else { A.fleet = false; game.npcs = game.npcs.filter(n => n.remote) } }
+/* this game has the orbit: the ships there go on from where they were last seen; with none, a fleet of each side's */
+function airTake() {
+	const A = game.air, V = game.as; A.fleet = true; V.next = V.t + En.ASSAULT.first; V.down = {att: {}, def: {}};
+	const L = game.npcs.filter(n => n.wingNpc && !n.cs.dead && n.asn), both = ['att', 'def'].every((q, i) => V.h[i] <= 0 || L.some(n => n.asn.ship && n.asn.side == q));
+	if (!L.length || !both) { game.npcs = []; game.tgt = null; place(En.assaultFleet(V.a, Math.random, lowPower())) }
+	else for (const n of L) { farOwn(n); Object.assign(n, {fight: 'assault', war: V.a.war, wing: n.faction, home: V.S.c, foes: [], provokedByPlayer: n.provoked, ai: {mode: n.asn.ship ? 'hold' : 'attack', base: n.asn.ship ? 'hold' : 'attack', fleeAt: n.asn.ship ? 0 : 0.15}}); C.warFit(n.cs); n.cargo = [] }
+	for (const [i, q] of ['att', 'def'].entries()) { const n = asShip(q); if (!n) continue; if (V.h[i] <= 0) { n.gone = true; continue } if (L.includes(n) && both) { const sh = n.cs.shield; Ob.ready(n.cs, V.h[i]); n.cs.shield = Math.min(sh, n.cs.shield) }
+		/* a ship the last lead's pilots had stripped still is */
+		if (A.g.stripped[A.of.A == q ? 'A' : 'B']) { const m = n.cs.fit.modules.find(x => x.id == 'shields'); if (m) m.hp = 0; n.cs.shield = 0; V.down[q].shields = V.t; V.shown[q] = true } } }
+/* the pilots flying now, by their seats in the room: this one, and whoever has been heard of just now */
+const airFlying = () => { const W = game.wing; return [game.air.P.id, ...game.npcs.filter(n => n.member != null && game.t - n.seenAt < Af.AF.heard).map(n => Af.idOf(n.member, W.N.lead))] };
+function airStep(dt) {
+	const A = game.air, P = A.P; if (!P) return; P.tick(); if (A.P !== P) return;
+	if (P.phase != 'battle' || !P.brief || !window.RiftFpAir.has(P.brief)) { if (A.on && !A.over) { airIdle(); overlay('air') } return }
+	if (P.brief !== A.b && P.side() && P.room.lead != null) { if (!airBegin()) { A.end = tr('This game does not know the war that battle is part of.'); P.leave(); return } }
+	if (!A.on) return; const V = game.as; if (P.ground && P.ground !== A.g) airHeard(Af.below(V, A.g = P.ground, A.of));
+	airRole(); const W = game.wing; if (!W) return; W.names = new globalThis.Map(P.flyers().filter(q => q.id !== P.id).map(q => [Af.seatOf(q.id, W.N.lead), q.name])); if (W.N.role == 'host') W.names.set(0, A.name);
+	game.npcs = game.npcs.filter(n => n.member == null || W.names.has(n.member));
+	if (W.N.role == 'host' && A.g && !A.over) { if (!A.fleet) airTake(); P.report(Af.sum(A.K, A.of, airFlying(), V.shown)) }
+	/* a ship lost, and its next; too far from the fight; beside our capital ship */
+	const k = Af.AF; if (A.down) { s.v = [0, 0, 0]; s.w = [0, 0, 0]; if (game.t >= A.down && !A.over) { airPlace(); A.banner = null; say(tr('A new ship, from {ship}', {ship: airCap()}), '#7fd1a8'); Snd.cue('launch') } return }
+	const d = len(sub(s.p, V.S.c)); if (d > k.far) { airPlace(); say(tr('Too far from the battle: brought back to your side'), '#f2a33a'); return } if (d > k.edge && !(game.t - A.warned < 6)) { A.warned = game.t; say(tr('You are leaving the battle: turn back'), '#f2a33a'); Snd.cue('warning') }
+	const c = asShip(A.side), by = c && !c.cs.dead && len(sub(s.p, c.s.p)) < k.dock && len(sub(s.v, c.s.v)) < k.slow && game.t - (game.hitAt == null ? -99 : game.hitAt) > k.calm && airWorn(); A.dock = by ? (A.dock || 0) + dt : 0;
+	if (A.dock > k.for) { A.dock = 0; airReady(); say(tr('Repaired and rearmed by {ship}', {ship: airCap()}), '#7fd1a8'); Snd.cue('clearance') } }
+const airWorn = () => { const p = game.pcs, L = C.loadout(ship); return p.hull < p.hullMax * 0.98 || p.load.missiles < L.missiles || p.load.flares < L.flares || p.load.guns.some((g, i) => g.ammo != null && g.ammo < L.guns[i].ammo) || fit.modules.some(m => m.hp < m.max * 0.9) };
+const airCap = () => { const c = asShip(game.air.side); return c ? c.name : shortName(Ob.powerOf(game.as.a, game.air.side)) };
+/* what is new below */
+const CALL = {strike: 'Your squads call a strike from orbit', drop: 'Your squads call a supply drop', strafe: 'Your squads call a strafing run'};
+function airHeard(L) {
+	const A = game.air, V = game.as; for (const e of L) { if (e.e == 'taken') asNews(tr('Ground: {side} has taken the cannon', {side: asName(e.side)}), '#9fb0cc'); else if (e.e == 'call' && e.side == A.side) asNews(tr(CALL[e.kind]), '#7fd1a8', 'tick') }
+	if (!A.g.over || A.over) return; A.over = game.t + 7; V.over = true; V.G.pulses = V.G.pulses.filter(q => q.landed);
+	['att', 'def'].forEach((q, i) => { if (V.h[i] > 0) return; const n = asShip(q); V.sink = {side: q, age: 0, booms: 0, pos: n ? n.s.p.slice() : V.S[q].slice(), length: n ? n.ship.length : S.ships().find(x => x.id == V.a.ships[q].cls).length, B: n ? R.basis(n.s.q) : R.basis(Sc.lookRotation(V.S.ax, V.S.up))}; if (n) { n.cs.dead = true; n.gone = true; if (game.tgt == n) game.tgt = null } });
+	A.won = A.g.winner ? A.of[A.g.winner] == A.side : null; airSay(A.won == null ? 'THE BATTLE IS OVER' : A.won ? 'THE BATTLE IS WON' : 'THE BATTLE IS LOST', null, A.won == null ? null : '{side} has won on the ground', {side: asName(A.of[A.g.winner])}, A.won === false ? '#e5484d' : '#7fd1a8', 7); Snd.cue(A.won === false ? 'warning' : 'clearance');
+	setTimeout(() => { if (game.air === A && A.over && A.on) { airIdle(); overlay('airOver') } }, 7000) }
+/* a step of the fight, in asStep's place (combat). The two hulls are the ground's to say; what pilots and the ships here do to them is only counted */
+function airFight(dt) {
+	const A = game.air, V = game.as; if (!V || !A.on || !game.wing) return; const host = wingHost(); V.t += dt;
+	if (!host) for (const n of game.npcs) if (n.wingNpc && !n.asn) { const q = Ob.sideOf(V.a, n.faction); if (q) { n.asn = {id: V.a.id, side: q, ship: n.ship.size == 'Capital'}; n.provoked = q != A.side } }
+	for (const [i, q] of ['att', 'def'].entries()) {
+		const n = asShip(q), was = !!V.shown[q]; if (n) n.cs.hull = Math.max(1, V.h[i] * n.cs.hullMax);
+		if (host && n) { for (const e of Ob.crew(n.cs, V.down[q], V.t)) { const v = {ship: n.name}; if (e.out) { A.K.lost[q][e.id == 'shields' ? 2 : 3]++; asNews(tr(e.id == 'shields' ? '{ship}: shield generator out' : '{ship}: turrets out', v), '#f2d36a', 'boom') } else asNews(tr(e.id == 'shields' ? '{ship}: its crew has the shield generator working again' : '{ship}: its crew has the turrets working again', v), '#9fb0cc') } V.shown[q] = Ob.stripped(n.cs) }
+		else if (!host && A.g) V.shown[q] = A.g.stripped[A.of.A == q ? 'A' : 'B'];
+		if (n && V.shown[q] && !was) asNews(tr('{ship}: shields down, open to the cannon', {ship: n.name}), '#f2d36a');
+		if (!V.over) { const m = [0.1, 0.25, 0.5, 0.75].find(x => V.h[i] <= x); if (m && m < V.told[i]) { V.told[i] = m; asNews(tr('{side}\'s capital ship at {n}% of its hull', {side: asName(q), n: Math.ceil(V.h[i] * 100)}), m <= 0.25 ? '#f2a33a' : '#9fb0cc') } } }
+	for (const q of Af.fall(V.G, dt)) { const n = asShip(Ob.other(q)); if (n) { game.booms.push({pos: add(n.s.p, mul(V.S.up, -n.ship.length * 0.06)), t: game.t, r: n.ship.length * 0.12, col: [0.6, 0.85, 1], life: 1.1}); Snd.cue('boom', 0.5, atOf(n.s.p, n.s.v)) } }
+	asFlak(V, dt); if (host && A.fleet) asWaves(V); asSink(V, dt) }
+/* what a capital ship took: people's part of it counted, and its hull left as the ground has it */
+function airHurt(n, hull) { if (!n.asn || !n.asn.ship || !game.as) return; const q = n.asn.side; if (hull > 0) game.air.K.hull[q] += hull / n.cs.hullMax; n.cs.hull = Math.max(1, game.as.h[q == 'att' ? 0 : 1] * n.cs.hullMax); n.cs.dead = false }
+function airFell(n, byMe) {
+	const A = game.air; if (n.asn.ship) return airHurt(n, 0); if (wingHost()) A.K.lost[n.asn.side][Af.kindOf(n.ship.size)]++;
+	game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 4, col: [1, 0.72, 0.4], life: 1.8}); Snd.cue('boom', Math.max(0.15, Math.min(1, 3000 / (len(sub(n.s.p, s.p)) + 1))), atOf(n.s.p, n.s.v)); if (game.tgt == n) game.tgt = null;
+	if (byMe) { A.kills++; say(tr('{ship} destroyed', {ship: n.name}), '#7fd1a8') } }
+/* your ship lost: another in a few seconds */
+function airLost() {
+	const A = game.air; if (A.down || !A.on) return; game.pcs.dead = true; game.pcs.hull = 0; A.lost++; A.down = game.t + Af.AF.back; game.booms.push({pos: s.p.slice(), t: game.t, r: s.radius * 4, col: [1, 0.72, 0.4], life: 1.8}); Snd.cue('destroyed'); s.v = [0, 0, 0]; game.tgt = null; game.throttle = 0;
+	airSay('SHIP LOST', null, 'Another is made ready aboard {ship}', {ship: airCap()}, '#e5484d', Af.AF.back) }
+/* over the middle of the screen: the battle's clock, who flies, and what our squads have called */
+function airHud() {
+	const A = game.air; if (!A || !A.on || !A.g) return null; const V = game.as, L = (V.G.calls || []).filter(m => m.side == A.side && m.at > V.G.t - 1).sort((a, b) => a.at - b.at)[0], n = A.P.flyers().length;
+	return {clock: clock(Math.floor(V.G.t)), urgent: false, round: L ? tr({strike: 'Strike', drop: 'Supply drop', strafe: 'Strafing run'}[L.kind]) + ' · ' + tr('{n} s', {n: Math.max(0, Math.ceil(L.at - V.G.t))}) : tr('Pilots here: {n}', {n}), dealt: tr('Shot down {n} · lost {m}', {n: A.kills, m: A.lost}), banner: A.banner && game.t < A.banner.until ? A.banner : null} }
+
+/* ---------- its screens ---------- */
+/* Flashpoint's part of it, asked for when it is first needed (this page only) */
+let airParts = null;
+const airLoad = () => airParts || (airParts = Af.FILES.reduce((p, f) => p.then(() => new Promise((ok, no) => { const e = document.createElement('script'); e.src = f; e.onload = ok; e.onerror = () => no(new Error(f)); document.head.append(e) })), Promise.resolve()).catch(e => { airParts = null; throw e }));
+const AIRWHY = {bfull: 'That battle has all the pilots it takes.', bair: 'That battle takes no pilots now: it needs an orbit (king of the hill or a Dreadnought, on a world under assault).', bnoair: 'The game service there does not carry pilots yet: it needs a later Rudolf OS.', broom: 'There is no battle with that code (it may have ended).', bleft: 'The host left: the battle is over.', blost: 'The connection to the battle\'s host was lost.', bremoved: 'The host removed you from this battle.', bunreachable: 'Could not reach the relay.', busy: 'The relay is busy: try again in a minute.', bmine: ''};
+const airWhy = e => !e ? '' : typeof e == 'string' ? e : e.why == 'bversion' ? tr('The host runs version {a} and you run {b}: both need the same version.', {a: e.theirs || '?', b: Af.BUILD.version}) : e.why in AIRWHY ? AIRWHY[e.why] && tr(AIRWHY[e.why]) : tr('The relay closed the connection.');
+function airScreen(body, button, close) {
+	RG.pause(); const A = game.air; if (airOn()) return airRoom(body, button);
+	const ws = !!RELAY, lan = lanOk(), row = q => { const b = Du.build(q.id), x = Du.rating(b.ship); return '<label class="duel-ship"><input type="radio" name="airShip" value="' + q.id + '"' + (q.id == A.pick ? ' checked' : '') + '> <b>' + esc(b.ship.name) + '</b> · ' + esc(tr(q.role)) + '<br><span class="duel-num">' + esc(tr('hull {a} · shields {b} · {c} damage a second · {d} m/s', {a: b.ship.hull, b: b.ship.shield, c: x.dps.toFixed(0), d: b.ship.speed})) + '</span></label>' };
+	body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('Fly over a battle')) + '</h1><p>' + esc(tr('People fight on the ground in Flashpoint; you and up to three more pilots hold the orbit over them, against the computer. Shoot down its fighters and escorts and the strikes your side calls come sooner; strip its capital ship of its shields and the cannon hurts it more.')) + '</p><p class="small">' + esc(tr('The ship is lent to you: your own pilot, ship and money are not touched, and nothing is earned or lost.')) + '</p>'
+		+ (A.end ? '<p id="airEnd" class="gold" role="status">' + esc(airWhy(A.end)) + '</p>' : '')
+		+ '<div class="duel-opp air-in">' + (ws ? '<label>' + esc(tr('The code its host gave you')) + ' <input id="airCode" class="duel-code" maxlength="6" size="8" autocomplete="off" spellcheck="false"></label>' : '<p class="muted" id="airOff">' + esc(tr('Playing online is not set up yet: no relay is running.')) + '</p>')
+		+ (lan ? '<p><button type="button" id="airFind">' + esc(tr('Look for battles on this network')) + '</button></p><div id="airLan" class="duel-found"></div>' : ws ? '' : '<p class="muted">' + esc(tr('On a home network it needs the game in Rudolf OS.')) + '</p>') + '</div><p class="small gold" id="airNote" role="status"></p><h2>' + esc(tr('Your ship')) + '</h2><div class="duel-ships">' + Du.ROSTER.map(row).join('') + '</div>';
+	const note = t => { const n = $('airNote'); if (n) n.textContent = t }, ci = $('airCode'); body.querySelectorAll('input[name=airShip]').forEach(x => { x.onchange = () => { A.pick = x.value } });
+	const go = (url, code) => { note(tr('Connecting…')); A.end = null; airJoin(url, code).catch(e => { console.error(e); note(tr('Part of the game did not load: try again.')) }) }, join = () => { const code = Ne.normCode(ci && ci.value); if (!Ne.validCode(code)) return note(tr('Type the six letters and digits of the code.')); go(RELAY, code) };
+	if (ci) { ci.oninput = () => { ci.value = Ne.normCode(ci.value).slice(0, Ne.NET.codeLen) }; ci.onkeydown = e => { e.stopPropagation(); if (e.key == 'Enter') join() }; ci.onkeyup = e => e.stopPropagation() }
+	if (lan) $('airFind').onclick = async () => { const L = $('airLan'); L.textContent = tr('Looking on this network…'); const r = await RG.lan.find({room: 'flashpoint'}); if (!L.isConnected) return; L.textContent = ''; if (!r || r.error) { L.textContent = tr('Could not look on this network.'); return } if (!r.games.length) L.textContent = tr('No battle is hosted on this network yet.');
+		for (const g of r.games) { const b = document.createElement('button'), same = g.ver == Af.BUILD.version; b.type = 'button'; b.disabled = !same; b.textContent = g.name + (same ? '' : ' · ' + tr('It runs version {v}: both need the same version.', {v: g.ver})); b.onclick = () => go(g.url, g.code); L.append(b) } };
+	if (ws) button(tr('Join'), join, true); button(tr('Back to your own game'), airQuit); (ci || $('ovBtns').querySelector('button')).focus() }
+/* into a room, by its relay's address and its code */
+async function airJoin(url, code) {
+	await airLoad(); const A = game.air, Rm = window.RiftFpRoom, v = Af.BUILD.version; if (airOn()) return;
+	const P = A.P = Rm.pilot({tr: Ne.ws(Ne.helloUrl(url, {want: 'join', ver: v, code, proto: 3})), ver: v, code, name: A.name || tr('A pilot'), on: (w, a, seat) => { if (A.P !== P && w != 'end') return;
+		if (w == 'air') { const W = game.wing; if (A.on && W && Af.heard(W.N.role, a) && (W.N.role == 'host' || seat === W.N.lead)) wingMsg(a, Af.seatOf(seat, W.N.lead)) }
+		else if (w == 'end') { A.end = A.end || a; A.P = null; A.b = null; const over = A.over; airIdle(); A.over = 0; if (!over || $('ov').hidden || game.ovKind != 'airOver') overlay('air') }
+		else if (w == 'paired') overlay('air'); else if (w == 'list' || w == 'battle') airPaint() }});
+	A.b = null; A.over = 0; chatRoom(P.room, 'battle'); wingBg() }
+/* the room, while no battle is on */
+function airRoom(body, button) {
+	const A = game.air, P = A.P; body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('In the room')) + '</h1><p id="airWait" role="status"></p><p class="small" id="airPlan"></p><p class="small" id="airWho"></p><p class="small" id="airBelow"></p>';
+	button('', () => { const o = P.side() == 'A' ? 'B' : 'A'; P.choose(o) }).id = 'airSide'; button(tr('Leave the room'), () => P.leave()).id = 'airLeave'; airPaint(); (airPaint.may ? $('airSide') : $('airLeave')).focus() }
+function airPaint() {
+	const P = game.air.P; if (!P || !$('airWait')) return; const b = P.plan, mine = P.side(), named = q => shownName(q.name), power = x => b && F.byId(x == 'A' ? b.side : b.foe) ? shortName(x == 'A' ? b.side : b.foe) : tr(x == 'A' ? 'the first side' : 'the second side');
+	$('airWait').textContent = P.phase == 'joining' ? tr('Joining…') : tr(P.phase == 'battle' && !window.RiftFpAir.has(P.brief) ? 'The battle being fought now has no orbit: its world is not under assault. Yours may be the next.' : 'You are in. The fight begins with the battle, when its host starts it.'); $('airPlan').textContent = b ? b.world + (b.system ? ' · ' + b.system : '') : '';
+	$('airWho').textContent = mine ? tr('Pilots for {side}:', {side: power(mine)}) + ' ' + P.flyers().map(named).join(', ') : ''; $('airBelow').textContent = P.list().length ? tr('On the ground:') + ' ' + P.list().map(named).join(', ') : '';
+	const t = $('airSide'); airPaint.may = !!mine && P.flyers().length == 1; if (t) { t.hidden = !airPaint.may; t.textContent = mine ? tr('Fly for {side} instead', {side: power(mine == 'A' ? 'B' : 'A')}) : '' } }
+/* a battle over */
+function airOver(body, button) {
+	RG.pause(); const A = game.air; A.over = 0; body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(A.won == null ? 'The battle is over' : A.won ? 'The battle is won' : 'The battle is lost')) + '</h1><p id="airSum">' + esc(tr('Ships you shot down: {n}. Ships you lost: {m}.', {n: A.kills, m: A.lost})) + '</p><p class="small">' + esc(tr('What the pilots did to the orbit goes into the war in the galaxy of its host, with the rest of the battle.')) + '</p>';
+	if (airOn()) button(tr('Back to the room'), () => overlay('air'), true); button(tr('Back to your own game'), airQuit); $('ovBtns').querySelector('button').focus() }
+if (DEBUG) Object.assign(window.RiftDebug, {airJoin: (u, c) => airJoin(u, c), airHud: () => airHud(), airLost: () => airLost(), Af, asWaves: () => asWaves(game.as)});
 /* ---------------- (0.9.112) typed chat (chatui.js, chat.js; docs/plan-flashpoint-stage-d.md Part D11) ----------------
    In a wing (System: those of it in your star system; Team: all of it) and in a duel (the other pilot), once the relay says it carries
    chat (an older Rudolf OS's or relay's does not, and nothing shows). The last lines stand over the HUD, the starport and the map; / opens
@@ -5473,23 +5643,25 @@ const chatOpen = () => !!(chat.ui && chat.ui.isOpen());
 const shownName = n => game.settings.chat.filter ? ChB.filter(n, I18.lang()) : String(n);
 /* over the flight, the starport and the map; and between a duel's rounds, but over no other card */
 const chatMay = () => $('ov').hidden || game.ovKind == 'duelOver' || (game.ovKind == 'duelWait' && duelNetLive());
+/* ('room' is the star system, or in a Flashpoint battle's room everyone in it) */
+const chatWords = {get room() { return chat.kind == 'battle' ? 'Instance' : 'System' }, team: 'Team'};
 function chatMake() {
 	chat.ui = ChU.create($('chat'), {T: tr, lang: () => I18.lang(), settings: () => game.settings.chat, save: L => { game.settings.chat.blocked = L; persist() }, cue: () => Snd.cue('tick'), want: on => RG.wantKeys(on),
 		opened: () => { game.radial = null; Tc.release(game.touch); chatPlace(); chat.voice.draw(true); mouseLock.sync() },
 		closed: focus => { if (focus) { const b = $('ov').hidden ? null : $('ovBtns').querySelector('button'); if (b) b.focus(); else if (Port.isOpen()) Port.focus(); else hud.focus() } chatPlace(); chat.voice.draw(true); mouseLock.sync() },
-		may: chatMay, labels: {room: 'System', team: 'Team'},
-		who: (kind, ch) => kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : 'Read by the pilots of your wing in this star system.',
+		may: chatMay, labels: chatWords,
+		who: (kind, ch) => kind == 'battle' ? ch == 'team' ? 'Read by your own side only.' : 'Read by everyone in the room, on both sides.' : kind == 'duel' ? 'Read by the other pilot.' : ch == 'team' ? 'Read by your whole wing, wherever they are.' : 'Read by the pilots of your wing in this star system.',
 		nameless: seat => chat.kind == 'duel' ? tr('The other pilot') : tr('Pilot {n}', {n: seat + 1})});
 	/* and voice beside it (voiceui.js): the same channels and names; the game's sound a little lower while others speak */
-	chat.voice = VoU.create({T: tr, RG, chat: chat.ui, settings: () => game.settings.voice, save: persist, codes: a => RG.bindings()[a] || [], keyName: St.keyName, deaf: () => !$('ov').hidden && !!document.querySelector('#ovBody .st-page'), duck: k => Snd.duck(k), coarse: () => !!game.phone || matchMedia('(pointer: coarse)').matches, labels: {room: 'System', team: 'Team'},
-		who: {wing: 'With voice on you hear the others who have it on. Team is heard by your whole wing, System by those of it in this star system.', duel: 'With voice on you and the other pilot hear each other, once both have it on.'}});
+	chat.voice = VoU.create({T: tr, RG, chat: chat.ui, settings: () => game.settings.voice, save: persist, codes: a => RG.bindings()[a] || [], keyName: St.keyName, deaf: () => !$('ov').hidden && !!document.querySelector('#ovBody .st-page'), duck: k => Snd.duck(k), coarse: () => !!game.phone || matchMedia('(pointer: coarse)').matches, labels: chatWords,
+		who: {battle: 'With voice on you hear the others who have it on. Team is heard by your own side only, Instance by everyone in the room, on both sides.', wing: 'With voice on you hear the others who have it on. Team is heard by your whole wing, System by those of it in this star system.', duel: 'With voice on you and the other pilot hear each other, once both have it on.'}});
 	/* the key, as it is pressed: what is typed right after it is the line's already, not the ship's */
 	RG.on('key', e => { if (e.repeat || !chatLive() || !chatMay()) return; const B = RG.bindings(), next = (B.chatChannel || []).includes(e.code); if ((next || (B.chat || []).includes(e.code)) && chat.ui.open(next)) chat.byKey = true });
 }
 function chatRoom(N, kind) {
 	if (!chat.ui) chatMake();
 	chat.room = N; chat.kind = kind; chat.said = false; chat.star = null;
-	const me = () => N.role == 'host' ? 0 : kind == 'duel' ? 1 : N.id, names = () => kind == 'duel' ? new globalThis.Map([[N.role == 'host' ? 1 : 0, '']]) : game.wing && game.wing.N === N && game.wing.names || new globalThis.Map();
+	const me = () => N.role == 'host' ? 0 : kind == 'duel' ? 1 : N.id, names = () => kind == 'battle' ? airNames() : kind == 'duel' ? new globalThis.Map([[N.role == 'host' ? 1 : 0, '']]) : game.wing && game.wing.N === N && game.wing.names || new globalThis.Map();
 	chat.ui.room({N, kind, me, names}); chat.voice.room({N, kind, names});
 }
 /* a mouse button or the wheel bound to chat; true while the line is open, when no action's key is the ship's */
@@ -5545,9 +5717,11 @@ function overlay(kind) {
 		button(tr('Resume'), close, true).focus();
 		button(tr('Settings'), () => openSettings(() => overlay(kind)));
 		/* (0.5.0) duels: their own page; nothing of the game is touched */
+		if (game.air) { button(tr('Leave the battle'), () => airQuit()); ov.hidden = false; return }
 		if (game.duel) { if (!game.duel.net) button('Choose ship', () => overlay('duel')); button('Leave duels', () => { location.href = location.pathname }); ov.hidden = false; return }
 		button(tr('Wing'), () => overlay('wing'));   /* (0.6.1) */
 		if (!wingOn()) button('Duels', () => { persist(); setTimeout(() => { location.href = location.pathname + '?duel' }, 300) });
+		if (!wingOn()) button(tr('Fly over a battle'), () => { persist(); setTimeout(() => { location.href = location.pathname + '?orbit' }, 300) });
 		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), 'galaxy-rev', ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1)), ...Array.from({length: Sv.SLOTS}, (_, i) => 'merc-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot; 0.9.15: and every mercenary) */
 		button(tr('Load from a file'), () => RG.importSave().then(() => location.reload(), e => say(e.message, '#f2a33a')));
 		/* (0.5.5) the pilots' screen (a new pilot, another pilot, or wiping the galaxy) */
@@ -5559,6 +5733,8 @@ function overlay(kind) {
 	if (kind == 'career') { RG.pause(); careerScreen(body, button, () => overlay('pause')) }
 	if (kind == 'wing') { RG.pause(); wingScreen(body, button, close) }   /* (0.6.1) */
 	if (kind == 'duel') duelPick(body, button, close);
+	if (kind == 'air') airScreen(body, button, close);
+	if (kind == 'airOver') airOver(body, button, close);
 	if (kind == 'duelOver') duelOver(body, button, close);
 	if (kind == 'duelWait') duelNetWait(body, button, close);
 	if (kind == 'duelEnd') duelNetEnd(body, button, close);

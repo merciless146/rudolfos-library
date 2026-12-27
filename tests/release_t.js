@@ -12,7 +12,7 @@ try {
 	put('tools/release.py', fs.readFileSync(path.join(top, 'tools/release.py'), 'utf8'));
 	put(A + 'PKGINFO', 'name = rudolf-rifthelm\nversion = 0.9.119\n'); put('lib/gamekit/gamekit.js', 'kit\n');
 	put(A + 'www/play.js', "const BUILD = {name: 'Rifthelm', version: '0.9.119'};\nONE\n\n\n\nTWO\n"); put(A + 'www/flashpoint/flashpoint.js', "const BUILD = {name: 'Rifthelm: Flashpoint', version: '0.39.0'};\n");
-	put(A + 'notes/README.md', 'how\n'); git('init', '-q', '-b', 'main'); commit('base');
+	put(A + 'www/airfight.js', "x\nconst BUILD = {name: 'Rifthelm: Flashpoint', version: '0.39.0'};\n"); put(A + 'notes/README.md', 'how\n'); git('init', '-q', '-b', 'main'); commit('base');
 	let r = rel('version', G); ok('1. no notes: the base itself', r.o == 'Rifthelm 0.9.119\nFlashpoint 0.39.0', r);
 	/* two pull requests from the same main, each with its note */
 	git('checkout', '-qb', 'z-first'); put(A + 'notes/z-first.md', '# The first in\nRaises: Flashpoint\n\nText.\n'); put(A + 'www/play.js', get(A + 'www/play.js').replace('ONE', 'ONE1')); commit('z');
@@ -25,7 +25,7 @@ try {
 	r = rel('list', G); ok('5. the list gives each note the version it came in, by the order of the merges', r.o == 'Rifthelm 0.9.121: The second in (notes/a-second.md)\nRifthelm 0.9.120, Flashpoint 0.39.1: The first in (notes/z-first.md)', r);
 	r = rel('check', G, 'HEAD^1'); ok('6. the merge itself passes against main as it was (as GitHub checks it)', !r.r, r);
 	put('stage/PKGINFO', get(A + 'PKGINFO')); fs.cpSync(path.join(D, A, 'www'), path.join(D, 'stage/www'), {recursive: true}); r = rel('stamp', G, 'stage');
-	ok('7. stamped into the copy to be packed, all three places, and the source left alone', !r.r && /version = 0\.9\.121\n/.test(get('stage/PKGINFO')) && /'Rifthelm', version: '0\.9\.121'/.test(get('stage/www/play.js')) && /'0\.39\.1'/.test(get('stage/www/flashpoint/flashpoint.js')) && /0\.9\.119/.test(get(A + 'PKGINFO')), r);
+	ok('7. stamped into the copy to be packed, all four places, and the source left alone', !r.r && /version = 0\.9\.121\n/.test(get('stage/PKGINFO')) && /'Rifthelm', version: '0\.9\.121'/.test(get('stage/www/play.js')) && /'0\.39\.1'/.test(get('stage/www/flashpoint/flashpoint.js')) && /'0\.39\.1'/.test(get('stage/www/airfight.js')) && /0\.9\.119/.test(get(A + 'PKGINFO')), r);
 	const no = (what, rx, f) => { f(); const r = rel('check', G, 'main'); ok(what, r.r && rx.test(r.o), r); git('checkout', '-q', '--', '.'); git('clean', '-qfd', '-e', 'stage') };
 	no('8. a change with no note is refused', /has no note/, () => put(A + 'www/play.js', get(A + 'www/play.js') + 'x\n'));
 	no('9. so is one to the game kit, which is packed with it', /has no note/, () => put('lib/gamekit/gamekit.js', 'kit 2\n'));
@@ -34,6 +34,7 @@ try {
 	no('12. a note without its title, ', /first line/, () => put(A + 'notes/bad.md', 'no title\n'));
 	no('13. one that raises something unknown, ', /names Quake/, () => put(A + 'notes/bad.md', '# T\nRaises: Quake\n'));
 	no('14. and a base that differs between PKGINFO and play.js are refused', /the base is the same in both/, () => put(A + 'PKGINFO', get(A + 'PKGINFO').replace('119', '130')));
+	no('14b. so is a page that joins Flashpoint\'s rooms by another base than Flashpoint\'s', /airfight\.js says 0\.40\.0 and Flashpoint 0\.39\.0/, () => put(A + 'www/airfight.js', get(A + 'www/airfight.js').replace('0.39', '0.40')));
 	/* a branch from before the notes, which still raises the number by hand */
 	put(A + 'PKGINFO', get(A + 'PKGINFO').replace('119', '120')); put(A + 'www/play.js', get(A + 'www/play.js').replace('0.9.119', '0.9.120')); r = rel('check', G, 'main');
 	ok('15. the last number raised by hand is refused, saying what to do instead', r.r && /raised by hand \(0\.9\.119 to 0\.9\.120\)/.test(r.o), r);

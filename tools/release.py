@@ -15,6 +15,8 @@ import os, re, subprocess, sys
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 # APP: what holds a version: the file, and the word a note names it by (None: the package itself, raised by every note)
 APPS = {'rudolf-rifthelm': [('Rifthelm', 'www/play.js', None), ('Flashpoint', 'www/flashpoint/flashpoint.js', 'Flashpoint')]}
+# a file that names a part's version too, and is written with it: a pilot's page joins Flashpoint's rooms, which go by its number
+ALSO = {'rudolf-rifthelm': [('Flashpoint', 'www/airfight.js')]}
 SHARED = ['lib/gamekit/gamekit.js']   # packed into the game as well
 BUILD = re.compile(r"^(const BUILD = \{name: '[^']+', version: ')(\d+\.\d+\.\d+)('\};)", re.M)
 PKG = re.compile(r'^(version *= *)(\d+\.\d+\.\d+)( *)$', re.M)
@@ -61,6 +63,9 @@ def versions(app, ref=None):
         base = one(BUILD, read(f'{at}/{path}', ref), path)
         if not word and base != pkg: die(f'{path} says {base} and PKGINFO {pkg}: the base is the same in both')
         out[part] = (base, up(base, sum(1 for _, r, _ in notes if not word or word in r)))
+    for part, path in ALSO.get(app, []):
+        t = read(f'{at}/{path}', ref)
+        if t is not None and one(BUILD, t, path) != out[part][0]: die(f'{path} says {one(BUILD, t, path)} and {part} {out[part][0]}: the base is the same in both')
     return out
 
 def stamp(app, stage):
@@ -70,6 +75,8 @@ def stamp(app, stage):
         open(p, 'w', encoding='utf-8').write(rx.sub(lambda m: m[1] + new + m[3], s))
     put('PKGINFO', PKG, v[APPS[app][0][0]][1])
     for part, path, _ in APPS[app]: put(path, BUILD, v[part][1])
+    for part, path in ALSO.get(app, []):
+        if os.path.exists(os.path.join(stage, path)): put(path, BUILD, v[part][1])
     print(f'{app}: ' + ', '.join(f'{k} {b}' for k, (_, b) in v.items()))
 
 def listing(app):
