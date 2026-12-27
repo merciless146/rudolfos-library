@@ -344,7 +344,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and twice on the 26th (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`); its HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) and its HUD (2026-12-27, `notes/fp-fe-hud.md`); its low detail to do. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -357,11 +357,22 @@ battle of each kind but a raid, whose words were read in the code); the HUD's te
 | **Every string in the nine languages** | 881 strings, each with its eight translations | **Built in 0.38.1.** English only: "Attack at" and "Defend" on the contracts' board, "The raiders", the gamepad's prompt. **Wrong in every language:** two of the radio's lines were written twice under one key, so a cannon lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's "coming down!". A screen reader heard a slider as "graphics.res", and a list without a name. Left in English on purpose: names (powers, peoples, worlds, makers, soldiers) and keys as keyboards have them |
 | **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | **Built 2026-12-25** (a thrown grenade's landing too). It was silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end had only the radio's click |
 | **Captions** | 26 kinds of sound, with where they come from; the radio always written | **Built 2026-12-25** (and for the new sounds). Heard but not captioned were: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
-| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
+| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | **Built 2026-12-27** (below). It was: Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
 | **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
 
 `tests/flashpoint_words_t.js` keeps the words so: a line written twice, a battle saying another's, or a new text without its eight
 translations fails it.
+
+**The HUD, measured again (2026-12-27).** The first look had three overlaps, from battles as they happened to stand.
+`tests/flashpoint_hud_browser_t.js` draws fifteen moments at their fullest instead (an assault's orbit with pilots, stripped ships and the leader's
+calls; a wave with a seed carried, a Hivewalker, hurt walls and haze; downed, dead, the host not heard), in nine languages, on a computer,
+three phones, a phone left-handed, one held upright, a tablet, and with the HUD or the buttons at 150%, and it measures every text. More came out, and all are mended:
+the top buttons on a phone lay over the hulls' bars and the strike's, drop's and strafing run's over the time; the thumb's lay over the kill feed
+and the orbit's lines; the frame rate's line ran through the middle's in five languages; the reinforcements lay on the orbit's lines; at 150% the orbit's lines
+left the screen, and the first row of touch buttons too. The rules since: the left column's lines go on downwards (`colY`), what stands under the
+middle's lines asks how far they reach (`low`), the orbit's lines go under the middle where they do not fit beside it, and `touchTop` places the top buttons and tells the
+HUD where all of them are. **Anything new on the HUD** goes into one of those, and its moment into the test.
+**Small text on a phone** is as it was (about 6 px high at a HUD size of 100%): not an overlap, so not changed here.
 
 ### Item 3: the games check
 

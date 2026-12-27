@@ -77,7 +77,7 @@ function run(o) {
 		const NET = o.net || null, ROOM = NET && NET.room, N = ROOM && ROOM.role == 'guest' ? ROOM.copy : null;
 		const gl = document.createElement('canvas'), hud = document.createElement('canvas'); gl.id = 'fpGL'; hud.id = 'fpHUD'; host.appendChild(gl); host.appendChild(hud);
 		const spawnBox = document.createElement('div'); spawnBox.id = 'fpSpawn'; spawnBox.hidden = true; host.appendChild(spawnBox);
-		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch);
+		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch); const topBox = document.createElement('div'); topBox.id = 'fpTop'; touch.appendChild(topBox); const TOPS = ['scores', 'pause', 'lamp', 'nv'];
 		/* (0.2.0) the sky at the start (skyAt) */
 		const SKY = o.sky, {wx0, st0, dark} = skyAt(SKY);
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
@@ -96,11 +96,11 @@ function run(o) {
 		/* touch's buttons */
 		const coarse = matchMedia('(pointer: coarse)').matches;
 		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
-			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
+			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); (TOPS.includes(k) ? topBox : touch).appendChild(b); IN.button(b, k) }
 		/* (0.32.0, Part 3d item 1) the fire mode's button, shown while the weapon in hand has two ways to fire */
 		const modeB = document.createElement('button'); modeB.dataset.tb = 'mode'; modeB.textContent = tr('Mode'); modeB.setAttribute('aria-label', tr('Fire mode')); modeB.hidden = true; touch.appendChild(modeB); IN.button(modeB, 'mode');
 		/* (0.25.0) under an assault's orbit, the squad leader's calls */
-		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
+		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); topBox.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
 		/* chat's button, while the room carries it: opened as the finger lifts, when a browser shows its keyboard */
 		const chatB = document.createElement('button'); chatB.dataset.tb = 'chat'; chatB.textContent = tr('Chat'); chatB.setAttribute('aria-label', tr('Chat: write a line')); chatB.hidden = true; chatB.onclick = () => { if (CH) CH.open() }; touch.appendChild(chatB);
 		/* and to talk, held, while voice is on (../voiceui.js): on the channel typed chat is on */
@@ -114,7 +114,7 @@ function run(o) {
 		   the GL canvas is the screen's own pixels and the scene is drawn at the resolution's share of them, then sharpened onto
 		   it (render.js F.scale, F.sharpen), where the browser stretched a canvas capped at 1,600 pixels across; over 100%, drawn
 		   larger and brought down. A software renderer keeps the small canvas, stretched (no pass it can afford) */
-		let scale = 1, autoK = 1;
+		let scale = 1, autoK = 1, topT = 0;
 		const SHARP = {off: 0, low: 0.35, high: 0.8};
 		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 150) / 100, auto = FS.graphics.autoRes ? autoK : 1;
 			hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
@@ -409,6 +409,7 @@ function run(o) {
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
 			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
+			if ((topT -= dt) <= 0) { topT = 0.25; g.touch = Hd.touchTop(touch, topBox, {scale: g.scale, size: FS.touch.size / 100, lh: FS.touch.left}) }   /* (where the buttons are, for what stands round them) */
 			Hd.draw(H, S, me, C, g);
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
 			if (SND.pump) SND.pump(lowP() ? 2 : 3);
