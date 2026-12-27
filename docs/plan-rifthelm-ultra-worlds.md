@@ -19,6 +19,8 @@ Part of [plan-rifthelm.md](plan-rifthelm.md).
 **Status:** Part 1, items 1 to 5 and 7 built (2026-12-27, the PR of branch `tw-world-facts`; `galaxy.js` `FACTS`,
 `tests/rifthelm_worldfacts_t.js`): every world has `sea`, `air`, `flora` (with `floraCol` and `floraThin`), `sand` and
 `ice`, data only, nothing drawn from them yet. What was chosen where this plan was silent is under "Part 1 as built".
+Part 8, item 5 (lithium and sodium as materials) built as data (the PR of branch `tw-lithium-sodium`; what was chosen
+is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are not.
 Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 

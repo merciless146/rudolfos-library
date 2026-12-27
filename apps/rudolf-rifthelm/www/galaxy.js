@@ -415,6 +415,7 @@ function riftWorlds(s, planets) {
      In the normal galaxy 85% green, in the Rift 90% alien.
    - sand: 'tan' or 'black' (volcanic) on every world with ground: black likelier on a young, a heavy or a volcanic
      world (a close, locked or scorching one), about 30% of all.
+   - Lithium and Sodium among its materials (res), and its ring's (ringRes): see FACTS.lithium.
    - ice: where the ice begins, in degrees (null without air or on a gas giant). On a world that turns, the latitude:
      90 none, 0 ice all over. On a locked world, the angle from the point under the star: 180 none (its night side
      free of ice), 90 the whole night side frozen, 0 ice all over. */
@@ -423,7 +424,12 @@ const FACTS = {
 	thin: 0.15,
 	flora: {green: 0.85, riftGreen: 0.1, riftEsi: 0.7, riftShare: 0.7},
 	sand: {base: 0.17, young: 0.2, heavy: 0.15, volcanic: 0.25, youngAge: 2e9, heavyG: 1.3},
-	ice: {turning: [230, 300], locked: [200, 330], wander: 5}};
+	ice: {turning: [230, 300], locked: [200, 330], wander: 5},
+	/* (the materials plan, Part 3; the Ultra worlds plan, Part 8, item 5) lithium and sodium: the chance a world holds
+	   each, by its type (a world that lost its water, `dry`, half again as likely: its salt flats are left), a moon's, and
+	   a ring's by its kind */
+	lithium: {Desert: 0.4, Barren: 0.2, Exotic: 0.25, Tundra: 0.15, Terra: 0.12, Forest: 0.12, EarthLike: 0.12, Ocean: 0.08, dry: 1.5, moon: 0.1, ring: {Stone: 0.2, Metal: 0.15, Ice: 0.05}},
+	sodium: {Ocean: 0.6, Desert: 0.45, Terra: 0.4, Forest: 0.4, EarthLike: 0.4, Tundra: 0.3, Exotic: 0.3, Barren: 0.25, dry: 1.5, moon: 0.1, ring: {Ice: 0.3, Stone: 0.2, Metal: 0.05}}};
 /* the airs a world may have, with weights, by what it is (the first rule that fits; mass tilts them after) */
 const AIR = [
 	[p => p.Ts > 500, {'sulphur': 45, 'carbon-dioxide': 55}],
@@ -441,7 +447,7 @@ const clamp01 = x => Math.max(0, Math.min(1, x)), round3 = x => Math.round(x * 1
 const worldId = (s, p, m) => s.id + ':' + p.i + (p.host || '') + (m ? '/' + m.i : '');
 /* a world's draws: one hash of its id, and from it a number of its own for each fact (DRAW: never renumbered, so a
    fact added later moves none of the others) */
-const DRAW = {sea: 1, air: 2, veg: 3, flora: 4, floraCol: 5, sand: 6, ice: 7};
+const DRAW = {sea: 1, air: 2, veg: 3, flora: 4, floraCol: 5, sand: 6, ice: 7, lithium: 8, sodium: 9, ringLithium: 10, ringSodium: 11};
 const worldSeed = id => hashStr('world:' + id);
 const draw = (seed, k) => mix((seed + Math.imul(k, 0x9e3779b9)) >>> 0) / 4294967296;
 /* a habitable world of the Rift (water and an ESI of 0.7 or more), and whether it has vegetation (70% of them, by
@@ -483,6 +489,13 @@ function facts(s, p, seed) {
 		const S = F.sand, volcanic = p.Ts > 500 || (locked && p.a < 0.1);
 		p.sand = draw(seed, DRAW.sand) < S.base + (s.age < S.youngAge ? S.young : 0) + (p.g > S.heavyG ? S.heavy : 0) + (volcanic ? S.volcanic : 0) ? 'black' : 'tan';
 	}
+	/* lithium and sodium: added to what the world holds (its `res`) after everything it had, and to its ring's own
+	   (`ringRes`: a ringed world's ring holds neither, one or both; no other material is listed there) */
+	if (!p.gas && !p.titan) for (const [good, k] of [['Lithium', 'lithium'], ['Sodium', 'sodium']]) {
+		const L = F[k], chance = p.moon ? L.moon : (L[p.type] || 0) * (p.dried ? L.dry : 1);
+		if (draw(seed, DRAW[k]) < chance) p.res.push(good);
+	}
+	p.ringRes = p.ring ? [['Lithium', 'ringLithium', F.lithium], ['Sodium', 'ringSodium', F.sodium]].filter(([, k, L]) => draw(seed, DRAW[k]) < (L.ring[p.ring] || 0)).map(([good]) => good) : null;
 	/* ice */
 	if (p.gas || !p.atmo) p.ice = null;
 	else {
