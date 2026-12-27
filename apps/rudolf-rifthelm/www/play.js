@@ -2942,7 +2942,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3248,9 +3248,16 @@ function clearOfPort(rocks) {
 }
 const distSeg = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab))); return len(sub(p, add(a, mul(ab, t)))) };
 /* ---------------- (0.9.100) the pilot's own fleet carrier, where it is parked (carriers.js; the carriers plan, Part 3) ---------------- */
-const carrierColour = () => { const m = game.P && F.byId(game.P.origin), c = m && (m.col || m.colour || m.color); return Array.isArray(c) ? c.slice(0, 3).map(x => x > 1 ? x / 255 : x) : [0.2, 0.55, 0.85] };
+const ownColour = () => { const m = game.P && F.byId(game.P.origin), c = m && (m.col || m.colour || m.color); return Array.isArray(c) ? c.slice(0, 3).map(x => x > 1 ? x / 255 : x) : [0.2, 0.55, 0.85] };
+/* (a wing's guest sees the host's carrier, in the host's colour: wingCarrierIn) */
+const carrierColour = () => { const fc = wingGuest() && game.wing.fc; return fc && fc.col ? fc.col : ownColour() };
 function carrierHere() {
 	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); game.cs = null;
+	/* (the carriers plan, Part 5, item 3: "Wing guests") a wing's guest is in the host's galaxy: the carrier there is the host's, where
+	   the host says it is (wing.js packCarrier); the guest's own stays in their own galaxy, unseen until they leave the wing */
+	if (wingGuest()) { const fc = game.wing.fc; if (!Cr || !fc || fc.star != game.star.id) return;
+		const at = Cr.parkedPos({carrier: {name: fc.name, at: {star: fc.star, world: fc.world}}}, scene.bodies, G.hashStr); if (!at) return;
+		game.cs = {kind: 'carrier', name: fc.name, pos: at.pos, radius: Cr.PARK.radius, at, rec: null, guest: true, owner: shownName(game.wing.names.get(0) || 'the wing\'s host')}; return }
 	if (!c || !Cr.inSystem(game.P, game.star.id)) return;
 	const at = Cr.parkedPos(game.P, scene.bodies, G.hashStr); if (!at) return;
 	game.cs = {kind: 'carrier', name: c.name, pos: at.pos, radius: Cr.PARK.radius, at, rec: c};
@@ -3258,7 +3265,7 @@ function carrierHere() {
 /* ---------------- (the carriers plan, Part 4; the owner, 2026-12-26) moving the carrier ----------------
    Ordered from the star map (a star picked, "Move carrier here"); it makes ready for ten hours of the clock, jumps, and is there.
    Aboard when it jumps, the pilot goes with it; flying beside it, they are left; elsewhere, its arrival is told. */
-const mapCarrier = () => { const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (map) map.carrier = c ? {name: c.name, at: c.at.star, world: c.at.world || null, move: c.move ? c.move.star : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null} : null };   /* (world, local, moveWorld: for the orrery, its move within a system) */
+const mapCarrier = () => { const Cr = window.RiftCarriers, c = wingGuest() ? null : Cr && game.P && Cr.of(game.P);   /* (a wing's guest: their own carrier is not in the host's galaxy, and is not ordered about from it) */ if (map) map.carrier = c ? {name: c.name, at: c.at.star, world: c.at.world || null, move: c.move ? c.move.star : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null} : null };   /* (world, local, moveWorld: for the orrery, its move within a system) */
 function carrierOrder(star) {
 	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P); if (!c) return;
 	if (c.move && c.move.star == star.id) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
@@ -3284,16 +3291,17 @@ function carrierShift() {
 function carrierMoveStep() {
 	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !c.move || !scene) return;
 	const r = Cr.moveTick(game.P, game.day); if (!r) return;
+	if (wingGuest()) { persist(); return }   /* (a guest's own carrier, in their own galaxy: its record moves; nothing of it is here) */
 	if (r.local) {   /* (within its system: it is by another body now; aboard, the pilot is with it; flying by it, left where they were) */
 		const here = r.to.star == game.star.id, was = game.cs, with_ = here && game.aboard && game.docked, pad = was && was.pad, nav = game.nav && game.nav.kind == 'carrier', tgt = game.tgt && game.tgt.kind == 'carrier', where = r.to.world || game.star.name;
 		if (here) { carrierHere(); if (game.cs) { if (nav) game.nav = game.cs; if (tgt) game.tgt = game.cs } }
 		if (with_ && game.cs) { game.cs.pad = pad; s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0]; if (Port.isOpen()) openCarrier(true); say(r.name + ' has moved to ' + where + ', and you with it.', '#7fd1a8'); Snd.cue('arrive') }
 		else { if (here && game.clearance && game.clearance.port == CARRIER_ID) { if (game.ap && game.ap.mode == 'dock') game.ap = null; Atc.release(carrierAtc(), 'me'); game.clearance = null }
 			say(r.name + ' has moved to ' + where + (here && was && len(sub(s.p, was.pos)) < 50000 ? ', without you.' : '.'), '#7fd1a8'); Snd.cue('clearance') }
-		mapCarrier(); persist(); return;
+		mapCarrier(); persist(); wingCarrierTell(); return;
 	}
 	const to = T.starAt(r.to.star, r.to.p);
-	if (game.aboard && game.docked && to && !wingOn()) {   /* (aboard: with it) */
+	if (game.aboard && game.docked && to) {   /* (aboard: with it; a wing's host too, and the guests aboard are carried: wingCarrierTell) */
 		enterSystem(to); if (game.cs) { s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0] } populate();
 		if (Port.isOpen()) Port.close(); if (game.cs) openCarrier();
 		say(r.name + ' has jumped to ' + to.name + ', and you with it' + (r.to.world ? ': parked by ' + r.to.world : '') + '.', '#7fd1a8'); Snd.cue('arrive');
@@ -3301,7 +3309,47 @@ function carrierMoveStep() {
 		const was = game.cs; carrierHere(); if (!game.cs) { if (game.nav && game.nav.kind == 'carrier') game.nav = null; if (game.tgt && game.tgt.kind == 'carrier') game.tgt = null; if (game.clearance && game.clearance.port == CARRIER_ID) game.clearance = null; if (game.atc) delete game.atc[CARRIER_ID] }
 		say(r.to.star == game.star.id ? r.name + ' has arrived here' + (r.to.world ? ': parked by ' + r.to.world : '') + '.' : was ? r.name + ' has jumped to ' + r.to.name + ', without you.' : r.name + ' has arrived at ' + r.to.name + '.', '#7fd1a8'); Snd.cue('clearance');
 	}
-	mapCarrier(); persist();
+	mapCarrier(); persist(); wingCarrierTell();
+}
+/* ---------------- (the carriers plan, Part 5, item 3; the owner, 2026-12-26: "Wing guests") the host's carrier, for the wing ----------------
+   The host tells the wing of its carrier (wing.js packCarrier) when a pilot joins and whenever it changes; at once when it moves, so
+   that a guest aboard goes with it before hearing where the host went. */
+function wingCarrierTell(seat) {
+	if (!wingHost()) return; const W = game.wing, Cr = window.RiftCarriers, c = Cr && Cr.of(game.P);
+	const x = c ? Wg.packCarrier(c, ownColour(), scene && c.at.star == game.star.id ? scene.day : null) : null, sig = JSON.stringify(x);
+	if (seat == null && sig === W.fcSig) return; if (seat == null) W.fcSig = sig;
+	const m = {k: 'fc', c: x}; if (seat == null) W.N.send(m); else W.N.sendTo(seat, m);
+}
+/* (a guest) the host's carrier as it is now: drawn where it is; aboard it when it went, carried with it; gone, the guest is put
+   off where they were */
+function wingCarrierIn(m) {
+	const W = game.wing, was = W.fc || null, fc = m.c == null ? null : Wg.unpackCarrier(m.c); if (m.c != null && !fc) return;
+	W.fc = fc; if (!scene) return;
+	if (fc && Wz.dayOk(fc.sd, game.day)) W.days0.set(fc.star, fc.sd);
+	if (JSON.stringify(was && was.col) != JSON.stringify(fc && fc.col)) R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));
+	const aboard = game.aboard && game.docked && game.cs && game.cs.guest, pad = game.cs && game.cs.pad;
+	if (aboard && !fc) { carrierPutOff(was.name + ' is no longer here: you are flying free.'); return }
+	if (aboard && Wg.carrierMoved(was, fc)) {
+		if (fc.star != game.star.id) { const to = T.starAt(fc.star, fc.at); if (!to) { carrierPutOff(fc.name + ' has gone where your charts do not reach: you are flying free.'); return } enterSystem(to); populate(); if (map) { map.here = game.star; map.sel = null; map.info = null } } else carrierHere();
+		if (!game.cs) { carrierPutOff(fc.name + ' could not be found: you are flying free.'); return }
+		game.cs.pad = pad; s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0]; if (Port.isOpen()) Port.close(); openCarrier();
+		say(fc.star != was.star ? fc.name + ' has jumped to ' + game.star.name + ', and you with it' + (fc.world ? ': parked by ' + fc.world : '') + '.' : fc.name + ' has moved to ' + (fc.world || game.star.name) + ', and you with it.', '#7fd1a8'); Snd.cue('arrive'); persist(); return;
+	}
+	if (aboard) { if (Port.isOpen()) openCarrier(true); return }   /* (its orders, on its screen) */
+	/* not aboard: where it is now, if it is here at all */
+	const had = game.cs, nav = game.nav && game.nav.kind == 'carrier', tgt = game.tgt && game.tgt.kind == 'carrier', gone = !fc || !was || Wg.carrierMoved(was, fc) || was.name != fc.name;
+	carrierHere();
+	if (gone) { if (game.clearance && game.clearance.port == CARRIER_ID) { if (game.ap && game.ap.mode == 'dock') game.ap = null; game.clearance = null } if (game.atc) delete game.atc[CARRIER_ID] }
+	game.nav = nav ? game.cs : game.nav; game.tgt = tgt ? game.cs : game.tgt;
+	if (had && was && fc && Wg.carrierMoved(was, fc)) say(fc.star != was.star ? was.name + ' has jumped to ' + ((T.starAt(fc.star, fc.at) || {}).name || 'another system') + ', without you.' : was.name + ' has moved to ' + (fc.world || game.star.name) + ', without you.', '#7fd1a8');
+	else if (!had && game.cs) say(game.cs.owner + '\'s fleet carrier ' + game.cs.name + ' is here' + (fc.world ? ', by ' + fc.world : '') + '.', '#7fd1a8');
+}
+/* a guest aboard a carrier that is no more (sold, or the wing over): flying free where they were */
+function carrierPutOff(text) {
+	const aboard = game.aboard && game.docked && game.cs && game.cs.guest;
+	if (aboard) { game.docked = false; game.aboard = false; if (Port.isOpen()) Port.close(); s.v = [0, 0, 0]; s.w = [0, 0, 0]; game.throttle = 0; hud.focus(); if (text) say(text, '#f2a33a') }
+	if (game.clearance && game.clearance.port == CARRIER_ID) game.clearance = null; if (game.atc) delete game.atc[CARRIER_ID];
+	if (scene) carrierHere(); if (game.nav && game.nav.kind == 'carrier') game.nav = game.cs; if (game.tgt && game.tgt.kind == 'carrier') game.tgt = game.cs;
 }
 /* (2026-12-26; plan-rifthelm-drydock-sectors.md Part 9) its deck: two main pads for Large and X-Large hulls, four auxiliary pads for
    Medium ships and smaller (carriers.js, meshes.js DECK), a controller of its own with no traffic but the wing's, a pad always kept
@@ -3335,19 +3383,26 @@ function carrierAboard(pad) {
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
 	say('Down on ' + Cr.PAD_WORD[pad.kind] + ' ' + pad.n + ': the clamps lock. Aboard ' + cs.name + '.', '#7fd1a8'); persist(); openCarrier();
 }
+/* off the pad it came down on (lifted straight up, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
+function carrierLaunch() {
+	const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
+	if (pad) { s.p = add(pad.pos, mul(pad.up, Math.max(160, ship.length * 0.45))); s.v = mul(pad.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
+	s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, pad ? pad.up : cs.at.up); Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
+	game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus();
+}
 function openCarrier(keep) {
 	const Cr = window.RiftCarriers;
+	/* (a wing's guest, aboard the host's carrier: "Wing guests") a guest's screen: whose it is, its orders, and the way out */
+	if (game.cs.guest) { const fc = (game.wing && game.wing.fc) || {};
+		Port.openCarrier({carrier: true, guest: {owner: game.cs.owner, move: fc.move ? {name: fc.move.local ? fc.move.world || fc.move.name : fc.move.name, day: fc.move.day, local: fc.move.local} : null}, keep: !!keep, P: game.P, ship, star: game.star, get day() { return game.day }, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
+			say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(), onLaunch: () => carrierLaunch()}); return }
 	/* (the services aboard: the carriers plan, Part 3, item 4) the ship, for the port's own screens used aboard; the berth its
 	   hangar keeps things at; the market of the port in this system, which the traders who work its orders go by */
 	Port.openCarrier(shipEnv({carrier: true, keep: !!keep, P: game.P, ship, hullShip: baseShip, fit, star: game.star, get day() { return game.day }, stationName: game.cs.name, parked: game.cs.at.world || game.star.name,
 		port: {cls: 'carrier', id: Cr.BERTH, name: game.cs.name}, place: Cr.berth(game.P), pilotId: game.pilotId, yard: () => game.settings.yard, savePrefs: () => persist(), reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),
 		refPrices: () => carrierRef(),
 		say: t => say(t), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(),
-		onLaunch: () => { const cs = game.cs, pad = cs.pad ? carrierPad(cs.pad) : null; game.docked = false; game.aboard = false;
-			/* (lifted straight up off its pad, nose to the bow; from no pad, as a save loaded aboard: off the bow, as it was) */
-			if (pad) { s.p = add(pad.pos, mul(pad.up, Math.max(160, ship.length * 0.45))); s.v = mul(pad.up, 15) } else { s.p = add(cs.pos, add(mul(cs.at.up, 700), mul(cs.at.fwd, 500))); s.v = mul(cs.at.fwd, 30) }
-			s.w = [0, 0, 0]; s.q = Sc.lookRotation(cs.at.fwd, pad ? pad.up : cs.at.up);   /* (off a pad of the lower face: out from that face, the ship's up the pad's) */ Atc.release(carrierAtc(), 'me'); game.clearance = null; cs.pad = null; cs.touch = null;
-			game.throttle = 0.2; game.tgt = null; say('Launched from ' + cs.name + '. Fly safe.'); Snd.cue('launch'); persist(); hud.focus() }}, () => openCarrier(true)));
+		onLaunch: () => carrierLaunch()}, () => openCarrier(true)));
 }
 /* the market the carrier's traders go by: the port's in the system it is parked in (none: nobody comes) */
 function carrierRef() {
@@ -3400,7 +3455,7 @@ function colonyAct() {
 		if (d > Co.COL.deliverRange || siteSpeed(game.site) > 60) { game.tgt = game.site; say('Deliver within ' + H.fmtDist(Co.COL.deliverRange) + ' of the constructor, under 60 m/s (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
 		const r = Co.deliver(game.P, c, game.day), list = Object.entries(r.gave);
 		/* (0.9.100) your own carrier, parked in this system, is the depot: its hold gives what the build still needs */
-		const Cr = window.RiftCarriers, dep = Cr && game.cs && c.stage == 'building' ? Co.deliver(Cr.holder(game.P), c, game.day) : {gave: {}}, list2 = Object.entries(dep.gave);
+		const Cr = window.RiftCarriers, dep = Cr && game.cs && !game.cs.guest && c.stage == 'building' ? Co.deliver(Cr.holder(game.P), c, game.day) : {gave: {}}, list2 = Object.entries(dep.gave);
 		if (!list.length && !list2.length) { say('Nothing in your hold' + (game.cs ? ', or ' + game.cs.name + '\'s,' : '') + ' the build needs: ' + Object.keys(Co.left(c)).join(', '), '#f2a33a'); Snd.cue('refused'); return }
 		const tell = L => L.map(([g, t]) => t.toLocaleString('en') + ' t ' + g).join(', ');
 		say('Delivered ' + (list.length ? tell(list) : '') + (list2.length ? (list.length ? '; and ' : '') + 'from ' + game.cs.name + '\'s hold ' + tell(list2) : '') + ' · ' + Math.round(Co.progress(c) * 100) + '% built', '#7fd1a8'); Snd.cue('scoop');
@@ -4307,10 +4362,10 @@ function hudDraw(cam) {
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
 	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, pad = carrierMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance : null;
-		target.kind = 'your fleet carrier';
+		target.kind = Tg.guest ? 'the wing\'s fleet carrier' : 'your fleet carrier'; const l2 = Tg.guest ? Tg.owner + '\'s' : 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t';
 		target.dock = pad ? {line1: K.PAD_WORD[pad.kind].replace(/^./, c => c.toUpperCase()) + ' ' + pad.n + (t ? ' · ' + H.fmtDist(t.off) + ' off · ' + H.fmtDist(Math.abs(t.h)) + (t.h < 0 ? ' under' : ' up') : ''), line2: t && t.why ? K.TOUCH_SAY[t.why] : 'Set down slowly', col: t && !t.why ? '#7fd1a8' : t && (t.why == 'out' || t.why == 'high') ? '#6cc9e8' : '#f2a33a'}
-			: cl && cl.queued ? {line1: 'In the queue: ' + ord(cl.queued), line2: 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t', col: '#6cc9e8'}
-			: {line1: d < K.DOCK.range ? 'Press N for a pad' : 'Ask for a pad within ' + H.fmtDist(K.DOCK.range), line2: 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t', col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'} }
+			: cl && cl.queued ? {line1: 'In the queue: ' + ord(cl.queued), line2: l2, col: '#6cc9e8'}
+			: {line1: d < K.DOCK.range ? 'Press N for a pad' : 'Ask for a pad within ' + H.fmtDist(K.DOCK.range), line2: l2, col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'} }
 	if (Tg.kind == 'site') {
 		const c = Tg.colony, d = len(sub(s.p, Tg.pos)) - (c.stage == 'building' ? Tg.radius : 0);
 		target.kind = c.stage == 'building' ? 'constructor · ' + Co.PORTS[c.port].name.toLowerCase() : 'your claim · ' + Co.PORTS[c.port].name.toLowerCase();
@@ -4965,6 +5020,7 @@ function wingConnect(url, o) {
 function myPad() { for (const [id, C] of Object.entries(game.atc || {})) { const x = Atc.status(C, 'me'); if (x && x.pad) return [id, x.pad] } return null }
 function wingPad(seat, pad) {
 	const who = 'w' + seat;
+	if (pad && pad[0] == CARRIER_ID && game.cs && !(game.atc && game.atc[CARRIER_ID])) carrierAtc();   /* (a pad on the host's carrier's deck: "Wing guests") */
 	if (pad && !(game.atc && game.atc[pad[0]])) { const q = (game.ports || []).find(x => x.id == pad[0]) || ((game.surfacePorts || []).find(x => x.q.id == pad[0]) || {}).q; if (q) atcOf(q) }
 	for (const [id, C] of Object.entries(game.atc || {})) { if (pad && id == pad[0]) Atc.claim(C, who, pad[1]); else if (C.pads.some(x => x.who == who)) Atc.release(C, who) }
 }
@@ -4990,6 +5046,7 @@ function wingTell(seat) {
 	const m = {k: 'wing', star: game.star.id, at: at(game.star), name: game.star.name, day: game.day, sd: scene.day, o: r0(s.p), names: [...W.names.entries()], mk, cl};   /* (mk, cl: 0.6.2) */
 	if (seat == null) W.N.send(m); else W.N.sendTo(seat, m);
 	W.told = game.star.id;
+	if (seat != null) wingCarrierTell(seat);   /* (one who joined: the host's carrier, where it is) */
 }
 /* (a guest) into the host's system, next to the host's ship */
 function wingPlace(m) {
@@ -5010,7 +5067,7 @@ function wingStep(dt) {
 	/* (a guest) the host's NPCs not heard of for a while are gone */
 	if (wingGuest()) game.npcs = game.npcs.filter(n => !(n.wingNpc || n.member != null) || game.t - n.seenAt < Wg.WING.gone || game.docked);
 	if (wingHost() && W.told != game.star.id) wingTell();
-	W.mAcc += dt; if (W.mAcc >= 1) { W.mAcc = 0; wingMissions() }   /* (0.6.3) */
+	W.mAcc += dt; if (W.mAcc >= 1) { W.mAcc = 0; wingMissions(); wingCarrierTell() }   /* (0.6.3; the host's carrier, when it has changed) */
 	/* (0.6.4) the host gone from the system you're in (0.6.5: or its keeper): yours to keep now, its ships your game's */
 	if (wingGuest() && wingKeeps() && W.kept != game.star.id && !game.docked && !game.landed && !game.jump && game.t - W.keeperSeen > Wg.WING.gone) { W.kept = game.star.id; populate() }
 	/* (0.6.5) another keeps the system you kept (the host come, or one of the wing there first): your own ships give way */
@@ -5061,6 +5118,7 @@ function wingMsg(m, f) {
 	if (m.k == 'wing') return wingWhere(m);
 	if (m.k == 'names') return wingNames(m.names);   /* (0.9.112: someone came or went) */
 	if (!W.days) return;   /* (not in the host's system yet) */
+	if (m.k == 'fc') return wingCarrierIn(m);   /* (the host's fleet carrier: "Wing guests") */
 	if (m.k == 'st' && Wg.stOk(m)) return wingFromHost(m);
 	if (m.k == 'kst' && Wg.kstOk(m)) return wingFromKeeper(m);   /* (0.6.5) */
 	if (m.k == 'kin' && wingKeeps() && wingAway()) return wingKin(m);   /* (0.6.5) */
@@ -5482,6 +5540,8 @@ async function wingEnded(e) {
 	const W = game.wing; if (!W) return;
 	game.wing = {end: e}; E.onRecord = null; for (const C of Object.values(game.atc || {})) for (const x of C.pads) if (/^w\d$/.test(x.who || '')) { x.who = null; x.docked = false }   /* (0.6.2) */
 	if (W.lan && W.N.role == 'host' && RG.lan) RG.lan.stop();
+	/* (the host's carrier is not in a guest's own galaxy: aboard it, the guest is put off; their own, if it is here, is back) */
+	if (W.N.role == 'guest' && (W.fc || (game.cs && game.cs.guest))) { carrierPutOff('The wing is over: you are flying free.'); if (W.fc && W.fc.col) R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour())) }
 	{ const X = game.cru && game.cru.me && game.cru.me.X; if (X && (X.net || X.att.member != null || X.def.member != null)) Kz.release(X) }   /* (0.9.118: a contest with one of them) */
 	if (game.cru) { game.cru.far.clear(); game.cru.out.clear() } game.wkAsk = null;   /* (0.9.104) */
 	game.npcs = game.npcs.filter(n => !(n.member != null || n.wingNpc)); game.shots = game.shots.filter(x => !x.net); if (game.tgt && (game.tgt.member != null || game.tgt.wingNpc)) game.tgt = null;

@@ -105,7 +105,20 @@ function deckMain() {
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div>';
 }
+/* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
+   the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
+function guestDeck() {
+	const g = env.guest, ship = env.ship;
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(g.owner) + '\'s fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(env.P) + '/' + ship.cargo + ' t') + '</div></header>';
+	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="crGuest"><h2>Aboard as a guest of the wing</h2>'
+		+ '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>'
+		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
+		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></main></div>';
+}
 function deck() {
+	if (env.guest) { guestDeck(); return }
 	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship, has = id => Cr.has(me, id);
 	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(c.name) + '</b><span>Your fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
 		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Carrier\'s hold', fmt(Cr.held(c)) + ' / ' + fmt(Cr.CARRIER.hold) + ' t', true) + '</div></header>';
@@ -129,6 +142,7 @@ function deckClick(e) {
 	const tab = e.target.closest && e.target.closest('[data-cscr]');
 	if (tab) { cscr = tab.dataset.cscr; env.cue('tick'); deck(); const b = root.querySelector('[data-cscr="' + cscr + '"]'); if (b) b.focus(); return }
 	const t = e.target.closest && e.target.closest('[data-act]');
+	if (env.guest && !(t && !t.disabled && (t.dataset.act == 'menu' || t.dataset.act == 'launch'))) return;   /* (a guest aboard: the menu and the way out) */
 	if (!t) { if (env.carrier && e.target.closest && e.target.closest('button, [data-ofpick]')) click(e); return }   /* (a row, a tab or a slot of the port's own screens) */
 	if (t.disabled) return;
 	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act, done = (r, yes) => { env.say(r.ok ? yes : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])'); if (b) b.focus() };
