@@ -9,24 +9,33 @@ item 1 was built):
 - **Part 1, the drydock's controller and traffic: built** (PR #321). Left: a save made docked at a drydock does not keep
   `dockedAt` (item 0's last point): the ship comes back docked at the port and leaves by the drydock, its berth's number taken at
   the port's controller.
+
 - **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal). Left: the cues read at
   three places (items 1 and 6), a launch beside a waiting ship (item 3), cruise dropping out by the drydock from each side (item 5).
+
 - **Part 3, the sector name everywhere:** items 1, 2 and 5 built (PR #323). Item 3 (chat) and item 4 (a wing's screen) are track
   D's first piece. Item 6 needs nothing until a search exists.
+
 - **Part 4, loose ends:** items 1 (PR #327), 2 and 4 (PR #333) and 3 (PR #328) built. Item 5 (the cost of a frame) goes with the
   owner's checks: it cannot be measured without a graphics card.
+
 - **Part 5:** the owner's own checks, open.
+
 - **Part 6, the anchorages' drydock: built** (PR #322). Left: the faint lane of the Precursors' own glow (item 2), and the
   Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
   the orrery do not say it has one.
+
 - **Part 7, names of one's own:** built for the star, the worlds and moons and the port (PR #331). Left, track D's third piece:
   belts and the pilot's other facilities (item 1), and the naming screen's words in the other eight languages.
+
 - **Part 8, where drydocks are:** built (PRs #319 and #330). Left, track D's fourth piece: the 5% lift to the port's trade (item
   3; today the facility adds a little wealth instead).
+
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
   solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Left: docking at a
   constructor ship in the game and its build screen (item 5, track D's fifth piece); who may dock at another pilot's carrier
   (item 7) and the deck's edge lights (item 6) are the carriers' (track C, plan-rifthelm-carriers.md).
+
 - **Part 10, the Rift as a way across:** built (PRs #329 and #334). Left, track D's second piece: a list of the black holes within
   reach.
 
