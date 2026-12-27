@@ -21,7 +21,9 @@ Part of [plan-rifthelm.md](plan-rifthelm.md).
 `ice`, data only, nothing drawn from them yet. What was chosen where this plan was silent is under "Part 1 as built".
 Part 8, item 5 (lithium and sodium as materials) built as data (the PR of branch `tw-lithium-sodium`; what was chosen
 is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are not.
-Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
+Part 1, item 6 (but its raids) and Part 9, item 1 as data (not the drawing) built (the PR of branch `tw-rift-living`;
+`galaxy.js` `riftLife`, `tests/rifthelm_riftlife_t.js`, `tests/rifthelm_riftlife_browser_t.js`; "Part 9 as built"
+below). Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 
 ## What the game has already
@@ -279,6 +281,26 @@ follows is for a system with at least one of them. Numbers are *start*.
    shipyard and outfitter; exploration pay at 150%; the sea is brownish-grey beside brown-toned land and brown beside grey or black land; three to seven marks, the same each time, most on high ground,
    and no lamp near one; a colony's
    people and a Wasteland world's lights grow at half pace; nothing changes in a system without one.
+
+### Part 9 as built (with Part 1, item 6)
+
+- **Which worlds:** a habitable world of the Rift is a planet (never a moon) with liquid water and an ESI of 0.7 or
+  more. The world's own draw that gives it vegetation (Part 1 as built) makes it a living world; without it, it is a
+  Wasteland. Measured on 20,000 sampled systems: 71% and 29%.
+- **A living world of the Rift** is `alive`, breathes nitrogen-oxygen and takes a living world's type, since the
+  markets and the exploration pay go by type: Earth-like from an ESI of 0.9, otherwise a Forest, Terran or Ocean world,
+  a third each, by the world's id. (It was an Ocean or Tundra world before.) Exploration pay, the first finder's
+  naming, a port's economy over it, the population formula and the lights' count take it as any living world, with no
+  rule of their own.
+- **A Wasteland** has the type `Wasteland`, keeps its water (so it has a sea level) and has no life. Its survey data is
+  worth 500 SU by type (*start*; an ocean world's is 450), before the Rift's doubling. A port over one mines
+  (extraction) until item 5's markets are built. It counts as "another habitable world" for people and lights.
+  `galaxy.js` `wasteland(star)` says whether a system has one.
+- **Its words:** "Wasteland world" in the navigation list, with an icon of its own (a world cracked across, with two dark
+  marks); the telescope's Life line reads "Laid waste"; the survey says "A wasteland: the Riftborn are said to have held
+  this world and ruined it." All in the nine languages; "Riftborn" is left as a name, as everywhere in the game.
+- **Not built:** the drawing (its colours, haze and the Riftborn's marks: with the maps and Ultra; until then it is drawn
+  with the plain rock colours), and items 2, 5 and 6 (graveyards, markets, missions).
 
 ## Order of building
 
