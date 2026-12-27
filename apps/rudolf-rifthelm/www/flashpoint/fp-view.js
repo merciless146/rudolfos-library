@@ -401,6 +401,10 @@ function callItems(V, S, t, items, glows) {
 		items.push({id: 'pod', pos: [q.x, y, q.z], rot: scl(I3, 0.7), light: LIGHT, amb: AMB});
 		if (k < 1) V.lamps.push({pos: [q.x, y + 2.3, q.z], radius: 1.1, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003});
 		else V.lamps.push({pos: [q.x, y0 + 2.4, q.z], radius: 0.45 + 0.15 * Math.sin(t * 4), col: V.glow[q.side], alpha: 0.95, min: 0.003}) }
+	/* (Stage D, Part D8) what our leader has asked the pilots for: a slow light standing over the place, in our colour; a run's line on the ground */
+	for (const q of C.asks || []) { if (q.kind == 'dread' || !V.me || q.side != V.me.side) continue; const y0 = H(q.x, q.z), col = V.glow[q.side], a = 0.45 + 0.25 * Math.sin(t * 2.5), m = V.lite ? 5 : 9;
+		for (let j = 0; j < m; j++) V.lamps.push({pos: [q.x, y0 + 1 + j * 2.4, q.z], radius: 0.3 - 0.018 * j, col, alpha: a * (1 - j / (m + 1)), min: 0.002});
+		if (q.kind == 'strafe') for (let i = 0; i <= 8; i++) { const d = -K.LEN / 2 + K.LEN * i / 8, x = q.x + q.dx * d, z = q.z + q.dz * d; V.lamps.push({pos: [x, H(x, z) + 0.3, z], radius: 0.22, col, alpha: a, min: 0.0015}) } }
 	/* (0.26.0, entry 4) a strafing run: its line marked on the ground in the caller's colour, an arrowhead at its far end, the marks
 	   going out as the fire passes; the fighter diving along it, its engines lit, its rounds a streak to where they land */
 	if (C.runs.length && !V.fighters) { V.R.upload('fighterA', Mo.fighter(V.cols.A)); V.R.upload('fighterB', Mo.fighter(V.cols.B)); V.fighters = true }

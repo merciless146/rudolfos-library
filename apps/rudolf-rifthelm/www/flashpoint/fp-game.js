@@ -65,6 +65,9 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	ostrike: 'Orbital strike marked. It lands in three seconds.', ostrikefoe: 'They\'ve called an orbital strike! Get out of the circle!', odrop: 'Supply drop on its way.',
 	/* (0.26.0) the strafing runs, for the side holding the orbit */
 	ostrafe: 'Strafing run on the marked line. Fighter inbound.', ostrafefoe: 'Fighter on a strafing run! Get off the line!',
+	/* (Stage D, Part D8) people flying above, and the runs asked of them */
+	opilots: 'We have pilots overhead. Mark a run, ready or not, and they may fly it.', oask: 'Pilots, we need a strafing run on my mark.', oaskdrop: 'Pilots, we need supplies on my mark.', oaskdread: 'Pilots, the strike is nearly charged. Line up and fire it early.',
+	oflown: '{p} has the run. Inbound.', oflowndrop: '{p} has sent the supplies. Coming down.', oflowndread: '{p} has fired the strike! Get ready for the window.', oaskgone: 'No pilot could make that run.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 /* the sky at the start of a battle: how dark the night is decides how far soldiers see unlit (fp-battle.js); and the battle's options
    with it, which a guest's copy is made from as the host's battle is */
@@ -317,7 +320,7 @@ function run(o) {
 				else if (e.type == 'strafe') { SND.flyby(dist(e), panOf(e.x, e.z)); cap('strafe', 'A fighter strafes {d}', e.x, e.z) }
 				else if (e.type == 'sunk') { SND.boom(400, 0); cap('sunk', e.side == me.side ? 'Our carrier is breaking up overhead' : 'Their carrier is breaking up overhead') }
 				else if (e.type == 'shipblast') { SND.boom(250, 0); if (!FS.a11y.motion) cam.kick += 0.02; cap('shipblast', 'The carrier explodes overhead') }
-				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
+				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'flown' ? tr('Our pilots can fly another run in {s} s.', {s: Math.ceil(e.s || 0)}) : e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == MY && !r.shown) { r.shown = true; if (NET && S.t - r.t > 3) continue; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			/* (Stage D, Part D10) the battle's end, however it ended, once */

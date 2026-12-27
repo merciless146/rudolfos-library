@@ -173,9 +173,15 @@ of protocol 3; the game says nothing of pilots to one that does not, which would
 
 What the two layers say (`fp-air.js`), four times a second: `{"k":"gr","T","c","h":[A,B],"x":[A,B],"g","q":[[side, age]],"m":[marks],"o","w"}` from the
 ground's host to all of the orbit (the control, side A's way; the capital ships' hulls; whose shields are down; who holds the cannon; its pulses
-rising; what the squads have called: `{n, s, k: strike | strafe | drop, x, z, l (seconds left), dx, dz}`; over, and who won), and from the lead to
+rising; what the squads have called: `{n, s, k: strike | strafe | drop, x, z, l (seconds left), dx, dz}`; over, and who won; and `r`, the runs squads ask of their pilots: `[n, side, strafe | drop | dread, seconds left]`), and from the lead to
 the ground's host `{"k":"ob","u":[seats flying],"l":[[fighters, escorts, shield generators, turrets], [...]],"d":[A,B],"x":[A,B]}`: what each side has lost, the share of each
-hull people's guns took (both since that game took the orbit over) and whose shields are down. The host's game bounds what a report does.
+hull people's guns took (both since that game took the orbit over) and whose shields are down; and `r`, the runs flown lately, `[[n, seat]]`, said again until they are off the list: each counts once, for a pilot of the side that
+asked. The host's game bounds what a report does.
+
+Among the pilots (`airfight.js`, over the wing's messages) `in` also carries, in `ev`, `{e:'hitN', i:'w2'}` (a hit on the pilot in that seat of the orbit's wing, 0 the lead), `{e:'flare'}` and
+`{e:'run', n}`; `tg` in a shot is the pilot a missile is after. The lead looks at each of them. What came of it goes with its next
+state (`st`), so that a hot fight sends no more messages: `pv: {h: [[seat hit, kind, damage]], f: [seats that let a flare go], k: [[who did it, who was shot down]]}`; hits by the
+computer's ships go there too, in place of the wing's `hit`.
 
 ### Typed chat (every protocol)
 
