@@ -30,8 +30,10 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
-  denser starfield, the words in nine languages. Still to do in Part 7: item 4 (particles), and of item 7 the kept reference
+  denser starfield, the words in nine languages. Still to do in Part 7: of item 7 the kept reference
   pictures, the bench at Ultra and the check on the Thinkpad. What was chosen where this plan is silent is under Part 7.
+- **Part 7, item 4: built** (track U, branch `tu-particles`; `particles.js`, `meshes.js` `engines`): engine exhaust, sparks,
+  dust near stations and ice (or grit) in rings, at Ultra, with a switch of their own. "Item 4 as built" under Part 7.
 
 ## What the game has already
 
@@ -217,6 +219,18 @@ change, and the same world is always the same).
      depend only on where the pilot is, and change little from a star to its neighbour.
    - Film grain and the flare's flicker are off with Reduce flashing or with Reduce motion, as the plan says; the other
      effects stay.
+   **Item 4 as built (particles), where the plan was silent:**
+   - At Ultra only, with an eighth switch, "Particles", beside the frame's seven.
+   - **Exhaust:** from where a hull's own nozzles are (found in its model), as much as its throttle is open; one's own is
+     drawn in the outside view only; other ships' within 2.6 km; none in cruise, none from a cloaked ship or the Riftborn
+     (whose hulls have no engines).
+   - **Sparks:** once from each blast of a fire's colour (a ship lost, a missile's burst); an arrival's cool flash throws none.
+     The game has no mark of its own for a gun's hit on a hull, so those throw none yet.
+   - **Dust near stations:** motes within 3 km of the port, the same motes in the same places every time. **Ice in rings:**
+     in an ice ring's sheet, glinting; a stone or metal ring has grit there, duller and steady.
+   - Reduce motion: no dust or ice streams past (exhaust and sparks stay). Reduce flashing: sparks at half strength, and the
+     ice does not glint.
+   - At most 700 at once; they move by the game's clock, so a pause holds them.
 7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
    no errors at Low and High, which read no maps. Before Ultra is called finished it is checked on the Thinkpad (the
    machine the development link is on now; the owner, 2026-12-26).

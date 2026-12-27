@@ -1079,6 +1079,22 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
+/* (Ultra worlds Part 7 item 4, particles.js) where a hull's engines are: the lit panels on its nozzles (COL.engine), found in
+   the finished model, panels that touch gathered into one, down to at most `max` places (the nearest two joined until there
+   are no more). Each: {p: its middle, in the model's own frame, r: half its width}. A hull with no such panel has none. */
+function engines(m, max) {
+	const E = COL.engine, P = m.p, C = m.c, out = [], near = (a, b) => Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]);
+	const join = (a, b) => { const w = a.w + b.w, d = near(a, b); return {p: [0, 1, 2].map(i => (a.p[i] * a.w + b.p[i] * b.w) / w), r: Math.max(a.r, b.r, (d + a.r + b.r) / 2), w} };
+	for (let i = 0; i + 8 < P.length; i += 9) {
+		const ci = i / 3 * 4; if (Math.abs(C[ci] - E[0]) > 0.01 || Math.abs(C[ci + 1] - E[1]) > 0.01 || Math.abs(C[ci + 2] - E[2]) > 0.01 || C[ci + 3] < 0.9) continue;
+		const c = [0, 1, 2].map(k => (P[i + k] + P[i + 3 + k] + P[i + 6 + k]) / 3), r = Math.max(Math.hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]), Math.hypot(P[i + 3] - c[0], P[i + 4] - c[1], P[i + 5] - c[2]), Math.hypot(P[i + 6] - c[0], P[i + 7] - c[1], P[i + 8] - c[2])) * 0.6;
+		let e = {p: c, r, w: 1}, hit = true;
+		while (hit) { hit = false; for (let j = 0; j < out.length; j++) if (near(out[j], e) < (out[j].r + e.r) * 0.75) { e = join(out[j], e); out.splice(j, 1); hit = true; break } }
+		out.push(e);
+	}
+	while (out.length > (max || 6)) { let bi = 0, bj = 1, bd = Infinity; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const d = near(out[i], out[j]); if (d < bd) { bd = d; bi = i; bj = j } } const e = join(out[bi], out[bj]); out.splice(bj, 1); out.splice(bi, 1); out.push(e) }
+	return out.map(e => ({p: e.p, r: e.r}));
+}
+const RiftMeshes = {engines, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);

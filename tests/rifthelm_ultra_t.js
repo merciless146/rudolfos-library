@@ -11,7 +11,7 @@ const SRC = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 try {
 	/* the setting */
 	const D = St.DEFAULTS();
-	ok('1. a new pilot has High: Ultra is never chosen by the game; its seven effects are each on, ready for when it is', D.graphics.quality == 'high' && Ux.FX.join() == 'hdr,bloom,flare,shafts,grade,vignette,grain' && Ux.FX.every(k => D.graphics.fx[k] === true), D.graphics);
+	ok('1. a new pilot has High: Ultra is never chosen by the game; its seven effects (and the particles) are each on, ready for when it is', D.graphics.quality == 'high' && Ux.FX.join() == 'hdr,bloom,flare,shafts,grade,vignette,grain,particles' && Ux.FX.every(k => D.graphics.fx[k] === true), D.graphics);
 	const kept = St.sanitise({graphics: {quality: 'ultra', fx: {bloom: false, grain: false, flare: 'no', bogus: true}}}).graphics;
 	ok('2. Ultra and its switches are kept through a save; nonsense falls back (an unknown quality to High, a switch to on)', kept.quality == 'ultra' && kept.fx.bloom === false && kept.fx.grain === false && kept.fx.flare === true && !('bogus' in kept.fx)
 		&& St.sanitise({graphics: {quality: 'extreme'}}).graphics.quality == 'high' && St.sanitise({quality: 'low'}).graphics.quality == 'low' && St.sanitise({graphics: {quality: 'ultra', fx: 7}}).graphics.fx.hdr === true, kept);
@@ -53,7 +53,7 @@ try {
 	ok('16. at the very centre there is still a sky (no way to the centre to divide by)', origin.core.every(isFinite) && origin.far == 0 && Ux.moreStars(origin).every(isFinite));
 	/* the words */
 	const codes = I.LANGS.slice(1).map(l => l[0]), W = Ux.WORDS, gaps = Object.entries(W).filter(([en, by]) => !codes.every(c => typeof by[c] == 'string' && by[c].trim()));
-	ok('17. every word of Ultra is there in all nine languages', Object.keys(W).length == 14 && !gaps.length && Object.values(Ux.LABEL).every(l => W[l]), gaps.map(x => x[0]));
+	ok('17. every word of Ultra is there in all nine languages', Object.keys(W).length == 15 && !gaps.length && Object.values(Ux.LABEL).every(l => W[l]), gaps.map(x => x[0]));
 	const SET = SRC('settings.js'), asked = ['Ultra', 'Ultra effects', 'Go back to High', 'Keep Ultra', 'Ultra is drawing fewer than 30 frames a second on this computer.'];
 	ok('18. Settings lists Low, High and Ultra, the seven switches while Ultra is chosen, and both notes; the offer has its two buttons', /\[\['low', T\('Low'\)\], \['high', T\('High'\)\], \['ultra', T\('Ultra'\)\]\]/.test(SET) && /Ux\.FX\.map\(k => row\(Ux\.LABEL\[k\], onOff\('graphics\.fx\.' \+ k/.test(SET) && /g\.quality == 'ultra' \?/.test(SET)
 		&& asked.every(x => W[x] && (SET + PLAY).includes("'" + x + "'")) && /<script src="ultra\.js"><\/script>\n<script src="settings\.js">/.test(SRC('index.html')));
