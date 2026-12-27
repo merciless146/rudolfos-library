@@ -15,7 +15,7 @@ try {
 	const ports = stars.flatMap(s => T.portsAt(s, day).map(q => ({s, q, kind: q.surface ? q.kind : q.cls, m: E.market(s, day, {port: q})})));
 	const of = k => ports.filter(x => x.kind == k);
 	const sells = m => Object.keys(m.prices).filter(g => !m.prices[g].none), buys = m => Object.keys(m.prices).filter(g => m.prices[g].buy && !E.RIFT_GOODS.includes(g));
-	const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond'];
+	const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond', 'Lithium', 'Sodium'];   /* (lithium and sodium: the materials plan, Part 3) */
 	ok('1. every kind of port turns up: capitals, stations, starports, fields, settlements, outposts, camps, forward bases', ['halo', 'lantern', 'trefoil', 'starport', 'field', 'settlement', 'outpost', 'camp', 'base'].every(k => of(k).length), [...new Set(ports.map(x => x.kind))]);
 
 	/* economies: by the port's kind, blended with its world */

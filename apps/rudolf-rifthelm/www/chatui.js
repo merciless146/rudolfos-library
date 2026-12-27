@@ -9,7 +9,7 @@
      thruster held as the line opened stops when its key is let go.
    - The game goes on behind it: nothing here pauses anything.
    env: {T(text, vars), lang(), settings() ({filter, blocked}), save(names), cue(name), want(on) (the page's keys wanted while the
-     keyboard is elsewhere), opened(), closed(focus), may() (may the line open now), labels: {channel: name}, who: {channel: who reads it},
+     keyboard is elsewhere), opened(), closed(focus), may() (may the line open now), labels: {channel: name}, who(kind, channel): who reads it, a text or [text, vars],
      nameless (what somebody without a name is called), hide() (true: everyone but oneself is shown as nameless() says; blocks still go by the name)}
    room({N, kind, me(), names() (seat -> name), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later.
    Voice's screens (voiceui.js) stand in it: slot, their part of the open panel; mark; extra(seat, menu), a name's own loudness. ===== */
@@ -25,6 +25,7 @@ const WORDS = {
 	'System': {es: 'Sistema', pt: 'Sistema', fr: 'Système', de: 'System', ru: 'Система', zh: '星系', ja: '星系', ko: '항성계'},
 	'Team': {es: 'Equipo', pt: 'Equipe', fr: 'Équipe', de: 'Team', ru: 'Команда', zh: '队伍', ja: 'チーム', ko: '팀'},
 	'Read by the pilots of your wing in this star system.': {es: 'Lo leen los pilotos de tu ala en este sistema estelar.', pt: 'Lido pelos pilotos da sua ala neste sistema estelar.', fr: 'Lu par les pilotes de votre escadrille dans ce système stellaire.', de: 'Lesen die Piloten deiner Staffel in diesem Sternsystem.', ru: 'Читают пилоты вашего звена в этой звёздной системе.', zh: '本星系中你编队的飞行员可以看到。', ja: 'この星系にいる編隊のパイロットが読めます。', ko: '이 항성계에 있는 편대 조종사들이 읽습니다.'},
+	'Read by the pilots of your wing in this star system: {name}.': {es: 'Lo leen los pilotos de tu ala en este sistema estelar: {name}.', pt: 'Lido pelos pilotos da sua ala neste sistema estelar: {name}.', fr: 'Lu par les pilotes de votre escadrille dans ce système stellaire : {name}.', de: 'Lesen die Piloten deiner Staffel in diesem Sternsystem: {name}.', ru: 'Читают пилоты вашего звена в этой звёздной системе: {name}.', zh: '本星系（{name}）中你编队的飞行员可以看到。', ja: 'この星系（{name}）にいる編隊のパイロットが読めます。', ko: '이 항성계({name})에 있는 편대 조종사들이 읽습니다.'},
 	'Read by your whole wing, wherever they are.': {es: 'Lo lee toda tu ala, esté donde esté.', pt: 'Lido por toda a sua ala, onde quer que esteja.', fr: 'Lu par toute votre escadrille, où qu’elle soit.', de: 'Liest deine ganze Staffel, wo sie auch ist.', ru: 'Читает всё ваше звено, где бы оно ни было.', zh: '你的整个编队都可以看到，无论身在何处。', ja: 'どこにいても、編隊の全員が読めます。', ko: '어디에 있든 편대 전체가 읽습니다.'},
 	'Instance': {es: 'Instancia', pt: 'Instância', fr: 'Instance', de: 'Instanz', ru: 'Бой', zh: '本局', ja: 'インスタンス', ko: '인스턴스'},
 	'Read by everyone in the room, on both sides.': {es: 'Lo lee toda la sala, de ambos bandos.', pt: 'Lido por todos na sala, dos dois lados.', fr: 'Lu par toute la salle, dans les deux camps.', de: 'Lesen alle im Raum, auf beiden Seiten.', ru: 'Читают все в комнате, обе стороны.', zh: '房间内双方所有人都可以看到。', ja: '部屋の全員、両陣営が読めます。', ko: '방에 있는 양쪽 모두가 읽습니다.'},
@@ -180,7 +181,8 @@ function create(el, env) {
 		if (!B) return;
 		if (note && Date.now() - note.at > 6000) note = null;
 		const live = U.live(), L = !live ? [] : open ? B.lines().slice(-40) : U.stay ? B.lines().slice(-(U.max || 6)) : B.recent(U.max || 6), P = open ? U.people() : [];
-		const s = JSON.stringify([open, live, hid(), env.lang(), B.channel, sel, note && note.text, L.map(l => [l.n, l.who, l.s]), P, !!U.button]);
+		const reads = env.who(R.kind, B.channel);   /* (who reads this channel: a text, or [text, {what stands in it}]: a wing's System channel names the system) */
+		const s = JSON.stringify([open, live, hid(), env.lang(), B.channel, sel, reads, note && note.text, L.map(l => [l.n, l.who, l.s]), P, !!U.button]);
 		if (!force && s === sig) return; sig = s;
 		el.classList.toggle('open', open); el.hidden = !live;
 		/* (a line already there and the same stays as it is: a screen reader says each once, and the place scrolled to is kept) */
@@ -195,9 +197,8 @@ function create(el, env) {
 		st.hidden = !note; st.textContent = note ? T(note.text, note.vars) : '';
 		const ch = T(env.labels[B.channel] || B.channel), more = B.channels.length > 1;
 		chan.textContent = ch; chan.className = 'ch-chan ch-' + B.channel; chan.disabled = !more; chan.setAttribute('aria-label', T('Channel: {ch}', {ch}));
-		const reads = env.who(R.kind, B.channel);
 		input.setAttribute('aria-label', T('Your line')); input.placeholder = T('Your line'); go.textContent = T('Send'); shut.textContent = '✕'; shut.setAttribute('aria-label', T('Close')); call.textContent = T('Chat');
-		hint.textContent = T(reads) + ' ' + T(more ? 'Enter sends, Tab changes the channel, Esc closes.' : 'Enter sends, Esc closes.');
+		hint.textContent = (Array.isArray(reads) ? T(reads[0], reads[1]) : T(reads)) + ' ' + T(more ? 'Enter sends, Tab changes the channel, Esc closes.' : 'Enter sends, Esc closes.');
 	}
 	/* where it stands: css values; button: whether it has a button of its own; max: how many lines while closed; stay: they stay, however old */
 	U.place = (css, o) => { U.button = !!(o && o.button); U.max = o && o.max; U.stay = !!(o && o.stay); at0 = css; const k = JSON.stringify([css, o]); if (k === pos) return; pos = k; put() };

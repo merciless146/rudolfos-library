@@ -20,13 +20,20 @@ const {rng, hashStr} = G;
 /* goods: base value in SU per unit. The WOS resource set, then food, fuel and made goods */
 const GOODS = {
 	Iron: 4, Copper: 6, Coal: 3, Lead: 5, Aluminum: 7, Titanium: 14, Uranium: 30, Beryllium: 22, Jade: 40, Gold: 60, Diamond: 90,
+	/* (the materials plan, Part 3) lithium, for the energy modules of the crafting to come, and sodium, a trade good */
+	Lithium: 26, Sodium: 5,
 	Food: 8, Water: 2, Fuel: 10, Medicine: 45, Munitions: 35, Machinery: 55, Electronics: 70, Artefacts: 400,
 	/* found only in the Rift (galaxy.js): mined there, or taken from the Precursors' ruins */
 	Nullite: 180, Voidglass: 320, Aetherium: 260, 'Precursor Relics': 1500};
 const RIFT_GOODS = ['Nullite', 'Voidglass', 'Aetherium', 'Precursor Relics'];
 /* the basket that defines one SU: its cost at base values is exactly 1 */
 const BASKET = (() => { const q = {Iron: 10, Copper: 5, Food: 10, Water: 20, Fuel: 5, Machinery: 1, Electronics: 1}; let c = 0; for (const g in q) c += q[g] * GOODS[g]; for (const g in q) q[g] /= c; return q })();
-const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond'];
+const MINED = ['Iron', 'Copper', 'Coal', 'Lead', 'Aluminum', 'Titanium', 'Uranium', 'Beryllium', 'Jade', 'Gold', 'Diamond', 'Lithium', 'Sodium'];
+/* (the materials plan, Part 3) the two materials added on 2026-12-27 come on top of a market, so that no port's stock
+   or demand of anything it traded before moves: a mining port sells them beside its other ores (each as much as one of
+   those), and ALSO_USES is what an economy uses of them beside its own list (a share of that economy, as one of its
+   own goods is of two) */
+const ADDED = ['Lithium', 'Sodium'], ALSO_USES = {hightech: {Lithium: 0.5}, industrial: {Sodium: 0.5}};
 const basketCost = price => Object.entries(BASKET).reduce((t, [g, q]) => t + q * price(g), 0);
 
 /* ---------- exchange rates ---------- */
@@ -95,7 +102,7 @@ const ECON = {extraction: {makes: 'res', uses: ['Food', 'Machinery', 'Water']}, 
 	tourism: {makes: [], uses: ['Food', 'Medicine', 'Artefacts']}, contraband: {makes: [], uses: []},
 	ice: {makes: ['Water'], uses: ['Machinery', 'Fuel']}, ruins: {makes: ['Artefacts'], uses: ['Machinery', 'Food']}};
 /* what each kind of world gives a port on or over it */
-const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4},
+const WORLD_ECON = {Gas: {refinery: 1}, Barren: {extraction: 1}, Exotic: {extraction: 0.6, hightech: 0.4}, Desert: {extraction: 0.8, industrial: 0.2}, Tundra: {extraction: 0.6, ice: 0.4}, Wasteland: {extraction: 1},
 	Ocean: {agriculture: 0.8, ice: 0.2}, Terra: {agriculture: 0.7, tourism: 0.3}, Forest: {agriculture: 0.7, tourism: 0.3}, EarthLike: {agriculture: 0.5, hightech: 0.2, tourism: 0.3}};
 /* what each kind of port runs, and how much of its mix comes from its world instead */
 const PORT_ECON = {
@@ -146,13 +153,16 @@ const econLabel = mix => Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0
 /* the tonnes a port supplies and demands of each good at its usual level: {supply: {g: t}, demand: {g: t}} */
 function capacities(star, q, mix, people) {
 	const C = MKT.per * Math.pow(Math.log10(Math.max(10, people)), 2), pl = G.system(star).planets, w = q && pl.find(p => p.name == q.world);
-	const ores = ((w && w.res) || []).filter(g => MINED.includes(g)), sysOres = [...new Set(pl.flatMap(p => p.res || []))].filter(g => MINED.includes(g)), res = ores.length ? ores : sysOres;
+	const old = l => l.filter(g => MINED.includes(g) && !ADDED.includes(g)), all = [...new Set(pl.flatMap(p => p.res || []))];
+	const ores = old((w && w.res) || []), res = ores.length ? ores : old(all), more = ADDED.filter(g => (ores.length ? w.res : all).includes(g));
 	const net = {};
 	for (const [e, share] of Object.entries(mix)) {
 		const L = ECON[e]; if (!L) continue;
 		const makes = L.makes === 'res' ? res : L.makes;
 		for (const g of makes) net[g] = (net[g] || 0) + share / makes.length;
+		if (L.makes === 'res') for (const g of more) net[g] = (net[g] || 0) + share / Math.max(1, makes.length);
 		for (const g of L.uses) net[g] = (net[g] || 0) - share / L.uses.length * 0.6;
+		for (const [g, k] of Object.entries(ALSO_USES[e] || {})) net[g] = (net[g] || 0) - share * k * 0.6;
 	}
 	/* (2026-12-26: a port that farms feeds its own people out of what it does not sell: their food and water come off a farm's
 	   output only where it makes none to speak of. Before, the people ate every farm's surplus and almost no port sold Food) */
@@ -279,7 +289,7 @@ function market(star, day, ctx) {
 	return {pu, plutonium, star: star.id, key, port: q && q.id, again: P => market(star, day, Object.assign({}, ctx, {P: P || ctx.P})), people, economy: mix, economyName: econLabel(mix), holder, contested: claim.contested, currency: code || 'SU', prices};
 }
 
-const RiftEconomy = {BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
+const RiftEconomy = {MINED, ADDED, ALSO_USES, BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
 Object.assign(RiftEconomy, {PU, puKey, puWeek, puRec, puCounted, puMade, puShelf});
 if (isNode) module.exports = RiftEconomy; else root.RiftEconomy = RiftEconomy;
 })(typeof window != 'undefined' ? window : this);

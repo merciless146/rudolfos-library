@@ -260,7 +260,32 @@ Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of 
 **Status:** first of its three pull requests built: item 1, and item 3 but for what pilots do for the ground (item 4). `tools/duel-relay/protocol.mjs`, `net.js`,
 `fp-air.js` (new), `fp-room.js` (the host's side, and `pilot()`), the HUD and the lobby; `tests/flashpoint_air_t.js` (39), `tests/flashpoint_air_browser_t.js` (13).
 Second built: item 2's first half, Rifthelm's side: `airfight.js` (new), `airwords.js` (new), `play.js`; `tests/rifthelm_airfight_t.js` (21), `tests/rifthelm_airfight_browser_t.js` (26:
-a page of Flashpoint and two of Rifthelm through the Node relay). People have not played either.
+a page of Flashpoint and two of Rifthelm through the Node relay).
+Third built: item 2's second half (both sides in one orbit) and item 4 but for landing a squad: `airfight.js`, `play.js`, `fp-strike.js` (`RUN`), `fp-air.js`, `fp-room.js`;
+`tests/flashpoint_air_t.js` (50), `tests/rifthelm_airfight_t.js` (35), `tests/rifthelm_airpvp_browser_t.js` (13: two pilots, one a side). People have not played any of it.
+- **Four a side:** whoever comes is put where fewer are, and may change sides in the room, not while flying. Each side's computer pilots fly beside them.
+- **Pilot against pilot, the lead's game decides.** A hit is claimed by the shooter's game and looked at by the lead's: a gun that lent ship has, no harder than it hits, no
+  more than it can fire, within its reach and in front of it. The lead keeps its own account of every other pilot's ship, a little in their favour: one that should be lost and
+  whose game never says so is held for lost, and hits nobody, for as long as a new ship takes (8 s). A pilot shot down moves the control as a fighter does.
+- **The honest limit:** the lead's game is a player's, so a changed one could favour its own side in orbit. What that is worth below is bounded as before (`fp-air.js` `over`), and it
+  reaches nobody's save.
+- **However much is hit,** the lead sends no more messages for it: hits, flares and pilots shot down go with its next state, 15 times a second.
+- **Runs for the ground:** a squad leader who marks a strafing run or a supply drop while it is still charging (or for want of the orbit) asks their pilots for it. The request
+  stands for 60 s, with a mark in the pilots' orbit, 6 km under the fight. Whoever flies there and holds their nose on the battlefield for 2.5 s has flown it. It comes down where it
+  was marked, and takes nothing from the squads' own charges; a side's next run is 45 s later at the soonest. A bots' leader asks too. Nobody comes: nothing is lost by it.
+- **Dreadnought's strike:** once it is seven tenths charged, a defenders' pilot may fire it the same way, and then the attackers' hold on the orbit does not delay it.
+- **Orbital strikes** stay the capital ship's. All of these figures are *start*.
+- **Balance,** bots below, stand-ins above who shoot as before and fly each run 22 s after it is asked:
+
+  | | Runs not flown | Flown |
+  | --- | --- | --- |
+  | King of the hill, four a side: side A won, of 16 (minutes) | 9 (12.4) | 8 (12.2) |
+  | ...four for side A only | 10 (12.5) | 10 (13.2) |
+  | ...four for side B only | not run | 5 (13.7) |
+  | Dreadnought (A escorts it), four a side: side A won, of 14 | 8 (15.7) | 10 (15.8) |
+
+  With nobody above, side A won 8 of 16 (16.4 minutes). About 11 to 13 runs a side are flown in a battle, and they decide little by themselves. **To look at in play.**
+- **Measured** with eight pilots: the host's step stays at 0.4 ms, and the orbit is told the ground in 0.5 KB a second.
 - **Fly over a battle** is in Rifthelm's pause menu: a page of its own (`?orbit`), as duels have. A pilot types the battle's code, or picks one found on the network, and waits
   in the room; the fight begins with the battle, or at once if it is on. The host's room says that pilots may come with the same code.
 - **A lent ship** (*start*: the four of duels, evened out). The pilot's own game is not read but for their name, and never written: nothing is earned, nothing lost, and nothing another
@@ -280,7 +305,6 @@ a page of Flashpoint and two of Rifthelm through the Node relay). People have no
   tenth: the cannon sinks it. A stripped ship takes half again from the cannon, as before.
 - **While people fly, the computer's orbit does not drift;** when the last is gone, or nothing is heard for 5 s, it goes on from there, and a stripped ship
   has its shields back in two minutes. What pilots did goes into the host's war with the rest.
-- **All pilots are on one side for now,** the first one's (`PVP` in `fp-room.js`).
 - **Chat:** a pilot is in Instance and in their side's Team.
 - **A home network waits for `rudolf-duel`** (RudolfOS, a pull request of its own): a relay says that it has an orbit (`"orbit":1`), and one that does not is not asked.
 - **Measured** in Node on a two-core cloud machine: the ground is told to the pilots in 0.5 KB a second, whoever is there; a step of the host's stays at 0.7 ms.
@@ -295,7 +319,7 @@ a page of Flashpoint and two of Rifthelm through the Node relay). People have no
 
   So pilots on one side alone go far towards winning a king of the hill (11 and 15 of 16 for the side that has them), and stripped ships nearly halve it; a
   Dreadnought hardly feels them. Sixteen battles say only roughly how much. **To look at in play.**
-- **Next:** both sides in one orbit (item 2's second half), and item 4, what a pilot does for the ground. A home network waits for `rudolf-duel`'s second layer.
+- **Next:** a home network, which waits for `rudolf-duel`'s second layer (RudolfOS). Landing a squad (item 4's last) is a piece of its own, after people have played this.
 
 1. **Two layers in a room** (protocol 3): the ground's host and the orbit's host, each heard by its own layer, and a line
    between the two hosts. Pilots and mercenaries run the same version of the same app.
@@ -344,7 +368,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and twice on the 26th (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`); its HUD and low detail to do, a PR each. Then items 2 and 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) and its HUD (2026-12-27, `notes/fp-fe-hud.md`); its low detail to do. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -357,11 +381,22 @@ battle of each kind but a raid, whose words were read in the code); the HUD's te
 | **Every string in the nine languages** | 881 strings, each with its eight translations | **Built in 0.38.1.** English only: "Attack at" and "Defend" on the contracts' board, "The raiders", the gamepad's prompt. **Wrong in every language:** two of the radio's lines were written twice under one key, so a cannon lost was told as "The beacon is lost. Fall back.", and Bulwark's waves as a raid's "coming down!". A screen reader heard a slider as "graphics.res", and a list without a name. Left in English on purpose: names (powers, peoples, worlds, makers, soldiers) and keys as keyboards have them |
 | **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | **Built 2026-12-25** (a thrown grenade's landing too). It was silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end had only the radio's click |
 | **Captions** | 26 kinds of sound, with where they come from; the radio always written | **Built 2026-12-25** (and for the new sounds). Heard but not captioned were: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
-| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
+| **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | **Built 2026-12-27** (below). It was: Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
 | **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
 
 `tests/flashpoint_words_t.js` keeps the words so: a line written twice, a battle saying another's, or a new text without its eight
 translations fails it.
+
+**The HUD, measured again (2026-12-27).** The first look had three overlaps, from battles as they happened to stand.
+`tests/flashpoint_hud_browser_t.js` draws fifteen moments at their fullest instead (an assault's orbit with pilots, stripped ships and the leader's
+calls; a wave with a seed carried, a Hivewalker, hurt walls and haze; downed, dead, the host not heard), in nine languages, on a computer,
+three phones, a phone left-handed, one held upright, a tablet, and with the HUD or the buttons at 150%, and it measures every text. More came out, and all are mended:
+the top buttons on a phone lay over the hulls' bars and the strike's, drop's and strafing run's over the time; the thumb's lay over the kill feed
+and the orbit's lines; the frame rate's line ran through the middle's in five languages; the reinforcements lay on the orbit's lines; at 150% the orbit's lines
+left the screen, and the first row of touch buttons too. The rules since: the left column's lines go on downwards (`colY`), what stands under the
+middle's lines asks how far they reach (`low`), the orbit's lines go under the middle where they do not fit beside it, a line across the middle is drawn smaller where it would reach what stands at the sides (`obs`, `room`: how wide a line is depends on the computer's fonts too, which GitHub's machine showed, so the test also sets the letters wider), and `touchTop` places the top buttons and tells the
+HUD where all of them are. **Anything new on the HUD** goes into one of those, and its moment into the test.
+**Small text on a phone** is as it was (about 6 px high at a HUD size of 100%): not an overlap, so not changed here.
 
 ### Item 3: the games check
 
@@ -581,7 +616,7 @@ One pull request a line, each marking its part here and moving both versions on.
 | | **The owner and friends play. What they find comes before the next line.** | the owner | 4, and 5 or the relay |
 | 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
 | 7 | D7: Contraband drops; D9: trade in a room (built) | free agent | 6 |
-| 8 | D8: pilots in orbit (three PRs; two built) | Claude, with a free agent | 6 |
+| 8 | D8: pilots in orbit (three PRs, built) | Claude, with a free agent | 6 |
 | C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
 | C2 | D11: voice in the same channels; the microphone's permission (built) | Claude | C1, 5 |
 | C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |
