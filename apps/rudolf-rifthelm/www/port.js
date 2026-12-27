@@ -103,19 +103,47 @@ function deckMain() {
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
 		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside). Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
-		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div>';
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
 }
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
    the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
 function guestDeck() {
-	const g = env.guest, ship = env.ship;
+	const g = env.guest, ship = env.ship, me = env.P, sv = g.svc || [], has = id => sv.includes(id), busy = !!(g.busy && g.busy());
 	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(g.owner) + '\'s fleet carrier · parked by ' + esc(env.parked) + '</span></div><div class="pt-stats">'
 		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(env.P) + '/' + ship.cargo + ' t') + '</div></header>';
-	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="crGuest"><h2>Aboard as a guest of the wing</h2>'
-		+ '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>'
+	/* (Part 5, item 3's rest; track C) the services a guest may use, of those its owner has fitted: refuel and rearm out of the owner's
+	   hold (asked of the owner's game: env.guest.ask; closed where the owner keeps the stores), repairs paid by the guest, and
+	   cartographics for the guest's own data. The hold, the market, the hangar and the refinery are the owner's */
+	let svc = '';
+	if (env.fit && (has('refuel') || has('repair'))) {
+		const cells = ship.cells || 1, free = cells - env.fuelU(), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), tons = C.missing(ship, me.combat), kept = 'Kept for its owner';
+		svc = '<div class="pt-svc" id="crSvc">' + (has('refuel') ? svcBtn('gsrefuel', 'Refuel', !g.stores ? kept : free > 0.05 ? 'From the carrier\'s hold · ' + cellsTxt() : 'Tanks full · ' + cellsTxt(), !g.stores || free <= 0.05 || busy) : '')
+			+ (has('repair') ? svcBtn('gsrepair', 'Repair', repCost > 0.005 ? money(repCost, 'SU') + ' · hull ' + Math.round(hull() * 100) + '%' : 'Hull and modules whole', repCost <= 0.005)
+				+ svcBtn('gsrearm', 'Rearm', !C.loadout(ship).guns.length ? 'No weapons fitted' : !g.stores ? kept : tons > 0.001 ? Math.ceil(tons - 1e-9) + ' t of Munitions from the carrier\'s hold' : 'Magazines full', !g.stores || tons <= 0.001 || busy) : '')
+			+ '<div class="pt-fill"></div><span class="pt-ship">Aboard · ' + esc(ship.name) + ' ' + esc(ship.size) + ' ' + esc(ship.role) + '</span></div>';
+	}
+	const tabs = CSCR.filter(([k]) => k == 'deck' || (k == 'carto' && has('carto'))); if (!tabs.some(([k]) => k == cscr)) cscr = 'deck';
+	const bar = tabs.length > 1 ? '<nav class="pt-bar" aria-label="Fleet carrier">' + tabs.map(([k, label, , icon]) => '<button data-cscr="' + k + '" class="' + (k == cscr ? 'on' : '') + '"' + (k == cscr ? ' aria-current="page"' : '') + '>' + svg(icon) + '<span>' + label + '</span></button>').join('') + '</nav>' : '';
+	const open = [has('refuel') ? 'Refuel' + (g.stores ? ' (from its hold, no charge)' : ' (not now: its Fuel is kept for its owner)') : '', has('repair') ? 'Repair (you pay, in SU)' : '', has('repair') ? 'Rearm' + (g.stores ? ' (from its hold, no charge)' : ' (not now: its Munitions are kept for its owner)') : '', has('carto') ? 'Cartographics (your own data)' : ''].filter(Boolean);
+	const card = '<section class="pt-card pt-narrow" id="crGuest"><h2>Aboard as a guest of the wing</h2>'
+		+ (open.length ? '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold, its market, its hangar and its refinery are its owner\'s.</p><p class="small" id="crOpen">Open to you aboard: ' + esc(open.join('; ')) + '.</p>'
+			: '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>')
 		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
 		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
-		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></main></div>';
+		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>';
+	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + (cscr == 'carto' && has('carto') ? carto() : card) + '</main>' + bar + '</div>';
+}
+/* (Part 5, item 3's rest; track C) who may dock: the owner's list. Wing only, friends (the pilots named), or everyone; and whether
+   guests may draw Fuel and Munitions from the hold. env.wingPilots(): the pilots flying with the owner now, offered for the list */
+function dockCard() {
+	const Cr = window.RiftCarriers, c = Cr.of(env.P), a = Cr.allowOf(c), fr = Cr.friendsOf(c), low = x => String(x).toLowerCase(), wing = (env.wingPilots ? env.wingPilots() : []).map(Cr.friendName).filter(n => n && !fr.some(f => low(f) == low(n)));
+	const WHO = {wing: ['Wing only', 'Every pilot flying in your wing may dock.'], friends: ['Friends', 'Only the pilots on your list may dock, in your wing or not.'], everyone: ['Everyone', 'Any pilot who can reach it may dock. Today that is your wing: only a wing shares a galaxy.']};
+	return '<section class="pt-card" id="crDock"><h2>Who may dock</h2><div class="pt-btns">' + Cr.ALLOW.map(k => '<button class="' + (k == a ? 'pt-primary' : 'pt-ghost') + '" data-act="crallow" data-who="' + k + '" aria-pressed="' + (k == a) + '">' + WHO[k][0] + '</button>').join('') + '</div><p class="small" id="crAllow">' + WHO[a][1] + '</p>'
+		+ '<h2>Friends</h2>' + (fr.length ? fr.map(f => '<div class="pt-claim"><span>' + esc(f) + '</span><button class="pt-ghost" data-act="crunfriend" data-n="' + esc(f) + '">Take off</button></div>').join('') : '<p class="muted small">Nobody on the list.</p>')
+		+ (wing.length ? '<div class="pt-btns">' + wing.map(n => '<button class="pt-ghost" data-act="crfriend" data-n="' + esc(n) + '">Add ' + esc(n) + '</button>').join('') + '</div>' : '')
+		+ '<div class="pt-form"><label>A pilot\'s name, as the wing shows it<input id="crFriendIn" maxlength="40" autocomplete="off"></label></div><div class="pt-btns"><button class="pt-ghost" data-act="crfriendadd"' + (fr.length >= Cr.FRIENDS ? ' disabled' : '') + '>Add to the list</button></div>'
+		+ '<h2>Guests and the hold</h2><p class="small" id="crStores">' + (Cr.storesOpen(c) ? 'Guests aboard may refuel and rearm from the Fuel and Munitions in its hold, at no charge, where those services are fitted.' : 'Its Fuel and Munitions are kept for you: guests may dock, repair and sell their data, but draw nothing from the hold.') + '</p>'
+		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crstores">' + (Cr.storesOpen(c) ? 'Keep the stores for yourself' : 'Open the stores to guests') + '</button></div></section>';
 }
 function deck() {
 	if (env.guest) { guestDeck(); return }
@@ -140,9 +168,18 @@ function deck() {
 const ABOARD_ACTS = ['hgswap', 'hgsend', 'ofstore', 'offitstore', 'ofsend', 'ofcloakin', 'selldata', 'rename', 'nameset', 'namernd'];
 function deckClick(e) {
 	const tab = e.target.closest && e.target.closest('[data-cscr]');
+	if (tab && env.guest && !(tab.dataset.cscr == 'deck' || (tab.dataset.cscr == 'carto' && (env.guest.svc || []).includes('carto')))) return;
 	if (tab) { cscr = tab.dataset.cscr; env.cue('tick'); deck(); const b = root.querySelector('[data-cscr="' + cscr + '"]'); if (b) b.focus(); return }
 	const t = e.target.closest && e.target.closest('[data-act]');
-	if (env.guest && !(t && !t.disabled && (t.dataset.act == 'menu' || t.dataset.act == 'launch'))) return;   /* (a guest aboard: the menu and the way out) */
+	/* (a guest aboard: the menu, the way out, and the services its owner has fitted and opened: Part 5, item 3's rest) */
+	if (env.guest) { const g = env.guest, sv = g.svc || [], act = t && !t.disabled ? t.dataset.act : null, me = env.P, again = () => { deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus() };
+		if (act == 'menu' || act == 'launch') { /* below */ }
+		else if (act == 'gsrefuel' && sv.includes('refuel') && g.stores) { const free = (env.ship.cells || 1) - env.fuelU(); if (free > 0.05 && g.ask('fuel', Math.ceil(free - 0.05))) { env.cue('tick'); again() } return }
+		else if (act == 'gsrearm' && sv.includes('repair') && g.stores) { const tons = C.missing(env.ship, me.combat); if (tons > 0.001 && g.ask('arm', Math.ceil(tons - 1e-9))) { env.cue('tick'); again() } return }
+		else if (act == 'gsrepair' && sv.includes('repair')) { const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = c > 0.005 ? Tr.pay(me, c, 'SU', env.day) : {ok: false, code: 'SU'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); if (env.onChange) env.onChange() }
+			env.say(p.ok ? 'Repaired aboard ' + env.stationName + ': ' + money(p.amount, p.code) : c > 0.005 ? 'Not enough ' + p.code + ' to repair' : 'Hull and modules whole'); env.cue(p.ok ? 'clearance' : 'refused'); again(); return }
+		else if (['selldata', 'rename', 'nameset', 'namernd'].includes(act) && sv.includes('carto') && cscr == 'carto') { click(e); if (env && env.onChange) env.onChange(); return }
+		else return }
 	if (!t) { if (env.carrier && e.target.closest && e.target.closest('button, [data-ofpick]')) click(e); return }   /* (a row, a tab or a slot of the port's own screens) */
 	if (t.disabled) return;
 	const Cr = window.RiftCarriers, me = env.P, act = t.dataset.act, done = (r, yes) => { env.say(r.ok ? yes : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); const b = root.querySelector('[data-act="' + act + '"]:not([disabled])'); if (b) b.focus() };
@@ -154,6 +191,11 @@ function deckClick(e) {
 	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
 	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
 	if (act == 'crrearm') { const r = Cr.rearm(me, C.missing(env.ship, me.combat)); if (r.ok) me.combat = C.refill(env.ship, me.combat); done(r, r.ok && 'Rearmed from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.tons) + ' t of Munitions.'); return }
+	/* (who may dock: Part 5, item 3's rest) */
+	if (act == 'crallow') { const r = Cr.setAllow(me, t.dataset.who); done(r, r.ok && ({wing: 'Its deck is open to your wing.', friends: 'Its deck is open to the pilots on your list only.', everyone: 'Its deck is open to everyone.'})[r.allow]); const b = root.querySelector('[data-act="crallow"][data-who="' + t.dataset.who + '"]'); if (b) b.focus(); return }
+	if (act == 'crfriend' || act == 'crfriendadd') { const el = root.querySelector('#crFriendIn'), r = Cr.addFriend(me, act == 'crfriend' ? t.dataset.n : el ? el.value : ''); done(r, r.ok && r.name + ' is on the list of who may dock.'); return }
+	if (act == 'crunfriend') { const r = Cr.dropFriend(me, t.dataset.n); done(r, r.ok && r.name + ' is off the list.'); return }
+	if (act == 'crstores') { const r = Cr.setStores(me, !Cr.storesOpen(Cr.of(me))); done(r, r.ok && (r.stores ? 'Guests may refuel and rearm from its hold.' : 'Its Fuel and Munitions are kept for you.')); return }
 	if (act == 'crrefine') { const r = Cr.refine(me); done(r, r.ok && 'Refined aboard: ' + fmt(r.fuel) + ' t of Fuel from ' + Object.entries(r.used).map(([g, n]) => fmt(n) + ' t of ' + g).join(' and ') + '.'); return }
 	if (act == 'crorder' || act == 'crnoorder') { const g = t.dataset.g, v = k => { const el = root.querySelector('[data-cord="' + g + ':' + k + '"]'); return el ? el.value.trim().replace(/,/g, '') : '' };
 		const r = Cr.setOrder(me, g, act == 'crnoorder' ? {} : {buy: v('buy'), upTo: v('upTo'), sell: v('sell'), keep: v('keep')}, env.day); if (r.ok) for (const k of Object.keys(cord)) if (k.startsWith(g + ':')) delete cord[k];
@@ -294,24 +336,28 @@ function bulletin() {
 }
 /* (plan-rifthelm-drydock-sectors.md, Part 7; naming.js) what a colony's pilot may name: the system, its worlds and moons, the
    port; each with a box, Random and Keep. The labels are the generated names, which are shown as they are named (sectors.js) */
+/* (the naming screen's words are in the game's language: naming.js WORDS) */
+const NT = (s, v) => { if (window.RiftI18n && window.RiftI18n.T) return window.RiftI18n.T(s, v); for (const k in v || {}) s = s.replace('{' + k + '}', () => v[k]); return s };
+/* why a name was refused, in the game's language (naming.js sayOf: the words, and who has a name that is taken) */
+const nameWhy = r => { const N = window.RiftNaming, q = N && N.sayOf ? N.sayOf(r) : [r.why, null]; return NT(q[0], q[1] ? {who: NT(q[1].who)} : null) };
 function namesBlock(c) {
 	const N = window.RiftNaming, ts = N ? N.targets(P()).filter(t => t.col == c.id) : []; if (!ts.length) return '';
-	const kind = {star: 'The star and its system', world: 'World', moon: 'Moon', port: 'Your port'};
-	return '<h3>Names</h3><p class="muted small">Yours to name: the system, its worlds and your port. A name already taken or a profane one is refused. An empty box gives the default back.</p>'
-		+ ts.map(t => '<div class="pt-name-row" data-nrow="' + esc(t.key) + '"><span>' + kind[t.kind] + ' · ' + esc(t.gen) + '</span><input data-name="' + esc(t.key) + '" maxlength="24" placeholder="A name" value="' + esc(naming[t.key] != null ? naming[t.key] : t.named || '') + '"><button class="pt-ghost" data-act="namernd" data-k="' + esc(t.key) + '">Random</button><button class="pt-ghost" data-act="nameset" data-k="' + esc(t.key) + '">Keep</button></div>').join('');
+	const kind = {star: 'The star and its system', world: 'World', moon: 'Moon', belt: 'Belt', port: 'Your port', facility: 'Facility'};
+	return '<h3>' + esc(NT('Names')) + '</h3><p class="muted small">' + esc(NT('Yours to name: the system, its worlds and belts, your port and your facilities. A name already taken or a profane one is refused. An empty box gives the default back.')) + '</p>'
+		+ ts.map(t => '<div class="pt-name-row" data-nrow="' + esc(t.key) + '" data-nkind="' + t.kind + '"><span>' + esc(NT(kind[t.kind])) + ' · ' + esc(t.gen) + '</span><input data-name="' + esc(t.key) + '" maxlength="24" placeholder="' + esc(NT('A name')) + '" value="' + esc(naming[t.key] != null ? naming[t.key] : t.named || '') + '"><button class="pt-ghost" data-act="namernd" data-k="' + esc(t.key) + '">' + esc(NT('Random')) + '</button><button class="pt-ghost" data-act="nameset" data-k="' + esc(t.key) + '">' + esc(NT('Keep')) + '</button></div>').join('');
 }
 /* Universal Cartographics: sell the data; name your first discoveries */
 function carto() {
 	const me = P(), items = X.unsold(me), su = items.reduce((t, x) => t + x.su, 0), cur = here(), rate = cur == 'SU' ? 0.92 : E.rate(cur, env.day);
 	const X0 = me.explore || {sys: {}, pl: {}}, firsts = Object.values(X0.pl).filter(e => e.f).length;
 	const list = items.slice(0, 40).map(x => '<div class="pt-rep"><span>' + esc(x.kind == 'system' ? 'System chart · ' + (X.starById(x.key) || {name: x.key}).name : x.label) + '</span><span class="num">' + fmt(x.su * rate) + '</span><span class="' + (x.first ? 'good' : 'muted') + '">' + (x.first ? 'first' : '') + '</span></div>').join('');
-	const names = X.nameable(me).map(n => '<div class="pt-name-row"><span>' + esc(n.name) + ' · ' + esc(n.p.alive ? 'living world' : 'ruins') + '</span><input data-name="' + esc(n.key) + '" maxlength="24" placeholder="' + esc(n.named || 'A name') + '" value="' + esc(naming[n.key] != null ? naming[n.key] : '') + '"><button class="pt-ghost" data-act="rename" data-k="' + esc(n.key) + '">Name it</button>' + (n.named ? '<span class="good">' + esc(n.named) + '</span>' : '') + '</div>').join('');
+	const names = X.nameable(me).map(n => '<div class="pt-name-row"><span>' + esc(n.name) + ' · ' + esc(NT(n.p.alive ? 'living world' : 'ruins')) + '</span><input data-name="' + esc(n.key) + '" maxlength="24" placeholder="' + esc(n.named || NT('A name')) + '" value="' + esc(naming[n.key] != null ? naming[n.key] : '') + '"><button class="pt-ghost" data-act="rename" data-k="' + esc(n.key) + '">' + esc(NT('Name it')) + '</button>' + (n.named ? '<span class="good">' + esc(n.named) + '</span>' : '') + '</div>').join('');
 	return h1('Cartographics & lounges', 'Universal Cartographics buys charts and surveys, once each')
 		+ '<div class="pt-split"><section class="pt-card pt-table"><h2>Data to sell · ' + items.length + '</h2>' + (list || '<p class="muted">Nothing new. Arriving in a system charts it; flying close to a targeted planet surveys it.</p>') + (items.length > 40 ? '<p class="muted small">…and ' + (items.length - 40) + ' more</p>' : '')
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="selldata"' + (items.length ? '' : ' disabled') + '>Sell all for ' + money(su * rate, cur == 'SU' ? (F.byId(me.origin).currency.code + ' (via free traders)') : cur) + '</button></div></section>'
 		+ '<aside class="pt-card pt-side"><h2>Explorer</h2><dl><dt>Systems charted</dt><dd>' + Object.keys(X0.sys).length + '</dd><dt>Planets surveyed</dt><dd>' + Object.keys(X0.pl).length + '</dd><dt>First discoveries</dt><dd>' + firsts + '</dd></dl>'
 		+ '<h2>Name your discoveries</h2>' + (names || '<p class="muted small">Living worlds and ruins you are first to survey can be named here.</p>')
-		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>Your colony at ' + esc(x.c.star.name) + '</h2>' + namesBlock(x.c)).join('') : '')
+		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>' + esc(NT('Your colony at {name}', {name: x.c.star.name})) + '</h2>' + namesBlock(x.c)).join('') : '')
 		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>';
 }
 /* the artifact broker: builds alien modules from the blueprints you found in ruins */
@@ -381,11 +427,12 @@ function buildOut(c, office) {
 	let preview = '';
 	if (ck.ok && Co.FAC[pk.fac].econ) { const after = Co.economy({world: c.world, builds: [...c.builds, {fac: pk.fac, body, done: true}]}, star); preview = 'Economy after: ' + econText(after) }
 	const mineNote = b => !b.dep ? '' : b.done ? (Co.mineLeft(b, star, d) > 0 ? ' · ' + fmt(Co.mineRate(star)) + ' t ' + b.dep.res + ' a day to the market · ' + fmt(Math.round(Co.mineLeft(b, star, d))) + ' t left' : ' · ' + b.dep.res + ' deposit worked out') : ' · ' + b.dep.res;
-	const builds = c.builds.map(b => '<div class="pt-rep"><span>' + esc(Co.FAC[b.fac].name) + ' · ' + esc(b.body) + ' ' + b.where + esc(mineNote(b)) + '</span><span class="num">' + (b.done ? 'built' : pct(Co.progress(b))) + '</span><span class="muted">' + (b.done ? 'day ' + b.finished : Object.entries(Co.left(b)).map(([g, t]) => fmt(t) + ' ' + g).slice(0, 3).join(', ')) + '</span></div>').join('');
+	const builds = c.builds.map((b, bn) => '<div class="pt-rep"><span>' + (window.RiftNaming && RiftNaming.facName(P(), c, bn) ? '<b class="pt-facname">' + esc(RiftNaming.facName(P(), c, bn)) + '</b> · ' : '') /* (its own name, where the pilot gave one: naming.js) */ + esc(Co.FAC[b.fac].name) + ' · ' + esc(b.body) + ' ' + b.where + esc(mineNote(b)) + '</span><span class="num">' + (b.done ? 'built' : pct(Co.progress(b))) + '</span><span class="muted">' + (b.done ? 'day ' + b.finished : Object.entries(Co.left(b)).map(([g, t]) => fmt(t) + ' ' + g).slice(0, 3).join(', ')) + '</span></div>').join('');
 	const active = c.builds.filter(b => !b.done);
 	const haul = active.length && mkt.currency != 'SU' ? active.slice(0, 2).map(b => Object.entries(Co.left(b)).filter(([g, t]) => t - ((b.coming || {})[g] || 0) > 0).slice(0, 6).map(([g, t]) => { const n = Math.min(t - ((b.coming || {})[g] || 0), Co.haulRoom(c, d, P())), q = n > 0 ? Co.haulQuote(office, mkt, c, g, n, d, P()) : null; return q ? '<button class="pt-ghost" data-act="haul" data-c="' + esc(c.id) + '" data-j="' + esc(b.id) + '" data-g="' + g + '" data-n="' + n + '">' + fmt(n) + ' t ' + g + ' · ' + money(q.cost, q.currency) + ' · ' + q.days + ' d</button>' : '' }).join('')).join('') : '';
 	const rent = active.length ? carrierRow(c) : '';
 	return '<dl><dt>Population</dt><dd>' + fmt(c.pop || 0) + ' of ' + fmt(st.cap) + '</dd><dt>Security · wealth · tech</dt><dd>' + pct(st.security) + ' · ' + pct(st.wealth) + ' · ' + pct(st.tech) + '</dd><dt>Economy</dt><dd>' + esc(econText(st.econ)) + '</dd>'
+		+ '<dt>Trade</dt><dd id="ptTrade">about ' + fmt(Math.round(Co.tradeOf(c, st))) + ' SU a season' + (st.lift > 1 ? ' · its drydock brings the big freighters: +' + Math.round((st.lift - 1) * 100) + '%' : '') + '</dd>'   /* (plan-rifthelm-drydock-sectors.md, Part 8, item 3) */
 		+ (() => { const t = Co.treasury(c, me.defence), g = Co.defencesOf(c, me.defence, d), won = g.filter(e => e.won).length, lost = g.length - won, gs = Co.groundSecurity(c, me.defence, d);   /* (0.9.46) */
 			return '<dt>Treasury</dt><dd id="ptTreas">about ' + money(t * E.rate(payCode(c), d), payCode(c)) + ' (' + fmt(t) + ' SU) · pays its ground defenders</dd>'
 				+ (g.length ? '<dt>Ground defence</dt><dd id="ptGround">this season: ' + won + ' raid' + (won == 1 ? '' : 's') + ' held, ' + lost + ' lost · security ' + (gs < 0 ? '−' : '+') + pct(Math.abs(gs)) + '</dd>'
@@ -965,9 +1012,9 @@ function click(e) {
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'selldata') { const o = holder(), r = X.sell(me, o, o ? here() : 'SU', d); env.say(r.ok ? 'Sold ' + r.items + ' charts and surveys for ' + money(r.amount, r.code) : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	/* (Part 7) names of one's own: Keep (an empty box gives the default back), and Random (a name already checked, into the box) */
-	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? 'Named: ' + r.name + '. The name goes in the charts.' : 'The default name is back.') : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
+	if (act == 'nameset') { const k = t.dataset.k, r = RiftNaming.set(me, k, naming[k] != null ? naming[k] : (t.parentNode.querySelector('input') || {}).value || ''); env.say(r.ok ? (r.name ? NT('Named: {name}. The name goes in the charts.', {name: r.name}) : NT('The default name is back.')) : nameWhy(r)); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
 	if (act == 'namernd') { const k = t.dataset.k, n = RiftNaming.random(me, k, Date.now()); if (n) naming[k] = n; env.cue(n ? 'tick' : 'refused') }
-	if (act == 'rename') { const k = t.dataset.k, ck = window.RiftNaming && naming[k] ? RiftNaming.check(me, naming[k], k) : {ok: true}, r = ck.ok ? X.rename(me, k, naming[k] || '') : ck; if (r.ok && window.RiftNaming) RiftNaming.apply(me); env.say(r.ok ? 'Named: ' + r.name + '. The name goes in the charts.' : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
+	if (act == 'rename') { const k = t.dataset.k, ck = window.RiftNaming && naming[k] ? RiftNaming.check(me, naming[k], k) : {ok: true}, r = ck.ok ? X.rename(me, k, naming[k] || '') : ck; if (r.ok && window.RiftNaming) RiftNaming.apply(me); env.say(r.ok ? NT('Named: {name}. The name goes in the charts.', {name: r.name}) : nameWhy(r)); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok) delete naming[k] }
 	if (act == 'claim' && env.wingGuest) { env.say('In a wing the galaxy is the host\'s: a colony is claimed in your own galaxy, once you leave the wing.'); env.cue('refused'); return }   /* (0.6.4) */
 	if (act == 'claim') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, false, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Claim filed on ' + st.name + ': fly there by day ' + r.colony.beaconBy + ' and press N near ' + r.colony.world + ' to drop the beacon.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	if (act && act.startsWith('of')) { outfitAct(act, t, me, d); }
