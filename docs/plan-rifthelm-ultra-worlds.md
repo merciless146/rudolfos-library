@@ -209,13 +209,14 @@ follows is for a system with at least one of them. Numbers are *start*.
 1. **The world:** a type of its own (`Wasteland`), with its name, icon and scan text in every language. It is drawn from
    the `habitable` mapset in wasteland colours (the owner, 2026-12-26): "The seas of Wasteland planets will be brown or
    brownish-gray (depending on what contrasts best with the majority of the present landmass) and the land itself will
-   be dried or de-saturated." So the sea is brown where the land is mostly grey or pale, and brownish-grey where the
-   land is mostly brown or tan (whichever stands further from the land's average colour); the land keeps its map's
+   be dried or de-saturated." The rule (the owner, 2026-12-26, from pictures of both: "The new sea rule can stay"): a
+   brownish-grey sea where the land is brown or tan in tone, a brown sea where the land is grey or black (black sand,
+   or mostly ice). (The first rule, whichever colour stood further from the land's average, gave brown every time.) the land keeps its map's
    shapes with its colours dried and drained; a thick haze; no vegetation.
    **The Riftborn's marks** (the owner, 2026-12-26: "To more heavily imply Riftborne presence, there will be a handful of
    small black or blackish-purple splotches on wasteland planets as well, usually in areas of high elevation. City lights
-   will not develop in close proximity to them."): three to seven to a world (*start*), each small (a hundredth to a
-   fiftieth of the world's width), black or blackish-purple with a ragged edge, placed from the world's id, most on its
+   will not develop in close proximity to them."): three to seven to a world (*start*), each small (1.5 to 2.5
+   hundredths of the world's width: the owner, 2026-12-26, "1.5-2.5% is good"), black or blackish-purple with a ragged edge, placed from the world's id, most on its
    high ground and a few lower. No town and no lamp stands within three times a mark's own width of it (*start*), so the
    lights leave a dark ring about each.
 2. **Ship graveyards:** "fields of debris with destroyed/mangled ships of both Humanoid and Riftborne origin, spawning
@@ -243,7 +244,7 @@ follows is for a system with at least one of them. Numbers are *start*.
    this part says so in its PRs.
 10. Tests: the share is 30% of the Rift's habitable worlds and none in the normal galaxy; a system with one has its
    graveyards, the same for everyone, refilled in 30 days; twice the sites; raids three times as often; the full
-   shipyard and outfitter; exploration pay at 150%; the sea's colour is the one further from the land's; three to seven marks, the same each time, most on high ground,
+   shipyard and outfitter; exploration pay at 150%; the sea is brownish-grey beside brown-toned land and brown beside grey or black land; three to seven marks, the same each time, most on high ground,
    and no lamp near one; a colony's
    people and a Wasteland world's lights grow at half pace; nothing changes in a system without one.
 
