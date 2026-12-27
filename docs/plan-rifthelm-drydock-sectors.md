@@ -13,8 +13,10 @@ item 1 was built):
 - **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal). Left: the cues read at
   three places (items 1 and 6), a launch beside a waiting ship (item 3), cruise dropping out by the drydock from each side (item 5).
 
-- **Part 3, the sector name everywhere:** items 1, 2 and 5 built (PR #323). Item 3 (chat) and item 4 (a wing's screen) are track
-  D's first piece. Item 6 needs nothing until a search exists.
+- **Part 3, the sector name everywhere: built.** Items 1, 2 and 5 (PR #323); item 3, chat's line for the System channel, which
+  names the system it is read in, and item 4, the Wing screen's "at ..." and "Your wing is at ..." (track D, `play.js`
+  `placeShown`, `starMet`; `chatui.js`). The word "Sector" was found in all eight other languages wherever it is written
+  (the system's name, the map's grid and card): nothing was missing. Item 6 needs nothing until a search exists.
 
 - **Part 4, loose ends:** items 1 (PR #327), 2 and 4 (PR #333) and 3 (PR #328) built. Item 5 (the cost of a frame) goes with the
   owner's checks: it cannot be measured without a graphics card.
