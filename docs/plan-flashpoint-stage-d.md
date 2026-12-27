@@ -402,6 +402,7 @@ out of a save now (`settings.js` slim), and the limit stands.
 | `flashpoint_quick` 8 | always since #343 | **the game**: a battle was drawn from the day, and contracts take two hours now, so the next one that day was the same battle again, on the port's board too | drawn from the battles the mercenary has fought as well (`flashpoint.js` seedOf) |
 | `flashpoint_orbit` (stopped before 7) | always since #343 | the test: its first battle wins the assault outright, and it looked for another on that world, which can open the next day | it waits for the next day; 6b checks that the same day's board has other battles |
 | `rifthelm_duel` 4 | 2 runs | the test: a shot of the rival's still in the air landed on top of the crash (seen here: 27 with one, 17.4 in each of 40 crashes without) | the rival is turned away and the air cleared before the crash |
+| `flashpoint_words` 6 | always since #347 (found here) | the test: voice's words are kept in `voiceui.js`, where it did not look | it reads them too, and knows Insert as a key's name |
 | `rifthelm_assault` 5 | always since #339 | the test: the orbit drifts now that the clock runs | mended in #343 already |
 
 **For the owner, not changed:** an assault won outright (the enemy's ship sunk) leaves its system on the board for the rest of that day, as a
