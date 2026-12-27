@@ -179,6 +179,59 @@ function refine(P) {
 	const was = c.hold.Fuel || 0; c.cost.Fuel = ((c.cost.Fuel || 0) * was + paid) / (was + fuel); c.hold.Fuel = was + fuel;
 	return {ok: true, fuel, used};
 }
+/* ---- who may dock, and what a guest may use (the carriers plan, Part 5, item 3: "the owner's permission list: wing only, friends,
+   everyone"; track C) ----
+   c.allow: 'wing' (as it was: every pilot of the owner's wing), 'friends' (only the pilots named in c.friends, wing or not) or
+   'everyone' (anyone who can reach it: today the same pilots as the wing's, since only a wing shares a galaxy). c.friends: names as
+   the wing shows them, compared without case. c.stores: false keeps the hold's Fuel and Munitions from guests (they may still dock).
+   A guest docked aboard may use, of the services fitted: refuel and rearm (from the owner's hold, no charge: guestFuel, guestArm, in
+   the owner's game), repairs (paid by the guest, in the guest's own game) and cartographics (the guest's own data). The hold, the
+   market, the hangar and the refinery stay the owner's. */
+const ALLOW = ['wing', 'friends', 'everyone'], FRIENDS = 16, GUEST = ['refuel', 'repair', 'carto'];
+const friendName = s => String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+const sameName = (a, b) => friendName(a).toLowerCase() == friendName(b).toLowerCase();
+const allowOf = c => c && ALLOW.includes(c.allow) ? c.allow : 'wing';
+const friendsOf = c => c && Array.isArray(c.friends) ? c.friends : [];
+const storesOpen = c => !!c && c.stores !== false;
+function setAllow(P, who) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (!ALLOW.includes(who)) return {ok: false, why: 'Its deck is open to the wing, to friends, or to everyone.'};
+	if (who == 'wing') delete c.allow; else c.allow = who; return {ok: true, allow: who};
+}
+function addFriend(P, name) {
+	const c = of(P), n = friendName(name); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (n.length < 1) return {ok: false, why: 'Name a pilot.'};
+	if (friendsOf(c).some(f => sameName(f, n))) return {ok: false, why: n + ' is on the list already.'};
+	if (friendsOf(c).length >= FRIENDS) return {ok: false, why: 'The list holds ' + FRIENDS + ' pilots: take one off first.'};
+	c.friends = [...friendsOf(c), n]; return {ok: true, name: n};
+}
+function dropFriend(P, name) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	const left = friendsOf(c).filter(f => !sameName(f, name)); if (left.length == friendsOf(c).length) return {ok: false, why: 'No such pilot on the list.'};
+	if (left.length) c.friends = left; else delete c.friends; return {ok: true, name: friendName(name)};
+}
+/* may this pilot dock? who: {name (as the wing shows it), wing (flies in the owner's wing)}; c: the owner's record */
+function mayDock(c, who) { if (!c) return false; const a = allowOf(c); return a == 'everyone' ? true : a == 'wing' ? !!(who && who.wing) : !!who && friendsOf(c).some(f => sameName(f, who.name)) }
+function setStores(P, on) { const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'}; if (on) delete c.stores; else c.stores = false; return {ok: true, stores: !!on} }
+/* the services a guest may use aboard: of GUEST, those fitted */
+const guestServices = c => c ? GUEST.filter(id => c.services && c.services[id] != null) : [];
+/* (in the owner's game) a guest's tanks from the hold: `want` tonnes asked for, a tonne a cell. {ok, moved} or {ok: false, code, why}:
+   code 'nofit' | 'closed' | 'none' | 'full' */
+function guestFuel(P, want) {
+	const c = of(P); if (!c) return {ok: false, code: 'nofit', why: 'You own no carrier.'};
+	if (c.services.refuel == null) return {ok: false, code: 'nofit', why: SAY_NOT('refuel')};
+	if (!storesOpen(c)) return {ok: false, code: 'closed', why: c.name + '\'s Fuel is kept for its owner.'};
+	if (!(want > 0)) return {ok: false, code: 'full', why: 'The tanks are full.'};
+	const r = refuel(P, 0, Math.min(5000, want)); return r.ok ? {ok: true, moved: r.moved} : {ok: false, code: 'none', why: r.why};
+}
+/* (in the owner's game) a guest's magazines from the hold: all of `tons` in whole tonnes, or none. code 'short' when it has too little */
+function guestArm(P, tons) {
+	const c = of(P); if (!c) return {ok: false, code: 'nofit', why: 'You own no carrier.'};
+	if (c.services.repair == null) return {ok: false, code: 'nofit', why: SAY_NOT('repair')};
+	if (!storesOpen(c)) return {ok: false, code: 'closed', why: c.name + '\'s Munitions are kept for its owner.'};
+	if (!(tons > 0.001)) return {ok: false, code: 'full', why: 'The magazines are full.'};
+	const r = rearm(P, Math.min(5000, tons)); return r.ok ? {ok: true, tons: r.tons} : {ok: false, code: 'short', need: r.need, why: r.why};
+}
 /* ---- its market: c.market = {orders: {good: {buy (SU a tonne, or null), upTo (t aboard), sell (SU a tonne, or null), keep (t)}},
    day (the last day the traders came)} ---- */
 const MARKET = {day: 1000, days: 30, max: 1e7};   /* (start) tonnes a day each way; the days made up at once after a long absence */
@@ -363,8 +416,11 @@ function clean(x) {
 		for (const [g, o] of Object.entries(x.market.orders).slice(0, 80)) { if (!Object.prototype.hasOwnProperty.call(E.GOODS, g) || !obj(o)) continue; const pr = v => num(v) && v > 0 && v <= MARKET.max ? v : null, tn = (v, d) => num(v) && v >= 0 && v <= CARRIER.hold ? Math.floor(v) : d, buy = pr(o.buy), sell = pr(o.sell);
 			if (buy != null || sell != null) market.orders[g] = {buy, upTo: tn(o.upTo, CARRIER.hold), sell: sell != null && buy != null && sell < buy ? null : sell, keep: tn(o.keep, 0)} } }
 	return Object.assign(market ? {market} : {}, {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0},
-		mv ? {move: mv} : {}, num(x.ready) ? {ready: x.ready} : {});
+		mv ? {move: mv} : {}, num(x.ready) ? {ready: x.ready} : {},
+		/* (who may dock, and the stores: Part 5, item 3) */
+		ALLOW.includes(x.allow) && x.allow != 'wing' ? {allow: x.allow} : {}, x.stores === false ? {stores: false} : {},
+		(() => { const fr = []; if (Array.isArray(x.friends)) for (const f of x.friends.slice(0, FRIENDS * 2)) { const n = typeof f == 'string' ? friendName(f) : ''; if (n && fr.length < FRIENDS && !fr.some(g => sameName(g, n))) fr.push(n) } return fr.length ? {friends: fr} : {} })());
 }
-const RiftCarriers = {SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);

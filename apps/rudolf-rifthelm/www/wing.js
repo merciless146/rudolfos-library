@@ -94,21 +94,33 @@ function nearNpcs(npcs, at) {
    it jumps or moves, the guest is carried with it. Nothing of it is written to the guest's own galaxy.
    packCarrier(c, col, sd): c the host's record (P.carrier); unpackCarrier gives {name, star, at, world, col, sd, move} or null */
 const NAME = /^[\p{L}\p{N} .'-]{2,24}$/u, starName = x => (str(x, 60) || '').replace(/[<>]/g, '');
-function packCarrier(c, col, sd) {
+/* (Part 5, item 3's rest; track C) `more`: {dock: the seats that may dock (the owner's permission list, worked out in the host's
+   game: carriers.js mayDock), svc: the services a guest may use aboard (carriers.js guestServices), stores: its Fuel and Munitions
+   are open to guests}. A host that tells none of it (an older game) is taken as before: the whole wing may dock, no services. */
+const GSVC = ['refuel', 'repair', 'carto'], GASK = ['fuel', 'arm'], GWHY = ['nofit', 'closed', 'none', 'full', 'short', 'no'];
+function packCarrier(c, col, sd, more) {
 	if (!c || !c.at) return null;
 	const x = {nm: c.name, s: c.at.star, at: c.at.p.slice(), w: c.at.world || null};
+	if (more) { x.dk = (more.dock || []).filter(n => Number.isInteger(n) && n >= 1 && n < WING.seats); x.sv = GSVC.filter(k => (more.svc || []).includes(k)); x.st = more.stores ? 1 : 0 }
 	if (Array.isArray(col)) x.col = col.slice(0, 3).map(r2); if (fin(sd)) x.sd = sd;
 	if (c.move) x.mv = {s: c.move.star, at: c.move.p.slice(), nm: c.move.name, w: c.move.world || null, t: c.move.at, l: c.move.local ? 1 : 0};
 	return x;
 }
 function unpackCarrier(x) {
 	if (!x || typeof x != 'object' || typeof x.nm != 'string' || !NAME.test(x.nm) || !str(x.s, 60) || !vec3(x.at, 1e6) || !(x.w == null || str(x.w, 60))) return null;
-	const out = {name: x.nm, star: x.s, at: x.at.slice(), world: x.w ? clean(x.w) : null, col: Array.isArray(x.col) && x.col.length == 3 && x.col.every(v => fin(v) && v >= 0 && v <= 1) ? x.col.slice() : null, sd: fin(x.sd) && x.sd >= 0 ? x.sd : null, move: null};
+	const out = {name: x.nm, star: x.s, at: x.at.slice(), world: x.w ? clean(x.w) : null, col: Array.isArray(x.col) && x.col.length == 3 && x.col.every(v => fin(v) && v >= 0 && v <= 1) ? x.col.slice() : null, sd: fin(x.sd) && x.sd >= 0 ? x.sd : null, move: null,
+		dock: Array.isArray(x.dk) ? [...new Set(x.dk.filter(n => Number.isInteger(n) && n >= 1 && n < WING.seats))] : null, svc: Array.isArray(x.sv) ? GSVC.filter(k => x.sv.includes(k)) : [], stores: x.st === 1};
 	const m = x.mv; if (m != null) { if (typeof m != 'object' || !str(m.s, 60) || !vec3(m.at, 1e6) || typeof m.nm != 'string' || m.nm.length > 60 || !(m.w == null || str(m.w, 60)) || !fin(m.t) || m.t < 0) return null;
 		out.move = {star: m.s, at: m.at.slice(), name: starName(m.nm), world: m.w ? clean(m.w) : null, day: m.t, local: m.l === 1 && m.s == x.s} }
 	return out;
 }
 /* has it gone somewhere (another system, or another body of the same one)? a, b: unpackCarrier's */
+/* may the pilot in this seat dock on it? fc: unpackCarrier's (dock null: a host that does not say, so the whole wing) */
+const carrierLets = (fc, seat) => !!fc && (fc.dock == null || fc.dock.includes(seat));
+/* a guest aboard asks the host's game for Fuel or Munitions from the hold ('fcq': q, n tonnes, i its number), and is answered
+   ('fcr': ok, n tonnes given, w why not) */
+const askOk = m => !!m && m.k == 'fcq' && GASK.includes(m.q) && fin(m.n) && m.n > 0 && m.n <= 5000 && Number.isInteger(m.i) && m.i >= 0 && m.i < 1e9;
+const ansOk = m => !!m && m.k == 'fcr' && GASK.includes(m.q) && Number.isInteger(m.i) && (m.ok === 0 || m.ok === 1) && fin(m.n) && m.n >= 0 && m.n <= 5000 && (m.w == null || GWHY.includes(m.w));
 const carrierMoved = (a, b) => !!a && !!b && (a.star != b.star || (a.world || null) != (b.world || null));
 
 /* ---------- checks on what arrives ---------- */
@@ -222,6 +234,6 @@ function unpackFight(x) {
 	if (!Array.isArray(x) || !FIGHTS[x[0]] || !str(x[1], 40) || !str(x[2], 40) || !vec3(x[3], 1e13) || !Array.isArray(x[4]) || x[4].length != 2 || !x[4].every(v => Number.isInteger(v) && v >= 0 && v < 100) || (FIGHTS[x[0]] == 'assault') != (typeof x[6] == 'string' && x[6].length > 0 && x[6].length <= 60)) return null;
 	return {size: FIGHTS[x[0]], sides: [x[1], x[2]], c: x[3].slice(), n: x[4].slice(), more: x[5] === 1, world: x[6] ? x[6].replace(/[<>]/g, '') : null};
 }
-const RiftWing = {packCarrier, unpackCarrier, carrierMoved, packFight, unpackFight, WING, centre, centreIn, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
+const RiftWing = {GSVC, GASK, GWHY, carrierLets, askOk, ansOk, packCarrier, unpackCarrier, carrierMoved, packFight, unpackFight, WING, centre, centreIn, padOk, marketsOk, coloniesOk, packMember, unpackMember, packNpc, unpackNpc, nearNpcs, claimOk, stOk, inOk, joinDays, leaveDays, fit, MTYPES, packMission, unpackMission, progOf, progOk, mergeProg, takeShared, keepers, whOk, kstOk, fwOk};
 if (isNode) module.exports = RiftWing; else root.RiftWing = RiftWing;
 })(typeof window != 'undefined' ? window : globalThis);

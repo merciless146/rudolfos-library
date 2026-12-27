@@ -28,7 +28,7 @@ function make(good, p, v, t, rnd) {
 /* what a wreck leaves: traders their cargo, pirates some loot, navy ships munitions, depots a lot of munitions */
 function wreck(role, ship, rnd) {
 	rnd = rnd || Math.random;
-	const goods = Object.keys(E.GOODS).filter(g => g != 'Artefacts' && !(E.RIFT_GOODS || []).includes(g)), pick = () => goods[Math.floor(rnd() * goods.length)];
+	const goods = Object.keys(E.GOODS).filter(g => g != 'Artefacts' && g != 'Plutonium' && !(E.RIFT_GOODS || []).includes(g)), pick = () => goods[Math.floor(rnd() * goods.length)];
 	const room = Math.max(0, ship.cargo || 0), cap = n => Math.min(n, Math.max(0, Math.round(room / 2)) || n);
 	let out = [];
 	if (role == 'trader') { const g = pick(), k = cap(3 + Math.floor(rnd() * 6)); for (let i = 0; i < k; i++) out.push(rnd() < 0.7 ? g : pick()) }
