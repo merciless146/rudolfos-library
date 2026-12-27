@@ -53,13 +53,15 @@ const has = (p, g) => p.res.includes(g), share = (l, g) => l.filter(p => has(p, 
 }
 /* the markets */
 {
-	const OLD = Object.keys(E.GOODS).filter(g => !NEW.includes(g)), BEFORE = '325 e0c89defe05aa810bfb2183ce60773d2dc8c1405251dce2d1dc734f2f63730ca';
+	/* (plutonium, materials Part 2, came after: a good of its own, and high-tech economies use uranium since, so those two are
+	   left out here and are rifthelm_plutonium_t.js's; the figure is main's from before it, for the other 22) */
+	const OLD = Object.keys(E.GOODS).filter(g => !NEW.includes(g) && g != 'Plutonium' && g != 'Uranium'), BEFORE = '325 a0baaf2d4a1bfea215652ee0c34f00f62ee99cf823d4f573aae3166cc7f522d2';
 	const h = crypto.createHash('sha256'), mk = []; let ports = 0;
 	for (const m of F.majors()) for (const s of G.starsNear(m.star.x, m.star.y, m.star.z, 2.5).slice(0, 40)) for (const q of T.portsAt(s, 300)) {
 		const k = E.market(s, 300, {port: q}); ports++; mk.push({s, q, k});
 		h.update(k.key + '|' + k.economyName + '|' + OLD.map(g => { const p = k.prices[g]; return [p.su.toPrecision(9), p.stock, p.demand, p.supplyCap, p.demandCap, p.buy, p.none].join(',') }).join(';') + '\n');
 	}
-	ok('12. no market\'s price, stock or demand of any other good has moved: 325 ports round the twelve capitals, compared with main before', OLD.length == 23 && ports + ' ' + h.digest('hex') == BEFORE, ports + ' ports');
+	ok('12. no market\'s price, stock or demand of any other good has moved: 325 ports round the twelve capitals, compared with main before', OLD.length == 22 && ports + ' ' + h.digest('hex') == BEFORE, ports + ' ports, ' + OLD.length + ' goods');
 	const sells = g => mk.filter(x => x.k.prices[g].supplyCap > 0), buys = g => mk.filter(x => x.k.prices[g].demandCap > 0);
 	const worldOf = x => G.system(x.s).planets.find(p => p.name == x.q.world), mines = x => (x.k.economy.extraction || 0) > 0;
 	ok('13. lithium and sodium are sold where they are mined: at ports with an extraction economy whose world (or, where the world has no ore, system) holds them (less what the port uses of them itself), and nowhere else', sells('Lithium').length > 3 && sells('Sodium').length > 3

@@ -43,6 +43,11 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
   shadow on its rings and the rings' on the world, each band of the rings shading as much as it is thick. "Item 5 as built"
   under Part 5.
 
+**Part 2 (the maps):** the tool is built (the PR of branch `tt-worldmaps`: `tools/worldmaps.py`, `tests/worldmaps_t.py`,
+the manifest's format and the first hundred maps as contact sheets: [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
+**The first hundred wait for the owner's look**; the full sets and everything that puts a map into the game (Parts 3
+to 5) come after it. No map is in the game's files.
+
 ## What the game has already
 
 - **Every world is made from the galaxy's seed** (`galaxy.js`): nothing is stored. A world has its type (`EarthLike`,
@@ -142,6 +147,13 @@ change, and the same world is always the same).
    soft.
 6. Tests: the tool makes the same file from the same seed; every map's edges join east to west and close at the poles;
    the counts and tags are as the manifest says.
+
+**Status of Part 2:** the tool, its test and the manifest are built (items 2 to 6, [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
+Item 1's full sets are not made into the repository: the first hundred (25 of each set) are under
+`docs/worldmaps-first-hundred/` for the owner's review. Measured with the tool as built: a map comes to about 19 KB,
+all 3,072 to about 58 MB (as the plan estimated), and the full sets take about an hour and a half to make
+on two processors (about 3.3 seconds a map on one). The stored heights come back in about 218 steps, not 256 (a
+WebP's grey runs from 16 to 235): see "Found in the making" there.
 
 ## Part 3. Getting the maps to the player
 

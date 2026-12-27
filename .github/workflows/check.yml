@@ -37,6 +37,17 @@ jobs:
           r=0; p=8193
           for t in tests/*_t.js; do echo "== $t"; NODE_PATH="$RUNNER_TEMP/pw/node_modules" node "$t" $p || r=1; p=$((p+1)); done
           exit $r
+  worldmaps:
+    # Rifthelm's world maps (docs/rifthelm-worldmaps.md): the tool's own test. The versions are the ones the test's kept
+    # heights were made with.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: numpy and OpenCV
+        run: python3 -m pip install -q --break-system-packages numpy==2.5.3 opencv-python-headless==5.0.0.93
+      - name: tools/worldmaps.py's test
+        run: python3 tests/worldmaps_t.py
   wine-package:
     runs-on: ubuntu-24.04
     steps:
