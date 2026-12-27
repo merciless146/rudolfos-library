@@ -1,0 +1,98 @@
+# Rifthelm: materials for crafting (plan)
+
+What the game's materials are for, and the new ones, ahead of the crafting work. The owner's decisions of 2026-12-26,
+gathered here so the crafting plan, the markets and the worlds agree. Part of [plan-rifthelm.md](plan-rifthelm.md); the
+lights that some of these colour and the Wasteland worlds' ship graveyards are in
+[plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md) (Parts 8 and 9).
+
+**Status:** a plan; nothing built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
+materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
+
+## What the game has already
+
+- **Mined materials** (`economy.js` `MINED`): Iron, Copper, Coal, Lead, Aluminum, Titanium, Uranium, Beryllium, Jade, Gold,
+  Diamond; the Rift's own Nullite, Voidglass and Aetherium (`galaxy.js`).
+- **How common** (measured on 60,000 sampled systems, 2026-12-26, the same in both galaxies): Iron on 85% of worlds,
+  Copper 70%, Uranium 48%, Titanium 44%, Beryllium 33% (on barren worlds only, and in ice rings), the rest about 29 to
+  30%.
+- **Markets** (`economy.js` `ECON`): a high-tech economy makes Electronics and Medicine and uses Beryllium and Gold. No
+  economy uses Uranium today. A market moves with what a player buys and sells and comes back 5% a day.
+- **Fitting recipes that use materials** (`outfit.js`): the alien fitting (Artefacts, Beryllium, Electronics) and the
+  phaser (Artefacts, Uranium, Diamond, Electronics).
+- **No plutonium, no lithium, no sodium, no crafting, and no ship graveyards** anywhere. Wars between powers are in the
+  game (`factions.js`, `assaults.js`): a system's war begins and ends on the galaxy's own days.
+
+## Part 1. Beryllium
+
+1. **It stays as common as it is** (the owner: "Beryllium can stay it's current values").
+2. **What it is for** (the owner): "Beryllium will be used in the construction of internal modules, particularly power
+   plants." In the crafting work every internal module's recipe may call for it, and every power plant's does, in
+   amounts that grow with the module's size and class.
+
+## Part 2. Plutonium
+
+The owner, 2026-12-26: "Plutonium is a resource that will be produced in very low amounts by high-tech markets that are
+buying/demanding uranium. The market which uranium is sold to in a weekly period shows an amount of plutonium the
+following week proportionate to the amount it receives. Plutonium can also be recovered from ship graveyards in both
+normal space and the rift, and it will be an essential crafting material for precursor ships, weapons, and modules."
+
+1. **A new good, never mined:** no world, ring or asteroid holds it.
+2. **High-tech markets want uranium.** A high-tech economy gains Uranium among what it uses (it uses none today), so
+   those markets buy it at a good price.
+3. **Made from the uranium a market receives:** the uranium a high-tech market receives during one week of the game's
+   clock (7 game days) puts plutonium on that market's shelf the following week: **1 unit of plutonium for every 128
+   units of uranium** (the owner, 2026-12-26), what is left under 128 counted towards the next week. It is sold there at
+   a high price: **1,800 SU a tonne** (the owner: "not cheap but not necessarily prohibitive"; uranium is 30) until bought or until four weeks have passed (*start*).
+4. **Whose uranium:** what pilots sell there counts in full (the pilot's, and in a wing the host's and guests' at the
+   host's market). The market's own background trade counts too, at a quarter: "Background trades can still count
+   towards it but will only cause 25% of the value change that player trading does" (the owner). So every high-tech
+   market that takes uranium shows a little plutonium now and then, and a market pilots supply shows much more.
+5. **From ship graveyards, in both galaxies** (the owner, 2026-12-26): "Ship graveyards for both normal and Rift space will
+   appear in systems exiting/recovering from war and they will persist for up to two weeks. Graveyards in the Rift will
+   produce some of the Rift's own unique commodities and have a slightly higher occurrence of Plutonium cargo canisters.
+   Plutonium will be the rarest commodity produced by ship graveyards in normal space."
+   - **Where and when:** when a war in a system ends, one to three graveyards appear there (fields of wrecks of the
+     sides that fought, with canisters to scoop) and last up to 14 game days, thinning as they are picked over; then
+     they are gone. The same for every pilot, from the war's own record.
+   - **Normal space:** the canisters hold what the fleets carried (munitions, fuel, machinery, electronics, metals);
+     plutonium is the rarest thing found, in about one canister in forty (*start*).
+   - **The Rift:** the same, with some canisters of the Rift's own goods (Nullite, Voidglass, Aetherium), and plutonium
+     a little oftener, about one canister in thirty (*start*).
+   - **Wasteland systems** (the Ultra worlds plan, Part 9, item 2) keep their own standing graveyards, refilled over 30
+     game days: those are the old ruin of those systems, not a war's (the owner, 2026-12-26: "Wasteland systems get
+     permanent graveyards, yes").
+6. **What it is for:** "an essential crafting material for precursor ships, weapons, and modules": every Precursor
+   ship, weapon and module made in the crafting work needs it.
+7. Tests: no world holds it; a high-tech market buys uranium; the uranium sold in a week gives its share the week after
+   and not before; none where no uranium was sold; a market without a high-tech economy makes none; the save keeps what
+   is owed and what is on the shelf; background trade counts a quarter; a graveyard appears when a system's war ends
+   and is gone 14 days later; plutonium is the rarest find in normal space and a little commoner in the Rift, whose
+   graveyards also give the Rift's own goods.
+
+## Part 3. Lithium and sodium
+
+From the Ultra worlds plan, Part 8, items 4 and 5: two new mined materials, added without changing any world's present
+materials. Lithium colours a world's city lights bright red and "will be used for crafting recipes in energy-based
+modules later on in development" (the owner); sodium colours them yellow-white and is a trade good.
+
+## Order of building
+
+1. Part 3 (lithium and sodium) with the city lights' colours.
+2. Part 2, items 1 to 4 (plutonium from high-tech markets).
+3. Part 2, item 5: the graveyards of ended wars, in both galaxies.
+4. Parts 1 and 2, item 6 with the crafting work, which has its own plan to come.
+
+## For the owner to decide
+
+Nothing open.
+
+## Decided
+
+- 2026-12-26: beryllium keeps its present abundance and goes into internal modules, power plants above all; plutonium is
+  made in very low amounts by high-tech markets from the uranium they received the week before, is recovered from ship
+  graveyards in both galaxies, and is essential to Precursor ships, weapons and modules.
+- 2026-12-26: 128 units of uranium make 1 of plutonium; background trade counts a quarter of what pilots' trade does.
+  Ship graveyards appear in systems coming out of a war, in both galaxies, and last up to two weeks; the Rift's give
+  some of the Rift's own goods and plutonium a little oftener; in normal space plutonium is the rarest thing they give.
+- 2026-12-26: Wasteland systems keep their permanent graveyards, beside the two-week graveyards of ended wars;
+  plutonium sells at 1,800 SU a tonne.
