@@ -3,9 +3,43 @@
 What was left undone when the Drydock (PR #316) and the Sectors (PR #317) were built on 2026-12-25, asked for by the owner
 the same day: "Write the plan for the items above that haven't been done yet." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 8's item 1 is built (PR #319: a drydock only where a system has 100,000 people); nothing else here is.
-Parts 1 to 4 and 6 to 10 can each be one PR; Part 1 comes before Part 6's item 3, and Part 3
-before Part 7. Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
+**Status** (2026-12-27, judged from the code in main, part by part; it replaces the line of 2026-12-25, which said only Part 8's
+item 1 was built):
+
+- **Part 1, the drydock's controller and traffic: built** (PR #321). Left: a save made docked at a drydock does not keep
+  `dockedAt` (item 0's last point): the ship comes back docked at the port and leaves by the drydock, its berth's number taken at
+  the port's controller.
+
+- **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal). Left: the cues read at
+  three places (items 1 and 6), a launch beside a waiting ship (item 3), cruise dropping out by the drydock from each side (item 5).
+
+- **Part 3, the sector name everywhere:** items 1, 2 and 5 built (PR #323). Item 3 (chat) and item 4 (a wing's screen) are track
+  D's first piece. Item 6 needs nothing until a search exists.
+
+- **Part 4, loose ends:** items 1 (PR #327), 2 and 4 (PR #333) and 3 (PR #328) built. Item 5 (the cost of a frame) goes with the
+  owner's checks: it cannot be measured without a graphics card.
+
+- **Part 5:** the owner's own checks, open.
+
+- **Part 6, the anchorages' drydock: built** (PR #322). Left: the faint lane of the Precursors' own glow (item 2), and the
+  Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
+  the orrery do not say it has one.
+
+- **Part 7, names of one's own:** built for the star, the worlds and moons and the port (PR #331). Left, track D's third piece:
+  belts and the pilot's other facilities (item 1), and the naming screen's words in the other eight languages.
+
+- **Part 8, where drydocks are:** built (PRs #319 and #330). Left, track D's fourth piece: the 5% lift to the port's trade (item
+  3; today the facility adds a little wealth instead).
+
+- **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
+  solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Left: docking at a
+  constructor ship in the game and its build screen (item 5, track D's fifth piece); who may dock at another pilot's carrier
+  (item 7) and the deck's edge lights (item 6) are the carriers' (track C, plan-rifthelm-carriers.md).
+
+- **Part 10, the Rift as a way across:** built (PRs #329 and #334). Left, track D's second piece: a list of the black holes within
+  reach.
+
+Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
 decisions of 2026-12-25 are in (see "Decided" at the end).
 
 ## What the game has already
