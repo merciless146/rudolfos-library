@@ -42,7 +42,7 @@ normal space and the rift, and it will be an essential crafting material for pre
 3. **Made from the uranium a market receives:** the uranium a high-tech market receives during one week of the game's
    clock (7 game days) puts plutonium on that market's shelf the following week: **1 unit of plutonium for every 128
    units of uranium** (the owner, 2026-12-26), what is left under 128 counted towards the next week. It is sold there at
-   a high price (2,500 SU a tonne, *start*; uranium is 30) until bought or until four weeks have passed (*start*).
+   a high price: **1,800 SU a tonne** (the owner: "not cheap but not necessarily prohibitive"; uranium is 30) until bought or until four weeks have passed (*start*).
 4. **Whose uranium:** what pilots sell there counts in full (the pilot's, and in a wing the host's and guests' at the
    host's market). The market's own background trade counts too, at a quarter: "Background trades can still count
    towards it but will only cause 25% of the value change that player trading does" (the owner). So every high-tech
@@ -59,7 +59,8 @@ normal space and the rift, and it will be an essential crafting material for pre
    - **The Rift:** the same, with some canisters of the Rift's own goods (Nullite, Voidglass, Aetherium), and plutonium
      a little oftener, about one canister in thirty (*start*).
    - **Wasteland systems** (the Ultra worlds plan, Part 9, item 2) keep their own standing graveyards, refilled over 30
-     game days: those are the old ruin of those systems, not a war's (question 1 asks the owner to confirm).
+     game days: those are the old ruin of those systems, not a war's (the owner, 2026-12-26: "Wasteland systems get
+     permanent graveyards, yes").
 6. **What it is for:** "an essential crafting material for precursor ships, weapons, and modules": every Precursor
    ship, weapon and module made in the crafting work needs it.
 7. Tests: no world holds it; a high-tech market buys uranium; the uranium sold in a week gives its share the week after
@@ -83,10 +84,7 @@ modules later on in development" (the owner); sodium colours them yellow-white a
 
 ## For the owner to decide
 
-1. **Wasteland systems' graveyards:** the Ultra worlds plan gives every Wasteland system standing graveyards that refill
-   over a month. Proposed: those stay as they are, beside the two-week graveyards of ended wars. Or should Wasteland
-   systems, too, have graveyards only after a war?
-2. **Plutonium's price** (Part 2, item 3): 2,500 SU a tonne is proposed.
+Nothing open.
 
 ## Decided
 
@@ -96,3 +94,5 @@ modules later on in development" (the owner); sodium colours them yellow-white a
 - 2026-12-26: 128 units of uranium make 1 of plutonium; background trade counts a quarter of what pilots' trade does.
   Ship graveyards appear in systems coming out of a war, in both galaxies, and last up to two weeks; the Rift's give
   some of the Rift's own goods and plutonium a little oftener; in normal space plutonium is the rarest thing they give.
+- 2026-12-26: Wasteland systems keep their permanent graveyards, beside the two-week graveyards of ended wars;
+  plutonium sells at 1,800 SU a tonne.
