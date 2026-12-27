@@ -497,7 +497,7 @@ function absorb(P, gal, id) {
 	return P;
 }
 
-const RiftSave = {story, get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
-	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey};
+const RiftSave = {get BUDGET() { return BUDGET }, get MAXREC() { return MAXREC }, setMax, PARTS, regionOf, encColony, decColony, split, merge, fullness, orphan, trim, VERSION, GALAXY, pack, unpack, restoreModules, packPlayer, unpackPlayer,
+	shipFit, SLOTS, WORLD, newGalaxy, summary, unpackGalaxy, packGalaxy, pilotOnly, joinGalaxy, shiftDays, migrate, mergeGalaxy, absorb, eventKey, story};
 if (typeof module != 'undefined') module.exports = RiftSave; else root.RiftSave = RiftSave;
 })(typeof window != 'undefined' ? window : this);

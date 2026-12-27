@@ -3905,7 +3905,7 @@ function storyPause() {
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
-	const env = {storyHear: () => storyHear(), storyPlot: () => storyPlot(), P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
+	const env = {P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
 		star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
@@ -3917,7 +3917,7 @@ function openPort() {
 		world: onGround ? (typeof dp.world == 'string' ? dp.world : dp.world && dp.world.name) || null : st && st.world ? st.world.name : null,   /* (0.9.96: where a carrier bought here parks) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	shipEnv(env, openPortAgain); Port.open(env);
+	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = () => storyPlot(); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
 }
 /* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
    and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
