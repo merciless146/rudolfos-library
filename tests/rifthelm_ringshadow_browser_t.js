@@ -11,6 +11,7 @@ const PORT = +(process.argv[2] || 8644);
 		/* a system near home with a ringed world whose star stands low over the rings' plane (so the shadow lies along them) */
 		const found = await f.evaluate(() => {
 			const D = RiftDebug, G = RiftGalaxy, home = D.game.star, S = D.game.settings; for (const k of RiftUltra.FX) S.graphics.fx[k] = false;   /* (Ultra with every effect off: the frame as it is drawn) */
+			S.graphics.autoRes = false;   /* (it goes by the real clock: on a busy machine the second of two pictures could come out smaller) */
 			window.shot = () => { D.step(1); const gl = document.getElementById('gl'), c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d'); x.drawImage(gl, 0, 0); return {w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data} };
 			window.box = (S2, cx, cy, r) => { let sum = 0, n = 0; const a = Math.round((cx - r) * S2.w), b = Math.round((cx + r) * S2.w), c = Math.round((cy - r) * S2.h), e = Math.round((cy + r) * S2.h); for (let y = c; y < e; y++) for (let x = a; x < b; x++) { const i = (y * S2.w + x) * 4; sum += 0.3 * S2.d[i] + 0.59 * S2.d[i + 1] + 0.11 * S2.d[i + 2]; n++ } return sum / Math.max(1, n) };
 			let tried = 0;

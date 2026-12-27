@@ -15,7 +15,7 @@ const PORT = +(process.argv[2] || 8642);
 			window.box = (S, x0, y0, x1, y1) => { let sum = 0, n = 0; const a = Math.round(x0 * S.w), b = Math.round(x1 * S.w), c = Math.round(y0 * S.h), e = Math.round(y1 * S.h); for (let y = c; y < e; y++) for (let x = a; x < b; x++) { const i = (y * S.w + x) * 4; sum += 0.3 * S.d[i] + 0.59 * S.d[i + 1] + 0.11 * S.d[i + 2]; n++ } return sum / Math.max(1, n) };
 			/* (the particles move when a frame is drawn, as in play: so a frame for every step) */
 			window.steps = n => { for (let i = 0; i < n; i++) D.step(1) };
-			const S = D.game.settings; for (const k of RiftUltra.FX) S.graphics.fx[k] = true; S.graphics.fx.grain = false; S.a11y.motion = false; S.a11y.flash = 'off'; D.game.npcs.length = 0;
+			const S = D.game.settings; for (const k of RiftUltra.FX) S.graphics.fx[k] = true; S.graphics.fx.grain = false; S.graphics.autoRes = false; S.a11y.motion = false; S.a11y.flash = 'off'; D.game.npcs.length = 0;   /* (autoRes: it goes by the real clock, and would change the picture's size between two pictures on a busy machine) */
 			/* out in open space, looking away from the star, at rest */
 			window.away = () => { const sun = D.scene.bodies[0]; window.open0(); const d = V.norm(V.sub(D.s.p, sun.pos)); D.s.q = RiftScene.lookRotation(d, [0, 0, 1]); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0] };
 		});
