@@ -36,8 +36,13 @@ function draw(H, S, me, C, g) {
 	const blink = f => O.noFlash || f;   /* (reduced flashing: a warning steady) */
 	cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, Ht);
 	const font = (px, w, f) => { cx.font = (w || 600) + ' ' + Math.round(px * k) + 'px ' + (f || SANS) };
-	const text = (s, x, y, al, col, px, w, f) => { font(px || 14, w, f); cx.textAlign = al || 'left';
+	/* what stands at the sides: the buttons and the side columns' lines, {l, t, r, b}. A line across the middle is drawn smaller where it would reach one
+	   (how wide a line is depends on the language and on the computer's fonts, so it is measured) */
+	const obs = g.touch ? [g.touch.top, g.touch.grid] : [];
+	const room = (y, px) => { let h = W / 2 - 8 * k; for (const q of obs) if (q.t < y + px * 0.3 * k && q.b > y - px * 0.85 * k) h = Math.min(h, (q.l > W / 2 ? q.l - W / 2 : W / 2 - q.r) - 6 * k); return h };
+	const text = (s, x, y, al, col, px, w, f) => { px = px || 14; font(px, w, f); if (al == 'center' && x == W / 2) { const q = 2 * room(y, px) / cx.measureText(s).width; if (q < 1) font(px * Math.max(0.5, q), w, f) } cx.textAlign = al || 'left';
 		if (O.contrast) { cx.lineJoin = 'round'; cx.lineWidth = 3.5 * k; cx.strokeStyle = 'rgba(0,0,0,.95)'; cx.strokeText(s, x, y) } else { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k) } cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
+	const side = (s, x, y, al, col, px, w, f) => { text(s, x, y, al, col, px, w, f); const v = cx.measureText(s).width; obs.push({l: al == 'right' ? x - v : x, r: al == 'right' ? x : x + v, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
 	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || (O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'); if (O.contrast) cx.fillRect(x - 1.5 * k, y - 1.5 * k, w + 3 * k, h + 3 * k); cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
 	const MY = me.side, FOE = MY == 'A' ? 'B' : 'A', colA = css(H.cols[MY]), colB = css(H.cols[FOE]);   /* (our side's colour, and theirs) */
 	/* a touch screen's buttons round it: the ones along the top (tT) and the ones for the thumb (tG), each {l, t, r, b} in the canvas's own points */
@@ -69,35 +74,38 @@ function draw(H, S, me, C, g) {
 		cx.fillStyle = '#efc488'; cx.fillRect(mid - 1, by - 2 * k, 2, h + 4 * k) }
 		if (beside) { let ly = y + h + (Orb ? 14 : 33) * k; L.forEach((l, i) => { text(l[0], x, ly, 'left', l[1], 11, l[2]); ly += (i ? 15 : 16) * k }); orbY = ly; return }
 		if (me.state != 'alive') { L.splice(1, L.length - 1, ...(last && Orb ? [last] : [])); wide.splice(1, wide.length - 1, ...(last && Orb ? [wide[wide.length - 1]] : [])) }   /* (their own screen needs the room) */
-		const gap = 16 * k; low = Orb ? by + h : low + 3 * k; for (let i = 0; i < L.length;) { let n = 1, sum = wide[i]; while (i && i + n < L.length && sum + gap + wide[i + n] < Math.min(540 * k, W - 48 * k)) sum += gap + wide[i + n++]; low += 14.5 * k; let q = W / 2 - sum / 2; midL = Math.min(midL, q); midR = Math.max(midR, q + sum); for (; n > 0; n--, i++) { text(L[i][0], q, low, 'left', L[i][1], 11, L[i][2]); q += wide[i] + gap } } };
+		const gap = 16 * k; low = Orb ? by + h : low + 3 * k; for (let i = 0; i < L.length;) { let n = 1, sum = wide[i]; while (i && i + n < L.length && sum + gap + wide[i + n] < Math.min(540 * k, 2 * room(low + 14.5 * k, 11))) sum += gap + wide[i + n++]; low += 14.5 * k; let q = W / 2 - sum / 2; midL = Math.min(midL, q); midR = Math.max(midR, q + sum); for (; n > 0; n--, i++) { text(L[i][0], q, low, 'left', L[i][1], 11, L[i][2]); q += wide[i] + gap } } };
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the left column: (0.2.0) the local time and the weather, the lamp and night vision when on; the frame rate, a line for each figure; then
 	   (Bulwark) the walls. On a touch screen the first two at the right, the top buttons being at the left, and the rest below the buttons ---- */
 	const colX = tG && tG.l < W / 2 && tG.t < Ht * 0.42 + 80 * k ? tG.r + 8 * k : 24 * k;   /* (left-handed: beside the thumb's buttons) */
 	let colY = 66 * k, colR = 0;   /* (the next line's place, and how far right they reach) */
-	const col1 = (s, col, w, f, px) => { text(s, colX, colY, 'left', col, px || 11, w, f); colR = Math.max(colR, colX + cx.measureText(s).width) };
+	const col1 = (s, col, w, f, px) => { side(s, colX, colY, 'left', col, px || 11, w, f); colR = Math.max(colR, colX + cx.measureText(s).width) };
 	if (g.sky) { const hh = g.sky.hour == null ? tr('Locked world') : String(Math.floor(g.sky.hour)).padStart(2, '0') + ':' + String(Math.floor(g.sky.hour % 1 * 60)).padStart(2, '0'), x = tLeft ? W - 24 * k : 24 * k, al = tLeft ? 'right' : 'left';
 		/* (each two on a line, or a line each where the middle's bars begin too soon) */
 		let y = 30 * k; for (const [q, col, px, w, sep] of [[[hh, tr(WXN[g.sky.wx] || g.sky.wx)], '#c4c8b8', 12, 600, ' · '], [[g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean), '#9ff5bf', 11, 700, '  ']]) { font(px, w);
-			for (const s of tLeft || cx.measureText(q.join(sep)).width < W / 2 - 300 * k ? [q.join(sep)] : q) { if (s) text(s, x, y, al, col, tLeft ? px : px * Math.min(1, (W / 2 - 300 * k) / cx.measureText(s).width), w); y += 18 * k; font(px, w) } } colY = Math.max(colY, y) }
+			for (const s of tLeft || cx.measureText(q.join(sep)).width < W / 2 - 300 * k ? [q.join(sep)] : q) { if (s) side(s, x, y, al, col, tLeft ? px : px * Math.min(1, (W / 2 - 300 * k) / cx.measureText(s).width), w); y += 18 * k; font(px, w) } } colY = Math.max(colY, y) }
 	if (tT && (tLow || tLeft)) colY = tLow ? Math.max(colY, tT.b + 15 * k) : tT.b + 15 * k;
 	if (g.fps != null) for (const s of [tr('{n} frames a second', {n: g.fps}), g.slow ? tr('slowest 1%: {ms} ms', {ms: g.slow}) : '', g.resNow ? tr('drawn at {p}%', {p: g.resNow}) : '']) if (s) { col1(s, g.fps < 30 ? '#ff8a6a' : '#a3a78f', 600, MONO); colY += 15 * k }   /* (0.19.2: and the resolution it's drawn at, automatic resolution's step in it) */
+	/* the lines across the middle, that the radio's and the feed's keep out of */
+	const mids = [], mid = (s, y, col, px, w, f) => { text(s, W / 2, y, 'center', col, px, w, f); const h = cx.measureText(s).width / 2 + 8 * k; mids.push({l: W / 2 - h, r: W / 2 + h, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
+	const free = (l, r, y) => !mids.some(q => l < q.r && r > q.l && y - 11 * k < q.b && y + 4 * k > q.t);
 	/* ---- the top: hulls and time ---- */
 	let low = 0;   /* (how far down the middle's lines reach, for what stands under them) */
 	const tw = 230 * k, ty = 22 * k, tdm = S.mode == 'tdm', bwk = !!S.bw;
 	/* (0.14.0, Part 4b) Bulwark: the wave and what's left of it, the waves lost, the residue, the seed; between waves, the clock */
 	if (bwk) { const bw = S.bw, n = Bw().WAVES.length, VIO = '#b48cff';
 		if (bw.phase == 'break') { text(tr('Wave {n} of {of} in {t}', {n: bw.wave + 1, of: n, t: mmss(bw.breakT)}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
-			const qm = g.nearQm && g.nearQm() ? tr('{k}: the quartermaster (residue {r})', {k: g.useKey ? g.useKey() : 'E', r: Math.floor(me.res || 0)}) : tr('Between waves: the quartermaster\'s console, behind the beacon (residue {r})', {r: Math.floor(me.res || 0)}); font(13, 600); const qf = Math.max(0.6, Math.min(1, (W - 420 * k) / cx.measureText(qm).width));   /* (a long one, on a bigger HUD: smaller, so that it meets nothing at the sides) */
-			text(qm, W / 2, ty + 32 * k, 'center', VIO, 13 * qf, 600);
+			const qm = g.nearQm && g.nearQm() ? tr('{k}: the quartermaster (residue {r})', {k: g.useKey ? g.useKey() : 'E', r: Math.floor(me.res || 0)}) : tr('Between waves: the quartermaster\'s console, behind the beacon (residue {r})', {r: Math.floor(me.res || 0)});
+			text(qm, W / 2, ty + 32 * k, 'center', VIO, 13, 600);
 			/* (Stage D, Part D6) with others in the squad: how many have called themselves ready */
 			const sq = B.people(S); if (g.net && sq.length > 1) text(tr('Ready: {a} of {b}', {a: sq.filter(u => bw.ready && bw.ready[u.id]).length, b: sq.length}), W / 2, ty + 50 * k, 'center', '#c4c8b8', 12, 600) }
 		else { const left = bw.total ? Math.max(0, bw.total - bw.fell) / bw.total : 0; text(tr('Wave {n} of {of}', {n: bw.wave + 1, of: n}), W / 2, ty + 10 * k, 'center', '#efc488', 18, 700);
 			bar(W / 2 - tw / 2, ty + 18 * k, tw, 7 * k, left, VIO); text(tr('Riftborn left: {n}', {n: Math.max(0, bw.total - bw.fell)}) + ' · ' + tr('residue {r}', {r: Math.floor(me.res || 0)}), W / 2, ty + 40 * k, 'center', '#c4c8b8', 12) }
 		/* the waves lost: three marks, red for each */
 		for (let i = 0; i < Bw().LOSE; i++) { cx.fillStyle = i < bw.lost ? '#ff5a48' : 'rgba(196,200,184,.35)'; cx.fillRect(W / 2 + tw / 2 + 16 * k + i * 14 * k, ty, 10 * k, 10 * k) }
-		text(tr('Waves lost'), W / 2 + tw / 2 + 60 * k, ty + 9 * k, 'left', '#a3a78f', 11);   /* (beside its marks: under them it ran into the line about the quartermaster) */
+		{ const x = W / 2 + tw / 2 + 60 * k, s = tr('Waves lost'); font(11); text(s, x, ty + 9 * k, 'left', '#a3a78f', 11 * Math.max(0.5, Math.min(1, (W / 2 + room(ty + 9 * k, 11) - x) / cx.measureText(s).width))) }   /* (beside its marks: under them it ran into the line about the quartermaster) */
 		const sd = bw.seed, A = S.F.ANCHOR; if (sd && sd.state != 'home' && !S.over) { const d = Math.round(Math.hypot(sd.x - A.x, sd.z - A.z));
 			const st = sd.state == 'planting' ? tr('The seed is being planted: {p}%', {p: Math.round(sd.plant / Bw().PLANT * 100)}) : sd.state == 'dropped' ? tr('The seed is down, {d} m from the beacon', {d}) : tr('The seed is carried, {d} m from the beacon', {d});
 			text(st, W / 2, ty + 58 * k, 'center', sd.state == 'planting' ? (blink(Math.sin(t * 9) > 0) ? '#ff5a48' : VIO) : VIO, 13, 700) }
@@ -112,7 +120,7 @@ function draw(H, S, me, C, g) {
 		for (const w of bw.walls || []) { if (w.hp >= w.max) continue; const hit = t - w.hitAt < 0.6, col = w.broken || w.step >= 2 ? '#ff5a48' : '#efc488';
 			col1(w.broken ? tr('{w}: broken', {w: tr(w.name)}) : tr('{w}: {p}%', {w: tr(w.name), p: Math.ceil(w.hp / w.max * 100)}), hit && blink(Math.sin(t * 14) > 0) ? '#ffffff' : col, 600, SANS, 12); colY += 16 * k }
 		/* (under the wave's lines, and under the walls where it is too long to stand beside them) */
-		low = ty + (hw && hw.state == 'alive' ? 96 : sd && sd.state != 'home' && !S.over ? 58 : bw.phase == 'break' ? 50 : 40) * k; if (cond) { font(12, 700); low += 18 * k; if (W / 2 - cx.measureText(cond[0]).width / 2 < colR + 8 * k) low = Math.max(low, colY); midL = W / 2 - cx.measureText(cond[0]).width / 2; text(cond[0], W / 2, low, 'center', cond[1], 12, 700) }
+		low = ty + (hw && hw.state == 'alive' ? 96 : sd && sd.state != 'home' && !S.over ? 58 : bw.phase == 'break' ? 50 : 40) * k; if (cond) { font(12, 700); low += 18 * k; if (W / 2 - cx.measureText(cond[0]).width / 2 < colR + 8 * k) low = Math.max(low, colY); mid(cond[0], low, cond[1], 12, 700) }
 		/* your sentry: its strength, or how to set it down */
 		if (me.sentryTier && me.state == 'alive') { const st = bw.sentries.find(x => x.owner == me.id), y = Ht - 150 * k, R = tG && tG.r > W / 2 && tG.b > y - 18 * k ? tG.l - 8 * k : W - 30 * k;   /* (beside the thumb's buttons) */
 			if (st && st.state == 'alive') { bar(R - 200 * k, y, 200 * k, 6 * k, st.hp / st.max, st.stunT > 0 ? '#9fd0ea' : '#f2a33a'); text(tr('Sentry {n}', {n: st.tier}) + (st.stunT > 0 ? ' · ' + tr('stunned') : ''), R - 200 * k, y - 6 * k, 'left', '#efc488', 12, 600); mark([st.x, st.y + 1.6, st.z], '#f2a33a', tr('Sentry')) }
@@ -198,10 +206,6 @@ function draw(H, S, me, C, g) {
 			let y = y0 - h + 2 * k; for (const id of Dm.broken(me).slice(0, 5)) { const m = Dm.BY[id]; text(tr(m.name) + ': ' + tr(Dm.EFFECT[id]), bx + w + 14 * k, y, 'left', m.critical ? '#ff7a5c' : '#f2a33a', 12, 600); y += 17 * k } }
 		const full = B.airOf(me.suit); if (me.air < full - 0.05) { const out = me.air <= 0, c = out || me.air < 15 ? '#ff5a48' : '#9fd0ea'; bar(bx + bw + 16 * k, by, 120 * k, 8 * k, me.air / full, c); text(out ? tr('No air left') : tr('Reserve air: {s} s', {s: Math.ceil(me.air)}), bx + bw + 16 * k, by + 24 * k, 'left', c, 12, 600) }
 	}
-	/* the lines across the middle, that the radio's and the feed's keep out of */
-	const mids = [], mid = (s, y, col, px, w, f) => { font(px, w, f); if (colR && colY > y - px * k) px *= Math.min(1, (W - 2 * colR - 16 * k) / cx.measureText(s).width);   /* (between the left column and as much at the right) */
-		text(s, W / 2, y, 'center', col, px, w, f); const h = cx.measureText(s).width / 2 + 8 * k; mids.push({l: W / 2 - h, r: W / 2 + h, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
-	const free = (l, r, y) => !mids.some(q => l < q.r && r > q.l && y - 11 * k < q.b && y + 4 * k > q.t);
 	/* ---- the right column: the connection, then the feed: below the top buttons where they are on this side, below the orbit's lines, and beside the thumb's buttons ---- */
 	let rightY = 92 * k; if (tT && !tLeft) rightY = Math.max(rightY, tT.b + 40 * k);
 	/* (0.38.0) the connection, in a battle with other people */
@@ -209,7 +213,7 @@ function draw(H, S, me, C, g) {
 		let y = Math.max(Ht * 0.24, low + 24 * k); if (bad && !S.over) { mid(tr(q.lost ? 'The room\'s connection is lost: you fight on beside bots' : 'Waiting for the host…'), y, '#ff8a6a', 15, 700); low = y; y += 24 * k }
 		if (q.wait && !S.over) { mid(tr('You take this soldier\'s place at its next clone'), y, '#efc488', 15, 700); low = y } }
 	/* a title across the middle, as big as fits between the thumb's buttons, below the lines above it */
-	const title = (s, y0, col) => { font(30, 800); const y = Math.max(y0, low + 36 * k), room = tG ? 2 * (tG.l > W / 2 ? tG.l - W / 2 : W / 2 - tG.r) - 16 * k : W * 0.94; mid(s, y, col, 30 * Math.min(1, room / cx.measureText(s).width), 800); return y };
+	const title = (s, y0, col) => { const y = Math.max(y0, low + 36 * k); mid(s, y, col, 30, 800); return y };
 	/* ---- the player's own state ---- */
 	if (me.state == 'alive') {
 		/* the sights: the spread as a ring (wider hip-fired, moving, narrower crouched and aiming) */
@@ -371,7 +375,7 @@ function touchTop(touch, box, o) {
 	let zt = z, cols = 0; for (; ; zt -= 0.05) { cols = Math.min(n, Math.floor((room / zt - 8 + 6) / 66)); const rows = Math.ceil(n / Math.max(1, cols)); if (cols < 2 || zt <= Math.min(z, 1) + 1e-6 || (8 + rows * 50 - 6) * zt <= h * 0.42 + 1) break }
 	const up = cols < 2; if (up) { zt = z; cols = Math.max(1, Math.min(n, Math.floor((w / zt - 16 + 6) / 66))) }
 	set('zoom', String(+(zt / z).toFixed(3))); set('gridTemplateColumns', 'repeat(' + cols + ',60px)'); set('left', o.lh ? 'auto' : 'max(8px,env(safe-area-inset-left))'); set('right', o.lh ? 'max(8px,env(safe-area-inset-right))' : 'auto');
-	set('top', up ? Math.round(200 * k / zt) + 'px' : 'max(8px,env(safe-area-inset-top))');
+	set('top', up ? Math.round(235 * k / zt) + 'px' : 'max(8px,env(safe-area-inset-top))');
 	const c = document.getElementById('fpHUD'), f = c.width / w, r = es => { const q = es.filter(b => !b.hidden).map(b => b.getBoundingClientRect()).filter(q => q.width); return q.length ? {l: Math.min(...q.map(q => q.left)) * f, t: Math.min(...q.map(q => q.top)) * f, r: Math.max(...q.map(q => q.right)) * f, b: Math.max(...q.map(q => q.bottom)) * f} : null };
 	const top = r([...box.children]), grid = r([...touch.children].filter(b => b != box)); return top && grid ? {top, grid} : null;
 }

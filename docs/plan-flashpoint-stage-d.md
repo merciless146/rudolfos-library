@@ -370,7 +370,7 @@ three phones, a phone left-handed, one held upright, a tablet, and with the HUD 
 the top buttons on a phone lay over the hulls' bars and the strike's, drop's and strafing run's over the time; the thumb's lay over the kill feed
 and the orbit's lines; the frame rate's line ran through the middle's in five languages; the reinforcements lay on the orbit's lines; at 150% the orbit's lines
 left the screen, and the first row of touch buttons too. The rules since: the left column's lines go on downwards (`colY`), what stands under the
-middle's lines asks how far they reach (`low`), the orbit's lines go under the middle where they do not fit beside it, and `touchTop` places the top buttons and tells the
+middle's lines asks how far they reach (`low`), the orbit's lines go under the middle where they do not fit beside it, a line across the middle is drawn smaller where it would reach what stands at the sides (`obs`, `room`: how wide a line is depends on the computer's fonts too, which GitHub's machine showed, so the test also sets the letters wider), and `touchTop` places the top buttons and tells the
 HUD where all of them are. **Anything new on the HUD** goes into one of those, and its moment into the test.
 **Small text on a phone** is as it was (about 6 px high at a HUD size of 100%): not an overlap, so not changed here.
 
