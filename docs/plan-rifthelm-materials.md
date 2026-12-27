@@ -8,6 +8,11 @@ lights that some of these colour and the Wasteland worlds' ship graveyards are i
 **Status:** a plan; nothing built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
 materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
 
+**Status of Part 2:** items 1 to 4 built (2026-12-27, the PR of branch `tm-plutonium`; "Part 2 as built" below):
+plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 (the graveyards of
+ended wars) is track M's next PR; Wasteland systems' standing graveyards wait for the Wasteland type; item 6 waits for
+the crafting plan.
+
 ## What the game has already
 
 - **Mined materials** (`economy.js` `MINED`): Iron, Copper, Coal, Lead, Aluminum, Titanium, Uranium, Beryllium, Jade, Gold,
@@ -68,6 +73,37 @@ normal space and the rift, and it will be an essential crafting material for pre
    is owed and what is on the shelf; background trade counts a quarter; a graveyard appears when a system's war ends
    and is gone 14 days later; plutonium is the rarest find in normal space and a little commoner in the Rift, whose
    graveyards also give the Rift's own goods.
+
+### Part 2 as built (items 1 to 4)
+
+- **The good** (`economy.js` `PU`, `GOODS.Plutonium`): 1,800 SU a tonne, the same at every port (no stock, people or
+  war moves it). Nothing in `galaxy.js`, `rings.js`, `mining.js` or `surface.js` holds it, and no ordinary wreck spills
+  it (`canisters.js` `wreck`).
+- **High tech uses uranium** (`capacities`): a share of the economy as large as one of its two own goods (beryllium,
+  gold), on top of them, so no port's demand for anything it bought before moved. A port that mines uranium itself
+  nets the two, as with any good.
+- **Which markets make it:** every market with a high-tech share that ends up buying uranium (`market().pu`): 51 of the
+  228 ports round four capitals. A colony's port with a high-tech facility counts as any other.
+- **The week:** week n is game days 7n to 7n + 7. What a market counted by the end of a week, divided by 128 and rounded
+  down, less the same a week before, is what it puts on the shelf at the start of the next week; so what is under 128
+  is carried, for ever.
+- **Pilots' uranium** counts in full, by the week it was sold in (`record`). In a wing the host's game records the
+  guests' sales as it records every trade of theirs, so everyone's counts at the host's market and every pilot of the
+  wing sees the same shelf.
+- **Background trade** (the plan was silent on how much a market receives by itself): a market's own trade is taken as
+  its usual demand for uranium once a week (*start*), counted a quarter. A capital's port (about 200 t of demand) makes
+  a tonne every two or three weeks by itself; a small high-tech port one in several months to two years. It is the same for every
+  pilot, from the port's own seed.
+- **The shelf:** a tonne stays until bought, or four weeks (the week it appears and the three after). What is bought
+  comes off the oldest first. The ports that make it also buy it back, at the same 1,800 SU, 6 t at their usual level
+  (*start*; the plan was silent: without it, plutonium salvaged before crafting exists could be sold nowhere).
+- **The save and the wing:** one more record beside a market's own, `P.markets[key + '#pu']`, of the same shape (`d`:
+  the uranium by week and what older weeks left under 128; `s`: the plutonium bought by week), so the save, the
+  galaxy's shared record and the wing carry it with no change to them. Weeks older than ten are folded into what is
+  carried.
+- **The market screen** (`port.js` `plutoniumNote`): under Plutonium and Uranium, what the port has counted this week,
+  what that makes next week, when the week ends, and how long each tonne on the shelf stays.
+- Tests: `tests/rifthelm_plutonium_t.js` (27), `tests/rifthelm_plutonium_browser_t.js` (8).
 
 ## Part 3. Lithium and sodium
 

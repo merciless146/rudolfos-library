@@ -258,7 +258,18 @@ function market() {
 		+ (profit != null ? '<dt>If sold here</dt><dd class="' + (profit >= 0 ? 'good' : 'bad') + '">' + (profit >= 0 ? '+' : '') + fmt(profit) + ' SU</dd>' : '') + '</dl>'
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="buy" data-n="1"' + (can < 1 ? ' disabled' : '') + '>Buy 1 t</button><button class="pt-primary" data-act="buy" data-n="max"' + (can < 1 ? ' disabled' : '') + '>' + (can > 1 ? 'Buy ' + can + ' t' : 'Buy the most') + '</button>'
 		+ '<button class="pt-ghost" data-act="sell" data-n="1"' + (!Tr.canSell(me, mkt, g) ? ' disabled' : '') + '>Sell 1 t</button><button class="pt-ghost" data-act="sell" data-n="all"' + (!Tr.canSell(me, mkt, g) ? ' disabled' : '') + '>Sell all</button></div>'
-		+ '<p class="muted small">' + (noMoney ? 'You hold no ' + cur + ': change money at Contacts (F7).' : !q.buy ? 'This port doesn\'t buy ' + g.toLowerCase() + '.' : have && !q.demand ? 'This port wants no more ' + g.toLowerCase() + ' for now: its demand comes back over the days.' : Tr.free(me, env.ship) <= 0 ? 'The hold is full.' : (q.none ? (env.star.rift ? 'None mined near here to sell. ' : 'Found only in the Rift: nobody this side has any to sell. ') : '') + 'Prices follow the ' + (cur == 'SU' ? 'day' : cur + ' rate') + ' and this port\'s stock and demand, which drift over the weeks and come back slowly after you trade.') + '</p></aside></div>';
+		+ '<p class="muted small">' + (noMoney ? 'You hold no ' + cur + ': change money at Contacts (F7).' : !q.buy ? 'This port doesn\'t buy ' + g.toLowerCase() + '.' : have && !q.demand ? 'This port wants no more ' + g.toLowerCase() + ' for now: its demand comes back over the days.' : Tr.free(me, env.ship) <= 0 ? 'The hold is full.' : (q.none ? (env.star.rift ? 'None mined near here to sell. ' : 'Found only in the Rift: nobody this side has any to sell. ') : '') + 'Prices follow the ' + (cur == 'SU' ? 'day' : cur + ' rate') + ' and this port\'s stock and demand, which drift over the weeks and come back slowly after you trade.') + '</p>' + plutoniumNote(g) + '</aside></div>';
+}
+/* (docs/plan-rifthelm-materials.md, Part 2) under plutonium and uranium: where plutonium comes from, what this port has counted this week and what that makes */
+function plutoniumNote(g) {
+	const U = E.PU; if (!U || (g != U.good && g != U.from)) return '';
+	const x = mkt.plutonium, tn = n => fmt(Math.round(n * 10) / 10, n % 1 ? 1 : 0) + ' t';
+	if (!x) return g == U.good ? '<p class="muted small" id="pt-pu">Plutonium is mined nowhere. High-tech ports that buy uranium make it: 1 t for every ' + U.per + ' t of uranium they received the week before.</p>' : '';
+	const days = Math.max(1, Math.ceil(x.daysLeft)), lots = Object.entries(x.lots).map(([w, n]) => n + ' t for ' + Math.max(1, Math.ceil((+w + U.shelf) * U.week - env.day)) + ' more days').join(', ');
+	return '<p class="muted small" id="pt-pu">' + (g == U.from ? 'This high-tech port makes plutonium of the uranium it receives' : 'Made here of the uranium this port received last week') + ': 1 t for every ' + U.per + ' t, on its shelf the week after. '
+		+ 'This week so far: ' + tn(x.pilots) + ' from pilots' + (x.own ? ', and its own trade counts ' + tn(x.own) + ' a week' : '') + '. '
+		+ (x.next ? 'Next week: ' + x.next + ' t of plutonium.' : 'Not enough yet for a tonne next week.') + ' The week ends in ' + days + (days == 1 ? ' day' : ' days') + '.'
+		+ (g == U.good && lots ? ' On the shelf: ' + lots + '.' : '') + '</p>';
 }
 /* the war office's contracts: take one, do it in its system within 10 days, and be paid (up to three at once) */
 const pc = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
