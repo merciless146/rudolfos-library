@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -2987,7 +2987,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), 
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
-if (DEBUG) window.RiftDebug.ultra = {on: () => ultraOn(), measure: (fps, secs, floor) => ultraMeasure(fps, secs, floor), apply: () => { applySettings('graphics'); persist() }, get stats() { return R.stats }, get state() { return game.ultraSt }, float: () => R.floatFrames ? R.floatFrames() : false};   /* (Ultra worlds Part 7: for its tests) */
+if (DEBUG) window.RiftDebug.ultra = {get parts() { return game.parts }, get partsShown() { return game.partsShown || 0 }, get lamps() { return game.lampsShown }, on: () => ultraOn(), measure: (fps, secs, floor) => ultraMeasure(fps, secs, floor), apply: () => { applySettings('graphics'); persist() }, get stats() { return R.stats }, get state() { return game.ultraSt }, float: () => R.floatFrames ? R.floatFrames() : false};   /* (Ultra worlds Part 7: for its tests) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
 if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, highLeft, highMark, meet: wakeMeet, npcJump, wakesOf, cruiseTo, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
@@ -4067,6 +4067,30 @@ function lampsOf(list, pos, ex, ey, ez, k, t, ph0, far, camP) {
 		LAMPS.list.push({pos: at, radius: L.r, col: L.back ? Sb.faceCol(L, at, camP, ez) : L.col, alpha: a, min: Sb.STROBE.min, what: L.what, kind: L.kind});
 	}
 }
+/* (Ultra worlds Part 7 item 4, particles.js) at Ultra, with their switch on: the exhaust of ships under thrust (the pilot's own
+   in the outside view; others within reach), sparks where something blows up, dust hanging near the port and ice (or grit) in a
+   ring. All go in with the running lights. They move by the game's clock, so a pause holds them. */
+const partEngines = {};
+const enginesOf = (key, length, hull) => partEngines[key] || (partEngines[key] = Me.engines(Me.ship(length, quality, hull)));
+function particles(cam, CB, po, inCz) {
+	const PS = game.parts || (game.parts = Pa.create(1)), dt = Math.max(0, Math.min(0.1, game.t - (PS.at == null ? game.t : PS.at))); PS.at = game.t;
+	const near = p => len(sub(p, cam.p)) < Pa.PART.exhaust.reach;
+	if (!inCz && !game.docked) {
+		if (game.chase && !game.scope && !cloaked() && M.works(fit, 'engines')) Pa.exhaust(PS, {id: 'me', p: s.p, v: s.v, B: R.basis(s.q), engines: enginesOf('me:' + ship.id + ':' + ship.length, ship.length, baseShip), thr: Math.abs(game.throttle || 0)}, dt);
+		for (const n of game.npcs) { if (n.cs.dead || !n.s || n.warden || n.role == 'turret' || n.role == 'depot' || n.role == 'riftborn' || n.cloak == 2 || (n.member != null && n.docked) || !near(n.s.p)) continue;
+			Pa.exhaust(PS, {id: n.id, p: n.s.p, v: n.s.v, B: R.basis(n.s.q), engines: enginesOf(npcKey(n), n.ship.length, n.ship), thr: n.thr == null ? 0.4 : n.thr}, dt) }
+	}
+	/* sparks: once from each blast that is a fire's colour (an arrival's cool flash throws none) */
+	for (const b of inCz ? [] : game.booms) { if (b.sparks) continue; b.sparks = true; if (b.col[0] > b.col[2] && len(sub(b.pos, cam.p)) < 20000) Pa.burst(PS, {p: b.pos, v: b.v, r: b.r, col: [1, 0.55 + 0.4 * b.col[1], 0.3 + 0.3 * b.col[2]]}) }
+	Pa.step(PS, dt);
+	const c = {p: cam.p, f: CB.f, k: 1 / Math.tan(fovNow() / 2 * Math.PI / 180)}, L = LAMPS.list, n0 = L.length;
+	Pa.lamps(PS, c, L, po.dim);
+	if (po.motes && !inCz && !game.docked) {
+		if (st) Pa.motes('dust', st.c, c, Pa.dustNear(len(sub(cam.p, st.c)), st.def.radius), game.t, po.dim, L);
+		const rf = game.field && game.field.ring ? game.field : null; if (rf) Pa.motes(rf.fieldKind == 'Ice' ? 'ice' : 'grit', rf.ring.c, c, Math.max(0, 1 - Rg.sheetDist(rf.ring, cam.p) / 600), game.t, po.dim, L);   /* (in the ring's sheet, thinning out over 600 m from it) */
+	}
+	game.partsShown = L.length - n0;
+}
 const lampCache = {};
 /* (0.9.55) a hull of its own shape has its lights where its own wingtips and top are (meshes.js m.lamps) */
 const shipLamps = (length, rift, hull) => { const k = (rift ? 'r' : 's') + length + (hull && !rift ? ':' + hull.id : '');
@@ -4307,6 +4331,9 @@ function draw() {
 	for (const b of inCz ? [] : game.booms) { const k = (game.t - b.t) / b.life; fx.push({pos: b.pos, radius: b.r * (0.4 + k), col: b.col, alpha: Math.max(0, 1 - k), scale: 3, min: 0.01}) }
 	if (over) for (const g of fx) LAMPS.list.push({pos: g.pos, radius: g.radius * g.scale / 3.2, col: g.col, alpha: g.alpha, min: g.min});
 	glows.push({pos: add(cam.p, mul(game.coreDir, 1e18)), radius: 1e16, col: [1, 0.85, 0.6], alpha: 0.22, scale: 1, min: 0.6});
+	const upost = ultraOn() ? Ux.post(game.settings.graphics, {flash: reduceFlash(), motion: !!game.settings.a11y.motion}, {lowPower: lowP, webgl: R.kind == 'webgl'}) : null;
+	if (upost) { upost.t = game.t; upost.sun = sun && sun.kind == 'star' && !sun.bh ? {pos: sun.pos, radius: sun.radius, col: Me.starColour(sun.T)} : null }
+	if (upost && upost.particles) particles(cam, CB, upost, inCz);
 	/* the spotlights shine from the nose along it; night vision fades in and out over a quarter of a second */
 	if (game.lights && !M.works(fit, 'power')) game.lights = false;
 	if (game.nv && !M.works(fit, 'sensors')) game.nv = false;
@@ -4316,8 +4343,6 @@ function draw() {
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	/* (Ultra worlds Part 7) at Ultra: the frame's effects (ultra.js post: each by its switch, calmer with Reduce flashing or
 	   Reduce motion), the star they are worked out about, and the nebula */
-	const upost = ultraOn() ? Ux.post(game.settings.graphics, {flash: reduceFlash(), motion: !!game.settings.a11y.motion}, {lowPower: lowP, webgl: R.kind == 'webgl'}) : null;
-	if (upost) { upost.t = game.t; upost.sun = sun && sun.kind == 'star' && !sun.bh ? {pos: sun.pos, radius: sun.radius, col: Me.starColour(sun.T)} : null }
 	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK, post: upost, nebula: upost ? 1 : 0});
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;

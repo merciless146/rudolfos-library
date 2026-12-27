@@ -1,6 +1,6 @@
 /* ===== Rifthelm: the Ultra quality setting (docs/plan-rifthelm-ultra-worlds.md, Part 7).
    What is worked out without a graphics card, so that node can test it:
-   - the effects over the finished frame and their switches (FX; settings.js keeps them in graphics.fx), and what the
+   - the effects over the finished frame, and the particles, and their switches (FX; settings.js keeps them in graphics.fx), and what the
      renderer is told for a frame (post): nothing unless the quality is Ultra, low-power mode is off and the renderer is
      WebGL; Reduce flashing and Reduce motion turn the flare's flicker and the film grain off;
    - the offer to go back to High (offer): the frame rate under 30 for OFFER.secs together while automatic resolution has
@@ -13,8 +13,8 @@
 (function (root) {
 'use strict';
 /* the frame's effects, in the order Settings lists them */
-const FX = ['hdr', 'bloom', 'flare', 'shafts', 'grade', 'vignette', 'grain'];
-const LABEL = {hdr: 'Wide range of light', bloom: 'Bloom', flare: 'Lens flare', shafts: 'Light shafts', grade: 'Colour grading', vignette: 'Vignette', grain: 'Film grain'};
+const FX = ['hdr', 'bloom', 'flare', 'shafts', 'grade', 'vignette', 'grain', 'particles'];   /* (particles: Part 7 item 4, particles.js; not a pass over the frame, but switched with them) */
+const LABEL = {hdr: 'Wide range of light', bloom: 'Bloom', flare: 'Lens flare', shafts: 'Light shafts', grade: 'Colour grading', vignette: 'Vignette', grain: 'Film grain', particles: 'Particles'};
 const DEFAULTS = () => Object.fromEntries(FX.map(k => [k, true]));
 const sanitise = x => Object.fromEntries(FX.map(k => [k, !x || typeof x[k] != 'boolean' ? true : x[k]]));
 /* whether Ultra is in force: chosen, not in low-power mode, and drawn by WebGL */
@@ -23,7 +23,8 @@ const on = (graphics, env) => !!graphics && graphics.quality == 'ultra' && !(env
 function post(graphics, a11y, env) {
 	if (!on(graphics, env)) return null;
 	const fx = sanitise(graphics.fx), calm = !!(a11y && (a11y.flash || a11y.motion));
-	return Object.assign(fx, {grain: fx.grain && !calm, flicker: fx.flare && !calm});
+	/* (the particles: sparks dimmer with Reduce flashing, and the ice does not glint; with Reduce motion no dust or ice streams past) */
+	return Object.assign(fx, {grain: fx.grain && !calm, flicker: fx.flare && !calm, motes: fx.particles && !(a11y && a11y.motion), dim: !!(a11y && a11y.flash)});
 }
 /* the offer to go back to High. st: {low (seconds under OFFER.fps together), declined, shown}; each call is one
    measurement: {fps, secs (what it was measured over), ultra (in force), floor (automatic resolution has nothing lower)}.
@@ -83,6 +84,7 @@ const LIST = {
 	'Light shafts': ['Haces de luz', 'Feixes de luz', 'Rayons de lumière', 'Lichtstrahlen', 'Лучи света', '光束', '光の筋', '빛줄기'],
 	'Colour grading': ['Gradación de color', 'Gradação de cor', 'Étalonnage des couleurs', 'Farbkorrektur', 'Цветокоррекция', '调色', 'カラーグレーディング', '색 보정'],
 	'Vignette': ['Viñeta', 'Vinheta', 'Vignettage', 'Vignette', 'Виньетка', '暗角', 'ビネット', '비네트'],
+	'Particles': ['Partículas', 'Partículas', 'Particules', 'Partikel', 'Частицы', '粒子', 'パーティクル', '입자'],
 	'Film grain': ['Grano de película', 'Granulado de filme', 'Grain de pellicule', 'Filmkorn', 'Зернистость плёнки', '胶片颗粒', 'フィルムグレイン', '필름 그레인'],
 	'Ultra adds effects over the finished frame, a nebula and a denser starfield. It needs a graphics chip, and low-power mode turns it off.': [
 		'Ultra añade efectos sobre la imagen terminada, una nebulosa y un campo de estrellas más denso. Necesita un chip gráfico, y el modo de bajo consumo lo desactiva.',
