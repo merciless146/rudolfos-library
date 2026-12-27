@@ -225,10 +225,14 @@ function create() {
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
 		const acts = orr() ? [['Close', 'close'], ['Here', 'home'], [window.RiftI18n ? window.RiftI18n.T('Course') : 'Course', 'course'], ['−', 'out'], ['+', 'in']] : [['Close', 'close'], ['You', 'home'], ['Route', 'route'], [window.RiftI18n ? window.RiftI18n.T('Grid') : 'Grid', 'grid'], ['−', 'out'], ['+', 'in']], n = acts.length;
-		const bw = Math.max(40, Math.min(74, Math.floor((W - 32 - 6 * (n - 1)) / n))), bh = 44, by = 16, bx = W - 16 - bw * n - 6 * (n - 1);
+		/* (the carriers plan, Part 4, item 1; 2026-12-26) the orrery's "Move carrier here", for a pilot with a carrier: the body
+		   picked, in its own system (a short move) or another within its jump (play.js orreryCarrier). A wide button where there
+		   is room for its words, "Carrier" where there is not */
+		const wideC = orr() && M.carrier && W >= 760; if (orr() && M.carrier) acts.splice(3, 0, [wideC ? 'Move carrier here' : 'Carrier', 'ocarrier']);
+		const n2 = acts.length, bw = Math.max(40, Math.min(74, Math.floor((W - 32 - 6 * (n2 - 1) - (wideC ? 70 : 0)) / n2))), bh = 44, by = 16, wOf = a => a[1] == 'ocarrier' && wideC ? bw + 70 : bw, total = acts.reduce((t, a) => t + wOf(a), 0) + 6 * (n2 - 1), bx = W - 16 - total; let cx = bx;
 		const T = window.RiftI18n ? window.RiftI18n.T : s => s, tw = Math.max(72, Math.min(96, Math.floor((W - 38) / 4))), th = 36, under = bx < 16 + 2 * tw + 6 + 12, ty = under ? by + bh + 8 : by + (bh - th) / 2;
 		const tabs = [['galaxy', T('Galaxy')], ['orrery', T('Orrery')]].map(([id, label], i) => ({label, act: 'tab:' + id, tab: id, x: 16 + i * (tw + 6), y: ty, w: tw, h: th}));
-		return {buttons: acts.map(([label, act], i) => ({label, act, x: bx + i * (bw + 6), y: by, w: bw, h: bh})), tabs, top: Math.max(by + bh, ty + th) + 8};
+		return {buttons: acts.map(a => { const b = {label: a[0], act: a[1], x: cx, y: by, w: wOf(a), h: bh}; cx += b.w + 6; return b }), tabs, top: Math.max(by + bh, ty + th) + 8};
 	}
 	function chrome(ctx, B) {
 		M.buttons = [...B.buttons, ...B.tabs, ...(M.pbtn || [])];

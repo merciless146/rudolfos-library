@@ -101,8 +101,8 @@ function deckMain() {
 		+ '<section class="pt-card" id="crHold" style="grid-column:span 2"><h2>Hold</h2><p class="small">' + fmt(Cr.CARRIER.hold) + ' t, and it goes where the carrier goes. Parked in a system where you are building, it is the depot: N at the constructor hands over from this hold as well as your ship\'s, and hired haulage there costs less.</p>' + holdRows(ship.cargo) + '</section>'
 		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. Each does its work here, aboard.</p>'
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
-		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it jumps to <b>' + esc(c.move.name) + '</b> at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside). Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
-			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after.</p>')
+		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b> at day ' + clockText(c.move.at) + ' (a short move: no Fuel)' : 'jumps to <b>' + esc(c.move.name) + '</b> at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside)') + '. Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
+			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star within ' + Cr.MOVE.range + ' pc and press "Move carrier here". It burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. To move it to another body of this system: in the orrery (G, then Orrery) pick a world, a moon or the star and press "Move carrier here": two hours to make ready, no Fuel.</p>')
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section></div>';
 }
 function deck() {
@@ -135,7 +135,7 @@ function deckClick(e) {
 	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	/* (2026-12-26) its orders withdrawn, from its own screen */
-	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn: its Fuel is back in the hold.' : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
+	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn' + (r.local ? '.' : ': its Fuel is back in the hold.') : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
 	/* (the services' work) */
 	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
 	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
