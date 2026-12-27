@@ -16,7 +16,7 @@ try {
 
 	/* ---- refuel ---- */
 	let p = fresh(), r = Cr.refuel(p, 2, 10);
-	ok('1. not fitted, a service does nothing and says so: refuel, rearm, the refinery and the market', !r.ok && /Refuel is not fitted/.test(r.why) && !Cr.rearm(p, 3).ok && !Cr.refine(p).ok && /Market is not fitted/.test(Cr.setOrder(p, 'Iron', {buy: 5}, day).why), r);
+	ok('1. not fitted, a service does nothing and says so: refuel, rearm and the refinery; the market is standard, there with nothing fitted (the owner, 2026-12-26)', !r.ok && /Refuel is not fitted/.test(r.why) && !Cr.rearm(p, 3).ok && !Cr.refine(p).ok && Cr.has(p, 'market') && (() => { const q = fresh(), o = Cr.setOrder(q, 'Iron', {buy: 5}, day); return o.ok && Object.keys(q.carrier.services).length == 0 })(), r);
 	p = fresh('refuel'); r = Cr.refuel(p, 2, 10);
 	ok('2. refuel with no Fuel in the carrier\'s hold: refused, the tanks as they were', !r.ok && /No Fuel in Long Winter's hold/.test(r.why), r);
 	p.carrier.hold.Fuel = 30; p.carrier.cost.Fuel = 4; r = Cr.refuel(p, 2.5, 10);

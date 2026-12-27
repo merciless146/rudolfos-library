@@ -127,6 +127,12 @@ its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it i
 in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
 (the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
 Its pads, the flown docking and its hull as something solid came with plan-rifthelm-drydock-sectors.md Part 9.
+**The market is standard** (the owner, 2026-12-26: "Market services are standard on a carrier and do not have to be paid for.
+Market buy/sell amounts and prices are set by the owning player. Bought/sold commodities are stored on the carrier itself and
+take up space in the carrier's capacity."): it is on every carrier from the day it is bought, with nothing to fit and nothing
+to pay (it was 21 million SU); the five other services are bought as before (45.5 million SU for all five). Its orders and its
+goods are as built below: the pilot's prices and amounts, the goods in the carrier's own 25,000 t hold.
+
 **As built: the services** (the owner, 2026-12-26: "Services that work"; `carriers.js`, `port.js` `deck()` / `deckClick`, `play.js`
 `openCarrier`; 34 checks in `tests/rifthelm_carriersvc_t.js`, 21 in `tests/rifthelm_carriersvc_browser_t.js`). Docked on the
 deck of their own carrier, the pilot has each fitted service on the carrier's screen: a services row as a port's (Refuel,
