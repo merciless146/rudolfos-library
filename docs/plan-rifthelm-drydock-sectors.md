@@ -32,8 +32,9 @@ item 1 was built):
   `WORDS`; `port.js` `namesBlock`). A facility is a line of the colony's books, no place in space: its name heads it in the
   colony's list and shows nowhere else. Left: an asteroid port can be named only once the game has been to it in the session.
 
-- **Part 8, where drydocks are:** built (PRs #319 and #330). Left, track D's fourth piece: the 5% lift to the port's trade (item
-  3; today the facility adds a little wealth instead).
+- **Part 8, where drydocks are: built** (PRs #319 and #330), the 5% lift to the port's trade too (item 3; track D:
+  `colonies.js` `tradeLift`, `FAC.drydock.trade`, in place of the little wealth it gave; it counts for a drydock built alongside
+  the port as well, which gave nothing before; the colony's card has a Trade line that says so).
 
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
   solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Left: docking at a
