@@ -34,6 +34,7 @@ const CITY_CELLS = 220;   /* (0.9.2) city lights: cells across a world's radius 
 const LI = typeof window != 'undefined' && window.RiftLights || (typeof module != 'undefined' && typeof require != 'undefined' ? require('./lights.js') : null);
 const TW = LI && LI.TOWNS || {oct: [[3, 0.34], [8, 0.28], [21, 0.22], [55, 0.16]], at: [0.66, 0.31], edge: 0.13, district: 6, turns: 7}, BD = LI && LI.BAND || {night: [-0.42, -0.26], day: [0.04, 0.34]};
 const AMBER = [1, 0.8, 0.48];
+const RSH_BANDS = 14;   /* (Ultra worlds Part 5 item 5) a ring's bands, each with its own shadow (rings.js RING.bands) */
 /* the camera's basis from a quaternion: right, up, forward */
 function basis(q) {
 	const [w, x, y, z] = q;
@@ -176,7 +177,25 @@ uniform vec4 uPrec;
 #ifdef F_VEIN
 uniform vec4 uVein, uVeinC;
 #endif
+#ifdef F_RSH
+uniform vec4 uRsh; uniform vec3 uRshL; uniform float uRshP[${RSH_BANDS}];
+#endif
 void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
+ /* (Ultra worlds Part 5 item 5) a ringed world's shadows, worked out exactly from a sphere and a flat ring, in the world's own
+    frame (its radius 1, its rings in the plane across z; uRshL: the way to the star there). uRsh: which (1: the world, shaded
+    by its rings; 2: the rings, shaded by the world), the rings' inner and outer edges, how dark.
+    On the world: from this point towards the star, where the line crosses the rings' plane; if that is within the rings,
+    as dark as the band there is thick (uRshP: each band's, a gap's 0).
+    On the rings: the line towards the star passes the world's middle at some distance; under its radius, shadow (a little
+    soft at the edge, as the star is not a point). */
+#ifdef F_RSH
+ float rshade = 0.0;
+ if (uRsh.x > 0.5 && uRsh.x < 1.5) { float lz = uRshL.z, pz = vObj.z;
+  if (abs(lz) > 1e-4 && -pz / lz > 0.0) { vec3 h = vObj + uRshL * (-pz / lz); float r = length(h.xy), k = (r - uRsh.y) / (uRsh.z - uRsh.y);
+   if (k >= 0.0 && k < 1.0) rshade = uRsh.w * uRshP[int(min(k * ${RSH_BANDS}.0, ${RSH_BANDS - 1}.0))]; } }
+ else if (uRsh.x > 1.5) { float t = -dot(vObj, uRshL); if (t > 0.0) rshade = uRsh.w * (1.0 - smoothstep(0.985, 1.015, length(vObj + uRshL * t))); }
+ d *= 1.0 - rshade;
+#endif
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
  vec4 base = vC;
  /* (Stage D, Part D10) how fast what is looked up changes from one pixel to the next, worked out here for every pixel. Inside a
@@ -250,6 +269,9 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
  /* the ambient isn't flat: starlight from the sky opposite the sun, so a night side's slopes still read (in night vision above all) */
  /* (Flashpoint 0.2.0) the light's and the ambient's colours (white for Rifthelm: F.lightCol, F.ambCol) */
  vec3 lit = base.rgb * (uAmb * uAC * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * d * uLC);
+#ifdef F_RSH
+ if (uRsh.x > 1.5) lit *= 1.0 - 0.9 * rshade;   /* (the rings scatter light even edge-on: in the world's shadow there is little to scatter) */
+#endif
 #ifdef F_SPOT
  /* the ship's spotlights: a cone ahead of it, falling off with distance (uSpot: strength, cos of the cone's edge, range) */
  if (uSpot.x > 0.0) { vec3 L = uSpotP - vPos; float dl = length(L); vec3 l = L / max(dl, 0.001); float cone = smoothstep(uSpot.y, mix(uSpot.y, 1.0, 0.35), dot(-l, uSpotD));
@@ -334,8 +356,8 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 	   (0.9.66, docs/plan-rifthelm-perf.md Part 3) a #define for each feature, and the versions compiled here, once, at
 	   create(), each with its own uniform locations: nothing compiles mid-battle. A version is a set of bits, one for
 	   each feature (skin, paint, livery, city lights, atmosphere, spotlight, fade; and Precursor stone, veins). */
-	const FX = {skin: 1, paint: 2, liv: 4, city: 8, glow: 16, atmo: 32, spot: 64, fade: 128, prec: 256, vein: 512}, FX_ALL = 1023, FX_LAMPS = FX_ALL & ~FX.glow;   /* (the glow is low power's city lights, the item's own mode, not a feature) */
-	const FXD = [[1, 'F_SKIN'], [2, 'F_PAINT'], [4, 'F_LIV'], [8, 'F_CITY'], [16, 'F_CITY_GLOW'], [32, 'F_ATMO'], [64, 'F_SPOT'], [128, 'F_FADE'], [256, 'F_PREC'], [512, 'F_VEIN']];
+	const FX = {skin: 1, paint: 2, liv: 4, city: 8, glow: 16, atmo: 32, spot: 64, fade: 128, prec: 256, vein: 512, rsh: 1024}, FX_ALL = 2047, FX_LAMPS = FX_ALL & ~FX.glow;   /* (rsh: Ultra worlds Part 5 item 5, a ringed world's shadows) */   /* (the glow is low power's city lights, the item's own mode, not a feature) */
+	const FXD = [[1, 'F_SKIN'], [2, 'F_PAINT'], [4, 'F_LIV'], [8, 'F_CITY'], [16, 'F_CITY_GLOW'], [32, 'F_ATMO'], [64, 'F_SPOT'], [128, 'F_FADE'], [256, 'F_PREC'], [512, 'F_VEIN'], [1024, 'F_RSH']];
 	/* the versions the games use: the plain one, each feature alone, the combinations the ships, worlds, stations,
 	   rings and cloaked hulls make (with and without the spotlights), and all of them together. Any other combination
 	   draws with the smallest version that has every one of its features (the extras stay off through their uniforms,
@@ -344,14 +366,16 @@ void main() { float r = length(vQ); if (r > 1.0) discard; vec3 n = vec3(vQ.x, vQ
 		const base = [0, FX.skin, FX.paint, FX.liv, FX.skin | FX.liv, FX.skin | FX.paint, FX.skin | FX.liv | FX.paint,
 			FX.city, FX.city | FX.glow, FX.atmo, FX.city | FX.atmo, FX.city | FX.glow | FX.atmo,
 			FX.prec, FX.skin | FX.prec, FX.vein, FX.skin | FX.vein, FX.skin | FX.liv | FX.vein, FX.skin | FX.liv | FX.paint | FX.vein],
+			/* (a ringed world at Ultra: the world, with its air and its cities, and its rings) */
+			rsh = [FX.rsh, FX.atmo | FX.rsh, FX.city | FX.atmo | FX.rsh, FX.fade | FX.rsh],
 			fade = [FX.fade, FX.skin | FX.fade, FX.skin | FX.paint | FX.fade, FX.skin | FX.liv | FX.fade, FX.skin | FX.liv | FX.paint | FX.fade,
 				FX.skin | FX.liv | FX.vein | FX.fade, FX.skin | FX.liv | FX.paint | FX.vein | FX.fade];
 		const set = new Set([FX_ALL, FX_LAMPS]);
-		for (const v of base.concat(fade)) { set.add(v); set.add(v | FX.spot) }
+		for (const v of base.concat(fade, rsh)) { set.add(v); set.add(v | FX.spot) }
 		return [...set].sort((a, b) => a - b) })();
 	/* the version drawn for any set of bits: itself when it is compiled, else the smallest compiled one that has them all */
-	const COVER = new Int16Array(1024);
-	for (let k = 0; k < 1024; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
+	const COVER = new Int16Array(2048);
+	for (let k = 0; k < 2048; k++) { let b = FX_ALL, n = 99; for (const v of VERSIONS) if ((v & k) === k) { let c = 0; for (let x = v; x; x &= x - 1) c++; if (c < n) { n = c; b = v } } COVER[k] = b }
 	const variant = fx => { const defs = FXD.filter(([b]) => fx & b).map(([, n]) => '#define ' + n + '\n').join(''); return MESH.map(src => src.replace('#version 300 es\n', '#version 300 es\n' + defs)) };   /* (both shaders: 0.9.12's glow works at the vertices) */
 	for (const v of VERSIONS) P[v] = prog(...variant(v));
 	/* (0.9.69, Part 5) the plain mesh shader with each copy's offset, rotation, light and ambient in an instance buffer
@@ -742,7 +766,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, paintTex || noPaint); gl.activeTexture(gl.TEXTURE0);
 		const paintOf = it => paintTex && skinOn && it.paint != null && it.paint >= 0 && it.paint < paintN ? it.paint : -1;
 		const sp = F.spot, ready = {}, all = F.allFeatures === true; let cur = null, u = null;
-		const verOf = it => { let k = 0; if (skinOf(it) >= 0) k |= FX.skin; if (paintOf(it) >= 0) k |= FX.paint; if (it.liv) k |= FX.liv; if (it.city) k |= FX.city | (it.city[2] ? FX.glow : 0); if (it.atmo) k |= FX.atmo; if (sp) k |= FX.spot; if (it.fade) k |= FX.fade; if (it.prec) k |= FX.prec; if (it.vein) k |= FX.vein; return COVER[k] };
+		const verOf = it => { let k = 0; if (skinOf(it) >= 0) k |= FX.skin; if (paintOf(it) >= 0) k |= FX.paint; if (it.liv) k |= FX.liv; if (it.city) k |= FX.city | (it.city[2] ? FX.glow : 0); if (it.atmo) k |= FX.atmo; if (sp) k |= FX.spot; if (it.fade) k |= FX.fade; if (it.prec) k |= FX.prec; if (it.vein) k |= FX.vein; if (it.rsh) k |= FX.rsh; return COVER[k] };
 		/* with F.allFeatures every item is drawn by the version with every feature on, in the same groups and order (the check compares the pictures: the shader alone) */
 		const progOf = k => all ? FX_LAMPS | (k & FX.glow) : k;
 		const fog = F.fog ? [F.fog.col[0], F.fog.col[1], F.fog.col[2], F.fog.k] : [0, 0, 0, 0];   /* (Flashpoint 0.2.0: {col, k}) */
@@ -768,9 +792,13 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 				if (u['uCityC[0]']) gl.uniform3fv(u['uCityC[0]'], cityCols); if (u.uCityK) gl.uniform4f(u.uCityK, n, cc && cc.locked ? 1 : 0, 0, 0); if (u.uCityA) gl.uniform3fv(u.uCityA, cc && cc.avg || cols[0]) }
 			if (u.uLivA) { if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L); gl.uniform4fv(u.uLivG, it.liv.g || LIV_WEDGE) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0) }
 			if (u.uVein) { gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uVeinC, it.veinC ? it.veinC[0] : 0, it.veinC ? it.veinC[1] : 0, it.veinC ? it.veinC[2] : 0, it.veinC ? 1 : 0) }
+			/* (Part 5 item 5) it.rsh: {mode (1 the world, 2 its rings), inner, outer, k (how dark), bands (each band's thickness, 0 to 1)}; the way to the star in the item's own frame, from its rotation */
+			if (u.uRsh) { const r = it.rsh; if (r) { const q = it.rot, L = it.light || [0, 0, 1], lo = [q[0] * L[0] + q[1] * L[1] + q[2] * L[2], q[3] * L[0] + q[4] * L[1] + q[5] * L[2], q[6] * L[0] + q[7] * L[1] + q[8] * L[2]], n = Math.hypot(lo[0], lo[1], lo[2]) || 1;
+					gl.uniform4f(u.uRsh, r.mode, r.inner, r.outer, r.k); gl.uniform3f(u.uRshL, lo[0] / n, lo[1] / n, lo[2] / n); if (u['uRshP[0]']) { for (let i = 0; i < RSH_BANDS; i++) rshBands[i] = r.bands && r.bands[i] || 0; gl.uniform1fv(u['uRshP[0]'], rshBands) } }
+				else gl.uniform4f(u.uRsh, 0, 1, 2, 0) }
 			if (u.uPrec) gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 		};
-		const faded = [], cityCols = new Float32Array(12); let own = null;   /* (own: the program last given an item's own light) */
+		const faded = [], cityCols = new Float32Array(12), rshBands = new Float32Array(RSH_BANDS); let own = null;   /* (own: the program last given an item's own light) */
 		/* (Part 2's order, 0.9.65, is now Part 3's: below, by version) */
 		/* (Rifthelm 0.9.34, Flashpoint 0.11.1) what is wholly off the screen (behind, or past an edge) is not drawn: its
 		   reach from its origin, times its rotation's largest scale, against the view's four sides and the near plane, with
@@ -805,7 +833,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		   copies nearest first, each copy's offset, rotation, light and ambient in the instance buffer. F.batch false draws
 		   each item on its own (the check compares the pictures). */
 		const batch = F.batch !== false && !all;
-		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC;
+		const pooled = it => !it.lc && !it.ac && !it.liv && !it.city && !it.paint && !it.paintB && !it.atmo && !it.prec && !it.vein && !it.veinC && !it.rsh;
 		const drawBatch = (k, b) => { const m = meshes[b.id], n = b.list.length; u = use('i' + k);
 			gl.uniform4f(u.uFog, fog[0], fog[1], fog[2], b.nofog ? 0 : fog[3]); if (u.uSkin) gl.uniform1f(u.uSkin, b.skin);
 			if (n * 16 > instData.length) instData = new Float32Array(n * 32);

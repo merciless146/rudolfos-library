@@ -305,6 +305,25 @@ function rings(kind, seed, quality) {
 	}
 	return m;
 }
+/* (Ultra worlds Part 5 item 5) a ringed world's shadows, worked out exactly from a sphere and a flat ring: what render.js's
+   shader does for every pixel, here for the tests and for anything else that asks. All in the world's own frame: its radius
+   1, its rings in the plane across z between `inner` and `outer`; L: the way to the star (a unit vector).
+   - ringShadowOnWorld(p, L, bands, inner, outer): how much of the star's light the rings keep from the point p of the
+     world's surface, 0 to 1: from p towards the star, where the line crosses the rings' plane; within the rings, as much
+     as the band there is thick (bands: each band's, 0 for a gap).
+   - worldShadowOnRings(p, L): 1 where the point p of the rings lies in the world's shadow, 0 in the light (soft over
+     `SOFT` at its edge, as the star is not a point). */
+const RING_SOFT = 0.015;
+function ringShadowOnWorld(p, L, bands, inner, outer) {
+	if (Math.abs(L[2]) < 1e-4) return 0; const t = -p[2] / L[2]; if (!(t > 0)) return 0;
+	const r = Math.hypot(p[0] + L[0] * t, p[1] + L[1] * t), k = (r - inner) / (outer - inner);
+	return k >= 0 && k < 1 ? bands[Math.min(bands.length - 1, Math.floor(k * bands.length))] || 0 : 0;
+}
+function worldShadowOnRings(p, L) {
+	const t = -(p[0] * L[0] + p[1] * L[1] + p[2] * L[2]); if (!(t > 0)) return 0;
+	const d = Math.hypot(p[0] + L[0] * t, p[1] + L[1] * t, p[2] + L[2] * t), x = Math.max(0, Math.min(1, (d - (1 - RING_SOFT)) / (2 * RING_SOFT)));
+	return 1 - x * x * (3 - 2 * x);
+}
 /* the haze of a world with air, by type: rgb and strength */
 function atmosphere(type) {
 	return /Terra|Forest|EarthLike|Ocean/.test(type) ? [0.45, 0.66, 1.0, 0.75] : type == 'Exotic' ? [0.95, 0.72, 0.4, 0.55] : type == 'Desert' ? [0.95, 0.78, 0.58, 0.4]
@@ -1110,6 +1129,6 @@ function engines(m, max) {
 	while (out.length > (max || 6)) { let bi = 0, bj = 1, bd = Infinity; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const d = near(out[i], out[j]); if (d < bd) { bd = d; bi = i; bj = j } } const e = join(out[bi], out[bj]); out.splice(bj, 1); out.splice(bi, 1); out.push(e) }
 	return out.map(e => ({p: e.p, r: e.r}));
 }
-const RiftMeshes = {engines, planetSettle, SETTLE, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {ringShadowOnWorld, worldShadowOnRings, RING_SOFT, engines, planetSettle, SETTLE, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);
