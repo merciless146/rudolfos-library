@@ -259,7 +259,7 @@ function warOffers(w, side, day, ev, live) {
 		const here = live.filter(a => a.war == w.id);
 		for (const a of here) { const sx = w.systems.find(y => y.id == a.system); if (!sx) continue; const wd = As.fpWorlds(sx.star).find(x => x.name == a.world), p = wd ? wd.p : null;
 			out.push(skyOf({id: w.id + '|' + a.system, war: w.id, system: a.system, sysName: a.sysName, world: a.world, wtype: p ? p.type : '', g: p && p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: a.attacker == side,
-				control: ctl(a.system), code, rate, base: BASE_SU, seed: (hashStr(w.id + a.id) + day) >>> 0, star: sx.star, assault: a.id, asDay: day - a.from + 1, asDays: a.days, hull: As.hulls(a, side, day, ev), where: a.place}, game.gal.day + 1)) }
+				control: ctl(a.system), code, rate, base: BASE_SU, seed: seedOf(w.id + a.id, day), star: sx.star, assault: a.id, asDay: day - a.from + 1, asDays: a.days, hull: As.hulls(a, side, day, ev), where: a.place}, game.gal.day + 1)) }
 		/* the front's systems nearest to changing hands with no assault there: taking one opens one (Part 5 item 2), on a world a
 		   ship can't land on (assaults.js fpWorlds); where a system has none, the battle is fought there all the same, outside any
 		   assault */
@@ -269,11 +269,14 @@ function warOffers(w, side, day, ev, live) {
 			const ws = As ? As.fpWorlds(star).map(y => y.p) : []; world = ws.find(p => p.type == 'Tundra') || ws.find(p => p.type == 'Barren') || ws[0] || null;
 			if (!world) { free = true; try { const sys = G.system(star); const rocky = sys.planets.filter(p => !/Gas|Ice giant|Giant/i.test(p.type)); world = rocky.find(p => p.type == 'Tundra') || rocky.find(p => p.type == 'Barren') || rocky[0] || null } catch (e) { world = null } }
 			out.push({id: w.id + '|' + x.id, war: w.id, system: x.id, sysName: x.name, world: world ? world.name : x.name, wtype: world ? world.type : '', g: world && world.g ? Math.max(0.4, Math.min(1.6, world.g)) : 1,
-				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: (hashStr(w.id + x.id) + day) >>> 0, star, free});
+				side, foe, attack: x.control * sign < 0, control: x.control * sign, code, rate, base: BASE_SU, seed: seedOf(w.id + x.id, day), star, free});
 			const c = out[out.length - 1]; if (world) skyOf(c, game.gal.day + 1);
 		}
 		return out;
 }
+/* what a contract's battle is drawn from: who is in it, where on its world, its weather. (Part D10, item 3) By the battles this mercenary has
+   fought as well as the day, which was enough while a contract took one: at two hours each, the next that day was the same battle again */
+const seedOf = (what, day) => (hashStr(what) + day + (game.m.rec.battles || 0) * 7919) >>> 0;
 function offers() {
 	const m = game.m, day = Math.floor(game.gal.day), ev = game.gal.world.warEvents;
 	/* (0.23.0) a port's contracts (fp-market.js hosts): its holder's in full; its allies' and its neighbours' a few each,
@@ -304,7 +307,7 @@ function skirmishes(wars, day, ev) {
 	wars.slice(0, 2).forEach(({w, side}, n) => { const foe = side == w.a ? w.b : w.a, pl = SKIRMISH[(day + n) % SKIRMISH.length]; let best = null;
 		for (let k = 0; k < w.systems.length && !(best && pl.good(best.p)); k++) { const x = w.systems[(hashStr(w.id) + day + k) % w.systems.length]; let sys = null; try { sys = G.system(x.star) } catch (e) { continue } for (const p of sys.planets) if (!/Gas|Giant/i.test(p.type) && (!best || pl.worth(p) > best.v)) best = {p, x, v: pl.worth(p)} }
 		if (!best) return; const p = best.p, emp = F.byId(side), code = emp.currency.code;
-		const c = {id: w.id + '|tdm', mode: 'tdm', field: pl.field, war: w.id, system: best.x.id, sysName: best.x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: true, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU / 2, seed: (hashStr(w.id + 'tdm') + day) >>> 0, star: best.x.star};
+		const c = {id: w.id + '|tdm', mode: 'tdm', field: pl.field, war: w.id, system: best.x.id, sysName: best.x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe, attack: true, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU / 2, seed: seedOf(w.id + 'tdm', day), star: best.x.star};
 		skyOf(c, game.gal.day + 1); if (c.P && pl.night && !c.locked) skyOf(c, Sk.when(c.P, c.day, 22.5)); if (c.P) out.push(c) });
 	return out }
 /* (0.14.0, Part 4b) Bulwark: Core Security's contract, one a day, whatever the wars: the squad holds the Core's beacon on a world of a
@@ -327,7 +330,7 @@ function bulwark(day, ev) {
 	let best = null; for (let k = 0; k < stars.length && !best; k++) { const st = stars[(hashStr('core') + day + k) % stars.length]; let sys = null; try { sys = G.system(st) } catch (e) { continue }
 		const rocky = sys.planets.filter(p => !/Gas|Giant/i.test(p.type)).sort((a, b) => Math.abs((a.g || 1) - 1) - Math.abs((b.g || 1) - 1));   /* (0.15.0: the nearest 1 g, air or none: its weather is the mission's condition) */ if (rocky.length) best = {st, p: rocky[0]} }
 	if (!best) return []; const p = best.p, code = F.byId(m.origin).currency.code;
-	const c = {id: 'core|bulwark', mode: 'bulwark', field: 'corewatch', side: 'core', foe: 'rift', system: best.st.id, sysName: best.st.name || G.starName(best.st), world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, attack: false, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU * 1.5, seed: (hashStr('bulwark') + day) >>> 0, star: best.st};
+	const c = {id: 'core|bulwark', mode: 'bulwark', field: 'corewatch', side: 'core', foe: 'rift', system: best.st.id, sysName: best.st.name || G.starName(best.st), world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, attack: false, control: 0, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU * 1.5, seed: seedOf('bulwark', day), star: best.st};
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
 /* (0.16.0, Part 4d) Dreadnought: one a day, from the first of those wars, in the system nearest to changing hands: the side
    behind there escorts its Dreadnought down Hollow Reach to the other's cannon (the mercenary attacks); else the mercenary
@@ -342,7 +345,7 @@ function dreadnought(wars, day, ev) {
 	const star = w.systems[st.systems.indexOf(x)].star, pl = DREAD[day % DREAD.length]; let p = null; try { p = G.system(star).planets.filter(q => !/Gas|Giant/i.test(q.type)).sort((a, b) => pl.worth(b) - pl.worth(a))[0] || null } catch (e) { p = null }
 	if (!p) return []; const code = F.byId(side).currency.code;
 	const c = {id: w.id + '|dread', mode: 'dread', field: pl.field, war: w.id, system: x.id, sysName: x.name, world: p.name, wtype: p.type, g: p.g ? Math.max(0.4, Math.min(1.6, p.g)) : 1, side, foe,
-		attack: x.control * sign < 0 || (x.control == 0 && (hashStr(w.id) + day) % 2 == 0), control: x.control * sign, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU, seed: (hashStr(w.id + 'dread') + day) >>> 0, star};   /* (0.18.0: ×1, as king of the hill, Part 2d item 2; and its objective share) */
+		attack: x.control * sign < 0 || (x.control == 0 && (hashStr(w.id) + day) % 2 == 0), control: x.control * sign, code, rate: E.rate(code, day, {events: ev}), base: BASE_SU, seed: seedOf(w.id + 'dread', day), star};   /* (0.18.0: ×1, as king of the hill, Part 2d item 2; and its objective share) */
 	skyOf(c, game.gal.day + 1); return c.P ? [c] : [] }
 /* (0.20.0, Part 2d item 1's security, the owner's choices of 2026-12-19) a colony's defence: each finished colony with a port on
    its ground, raided that day (raids.js, the same day Rifthelm's pilots find it raided: its port and its security, its ground
@@ -366,7 +369,7 @@ function security(day, ev) {
 		const till = Co.treasury(c, W.defence), base = Math.min(Rr.reward(n), till); if (base < BASE_SU) continue;
 		const code = who.code, wd = Co.worldOf(star, c.site.world);
 		const o = {id: 'sec|' + c.id + '|' + day, mode: 'raid', field: 'colonyport', col: c.id, colName: c.star.name, world: c.site.world, wtype: wd ? wd.type : '', g: wd && wd.g ? Math.max(0.4, Math.min(1.6, wd.g)) : 1,
-			side: who.side, indep: who.indep, mil: who.indep ? Fc.militia(c) : null, foe: 'raiders', raiders: n, full, air: air ? {won: air.won, n: air.n} : null, till, code, rate: E.rate(code, day, {events: ev}), base, seed: (hashStr(c.id + ':raid') + day) >>> 0, star, sysName: c.star.name};
+			side: who.side, indep: who.indep, mil: who.indep ? Fc.militia(c) : null, foe: 'raiders', raiders: n, full, air: air ? {won: air.won, n: air.n} : null, till, code, rate: E.rate(code, day, {events: ev}), base, seed: seedOf(c.id + ':raid', day), star, sysName: c.star.name};
 		skyOf(o, game.gal.day + 1); out.push(o) } catch (e) { /* (a colony the galaxy doesn't know any more) */ } }
 	return out.slice(0, 2) }
 /* what a contract asks for, in a line */

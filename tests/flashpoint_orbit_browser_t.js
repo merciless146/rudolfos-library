@@ -39,6 +39,7 @@ const errs = [];
 		f = await until(() => !!document.getElementById('fpStart')); await f.fill('#fpName', 'Kade'); await f.click('#fpStart');
 		f = await until(() => !!document.getElementById('fpContracts'));
 		await f.evaluate(() => { Element.prototype.requestPointerLock = () => {} });
+		const board = () => f.evaluate(() => [Math.floor(FpDebug.game.gal.day), FpDebug.offers().filter(c => c.P && c.mode != 'tour').map(c => [c.id, c.seed])]), before = await board();
 		/* an assault under way at the first front offer's world, its orbit pushed the side's way (as pilots in orbit would) */
 		const o0 = await f.evaluate(() => { const o = FpDebug.offers(), c = o.find(x => x.war && !x.mode && !x.free && x.P); if (!c) return null; const g = FpDebug.game, day = Math.floor(g.gal.day), W = g.gal.world;
 			const a = RiftAssaults.open(W.assaults || (W.assaults = []), W.warEvents, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day}, W.colonies || []); if (!a) return null;
@@ -74,6 +75,11 @@ const errs = [];
 		const mine = (rec.orbit || []).filter(e => e.id.startsWith(String(rec.merc).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)));
 		ok('6. the battle\'s move kept in the assault\'s record (assaults.js push), beside the pilots\'', mine.length == 1 && mine[0].by > 0.03 && rec.orbit.length == 2, rec);
 		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpContracts'));
+		/* (a contract takes two hours: the board of the same day, after it) */
+		const after = await board(), was = new Map(before[1]), both = after[1].filter(c => was.has(c[0]));
+		ok('6b. the same day\'s board, a battle later: its contracts are there still, and each is another battle, not the one fought again', after[0] == before[0] && both.length > 3 && both.every(c => c[1] != was.get(c[0])), {before, after});
+		/* the assault was won there and then (their ship sunk), and that world has no other the same day: on to the next */
+		await f.evaluate(() => { FpDebug.game.gal.day = Math.floor(FpDebug.game.gal.day) + 1 });
 		/* low quality (as low-power mode and the software renderer): silhouettes, no fighters */
 		const o2 = await f.evaluate(() => { const o = FpDebug.offers(), c = o.find(x => x.war && !x.mode && !x.free && x.P && !(x.assault && FpDebug.game.gal.world.assaults.some(a => a.id == x.assault && a.res))); if (!c) return null; const g = FpDebug.game, W = g.gal.world;
 			if (c.assault) return c.assault; const a = RiftAssaults.open(W.assaults, W.warEvents, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day: Math.floor(g.gal.day)}, W.colonies || []); return a ? a.id : null });
