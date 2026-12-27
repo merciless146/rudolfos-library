@@ -7,12 +7,7 @@ polish and phones (Rudolf OS 1.6.0), are planned with the touch and small-screen
 [plan-rifthelm.md](plan-rifthelm.md); it builds on the ground sites of
 [plan-rifthelm-sites.md](plan-rifthelm-sites.md) (L4).
 
-**Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
-missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
-place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). **The story is closed to players**
-(`STORY.open` false; `?story=1` opens it for a try-out) until M6.4 gives it its first act. M6.4 to M6.8: not built.
-
-Nothing of the acts is built yet. Numbers are starting values for playtests.
+Nothing here is built yet. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -202,6 +197,11 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
   stars, seeded pairs, instead of random ones: a network to learn.
 
 ### How it's built
+
+**Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
+missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). **The story is closed to players**
+(`STORY.open` false; `?story=1` opens it for a try-out) until M6.4 gives it its first act. M6.4 to M6.8: not built.
 
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
