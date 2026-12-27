@@ -293,7 +293,7 @@ function enterSystem(star) {
 	scene.lockPoints = () => (game.surfacePorts || []).map(sp => ({p: surfacePortAt(sp).pos, name: sp.q.name}));
 	st = scene.station; dd = scene.drydock || null;   /* (the port, and its drydock: scene.js) */
 	carrierHere();   /* (0.9.100) */
-	game.wakes = []; game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
+	game.wakes = []; game.tgt = null; game.nav = null; game.ap = null; game.clearance = null; game.moored = false; game.atc = {}; game.dockPort = null; game.npcs = []; game.shots = []; game.beams = []; game.booms = []; game.cans = []; game.marshalsAt = null; game.fight = null; game.held = null; game.landed = null; game.lastAlt = null; game.autoJumpAt = null; game.deposits = []; game.gscan = null;
 	game.sweep = game.P && X.isCharted(game.P, star.id) ? 0 : X.EXPLORE.sweep; game.surveyT = 0; game.surveyKey = null; game.guarded = {};
 	/* (0.9.13) bodies found: a system charted while wild that has a port now (your colony) is found whole; the reach's
 	   checks and the long sweep start afresh */
@@ -390,8 +390,8 @@ function persist() {
 	if (game.pcs && !game.docked) game.P.combat = C.keep(game.pcs);
 	/* (0.5.5) three values: the pilot (without the galaxy's part), the galaxy (with this pilot's part in it, and the
 	   slot's summary), and the account's settings */
-	const g = {player: game.P, power: game.power, port: st ? st.cls : null, ship: ship.id, day: game.day, t: game.t, docked: game.docked && !game.aboard /* (0.9.100: aboard your carrier is saved as flying beside it) */, pad: game.clearance && game.clearance.pad, s, throttle: game.throttle, fit,
-		star: game.star, at: game.docked && !game.aboard ? game.portId || T.ORBITAL : null, fuel: fuelFrac(), fuelU: game.fuelU, lastPort: game.lastPort, lastPortId: game.lastPortId, routeTo, settings: game.settings, landed: game.landed, gear: game.gear, pilotOnly: true};
+	const g = {player: game.P, power: game.power, port: st ? st.cls : null, ship: ship.id, day: game.day, t: game.t, docked: game.docked && !game.aboard && !game.moored /* (0.9.100: aboard your carrier is saved as flying beside it; moored to a constructor too) */, pad: game.clearance && game.clearance.pad, s, throttle: game.throttle, fit,
+		star: game.star, at: game.docked && !game.aboard && !game.moored ? game.portId || T.ORBITAL : null, fuel: fuelFrac(), fuelU: game.fuelU, lastPort: game.lastPort, lastPortId: game.lastPortId, routeTo, settings: game.settings, landed: game.landed, gear: game.gear, pilotOnly: true};
 	/* (0.6.1) in a wing, a guest saves the pilot only: nothing of the host's galaxy reaches theirs */
 	asRecord();   /* (0.9.28) */
 	if (wingGuest()) { Promise.all([RG.save(Sv.pack(g), 'pilot-' + (game.slot + 1)), RG.save({settingsOnly: true, settings: game.settings})]).catch(e => { if (!game.saveWarned) { game.saveWarned = true; say('Could not save: ' + e.message, '#f2a33a') } }).then(() => { setTimeout(() => { game.saving = false; if (game.savePending) persist() }, 1000) }); return }
@@ -1464,7 +1464,7 @@ function requestDock() {
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
-		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed) { apEngage('dock'); return }
+		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed && !(c0.port == SITE_ID && siteNear())) { apEngage('dock'); return }   /* (by a constructor, near and slow, N hands the goods over: colonyAct) */
 	}
 	/* (0.9.100) your own carrier: N goes aboard in its reach when no port is nearer; with it as the navigation target, within 10 km
 	   (or anywhere, where there is nothing else to ask) N says how near to come */
@@ -1513,7 +1513,7 @@ function atcStep() {
 	for (const id in game.atc || {}) for (const e of Atc.tick(game.atc[id], game.t)) {
 		if (e.k == 'npcIn' || e.k == 'npcOut') { trafficEvent(id, e); continue }
 		if (e.who != 'me') continue;
-		const at = (id == DRY_ID && dd && dryPort() ? {port: dryPort(), name: dd.name} : portsNear().find(x => x.port.id == id)) || {port: {id}, name: 'The port'}, oid = at.port.surface ? at.port.owner : owner() && owner().id;
+		const at = (id == SITE_ID ? {port: {id}, name: 'Constructor'} : id == DRY_ID && dd && dryPort() ? {port: dryPort(), name: dd.name} : portsNear().find(x => x.port.id == id)) || {port: {id}, name: 'The port'}, oid = at.port.surface ? at.port.owner : owner() && owner().id;
 		if (e.k == 'cleared') cleared(at, e, oid);
 		else if (e.k == 'moved' && game.clearance && game.clearance.port == id) { game.clearance.queued = e.place; game.clearance.of = e.of; talk(oid, at.name + ': you are now ' + ord(e.place) + ' in the queue.', '#6cc9e8') }
 		else if (e.k == 'revoked' && game.clearance && game.clearance.port == id && !game.docked) { game.clearance = null; say('Docking clearance revoked: not down on the pad within 5 minutes. Request again (N).', '#f2a33a'); Snd.cue('refused') }
@@ -1621,7 +1621,7 @@ const AP_SAY = {cruise: 'Cruise assist: flying to ', dock: 'Autopilot: taking he
 function apEngage(mode, quiet, extra) {
 	if (!apWorks()) { if (!quiet) { say('Autopilot offline: ' + (!M.works(fit, 'power') ? 'no power' : fit.reboot > 0 ? 'rebooting' : 'the sensors are down'), '#e5484d'); Snd.cue('refused') } return false }
 	game.ap = Object.assign({mode, at: game.t}, extra || {});
-	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (game.clearance.port == CARRIER_ID && game.cs ? window.RiftCarriers.PAD_WORD[Atc.padKind(game.clearance.size)] + ' ' + game.clearance.pad + ' of ' + game.cs.name : orbClear(game.clearance) ? (game.clearance.port == DRY_ID && dd ? dd.name : st && st.name) : 'pad ' + game.clearance.pad) : extra.leg.star.name;
+	const to = mode == 'cruise' ? pname(cruiseTo()) : mode == 'dock' ? (game.clearance.port == SITE_ID ? (Atc.padKind(game.clearance.size) == 'main' ? 'the constructor\'s mooring' : 'auxiliary pad ' + game.clearance.pad + ' of the constructor') : game.clearance.port == CARRIER_ID && game.cs ? window.RiftCarriers.PAD_WORD[Atc.padKind(game.clearance.size)] + ' ' + game.clearance.pad + ' of ' + game.cs.name : orbClear(game.clearance) ? (game.clearance.port == DRY_ID && dd ? dd.name : st && st.name) : 'pad ' + game.clearance.pad) : extra.leg.star.name;
 	if (!(extra && extra.silent)) { say(AP_SAY[mode] + to + (mode == 'align' ? '' : ' · touch the stick to take over'), '#6cc9e8'); Snd.cue('tick') }
 	return true;
 }
@@ -1669,7 +1669,10 @@ function apStep(ctl) {
 		if (!c0 || !c0.pad || game.docked) { game.ap = null; return ctl }
 		if (cz.on || cz.charge > 0) return ctl;
 		let r;
-		if (c0.port == CARRIER_ID) {   /* (a pad on your carrier's deck: autopilot.js dockDeck) */
+		if (c0.port == SITE_ID) {   /* (a pad of a constructor ship: the same deck landing; over a site on a world, in the turning ground's frame) */
+			const pad = siteMine(); if (!pad) { game.ap = null; return ctl }
+			r = Ap.dockDeck(s, pad, game.site.ground ? Sc.worldFrame(game.site.world) : frameNear(), {length: ship.length, centre: game.site.pos, half: 60});
+		} else if (c0.port == CARRIER_ID) {   /* (a pad on your carrier's deck: autopilot.js dockDeck) */
 			const pad = carrierMine(); if (!pad) { game.ap = null; return ctl }
 			r = Ap.dockDeck(s, pad, frameNear(), {length: ship.length, centre: game.cs.pos, half: window.RiftCarriers.deckOf('carrier').half * 1800});
 		} else if (orbClear(c0)) { if (!st) { game.ap = null; return ctl } const to = c0.port == DRY_ID && dd ? dd : st; r = Ap.dockStation(s, to, to == st ? frameNear() : Sc.frame(to), Sc, {t: game.t, others: mouthOthers(null, to)}); A.frame = r.frame;   /* (a Large or X-Large ship: to the drydock) */
@@ -1958,7 +1961,7 @@ function update(dt) {
 	game.nvK = Math.max(0, Math.min(1, (game.nvK || 0) + (game.nv ? 1 : -1) * dt * 4));
 	/* the route's next jump, by itself (an assist) */
 	if (game.autoJumpAt != null && game.t >= game.autoJumpAt) { game.autoJumpAt = null; if (!game.jump && !game.landed && game.route && game.route.legs.length) requestJump() }   /* (night vision fades in and out over a quarter of a second) */
-	atcStep(); carrierStep();
+	atcStep(); carrierStep(); siteStep();
 	M.apply(fit, s);
 	s.hatch = hatchOpen();
 	/* a jump: charging (flying on), then the tunnel (the ship out of normal space) */
@@ -2952,7 +2955,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, siteFrame: () => siteFrame(), sitePad: n => sitePad(n), siteAsk: () => siteAsk(), siteStep: () => siteStep(), siteAtc: () => siteAtc(), siteLaunch: () => siteLaunch(), siteVel: p => siteVel(p), site: () => site(), wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3473,17 +3476,102 @@ function colonyAct() {
 		say('Beacon down: you are ' + c.star.name + '\'s architect. A constructor is on station. Bring the goods by day ' + c.due + '.', '#7fd1a8'); Snd.cue('docked'); persist(); return;
 	}
 	if (c.stage == 'building') {
-		const d = len(sub(s.p, game.site.pos)) - game.site.radius;
-		if (d > Co.COL.deliverRange || siteSpeed(game.site) > 60) { game.tgt = game.site; say('Deliver within ' + H.fmtDist(Co.COL.deliverRange) + ' of the constructor, under 60 m/s (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
-		const r = Co.deliver(game.P, c, game.day), list = Object.entries(r.gave);
-		/* (0.9.100) your own carrier, parked in this system, is the depot: its hold gives what the build still needs */
-		const Cr = window.RiftCarriers, dep = Cr && game.cs && !game.cs.guest && c.stage == 'building' ? Co.deliver(Cr.holder(game.P), c, game.day) : {gave: {}}, list2 = Object.entries(dep.gave);
-		if (!list.length && !list2.length) { say('Nothing in your hold' + (game.cs ? ', or ' + game.cs.name + '\'s,' : '') + ' the build needs: ' + Object.keys(Co.left(c)).join(', '), '#f2a33a'); Snd.cue('refused'); return }
-		const tell = L => L.map(([g, t]) => t.toLocaleString('en') + ' t ' + g).join(', ');
-		say('Delivered ' + (list.length ? tell(list) : '') + (list2.length ? (list.length ? '; and ' : '') + 'from ' + game.cs.name + '\'s hold ' + tell(list2) : '') + ' · ' + Math.round(Co.progress(c) * 100) + '% built', '#7fd1a8'); Snd.cue('scoop');
-		if (c.stage == 'done') { say(c.star.name + ': the ' + Co.PORTS[c.port].name.toLowerCase() + ' is built. It opens tomorrow (after your next jump).', '#7fd1a8'); Snd.cue('docked'); game.site = null }
+		/* (plan-rifthelm-drydock-sectors.md, Part 9, item 5) the constructor has pads: within 10 km N asks for one; within 3 km and
+		   slow it also hands the goods over as it always did (a ship need not set down to deliver) */
+		const d = len(sub(s.p, game.site.pos)) - game.site.radius, Cr9 = window.RiftCarriers, near = d <= Co.COL.deliverRange && siteSpeed(game.site) <= 60;
+		if (d > Cr9.DOCK.range) { game.tgt = game.site; say('Ask the constructor for a pad within ' + H.fmtDist(Cr9.DOCK.range) + ', or hand over within ' + H.fmtDist(Co.COL.deliverRange) + ' of it, under 60 m/s (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
+		const asked = siteAsk();
+		if (!near) { game.tgt = game.site; say(asked.text + ' Or hand over from within ' + H.fmtDist(Co.COL.deliverRange) + ', under 60 m/s.', asked.col); Snd.cue(asked.cue); return }
+		const g = siteGive();
+		if (!g.ok) { say(g.text + (asked.fresh ? ' ' + asked.text : ''), '#f2a33a'); Snd.cue('refused'); return }
+		say(g.text, '#7fd1a8'); Snd.cue('scoop'); if (g.done) siteBuilt(); else if (asked.fresh) say(asked.text, asked.col);
 		persist();
 	}
+}
+/* the goods the build still needs, handed over from the ship's hold, and from the pilot's own carrier's when it is parked here
+   (0.9.100: it is the depot). {ok, text, done (the port is built)} */
+function siteGive() {
+	const c = game.site && game.site.colony; if (!c || c.stage != 'building') return {ok: false, text: 'Nothing is being built here'};
+	const r = Co.deliver(game.P, c, game.day), list = Object.entries(r.gave);
+	const Cr = window.RiftCarriers, dep = Cr && game.cs && !game.cs.guest && c.stage == 'building' ? Co.deliver(Cr.holder(game.P), c, game.day) : {gave: {}}, list2 = Object.entries(dep.gave);
+	if (!list.length && !list2.length) return {ok: false, text: 'Nothing in your hold' + (game.cs ? ', or ' + game.cs.name + '\'s,' : '') + ' the build needs: ' + Object.keys(Co.left(c)).join(', ')};
+	const tell = L => L.map(([g, t]) => t.toLocaleString('en') + ' t ' + g).join(', ');
+	return {ok: true, done: c.stage == 'done', text: 'Delivered ' + (list.length ? tell(list) : '') + (list2.length ? (list.length ? '; and ' : '') + 'from ' + game.cs.name + '\'s hold ' + tell(list2) : '') + ' · ' + Math.round(Co.progress(c) * 100) + '% built'};
+}
+/* the port is built: the constructor's work is done and it leaves; a ship moored to it is cast off first */
+function siteBuilt() {
+	const c = game.site && game.site.colony; if (!c) return;
+	say(c.star.name + ': the ' + Co.PORTS[c.port].name.toLowerCase() + ' is built. It opens tomorrow (after your next jump).', '#7fd1a8'); Snd.cue('docked');
+	if (game.moored) siteLaunch('The constructor casts you off: its work here is done.');
+	siteClear(); game.site = null;
+}
+/* ---------------- (plan-rifthelm-drydock-sectors.md, Part 9; the owner, 2026-12-25: "Player-owned carriers and construction ships
+   will be able to dock large or XL ships on their main pads, with auxiliary pad access for Medium ships and below") the
+   constructor ship's pads, in the game ----------------
+   A colony's constructor (the first port's build: game.site, stage 'building') has one main pad, a mooring alongside for a Large or
+   an X-Large hull, and two auxiliary pads for Medium ships and smaller (meshes.js DECK.constructor; traffic.js DECK_PADS), with a
+   controller of its own. N within 10 km asks for a pad; the ship is set down on it by hand (slow, inside it; level on an auxiliary
+   pad, along the berth at the mooring), or by the autopilot with N again. Down, it is moored: the build's own screen (port.js
+   openBuild), where the goods the build needs go over from the hold, and Cast off. Moored is not docked at a port: a save keeps
+   the ship flying beside the constructor, as aboard a carrier. (SITE_ID is no plain word: game.atc is a plain object, and
+   'constructor' is every object's own.) */
+const SITE_ID = 'site-deck';
+const siteNear = () => siteBuilding() && len(sub(s.p, game.site.pos)) - game.site.radius <= Co.COL.deliverRange && siteSpeed(game.site) <= 60;
+const siteBuilding = () => !!(game.site && game.site.kind == 'site' && game.site.colony && game.site.colony.stage == 'building');
+/* the constructor's own frame, as it is drawn: level with its world, its keel towards the ground it builds on */
+function siteFrame() {
+	const S0 = game.site, w = S0.world, pos = S0.pos, up = w && w.pos ? norm(sub(pos, w.pos)) : [0, 1, 0], f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = norm(cross(up, f0)), f = cross(r, up);
+	return {pos, right: r, up, fwd: f};
+}
+/* how it moves: with the turning ground, where it holds over a site on a world; still, in space */
+const siteVel = at => game.site && game.site.ground ? Fl.frameAt(Sc.worldFrame(game.site.world), at || game.site.pos).v : [0, 0, 0];
+const siteAtc = () => { game.atc = game.atc || {}; return Object.prototype.hasOwnProperty.call(game.atc, SITE_ID) ? game.atc[SITE_ID] : (game.atc[SITE_ID] = Atc.make({id: SITE_ID, deck: 'constructor', name: game.site.name}, null, {t: game.t, keep: Atc.classOf(baseShip)})) };
+const sitePad = n => window.RiftCarriers.padAt('constructor', n, siteFrame());
+const siteMine = () => siteBuilding() && game.clearance && game.clearance.port == SITE_ID && game.clearance.pad && !game.clearance.queued ? sitePad(game.clearance.pad) : null;
+const siteClear = () => { if (game.clearance && game.clearance.port == SITE_ID) game.clearance = null; if (game.atc && Object.prototype.hasOwnProperty.call(game.atc, SITE_ID)) delete game.atc[SITE_ID]; if (game.ap && game.ap.mode == 'dock') game.ap = null };
+/* a pad asked of the constructor's controller: {text, col, cue, fresh (given now), pad} */
+function siteAsk() {
+	const Cr = window.RiftCarriers, S0 = game.site, cl = game.clearance, cls = Atc.classOf(baseShip);
+	if (cl && cl.port == SITE_ID && cl.pad && !cl.queued) { const k = Atc.padKind(cl.size); return {text: 'Constructor: you have ' + Cr.PAD_WORD[k] + ' ' + cl.pad + '.', col: '#9fb0cc', cue: 'tick', fresh: false, pad: cl.pad} }
+	const C = siteAtc(); C.keep = cls; const r = Atc.request(C, 'me', cls, game.t);
+	if (r.why == 'size') return {text: 'Constructor: no pad for a capital ship. Its mooring takes a Large or an X-Large hull, its auxiliary pads Medium ships and smaller.', col: '#f2a33a', cue: 'refused', fresh: false};
+	if (r.queued) { game.clearance = {port: SITE_ID, queued: r.queued, of: r.of}; return {text: 'Constructor: every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue.', col: '#6cc9e8', cue: 'clearance', fresh: false} }
+	const kind = Atc.padKind(r.size); game.clearance = {port: SITE_ID, pad: r.pad, size: r.size, until: r.until}; game.tgt = S0;   /* (targeted: its card says how the ship stands to the pad) */
+	return {text: 'Constructor: clearance granted, ' + Cr.PAD_WORD[kind] + ' ' + r.pad + '. ' + (kind == 'main' ? 'Lay her alongside the mooring, under ' : 'Set down inside the ring, under ') + Cr.DOCK.speed + ' m/s.', col: '#7fd1a8', cue: 'clearance', fresh: true, pad: r.pad};
+}
+/* each step with a pad given: is the ship down on it? Its speed is against the constructor's own (the ground's, over a site) */
+function siteStep() {
+	if (!siteBuilding()) { if (game.clearance && game.clearance.port == SITE_ID) siteClear(); return }
+	if (game.docked || game.landed) { game.site.touch = null; return }
+	const pad = siteMine(); if (!pad) { game.site.touch = null; return }
+	const B = R.basis(s.q), t = window.RiftCarriers.touch(pad, {p: s.p, v: sub(s.v, siteVel(s.p)), up: B.u, fwd: B.f, length: ship.length}); game.site.touch = t;
+	if (t.down) siteAboard(pad);
+}
+function siteAboard(pad) {
+	const Cr = window.RiftCarriers;
+	cloakDown(); game.docked = true; game.moored = true; s.v = siteVel(s.p); s.w = [0, 0, 0]; game.ap = null; fit.o2 = fit.o2Max;
+	Atc.docked(siteAtc(), 'me'); if (game.clearance) game.clearance.until = Infinity; game.site.pad = pad.n; game.site.touch = null;
+	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
+	say((pad.kind == 'main' ? 'Alongside the mooring' : 'Down on ' + Cr.PAD_WORD[pad.kind] + ' ' + pad.n) + ': the clamps lock. Moored to the constructor.', '#7fd1a8'); persist(); openBuild();
+}
+/* cast off: lifted off the pad it came down on (from the mooring, out to the side it lies on), nose as the constructor's */
+function siteLaunch(text) {
+	const S0 = game.site, F0 = S0 ? siteFrame() : null, pad = S0 && S0.pad ? sitePad(S0.pad) : null; game.docked = false; game.moored = false;
+	if (Port.isOpen()) Port.close();
+	if (pad) { const out = pad.open ? mul(F0.right, dot(sub(pad.pos, F0.pos), F0.right) < 0 ? -1 : 1) : pad.up, v0 = siteVel(s.p); s.p = add(s.p, mul(out, Math.max(120, ship.length * 0.35))); s.v = add(v0, mul(out, 12)); s.q = Sc.lookRotation(F0.fwd, F0.up) }
+	s.w = [0, 0, 0]; if (S0) { if (Object.prototype.hasOwnProperty.call(game.atc || {}, SITE_ID)) Atc.release(siteAtc(), 'me'); S0.pad = null; S0.touch = null }
+	if (game.clearance && game.clearance.port == SITE_ID) game.clearance = null;
+	game.throttle = 0; game.tgt = null; say(text || 'Cast off from the constructor. Fly safe.'); Snd.cue('launch'); persist(); hud.focus();
+}
+/* moored, the days go on: a build that ended while the ship lay there (the haulers finished it, or its time ran out) casts it off */
+function siteMoored() { if (game.moored && !siteBuilding()) { const c = game.site && game.site.colony; siteLaunch(c && c.stage == 'done' ? 'The port is built: the constructor casts you off.' : 'The constructor has gone: you are flying free.'); siteClear() } }
+/* the build's screen, moored to the constructor (port.js openBuild) */
+function openBuild() {
+	const c = game.site.colony, pad = game.site.pad ? sitePad(game.site.pad) : null;
+	Port.openBuild({build: true, P: game.P, ship, star: game.star, get day() { return game.day }, colony: c, stationName: game.site.name, world: game.site.world ? pname(game.site.world) : c.world, ground: !!game.site.ground,
+		padWord: pad ? (pad.kind == 'main' ? 'the mooring' : window.RiftCarriers.PAD_WORD[pad.kind] + ' ' + pad.n) : '', carrier: game.cs && !game.cs.guest ? game.cs.name : null,
+		give: () => { const g = siteGive(); if (g.ok) persist(); if (g.done) siteBuilt(); return g },
+		say: (t, col) => say(t, col), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(), onLaunch: () => siteLaunch()});
 }
 /* the day's turn for colonies: haulers, finished builds, lapses */
 /* ---------------- (the owner, 2026-12-26) the clock: travel.js CLOCK ----------------
@@ -3495,7 +3583,7 @@ function clockStep(dt) {
 	const d0 = game.day, m0 = Math.floor(d0 * 1440); game.day += dt * T.CLOCK.rate / 86400;
 	if (Math.floor(game.day) > Math.floor(d0)) dayTurn(d0);
 	if (Math.floor(game.day * 1440) != m0 && Port.isOpen() && Port.clock) Port.clock(game.day);
-	carrierMoveStep();
+	carrierMoveStep(); siteMoored();
 }
 /* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
 function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || game.air || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); carrierMarketTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
@@ -4247,8 +4335,13 @@ function draw() {
 				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'pad', pad: p0.n}) } } }
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') {
 		/* (0.9.97) level with its world: its keel towards the ground it builds on (it had lain as the galaxy's axes fell) */
-		const w = game.site.world, up = w && w.pos ? norm(sub(game.site.pos, w.pos)) : [0, 1, 0], f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = norm(cross(up, f0)), f = cross(r, up);
-		items.push({id: 'constructor', pos: game.site.pos, rot: mat3(r, up, f), light: norm(sub(sun.pos, game.site.pos)), amb: 0.2});
+		const F9 = siteFrame();
+		items.push({id: 'constructor', pos: F9.pos, rot: mat3(F9.right, F9.up, F9.fwd), light: norm(sub(sun.pos, F9.pos)), amb: 0.2});
+		/* (Part 9) its pads' lamps, near by: green where a pad is free, red where it is taken, the pilot's own pulsing */
+		if (len(sub(F9.pos, cam.p)) < 12000) { const C9 = game.atc && Object.prototype.hasOwnProperty.call(game.atc, SITE_ID) ? game.atc[SITE_ID] : null, mine = game.clearance && game.clearance.port == SITE_ID ? game.clearance.pad : null, D9 = window.RiftCarriers.deckOf('constructor');
+			if (D9) for (const p0 of D9.pads) { const pad = sitePad(p0.n), held = C9 && C9.pads.find(x => x.n == p0.n && x.who), me = mine == p0.n, col = me || !held ? [0.25, 0.95, 0.4] : [0.95, 0.2, 0.15], a = me ? 0.55 + 0.45 * Math.sin(game.t * 5) : 0.8;
+				const hx = pad.kind == 'main' ? pad.hw : pad.r * 0.8, hz = pad.kind == 'main' ? pad.hl : pad.r * 0.8;
+				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'sitepad', pad: p0.n}) } }
 	}
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;
 	game.lod.rocks = 0;
@@ -4393,7 +4486,10 @@ function hudDraw(cam) {
 		const c = Tg.colony, d = len(sub(s.p, Tg.pos)) - (c.stage == 'building' ? Tg.radius : 0);
 		target.kind = c.stage == 'building' ? 'constructor · ' + Co.PORTS[c.port].name.toLowerCase() : 'your claim · ' + Co.PORTS[c.port].name.toLowerCase();
 		target.dock = c.stage == 'claimed' ? {line1: d < Tg.radius * Co.COL.beaconRadii ? 'Press N to drop the beacon' : 'Beacon: within ' + H.fmtDist(Tg.radius * Co.COL.beaconRadii), line2: 'Due by day ' + c.beaconBy, col: d < Tg.radius * Co.COL.beaconRadii ? '#7fd1a8' : '#f2a33a'}
-			: {line1: Math.round(Co.progress(c) * 100) + '% built · due day ' + c.due, line2: d < Co.COL.deliverRange ? 'Press N to hand over goods' : 'Deliver within ' + H.fmtDist(Co.COL.deliverRange), col: d < Co.COL.deliverRange ? '#7fd1a8' : '#6cc9e8'};
+			: (() => { const K = window.RiftCarriers, pad = siteMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == SITE_ID ? game.clearance : null, head = Math.round(Co.progress(c) * 100) + '% built · due day ' + c.due;   /* (Part 9: its pads) */
+				return pad ? {line1: (pad.kind == 'main' ? 'Mooring' : K.PAD_WORD[pad.kind].replace(/^./, x => x.toUpperCase()) + ' ' + pad.n) + (t ? ' · ' + H.fmtDist(t.off) + ' off · ' + H.fmtDist(Math.abs(t.h)) + (pad.open ? ' off its plane' : t.h < 0 ? ' under' : ' up') : ''), line2: t && t.why ? K.TOUCH_SAY[t.why] : d < Co.COL.deliverRange ? 'Set down slowly, or N hands over from here' : 'Set down slowly', col: t && !t.why ? '#7fd1a8' : t && (t.why == 'out' || t.why == 'high') ? '#6cc9e8' : '#f2a33a'}
+					: cl && cl.queued ? {line1: head, line2: 'In the queue for a pad: ' + ord(cl.queued), col: '#6cc9e8'}
+					: {line1: head, line2: d < Co.COL.deliverRange ? 'Press N to hand over goods' : d < K.DOCK.range ? 'Press N for a pad' : 'A pad within ' + H.fmtDist(K.DOCK.range) + ' · hand over within ' + H.fmtDist(Co.COL.deliverRange), col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'} })();
 	}
 	if (Tg.kind == 'groundsite' || Tg.kind == 'structure') gsCard(Tg, target);   /* (L4.2) */
 	if (Tg.kind == 'planet') {
