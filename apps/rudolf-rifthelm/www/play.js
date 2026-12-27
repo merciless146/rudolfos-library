@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
@@ -139,13 +139,35 @@ const CAPTION = {warning: 'Warning', critical: 'Critical alarm', clearance: 'Cle
    (The 30 frames by the clock, no glow and the small asteroids are from #101, the other draft of this step.) */
 const LOWPOWER = {res: 0.8, fps: 30, rocks: 15000, rocksFar: 40000, small: 40, smallRock: 5000, terBudget: 0.5, split: 1.6};
 const lowPower = () => { const p = game.settings ? game.settings.graphics.power : 'off'; return p == 'on' || (p == 'auto' && !!game.phone) };
+/* (Ultra worlds Part 7, ultra.js) the Ultra quality in force: chosen in Settings (never by the game), not in low-power mode, on WebGL */
+const ultraOn = () => !!game.settings && Ux.on(game.settings.graphics, {lowPower: lowPower(), webgl: !R || R.kind == 'webgl'});
+/* the sky for where the pilot is: the neighbours' light; at Ultra the far stars and the nebula as well */
+function skySet() {
+	if (!R || !game.star) return; const u = ultraOn(), P = u ? Ux.place(game.star, G.GAL.rMax) : null;
+	R.setSky(u ? sky(game.star).concat(Ux.moreStars(P)) : sky(game.star)); if (R.setNebula) R.setNebula(u ? Ux.nebula(P) : null); game.skyUltra = u;
+}
+/* the offer to go back to High (Part 7 item 1): a small card over the view, which stops nothing; it is made once, and not again
+   after Keep Ultra until the game is next started */
+function ultraOffer() {
+	if ($('ultraOffer')) return;
+	const d = document.createElement('div'); d.id = 'ultraOffer'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', tr('Ultra'));
+	d.style.cssText = 'position:fixed;z-index:30;left:50%;top:14px;transform:translateX(-50%);max-width:min(520px,92vw);padding:12px 14px;border-radius:10px;background:rgba(10,17,31,.94);border:1px solid #33507a;color:#e8edf6;font:14px/1.4 Inter,system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center';
+	const p = document.createElement('span'); p.textContent = tr('Ultra is drawing fewer than 30 frames a second on this computer.'); d.appendChild(p);
+	const btn = (id, text, fn) => { const b = document.createElement('button'); b.id = id; b.textContent = tr(text); b.style.cssText = 'font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #4b6ea3;background:#16243d;color:#e8edf6;cursor:pointer'; b.onclick = () => { d.remove(); fn() }; d.appendChild(b) };
+	btn('ultraBack', 'Go back to High', () => { game.settings.graphics.quality = 'high'; game.ultraSt = {}; applySettings('graphics'); persist() });
+	btn('ultraKeep', 'Keep Ultra', () => { game.ultraSt.declined = true });
+	document.body.appendChild(d);
+}
 /* apply what changed (or everything) */
 function applySettings(what) {
 	const S = game.settings, all = !what;
 	if (all || what == 'lang') I18.setLang(I18.resolve(S.lang, RG.lang, navigator.language));
 	if (all || what == 'controls') RG.bind(St.bindings(KEYS, S));
 	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio); Snd.setSpace && Snd.setSpace(S.audio.space); Mu.set({on: S.audio.on && S.audio.music, vol: S.audio.musicVol, ambient: S.audio.ambient, combat: S.audio.combat}) }
-	if (all || what == 'graphics') { const q = lowPower() ? 'low' : S.graphics.quality; if (q != quality) { quality = q; if (R && scene) meshes() } if (game.lastView) RG.emit ? RG.emit('resize', game.lastView) : view && view.refit() }
+	if (all || what == 'graphics') { const q = lowPower() || S.graphics.quality == 'low' ? 'low' : 'high'; if (q != quality) { quality = q; if (R && scene) meshes() }
+		if (R && scene && !!game.skyUltra != ultraOn()) skySet();   /* (Ultra chosen or left: the sky with or without its nebula and far stars) */
+		if (!ultraOn()) { const o = $('ultraOffer'); if (o) o.remove() }
+		 if (game.lastView) RG.emit ? RG.emit('resize', game.lastView) : view && view.refit() }
 	if (all || what == 'hud' || what == 'a11y') { H.setOptions && H.setOptions({size: S.hud.size / 100, messages: S.hud.messages, msgTime: S.hud.msgTime, palette: S.a11y.palette, contrast: S.a11y.contrast}); hud.style.opacity = S.hud.opacity / 100 }
 	if (what == 'hints') { S.hints.seen = []; game.hint = null; game.hintAt = 0 }   /* (turned off or on: all of them again) */
 	Snd.onCue = S.a11y.captions ? k => { if (CAPTION[k]) { const t = tr(CAPTION[k]), last = game.captions[game.captions.length - 1]; if (last && last.text == t && game.t - last.t < 1) last.t = game.t; else game.captions.push({text: t, t: game.t}); if (game.captions.length > 4) game.captions.shift() } } : null;
@@ -180,7 +202,7 @@ async function start() {
 	game.galaxy = gal;
 	/* (0.5.3) a phone: a touch screen as the main pointer, its short side under 600 px (low-power mode's Auto) */
 	try { game.phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 } catch (e) { game.phone = false }
-	if (Q.get('quality')) game.settings.graphics.quality = Q.get('quality') == 'low' ? 'low' : 'high';
+	if (Q.get('quality')) game.settings.graphics.quality = Q.get('quality') == 'low' ? 'low' : Q.get('quality') == 'ultra' ? 'ultra' : 'high';
 	applySettings();
 	/* Rudolf OS's language changed, or stopped being shared: follow it if that's the choice */
 	RG.on('settings', () => { if (game.settings.lang == 'os') applySettings('lang') });
@@ -322,7 +344,7 @@ function meshes() {
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
 	game.npcMeshes = new Set(); for (const n of game.npcs) npcMesh(n); if (game.field) for (const r of game.rocks) rockMesh(r);
-	R.setSky(sky(game.star));
+	skySet();
 }
 /* the sky: real neighbours by their light, out to 30 pc (closer where stars crowd: at most a few thousand); and
    the glow of the galaxy's core */
@@ -2955,6 +2977,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), 
 if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
+if (DEBUG) window.RiftDebug.ultra = {on: () => ultraOn(), measure: (fps, secs, floor) => ultraMeasure(fps, secs, floor), apply: () => { applySettings('graphics'); persist() }, get stats() { return R.stats }, get state() { return game.ultraSt }, float: () => R.floatFrames ? R.floatFrames() : false};   /* (Ultra worlds Part 7: for its tests) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
 if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, highLeft, highMark, meet: wakeMeet, npcJump, wakesOf, cruiseTo, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
@@ -4111,10 +4134,14 @@ function sizeCanvas() {
    as pixels on a software renderer). Above 52 the terrain comes back first, then the resolution (at most every 4 s,
    so it settles rather than swings) */
 const DYN = {low: 28, high: 52, down: 0.85, up: 1.1, floor: 50, terFloor: 0.25, every: 2, upEvery: 4};
+const ultraMeasure = (fps, secs, floor) => { if (Ux.offer(game.ultraSt || (game.ultraSt = {}), {fps, secs, ultra: ultraOn(), floor})) ultraOffer() };
 function adaptRes() {
 	const now = performance.now(), D = game.dyn || (game.dyn = {t0: now, n: 0, upAt: 0});
 	D.n++; if (now - D.t0 < DYN.every * 1000) return;
-	const fps = D.n / ((now - D.t0) / 1000), set = game.settings.graphics.res; D.t0 = now; D.n = 0;
+	const secs = (now - D.t0) / 1000, fps = D.n / secs, set = game.settings.graphics.res; D.t0 = now; D.n = 0;
+	/* (Ultra worlds Part 7 item 1) at Ultra, under 30 frames a second with nothing lower for the automatic resolution to go to
+	   (or with it off): the offer to go back to High */
+	ultraMeasure(fps, secs, !game.settings.graphics.autoRes || (game.dynRes || 1) <= Math.min(1, DYN.floor / set) + 1e-3);
 	if (!game.settings.graphics.autoRes) { game.dynTer = 1; if (game.dynRes != 1) { game.dynRes = 1; sizeCanvas() } return }
 	const k = game.dynRes || 1, min = Math.min(1, DYN.floor / set), t = game.dynTer || 1, terrain = !!game.lod.terrain;
 	let next = k;
@@ -4274,7 +4301,11 @@ function draw() {
 	/* (0.9.4: the Canvas fallback has no lamps of its own: there they go in with the glows) */
 	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
-	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK});
+	/* (Ultra worlds Part 7) at Ultra: the frame's effects (ultra.js post: each by its switch, calmer with Reduce flashing or
+	   Reduce motion), the star they are worked out about, and the nebula */
+	const upost = ultraOn() ? Ux.post(game.settings.graphics, {flash: reduceFlash(), motion: !!game.settings.a11y.motion}, {lowPower: lowP, webgl: R.kind == 'webgl'}) : null;
+	if (upost) { upost.t = game.t; upost.sun = sun && sun.kind == 'star' && !sun.bh ? {pos: sun.pos, radius: sun.radius, col: Me.starColour(sun.T)} : null }
+	R.frame({cam, fov: fovNow(), items, glows: game.settings.graphics.glow && !lowP ? glows : [], lamps, spot, nightVision: game.nvK, post: upost, nebula: upost ? 1 : 0});
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';

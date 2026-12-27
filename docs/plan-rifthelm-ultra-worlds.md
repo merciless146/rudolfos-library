@@ -16,8 +16,12 @@ on factors such as heat, light exposure, tidal-locking, atmospheric pressure/com
 
 Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** a plan; nothing built. Numbers marked *start* are starting values, to be tuned in play. The questions under
+**Status:** a plan; nothing built but what is listed here. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
+- **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
+  quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
+  denser starfield, the words in nine languages. Still to do in Part 7: item 4 (particles), and of item 7 the kept reference
+  pictures, the bench at Ultra and the check on the Thinkpad. What was chosen where this plan is silent is under Part 7.
 
 ## What the game has already
 
@@ -160,6 +164,22 @@ change, and the same world is always the same).
    be approximations, a plan of their own), and more detailed ships and stations (new models and materials, a plan of
    their own).
 6. Low-power mode and the Low and High settings are unchanged. The words in all nine languages.
+
+   **As built (items 1 to 3 and 6), where the plan was silent:**
+   - The offer comes after six seconds together under 30 frames a second while automatic resolution is at its lowest (or
+     is switched off, when it has nothing lower to go to). It is a small card over the view that stops nothing: "Go back to
+     High" or "Keep Ultra"; kept, it is not offered again until the game is next started.
+   - Low-power mode wins over Ultra (it keeps its Low), and so does the Canvas fallback, which has no passes.
+   - The wide range of light: the frame is kept in half floats; a star, engines, windows, running lights and glows are
+     drawn twice as bright as at High, and the range is brought down at the end (as it is up to 0.6 of white, eased
+     above). A browser that cannot draw into a half-float frame gets the other effects without it.
+   - How much of the star shows, for the flare and the shafts, is read from the finished frame, so a world, a station, a
+     hull or a hill hides it alike. The shafts need the star's corona (Glow effects on).
+   - The galaxy is an elliptical one, with no disc: the nebula band lies along its flattened plane (across its short
+     axis), is brightest towards its centre and thicker near it, and has colder colours in the Rift. It and the far stars
+     depend only on where the pilot is, and change little from a star to its neighbour.
+   - Film grain and the flare's flicker are off with Reduce flashing or with Reduce motion, as the plan says; the other
+     effects stay.
 7. Tests: pictures of set scenes at each setting compared with kept references; the bench (`bench.js`) run at Ultra;
    no errors at Low and High, which read no maps. Before Ultra is called finished it is checked on the Thinkpad (the
    machine the development link is on now; the owner, 2026-12-26).
