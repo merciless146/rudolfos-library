@@ -8,8 +8,8 @@ planets themselves have been discovered by the player - otherwise, only the main
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
 **Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
-(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), all but **Move carrier here**,
-which comes with Part 4; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
+(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), and **Move carrier here** with
+Part 4's move within a system; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
 back, the save; `carriers.js`); its model, pads, docking and hold since; **what its services do aboard** (Part 3, item 4: the
 owner, 2026-12-26, "Services that work"; see "As built: the services" under Part 3); Part 4 in part; the rest of Parts 4 to 7
 not yet built. Numbers marked *start* are starting values, to be tuned in play. The
@@ -186,11 +186,35 @@ Not built here: a wing guest's use of the services (Part 5, item 3), and a permi
 site): the jump to another system (`carriers.js` `MOVE`, `canMove`, `orderMove`, `cancelMove`, `moveTick`), ordered from the star
 map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making ready and five resting, Fuel burnt from its own hold
 (a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
-places of item 4 but the safety distance, and the save. **Not built:** the short move within a system and the orrery's button
-(item 1), a route of several jumps given at once (item 2), the power's notice on arrival (item 5), the map's mark of where it is.
+places of item 4 but the safety distance, and the save. **The short move within a system and the orrery's button (item 1)**
+built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **Not built:** a
+route of several jumps given at once (item 2), the power's notice on arrival (item 5), the star map's mark of where it is.
+
+**As built: the move within a system** (`carriers.js` `SHIFT`, `canShift`, `orderShift`; `orrery.js`'s panel button; `play.js`
+`carrierShift`, `carrierMoveStep`; `carrierwords.js`; 19 checks in `tests/rifthelm_carriershift_t.js`, 16 in
+`tests/rifthelm_carriershift_browser_t.js`):
+- In the orrery, with the carrier in the system shown, a body picked has the button **Move carrier here** under its details: a
+  star (the main star or the companion), a world or a moon; not a belt. Only bodies the pilot has found can be picked, as the
+  orrery shows no others. The orrery marks where the carrier is (a green diamond with its name) and, hollow, where it is
+  bound; its lines say "Your carrier: NAME, by WORLD", and at a body "parked here" or "under orders to move here".
+- Time and Fuel, in the spirit of the jump's, shorter (*start*): two hours of the clock to make ready (two minutes of play,
+  as item 1 had it), one hour's rest after, and **5 t of Fuel** from its own hold, up to 10 t with its hold full (the jump's rule
+  for its load). Item 1 first said "no Fuel"; the owner's word of 2026-12-26 asks for a time and a Fuel cost, so it has one.
+  The Fuel is set aside at the order and given back if it is withdrawn.
+- One order at a time, of either kind: no move while a jump is ordered, no jump while a move is; neither while its drive
+  rests. The record is the jump's own (`c.move`) with `local: true`; a save's is believed only when it names the carrier's own
+  system.
+- Shown and withdrawn like a jump: the carrier's screen says "Under orders: it moves to WORLD, in this system, at day …" with
+  **Withdraw the order**; in the orrery the same button on the body it is bound for reads **Withdraw the carrier's order**.
+- At its hour it is by the new body: 5 radii from a world or a moon, 20 of its radii from a star (the companion too). It stays
+  parked by the same port for fitting and selling (only the body changes). Docked aboard, the pilot goes with it and its
+  screen stays open; flying beside it they are left where they were ("without you"), their pad given up; a navigation target
+  set on it follows it. What is stowed in its hangar stays aboard.
+- The button's and the orrery's new words are in all nine languages (`carrierwords.js`; the star map's "Move carrier here" too).
+  It has no key or controller button of its own, as the star map's has none: mouse and touch.
 
 1. The order, from the orrery's **Move carrier here**: a body in the same system (a short move: *start* 2 minutes'
-   preparation, no Fuel), or a body in another system within range (a jump).
+   preparation, no Fuel; as built, 5 t of Fuel: see above), or a body in another system within range (a jump).
 2. Jump range and Fuel: *start* 40 pc per jump (8 times a light ship's), Fuel by distance and by what it carries (as
    0.9.1's weight: the hold, the hangar's ships, the tank), about 1 cell a parsec empty. Several jumps make a route, one
    at a time, as Elite's.

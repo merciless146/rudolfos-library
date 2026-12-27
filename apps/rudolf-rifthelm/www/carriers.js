@@ -220,7 +220,7 @@ function parkedPos(P, bodies, hash) {
 	const a = (h % 3600) / 3600 * 2 * Math.PI, e = ((h >>> 12) % 1000) / 1000 * 0.5 - 0.25, up = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
 	const f0 = Math.abs(up[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], r = [up[1] * f0[2] - up[2] * f0[1], up[2] * f0[0] - up[0] * f0[2], up[0] * f0[1] - up[1] * f0[0]], rl = Math.hypot(...r), rr = r.map(x => x / rl);
 	const fwd = [rr[1] * up[2] - rr[2] * up[1], rr[2] * up[0] - rr[0] * up[2], rr[0] * up[1] - rr[1] * up[0]];
-	return {pos: b.pos.map((x, i) => x + up[i] * b.radius * (w ? PARK.radii : PARK.star)), up, right: rr, fwd, world: w ? w.name : null};
+	return {pos: b.pos.map((x, i) => x + up[i] * b.radius * (w && w.kind != 'star' ? PARK.radii : PARK.star)), up, right: rr, fwd, world: w ? w.name : null};   /* (by a star, the companion too: its 20 radii) */
 }
 /* ---- (the owner, 2026-12-25; plan-rifthelm-drydock-sectors.md Part 9) the decks: main pads for Large and X-Large ships, auxiliary
    pads for Medium ships and smaller, on a carrier and on a constructor ship. Their places are the model's (meshes.js DECK); their
@@ -282,7 +282,7 @@ const fuelFor = (c, d) => Math.max(1, Math.ceil(d * MOVE.fuel * (1 + MOVE.load *
 function canMove(P, star, day) {
 	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
 	if (!star || star.id == null) return {ok: false, why: 'Pick a star.'};
-	if (c.move) return {ok: false, why: c.name + ' is under orders already: it jumps to ' + c.move.name + '.'};
+	if (c.move) return {ok: false, why: c.name + ' is under orders already: it ' + (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + '.'};
 	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
 	if (star.heart) return {ok: false, why: 'Nothing parks at the Maw.'};
 	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
@@ -305,13 +305,42 @@ function orderMove(P, star, world, day) {
 /* the order withdrawn before it jumps: the Fuel goes back in the hold */
 function cancelMove(P) {
 	const c = of(P); if (!c || !c.move) return {ok: false, why: 'It has no orders.'};
-	c.hold.Fuel = (c.hold.Fuel || 0) + c.move.fuel; const to = c.move.name; delete c.move; return {ok: true, to};
+	c.hold.Fuel = (c.hold.Fuel || 0) + c.move.fuel; const to = c.move.local ? c.move.world || c.move.name : c.move.name; delete c.move; return {ok: true, to};
+}
+/* ---- a move within a system (the carriers plan, Part 4, item 1; the owner, 2026-12-26: "Moves within a system") ----
+   Ordered from the orrery ("Move carrier here", a body picked): to a star, a world or a moon of the system it is parked in, one
+   the pilot has found (the orrery shows no other). In the spirit of the jump, shorter: it makes ready for SHIFT.prep (two hours of
+   the clock: two minutes of play), moves, and rests SHIFT.cool; it burns SHIFT.fuel tonnes of Fuel from its hold empty, up to twice
+   that with its hold full (the jump's rule for its load), set aside at the order and given back if it is withdrawn. The same
+   record as a jump's, with `local`: c.move = {star (its own), p, name (the star's), world (the body, or null: the main star), at,
+   fuel, local: true}. One order at a time, of either kind. */
+const SHIFT = {prep: 2 / 24, cool: 1 / 24, fuel: 5};
+const shiftFuel = c => Math.max(1, Math.round(SHIFT.fuel * (1 + MOVE.load * Math.min(1, held(c) / CARRIER.hold))));   /* (to the nearest tonne) */
+/* may it be moved to body ({name, kind: 'star' | 'planet' | 'moon', main: the system's main star}) of the system starId? */
+function canShift(P, starId, body, day) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (c.at.star != starId) return {ok: false, why: c.name + ' is not in this system: send it here from the star map first.'};
+	if (!body || typeof body.name != 'string' || !body.name || !['star', 'planet', 'moon'].includes(body.kind)) return {ok: false, why: 'A carrier parks by a star, a world or a moon.'};
+	if (c.move) return {ok: false, why: c.name + ' is under orders already: it ' + (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + '.'};
+	const world = body.main ? null : body.name;
+	if ((c.at.world || null) == world) return {ok: false, why: c.name + ' is parked there.'};
+	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last move.'};
+	const fuel = shiftFuel(c), have = c.hold.Fuel || 0;
+	if (have < fuel) return {ok: false, fuel, why: 'The move burns ' + fuel.toLocaleString('en') + ' t of Fuel from its hold (' + Math.floor(have).toLocaleString('en') + ' t aboard).'};
+	return {ok: true, fuel, at: day + SHIFT.prep, world, to: body.name};
+}
+function orderShift(P, starId, body, day) {
+	const r = canShift(P, starId, body, day); if (!r.ok) return r; const c = of(P);
+	c.hold.Fuel -= r.fuel; if (c.hold.Fuel <= 0) { delete c.hold.Fuel; if (c.cost) delete c.cost.Fuel }
+	c.move = {star: c.at.star, p: c.at.p.slice(), name: c.at.star == starId && body.main ? body.name : c.at.name, world: r.world, at: r.at, fuel: r.fuel, local: true};
+	return Object.assign({carrier: c}, r);
 }
 /* as the clock goes: at its hour it jumps and is there. {jumped: true, from (the place it left), to (its record's new place)} or null */
 function moveTick(P, day) {
 	const c = of(P); if (!c || !c.move || day < c.move.at) return null;
-	const from = c.at, m = c.move; c.at = {star: m.star, p: m.p.slice(), port: 'orbital', name: m.name, world: m.world || null}; c.ready = m.at + MOVE.cool; delete c.move; carry(P);
-	return {jumped: true, from, to: c.at, name: c.name};
+	const from = c.at, m = c.move, local = !!m.local && m.star == c.at.star;   /* (a move within its system: only the body it is parked by changes) */
+	c.at = local ? Object.assign({}, c.at, {p: c.at.p.slice(), world: m.world || null}) : {star: m.star, p: m.p.slice(), port: 'orbital', name: m.name, world: m.world || null}; c.ready = m.at + (local ? SHIFT.cool : MOVE.cool); delete c.move; carry(P);
+	return {jumped: !local, local, from, to: c.at, name: c.name};
 }
 /* a record from a save: itself made safe, or null */
 function clean(x) {
@@ -324,6 +353,7 @@ function clean(x) {
 	/* (its orders, and its drive's rest: 2026-12-26) */
 	const mv = obj(x.move) && typeof x.move.star == 'string' && Array.isArray(x.move.p) && x.move.p.length == 3 && x.move.p.every(num) && typeof x.move.name == 'string' && x.move.name.length <= 60 && num(x.move.at) && num(x.move.fuel) && x.move.fuel >= 0
 		? {star: x.move.star, p: x.move.p.slice(), name: x.move.name, world: typeof x.move.world == 'string' ? x.move.world.slice(0, 60) : null, at: x.move.at, fuel: x.move.fuel} : null;
+	if (mv && x.move.local === true && mv.star == x.at.star) mv.local = true;   /* (a move within its system) */
 	/* (the services aboard) its market's orders */
 	let market = null; if (obj(x.market) && obj(x.market.orders)) { market = {orders: {}, day: num(x.market.day) ? Math.floor(x.market.day) : null};
 		for (const [g, o] of Object.entries(x.market.orders).slice(0, 80)) { if (!Object.prototype.hasOwnProperty.call(E.GOODS, g) || !obj(o)) continue; const pr = v => num(v) && v > 0 && v <= MARKET.max ? v : null, tn = (v, d) => num(v) && v >= 0 && v <= CARRIER.hold ? Math.floor(v) : d, buy = pr(o.buy), sell = pr(o.sell);
@@ -331,6 +361,6 @@ function clean(x) {
 	return Object.assign(market ? {market} : {}, {name: x.name, at: {star: x.at.star, p: x.at.p.slice(), port: x.at.port, name: x.at.name, world: typeof x.at.world == 'string' ? x.at.world : null}, bought: x.bought, paid: {amount: x.paid.amount, code: x.paid.code}, services, hold, cost, fuel: num(x.fuel) && x.fuel >= 0 ? Math.min(x.fuel, CARRIER.tank) : 0},
 		mv ? {move: mv} : {}, num(x.ready) ? {ready: x.ready} : {});
 }
-const RiftCarriers = {BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);

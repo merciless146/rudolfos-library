@@ -1841,6 +1841,7 @@ function mapAct(act) {
 	else if (act == 'route') { if (map.sel && map.ready) plot(map.sel); else if (!map.sel) say('Pick a star first', '#f2a33a') }
 	else if (act == 'routeBy') { game.settings.controls.routeBy = routeBy() == 'fuel' ? 'jumps' : 'fuel'; map.routeBy = routeBy(); persist(); Snd.cue('tick'); if (game.route && game.route.toStar && map.ready) plot(game.route.toStar); else say(tr('Routes plotted by') + ': ' + tr(routeBy() == 'fuel' ? 'Least fuel' : 'Fewest jumps').toLowerCase(), '#6cc9e8') }
 	else if (act == 'course') orreryCourse();
+	else if (act == 'shift') carrierShift();   /* (your carrier, moved to the body picked in the orrery: carriers.js SHIFT) */
 }
 /* (0.9.20) the orrery's course (carriers plan Part 2, item 4): to a body in this system, it becomes the navigation
    target (cruise flies there, and the Autopilot Computer flies cruise for you if it is on); in another system, a
@@ -2941,7 +2942,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3257,7 +3258,7 @@ function carrierHere() {
 /* ---------------- (the carriers plan, Part 4; the owner, 2026-12-26) moving the carrier ----------------
    Ordered from the star map (a star picked, "Move carrier here"); it makes ready for ten hours of the clock, jumps, and is there.
    Aboard when it jumps, the pilot goes with it; flying beside it, they are left; elsewhere, its arrival is told. */
-const mapCarrier = () => { const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (map) map.carrier = c ? {name: c.name, at: c.at.star, move: c.move ? c.move.star : null} : null };
+const mapCarrier = () => { const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (map) map.carrier = c ? {name: c.name, at: c.at.star, world: c.at.world || null, move: c.move ? c.move.star : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null} : null };   /* (world, local, moveWorld: for the orrery, its move within a system) */
 function carrierOrder(star) {
 	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P); if (!c) return;
 	if (c.move && c.move.star == star.id) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
@@ -3268,9 +3269,29 @@ function carrierOrder(star) {
 	if (r.ok) { persist(); if (Port.isOpen() && Port.refresh) Port.refresh() }
 	mapCarrier();
 }
+/* (the carriers plan, Part 4, item 1; the owner, 2026-12-26) a move within its system, ordered from the orrery: the body picked
+   there, "Move carrier here"; the same button on the body it is bound for withdraws the order */
+function carrierShift() {
+	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P), t = map && map.orrery && map.orrery.target(); if (!c) return;
+	if (!t || !t.o) { say('Pick a body in the orrery first', '#f2a33a'); Snd.cue('refused'); return }
+	const o = t.o, body = {name: o.name, kind: o.main || o.companion ? 'star' : o.kind, main: !!o.main}, world = body.main ? null : body.name;
+	if (c.move && c.move.local && c.at.star == t.star.id && (c.move.world || null) == world) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
+	const r = Cr.orderShift(game.P, t.star.id, body, game.day);
+	say(r.ok ? c.name + ': making ready to move to ' + o.name + ' (' + r.fuel.toLocaleString('en') + ' t of Fuel). It moves at ' + T.clock(r.at).text + '. Be aboard to go with it.' : r.why, r.ok ? '#7fd1a8' : '#f2a33a'); Snd.cue(r.ok ? 'clearance' : 'refused');
+	if (r.ok) { persist(); if (Port.isOpen() && Port.refresh) Port.refresh() }
+	mapCarrier();
+}
 function carrierMoveStep() {
 	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !c.move || !scene) return;
 	const r = Cr.moveTick(game.P, game.day); if (!r) return;
+	if (r.local) {   /* (within its system: it is by another body now; aboard, the pilot is with it; flying by it, left where they were) */
+		const here = r.to.star == game.star.id, was = game.cs, with_ = here && game.aboard && game.docked, pad = was && was.pad, nav = game.nav && game.nav.kind == 'carrier', tgt = game.tgt && game.tgt.kind == 'carrier', where = r.to.world || game.star.name;
+		if (here) { carrierHere(); if (game.cs) { if (nav) game.nav = game.cs; if (tgt) game.tgt = game.cs } }
+		if (with_ && game.cs) { game.cs.pad = pad; s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0]; if (Port.isOpen()) openCarrier(true); say(r.name + ' has moved to ' + where + ', and you with it.', '#7fd1a8'); Snd.cue('arrive') }
+		else { if (here && game.clearance && game.clearance.port == CARRIER_ID) { if (game.ap && game.ap.mode == 'dock') game.ap = null; Atc.release(carrierAtc(), 'me'); game.clearance = null }
+			say(r.name + ' has moved to ' + where + (here && was && len(sub(s.p, was.pos)) < 50000 ? ', without you.' : '.'), '#7fd1a8'); Snd.cue('clearance') }
+		mapCarrier(); persist(); return;
+	}
 	const to = T.starAt(r.to.star, r.to.p);
 	if (game.aboard && game.docked && to && !wingOn()) {   /* (aboard: with it) */
 		enterSystem(to); if (game.cs) { s.p = add(game.cs.pos, mul(game.cs.at.up, 250)); s.v = [0, 0, 0]; s.w = [0, 0, 0] } populate();
