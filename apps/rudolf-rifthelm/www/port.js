@@ -145,6 +145,40 @@ function dockCard() {
 		+ '<h2>Guests and the hold</h2><p class="small" id="crStores">' + (Cr.storesOpen(c) ? 'Guests aboard may refuel and rearm from the Fuel and Munitions in its hold, at no charge, where those services are fitted.' : 'Its Fuel and Munitions are kept for you: guests may dock, repair and sell their data, but draw nothing from the hold.') + '</p>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crstores">' + (Cr.storesOpen(c) ? 'Keep the stores for yourself' : 'Open the stores to guests') + '</button></div></section>';
 }
+/* ---------- (plan-rifthelm-drydock-sectors.md, Part 9, item 5) moored to a colony's constructor ship: the build's own screen.
+   What the build needs, what it has, what the pilot's hold has of it; the goods go over from the hold as they are (no flying
+   them down to a site on the ground); and the way out. Not a port: no market, no services. env: {build: true, colony, world,
+   ground, padWord, carrier (the pilot's own carrier's name when it is parked here: its hold gives too), give() -> {ok, text,
+   done}, onLaunch} (the flag is "build": "constructor" is every object's own) ---------- */
+function openBuild(e) {
+	env = e; root = document.getElementById('port'); root.hidden = false; mkt = {build: true, currency: 'SU', holder: null, prices: {}};
+	root.onclick = buildClick; root.onkeydown = null; root.oninput = null;
+	buildDeck(); const b = root.querySelector('[data-act="cbgive"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus();
+}
+function buildDeck() {
+	const c = env.colony, me = env.P, ship = env.ship, K = Co.PORTS[c.port], built = c.stage != 'building', left = built ? {} : Co.left(c), goods = Object.keys(c.need || {}).sort();
+	const have = g => Math.min(left[g] || 0, (me.cargo || {})[g] || 0), can = goods.reduce((t, g) => t + have(g), 0), Cr = window.RiftCarriers, dep = env.carrier && Cr && Cr.of(me) ? Cr.of(me).hold : null, depCan = dep ? goods.reduce((t, g) => t + Math.min(Math.max(0, (left[g] || 0) - have(g)), Math.floor(dep[g] || 0)), 0) : 0;
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>Building your ' + esc(K.name.toLowerCase()) + (env.ground ? ' on ' : ' at ') + esc(env.world) + '</span></div><div class="pt-stats">'
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Built', Math.round(Co.progress(c) * 100) + '%', true) + '</div></header>';
+	const rows = goods.map(g => { const need = c.need[g], got = Math.min(need, c.got[g] || 0), l = left[g] || 0, h = (me.cargo || {})[g] || 0;
+		return '<div class="pt-rep" data-cbgood="' + esc(g) + '"><span>' + esc(g) + (h ? ' <span class="' + (l ? 'gold' : 'muted') + '" data-cbhold>· ' + fmt(h) + ' t in your hold</span>' : '') + '</span><span class="num">' + fmt(got) + ' / ' + fmt(need) + ' t</span><span class="' + (l ? 'muted' : 'good') + '">' + (l ? fmt(l) + ' t to come' : 'all in') + '</span></div>' }).join('');
+	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="cbBuild"><h2>The build</h2>'
+		+ (built ? '<p id="cbDone">The ' + esc(K.name.toLowerCase()) + ' is built. It opens tomorrow.</p>'
+			: '<p>Moored' + (env.padWord ? ' at ' + esc(env.padWord) : '') + '. The goods the build needs go over straight from your hold' + (env.ground ? ': nothing has to be flown down to the site.' : '.') + '</p>'
+				+ '<p class="small" id="cbDue">' + Math.round(Co.progress(c) * 100) + '% built · to be finished by day ' + c.due + ' (' + Math.max(0, Math.ceil(c.due - env.day)) + ' days)' + (c.dry == 'with' ? ' · a drydock is built with it' : '') + '</p>')
+		+ '<div id="cbGoods">' + rows + '</div>'
+		+ (built ? '' : '<p class="small" id="cbCan">' + (can ? fmt(can) + ' t in your hold are wanted.' : 'Nothing in your hold is wanted here.') + (dep ? ' ' + esc(env.carrier) + ', parked here, gives from its hold too' + (depCan ? ': ' + fmt(depCan) + ' t.' : ' (nothing wanted is aboard it).') : '') + '</p>')
+		+ '<div class="pt-btns">' + (built ? '' : '<button class="pt-primary" data-act="cbgive"' + (can || depCan ? '' : ' disabled') + '>Hand over from the hold</button>') + '<button class="' + (built ? 'pt-primary' : 'pt-ghost') + '" data-act="launch">Cast off</button></div>'
+		+ '<p class="muted small">A constructor is no port: nothing is bought, sold or mended here. Hired haulage and your own carrier deliver here as well.</p></section></main></div>';
+}
+function buildClick(e) {
+	const t = e.target.closest && e.target.closest('[data-act]'); if (!t || t.disabled) return;
+	const act = t.dataset.act;
+	if (act == 'menu') { if (env.onMenu) env.onMenu(); return }
+	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
+	if (act == 'cbgive') { const E0 = env, r = E0.give(); E0.say(r.text, r.ok ? '#7fd1a8' : '#f2a33a'); E0.cue(r.ok ? 'scoop' : 'refused'); if (env !== E0) return;   /* (the port built: the constructor cast the ship off, and this screen is shut) */
+		buildDeck(); const b = root.querySelector('[data-act="cbgive"]:not([disabled])') || root.querySelector('[data-act="launch"]'); if (b) b.focus() }
+}
 function deck() {
 	if (env.guest) { guestDeck(); return }
 	const Cr = window.RiftCarriers, me = env.P, c = Cr.of(me), ship = env.ship, has = id => Cr.has(me, id);
@@ -1170,5 +1204,5 @@ function key(e) {
 }
 function focusScreen() { const b = root.querySelector('.pt-main button:not([disabled]), .pt-main select') || root.querySelector('[data-screen="' + screen + '"]'); if (b) b.focus() }
 
-window.RiftPort = {refresh: () => { if (env) { if (env.carrier) deck(); else render() } }, clock: clockTick, open, openCarrier, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
+window.RiftPort = {refresh: () => { if (env) { if (env.build) buildDeck(); else if (env.carrier) deck(); else render() } }, clock: clockTick, open, openCarrier, openBuild, close, isOpen: () => !!env, focus: () => { if (env) focusScreen() }};
 })();

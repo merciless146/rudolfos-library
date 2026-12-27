@@ -37,9 +37,11 @@ item 1 was built):
   the port as well, which gave nothing before; the colony's card has a Trade line that says so).
 
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
-  solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Left: docking at a
-  constructor ship in the game and its build screen (item 5, track D's fifth piece); who may dock at another pilot's carrier
-  (item 7) and the deck's edge lights (item 6) are the carriers' (track C, plan-rifthelm-carriers.md).
+  solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Docking at a
+  constructor ship in the game and its build screen (item 5) are built (track D: `play.js` `siteAsk`, `siteStep`, `siteAboard`,
+  `openBuild`; `port.js` `openBuild`). Left: the constructor is not a solid yet (a hull flies through it), its pads are not
+  shared among a wing's pilots, and the deck's edge lights (item 6); who may dock at another pilot's carrier (item 7) is the
+  carriers' (track C, plan-rifthelm-carriers.md).
 
 - **Part 10, the Rift as a way across: built** (PRs #329 and #334), the list of the black holes within reach too (track D:
   `travel.js` `holesNear`, `map.js` `holesPanel`, the map's Holes button with the phaser).
@@ -262,8 +264,13 @@ the comms array (bottom-side). The cargo containers will occupy the front of the
 the XL pads and the tips of the pontoons will be where the cargo containers go.": built so.
 
 **Built next** (the second stage): the autopilot's deck landing (`autopilot.js` `dockDeck`), and the carrier as a solid
-(`carriers.js` `SOLID`, `hit`). **Not built:** docking at a constructor ship in the game and its build screen (item 5); the
-wing's guests and other pilots' carriers (items 4 and 7); the deck's edge lights (item 6).
+(`carriers.js` `SOLID`, `hit`). **Built last** (item 5, track D): docking at a constructor ship in the game, and its build screen. N within
+10 km of a colony's constructor asks its controller for a pad (the mooring for a Large or an X-Large hull, an auxiliary pad for a
+smaller one, none for a capital ship); set down by hand, or by the autopilot with N again, the ship is moored and the build's own
+screen opens (what the build needs, has, and what the hold has of it; Hand over; Cast off), over a site on the ground too, where
+the constructor turns with the world. The old way stays: within 3 km and under 60 m/s N hands over without setting down.
+**Not built:** the constructor as a solid; its pads shared in a wing; other pilots' carriers (item 7, the carriers' plan);
+the deck's edge lights (item 6).
 
 ## Part 10. The Rift as a way across the galaxy
 
