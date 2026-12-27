@@ -30,7 +30,7 @@ try {
 	/* the Rift's worlds */
 	const sample = G.sampleGalaxy(2500, 31).filter(s => s.kind == 'star').map(G.riftOf), sys = sample.map(s => G.system(s)), pl = sys.flatMap(x => x.planets);
 	const norm = G.sampleGalaxy(2500, 31).filter(s => s.kind == 'star').map(s => G.system(s));
-	ok('8. its worlds are its own (drawn afresh), and nothing lives on any of them', pl.length > 1000 && pl.every(p => !p.alive && !p.life && p.rift) && JSON.stringify(sys.slice(0, 20).map(x => x.planets.length)) != JSON.stringify(norm.slice(0, 20).map(x => x.planets.length)));
+	ok('8. its worlds are its own (drawn afresh), and nothing the galaxy grew lives on any of them: only its habitable worlds with vegetation are living worlds (the Ultra worlds plan, Part 1 item 6: rifthelm_riftlife_t.js)', pl.length > 1000 && pl.every(p => !p.life && p.rift && (!p.alive || (G.riftHabitable(p) && !!p.flora))) && JSON.stringify(sys.slice(0, 20).map(x => x.planets.length)) != JSON.stringify(norm.slice(0, 20).map(x => x.planets.length)));
 	const withRock = sys.filter(x => x.planets.some(p => !p.gas)), ruins = withRock.filter(x => x.planets.some(p => p.precursor)).length / withRock.length;
 	ok('9. Precursor ruins in about one system in ten with a rocky world; no other ruins there', ruins > 0.06 && ruins < 0.14 && pl.every(p => !p.ruins || p.precursor), (ruins * 100).toFixed(1) + '%');
 	const has = g => pl.filter(p => p.res.includes(g)).length;

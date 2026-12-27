@@ -542,7 +542,8 @@ Tested in `tests/rifthelm_rift_t.js` (35 checks). End-game play, beyond the Maw.
   Other black holes in the Rift are wormholes to random Rift stars.
 - **The galaxy upside down.** Every Rift star is a normal star turned over (its height above the galactic plane
   the other way), the same in class, mass and age, its name written backwards (Kaveth becomes Htevak); its id is
-  the normal one after `R:`. Its worlds are drawn afresh, so they're its own. Nothing lives on any of them.
+  the normal one after `R:`. Its worlds are drawn afresh, so they're its own. Nothing lives on any of them (until 2026-12-27: its habitable
+  worlds are living worlds or Wastelands now, [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 9).
 - **Its riches.** Rocky worlds hold **nullite** (40%) and **voidglass** (15%); gas giants **aetherium** (50%). Its
   rings and belts carry the same ores as well as the usual. In about one system in ten with a rocky world lie
   **Precursor ruins**, guarded by Precursor guardians (Riftborn-strong). Surveying one yields **Precursor relics**

@@ -7,14 +7,18 @@ G key. The orrery of a system shows the planetary bodies in that system only if 
 planets themselves have been discovered by the player - otherwise, only the main and secondary stars are visible on
 it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** Part 1 built in Rifthelm 0.9.13 (PR #169); Part 2 in 0.9.16 (its tab and drawing, PR #175) and 0.9.20
-(its controls, "Show in orrery", a course to a body and touch; Part 2's second PR), and **Move carrier here** with
-Part 4's move within a system; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
-back, the save; `carriers.js`); its model, pads, docking and hold since; **what its services do aboard** (Part 3, item 4: the
-owner, 2026-12-26, "Services that work"; see "As built: the services" under Part 3); Part 4 in part; the rest of Parts 4 to 7
-not yet built, but **the wing's guests and the host's carrier** (Part 5, item 3, in its first form: seen, docked at, carried
-along). Numbers marked *start* are starting values, to be tuned in play. The
-owner's decisions of 2026-12-08 are in (see "Decided" at the end).
+**Status** (read from the code, 2026-12-27): **Parts 1 and 2 are built** (the orrery's data, 0.9.13, PR #169; its tab and
+drawing, 0.9.16, PR #175; its controls, 0.9.20), with the orrery's **Move carrier here**. **Part 3 is built:** owning one
+(0.9.96: buying, naming, one to a pilot, services fitted, selling back, the save; `carriers.js`), its model and its hold
+(0.9.100), its pads, the flown docking and its solid hull (plan-rifthelm-drydock-sectors.md Part 9), and what its services do
+aboard ("As built: the services" under Part 3); the market is standard and free. **Part 4 is built but for** a route of
+several jumps given at once (item 2), the power's notice on arrival (item 5) and the star map's mark of where it is: the jump
+from the star map and the move within a system from the orrery are in. **Part 5 in part:** nothing attacks it, free traders
+work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
+carried along (item 3, in its first form); not built are the security patrols about it (item 1), a guest's use of its
+services and the permission list (item 3), and the host's carrier on a guest's orrery and star map. **Parts 6 and 7 are not
+built. Part 8** (the Rift drive) is planned only and waits on the owner's answers at its end. Numbers marked *start* are
+starting values, to be tuned in play. The owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
 
@@ -94,8 +98,8 @@ cartographic sensor is now sold in grades C, B and A. A record of everything fou
 and 4's details. **Its controls built in 0.9.20 (Part 2's second PR)** (`map.js`, `orrery.js`, `play.js`; 17 checks in
 `tests/rifthelm_orrery_map_t.js`, 13 in `tests/rifthelm_orrery_course_browser_t.js`): "Show in orrery" (the galaxy
 panel's button, or O), the controller's shoulder buttons, the d-pad stepping through the bodies, a course to a body
-(Enter, Course or A), picking again to zoom, and the same by touch (item 5). Still to come: **Move carrier here**,
-with Part 4. As built: Tab is the target key (rebindable); docked at a port, its system counts as found whole (the
+(Enter, Course or A), picking again to zoom, and the same by touch (item 5). **Move carrier here** came with
+Part 4 (see "As built: the move within a system" there). As built: Tab is the target key (rebindable); docked at a port, its system counts as found whole (the
 nav beacon's data); the shoulder buttons are the yaw buttons (so A and D switch the tabs too); a course to a body in
 another system is a route there, the body the navigation target on arrival (not kept in the save).
 1. A second tab in the map. G opens the map on the Galaxy tab, as now; a tab bar at the top (Galaxy | Orrery), a key to
@@ -117,7 +121,7 @@ another system is a route there, the body the navigation target on arrival (not 
 **Its first PR built in 0.9.96** (`carriers.js`, the shipyard's "Fleet carrier" card in `port.js`, `save.js`; 17 checks in
 `tests/rifthelm_carrier_t.js`): items 1 (buying and naming; sold wherever capital ships are built, in the port's coin, not to
 a pilot at odds with its power), 4 as far as fitting goes (each service bought once, where the carrier is parked; what they
-do aboard comes with docking), 5 and 6. As built: it is sold back, and its services fitted, at the port it is parked by
+do aboard is built since: "As built: the services" below), 5 and 6. As built: it is sold back, and its services fitted, at the port it is parked by
 (docked aboard, once it has a dock); the record is `P.carrier`.
 **Its second PR built in 0.9.100** (13 checks in `tests/rifthelm_carrierdeck_browser_t.js`, 9 more in
 `tests/rifthelm_carrier_t.js`, 5 in `tests/rifthelm_yardmodels_t.js`): item 2 (`meshes.js` ownCarrier: two hulls, a deck
@@ -164,7 +168,8 @@ silent, the simplest rule consistent with a starport's was taken, and is recorde
   no "open to them" switch yet, an order is the switch.)
 - **Cartographics.** Survey data is sold aboard as at a port no power holds (`explore.js` sell: in the pilot's home coin, at
   92%), and discoveries are named there.
-Not built here: a wing guest's use of the services (Part 5, item 3), and a permission list.
+Not built here: a wing guest's use of the services (Part 5, item 3), and a permission list. The record's separate `fuel`
+tank (`CARRIER.tank`) is kept in the save and used by nothing: its Fuel is the Fuel in its hold.
 1. Buying: at a great port's shipyard, 250,000,000 SU (the owner, 2026-12-26; it began at 3,000,000,000), one
    per pilot, named by the pilot. It is delivered to the port's system and parks by the port's world.
 2. Its model: its own design, not a Bastion (the small factions' carriers keep theirs); about 1.8 km, flat deck with
@@ -173,12 +178,14 @@ Not built here: a wing guest's use of the services (Part 5, item 3), and a permi
 3. Pads and docking: *start* 4 S, 4 M, 4 L, and a capital berth; docking as at a port (`scene.js` STATION with its own
    dock).
 4. Services (each fitted for a price, once; no upkeep): hangar (ships and modules, as `hangar.js`, moving with the
-   carrier), refuel, repair and rearm, a refinery (Fuel from Water ice and Coal), a market (you set what it buys and
-   sells and at what price), cartographics (sell survey data there).
+   carrier), refuel, repair and rearm, a refinery (Fuel from Water ice and Coal), cartographics (sell survey data there);
+   and a market (you set what it buys and sells and at what price), which is standard since 2026-12-26: on every carrier,
+   nothing to fit or pay.
 5. No upkeep (the owner, 2026-12-08): it costs its price and its services' prices, and nothing while it sits or
    moves (its Fuel aside). One per pilot: a second cannot be bought while one is owned. Selling it back: half its
    price, at any time, docked aboard (what is stored aboard must be moved off first, or goes to the nearest port's
-   storage).
+   storage). As built: sold at the shipyard of the port it is parked by (not from its own deck), and refused while goods are in its hold or a ship or
+   module in its hangar; nothing is sent to a port's storage for the pilot.
 6. Tests: buying and naming; one per pilot; the save; services and their prices; selling it back.
 7. Its hold, for a colony's goods (the owner, 2026-12-23: "Demonstrate the use of player-owned carriers to facilitate the
    transport of the large amounts of cargo necessary"): *start* 25,000 t (a station's whole 8,000 t and more; a great port's
@@ -195,7 +202,10 @@ map's card ("Move carrier here"), 40 pc a jump, ten hours of the clock making re
 (a tonne a parsec empty, twice that full) in place of items 2's cells and weights, going with it when docked aboard, the forbidden
 places of item 4 but the safety distance, and the save. **The short move within a system and the orrery's button (item 1)**
 built next (the owner, 2026-12-26: "Moves within a system"; see "As built: the move within a system" below). **Not built:** a
-route of several jumps given at once (item 2), the power's notice on arrival (item 5), the star map's mark of where it is.
+route of several jumps given at once (item 2), the power's notice on arrival (item 5), the star map's mark of where it is
+(its card says "is parked here" and "is under orders to jump here" for the star picked; nothing is drawn on the map itself).
+Of item 3: a pilot flying nearby is not told beforehand to land; they are told when it has gone ("without you"). Of item 6's
+tests: all but the notice and the route (`tests/rifthelm_carriermove_t.js`, `tests/rifthelm_carriermove_browser_t.js`).
 
 **As built: the move within a system** (`carriers.js` `SHIFT`, `canShift`, `orderShift`; `orrery.js`'s panel button; `play.js`
 `carrierShift`, `carrierMoveStep`; `carrierwords.js`; 19 checks in `tests/rifthelm_carriershift_t.js`, 16 in
@@ -237,6 +247,12 @@ route of several jumps given at once (item 2), the power's notice on arrival (it
    parking orbit, the save mid-jump (it resumes).
 
 ### Part 5. In the world
+**Built in part.** Item 1: nothing attacks it (no ship targets it and its hull takes no damage; fighting near it is under
+the system's own rules); **the security patrols about it are not built.** Item 2: free traders work its market by the
+pilot's standing orders (an order is the switch: "As built: the services", Market), and parked in a system where the pilot
+builds it is the depot (Part 3, item 7). Item 3: in its first form, below. Item 4's tests: the depot and the traffic in
+`tests/rifthelm_carrier_t.js` and `tests/rifthelm_carriersvc_t.js`, the wing's docking in `tests/rifthelm_carrierwing_t.js`
+and its browser test.
 1. Never attacked (the owner, 2026-12-08): no NPC targets it or its market, and its hull takes no damage. It is
    patrolled by the security of the system it is parked in, as that system's stations are (`encounters.js`: the
    holder's patrols, by the system's security, now also about the carrier); a wild or lawless system has none, so
@@ -306,9 +322,10 @@ the single day it takes for a normal ship to jump between the Rift and normal sp
 should be appropriately determined alongside the other optional service modules provided by a carrier." Not built.
 Numbers are *start*.
 
-1. **A seventh optional service, the Rift drive** (`carriers.js` `CARRIER.services`), fitted like the others where the
-   carrier is parked at a shipyard that builds capital ships. **Price: 35 million SU**, the dearest of the services (the
-   market is 21, the refinery 16.5, the hangar 12.5, repair and rearm 8.5, refuel and cartographics 4 each; the carrier
+1. **A sixth optional service, the Rift drive** (`carriers.js` `CARRIER.services`; the seventh service with the market,
+   which is standard and free on every carrier since 2026-12-26), fitted like the others where the carrier is parked at a
+   shipyard that builds capital ships. **Price: 35 million SU**, the dearest of the services (the refinery is 16.5, the
+   hangar 12.5, repair and rearm 8.5, refuel and cartographics 4 each: 45.5 for those five, 80.5 with it; the carrier
    itself 250): it is the one service that takes the carrier, and everything and everyone aboard, somewhere no other
    road leads a carrier.
 2. **What it does:** from wherever the carrier is parked, in either galaxy, it crosses to the other: no black hole to

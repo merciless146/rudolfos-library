@@ -62,6 +62,8 @@ const ICONS = {
 	Forest: [disc, ['p', 0, -7, 3.4, -1.5, 1.8, -1.5, 5, 4, -5, 4, -1.8, -1.5, -3.4, -1.5], ['l', 0, 4, 0, 7.5]],
 	EarthLike: [['C', 0, 0, 7.6], ['c', 0, 0, 10.8, 150, 300], ['c', 0, 0, 10.8, 330, 480], ['p', -4.5, -3, -0.5, -5.2, 2, -2.5, 0.5, 0, -2.5, 1.5], ['l', 2, 6.8, 2.5, 3, 6.5, 2.5]],
 	Exotic: [disc, (() => { const p = ['l']; for (let i = 0; i <= 30; i++) { const a = i * 0.42, r = 0.6 + i * 0.215; p.push(r * Math.cos(a), r * Math.sin(a)) } return p })()],
+	/* (the Ultra worlds plan, Part 9) a Wasteland: a world cracked across, with the Riftborn's dark marks on it */
+	Wasteland: [disc, ['l', -8.6, -3.5, -4.5, -1.5, -5.5, 1.5, -1, 2.5, -2, 5.5, 2, 9], ['l', -4.5, -1.5, -0.5, -4.5, 3.5, -3.5, 5.5, -7.5], ['l', -1, 2.5, 3.5, 1.5], ['C', 5.2, 3.6, 1.5], ['C', -5.2, 5.2, 0.9]],
 	Gas: [disc, ['l', -7.7, -5.5, 7.7, -5.5], ['l', -9.3, -2, 9.3, -2], ['l', -9, 3, -1.3, 3], ['l', 6.3, 3, 9, 3], ['l', -7, 6.4, 7, 6.4], ['e', 2.5, 3, 3.6, 1.8]],
 	rings: [['e', 0, 0, 11.8, 4.8, -22], ['e', 0, 0, 7.2, 2.2, -22]],
 	/* stars (galaxy.js evolve's kinds) */
@@ -97,7 +99,7 @@ const color = (C, g) => C[GROUPS[g]] || C.text;
 const PORT = {trefoil: 'Small outpost', bloom: 'Colony port', lantern: 'System port', geode: 'Asteroid port', halo: 'Capital port', anchorage: 'Precursor anchorage'},
 	SURFACE = {camp: 'Mining camp', outpost: 'Surface outpost', settlement: 'Settlement', starport: 'Surface starport', field: 'Heavy landing field', base: 'Forward base'},
 	SITE = {field: ['ruins', 'Ruin field'], precursor: ['precursor', 'Precursor site'], outlier: ['waystation', 'Waystation ruin'], hulk: ['hulk', 'Hulk'], wreck: ['crash', 'Wreck']},
-	WORLD = {Barren: 'Barren world', Desert: 'Desert world', Ocean: 'Ocean world', Tundra: 'Tundra world', Terra: 'Terran world', Forest: 'Forest world', EarthLike: 'Earth-like world', Exotic: 'Exotic world', Gas: 'Gas giant'},
+	WORLD = {Barren: 'Barren world', Desert: 'Desert world', Ocean: 'Ocean world', Tundra: 'Tundra world', Terra: 'Terran world', Forest: 'Forest world', EarthLike: 'Earth-like world', Exotic: 'Exotic world', Gas: 'Gas giant', Wasteland: 'Wasteland world'},
 	STAR = {'star': ['star', 'Main-sequence star'], 'giant': ['giant', 'Giant star'], 'white dwarf': ['dwarf', 'White dwarf'], 'neutron star': ['neutron', 'Neutron star'], 'wolf-rayet': ['wolfrayet', 'Wolf-Rayet star'], 'black hole': ['hole', 'Black hole']};
 /* a station's class: the scene's (scene.js STATION: an anchorage has a shape of its own), else the port's */
 const classOf = (st, port) => st && PORT[st.cls] ? st.cls : port && PORT[port.cls] ? port.cls : 'trefoil';
@@ -153,6 +155,7 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Forest world': ['Mundo boscoso', 'Mundo florestal', 'Monde forestier', 'Waldwelt', 'Лесной мир', '森林世界', '森の星', '숲 세계'],
 	'Earth-like world': ['Mundo gemelo de la Tierra', 'Mundo gêmeo da Terra', 'Monde jumeau de la Terre', 'Erdgleiche Welt', 'Двойник Земли', '孪生地球', '第二の地球', '쌍둥이 지구'],
 	'Exotic world': ['Mundo exótico', 'Mundo exótico', 'Monde exotique', 'Exotische Welt', 'Экзотический мир', '奇异世界', '異質な星', '이색 세계'],
+	'Wasteland world': ['Mundo devastado', 'Mundo devastado', 'Monde dévasté', 'Ödwelt', 'Опустошённый мир', '废土世界', '荒廃した星', '황무지 세계'],
 	'Gas giant': ['Gigante gaseoso', 'Gigante gasoso', 'Géante gazeuse', 'Gasriese', 'Газовый гигант', '气态巨行星', '巨大ガス惑星', '가스 행성'],
 	'Main-sequence star': ['Estrella de secuencia principal', 'Estrela da sequência principal', 'Étoile de la séquence principale', 'Hauptreihenstern', 'Звезда главной последовательности', '主序星', '主系列星', '주계열성'],
 	'Giant star': ['Estrella gigante', 'Estrela gigante', 'Étoile géante', 'Riesenstern', 'Звезда-гигант', '巨星', '巨星', '거성'],

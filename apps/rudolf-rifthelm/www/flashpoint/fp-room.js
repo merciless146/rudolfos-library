@@ -26,8 +26,8 @@
    (Part D8) Pilots of Rifthelm in the orbit over a battle joined to an assault (fp-air.js), where the host's game takes them (o.pilots):
    they join with the room's code, on seats of their own (net.js, the second layer), so sixteen may still fight below. They stand beside
    the list (H.pilots, G.pilots), are never given a place on the ground, and hear of the battle only what fp-air.js ground() says. One of
-   them runs the orbit, the longest there; one whose game says nothing while another flies is passed over. For now all are on one side,
-   the first one's (PVP). pilot() is a pilot's own end of the room.
+   them runs the orbit, the longest there; one whose game says nothing while another flies is passed over. Up to four are on each side: whoever
+   comes is put where fewer are, and may change sides while not flying. pilot() is a pilot's own end of the room.
    Times in seconds. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -38,8 +38,6 @@ const GAME = 'flashpoint', SIZE = 16, BACK = 120 /* s a place is kept */, SAY = 
    the relay is asked before we open a room of our own; typed chat and voice, off until the owner says (the plan's "Still open": the law on chat
    between strangers) */
 const QUICK = ['koth', 'tdm', 'dread'], WAIT = 60, LATE = 0.75, ASK = 2, TALK = false;
-/* pilots of both sides in one orbit: not yet (the plan's Part D8, item 2: against the computer's first) */
-const PVP = false;
 const fin = x => typeof x == 'number' && isFinite(x), num = (x, lo, hi, d) => fin(x) ? Math.max(lo, Math.min(hi, x)) : d, obj = o => !!o && typeof o == 'object' && !Array.isArray(o), text = F.text, other = s => s == 'A' ? 'B' : 'A';
 /* the kinds of battle a room can fight, and where (null: the open field) */
 const FIELDS = {koth: [null], tdm: ['shafts', 'market', 'galleries', 'habitat'], dread: ['hollow', 'harbour'], bulwark: ['corewatch'], raid: ['colonyport']};
@@ -105,15 +103,15 @@ function host(o) {
 		if (m.k == 'side') choose(id, m.side); else if (m.k == 'ready') { if (obj(m.claim)) p.claim = m.claim; ready(id, m.on) } });
 	function choose(id, s) { const p = H.people.get(id); if (!p || quick || H.phase != 'lobby' || one(H.mode) || (s != 'A' && s != 'B') || p.side == s || !room(s)) return false; p.side = s; if (id) p.ready = false; dirty = true; return true }
 	function ready(id, on) { const p = H.people.get(id); if (!p || (H.phase != 'lobby' && !quick) || !id) return; p.ready = !!on; dirty = true; if (quick && p.ready && H.phase == 'battle' && !p.unit && spare() > 0) seatLate(p, null) }
-	/* (Part D8) the pilots over the battle: a side with room, the first one's while there is no fighting between them */
-	const flown = s => [...H.pilots.values()].filter(q => q.side == s).length, may = (q, s) => (s == 'A' || s == 'B') && flown(s) < Ai.AIR.SIDE && (PVP || [...H.pilots.values()].every(x => x === q || x.side == s));
-	function board(id, hi) { const q = {id, name: own(hi.name), side: null, wish: 0, wishAt: 0, flyAt: -9}; q.side = ['A', 'B'].find(s => may(q, s)) || null; if (!q.side) return R.kick(id, 'full'); H.pilots.set(id, q); dirty = true; R.sendTo(id, {k: 'you', id}); if (H.phase == 'battle') R.sendTo(id, {k: 'battle', b: H.brief}); tell('up', q) }
+	/* (Part D8) the pilots over the battle: four a side */
+	const flown = s => [...H.pilots.values()].filter(q => q.side == s).length, may = s => (s == 'A' || s == 'B') && flown(s) < Ai.AIR.SIDE;
+	function board(id, hi) { const q = {id, name: own(hi.name), side: null, wish: 0, wishAt: 0, flyAt: -9}; q.side = [flown('A') <= flown('B') ? 'A' : 'B', 'A', 'B'].find(may) || null; if (!q.side) return R.kick(id, 'full'); H.pilots.set(id, q); dirty = true; R.sendTo(id, {k: 'you', id}); if (H.phase == 'battle') R.sendTo(id, {k: 'battle', b: H.brief}); tell('up', q) }
 	function down(id) { const q = H.pilots.get(id); H.pilots.delete(id); dirty = true; if (H.air && (H.air.lead === id || !H.pilots.size)) H.air.clear(); tell('down', q) }
 	function above(q, m) {
 		if (m.k == 'ob') { if (R.lead !== q.id || !H.air || !H.air.hear(q.id, m)) return; heardAt = now(); const f = H.air.last.fly; for (const x of H.pilots.values()) { const on = f.includes(x.id); if (!!x.fly != on) { x.fly = on; dirty = true } } return }
 		const t = now(); if (t - q.wishAt > 1) { q.wishAt = t; q.wish = 0 } if (++q.wish > WISH) return;
 		if (m.k == 'ready') { q.there = !!m.on; return }   /* (its game has the orbit in front of it, and could run it) */
-		if (m.k == 'side' && !q.fly && m.side != q.side && may(q, m.side)) { q.side = m.side; dirty = true } }
+		if (m.k == 'side' && !q.fly && m.side != q.side && may(m.side)) { q.side = m.side; dirty = true } }
 	let airs = false, airAt = -9, heardAt = -9;
 	const orbit = t => { const on = !!o.pilots && !quick && (H.phase == 'battle' ? Ai.has(H.brief) : H.mode == 'koth' || H.mode == 'dread'); if (R.state == 'ready' && on != airs) { airs = on; R.air(on) }
 		if (!H.air) return; H.air.step(); if (!H.S.orbit.air) for (const q of H.pilots.values()) if (q.fly) { q.fly = false; dirty = true }
@@ -154,7 +152,7 @@ function host(o) {
 		for (const p of L) { p.unit = null; p.here = false; p.was = null }
 		for (const p of up) { const s = on(p); if (n[s] < places(H.mode)) { p.unit = s + ORDER[n[s]++]; seats[p.unit] = seat(p) } }
 		H.unit = me.unit; H.phase = 'battle'; H.over = null; dirty = true; return Object.assign(options(b), {seats, me: me.unit}) };
-	H.begin = S => { H.S = S; if (o.pilots && Ai.has(H.brief) && S.orbit) H.air = Ai.over(S, id => { const q = H.pilots.get(id); return q ? q.side : null }); for (const q of H.pilots.values()) { q.fly = false; R.sendTo(q.id, {k: 'battle', b: H.brief}) } H.net = F.host({S, side: R.side, tell: R.sendSide, to: R.sendTo}); for (const p of H.people.values()) if (p.id && p.unit) R.sendTo(p.id, {k: 'battle', b: H.brief}) };
+	H.begin = S => { H.S = S; if (o.pilots && Ai.has(H.brief) && S.orbit) H.air = Ai.over(S, id => { const q = H.pilots.get(id); return q ? q.side : null }, id => (H.pilots.get(id) || {name: '?'}).name); for (const q of H.pilots.values()) { q.fly = false; R.sendTo(q.id, {k: 'battle', b: H.brief}) } H.net = F.host({S, side: R.side, tell: R.sendSide, to: R.sendTo}); for (const p of H.people.values()) if (p.id && p.unit) R.sendTo(p.id, {k: 'battle', b: H.brief}) };
 	H.step = mine => { H.net.step(H.unit, mine) };
 	/* the battle done with: back to the list, for another */
 	H.done = () => { if (H.phase != 'battle') return; H.phase = 'lobby'; H.net = null; H.S = null; H.air = null; for (const q of H.pilots.values()) q.fly = q.there = false; H.brief = H.plan = null; going = false; H.starts = null; for (const p of H.people.values()) { p.ready = !p.id; p.unit = null; p.here = false } dirty = true };
