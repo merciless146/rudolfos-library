@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
@@ -4442,6 +4442,8 @@ function draw() {
 	}
 	/* the airless world nearest the camera, within reach of its terrain */
 	let ground = null, gd = Infinity; for (const b of scene.bodies) { if (b.kind != 'planet' || b.atmo) continue; const a = len(sub(cam.p, b.pos)) - b.radius; if (a < Te.prebuildOf(b) && a < gd) { gd = a; ground = b } }
+	/* (Ultra worlds Part 6, clouds.js) and a world with air has its clouds, as they stand on this game day (with their switch on) */
+	const cloudsOn = ultraOn() && game.settings.graphics.fx.clouds !== false, cloudOf = b => cloudsOn && b.src ? Cd.params(b.src, game.day, b.seed) : null;
 	const ringSh = ultraOn() && !game.noRingSh;   /* (Ultra worlds Part 5 item 5: at Ultra a ringed world and its rings shade each other; noRingSh: the tests', to compare) */
 	for (const b of scene.bodies) {
 		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
@@ -4467,8 +4469,9 @@ function draw() {
 			const pal = b.pal || (b.pal = avgColour(b));
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
 			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
-				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: pal} : null});
+			const cp = cloudOf(b); b.cloudNow = cp;
+			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, cloud: far ? null : cp, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
+				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: cp ? Cd.tinted(pal, cp) : pal} : null});   /* (from afar, its colour with its clouds over it) */
 			/* (M6.1, "Crowded light") mid-pass: the neighbour's light on the far side of every world, in its colour (the
 			   starlight the renderer already puts opposite the sun, made that much stronger: no new light in the shader) */
 			if (game.pass) { const pc = Me.starColour(game.pass.T), k = Core.CORE.pass.light * game.pass.k, it = items[items.length - 1]; it.lc = [1, 1, 1]; it.ac = [1 + pc[0] * k, 1 + pc[1] * k, 1 + pc[2] * k] }

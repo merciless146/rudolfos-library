@@ -74,13 +74,13 @@ const PORT = +(process.argv[2] || 8640);
 			S.graphics.quality = 'high'; const ui = RiftSettings.open(el, S, {defaults: {}, apply: w => applied.push(w)});
 			const q = el.querySelector('select[data-set="graphics.quality"]'), opts = [...q.options].map(o => o.value + ':' + o.textContent).join(), hidden = !el.querySelector('#stUltraFx'), note = !!el.querySelector('#stUltraNote');
 			q.value = 'ultra'; q.dispatchEvent(new Event('change', {bubbles: true}));
-			const rows = [...el.querySelectorAll('select[data-set^="graphics.fx."]')].map(x => x.dataset.set.slice(12) + '=' + x.value).join(), labels = [...el.querySelectorAll('#stUltraFx ~ .st-row label')].slice(0, 8).map(l => l.textContent).join('|');
+			const rows = [...el.querySelectorAll('select[data-set^="graphics.fx."]')].map(x => x.dataset.set.slice(12) + '=' + x.value).join(), labels = [...el.querySelectorAll('#stUltraFx ~ .st-row label')].slice(0, 9).map(l => l.textContent).join('|');
 			const b = el.querySelector('select[data-set="graphics.fx.bloom"]'); b.value = '0'; b.dispatchEvent(new Event('change', {bubbles: true}));
 			const out = {opts, hidden, note, rows, labels, quality: S.graphics.quality, bloom: S.graphics.fx.bloom, applied: applied.join(), shownOff: el.querySelector('select[data-set="graphics.fx.bloom"]').value};
 			RiftI18n.setLang('fr'); ui.redraw(); out.fr = [...el.querySelector('select[data-set="graphics.quality"]').options].map(o => o.textContent).join() + '|' + el.querySelector('#stUltraFx').textContent; RiftI18n.setLang('en');
 			el.remove(); S.graphics.fx.bloom = true; D.ultra.apply(); return out });
-		ok('14. Settings, Graphics, Quality: Low, High, Ultra; choosing Ultra lists its seven effects and the particles, each with a switch that works', st.opts == 'low:Low,high:High,ultra:Ultra' && st.hidden && st.note && st.quality == 'ultra' && st.rows == 'hdr=1,bloom=1,flare=1,shafts=1,grade=1,vignette=1,grain=1,particles=1'
-			&& st.labels == 'Wide range of light|Bloom|Lens flare|Light shafts|Colour grading|Vignette|Film grain|Particles' && st.bloom === false && st.shownOff == '0' && /graphics/.test(st.applied), st);
+		ok('14. Settings, Graphics, Quality: Low, High, Ultra; choosing Ultra lists its seven effects, the particles and the clouds, each with a switch that works', st.opts == 'low:Low,high:High,ultra:Ultra' && st.hidden && st.note && st.quality == 'ultra' && st.rows == 'hdr=1,bloom=1,flare=1,shafts=1,grade=1,vignette=1,grain=1,particles=1,clouds=1'
+			&& st.labels == 'Wide range of light|Bloom|Lens flare|Light shafts|Colour grading|Vignette|Film grain|Particles|Clouds' && st.bloom === false && st.shownOff == '0' && /graphics/.test(st.applied), st);
 		ok('15. in the chosen language too (French)', st.fr == 'Basse,Haute,Ultra|Effets Ultra', st.fr);
 		/* High, Low and low-power mode */
 		const low = await f.evaluate(() => { const D = RiftDebug, S = D.game.settings, out = {}; atSun();
