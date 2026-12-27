@@ -57,18 +57,25 @@ async function frame(pg, test, tries, arg) {
 		const lit = A.filter(b => b.city);
 		ok('1. the home system\'s habitable worlds have city lights, its gas giants none', lit.length > 0 && lit.every(b => !b.gas && b.city[0] > 0.3) && A.filter(b => b.gas).every(b => !b.city), A);
 		/* look at a lit world from three radii out: over its night side, or its day side; its lights as they are, off, or sparse */
-		const view = async (side, city, file) => {
-			await f.evaluate(([name, side, city]) => { const D = RiftDebug, b = D.scene.bodies.find(x => x.name == name), sun = D.scene.bodies[0];
+		/* (Part 8) look: the lights' colours and whether the world is locked (amber and turning unless a check says otherwise);
+		   across: seen from the side, the star to the left, so that day, dusk and night are all in the picture */
+		const AMBER = {cols: [[1, 0.8, 0.48]], avg: [1, 0.8, 0.48], locked: false};
+		const view = async (side, city, file, look, across) => {
+			await f.evaluate(([name, side, city, look, across]) => { const D = RiftDebug, b = D.scene.bodies.find(x => x.name == name), sun = D.scene.bodies[0];
 				D.game.npcs.length = 0;
-				if (city !== undefined) { b.cityDay = Math.floor(D.game.day); b.city = city }
+				if (city !== undefined) { b.cityDay = Math.floor(D.game.day); b.city = city; b.cityC = city ? look : null }
+				if (across) { const V = RiftScene.v, L = b.pos.map((v, i) => sun.pos[i] - v), l = Math.hypot(...L), u = L.map(v => v / l), up = Math.abs(u[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], sd = V.norm(V.cross(u, up));
+					D.s.p = b.pos.map((v, i) => v + sd[i] * b.radius * 3); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(sd.map(v => -v), V.cross(sd, u)); return }
 				const L = b.pos.map((v, i) => sun.pos[i] - v), l = Math.hypot(...L), u = L.map(v => v / l * side), d = u.map(v => -v);
 				D.s.p = b.pos.map((v, i) => v + u[i] * b.radius * 3); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0];
 				const q = [1 + d[2], -d[1], d[0], 0], n = Math.hypot(...q) || 1; D.s.q = n > 1e-6 ? q.map(v => v / n) : [0, 1, 0, 0];
-			}, [lit[0].name, side, city]);
+			}, [lit[0].name, side, city, look || AMBER, !!across]);
 			await sleep(700);
 			const file2 = path.join(W, file); await pg.screenshot({path: file2});
 			return pxCount([file2], [250, 60, 850, 560], ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
 		};
+		const count = (file, crop, fn) => pxCount([path.join(W, file)], crop || [250, 60, 850, 560], fn);
+		const cyan = ([r, g, b]) => g > 70 && b > 70 && g > r + 25 && b > r + 25, red = ([r, g, b]) => r > 80 && r > g * 2 && r > b * 2;
 		const seed = lit[0].city[1];
 		const nOn = await view(-1, [lit[0].city[0], seed], 'night.png'), nOff = await view(-1, null, 'night-off.png');
 		ok('2. over the night side the cities show (warm lights that are not there without them)', nOn > nOff + 150, {nOn, nOff});
@@ -83,7 +90,30 @@ async function frame(pg, test, tries, arg) {
 		const glow = await pxCount([path.join(W, 'night-glow.png'), path.join(W, 'night-off.png')], [250, 60, 850, 560], ([r, g, b], [r0, g0, b0]) => r > r0 + 6 && r - r0 > b - b0 + 3), lamps = await pxCount([path.join(W, 'night-glow.png')], [250, 60, 850, 560], ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
 		ok('5. low-power mode: over the night side its regions glow, warmer than without cities, and no lamps show', glow > 2000 && lamps <= nOff + Math.max(40, (nMany - nOff) * 0.05), {glow, lamps, nOff, nMany});
 		if (process.env.KEEP_SHOTS) for (const n of ['night', 'night-off', 'night-few', 'night-many', 'night-glow', 'day']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
-		ok('6. no errors', !errs.length, errs);
+		/* ---------- docs/plan-rifthelm-ultra-worlds.md, Part 8: colours, and a locked world ---------- */
+		const look = cols => ({cols, avg: [0, 1, 2].map(i => cols.reduce((a, c) => a + c[i], 0) / cols.length), locked: false}), LC = await f.evaluate(() => RiftLights.COLOURS);
+		await f.evaluate(name => { RiftDebug.scene.bodies.find(x => x.name == name).cityDay = null }, lit[0].name); await sleep(500);   /* (counted again at the next frame) */
+		const real = await f.evaluate(name => { const b = RiftDebug.scene.bodies.find(x => x.name == name); return {res: b.src.res, look: b.cityC, want: RiftLights.look(b.src)} }, lit[0].name);
+		ok('7. the world\'s lights take their colours from its own materials (copper: cyan; coal, or none of them: amber)', real.look && JSON.stringify(real.look) == JSON.stringify(real.want) && real.look.cols.length >= 1 && real.look.cols.length == Math.max(1, ['Copper', 'Lithium', 'Sodium', 'Coal'].filter(k => real.res.includes(k)).length), real);
+		await view(-1, [1, seed], 'night-cyan.png', look([LC.Copper]));
+		const cy = await count('night-cyan.png', null, cyan), cyWarm = await count('night-cyan.png', null, ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8), cyOff = await count('night-off.png', null, cyan);
+		ok('8. a copper world\'s lights are cyan: none of them amber', cy > cyOff + 300 && cyWarm <= nOff + Math.max(40, (nMany - nOff) * 0.05), {cy, cyOff, cyWarm, nOff});
+		await view(-1, [1, seed], 'night-red.png', look([LC.Lithium]));
+		const rd = await count('night-red.png', null, red), rdOff = await count('night-off.png', null, red), rdCy = await count('night-red.png', null, cyan);
+		ok('9. a lithium world\'s lights are bright red', rd > rdOff + 300 && rdCy <= cyOff + 20, {rd, rdOff, rdCy});
+		await view(-1, [1, seed], 'night-two.png', look([LC.Copper, LC.Coal]));
+		const twoC = await count('night-two.png', null, cyan), twoA = await count('night-two.png', null, ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
+		ok('10. a world with copper and coal shows both: cyan towns and amber towns, neither a small share', twoC > cy * 0.25 && twoC < cy * 0.8 && twoA > nMany * 0.25 && twoA < nMany * 0.8, {twoC, cy, twoA, nMany});
+		/* a locked world, seen from the side: the star to the left, the edge of day down the middle of the disc */
+		/* (the disc is 177 pixels in radius about the middle of the picture, x 550: three strips of it, the middle one over the edge of day) */
+		const warm = ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8, LEFT = [385, 250, 445, 450], MID = [510, 250, 590, 450], RIGHT = [655, 250, 715, 450];
+		await view(-1, [1, seed], 'side-turn.png', AMBER, true); await view(-1, [1, seed], 'side-lock.png', {cols: [[1, 0.8, 0.48]], avg: [1, 0.8, 0.48], locked: true}, true); await view(-1, null, 'side-off.png', AMBER, true);
+		const three = async file => ({left: await count(file, LEFT, warm), mid: await count(file, MID, warm), right: await count(file, RIGHT, warm)});
+		const T = await three('side-turn.png'), Lk = await three('side-lock.png'), Of = await three('side-off.png'), nightSide = T.left > T.right ? 'left' : 'right', daySide = nightSide == 'left' ? 'right' : 'left';
+		ok('11. a turning world, from the side: its lights over its night side, deep into it, and none by day', T[nightSide] > Of[nightSide] + 60 && T[daySide] <= Of[daySide] + 6, {T, Of, nightSide});
+		ok('12. a tidally locked world: its lights in the band at the edge of day, and none on the night side beyond (nor in the full day)', Lk.mid > Of.mid + 60 && Lk[nightSide] <= Of[nightSide] + 12 && Lk[daySide] <= Of[daySide] + 6, {Lk, Of, nightSide});
+		if (process.env.KEEP_SHOTS) for (const n of ['night-cyan', 'night-red', 'night-two', 'side-turn', 'side-lock']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
+		ok('13. no errors', !errs.length, errs);
 	} finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(P + '/' + (P + F) + ' passed'); process.exit(F ? 1 : 0);
 })();

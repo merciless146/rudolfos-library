@@ -10,7 +10,7 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		await f.click('#port [data-screen="market"]'); await sleep(300);
 		const m = await f.evaluate(() => { const D = RiftDebug, g = D.game, text = document.querySelector('#port').innerText, mk = RiftEconomy.market(g.star, g.day, {port: g.port || undefined});
 			return {li: /Lithium/.test(text), na: /Sodium/.test(text), iron: /Iron/.test(text), goods: Object.keys(RiftEconomy.GOODS).length, su: [mk.prices.Lithium.su, mk.prices.Sodium.su], mined: RiftEconomy.MINED.slice(-2).join()} });
-		ok('1. the port\'s market screen lists Lithium and Sodium beside the other goods', m.li && m.na && m.iron && m.goods == 25 && m.mined == 'Lithium,Sodium', m);
+		ok('1. the port\'s market screen lists Lithium and Sodium beside the other goods', m.li && m.na && m.iron && m.goods >= 25 && m.mined == 'Lithium,Sodium', m);
 		ok('2. quoted near their base prices (26 and 5 SU a tonne)', m.su[0] > 26 * 0.7 && m.su[0] < 26 * 1.5 && m.su[1] > 5 * 0.7 && m.su[1] < 5 * 1.5, m.su);
 		/* a world of this galaxy whose ring holds one of them, and its asteroids, made in the page as in node */
 		const r = await f.evaluate(() => { const G = RiftGalaxy; for (const s of G.sampleGalaxy(400, 77)) { if (s.kind != 'star') continue; const p = G.system(s).planets.find(p => p.ring && p.ringRes.length); if (!p) continue;

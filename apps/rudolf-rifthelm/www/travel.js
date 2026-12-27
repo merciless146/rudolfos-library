@@ -385,6 +385,18 @@ function phaseLane(from, to) {
 	if (!bh(from) || !bh(to)) return {ok: false, d, why: 'hole'};
 	return d <= WORM.reach ? {ok: true, d, why: null} : {ok: false, d, why: 'far'};
 }
+/* (Part 10, the list) the black holes within reach of a star: the `want` nearest (10) of its own galaxy within `most` parsecs
+   (WORM.reach, a phase's reach), the nearest first: [{star, d, phase}], with .more true when there are others within reach.
+   phase: one phase from here (both black holes of the Rift): otherwise it is reached by jumps, and its wormhole crosses over.
+   Looked for in balls of growing size: near the galaxy's centre thousands lie within reach, and the nearest few are close by */
+function holesNear(star, most, want) {
+	if (!star) return []; const R1 = most || WORM.reach, N = want || 10, p = at(star); let L = [], full = false;
+	G.inRealm(star.rift ? 'rift' : 'normal', () => { for (let R0 = Math.min(3, R1); ; R0 = Math.min(R1, R0 * 2)) {
+		L = G.starsNear(p[0], p[1], p[2], R0).filter(x => isHole(x) && x.id != star.id).map(x => ({star: x, d: dist(at(x), p)})).filter(e => e.d <= R0);
+		full = R0 >= R1; if (full || L.length > N) break } });
+	L.sort((a, b) => a.d - b.d || (String(a.star.id) < String(b.star.id) ? -1 : 1));
+	const out = L.slice(0, N).map(e => Object.assign(e, {phase: phaseLane(star, e.star).ok})); out.more = L.length > N; return out;
+}
 /* a ship's jump range where it is: WORM.jump times its own, in the Rift with the phaser */
 const rangeIn = (range, star, phaser) => range * (star && star.rift && phaser ? WORM.jump : 1);
 /* ---------- (plan Part 10, item 4) routes through the Rift ----------
@@ -467,6 +479,6 @@ const CLOCK = {rate: 60, jumpHours: 2, laneHours: 1, phaseHours: 2};
 function clock(day) { const d = Math.floor(day), mins = Math.min(1439, Math.floor((day - d) * 1440 + 1e-6)), h = Math.floor(mins / 60), m = mins % 60, time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return {day: d, h, m, time, text: 'Day ' + d + ' · ' + time} }
 /* a length of time in days, in words: '2 hours', '1 day 6 hours', '45 minutes' */
 function span(days) { const mins = Math.round(days * 1440), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60, w = (n, u) => n + ' ' + u + (n == 1 ? '' : 's'); return [d ? w(d, 'day') : '', h ? w(h, 'hour') : '', !d && m ? w(m, 'minute') : ''].filter(Boolean).join(' ') || '0 minutes' }
-const RiftTravel = {CLOCK, clock, span, isHole, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const RiftTravel = {CLOCK, clock, span, isHole, holesNear, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

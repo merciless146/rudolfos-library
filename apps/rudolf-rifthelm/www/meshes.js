@@ -257,8 +257,23 @@ function planetColour(type, seed) {
 function planet(b, quality) {
 	const m = sphere(quality == 'low' ? 3 : 4, planetColour(b.type, b.seed || 1)), land = planetLand(b.type, b.seed || 1), n = m.p.length / 3;
 	/* (0.9.2) land or not, a vertex: in the second texture coordinate (the first stays -1: no skin), for the city lights */
-	m.t = new Array(n * 2); for (let i = 0; i < n; i++) { m.t[i * 2] = -1; m.t[i * 2 + 1] = land([m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]]) }
+	/* (Ultra worlds Part 8) and how good a place to live it is, in the first: -1 for the best, down to -1.99 for none (still under
+	   0: no skin; a model made without it has -1 everywhere, and its lights stand anywhere on its land, as before) */
+	const settle = planetSettle(b.type, b.seed || 1);
+	m.t = new Array(n * 2); for (let i = 0; i < n; i++) { const v = [m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]]; m.t[i * 2] = -1 - 0.99 * (1 - settle(v)); m.t[i * 2 + 1] = land(v) }
 	return m;
+}
+/* (Ultra worlds Part 8 item 2) how good a place is for a town, 0 to 1 (the same draws as planetColour): nothing where
+   planetLand has no land. On a living world: the coasts and lowlands most, less with height, none on the high mountains (where
+   the colour turns to rock), and less towards the cold, with none on the ice. On the other worlds (desert, tundra, barren,
+   exotic): the low country, none on the high ground (a desert's deep dunes, a tundra's ice fields), less towards the poles.
+   An ocean world's ice caps are all it has. */
+const SETTLE = {coast: 0.08, high: 0.2, cold: [0.55, 0.86], low: [0.4, 0.55]};
+function planetSettle(type, seed) {
+	const land = planetLand(type, seed), living = /Terra|Forest|EarthLike/.test(type), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
+	if (type == 'Ocean') return land;
+	return v => { if (!land(v)) return 0; const n = fbm(v, seed), cold = 1 - 0.75 * ss(SETTLE.cold[0], SETTLE.cold[1], Math.abs(v[2]));
+		return living ? (1 - ss(SETTLE.coast, SETTLE.high, n - 0.5)) * cold : (1 - ss(SETTLE.low[0], SETTLE.low[1], n)) * cold };
 }
 /* (0.9.2) where a world's cities can stand: 1 on land, 0 on sea and ice caps (the same draws as planetColour). An
    ocean world has no land (its paler patches are shallows): there the ice caps are all there is to build on */
@@ -1079,6 +1094,22 @@ function riftPoints(length) {
 	return o;
 }
 
-const RiftMeshes = {DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
+/* (Ultra worlds Part 7 item 4, particles.js) where a hull's engines are: the lit panels on its nozzles (COL.engine), found in
+   the finished model, panels that touch gathered into one, down to at most `max` places (the nearest two joined until there
+   are no more). Each: {p: its middle, in the model's own frame, r: half its width}. A hull with no such panel has none. */
+function engines(m, max) {
+	const E = COL.engine, P = m.p, C = m.c, out = [], near = (a, b) => Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]);
+	const join = (a, b) => { const w = a.w + b.w, d = near(a, b); return {p: [0, 1, 2].map(i => (a.p[i] * a.w + b.p[i] * b.w) / w), r: Math.max(a.r, b.r, (d + a.r + b.r) / 2), w} };
+	for (let i = 0; i + 8 < P.length; i += 9) {
+		const ci = i / 3 * 4; if (Math.abs(C[ci] - E[0]) > 0.01 || Math.abs(C[ci + 1] - E[1]) > 0.01 || Math.abs(C[ci + 2] - E[2]) > 0.01 || C[ci + 3] < 0.9) continue;
+		const c = [0, 1, 2].map(k => (P[i + k] + P[i + 3 + k] + P[i + 6 + k]) / 3), r = Math.max(Math.hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]), Math.hypot(P[i + 3] - c[0], P[i + 4] - c[1], P[i + 5] - c[2]), Math.hypot(P[i + 6] - c[0], P[i + 7] - c[1], P[i + 8] - c[2])) * 0.6;
+		let e = {p: c, r, w: 1}, hit = true;
+		while (hit) { hit = false; for (let j = 0; j < out.length; j++) if (near(out[j], e) < (out[j].r + e.r) * 0.75) { e = join(out[j], e); out.splice(j, 1); hit = true; break } }
+		out.push(e);
+	}
+	while (out.length > (max || 6)) { let bi = 0, bj = 1, bd = Infinity; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const d = near(out[i], out[j]); if (d < bd) { bd = d; bi = i; bj = j } } const e = join(out[bi], out[bj]); out.splice(bj, 1); out.splice(bi, 1); out.push(e) }
+	return out.map(e => ({p: e.p, r: e.r}));
+}
+const RiftMeshes = {engines, planetSettle, SETTLE, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);

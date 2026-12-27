@@ -85,6 +85,14 @@ const RiftMaw_shadowSin = r => r <= 1.5 ? 1 : Math.min(1, Math.sqrt(27) / 2 / r 
 			ok('16. from three radii: the shadow fills the view\'s middle', near.c.hole && near.c.hole.lens && near.dark > 0.9 && Math.abs(Math.atan(near.R / near.c.kpx) * 180 / Math.PI - 45) < 1.5, near);
 			ok('17. no errors (the lens)', !errs.length, errs.slice(0, 4));
 		} finally { await close() } }
+	/* ---- the lens at Ultra (Ultra worlds Part 7), whose frame is kept in half floats: the sky is copied in its own kind ---- */
+	{ const {pg, f, errs, close} = await start(PORT + 3, {width: 1280, height: 720}, '&lens=1&quality=ultra');
+		try {
+			await place(f, 12);
+			const g = await f.evaluate(() => { const D = RiftDebug, gl = document.getElementById('gl').getContext('webgl2'); while (gl.getError()) ; D.step(1); const e = gl.getError(), post = D.R.stats.post; return {e, float: post && post.float, lens: D.game.hole && D.game.hole.lens, ms: gl.getContextAttributes().antialias} });
+			ok('20. at Ultra, with the lens: the sky is copied into it without a WebGL error, the frame in half floats where the browser can', g.e === 0 && g.lens === true && g.float !== null, g);
+			ok('21. no errors (the lens at Ultra)', !errs.length, errs.slice(0, 4));
+		} finally { all = all.concat(errs); await close() } }
 	/* ---- the Canvas fallback ---- */
 	{ const {pg, f, errs, close} = await start(PORT + 2, {width: 1280, height: 720}, '&canvas');
 		try {

@@ -155,21 +155,22 @@ void main() { vec3 d = normalize(uF + uR * (vQ.x / uK.x) + uU * (vQ.y / uK.y)); 
  o = vec4(nightVision(C) + (1.0 - A) * sky, 1.0); gl_FragDepth = dark || A > 0.5 ? uS.z : 0.999999; }`;
 /* env: {prog(vs, fs, binds), NV (the night vision's GLSL), FAR} from render.js */
 function webgl(gl, env) {
-	const P = {}, U = {}; let vao = null, tex = null, fb = null, tw = 0, th = 0, tms = null;
+	const P = {}, U = {}; let vao = null, tex = null, fb = null, tw = 0, th = 0, tms = null, tfl = null;
 	const make = k => { P[k] = env.prog(VS, (k == 'lens' ? FS_LENS : FS_PLAIN)(env.NV), [['aP', 0]]); U[k] = {}; const n = gl.getProgramParameter(P[k], gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(P[k], i); U[k][u.name] = gl.getUniformLocation(P[k], u.name) } };
 	const quad = () => { vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null) };
 	/* the frame so far (the sky and the glows), copied for the lens to look through: from a multisampled frame by a blit
-	   (the copy then of the frame's own kind, RGBA; else RGB, which a canvas without alpha can be copied into) */
+	   (the copy then of the frame's own kind, RGBA; else RGB, which a canvas without alpha can be copied into); in half floats when
+	   the frame is (Ultra), as WebGL copies between the two kinds neither way */
 	function copy(w, h, target) {
-		if (!tex || tw != w || th != h || tms != !!target.ms) { if (tex) gl.deleteTexture(tex); tex = gl.createTexture(); tw = w; th = h; tms = !!target.ms; gl.bindTexture(gl.TEXTURE_2D, tex);
-			if (tms) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+		if (!tex || tw != w || th != h || tms != !!target.ms || tfl != !!target.float) { if (tex) gl.deleteTexture(tex); tex = gl.createTexture(); tw = w; th = h; tms = !!target.ms; tfl = !!target.float; gl.bindTexture(gl.TEXTURE_2D, tex);
+			if (tfl) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else if (tms) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
 			for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 			if (!fb) fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb) }
 		if (target.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb) }
 		else { gl.bindTexture(gl.TEXTURE_2D, tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h) }
 	}
 	/* B: the camera's basis; K: [fy h / w, fy]; target: {fb: the frame being drawn into (null: the canvas), ms: it is
-	   multisampled, and not the canvas}. Leaves blending off and the depth test on, as the sprites after it want */
+	   multisampled, and not the canvas; float: it is in half floats}. Leaves blending off and the depth test on, as the sprites after it want */
 	function draw(F, B, K, w, h, target) {
 		const H = F.hole, S = seen(H, F.cam.p, F.fov, h); if (!S.draw) return false;
 		const lens = !!H.lens, k = lens ? 'lens' : 'plain'; if (!P[k]) make(k); if (!vao) quad();

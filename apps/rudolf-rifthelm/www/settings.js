@@ -16,9 +16,11 @@ const I = root.RiftI18n || (typeof module != 'undefined' ? require('./i18n.js') 
 /* (0.5.3) the touch controls' own settings: touch.js */
 const Tc = root.RiftTouch || (typeof module != 'undefined' ? require('./touch.js') : null);
 const Vu = root.RiftVoiceUI || (typeof module != 'undefined' ? require('./voiceui.js') : null);
+/* (Ultra worlds Part 7) the Ultra quality's effects, each with its own switch: ultra.js */
+const Ux = root.RiftUltra || (typeof module != 'undefined' ? require('./ultra.js') : null);
 
 const DEFAULTS = () => ({
-	graphics: {quality: 'high', res: 100, fov: 70, glow: true, fps: false, aa: 'auto', autoRes: true, power: 'auto'},
+	graphics: {quality: 'high', res: 100, fov: 70, glow: true, fps: false, aa: 'auto', autoRes: true, power: 'auto', fx: Ux.DEFAULTS()},   /* (quality: high, low or ultra; Ultra is never the default. fx: Ultra's effects) */
 	audio: {on: true, master: 80, engines: 80, effects: 80, alerts: 100, space: 'speakers', music: true, musicVol: 60, ambient: 100, combat: 100},   /* (music.js: the music, its volume, and the quiet and the fighting pieces' own; space, 0.8.0: 3D sound for headphones, speakers, or off) */
 	hud: {size: 100, opacity: 100, messages: 3, msgTime: 8, scanner: true, prograde: true, lead: true},
 	/* the control scheme (Simple: the core keys, the rest in the radial menu, and the assists on; Full: every key) and
@@ -84,7 +86,7 @@ function sanitise(x, actions, langs) {
 	/* (before 0.3.4 the left mouse button always fired: a Fire the player rebound gets it, unless something else has it) */
 	if (c.mice !== 1 && keys.fire && !Object.values(keys).some(v => v.includes('mouse:0'))) keys.fire = [...keys.fire.filter(z => !z.startsWith('pad:')).slice(0, 1), 'mouse:0', ...keys.fire.filter(z => z.startsWith('pad:'))];
 	return {
-		graphics: {quality: one(g.quality || x.quality, ['high', 'low'], 'high'), res: num(g.res, 50, 100, 100), fov: num(g.fov, 50, 100, 70), glow: bool(g.glow, true), fps: bool(g.fps, false), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), autoRes: bool(g.autoRes, true), power: one(g.power, ['auto', 'on', 'off'], 'auto')},
+		graphics: {quality: one(g.quality || x.quality, ['high', 'low', 'ultra'], 'high'), res: num(g.res, 50, 100, 100), fov: num(g.fov, 50, 100, 70), glow: bool(g.glow, true), fps: bool(g.fps, false), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), autoRes: bool(g.autoRes, true), power: one(g.power, ['auto', 'on', 'off'], 'auto'), fx: Ux.sanitise(g.fx)},
 		audio: {on: bool(a.on, x.sound === undefined ? true : x.sound !== false), master: num(a.master, 0, 100, 80), engines: num(a.engines, 0, 100, 80), effects: num(a.effects, 0, 100, 80), alerts: num(a.alerts, 0, 100, 100), music: bool(a.music, true), musicVol: num(a.musicVol, 0, 100, 60), ambient: num(a.ambient, 0, 100, 100), combat: num(a.combat, 0, 100, 100), space: ['headphones', 'speakers', 'off'].includes(a.space) ? a.space : 'speakers'},
 		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), messages: num(h.messages, 0, 8, 3), msgTime: num(h.msgTime, 3, 20, 8), scanner: bool(h.scanner, true), prograde: bool(h.prograde, true), lead: bool(h.lead, true)},
 		controls: (() => {
@@ -106,7 +108,10 @@ function sanitise(x, actions, langs) {
 /* what a save keeps of them: the newer groups only once something in one was changed. sanitise() gives a group left out as it
    begins, so they come back the same, and a new setting does not make every pilot's save longer */
 const SPARE = ['chat', 'voice', 'hints', 'wing', 'yard'];
-function slim(S) { const D = DEFAULTS(), out = Object.assign({}, S); for (const k of SPARE) if (JSON.stringify(out[k]) == JSON.stringify(D[k])) delete out[k]; return out }
+function slim(S) { const D = DEFAULTS(), out = Object.assign({}, S); for (const k of SPARE) if (JSON.stringify(out[k]) == JSON.stringify(D[k])) delete out[k];
+	/* (Ultra's switches likewise: kept only once one of them is off) */
+	if (out.graphics && JSON.stringify(out.graphics.fx) == JSON.stringify(D.graphics.fx)) { out.graphics = Object.assign({}, out.graphics); delete out.graphics.fx }
+	return out }
 const NEWER = ['chat', 'chatChannel', 'talk', 'talkRoom', 'breaker'];
 /* the bindings in force: the defaults, with the player's changes over them */
 function bindings(defaults, S) {
@@ -131,7 +136,7 @@ function rebind(defaults, S, action, slot, code) {
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 function open(el, S, env) {
 	let tab = 0, wait = null, note = '';
-	const set = (path, v, quiet) => { const [a, b] = path.split('.'); if (path == 'controls.scheme') applyScheme(S, v); else if (b) S[a][b] = v; else S[a] = v; env.apply(a); if (!quiet) draw() };
+	const set = (path, v, quiet) => { const [a, b, c] = path.split('.'); if (path == 'controls.scheme') applyScheme(S, v); else if (c) S[a][b][c] = v; else if (b) S[a][b] = v; else S[a] = v; env.apply(a); if (!quiet) draw() };
 	const onOff = (path, v) => '<select data-set="' + path + '"><option value="1"' + (v ? ' selected' : '') + '>' + esc(T('On')) + '</option><option value="0"' + (v ? '' : ' selected') + '>' + esc(T('Off')) + '</option></select>';
 	const range = (path, v, lo, hi, step, unit) => '<span class="st-r"><input type="range" data-set="' + path + '" min="' + lo + '" max="' + hi + '" step="' + step + '" value="' + v + '"><output>' + v + (unit || '') + '</output></span>';
 	const pick = (path, v, opts) => '<select data-set="' + path + '">' + opts.map(([k, l]) => '<option value="' + k + '"' + (k == v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
@@ -143,7 +148,10 @@ function open(el, S, env) {
 		return '<p class="st-note" id="stRenderer">' + esc(T('Drawn by: {r}', {r: B.shortName(r.renderer)})) + (r.software ? ' <span class="st-wait">' + esc(T('That is drawing in software, without the graphics chip: expect a low frame rate.')) + '</span>' : '') + '</p>' };
 	function page0() {
 		const g = S.graphics, a = S.audio, h = S.hud;
-		return head('Graphics') + row('Quality', pick('graphics.quality', g.quality, [['high', T('High')], ['low', T('Low')]])) + row('Resolution', range('graphics.res', g.res, 50, 100, 5, '%')) + row('Field of view', range('graphics.fov', g.fov, 50, 100, 1, '°'))
+		/* (Ultra worlds Part 7) Ultra: chosen here and nowhere else; its effects, each with a switch, listed while it is chosen */
+		const ultra = '<p class="st-note" id="stUltraNote">' + esc(T('Ultra adds effects over the finished frame, a nebula and a denser starfield. It needs a graphics chip, and low-power mode turns it off.')) + '</p>'
+			+ (g.quality == 'ultra' ? '<h4 id="stUltraFx">' + esc(T('Ultra effects')) + '</h4>' + Ux.FX.map(k => row(Ux.LABEL[k], onOff('graphics.fx.' + k, g.fx[k]))).join('') + '<p class="st-note">' + esc(T('Reduce flashing and Reduce motion turn off the flicker of the flare and the film grain.')) + '</p>' : '');
+		return head('Graphics') + row('Quality', pick('graphics.quality', g.quality, [['low', T('Low')], ['high', T('High')], ['ultra', T('Ultra')]])) + ultra + row('Resolution', range('graphics.res', g.res, 50, 100, 5, '%')) + row('Field of view', range('graphics.fov', g.fov, 50, 100, 1, '°'))
 			+ row('Automatic resolution', onOff('graphics.autoRes', g.autoRes)) + row('Antialiasing', pick('graphics.aa', g.aa, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Automatic resolution lowers the resolution while the frame rate is under 30, and raises it again when there is room. Antialiasing changes take effect when the game next starts.')) + '</p>'
 			+ row('Low-power mode', pick('graphics.power', g.power, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Low-power mode draws fewer pixels and frames, low-detail models, nearer asteroids and less distant terrain detail. Auto turns it on for phones.')) + '</p>'
 			+ row('Glow effects', onOff('graphics.glow', g.glow)) + row('Show frame rate', onOff('graphics.fps', g.fps)) + drawnBy()

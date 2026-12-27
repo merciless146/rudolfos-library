@@ -27,19 +27,22 @@ item 1 was built):
   Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
   the orrery do not say it has one.
 
-- **Part 7, names of one's own:** built for the star, the worlds and moons and the port (PR #331). Left, track D's third piece:
-  belts and the pilot's other facilities (item 1), and the naming screen's words in the other eight languages.
+- **Part 7, names of one's own: built.** The star, the worlds and moons and the port (PR #331); the belts and the colony's
+  finished facilities, and the naming list's words in the other eight languages (track D: `naming.js` `facilities`, `facName`,
+  `WORDS`; `port.js` `namesBlock`). A facility is a line of the colony's books, no place in space: its name heads it in the
+  colony's list and shows nowhere else. Left: an asteroid port can be named only once the game has been to it in the session.
 
-- **Part 8, where drydocks are:** built (PRs #319 and #330). Left, track D's fourth piece: the 5% lift to the port's trade (item
-  3; today the facility adds a little wealth instead).
+- **Part 8, where drydocks are: built** (PRs #319 and #330), the 5% lift to the port's trade too (item 3; track D:
+  `colonies.js` `tradeLift`, `FAC.drydock.trade`, in place of the little wealth it gave; it counts for a drydock built alongside
+  the port as well, which gave nothing before; the colony's card has a Trade line that says so).
 
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
   solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Left: docking at a
   constructor ship in the game and its build screen (item 5, track D's fifth piece); who may dock at another pilot's carrier
   (item 7) and the deck's edge lights (item 6) are the carriers' (track C, plan-rifthelm-carriers.md).
 
-- **Part 10, the Rift as a way across:** built (PRs #329 and #334). Left, track D's second piece: a list of the black holes within
-  reach.
+- **Part 10, the Rift as a way across: built** (PRs #329 and #334), the list of the black holes within reach too (track D:
+  `travel.js` `holesNear`, `map.js` `holesPanel`, the map's Holes button with the phaser).
 
 Part 5 is the owner's own checks. Numbers marked *start* are starting values, to be tuned in play. The owner's
 decisions of 2026-12-25 are in (see "Decided" at the end).
@@ -301,7 +304,12 @@ a black hole (some 6,400 in the galaxy, half of them in the Rift too); the neare
 `rangeIn`; in the Rift a phase lane is plotted as a route from one black hole to another (the map, Enter) and taken by phasing
 there. **Built later** (item 4): `travel.js` `riftRoute`, `nearestHole`, `betterRoute`: with the phaser, a route of 8 jumps or more is
 also tried by way of the Rift and taken when it is fewer legs (or less fuel); between the two galaxies it is the only route; the
-setting "Routes through the Rift (with a phaser)" forbids it. **Not built:** a list of the black holes within reach.
+setting "Routes through the Rift (with a phaser)" forbids it. **Built last** (the list of the black holes within reach, track D):
+with the phaser the star map's Holes button lists the black holes within `WORM.reach` (60 pc) of the ship, the ten nearest, each
+with its distance, how it is reached (one phase from a black hole of the Rift, else about so many jumps) and the star its wormhole
+leads to; a line picks it on the map, and Route plots to it. The nearest are listed, not the farthest: near the centre thousands
+lie within reach, and finding the farthest means reading every star within 60 pc. To choose later, if wanted: the list ordered
+toward a destination picked.
 
 ## Decided (the owner, 2026-12-25)
 
