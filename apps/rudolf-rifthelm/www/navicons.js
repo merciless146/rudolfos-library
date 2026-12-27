@@ -106,7 +106,7 @@ function about(x, o) {
 	switch (x.kind) {
 	case 'wake': return is('wake', 'trace', 'Low wake');
 	case 'highwake': return is('highwake', 'trace', 'High wake');
-	case 'carrier': return is('carrier', 'yours', 'Your fleet carrier');
+	case 'carrier': return x.guest ? is('carrier', 'structure', 'The wing\'s fleet carrier') : is('carrier', 'yours', 'Your fleet carrier');   /* (a wing's host's, as its guests see it) */
 	case 'port': { const q = x.sp && x.sp.q || {}, m = mine(q); return is(SURFACE[q.kind] ? q.kind : 'outpost', m ? 'yours' : 'structure', ...(m ? ['Your colony'] : []), SURFACE[q.kind] || 'Surface port') }
 	case 'groundsite': { const S = SITE[x.g && x.g.x && x.g.x.kind] || ['ruins', 'Ground site']; return is(S[0], 'site', S[1]) }
 	case 'wreck': return is('wreck', 'site', 'Wreck');

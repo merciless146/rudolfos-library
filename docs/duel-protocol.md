@@ -162,6 +162,8 @@ of protocol 3; the game says nothing of pilots to one that does not, which would
   `"layer"` with another `want`, value or protocol is `"bad"`.
 - **Answered** `{"t":"paired","role":"guest","layer":"orbit","id":16-23,"size":8,"code","mode"}`; the host gets `{"t":"joined","id","layer":"orbit"}`
   and, when they go, `{"t":"left","id"}`.
+  A pilot answered without `"layer":"orbit"` is at a relay that has no second layer and took them for a soldier: their game leaves before it says
+  hello to the host (`net.js`, `bnoair`).
 - **The lead:** one pilot's game runs the orbit for the others: whoever has been there longest, or whom the host names with `{"t":"lead","id"}`.
   The host and every pilot get `{"t":"lead","id","ids":[who is there]}` whenever either changes (`"id":null`, nobody left).
 - **Messages:** a pilot's `{"t":"g"...}` go to the lead; the lead's to every other pilot, or to one that begin `{"t":"g","to":16-23,`; anyone's

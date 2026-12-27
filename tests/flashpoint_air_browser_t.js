@@ -1,6 +1,6 @@
 /* Pilots over a battle (docs/plan-flashpoint-stage-d.md Part D8, its first part), in Chromium (Playwright): two pages, each the game as the
    Rudolf OS desktop opens it and each its own account, and a third whose page holds a pilot's end of the room (fp-room.js pilot(); its fight a
-   stand-in: Rifthelm's own comes with the next part), all through the Node relay (tools/duel-relay/relay.mjs on loopback). What the room
+   stand-in: Rifthelm's own is in rifthelm_airfight_browser_t.js), all through the Node relay (tools/duel-relay/relay.mjs on loopback). What the room
    shows of the pilot, the battle under them on both pages, the war's record after it, removal, and the room in Russian on a phone.
      node tests/flashpoint_air_browser_t.js [PORT] [SHOTDIR]   (uses PORT and PORT+1) */
 const {notice} = require('./notices.js');
@@ -53,8 +53,8 @@ const errs = [];
 		/* an assault under way at the first front of the host's board */
 		const as = await H.ev(() => { const c = FpDebug.offers().find(x => x.war && !x.mode && !x.free && x.P), g = FpDebug.game, day = Math.floor(g.gal.day), W = g.gal.world, a = RiftAssaults.open(W.assaults || (W.assaults = []), W.warEvents, {war: c.war, system: c.system, world: c.world, side: c.side, attack: c.attack, day}, W.colonies || []); return a && a.id });
 		const orbit = x => x.ev(id => { const a = (FpDebug.game.gal.world.assaults || []).find(q => q.id == id); return a && a.orbit ? [a.orbit.reduce((n, e) => n + e.by, 0), a.attacker] : null }, as);
-		await H.click('#fpTogether'); await H.click('#fpOpen'); await H.has('#fpRoomCode'); let code = await H.ev(() => document.getElementById('fpRoomCode').textContent);
-		await fly(code, 'Vik'); const no = await K.until(() => window.Pilot.gone() && window.Pilot.gone().why, null, 60); ok('1. until Rifthelm has its side of it, a room takes no pilots, and says so', !!no && await K.ev(() => Pilot.gone().why) == 'bair'); await H.click('#fpLbLeave');
+		await H.click('#fpTogether'); await H.ev(() => { FpDebug.PLAY.pilots = false }); await H.click('#fpOpen'); await H.has('#fpRoomCode'); let code = await H.ev(() => document.getElementById('fpRoomCode').textContent);
+		await fly(code, 'Vik'); const no = await K.until(() => window.Pilot.gone() && window.Pilot.gone().why, null, 60); ok('1. a game that takes no pilots lets none into its room, and says so', !!no && await K.ev(() => Pilot.gone().why) == 'bair'); await H.click('#fpLbLeave');
 		await H.has('#fpOpen'); await H.ev(() => { FpDebug.PLAY.pilots = true }); await H.click('#fpOpen'); await H.has('#fpRoomCode'); code = await H.ev(() => document.getElementById('fpRoomCode').textContent);
 		const pick = await H.ev(id => FpDebug.offers().find(x => x.assault == id && !x.mode).id, as); await H.fr().selectOption('#fpLbC', pick);
 		await G.has('#fpTogether'); await G.click('#fpTogether'); await G.has('#fpCode'); await G.fr().fill('#fpCode', code); await G.click('#fpJoin'); await G.has('#fpLbReady'); await H.says('Rask');

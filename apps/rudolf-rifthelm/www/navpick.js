@@ -87,6 +87,7 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Surface port': ['Puerto de superficie', 'Porto de superfície', 'Port de surface', 'Oberflächenhafen', 'Наземный порт', '地表港口', '地上港', '지상 항구'],
 	'Ground site': ['Emplazamiento en tierra', 'Local em solo', 'Site au sol', 'Bodenanlage', 'Наземный объект', '地面遗址', '地上サイト', '지상 유적'],
 	'Your fleet carrier': ['Tu portanaves', 'Seu porta-naves', 'Votre porte-vaisseaux', 'Dein Flottenträger', 'Ваш носитель', '你的舰队母舰', 'あなたの艦隊母艦', '내 함대 모함'],
+	'The wing\'s fleet carrier': ['Portanaves de la escuadrilla', 'Porta-naves da esquadrilha', 'Porte-vaisseaux de l’escadrille', 'Flottenträger der Rotte', 'Носитель звена', '僚机编队的舰队母舰', '編隊の艦隊母艦', '편대의 함대 모함'],   /* (a wing's host's, as its guests see it) */
 	'Planet': ['Planeta', 'Planeta', 'Planète', 'Planet', 'Планета', '行星', '惑星', '행성'], 'Star': ['Estrella', 'Estrela', 'Étoile', 'Stern', 'Звезда', '恒星', '恒星', '항성'], 'Black hole': ['Agujero negro', 'Buraco negro', 'Trou noir', 'Schwarzes Loch', 'Чёрная дыра', '黑洞', 'ブラックホール', '블랙홀'],
 	/* a war's fights by size (encounters.js warFight); an assault is the biggest: a battle */
 	'Encounter': ['Encuentro', 'Encontro', 'Accrochage', 'Gefecht', 'Стычка', '遭遇战', '遭遇戦', '조우전'],
@@ -97,7 +98,7 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'More ships may come': ['Pueden llegar más naves', 'Podem chegar mais naves', 'D’autres vaisseaux peuvent venir', 'Weitere Schiffe können kommen', 'Могут прийти ещё корабли', '可能还有飞船赶来', '増援が来るかもしれない', '함선이 더 올 수 있음'],
 	'Rings': ['Anillos', 'Anéis', 'Anneaux', 'Ringe', 'Кольца', '行星环', '環', '고리'], 'Wreck': ['Restos', 'Destroços', 'Épave', 'Wrack', 'Обломки', '残骸', '残骸', '잔해']};
 const WORDS = Object.fromEntries(Object.entries(LIST).map(([en, l]) => [en, Object.fromEntries(CODES.map((c, i) => [c, l[i]]))]));
-const kindOf = x => ({wake: 'Low wake', highwake: 'High wake', port: 'Surface port', groundsite: 'Ground site', carrier: 'Your fleet carrier', planet: 'Planet', star: x.bh ? 'Black hole' : 'Star', ring: 'Rings', assault: 'Battle', wreck: 'Wreck'})[x.kind] || 'Starport';
+const kindOf = x => ({wake: 'Low wake', highwake: 'High wake', port: 'Surface port', groundsite: 'Ground site', carrier: x.guest ? 'The wing\'s fleet carrier' : 'Your fleet carrier', planet: 'Planet', star: x.bh ? 'Black hole' : 'Star', ring: 'Rings', assault: 'Battle', wreck: 'Wreck'})[x.kind] || 'Starport';
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
 const RiftNavPick = {open, refresh, turn, move, glide, rows, draw, arrow, compass, kindOf, WORDS, ROW, ARROW};
 if (typeof module != 'undefined') module.exports = RiftNavPick; else root.RiftNavPick = RiftNavPick;

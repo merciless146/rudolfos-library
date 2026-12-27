@@ -12,7 +12,8 @@ it." Part of [plan-rifthelm.md](plan-rifthelm.md).
 Part 4's move within a system; **Part 3's first PR in 0.9.96** (owning one: buying, naming, one to a pilot, services fitted, selling
 back, the save; `carriers.js`); its model, pads, docking and hold since; **what its services do aboard** (Part 3, item 4: the
 owner, 2026-12-26, "Services that work"; see "As built: the services" under Part 3); Part 4 in part; the rest of Parts 4 to 7
-not yet built. Numbers marked *start* are starting values, to be tuned in play. The
+not yet built, but **the wing's guests and the host's carrier** (Part 5, item 3, in its first form: seen, docked at, carried
+along). Numbers marked *start* are starting values, to be tuned in play. The
 owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -127,6 +128,12 @@ its hull), and item 7 (the hold: loaded and unloaded aboard and at the port it i
 in its system hands over from its hold, and haulage there is quoted as with a rented carrier). Aboard is its own screen
 (the hold, the services fitted, Launch), not a port's; a save made aboard has the pilot flying beside it.
 Its pads, the flown docking and its hull as something solid came with plan-rifthelm-drydock-sectors.md Part 9.
+**The market is standard** (the owner, 2026-12-26: "Market services are standard on a carrier and do not have to be paid for.
+Market buy/sell amounts and prices are set by the owning player. Bought/sold commodities are stored on the carrier itself and
+take up space in the carrier's capacity."): it is on every carrier from the day it is bought, with nothing to fit and nothing
+to pay (it was 21 million SU); the five other services are bought as before (45.5 million SU for all five). Its orders and its
+goods are as built below: the pilot's prices and amounts, the goods in the carrier's own 25,000 t hold.
+
 **As built: the services** (the owner, 2026-12-26: "Services that work"; `carriers.js`, `port.js` `deck()` / `deckClick`, `play.js`
 `openCarrier`; 34 checks in `tests/rifthelm_carriersvc_t.js`, 21 in `tests/rifthelm_carriersvc_browser_t.js`). Docked on the
 deck of their own carrier, the pilot has each fitted service on the carrier's screen: a services row as a port's (Refuel,
@@ -238,6 +245,31 @@ route of several jumps given at once (item 2), the power's notice on arrival (it
    rented carrier's 30% and half the days) when it is parked in their system.
 3. The wing: a wingmate may dock and use its services (the owner's permission list: wing only, friends, everyone);
    in a network game its owner's game is the host for it.
+   **Built in its first form** (the owner, 2026-12-26: "Wing guests"; `wing.js` `packCarrier` / `unpackCarrier` /
+   `carrierMoved`, `play.js` `wingCarrierTell` / `wingCarrierIn` / `carrierPutOff`, `port.js` `guestDeck`; 13 checks in
+   `tests/rifthelm_carrierwing_t.js`, 16 in `tests/rifthelm_carrierwing_browser_t.js`, two pages through the relay):
+   - **Seen where it is.** The host's game tells the wing of its carrier (a message `fc`) when a pilot joins and whenever it
+     changes: its name, the system and the body it is parked by, its colour, its orders, and the day the host's scene of that
+     system is reckoned from. Nothing of its hold, its services or its price travels. A guest's game draws it in the same
+     place the host's does (the parking place is worked out from the name, the system and the body alone), in the host's
+     colour, as a navigation target named "The wing's fleet carrier" (in all nine languages), and says whose it is.
+   - **A pad, and docking.** N within 10 km asks its deck for a pad, as at the pilot's own; the pad held goes to the rest of
+     the wing as a port's does (`[port, pad]`, the port being `carrier`), so the host's controller holds it for the guest and
+     no two of the wing are given the same one. Set down, the guest is aboard on a guest's screen: whose carrier it is, its
+     orders ("Under orders: it jumps to … at day …"), and Launch. **No hold, no services for a guest** (not asked for yet;
+     the permission list above is not built).
+   - **Carried along.** Aboard when it jumps, or moves within its system, the guest goes with it: into the other system,
+     still docked on its pad, its screen open, told "… has jumped to …, and you with it". Flying beside it, a guest is left
+     ("without you") and their pad is given up. The host aboard its own carrier now goes with it in a wing too (it was left
+     behind before, while a wing was on), and tells of the carrier before telling where the wing went, so a guest aboard is
+     never asked to rejoin a wing they never left.
+   - **The host's clock rules.** Being carried adds no time of a guest's own: a guest's travel never moves the wing's clock
+     (the owner, 2026-12-26), and the carrier's ten hours of making ready are the host's.
+   - **Choices where the plan was silent.** A guest's *own* carrier stays in their own galaxy while they are in a wing: it is
+     not drawn in the host's, and not ordered about from the map there (its record still follows its own orders). If the
+     carrier is sold, or the wing ends, a guest aboard is put off where they were, flying free. In a system away from the
+     host (a guest carried there alone), the wing's roaming rules apply as after any jump of the guest's own.
+   Not built: the services for a wingmate, the permission list, the host's carrier on a guest's orrery and star map.
 4. Tests: depot savings at a colony, traffic using the market, the wing's docking.
 
 ### Part 6. Handed on: a Hardcore pilot's beneficiary

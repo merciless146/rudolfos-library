@@ -20,14 +20,17 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), Hg = req('hangar.js', 'RiftHangar');
 /* (starting values, to be tuned in play; 2026-12-26, the owner: the carrier at 250 million SU, and "Scale the carrier service costs
-   down accordingly": each a twelfth of what it was, to the half million: 66.5 million for all six, where it was 800) */
+   down accordingly": each a twelfth of what it was, to the half million: 66.5 million for all six, where it was 800; the market since made standard and free: 45.5 million for the five) */
 const CARRIER = {price: 250e6, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 25000, tank: 2000,
 	services: {
 		hangar: {name: 'Hangar', price: 12.5e6, text: 'Your ships and modules kept aboard, moving with the carrier.'},
 		refuel: {name: 'Refuel', price: 4e6, text: 'Fuel for your ships from the carrier\'s tank.'},
 		repair: {name: 'Repair and rearm', price: 8.5e6, text: 'Hull, modules and magazines.'},
 		refinery: {name: 'Refinery', price: 16.5e6, text: 'Fuel from Water ice and Coal.'},
-		market: {name: 'Market', price: 21e6, text: 'You set what it buys and sells, and at what price.'},
+		/* (the owner, 2026-12-26) "Market services are standard on a carrier and do not have to be paid for. Market buy/sell amounts
+		   and prices are set by the owning player. Bought/sold commodities are stored on the carrier itself and take up space in the
+		   carrier's capacity." So it is on every carrier from the day it is bought: nothing to fit, nothing to pay */
+		market: {name: 'Market', price: 0, standard: true, text: 'Standard on every carrier. You set what it buys and sells, and at what price; the goods are kept in its hold.'},
 		carto: {name: 'Cartographics', price: 4e6, text: 'Sell survey data aboard.'}}};
 const of = P => (P && P.carrier) || null;
 /* a name as the pilot typed it: trimmed, one space at a time, letters, digits and - ' . only */
@@ -67,6 +70,7 @@ function canFit(P, id, place, owner, day) {
 	const c = of(P), s = CARRIER.services[id]; if (!c) return {ok: false, why: 'You own no carrier.'};
 	if (!s) return {ok: false, why: 'No such service.'};
 	const currency = coinOf(owner), price = inCoin(s.price, currency, day), q = {price, currency};
+	if (s.standard) return Object.assign(q, {ok: false, why: s.name + ' is standard on every carrier: there is nothing to fit.'});
 	if (c.services[id] != null) return Object.assign(q, {ok: false, why: 'Already fitted.'});
 	if (!parkedAt(P, place)) return Object.assign(q, {ok: false, why: c.name + ' is not parked here.'});
 	if ((P.wallet[currency] || 0) < price) return Object.assign(q, {ok: false, why: 'The price is ' + price.toLocaleString('en') + ' ' + currency + '.'});
@@ -77,7 +81,7 @@ function fit(P, id, place, owner, day) {
 	P.wallet[q.currency] -= q.price; of(P).services[id] = Math.floor(day);
 	return {ok: true, service: CARRIER.services[id], price: q.price, currency: q.currency};
 }
-const has = (P, id) => !!of(P) && of(P).services[id] != null;
+const has = (P, id) => !!of(P) && (!!(CARRIER.services[id] && CARRIER.services[id].standard) || of(P).services[id] != null);   /* (a standard service: on every carrier) */
 /* selling it back: half its price, in the coin it was bought in, where it is parked, its hold empty */
 function canSell(P, place) {
 	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};

@@ -259,7 +259,19 @@ Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of 
 
 **Status:** first of its three pull requests built: item 1, and item 3 but for what pilots do for the ground (item 4). `tools/duel-relay/protocol.mjs`, `net.js`,
 `fp-air.js` (new), `fp-room.js` (the host's side, and `pilot()`), the HUD and the lobby; `tests/flashpoint_air_t.js` (39), `tests/flashpoint_air_browser_t.js` (13).
-**Nobody can fly yet:** Rifthelm's side comes next, so a room takes no pilots until `PLAY.pilots` (`flashpoint.js`) is turned on with it. People have not played it.
+Second built: item 2's first half, Rifthelm's side: `airfight.js` (new), `airwords.js` (new), `play.js`; `tests/rifthelm_airfight_t.js` (21), `tests/rifthelm_airfight_browser_t.js` (26:
+a page of Flashpoint and two of Rifthelm through the Node relay). People have not played either.
+- **Fly over a battle** is in Rifthelm's pause menu: a page of its own (`?orbit`), as duels have. A pilot types the battle's code, or picks one found on the network, and waits
+  in the room; the fight begins with the battle, or at once if it is on. The host's room says that pilots may come with the same code.
+- **A lent ship** (*start*: the four of duels, evened out). The pilot's own game is not read but for their name, and never written: nothing is earned, nothing lost, and nothing another
+  computer says can reach a save. A ship lost is replaced in 8 s; beside one's own capital ship one is repaired and rearmed.
+- **The fight is Rifthelm's assault** at the battle's world: both capital ships, their escorts, fighters and waves, the computer's pilots on both sides, up to four people on one. The
+  lead's game runs it, as a wing's host does its system; the others are its wing, over the orbit's own line. The lead gone, the next takes the ships over where they are, and whose shields are down.
+- **The ground is the battle's:** the cannon, its pulses, both hulls and the control are as its host says, never the page's own reckoning. The HUD has the battle's clock and what one's own
+  squads have called, and when it is due. A ship sunk below goes down above. Guns alone never sink one.
+- **A battle outside any assault has no orbit:** a pilot in the room is told so and waits for the next (a world whose assault was just won, too).
+- **Its version:** a room goes by Flashpoint's number, which `airfight.js` holds a copy of; `tools/release.py` writes both.
+- **Measured:** the lead's game sends 70 to 79 KB a second to one other pilot, in 20 messages, the longest 6.4 KB; the relay copies it to each of the others. The battle's host sends what it did (0.5 KB a second).
 - **One room, one code, 16 + 8.** Pilots have seats of their own (16 to 23), so a full battle still takes them. Neither layer hears the other's own
   messages; one pilot's game runs the orbit (the lead: the longest there, then the next), and tells the ground's host what came of it.
 - **Where:** battles joined to an assault only (king of the hill and Dreadnought), since only those have an orbit; so not in quick match.
@@ -283,8 +295,7 @@ Part 5 item 10: up to 8 pilots of Rifthelm, 4 a side, over the ground battle of 
 
   So pilots on one side alone go far towards winning a king of the hill (11 and 15 of 16 for the side that has them), and stripped ships nearly halve it; a
   Dreadnought hardly feels them. Sixteen battles say only roughly how much. **To look at in play.**
-- **Next:** Rifthelm's side: joining by the code, the assault flown by one side against the computer's pilots (item 2's first half), the ground and the squads' calls on the
-  pilots' HUD. A game that takes the orbit over must begin from what the ground says (whose shields are down). Then both sides, and item 4.
+- **Next:** both sides in one orbit (item 2's second half), and item 4, what a pilot does for the ground. A home network waits for `rudolf-duel`'s second layer.
 
 1. **Two layers in a room** (protocol 3): the ground's host and the orbit's host, each heard by its own layer, and a line
    between the two hosts. Pilots and mercenaries run the same version of the same app.
@@ -570,7 +581,7 @@ One pull request a line, each marking its part here and moving both versions on.
 | | **The owner and friends play. What they find comes before the next line.** | the owner | 4, and 5 or the relay |
 | 6 | D6: the other battles; Bulwark's squads; quick match (two PRs) | free agent | the play test |
 | 7 | D7: Contraband drops; D9: trade in a room (built) | free agent | 6 |
-| 8 | D8: pilots in orbit (three PRs; the first built) | Claude, with a free agent | 6 |
+| 8 | D8: pilots in orbit (three PRs; two built) | Claude, with a free agent | 6 |
 | C1 | D11: typed chat, System or Instance and Team, in both games; mute, block, the profanity filter and its checkbox | Claude (the relays), free agent (the screens) | 2, 4 |
 | C2 | D11: voice in the same channels; the microphone's permission (built) | Claude | C1, 5 |
 | C3 | D11: Galaxy | Claude | C1, the online relay, "Still open" below |
