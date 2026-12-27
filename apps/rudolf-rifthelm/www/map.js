@@ -321,9 +321,9 @@ function create() {
 			}
 			/* (the carriers plan, Part 4; 2026-12-26) the pilot's own carrier: send it to the star picked, or withdraw that order; where
 			   it is and where it is bound are said */
-			if (M.carrier) { const K = M.carrier, here = K.at == s.id, bound = K.move == s.id;
+			if (M.carrier) { const K = M.carrier, here = K.at == s.id, bound = K.move == s.id && !K.local;
 				if (here) { text(ctx, K.name + ' is parked here' + (K.move ? ', under orders' : ''), px + 12, y + 24, {size: 12, col: C.green}); y += 30 }
-				else { const b = {label: bound ? 'Withdraw the carrier\'s order' : 'Move carrier here', act: 'carrier', x: px + 12, y: y + 12, w: Math.min(pw - 24, 220), h: 34};
+				else { const b = {label: (window.RiftI18n ? window.RiftI18n.T : x => x)(bound ? 'Withdraw the carrier\'s order' : 'Move carrier here'), act: 'carrier', x: px + 12, y: y + 12, w: Math.min(pw - 24, 220), h: 34};
 					ctx.fillStyle = 'rgba(127,209,168,0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.green; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
 					textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600}); M.pbtn.push(b); y += 44 } }
 		} else {

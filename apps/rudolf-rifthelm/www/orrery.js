@@ -95,7 +95,7 @@ function view(M) {
 	/* the layout, made again only when the system, the day or what is found changes */
 	function data() {
 		const s = V.star || M.here; if (!s) return null;
-		const sn = M.player && X.seenOf(M.player, s.id), k = s.id + '|' + Math.floor(M.day || 0) + '|' + (sn == null ? '-' : sn == 'all' ? 'all' : sn.length) + '|' + (M.player && M.player.colonies ? M.player.colonies.length : 0);
+		const sn = M.player && X.seenOf(M.player, s.id), k = s.id + '|' + Math.floor(M.day || 0) + '|' + (sn == null ? '-' : sn == 'all' ? 'all' : sn.length) + '|' + (M.player && M.player.colonies ? M.player.colonies.length : 0);   /* (the pilot's own carrier is drawn from M.carrier, not kept in the layout) */
 		if (k != key || !V.L) { V.L = layout(M.player, s, M.day || 0); key = k }
 		return V.L;
 	}
@@ -177,6 +177,9 @@ function view(M) {
 		for (const q of L.ports) mark(q.world, slot(q.world), C.amber, 'square', null);
 		if (L.colony) mark(L.colony.world, slot(L.colony.world), C.green, 'square', null);
 		for (const c of L.carriers) mark(c.world, slot(c.world), C.cyan, 'diamond', null);
+		/* (the carriers plan, Part 4, item 1) the pilot's own carrier: where it is parked, by its name, and where it is bound */
+		{ const K = ownHere(L); if (K) { const at = (w, col, label, hollow) => { const p = proj(placeOf(L, w)); if (!p) return; const i = slot(w), x = p[0] + 10 + i * 9, y = p[1] + 9; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); if (hollow) { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke() } else { ctx.fillStyle = col; ctx.fill() } if (label) text(ctx, label, x + 8, y + 4, {size: 10, col}) };
+			at(K.world || null, C.green, K.name, false); if (K.local) at(K.moveWorld || null, C.green, null, true); V.own = {world: K.world || null, to: K.local ? K.moveWorld || null : undefined} } else V.own = null }
 		/* the picked one */
 		if (V.sel) {
 			const o = V.sel, pl = o.kind == 'moon' ? L.bodies.find(b => b.name == o.parent) : null;
@@ -211,9 +214,24 @@ function view(M) {
 		panel(ctx, L);
 	}
 	function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
+	/* (the carriers plan, Part 4, item 1) the pilot's own carrier, when it is in the system shown (map.js's M.carrier, set by play.js):
+	   {name, at, world, move, local, moveWorld} */
+	const ownHere = L => M.carrier && L && M.carrier.at == L.star.id ? M.carrier : null;
+	const worldOf = o => o.main ? null : o.name;
+	/* where a body is in the drawing, by its name (null: the main star): a world, a companion star, or a moon (at its planet) */
+	function placeOf(L, w) { if (!w) return [0, 0, 0]; const b = L.bodies.find(x => x.name == w); if (b) return b.p; const st = L.stars.find(x => x.name == w); if (st) return st.p; const pl = L.bodies.find(x => x.moons.some(m => m.name == w)); return pl ? pl.p : [0, 0, 0] }
+	/* the button under the picked body: 'Move carrier here', or the order to it withdrawn; none where it is parked, or for a belt */
+	function carrierAct(L, o) {
+		const K = ownHere(L); if (!K || !o || o.kind == 'belt') return null; const w = worldOf(o);
+		if (K.local && (K.moveWorld || null) == w) return 'withdraw';
+		return (K.world || null) == w ? null : 'move';
+	}
 	function panel(ctx, L) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, lines = describe(L, V.sel), ph = 30 + lines.length * 18, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, lines = describe(L, V.sel), ca = carrierAct(L, V.sel), ph = 30 + lines.length * 18 + (ca ? 46 : 0), py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
+		if (ca) { const b = {label: tr(ca == 'withdraw' ? 'Withdraw the carrier\'s order' : 'Move carrier here'), act: 'shift', x: px + 12, y: py + ph - 46, w: Math.min(pw - 24, 240), h: 34};
+			ctx.fillStyle = 'rgba(127,209,168,0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.green; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+			text(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600}); if (M.pbtn) M.pbtn.push(b); V.cbtn = b } else V.cbtn = null;
 		ctx.save(); ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
 		let y = py + 22;
 		lines.forEach((l, i) => { text(ctx, l.t, px + 12, y, {size: i ? 12 : 17, weight: i ? 500 : 600, col: l.col || (i > 1 ? C.text : i ? C.muted : C.text), mono: l.mono}); y += i ? 18 : 22 });
@@ -231,6 +249,7 @@ function view(M) {
 				if (L.colony) out.push({t: (L.colony.mine ? 'Your colony' : L.colony.orphan ? 'An independent colony' : 'Another pilot\'s colony') + (L.colony.world ? ' at ' + L.colony.world : ''), col: C.green});
 				for (const c of L.carriers) out.push({t: c.faction + '\'s ' + c.cls + ' ' + c.name + (c.world ? ' by ' + c.world : ''), col: C.cyan});
 			}
+			{ const K = ownHere(L); if (K) out.push({t: tr('Your carrier: {n}, by {w}', {n: K.name, w: K.world || s.name}), col: C.green}) }
 			out.push({t: 'Drag to turn · wheel or pinch to zoom · Tab: the galaxy', col: C.muted});
 			return out;
 		}
@@ -239,7 +258,7 @@ function view(M) {
 		if (o.main || o.companion) {
 			out.push({t: o.name}, {t: (o.cls || 'star') + ' class · ' + (o.M || 0).toFixed(2) + ' suns · ' + Math.round(o.T || 0).toLocaleString('en-US') + ' K'});
 			if (o.companion) out.push({t: 'The companion: ' + (o.au < 10 ? o.au.toFixed(1) : Math.round(o.au)) + ' AU from ' + s.name});
-			out.push(hint);
+			ownLine(L, o, out); out.push(hint);
 			return out;
 		}
 		if (o.kind == 'belt') { out.push({t: o.name}, {t: 'An asteroid belt (' + o.type + ') · ' + o.au.toFixed(o.au < 10 ? 2 : 1) + ' AU'}, hint); return out }
@@ -251,9 +270,13 @@ function view(M) {
 		out.push({t: sv && ld ? 'Surveyed and landed on by you' : sv ? 'Surveyed by you' : ld ? 'Landed on by you' : 'Not surveyed', col: sv || ld ? C.green : C.muted});
 		const here = [...L.ports.filter(q => q.world == o.name).map(q => q.name + (q.dry ? ', with a drydock' : '')), ...(L.colony && L.colony.world == o.name ? [(L.colony.mine ? 'your colony' : 'a colony') + (L.colony.port ? ' (' + L.colony.port + ')' : '')] : []), ...L.carriers.filter(c => c.world == o.name).map(c => c.name + ' (' + c.cls + ')')];
 		if (here.length) out.push({t: 'Here: ' + here.join(', '), col: C.amber});
-		out.push(hint);
+		ownLine(L, o, out); out.push(hint);
 		return out;
 	}
+	/* the pilot's own carrier at the body picked: parked there, or under orders to move there */
+	function ownLine(L, o, out) { const K = ownHere(L); if (!K) return; const w = worldOf(o);
+		if ((K.world || null) == w) out.push({t: tr('Your carrier {n} is parked here', {n: K.name}), col: C.green});
+		else if (K.local && (K.moveWorld || null) == w) out.push({t: tr('Your carrier {n} is under orders to move here', {n: K.name}), col: C.green}) }
 	/* ---- control ---- */
 	function zoom(f) { V.auto = false; V.D = Math.max(0.05, Math.min(60, V.D * f)) }
 	function turn(dx, dy) { if (!dx && !dy) return; V.auto = false; V.yaw += dx; V.pitch = Math.max(-ORRERY.top, Math.min(ORRERY.top, V.pitch + dy)) }
@@ -283,7 +306,7 @@ function view(M) {
 	const target = () => { const L = data(); return L && V.sel ? {star: L.star, here: !!(M.here && L.star.id == M.here.id), o: V.sel} : null };
 	/* zoom to the body picked (its moons come into view) */
 	function focusSel() { const o = V.sel; if (!o || o.kind == 'moon' || o.kind == 'belt') return; V.auto = false; V.focus = (o.p || [0, 0, 0]).slice(); V.D = Math.min(V.D, o.main ? fit(V.L) : o.companion ? 2 : 0.6) }
-	Object.assign(V, {show, data, draw, zoom, turn, pick, focusSel, order, step, target, describe: o => describe(data(), o === undefined ? V.sel : o), home: () => show(M.here)});
+	Object.assign(V, {show, data, draw, zoom, turn, pick, focusSel, order, step, target, carrierAct: () => carrierAct(data(), V.sel), describe: o => describe(data(), o === undefined ? V.sel : o), home: () => show(M.here)});
 	return V;
 }
 
