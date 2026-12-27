@@ -65,6 +65,9 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	ostrike: 'Orbital strike marked. It lands in three seconds.', ostrikefoe: 'They\'ve called an orbital strike! Get out of the circle!', odrop: 'Supply drop on its way.',
 	/* (0.26.0) the strafing runs, for the side holding the orbit */
 	ostrafe: 'Strafing run on the marked line. Fighter inbound.', ostrafefoe: 'Fighter on a strafing run! Get off the line!',
+	/* (Stage D, Part D8) people flying above, and the runs asked of them */
+	opilots: 'We have pilots overhead. Mark a run, ready or not, and they may fly it.', oask: 'Pilots, we need a strafing run on my mark.', oaskdrop: 'Pilots, we need supplies on my mark.', oaskdread: 'Pilots, the strike is nearly charged. Line up and fire it early.',
+	oflown: '{p} has the run. Inbound.', oflowndrop: '{p} has sent the supplies. Coming down.', oflowndread: '{p} has fired the strike! Get ready for the window.', oaskgone: 'No pilot could make that run.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 /* the sky at the start of a battle: how dark the night is decides how far soldiers see unlit (fp-battle.js); and the battle's options
    with it, which a guest's copy is made from as the host's battle is */
@@ -77,7 +80,7 @@ function run(o) {
 		const NET = o.net || null, ROOM = NET && NET.room, N = ROOM && ROOM.role == 'guest' ? ROOM.copy : null;
 		const gl = document.createElement('canvas'), hud = document.createElement('canvas'); gl.id = 'fpGL'; hud.id = 'fpHUD'; host.appendChild(gl); host.appendChild(hud);
 		const spawnBox = document.createElement('div'); spawnBox.id = 'fpSpawn'; spawnBox.hidden = true; host.appendChild(spawnBox);
-		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch);
+		const touch = document.createElement('div'); touch.id = 'fpTouch'; host.appendChild(touch); const topBox = document.createElement('div'); topBox.id = 'fpTop'; touch.appendChild(topBox); const TOPS = ['scores', 'pause', 'lamp', 'nv'];
 		/* (0.2.0) the sky at the start (skyAt) */
 		const SKY = o.sky, {wx0, st0, dark} = skyAt(SKY);
 		const FS = o.settings, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
@@ -96,11 +99,11 @@ function run(o) {
 		/* touch's buttons */
 		const coarse = matchMedia('(pointer: coarse)').matches;
 		for (const [k, label] of [['fire', 'Fire'], ['ads', 'Aim'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['reload', 'Reload'], ['nade', 'Grenade'], ['bash', 'Bash'], ['use', 'Inject'], ['swap', 'Weapon'], ['scores', 'Scores'], ['pause', 'Pause'], ['lamp', 'Lamp'], ['nv', 'Night vision']]) {
-			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); touch.appendChild(b); IN.button(b, k) }
+			const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(label)); (TOPS.includes(k) ? topBox : touch).appendChild(b); IN.button(b, k) }
 		/* (0.32.0, Part 3d item 1) the fire mode's button, shown while the weapon in hand has two ways to fire */
 		const modeB = document.createElement('button'); modeB.dataset.tb = 'mode'; modeB.textContent = tr('Mode'); modeB.setAttribute('aria-label', tr('Fire mode')); modeB.hidden = true; touch.appendChild(modeB); IN.button(modeB, 'mode');
 		/* (0.25.0) under an assault's orbit, the squad leader's calls */
-		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); touch.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
+		if (S.calls) for (const [k, label, aria] of [['strike', 'Strike', 'Orbital strike'], ['drop', 'Drop', 'Supply drop'], ['strafe', 'Strafe', 'Strafing run']]) { const b = document.createElement('button'); b.dataset.tb = k; b.textContent = tr(label); b.setAttribute('aria-label', tr(aria)); topBox.appendChild(b); IN.button(b, k) }   /* (0.26.0: and the strafing run) */
 		/* chat's button, while the room carries it: opened as the finger lifts, when a browser shows its keyboard */
 		const chatB = document.createElement('button'); chatB.dataset.tb = 'chat'; chatB.textContent = tr('Chat'); chatB.setAttribute('aria-label', tr('Chat: write a line')); chatB.hidden = true; chatB.onclick = () => { if (CH) CH.open() }; touch.appendChild(chatB);
 		/* and to talk, held, while voice is on (../voiceui.js): on the channel typed chat is on */
@@ -114,7 +117,7 @@ function run(o) {
 		   the GL canvas is the screen's own pixels and the scene is drawn at the resolution's share of them, then sharpened onto
 		   it (render.js F.scale, F.sharpen), where the browser stretched a canvas capped at 1,600 pixels across; over 100%, drawn
 		   larger and brought down. A software renderer keeps the small canvas, stretched (no pass it can afford) */
-		let scale = 1, autoK = 1;
+		let scale = 1, autoK = 1, topT = 0;
 		const SHARP = {off: 0, low: 0.35, high: 0.8};
 		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 150) / 100, auto = FS.graphics.autoRes ? autoK : 1;
 			hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
@@ -317,7 +320,7 @@ function run(o) {
 				else if (e.type == 'strafe') { SND.flyby(dist(e), panOf(e.x, e.z)); cap('strafe', 'A fighter strafes {d}', e.x, e.z) }
 				else if (e.type == 'sunk') { SND.boom(400, 0); cap('sunk', e.side == me.side ? 'Our carrier is breaking up overhead' : 'Their carrier is breaking up overhead') }
 				else if (e.type == 'shipblast') { SND.boom(250, 0); if (!FS.a11y.motion) cam.kick += 0.02; cap('shipblast', 'The carrier explodes overhead') }
-				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
+				else if (e.type == 'callno' && e.id == me.id) { SND.click(); g.radio.push({t: S.t, text: e.why == 'flown' ? tr('Our pilots can fly another run in {s} s.', {s: Math.ceil(e.s || 0)}) : e.why == 'orbit' ? tr('No strafing run: we need more of the orbit.') : e.why == 'lost' ? tr('No strikes: we\'ve lost the orbit.') : e.why == 'range' ? tr('Out of range: mark a point on the ground within {m} m.', {m: Sr.CALL.RANGE}) : tr(e.kind == 'strike' ? 'The orbital strike isn\'t ready: {s} s.' : e.kind == 'strafe' ? 'The strafing run isn\'t ready: {s} s.' : 'The supply drop isn\'t ready: {s} s.', {s: Math.ceil(e.s || 0)})}) } }
 			SND.behind(false);
 			for (const r of S.radio) if (r.side == MY && !r.shown) { r.shown = true; if (NET && S.t - r.t > 3) continue; g.radio.push({t: S.t, text: (r.key == 'taken' && g.caller ? g.caller + ': ' : '') + tr(RADIO[r.key], r.v && r.v.pt ? Object.assign({}, r.v, {pt: tr(r.v.pt)}) : r.v)}); SND.radio(); if (g.radio.length > 12) g.radio.shift() }
 			/* (Stage D, Part D10) the battle's end, however it ended, once */
@@ -409,6 +412,7 @@ function run(o) {
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
 			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
+			if ((topT -= dt) <= 0) { topT = 0.25; g.touch = Hd.touchTop(touch, topBox, {scale: g.scale, size: FS.touch.size / 100, lh: FS.touch.left}) }   /* (where the buttons are, for what stands round them) */
 			Hd.draw(H, S, me, C, g);
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */
 			if (SND.pump) SND.pump(lowP() ? 2 : 3);

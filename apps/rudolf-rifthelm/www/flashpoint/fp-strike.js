@@ -23,12 +23,18 @@
    hit once (120 on the line, half that at 3 m: rounds, not an explosive). It charges only while the side holds the orbit so, and
    is not hastened by it: *start* every 180 s. A bots' leader strafes a line of two or more enemies its side sees; a bot on an
    enemy's marked line notices it half the time and steps off it.
+   (Stage D, Part D8, its last part) Pilots of a side in the orbit (people: fp-air.js, S.orbit.air) fly runs for it, beside what it calls
+   itself: a leader who marks a line or a point while the call is still charging, or for want of the orbit, asks the pilots for it (asks: a
+   person by marking it, a bots' leader by itself), and a pilot who flies the run in the time brings it, with nothing taken from the
+   charges. In Dreadnought the defenders' pilots may fire the convoy's strike once it is charged RUN.EARLY of the way, and the attackers'
+   hold on the orbit does not delay it then. One request a side at a time, one run a side in RUN.EACH. With no pilots, nothing of this is.
    Pure and deterministic from the battle's seed (its own draws, S.Rc): node runs it (tests/flashpoint_strikes_t.js,
    tests/flashpoint_strafe_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
+const Dr = () => isNode ? require('./fp-dread.js') : root.RiftFpDread;
 const As = () => { try { return isNode ? require('../assaults.js') : root.RiftAssaults } catch (e) { return null } };
 const DT = 1 / 30;
 /* *start* values: STRIKE and DROP, the cooldowns (s); R, the strike's circle and KILL its lethal core (m); WARN, the warning
@@ -41,6 +47,9 @@ const CALL = {STRIKE: 120, DROP: 90, R: 12, KILL: 6, WARN: 3, DMG: 400, POD: 4, 
 	   fighter's coming in after the mark (s), PASS its fire's walk along the line (s), WIDE how far off the line it hits (m),
 	   SDMG a hit on the line (half at WIDE), LINE the enemies on a line a bots' leader strafes */
 	STRAFE: 180, PAST: 0.4, LEN: 40, IN: 2, PASS: 2, WIDE: 3, SDMG: 120, LINE: 2};
+/* *start* values of the pilots' runs: ASK, how long a request stands (s); EACH, a side's time between two runs flown (s); MIN, how soon after the
+   asking one can have been flown (s: to a mark in orbit and lined up); EARLY, how far the Dreadnought's strike is charged when a pilot may fire it */
+const RUN = {ASK: 60, EACH: 45, MIN: 2, EARLY: 0.7};
 /* assaults.js's EFFECT, should it not be loaded */
 const EFFECT0 = {cool: 0.5, lost: 0.6, respawn: 3};
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -57,8 +66,26 @@ const late = (S, side) => S.orbit ? fx(S, side).respawn : 0;
 /* the calls begin with a battle joined to an assault (opts.calls false: none, for the tests) */
 function begin(S, opts) {
 	if (!S.orbit || (S.mode != 'koth' && S.mode != 'dread') || (opts && opts.calls === false)) { S.calls = null; return null }
-	const side = () => ({strike: CALL.FIRST, drop: CALL.FIRST, strafe: CALL.FIRST, n: {strike: 0, drop: 0, strafe: 0}});
-	S.calls = {A: side(), B: side(), strikes: [], drops: [], runs: [], n: 0, thought: -9}; return S.calls }
+	const side = () => ({strike: CALL.FIRST, drop: CALL.FIRST, strafe: CALL.FIRST, n: {strike: 0, drop: 0, strafe: 0}, flown: null});
+	S.calls = {A: side(), B: side(), strikes: [], drops: [], runs: [], asks: [], n: 0, thought: -9}; return S.calls }
+/* (Part D8) are people of this side flying above; how long until they may fly another run for it (s) */
+const pilots = (S, side) => !!(S.orbit && S.orbit.air && S.orbit.air[side] > 0), rest = (S, side) => { const f = S.calls[side].flown; return f == null ? 0 : Math.max(0, f + RUN.EACH - S.t) };
+/* the pilots asked for a run: a side's request stands alone, a new one in the last one's place */
+function ask(S, side, kind, x, z, by, api, yaw) { const C = S.calls, s = rest(S, side); if (s > 0) return {ok: false, why: 'flown', s};
+	const had = C.asks.find(q => q.side == side && q.kind != 'dread'); C.asks = C.asks.filter(q => q != had); const a = isFinite(yaw) ? yaw : 0;
+	C.asks.push({n: ++C.n, side, kind, x, z, dx: kind == 'strafe' ? Math.sin(a) : 0, dz: kind == 'strafe' ? Math.cos(a) : 0, by, t0: S.t, until: S.t + RUN.ASK, who: null});
+	if (!had || had.kind != kind) api.say(S, side, kind == 'strafe' ? 'oask' : 'oaskdrop'); return {ok: true, asked: true} }
+/* a pilot has flown the run asked for as n (who: their name): taken at the battle's next step. false: nothing asked by that number, or too soon */
+function flown(S, n, side, who) { const q = S.calls && S.calls.asks.find(q => q.n === n); if (!q || q.side != side || q.who || S.t - q.t0 < RUN.MIN || (q.kind != 'dread' && rest(S, side) > 0)) return false; q.who = who || '?'; return true }
+/* each step: requests met, run out, or with nobody left to fly them; the Dreadnought's strike offered once it is charged enough */
+function runs(S, api) { const C = S.calls, t = S.t, dr = S.dr;
+	for (const side of ['A', 'B']) if (pilots(S, side) && !C[side].met) { C[side].met = true; api.say(S, side, 'opilots') }
+	if (dr) { const open = pilots(S, dr.def) && dr.charge >= RUN.EARLY && !dr.strike && dr.shield && !dr.dead, q = C.asks.find(q => q.kind == 'dread');
+		if (open && !q) { C.asks.push({n: ++C.n, side: dr.def, kind: 'dread', x: dr.x, z: dr.z, dx: 0, dz: 0, by: null, t0: t, until: 1e9, who: null}); api.say(S, dr.def, 'oaskdread') } else if (q && !open) C.asks = C.asks.filter(x => x != q) }
+	for (const q of C.asks.slice()) { if (!q.who && t < q.until && pilots(S, q.side)) continue; C.asks = C.asks.filter(x => x != q); if (!q.who) { if (t >= q.until) api.say(S, q.side, 'oaskgone'); continue }
+		api.ev(S, 'flown', {side: q.side, kind: q.kind, x: q.x, z: q.z, by: q.by, who: q.who});
+		if (q.kind == 'dread') { api.say(S, q.side, 'oflowndread', {p: q.who}); Dr().fire(S, 0, api); continue }
+		C[q.side].flown = t; api.say(S, q.side, q.kind == 'strafe' ? 'oflown' : 'oflowndrop', {p: q.who}); send(S, q.side, q.kind, q.x, q.z, q.by, api, Math.atan2(q.dx, q.dz), true) } }
 /* (0.26.0) whether a side holds the orbit enough for a strafing run (past +0.4, as it sees it) */
 const strafes = (S, side) => seen(S, side) > CALL.PAST;
 /* the side's squad leader: a person while the side has any, the first of them to have joined (null while they're not standing),
@@ -76,14 +103,17 @@ function can(S, side, kind) { const C = S.calls; if (!C) return {ok: false, why:
 /* a call made by `by` (a unit's id) at x, z; returns {ok, why}. api: fp-battle.js's (ev, say). (0.26.0) yaw: a strafing run's
    way along the ground (sin, cos), the caller's facing if not given */
 function call(S, side, kind, x, z, by, api, yaw) {
-	const C = S.calls, ok = can(S, side, kind); if (!ok.ok) return ok; if (!isFinite(x) || !isFinite(z)) return {ok: false, why: 'range'};
+	const C = S.calls, ok = can(S, side, kind), up = !ok.ok && kind != 'strike' && pilots(S, side) && (ok.why == 'wait' || ok.why == 'orbit'); if (!ok.ok && !up) return ok; if (!isFinite(x) || !isFinite(z)) return {ok: false, why: 'range'};
 	const u = by && S.units.find(v => v.id == by); if (u && Math.hypot(x - u.x, z - u.z) > CALL.RANGE) return {ok: false, why: 'range'};
-	C[side][kind] = 0; C[side].n[kind]++; const n = ++C.n;
+	if (up) return ask(S, side, kind, x, z, by, api, isFinite(yaw) ? yaw : u ? u.yaw || 0 : 0);
+	C[side][kind] = 0; C[side].n[kind]++; send(S, side, kind, x, z, by, api, yaw); return {ok: true} }
+/* it comes. air: a pilot brings it (whose pods the enemy's hold on the orbit does not delay; and it is said already) */
+function send(S, side, kind, x, z, by, api, yaw, air) {
+	const C = S.calls, u = by && S.units.find(v => v.id == by), n = ++C.n;
 	if (kind == 'strafe') { const a = isFinite(yaw) ? yaw : u ? u.yaw || 0 : 0, dx = Math.sin(a), dz = Math.cos(a), start = S.t + CALL.IN;
-		C.runs.push({n, side, x, z, dx, dz, by, t0: S.t, start, end: start + CALL.PASS, done: false, hit: {}, seen: {}}); api.ev(S, 'strafemark', {side, x, z, dx, dz, by}); api.say(S, side, 'ostrafe'); api.say(S, other(side), 'ostrafefoe') }
+		C.runs.push({n, side, x, z, dx, dz, by, t0: S.t, start, end: start + CALL.PASS, done: false, hit: {}, seen: {}}); api.ev(S, 'strafemark', {side, x, z, dx, dz, by}); if (!air) api.say(S, side, 'ostrafe'); api.say(S, other(side), 'ostrafefoe') }
 	else if (kind == 'strike') { C.strikes.push({n, side, x, z, by, t0: S.t, land: S.t + CALL.WARN, done: false, seen: {}}); api.ev(S, 'orbmark', {side, x, z, by}); api.say(S, side, 'ostrike'); api.say(S, other(side), 'ostrikefoe') }
-	else { const fall = CALL.POD + late(S, side); C.drops.push({n, side, x, z, by, t0: S.t, fall, land: S.t + fall, landed: false, inj: 1, took: {}}); api.ev(S, 'dropcall', {side, x, z, by}); api.say(S, side, 'odrop') }
-	return {ok: true} }
+	else { const fall = CALL.POD + (air ? 0 : late(S, side)); C.drops.push({n, side, x, z, by, t0: S.t, fall, land: S.t + fall, landed: false, inj: 1, took: {}}); api.ev(S, 'dropcall', {side, x, z, by}); if (!air) api.say(S, side, 'odrop') } }
 /* the lance lands: everyone of the other side within the circle hurt, the core's killed, the downed finished */
 function lance(S, q, api) { q.done = true; const gy = S.F.groundAt(q.x, q.z);
 	api.ev(S, 'orbstrike', {side: q.side, x: q.x, y: gy, z: q.z, by: q.by}); S.hits.push({x: q.x, y: gy + 1, z: q.z, t0: S.t, big: true});
@@ -116,6 +146,7 @@ function tick(S, api) { const C = S.calls; if (!C || S.over) return; const t = S
 	for (const side of ['A', 'B']) { const f = fx(S, side), c = C[side];
 		if (f.strikes) c.strike = Math.min(1, c.strike + DT / (CALL.STRIKE * f.cool)); c.drop = Math.min(1, c.drop + DT / (CALL.DROP * f.cool));
 		if (strafes(S, side)) c.strafe = Math.min(1, c.strafe + DT / CALL.STRAFE) }   /* (0.26.0: only while the orbit is held past +0.4) */
+	runs(S, api);
 	for (const q of C.runs) if (!q.done) strafeStep(S, q, api);
 	for (const q of C.strikes) if (!q.done && t >= q.land) lance(S, q, api);
 	for (const q of C.drops) { if (!q.landed && t >= q.land) { q.landed = true; api.ev(S, 'dropland', {side: q.side, x: q.x, z: q.z}) }
@@ -123,17 +154,17 @@ function tick(S, api) { const C = S.calls; if (!C || S.over) return; const t = S
 	C.strikes = C.strikes.filter(q => t - q.land < 3); C.runs = C.runs.filter(q => t - q.end < 4); C.drops = C.drops.filter(q => t - q.land < CALL.OPEN + 1);
 	if (t - C.thought >= CALL.THINK) { C.thought = t; for (const side of ['A', 'B']) { const L = leader(S, side); if (L && L.bot) think(S, side, L, api) } } }
 /* a bots' leader's calls: a strike on the thickest knot of enemies its side sees; a drop beside a knot of its own, one of them short */
-function think(S, side, L, api) { const C = S.calls;
+function think(S, side, L, api) { const C = S.calls, may = kind => can(S, side, kind).ok || (pilots(S, side) && !rest(S, side) && !C.asks.some(q => q.side == side && q.kind != 'dread'));   /* (may: or the pilots would) */
 	if (can(S, side, 'strike').ok) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift), foes = S.units.filter(e => e.side != side && live(e) && !e.rift);
 		const known = foes.filter(e => mates.some(m => Math.hypot(e.x - m.x, e.z - m.z) < 130 && api.sees(S, m, e)));
 		let best = null, bn = CALL.KNOT - 1; for (const e of known) { const knot = known.filter(o => Math.hypot(o.x - e.x, o.z - e.z) < CALL.R * 0.75); if (knot.length > bn) { bn = knot.length; best = knot } }
 		if (best) { const x = best.reduce((a, o) => a + o.x, 0) / best.length, z = best.reduce((a, o) => a + o.z, 0) / best.length;
 			if (!C.strikes.some(q => q.side == side && !q.done && Math.hypot(q.x - x, q.z - z) < CALL.R * 2)) call(S, side, 'strike', x, z, L.id, api) } }
-	if (can(S, side, 'drop').ok && !C.drops.some(q => q.side == side && S.t < q.land + CALL.OPEN * 0.5)) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift);
+	if (may('drop') && !C.drops.some(q => q.side == side && S.t < q.land + CALL.OPEN * 0.5)) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift);
 		let best = null, bn = CALL.GROUP - 1; for (const m of mates) { const g = mates.filter(o => Math.hypot(o.x - m.x, o.z - m.z) < 15); if (g.length > bn && g.some(short)) { bn = g.length; best = m } }
 		if (best) { const b = S.F.BASE[side], d = Math.hypot(b.x - best.x, b.z - best.z) || 1; call(S, side, 'drop', best.x + (b.x - best.x) / d * 4, best.z + (b.z - best.z) / d * 4, L.id, api) } }
 	/* (0.26.0) a strafing run along the line through the most enemies its side sees (two or more), from one of them to another */
-	if (can(S, side, 'strafe').ok && !C.runs.some(q => q.side == side && !q.done)) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift);
+	if (may('strafe') && !C.runs.some(q => q.side == side && !q.done)) { const mates = S.units.filter(m => m.side == side && m.state == 'alive' && !m.rift);
 		const known = S.units.filter(e => e.side != side && live(e) && !e.rift && mates.some(m => Math.hypot(e.x - m.x, e.z - m.z) < 130 && api.sees(S, m, e)));
 		let best = null, bn = CALL.LINE - 1; for (const e of known) for (const o of known) { const d = Math.hypot(o.x - e.x, o.z - e.z); if (o == e || d < 1 || d > CALL.LEN - 4) continue;
 			const q = {x: (e.x + o.x) / 2, z: (e.z + o.z) / 2, dx: (o.x - e.x) / d, dz: (o.z - e.z) / d}, k = known.filter(v => { const p = against(q, v.x, v.z); return p.off < CALL.WIDE * 0.8 && Math.abs(p.along) < CALL.LEN / 2 }).length;
@@ -164,6 +195,6 @@ function fighter(q, t, gy) { const s = t - q.start; if (t < q.t0 + 0.4 || s > CA
 	let p = [aim[0] - q.dx * ch * r, aim[1] + sh * r, aim[2] - q.dz * ch * r];
 	if (s > CALL.PASS) { const k = s - CALL.PASS; p = [p[0] + q.dx * 90 * k, p[1] + 10 + 30 * k * k, p[2] + q.dz * 90 * k] }
 	return {pos: p, yaw: Math.atan2(q.dx, q.dz), pitch: s > CALL.PASS ? -0.5 : th, fire} }
-const RiftFpStrike = {CALL, hitShare, fx, seen, late, strafes, begin, leader, can, call, lance, front, against, strafeStep, fighter, short, take, tick, think, botGoal, dread, status};
+const RiftFpStrike = {CALL, RUN, pilots, rest, flown, hitShare, fx, seen, late, strafes, begin, leader, can, call, lance, front, against, strafeStep, fighter, short, take, tick, think, botGoal, dread, status};
 if (isNode) module.exports = RiftFpStrike; else root.RiftFpStrike = RiftFpStrike;
 })(typeof window != 'undefined' ? window : globalThis);
