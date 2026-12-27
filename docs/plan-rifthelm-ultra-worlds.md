@@ -16,7 +16,17 @@ on factors such as heat, light exposure, tidal-locking, atmospheric pressure/com
 
 Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status:** a plan; nothing built. Numbers marked *start* are starting values, to be tuned in play. The questions under
+**Status:** Part 1, items 1 to 5 and 7 built (2026-12-27, the PR of branch `tw-world-facts`; `galaxy.js` `FACTS`,
+`tests/rifthelm_worldfacts_t.js`): every world has `sea`, `air`, `flora` (with `floraCol` and `floraThin`), `sand` and
+`ice`, data only, nothing drawn from them yet. What was chosen where this plan was silent is under "Part 1 as built".
+Part 8, item 5 (lithium and sodium as materials) built as data (the PR of branch `tw-lithium-sodium`; what was chosen
+is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), "Part 3 as built"); the lights' colours are not.
+Part 1, item 6 (but its raids) and Part 9, item 1 as data (not the drawing) built (the PR of branch `tw-rift-living`;
+`galaxy.js` `riftLife`, `tests/rifthelm_riftlife_t.js`, `tests/rifthelm_riftlife_browser_t.js`; "Part 9 as built"
+below). Part 1, item 6's raids and Part 9, items 3, 4, 7 and 8 (the colony's pace; not the lights' half) built (the PR
+of branch `tw-wasteland-rules`; `tests/rifthelm_wasteland_t.js`, `tests/rifthelm_wasteland_browser_t.js`; "Part 9, items
+3, 4, 7 and 8 as built" below). **Open in Part 9:** items 2, 5 and 6 (graveyards, markets, missions), the drawing of
+item 1, and item 8's half lights. Nothing else built. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 
 ## What the game has already
@@ -67,6 +77,33 @@ change, and the same world is always the same).
 7. Tests: every new fact is the same when asked twice, no existing field of any world changes (a sample of 5,000 systems
    compared before and after), the odds come out as set; in the Rift only worlds with vegetation are living, the share as set; the raids on a colony
    there come as much oftener as set.
+
+### Part 1 as built (items 1 to 5 and 7)
+
+- **A world's own id** (`galaxy.js` `worldId`): its star's id (a companion star's worlds have the companion's), its place
+  among the star's worlds, and for a moon its place among the moons. Each fact has a draw of its own from it, made after
+  everything else about the system.
+- **Sea:** only a world with liquid water has one (every other world 0). Ocean 0.85 to 1, Earth-like and Terran 0.45 to
+  0.8, Forest 0.3 to 0.6, any other 0.1 to 0.9; a hot world (310 K and up) or one with thin air (under 0.5 bar) stands
+  lower in its range.
+- **Air:** the seven of item 2, and two this plan did not name: `hydrogen` for a gas giant, and none (`null`) for a world
+  without air. `thin` is air under 0.15 bar. A living world breathes nitrogen-oxygen; sulphur is found only on
+  scorching or crushing worlds, methane mostly on frozen ones; a light world leans to carbon dioxide, a heavy one to
+  nitrogen.
+- **Vegetation:** `flora` is `green`, `alien` or `null`; `floraCol` its colour (`green`, or the alien's: `violet`,
+  `crimson`, `rust`, `teal`, `black`), by the star's temperature (under 3,300 K near-black or rust; to 5,200 K crimson,
+  rust or violet; to 6,000 K violet, teal or crimson; hotter teal or violet); `floraThin` on worlds with traces of life.
+  Moons have none. In the Rift the 70% of item 6 are chosen here already (`riftGrown`, by the world's id), so the
+  worlds that become living worlds with item 6 are the ones that have vegetation now.
+- **Sand:** every world with ground has one. Black on about 30% of worlds (moons a little under): a base chance of 17%,
+  20% more round a star younger than 2 billion years, 15% more on a heavy world (over 1.3 g), 25% more on a volcanic
+  one (hotter than 500 K, or locked within 0.1 AU of its star).
+- **Ice** (`ice`, degrees; none without air or on a gas giant): on a world that turns, the latitude where ice begins (90
+  none, 0 ice all over; 230 K and under all ice, 300 K and over none: a world as warm as Earth about 75); on a locked
+  world, the angle from the point under the star (180 none, 90 the whole night side, 0 all over; 200 K to 330 K). A
+  moon counts as a world that turns.
+- **The test of item 7** compares 5,000 sampled systems with a digest of every field their worlds had in main before
+  this, in the normal galaxy and in the Rift. Not in it yet: the Rift's living worlds and the raids (item 6).
 
 ## Part 2. The mapsets
 
@@ -247,6 +284,45 @@ follows is for a system with at least one of them. Numbers are *start*.
    shipyard and outfitter; exploration pay at 150%; the sea is brownish-grey beside brown-toned land and brown beside grey or black land; three to seven marks, the same each time, most on high ground,
    and no lamp near one; a colony's
    people and a Wasteland world's lights grow at half pace; nothing changes in a system without one.
+
+### Part 9 as built (with Part 1, item 6)
+
+- **Which worlds:** a habitable world of the Rift is a planet (never a moon) with liquid water and an ESI of 0.7 or
+  more. The world's own draw that gives it vegetation (Part 1 as built) makes it a living world; without it, it is a
+  Wasteland. Measured on 20,000 sampled systems: 71% and 29%.
+- **A living world of the Rift** is `alive`, breathes nitrogen-oxygen and takes a living world's type, since the
+  markets and the exploration pay go by type: Earth-like from an ESI of 0.9, otherwise a Forest, Terran or Ocean world,
+  a third each, by the world's id. (It was an Ocean or Tundra world before.) Exploration pay, the first finder's
+  naming, a port's economy over it, the population formula and the lights' count take it as any living world, with no
+  rule of their own.
+- **A Wasteland** has the type `Wasteland`, keeps its water (so it has a sea level) and has no life. Its survey data is
+  worth 500 SU by type (*start*; an ocean world's is 450), before the Rift's doubling. A port over one mines
+  (extraction) until item 5's markets are built. It counts as "another habitable world" for people and lights.
+  `galaxy.js` `wasteland(star)` says whether a system has one.
+- **Its words:** "Wasteland world" in the navigation list, with an icon of its own (a world cracked across, with two dark
+  marks); the telescope's Life line reads "Laid waste"; the survey says "A wasteland: the Riftborn are said to have held
+  this world and ruined it." All in the nine languages; "Riftborn" is left as a name, as everywhere in the game.
+- **Not built:** the drawing (its colours, haze and the Riftborn's marks: with the maps and Ultra; until then it is drawn
+  with the plain rock colours), and items 2, 5 and 6 (graveyards, markets, missions).
+
+### Part 9, items 3, 4, 7 and 8 as built (with Part 1, item 6's raids)
+
+- **Twice the Precursor sites** (`sites.js` `SITES.wasteland`): where a system with a Wasteland world has a Precursor
+  site, it has a second: as large, with its own guardians, sealed vault and cache (so twice the structures too). It
+  stands on another body that can be landed on where the system has one (by a draw of its own), else elsewhere on the
+  same world, and is placed after every other site, so none of those moves. A Wasteland system without a Precursor
+  ruin still has none: the galaxy's ruins (one system in ten) were not moved.
+- **Raids** (`raids.js` `RAID.rift`, `riftRate`): a colony's surface port is raided three times as often in a system
+  with a Wasteland world, twice as often on a living world of the Rift (three times where both hold), on the same
+  daily roll, so a day that was a raid day stays one. The rate is worked out in `raids.js` from the port's star and
+  world, so Rifthelm and Flashpoint roll the same days without either passing it. The raiders themselves are still
+  the ships every raid has: Riftborn raiders in the Rift are a piece of their own.
+- **Exploration data at 150%** (`explore.js` `EXPLORE.wasteland`, `sites.js` `SURVEY.waste`): the system's chart (60 SU
+  for 40), its worlds' and moons' survey and landing data (each knows through a new `wastes` mark from `galaxy.js`),
+  and its sites' data. On top of the Rift's doubling. Not the inscriptions and relics found there, which are goods.
+- **People at half pace** (`colonies.js` `COL.wastelandPace`): the gap to the colony's cap closes by 30% in two seasons
+  where another colony's closes in one. The cap is unchanged.
+- **Not built here:** a Wasteland world's half lights (item 8's second half: `lights.js`, the lights' track).
 
 ## Order of building
 

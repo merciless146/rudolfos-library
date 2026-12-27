@@ -208,7 +208,7 @@ function starsNear(x, y, z, R) {
    the galaxy upside down. 0.2.0: it is 75% as wide as the galaxy (RIFT_SCALE) and holds half its stars (RIFT_KEEP),
    2 million: each Rift star is a star here turned over (its height above the galactic plane the other way) and
    drawn in to 75% of its distance from the centre, the same in kind and age, for one star in two (picked by a hash
-   of its id). Its worlds are its own (from a draw of their own), lifeless, and rich in things found nowhere else:
+   of its id). Its worlds are its own (from a draw of their own), lifeless but for its living worlds (riftLife), and rich in things found nowhere else:
    nullite, voidglass, aetherium, and the Precursors' relics in the ruins they left. No great power reaches it. The
    Maw on the Rift side leads home. */
 const RIFT_SCALE = 0.75, RIFT_KEEP = 0.5, RIFT_STARS = STARS_TOTAL * RIFT_KEEP;
@@ -311,7 +311,7 @@ function system(s) {
 	if (!skipRuins && rocky.length && r() < RUIN_CHANCE()) rocky[Math.floor(r() * rocky.length)].ruins = true;
 	if (LEGACY) return out;
 	finish(s, out.planets);
-	if (s.rift) riftWorlds(s, out.planets);
+	if (s.rift) { riftWorlds(s, out.planets); riftLife(s, out.planets) }
 	/* a companion star's own worlds (S-type orbits, well inside the pair's separation) */
 	const c = s.companion;
 	if (c && c.kind == 'star') {
@@ -322,10 +322,15 @@ function system(s) {
 			let aB = (0.025 + rB() * 0.05) * Math.cbrt(Math.max(B.M, 0.1));
 			for (let i = 0; i < kB && aB < 2; i++) { if (i) aB *= 1.4 + rB() * 0.9; const p = planet(B, rB, i, aB, out.hzB, quietB, Z, snowB); p.name = B.name + ' ' + 'bcd'[i]; p.host = 'B'; list.push(p) }
 			finish(B, list);
-			if (s.rift) riftWorlds(B, list);
+			if (s.rift) { riftWorlds(B, list); riftLife(B, list) }
+			factsOf(B, list);
 			out.planets.push(...list);
 		}
 	}
+	factsOf(s, out.planets.filter(p => !p.host));
+	/* (the Ultra worlds plan, Part 9) a system with a Wasteland world: each of its worlds and moons knows (wastes), for
+	   what goes by the system and is asked of a world (explore.js: its data pays half again as much) */
+	if (s.rift && out.planets.some(p => p.type == 'Wasteland')) for (const p of out.planets) { p.wastes = true; for (const m of p.moons || []) m.wastes = true }
 	return out;
 }
 /* one planet at distance a from its star s (draws from r in a fixed order) */
@@ -383,8 +388,9 @@ function finish(s, planets) {
 		}
 	}
 }
-/* the Rift's worlds: nothing lives there, the old ruins are the Precursors' (in about one system in ten with a rocky
-   world), and the rocks and gas hold what the normal galaxy has none of */
+/* the Rift's worlds: what lived there as the galaxy made it is gone (riftLife, below, says what lives there now), the
+   old ruins are the Precursors' (in about one system in ten with a rocky world), and the rocks and gas hold what the
+   normal galaxy has none of */
 function riftWorlds(s, planets) {
 	const q = rng(hashStr('rift:' + s.id)), rocky = planets.filter(p => !p.gas);
 	for (const p of planets) {
@@ -396,6 +402,134 @@ function riftWorlds(s, planets) {
 	}
 	if (rocky.length && q() < RIFT.ruins) { const p = rocky[Math.floor(q() * rocky.length)]; p.ruins = true; p.precursor = true }
 }
+/* ---------- what a world knows about itself (docs/plan-rifthelm-ultra-worlds.md, Part 1) ----------
+   Sea level, air, vegetation, sand and ice: facts the drawing (the Ultra setting's maps, clouds and lights) and the
+   ground are to be made from. Each comes from a draw of the world's own (a hash of its id: its star's id, its place
+   among the star's worlds, and for a moon its place among the moons), made after everything else, so no world's type,
+   orbit, materials or other numbers move, and the same world is always the same.
+   - sea (0 to 1): the share of the surface under water. Only a world with liquid water has a sea: an Ocean world 0.85
+     to 1, an Earth-like or Terran one 0.45 to 0.8, a Forest world 0.3 to 0.6, any other 0.1 to 0.9; a hot world or one
+     with thin air stands lower in its range.
+   - air: 'nitrogen-oxygen', 'nitrogen', 'carbon-dioxide', 'methane', 'sulphur', 'water-vapour' or 'thin' (under 0.15
+     bar); 'hydrogen' for a gas giant; null without air. A living world breathes nitrogen-oxygen (however thin); the
+     others by their temperature, pressure, water and mass (AIR, below).
+   - flora: 'green', 'alien' or null, with floraCol (green, or the alien's colour by the star's light: violet,
+     crimson, rust, teal, or black under a dim red star) and floraThin (traces of life: sparse). Living worlds and
+     worlds with traces of life have it; in the Rift, 70% of the habitable worlds (water and an ESI of 0.7 or more):
+     its living worlds (riftLife).
+     In the normal galaxy 85% green, in the Rift 90% alien.
+   - sand: 'tan' or 'black' (volcanic) on every world with ground: black likelier on a young, a heavy or a volcanic
+     world (a close, locked or scorching one), about 30% of all.
+   - Lithium and Sodium among its materials (res), and its ring's (ringRes): see FACTS.lithium.
+   - ice: where the ice begins, in degrees (null without air or on a gas giant). On a world that turns, the latitude:
+     90 none, 0 ice all over. On a locked world, the angle from the point under the star: 180 none (its night side
+     free of ice), 90 the whole night side frozen, 0 ice all over. */
+const FACTS = {
+	sea: {Ocean: [0.85, 1], EarthLike: [0.45, 0.8], Terra: [0.45, 0.8], Forest: [0.3, 0.6], other: [0.1, 0.9], hot: [310, 370, 0.35], thinAir: [0.5, 0.1, 0.25]},
+	thin: 0.15,
+	flora: {green: 0.85, riftGreen: 0.1, riftEsi: 0.7, riftShare: 0.7},
+	/* (Part 1, item 6) a living world of the Rift: Earth-like from this ESI, else one of these, by the world's id */
+	living: {earth: 0.9, types: ['Forest', 'Terra', 'Ocean']},
+	sand: {base: 0.17, young: 0.2, heavy: 0.15, volcanic: 0.25, youngAge: 2e9, heavyG: 1.3},
+	ice: {turning: [230, 300], locked: [200, 330], wander: 5},
+	/* (the materials plan, Part 3; the Ultra worlds plan, Part 8, item 5) lithium and sodium: the chance a world holds
+	   each, by its type (a world that lost its water, `dry`, half again as likely: its salt flats are left), a moon's, and
+	   a ring's by its kind */
+	lithium: {Desert: 0.4, Wasteland: 0.3, Barren: 0.2, Exotic: 0.25, Tundra: 0.15, Terra: 0.12, Forest: 0.12, EarthLike: 0.12, Ocean: 0.08, dry: 1.5, moon: 0.1, ring: {Stone: 0.2, Metal: 0.15, Ice: 0.05}},
+	sodium: {Ocean: 0.6, Desert: 0.45, Wasteland: 0.45, Terra: 0.4, Forest: 0.4, EarthLike: 0.4, Tundra: 0.3, Exotic: 0.3, Barren: 0.25, dry: 1.5, moon: 0.1, ring: {Ice: 0.3, Stone: 0.2, Metal: 0.05}}};
+/* the airs a world may have, with weights, by what it is (the first rule that fits; mass tilts them after) */
+const AIR = [
+	[p => p.Ts > 500, {'sulphur': 45, 'carbon-dioxide': 55}],
+	[p => p.Ts < 120, {'methane': 50, 'nitrogen': 50}],
+	[p => p.bars > 30, {'carbon-dioxide': 50, 'nitrogen': 25, 'sulphur': 15, 'methane': 10}],
+	[p => p.water && p.life, {'nitrogen': 60, 'carbon-dioxide': 25, 'nitrogen-oxygen': 15}],
+	[p => p.water, {'nitrogen': 55, 'carbon-dioxide': 30, 'water-vapour': 15}],
+	[p => p.Ts > 330, {'carbon-dioxide': 60, 'nitrogen': 20, 'sulphur': 12, 'water-vapour': 8}],
+	[p => p.Ts < 273, {'carbon-dioxide': 45, 'nitrogen': 45, 'methane': 10}],
+	[() => true, {'carbon-dioxide': 50, 'nitrogen': 50}]];
+const ALIEN = [[3300, {black: 70, rust: 30}], [5200, {crimson: 40, rust: 35, violet: 25}], [6000, {violet: 40, teal: 35, crimson: 25}], [Infinity, {teal: 55, violet: 45}]];
+const pick = (w, u) => { const e = Object.entries(w), t = e.reduce((a, b) => a + b[1], 0); let x = u * t; for (const [k, v] of e) if ((x -= v) < 0) return k; return e[e.length - 1][0] };
+const clamp01 = x => Math.max(0, Math.min(1, x)), round3 = x => Math.round(x * 1000) / 1000;
+/* a world's own id: its star's (a companion's worlds have the companion's), its place, and a moon's place */
+const worldId = (s, p, m) => s.id + ':' + p.i + (p.host || '') + (m ? '/' + m.i : '');
+/* a world's draws: one hash of its id, and from it a number of its own for each fact (DRAW: never renumbered, so a
+   fact added later moves none of the others) */
+const DRAW = {sea: 1, air: 2, veg: 3, flora: 4, floraCol: 5, sand: 6, ice: 7, lithium: 8, sodium: 9, ringLithium: 10, ringSodium: 11, living: 12};
+const worldSeed = id => hashStr('world:' + id);
+const draw = (seed, k) => mix((seed + Math.imul(k, 0x9e3779b9)) >>> 0) / 4294967296;
+/* a habitable world of the Rift (water and an ESI of 0.7 or more), and whether it has vegetation (70% of them, by
+   the world's id) */
+const riftHabitable = p => !!p.rift && !p.gas && !p.moon && !!p.water && p.esi >= FACTS.flora.riftEsi;
+const riftGrown = (s, p, seed) => riftHabitable(p) && draw(seed == null ? worldSeed(worldId(s, p)) : seed, DRAW.veg) < FACTS.flora.riftShare;
+function factsOf(s, planets) {
+	for (const p of planets) { facts(s, p, worldSeed(worldId(s, p))); for (const m of p.moons || []) facts(s, m, worldSeed(worldId(s, p, m))) }
+}
+function facts(s, p, seed) {
+	const F = FACTS, locked = p.locked && !p.moon;   /* (a moon is locked to its planet, not to the star: it has days) */
+	/* the sea */
+	if (p.water) {
+		const [lo, hi] = F.sea[p.type] || F.sea.other, k = 1 - F.sea.hot[2] * clamp01((p.Ts - F.sea.hot[0]) / (F.sea.hot[1] - F.sea.hot[0])) - F.sea.thinAir[2] * clamp01((F.sea.thinAir[0] - p.bars) / (F.sea.thinAir[0] - F.sea.thinAir[1]));
+		p.sea = round3(lo + (hi - lo) * draw(seed, DRAW.sea) * k);
+	} else p.sea = 0;
+	/* the air */
+	if (p.gas) p.air = 'hydrogen';
+	else if (!p.atmo) p.air = null;
+	else if (p.alive) p.air = 'nitrogen-oxygen';
+	else if (p.bars < F.thin) p.air = 'thin';
+	else {
+		const w = Object.assign({}, AIR.find(([fits]) => fits(p))[1]);
+		/* a light world keeps the heavy gas, a heavy one its nitrogen (and methane, where it has any) */
+		if (p.M < 0.3) { w['carbon-dioxide'] = (w['carbon-dioxide'] || 0) * 1.5; if (w.nitrogen) w.nitrogen *= 0.7 }
+		else if (p.M > 3) { if (w.nitrogen) w.nitrogen *= 1.3; if (w.methane) w.methane *= 1.3 }
+		p.air = pick(w, draw(seed, DRAW.air));
+	}
+	/* vegetation */
+	const grown = !p.gas && !p.moon && (p.rift ? riftGrown(s, p, seed) : !!(p.alive || p.life));
+	if (grown) {
+		p.flora = draw(seed, DRAW.flora) < (p.rift ? F.flora.riftGreen : F.flora.green) ? 'green' : 'alien';
+		p.floraCol = p.flora == 'green' ? 'green' : pick(ALIEN.find(([T]) => (s.T || 0) < T)[1], draw(seed, DRAW.floraCol));
+		p.floraThin = !p.rift && !p.alive;
+	} else { p.flora = null; p.floraCol = null; p.floraThin = false }
+	/* sand */
+	if (p.gas) p.sand = null;
+	else {
+		const S = F.sand, volcanic = p.Ts > 500 || (locked && p.a < 0.1);
+		p.sand = draw(seed, DRAW.sand) < S.base + (s.age < S.youngAge ? S.young : 0) + (p.g > S.heavyG ? S.heavy : 0) + (volcanic ? S.volcanic : 0) ? 'black' : 'tan';
+	}
+	/* lithium and sodium: added to what the world holds (its `res`) after everything it had, and to its ring's own
+	   (`ringRes`: a ringed world's ring holds neither, one or both; no other material is listed there) */
+	if (!p.gas && !p.titan) for (const [good, k] of [['Lithium', 'lithium'], ['Sodium', 'sodium']]) {
+		const L = F[k], chance = p.moon ? L.moon : (L[p.type] || 0) * (p.dried ? L.dry : 1);
+		if (draw(seed, DRAW[k]) < chance) p.res.push(good);
+	}
+	p.ringRes = p.ring ? [['Lithium', 'ringLithium', F.lithium], ['Sodium', 'ringSodium', F.sodium]].filter(([, k, L]) => draw(seed, DRAW[k]) < (L.ring[p.ring] || 0)).map(([good]) => good) : null;
+	/* ice */
+	if (p.gas || !p.atmo) p.ice = null;
+	else {
+		const [lo, hi] = locked ? F.ice.locked : F.ice.turning, k = clamp01((p.Ts - lo) / (hi - lo)), full = locked ? 180 : 90;
+		p.ice = k <= 0 ? 0 : k >= 1 ? full : Math.round(Math.max(0, Math.min(full, k * full + (draw(seed, DRAW.ice) * 2 - 1) * F.ice.wander)));
+	}
+}
+
+/* ---------- the Rift's living worlds, and its Wastelands (docs/plan-rifthelm-ultra-worlds.md, Part 1 item 6, Part 9) ----------
+   The owner, 2026-12-26: of the Rift's habitable worlds (liquid water and an ESI of 0.7 or more), 70% have vegetation
+   and are living worlds (it replaces "nothing lives there" for them): alive, and of a living world's type (Earth-like
+   from an ESI of 0.9, else a Forest, Terran or Ocean world, by the world's id), so that exploration pay, markets and
+   the population formula count them as they count any living world. The other 30% are Wasteland worlds, "a new type
+   of planet specific to only the Rift that the Riftborne have supposedly occupied and ruined": type Wasteland, with
+   their water and nothing alive. Which is which is the world's own draw (riftGrown), the one its vegetation is made
+   from. No other world of the Rift changes, and none of the normal galaxy. */
+function riftLife(s, planets) {
+	for (const p of planets) {
+		if (!riftHabitable(p)) continue;
+		const seed = worldSeed(worldId(s, p));
+		if (riftGrown(s, p, seed)) { p.alive = true; p.type = p.esi >= FACTS.living.earth ? 'EarthLike' : FACTS.living.types[Math.floor(draw(seed, DRAW.living) * FACTS.living.types.length)] }
+		else p.type = 'Wasteland';
+	}
+}
+/* has this system a Wasteland world? (the Rift only) */
+const wasteland = star => !!(star && star.rift && !star.heart) && system(star).planets.some(p => p.type == 'Wasteland');
+
 /* ---------- a world's year and day ----------
    year: its orbit, in days, from Kepler's third law (a in AU around its host's mass in suns). day: one turn on its
    axis, in days (negative: it turns backwards, as Venus does). A tidally locked world turns once a year. Otherwise
@@ -580,6 +714,6 @@ function civilizations0() {
 	return CIVS;
 }
 
-const RiftGalaxy = {get onName() { return HOOK.onName }, set onName(v) { HOOK.onName = v }, STARS_WANTED, SCALE, WORLD_SCALE, RIFT_SCALE, RIFT_KEEP, RIFT_STARS, inRift, fromRift, toRift, densityHere, spin, HEART, RIFT_HEART, RIFT, realm, inRealm, normal, riftOf, lookup, byId, legacy, capitalIds, KGF, MIN_CIVS, northPoint, clusters, claimFor, nearestStars, starName, sampleRegion, REGIONS, regionAt, latitude, quietAt: (x, y, z) => quietChance({x, y, z, m: mRad(x, y, z), M: 1, L: 1}, 20, 4e9), civilizations, GAL, A, MEAN, STARS_TOTAL, DRAKE, rho, numberDensity, massInside, mRad, expectIn, forLeaves, cellStars, starsNear, star, system, hz, esi, radiusOf, quietChance, drake, sampleGalaxy, IMF, evolve, msLife, rng, hash, hashStr, popAt, sigmaAt};
+const RiftGalaxy = {FACTS, worldId, worldSeed, riftHabitable, riftGrown, wasteland, get onName() { return HOOK.onName }, set onName(v) { HOOK.onName = v }, STARS_WANTED, SCALE, WORLD_SCALE, RIFT_SCALE, RIFT_KEEP, RIFT_STARS, inRift, fromRift, toRift, densityHere, spin, HEART, RIFT_HEART, RIFT, realm, inRealm, normal, riftOf, lookup, byId, legacy, capitalIds, KGF, MIN_CIVS, northPoint, clusters, claimFor, nearestStars, starName, sampleRegion, REGIONS, regionAt, latitude, quietAt: (x, y, z) => quietChance({x, y, z, m: mRad(x, y, z), M: 1, L: 1}, 20, 4e9), civilizations, GAL, A, MEAN, STARS_TOTAL, DRAKE, rho, numberDensity, massInside, mRad, expectIn, forLeaves, cellStars, starsNear, star, system, hz, esi, radiusOf, quietChance, drake, sampleGalaxy, IMF, evolve, msLife, rng, hash, hashStr, popAt, sigmaAt};
 if (typeof module != 'undefined') module.exports = RiftGalaxy; else root.RiftGalaxy = RiftGalaxy;
 })(typeof window != 'undefined' ? window : this);

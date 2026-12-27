@@ -195,7 +195,7 @@ function build(star, opts) {
 		const q = G.rng(G.hashStr('spin:' + pl.name)), tilt = (pl.locked ? 0.02 : 0.45) * q(), az = q() * 2 * Math.PI;
 		const axis = [Math.sin(tilt) * Math.cos(az), Math.sin(tilt) * Math.sin(az), Math.cos(tilt)];
 		q(); const dayLen = pl.locked ? P : (pl.day || 1) * TS;
-		bodies.push({kind: 'planet', name: pl.name, type: pl.type, pos: [o[0] + a * Math.cos(th), o[1] + a * Math.sin(th), o[2] + a * Math.sin(inc) * Math.sin(th)], radius: pl.R * RE_S, g: pl.g, M: pl.M, karman: karmanOf(pl.M), Ts: pl.Ts, ring: pl.ring, ringDensity: pl.ringDensity, host: pl.host || null, life: pl.life, seed: G.hashStr(pl.name),
+		bodies.push({kind: 'planet', name: pl.name, type: pl.type, pos: [o[0] + a * Math.cos(th), o[1] + a * Math.sin(th), o[2] + a * Math.sin(inc) * Math.sin(th)], radius: pl.R * RE_S, g: pl.g, M: pl.M, karman: karmanOf(pl.M), Ts: pl.Ts, ring: pl.ring, ringDensity: pl.ringDensity, ringRes: pl.ringRes || null, host: pl.host || null, life: pl.life, seed: G.hashStr(pl.name),
 			atmo: !!pl.atmo, locked: !!pl.locked, axis, pace: PACE, period: dayLen * 86400, phase: q() * 2 * Math.PI, src: pl});
 	}
 	/* moons: around their planets, tidally locked, at their distances in planet radii (their own draws), each in its
