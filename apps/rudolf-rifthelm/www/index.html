@@ -17,6 +17,8 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 .duel-ships{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:6px 0 10px}.duel-ship{display:block;padding:8px 10px;border:1px solid #2a3a5c;border-radius:6px;cursor:pointer;text-align:left}.duel-ship:has(input:checked){border-color:#6cc9e8;background:rgba(108,201,232,.08)}.duel-ship span{font-size:13px;color:#9fb0cc}.duel-num{font-family:monospace;font-size:12px!important}.duel-opp label{display:block;margin:4px 0}.duel-opp .muted{opacity:.55}
 /* (0.5.2) duels over a network: the choices under LAN and Online, the duels found, a room code */
 .duel-sub{margin:2px 0 8px 24px}.duel-sub label{margin:3px 0}.duel-found{font-size:13px;color:#9fb0cc;margin:4px 0}.duel-sub input[type=text],#duelCode{font:inherit;font-family:monospace;width:7em;text-transform:uppercase;margin-left:6px}.duel-code{font-family:monospace;letter-spacing:.12em;color:#f2d36a}
+/* over a Flashpoint battle (airfight.js): its code, and those found on the network */
+.air-in input{background:#0e1830;border:1px solid #2a3a5c;min-height:40px;padding:0 10px;font-size:18px;text-transform:uppercase;max-width:9em;margin-left:6px;box-sizing:border-box}.air-in button{min-height:40px;padding:0 14px;margin:0 6px 6px 0;background:#101a2d;border:1px solid #2a3a5c;color:#e8edf6;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}.air-in button:disabled{opacity:.5;cursor:default}.air-in :focus-visible{outline:2px solid #6cc9e8;outline-offset:2px}@media (max-width:600px),(pointer:coarse){.air-in input,.air-in button{min-height:44px}}
 .card{max-width:min(560px,92vw);max-height:88vh;overflow:auto;background:#0b1424;border:1px solid #2a3a5c;padding:22px 24px;box-sizing:border-box}
 .card .build{margin:0 0 4px;font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#f2a33a}
 .card h1{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:.01em}
@@ -274,6 +276,8 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 <script src="save.js"></script>
 <script src="assaults.js"></script>
 <script src="orbit.js"></script>
+<script src="airfight.js"></script>
+<script src="airwords.js"></script>
 <script src="galstore.js"></script>
 <script src="chooser.js"></script>
 <script src="play.js"></script>

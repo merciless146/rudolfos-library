@@ -159,6 +159,7 @@ const WHY = {
 	/* (0.9.106) a Flashpoint battle's room */
 	bfull: () => 'That battle is full.',
 	bair: () => 'That battle takes no pilots now.',
+	bnoair: () => 'The relay there does not carry pilots.',   /* (Rudolf OS's service before it had a second layer) */
 	broom: () => 'There is no battle with that code (it may have ended).',
 	bleft: () => 'The host left: the battle is over.',
 	blost: () => 'The connection to the battle\'s host was lost.',
@@ -241,7 +242,7 @@ function room(tr, o) {
 	const chat = chatOf(S, tr, emit, o.chat, () => S.state == 'ready'), voice = voiceOf(S, tr, emit, o.voice, () => S.state == 'ready'), may = (id, m) => { if ((S.chat || S.voice) && host) tr.send({t: 'talk', id, may: m}) };
 	let place = null; S.place = at => { at = String(at); if ((S.chat || S.voice) && !P3 && !S.ended && at !== place) { place = at; tr.send({t: 'at', at}) } };
 	S.silence = (id, yes) => { if (host && S.members.has(id) && S.members.get(id).ok) { S.members.get(id).silent = !!yes; may(id, yes ? 'hear' : 'all') } };
-	const wy = w => P3 ? ({full: 'bfull', air: 'bair', room: 'broom', left: 'bleft', lost: 'blost', version: 'bversion', mine: 'bmine', removed: 'bremoved', refused: 'brefused', unreachable: 'bunreachable'})[w] || w : !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
+	const wy = w => P3 ? ({full: 'bfull', air: 'bair', noair: 'bnoair', room: 'broom', left: 'bleft', lost: 'blost', version: 'bversion', mine: 'bmine', removed: 'bremoved', refused: 'brefused', unreachable: 'bunreachable'})[w] || w : !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
 	function end(why, more) {
 		if (S.ended) return;
 		S.ended = {why: wy(why), text: whyText(wy(why), Object.assign({ver: o.ver, where: tr.url}, more || {})), theirs: more && more.theirs || null}; S.state = 'over';
@@ -292,7 +293,8 @@ function room(tr, o) {
 		if (voice(m) || chat(m)) return;
 		if (m.t == 'room' && validCode(m.code)) { if (o.want == 'quick') { host = true; S.role = 'host'; S.id = 0; S.size = o.size } S.code = m.code; S.orbit = P3 && m.orbit === 1; S.state = 'ready'; return emit('room', m.code) }   /* (the host is ready at once: guests come and go) */
 		if (m.t == 'joined' && host && Number.isInteger(m.id)) { S.members.set(m.id, {ok: false, heard: now(), pilot: null, up: m.layer == 'orbit'}); return }
-		if (m.t == 'paired' && !host && Number.isInteger(m.id)) { S.id = m.id; S.size = m.size; if (P3) { S.code = m.code; S.mode = m.mode } S.state = 'paired'; put(Object.assign({}, G, {k: 'hi', proto: P3 ? 3 : 2, ver: o.ver, pilot: o.pilot || null})); return emit('paired', m.id) }
+		if (m.t == 'paired' && !host && Number.isInteger(m.id)) { if (up && m.layer !== 'orbit') return end('noair');   /* (a relay with no second layer seats a pilot among the soldiers: left before the host hears of it) */
+				S.id = m.id; S.size = m.size; if (P3) { S.code = m.code; S.mode = m.mode } S.state = 'paired'; put(Object.assign({}, G, {k: 'hi', proto: P3 ? 3 : 2, ver: o.ver, pilot: o.pilot || null})); return emit('paired', m.id) }
 		if (m.t == 'error') return end(typeof m.why == 'string' && WHY[wy(m.why)] ? m.why : 'bad', {theirs: typeof m.ver == 'string' ? m.ver.slice(0, 20) : null});
 		if (m.t == 'left') { if (host && Number.isInteger(m.id)) { const was = S.members.get(m.id); S.members.delete(m.id); if (was && was.ok) emit('left', m.id, 'left'); return } return end('left') }
 		if (m.t == 'lead') { if ((host || up) && Array.isArray(m.ids)) { S.pilots = m.ids.filter(x => Number.isInteger(x) && x >= 16 && x < SEATS); S.lead = S.pilots.includes(m.id) ? m.id : null; for (const k of above.keys()) if (!S.pilots.includes(k)) above.delete(k); emit('lead', S.lead, S.pilots) } return }
