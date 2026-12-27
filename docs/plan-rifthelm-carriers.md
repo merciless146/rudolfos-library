@@ -266,6 +266,42 @@ route of several jumps given at once (item 2), the power's notice on arrival (it
 3. The owner's checklist: buy one, move it within a system and to another, dock aboard while it jumps, on the Vivobook
    and the Dell.
 
+### Part 8. The Rift drive: a carrier's own crossing
+
+The owner, 2026-12-26: "Player-carriers should have a module that allows the carriers themselves to jump between the Rift
+and normal space regardless of where they are in either galaxy, but doing so should take several in-game days compared to
+the single day it takes for a normal ship to jump between the Rift and normal space via black-hole. This module's price
+should be appropriately determined alongside the other optional service modules provided by a carrier." Not built.
+Numbers are *start*.
+
+1. **A seventh optional service, the Rift drive** (`carriers.js` `CARRIER.services`), fitted like the others where the
+   carrier is parked at a shipyard that builds capital ships. **Price: 35 million SU**, the dearest of the services (the
+   market is 21, the refinery 16.5, the hangar 12.5, repair and rearm 8.5, refuel and cartographics 4 each; the carrier
+   itself 250): it is the one service that takes the carrier, and everything and everyone aboard, somewhere no other
+   road leads a carrier.
+2. **What it does:** from wherever the carrier is parked, in either galaxy, it crosses to the other: no black hole to
+   reach, and none of a jump's 40 parsecs. Without it a carrier cannot cross at all, as now.
+3. **Where it arrives:** at the star nearest the same place in the other galaxy (the Rift lies over the galaxy at three
+   quarters of its width, upside down: `galaxy.js` `toRift`, `fromRift`), parked by that star, or by the world of the
+   pilot's colony there if there is one. Never the Maw or its counterpart.
+4. **How long:** three days of the game's clock making ready (72 minutes of play), where a jump takes ten hours; then it
+   is there, and its drive rests a day before any other order. The order is given from the carrier's own screen
+   ("Cross to the Rift" / "Cross to the galaxy"), shown there with its hour, and withdrawn there, like a jump.
+5. **Fuel:** 400 t from its own hold, up to 800 t with its hold full (ten of its longest jumps), set aside at the order
+   and given back if it is withdrawn.
+6. **Aboard, the pilot crosses with it**, in a ship with no phaser of its own; so do the ships and modules in its
+   hangar, its hold and its market's orders. Flying beside it, the pilot is left behind. In a wing, the host's carrier
+   takes the docked guests with it as a jump does.
+7. **What stays forbidden:** arriving on a front, or in the home system of a power the pilot is at odds with: the
+   nearest star that is neither is taken.
+8. Tests: not without the service; the price; from a far corner of each galaxy to the matching place in the other;
+   three days and a day's rest by the clock; the Fuel set aside and given back; the pilot aboard goes and one beside it
+   stays; the hangar and hold cross; the save mid-crossing.
+
+**For the owner:** a ship's own crossing by a black hole now takes two hours of the clock, not a day: it was set with
+jumps "on a scale of hours" on 2026-12-26 (`travel.js` `CLOCK.phaseHours`). Should a ship's crossing go back to a day, or
+stay at two hours beside the carrier's three days? And the module's name: "Rift drive" is proposed.
+
 ## The order
 
 Parts 1 and 2 first (the orrery is useful on its own: it ships before carriers exist), then 3, 4, 5, 6, 7. One PR a
