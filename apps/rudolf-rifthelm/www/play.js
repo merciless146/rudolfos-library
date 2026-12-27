@@ -2952,7 +2952,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {useShip: (model, f) => { game.P.ship
 if (DEBUG) Object.assign(window.RiftDebug, {drawDue: (due, now) => drawDue(due, now), asView: () => asView(), asHud: () => asHud(), asShip: side => asShip(side), asStep: dt => asStep(dt), navList: () => navList()});   /* (0.9.28: the assault's test) */
 if (DEBUG) Object.assign(window.RiftDebug, {stanceOf: n => stanceOf(n), paxOf: n => paxOf(n), utility: () => ship.utility});   /* (0.9.82: the target display's colours) */
 if (DEBUG) Object.assign(window.RiftDebug, {toggleCruise: () => toggleCruise(), lockAt: (p, self) => lockAt(p || s.p, self || ME), place: l => place(l)});   /* (0.7.8: the mass lock's test) */   /* (0.5.5: the pilots' test saves now) */
-if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), wingCarrierAsk: (q, n) => wingCarrierAsk(q, n), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
+if (DEBUG) Object.assign(window.RiftDebug, {get wing() { return game.wing }, wingJumped: leg => wingJumped(leg), requestDock: () => requestDock(), carrierOrder: st0 => carrierOrder(st0), carrierMoveStep: () => carrierMoveStep(), carrierHere: () => carrierHere(), wingMsg: (m, f) => wingMsg(m, f), wingCarrierTell: seat => wingCarrierTell(seat), wingCarrierAsk: (q, n) => wingCarrierAsk(q, n), carrierShift: () => carrierShift(), travelTime: d => travelTime(d), nowPlaying: (name, artist, age) => { game.nowPlay = name == null ? {n: Mu.state().n} : {n: Mu.state().n, name, artist, at: performance.now() / 1000, age}; return game.nowPlay }, arriveJump: star => { game.jump = {leg: {kind: 'jump', star, d: T.dist(at(game.star), at(star))}, charge: 0, tunnel: null, cost: 0}; arrive() }, carrierPad: n => carrierPad(n), carrierAtc: () => carrierAtc(), carrierStep: () => carrierStep(), pirates: k => debugPirates(k), get ME() { return ME }});   /* (0.6.1: the wing's test) */
 if (DEBUG) Object.defineProperties(window.RiftDebug, Object.getOwnPropertyDescriptors({get gsites() { return game.gsites }, gsAt: (g, c, pc) => gsAt(g, c, pc), gsParts: () => gsParts(), setTarget: x => setTarget(x), set gear(v) { game.gear = v }, get landed() { return game.landed }}));   /* (L4.2: the sites' test; getters kept as getters) */
 if (DEBUG) Object.assign(window.RiftDebug, {destroyed: (n, byMe) => { n.cs.dead = true; destroyed(n, byMe) }, wingSendTo: (seat, m) => wingSendTo(seat, m), keeps: () => wingKeeps(), raidStart: (key, sp) => { game.raids = game.raids || {}; game.raids[key] = {port: sp.q.id, star: game.star.id, on: false}; raidStart(key, sp) }, surfacePortAt: sp => surfacePortAt(sp)});   /* (0.6.4: the roaming test's own kill; 0.6.5: the together test's) */
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
@@ -3292,15 +3292,20 @@ function carrierHere() {
    shown and not ordered about. p, moveP: where it is and where it is bound, in parsecs, for the star map's mark; atName: its system's name */
 const mapCarrier = () => { const Cr = window.RiftCarriers, fc = wingGuest() ? game.wing.fc : null, c = wingGuest() ? null : Cr && game.P && Cr.of(game.P);   /* (a wing's guest: their own carrier is not in the host's galaxy, and is not ordered about from it) */
 	if (!map) return;
-	map.carrier = c ? {name: c.name, at: c.at.star, p: c.at.p.slice(), atName: c.at.name, world: c.at.world || null, move: c.move ? c.move.star : null, moveP: c.move ? c.move.p.slice() : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null}   /* (world, local, moveWorld: for the orrery, its move within a system) */
+	map.carrier = c ? {name: c.name, at: c.at.star, p: c.at.p.slice(), atName: c.at.name, world: c.at.world || null, move: c.move ? c.move.star : null, moveP: c.move ? c.move.p.slice() : null, local: !!(c.move && c.move.local), moveWorld: c.move ? c.move.world || null : null,
+			route: c.route ? c.route.stops.map(q => q.p.slice()) : null, routeTo: c.route && c.route.stops.length ? c.route.stops[c.route.stops.length - 1].star : null}   /* (world, local, moveWorld: for the orrery, its move within a system; route, routeTo: the stops still to come and the end of a route of several jumps) */
 		: fc ? {name: fc.name, at: fc.star, p: fc.at.slice(), atName: (T.starAt(fc.star, fc.at) || {}).name || null, world: fc.world || null, move: fc.move ? fc.move.star : null, moveP: fc.move ? fc.move.at.slice() : null, local: !!(fc.move && fc.move.local), moveWorld: fc.move ? fc.move.world || null : null, guest: true, owner: shownName(game.wing.names.get(0) || 'the wing\'s host')} : null };
 function carrierOrder(star) {
 	const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P); if (!c) return;
-	if (c.move && c.move.star == star.id) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
+	/* (Part 4, item 2: a route of several jumps) the same button on the star a route ends at gives the whole route up */
+	const end = Cr.routeEnd(c);
+	if ((c.move && c.move.star == star.id) || (end && end.star == star.id)) { const r = Cr.cancelMove(game.P); say(c.name + ': the order to ' + r.to + ' is withdrawn' + (r.route ? ', and its route with it' : '') + '. Its Fuel is back in the hold.', '#9fb0cc'); Snd.cue('tick'); persist(); mapCarrier(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
 	/* where it parks there: by the world of your claim or colony, else by the port's world, else by the best world */
 	const col = (game.P.colonies || []).find(x => x.id == star.id && x.stage != 'lapsed' && x.stage != 'lost'), pt = T.portFor(star, game.day), world = col ? col.world : pt && pt.world ? pt.world : Co.portWorld(star);
-	const r = Cr.orderMove(game.P, star, world, game.day);
-	say(r.ok ? c.name + ': making ready to jump to ' + star.name + ' (' + r.d.toFixed(1) + ' pc, ' + r.fuel.toLocaleString('en') + ' t of Fuel). It jumps at ' + T.clock(r.at).text + '. Be aboard to go with it.' : r.why, r.ok ? '#7fd1a8' : '#f2a33a'); Snd.cue(r.ok ? 'clearance' : 'refused');
+	/* (Part 4, item 2) a star within one jump is ordered as before; a farther one by a route of several, found now and flown one jump at a time */
+	const r = Cr.orderRoute(game.P, star, world, game.day);
+	say(!r.ok ? r.why : r.route ? c.name + ': a route of ' + r.jumps + ' jumps to ' + star.name + ' (' + r.d.toFixed(1) + ' pc, ' + r.fuel.toLocaleString('en') + ' t of Fuel in all). Making ready for the first, to ' + r.first.name + ': it jumps at ' + T.clock(r.at).text + ', and is at ' + star.name + ' by ' + T.clock(r.arrive).text + '. Be aboard to go with it.'
+		: c.name + ': making ready to jump to ' + star.name + ' (' + r.d.toFixed(1) + ' pc, ' + r.fuel.toLocaleString('en') + ' t of Fuel). It jumps at ' + T.clock(r.at).text + '. Be aboard to go with it.', r.ok ? '#7fd1a8' : '#f2a33a'); Snd.cue(r.ok ? 'clearance' : 'refused');
 	if (r.ok) { persist(); if (Port.isOpen() && Port.refresh) Port.refresh() }
 	mapCarrier();
 }
@@ -3317,8 +3322,15 @@ function carrierShift() {
 	mapCarrier();
 }
 function carrierMoveStep() {
-	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !c.move || !scene) return;
+	const Cr = window.RiftCarriers, c = Cr && game.P && Cr.of(game.P); if (!c || !scene) return;
+	/* (Part 4, item 2) on a route: the next jump is ordered when its drive has rested; one that cannot be ends the route where it is */
+	if (!c.move && c.route) { const q = Cr.routeTick(game.P, game.day, (id, p0) => T.starAt(id, p0)); if (!q) return;
+		say(q.ordered ? c.name + ': making ready for the next jump, to ' + q.to + (q.left ? ' (' + q.left + ' more to ' + q.end + ')' : ', the end of its route') + '. It jumps at ' + T.clock(q.at).text + '.' : c.name + ': its route to ' + q.end + ' ends here. ' + q.why, q.ordered ? '#7fd1a8' : '#f2a33a'); Snd.cue(q.ordered ? 'tick' : 'refused');
+		persist(); mapCarrier(); wingCarrierTell(); if (Port.isOpen() && Port.refresh) Port.refresh(); return }
+	if (!c.move) return;
 	const r = Cr.moveTick(game.P, game.day); if (!r) return;
+	/* (Part 4, item 5) arrived by a jump in a great power's space: the power's notice, and its fine where the pilot is hostile to it */
+	if (r.jumped) { const nt = Cr.notice(game.P, r.to, game.day); if (nt) { say(nt.text, nt.fine ? '#e5484d' : '#9fb0cc'); if (nt.fine) Snd.cue('refused') } }
 	if (wingGuest()) { persist(); return }   /* (a guest's own carrier, in their own galaxy: its record moves; nothing of it is here) */
 	if (r.local) {   /* (within its system: it is by another body now; aboard, the pilot is with it; flying by it, left where they were) */
 		const here = r.to.star == game.star.id, was = game.cs, with_ = here && game.aboard && game.docked, pad = was && was.pad, nav = game.nav && game.nav.kind == 'carrier', tgt = game.tgt && game.tgt.kind == 'carrier', where = r.to.world || game.star.name;
