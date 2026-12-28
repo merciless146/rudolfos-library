@@ -16,10 +16,11 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
-const S = req('ships.js', 'RiftShips'), F = req('factions.js', 'RiftFactions'), Fu = req('fuel.js', 'RiftFuel');
+const S = req('ships.js', 'RiftShips'), F = req('factions.js', 'RiftFactions'), Fu = req('fuel.js', 'RiftFuel'), E = req('economy.js', 'RiftEconomy');
 
 const SIZE = {XS: 1, S: 2, M: 3, L: 4, XL: 5, Capital: 6};
-/* P: Precursor, built only from the blueprints in the Rift's ruins (better than anything sold) */
+/* P: Precursor, built from the blueprints in the Rift's ruins (better than anything the living make), and sold in the
+   Wasteland systems' ports only, very dear (dear, below) */
 const GRADE = {C: {k: 1, price: 1}, B: {k: 1.15, price: 2.6}, A: {k: 1.3, price: 6.5}, P: {k: 1.6, price: 18}};
 /* (0.5.7) contraband (contraband.js): a variant a fifth stronger than its grade (an A's 1.3 becomes 1.56, still under
    the Precursor's 1.6), at 1.6 times the price. m.cb marks it; m.by is the pilot it's bound to */
@@ -244,7 +245,7 @@ function derive(ship, fit) {
    or a forward base) */
 function stocks(port) {
 	const Hg = typeof require != 'undefined' ? require('./hangar.js') : root.RiftHangar, o = Hg && Hg.services(port).outfit;
-	return o ? {maxSize: o.maxSize, grades: o.grades, some: o.some || 0} : {maxSize: 0, grades: '', some: 0};
+	return o ? {maxSize: o.maxSize, grades: o.grades, some: o.some || 0, precursor: !!o.precursor} : {maxSize: 0, grades: '', some: 0};
 }
 /* the modules on offer for a slot: [{id, size, grade, price}] */
 /* a starter ship's fit: the stock one with an Autopilot Computer (docking and cruise assist: 0.4.4) in the first
@@ -266,7 +267,9 @@ function starter(ship, opts) {
 function offers(ship, slot, port, starId) {
 	const L = layout(ship), st = stocks(port), out = [], Hg = typeof require != 'undefined' ? require('./hangar.js') : root.RiftHangar;
 	/* (an outpost station carries about half the range: hangar.js carries) */
-	const add = (id, size) => { for (const gr of CAT[id].grades) if (st.grades.includes(gr) && !CAT[id].ruins && !CAT[id].precursor && (size || 1) <= st.maxSize + (id == 'cargo' ? 1 : 0) && (!st.some || Hg.carries(port, starId || '', {id, size}))) out.push({id, size, grade: gr, price: price({id, size, grade: gr})}) };
+	const add = (id, size) => { for (const gr of CAT[id].grades) if (st.grades.includes(gr) && !CAT[id].ruins && !CAT[id].precursor && (size || 1) <= st.maxSize + (id == 'cargo' ? 1 : 0) && (!st.some || Hg.carries(port, starId || '', {id, size}))) out.push({id, size, grade: gr, price: price({id, size, grade: gr})});
+		/* (the Ultra worlds plan, Part 9, item 5) a Wasteland system's port: the Precursors' work and the ruins' alien modules too */
+		if (st.precursor) for (const m of rare(id, size)) out.push(Object.assign(m, {price: dear(m)})) };
 	if (slot.cat == 'core') add(slot.key, L.coreSize);
 	else if (slot.cat == 'internal') { const cap = L.internal[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'internal')) { const [a, b] = CAT[id].sizes; for (let s = a; s <= Math.min(b, cap); s++) add(id, s) } }
 	else if (slot.cat == 'external') { const cap = L.external[slot.i], side = L.faces[slot.i] != 'fwd'; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external')) if (CAT[id].sizes[0] <= cap && (!side || offAxisOk(id))) add(id, CAT[id].sizes[0]) }
@@ -332,6 +335,27 @@ function precursorFrom(rnd, odds) {   /* (L4.5: a Precursor vault's own cut poin
 	if (r < o.module) { const mod = PRECURSOR_MODS.slice(0, 7)[Math.floor(rnd() * 7)], c = CAT[mod]; return {id: 'precursor', mod, size: c.cat == 'core' ? 0 : c.sizes[0] + Math.floor(rnd() * (Math.min(c.sizes[1], 6) - c.sizes[0] + 1))} }
 	return null;
 }
+/* ---- (the Ultra worlds plan, Part 9, item 5) the Precursors' work for sale ----
+   "Precursor gear is sold at Wasteland ports only, for SU, very dear" (the owner, 2026-12-28). *start* values: DEAR.make
+   times what its blueprint's making costs (the broker's fee and the goods at their base value), and never less than
+   DEAR.list times what it is worth in a trade-in's or an insurer's books, so nothing bought there is sold on at a gain and a
+   blueprint found stays worth finding. The cloaking device is not for sale: it is a pilot's own */
+const DEAR = {make: 5, list: 3, most: 6};
+/* what of a module's kind such a port has beyond the living's work: its Precursor version, in the sizes the blueprints come
+   in, or the module itself where only a ruin's blueprint makes it */
+function rare(id, size) {
+	const c = CAT[id]; if (!c || c.unique) return [];
+	if (c.ruins) return [{id, size, grade: 'A'}];
+	return PRECURSOR_MODS.includes(id) && (c.cat == 'core' || c.cat == 'external' || size <= DEAR.most) ? [{id, size, grade: 'P'}] : [];
+}
+/* what making one costs, in SU: the recipe's fee and goods. m: a module ({id, size, grade}); or bp: a hull's blueprint */
+function making(m) {
+	const c = CAT[m.id], bp = m.id == 'hull' ? m : c && c.ruins ? {id: m.id, size: m.size} : {id: 'precursor', mod: m.id, size: c.cat == 'core' ? 0 : m.size}, rc = recipe(bp);
+	return rc.fee + Object.entries(rc.goods).reduce((t, [g, n]) => t + n * (E.GOODS[g] || 0), 0);
+}
+const dear = m => Math.round(Math.max(DEAR.make * making(m), DEAR.list * price(m)));
+/* a Precursor hull's price there, as a yard quotes a ship: from, to (SU) */
+function dearHull(h) { const p = Math.max(DEAR.make * making({id: 'hull', hull: h.id}), DEAR.list * h.value); return [Math.round(p), Math.round(p * 1.15)] }
 /* a ruin's survey turns up a blueprint now and then: a relay booster (30%) or a phaser (15%) */
 function blueprintFrom(rnd) { const r = rnd(); return r < 0.15 ? {id: 'phaser', size: 3} : r < 0.45 ? {id: 'alien', size: 2 + Math.floor(rnd() * 3)} : null }
 /* a blueprint found: it's a material, used up when the module is built (recycling the module gives it back) */
@@ -447,6 +471,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

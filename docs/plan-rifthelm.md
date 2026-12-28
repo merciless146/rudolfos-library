@@ -584,7 +584,7 @@ Tested in `tests/rifthelm_rift_t.js` (35 checks). End-game play, beyond the Maw.
   - A core module is made at the size of the hull you're flying.
   - A hull takes your ship in part-exchange.
   - Recycling Precursor work gives its blueprint back.
-- **Precursor hulls**, never sold, named (like their makers) for the oldest extinct things. Each beats every stock
+- **Precursor hulls**, sold only by the yards of the Rift's Wasteland systems and very dear (2026-12-28), named (like their makers) for the oldest extinct things. Each beats every stock
   hull of its size:
 
   | Hull | Size | Role |

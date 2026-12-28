@@ -8,6 +8,9 @@
      grade A: the most advanced and the dearest, by default.
    - Mining camps, surface outposts and forward bases have neither, and keep nothing in storage. Precursor
      anchorages keep an outpost station's outfitters and storage (the Rift builds no ships).
+   - A port in a system with a Wasteland world (port.waste; the Ultra worlds plan, Part 9, item 5), an anchorage or a
+     colony's, if it has a shipyard or outfitters at all: every ship and every module there is, and the Precursors' own
+     hulls and work, at very dear prices (outfit.js dear): the one place they are sold.
    Storage: ships and modules are kept at a port with storage, each where it was left. A stored ship keeps its fit,
    its modules' health, its fuel and anything in its hold. Taking one out stores the ship you came in, here.
    Transfers: a stored ship or module can be sent for from another port, to this one:
@@ -35,9 +38,12 @@ const SERVICE = {
 	lantern: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true}, halo: {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA'}, storage: true},
 	carrier: {yard: null, outfit: {maxSize: -1, grades: ''}, storage: true},   /* (a pilot's own fleet carrier with a hangar fitted, carriers.js: storage and fitting from it, nothing for sale) */
 	camp: {yard: null, outfit: null, storage: false}, outpost: {yard: null, outfit: null, storage: false}, base: {yard: null, outfit: null, storage: false}};
+/* (Part 9, item 5: "guaranteed to have the widest shipyard/outfitting markets with cutting-edge human and precursor gear") */
+const WASTE = {yard: 'Capital', outfit: {maxSize: 7, grades: 'CBA', precursor: true}, storage: true, precursor: true};
 const kindOf = port => !port ? null : port.surface ? port.kind : port.cls;
 function services(port) {
 	const k = kindOf(port), s = SERVICE[k] || SERVICE.trefoil;
+	if (port && port.waste && !port.maw && (s.yard || s.outfit)) return WASTE;
 	/* (the Rift's anchorages build nothing; the Maw's keeps an outpost station's services too) */
 	return port && port.anchorage ? Object.assign({}, SERVICE.trefoil, {yard: null}) : s;
 }
@@ -125,6 +131,6 @@ const modulesElsewhere = (P, at, day) => (P.stored || []).map((m, j) => ({m, j})
 const moduleQuote = (P, j, to, day) => { const m = (P.stored || [])[j]; return m ? quote('module', {m, at: m.at, ready: m.ready}, to, day) : {ok: false, why: 'No such module.'} };
 function sendModule(P, j, to, day) { const m = (P.stored || [])[j]; if (!m) return {ok: false, why: 'No such module.'}; const q = moduleQuote(P, j, to, day); if (!q.ok) return q; m.at = Object.assign({}, to); m.ready = q.days ? Math.floor(day) + q.days : 0; return Object.assign({ok: true}, q) }
 
-const RiftHangar = {HANGAR, SERVICE, services, yardSizes, carries, placeOf, samePlace, sameSystem, distPc, ready, shipValue, moduleValue, quote, transfer, ships, storeShip, swap, sellShip, adopt, modulesAt, modulesElsewhere, moduleQuote, sendModule};
+const RiftHangar = {HANGAR, SERVICE, WASTE, services, yardSizes, carries, placeOf, samePlace, sameSystem, distPc, ready, shipValue, moduleValue, quote, transfer, ships, storeShip, swap, sellShip, adopt, modulesAt, modulesElsewhere, moduleQuote, sendModule};
 if (isNode) module.exports = RiftHangar; else root.RiftHangar = RiftHangar;
 })(typeof window != 'undefined' ? window : this);
