@@ -7,7 +7,8 @@ lights that some of these colour and the Wasteland worlds' ship graveyards are i
 
 **Status:** Part 3 built as data (2026-12-27, the PR of branch `tw-lithium-sodium`; "Part 3 as built" below): lithium and
 sodium are goods, in the worlds' and rings' materials and in the markets. The lights' colours from them are the Ultra
-worlds plan's Part 8 (another piece of work). Nothing else built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
+worlds plan's Part 8 (another piece of work). The rest of Part 3 (asteroid belts, hotspots, deposits in the ground)
+built (2026-12-28, track rr, the PR of branch `rr-lodes`; "The rest as built" below). Nothing else built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
 materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
 
 **Status of Part 2:** items 1 to 4 built (2026-12-27, the PR of branch `tm-plutonium`; "Part 2 as built" below):
@@ -161,10 +162,34 @@ modules later on in development" (the owner); sodium colours them yellow-white a
   of what it sold (no other ore's stock shrinks). A high-tech economy buys lithium and an industrial one sodium
   (`ALSO_USES`), on top of what they bought. No market's price, stock or demand of any other good moved (325 ports
   compared with before).
-- **Not built here:** asteroid belts, the deposits found on the ground (`surface.js`, colonies' surface mines) and
-  hotspots do not hold them yet; the city lights' colours (Ultra worlds plan, Part 8, items 1 to 4, 6 and 7).
+- **Not built here:** asteroid belts, the deposits found on the ground (colonies' surface mines) and hotspots (the next
+  section); the city lights' colours (Ultra worlds plan, Part 8, items 1 to 4, 6 and 7).
 - Tests: `tests/rifthelm_lithium_t.js`, `tests/rifthelm_lithium_browser_t.js`; that no world's other materials moved is
   `tests/rifthelm_worldfacts_t.js` 1 and 2 (5,000 systems, the two new materials left out of each list).
+
+### The rest as built
+
+- **Belts** (`rings.js` `beltRes`, `mining.js`): a belt holds each as often as a ring of its make: a rocky belt lithium
+  in 20% and sodium in 20%, a metallic one lithium in 15% and sodium in 5% (*start*), by draws of its own, all its sites
+  alike. In such a belt one asteroid in twelve (for each) carries a lode, 15 to 35% of what it holds. The lode is on top:
+  the asteroid holds more, and every other good keeps its tonnes. (A ring's lodes, built before, take their share.)
+- **Hotspots** (`rings.js` `lodeHotspots`): a ring that holds one of them has a hotspot of it 35% of the time, as often
+  as a ring has any hotspot: one, 5 km across, after the ring's others and 10 km or more from them. About half of what is
+  mined there is it, again on top of what each asteroid held. Seen with a prospecting array, like the others.
+- **In the ground** (`explore.js` `deposits`, not `surface.js`): a world that holds one has deposits of it, 200 to
+  5,000 t, by draws of their own, about as many as of another of its materials; the ground scan marks them and a colony's
+  surface mine works them.
+- **Two faults found and mended here:**
+  - Since the two goods joined the worlds' lists, the ground of every world that holds one had changed: a deposit takes
+    its good from that list, so a longer list gave many of them another good. Each is again what it was before (20,346
+    deposits compared with the game before Part 3). One already in a pilot's record is put right by the next scan there;
+    a mine already on one keeps the good it works.
+  - Over low ground of an airless world (what lies under the radius the world is reckoned by: 64% of it, measured) the
+    flight's step broke off before the ground scan, the hatch and the fighting, so no deposit in a valley could be found,
+    landed or not (`play.js`, after `Sc.collide`). The ground there is held by the safety and the touchdown, as before.
+- No other good's place or amount moved: every belt's asteroids, every mining site and every hotspot compared with main
+  before.
+- Tests: `tests/rifthelm_lodes_t.js` (17), `tests/rifthelm_lodes_browser_t.js` (4).
 
 ## Order of building
 

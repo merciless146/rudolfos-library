@@ -452,7 +452,7 @@ function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' :
 /* ---- (0.4.9) surface mines ---- */
 /* a deposit the ground scan marked, into the record: {id: {star, body, res, tons}} (the latest few hundred) */
 function noteDeposit(P, starId, body, d) {
-	const D = P.deposits = P.deposits || {}; if (D[d.id]) return;
+	const D = P.deposits = P.deposits || {}; if (D[d.id]) { D[d.id].res = d.res; return }   /* (the scan's word: for two days in 2026-12 a world with lithium or sodium had other deposits named so) */
 	D[d.id] = {star: starId, body, res: d.res, tons: d.tons, dir: (d.dir || []).map(v => Math.round(v * 1e6) / 1e6)};
 	const ks = Object.keys(D); if (ks.length > COL.mine.keep) for (const k of ks.slice(0, ks.length - COL.mine.keep)) if (!minedBy(P, k)) delete D[k];
 }
