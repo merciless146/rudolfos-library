@@ -1,0 +1,412 @@
+# Rifthelm: the tutorial and prologue (plan)
+
+A tutorial that is also the start of the story. A new pilot sits a flying test in a Dodo at a Core Security port near
+the middle of the galaxy, taught by its air-traffic controller. Riftborn ships break into the test. The pilot escapes,
+is given a license, names the power they come from, and the ordinary game begins. Part of
+[plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
+[plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
+
+**Status (2026-12-28): nothing is built.** This is the plan (track rt, its first pull request). Building starts once
+it is merged. Numbers marked *start* are starting values, to be tuned in play.
+
+## The owner's words (2026-12-28)
+
+> "A tutorial for how to play the game, available from the starting menu, that gives a story prologue where the pilot is
+> placed in a Dodo idle outside of a starport in CoreSec space, near the center of the normal galaxy. The pilot follows
+> the instructions of an air-traffic controller, whom asks for the pilot's name. The ATC then guides the pilot on how to
+> do various flight-based interactions in the game, navigate the port menus, buy/sell cargo, accept missions, use port
+> contacts, use and fix their ship, aim and fire weapons, use the cruise function, use the telescope, use the starmap,
+> jump to systems, etc. (all sorted in an order appropriate for the tutorial and storytelling). The prologue ends with the
+> air-traffic controller realizing something is wrong, then quickly announcing in surprise and panic that Riftborne ships
+> have entered the CoreSec testing zone. The controlled environment being compromised due to an ambush by Riftborne ships
+> which the player must escape from. Once the player escapes and returns to port safely, the ATC apologizes and states
+> that the Riftborne have never been seen this far out from the Maw, and remarks on how they have been growing bolder and
+> bolder, but nonetheless congratulates the pilot and offers to send them back to their home power with their new pilot's
+> license. The traffic controller asks for a reminder of where they are from, which shows the player the
+> faction/starter-ship selection menu. Selecting from that point on plays the game like normal, with the pilot being
+> transferred to the selected power's starting system immediately."
+
+What was settled with it for this track:
+- **Optional,** opened from the starting menu; it can be left and gone back to, and never touches an existing save. A
+  pilot who skips it starts as today.
+- **Every lesson works** with keyboard and mouse, controller and touch as the game does, and names the player's own keys.
+- **The Dodo** is the hull `wren`.
+- **Text through i18n keys,** English first; the other languages in a pull request after it.
+- **The ambush cannot be lost for good:** destroyed, the pilot tries again.
+- **The Core's story** still begins in the Rift (Act I, track rs), for everyone, prologue or not.
+
+## In short
+
+- **A game of its own,** as duels are: opened by `?prologue`, with its own galaxy in memory. It writes one small record
+  (`prologue`) and the settings, nothing else, until the license is given.
+- **Nine chapters.** Each is a checkpoint: leave at any time, go on from the start of the chapter you were in.
+- **Lessons are done by doing them.** The controller says what to do and with which key; the next line comes when it is
+  done. No "press to continue", and nothing in the first seven chapters can be failed.
+- **The real game teaches the game:** the same flight, port screens, market, map and telescope, with real prices, in two
+  real systems of the galaxy. Only who is there and when is written.
+- **Three gaps in the game stand in the way** and are mended first, for the whole game: with a controller alone, no card
+  and no starport screen can be worked, and neither a controller nor touch can use the telescope (Part 2).
+
+## Where things stand
+
+Read from the code of main on 2026-12-28 (`24274ca`).
+
+- **There is no title screen.** A first start asks which of the two games, then shows "Choose your origin" (the twelve
+  powers, each with its starter ship), then "New pilot" (name, difficulty, Hardcore). A later start goes straight to the
+  pilot played last. The pilots' screen (six slots) opens from the pause menu. So "the starting menu" here is the origin
+  screen and the pilots' screen.
+- **A game of its own exists twice:** duels (`?duel`) and flying over a Flashpoint battle (`?orbit`). `play.js` `own`
+  keeps them out of the pilots and the galaxy; `persist` saves nothing in them. Thirteen lines of `play.js` ask for
+  `game.duel || game.air`, most of them to keep raids, assaults, graveyards, wakes and the like away; many more ask for one.
+- **First-time hints exist** (`hintDue`, `cruisewords.js`): four of them, about cruise. They name the player's own key
+  through `inKey`, by the device in hand (`inHand`: keys, controller, touch).
+- **Core Security exists** in Flashpoint (Bulwark): the joint force that keeps the Core's ground, in slate, white and
+  amber, with an emblem. It is no power, has no ports and no currency.
+- **A port without a holder half works.** It trades in SU. Its bulletin board says "No great power posts here while the
+  system is fought over", and its Contacts have no authority, war office or exchange.
+- **The Riftborn** cross to this side only at the Maw (`RIFTBORN.maw`), as the controller will say.
+- **Nobody holds the space the owner describes.** Of 84,265 stars 2.4 to 3.3 pc from the Maw, no power claims any.
+  The nearest powers' capitals are 3.9 to 4.5 pc out.
+
+## The place
+
+- **The port: Voria,** a real star (`0,0,-1/4273#6`): orange, 4,620 K, 2.5 pc from the Maw, just outside the Core. Seven
+  worlds and four moons; the outermost world, Voria h, is a ringed gas giant. No ruins, no life, nobody's.
+- **The starport** is a Bloom over the desert world Voria f, put there by the prologue (as a capital's port is put over
+  its home) and held by Core Security.
+- **The testing zone** is open space off Voria h and its rings, marked by four beacons and a buoy: the finest view in the
+  system, and far from help.
+- **The next system: Ixarmos** (`0,0,-1/4273#14`), 0.12 pc off: a yellow star with two worlds, both to be found with
+  the telescope, and a small Core Security depot over Ixarmos c.
+- **Measured** with the Dodo's starter fit, nose on the target, full throttle: port to Voria h 45 s of cruise; to one of
+  its moons 50 s. The jump costs next to no fuel of its three cells. The Dodo reaches 2 pc.
+- **Misjumps:** about 6% there in the ordinary game. **In the prologue a jump always arrives.** The controller says that
+  it is not always so.
+- **In the ordinary game both systems stay as they are,** empty and unclaimed. A pilot who goes back finds no port: Core
+  Security has moved its school (the license says so). *(Question 2.)*
+
+**Core Security this far in:** Bulwark's beacon stands on worlds near the Maw, inside the Core, where the Riftborn are
+known. Voria is outside it, behind that line. That is what shocks the controller, so nothing in Flashpoint is
+contradicted.
+
+## The controller
+
+**Controller Odile Marr**, of Voria Control. Dry, exact, a little fond of her students; calls the pilot by name from the
+moment she has it. She teaches in short sentences, one thing at a time. When the Riftborn come her sentences break. No
+voice is recorded: she speaks in text, with a short radio click made in the game.
+
+**Where she is shown:** a panel of its own (`prologue.js` makes it, over the flight view, the maps and the starport
+alike), because the HUD's messages go by in 8 seconds and are not drawn over the port. It has:
+- her line, then **the task** in its own row with the keys in it, then how far it has come (2 of 4 gates);
+- **the last line stays** until the task is done. After 25 s (*start*) without progress she says it another way;
+- small buttons **Again**, **Skip this lesson** and **Leave**;
+- the thing meant is ringed: a gate in space, a button of the starport, a row of the market;
+- the HUD's size and the high contrast setting, no movement with Reduce motion, and `aria-live` so that a screen reader
+  says each line once;
+- a place that never covers what the lesson is about: under the target card in flight, over the starport's function bar
+  in port, the top of the screen on a phone.
+
+**Keys are always the player's own.** Every line takes `{key}` through `inKey`, by the device last used, and is drawn
+again when the device or the binding changes. An action with no key on that device is named by the way there is: the
+radial menu or a touch button. A test goes through every lesson on every device and fails on "Unbound".
+
+## The nine chapters
+
+"Done when" is what the game sees, never a key pressed: whoever already knows another way is right too.
+
+| | Chapter | The lessons, in order | Done when |
+|---|---|---|---|
+| 1 | **Hold position** | Idle 2.5 km off the starport; the controller calls and asks the name | the name is given (or left empty: "pilot") |
+| 2 | **Handling** | look round (pitch, yaw, roll); throttle up and stop; strafe; flight assist off and on; through four gates | each axis used; stopped; the assist off, then on; four gates |
+| 3 | **Coming in** | target the port; ask for docking; follow the lane in, by hand or by the Autopilot Computer | docked |
+| 4 | **The starport** | what the bar's screens are; refuel (the Dodo starts with 1 cell of 3); the bulletin board: take the test run; the market: buy 2 t for the depot; Contacts: the licensing desk | refuelled; the mission taken; 2 t aboard; the desk signed |
+| 5 | **Between stars** | launch; clear of the port's 10 km; the star map: find Ixarmos, plot the route; align and jump | arrived |
+| 6 | **Ixarmos** | arrived in cruise at its lowest speed: the telescope, two worlds; cruise to the depot; dock; sell the 2 t; hand in the mission; jump back | both worlds observed; sold; paid; back at Voria |
+| 7 | **The testing zone** | cruise to the zone; combat mode; aim at a still drone, then a moving one, then two; the Internal systems; a drill: a module fails, a reboot brings it back | four drones; the module working again |
+| 8 | **The ambush** | the Riftborn; get clear, charge cruise, run for the port; dock damaged | docked |
+| 9 | **The license** | repair at the port; the controller's words; the license; "where are you from?" | a power chosen: the ordinary game |
+
+- **Why this order:** near and safe before far. The trade gives the jump a reason; the telescope comes where the game
+  itself first allows it, in slow cruise after a jump; and the weapons come last, in the zone where they will not be
+  enough.
+- **Real prices:** nine goods in stock at Voria sell for more at Ixarmos, by 3 to 20%. The controller points at
+  Machinery (51 SU a tonne at Voria, 60 at Ixarmos on day 200). Any good may be bought. A loss is a lesson too, and she
+  says so.
+- **Money:** 1,000 SU of the school's (*start*). It stays with the school.
+- **Told, not practised,** in a sentence each where they belong: missiles and flares (the Dodo has none fitted),
+  the shipyard, outfitting, insurance, landing, mining, colonies. Each names where to find it later.
+- **The hold is 3 t** with the starter fit, so 2 t always fit.
+- **Hydrogen scoops, wakes and cruisebreakers** are left to the first-time hints, which are off during the prologue and
+  not marked as seen by it.
+
+### Her lines
+
+The English as it will stand in the game (`prologuewords.js`), but for polish in play. `{name}`, `{key…}` and `{n}` are
+filled in. *Task* is the panel's second row.
+
+**1. Hold position**
+- "Dodo at two and a half kilometres, this is Voria Control. You're holding very nicely. That is because the engine is
+  off."
+- "I'm Controller Marr. I'll be taking you through your flying test today. Core Security runs the test, I run Core
+  Security's patience. Who am I speaking to?" *Task: your name.*
+- "{name}. Good, that's going on the form." / with none: "No name. I'll put down 'pilot'. We can both live up to it."
+
+**2. Handling**
+- "First, the view. Nose up and down: {keyPitchUp}, {keyPitchDown}. Turn: {keyYawLeft}, {keyYawRight}. Roll:
+  {keyRollLeft}, {keyRollRight}. There's no up out here, so pick one you like." *Task: turn the ship each way.*
+- "Now throttle. {keyFaster} for more, {keySlower} for less, {keyStop} for none. Show me some, then show me none."
+  *Task: speed up, then stop.*
+- "The small jets push you sideways without turning: {keyStrafeL}, {keyStrafeR}, {keyStrafeU}, {keyStrafeD}. You'll want
+  them near anything you can't afford." *Task: slide sideways.*
+- "Flight assist is what makes you stop when you ask. {keyFa} turns it off. Try it, and notice how much you miss it."
+  *Task: flight assist off, then on again.*
+- "Four gates ahead. Through all of them, any speed. Nobody has failed this part. One person did apologise to a gate."
+  *Task: {n} of 4 gates.*
+
+**3. Coming in**
+- "That's flying. Now the hard part, which is stopping indoors. {keyNavTarget} until your target is the port, then
+  {keyDock} and ask me for a pad." *Task: ask for docking.*
+- "Voria Control, clearance granted. I do enjoy saying that. You have five minutes; keep right in the lane."
+- "Your Dodo has an Autopilot Computer. Leave the stick alone and it will bring you in. Touch the throttle and it's all
+  yours." *Task: dock.*
+
+**4. The starport**
+- "Welcome aboard. Everything a port does is on the bar at the bottom. You're low on fuel, and that's deliberate: top
+  left, Refuel." *Task: refuel.*
+- "Bulletin board. That's where the work is. There's one job on it with your name on, because I put it there. Take it."
+  *Task: accept the test run.*
+- "The job wants you at our depot at Ixarmos, and an empty hold earns nothing. Market: a good that's cheap here and dear
+  there. Machinery is a safe bet. Two tonnes." *Task: buy 2 t of anything.*
+- "Last, Contacts: the people behind the port. Insurance lives there, and the authorities, and now and then someone more
+  interesting. See the licensing desk and sign for the ship." *Task: sign at the licensing desk.*
+- "Shipyard, Outfitting, Cartographics, Status: have a look, they don't bite. When you're ready, Launch." *Task: launch.*
+
+**5. Between stars**
+- "A port holds your drive down for ten kilometres. Fly out past that and open the star map: {keyMap}." *Task: open the
+  star map.*
+- "Four million stars, and yes, that is all of them. Ixarmos is the ringed one. Pick it and plot the route: {keyRoute}."
+  *Task: plot a route to Ixarmos.*
+- "Close the map. {keyJump} to jump: the ship lines itself up with the star, charges, and goes. Closer to the Maw a drive
+  can catch on the wrong star. Not today, I've checked." *Task: jump to Ixarmos.*
+
+**6. Ixarmos**
+- "Still with me? Relays. I can hear you anywhere, I'm afraid. You've come out in cruise, at its slowest. That's the one
+  speed the telescope works at: {keyScope}." *Task: open the telescope.*
+- "Two worlds here. Listen: the ping rises as you get warmer. Close in until the inner circle sits on the world, then
+  observe it." *Task: {n} of 2 worlds observed.*
+- "You could sell that to a cartographer. Now stow it, target the depot, and throttle up. Cruise slows by itself as you
+  arrive; {keyCruise} starts and stops it." *Task: cruise to the depot and dock.*
+- "Sell what you brought, then hand in the job on the bulletin board." *Task: sell your cargo; hand in the job.*
+- a gain: "{n} SU up. That's a living, that is." / a loss: "{n} SU down. Now you know what the price column is for."
+- "Home, please. Same way you came." *Task: jump back to Voria.*
+
+**7. The testing zone**
+- "One thing left, and it's the one everybody asks about. Fly out to Voria h, the big one with the rings. Look for the
+  amber beacons." *Task: cruise to the testing zone.*
+- "You're inside. Four drones, no feelings. {keyMode} for combat mode, {keyTarget} for what's in your sights, {keyFire}
+  to fire. Inside two and a half kilometres, or you're only lighting it up." *Task: {n} of 4 drones.*
+- after the first: "This next one moves. Put your shots on the marker ahead of it, not on it."
+- "Now I break something of yours. Nothing personal." (the manoeuvring jets fail) "{keySystems} shows what's hurt. A
+  reboot shuts the ship down, mends what broke with what didn't, and starts again. You'll breathe the reserve for a bit.
+  It's plenty." *Task: reboot.*
+- "And there it is. That's everything I have to teach you, {name}. Come home and I'll—"
+
+**8. The ambush**
+- "Hold on. I have a contact in the zone. That isn't one of mine."
+- "That's not possible. They don't come out here. They *don't*—"
+- "{name}, listen to me. Those are Riftborn. In my testing zone. This is not the test. Do not fight them, you cannot fight
+  them. Turn for home and *go*!" *Task: get 5 km clear.*
+- "All units, Riftborn at Voria h, I have a student out there! Pilot, get clear of them, five kilometres, then
+  {keyCruise}!" *Task: start cruise.*
+- "It's charging. Keep going straight. Keep going." … "You're away. Don't slow down. I'm lighting every lamp I have."
+  *Task: run for the port.*
+- "I see you. Any pad, {name}. Every pad." *Task: dock.*
+- destroyed: "No. No, no— Pilot, answer me." Then the card **"Try again"**, from the first contact.
+
+**9. The license**
+- "You're down. You're down, and you're in one piece, which is more than I can say for my zone. Have that hull seen to.
+  It's on us." *Task: repair.*
+- "I'm sorry, {name}. That should have been the safest sky in the galaxy. The Riftborn have never been seen this far out
+  from the Maw. Never. And they've been getting bolder, every season, a little bolder. I filed the reports. I'll be filing
+  a louder one."
+- "But I'll say this. I've watched a great many people take this test, and none of them had to do *that*. You pass. This is
+  your pilot's license. Core Security's seal, and my signature, which is worth more."
+- "There's a transport leaving now, and I want you on it and well away from here. I'll have you sent home. Remind me,
+  where is it you're from?" → **the origin menu.**
+- on choosing: "{power}. Of course. Fly safe, {name}. And if you ever see one of those again, you run. Exactly like that."
+
+### The ambush
+
+- **What the Dodo is up against** (measured): 90 hull and 40 shield, 220 m/s. A Riftborn Bunyip does about 16 damage a
+  second with everything hitting, a Smilodon 126. So the Dodo lasts 8 s against the one and 1 s against the other, and both
+  are half again as fast. Left to the ordinary rules, nobody escapes. It has to be written.
+- **How it is written** (*start*):
+  - Three Riftborn drop in on the far side of the zone from home. Two are 6 km off and are met at once by the school's two
+    patrol ships, which hold for as long as the scene lasts. Those two never shoot at the pilot.
+  - **One comes for the pilot,** from 2.5 km: a Bunyip hurt on the way in, so slower: 150 m/s. Its shots land one in three.
+  - **Away from it** the Dodo gains 70 m/s: out of its guns' reach in the first seconds, and in about 35 s past the 5 km
+    within which a hostile ship holds a drive. Cruise then charges in the usual 3 s.
+  - **Fighting it** is allowed. It cannot be won: a Bunyip has 966 hull and 900 shield as a Riftborn, against one small
+    laser. The controller shouts, and that is all.
+  - It does not follow into cruise.
+- **Always some damage:** the canopy or the jets are hit once, never the engines, so that chapter 9's repair is real.
+- **Trying again:** from the first contact, whole, as often as wanted. The second try takes 0.7 of the damage, the third
+  and later 0.4. From the third the panel also offers **"Skip this lesson"** in words: "Let Control bring you in".
+- **Difficulty** is not asked before the license, so the ambush is the same for everybody.
+- **Violence and flashes:** as in the ordinary game; Reduce flashing holds here too.
+
+## The license, and the ordinary game
+
+1. **The card.** "Pilot's license": the name, now changeable; the difficulty and Hardcore, exactly as today's New pilot
+   screen has them (it is the same screen, without the power's line). They come here, before the last question, because
+   the choice of a power must start the game at once.
+2. **"Where are you from?"** The origin screen the game has, with her line in place of its introduction. All twelve powers,
+   each with its starter ship.
+3. **A power chosen: an ordinary new pilot,** the same as one who skipped: 20,000 SU in the power's currency, its starter
+   ship, docked at its capital on the galaxy's own day. Nothing earned in the prologue comes along.
+4. **What stays:** one line on the pilot's Status screen, "Pilot's license: Core Security, day {n}", from `P.license`. The
+   story (track rs) can read it, so that the Steward or a Marshal may speak of Voria. The prologue starts nothing in
+   `story.js`.
+
+**How the change is made safe.** The choice is written to the `prologue` record as **pending** (`{name, diff, hardcore,
+power}`). The page then opens as the ordinary game. `start()` finds the pending license, makes the pilot in the first free
+slot, saves it, and only then clears the record. Closed or crashed in between, the next start finishes it. No other pilot
+is read or written.
+
+**All six slots full:** the license is kept. The pilots' screen says "A license waits for a free slot", and the next
+New pilot uses it. No pilot is ever deleted by the prologue.
+
+## Where it is opened
+
+- **The origin screen** (the first thing a new player sees after choosing the game): one button above the powers,
+  **"Learn to fly first: the prologue"**, with a line of what it is. It has the keyboard's focus only when this galaxy has
+  never had a pilot and the prologue was never opened. The powers stay on the same screen, one click away as today.
+- **The pilots' screen:** the same button beside the slots; while one is unfinished, **"Go on with the prologue: chapter
+  {n}"** and **"Start it again"**.
+- **The pause menu** (in the ordinary game, not in a wing): "Prologue", beside Duels. The pilot is saved first, as for a
+  duel.
+- **In the prologue** the pause menu has: Resume, Settings, **Chapters**, Leave the prologue. Not there: Wing, Duels, Your
+  pilot, saving to a file.
+- **Chapters:** those reached can be played again from their start. Finished once, all of them, the ambush too.
+- **Leaving** goes back to where it was opened from, and says that it can be gone on with.
+
+## What is saved
+
+**The record `prologue`,** beside `app`, `galaxy` and `pilot-1` to `pilot-6`; under 1 KB:
+
+```
+{v: 1, ch: 4, top: 4, name: "Ada", tries: 0, ended: false, pend: null}
+```
+
+- `ch`: the chapter to go on with; `top`: the furthest reached; `tries`: at the ambush; `ended`: finished once; `pend`:
+  the license waiting to be used.
+- **A chapter always starts from its own fixed state** (place, fuel, cargo, money, missions), made by `prologue.js`. So
+  nothing of the flight has to be saved, and no save can be stuck.
+- **The settings** are the account's. Keys bound during a lesson are kept, so the prologue saves the settings itself.
+- **Checked on reading,** as every save: anything unsound is a fresh prologue.
+- **"Save to a file"** carries it; **"Wipe the galaxy"** leaves it, since it holds no part of the galaxy but a waiting
+  license, which works in the new one.
+- **Flashpoint** is not touched.
+
+## How it is built
+
+- **`prologue.js`** (new; pure, tested in node): the chapters and lessons as data, each `{id, say, task, need, on(event)}`
+  as `story.js` has its missions; the fixed state of each chapter; the record; the ambush's numbers. The game tells it what
+  happened (`turned`, `stopped`, `gate`, `docked`, `refuelled`, `bought`, `accepted`, `observed`, `jumped`, `hit`,
+  `rebooted`), and it answers with what to say and what to ring.
+- **`prologueview.js`** (new): the panel, the rings, the license card, the chapters' list.
+- **`prologuewords.js`** (new): every line by key. English first.
+- **`play.js`** changes little: `?prologue` joins `own`; `game.pro` beside `game.duel` and `game.air`; the events above,
+  one call each; the two systems' ports; who is there.
+- **One question for all of them:** `apart()` (a duel, a battle's sky, the prologue) in place of `game.duel || game.air`
+  where the prologue must also be left alone: raids, assaults, graveyards, distress calls, the day's turn, wakes, random
+  ships. Cruise, jumps, the map and the port ask only for duels and battles, as today.
+- **`port.js`:** a port's holder may be Core Security (a name and an emblem, no power): its bulletin board has the test
+  run, its Contacts the licensing desk, and it is not "fought over". Only the prologue has such ports.
+- **The market** needs nothing new: a port without a power trades in SU already.
+
+## Parts
+
+Each part is one pull request, playable or useful by itself, and `Prologue.open` stays false (`?prologue` alone opens it,
+no button anywhere) until Part 6. Each adds its tests and its note.
+
+### Part 1. The frame
+1. `prologue.js`, `prologueview.js`, `prologuewords.js`; the record; `?prologue`, its own galaxy, `apart()`.
+2. Voria and its port; the panel; keys by device.
+3. Chapters 1 to 3: the name, handling, docking.
+4. Tests: the record; every lesson's end; a save before and after a prologue is the same to the byte.
+
+### Part 2. A controller and touch, for the whole game
+1. **Cards and the starport with a controller:** the D-pad moves between buttons, A presses, B goes back, the shoulder
+   buttons change the starport's screen. A new small file; the cards of the first start and the pause menu too.
+2. **The telescope with a controller:** opened from the radial menu; the left stick moves the reticle, the right stick
+   magnifies, A observes.
+3. **The telescope by touch:** opened from MENU; one finger moves it, two magnify, a tap observes.
+4. Tests on all three, in the ordinary game. *(Track rg noted the telescope's gap on 2026-12-28.)*
+
+### Part 3. The starport and trade
+1. Core Security as a port's holder; the test run on the board; the licensing desk.
+2. Chapter 4, the rings on the port's buttons.
+
+### Part 4. Between stars
+1. Chapters 5 and 6: the map, the jump, the telescope, the depot, the sale.
+
+### Part 5. The testing zone and the ambush
+1. The beacons and drones; chapter 7 with the drill.
+2. Chapter 8; trying again; the school's patrol ships.
+3. **Checked by simulation as well as by hand:** a pilot who turns for home within 10 s gets away in at least 19 of 20
+   seeded runs at the first try; one who does nothing does not.
+
+### Part 6. The license, and the doors opened
+1. Chapter 9, the license card, the origin menu, the pending license, `P.license` on the Status screen.
+2. The buttons on the origin screen, the pilots' screen and the pause menu; the chapters' list; `Prologue.open`.
+3. The whole of it played through by a browser test, on keyboard, controller and touch, and its length measured.
+
+### Part 7. The other eight languages
+1. `prologuewords.js` in all nine, and a test that no key is missing.
+
+## Tests
+
+- **Node** (`tests/rifthelm_prologue_t.js`): the chapters in order; each lesson finished by its event and by no other; the
+  record sound and unsound; every key in the English table and none unused; both stars where the plan says, with their
+  worlds, in nobody's space; the goods that gain.
+- **Browser** (`tests/rifthelm_prologue_browser_t.js`): the chapters by script; leaving and going on; skipping each lesson;
+  no "Unbound" on any device; the ambush lost and tried again; the license made into a pilot; the page closed between the
+  choice and the pilot; six slots full; the panel clear of the lesson at 1280 × 720, on a phone and at the HUD's largest.
+- **Nothing else moves:** the pilots' and the galaxy's records are the same before and after; a pilot who skips has the
+  same start as before this plan.
+
+## Risks
+
+| Risk | What to do |
+|---|---|
+| It is long, and people leave | Nine checkpoints, each lesson can be skipped, and the length is measured in Part 6 before it is offered to anybody. |
+| The controller talks too much | One thing at a time, two sentences for most; nothing waits for her to finish. |
+| The ambush feels unfair, or fake | The way out is said twice; the numbers are tested; each try is easier. |
+| Other tracks change the port, map or telescope | Lessons end on what happened, not on a button's place; a ring that finds no button is left out, and the test says so. |
+| `play.js` is shared | What is new is in files of its own; events are one call each. |
+| A pilot expects to keep the Dodo or the school's money | The license card says that both stay with the school. |
+
+## Questions for the owner
+
+None of them holds up the building: each is built as recommended unless the owner says otherwise.
+
+1. **Her name and manner.** Controller Odile Marr, dry and kind.
+   **Recommended:** as written above. Another name or tone is only words to change.
+2. **Voria afterwards.** (a) As it is in the galaxy, empty. (b) A Core Security port there for everybody.
+   **Recommended: (a).** (b) adds a port with no power, no currency and no missions to the real galaxy.
+3. **A gift for finishing.** (a) Only the license's line on the Status screen. (b) Something small, a paint for instance.
+   **Recommended: (a),** so that nobody who skips it has less.
+4. **The controller and touch work (Part 2)** changes the whole game, not only the prologue.
+   **Recommended: yes.** As the code reads, a player with only a controller cannot pass the first screen today, and could
+   not finish chapter 4.
+5. **Difficulty and Hardcore at the license.** The owner's words go from the question to the game at once.
+   **Recommended:** as planned, asked on the license just before that question, so that the choice of a power is the last
+   thing asked.
+
+## Sources
+
+- Code read: `play.js`, `chooser.js`, `port.js`, `story.js`, `scope.js`, `career.js`, `encounters.js`, `traffic.js`,
+  `touch.js`, `settings.js`, `save.js`, `masslock.js`, `duel.js`, and Flashpoint's `flashpoint.js`.
+- The figures for Voria, Ixarmos, prices, cruise times and the Riftborn come from running the game's own models in node
+  (day 200): `galaxy.js`, `travel.js`, `scene.js`, `economy.js`, `encounters.js`, `combat.js`.

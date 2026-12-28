@@ -20,16 +20,17 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const G = req('galaxy.js', 'RiftGalaxy');
 
-const ART = {max: 64, structure: 1 / 6, kinds: {chart: 35, inscription: 30, device: 20, relic: 10},
+const ART = {max: 64, structure: 1 / 6, croft: 1 / 3, kinds: {chart: 35, inscription: 30, device: 20, relic: 10},
 	inscription: [3000, 9000], relic: [15000, 40000], rift: 2, chart: {r: 30, n: [1, 3], pre: 40}, returned: 20, study: 0.25, recycle: {Artefacts: 2, Electronics: 1},
 	lodestone: 4000};
 const NOUN = {chart: ['star chart', 'sky disc', 'route stone'], inscription: ['tablet', 'inscription', 'stele', 'codex'], device: ['device', 'mechanism', 'engine'], relic: ['relic', 'idol', 'crown', 'reliquary'], lodestone: ['lodestone', 'keystone', 'bearing stone']};
 const KIND_NAME = {chart: 'Star chart', inscription: 'Inscription', device: 'Device', relic: 'Relic of note', lodestone: 'Lodestone'};
 
-/* the find at a place in a site (slot: 'v' the vault, or a structure's number): null if none there */
+/* the find at a place in a site (slot: 'v' the vault, a structure's number, or 'u' and a number, the undercroft beside that
+   structure: L4.4, one in three): null if none there */
 function findAt(site, slot) {
 	const r = G.rng(G.hashStr('find:' + site.id + ':' + slot + ':' + (site.seed >>> 0)));
-	if (slot != 'v' && r() >= ART.structure) return null;
+	if (slot != 'v' && r() >= (/^u/.test(slot) ? ART.croft : ART.structure)) return null;
 	const tot = Object.values(ART.kinds).reduce((a, b) => a + b, 0); let x = r() * tot, k = 'chart';
 	for (const [kk, w] of Object.entries(ART.kinds)) if ((x -= w) < 0) { k = kk; break }
 	const span = ([a, b]) => Math.round((a + (b - a) * r()) / 100) * 100, rift = site.rift ? ART.rift : 1;

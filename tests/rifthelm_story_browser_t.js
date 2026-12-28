@@ -1,6 +1,7 @@
 /* Rifthelm, the Core plan's M6.3 (docs/plan-rifthelm-core.md, "How it's built"), in Chromium (Playwright): the story's
-   frame as a player meets it, with the story opened (?story=1: it is closed until its acts are built).
-   - closed (the game as shipped): at a Precursor anchorage with a lodestone aboard there is no Steward, no journal,
+   frame as a player meets it, with every act's frame running (?story=1: as shipped, only the acts that are built; Act I
+   itself is rifthelm_echoes_browser_t.js).
+   - closed (by the test's hand): at a Precursor anchorage with a lodestone aboard there is no Steward, no journal,
      and the save has no story;
    - open: the Steward contact at the anchorage (silent without a lodestone, heard with one), "A voice in the dock"
      begun by docking and done by hearing it, the journal on the starport's Status screen and on the pause screen, the
@@ -14,14 +15,14 @@ const toAnchorage = (f, n) => f.evaluate(n => { const D = RiftDebug, T = RiftTra
 	g.P.artifacts = [...Array(n)].map((_, i) => ({k: 'lodestone', s: 'x|site' + i, n: 'L', w: '', h: null, v: 4000, r: 1, p: 1}));
 	const port = D.enterStar(pick); D.step(2, true); D.dock(); return {anchorage: !!port.anchorage, maw: !!port.maw, story: g.P.story === undefined ? null : g.P.story} }, n);
 (async () => {
-	/* ---- closed, as shipped ---- */
+	/* ---- closed ---- */
 	{ const {pg, f, errs, close} = await start(PORT, {width: 1280, height: 720});
 		try {
-			const a = await toAnchorage(f, 1); await sleep(600); await f.click('#port [data-screen="contacts"]'); await sleep(300);
+			await f.evaluate(() => RiftStory.open(false)); const a = await toAnchorage(f, 1); await sleep(600); await f.click('#port [data-screen="contacts"]'); await sleep(300);
 			const c = await f.evaluate(() => ({steward: !!document.getElementById('steward'), open: RiftStory.STORY.open, story: RiftDebug.game.P.story === undefined}));
 			await f.click('#port [data-screen="status"]'); await sleep(300);
 			const j = await f.evaluate(() => !!document.getElementById('journal'));
-			ok('1. as shipped the story is closed: docked at a Precursor anchorage with a lodestone, no Steward, no journal, nothing kept', a.anchorage && !a.maw && c.open === false && !c.steward && c.story && !j, [a, c, j]);
+			ok('1. with the story closed: docked at a Precursor anchorage with a lodestone, no Steward, no journal, nothing kept', a.anchorage && !a.maw && c.open === false && !c.steward && c.story && !j, [a, c, j]);
 			ok('2. no errors (closed)', !errs.length, errs.slice(0, 4));
 		} finally { await close() } }
 	/* ---- open ---- */
@@ -36,11 +37,11 @@ const toAnchorage = (f, n) => f.evaluate(n => { const D = RiftDebug, T = RiftTra
 			ok('4. with a lodestone aboard, docking begins "A voice in the dock", and the Steward can be heard', s1 && s1.button && /turns towards the lodestone/.test(s1.text) && s1.a == 1 && s1.m.voice == 1, s1);
 			await f.click('#steward [data-act="steward"]'); await sleep(400);
 			const s2 = await f.evaluate(() => { const c = document.getElementById('steward'), g = RiftDebug.game; return {text: c ? c.textContent : null, button: !!(c && c.querySelector('[data-act="steward"]')), m: g.P.story.m} });
-			ok('5. heard: that mission is done, "Three bearings" begins, and the Steward is known from then on', s2.m.voice == 2 && s2.m.bearings == 1 && !s2.button && /The Steward waits/.test(s2.text), s2);
+			ok('5. heard: that mission is done, "Three bearings" begins, and the Steward is known from then on', s2.m.voice == 2 && s2.m.bearings == 1 && !s2.button && /The Steward waits/.test(s2.text) && /I am the Steward/.test(s2.text), s2);
 			await f.click('#port [data-screen="status"]'); await sleep(300);
 			const j = await f.evaluate(() => { const c = document.getElementById('journal'); return c ? c.textContent : null });
 			ok('6. the journal on the Status screen: the story, its act, the mission under way, what is done and what was learned', j && /Journal · The Lock/.test(j) && /Act I: Echoes/.test(j) && /Three bearings/.test(j) && /0 of 3 read/.test(j) && /Done: A voice in the dock/.test(j) && /anchorages' old mind/.test(j), j);
-			/* further on, by the test's hand (the acts' own content is not built): three lodestones read, so the journal names a place */
+			/* further on, by the test's hand (the later acts' content is not built): three lodestones read, so the journal names a place */
 			const plot = await f.evaluate(() => { const D = RiftDebug, g = D.game, Y = RiftStory; for (let i = 0; i < 3; i++) Y.event(g.P, {t: 'read', what: 'lodestone', n: 1}, g.day); return {a: g.P.story.a, target: Y.target(g.P), v0: Y.places().vaults[0]} });
 			await f.click('#port [data-screen="station"]'); await sleep(200); await f.click('#port [data-screen="status"]'); await sleep(300);
 			const jb = await f.evaluate(() => { const b = document.querySelector('#journal [data-act="storyplot"]'); return b ? b.textContent : null });

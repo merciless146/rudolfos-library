@@ -60,13 +60,20 @@ const starOf = id => G.byId ? G.byId(id) : null;
 function colonies(P) {
 	return (P.colonies || []).filter(c => c && c.stage == 'done' && !c.foreign && !c.orphan).map(c => ({c, star: starOf(c.id) || (c.star && starOf(c.star.id))})).filter(x => x.star);
 }
-/* the port's generated name, as the scene and the ground make it (an asteroid port's is its field's: told by the game on arrival) */
-const SEEN = new Map();
+/* the port's generated name, as the scene and the ground make it */
+const SEEN = new Map(), FIELD = new Map();
+/* an asteroid port (the colony's own, or one built in a ring over a colony on the ground, which is then its port in space): named for
+   its field, so the scene is asked, whether or not the game has been there in this session. null: the colony has none */
+function fieldPort(c) {
+	const C = Co(), star = c.star && C.portOf ? starOf(c.id) || starOf(c.star.id) : null, q = star && C.portOf({colonies: [c]}, star, 1e9); if (!q || !q.field) return null;
+	const k = [c.id, q.cls, q.world, q.field].join('|'); if (!FIELD.has(k)) { const S = Sc.build(star, {day: 0, port: q.cls, portWorld: q.world, portField: q.field, drydock: false}).station; FIELD.set(k, S ? S.name : null) }
+	return FIELD.get(k);
+}
 function portPhrase(c) {
 	if (SEEN.has(c.id)) return SEEN.get(c.id);
 	const K = Co().PORTS[c.port]; if (!K) return null;
+	const g = fieldPort(c); if (g) return g;
 	if (K.surface) { const S = Su(); return S && S.KIND[K.surface] ? c.world + ' ' + S.KIND[K.surface].name : null }
-	if (K.field) return null;
 	return Sc.STATION[K.cls] ? c.world + ' ' + Sc.STATION[K.cls].name : null;
 }
 /* a colony's facilities that may be named: its finished builds, each a thing of its own. Not a port grown where it stood (it is

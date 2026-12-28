@@ -61,7 +61,8 @@ function wasteK(id) { if (!String(id).startsWith('R:')) return 1; if (!WASTE.has
 function found(P, starId, portId) { const X = record(P); return !!(X.found && X.found[starId + '|' + portId] != null) }
 function find(P, starId, portId, day) { const X = record(P); X.found = X.found || {}; const k = starId + '|' + portId; if (X.found[k] != null) return false; X.found[k] = Math.floor(day); return true }
 /* (L4.2) sites on the ground (sites.js): X.site, {star id|site id: {d: day first seen, b: bits (each structure
-   surveyed, the vault opened), s: SU of its data already sold, f: a first discovery, k: its kind}}. A ruin with no
+   surveyed, the vault opened), s: SU of its data already sold, f: a first discovery, k: its kind;
+   (L4.4) c: the pits open, u: their undercrofts surveyed}}. A ruin with no
    port in its system is always yours to find first, unless another pilot of this galaxy found it (X.taken.site) */
 const siteKey = (starId, siteId) => starId + '|' + siteId;
 function siteRec(P, starId, siteId) { const X = record(P); return (X.site && X.site[siteKey(starId, siteId)]) || null }
@@ -163,20 +164,29 @@ function landed(P, star, planet, port, day) {
 const landWorth = p => worth(p) / 2;
 const landedOn = (P, starId, name) => !!(P.explore && P.explore.land && P.explore.land[keyOf(starId, name)]);
 /* the deposits of a world's resources near a place on it (dir: in the world's own axes): seeded on a grid over the
-   world (cells about 1.5 km), most with none and a few with one or two, each one of the world's resources. Within r metres of dir */
+   world (cells about 1.5 km), most with none and a few with one or two, each one of the world's resources. Within r metres of dir.
+   (the materials plan, Part 3) lithium and sodium, where the world holds them, have deposits of their own, by draws of
+   their own: `lode` of the cells hold one of each, about as many as another resource of the world has. The deposits
+   there were are what they were before the two were added to the worlds' lists */
+const LODES = ['Lithium', 'Sodium'], LODE_CELLS = 0.04;
 function deposits(world, planet, dir, r) {
-	const res = (planet && planet.res) || []; if (!res.length) return [];
+	const all = (planet && planet.res) || [], res = all.filter(g => !LODES.includes(g)), own = LODES.filter(g => all.includes(g)); if (!all.length) return [];
 	const R = world.radius, cell = 1500 / R, out = [], nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l) };
 	const span = Math.ceil(r / R / cell) + 1, base = dir.map(v => Math.round(v / cell));
 	for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) for (let k = -span; k <= span; k++) {
 		const c = [base[0] + i, base[1] + j, base[2] + k], cc = nrm(c.map(v => v * cell));
 		/* only the cells along the surface: the one each cube cell's centre is nearest the sphere through */
 		if (Math.abs(Math.hypot(...c.map(v => v * cell)) - 1) > cell * 0.5) continue;
-		const g = G.rng(hash('dep:' + world.name + ':' + c.join(','))), n = g() < 0.91 ? 0 : g() < 0.85 ? 2 : 1;   /* (a handful within 5 km: most cells hold none) */
+		const g = G.rng(hash('dep:' + world.name + ':' + c.join(','))), n = !res.length || g() < 0.91 ? 0 : g() < 0.85 ? 2 : 1;   /* (a handful within 5 km: most cells hold none) */
 		for (let q = 0; q < n; q++) {
 			const d = nrm(cc.map(v => v + (g() - 0.5) * cell)), dist = Math.acos(Math.max(-1, Math.min(1, d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2]))) * R;
 			const kind = res[Math.floor(g() * res.length)], tons = Math.round(200 + g() * 4800);
 			if (dist <= r) out.push({id: 'dep:' + world.name + ':' + c.join(',') + ':' + q, res: kind, dir: d, dist, tons});
+		}
+		for (const kind of own) {
+			const o = G.rng(hash('dep:' + kind + ':' + world.name + ':' + c.join(','))); if (o() >= LODE_CELLS) continue;
+			const d = nrm(cc.map(v => v + (o() - 0.5) * cell)), dist = Math.acos(Math.max(-1, Math.min(1, d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2]))) * R, tons = Math.round(200 + o() * 4800);
+			if (dist <= r) out.push({id: 'dep:' + world.name + ':' + c.join(',') + ':' + (2 + LODES.indexOf(kind)), res: kind, dir: d, dist, tons});
 		}
 	}
 	return out.sort((a, b) => a.dist - b.dist);
