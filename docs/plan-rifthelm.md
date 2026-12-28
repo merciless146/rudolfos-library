@@ -2997,7 +2997,8 @@ awards a Hardcore pilot). (Raids came with 0.6.6; co-op, the wing, with 0.6.0 to
   P1–P6).
 - **The plans for what follows L3:** ground sites (L4: ruins, Precursor sites and crash sites) in
   [plan-rifthelm-sites.md](plan-rifthelm-sites.md); the Core's story (M6) and the later landing items
-  (atmospheres, surface vehicles, night lights) in [plan-rifthelm-core.md](plan-rifthelm-core.md).
+  (atmospheres, surface vehicles, night lights) in [plan-rifthelm-core.md](plan-rifthelm-core.md); landing on worlds
+  with air (planned only) in [plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md).
 
 ## Open questions
 

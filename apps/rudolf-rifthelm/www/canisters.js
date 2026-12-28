@@ -48,8 +48,8 @@ function wreck(role, ship, rnd) {
 function step(list, t, dt, grav, ground) {
 	for (let i = list.length - 1; i >= 0; i--) {
 		const c = list[i];
-		if (t - c.born > CAN.life) { list.splice(i, 1); continue }
-		if (grav) c.v = add(c.v, mul(grav(c.p), dt));
+		if (t - c.born > CAN.life && !c.take) { list.splice(i, 1); continue }
+		if (grav && !c.take) c.v = add(c.v, mul(grav(c.p), dt));
 		c.p = add(c.p, mul(c.v, dt)); if (ground) ground(c); c.pos = c.p; c.angle += len(c.spin) * dt;
 	}
 }
@@ -72,8 +72,10 @@ function scoop(list, s, down, back, P, capacity, opts) {
 		}
 		/* a module (an alien relay from a ruin) goes to storage, not the hold */
 		if (c.module) { (P.stored = P.stored || []).push(c.module); out.got.push(c.good); list.splice(i, 1); continue }
-		const held = Object.values(P.cargo).reduce((t, q) => t + q, 0);
+		const held = Object.values(P.cargo).reduce((t, q) => t + q, 0) + (P.missions || []).reduce((t, m) => t + (m && m.kind == 'distress' && !m.done && !m.delivered && m.aboard > 0 ? m.aboard : 0), 0);
 		if (held + 1 > capacity) { out.full = true; continue }
+		/* a mission's own cargo (distress.js): it goes to its mission, not among the hold's goods */
+		if (c.take) { c.take(); out.got.push(c.good); list.splice(i, 1); continue }
 		const have = P.cargo[c.good] || 0;
 		P.cost[c.good] = have ? (P.cost[c.good] || 0) * have / (have + 1) : 0;
 		P.cargo[c.good] = have + 1;
