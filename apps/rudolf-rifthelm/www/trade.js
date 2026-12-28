@@ -122,12 +122,16 @@ function repairCost(ship, fit, mkt, day, hull) {
 /* ---- shipyards ---- */
 /* what a port's yard sells here today (hangar.js services: 0.3.8, none at an outpost station, up to M at a bloom
    station or a settlement, L at a surface starport, XL at a heavy landing field, everything at a living world's
-   station or a capital's port): never an enemy's designs. port: travel.js's port record, or its class */
-const Hg = () => isNode ? require('./hangar.js') : root.RiftHangar;
+   station or a capital's port): never an enemy's designs. port: travel.js's port record, or its class.
+   (the Ultra worlds plan, Part 9, item 5) In a system with a Wasteland world a port that keeps a yard or outfitters sells
+   every hull there is, in SU, and the Precursors' own (outfit.js dearHull) */
+const Hg = () => isNode ? require('./hangar.js') : root.RiftHangar, Of = () => isNode ? require('./outfit.js') : root.RiftOutfit;
 function yard(port, star, day) {
-	if (star && star.rift) return [];   /* the Rift's anchorages build nothing */
+	const every = typeof port == 'object' && Hg().services(port).precursor;
+	if (star && star.rift && !every) return [];   /* the Rift's anchorages build nothing */
 	const sizes = Hg().yardSizes(typeof port == 'string' ? {cls: port} : port);
-	return S.ships().filter(s => sizes.includes(s.size)).map(s => ({ship: s, price: S.price(s.id, star, day)})).filter(x => x.price);
+	return S.ships().filter(s => sizes.includes(s.size)).map(s => ({ship: s, price: S.price(s.id, star, day)})).filter(x => x.price)
+		.concat(every ? S.precursors().map(s => { const [low, high] = Of().dearHull(s); return {ship: s, price: {currency: 'SU', low, high}} }) : []);
 }
 /* what your ship fetches in part-exchange here (in the market's currency) */
 function tradeIn(ship, star, day) {
@@ -136,8 +140,9 @@ function tradeIn(ship, star, day) {
 	const mk = E.market(star, day);   /* an enemy's design: still worth its list value to a yard, less a fifth more */
 	return {currency: mk.currency, amount: 0.6 * ship.priceSU[0] * rate(mk.currency, day)};
 }
-function buyShip(P, currentId, newId, star, day) {
-	const cur = shipOf(currentId), nu = shipOf(newId), p = S.price(newId, star, day);
+/* (port: where, so that only what its yard sells is sold; without it, any of the living's ships) */
+function buyShip(P, currentId, newId, star, day, port) {
+	const cur = shipOf(currentId), nu = shipOf(newId), p = port ? (yard(port, star, day).find(x => x.ship.id == newId) || {}).price : S.price(newId, star, day);
 	if (!nu || !p) return {ok: false, why: 'sold'};
 	if (held(P) > nu.cargo) return {ok: false, why: 'hold', need: held(P), cap: nu.cargo};
 	const ti = tradeIn(cur, star, day), cost = (p.low + p.high) / 2 - (ti.currency == p.currency ? ti.amount : 0);

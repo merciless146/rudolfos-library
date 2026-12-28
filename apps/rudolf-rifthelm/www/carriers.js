@@ -38,7 +38,7 @@ const cleanName = s => String(s == null ? '' : s).replace(/[^\p{L}\p{N} .'-]/gu,
 const nameOk = s => cleanName(s).length >= CARRIER.nameMin && cleanName(s) == String(s).trim().replace(/\s+/g, ' ');
 const coinOf = owner => { const m = owner && F.byId(owner); return m && m.currency ? m.currency.code : 'SU' };
 const inCoin = (su, code, day) => Math.round(su * (code == 'SU' ? 1 : E.rate(code, day)));
-const sellsCarriers = port => !!port && Hg.yardSizes(port).includes('Capital');
+const sellsCarriers = port => !!port && !port.waste && Hg.yardSizes(port).includes('Capital');
 /* a quote here: {ok, price, currency} or {ok: false, why} (the price and coin are given either way where a yard sells them) */
 function canBuy(P, port, owner, day) {
 	if (!sellsCarriers(port)) return {ok: false, why: 'Only a shipyard that builds capital ships sells a fleet carrier.'};

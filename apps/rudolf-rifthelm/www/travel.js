@@ -73,10 +73,12 @@ const ORBITAL = 'orbital';
 const PORT_ID = /^(orbital|surface:[^:]+:[a-z]+)$/;
 function portsAt(star, day, space) {
 	const sp = space || portFor(star, day), out = sp ? [Object.assign({}, sp, {id: ORBITAL})] : [];
+	/* (the Ultra worlds plan, Part 9, item 5) a port in a Wasteland system knows it (waste): what its yard and outfitter stock */
+	if (sp && G.wasteland(star)) out[0].waste = true;
 	if (sp && sp.colony) return out;
 	const S = Su(); if (!S) return out;
 	const own = sp ? null : ownerOf(star, day), holder = sp ? sp.owner || null : own.contested ? null : own.owner || null;
-	for (const q of S.ports(star, sp && sp.cls)) out.push(Object.assign({}, q, {surface: true, name: q.world + ' ' + S.KIND[q.kind].name, cls: S.KIND[q.kind].tier, owner: holder, independent: !holder}));
+	for (const q of S.ports(star, sp && sp.cls)) out.push(Object.assign({}, q, {surface: true, name: q.world + ' ' + S.KIND[q.kind].name, cls: S.KIND[q.kind].tier, owner: holder, independent: !holder}, G.wasteland(star) ? {waste: true} : null));
 	return out;
 }
 /* a port in a list by its id (null if it isn't there) */

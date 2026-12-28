@@ -173,7 +173,7 @@ function groundPorts(P, star, day) {
 	const c = worldColonyAt(P, star.id), S = Su();
 	if (!c || !isGround(c.port) || c.stage != 'done' || day < c.opens || !c.site || !S) return [];
 	const kind = PORTS[c.port].surface, q = c.site, p = worldOf(star, q.world); if (!p) return [];
-	const one = (id, k, lat, seed, of) => ({id, kind: k, world: q.world, moon: !!q.moon, lat, lon: q.lon, g: p.g, Ts: p.Ts, seed, surface: true, name: q.world + ' ' + S.KIND[k].name, cls: S.KIND[k].tier, owner: c.sponsor, independent: !!c.independent, colony: true, of});
+	const one = (id, k, lat, seed, of) => ({id, kind: k, world: q.world, moon: !!q.moon, lat, lon: q.lon, g: p.g, Ts: p.Ts, seed, surface: true, name: q.world + ' ' + S.KIND[k].name, cls: S.KIND[k].tier, owner: c.sponsor, independent: !!c.independent, colony: true, of, ...(G.wasteland(star) ? {waste: true} : null)});
 	const out = [one('surface:' + q.world + ':colony', kind, q.lat, q.seed)];
 	if (kind == 'starport') out.push(one('surface:' + q.world + ':field', 'field', q.lat + 8e3 / (p.R * 6.371e6 * (G.WORLD_SCALE || 1)) * 180 / Math.PI, G.hashStr(star.id + ':' + q.world + ':colony-field'), out[0].id));
 	return out;

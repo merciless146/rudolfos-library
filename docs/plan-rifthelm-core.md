@@ -398,6 +398,8 @@ The largest of the three. It's what would open the living worlds, and so the gre
    - (a) No: only the help in Act III and the standing.
    - (b) Its capital sells P-grade modules at three times their price after Give.
    - **Recommended: (a).** Precursor work stays earned.
+   - **The owner, 2026-12-28: (a) for the patrons:** they sell none. Precursor gear is sold all the same, "at Wasteland ports
+     only, for SU, very dear" (the Ultra worlds plan, "Part 9, item 5 as built").
 7. **The story's languages.** The starport and flight messages are still in English.
    - (a) English first, with every line an `i18n.js` key, and translations in a following PR.
    - (b) All nine languages at once.

@@ -27,7 +27,9 @@ below). Part 1, item 6's raids and Part 9, items 3, 4, 7 and 8 (the colony's pac
 of branch `tw-wasteland-rules`; `tests/rifthelm_wasteland_t.js`, `tests/rifthelm_wasteland_browser_t.js`; "Part 9, items
 3, 4, 7 and 8 as built" below). Part 9, item 2 (standing ship graveyards) built (2026-12-28, the PR of branch
 `rw-graveyards`; `tests/rifthelm_standing_t.js`, `tests/rifthelm_standing_browser_t.js`; "Part 9, item 2 as built" below).
-**Open in Part 9:** items 5 and 6 (markets, missions), the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
+Part 9, item 5 (the ports' markets) built (2026-12-28, the PR of branch `rw-markets`; `tests/rifthelm_wastemarket_t.js`,
+`tests/rifthelm_wastemarket_browser_t.js`; "Part 9, item 5 as built" below).
+**Open in Part 9:** item 6 (missions), the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
@@ -458,6 +460,28 @@ follows is for a system with at least one of them. Numbers are *start*.
   ("once found" in the plan was read so, as #381 was built), the pilot told in one line, salvaged within 5 km with the
   hatch open. A system whose war has just ended can have both kinds.
 - **Not built here:** anything that says from afar where they are (the owner's answer above), and anybody waiting there.
+
+### Part 9, item 5 as built (the ports' markets)
+
+- **Which ports** (`travel.js` `portsAt`, `colonies.js` `groundPorts`: `waste`; `hangar.js` `WASTE`): any port in a system
+  with a Wasteland world that keeps a yard or outfitters of its own kind: a Precursor anchorage (93 of the Rift's 1,603
+  stand in such a system) and a colony's, in space or on the ground. A mining camp, a surface outpost and a forward base
+  have neither, there as elsewhere, and the Maw's anchorage is not in such a system.
+- **What:** every hull there is, the living's forty at their usual price, and every module in every size and grade. And
+  the Precursors' gear: their four hulls; each core module, shield, armour and relay booster in the sizes the blueprints
+  come in (up to 6); the needle, its gimballed version and the lance. "Every module the game has" was read to take in the
+  two alien ones (the relay booster and the dimensional phaser), which were made from ruins' blueprints only. Not for
+  sale: the cloaking device (a pilot's own), contraband (its merchant's), a pilot's fleet carrier (a power's great yards).
+- **The prices of the Precursors' and the alien work** (`outfit.js` `DEAR`, *start*): the dearer of five times what its
+  blueprint's making costs (the broker's fee and the goods at base value) and three times its worth in the books. A
+  needle is 620,280 SU, a size 3 power plant 2.4 million, a size 6 one 12.9 million, a lance 9.3 million, the phaser 2.7
+  million; the hulls from 7.8 million (Opabinia) through 40 and 206 to 2,012 million (Arthropleura). What a pilot gets for
+  one, in part-exchange, by selling or by recycling, has not moved, so nothing bought there can be sold on at a gain.
+- **For SU:** those ports trade in SU, through the free traders, who take the pilot's own coin at their usual 8% cut. The
+  yard's Buy buttons asked for a purse of SU, which nobody has; they ask now whether the pilot can pay as everything else
+  there is paid (this mends an independent colony's own yard this side of the Maw too).
+- **On screen:** the station screen says what the port is; the yard's heading and a line under each module say what is the
+  Precursors'.
 
 ## Order of building
 
