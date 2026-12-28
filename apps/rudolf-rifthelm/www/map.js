@@ -188,8 +188,10 @@ function create() {
 		   star it is parked at, and a hollow one, joined to it by a dashed line, under the star it is under orders to jump to. A
 		   wing's guest has the host's carrier marked the same way (M.carrier.guest). Each picks its star. M.carrier: play.js mapCarrier */
 		M.carrierAt = null;
-		if (M.carrier && Array.isArray(M.carrier.p) && String(M.carrier.at).startsWith('R:') == rift) {
-			const K0 = M.carrier, a = proj(K0.p), jump = K0.move && !K0.local && Array.isArray(K0.moveP) && String(K0.move).startsWith('R:') == rift, b = jump ? proj(K0.moveP) : null;
+		/* (Part 8) under orders to cross, the map of the galaxy it is bound for has the hollow mark alone, where it will be */
+		const over = M.carrier && M.carrier.cross && String(M.carrier.move).startsWith('R:') == rift;
+		if (M.carrier && Array.isArray(M.carrier.p) && (over || String(M.carrier.at).startsWith('R:') == rift)) {
+			const K0 = M.carrier, a = over ? null : proj(K0.p), jump = K0.move && !K0.local && Array.isArray(K0.moveP) && String(K0.move).startsWith('R:') == rift, b = jump ? proj(K0.moveP) : null;
 			const dia = (x, y, hollow) => { ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); if (hollow) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.5; ctx.stroke() } else { ctx.fillStyle = C.green; ctx.fill(); ctx.strokeStyle = '#020409'; ctx.lineWidth = 1; ctx.stroke() } };
 			const sig = K0.at + '|' + (K0.move || '') + '|' + (K0.routeTo || ''), hit = (id, at0, x, y) => { if (!M.carrierStars || M.carrierStars.k != sig) M.carrierStars = {k: sig, by: {}}; const by = M.carrierStars.by; if (!(id in by)) by[id] = T.starAt(id, at0) || null; if (by[id]) M.hits.push({x, y, kind: 'star', s: by[id]}) };
 			if (a && b) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.2; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1] + 14); ctx.lineTo(b[0], b[1] + 14); ctx.stroke(); ctx.setLineDash([]) }
@@ -199,7 +201,7 @@ function create() {
 				stops.forEach((q, i) => { const p = proj(q); if (p && prev) { ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(prev[0], prev[1] + 14); ctx.lineTo(p[0], p[1] + 14); ctx.stroke(); ctx.setLineDash([]) } if (p && i < stops.length - 1) { ctx.beginPath(); ctx.arc(p[0], p[1] + 14, 2.5, 0, 7); ctx.fill() } prev = p; if (i == stops.length - 1) end = p });
 				if (b) { ctx.beginPath(); ctx.arc(b[0], b[1] + 14, 2.5, 0, 7); ctx.fill() }
 				if (end) { dia(end[0], end[1] + 14, true); hit(K0.routeTo, stops[stops.length - 1], end[0], end[1] + 14) } }
-			else if (b) { dia(b[0], b[1] + 14, true); hit(K0.move, K0.moveP, b[0], b[1] + 14) }
+			else if (b) { dia(b[0], b[1] + 14, true); if (over) text(ctx, K0.name, b[0] + 10, b[1] + 18, {size: 11, weight: 600, col: C.green}); hit(K0.move, K0.moveP, b[0], b[1] + 14) }
 			if (a) { dia(a[0], a[1] + 14, false); text(ctx, K0.name, a[0] + 10, a[1] + 18, {size: 11, weight: 600, col: C.green}); hit(K0.at, K0.p, a[0], a[1] + 14) }
 			M.carrierAt = {x: a ? a[0] : null, y: a ? a[1] + 14 : null, name: K0.name, guest: !!K0.guest, to: end ? {x: end[0], y: end[1] + 14} : b && !stops ? {x: b[0], y: b[1] + 14} : null, next: b && stops ? {x: b[0], y: b[1] + 14} : null, stops: stops ? stops.length : 0};
 		}

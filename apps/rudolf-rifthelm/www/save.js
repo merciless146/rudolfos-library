@@ -335,7 +335,7 @@ function shiftDays(P, d) {
 	if (P.insurance) add(P.insurance, 'paidTo');
 	for (const x of P.stored || []) add(x, 'ready');
 	for (const x of P.hangar || []) add(x, 'ready');
-	if (P.carrier) { add(P.carrier, 'bought'); for (const k of Object.keys(P.carrier.services || {})) add(P.carrier.services, k) }   /* (0.9.96) */
+	if (P.carrier) { add(P.carrier, 'bought'); for (const k of Object.keys(P.carrier.services || {})) add(P.carrier.services, k); add(P.carrier, 'ready'); if (P.carrier.move) add(P.carrier.move, 'at') }   /* (0.9.96; its orders and its drive's rest too: a crossing's five days are the pilot's own) */
 	for (const c of P.colonies || []) { for (const k of ['claimed', 'beaconBy', 'beacon', 'due', 'opens', 'paid', 'last', 'grown']) add(c, k); if (c.carrier) add(c.carrier, 'until'); for (const b of c.builds || []) { add(b, 'started'); add(b, 'finished') } }
 	P.policeKills = (P.policeKills || []).map(x => x + d);
 	P.day = (P.day || 0) + d;
