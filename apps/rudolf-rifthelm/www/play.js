@@ -1507,7 +1507,7 @@ function requestDock() {
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
-		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed && !(c0.port == SITE_ID && siteNear())) { apEngage('dock'); return }   /* (by a constructor, near and slow, N hands the goods over: colonyAct) */
+		const c0 = game.clearance; if (c0 && c0.pad && !c0.queued && !game.docked && !game.landed && !(c0.port == SITE_ID && siteNear() && !siteGuest())) { apEngage('dock'); return }   /* (by a constructor, near and slow, N hands the goods over: colonyAct) */
 	}
 	/* (0.9.100) your own carrier: N goes aboard in its reach when no port is nearer; with it as the navigation target, within 10 km
 	   (or anywhere, where there is nothing else to ask) N says how near to come */
@@ -1714,7 +1714,7 @@ function apStep(ctl) {
 		let r;
 		if (c0.port == SITE_ID) {   /* (a pad of a constructor ship: the same deck landing; over a site on a world, in the turning ground's frame) */
 			const pad = siteMine(); if (!pad) { game.ap = null; return ctl }
-			r = Ap.dockDeck(s, pad, game.site.ground ? Sc.worldFrame(game.site.world) : frameNear(), {length: ship.length, centre: game.site.pos, half: 60});
+			r = Ap.dockDeck(s, pad, game.site.ground ? Sc.worldFrame(game.site.world) : frameNear(), {length: ship.length, centre: game.site.pos, half: window.RiftCarriers.deckOf('constructor').half * 600});
 		} else if (c0.port == CARRIER_ID) {   /* (a pad on your carrier's deck: autopilot.js dockDeck) */
 			const pad = carrierMine(); if (!pad) { game.ap = null; return ctl }
 			r = Ap.dockDeck(s, pad, frameNear(), {length: ship.length, centre: game.cs.pos, half: window.RiftCarriers.deckOf('carrier').half * 1800});
@@ -2091,6 +2091,10 @@ function update(dt) {
 	if (game.cs && !cz.on && !game.docked) { const Cr9 = window.RiftCarriers, h9 = len(sub(s.p, game.cs.pos)) < 1400 + s.radius ? Cr9.hit('carrier', carrierFrame(), s.p, Cr9.hullBall(ship.length)) : null;
 		if (h9) { const impact = Math.max(0, -dot(s.v, h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact});
 			if (dmg > 0) { say('Collision with ' + game.cs.name + ' at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with ' + game.cs.name) } } }
+	/* (track rl) and a constructor ship is, its speed against the ship's taken (over a site on the ground it turns with the world) */
+	if (siteBuilding() && !cz.on && !game.docked && len(sub(s.p, game.site.pos)) < 500 + s.radius) { const h9 = window.RiftCarriers.hit('constructor', siteFrame(), s.p, window.RiftCarriers.hullBall(ship.length));
+		if (h9) { const v9 = siteVel(s.p), impact = Math.max(0, -dot(sub(s.v, v9), h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact, partV: v9});
+			if (dmg > 0) { say('Collision with the constructor at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with a constructor ship') } } }
 	game.lastStep = r;
 	cargo(dt, cz.on); dsStep(cz.on);
 	if (!cz.on) mine(dt);
@@ -3713,13 +3717,33 @@ function carrierMarketTurn() {
 }
 /* the claim here: the beacon site (a world), or the constructor once the beacon is down */
 function site() {
-	const c = game.P && Co.colonyAt(game.P, game.star.id);
+	const c = game.P && (Co.colonyAt(game.P, game.star.id) || siteOfHost());
 	game.site = null;
 	if (!c || (c.stage != 'claimed' && c.stage != 'building')) return;
 	const w = scene.bodies.find(b => b.kind == 'planet' && b.name == c.world); if (!w) return;
 	if (c.site && c.stage == 'building') { groundSite(c, w); return }
 	const out = norm(add(mul(norm(w.pos), -1), [0.2, 0.3, 0.1]));
 	game.site = {kind: 'site', colony: c, world: w, name: c.stage == 'building' ? 'Constructor · ' + c.star.name : 'Beacon site · ' + pname(w), pos: c.stage == 'building' ? add(w.pos, mul(out, w.radius * 3)) : w.pos, radius: c.stage == 'building' ? 300 : w.radius};
+}
+/* (plan-rifthelm-drydock-sectors.md Part 9, item 4; track rl, 2026-12-28) a wing's guest is in the host's galaxy, and the constructor
+   of the host's colony is there for them too: seen, solid, and with its pads, each held by one of the wing at a time (wingPad). What
+   goes into the build is its architect's: a guest hands nothing over */
+const siteOfHost = () => { const c = wingGuest() ? Co.othersAt(game.P, game.star.id) : null; return c && c.host === true && c.stage == 'building' ? c : null };   /* (host: its own, not another pilot's of the same galaxy, whose constructor the host does not see either: worldOf) */
+const siteGuest = () => !!(game.site && game.site.colony && game.site.colony.foreign);
+const siteOwner = () => shownName((wingGuest() && game.wing.names.get(0)) || 'the wing\'s host');
+/* (a guest) the host's records of this system have come: the constructor as they have it now; gone, or its work done, a ship moored
+   to it is cast off */
+function siteHeard() {
+	if (!scene || !wingGuest()) return; const was = game.site, c = siteOfHost();
+	if (was && c && was.colony.id == c.id && was.colony.stage == 'building') { was.colony = c; if (game.moored && Port.isOpen() && Port.refresh) Port.refresh(); return }
+	if (was && was.colony.stage == 'building') { if (game.moored) siteLaunch('The constructor casts you off: its work here is over.'); siteClear() }
+	site(); if (was) { if (game.nav == was) game.nav = game.site; if (game.tgt == was) game.tgt = game.site }
+}
+/* (the host) the wing in this system is told of the constructor whenever its build has gone on (looked at once a second: wingStep) */
+function wingSiteTell() {
+	const W = game.wing, c = Co.colonyAt(game.P, game.star.id), sig = c ? [c.id, c.stage, JSON.stringify(c.got || {}), c.due].join('|') : game.star.id;
+	if (sig === W.siteSig) return; const first = W.siteSig == null || W.siteStar != game.star.id; W.siteSig = sig; W.siteStar = game.star.id; if (first) return;   /* (what stood when they came is in the wing's own message: wingTell) */
+	W.N.send(Object.assign({k: 'world', star: game.star.id}, worldOf(game.star.id)));
 }
 /* (0.5.1) a claim on the ground, being built: its site levelled into the world, and the constructor holding 1.5 km
    over it, turning with the world */
@@ -3734,7 +3758,13 @@ function groundSite(c, w) {
 const siteSpeed = S0 => S0.ground ? len(sub(s.v, Fl.frameAt(Sc.worldFrame(S0.world), s.p).v)) : len(s.v);
 /* N in a claimed system: drop the beacon near the world, or hand over goods at the constructor */
 function colonyAct() {
-	const c = Co.colonyAt(game.P, game.star.id), w = game.site && game.site.world;
+	const w = game.site && game.site.world;
+	if (siteGuest()) {   /* (the wing's host's constructor: its pads, and no more) */
+		const K9 = window.RiftCarriers, d = len(sub(s.p, game.site.pos)) - game.site.radius; game.tgt = game.site;
+		if (d > K9.DOCK.range) { say('Ask the constructor for a pad within ' + H.fmtDist(K9.DOCK.range) + ' (' + H.fmtDist(Math.max(0, d)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
+		const a = siteAsk(); say(a.text, a.col); Snd.cue(a.cue); return;
+	}
+	const c = Co.colonyAt(game.P, game.star.id);
 	if (!c || !w) { say('Nothing to build here', '#f2a33a'); return }
 	if (c.stage == 'claimed') {
 		const d = len(sub(s.p, w.pos)), need = w.radius * Co.COL.beaconRadii;
@@ -3760,6 +3790,7 @@ function colonyAct() {
    (0.9.100: it is the depot). {ok, text, done (the port is built)} */
 function siteGive() {
 	const c = game.site && game.site.colony; if (!c || c.stage != 'building') return {ok: false, text: 'Nothing is being built here'};
+	if (siteGuest()) return {ok: false, text: 'The build is ' + siteOwner() + '\'s: only its architect hands goods over'};
 	const r = Co.deliver(game.P, c, game.day), list = Object.entries(r.gave);
 	const Cr = window.RiftCarriers, dep = Cr && game.cs && !game.cs.guest && c.stage == 'building' ? Co.deliver(Cr.holder(game.P), c, game.day) : {gave: {}}, list2 = Object.entries(dep.gave);
 	if (!list.length && !list2.length) return {ok: false, text: 'Nothing in your hold' + (game.cs ? ', or ' + game.cs.name + '\'s,' : '') + ' the build needs: ' + Object.keys(Co.left(c)).join(', ')};
@@ -3793,7 +3824,9 @@ function siteFrame() {
 }
 /* how it moves: with the turning ground, where it holds over a site on a world; still, in space */
 const siteVel = at => game.site && game.site.ground ? Fl.frameAt(Sc.worldFrame(game.site.world), at || game.site.pos).v : [0, 0, 0];
-const siteAtc = () => { game.atc = game.atc || {}; return Object.prototype.hasOwnProperty.call(game.atc, SITE_ID) ? game.atc[SITE_ID] : (game.atc[SITE_ID] = Atc.make({id: SITE_ID, deck: 'constructor', name: game.site.name}, null, {t: game.t, keep: Atc.classOf(baseShip)})) };
+/* (a pad is kept for its architect's ship; not in a wing: there is one mooring, and whoever of the wing asks first has it) */
+const siteKeep = () => wingOn() ? null : Atc.classOf(baseShip);
+const siteAtc = () => { game.atc = game.atc || {}; return Object.prototype.hasOwnProperty.call(game.atc, SITE_ID) ? game.atc[SITE_ID] : (game.atc[SITE_ID] = Atc.make({id: SITE_ID, deck: 'constructor', name: game.site.name}, null, {t: game.t, keep: siteKeep()})) };
 const sitePad = n => window.RiftCarriers.padAt('constructor', n, siteFrame());
 const siteMine = () => siteBuilding() && game.clearance && game.clearance.port == SITE_ID && game.clearance.pad && !game.clearance.queued ? sitePad(game.clearance.pad) : null;
 const siteClear = () => { if (game.clearance && game.clearance.port == SITE_ID) game.clearance = null; if (game.atc && Object.prototype.hasOwnProperty.call(game.atc, SITE_ID)) delete game.atc[SITE_ID]; if (game.ap && game.ap.mode == 'dock') game.ap = null };
@@ -3801,7 +3834,7 @@ const siteClear = () => { if (game.clearance && game.clearance.port == SITE_ID) 
 function siteAsk() {
 	const Cr = window.RiftCarriers, S0 = game.site, cl = game.clearance, cls = Atc.classOf(baseShip);
 	if (cl && cl.port == SITE_ID && cl.pad && !cl.queued) { const k = Atc.padKind(cl.size); return {text: 'Constructor: you have ' + Cr.PAD_WORD[k] + ' ' + cl.pad + '.', col: '#9fb0cc', cue: 'tick', fresh: false, pad: cl.pad} }
-	const C = siteAtc(); C.keep = cls; const r = Atc.request(C, 'me', cls, game.t);
+	const C = siteAtc(); C.keep = siteKeep(); const r = Atc.request(C, 'me', cls, game.t);
 	if (r.why == 'size') return {text: 'Constructor: no pad for a capital ship. Its mooring takes a Large or an X-Large hull, its auxiliary pads Medium ships and smaller.', col: '#f2a33a', cue: 'refused', fresh: false};
 	if (r.queued) { game.clearance = {port: SITE_ID, queued: r.queued, of: r.of}; return {text: 'Constructor: every pad that takes your ship is taken. You are ' + ord(r.queued) + ' in the queue.', col: '#6cc9e8', cue: 'clearance', fresh: false} }
 	const kind = Atc.padKind(r.size); game.clearance = {port: SITE_ID, pad: r.pad, size: r.size, until: r.until}; game.tgt = S0;   /* (targeted: its card says how the ship stands to the pad) */
@@ -3835,9 +3868,9 @@ function siteLaunch(text) {
 function siteMoored() { if (game.moored && !siteBuilding()) { const c = game.site && game.site.colony; siteLaunch(c && c.stage == 'done' ? 'The port is built: the constructor casts you off.' : 'The constructor has gone: you are flying free.'); siteClear() } }
 /* the build's screen, moored to the constructor (port.js openBuild) */
 function openBuild() {
-	const c = game.site.colony, pad = game.site.pad ? sitePad(game.site.pad) : null;
-	Port.openBuild({build: true, P: game.P, ship, star: game.star, get day() { return game.day }, colony: c, stationName: game.site.name, world: game.site.world ? pname(game.site.world) : c.world, ground: !!game.site.ground,
-		padWord: pad ? (pad.kind == 'main' ? 'the mooring' : window.RiftCarriers.PAD_WORD[pad.kind] + ' ' + pad.n) : '', carrier: game.cs && !game.cs.guest ? game.cs.name : null,
+	const S0 = game.site, c = S0.colony, pad = S0.pad ? sitePad(S0.pad) : null;
+	Port.openBuild({build: true, P: game.P, ship, star: game.star, get day() { return game.day }, get colony() { return S0.colony }, guest: siteGuest() ? siteOwner() : null, stationName: game.site.name, world: game.site.world ? pname(game.site.world) : c.world, ground: !!game.site.ground,
+		padWord: pad ? (pad.kind == 'main' ? 'the mooring' : window.RiftCarriers.PAD_WORD[pad.kind] + ' ' + pad.n) : '', carrier: game.cs && !game.cs.guest && !siteGuest() ? game.cs.name : null,
 		give: () => { const g = siteGive(); if (g.ok) persist(); if (g.done) siteBuilt(); return g },
 		say: (t, col) => say(t, col), cue: k => Snd.cue(k), onMenu: () => RG.pause(), onChange: () => persist(), onLaunch: () => siteLaunch()});
 }
@@ -4676,7 +4709,8 @@ function draw() {
 			const C9 = game.atc && game.atc[CARRIER_ID], mine = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance.pad : null, K9 = window.RiftCarriers, D9 = K9.deckOf('carrier');
 			if (D9) for (const p0 of D9.pads) { const pad = carrierPad(p0.n), held = C9 && C9.pads.find(x => x.n == p0.n && x.who), me = mine == p0.n, col = me || !held ? [0.25, 0.95, 0.4] : [0.95, 0.2, 0.15], a = me ? 0.55 + 0.45 * Math.sin(game.t * 5) : 0.8;
 				const hx = pad.kind == 'main' ? pad.hw : pad.r * 0.8, hz = pad.kind == 'main' ? pad.hl : pad.r * 0.8;
-				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'pad', pad: p0.n}) } } }
+				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'pad', pad: p0.n}) }
+			if (len(sub(game.cs.pos, cam.p)) < EDGE_FAR) edgeLamps('carrier', carrierFrame(), cam.p) } }
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') {
 		/* (0.9.97) level with its world: its keel towards the ground it builds on (it had lain as the galaxy's axes fell) */
 		const F9 = siteFrame();
@@ -4685,7 +4719,8 @@ function draw() {
 		if (len(sub(F9.pos, cam.p)) < 12000) { const C9 = game.atc && Object.prototype.hasOwnProperty.call(game.atc, SITE_ID) ? game.atc[SITE_ID] : null, mine = game.clearance && game.clearance.port == SITE_ID ? game.clearance.pad : null, D9 = window.RiftCarriers.deckOf('constructor');
 			if (D9) for (const p0 of D9.pads) { const pad = sitePad(p0.n), held = C9 && C9.pads.find(x => x.n == p0.n && x.who), me = mine == p0.n, col = me || !held ? [0.25, 0.95, 0.4] : [0.95, 0.2, 0.15], a = me ? 0.55 + 0.45 * Math.sin(game.t * 5) : 0.8;
 				const hx = pad.kind == 'main' ? pad.hw : pad.r * 0.8, hz = pad.kind == 'main' ? pad.hl : pad.r * 0.8;
-				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'sitepad', pad: p0.n}) } }
+				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'sitepad', pad: p0.n}) }
+			edgeLamps('constructor', F9, cam.p) }
 	}
 	const lowP = lowPower(), rockFar = r => !lowP ? LOWPOWER.rocksFar : r.radius < LOWPOWER.small ? LOWPOWER.smallRock : LOWPOWER.rocks;
 	game.lod.rocks = 0;
@@ -4731,6 +4766,12 @@ function draw() {
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';
 	if (game.mapOpen) { const ctx = view.begin(); if (Math.floor(map.day * 24) != Math.floor(game.day * 24)) { map.assaults = asMarks(); map.yards = yardList() } map.day = game.day;   /* (the assaults' marks: made again by the hour, now that the clock runs) */ map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
+}
+/* (plan-rifthelm-drydock-sectors.md Part 9, item 6) the lights along a deck's edge: carriers.js edgeLights, by the side they are seen from */
+const EDGE_FAR = 15000, EDGES = Object.create(null);
+function edgeLamps(kind, F, eye) {
+	const E9 = EDGES[kind] || (EDGES[kind] = window.RiftCarriers.edgeLights(kind)), K = Sb.COL, turn = v => add(add(mul(F.right, v[0]), mul(F.up, v[1])), mul(F.fwd, v[2]));
+	for (const e of E9) { const pos = add(F.pos, turn(e.p)), out = turn(e.out), own = dot(sub(eye, pos), out) >= 0; if (!own && !e.two) continue; LAMPS.list.push({pos, radius: kind == 'carrier' ? 5 : 3, col: Sb.faceCol({col: K.green, back: K.red}, pos, eye, out), alpha: Sb.LANE.day, min: 0.003, what: 'edge'}) }
 }
 /* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
    The target's own model, as the renderer has it, made into lines once and kept; each frame the lines are turned to
@@ -4846,8 +4887,9 @@ function hudDraw(cam) {
 		target.kind = c.stage == 'building' ? 'constructor · ' + Co.PORTS[c.port].name.toLowerCase() : 'your claim · ' + Co.PORTS[c.port].name.toLowerCase();
 		target.dock = c.stage == 'claimed' ? {line1: d < Tg.radius * Co.COL.beaconRadii ? 'Press N to drop the beacon' : 'Beacon: within ' + H.fmtDist(Tg.radius * Co.COL.beaconRadii), line2: 'Due by day ' + c.beaconBy, col: d < Tg.radius * Co.COL.beaconRadii ? '#7fd1a8' : '#f2a33a'}
 			: (() => { const K = window.RiftCarriers, pad = siteMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == SITE_ID ? game.clearance : null, head = Math.round(Co.progress(c) * 100) + '% built · due day ' + c.due;   /* (Part 9: its pads) */
-				return pad ? {line1: (pad.kind == 'main' ? 'Mooring' : K.PAD_WORD[pad.kind].replace(/^./, x => x.toUpperCase()) + ' ' + pad.n) + (t ? ' · ' + H.fmtDist(t.off) + ' off · ' + H.fmtDist(Math.abs(t.h)) + (pad.open ? ' off its plane' : t.h < 0 ? ' under' : ' up') : ''), line2: t && t.why ? K.TOUCH_SAY[t.why] : d < Co.COL.deliverRange ? 'Set down slowly, or N hands over from here' : 'Set down slowly', col: t && !t.why ? '#7fd1a8' : t && (t.why == 'out' || t.why == 'high') ? '#6cc9e8' : '#f2a33a'}
+				return pad ? {line1: (pad.kind == 'main' ? 'Mooring' : K.PAD_WORD[pad.kind].replace(/^./, x => x.toUpperCase()) + ' ' + pad.n) + (t ? ' · ' + H.fmtDist(t.off) + ' off · ' + H.fmtDist(Math.abs(t.h)) + (pad.open ? ' off its plane' : t.h < 0 ? ' under' : ' up') : ''), line2: t && t.why ? K.TOUCH_SAY[t.why] : d < Co.COL.deliverRange && !siteGuest() ? 'Set down slowly, or N hands over from here' : 'Set down slowly', col: t && !t.why ? '#7fd1a8' : t && (t.why == 'out' || t.why == 'high') ? '#6cc9e8' : '#f2a33a'}
 					: cl && cl.queued ? {line1: head, line2: 'In the queue for a pad: ' + ord(cl.queued), col: '#6cc9e8'}
+					: siteGuest() ? {line1: siteOwner() + '\'s · ' + head, line2: d < K.DOCK.range ? 'Press N for a pad' : 'A pad within ' + H.fmtDist(K.DOCK.range), col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'}
 					: {line1: head, line2: d < Co.COL.deliverRange ? 'Press N to hand over goods' : d < K.DOCK.range ? 'Press N for a pad' : 'A pad within ' + H.fmtDist(K.DOCK.range) + ' · hand over within ' + H.fmtDist(Co.COL.deliverRange), col: d < K.DOCK.range ? '#7fd1a8' : '#6cc9e8'} })();
 	}
 	if (Tg.kind == 'groundsite' || Tg.kind == 'structure') gsCard(Tg, target);   /* (L4.2) */
@@ -5505,6 +5547,7 @@ function wingPad(seat, pad) {
 	/* (the owner's permission list: Part 5, item 3) the host's deck holds no pad for a pilot the list leaves out (one already down keeps theirs) */
 	if (pad && pad[0] == CARRIER_ID && wingHost()) { const Cr = window.RiftCarriers, c = Cr && Cr.of(game.P), C0 = game.atc && game.atc[CARRIER_ID]; if (c && !Cr.mayDock(c, {name: game.wing.names.get(seat), wing: true}) && !(C0 && C0.pads.some(x => x.who == who))) pad = null }
 	if (pad && pad[0] == CARRIER_ID && game.cs && !(game.atc && game.atc[CARRIER_ID])) carrierAtc();   /* (a pad on the host's carrier's deck: "Wing guests") */
+	if (pad && pad[0] == SITE_ID && siteBuilding()) siteAtc();   /* (a pad of the constructor's) */
 	if (pad && !(game.atc && game.atc[pad[0]])) { const q = (game.ports || []).find(x => x.id == pad[0]) || ((game.surfacePorts || []).find(x => x.q.id == pad[0]) || {}).q; if (q) atcOf(q) }
 	for (const [id, C] of Object.entries(game.atc || {})) { if (pad && id == pad[0]) Atc.claim(C, who, pad[1]); else if (C.pads.some(x => x.who == who)) Atc.release(C, who) }
 }
@@ -5515,6 +5558,7 @@ function wingWorld(m, first) {
 	if (first) { P.markets = {}; P.colonies = []; P.others = []; P.mined = {}; P.warEvents = [] }
 	if (Wg.marketsOk(m.mk, E.recordOk)) for (const [k, e] of Object.entries(m.mk)) { if (e) P.markets[k] = e; else delete P.markets[k] }
 	if (Wg.coloniesOk(m.cl, m.star)) P.others = [...(P.others || []).filter(c => !c.star || c.star.id != m.star), ...m.cl.map(c => Object.assign({}, c, {foreign: true}))];
+	if (!first && m.star == game.star.id) siteHeard();
 }
 /* (the host) where the wing is, for one guest (seat) or for all */
 /* (the host) your galaxy's records at a star: its market records and colonies there (0.6.4: for any star, a guest
@@ -5522,7 +5566,7 @@ function wingWorld(m, first) {
 function worldOf(starId) {
 	const P = game.P, here = starId + ':';
 	const mk = Object.fromEntries(Object.entries(P.markets || {}).filter(([k]) => k.startsWith(here)).slice(0, 24));
-	const cl = [...(P.colonies || []), ...(P.others || [])].filter(c => c.star && c.star.id == starId).slice(0, 8).map(c => { const o = Object.assign({}, c); delete o.foreign; return o });
+	const cl = [...(P.colonies || []), ...(P.others || [])].filter(c => c.star && c.star.id == starId).slice(0, 8).map(c => { const o = Object.assign({}, c, {host: (P.colonies || []).includes(c)}); delete o.foreign; return o });
 	return {mk, cl};
 }
 function wingTell(seat) {
@@ -5551,7 +5595,7 @@ function wingStep(dt) {
 	/* (a guest) the host's NPCs not heard of for a while are gone */
 	if (wingGuest()) game.npcs = game.npcs.filter(n => !(n.wingNpc || n.member != null) || game.t - n.seenAt < Wg.WING.gone || game.docked);
 	if (wingHost() && W.told != game.star.id) wingTell();
-	W.mAcc += dt; if (W.mAcc >= 1) { W.mAcc = 0; wingMissions(); wingCarrierTell() }   /* (0.6.3; the host's carrier, when it has changed) */
+	W.mAcc += dt; if (W.mAcc >= 1) { W.mAcc = 0; wingMissions(); wingCarrierTell(); if (wingHost()) wingSiteTell() }   /* (0.6.3; the host's carrier, when it has changed) */
 	/* (0.6.4) the host gone from the system you're in (0.6.5: or its keeper): yours to keep now, its ships your game's */
 	if (wingGuest() && wingKeeps() && W.kept != game.star.id && !game.docked && !game.landed && !game.jump && game.t - W.keeperSeen > Wg.WING.gone) { W.kept = game.star.id; populate() }
 	/* (0.6.5) another keeps the system you kept (the host come, or one of the wing there first): your own ships give way */
@@ -6030,6 +6074,7 @@ async function wingEnded(e) {
 	if (W.lan && W.N.role == 'host' && RG.lan) RG.lan.stop();
 	/* (the host's carrier is not in a guest's own galaxy: aboard it, the guest is put off; their own, if it is here, is back) */
 	if (W.N.role == 'guest' && (W.fc || (game.cs && game.cs.guest))) { carrierPutOff('The wing is over: you are flying free.'); if (W.fc && W.fc.col) R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour())) }
+	if (W.N.role == 'guest' && siteGuest()) { if (game.moored) siteLaunch('The wing is over: you are flying free.'); siteClear(); if (game.nav == game.site) game.nav = null; if (game.tgt == game.site) game.tgt = null; game.site = null }
 	{ const X = game.cru && game.cru.me && game.cru.me.X; if (X && (X.net || X.att.member != null || X.def.member != null)) Kz.release(X) }   /* (0.9.118: a contest with one of them) */
 	if (game.cru) { game.cru.far.clear(); game.cru.out.clear() } game.wkAsk = null;   /* (0.9.104) */
 	game.npcs = game.npcs.filter(n => !(n.member != null || n.wingNpc)); game.shots = game.shots.filter(x => !x.net); if (game.tgt && (game.tgt.member != null || game.tgt.wingNpc)) game.tgt = null;
