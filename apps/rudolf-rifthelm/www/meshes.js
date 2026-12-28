@@ -1057,17 +1057,17 @@ const glowBox = (m, c, h) => m.add(box(c, [h, h, h], COL.light));
 
 /* (0.9.28) a capital ship's wreck: its own hull broken in two a little aft of the middle, the halves swung apart, burnt
    dark, embers along the break and plates adrift round it */
-function wreck(length, quality, seed) {
-	const src = ship(length, quality), m = new Mesh(), L = length / 2, cut = -L * 0.12, g = length * 0.02; let q = (seed || 1) >>> 0; const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296 };
+function wreck(length, quality, seed, rift) {   /* (rift: a Riftborn hull, broken the same way: the Wasteland systems' graveyards; its near-black skin gone ash grey, and what still glows in it violet) */
+	const src = rift ? riftborn(length, quality) : ship(length, quality), m = new Mesh(), L = length / 2, cut = -L * 0.12, g = length * 0.02; let q = (seed || 1) >>> 0; const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296 };
 	const clip = (P, keep) => { const out = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = keep * (a[2] - cut), db = keep * (b[2] - cut); if (da >= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push(a.map((v, k) => v + (b[k] - v) * t)) } } return out };
 	const ca = Math.cos(0.34), sa = Math.sin(0.34), swing = v => { const z = v[2] - cut, y = v[1]; return [v[0] + length * 0.03, y * ca - z * sa - length * 0.02, y * sa + z * ca + cut - g * 2.5] };
 	for (let i = 0; i < src.p.length / 9; i++) {
-		const P = [0, 1, 2].map(k => [src.p[i * 9 + k * 3], src.p[i * 9 + k * 3 + 1], src.p[i * 9 + k * 3 + 2]]), k = 0.42 + 0.22 * r(), c = [src.c[i * 12] * k, src.c[i * 12 + 1] * k * 0.94, src.c[i * 12 + 2] * k * 0.88, 0];
+		const P = [0, 1, 2].map(k => [src.p[i * 9 + k * 3], src.p[i * 9 + k * 3 + 1], src.p[i * 9 + k * 3 + 2]]), k = (0.42 + 0.22 * r()) * (rift ? 8 : 1), c = [src.c[i * 12] * k, src.c[i * 12 + 1] * k * 0.94, src.c[i * 12 + 2] * k * 0.88, 0];
 		for (const [keep, at] of [[1, v => v], [-1, swing]]) { const Q = clip(P, keep).map(at); for (let j = 1; j + 1 < Q.length; j++) m.tri(Q[0], Q[j], Q[j + 1], c) }
 	}
 	/* the broken decks seen inside, and what still glows there */
 	const w = length * 0.36 * 0.56, h = length * 0.14 * 0.5;
-	for (let i = 0; i < (quality == 'low' ? 4 : 9); i++) { const c = [(r() * 2 - 1) * w * 0.75, (r() - 0.6) * h, cut + length * 0.012 * (r() - 0.2)], hot = i % 3 == 0; m.add(box(c, [w * (0.06 + 0.14 * r()), h * 0.05, length * (0.012 + 0.03 * r())], hot ? [1, 0.42, 0.14, 0.9] : [0.13, 0.12, 0.12, 0])) }
+	for (let i = 0; i < (quality == 'low' ? 4 : 9); i++) { const c = [(r() * 2 - 1) * w * 0.75, (r() - 0.6) * h, cut + length * 0.012 * (r() - 0.2)], hot = i % 3 == 0; m.add(box(c, [w * (0.06 + 0.14 * r()), h * 0.05, length * (0.012 + 0.03 * r())], hot ? (rift ? [0.66, 0.34, 1, 0.9] : [1, 0.42, 0.14, 0.9]) : [0.13, 0.12, 0.12, 0])) }
 	for (let i = 0; i < (quality == 'low' ? 6 : 16); i++) { const a = r() * 6.283, d = length * (0.1 + 0.3 * r()), q = length * (0.004 + 0.012 * r()); m.add(box([Math.cos(a) * d, Math.sin(a) * d * 0.6, cut + (r() - 0.5) * length * 0.5], [q * 1.6, q * 0.3, q], [0.2, 0.2, 0.22, 0])) }
 	return m;
 }

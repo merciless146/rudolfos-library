@@ -12,6 +12,8 @@
      to three fields of the two sides' wrecks lie over its worlds for up to 14 game days, thinning as they are picked
      over. The model only: which systems, when, which wrecks, how much each still holds and what comes loose. play.js
      places and draws them as it does an assault's wreck.
+   - Standing graveyards (docs/plan-rifthelm-ultra-worlds.md, Part 9, item 2; YARD below): a system of the Rift with a
+     Wasteland world has one to three for good, of wrecks of both makes; what a pilot takes comes back over 30 days.
    Pure functions on plain data; deterministic given the random source. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -130,7 +132,8 @@ function warEnded(star, day, events) {
 /* the graveyards in a system on a day: [{id, world: the planet it lies over, ended, age, left: days until the last of them
    is gone, war, sides, rift, wrecks: [{id, power: whose ship, big, pick: 0..1 (which hull of its size, play.js), tons, life,
    ang, rad, high: its place in the field, turn: how it lies}]}]. A wreck is listed until others have picked it clean */
-function graveyards(star, day, events) {
+function graveyards(star, day, events) { return warYards(star, day, events).concat(standing(star)) }
+function warYards(star, day, events) {
 	const e = warEnded(star, day, events); if (!e) return [];
 	const worlds = G.system(star).planets.filter(p => !p.moon); if (!worlds.length) return [];
 	const age = day - e.day, r = G.rng(G.hashStr('graveyard:' + star.id + ':' + e.day)), n = gSpan(r, GRAVE.fields), pool = worlds.slice(), out = [];
@@ -158,6 +161,52 @@ function graveGood(w, k, rift) {
 	return rift && r() < GRAVE.rift ? of(GRAVE.riftCargo) : of(GRAVE.cargo);
 }
 
-const RiftCanisters = {CAN, make, wreck, step, hatchAt, scoop, spill, GRAVE, warPoint, warEnded, graveyards, graveOthers, graveLeft, graveGood};
+/* ---------- standing graveyards: Wasteland systems (the Ultra worlds plan, Part 9, item 2) ----------
+   "Fields of debris with destroyed/mangled ships of both Humanoid and Riftborne origin, spawning cargo canisters of
+   high-value/rare crafting resources that refresh over a month of in-game time" (the owner). They are no war's: they were
+   always there. The fields follow from the star alone, so every pilot finds the same ones, and nobody picks them over
+   but the pilot: what one pilot takes is missing for that pilot only, and comes back evenly over YARD.back game days.
+   *start* values. fields, wrecks, tons, big, spread: as GRAVE's; pu: the share of canisters that hold plutonium; cargo: by
+   whose ship it was, the materials crafting is to use and the dearest goods (never the Precursors' relics: those are the
+   ruins' and the Riftborn's own). */
+const YARD = {back: 30, fields: [1, 3], wrecks: [4, 7], tons: [8, 24], big: 1.6, pu: 1 / 15, spread: [1500, 6000],
+	cargo: {living: ['Titanium', 'Titanium', 'Beryllium', 'Beryllium', 'Lithium', 'Lithium', 'Electronics', 'Electronics', 'Gold', 'Diamond'], riftborn: ['Nullite', 'Nullite', 'Voidglass', 'Aetherium']}};
+/* a system's standing graveyards: as `graveyards` lists a war's, with standing: true and neither an end nor days left. The
+   first lies over a Wasteland world, the others over the system's other worlds; each has wrecks of both makes (power: a
+   great power's fleet, one to a field, or 'riftborn'), a large one of each first */
+function standing(star) {
+	if (!G.wasteland(star)) return [];
+	const worlds = G.system(star).planets.filter(p => !p.moon), laid = worlds.filter(p => p.type == 'Wasteland'), M = F.majors();
+	const r = G.rng(G.hashStr('standing graveyard:' + star.id)), n = gSpan(r, YARD.fields), pool = worlds.slice(), out = [];
+	for (let f = 0; f < n; f++) {
+		const from = f == 0 ? laid : pool.length ? pool : worlds, w = from[Math.floor(r() * from.length)], id = 'gw:' + star.id + ':' + f, k = gSpan(r, YARD.wrecks), a0 = r() * 6.283, fleet = M[Math.floor(r() * M.length)].id, wrecks = [];
+		if (pool.includes(w)) pool.splice(pool.indexOf(w), 1);
+		for (let i = 0; i < k; i++) {
+			const big = i < 2, rift = big ? i == 1 : r() < 0.5;
+			wrecks.push({id: id + ':' + i, power: rift ? 'riftborn' : fleet, big, pick: r(), tons: Math.round(gSpan(r, YARD.tons) * (big ? YARD.big : 1)), ang: a0 + (i + (r() - 0.5) * 0.5) * 6.283 / k, rad: YARD.spread[0] + r() * (YARD.spread[1] - YARD.spread[0]), high: (r() * 2 - 1) * 900, turn: [r(), r(), r()]});
+		}
+		out.push({id, world: w.name, standing: true, ended: null, age: 0, left: null, war: null, sides: [fleet, 'riftborn'], rift: true, wrecks});
+	}
+	return out;
+}
+/* what a pilot took from a standing wreck is counted by the day it was taken, under a key of its own in P.mined (each count
+   only ever rises, as every count there must for two copies of a galaxy to be put together: save.js) */
+const yardKey = (id, pilot, day) => 'wreck|' + id + '|' + (pilot || 'p') + '|' + Math.floor(day);
+/* the tonnes missing from it now for this pilot: a day's takings come back evenly, the last of them YARD.back days on */
+function yardGone(id, mined, pilot, day) {
+	let t = 0; const d0 = Math.floor(day);
+	if (mined) for (let d = d0 - YARD.back + 1; d <= d0; d++) { const n = mined[yardKey(id, pilot, d)]; if (n > 0) t += n * (1 - (day - d) / YARD.back) }
+	return Math.ceil(t - 1e-9);
+}
+const yardLeft = (w, mined, pilot, day) => Math.max(0, w.tons - yardGone(w.id, mined, pilot, day));
+/* takings that have come back are no longer worth keeping */
+function yardPrune(mined, day) { for (const k in mined) if (k.startsWith('wreck|gw:') && Math.floor(day) - (+k.slice(k.lastIndexOf('|') + 1)) >= YARD.back) delete mined[k]; return mined }
+/* the good in its k-th canister (another month, another cargo: what comes back is not the same again) */
+function yardGood(w, k, day) {
+	const r = G.rng(G.hashStr('standing:' + w.id + ':' + k + ':' + Math.floor((day || 0) / YARD.back))), l = YARD.cargo[w.power == 'riftborn' ? 'riftborn' : 'living'];
+	return r() < YARD.pu ? 'Plutonium' : l[Math.floor(r() * l.length)];
+}
+
+const RiftCanisters = {CAN, make, wreck, step, hatchAt, scoop, spill, GRAVE, warPoint, warEnded, graveyards, graveOthers, graveLeft, graveGood, YARD, standing, yardKey, yardGone, yardLeft, yardPrune, yardGood};
 if (isNode) module.exports = RiftCanisters; else root.RiftCanisters = RiftCanisters;
 })(typeof window != 'undefined' ? window : this);

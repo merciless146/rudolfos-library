@@ -3214,7 +3214,7 @@ function cargo(dt, cruising) {
 	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
 	const loose = game.cans.filter(c => c.wreck);
 	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
-	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, k = Ob.wreckKey(c.wreck); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
+	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, yard = String(c.wreck).startsWith('gw:'), k = yard ? Ca.yardKey(c.wreck, game.pilotId, game.day) : Ob.wreckKey(c.wreck); if (yard) Ca.yardPrune(m, game.day); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
 	for (const o of r.ore) { const fo = Fu.fuelOre(o.good, o.t, game.P.refineFuel); say('Refinery: ' + o.t + ' t ' + o.good + ' ore' + (fo.good != o.good ? ' into Fuel' : '') + ' · bin ' + ((game.P.refinery || {})[fo.good] || 0).toFixed(2) + ' t', '#c9a46a'); Snd.cue('scoop'); for (const g of o.made) say('Refined: 1 t ' + g + ' to the hold', '#7fd1a8') }
 	if ((r.noRefinery || r.binsFull) && (!game.saidOre || game.t - game.saidOre > 4)) { game.saidOre = game.t; say(r.noRefinery ? 'No refinery: ore can\'t be taken aboard' : 'Refinery bins full: empty one at a port (Status)', '#f2a33a') }
 	for (const g of r.got) { say('Scooped 1 t ' + g + ' · hold ' + Tr.held(game.P) + '/' + ship.cargo + ' t', '#7fd1a8'); Snd.cue('scoop') }
@@ -3255,7 +3255,9 @@ function asWreck(w, S0) {
    ship graveyards (canisters.js graveyards), each a field of the two sides' wrecks over one of its worlds, set out where
    an assault's ships would fly. They are wrecks as a sunk capital ship's is: targets, drawn, and salvaged by coming close
    with the hatch open; what each still holds falls as the days pass and as pilots take it. In the Rift too. A wing's
-   guests see and salvage them in their own games (canisters are each game's own). */
+   guests see and salvage them in their own games (canisters are each game's own).
+   (the Ultra worlds plan, Part 9, item 2) and a Wasteland system's standing graveyards, set out the same way: wrecks of both
+   makes, a Riftborn one drawn as the broken hull it is, and what this pilot took from them back within 30 days. */
 function gyHere() {
 	game.gy = [];
 	if (!game.P || game.duel || game.air || game.star.heart || !Ca.graveyards) return;
@@ -3267,16 +3269,19 @@ function gyHere() {
 		for (const w of f.wrecks) {
 			const of = w.big ? large : small, hull = of[Math.min(of.length - 1, Math.floor(w.pick * of.length))], a = 0.5 + 1.2 * w.turn[0], h = w.turn[1] * 6.283;
 			const pos = add(S0.c, Ob.dirAt(S0, [Math.cos(w.ang) * w.rad, w.high, Math.sin(w.ang) * w.rad])), fw = norm(Ob.dirAt(S0, [Math.cos(h), w.turn[2] - 0.5, Math.sin(h)])), up = norm(Ob.dirAt(S0, [Math.sin(a) * Math.sin(h), Math.cos(a), -Math.sin(a) * Math.cos(h)]));
-			game.wrecks.push({kind: 'wreck', gy: f, w, id: w.id, name: 'Graveyard wreck · ' + shortName(w.power), pos, radius: hull.length / 2, length: hull.length, rot: R.basis(Sc.lookRotation(fw, up)), at: -1e9, made: 0});
+			game.wrecks.push({kind: 'wreck', gy: f, w, id: w.id, name: 'Graveyard wreck · ' + shortName(w.power), pos, radius: hull.length / 2, length: hull.length, rift: w.power == 'riftborn', rot: R.basis(Sc.lookRotation(fw, up)), at: -1e9, made: 0});
 		}
 		game.gy.push(f);
 	}
 	if (!game.gy.length) return;
-	const ago = Math.floor(game.gy[0].age), left = Math.max(1, Math.ceil(Math.max(...game.gy.map(f => f.left)))), worlds = [...new Set(game.gy.map(f => X.nameOf(game.P, game.star.id, f.world)))];
-	say('Ship graveyard' + (game.gy.length > 1 ? 's' : '') + ' over ' + worlds.join(' and ') + ': the fighting here ended ' + (ago < 1 ? 'today' : ago == 1 ? 'a day ago' : ago + ' days ago') + '. Their wrecks will be picked clean in ' + left + (left == 1 ? ' day' : ' days'), '#c9a46a');
+	const over = l => [...new Set(l.map(f => X.nameOf(game.P, game.star.id, f.world)))].join(' and '), many = l => 'Ship graveyard' + (l.length > 1 ? 's' : '') + ' over ' + over(l), wars = game.gy.filter(f => !f.standing), old = game.gy.filter(f => f.standing);
+	if (old.length) say(many(old) + ': wrecks of the living and of the Riftborn, from a battle nobody remembers. What is salvaged comes back within ' + Ca.YARD.back + ' days', '#c9a46a');
+	if (!wars.length) return;
+	const ago = Math.floor(wars[0].age), left = Math.max(1, Math.ceil(Math.max(...wars.map(f => f.left))));
+	say(many(wars) + ': the fighting here ended ' + (ago < 1 ? 'today' : ago == 1 ? 'a day ago' : ago + ' days ago') + '. Their wrecks will be picked clean in ' + left + (left == 1 ? ' day' : ' days'), '#c9a46a');
 }
 /* what a wreck still holds, how much it held, and the good in its next canister: a graveyard's (canisters.js), else a sunk capital ship's (orbit.js) */
-const wreckHolds = w => w.gy ? Ca.graveLeft(w.w, game.day - w.gy.ended, (game.P.mined || {})[Ob.wreckKey(w.id)]) : Ob.wreckLeft(w.id, game.P.mined);
+const wreckHolds = w => w.gy && w.gy.standing ? Ca.yardLeft(w.w, game.P.mined, game.pilotId, game.day) : w.gy ? Ca.graveLeft(w.w, game.day - w.gy.ended, (game.P.mined || {})[Ob.wreckKey(w.id)]) : Ob.wreckLeft(w.id, game.P.mined);
 const asTargets = () => [...(game.as ? [game.as.tgt] : []), ...(game.air && game.air.mark ? [game.air.mark] : []), ...netFights('assault'), ...(game.wrecks || [])];
 function asSay() {
 	const V = game.as; if (!V || !wingKeeps()) return;
@@ -3393,7 +3398,7 @@ function asDraw(items, sun, cam) {
 	const low = lowPower(), dim = reduceFlash(), lamp = (pos, radius, col, alpha, min) => LAMPS.list.push({pos, radius, col, alpha, min});
 	for (const w of game.wrecks || []) {
 		if (len(sub(w.pos, cam.p)) > 4e5) continue;
-		const id = 'wreck:' + w.length; if (!game.npcMeshes.has(id)) { game.npcMeshes.add(id); R.upload(id, Me.wreck(w.length, quality, 7)) }
+		const id = (w.rift ? 'wreck:rift:' : 'wreck:') + w.length; if (!game.npcMeshes.has(id)) { game.npcMeshes.add(id); R.upload(id, Me.wreck(w.length, quality, 7, w.rift)) }
 		items.push({id, pos: w.pos, rot: mat3(w.rot.r, w.rot.u, w.rot.f), light: norm(sub(sun.pos, w.pos)), amb: 0.22});
 	}
 	const V = asView(); if (!V) return;
@@ -3418,7 +3423,7 @@ function asHud() {
 		sides: V.p.map((p, i) => ({name: shortName(p), hull: V.h[i], stripped: V.x[i], lost: V.h[i] <= 0, hostile: window.RiftReputation.hostile(game.P, p) || !!(game.as && game.as.angry[i ? 'def' : 'att'])}))};
 }
 function asCard(Tg, target) {
-	if (Tg.kind == 'wreck') { const left = wreckHolds(Tg), d = len(sub(s.p, Tg.pos)) - Tg.radius, days = Tg.gy ? Math.max(1, Math.ceil(Tg.w.life - (game.day - Tg.gy.ended))) : 0; target.kind = 'wreck · ' + Math.round(Tg.length) + ' m'; target.dock = !left ? {line1: Tg.gy ? 'Picked clean: nothing left aboard' : 'Salvaged: nothing left aboard', col: '#9fb0cc'} : {line1: left + ' t left to salvage' + (Tg.gy ? ' · picked clean in ' + days + (days == 1 ? ' day' : ' days') : ''), line2: d > Ob.ORB.reach ? 'Cargo works loose within ' + H.fmtDist(Ob.ORB.reach) : !hasHatch() ? 'No cargo hatch on this ship' : 'Scoop the canisters round it (I: the hatch)', col: '#c9a46a'}; return }
+	if (Tg.kind == 'wreck') { const left = wreckHolds(Tg), d = len(sub(s.p, Tg.pos)) - Tg.radius, old = !!(Tg.gy && Tg.gy.standing), days = Tg.gy && !old ? Math.max(1, Math.ceil(Tg.w.life - (game.day - Tg.gy.ended))) : 0; target.kind = 'wreck · ' + Math.round(Tg.length) + ' m'; target.dock = !left ? {line1: old ? 'Nothing left aboard: it comes back within ' + Ca.YARD.back + ' days' : Tg.gy ? 'Picked clean: nothing left aboard' : 'Salvaged: nothing left aboard', col: '#9fb0cc'} : {line1: left + ' t left to salvage' + (old ? ' · it comes back' : Tg.gy ? ' · picked clean in ' + days + (days == 1 ? ' day' : ' days') : ''), line2: d > Ob.ORB.reach ? 'Cargo works loose within ' + H.fmtDist(Ob.ORB.reach) : !hasHatch() ? 'No cargo hatch on this ship' : 'Scoop the canisters round it (I: the hatch)', col: '#c9a46a'}; return }
 	if (Tg.run) { target.kind = tr('A run for your squads'); target.dock = {line1: tr(Tg.there ? 'Nose on the battlefield' : 'Fly to the mark'), line2: tr('Hold it there for {n} s', {n: Af.RUN.hold}), col: '#7fd1a8'}; return }
 	const V = game.as; target.kind = 'assault'; if (!V) return;
 	target.dock = V.over ? {line1: 'The assault is over', col: '#9fb0cc'} : {line1: asName('att') + ' attacks ' + asName('def'), line2: 'Orbit: ' + (Math.abs(V.c) < 0.05 ? 'even' : asName(V.c > 0 ? 'att' : 'def') + ' ' + Math.round(Math.abs(V.c) * 100) + '%'), col: '#f2d36a'};
@@ -3458,7 +3463,7 @@ function asEnd(a) {
 	const r = a.state.res, loser = r.winner == a.attacker ? a.defender : a.attacker, cls = (S.ships().find(x => x.id == a.ships[loser == a.attacker ? 'att' : 'def'].cls) || {name: 'capital ship'}).name;
 	return 'the ' + shortName(r.winner) + ' won the assault on ' + X.nameOf(game.P, a.system, a.world) + ' (' + a.sysName + ')' + (r.how == 'sunk' ? ': the ' + shortName(loser) + '\'s ' + cls + ' sunk' : ', with more of its capital ship\'s hull left after ' + a.days + ' days');
 }
-if (DEBUG) Object.assign(window.RiftDebug, {gyHere: () => gyHere(), wreckHolds: w => wreckHolds(w),});
+if (DEBUG) Object.assign(window.RiftDebug, {gyHere: () => gyHere(), wreckHolds: w => wreckHolds(w), wreckCard: w => { const o = {}; asCard(w, o); return o }});
 if (DEBUG) Object.assign(window.RiftDebug, {asList: () => asList(), asMarks: () => asMarks(), asReport: d0 => asReport(d0), asEnd: a => asEnd(a)});
 /* a wreck close by: cargo works loose from it, a canister at a time, a few adrift at once; what's scooped is gone from it */
 function wreckStep() {
@@ -3467,7 +3472,7 @@ function wreckStep() {
 		if (game.t < w.at || len(sub(s.p, w.pos)) - w.radius > Ob.ORB.reach) continue;
 		const adrift = game.cans.filter(c => c.wreck == w.id).length, left = wreckHolds(w) - adrift; if (left <= 0 || adrift >= Ob.ORB.adrift) continue;
 		w.at = game.t + (w.made < Ob.ORB.adrift ? 0.2 : Ob.ORB.loose);
-		const B = w.rot, a = Math.random() * 6.283, d = 40 + 120 * Math.random(), c = Ca.make(w.gy ? Ca.graveGood(w.w, w.w.tons - left, w.gy.rift) : Ob.salvageAt(w.id, Ob.ORB.wreck - left + adrift), add(w.pos, add(add(mul(B.r, Math.cos(a) * (w.length * 0.27 + d)), mul(B.u, Math.sin(a) * (w.length * 0.12 + d))), mul(B.f, (Math.random() - 0.6) * w.length * 0.25))), [0, 0, 0], game.t);
+		const B = w.rot, a = Math.random() * 6.283, d = 40 + 120 * Math.random(), c = Ca.make(w.gy && w.gy.standing ? Ca.yardGood(w.w, w.w.tons - left, game.day) : w.gy ? Ca.graveGood(w.w, w.w.tons - left, w.gy.rift) : Ob.salvageAt(w.id, Ob.ORB.wreck - left + adrift), add(w.pos, add(add(mul(B.r, Math.cos(a) * (w.length * 0.27 + d)), mul(B.u, Math.sin(a) * (w.length * 0.12 + d))), mul(B.f, (Math.random() - 0.6) * w.length * 0.25))), [0, 0, 0], game.t);
 		c.v = mul(c.v, 0.25); c.wreck = w.id; w.made++; game.cans.push(c);
 	}
 }
@@ -4932,7 +4937,7 @@ function wireParts(Tg) {
 	if (Tg.kind == 'ship') { const rift = Tg.role == 'riftborn'; return wireKeep((rift ? 'rift:' : 'ship:') + (Tg.ship.id || '') + ':' + Tg.ship.length, () => [{E: Wi.edges((rift ? Me.riftborn(Tg.ship.length, 'low') : Me.ship(Tg.ship.length, 'low', Tg.ship)).p)}]) }
 	if (Tg.kind == 'canister') return wireKeep('can', () => [{E: Wi.edges(Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0, 0, 0, 0]).p)}]);
 	if (Tg.kind == 'asteroid') return wireKeep('rock:' + Tg.radius + ':' + Tg.shape, () => [{E: Wi.edges(Me.rock(Tg.radius, 11 + (Tg.shape || 0) * 17 + Tg.radius, game.field ? game.field.fieldKind : 'rocky').p, {angle: 16})}]);
-	if (Tg.kind == 'wreck') return wireKeep('wreck:' + Tg.length, () => [{E: Wi.edges(Me.wreck(Tg.length, 'low', 7).p)}]);
+	if (Tg.kind == 'wreck') return wireKeep('wreck:' + (Tg.rift ? 'rift:' : '') + Tg.length, () => [{E: Wi.edges(Me.wreck(Tg.length, 'low', 7, Tg.rift).p)}]);
 	if (Tg.kind == 'carrier') return wireKeep('owncarrier', () => [{E: Wi.edges(Me.ownCarrier(1800, 'low').p)}]);   /* (0.9.100) */
 	if (Tg.kind == 'site' && Tg.colony && Tg.colony.stage == 'building') return wireKeep('constructor', () => [{E: Wi.edges(Me.constructorShip(600, 'low').p)}]);
 	if (Tg.kind == 'planet' || Tg.kind == 'star' || Tg.bh) return wireKeep('sphere', () => [{E: Wi.sphere()}]);

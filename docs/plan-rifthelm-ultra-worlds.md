@@ -25,9 +25,10 @@ Part 1, item 6 (but its raids) and Part 9, item 1 as data (not the drawing) buil
 `galaxy.js` `riftLife`, `tests/rifthelm_riftlife_t.js`, `tests/rifthelm_riftlife_browser_t.js`; "Part 9 as built"
 below). Part 1, item 6's raids and Part 9, items 3, 4, 7 and 8 (the colony's pace; not the lights' half) built (the PR
 of branch `tw-wasteland-rules`; `tests/rifthelm_wasteland_t.js`, `tests/rifthelm_wasteland_browser_t.js`; "Part 9, items
-3, 4, 7 and 8 as built" below). The Riftborn as the raiders of colonies in the Rift built (track rr, the PR of branch
-`rr-raiders`; `encounters.js` `raiders`, `play.js` `raidPorts`; "The raiders in the Rift as built" below). **Open in Part 9:** items 2, 5 and 6 (graveyards, markets, missions), the drawing of
-item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
+3, 4, 7 and 8 as built" below). Part 9, item 2 (standing ship graveyards) built (2026-12-28, the PR of branch
+`rw-graveyards`; `tests/rifthelm_standing_t.js`, `tests/rifthelm_standing_browser_t.js`; "Part 9, item 2 as built" below).
+The Riftborn as the raiders of colonies in the Rift built (track rr, the PR of branch `rr-raiders`; `encounters.js` `raiders`, `play.js` `raidPorts`; "The raiders in the Rift as built" below).
+**Open in Part 9:** items 5 and 6 (markets, missions), the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
@@ -428,6 +429,39 @@ follows is for a system with at least one of them. Numbers are *start*.
 - **People at half pace** (`colonies.js` `COL.wastelandPace`): the gap to the colony's cap closes by 30% in two seasons
   where another colony's closes in one. The cap is unchanged.
 - **Not built here:** a Wasteland world's half lights (item 8's second half: `lights.js`, the lights' track).
+
+### The owner's answers of 2026-12-28 (what is left of Part 9)
+
+- **Precursor gear** "is sold at Wasteland ports only, for SU, very dear." This settles it against the Core plan's "never
+  sold"; that plan's question 6 stays as it is for patrons: they sell none.
+- **Finding graveyards:** a star map mark once visited; rumours sold at ports; and missions to salvage or rescue at
+  existing graveyards, found with the telescope as a "distress signal". They are a track of their own (`rg-` branches),
+  not built with item 2.
+- **Riftborn raiders** for the colonies there, and how a Wasteland world is drawn, are other tracks' too (`rr-`, `rm-`).
+
+### Part 9, item 2 as built (standing ship graveyards)
+
+- **Where** (`canisters.js` `YARD`, `standing`): every system with a Wasteland world has one to three fields for good, by a
+  draw from the star alone, so every pilot finds the same. The first lies over a Wasteland world, the others each over
+  another world of the system while it has any. `graveyards` lists them with a war's (`standing: true`, no end, no days
+  left), so whatever asks for a system's graveyards finds these too.
+- **What:** four to seven wrecks to a field (*start*), about half of each make: ships of one great power's fleet, by a draw,
+  and Riftborn hulls, a large one of each first. A Riftborn wreck is its own model (`meshes.js` `wreck`): the hull broken in
+  two as any capital ship's is, its near-black skin gone ash grey so it can be seen, what still glows in it violet.
+- **The cargo** (`yardGood`): 8 to 24 t to a wreck, up to 38 in a large one (*start*). The living's hold the materials the
+  crafting is to use and the dearest goods (titanium, beryllium, lithium and electronics twice as often as gold or
+  diamond); the Riftborn's hold Nullite (twice as often), Voidglass and Aetherium; plutonium in one canister in fifteen
+  of either (a war's graveyard in the Rift: one in thirty). Never the Precursors' relics, which stay the ruins' and the
+  Riftborn's own. A canister of the living's is worth about 160 SU on average (most of it the plutonium's), one of the
+  Riftborn's about 340.
+- **Coming back** (`yardGone`, `yardLeft`): nobody else picks them over. What a pilot takes is counted by the day under a
+  key with that pilot's id, in the same record as every other wreck's (`P.mined`), and comes back evenly, all of it 30
+  game days later. Another pilot of the same galaxy finds the wreck whole. The cargo drawn changes from one month to the
+  next, so what comes back is not the same again.
+- **In the game** (`play.js` `gyHere`): as a war's graveyards: each wreck a navigation target from the moment of arrival
+  ("once found" in the plan was read so, as #381 was built), the pilot told in one line, salvaged within 5 km with the
+  hatch open. A system whose war has just ended can have both kinds.
+- **Not built here:** anything that says from afar where they are (the owner's answer above), and anybody waiting there.
 
 ### The raiders in the Rift as built
 
