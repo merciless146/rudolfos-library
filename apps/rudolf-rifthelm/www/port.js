@@ -394,7 +394,22 @@ function carto() {
 		+ '<aside class="pt-card pt-side"><h2>Explorer</h2><dl><dt>Systems charted</dt><dd>' + Object.keys(X0.sys).length + '</dd><dt>Planets surveyed</dt><dd>' + Object.keys(X0.pl).length + '</dd><dt>First discoveries</dt><dd>' + firsts + '</dd></dl>'
 		+ '<h2>Name your discoveries</h2>' + (names || '<p class="muted small">Living worlds and ruins you are first to survey can be named here.</p>')
 		+ (window.RiftNaming ? RiftNaming.colonies(me).map(x => '<h2>' + esc(NT('Your colony at {name}', {name: x.c.star.name})) + '</h2>' + namesBlock(x.c)).join('') : '')
-		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>' + corePacks();
+		+ '<h2>Lounges</h2><p class="muted small">Passengers and crew arrive with the larger ships\' needs.</p></aside></div>' + rumourCard() + corePacks();
+}
+/* (yards.js; docs/plan-rifthelm-materials.md, Part 2, item 5: "rumours sold at ports") what the lounge has heard of ship
+   graveyards: the nearest the pilot does not know of, each by how far and how old; paid for, its system is named. Those
+   bought are listed with a route to each, here and on the Status screen, until the graveyards are gone */
+const Yd = () => window.RiftYards;
+const rumourOffers = () => Yd().offers(P(), env.star, env.port, env.day, env.warEvents(), {phaser: !!env.ship.phaser});
+function rumourList() {
+	const Y = Yd(); if (!Y || !env.warEvents || env.wingGuest) return '';
+	return Y.rumours(P(), env.day, env.warEvents()).map(x => '<div class="pt-claim"><div><b>' + esc(x.star.name) + '</b><span class="muted small">' + esc((x.star.rift ? 'In the Rift · ' : pc([env.star.x, env.star.y, env.star.z], [x.star.x, x.star.y, x.star.z]).toFixed(1) + ' pc from here · ') + (x.list.length > 1 ? x.list.length + ' ship graveyards' : 'a ship graveyard') + ' · ' + Y.daysWord(x.left)) + '</span></div><button class="pt-ghost" data-act="rumourplot" data-k="' + esc(x.id) + '">Plot a route</button></div>').join('');
+}
+function rumourCard() {
+	const Y = Yd(); if (!Y || !env.warEvents || env.carrier || env.wingGuest) return '';
+	const list = rumourOffers(), mine = rumourList();
+	const rows = list.map(o => '<div class="pt-claim"><div><b>Word of a ship graveyard</b><span class="muted small">' + esc((o.rift ? 'In the Rift: a dimensional phaser gets you there' : 'About ' + Math.max(1, Math.round(o.d)) + ' pc from here') + ' · ' + (o.age == null ? 'old wrecks, there for good' : 'the fighting ended ' + (o.age < 1 ? 'today' : o.age == 1 ? 'a day ago' : o.age + ' days ago') + ', ' + Y.daysWord(o.left))) + '</span></div><button class="pt-primary" data-act="rumour" data-k="' + esc(o.id) + '">Buy · ' + money(o.price * rateHere(), here()) + '</button></div>').join('');
+	return '<section class="pt-card" id="rumours"><h2>Rumours</h2><p class="muted small">Crews talk of where the wrecks lie. A rumour names one system with a ship graveyard; the star map marks it once you have been there.</p>' + (rows || '<p class="muted">Nobody here has word of a ship graveyard today. They come when a war leaves a system.</p>') + (mine ? '<h3>Heard</h3>' + mine : '') + '</section>';
 }
 /* (M6.1, docs/plan-rifthelm-core.md: "Chart packs") a port in the Glow sells charts of the Core: each pack the systems
    within half a parsec of a point, six a season, and the one round where the plotted route ends (core.js) */
@@ -999,7 +1014,7 @@ function status() {
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ journalBlock()
-		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + '</section>'
+		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + (rumourList() ? '<h2>Rumours</h2>' + rumourList() : '') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
 }
 
@@ -1073,6 +1088,11 @@ function click(e) {
 	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'rumour') {
+		const o = rumourOffers().find(x => x.id == t.dataset.k), r = Yd().buy(me, o, d, su => { const p = Tr.pay(me, su * rateHere(), here(), d); return p.ok ? p : {ok: false, why: 'Not enough ' + p.code} });
+		env.say(r.ok ? 'The word is: a ship graveyard at ' + r.star.name + '. Carto & lounges plots the route.' : r.why); env.cue(r.ok ? 'chart' : 'refused');
+	}
+	if (act == 'rumourplot') { const x = Yd().rumours(me, d, env.warEvents()).find(q => q.id == t.dataset.k); env.cue(x && env.plotTo(x.star) ? 'tick' : 'refused') }
 	if (act == 'corepack') {
 		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
 		const p = Tr.pay(me, Kc.CORE.pack.price * rateHere(), here(), d); if (!p.ok) { env.say('Not enough ' + p.code + ' for the charts'); env.cue('refused'); return }
