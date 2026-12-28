@@ -3,7 +3,7 @@
    eye, who waits there, and how it ends; in node.
      node tests/rifthelm_distress_t.js */
 const path = require('path'), DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www'), req = f => require(path.join(DIR, f));
-const D = req('distress.js'), Y = req('yards.js'), C = req('canisters.js'), F = req('factions.js'), G = req('galaxy.js'), E = req('economy.js'), En = req('encounters.js'), Sv = req('save.js'), Tr = req('trade.js'), Tl = req('scope.js'), S = req('ships.js'), TW = req('travelwords.js'), Wg = req('wing.js');
+const D = req('distress.js'), Y = req('yards.js'), C = req('canisters.js'), F = req('factions.js'), G = req('galaxy.js'), E = req('economy.js'), En = req('encounters.js'), Sv = req('save.js'), Tr = req('trade.js'), Tl = req('scope.js'), S = req('ships.js'), T = req('travel.js'), TW = req('travelwords.js'), Wg = req('wing.js');
 let P = 0, N = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d).slice(0, 900) : '')) } };
 const rad = d => d * Math.PI / 180, view = mag => ({fov: rad(Tl.fovOf(70, mag)), H: 760}), len = a => Math.hypot(...a), sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -13,8 +13,8 @@ try {
 	const boards = []; for (const m of M) for (let d = 210; d < 224; d++) for (const phaser of [false, true]) boards.push({m, d, phaser, list: D.offers(pilot(), m.star, {id: 'orbital', owner: m.id}, d + 0.3, {phaser, portName: 'Halo'})});
 	const all = boards.flatMap(b => b.list.map(x => Object.assign({b}, x)));
 	/* the board */
-	ok('1. posted at great powers\' ports, each at a ship graveyard that is there on the day, within 60 pc', all.length > 100 && all.every(x => { const s = x.star.id.startsWith('R:') ? G.riftOf(Y.ended(x.b.d, []).find(q => G.inRift(q.star) && G.riftOf(q.star).id == x.star.id).star) : Y.ended(x.b.d, []).find(q => q.star.id == x.star.id).star; return Y.yardsAt(s, x.b.d, []).some(f => f.id == x.yard && f.world == x.world) && x.dist <= 60 }), all.length);
-	ok('2. none where there is no graveyard, at a port no great power holds, or in the Rift', !D.offers(pilot(), home, port, 201, {phaser: true}).length && !D.offers(pilot(), home, {id: 'orbital', owner: null}, DAY, {}).length && !D.offers(pilot(), G.riftOf(home), port, DAY, {}).length);
+	ok('1. posted at great powers\' ports, each at a ship graveyard that is there on the day, within 60 pc', all.length > 100 && all.every(x => { const s = G.inRealm(x.rift ? 'rift' : 'normal', () => T.starAt(x.star.id, x.star.at)); return Y.yardsAt(s, x.b.d, []).some(f => f.id == x.yard && f.world == x.world) && x.dist <= 60 }), all.length);
+	ok('2. none where there is no graveyard, at a port no great power holds, or in the Rift', !D.offers(pilot(), home, port, 201, {}).length && !D.offers(pilot(), home, {id: 'orbital', owner: null}, DAY, {}).length && !D.offers(pilot(), G.riftOf(home), port, DAY, {}).length);
 	ok('3. one or two a day, and one in the Rift for a ship that can cross; the same all that day, whoever asks', boards.every(b => b.list.filter(x => !x.rift).length <= 2 && b.list.filter(x => x.rift).length <= (b.phaser ? 1 : 0)) && all.some(x => x.rift) && JSON.stringify(D.offers(pilot(), home, port, 212.01, {})) == JSON.stringify(D.offers(pilot(), home, port, 212.99, {})));
 	ok('4. a black box is one tonne; two to four escape pods, a tonne each; both kinds and all three dangers turn up', all.every(x => x.type == 'blackbox' ? x.n == 1 : x.type == 'pods' && x.n >= 2 && x.n <= 4) && ['blackbox', 'pods'].every(t => all.some(x => x.type == t)) && [1, 2, 3].every(k => all.some(x => x.danger == k)));
 	const su = x => x.reward / E.rate(x.currency, x.b.d), avg = l => l.reduce((t, x) => t + su(x), 0) / l.length, by = k => avg(all.filter(x => !x.rift && x.danger == k)), war = M.flatMap(m => F.warMissions(m.id, 212, [])).map(x => x.reward);

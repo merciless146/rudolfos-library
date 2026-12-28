@@ -3410,6 +3410,7 @@ function dsTune(dt) {
 	if (sc.dsC == null || !near) { sc.dsC = c; sc.dsWay = 0; sc.dsWayAt = -1e9 } else { sc.dsC += (c - sc.dsC) * Math.min(1, 2.5 * (dt || 0)); const v = c - sc.dsC; if (Math.abs(v) > 0.006) { sc.dsWay = Math.sign(v); sc.dsWayAt = game.t } else if (game.t - sc.dsWayAt > 1.2) sc.dsWay = 0 }
 	S.ds = {all, near, glint: near && near.glint ? near : null, on: Tl.nearest(all.filter(x => x.d.m.found && x.cover > 0.3)), clear: c, way: sc.dsWay};
 	if (near && !sc.dsSaid) { sc.dsSaid = true; say(tr('A distress signal is calling here: the static clears as the telescope nears it'), '#f2d36a') }
+	if (RG.pressed('fire')) dsClick(S);   /* (the fire key or button identifies as a click does, for those who search without a mouse) */
 	const L = Ds.levels(c); Snd.signal(near ? {static: L.static, morse: L.morse, key: Ds.keyed(game.t)} : null);
 }
 /* a click with a signal in the inner circle identifies it: a navigation target from then on. True: the click was for it */

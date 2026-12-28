@@ -164,8 +164,7 @@ clears, it transitions to morse code beeping."
   marked on the Rift's map. A standing graveyard (the Wasteland systems') keeps its mark for good.
 - **Rumours** (`port.js` `rumourCard`, the lounge on Carto & lounges, at every port): the nearest graveyards the pilot does not
   know of, within 100 pc, two at a port at once (and one of the Rift's for a ship that can cross), none with under two days
-  left (*start*). Before paying: how far, how long
-  ago the fighting ended, how long they last. Paid for: the system's name, kept in the lounge's list and on the Status
+  left (*start*). Before paying: how far, how long ago the fighting ended, how long they last. Paid for: the system's name, kept in the lounge's list and on the Status
   screen with a button that plots the route, until the graveyards are gone. No mark on the map.
 - **Prices** (*start*): 300 SU for a war's graveyard, 700 SU for one in the Rift, 1,500 SU for one that stands for good. The
   Rift's are told of at the Rift's ports, and in the normal galaxy only to a ship with a dimensional phaser.
