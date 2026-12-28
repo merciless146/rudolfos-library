@@ -18,6 +18,10 @@ standing graveyards (the Ultra worlds plan, Part 9, item 2: the Wasteland type t
 2026-12-27, so they can be started as a piece of their own; they can use `canisters.js`'s wrecks and cargo); item 6,
 which waits for the crafting plan.
 
+**Status of finding graveyards** (the owner's answers of 2026-12-28, "Finding graveyards" in Part 2 below): the star map's
+marks and the rumours built (2026-12-28, the PR of branch `rg-yard-marks`; "Marks and rumours as built"). The distress
+missions built (2026-12-28, the PR of branch `rg-distress`; "Distress missions as built").
+
 ## What the game has already
 
 - **Mined materials** (`economy.js` `MINED`): Iron, Copper, Coal, Lead, Aluminum, Titanium, Uranium, Beryllium, Jade, Gold,
@@ -133,10 +137,83 @@ normal space and the rift, and it will be an essential crafting material for pre
   to 5 km from the field's middle; each is a wreck as a sunk capital ship's is (a navigation target, drawn, salvaged
   within 5 km with the hatch open). The pilot is told on arriving. A wing's guests see and salvage them in their own
   games.
-- **Not built:** nothing on the star map or at a port says where graveyards are (a pilot finds them by going where a
-  front has gone quiet); no salvagers or scavengers fly there; the wrecks do not show whose ships they were but by
+- **Not built with this item:** what says where graveyards are (built since: "Finding graveyards" below); no salvagers or scavengers fly there; the wrecks do not show whose ships they were but by
   name.
 - Tests: `tests/rifthelm_graveyards_t.js` (19), `tests/rifthelm_graveyards_browser_t.js` (11).
+
+### Finding graveyards (the owner, 2026-12-28)
+
+A star map mark once visited; rumours sold at ports; and, in the owner's words: "High risk/reward missions to
+salvage/rescue and return mission-specific, non-tradeable cargo (black box or escape pods) from wreckages/graveyards. These
+missions take place at existing graveyards and can be found with the telescope, showing as a "distress signal" when
+identified. Instead of the doppler sound given from scanning for planets, a distress signal gives radio static that
+gradually clears or worsens, depending on how much hotter or colder the pilot's telescope search gets. As the radio static
+clears, it transitions to morse code beeping."
+
+- News naming the system, and marks for graveyards never visited, were offered and not chosen.
+- Salvage law (the owner, the same day): recovering is a crime "Only if the cargo is illegal or if the passenger (escape
+  pods) being recovered is wanted and the faction/power's patrol sees you recover it." It is built with the crash sites
+  (the `rc-` branches); until then, picking up a pod is no crime.
+
+### Marks and rumours as built (`yards.js`)
+
+- **Visited** (the plan was silent): a graveyard is visited once the pilot comes into its system, since the game tells of
+  the system's graveyards on arrival. The pilot is told that the map marks it.
+- **The mark** (`map.js` `yardMarks`): a hull broken in two, to the left of the star; clicking it picks the star, whose panel says
+  over which worlds the wrecks lie and how many days are left. It goes the moment the graveyards do: 14 days after the
+  fighting, or sooner if the fighting comes back. A graveyard of a later war there is to be visited again. The Rift's are
+  marked on the Rift's map. A standing graveyard (the Wasteland systems') keeps its mark for good.
+- **Rumours** (`port.js` `rumourCard`, the lounge on Carto & lounges, at every port): the nearest graveyards the pilot does not
+  know of, within 100 pc, two at a port at once (and one of the Rift's for a ship that can cross), none with under two days
+  left (*start*). Before paying: how far, how long ago the fighting ended, how long they last. Paid for: the system's name, kept in the lounge's list and on the Status
+  screen with a button that plots the route, until the graveyards are gone. No mark on the map.
+- **Prices** (*start*): 300 SU for a war's graveyard, 700 SU for one in the Rift, 1,500 SU for one that stands for good. The
+  Rift's are told of at the Rift's ports, and in the normal galaxy only to a ship with a dimensional phaser.
+- **When there are none:** wars end as a season begins (every 30 game days), and their graveyards last 14: for the second
+  half of a season there may be none in the galaxy, and the lounge says so. The Wasteland systems' standing graveyards
+  (branch `rw-graveyards`) are among the rumours as soon as they are in the game: `yards.js` asks for them.
+- **In a wing**, a guest is in the host's galaxy: nothing is marked or sold there, and what the guest knows at home is kept.
+- Tests: `tests/rifthelm_yards_t.js` (22), `tests/rifthelm_yards_browser_t.js` (11).
+
+### Distress missions as built (`distress.js`)
+
+Numbers are *start*.
+
+- **The board** (`port.js` `distressBoard`, "Distress calls" on a great power's bulletin): one or two a day at a port, at the
+  graveyards nearest it that are there that day, within 60 pc and for at least four days more; for a ship with a
+  dimensional phaser, more often than not one in the Rift as well. When there is no graveyard there is no call, and the
+  board says so. Among the three missions a pilot can hold; to be returned within 12 days to the port that posted it.
+- **The cargo:** a black box is one tonne, an escape pod one tonne, two to four of them. It is the mission's own
+  (`m.aboard`), never in the hold's goods: no market, carrier, drydock, store or broken hatch can touch it. It takes its
+  room in the hold (`trade.js` `held`, `canisters.js` `scoop`), and a ship too small for it cannot take the call. The ship lost,
+  it is lost, and the mission has failed.
+- **The pay:** 9,000, 15,000 or 24,000 SU by the danger (a tenth either way), 150 SU more a parsec, 1.8 times as much in the
+  Rift. The best war mission pays about 3,400.
+- **The danger there**, told on the board, when the signal is identified and on its target card:
+  - danger 1: three armed scavengers, up to size M; danger 2: four, up to L; danger 3: four, two of them L, and two more of
+    size M that drop out of hyperspace once all of the cargo is aboard;
+  - in the Rift the Riftborn (three times a ship's hull and shields): two up to M, three up to L, three up to L and one more.
+  - They lie 2.5 to 5 km from the signal and come out when the pilot is within 14 km; they attack anyone, a friend of the gangs
+    too, and killing them is no crime. Beaten, they stay beaten. Cruise drops out 5 km off, so there is a fight or a dash, not a
+    quiet pick-up.
+- **The search** (`scope.js`'s telescope; `play.js` `dsTune`): until it is identified nothing shows the signal: no target, nothing
+  adrift. With the telescope up, radio static takes the place of the ping, for all worlds, until the signal is identified. How
+  clear it is follows how far the reticle is from it, against what the telescope shows (the ping's own measure, so magnifying
+  makes it finer). From about 40% clear the Morse comes through: SOS, at 0.13 s a dot. The signal is as wide from anywhere:
+  about 260 times fits the inner circle on it. A click identifies it as "Distress signal": a navigation target, with its
+  contents, its world, its distance and the danger. Several in one system: the nearest the reticle is heard.
+- **For players who cannot hear it** (`scopeview.js`): the signal's line at the foot of the telescope, noise that turns into dots and
+  dashes; a bar of how clear it is; "Radio static", "Clearing: Morse" or "Morse: SOS"; warmer or colder. It stands still
+  with Reduce motion or Reduce flashing. Captions for both sounds. All nine languages.
+- **Where it drifts:** 7.5 to 10.5 km from the middle of its graveyard's wrecks, clear of them and of the world, each piece with
+  a blinking lamp (steady with Reduce flashing). They do not break up as canisters do.
+- **The graveyard gone** (picked over, or the fighting come back) before the signal is answered: the call is called off, nothing
+  held against the pilot. With some of the pods aboard, those are to be returned, for their share of the pay.
+- **In a wing:** a host's calls work with the guests there to help; a guest finds none in the host's galaxy, and is offered
+  none; they are not shared as other missions are, since the cargo goes in one hold.
+- **Not built:** salvage law (picking up a pod is no crime yet) and rival salvagers whose manner follows the pilot's standing:
+  the crash sites' (`rc-`).
+- Tests: `tests/rifthelm_distress_t.js` (35), `tests/rifthelm_distress_browser_t.js` (19).
 
 ## Part 3. Lithium and sodium
 
@@ -212,3 +289,5 @@ Nothing open.
   some of the Rift's own goods and plutonium a little oftener; in normal space plutonium is the rarest thing they give.
 - 2026-12-26: Wasteland systems keep their permanent graveyards, beside the two-week graveyards of ended wars;
   plutonium sells at 1,800 SU a tonne.
+- 2026-12-28: graveyards are found by a star map mark once visited, by rumours sold at ports, and by high-risk missions to
+  recover a black box or escape pods, found with the telescope as a distress signal (Part 2, "Finding graveyards").

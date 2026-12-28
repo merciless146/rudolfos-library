@@ -76,6 +76,8 @@ const ICONS = {
 	maw: [['c', 0, 0, 11.4], ...turn(9, a => ['l', ...at(11.4, a - 0.3), ...at(6.8, a), ...at(11.4, a + 0.3)]), ['C', 0, 0, 4]],
 	/* wakes: as the view marks them (hud.js): two open arcs; a shaft going up from a ring */
 	wake: [...[[5.5, 28], [10.5, 42]].flatMap(([r, g]) => [['c', 0, 0, r, g, 180 - g], ['c', 0, 0, r, 180 + g, 360 - g]]), ['c', 0, 0, 1.2]],
+	/* a distress signal (distress.js): a point calling out on both sides */
+	distress: [['C', 0, 0, 2.6], ...[6.4, 10.6].flatMap(r => [['c', 0, 0, r, -38, 38], ['c', 0, 0, r, 142, 218]])],
 	highwake: [['e', 0, 7, 8, 3.6], ['l', 0, 7, 0, -11], ['l', -5, -6, 0, -11, 5, -6]]};
 const DARK = 'rgba(8,14,26,0.72)', RAD = Math.PI / 180, FLAG = [['p', 6, -11.5, 12, -9, 6, -6.5], ['l', 6, -11.5, 6, -2.5]];   /* (yours: a pennant on it) */
 function strokes(ctx, L, x, y, k) {
@@ -112,6 +114,7 @@ function about(x, o) {
 	case 'port': { const q = x.sp && x.sp.q || {}, m = mine(q); return is(SURFACE[q.kind] ? q.kind : 'outpost', m ? 'yours' : 'structure', ...(m ? ['Your colony'] : []), SURFACE[q.kind] || 'Surface port') }
 	case 'groundsite': { const S = SITE[x.g && x.g.x && x.g.x.kind] || ['ruins', 'Ground site']; return is(S[0], 'site', S[1]) }
 	case 'wreck': return is('wreck', 'site', 'Wreck');
+	case 'distress': return is('distress', 'event', 'Distress signal');
 	case 'assault': return is('assault', 'event', 'Battle');
 	case 'fight': { const z = x.W && x.W.f && x.W.f.size || x.size; return is(ICONS[z] && ['encounter', 'skirmish', 'battle'].includes(z) ? z : 'encounter', 'event') }   /* (its name says its size, and its line counts its ships) */
 	case 'ring': return is('rings', 'body', 'Rings');
@@ -145,6 +148,7 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Precursor site': ['Emplazamiento precursor', 'Local precursor', 'Site des Précurseurs', 'Stätte der Vorläufer', 'Объект Предтеч', '先驱者遗址', '先駆者の遺跡', '선구자 유적'],
 	'Waystation ruin': ['Ruina de una estación de paso', 'Ruína de um posto de passagem', 'Ruine d’un relais', 'Ruine einer Zwischenstation', 'Руины перевалочной станции', '驿站遗迹', '中継所の遺跡', '중계소 유적'],
 	'Hulk': ['Casco abandonado', 'Casco abandonado', 'Carcasse', 'Schiffsrumpf', 'Остов', '废弃船体', '廃船', '폐선'],
+	'Distress signal': ['Señal de socorro', 'Sinal de socorro', 'Signal de détresse', 'Notsignal', 'Сигнал бедствия', '求救信号', '救難信号', '조난 신호'],
 	'not charted': ['sin cartografiar', 'não cartografado', 'non cartographiée', 'nicht kartiert', 'не картографирована', '未测绘', '未探査', '미탐사'],
 	'Moon': ['Luna', 'Lua', 'Lune', 'Mond', 'Луна', '卫星', '衛星', '위성'],
 	'Barren world': ['Mundo yermo', 'Mundo estéril', 'Monde stérile', 'Karge Welt', 'Бесплодный мир', '荒芜世界', '不毛の星', '불모 세계'],
