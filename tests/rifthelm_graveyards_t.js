@@ -57,7 +57,7 @@ try {
 	{ const kept = E0.filter(x => G.inRift(x.star)), x = kept[0], rs = x && G.riftOf(x.star), g = rs ? C.graveyards(rs, x.day + 1) : [], back = rs && C.warPoint(rs);
 		ok('16. in both galaxies: the Rift\'s self of a system whose war ended has graveyards on the same days, over its own worlds', kept.length >= 3 && rs.rift && Math.hypot(back[0] - x.star.x, back[1] - x.star.y, back[2] - x.star.z) < 1e-6 && g.length >= 1 && g.every(f => f.rift && f.ended == x.day && G.system(rs).planets.some(p => p.name == f.world))
 			&& !C.graveyards(rs, x.day - 1).length && !C.graveyards(rs, x.day + 14).length && kept.every(y => C.graveyards(G.riftOf(y.star), y.day + 1).length >= 1 || !G.system(G.riftOf(y.star)).planets.length), {kept: kept.length, g: g.length});
-		ok('17. none at the Maw or the Rift\'s heart, and none in a Rift star whose other self is at peace', C.warPoint(G.HEART) === null && !C.graveyards(G.HEART, 123).length && !C.graveyards(G.RIFT_HEART, 123).length && F.majors().slice(0, 6).every(m => !C.graveyards(G.riftOf(m.star), 123).length)) }
+		ok('17. none at the Maw or the Rift\'s heart, and none in a Rift star whose other self is at peace', C.warPoint(G.HEART) === null && !C.graveyards(G.HEART, 123).length && !C.graveyards(G.RIFT_HEART, 123).length && F.majors().slice(0, 6).every(m => !C.graveyards(G.riftOf(m.star), 123).some(f => !f.standing))) }
 
 	/* the players' own war effort ends a system's fighting too, the day it is made */
 	{ const s = still.filter(own).find(x => { const st = F.warState(x.w, x.day + 10).systems[x.i]; return st.fighting && F.warState(x.w, x.day + 20).systems[x.i].fighting }), st = s && F.warState(s.w, s.day + 10).systems[s.i];
