@@ -108,7 +108,7 @@ function packPlayer(P) {
 	const r = (o, d) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(d)]));
 	return {origin: P.origin, species: P.species, wallet: r(P.wallet, 2), cargo: r(P.cargo, 0), cost: r(P.cost, 3), rep: r(P.rep, 2), start: r(P.start, 0), lawful: P.lawful || 0,
 		bounties: r(P.bounties, 0), commission: P.commission || null, warEvents: (P.warEvents || []).slice(-200), ship: P.ship, stored: P.stored || [], contraband: P.contraband || undefined, cloak: P.cloak || undefined, artifacts: P.artifacts && P.artifacts.length ? P.artifacts : undefined, study: P.study || undefined, blueprints: P.blueprints || [], recycled: P.recycled || {}, day: P.day || 0,
-		mined: P.mined || {}, charted: P.charted && Object.keys(P.charted).length ? P.charted : undefined, refinery: P.refinery || {}, refineFuel: P.refineFuel ? true : undefined, combat: P.combat || null, missions: (P.missions || []).filter(m => !m.done), explore: P.explore || null, story: story.pack(P.story),
+		mined: P.mined || {}, charted: P.charted && Object.keys(P.charted).length ? P.charted : undefined, refinery: P.refinery || {}, refineFuel: P.refineFuel ? true : undefined, combat: P.combat || null, missions: (P.missions || []).filter(m => !m.done), workDone: P.workDone && P.workDone.length ? P.workDone.slice(-20) : undefined, explore: P.explore || null, story: story.pack(P.story),
 		colonies: P.colonies || [], hauls: P.hauls || [], deposits: P.deposits && Object.keys(P.deposits).length ? P.deposits : undefined, rift: P.rift || null, insurance: P.insurance === undefined ? undefined : P.insurance, policeKills: (P.policeKills || []).slice(-60),
 		/* (0.3.7) the ports' markets as your trades left them: {key: {day, s: {good: t}, d: {good: t}}} */
 		markets: P.markets && Object.keys(P.markets).length ? P.markets : undefined,
@@ -177,7 +177,8 @@ function unpackPlayer0(x) {
 		   the starter's cover when the game next looks */
 		insurance: x.insurance === null ? null : obj(x.insurance) && typeof x.insurance.provider == 'string' && typeof x.insurance.code == 'string' && num(x.insurance.paidTo) && num(x.insurance.owed) && x.insurance.owed >= 0 ? {provider: x.insurance.provider, code: x.insurance.code, since: num(x.insurance.since) ? x.insurance.since : 0, paidTo: x.insurance.paidTo, owed: x.insurance.owed} : undefined,
 		hauls: Array.isArray(x.hauls) ? x.hauls.filter(h => obj(h) && typeof h.colony == 'string' && num(h.tons) && num(h.eta)) : [],
-		missions: Array.isArray(x.missions) ? x.missions.filter(m => m && typeof m.id == 'string' && m.star && typeof m.star.id == 'string' && Array.isArray(m.star.at) && num(m.due)) : []};
+		missions: Array.isArray(x.missions) ? x.missions.filter(m => m && typeof m.id == 'string' && m.star && typeof m.star.id == 'string' && Array.isArray(m.star.at) && num(m.due)) : [],
+		...(Array.isArray(x.workDone) && x.workDone.length ? {workDone: x.workDone.filter(i => typeof i == 'string' && i.length < 140).slice(-20)} : null)};   /* (wastework.js: what was paid for today) */
 }
 /* (0.5.6) unpackPlayer's pilot with their name, difficulty and Hardcore checked (career.js); older saves: Pilot, no Hardcore */
 const unpackPlayer = x => { const P = unpackPlayer0(x); return P && Ca ? Ca.unpack(x, P) : P };

@@ -17,6 +17,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
+const Wk = () => isNode ? require('./wastework.js') : root.RiftWork;   /* (the board of a Wasteland system's port: loaded after this) */
 const As = () => req('assaults.js', 'RiftAssaults');   /* (0.9.32: asked for when needed: assaults.js is loaded after this) */
 const Ca = req('career.js', 'RiftCareer'), F = req('factions.js', 'RiftFactions'), R = req('reputation.js', 'RiftReputation'), S = req('ships.js', 'RiftShips'), T = req('travel.js', 'RiftTravel'), E = req('economy.js', 'RiftEconomy');
 
@@ -26,7 +27,11 @@ const NEEDS = {strike: 'kills', blockade: 'kills', defend: 'kills', escort: 'kil
 	/* (0.3.10) surface work (contracts.js): a delivery to a surface port, a ground survey */
 	delivery: 'deliver', groundsurvey: 'surveyed',
 	/* (0.9.32) orbital cover for an assault: the orbit held past the mark for a while */
-	cover: 'hold'};
+	cover: 'hold',
+	/* (wastework.js: the Ultra worlds plan, Part 9, item 6) a Wasteland system's board */
+	hunt: 'kills', warship: 'kills', samples: 'deliver', graveyard: 'surveyed'};
+/* how many ships a mission asks for */
+const goal = m => m.kind == 'waste' && m.n > 0 ? m.n : ENC.kills;
 /* a depot: a target that doesn't fly or shoot */
 const DEPOT = {id: 'depot', name: 'Supply depot', size: 'L', role: 'depot', hull: 6000, shield: 1500, speed: 0, agility: 0, cargo: 0, jump: 0, hard: [0, 0, 0, 0], length: 120, value: 0, who: []};
 
@@ -91,6 +96,14 @@ function marshalWing(r) {
 /* the guards at their anchorage */
 function marshalGuards(r) { return [0, 1].map(i => ({role: 'marshal', faction: 'marshals', ship: marshalShip(pick(marshalHulls(i == 0 ? 'L' : 'M'), r)), where: 'port', range: 2000 + r() * 2000, ai: 'patrol', guard: true})) }
 
+/* the Riftborn a pilot's missions from a Wasteland system's board send them to (wastework.js foes) */
+function hunted(star, P, r, add) {
+	const K = P && (P.missions || []).some(m => m.kind == 'waste') ? Wk() : null; if (!K) return;
+	for (const f of K.foes(P, star.id)) {
+		const h = f.hull ? S.hull(f.hull) : pick(S.ships().filter(s => s.who.some(w => w == 'navy' || w == 'pirate') && SIZES.indexOf(s.size) <= SIZES.indexOf(f.size) && s.hard.some(Boolean)), r); if (!h) continue;
+		add(Object.assign({role: 'riftborn', faction: 'riftborn', ship: riftborn(h), where: 'arrival', range: (f.name ? 11000 : 9000) + r() * 4000, ai: 'attack', wing: 'r'}, f.mission ? {mission: f.mission} : null, f.name ? {name: f.name} : null));
+	}
+}
 /* the cast at a star on a day. ctx: {port (portFor result or null), visit (a count, so each arrival differs), missions} */
 function cast(star, day, P, ctx) {
 	ctx = ctx || {};
@@ -98,7 +111,7 @@ function cast(star, day, P, ctx) {
 	let n = 0;
 	const add = (o) => { o.id = 'n' + (n++); o.provoked = false; out.push(o); return o };
 	/* the Rift has only the Riftborn; some slip through the Maw to this side too */
-	if (star.rift) { if (star.heart) marshalGuards(r).forEach(add); riftCast(star, r, add, star.heart ? RIFTBORN.heart : RIFTBORN.odds); return out }
+	if (star.rift) { if (star.heart) marshalGuards(r).forEach(add); riftCast(star, r, add, star.heart ? RIFTBORN.heart : RIFTBORN.odds); hunted(star, P, r, add); return out }
 	if (star.heart) { riftCast(star, r, add, RIFTBORN.maw); return out }
 	const capital = F.majors().find(m => m.star.id == star.id);
 	const own = capital ? {owner: capital.id, contested: false} : T.ownerOf(star, day);
@@ -294,7 +307,7 @@ function credit(P, npc, starId, pick) {
 	const out = [];
 	for (const m of P.missions || []) {
 		if (m.done || m.star.id != starId || (pick && !pick(m))) continue;
-		if (npc.mission == m.id || (NEEDS[m.type] == 'kills' && npc.faction == m.against && npc.role != 'depot')) { if (NEEDS[m.type] == 'kills') m.kills = (m.kills || 0) + 1; if (NEEDS[m.type] == 'depot' && npc.role == 'depot') m.depot = true; out.push(m) }
+		if (npc.mission == m.id || (NEEDS[m.type] == 'kills' && npc.faction == m.against && npc.role != 'depot' && m.type != 'warship')) { if (NEEDS[m.type] == 'kills') m.kills = (m.kills || 0) + 1; if (NEEDS[m.type] == 'depot' && npc.role == 'depot') m.depot = true; out.push(m) }
 	}
 	return out;
 }
@@ -327,6 +340,7 @@ function accept(P, m, day) {
 }
 /* what's left to do */
 function need(m) {
+	if (m.kind == 'waste') return Wk().need(m);
 	if (m.kind == 'surface') return (isNode ? require('./contracts.js') : root.RiftContracts).need(m);
 	const k = NEEDS[m.type];
 	if (k == 'kills') return Math.max(0, ENC.kills - m.kills) + ' ' + F.byId(m.against).name.replace(/^The /, '') + ' ship' + (ENC.kills - m.kills == 1 ? '' : 's') + ' to destroy at ' + m.star.name;
@@ -342,8 +356,9 @@ function tick(P, starId, dt, docked) {
 	for (const m of P.missions || []) {
 		if (m.done || m.star.id != starId) continue;
 		if (NEEDS[m.type] == 'stay') m.stay += dt;
-		if (NEEDS[m.type] == 'deliver' && docked && (P.cargo.Munitions || 0) >= ENC.supplyTons) { P.cargo.Munitions -= ENC.supplyTons; if (!P.cargo.Munitions) delete P.cargo.Munitions; m.delivered = true }
+		if (NEEDS[m.type] == 'deliver' && m.kind != 'waste' && m.kind != 'surface' && docked && (P.cargo.Munitions || 0) >= ENC.supplyTons) { P.cargo.Munitions -= ENC.supplyTons; if (!P.cargo.Munitions) delete P.cargo.Munitions; m.delivered = true }
 	}
+	if (docked && (P.missions || []).some(m => m.kind == 'waste')) Wk().deliver(P, starId);   /* (a surface contract's load is contracts.js's to take: deliverAt) */
 }
 /* (0.9.32) orbital cover: the cover missions in hand for an assault */
 const coverFor = (P, id) => ((P && P.missions) || []).filter(m => m.type == 'cover' && !m.done && m.assault == id);
@@ -356,7 +371,7 @@ function cover(P, a, c, dt) {
 }
 /* the assault won while you fly in it: the winner's cover is held (its orbit is all theirs). Returns those */
 function coverWon(P, a, winner) { const C = As().COVER, out = coverFor(P, a.id).filter(m => m.issuer == winner && (m.held || 0) < C.hold); for (const m of out) m.held = C.hold; return out }
-const complete = m => NEEDS[m.type] == 'hold' ? (m.held || 0) >= As().COVER.hold : NEEDS[m.type] == 'surveyed' ? !!m.surveyed : NEEDS[m.type] == 'kills' ? m.kills >= ENC.kills : NEEDS[m.type] == 'stay' ? m.stay >= ENC.reconTime : NEEDS[m.type] == 'depot' ? m.depot : !!m.delivered;
+const complete = m => NEEDS[m.type] == 'hold' ? (m.held || 0) >= As().COVER.hold : NEEDS[m.type] == 'surveyed' ? !!m.surveyed : NEEDS[m.type] == 'kills' ? m.kills >= goal(m) : NEEDS[m.type] == 'stay' ? m.stay >= ENC.reconTime : NEEDS[m.type] == 'depot' ? m.depot : !!m.delivered;
 /* finished missions pay and play into the war; late ones fail. Returns [{mission, ok, text}] */
 function settle(P, day) {
 	const out = [];
@@ -364,12 +379,13 @@ function settle(P, day) {
 		if (m.done) continue;
 		if (complete(m)) {
 			/* war missions play into the front; exploration contracts are paid and please the issuer */
-			const paid = Ca.reward(P, m.reward); let got; if (m.war) got = R.warEffort(P, m, day).rep; else { got = R.act(P, 'mission', m.issuer); P.wallet[m.currency] = (P.wallet[m.currency] || 0) + paid }
+			const paid = Ca.reward(P, m.reward); let got; if (m.war) got = R.warEffort(P, m, day).rep; else { got = m.issuer ? R.act(P, 'mission', m.issuer) : {}; P.wallet[m.currency] = (P.wallet[m.currency] || 0) + paid }
 			/* (0.9.62) flying your commission's colours: a tenth more, with its power */
 			const pb = R.paintBonus && R.paintBonus(P, (got || {})[m.issuer] || 0), pn = pb && F.byId(pb.power);
+			if (m.by && Wk()) Wk().finished(P, m, day);   /* (no power's: nobody's standing moves) */
 			m.done = true; out.push({mission: m, ok: true, text: 'Mission complete: ' + m.text + '. Paid ' + paid.toLocaleString('en') + ' ' + m.currency + (pb ? '. +' + pb.rep + ' with the ' + pn.name.replace(/^The /, '') + ' for flying its colours' : ''), paintBonus: pb || undefined});
 		}
-		else if (day > m.due) { R.act(P, 'missionFailed', m.issuer); m.done = true; out.push({mission: m, ok: false, text: 'Mission failed: ' + m.text}) }
+		else if (day > m.due) { if (m.issuer) R.act(P, 'missionFailed', m.issuer); m.done = true; out.push({mission: m, ok: false, text: 'Mission failed: ' + m.text}) }
 	}
 	P.missions = (P.missions || []).filter(m => !m.done);
 	return out;

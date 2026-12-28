@@ -29,7 +29,9 @@ of branch `tw-wasteland-rules`; `tests/rifthelm_wasteland_t.js`, `tests/rifthelm
 `rw-graveyards`; `tests/rifthelm_standing_t.js`, `tests/rifthelm_standing_browser_t.js`; "Part 9, item 2 as built" below).
 Part 9, item 5 (the ports' markets) built (2026-12-28, the PR of branch `rw-markets`; `tests/rifthelm_wastemarket_t.js`,
 `tests/rifthelm_wastemarket_browser_t.js`; "Part 9, item 5 as built" below).
-**Open in Part 9:** item 6 (missions), the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
+Part 9, item 6 (missions) built (2026-12-28, the PR of branch `rw-missions`; `wastework.js`,
+`tests/rifthelm_wastework_t.js`, `tests/rifthelm_wastework_browser_t.js`; "Part 9, item 6 as built" below).
+**Open in Part 9:** the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
@@ -482,6 +484,32 @@ follows is for a system with at least one of them. Numbers are *start*.
   there is paid (this mends an independent colony's own yard this side of the Maw too).
 - **On screen:** the station screen says what the port is; the yard's heading and a line under each module say what is the
   Precursors'.
+
+### Part 9, item 6 as built (the boards' missions)
+
+- **Where** (`wastework.js` `posts`): no port of the Rift posted any work, since a board is a great power's and no power
+  holds a port there. So "oftener" is read as: in a system with a Wasteland world the ports that keep a yard or outfitters
+  have a board of their own, every day, and the Rift's other ports still have none (item 10: nothing changes there).
+- **Who posts:** two bodies the game has that serve no power: Universal Cartographics (research) and the Interstellar
+  Marshals (against the Riftborn). Nobody's standing moves by their work, done or failed. It is paid in the pilot's own
+  coin at the free traders' rate (8% less), wherever the pilot is when it is done.
+- **Research:** two surveys of worlds in uncharted systems and, seven days in ten, a survey of a Precursor ruin: the kinds
+  the game had, at twice their pay, as the Rift's data is worth twice as much. New:
+  - **a graveyard to record** (8 days in 10): four wrecks of one standing graveyard (item 2), within 2 km of each for 8
+    seconds; 6,000 SU and 200 a parsec. The wreck's card says how, and the game counts them.
+  - **samples** (one or two a day): 2 to 5 t of plutonium, 4 to 16 t of a good of the Rift's, or 20 to 50 t of lithium, brought
+    to any port of the system; 1.8 to 2.4 times their worth and 500 SU.
+- **Against the Riftborn**, both new:
+  - **a hunt** (one or two a day): two to four Riftborn ships up to size M, waiting at the system it names; 8,000 SU each
+    and 200 a parsec. Any Riftborn destroyed there counts; those left are there again on coming back.
+  - **a warship** (6 days in 10): one named Riftborn warship, a copy of a large navy's or raider's hull at the Riftborn's
+    three times the strength, with an escort of two; 1.5% of the hull's list price (about 71,000 to 120,000 SU) and 200 a
+    parsec. Only the warship itself counts.
+- **All of them** (*start*, every number): within 14 pc of the port, 20 days, among the three missions a pilot can hold; a
+  new board each day, the same for every pilot but for what each has charted and done; what was paid for is not offered
+  again the same day. A wing can share them.
+- **Found on the way and mended:** 5 t of munitions in the hold at any port of its system finished a surface delivery
+  contract, whatever it asked for.
 
 ## Order of building
 

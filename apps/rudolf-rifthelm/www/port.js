@@ -20,6 +20,7 @@ const Fl = window.RiftFlags;   /* (0.9.6) the great powers' flags */
 const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S = window.RiftShips, M = window.RiftModules, R = window.RiftReputation, Tr = window.RiftTrade,
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
 const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes, Pa = window.RiftPaints;   /* (0.9.61) the paint shop */
+const Wo = window.RiftWork;   /* (the board of a Wasteland system's port) */
 const Ro_ = null;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = (n, d) => (+n).toLocaleString('en-US', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0});
@@ -361,6 +362,7 @@ const assaultsNow = () => { try { return env.assaults ? env.assaults() || [] : [
 const offersHere = (me, d) => En.offers(me, env.port, d, assaultsNow().filter(a => a.state && a.state.open), [env.star.x, env.star.y, env.star.z]);
 function bulletin() {
 	const o = holder(), me = P();
+	if (Wo && Wo.posts(env.star, env.port)) return workBoard(me);
 	if (!o) return h1('Bulletin board') + '<section class="pt-card pt-narrow"><p>No great power posts here while the system is fought over.</p></section>';
 	const ms = offersHere(me, env.day), xs = X.offers(me, env.star, env.port, env.day), ss = Ct.offers(me, env.star, env.port, env.day), held = (me.missions || []).length, here = [env.star.x, env.star.y, env.star.z];
 	const xad = m => '<div class="pt-ad"><span class="tag">' + (m.type == 'ruin' ? 'ruin' : 'survey') + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc('at ' + m.systemName + ' · ' + m.dist.toFixed(1) + ' pc · due in 20 days') + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
@@ -370,6 +372,17 @@ function bulletin() {
 	const ad = m => { const st = En.missionStar(m), d = st ? pc(here, st.at) : 0; return '<div class="pt-ad' + (m.type == 'cover' ? ' pt-cover' : '') + '"><span class="tag">' + esc(m.type == 'cover' ? 'orbital cover' : m.type) + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc((m.type == 'cover' ? 'at ' + m.systemName + ', against the ' : 'against the ') + nm(m.against) + ' · ' + d.toFixed(1) + ' pc · ' + (m.type == 'cover' ? coverHow() + ' · due day ' + Math.min(m.ends, env.day + En.ENC.missionDays) : HOW[En.NEEDS[m.type]])) + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
 		+ '<button class="pt-ghost" data-act="accept" data-m="' + esc(m.id) + '"' + (held >= En.ENC.maxMissions ? ' disabled' : '') + '>Accept</button></div>' };
 	return h1('Bulletin board', 'The ' + nm(o) + '\'s war office') + '<section class="pt-card"><div class="pt-list">' + (ms.length ? ms.map(ad).join('') : '<p class="muted">No war contracts today.</p>') + '</div><h2>Cartographers</h2><div class="pt-list">' + (xs.length ? xs.map(xad).join('') : '<p class="muted">No survey contracts today.</p>') + '</div><h2>Surface work</h2><div class="pt-list">' + (ss.length ? ss.map(sad).join('') : '<p class="muted">No surface contracts today.</p>') + '</div><p class="muted small">Deliveries pay a premium on the goods: bring them in your own hold and dock on one of the port\'s pads. Ground surveys: land on the world and let the scan run.</p><p class="muted small">' + (held ? 'You hold ' + held + ' of ' + En.ENC.maxMissions + ' war missions (Status, F9). ' : '') + 'Missions are due in 10 days (orbital cover when its assault ends); the work counts on the front, double with a commission. Taking one makes its enemy\'s ships fight you there.</p></section>';
+}
+/* (wastework.js; the Ultra worlds plan, Part 9, item 6) the board of a port in a Wasteland system: research and the Riftborn */
+const WTAG = {survey: 'survey', ruin: 'ruin', graveyard: 'wrecks', samples: 'samples', hunt: 'hunt', warship: 'warship'};
+const WHOW = m => m.type == 'survey' || m.type == 'ruin' ? 'close by with it targeted, for 12 s' : m.type == 'graveyard' ? 'within ' + Wo.WORK.graveyard.near / 1000 + ' km of each wreck for ' + Wo.WORK.graveyard.hold + ' s' : m.type == 'samples' ? 'to any port of this system' : m.type == 'warship' ? 'a copy of a ' + (S.hull(m.hull) || {name: 'warship'}).name + ', three times as tough, with an escort' : 'they are waiting there';
+function workBoard(me) {
+	const list = Wo.offers(me, env.star, env.port, env.day), held = (me.missions || []).length;
+	const ad = m => '<div class="pt-ad"><span class="tag">' + WTAG[m.type] + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc((m.type == 'samples' ? '' : m.dist ? 'at ' + m.systemName + ' · ' + m.dist.toFixed(1) + ' pc · ' : 'this system · ') + WHOW(m) + ' · due in ' + (m.kind == 'explore' ? X.EXPLORE.days : Wo.WORK.days) + ' days') + '</span></div><span class="gold num">' + money(m.reward, m.currency) + '</span>'
+		+ '<button class="pt-ghost" data-act="acceptw" data-m="' + esc(m.id) + '"' + (held >= Wo.WORK.max ? ' disabled' : '') + '>Accept</button></div>';
+	const part = (t, by) => { const l = list.filter(m => m.by == by); return '<h2>' + t + ' · ' + esc(by) + '</h2><div class="pt-list">' + (l.map(ad).join('') || '<p class="muted">Nothing today.</p>') + '</div>' };
+	return h1('Bulletin board', 'No power posts in the Rift: this work is for whoever comes') + '<section class="pt-card" id="ptWork">' + part('Research', Wo.BY.research) + part('Against the Riftborn', Wo.BY.marshals)
+		+ '<p class="muted small">' + (held ? 'You hold ' + held + ' of ' + Wo.WORK.max + ' missions (Status, F9). ' : '') + 'Paid in your own coin at the free traders\' rate, wherever you are when it is done. A new board every day.</p></section>';
 }
 /* (plan-rifthelm-drydock-sectors.md, Part 7; naming.js) what a colony's pilot may name: the system, its worlds and moons, the
    port; each with a box, Random and Keep. The labels are the generated names, which are shown as they are named (sectors.js) */
@@ -1074,6 +1087,7 @@ function click(e) {
 	if (act == 'accept') { const m = offersHere(me, d).find(x => x.id == t.dataset.m), r = m ? En.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'accepts') { const m = Ct.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Ct.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'acceptx') { const m = X.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? X.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Contract accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
+	if (act == 'acceptw') { const m = Wo.offers(me, env.star, env.port, d).find(x => x.id == t.dataset.m), r = m ? Wo.accept(me, m, d) : {ok: false, why: 'That contract has gone.'}; env.say(r.ok ? 'Mission accepted: ' + m.text + ' (due day ' + r.mission.due + ')' : r.why); env.cue(r.ok ? 'clearance' : 'refused') }
 	if (act == 'corepack') {
 		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
 		const p = Tr.pay(me, Kc.CORE.pack.price * rateHere(), here(), d); if (!p.ok) { env.say('Not enough ' + p.code + ' for the charts'); env.cue('refused'); return }
