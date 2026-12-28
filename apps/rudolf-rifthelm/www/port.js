@@ -106,6 +106,7 @@ function deckMain() {
 			: Cr.routeEnd(c) ? '<p class="small" id="crMove">On a route to <b>' + esc(Cr.routeEnd(c).name) + '</b>: ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + '. Its drive rests until day ' + clockText(c.ready || 0) + ', then it makes ready for <b>' + esc(c.route.stops[0].name) + '</b>. Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star and press "Move carrier here": one jump within ' + Cr.MOVE.range + ' pc, a route of several to a star farther off. Each jump burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
 		+ crossRow(c)
+		+ patrolLine()
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
 }
 /* (the carriers plan, Part 8) the Lorentzian Drive, where it is fitted: where a crossing would take it, what it burns and when it would be
@@ -117,6 +118,8 @@ function crossRow(c) {
 		+ 'Five days to make ready, a day\'s rest after, and ' + fmt(q.fuel) + ' t of Fuel from its hold; the way back burns as much. Everything aboard goes with it, and you if you stay aboard.' + (q.ok ? '' : ' <b>' + esc(q.why) + '</b>') + '</p>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crcross"' + (q.ok ? '' : ' disabled') + '>' + (q.rift ? 'Cross to the Rift' : 'Cross to the galaxy') + '</button></div>';
 }
+/* (Part 5, item 1) whose security flies about it where it is parked, on the owner's deck and a guest's */
+const patrolLine = () => { const p = env.patrol && env.patrol(); return '<h2>Security here</h2><p class="small" id="crPatrol">' + (p ? 'Patrolled by the security of <b>' + esc(p.name) + '</b>, as its stations are. Pilots it wants are not safe near it.' : 'None: no power keeps the peace in this space. Whoever waits near the carrier is yours to deal with.') + ' The carrier itself is never attacked.</p>' };
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
    the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
 function guestDeck() {
@@ -141,7 +144,7 @@ function guestDeck() {
 		+ (open.length ? '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold, its market, its hangar and its refinery are its owner\'s.</p><p class="small" id="crOpen">Open to you aboard: ' + esc(open.join('; ')) + '.</p>'
 			: '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>')
 		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
-		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : (g.move.cross ? 'crosses ' + (g.move.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' : 'jumps to <b>') + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
+		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : (g.move.cross ? 'crosses ' + (g.move.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' : 'jumps to <b>') + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>' + patrolLine()
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + (cscr == 'carto' && has('carto') ? carto() : card) + '</main>' + bar + '</div>';
 }
