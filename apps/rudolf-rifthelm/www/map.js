@@ -155,6 +155,8 @@ function create() {
 		}
 		/* (0.9.32) the assaults */
 		if (!far && !rift && M.assaults && M.assaults.length) marks(ctx, t, D);
+		/* (yards.js) the ship graveyards the pilot has visited, while they are there */
+		M.yardsShown = []; if (!far && M.yards && M.yards.length) yardMarks(ctx, rift);
 		/* you are here, your range, your route */
 		if (M.here) {
 			const p = proj(at(M.here));
@@ -188,8 +190,10 @@ function create() {
 		   star it is parked at, and a hollow one, joined to it by a dashed line, under the star it is under orders to jump to. A
 		   wing's guest has the host's carrier marked the same way (M.carrier.guest). Each picks its star. M.carrier: play.js mapCarrier */
 		M.carrierAt = null;
-		if (M.carrier && Array.isArray(M.carrier.p) && String(M.carrier.at).startsWith('R:') == rift) {
-			const K0 = M.carrier, a = proj(K0.p), jump = K0.move && !K0.local && Array.isArray(K0.moveP) && String(K0.move).startsWith('R:') == rift, b = jump ? proj(K0.moveP) : null;
+		/* (Part 8) under orders to cross, the map of the galaxy it is bound for has the hollow mark alone, where it will be */
+		const over = M.carrier && M.carrier.cross && String(M.carrier.move).startsWith('R:') == rift;
+		if (M.carrier && Array.isArray(M.carrier.p) && (over || String(M.carrier.at).startsWith('R:') == rift)) {
+			const K0 = M.carrier, a = over ? null : proj(K0.p), jump = K0.move && !K0.local && Array.isArray(K0.moveP) && String(K0.move).startsWith('R:') == rift, b = jump ? proj(K0.moveP) : null;
 			const dia = (x, y, hollow) => { ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); if (hollow) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.5; ctx.stroke() } else { ctx.fillStyle = C.green; ctx.fill(); ctx.strokeStyle = '#020409'; ctx.lineWidth = 1; ctx.stroke() } };
 			const sig = K0.at + '|' + (K0.move || '') + '|' + (K0.routeTo || ''), hit = (id, at0, x, y) => { if (!M.carrierStars || M.carrierStars.k != sig) M.carrierStars = {k: sig, by: {}}; const by = M.carrierStars.by; if (!(id in by)) by[id] = T.starAt(id, at0) || null; if (by[id]) M.hits.push({x, y, kind: 'star', s: by[id]}) };
 			if (a && b) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.2; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1] + 14); ctx.lineTo(b[0], b[1] + 14); ctx.stroke(); ctx.setLineDash([]) }
@@ -199,7 +203,7 @@ function create() {
 				stops.forEach((q, i) => { const p = proj(q); if (p && prev) { ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(prev[0], prev[1] + 14); ctx.lineTo(p[0], p[1] + 14); ctx.stroke(); ctx.setLineDash([]) } if (p && i < stops.length - 1) { ctx.beginPath(); ctx.arc(p[0], p[1] + 14, 2.5, 0, 7); ctx.fill() } prev = p; if (i == stops.length - 1) end = p });
 				if (b) { ctx.beginPath(); ctx.arc(b[0], b[1] + 14, 2.5, 0, 7); ctx.fill() }
 				if (end) { dia(end[0], end[1] + 14, true); hit(K0.routeTo, stops[stops.length - 1], end[0], end[1] + 14) } }
-			else if (b) { dia(b[0], b[1] + 14, true); hit(K0.move, K0.moveP, b[0], b[1] + 14) }
+			else if (b) { dia(b[0], b[1] + 14, true); if (over) text(ctx, K0.name, b[0] + 10, b[1] + 18, {size: 11, weight: 600, col: C.green}); hit(K0.move, K0.moveP, b[0], b[1] + 14) }
 			if (a) { dia(a[0], a[1] + 14, false); text(ctx, K0.name, a[0] + 10, a[1] + 18, {size: 11, weight: 600, col: C.green}); hit(K0.at, K0.p, a[0], a[1] + 14) }
 			M.carrierAt = {x: a ? a[0] : null, y: a ? a[1] + 14 : null, name: K0.name, guest: !!K0.guest, to: end ? {x: end[0], y: end[1] + 14} : b && !stops ? {x: b[0], y: b[1] + 14} : null, next: b && stops ? {x: b[0], y: b[1] + 14} : null, stops: stops ? stops.length : 0};
 		}
@@ -241,6 +245,21 @@ function create() {
 			if (D < 70) { const l = TT('ASSAULT') + ' · ' + a.world; ctx.font = '600 10px ' + SANS; const lw = ctx.measureText(l).width; ctx.fillStyle = 'rgba(2,4,9,0.72)'; ctx.fillRect(x - lw / 2 - 4, y - r - 18, lw + 8, 14); text(ctx, l, x, y - r - 7, {size: 10, weight: 600, col: hue(a.attacker), align: 'center'}) }
 			M.hits.push({x, y, kind: 'star', s: a.star});
 		}
+	}
+	/* (docs/plan-rifthelm-materials.md, Part 2, item 5; yards.js) a system whose ship graveyards the pilot has visited: a hull
+	   broken in two, to the left of its star. M.yards: play.js yardList */
+	function yardMarks(ctx, rift) {
+		for (const y of M.yards) {
+			if (!!y.star.rift != rift) continue; const p = proj(y.at); if (!p || p[0] < -20 || p[1] < -20 || p[0] > W + 20 || p[1] > H + 20) continue;
+			const x = p[0] - 23, z = p[1] + 1, K = 1.35; ctx.fillStyle = '#c9a46a'; ctx.strokeStyle = '#020409'; ctx.lineWidth = 1;
+			for (const q of [[-8, 1, -1, -3.5, 0.5, -0.5, -1.5, 1, 0, 3, -7, 3.5], [2.5, -4.5, 7.5, -3, 8.5, 1, 3, 1.5, 4, -0.5, 1.5, -2]]) { ctx.beginPath(); for (let i = 0; i < q.length; i += 2) i ? ctx.lineTo(x + q[i] * K, z + q[i + 1] * K) : ctx.moveTo(x + q[i] * K, z + q[i + 1] * K); ctx.closePath(); ctx.fill(); ctx.stroke() }
+			M.hits.push({x, y: z, kind: 'star', s: y.star}); M.yardsShown.push({id: y.id, x, y: z});
+		}
+	}
+	/* a star's graveyards, in a line of its panel (none that the pilot has not visited) */
+	function yardLine(s) {
+		const y = (M.yards || []).find(q => q.id == s.id); if (!y) return null; const TT = window.RiftI18n ? window.RiftI18n.T : (q, v) => q.replace(/\{(\w+)\}/g, (m, k) => v && v[k] != null ? v[k] : m), ws = y.worlds.slice().sort(), pre = s.name + ' ', w = ws.map((x, i) => i && x.startsWith(pre) && ws[0].startsWith(pre) ? x.slice(pre.length) : x).join(', ') /* ("Vela b, c") */, n = Math.max(1, Math.ceil(y.left));
+		return y.left == Infinity ? TT('Ship graveyard, there for good: {w}', {w}) : n == 1 ? TT('Ship graveyard, 1 day left: {w}', {w}) : TT('Ship graveyard, {n} days left: {w}', {n, w});
 	}
 	/* (0.9.16) the buttons and the tab bar (Galaxy | Orrery): beside the buttons, or under them where they leave no room */
 	function bar() {
@@ -306,7 +325,7 @@ function create() {
 	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.carrier ? 46 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (M.sel && M.info.yard ? 18 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.carrier ? 46 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -320,6 +339,7 @@ function create() {
 			text(ctx, i.port, px + 12, y, {size: 12}); y += 18;
 			if (i.surface) { text(ctx, i.surface, px + 12, y, {size: 12}); y += 18 }
 			if (i.assault) { text(ctx, i.assault[0], px + 12, y, {size: 12, weight: 600, col: '#f2d36a'}); y += 18; text(ctx, i.assault[1], px + 12, y, {size: 12, col: C.muted}); y += 18 }   /* (0.9.32) */
+			if (i.yard) { text(ctx, i.yard, px + 12, y, {size: 12, weight: 600, col: '#c9a46a'}); y += 18 }   /* (yards.js) */
 			if (highSel()) { const TT = window.RiftI18n ? window.RiftI18n.T : q => q, one = M.here && dist(at(M.here), at(s)) <= M.range; text(ctx, M.high.name, px + 12, y, {size: 12, weight: 600, col: C.cyan}); y += 18; text(ctx, one ? TT('In your jump range: {k} jumps there', {k: M.high.keys.jump}) : TT('Beyond one jump: {k} plots a route', {k: M.high.keys.route}), px + 12, y, {size: 12, col: C.cyan}); y += 18 }   /* (0.9.99) */
 			text(ctx, i.planets, px + 12, y, {size: 12, col: C.muted}); y += 18;
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
@@ -368,7 +388,7 @@ function create() {
 			/* (L4.2b) and the sites you know there: a ruin field, an outlying ruin */
 			surface: (l => l.length ? 'On the ground: ' + l.join(', ') : null)([...ports.filter(q => q.surface && (!q.lone || (M.player && window.RiftExplore && window.RiftExplore.found(M.player, s.id, q.id)))).map(q => q.name),
 				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : [])]),
-			assault: assaultLine(s),
+			assault: assaultLine(s), yard: yardLine(s),
 			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null};
 	}
 	/* (0.9.32) a star's assault, in two lines: the one under way there, else the last ended this season */
