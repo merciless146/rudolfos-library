@@ -25,6 +25,7 @@ const Bd = isNode ? require('./fp-body.js') : root.RiftFpBody;
 const Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage, Hv = isNode ? require('./fp-hallview.js') : root.RiftFpHallView;
 const Cv = isNode ? require('./fp-convoy.js') : root.RiftFpConvoy;   /* (0.16.0) */
 const Lk = isNode ? require('./fp-look.js') : root.RiftFpLook;   /* (0.33.0) */
+const Af = isNode ? require('./fp-afar.js') : root.RiftFpAfar;   /* (Stage D, Part D10) */
 const Ob = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0) */
 const Rf = isNode ? require('./fp-rift.js') : root.RiftFpRift, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
@@ -76,28 +77,35 @@ function aimPoint(S, C, me) {
 	const far = add(C.p, C.f.map(x => x * 220)), b = (S.F || Fd).blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
 	for (const e of S.units) { if (e == me || !(e.state == 'alive' || e.state == 'downed')) continue; const P = B.bodyOf(e), t1 = B.rayHits(C.p, C.f, P.a, P.b, P.r), t2 = B.rayHits(C.p, C.f, P.head, P.head, 0.16); for (const t of [t1, t2]) if (t != null && t < best && t > 1.2) best = t }
 	return add(C.p, C.f.map(x => x * best)) }
+/* (Stage D, Part D10, item 1) models with a version for afar (fp-afar.js): what each may lose of its size, in metres (the Riftborn's
+   parts: a share of the part's own reach, since they come from 0.8 to 22 m high). Drawn so once that is less than a pixel */
+const FAR = {gun: 0.04, body: 0.08, rift: 0.05, limb: 0.1, cannon: 0.1, ship: 3, relay: 0.1, core: 0.05, pod: 0.2};
+function both(V, id, m, g) { V.R.upload(id, m); V.R.upload(id + ':far', Af.afar(m, g)); V.afar[id] = {g, r: Af.reach(m)} }
+const riftUp = (V, look) => { const P = Rf.made(look); for (const k in P) both(V, 'rift:' + look + ':' + k, P[k], k == 'limb' ? FAR.limb : FAR.rift * Af.reach(P[k])); V.rift[look] = 1 };
 /* ---------- the view ---------- */
 function create(R, opts) {
 	const cols = opts.cols;   /* {A: {field, second, visor}, B: {...}} */
 	const V = {R, cols, partsOf: {}, t0: 0, night: opts.night || 0, lite: opts.lite != null ? !!opts.lite : !!R.software, noFlash: false};   /* (0.9.0: lite, low quality or a software renderer; noFlash, reduced flashing) */
 	/* (0.6.0) the soldiers' bodies (fp-body.js) are built when first seen: by people, frame, side, wear and dirt step */
 	V.bodies = {}; V.st = {}; V.budget = 0; V.guns = {};
-	for (const [id, g] of Object.entries(Mo.GUNS)) { R.upload('gun:' + id, g.mesh); if (g.barrels) R.upload('gun:' + id + ':b', g.barrels); if (g.cyl) R.upload('gun:' + id + ':c', g.cyl); if (g.lev) R.upload('gun:' + id + ':l', g.lev); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder'], ['v', 'cover'], ['r', 'rod'], ['e', 'sel'], ['t', 'trg']]) if (g[part]) R.upload('gun:' + id + ':' + k, g[part]); if (g.mags) for (const f in g.mags) R.upload('gun:' + id + ':m:' + f, g.mags[f]) }
+	V.afar = {}; const up = (id, m, g) => both(V, id, m, g);
+	for (const [id, g] of Object.entries(Mo.GUNS)) { up('gun:' + id, g.mesh, FAR.gun); if (g.barrels) up('gun:' + id + ':b', g.barrels, FAR.gun); if (g.cyl) up('gun:' + id + ':c', g.cyl, FAR.gun); if (g.lev) up('gun:' + id + ':l', g.lev, FAR.gun); for (const [k, part] of [['d', 'drum'], ['g', 'gate'], ['s', 'ladder'], ['v', 'cover'], ['r', 'rod'], ['e', 'sel'], ['t', 'trg']]) if (g[part]) up('gun:' + id + ':' + k, g[part], FAR.gun); if (g.mags) for (const f in g.mags) up('gun:' + id + ':m:' + f, g.mags[f], FAR.gun) }
 	R.upload('rcase', Mo.rcase());   /* (0.32.0) */
 	R.upload('rocket', Mo.rocket()); R.upload('smoke', Mo.puff([0.5, 0.49, 0.48])); R.upload('steam', Mo.puff([0.82, 0.85, 0.88])); R.upload('trailCoil', Mo.bolt([0.5, 0.78, 1])); R.upload('nade', Mo.grenade()); R.upload('lgren', Mo.lgrenade()); R.upload('beamN', Mo.bolt([0.9, 0.84, 1]));
 	V.turn = {}; V.drum = {};
 	V.F = opts.field && opts.field.CLOSE ? opts.field : null;
 	/* (0.16.0) a Dreadnought road: its ground and what stands on it drawn as the open field's are; the convoy in each side's colours */
 	V.road = opts.field && opts.field.ROAD_FIELD ? opts.field : null; Mo.use(V.road);
-	if (V.road) { for (const sd of ['A', 'B']) { R.upload('crawler' + sd, Cv.crawler(cols[sd])); R.upload('turret' + sd, Cv.turret(cols[sd])); R.upload('convoyCarrier' + sd, Cv.carrier(cols[sd])) } R.upload('wreck', Cv.crawler(cols.A, true)); R.upload('uplink', Cv.uplink()) }
+	if (V.road) { for (const sd of ['A', 'B']) { R.upload('crawler' + sd, Af.afar(Cv.crawler(cols[sd]), 0)); R.upload('turret' + sd, Cv.turret(cols[sd])); R.upload('convoyCarrier' + sd, Af.afar(Cv.carrier(cols[sd]), 0)) } R.upload('wreck', Af.afar(Cv.crawler(cols.A, true), 0)); R.upload('uplink', Cv.uplink()) }
+	/* (Stage D, Part D10: the convoy is too big to be seen from far enough for less: only what lies inside its own boxes is left out) */
 	/* (0.11.1: each piece made around its own middle, so the renderer also leaves out what is past the screen's edges) */
 	/* (0.11.2) and each piece again as it is seen from afar (fp-hallview.js far), drawn past 28 m (12 at low quality) */
-	if (V.F) { const up = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
-		V.hall = up(Hv.build(V.F, {night: opts.night || 0, lite: V.lite}), ''); V.hallFar = {}; for (const p of up(Hv.build(V.F, {night: opts.night || 0, lite: true, far: true}), ':far')) V.hallFar[p.id] = p }
+	if (V.F) { const upHall = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
+		V.hall = upHall(Hv.build(V.F, {night: opts.night || 0, lite: V.lite}), ''); V.hallFar = {}; for (const p of upHall(Hv.build(V.F, {night: opts.night || 0, lite: true, far: true}), ':far')) V.hallFar[p.id] = p }
 	else { const ob = Mo.obstacles(); R.upload('works', ob.works); tiles(V, R);
-	const cn = Mo.cannon(); R.upload('cannonBase', cn.base); R.upload('cannonBarrel', cn.barrel); }
-	R.upload('beacon', Mo.beacon()); R.upload('relay', Mo.relay()); R.upload('relayCore', Mo.relayCore()); R.upload('pod', Mo.pod()); R.upload('sky', Mo.sky(null, 0, V.lite));
-	R.upload('carrierA', Mo.carrier(cols.A)); R.upload('carrierB', Mo.carrier(cols.B));
+	const cn = Mo.cannon(); up('cannonBase', cn.base, FAR.cannon); up('cannonBarrel', cn.barrel, FAR.cannon); }
+	R.upload('beacon', Mo.beacon()); up('relay', Mo.relay(), FAR.relay); up('relayCore', Mo.relayCore(), FAR.core); up('pod', Mo.pod(), FAR.pod); R.upload('sky', Mo.sky(null, 0, V.lite));
+	up('carrierA', Mo.carrier(cols.A), FAR.ship); up('carrierB', Mo.carrier(cols.B), FAR.ship);
 	/* each side's light (visors, beacons, bolts, the HUD's marks): its field colour brightened; the enemy's turned to a
 	   warning red when the two are hard to tell apart */
 	const hex = Mo.hex, bright = c => { const v = hex(c), m = Math.max(...v) || 1; return v.map(x => 0.2 + 0.8 * x / m) };
@@ -117,7 +125,7 @@ function create(R, opts) {
 /* (0.14.0) one of the Riftborn as items: its parts posed (fp-rift.js), lit where it stands, its veins in its kind's colour; a
    few points of its light so it shows far off */
 function riftItems(V, S, u, items, t) {
-	const look = u.look in Rf.LOOKS ? u.look : 'shardling'; if (!V.rift[look]) { const P = Rf.made(look); for (const k in P) V.R.upload('rift:' + look + ':' + k, P[k]); V.rift[look] = 1 }
+	const look = u.look in Rf.LOOKS ? u.look : 'shardling'; if (!V.rift[look]) riftUp(V, look);
 	const K = Bw.KINDS[u.kind] || {}, dead = u.state == 'dead' ? Math.max(0, t - (u.goneAt - (u.kind == 'hivewalker' ? 9 : u.recalled ? 0.6 : 4))) : null, i0 = items.length;
 	const aim = u.aim && u.state == 'alive' ? [u.aim.x, u.aim.y + 1.2, u.aim.z] : null, charge = u.charge != null && dead == null ? Math.min(1, (t - u.charge) / 2) : 0, red = u.surged ? [1, 0.22, 0.16] : null;
 	for (const q of Rf.pose(u, {t, aimAt: aim, seed: u.seed, vein: red || K.vein, dead, charge})) { items.push({id: 'rift:' + look + ':' + q.part, pos: q.pos, rot: q.rot, light: LIGHT, amb: AMB_U, vein: q.vein, veinC: q.veinC && !q.lanceTip ? (red || q.veinC) : q.veinC});
@@ -165,7 +173,7 @@ const gunLook = u => Lk && u.suit && u.suit.look && u.suit.look.w ? Lk.item(u.su
 const gunMesh = (u, o) => { const it = gunLook(u), g = Mo.GUNS[u.weapon], m = o ? Mo.gunWith(u.weapon, o).mesh : g.mesh; return it && it.tier != 'std' ? Lk.onGun(m, it, g.mz) : m };
 function gunId(V, u) { const Ws = u.suit.w[u.weapon], o = Ws && (Ws.sight == 'amber' ? 'reflex' : Ws.sight), own = Ar.own(u.weapon), it = gunLook(u), lk = it && it.tier != 'std' ? ':' + Lk.key(it) : '';
 	const sighted = own && o && o != own && Ar.OPTICS[o]; if (!sighted && !lk) return 'gun:' + u.weapon;
-	const id = 'gun:' + u.weapon + (sighted ? ':' + o : '') + lk; if (!V.guns[id]) { V.guns[id] = 1; V.R.upload(id, gunMesh(u, sighted ? o : null)) } return id }
+	const id = 'gun:' + u.weapon + (sighted ? ':' + o : '') + lk; if (!V.guns[id]) { V.guns[id] = 1; both(V, id, gunMesh(u, sighted ? o : null), FAR.gun) } return id }
 /* (0.8.0, item 8) the player's own weapon with the dirt it has gathered, and their arms, built when first seen */
 function ownGun(V, u) { const clean = gunId(V, u), step = Bd.stepOf(u.dirt || 0); if (!step) return clean; const id = clean + ':' + V.dirtKind + step;
 	if (!V.guns[id]) { if (V.budget <= 0) return clean; V.budget--; V.guns[id] = 1; const Ws = u.suit.w[u.weapon], g = Mo.GUNS[u.weapon]; V.R.upload(id, Bd.soil(gunMesh(u, Ws.sight == 'amber' ? 'reflex' : Ws.sight), V.dirtKind, step, g.mz)) } return id }
@@ -251,7 +259,7 @@ const SPARK = {servos: ['thR', [0, -0.45, 0.1]], cell: ['torso', [0, 0.3, -0.3]]
 function bodyId(V, u, step) { const size = (u.suit && u.suit.size) || 'medium', L = looksOf(u), key = 'b:' + u.side + ':' + (u.build || 'balanced') + ':' + size + ':' + (u.i % 2) + ':' + (step ? V.dirtKind + step : '0') + lookKey(L);
 	if (!V.bodies[key]) { if (step && V.budget <= 0) return bodyId(V, u, step - 1);   /* (0.11.1: at most one built every other frame, the cleaner one meanwhile: one is a few milliseconds' work) */
 		V.budget--; const P = Bd.body({build: u.build || 'balanced', size, cols: V.cols[u.side], seed: 11 + (u.i % 2) * 7 + (u.side == 'B' ? 3 : 0), dirt: step ? {kind: V.dirtKind, step} : null, look: L ? Lk.forBody(L) : null});
-		for (const n of Bd.PARTS) V.R.upload(key + n, P[n]); V.bodies[key] = 1 }
+		for (const n of Bd.PARTS) both(V, key + n, P[n], FAR.body); V.bodies[key] = 1 }
 	return key }
 function soldierItems(V, S, u, items, t) {
 	if (u.state == 'pod') return;
@@ -463,7 +471,7 @@ function tiles(V, R) {
 		V.tiles.push({id, c: [cx, 0, cz], half: w * 0.71, rocks: has}) }
 }
 /* (0.11.1) every soldier's clean body made before the battle is shown, not as each first comes into view */
-function prepare(V, S) { V.dirtKind = (S.dirt && S.dirt.kind) || 'mud'; for (const u of S.units) if (!u.rift) bodyId(V, u, 0); if (V.rift) for (const look of Object.keys(Rf.LOOKS)) { const P = Rf.made(look); for (const k in P) V.R.upload('rift:' + look + ':' + k, P[k]); V.rift[look] = 1 } }
+function prepare(V, S) { V.dirtKind = (S.dirt && S.dirt.kind) || 'mud'; for (const u of S.units) if (!u.rift) bodyId(V, u, 0); if (V.rift) for (const look of Object.keys(Rf.LOOKS)) riftUp(V, look) }
 function frame(V, S, me, cam, opts) {
 	opts = opts || {};
 	const t = S.t, items = [], C = camera(S, me, cam); V.lamps = []; V.me = me; V.camP = C.p; const glows = []; V.budget = (V.fr = (V.fr || 0) + 1) % 2 ? 1 : 0; V.dirtKind = (S.dirt && S.dirt.kind) || 'mud';
@@ -535,6 +543,7 @@ function frame(V, S, me, cam, opts) {
 	for (const u of S.units) if (u.lamp && u.state == 'alive' && u != me) { const hp = [u.x + Math.sin(u.yaw) * 0.18, u.y + B.eyeH(u) - 0.05, u.z + Math.cos(u.yaw) * 0.18]; V.lamps.push({pos: hp, radius: 0.1, col: [1, 0.95, 0.82], alpha: 0.95, min: 0.002}) }
 	/* fog and haze dim every lamp with its distance (the sky's own discs aside) */
 	if (fogK) for (const l of V.lamps) { if (l.sky) continue; const d = Math.hypot(l.pos[0] - C.p[0], l.pos[1] - C.p[1], l.pos[2] - C.p[2]); l.alpha = (l.alpha == null ? 1 : l.alpha) * Math.exp(-d * fogK * 0.8) }
+	V.farN = V.noFar ? 0 : Af.level(V.afar, items, C.p, (V.tall || 720) / (2 * Math.tan(C.fov * Math.PI / 360)), V.lite);   /* (what is far enough drawn with its lighter model; noFar: a test's, all in full) */
 	const F = {cam: {p: C.p, q: C.q}, fov: C.fov, items, glows, lamps: V.lamps, scale: V.scale, sharpen: V.sharpen}; if (V.F) F.near = 0.12;   /* (0.19.2: drawn at the resolution's share of the screen, sharpened onto it) */
 	if (st) { const fl = env.flash || 0; F.lightCol = st.light.col.map(x => x / (1 - AMB)); F.ambCol = st.light.amb.map(x => (x + 2.4 * fl) / AMB);
 		F.fog = {col: V.fogCol, k: fogK}; F.nightVision = env.nv ? 1 : 0;

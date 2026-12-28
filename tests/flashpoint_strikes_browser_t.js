@@ -49,11 +49,11 @@ const errs = [];
 		const start = async (assault, low) => { await f.evaluate(([id, low]) => { const o = FpDebug.offers(), c = id ? o.find(x => x.assault == id && !x.mode && x.P) : o.find(x => x.free && !x.mode && x.P) || o.find(x => x.mode == 'tdm' && x.P); if (!c) throw new Error('no offer');
 			c.W = {kind: 'clear', next: 'clear', at: 9999}; c.battleDay = RiftFpSky.when(c.P, c.day, 12); FpDebug.game.fs.graphics.quality = low ? 'low' : 'high'; window.FpBattle = null; FpDebug.battle(c, null) }, [assault, !!low]);
 			f = await until(() => window.FpBattle && FpBattle.S && FpBattle.S.t > 0.3);
-			await f.evaluate(low => { const R = FpBattle.R, fr0 = R.frame; R.frame = F => { const S = FpBattle.S, C = S.calls, q = C && C.strikes[0], H = (x, z) => RiftFpField.height(x, z); window.LASTF = {ids: F.items.map(i => i.id), lamps: F.lamps.length,
+			await f.evaluate(low => { const R = FpBattle.R, fr0 = R.frame; R.frame = F => { const S = FpBattle.S, C = S.calls, q = C && C.strikes[0], H = (x, z) => RiftFpField.height(x, z); window.LASTF = {ids: F.items.map(i => i.id.replace(/:far$/, ''))   /* (fp-afar.js: far off, a lighter model) */, lamps: F.lamps.length,
 					mark: q && !q.done ? F.lamps.filter(l => Math.abs(Math.hypot(l.pos[0] - q.x, l.pos[2] - q.z) - 12) < 0.2 && l.pos[1] < H(l.pos[0], l.pos[2]) + 1).length : 0,
 					fall: q && !q.done ? F.lamps.filter(l => Math.hypot(l.pos[0] - q.x, l.pos[2] - q.z) < 0.1 && l.pos[1] > 30).length : 0,
 					column: q && q.done ? F.lamps.filter(l => Math.hypot(l.pos[0] - q.x, l.pos[2] - q.z) < 0.1).length : 0,
-					pods: C ? F.items.filter(i => i.id == 'pod' && C.drops.some(d => Math.hypot(i.pos[0] - d.x, i.pos[2] - d.z) < 0.1)).length : 0}; return fr0(F) };
+					pods: C ? F.items.filter(i => i.id.replace(/:far$/, '') == 'pod' && C.drops.some(d => Math.hypot(i.pos[0] - d.x, i.pos[2] - d.z) < 0.1)).length : 0}; return fr0(F) };
 				const cx = CanvasRenderingContext2D.prototype, ft = cx.fillText; window.TEXTS = new Set(); cx.fillText = function (s, ...r) { TEXTS.add(String(s)); return ft.call(this, s, ...r) };
 				const B = FpBattle, me = B.me; B.cam.yaw = Math.atan2(-300 - me.x, -1400 - me.z); B.cam.pitch = 1.0 }, low);
 			/* (headless Chromium draws in software, which is lite: high quality is put back for the full sky) */

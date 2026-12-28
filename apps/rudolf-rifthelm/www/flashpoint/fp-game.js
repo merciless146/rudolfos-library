@@ -121,10 +121,10 @@ function run(o) {
 		const SHARP = {off: 0, low: 0.35, high: 0.8};
 		const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, res = Math.min(FS.graphics.res, lowP() ? 60 : 150) / 100, auto = FS.graphics.autoRes ? autoK : 1;
 			hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
-			if ((R.software && !/[?&]debug\b.*[?&]gpu\b|[?&]gpu\b.*[?&]debug\b/.test(location.search)) || R.kind != 'webgl') {   /* (the tests: ?debug&gpu, a software renderer taken as a card's) */ scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1) * Math.min(1, res) * auto; gl.width = Math.round(w * dpr * scale); gl.height = Math.round(h * dpr * scale); V.scale = V.sharpen = undefined; return }
+			if ((R.software && !/[?&]debug\b.*[?&]gpu\b|[?&]gpu\b.*[?&]debug\b/.test(location.search)) || R.kind != 'webgl') {   /* (the tests: ?debug&gpu, a software renderer taken as a card's) */ scale = Math.min(1, 1600 / (w * dpr)) * (R.software ? 0.6 : 1) * Math.min(1, res) * auto; gl.width = Math.round(w * dpr * scale); gl.height = Math.round(h * dpr * scale); V.tall = gl.height; V.scale = V.sharpen = undefined; return }
 			const cw = Math.min(3840, Math.round(w * dpr)), ch = Math.round(cw * h / w); gl.width = cw; gl.height = ch;
 			scale = Math.min(3840 / cw, res * (FS.graphics.quality == 'low' ? 0.75 : 1) * auto);
-			const sp = FS.graphics.sharp || 'auto'; V.scale = Math.abs(scale - 1) < 0.01 ? 1 : scale; V.sharpen = sp == 'auto' ? (scale < 0.99 ? Math.min(0.8, 0.2 + (1 - scale) * 1.2) : 0.2) : SHARP[sp] };
+			const sp = FS.graphics.sharp || 'auto'; V.scale = Math.abs(scale - 1) < 0.01 ? 1 : scale; V.tall = ch * V.scale; V.sharpen = sp == 'auto' ? (scale < 0.99 ? Math.min(0.8, 0.2 + (1 - scale) * 1.2) : 0.2) : SHARP[sp] };
 		fit(); addEventListener('resize', fit);
 		const v0 = Fs.viewOf(FS), cam = {yaw: me.yaw, pitch: 0, ads: 0, side: v0.side, fp: v0.fp, kick: 0, fov: FS.graphics.fov};
 		const g = {radio: [], spotted: {}, hurtFrom: [], hitAt: -9, bloom: 0, ads: false, moving: false, yaw: cam.yaw, scores: false, paused: false, nearDowned: false, hints: null, caps: [], fps: null};

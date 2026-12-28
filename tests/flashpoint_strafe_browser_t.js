@@ -50,7 +50,7 @@ const errs = [];
 		const start = async (assault, low) => { await f.evaluate(([id, low]) => { const o = FpDebug.offers(), c = id ? o.find(x => x.assault == id && !x.mode && x.P) : o.find(x => x.free && !x.mode && x.P) || o.find(x => x.mode == 'tdm' && x.P); if (!c) throw new Error('no offer');
 			c.W = {kind: 'clear', next: 'clear', at: 9999}; c.battleDay = RiftFpSky.when(c.P, c.day, 12); FpDebug.game.fs.graphics.quality = low ? 'low' : 'high'; window.FpBattle = null; FpDebug.battle(c, null) }, [assault, !!low]);
 			f = await until(() => window.FpBattle && FpBattle.S && FpBattle.S.t > 0.3);
-			await f.evaluate(low => { const R = FpBattle.R, fr0 = R.frame; R.frame = F => { window.LASTF = {ids: F.items.map(i => i.id), items: F.items.filter(i => /^(fighter|escort|carrier)/.test(i.id)).map(i => ({id: i.id, pos: i.pos})), lamps: F.lamps.map(l => l.pos)}; return fr0(F) };
+			await f.evaluate(low => { const R = FpBattle.R, fr0 = R.frame; R.frame = F => { window.LASTF = {ids: F.items.map(i => i.id.replace(/:far$/, ''))   /* (fp-afar.js: far off, a lighter model) */, items: F.items.filter(i => /^(fighter|escort|carrier)/.test(i.id)).map(i => ({id: i.id, pos: i.pos})), lamps: F.lamps.map(l => l.pos)}; return fr0(F) };
 				const cx = CanvasRenderingContext2D.prototype, ft = cx.fillText; window.TEXTS = new Set(); cx.fillText = function (s, ...r) { TEXTS.add(String(s)); return ft.call(this, s, ...r) };
 				const B = FpBattle, me = B.me; B.cam.yaw = Math.atan2(-300 - me.x, -1400 - me.z); B.cam.pitch = 1.0 }, low);
 			/* (headless Chromium draws in software, which is lite: high quality is put back for the full sky) */
