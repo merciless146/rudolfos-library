@@ -49,6 +49,12 @@ Object.assign(DR, {
 	rush: {k: 'x..x..x.x.xx..x.', s: '....x..x.x..x...', h: 'xxxxxxoxxxxxxxox', v: 1},
 	storm: {k: 'x.x...x.x.xx..x.', s: '....x.......x.xx', h: 'x.oxx.oxx.oxx.ox', v: 1},
 	pound: {k: 'x...x...x...x...', h: '..x...x...x...x.', v: 1}});
+/* Above the Asteroids' (a quiet piece written at half its felt pace: a step here is an eighth of its 140): a slow kick alone; its kit, the
+   kick off the beat and a rim on two and four; and a barer one */
+Object.assign(DR, {
+	pulse: {k: 'x...x...x...x...', h: '................', v: 0.5},
+	glide: {k: 'x..x.x..x..x...x', r: '..x...x...x...x.', h: 'xxx.xxx.xxx.xxxo', v: 0.6},
+	under: {k: 'x..x.x..x..x.x.x', r: '......x.......x.', h: '..x...x...x...x.', v: 0.6}});
 const HIGH = {rock: 'dbeat', punk: 'blast', roll: 'rush', push: 'storm', heart: 'pound'};
 const sixteenths = f => Array.from({length: 16}, (_, i) => [i / 4, f(i), 0.21, i % 4 == 0 ? 1 : 0.8]);
 const gallop = [0, 1, 2, 3].flatMap(b => [[b, 0, 0.42, 1], [b + 0.5, 0, 0.2, 0.8], [b + 0.75, 12, 0.2, 0.85]]);
@@ -69,9 +75,10 @@ const FORMS = {
 /* (Ascension) the cover's: its sequence comes in low after the drone, pads and bass, and stays to the end */
 FORMS.ascend = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 4], ['Pba', 'A', 8], ['Pbao', 'B', 8], ['pbaod', 'A', 8, k], ['pbaoltedc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
 	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['pbaod', 'A', 8, k], ['Pbao', 'A', 8], ['nPa', 'A', 4], ['n', 'A', 4]];
-/* (Above the Asteroids) its sequence waits until the low instruments have stood alone, then stays to the end */
-FORMS.above = k => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 8], ['nPbo', 'B', 8], ['Pbao', 'A', 8], ['pbaod', 'B', 8, k], ['pbaoltedc', 'A', 8, k, 'A'], ['pbaltod', 'B', 8, k, 'B'], ['pbae', 'A', 8],
-	['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, k, 'A2'], ['pbalhtod', 'B', 8, k, 'B'], ['Pbao', 'A', 8], ['nPb', 'A', 4], ['n', 'A', 4]];
+/* (Above the Asteroids, as re-made 2026-12-28) a drone piece at double time: a slow kick alone first, the whole kit and the sequence
+   after a fifth of the way, a stark stretch of bass and drums before the bridge, and its kits by name */
+FORMS.above = () => [['n', 'A', 4], ['nP', 'A', 4], ['nPb', 'A', 8], ['nPbod', 'B', 8, 'pulse'], ['Pbaod', 'A', 8, 'glide'], ['pbaode', 'B', 8, 'glide'], ['pbaoltdic', 'A', 8, 'glide', 'A'], ['pbaltod', 'B', 8, 'glide', 'B'],
+	['nbod', 'A', 8, 'under'], ['pailr', 'C', 8, null, 'C'], ['pbalhtoidc', 'A', 8, 'glide', 'A2'], ['pbalhtod', 'B', 8, 'glide', 'B'], ['Pbaod', 'A', 8, 'glide'], ['nPb', 'A', 4], ['n', 'A', 4]];
 /* a fighting piece's: an introduction (skipped when a fight begins), then round and round. l: the melody plays at medium too */
 const fight = (k1, k2) => [['Pb', 'A', 4], ['', 'A', 8, k1], ['l', 'A', 8, k1], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k2], ['l', 'B', 8, k2], ['l', 'A', 8, k1], ['', 'C', 8, k2], ['l', 'B', 8, k2], ['', 'A', 8, k1], ['l', 'C', 8, k1], ['l', 'B', 8, k2], ['l', 'A', 8, k2]];
 /* a synth fight's (Dead Reckoning): as a band's, with two breaks (x), where the drums fall back to a heartbeat, the sequence is left
@@ -120,19 +127,25 @@ const TRACKS = [
 		lead: {A: ['0:11:2 2:10:1 3:8:1', '0:8:3 3:6:1', '0:9:2 2:11:1 3:13:1', '0:11:4'], A2: ['0:13:1.5 1.5:11:.5 2:9:2', '0:11:2 2:8:2', '0:13:1 1:14:1 2:16:2', '0:13:2 2:11:2'],
 			B: ['0:9:2 2:7:2', '0:9:3 3:6:1', '0:9:1.5 1.5:11:1.5 3:12:1', '0:13:4'], C: ['0:7:2 2:10:2', '0:9:2 2:6:2', '0:8:2 2:11:2', '0:12:2 2:9:2']},
 		form: FORMS.ascend('soft')},
-	/* (the owner, 2026-12-27) Above the Asteroids: an answer to "Below the Asteroids" by RealX (Jon H Haraldsson), a released song.
-	   What it keeps of that song is its character, by measuring it: its pace, a minor key's four chords going round a bar each (i, VI,
-	   VII, v), and a sequence turning over a deep bass. The song is in C minor and its sequence runs in sixes; this is in D minor, ten
-	   semitones lower, and in plain fours. The melody, the sequence, the other chords and the form are the game's own: none of the
-	   song's tune or sound is in it */
-	{id: 'above', name: 'Above the Asteroids', artist: OWN + ', inspired by RealX', mood: 'ambient', bpm: 73, root: 26, ao: 36, arpKind: 'seq', leadKind: 'hero',
-		prog: {A: [0, 5, 6, 4], B: [3, 5, 0, 6], C: [5, 6, 3, 4]}, bassMin: 26,
-		bass: [[0, 0, 1.4, 1], [1.5, 0, 0.45, 0.7], [2, 0, 1.4, 0.9], [3.5, 12, 0.45, 0.6]],
-		arp: {step: 0.25, seq: [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 3, 1, 4, 2, 1, 2], v: 0.45},
-		bell: [[0.5, 3], [1.75, 5], [3.5, 4]], hol: [[0, 0, 0.8], [1.5, 2, 0.6], [2.5, 0, 0.7], [3.25, 1, 0.5]], tap: '....x..g....x...',
-		lead: {A: ['0:9:1.5 1.5:10:.5 2:11:2', '0:12:1 1:11:1 2:9:2', '0:10:1.5 1.5:11:.5 2:13:2', '0:11:3 3:10:1'], A2: ['0:14:1.5 1.5:12:.5 2:11:2', '0:12:1.5 1.5:14:.5 2:16:2', '0:15:2 2:13:2', '0:13:1 1:15:1 2:11:2'],
-			B: ['0:10:2 2:12:2', '0:14:3 3:12:1', '0:11:1.5 1.5:12:.5 2:14:2', '0:13:2 2:10:2'], C: ['0:9:4', '0:10:2 2:13:2', '0:12:2 2:14:2', '0:15:2 2:13:2']},
-		form: FORMS.above('soft')},
+	/* (the owner, 2026-12-27; re-made whole 2026-12-28: "a complete re-work, with a key change to B minor and a bit faster pace")
+	   Above the Asteroids: an answer to "Below the Asteroids" by RealX (Jon H Haraldsson), a released song, after a fan's remix of it
+	   the owner gave as "MUCH closer to what we are trying to create" (AlienHand's). What it keeps of the remix is its character, by
+	   measuring it: B minor held like a drone with few changes of chord, a heavy bass that never lets go, a driving beat with the kick off
+	   the beat (134 there; 140 here, written as 70 so that a quiet piece's rules hold), a slow melody of long clear notes, a stark
+	   stretch of bass and drums alone, a break before the last and fullest part. The chords, the sequence, the bass line, the drum
+	   patterns and the melody are the game's own: none of the song's or the remix's tune or sound is in it.
+	   sub: its bass is the deep one (V.sub); arp.mask: the sequence's rests (32 steps a bar) */
+	{id: 'above', name: 'Above the Asteroids', artist: OWN + ', inspired by RealX', mood: 'ambient', bpm: 70, root: 35, ao: 24, arpKind: 'seq', leadKind: 'glass', sub: true,
+		prog: {A: [0, 0, 5, 3], B: [5, 6, 0, 0], C: [3, 5, 6, 4]},
+		bass: [[0, 0, 0.7, 0.8], [0.75, 0, 0.2, 0.55], [1, 0, 0.45, 0.68], [1.5, 0, 0.45, 0.6], [2, 0, 0.7, 0.76], [2.75, 0, 0.2, 0.55], [3, 0, 0.45, 0.68], [3.5, 12, 0.45, 0.48]],
+		arp: {step: 0.125, seq: [0, 0, 3, 0, 2, 0, 3, 1, 0, 0, 4, 0, 2, 3, 1, 0, 0, 0, 3, 0, 2, 0, 5, 3, 0, 4, 3, 2, 1, 3, 2, 0], v: 0.42,
+			mask: 'x.xxx.x.x.xx.xx.x.xxx.x.xxx.x.xx', acc: [0, 6, 10, 16, 22, 26]},
+		bell: [[0.5, 3], [1.75, 5], [3.25, 4]], hol: [[0, 0, 0.8], [0.75, 2, 0.5], [1.5, 0, 0.6], [2.5, 2, 0.7], [3.25, 1, 0.5]], tap: '..x...x...x..gx.',
+		lead: {A: ['0:11:4', '0:9:3 3:10:1', '0:12:2 2:9:2', '0:10:4', '0:7:2 2:11:2', '0:9:1 1:11:3', '0:12:3 3:11:1', '0:10:2 2:7:2'],
+			A2: ['0:14:4', '0:11:2 2:14:2', '0:12:2 2:14:2', '0:14:1 1:12:3', '0:11:2 2:9:2', '0:13:1 1:14:3', '0:16:3 3:14:1', '0:12:2 2:10:2'],
+			B: ['0:12:4', '0:13:2 2:10:2', '0:11:4', '0:9:2 2:7:2', '0:9:2 2:12:2', '0:13:3 3:12:1', '0:11:1 1:14:3', '0:11:4'],
+			C: ['0:10:4', '0:9:4', '0:8:4', '0:8:2 2:11:2', '0:12:4', '0:14:4', '0:13:2 2:15:2', '0:15:2 2:13:2']},
+		form: FORMS.above()},
 	{id: 'burn', name: 'Burn Vector', artist: OWN, mood: 'combat', rock: true, bpm: 128, root: 28, lo: 12, leadKind: 'gtr', enter: 4, chug: CHUG.a, riff: [[[0, 1.4], [2, 1.4]], [[0, 0.7], [0.75, 0.6], [1.5, 1.8], [3.5, 0.45]]],
 		prog: {A: [0, 5, 6, 0], B: [0, 2, 6, {r: 4, maj: true}], C: [5, 6, 0, 0]}, bass: eighths, bassHi: sixteenths(i => i % 4 == 2 ? 12 : 0), bassLow: [[0, 0, 1.8, 1], [2, 0, 1.8, 0.9]], arp: {step: 0.25, seq: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1], v: 0.36},
 		hol: [[0.75, 0, 0.8], [1.5, 2, 0.7], [2.75, 0, 0.8], [3.25, 2, 0.6], [3.5, 0, 0.7]], stab: [0, 1.5, 3],
@@ -328,6 +341,9 @@ function voices(C, out, raw) {
 				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.2 * v, t + 0.012); a.gain.setValueAtTime(0.17 * v, t + d); a.gain.linearRampToValueAtTime(0, e);
 				const vib = d > 0.45 ? g(0) : null; if (vib) { const lfo = osc('sine', 5.6, t, e); lfo.connect(vib); vib.gain.setValueAtTime(0, t + 0.2); vib.gain.linearRampToValueAtTime(14, t + 0.5) }
 				for (const dt of [-16, -7, 0, 7, 16]) { const o = osc('sawtooth', f, t, e, dt); o.connect(g(dt ? 0.6 : 0.9, lp)); if (vib) vib.connect(o.detune) } return }
+			/* a glass voice: a sine with a little of its octave, swelling in, long in the echo and the room */
+			if (kind == 'glass') { const a = g(0); a.connect(dry); a.connect(g(0.6, echo)); a.connect(g(0.7, room)); osc('sine', f, t, e).connect(a); osc('sine', f * 2, t, e).connect(g(0.12, a)); osc('triangle', f, t, e, 6).connect(g(0.2, a));
+				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.115 * v, t + 0.07); a.gain.setValueAtTime(0.108 * v, t + d); a.gain.linearRampToValueAtTime(0, e); return }
 			/* a whistle: nearly a sine, breathy at its start, with a slow deep vibrato */
 			if (kind == 'sine') { const a = g(0); a.connect(dry); a.connect(g(0.45, echo)); a.connect(g(0.6, room)); const o1 = osc('sine', f, t, e), o2 = osc('triangle', f, t, e); o1.connect(a); o2.connect(g(0.25, a));
 				a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.14 * v, t + 0.07); a.gain.setValueAtTime(0.12 * v, t + d); a.gain.linearRampToValueAtTime(0, e);
@@ -436,7 +452,7 @@ function voices(C, out, raw) {
 		bar(T, bar, t0, level, hit) {
 			const E = events(T, bar, level, hit); if (!E) return false; const b = 60 / T.bpm;
 			for (const e of E) { const t = t0 + e.t * b, k = e.k;
-				if (T.synth && SYNTH[k]) V[SYNTH[k]](t, e.d * b, e.n, e.v);
+				if ((T.synth || T.sub) && SYNTH[k]) V[SYNTH[k]](t, e.d * b, e.n, e.v);
 				else if (k == 'ping') V.ping(t, e.d * b, e.n, e.v);
 				else if (T.rock && ROCK[k]) V[ROCK[k]](t, k == 'bass' ? e.d * b : e.v, k == 'bass' ? e.n : undefined, e.v);
 				else if (k == 'pad' || k == 'air' || k == 'stab' || k == 'keys' || k == 'drone' || k == 'gtr') V[k](t, e.d * b, e.n, e.v); else if (k == 'chug') V.chug(t, e.d, e.n, e.v); else if (k == 'bass' || k == 'lead') V[k](t, e.d * b, e.n, e.v, e.kind); else if (k == 'arp') V.arp(t, e.d * b, e.n, e.v, e.pan, e.kind, e.open); else if (k == 'bell') V.bell(t, e.n, e.v, e.pan);
