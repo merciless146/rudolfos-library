@@ -4,7 +4,7 @@
    of how much of it lies on the world, the glint on a world to click, the names of worlds observed, the magnification, and
    at the right the observed world's readout. o: {x, y (the reticle, px), mag, state: 'search' | 'near' | 'glint' | 'seen',
    cover (0 to 1), fit, marks: [{x, y, r (px), glint, seen, name}], name, sub, rows: [[label, value]], title, hints: [text],
-   msgs: [{text, col}], prompt, t}. No game rules here. GPL-2.0-or-later. ===== */
+   signal (a distress signal listened to: distress.js), msgs: [{text, col}], prompt, t}. No game rules here. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const C = {cyan: '#6cc9e8', amber: '#f2a33a', green: '#7fd1a8', text: '#e8edf6', muted: '#9fb0cc', panel: 'rgba(8,14,26,0.86)', line: '#2a3a5c', gold: '#f2d36a'};
@@ -66,6 +66,16 @@ function draw(ctx, W, H, o) {
 		text(ctx, o.found.pct + '%', fx, 56, {align: 'right', mono: true, size: 24, weight: 600, col: done ? C.green : C.cyan});
 		if (o.found.sub) text(ctx, o.found.sub, fx, 74, {align: 'right', size: 12, col: C.muted});
 		const bw = 120; ctx.fillStyle = C.line; ctx.fillRect(fx - bw, 82, bw, 3); ctx.fillStyle = done ? C.green : C.cyan; ctx.fillRect(fx - bw, 82, bw * Math.min(1, o.found.pct / 100), 3) }
+	/* (distress.js) a distress signal listened to, for the eye: its line, static that turns into Morse, how clear it is, in a word,
+	   and warmer or colder. o.signal: {clear (0 to 1), title, word, way (1, -1, 0), wayWord, trace: [-1 to 1]} */
+	if (o.signal) {
+		const s = o.signal, w = Math.min(340, W - 32), h = 62, bx = Math.round((W - w) / 2), by = (o.rows && o.rows.length && W < 700 ? panelAt(W, H, o.rows.length).y : H - 6) - h - 8, sc = s.clear >= 0.85 ? C.amber : s.clear >= 0.4 ? C.cyan : C.muted;
+		ctx.fillStyle = C.panel; ctx.fillRect(bx, by, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
+		text(ctx, s.title, bx + 10, by + 16, {mono: true, size: 11, weight: 600, col: sc}); text(ctx, s.word, bx + w - 10, by + 16, {size: 12, weight: 600, col: sc, align: 'right'});
+		const n = s.trace.length, tw = w - 20; ctx.strokeStyle = sc; ctx.lineWidth = 1.2; ctx.beginPath(); s.trace.forEach((v, i) => { const x = bx + 10 + i / (n - 1) * tw, y = by + 33 - v * 11; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y) }); ctx.stroke();
+		ctx.fillStyle = C.line; ctx.fillRect(bx + 10, by + 51, tw - 90, 4); ctx.fillStyle = sc; ctx.fillRect(bx + 10, by + 51, (tw - 90) * Math.max(0, Math.min(1, s.clear)), 4);
+		if (s.way) text(ctx, (s.way > 0 ? '▲ ' : '▼ ') + s.wayWord, bx + w - 10, by + 56, {size: 12, weight: 600, align: 'right', col: s.way > 0 ? C.amber : C.cyan});
+	}
 	/* at the right: the observed world's readout */
 	let panel = null;
 	if (o.rows && o.rows.length) {

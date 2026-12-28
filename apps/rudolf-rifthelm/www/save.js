@@ -217,6 +217,8 @@ function cleanExplore(e) {
 	if (e.site !== undefined) e.site = obj(e.site) ? Object.fromEntries(Object.entries(e.site).filter(([k, v]) => typeof k == 'string' && k.length <= 160 && siteOk(v))) : {};
 	/* (M6.1) the Core's chart packs held: {pack id: day bought}; anything else there is dropped */
 	if (e.charts !== undefined) e.charts = obj(e.charts) ? Object.fromEntries(Object.entries(e.charts).filter(([k, v]) => /^cp:-?\d{1,3}:-?\d{1,3}:-?\d{1,3}$/.test(k) && num(v)).slice(0, 2000)) : {};
+	/* (yards.js) the ship graveyards visited and the rumours of others bought */
+	const Y = typeof module != 'undefined' ? require('./yards.js') : window.RiftYards; for (const k of ['yards', 'rumours']) if (e[k] !== undefined) e[k] = Y ? Y.clean(e[k]) : obj(e[k]) ? e[k] : {};
 	return e;
 }
 /* put saved module health back on a fresh fit (unknown modules are ignored; health never above the pool) */
