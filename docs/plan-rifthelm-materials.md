@@ -248,7 +248,7 @@ modules later on in development" (the owner); sodium colours them yellow-white a
 1. Part 3 (lithium and sodium) with the city lights' colours.
 2. Part 2, items 1 to 4 (plutonium from high-tech markets).
 3. Part 2, item 5: the graveyards of ended wars, in both galaxies.
-4. Parts 1 and 2, item 6 with the crafting work, which has its own plan to come.
+4. Parts 1 and 2, item 6 with the crafting work, planned in [plan-rifthelm-crafting.md](plan-rifthelm-crafting.md).
 
 ## For the owner to decide
 
