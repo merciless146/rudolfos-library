@@ -118,6 +118,10 @@ async function frame(pg, test, tries, arg) {
 		ok('11. a turning world, from the side: its lights over its night side, deep into it, and none by day', T[nightSide] > Of[nightSide] + 60 && T[daySide] <= Of[daySide] + 6, {T, Of, nightSide});
 		ok('12. a tidally locked world: its lights in the band at the edge of day, and none on the night side beyond (nor in the full day)', Lk.mid > Of.mid + 60 && Lk[nightSide] <= Of[nightSide] + 12 && Lk[daySide] <= Of[daySide] + 6, {Lk, Of, nightSide});
 		if (process.env.KEEP_SHOTS) for (const n of ['night-cyan', 'night-red', 'night-two', 'side-turn', 'side-lock']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
+		/* (Part 9, item 8) a Wasteland world: half the lights of another for the same head count (six tenths of a full world's, all a habitable one shows) */
+		const W0 = await f.evaluate(() => [0.6, RiftLights.half(0.6)]), wAll = await view(-1, [W0[0], seed], 'night-other.png'), wHalf = await view(-1, [W0[1], seed], 'night-waste.png');
+		ok('12b. a Wasteland world shows about half the lights another would for the same head count', (wHalf - nOff) / (wAll - nOff) > 0.35 && (wHalf - nOff) / (wAll - nOff) < 0.65, {W0, wAll, wHalf, nOff});
+		if (process.env.KEEP_SHOTS) for (const n of ['night-other', 'night-waste']) fs.copyFileSync(path.join(W, n + '.png'), path.join(process.env.KEEP_SHOTS, 'lights-' + n + '.png'));
 		ok('13. no errors', !errs.length, errs);
 	} finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(P + '/' + (P + F) + ' passed'); process.exit(F ? 1 : 0);

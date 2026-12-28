@@ -31,7 +31,8 @@ Part 9, item 5 (the ports' markets) built (2026-12-28, the PR of branch `rw-mark
 `tests/rifthelm_wastemarket_browser_t.js`; "Part 9, item 5 as built" below).
 Part 9, item 6 (missions) built (2026-12-28, the PR of branch `rw-missions`; `wastework.js`,
 `tests/rifthelm_wastework_t.js`, `tests/rifthelm_wastework_browser_t.js`; "Part 9, item 6 as built" below).
-**Open in Part 9:** the drawing of item 1, and item 8's half lights. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
+Part 9, item 8's half lights built (2026-12-28, the PR of branch `rw-lights`; "Part 9, item 8's lights as built" below).
+**Open in Part 9:** the drawing of item 1, with the dark rings about the Riftborn's marks. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
@@ -336,7 +337,7 @@ produces red, etc)".
      colour; a great city can have quarters of two), equal shares.
    - **A locked world:** all of its lights from the edge of day to about 15 degrees into the night side, fading out by 25
      degrees into it and by 20 degrees into the day.
-   - **A Wasteland world's half lights** (Part 9, item 8) and the dark rings about the Riftborn's marks (Part 9, item 1)
+   - **A Wasteland world's half lights** (Part 9, item 8; built since, with Part 9) and the dark rings about the Riftborn's marks (Part 9, item 1)
      are not built here: they belong to Part 9's drawing.
 8. Tests: the thickness for a head count is unchanged; the same world gives the same towns; no lamp on sea, ice or high
    mountain; a copper world's are cyan, a lithium world's red, a sodium world's yellow-white, a coal world's and a plain
@@ -428,7 +429,7 @@ follows is for a system with at least one of them. Numbers are *start*.
   and its sites' data. On top of the Rift's doubling. Not the inscriptions and relics found there, which are goods.
 - **People at half pace** (`colonies.js` `COL.wastelandPace`): the gap to the colony's cap closes by 30% in two seasons
   where another colony's closes in one. The cap is unchanged.
-- **Not built here:** a Wasteland world's half lights (item 8's second half: `lights.js`, the lights' track).
+- **Not built with these:** a Wasteland world's half lights (item 8's second half): built since, below.
 
 ### The owner's answers of 2026-12-28 (what is left of Part 9)
 
@@ -510,6 +511,16 @@ follows is for a system with at least one of them. Numbers are *start*.
   again the same day. A wing can share them.
 - **Found on the way and mended:** 5 t of munitions in the hold at any port of its system finished a surface delivery
   contract, whatever it asked for.
+
+### Part 9, item 8's lights as built
+
+- **Half the lights** (`lights.js` `half`) is read as half the lamps lit, not half of the number the lights' thickness is
+  given by: at half the thickness both the towns' reach and their fullness fall, and a world would show a fifth to a third
+  of the lamps. The thickness that lights half as many is fitted to the towns' own field over many worlds.
+- **For any head count:** half, within a tenth, from about a million people; with fewer the towns are so few that half of
+  them cannot be told, and the world keeps the faintest lights there are rather than none.
+- **Which worlds:** those of type `Wasteland` alone, a colony's own among them; the other worlds of the system are as they
+  were. Its people come at half pace already (above), so its night side fills in late on both counts.
 
 ## Order of building
 

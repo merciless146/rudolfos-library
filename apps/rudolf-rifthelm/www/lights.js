@@ -21,6 +21,7 @@
      equally among them (each town one colour).
    - A tidally locked world (band()): its towns' lights show in its habitable band, where the star never sets: at full
      strength in the dusk towards the night side, fading towards the full day; the night side beyond stays dark.
+   - A Wasteland world shows half the lights another would for the same head count (Part 9 item 8: half()).
    - Dimming under cloud (Part 8 item 3) waits for the clouds (Part 6). */
 (function (root) {
 'use strict';
@@ -34,8 +35,15 @@ const level = pop => Math.max(0, Math.min(1, (Math.log10(Math.max(1, pop || 0)) 
 function density(p, pop, colonyWorld) {
 	if (!p || p.gas) return 0;
 	const k = kindOf(p), w = Math.max(k ? LIGHTS.kinds[k] : 0, colonyWorld != null && p.name == colonyWorld ? LIGHTS.colony : 0);
-	return Math.round(level(pop) * w * 1000) / 1000;
+	const d = level(pop) * w;
+	return Math.round((p.type == 'Wasteland' ? half(d) : d) * 1000) / 1000;
 }
+/* (Part 9, item 8) "a Wasteland world shows half the lights another world would for the same head count": half the lamps, not
+   half the thickness. A world of half the thickness shows a quarter to a third of the lamps, since both the towns' reach
+   and their fullness follow it (towns, below); this is the thickness at which half as many are lit, fitted to the towns'
+   own field over many worlds (tests/rifthelm_lights_t.js), and never none where there were some */
+const HALF = [0.064, 0.06, 0.125];
+const half = d => d > 0 ? Math.max(0.01, d - HALF[0] - HALF[1] * d - HALF[2] * d * d) : 0;
 /* ---------- colours ---------- */
 const COLOURS = {Copper: [0.4, 0.95, 1], Lithium: [1, 0.2, 0.14], Sodium: [1, 0.94, 0.66], Coal: [1, 0.8, 0.48]}, ORDER = ['Copper', 'Lithium', 'Sodium', 'Coal'];
 const NAMES = {Copper: 'cyan', Lithium: 'red', Sodium: 'yellow-white', Coal: 'amber'};
@@ -81,6 +89,6 @@ function towns(dn, dens, seed) {
 	return {share: g * (0.35 + 0.65 * dens), pick: d - Math.floor(d)};
 }
 const colourAt = (L, pick) => L.cols[Math.min(L.cols.length - 1, Math.floor(pick * L.cols.length))];
-const RiftLights = {LIGHTS, kindOf, level, density, COLOURS, ORDER, NAMES, materials, colours, look, BAND, band, night, TOWNS, cRnd, cNoise, field, levelAt, towns, colourAt};
+const RiftLights = {LIGHTS, kindOf, level, density, half, COLOURS, ORDER, NAMES, materials, colours, look, BAND, band, night, TOWNS, cRnd, cNoise, field, levelAt, towns, colourAt};
 if (typeof module != 'undefined') module.exports = RiftLights; else root.RiftLights = RiftLights;
 })(this);
