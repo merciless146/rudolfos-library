@@ -71,7 +71,9 @@ async function frame(pg, test, tries, arg) {
 				const q = [1 + d[2], -d[1], d[0], 0], n = Math.hypot(...q) || 1; D.s.q = n > 1e-6 ? q.map(v => v / n) : [0, 1, 0, 0];
 			}, [lit[0].name, side, city, look || AMBER, !!across]);
 			await sleep(700);
-			const file2 = path.join(W, file); await pg.screenshot({path: file2});
+			/* (the scene alone: the music's Now Playing card, with its amber line, comes and goes over the world and was counted as lights) */
+			await f.evaluate(() => { const e = document.createElement('style'); e.id = 'onlyScene'; e.textContent = 'body > :not(#gl) { visibility: hidden !important }'; document.head.appendChild(e) });
+			const file2 = path.join(W, file); await pg.screenshot({path: file2}); await f.evaluate(() => document.getElementById('onlyScene').remove());
 			return pxCount([file2], [250, 60, 850, 560], ([r, g, b]) => r > 70 && r > b + 25 && g > b + 8);
 		};
 		const count = (file, crop, fn) => pxCount([path.join(W, file)], crop || [250, 60, 850, 560], fn);

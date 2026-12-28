@@ -35,12 +35,20 @@ function draw(H, S, me, C, g) {
 	const cx = H.ctx, W = cx.canvas.width, Ht = cx.canvas.height, k = Math.min(W / 1280, Ht / 720) * (g.scale || 1), tr = H.tr, t = S.t, O = Object.assign({}, OPT0, H.opt || {});
 	const blink = f => O.noFlash || f;   /* (reduced flashing: a warning steady) */
 	cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, Ht);
-	const font = (px, w, f) => { cx.font = (w || 600) + ' ' + Math.round(px * k) + 'px ' + (f || SANS) };
+	const font = (px, w, f, exact) => { cx.font = (w || 600) + ' ' + (exact ? (px * k).toFixed(2) : Math.round(px * k)) + 'px ' + (f || SANS) };
 	/* what stands at the sides: the buttons and the side columns' lines, {l, t, r, b}. A line across the middle is drawn smaller where it would reach one
 	   (how wide a line is depends on the language and on the computer's fonts, so it is measured) */
 	const obs = g.touch ? [g.touch.top, g.touch.grid] : [];
 	const room = (y, px) => { let h = W / 2 - 8 * k; for (const q of obs) if (q.t < y + px * 0.3 * k && q.b > y - px * 0.85 * k) h = Math.min(h, (q.l > W / 2 ? q.l - W / 2 : W / 2 - q.r) - 6 * k); return h };
-	const text = (s, x, y, al, col, px, w, f) => { px = px || 14; font(px, w, f); if (al == 'center' && x == W / 2) { const q = 2 * room(y, px) / cx.measureText(s).width; if (q < 1) font(px * Math.max(0.5, q), w, f) } cx.textAlign = al || 'left';
+	/* (one that would come out under half its size stands in two lines instead, in the place of the one. Some fonts' letters are whole points wide, so a
+	   smaller size is measured again) */
+	const halves = s => { let at = -1; for (let i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) if (at < 0 || Math.abs(i - s.length / 2) < Math.abs(at - s.length / 2)) at = i; return at < 0 ? [s] : [s.slice(0, at), s.slice(at + 1)] };
+	const text = (s, x, y, al, col, px, w, f) => { px = px || 14; font(px, w, f);
+		if (al == 'center' && x == W / 2) { const wide = l => l[1] ? Math.max(cx.measureText(l[0]).width, cx.measureText(l[1]).width) : cx.measureText(l[0]).width, h = 2 * room(y, px), full = wide([s]), l = full * 0.5 > h ? halves(s) : [s]; let z = Math.min(l[1] ? 0.6 : 1, h / (l[1] ? wide(l) : full));
+			if (z < 1) { font(px * z, w, f, true); for (let i = 0; i < 8 && wide(l) > h; i++) font(px * (z *= 0.96), w, f, true) }
+			if (l[1]) { const v = wide(l); put(l[0], x, y - 0.34 * px * k, al, col); put(l[1], x, y + 0.3 * px * k, al, col); return v } }
+		put(s, x, y, al, col); return 0 };   /* (how wide its two lines are, if two) */
+	const put = (s, x, y, al, col) => { cx.textAlign = al || 'left';
 		if (O.contrast) { cx.lineJoin = 'round'; cx.lineWidth = 3.5 * k; cx.strokeStyle = 'rgba(0,0,0,.95)'; cx.strokeText(s, x, y) } else { cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(s, x + 1.5 * k, y + 1.5 * k) } cx.fillStyle = col || '#e6e8e0'; cx.fillText(s, x, y) };
 	const side = (s, x, y, al, col, px, w, f) => { text(s, x, y, al, col, px, w, f); const v = cx.measureText(s).width; obs.push({l: al == 'right' ? x - v : x, r: al == 'right' ? x : x + v, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
 	const bar = (x, y, w, h, f, col, back) => { cx.fillStyle = back || (O.contrast ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.45)'); if (O.contrast) cx.fillRect(x - 1.5 * k, y - 1.5 * k, w + 3 * k, h + 3 * k); cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, f)), h) };
@@ -74,22 +82,23 @@ function draw(H, S, me, C, g) {
 		cx.fillStyle = '#efc488'; cx.fillRect(mid - 1, by - 2 * k, 2, h + 4 * k) }
 		if (beside) { let ly = y + h + (Orb ? 14 : 33) * k; L.forEach((l, i) => { text(l[0], x, ly, 'left', l[1], 11, l[2]); ly += (i ? 15 : 16) * k }); orbY = ly; return }
 		if (me.state != 'alive') { L.splice(1, L.length - 1, ...(last && Orb ? [last] : [])); wide.splice(1, wide.length - 1, ...(last && Orb ? [wide[wide.length - 1]] : [])) }   /* (their own screen needs the room) */
-		const gap = 16 * k; low = Orb ? by + h : low + 3 * k; for (let i = 0; i < L.length;) { let n = 1, sum = wide[i]; while (i && i + n < L.length && sum + gap + wide[i + n] < Math.min(540 * k, 2 * room(low + 14.5 * k, 11))) sum += gap + wide[i + n++]; low += 14.5 * k; let q = W / 2 - sum / 2; midL = Math.min(midL, q); midR = Math.max(midR, q + sum); for (; n > 0; n--, i++) { text(L[i][0], q, low, 'left', L[i][1], 11, L[i][2]); q += wide[i] + gap } } };
+		const gap = 16 * k; low = Orb ? by + h : low + 3 * k; for (let i = 0; i < L.length;) { let n = 1, sum = wide[i]; while (i && i + n < L.length && sum + gap + wide[i + n] < Math.min((tLow ? 1000 : 540) * k, 2 * room(low + 14.5 * k, 11))   /* (held upright, nothing stands beside them: fewer lines, clear of the buttons below) */) sum += gap + wide[i + n++]; low += 14.5 * k; let q = W / 2 - sum / 2; midL = Math.min(midL, q); midR = Math.max(midR, q + sum); if (n == 1) { text(L[i][0], W / 2, low, 'center', L[i][1], 11, L[i][2]); i++; continue }   /* (alone and too long: smaller) */
+			for (; n > 0; n--, i++) { text(L[i][0], q, low, 'left', L[i][1], 11, L[i][2]); q += wide[i] + gap } } };
 	/* (0.7.0) the visor broken: no marks over friends or enemies (the downed still call) */
 	const marks = me.state != 'alive' || Dm.works(me, 'visor');
 	/* ---- the left column: (0.2.0) the local time and the weather, the lamp and night vision when on; the frame rate, a line for each figure; then
 	   (Bulwark) the walls. On a touch screen the first two at the right, the top buttons being at the left, and the rest below the buttons ---- */
 	const colX = tG && tG.l < W / 2 && tG.t < Ht * 0.42 + 80 * k ? tG.r + 8 * k : 24 * k;   /* (left-handed: beside the thumb's buttons) */
-	let colY = 66 * k, colR = 0;   /* (the next line's place, and how far right they reach) */
+	let colY = 66 * k, colR = 0, skyY = 0;   /* (the next line's place, and how far right they reach) */
 	const col1 = (s, col, w, f, px) => { side(s, colX, colY, 'left', col, px || 11, w, f); colR = Math.max(colR, colX + cx.measureText(s).width) };
 	if (g.sky) { const hh = g.sky.hour == null ? tr('Locked world') : String(Math.floor(g.sky.hour)).padStart(2, '0') + ':' + String(Math.floor(g.sky.hour % 1 * 60)).padStart(2, '0'), x = tLeft ? W - 24 * k : 24 * k, al = tLeft ? 'right' : 'left';
-		/* (each two on a line, or a line each where the middle's bars begin too soon) */
+		/* (each two on a line, or a line each where the middle's bars begin too soon: on a phone only Bulwark's waves lost do) */
 		let y = 30 * k; for (const [q, col, px, w, sep] of [[[hh, tr(WXN[g.sky.wx] || g.sky.wx)], '#c4c8b8', 12, 600, ' · '], [[g.sky.lamp ? tr('LAMP') : '', g.sky.nv ? tr('NIGHT VISION') : ''].filter(Boolean), '#9ff5bf', 11, 700, '  ']]) { font(px, w);
-			for (const s of tLeft || cx.measureText(q.join(sep)).width < W / 2 - 300 * k ? [q.join(sep)] : q) { if (s) side(s, x, y, al, col, tLeft ? px : px * Math.min(1, (W / 2 - 300 * k) / cx.measureText(s).width), w); y += 18 * k; font(px, w) } } colY = Math.max(colY, y) }
+			for (const s of (tLeft && !S.bw) || cx.measureText(q.join(sep)).width < W / 2 - 300 * k ? [q.join(sep)] : q) { if (s) side(s, x, y, al, col, tLeft ? px : px * Math.min(1, (W / 2 - 300 * k) / cx.measureText(s).width), w); y += 18 * k; font(px, w) } } skyY = y; colY = Math.max(colY, y) }
 	if (tT && (tLow || tLeft)) colY = tLow ? Math.max(colY, tT.b + 15 * k) : tT.b + 15 * k;
 	if (g.fps != null) for (const s of [tr('{n} frames a second', {n: g.fps}), g.slow ? tr('slowest 1%: {ms} ms', {ms: g.slow}) : '', g.resNow ? tr('drawn at {p}%', {p: g.resNow}) : '']) if (s) { col1(s, g.fps < 30 ? '#ff8a6a' : '#a3a78f', 600, MONO); colY += 15 * k }   /* (0.19.2: and the resolution it's drawn at, automatic resolution's step in it) */
 	/* the lines across the middle, that the radio's and the feed's keep out of */
-	const mids = [], mid = (s, y, col, px, w, f) => { text(s, W / 2, y, 'center', col, px, w, f); const h = cx.measureText(s).width / 2 + 8 * k; mids.push({l: W / 2 - h, r: W / 2 + h, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
+	const mids = [], mid = (s, y, col, px, w, f) => { const h = (text(s, W / 2, y, 'center', col, px, w, f) || cx.measureText(s).width) / 2 + 8 * k; mids.push({l: W / 2 - h, r: W / 2 + h, t: y - px * 0.8 * k, b: y + px * 0.25 * k}) };
 	const free = (l, r, y) => !mids.some(q => l < q.r && r > q.l && y - 11 * k < q.b && y + 4 * k > q.t);
 	/* ---- the top: hulls and time ---- */
 	let low = 0;   /* (how far down the middle's lines reach, for what stands under them) */
@@ -110,7 +119,7 @@ function draw(H, S, me, C, g) {
 			const st = sd.state == 'planting' ? tr('The seed is being planted: {p}%', {p: Math.round(sd.plant / Bw().PLANT * 100)}) : sd.state == 'dropped' ? tr('The seed is down, {d} m from the beacon', {d}) : tr('The seed is carried, {d} m from the beacon', {d});
 			text(st, W / 2, ty + 58 * k, 'center', sd.state == 'planting' ? (blink(Math.sin(t * 9) > 0) ? '#ff5a48' : VIO) : VIO, 13, 700) }
 		/* the Hivewalker's strength */
-		const hw = bw.hive && B.byId(S, bw.hive); if (hw && hw.state == 'alive') { bar(W / 2 - tw, ty + 72 * k, tw * 2, 9 * k, hw.hp / hw.suit.hp, '#ff7a5c'); text(tr('Hivewalker'), W / 2, ty + 96 * k, 'center', '#ff9a7c', 12, 700) }
+		const hw = bw.hive && B.byId(S, bw.hive); if (hw && hw.state == 'alive') { const hb = Math.min(tw, room(ty + 81 * k, 9)); bar(W / 2 - hb, ty + 72 * k, hb * 2, 9 * k, hw.hp / hw.suit.hp, '#ff7a5c'); text(tr('Hivewalker'), W / 2, ty + 96 * k, 'center', '#ff9a7c', 12, 700) }
 		/* the seed and the beacon over the field */
 		const mark = (p, col, name) => { const q = V.project(C, p, W / Ht); if (!q) return; const x = q[0] * W, y = q[1] * Ht; cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.beginPath(); cx.moveTo(x, y - 8 * k); cx.lineTo(x + 7 * k, y); cx.lineTo(x, y + 8 * k); cx.lineTo(x - 7 * k, y); cx.closePath(); cx.stroke(); label(name + ' · ' + Math.round(q[2]) + ' m', x, y - 14 * k, col) };
 		mark([A.x, 10.5, A.z], '#f2a33a', tr('Beacon')); if (sd && sd.state != 'home' && sd.state != 'planted') mark([sd.x, sd.y + 1, sd.z], VIO, tr('Seed'));
@@ -207,7 +216,7 @@ function draw(H, S, me, C, g) {
 		const full = B.airOf(me.suit); if (me.air < full - 0.05) { const out = me.air <= 0, c = out || me.air < 15 ? '#ff5a48' : '#9fd0ea'; bar(bx + bw + 16 * k, by, 120 * k, 8 * k, me.air / full, c); text(out ? tr('No air left') : tr('Reserve air: {s} s', {s: Math.ceil(me.air)}), bx + bw + 16 * k, by + 24 * k, 'left', c, 12, 600) }
 	}
 	/* ---- the right column: the connection, then the feed: below the top buttons where they are on this side, below the orbit's lines, and beside the thumb's buttons ---- */
-	let rightY = 92 * k; if (tT && !tLeft) rightY = Math.max(rightY, tT.b + 40 * k);
+	let rightY = Math.max(92 * k, tLeft ? skyY + 26 * k : 0); if (tT && !tLeft) rightY = Math.max(rightY, tT.b + 40 * k);
 	/* (0.38.0) the connection, in a battle with other people */
 	if (g.net) { const q = g.net, bad = q.quiet || q.lost; if (q.rtt != null) text(tr('{n} ms', {n: q.rtt}), W - 24 * k, rightY - 26 * k, 'right', q.rtt > 200 ? '#ff8a6a' : '#a3a78f', 11, 600, MONO);
 		let y = Math.max(Ht * 0.24, low + 24 * k); if (bad && !S.over) { mid(tr(q.lost ? 'The room\'s connection is lost: you fight on beside bots' : 'Waiting for the host…'), y, '#ff8a6a', 15, 700); low = y; y += 24 * k }
