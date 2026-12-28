@@ -140,7 +140,7 @@ const fovNow = () => game.scope ? Tl.fovOf(fovBase(), game.scope.mag) : fovBase(
 const reduceFlash = () => { const f = game.settings.a11y.flash; return f == 'os' ? !!RG.reduceFlash : f == 'on' };
 game.captions = []; game.fps = null; game.fpsSlow = null; game.slowN = 0;
 /* what a sound sounds like, for the captions */
-const CAPTION = {warning: 'Warning', critical: 'Critical alarm', clearance: 'Clearance granted', refused: 'Refused', docked: 'Docked', launch: 'Launched', collide: 'Collision', charge: 'Drive charging', cruise: 'Cruise', drop: 'Dropped out of cruise',
+const CAPTION = {warning: 'Warning', critical: 'Critical alarm', clearance: 'Clearance granted', refused: 'Refused', docked: 'Docked', launch: 'Launched', collide: 'Collision', rumble: 'The ground rumbles', cavein: 'The ground gives way', charge: 'Drive charging', cruise: 'Cruise', drop: 'Dropped out of cruise',
 	emergency: 'Emergency drop', faOn: 'Flight assist on', faOff: 'Flight assist off', blackout: 'Blackout', wake: 'Waking', jump: 'Jump', arrive: 'Arrived', destroyed: 'Ship destroyed', pulse: 'Weapons fire', driver: 'Weapons fire', heavy: 'Weapons fire',
 	missile: 'Missile launched', flare: 'Flare', shieldHit: 'Shield hit', hullHit: 'Hull hit', boom: 'Explosion', lock: 'Missile lock', chart: 'System charted', scope: 'Telescope: a ping', scopeLock: 'Telescope: on a world', static: 'Telescope: radio static', morse: 'Telescope: Morse beeps', hatch: 'Cargo hatch', scoop: 'Canister scooped', incoming: 'Missile incoming',
 	wakehum: 'A wake hums', tug: 'Cruisebreaker tone', thrown: 'Forced out of cruise', castout: 'Thrown out of cruise alone', yielded: 'Out of cruise together', slip: 'The hold breaks'};
@@ -333,6 +333,7 @@ function enterSystem(star) {
 	if (game.P && X.isCharted(game.P, star.id) && game.ports.length) X.seeAll(game.P, star);
 	game.reachT = -1; game.longT = 0; game.longAt = null;
 	if (game.thrown) { s && (s.fa = game.thrown.fa); game.thrown = null }
+	fallOver(); game.loose = null; game.looseT = 0; game.overLoose = false; game.plumes = [];   /* (L4.4) */
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
 	site(); beaconAt();
@@ -626,6 +627,7 @@ function touch() {
 	const sf = Sc.surfaceState(scene, s, game.t, ship); if (!sf || !Ld.landable(sf.body.src).ok) return false;
 	const onGear = game.gear && gearWorks(), low = Ld.lowest(ship, onGear, sf.pitch);
 	if (sf.alt - low.d > 0) return false;
+	fallOver();   /* (L4.4) */
 	const out = Ld.contact(ship, sf, onGear), what = low.part == 'gear' ? '' : low.part == 'nose' ? ' nose first' : ' on the belly';
 	/* (0.9.9) a crash is no longer the end in itself: a crash on the ground costs what the hardest crash costs
 	   (combat.js crash at its 350 m/s: 40% of the shields, rolling over to 15% of the hull), whatever the speed (the
@@ -1157,6 +1159,9 @@ function turretStep(n, dt) {
    sensor), and the vault opened by landing on its plaza for 20 s: its cache set out as canisters on the plaza.
    (Crash sites come with L4.6, the wardens and the vault's sentinels with L4.2b. L4.5: Precursor sites in the Rift:
    guardian pylons, a vault sealed until all but one structure is surveyed, Precursor relics, a lodestone.) */
+/* (L4.4) unstable.js: hollows beside some structures, that a landing brings down: pits in the ground, kept in the site's
+   record, with an undercroft each on their floor */
+const Ug = window.RiftUnstable;
 const GSITE = {far: 30000, hi: 6000, near: 6000, see: 1500, scan: 5000};
 const gsLevelled = new Set();
 function groundSites(star) {
@@ -1166,7 +1171,7 @@ function groundSites(star) {
 	for (const x of list) {
 		if (x.kind != 'field' && x.kind != 'outlier' && x.kind != 'precursor') continue;
 		const body = scene.bodies.find(b => b.name == x.world); if (!body) continue;
-		const g = {x, body, dir: x.dir, Lo: St.layout(x), name: x.kind == 'field' ? 'Ruin field' : x.kind == 'precursor' ? 'Precursor site' : 'Outlying ruin'};
+		const g = {x, body, star: star.id, dir: x.dir, Lo: St.layout(x), name: x.kind == 'field' ? 'Ruin field' : x.kind == 'precursor' ? 'Precursor site' : 'Outlying ruin'};
 		g.pieces = St.pieces(g.Lo);
 		/* the site's own east and north on its world (as a port's), and each piece's direction from the centre */
 		const d = g.dir, e0 = Math.hypot(d[0], d[1]) > 1e-6 ? [-d[1], d[0], 0] : [1, 0, 0], el = Math.hypot(...e0), e = e0.map(v => v / el), n = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
@@ -1181,10 +1186,26 @@ function groundSites(star) {
 			if (pc.flat) { pc.h = Te.height(body, pc.dir); continue }
 			const k = pc.r * 0.8; pc.h = Math.min(...[[0, 0], [k, 0], [-k, 0], [0, k], [0, -k]].map(o => Te.height(body, at([pc.c[0] + o[0], pc.c[1] + o[1]]))));
 		}
+		g.hollows = Ug ? Ug.hollows(x, g.Lo) : []; for (const h of g.hollows) h.dir = at(h.c);
 		g.tgt = {kind: 'groundsite', surface: true, g, body, name: g.name + ' · ' + x.world, radius: 30, get pos() { return gsAt(g, [0, 0]).pos }};
 		out.push(g);
 	}
+	/* (L4.4) the pits this pilot has opened here, in the ground again (and none of another pilot's) */
+	for (const b of new Set(out.map(g => g.body))) pitsOf(b, out);
+	for (const g of out) for (const h of g.hollows) if (hollowOpen(g, h, star.id)) croftPiece(g, h);
 	return out;
+}
+const hollowOpen = (g, h, sid) => !!game.P && Ug.isOpen(X.siteRec(game.P, sid || game.star.id, g.x.id), h.n);
+/* a world's pits put into its ground (terrain.js), from the records; its tiles made anew where that changed them */
+function pitsOf(b, gs, sid) {
+	const list = (gs || game.gsites).filter(g => g.body === b).flatMap(g => g.hollows.filter(h => hollowOpen(g, h, sid || g.star)));
+	if (!Te.setPits(b, list) || TILES.world != b.name) return;
+	for (const id of [...TILES.built.keys()]) { const [, res, f, L, i, j] = id.split(':').map(Number), t = {f, L, i, j}; if (!list.some(q => Te.showsPit(b, t, res, q))) continue; const m = Te.build(b, t, res); R.upload(id, m.mesh); TILES.built.set(id, {centre: m.centre, tris: m.tris}) }
+}
+/* the undercroft on a pit's floor: a piece of the site, a target and a structure to survey, as the others are */
+function croftPiece(g, h) {
+	const pc = {key: 'u' + h.n, c: h.c, r: h.floor, flat: false, dir: h.dir, h: Te.height(g.body, h.dir), croft: h, struct: {type: 'undercroft', n: h.n, h: 6, r: h.floor}, parts: Ug.parts(g.x, g.Lo, h)};
+	g.pieces.push(pc); return pc;
 }
 /* where a place on a site is now, its world turning: {pos, up, rot} (pc: a piece, at its own ground) */
 function gsAt(g, c, pc) {
@@ -1211,12 +1232,14 @@ function gsSurveyed(p) {
 function gsScanned(b, here) {
 	for (const g of game.gsites || []) if (g.body === b && Math.acos(Math.max(-1, Math.min(1, dot(g.dir, here)))) * b.radius < GSITE.scan) gsFind(g, 'Ground scan');
 }
+/* what a structure is called */
+const gsName = pc => (pc.struct.fallen ? 'fallen ' : '') + pc.struct.type.replace('ringwall', 'ring wall').replace('mound', 'stepped mound').replace('shell', 'shell dome').replace('pillars', 'pillar field').replace('walls', 'grid of walls').replace('warden', 'a warden\'s remains').replace('pylon', 'a fallen pylon').replace('lattice', 'lattice arch').replace('anchor', 'anchor ring').replace('well', 'stepped well');
 /* the structures and vault of the site you're near, as targets (U steps through them) */
 function gsParts() {
 	const out = [];
 	for (const g of game.gsites || []) {
 		if (!gsFound(g) || len(sub(gsAt(g, [0, 0]).pos, s.p)) > GSITE.near) continue;
-		for (const pc of g.pieces) if (pc.struct && (!isGuard(pc.struct.type) || wardenDown(g, pc.struct.n)) || pc.vault) out.push(pc.tgt || (pc.tgt = {kind: 'structure', g, pc, name: pc.vault ? 'the vault' : (pc.struct.fallen ? 'fallen ' : '') + pc.struct.type.replace('ringwall', 'ring wall').replace('mound', 'stepped mound').replace('shell', 'shell dome').replace('pillars', 'pillar field').replace('walls', 'grid of walls').replace('warden', 'a warden\'s remains').replace('pylon', 'a fallen pylon').replace('lattice', 'lattice arch').replace('anchor', 'anchor ring').replace('well', 'stepped well'), radius: Math.max(3, pc.r), get pos() { return add(gsAt(g, null, pc).pos, mul(gsAt(g, null, pc).up, pc.vault ? 2 : Math.min(30, (pc.struct.h || 4) / 2))) }}));
+		for (const pc of g.pieces) if (pc.struct && (!isGuard(pc.struct.type) || wardenDown(g, pc.struct.n)) || pc.vault) out.push(pc.tgt || (pc.tgt = {kind: 'structure', g, pc, name: pc.vault ? 'the vault' : gsName(pc), radius: Math.max(3, pc.r), get pos() { return add(gsAt(g, null, pc).pos, mul(gsAt(g, null, pc).up, pc.vault ? 2 : Math.min(30, (pc.struct.h || 4) / 2))) }}));
 	}
 	return out;
 }
@@ -1224,6 +1247,7 @@ function gsParts() {
 function gsStep(dt, cruising) {
 	if (!game.gsites || !game.gsites.length || cruising) return;
 	wardensNear();   /* (L4.2b) */
+	if (Ug) looseGround(dt);   /* (L4.4) */
 	if (game.vaultWave && game.t >= game.vaultWave.t) { const w = game.vaultWave; game.vaultWave = null; if (w.star == game.star.id) { if (w.site) guardianPair(w.site); else { sentinels(w.body); say('The vault\'s opening has woken more of the old defences: sentinels coming down from orbit', '#e5484d') } } }
 	const P = game.P, sens = M.works(fit, 'sensors') && ship.utility.carto;
 	for (const g of game.gsites) {
@@ -1257,6 +1281,7 @@ function gsStep(dt, cruising) {
 }
 function gsDone(g, pc) {
 	const St = window.RiftSites, P = game.P;
+	if (pc.croft) { croftDone(g, pc); return }   /* (L4.4) */
 	const ward = isGuard(pc.struct.type);
 	if (!X.siteMark(P, game.star, g.x, gsBit(pc), (game.ports || []).length > 0, game.day)) return;
 	const y = ward ? {find: pc.struct.type == 'pylon' ? 'a fallen pylon: its shard dark, its seams cold' : 'the remains of a warden: its old laser, cold', ton: false} : St.structYield(g.x, pc.struct.n), a = gsAt(g, null, pc);
@@ -1282,6 +1307,72 @@ function gsVault(g, pz) {
 	X.groundDone(P, game.star, g.x); settle();
 	const wv = St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
 	Snd.cue('docked'); gsAllDone(g); persist();
+}
+/* ---------------- (L4.4) unstable ground (unstable.js) ----------------
+   The ground scan marks a hollow within 1 km (landed, or under 2 km up, for 6 s with working sensors): a red ring on the
+   ground, a word on the target card and the HUD's LOOSE GROUND while you're low over it. Landed on one, it goes 3 to 8 s
+   after touchdown, with a rumble and dust 1.5 s before; once it rumbles it goes, with you or without. In the fall flight
+   assist lets go until you thrust up or throttle up, so a quick hand still breaks it; touch() says how it ends. */
+function looseGround(dt) {
+	const L = game.loose;
+	if (L && (game.landed || L.warned)) {
+		L.t += dt;
+		if (!L.warned && L.t >= L.h.after - Ug.UG.warn) { L.warned = true; say('The ground rumbles, and dust goes up round the ship: it is giving way. Lift off!', '#e5484d'); Snd.cue('rumble'); game.plumes.push({g: L.g, h: L.h, t0: game.t}); L.g.known = L.g.known || {}; L.g.known[L.h.n] = true }
+		if (L.t >= L.h.after) { game.loose = null; pitOpens(L.g, L.h) }
+	} else if (L) game.loose = null;   /* (off again before it stirred: it holds) */
+	game.overLoose = false;
+	const sf = Sc.surfaceState(scene, s, game.t, ship); if (!sf) return;
+	const here = Sc.localDir(scene, sf.body, sf.up, game.t), sens = M.works(fit, 'sensors') && (game.landed || sf.alt < Ug.UG.below);
+	let looking = false;
+	for (const g of game.gsites) {
+		if (g.body !== sf.body || !g.hollows.length) continue;
+		for (const h of g.hollows) {
+			if (hollowOpen(g, h)) continue;
+			const d = Ug.from(h.dir, here, g.body.radius), known = g.known && g.known[h.n];
+			if (d < h.r) { if (known && sf.alt < 300) game.overLoose = true; if (game.landed && !game.docked && !game.loose) game.loose = {g, h, t: 0, warned: false} }
+			if (known || d > Ug.UG.mark || !sens) continue;
+			looking = true;
+			if ((game.looseT || 0) + dt >= Ug.UG.scan) { (g.known = g.known || {})[h.n] = true; const st = g.Lo.structs.find(x => x.n == h.n), pc = g.pieces.find(p => p.struct === st);
+				say('Ground scan: loose ground beside ' + (pc ? (/^[aeiou]/.test(gsName(pc)) ? 'an ' : 'a ') + gsName(pc) : 'a structure') + ', a hollow ' + Math.round(h.r * 2) + ' m across (the red ring). A ship\'s weight will bring it down', '#ff6b5e'); Snd.cue('warning') }
+		}
+	}
+	game.looseT = looking ? (game.looseT || 0) + dt : 0; if (game.looseT > Ug.UG.scan) game.looseT = 0;
+}
+/* the hollow falls in: into the record and the ground, its undercroft laid open; the ship on it falls */
+function pitOpens(g, h) {
+	const rec = X.siteSeen(game.P, game.star, g.x, (game.ports || []).length > 0, game.day).rec; if (!Ug.open(rec, h.n)) return;
+	const on = game.landed && game.landed.world == g.body.name && Ug.from(h.dir, game.landed.dir, g.body.radius) < h.r, pin = on ? Sc.pinLanded(scene, game.landed, game.t) : null;
+	pitsOf(g.body); croftPiece(g, h); Snd.cue('cavein'); game.overLoose = false;
+	if (!game.plumes.some(p => p.h === h)) game.plumes.push({g, h, t0: game.t});
+	if (pin) { game.landed = null; game.lastAlt = null; game.vaultT = 0; s.p = pin.p; s.q = pin.q; s.v = pin.v.slice(); s.w = [0, 0, 0] }
+	say('The ground gives way: a pit ' + Math.round(h.r * 2) + ' m across and ' + Math.round(h.depth) + ' m deep' + (pin ? '. You are falling: thrust up!' : ' opens below you. An undercroft lies bare in its floor'), pin ? '#e5484d' : '#f2a33a');
+	persist();
+	if (pin) { game.falling = {fa: s.fa}; s.fa = false }
+}
+/* flight assist takes hold again: at a thrust up or the throttle, on the ground, or wherever the fall is over */
+function fallOver() { if (game.falling) { if (s && game.falling.fa) s.fa = true; game.falling = null } }
+/* an undercroft surveyed: its cache set out on the pit's floor, and one time in three a find */
+function croftDone(g, pc) {
+	const rec = X.siteRec(game.P, game.star.id, g.x.id); if (!Ug.done(rec, pc.croft.n)) return;
+	const c = Ug.croft(g.x, pc.croft.n), a = gsAt(g, null, pc), v = Fl.frameAt(Sc.worldFrame(g.body), a.pos).v;
+	for (let i = 0; i < c.tons; i++) { const an = (i + 0.5) / c.tons * Math.PI * 2; game.cans.push(Ca.make(c.good, add(a.pos, add(mul(a.up, 3), add(mul(a.rot.slice(0, 3), Math.cos(an) * pc.r * 0.5), mul(a.rot.slice(3, 6), Math.sin(an) * pc.r * 0.5)))), v, game.t)) }
+	say('Surveyed: the undercroft · a chamber nobody has seen since it was sealed. ' + c.tons + ' t of ' + c.good + ' lie on the pit\'s floor: scoop them with the hatch (I)', '#f2d36a');
+	gsFindArt(g, 'u' + pc.croft.n); Snd.cue('chart'); persist();
+}
+/* drawn: a red ring round each hollow known and not yet open; the dust of one going */
+function looseDraw(cam, sun) {
+	const out = LAMPS.list;   /* (with the lamps: glows are drawn behind the ground) */
+	for (const g of Ug ? game.gsites || [] : []) for (const h of g.hollows) {
+		if (!g.known || !g.known[h.n] || hollowOpen(g, h)) continue;
+		if (!h.ring) h.ring = [...Array(28)].map((_, i) => { const a = i / 28 * Math.PI * 2, c = [h.c[0] + Math.cos(a) * h.r, h.c[1] + Math.sin(a) * h.r], dir = norm(add(g.dir, add(mul(g.e, c[0] / g.body.radius), mul(g.n, c[1] / g.body.radius)))); return {dir, h: Te.height(g.body, dir)} });
+		if (len(sub(gsAt(g, null, h.ring[0]).pos, cam.p)) > 4000) continue;
+		for (const q of h.ring) { const a = gsAt(g, null, q); out.push({pos: add(a.pos, mul(a.up, 1.5)), radius: 1.5, col: [1, 0.22, 0.16], alpha: 0.9, min: 0.004, what: 'loose'}) }
+	}
+	game.plumes = (game.plumes || []).filter(p => game.t - p.t0 < 7);
+	for (const p of game.plumes) {
+		const t = game.t - p.t0, a = gsAt(p.g, null, {dir: p.h.dir, h: Te.height(p.g.body, p.h.dir) + (hollowOpen(p.g, p.h) ? p.h.depth : 0)}), lit = 0.25 + 0.75 * Math.max(0, dot(a.up, norm(sub(sun.pos, a.pos)))), x = a.rot.slice(0, 3), y = a.rot.slice(3, 6);
+		for (let i = 0; i < 30; i++) { const k = (t - (i % 6) * 0.25) / 5; if (k <= 0 || k >= 1) continue; const an = i * 2.399, r = p.h.r * (0.75 + 0.5 * k + 0.1 * (i % 3)); out.push({pos: add(a.pos, add(mul(a.up, 2 + (14 + (i % 5) * 7) * k), add(mul(x, Math.cos(an) * r), mul(y, Math.sin(an) * r)))), radius: 5 + 14 * k, col: [0.62 * lit, 0.55 * lit, 0.45 * lit], alpha: 0.17 * (1 - k) * Math.min(1, k * 8), min: 0.001, what: 'plume'}) }
+	}
 }
 function gsAllDone(g) {
 	const St = window.RiftSites, rec = X.siteRec(game.P, game.star.id, g.x.id), n = g.Lo.structs.length;
@@ -1336,8 +1427,10 @@ function gsCard(Tg, target) {
 	if (pc.vault) { target.kind = 'the vault · beside plaza ' + g.Lo.vault.plaza; target.dock = open ? {line1: 'Open: its cache is taken', col: '#9fb0cc'} : sl.sealed ? {line1: 'Sealed: survey ' + sl.left + ' more of the site\'s structures', line2: 'Its seams wake as the site is read', col: '#c9a0ff'} : {line1: game.landed && game.vaultT > 0 ? 'Opening… ' + Math.round(100 * game.vaultT / St.SURVEY.vault) + '%' : 'Land on plaza ' + g.Lo.vault.plaza + ' beside it and hold ' + St.SURVEY.vault + ' s', col: '#f2d36a'}; return }
 	const done = gsBitDone(pc, rec), gs = game.gsurvey && game.gsurvey.pc == pc;
 	target.kind = Tg.name + ' · ' + Math.round(pc.struct.h) + ' m';
-	target.dock = done ? {line1: 'Surveyed · ' + (isGuard(pc.struct.type) ? (pc.struct.type == 'pylon' ? 'a fallen pylon' : 'a warden\'s remains') : St.structYield(g.x, pc.struct.n).find), col: '#9fb0cc'} : !ship.utility.carto ? {line1: 'No cartographic sensor: no survey', col: '#f2a33a'}
+	target.dock = done ? {line1: 'Surveyed · ' + (isGuard(pc.struct.type) ? (pc.struct.type == 'pylon' ? 'a fallen pylon' : 'a warden\'s remains') : pc.croft ? 'its cache is out' : St.structYield(g.x, pc.struct.n).find), col: '#9fb0cc'} : !ship.utility.carto ? {line1: 'No cartographic sensor: no survey', col: '#f2a33a'}
 		: gs ? {line1: 'Surveying… ' + Math.round(100 * game.gsurvey.t / St.SURVEY.time) + '%', col: '#6cc9e8'} : {line1: 'Survey: hover within ' + St.SURVEY.hover + ' m, or land within ' + St.SURVEY.land + ' m, for ' + St.SURVEY.time + ' s', col: '#9fb0cc'};
+	const ho = !pc.croft && !isGuard(pc.struct.type) && g.hollows.find(h => h.n == pc.struct.n);   /* (L4.4) */
+	if (ho && g.known && g.known[ho.n] && !hollowOpen(g, ho)) target.dock.line2 = 'Loose ground beside it: the red ring';
 }
 /* drawn: each piece at its own ground, within 30 km (in full within 6 km) */
 function gsDraw(items, cam, sun) {
@@ -1360,7 +1453,7 @@ function gsDraw(items, cam, sun) {
    structure. */
 const isGuard = t => t == 'warden' || t == 'pylon';   /* (L4.5: a Precursor site's pylons are its wardens) */
 const gsBit = pc => isGuard(pc.struct.type) ? window.RiftSites.BITS.warden(pc.struct.n) : window.RiftSites.BITS.struct(pc.struct.n);
-const gsBitDone = (pc, rec) => !!(rec.b & gsBit(pc));
+const gsBitDone = (pc, rec) => pc.croft ? Ug.isDone(rec, pc.croft.n) : !!(rec.b & gsBit(pc));
 function wardenDown(g, n) { const r = X.siteRec(game.P, game.star.id, g.x.id); return !!(r && r.w != null && r.ws == F.seasonOf(game.day) && (r.w & (1 << (n - 1)))) }
 function wardensNear() {
 	if (!s || game.docked || game.duel || game.air || !wingKeeps()) return;
@@ -2044,6 +2137,7 @@ function update(dt) {
 		else if (cz.charge <= 0) { cz.on = true; cz.v = len(s.v); game.throttle = Math.max(game.throttle, 0.5); say('Cruise engaged'); cruEnter(); Snd.cue('cruise'); if (apFitted() && !game.ap) apEngage('cruise', true) }
 	}
 	if (!game.docked && !game.duel && !game.air) fuelStep(dt);   /* (0.9.1) */
+	if (game.falling && (input.strafe[1] > 0.5 || game.throttle > 0.1 || s.fa)) { fallOver(); game.throttle = input.throttle = 0 }   /* (L4.4) falling into a pit: caught, and held there */
 	if (game.landed) landedStep(input);
 	else if (cz.on) {
 		const tgt = cruiseTo(), scoopAt = tgt && tgt.kind == 'star' && ship.scoop > 0 && M.works(fit, 'power') && game.fuelU < fuelCap() - 1e-6 && Fu.star(tgt, tgt.radius * 3, 1).can;   /* (2026-12-25: with a scoop and room in the tanks, cruise goes on past a star's drop point, to gather: it ends at three radii as anywhere) */
@@ -3968,7 +4062,14 @@ function holdOff(x) {
 	}
 }
 function restOnGround(c) {
-	for (const b of scene.bodies) { if (b.kind != 'planet') continue; const d = sub(c.p, b.pos), L = len(d), lim = b.radius + 2; if (L >= lim) continue; const n = mul(d, 1 / (L || 1)); c.p = add(b.pos, mul(n, lim)); c.v = [0, 0, 0]; c.pos = c.p }
+	for (const b of scene.bodies) {
+		if (b.kind != 'planet') continue;
+		const d = sub(c.p, b.pos), L = len(d), air = b.atmo || (b.src && b.src.gas); if (L >= b.radius + (air ? 2 : Te.bound(b) + 2)) continue;
+		/* (L4.4) an airless world's: on the ground itself, hill, valley or pit, and turning with it (it was the world's bare radius,
+		   so what lay on low ground hung in the air over it, and what lay on high ground sank) */
+		const n = mul(d, 1 / (L || 1)), lim = b.radius + 2 + (air ? 0 : Sc.groundAt(scene, b, c.p, game.t).h); if (L >= lim) continue;
+		c.p = add(b.pos, mul(n, lim)); c.v = air ? [0, 0, 0] : Fl.frameAt(Sc.worldFrame(b), c.p).v; c.pos = c.p;
+	}
 }
 /* ---------------- fuel (0.9.1, fuel.js) ---------------- */
 const fuelCap = () => ship.cells || 1, fuelFrac = () => Math.max(0, Math.min(1, game.fuelU / fuelCap()));
@@ -4690,7 +4791,7 @@ function draw() {
 			if (pd) { const ex = at.rot.slice(0, 3), ny = at.rot.slice(3, 6), col = (Su.PAD[pd.size] || Su.PAD.S).light, k = 0.6 + 0.4 * Math.sin(game.t * 4);
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
-	gsDraw(items, cam, sun);   /* (L4.2) the ruins on the ground */
+	gsDraw(items, cam, sun); looseDraw(cam, sun);   /* (L4.2) the ruins on the ground; (L4.4) loose ground */
 	if (game.chase && !game.scope) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.ship && game.P.ship.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
 	if (game.chase && !game.scope && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
 	if (game.chase && !game.scope && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
@@ -4970,7 +5071,7 @@ function hudDraw(cam) {
 		speed, vmax: s.spec.vmax, throttle: game.throttle, fa: s.fa, cruise: cz.on, charging: cz.charge > 0 ? cz.charge * (game.lockK || 1) : 0, massLocked: !cz.on && (Sc.massLocked(scene, s.p) || lockAt(s.p, ME).blocked),
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
-		gear: game.gear, landed: !!game.landed, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
+		gear: game.gear, landed: !!game.landed, loose: !!game.overLoose && !cz.on, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
 		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, fpsSlow: game.settings.graphics.fps ? game.fpsSlow : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
 		fuel: fuelFrac(), fuelU: game.fuelU, cells: fuelCap(), scooping: game.scooping || 0, refineFuel: !!(game.P && game.P.refineFuel && ship.refinery), mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,

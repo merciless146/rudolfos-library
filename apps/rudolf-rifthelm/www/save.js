@@ -209,7 +209,8 @@ function exploreOk(e) {
 }
 /* (L4.2) the sites' records: any entry that isn't sound is dropped (the rest of the record kept) */
 const siteOk = v => obj(v) && num(v.d) && Number.isInteger(v.b) && v.b >= 0 && v.b < 1 << 20 && num(v.s) && v.s >= 0 && (v.f === 0 || v.f === 1) && ['field', 'outlier', 'precursor', 'hulk', 'wreck'].includes(v.k)
-	&& (v.w === undefined || (Number.isInteger(v.w) && v.w >= 0 && v.w < 16 && Number.isInteger(v.ws)));   /* (L4.2b: the wardens down, w, in season ws) */
+	&& (v.w === undefined || (Number.isInteger(v.w) && v.w >= 0 && v.w < 16 && Number.isInteger(v.ws)))   /* (L4.2b: the wardens down, w, in season ws) */
+	&& [v.c, v.u].every(x => x === undefined || (Number.isInteger(x) && x >= 0 && x < 128));   /* (L4.4: the pits open, c, and their undercrofts surveyed, u) */
 function cleanExplore(e) {
 	if (!exploreOk(e)) return null;
 	/* (0.9.13) an older save has no bodies found: every system it charted counts as found whole (explore.js) */
