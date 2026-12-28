@@ -61,7 +61,8 @@ function wasteK(id) { if (!String(id).startsWith('R:')) return 1; if (!WASTE.has
 function found(P, starId, portId) { const X = record(P); return !!(X.found && X.found[starId + '|' + portId] != null) }
 function find(P, starId, portId, day) { const X = record(P); X.found = X.found || {}; const k = starId + '|' + portId; if (X.found[k] != null) return false; X.found[k] = Math.floor(day); return true }
 /* (L4.2) sites on the ground (sites.js): X.site, {star id|site id: {d: day first seen, b: bits (each structure
-   surveyed, the vault opened), s: SU of its data already sold, f: a first discovery, k: its kind}}. A ruin with no
+   surveyed, the vault opened), s: SU of its data already sold, f: a first discovery, k: its kind;
+   (L4.4) c: the pits open, u: their undercrofts surveyed}}. A ruin with no
    port in its system is always yours to find first, unless another pilot of this galaxy found it (X.taken.site) */
 const siteKey = (starId, siteId) => starId + '|' + siteId;
 function siteRec(P, starId, siteId) { const X = record(P); return (X.site && X.site[siteKey(starId, siteId)]) || null }
