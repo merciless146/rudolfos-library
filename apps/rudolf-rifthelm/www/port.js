@@ -491,7 +491,7 @@ function raidRows(c, me, d) {
 	const list = Rr.days({raids: me.raids, defence: me.defence}, c.id, d - Co.COL.seasonDays + 1, d).slice(0, 3); if (!list.length) return '';
 	const air = a => !a ? 'not fought in the air' : a.won ? 'beaten in the air' : 'lost in the air' + (a.got && a.got.length ? ' (' + a.got.map(x => fmt(x.tons) + ' t ' + x.good).join(', ') + ' taken)' : '');
 	const ground = (g, a) => !g ? (a && a.won ? 'half of them left for the ground' : 'not fought on the ground') : (g.won ? 'held on the ground' : 'lost on the ground') + ' (' + g.n + ' ship' + (g.n == 1 ? '' : 's') + ')';
-	return '<dt>Raids</dt><dd id="ptRaids">' + list.map(x => esc('day ' + x.day + ': ' + air(x.air) + ', ' + ground(x.ground, x.air))).join('<br>') + '</dd>';
+	return '<dt>Raids</dt><dd id="ptRaids">' + list.map(x => esc('day ' + x.day + ': ' + air(x.air) + (Co.isGround(c.port) ? ', ' + ground(x.ground, x.air) : ''))).join('<br>') + '</dd>';
 }
 /* a finished colony: its numbers, its builds, and planning the next */
 function buildOut(c, office) {
@@ -980,7 +980,7 @@ function contacts() {
 		+ insurance()
 		+ broker()
 		+ merchant()
-		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
+		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : env.star.rift ? 'No power files claims in the Rift: claim a system within one jump and build a port there, independent.' : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o || env.star.rift ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
 		+ '<section class="pt-card pt-span2"><h2>Exchange</h2>' + (o ? '<p class="muted small">Spread: 1.5% for the ' + esc(nm(o)) + '\'s own coin, 3% for an ally\'s, 5% for a neutral\'s; an enemy\'s coin is refused.</p>'
 		+ '<div class="pt-form"><label>From<select data-ex="from">' + heldCodes.map(c => opt(c, ex.from)).join('') + '</select></label><label>To<select data-ex="to">' + codes.map(c => opt(c, ex.to)).join('') + '</select></label><label>Amount<input data-ex="amount" inputmode="decimal" value="' + esc(ex.amount) + '" placeholder="0"></label></div>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="expct" data-n="0.25">25%</button><button class="pt-ghost" data-act="expct" data-n="0.5">50%</button><button class="pt-ghost" data-act="expct" data-n="1">All</button>'

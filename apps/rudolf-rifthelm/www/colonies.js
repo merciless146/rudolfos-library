@@ -362,7 +362,7 @@ function turn(P, day) {
 		P.hauls.splice(P.hauls.indexOf(h), 1);
 		const c = colonyAt(P, h.colony); if (!c) continue;
 		if (raided(c, h)) { if (h.job && c.builds) { const j = c.builds.find(b => b.id == h.job) || c; if (j.coming) j.coming[h.good] = Math.max(0, (j.coming[h.good] || 0) - h.tons) } else if (c.coming) c.coming[h.good] = Math.max(0, (c.coming[h.good] || 0) - h.tons);
-			out.push({text: 'Pirates raided the haulers bound for ' + c.star.name + ': ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' lost', ok: false}); continue }
+			out.push({text: (/^R:/.test(c.id) ? 'The Riftborn' : 'Pirates') + ' raided the haulers bound for ' + c.star.name + ': ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' lost', ok: false}); continue }
 		const job = h.job && h.job != 'port' ? (c.builds || []).find(b => b.id == h.job && !b.done) : c.stage == 'building' ? c : null; if (!job) continue;
 		job.got[h.good] = (job.got[h.good] || 0) + h.tons; if (job.coming) job.coming[h.good] = Math.max(0, (job.coming[h.good] || 0) - h.tons);
 		out.push({text: 'Haulers delivered ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' to ' + c.star.name, ok: true});
