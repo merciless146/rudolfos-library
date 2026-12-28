@@ -11,4 +11,4 @@ Stage D, Part D10, item 3 (docs/plan-flashpoint-stage-d.md): the games check, re
   with a big display, the time and the weather take a line each in Bulwark, clear of "Waves lost".
 
 Tests: `flashpoint_net_t.js` 24 (14b is new), `flashpoint_modes_browser_t.js` 13 (6 buys between two pictures), `flashpoint_hud_browser_t.js` 10 in three
-fonts. Four tests made steady: `flashpoint_perf` 4, `flashpoint_talk` 5, `rifthelm_batch` 2, `rifthelm_lights` 4.
+fonts. Five tests made steady: `flashpoint_perf` 4, `flashpoint_talk` 5, `rifthelm_batch` 2, `rifthelm_lights` 4, `rifthelm_airfight` 17.

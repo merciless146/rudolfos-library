@@ -464,8 +464,9 @@ front outside any assault: it can be fought there again, both ships whole, for t
 | `flashpoint_talk` 5 | 2 runs | the test: it asked once how fast the soldier runs; a page that draws nothing for a second leaves its soldier standing meanwhile | watched for as long as it talks |
 | `rifthelm_batch` 2 | 2 runs | the test: draws averaged over three views, where none to a thousand lamps are lit from moment to moment | one frame drawn both ways, the one with the most lamps of thirty (1,099 draws to 34) |
 | `rifthelm_lights` 4 | 2 runs | the test: the music's Now Playing card, with an amber line, came up over the world in one of its two pictures | the scene alone is in the pictures: 94 warm points with the lights on, 94 without |
+| `rifthelm_airfight` 17 | 2 runs, and #399's own | the test: it shot down the first enemy ship in the list and waited for a fighter lost; the first can be an escort, counted apart | it takes a fighter. (With an escort chosen on purpose, none was counted as a fighter, and it passed only because the computer's ships shot two down meanwhile) |
 
-Not mended here: `rifthelm_airfight` 17 (2 runs) and 17b (1), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
+Not mended here: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
