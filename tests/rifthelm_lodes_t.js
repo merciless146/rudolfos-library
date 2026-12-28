@@ -1,7 +1,8 @@
 /* Rifthelm: lithium and sodium in asteroid belts, in hotspots and in the ground (docs/plan-rifthelm-materials.md, Part 3,
    "The rest as built"): where they are found, that they are the same every visit, that a colony's surface mine works them,
    and that no other good's place or amount has moved for them.
-     node tests/rifthelm_lodes_t.js [an older www folder, to print its figures] */
+     node tests/rifthelm_lodes_t.js
+   (WWW=an older www folder: prints that game's figures instead.) */
 const path = require('path'), crypto = require('crypto');
 const load = DIR => { const req = n => require(path.join(DIR, n)); return {G: req('galaxy.js'), X: req('explore.js'), Mi: req('mining.js'), Rg: req('rings.js'), Sc: req('scene.js'), Co: req('colonies.js'), E: req('economy.js'), F: req('factions.js'), Tr: req('trade.js'), Ld: req('landing.js')} };
 let P = 0, N = 0;
@@ -16,7 +17,7 @@ function ground(M, S) { const out = [], all = []; for (const s of S.slice(0, 120
 	for (const d of DIRS) for (const x of M.X.deposits(b, w, d, 5000)) { all.push({w, x, b}); if (!NEW.includes(x.res)) out.push([x.id, x.res, x.tons, x.dir.map(v => v.toFixed(9))].join('|')) } } return {out, all} }
 /* belts and hotspots: each system's fields but the new hotspots, and each belt's asteroids by the tonnes of their goods */
 function space(M, S) { const f = [], tons = []; for (const s of S.slice(0, 260).concat(S.slice(-80))) { const sc = M.Sc.build(s, {day: 200, port: null}); for (const x of M.Mi.fields(sc, s)) { if (x.hotspot && x.hotspot.lode) continue; f.push([x.id, x.name, x.kind, x.pos.map(v => v.toFixed(3)), x.rich || 1, x.hotspot ? x.hotspot.good : ''].join('|')); if (x.belt) tons.push({x, l: M.Mi.rocks(x, {})}) } } return {f, tons} }
-if (process.argv[2]) { const M = load(path.resolve(process.argv[2])), S = stars(M); console.log('ground ' + digest(ground(M, S).out)); const sp = space(M, S); console.log('fields ' + digest(sp.f)); console.log('rocks ' + digest(sp.tons.flatMap(({l}) => l.map(k => [k.id, k.pos.map(v => v.toFixed(3)), k.radius, k.yield, JSON.stringify(k.comp)].join('|'))))); process.exit(0) }
+if (process.env.WWW) { const M = load(path.resolve(process.env.WWW)), S = stars(M); console.log('ground ' + digest(ground(M, S).out)); const sp = space(M, S); console.log('fields ' + digest(sp.f)); console.log('rocks ' + digest(sp.tons.flatMap(({l}) => l.map(k => [k.id, k.pos.map(v => v.toFixed(3)), k.radius, k.yield, JSON.stringify(k.comp)].join('|'))))); process.exit(0) }
 const M = load(path.join(__dirname, '..', 'apps/rudolf-rifthelm/www')), {G, X, Mi, Rg, Sc, Co, E} = M, S = stars(M);
 
 /* ---------- the ground ---------- */
