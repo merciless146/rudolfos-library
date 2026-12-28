@@ -85,6 +85,22 @@ function layers() {
 	L.tug = gain(0); L.tug.connect(fx);
 	L.tg = [TUG.f, TUG.f * 1.5].map((f, i) => { const o = C.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = gain(i ? 0.35 : 1); o.connect(g); g.connect(L.tug); o.start(); return o });
 }
+/* (distress.js) a distress signal in the telescope: radio static, hiss with a crackle in it, and over it a Morse tone. s: {static 0..1,
+   morse 0..1, key (the tone is on)}, every frame while it is listened to; null: silent. Made at its first use */
+let SG = null, sgAt = 0, sgOn = null;
+A.signal = s => {
+	/* (its captions: the static as it begins, the beeps as they come through; told with the sound off too) */
+	const w = !s ? null : s.morse > 0.5 ? 'morse' : 'static'; if (w != sgOn) { sgOn = w; if (w && A.onCue) A.onCue(w) }
+	if (!C || held || !L) return; if (!SG) { if (!s) return;
+		SG = {st: gain(0), mo: gain(0), key: gain(0)}; SG.st.connect(fx); SG.mo.connect(fx); SG.key.connect(SG.mo);
+		const hiss = filt('bandpass', 2100, 0.5), n = noiseSrc(); n.connect(hiss); hiss.connect(SG.st); n.start();
+		/* the crackle: slow noise turns a second hiss up and down */
+		const cr = filt('highpass', 900, 0.7), n2 = noiseSrc(), am = gain(0), lf = filt('lowpass', 9, 0.7), n3 = noiseSrc(), dp = gain(5); n2.playbackRate.value = 0.8; n3.playbackRate.value = 0.37; n2.connect(cr); cr.connect(am); am.connect(SG.st); n3.connect(lf); lf.connect(dp); dp.connect(am.gain); n2.start(0, 0.7); n3.start(0, 1.1);
+		SG.o = [640, 1280].map((f, i) => { const o = C.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = gain(i ? 0.12 : 1); o.connect(g); g.connect(SG.key); o.start(); return o }) }
+	sgAt = s ? C.currentTime : 0; set(SG.st.gain, s ? 0.2 * s.static : 0, 0.05); set(SG.mo.gain, s ? 0.075 * s.morse : 0, 0.05); set(SG.key.gain, s && s.key ? 1 : 0, 0.004);
+};
+/* (for the tests) as it is heard now */
+A.signalNow = () => SG && {static: SG.st.gain.value, morse: SG.mo.gain.value, key: SG.key.gain.value};
 /* a wake's hum, Hz; the contest's tone: in the middle of the meter, and how many octaves to either end */
 const HUM = 74, TUG = {f: 260, oct: 1.1};
 const tugFreq = m => TUG.f * Math.pow(2, TUG.oct * Math.max(-1, Math.min(1, m)));
@@ -109,6 +125,7 @@ A.update = function (f) {
 	if (!!f.wake != hums) { hums = !!f.wake; if (hums && A.onCue) A.onCue('wakehum') }
 	if (!!f.tug != tugs) { tugs = !!f.tug; if (tugs && A.onCue) A.onCue('tug') }
 	if (!C || held || !L) return;
+	if (SG && sgAt && C.currentTime - sgAt > 0.3) A.signal(null);   /* (nobody listens to it any more: docked, a jump) */
 	const out = f.docked ? 0 : 1;
 	set(L.drive.gain, out * (0.03 + 0.32 * f.main) * (f.engines === false ? 0 : 1));
 	set(L.driveF.frequency, 160 + 420 * f.main + 300 * f.speed);
