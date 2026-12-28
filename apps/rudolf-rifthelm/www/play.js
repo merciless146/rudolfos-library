@@ -390,7 +390,7 @@ function launch(first) {
 		/* (0.9.101) launched into the lane of those going out */
 		if (!first) { const lp = Ap.lanePoint(from, Ap.laneOf(from, ship.length / 2, -1), game.t, Sc); sp.p = add(sp.p, Sc.toWorldDir(from, lp)) }
 		s = Fl.create(ship, first ? sp : {p: sp.p, q: Sc.lookRotation(from.axis, from.y), v: mul(from.axis, 40)});
-		if (!first) s.q = Sc.lookRotation(from.axis, from.y);
+		if (!first) { s.q = Sc.lookRotation(from.axis, from.y); launchClear(from) }
 	}
 	s.radius = Math.max(2, ship.length / 2);
 	fit = fit || M.fit(ship); pilot = Pi.create(); M.apply(fit, s); arm();
@@ -400,6 +400,11 @@ function launch(first) {
 	if (!first) { say('Launched from ' + st.name + '. Fly safe.'); Snd.cue('launch') }
 	else if (st) say('Holding 2.5 km off ' + st.name + '. Press N for docking clearance.');
 	persist();
+}
+/* (plan-rifthelm-drydock-sectors.md, Part 2, item 3) never launched into a ship that waits outside (another of the wing: the rest of
+   the system's ships come after): put further out along the axis until there is room */
+function launchClear(from) {
+	const r = ship.length / 2; for (let i = 0; i < 40; i++) { const o = game.npcs.find(n => !n.cs.dead && !n.docked && len(sub(n.s.p, s.p)) < r + n.s.radius + 30); if (!o) return; s.p = add(s.p, mul(from.axis, Math.max(40, (r + o.s.radius) / 4))) }
 }
 /* back where the save left off */
 function resume(sv) {
@@ -415,10 +420,13 @@ function resume(sv) {
 	   stand where the ship was: it is put 300 m over the ground, moving with it */
 	const low = !game.docked && !game.landed && Sc.gravityWell(scene, s.p);
 	if (low) { const gr = Sc.groundAt(scene, low.body, s.p, game.t); if (gr.alt < s.radius + 5) { s.p = add(low.body.pos, mul(gr.up, low.body.radius + gr.h + 300)); s.v = Fl.frameAt(Sc.worldFrame(low.body), s.p).v } }
-	game.clearance = game.docked && sv.pad ? {port: dp.id, pad: sv.pad, until: Infinity} : null;
-	if (game.docked) { const C = atcOf(dp); if (sv.pad) { const p = C.pads.find(x => x.n == sv.pad); if (p) { p.who = 'me'; p.docked = true; p.until = Infinity } } }
+	/* (plan-rifthelm-drydock-sectors.md, Part 1) docked at the drydock: there again, its berth held at the drydock's own controller (an
+	   earlier version's save did not say: a ship only the drydock takes was there) */
+	const dry = game.docked && !onGround && !!dryPort() && (sv.dry == null ? needsDry() : sv.dry), hp = dry ? dryPort() : dp; if (game.docked) game.dockedAt = dry ? 'drydock' : 'port';
+	game.clearance = game.docked && sv.pad ? {port: hp.id, pad: sv.pad, until: Infinity} : null;
+	if (game.docked) { const C = atcOf(hp); if (sv.pad) { const p = C.pads.find(x => x.n == sv.pad); if (p) { p.who = 'me'; p.docked = true; p.until = Infinity } } }
 	if (!game.lastPort) game.lastPort = st ? game.star : game.home.star;
-	say(game.docked ? 'Welcome back: docked at ' + (onGround ? dp.name : st.name) : st ? 'Welcome back, ' + H.fmtDist(len(sub(s.p, st.c))) + ' from ' + st.name : 'Welcome back, in the ' + game.star.name + ' system');
+	say(game.docked ? 'Welcome back: docked at ' + (onGround ? dp.name : dry ? dd.name : st.name) : st ? 'Welcome back, ' + H.fmtDist(len(sub(s.p, st.c))) + ' from ' + st.name : 'Welcome back, in the ' + game.star.name + ' system');
 }
 /* save now (gamekit keeps it); quietly, at most once a second */
 function persist() {
@@ -431,7 +439,7 @@ function persist() {
 	if (game.pcs && !game.docked) game.P.combat = C.keep(game.pcs);
 	/* (0.5.5) three values: the pilot (without the galaxy's part), the galaxy (with this pilot's part in it, and the
 	   slot's summary), and the account's settings */
-	const g = {player: game.P, power: game.power, port: st ? st.cls : null, ship: ship.id, day: game.day, t: game.t, docked: game.docked && !game.aboard && !game.moored /* (0.9.100: aboard your carrier is saved as flying beside it; moored to a constructor too) */, pad: game.clearance && game.clearance.pad, s, throttle: game.throttle, fit,
+	const g = {player: game.P, power: game.power, port: st ? st.cls : null, ship: ship.id, day: game.day, t: game.t, docked: game.docked && !game.aboard && !game.moored /* (0.9.100: aboard your carrier is saved as flying beside it; moored to a constructor too) */, pad: game.clearance && game.clearance.pad, dry: game.dockedAt == 'drydock' && game.portId == T.ORBITAL, s, throttle: game.throttle, fit,
 		star: game.star, at: game.docked && !game.aboard && !game.moored ? game.portId || T.ORBITAL : null, fuel: fuelFrac(), fuelU: game.fuelU, lastPort: game.lastPort, lastPortId: game.lastPortId, routeTo, settings: game.settings, landed: game.landed, gear: game.gear, pilotOnly: true};
 	/* (0.6.1) in a wing, a guest saves the pilot only: nothing of the host's galaxy reaches theirs */
 	asRecord();   /* (0.9.28) */
@@ -4664,7 +4672,8 @@ function draw() {
 		if (sd > LOD.stationLo) items.push({id: 'drydock:far', pos: dd.c, light: sl, sprite: {radius: dd.def.radius * 0.4, col: [0.6, 0.62, 0.66]}});
 		else { const det = sd < LOD.stationHi ? 'hi' : 'lo';
 			items.push({id: 'drydock:' + det + ':0', pos: dd.c, rot: mat3(dd.x, dd.y, dd.axis), light: sl, amb: 0.12, skin: skinOfPort(game.port), prec: dd.def.prec ? [1, game.t, st.precSeed || 7, 5.5] : null});   /* (a Precursor one: their stone, circuits and lights) */
-			if (!dd.def.prec && !(game.port && game.port.maw && game.star.rift)) lampsOf(dd.lamps || (dd.lamps = Sb.station(dd.def, dd.parts)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), game.t, 0, 0, cam.p) }
+			if (!dd.def.prec && !(game.port && game.port.maw && game.star.rift)) lampsOf(dd.lamps || (dd.lamps = Sb.station(dd.def, dd.parts)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), game.t, 0, 0, cam.p);
+			else lampsOf(dd.glow || (dd.glow = Sb.precLane(dd.def)), dd.c, dd.x, dd.y, dd.axis, lampK(dd, dd.c, LAMPS.dt), reduceFlash() ? 0 : game.t, 0, 0, cam.p) }   /* (the anchorages': a faint lane of the Precursors' own glow, plan Part 6; still, where flashing is reduced) */
 	}
 	/* surface ports (L2.3): their models on their levelled sites, upright to the local up; within 50 km (beyond, the
 	   world's sphere stands in), in full detail within 8 km */
@@ -4987,6 +4996,13 @@ function dockCues(rel, at) {
 	if (!cl) return d < 10000 ? {line1: 'Press N for docking clearance', col: '#f2a33a'} : {line1: 'Docking: clearance within 10 km', col: '#9fb0cc'};
 	const L = Sc.toLocal(st, s.p), off = Math.hypot(L[0], L[1]), nose = -dot(Fl.forward(s), st.axis), sp = len(rel.v), D = st.def.dock;
 	const tips = [];
+	/* (plan-rifthelm-drydock-sectors.md, Part 2, items 1 and 6) a drydock's: its mouth is wider than high and the hull fills much of it, so
+	   how far off the axis is too far goes by both; its nose is there half a length before its middle; and it goes on in until a
+	   quarter of its length is inside */
+	if (D.deep) { const r = ship.length / 2, z = L[2] - D.z, room = k => (D.slot[k] / 2 - r * 0.3) * 0.6, wide = Math.abs(L[0]) > room(0) || Math.abs(L[1]) > room(1), deep = ship.length * D.deep;
+		if (z < 0 && (wide || z < -40 - deep)) tips.push('get in front of the mouth');
+		else { if (wide) tips.push('line up on the axis (' + Math.round(off) + ' m off)'); if (nose < Math.cos(Sc.DOCK.align * Math.PI / 180)) tips.push('nose into the mouth'); if (sp > Sc.DOCK.speed * 0.8 && z - r < 1000) tips.push('slow down') }
+		return {line1: 'Berth ' + game.clearance.pad + ' · ' + (tips.length ? tips[0] : z - r < 0 ? 'on in, slowly' : 'cleared to enter'), line2: tips[1] || (z < 0 && tips.length ? '' : z - r > 0 ? 'Mouth ' + H.fmtDist(z - r) + ' ahead of the nose' : 'Clamps in ' + H.fmtDist(Math.max(0, z + deep))), col: tips.length ? '#f2a33a' : '#7fd1a8'} }
 	if (L[2] < D.z) tips.push('get in front of the mouth');
 	else { if (off > (D.iris || D.slot[1] / 2) * 0.6) tips.push('line up on the axis (' + Math.round(off) + ' m off)'); if (nose < Math.cos(Sc.DOCK.align * Math.PI / 180)) tips.push('nose into the mouth'); if (sp > Sc.DOCK.speed * 0.8 && L[2] - D.z < 1000) tips.push('slow down'); if (D.spins && !s.fa && len(rel.w) > Sc.DOCK.spin) tips.push('match spin (FA does it)') }
 	return {line1: 'Pad ' + game.clearance.pad + ' · ' + (tips.length ? tips[0] : 'cleared to enter'), line2: tips[1] || (L[2] >= D.z ? 'Mouth ' + H.fmtDist(Math.max(0, L[2] - D.z)) + ' ahead' : ''), col: tips.length ? '#f2a33a' : '#7fd1a8'};

@@ -1,0 +1,48 @@
+/* Rifthelm: what was left of the drydock's plan, in the game (Chromium, Playwright): the target card's cues for a 700 m hull, a
+   launch beside a ship that waits, a save made docked at the drydock, the anchorages' faint lane, and the Marshals' drydock at the
+   Maw (docs/plan-rifthelm-drydock-sectors.md, Parts 1, 2 and 6).
+     node tests/rifthelm_drydockleft_browser_t.js [PORT] [DIR for pictures] */
+const {start, ok, done, sleep} = require('./cruise_harness.js');
+(async () => {
+	const {pg, f: f0, errs, close} = await start(+(process.argv[2] || 8655)), shot = n => process.argv[3] ? pg.screenshot({path: process.argv[3] + '/' + n + '.png'}) : null; let f = f0;
+	try {
+		await f.evaluate(() => { const D = RiftDebug, g = D.game; g.frozen = true; D.useShip('leviathan'); D.s.radius = D.ship.length / 2; D.ship.autopilot = false; g.ap = null; g.npcs = []; g.cruise.on = false;
+			window.at = (x, y, z, v, nose, up) => { const dd = D.drydock, w = q => V.add(V.add(V.mul(dd.x, q[0]), V.mul(dd.y, q[1])), V.mul(dd.axis, q[2])); D.s.p = V.add(dd.c, w([x, y, dd.def.dock.z + z])); D.s.v = V.mul(dd.axis, -v); D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(w(nose || [0, 0, -1]), dd.y); D.s.fa = false; g.throttle = 0; g.nav = dd; g.tgt = null };
+			window.cue = () => { const T = g.hudData.target; return T && T.dock ? [T.dock.line1, T.dock.line2] : null };
+			window.see = (...a) => { at(...a); D.step(1, true); return cue() };
+			window.clear = () => { for (const C of Object.values(g.atc || {})) for (const p of C.pads) if (String(p.who).startsWith('npc')) { p.who = null; p.docked = false } g.npcs = [] } });
+		const A = await f.evaluate(() => { const D = RiftDebug, g = D.game; at(0, 0, 2500, 0); D.step(1, false); clear(); D.requestDock(); D.step(1, false); g.ap = null; const cl = g.clearance && Object.assign({}, g.clearance);
+			return {cl, len: D.ship.length, far: see(0, 0, 2500, 40), high: see(0, 45, 900, 40), wide: see(90, 0, 900, 40), fast: see(0, 0, 900, 120), aside: see(0, 0, 900, 30, [1, 0, -0.5]), behind: see(700, 0, -400, 0), nose: see(0, 0, 200, 40), half: see(0, 0, -60, 40)} });
+		ok('1. well out on the axis: cleared to enter, its berth by number, and how far the mouth is from the nose of a 700 m hull, not from its middle', A.len == 700 && A.cl && A.cl.port == 'drydock' && new RegExp('^Berth ' + A.cl.pad + ' · cleared to enter$').test(A.far[0]) && /^Mouth 2,1\d\d m ahead of the nose$/.test(A.far[1]), A);
+		ok('2. nearer: 45 m too high is told, as the hull would strike the rim, and 90 m to the side is not too far, the mouth being wider than high ("line up" and none); too fast, and the nose off the axis, told too', /line up on the axis \(45 m off\)$/.test(A.high[0]) && !/line up/.test(A.wide[0]) && /slow down$/.test(A.fast[0]) && /nose into the mouth$/.test(A.aside[0]) && /get in front of the mouth$/.test(A.behind[0]), A);
+		ok('3. with the nose in the mouth it says to go on in, and with the middle through it how far to the clamps (it had said to get in front of the mouth)', /on in, slowly$/.test(A.nose[0]) && /on in, slowly$/.test(A.half[0]) && /^Clamps in 11\d m$/.test(A.half[1]), [A.nose, A.half]);
+		/* docked, saved, and loaded again */
+		const B = await f.evaluate(() => { const D = RiftDebug, g = D.game; at(0, 0, 100, 40); let n = 0; while (!g.docked && n++ < 60 * 30) D.step(1, false); D.persist(); return {docked: g.docked, at: g.dockedAt, pad: g.clearance && g.clearance.pad} });
+		await sleep(1600); await f.evaluate(() => RiftDebug.persist()); await sleep(1200);
+		await pg.evaluate(() => { const i = document.getElementById('f'); i.src = 'about:blank' }); await sleep(300);
+		await pg.evaluate(() => { document.getElementById('f').src = 'www/index.html?debug&again=1' });
+		for (let i = 0; i < 300; i++) { const q = pg.frames().find(x => x.url().includes('again=1')); if (q && await q.evaluate(() => !!(window.RiftDebug && RiftDebug.game.docked && document.querySelector('#port [data-screen="launch"]'))).catch(() => false)) { f = q; break } const c = q && await q.evaluate(() => { const b = [...document.querySelectorAll('#ovBody button, #ovBtns button')].find(b => /Continue|Fly on|Resume|^Play/.test(b.textContent)); if (b) b.click(); return b && b.textContent }).catch(() => null); await sleep(100) }
+		const C = await f.evaluate(() => { const D = RiftDebug, g = D.game; window.V = RiftScene.v; const C = g.atc && g.atc.drydock; return {docked: g.docked, at: g.dockedAt, cl: g.clearance && Object.assign({}, g.clearance), held: C && C.pads.filter(p => p.who == 'me').map(p => p.n), port: ((g.atc.orbital || {}).pads || []).some(p => p.who == 'me'), said: g.msgs.map(m => m.text)} });
+		ok('4. a save made docked at the drydock comes back docked there, its berth held at the drydock\'s own controller and none at the port\'s', B.docked && B.at == 'drydock' && C.docked && C.at == 'drydock' && C.cl.port == 'drydock' && C.cl.pad == B.pad && C.held && C.held.join() == String(B.pad) && !C.port && C.said.some(t => /^Welcome back: docked at .+ Drydock$/.test(t)), {B, C});
+		/* launched with others waiting outside (kept, as in a wing) */
+		const L = await f.evaluate(() => { const D = RiftDebug, g = D.game, dd = D.drydock; g.frozen = true; const mk = (z, id) => { D.place([{role: 'trader', faction: null, ship: RiftShips.hull(id), where: 'arrival', range: 1, ai: 'hold'}]); const n = g.npcs[g.npcs.length - 1]; n.s.p = V.add(dd.c, V.mul(dd.axis, dd.def.dock.z + z)); n.s.v = [0, 0, 0]; n.pos = n.s.p; return n };
+			const a = mk(420, 'caravel'), b = mk(900, 'leviathan'); g.wingKept = true; window.WAIT = [a, b]; return {r: [a.s.radius, b.s.radius]} });
+		await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]'); await sleep(200);
+		const L2 = await f.evaluate(() => { const D = RiftDebug, g = D.game, dd = D.drydock, q = RiftScene.toLocal(dd, D.s.p); const r = {docked: g.docked, gaps: WAIT.map(n => Math.round(V.len(V.sub(n.s.p, D.s.p)) - n.s.radius - D.s.radius)), z: q[2] - dd.def.dock.z, off: Math.hypot(q[0], q[1]), here: g.npcs.length, free: !g.clearance && !g.atc.drydock.pads.some(p => p.who == 'me')}; g.msgs.length = 0; D.step(30, false); r.bump = g.msgs.map(m => m.text).filter(t => /Collision/.test(t)); g.npcs = []; return r });
+		ok('5. launched while two ships wait outside, a big one among them, she is put past them, clear of both, still out from the mouth; her berth is free', !L2.docked && L2.here == 2 && L2.gaps.every(x => x >= 25) && L2.z > 0 && L2.off < 200 && L2.free && !L2.bump.length, L2);
+		/* an anchorage's lane */
+		const N = await f.evaluate(() => { const D = RiftDebug, g = D.game, T = RiftTravel; let to = null; for (const id of T.havens()) { const s0 = RiftGalaxy.lookup(id); if (s0 && !s0.heart && T.portFor(s0, g.day) && T.portFor(s0, g.day).anchorage) { to = s0; break } }
+			D.useShip('leviathan'); D.go(to); g.npcs = []; g.cruise.on = false; g.frozen = true; const dd = D.drydock, W = q => V.add(V.add(V.mul(dd.x, q[0]), V.mul(dd.y, q[1])), V.mul(dd.axis, q[2])); D.s.p = V.add(dd.c, W([0, 260, dd.def.dock.z + 3000])); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(V.norm(V.sub(dd.c, D.s.p)), dd.y); g.tgt = null; D.step(1, true);
+			const near = (g.lampsShown || []).filter(l => V.len(V.sub(l.pos, dd.c)) < 4000), n = w => near.filter(l => l.what == w).length; return {prec: !!dd.def.prec, ins: n('glowIn'), outs: n('glowOut'), other: near.filter(l => !/^glow/.test(l.what)).map(l => l.what), red: near.filter(l => l.col[0] > 0.9).length} });
+		await shot('anchorage-lane');
+		ok('6. a Precursor anchorage\'s drydock has its faint lane, two rows of the Precursors\' pale green, and none of the powers\' lights', N.prec && N.ins >= 3 && N.outs >= 1 && !N.other.length && !N.red, N);
+		/* the Marshals' at the Maw */
+		const Mw = await f.evaluate(() => { const D = RiftDebug, g = D.game, maw = RiftGalaxy.inRealm('rift', () => RiftGalaxy.lookup('R:heart', null)); D.go(maw); g.npcs = []; g.cruise.on = false; g.frozen = true; g.marshalsAt = null; g.ap = null; const dd = D.drydock; if (!dd) return {dry: false}; D.useShip('leviathan'); D.ship.autopilot = true;
+			const put = () => { D.s.p = V.add(dd.c, V.mul(dd.axis, dd.def.dock.z + 2200)); D.s.q = RiftScene.lookRotation(V.mul(dd.axis, -1), dd.y); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.step(1, false); for (const C of Object.values(g.atc || {})) for (const p of C.pads) if (String(p.who).startsWith('npc')) { p.who = null; p.docked = false } g.npcs = [] };
+			const code = RiftFactions.byId(g.P.origin).currency.code; g.P.bounties = {[code]: 1e9}; put(); g.msgs.length = 0; D.requestDock(); const no = {cl: g.clearance, said: g.msgs.map(m => m.text)}; g.P.bounties = {}; put(); D.step(1, true); const lane = (g.lampsShown || []).filter(l => /^glow/.test(l.what)).length; g.msgs.length = 0; D.requestDock(); const cl = g.clearance && g.clearance.port; if (!g.ap) D.apEngage('dock'); let n = 0; while (!g.docked && n < 60 * 240) { D.step(60, false); n += 60; g.npcs = g.npcs.filter(x => x.role != 'riftborn') }
+			return {dry: true, no, cl, lane, docked: g.docked, at: g.dockedAt, hull: g.pcs.hull / g.pcs.hullMax, pads: g.atc.drydock.pads.length} });
+		ok('7. the Marshals\' anchorage at the Maw: its drydock refuses a wanted pilot in the Marshals\' words, clears an honest one, whose X-Large ship docks there unhurt, by the same faint lane', Mw.dry && !Mw.no.cl && Mw.no.said.some(t => /Interstellar Marshals\. Docking denied: you are wanted/.test(t)) && Mw.cl == 'drydock' && Mw.docked && Mw.at == 'drydock' && Mw.hull > 0.99 && Mw.lane >= 4, Mw);
+		ok('8. no errors', !errs.length, errs);
+	} catch (e) { ok('ran to its end', false, String(e.stack || e)) }
+	await close(); done();
+})();
