@@ -14,10 +14,21 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.2a, ruin fields in the game (0.7.2);
 - L4.2b, their wardens (0.7.3);
 - L4.3, artifacts (0.7.4);
-- L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw).
+- L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw);
+- L4.4, unstable ground (track rc, 2026-12-28).
 
-Next: the Core's story (`plan-rifthelm-core.md`, M6.3 on), which needed L4.5's Precursor vaults and lodestones;
-the rest of L4 (L4.4, L4.6-L4.8) when the owner chooses.
+Next, by track rc, one pull request at a time: L4.6 (crash sites, with the pilot's own wreck and the salvage law), L4.7
+(rival salvagers), L4.8 (ties). L4.9, the release, is the owner's.
+
+**The owner's answers (2026-12-28), which stand over the open questions below:**
+- **All of it is to be built:** crash sites, unstable ground and rival salvagers, "with rival salvager
+  friendliness/hostility depending on the pilot's faction/power reputation. Hostile rival salvagers will attack the
+  player on site, where neutral or friendly ones will usually remain so unless attacked first."
+- **2, the pilot's own wreck:** its cargo waits at the crash site for 7 days.
+- **3, the salvage law:** a crime "Only if the cargo is illegal or if the passenger (escape pods) being recovered is
+  wanted and the faction/power's patrol sees you recover it." (This takes the place of the earlier answer, never a crime.)
+- **4, survivors:** escape pods as a one-tonne cargo, as before.
+- Ground vehicles are decided after crash sites; nobody plans them until then.
 
 **The owner's answers (2026-11-25):**
 - **1, outlying ruins:** yes, "but it should usually be on a moon (usually one orbiting a gas giant) as if it is some
@@ -443,7 +454,7 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 | **L4.2a** ✓ | Ruin fields in the game: drawn, found (survey, ground scan, coming near), the flown survey, the vault and its cache, site data (0.7.2) | L4.1 | medium |
 | **L4.2b** ✓ | The wardens and the vault's sentinels; the map's card (0.7.3) | L4.2a | small |
 | **L4.3** ✓ | Artifacts: `P.artifacts`, the broker's Finds tab, star charts on the map, inscriptions returned, devices; the excavation contract (0.7.4) | L4.2 | medium |
-| **L4.4** | Unstable ground: loose ground on the scan, collapses, pits in `terrain.js`, undercrofts | L4.2 | small |
+| **L4.4** ✓ | Unstable ground: loose ground on the scan, collapses, pits in `terrain.js`, undercrofts | L4.2 | small |
 | **L4.5** | Precursor sites in the Rift: their forms, pylons, the sealed vault, Precursor finds, lodestones | L4.2, L4.3 | medium |
 | **L4.6** | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
 | **L4.7** | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
@@ -537,6 +548,27 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
   - `tests/rifthelm_artifacts_t.js` (11).
   - `tests/rifthelm_finds_browser_t.js` (8).
   - `tests/rifthelm_ruins_browser_t.js` 6a.
+
+**L4.4, as built (track rc, 2026-12-28):**
+- **The hollows** (`unstable.js` `hollows`): one structure in four has one, as L4.1's layouts already said (twice as often
+  on ice and giants' moons, half as often where it's hot). A hollow lies **beside** its structure, up to its foot, clear of
+  every other structure, guardian, plaza and the vault, so a pit never swallows one. Its radius is the layout's `loose`.
+- **The ground scan** marks one within 1 km after 6 s (landed or under 2 km up, sensors working), whether or not the
+  scan for deposits is due: a red ring on the ground, a line on its structure's card, and LOOSE GROUND on the HUD while
+  low over it. The mark lasts for the visit.
+- **Landed on one:** it goes 3 to 8 s after touchdown (seeded). A rumble and dust 1.5 s before; once it rumbles it goes, so
+  a pilot who lifts off in time still gets the undercroft.
+- **The fall:** flight assist lets go until the pilot thrusts up or throttles up, so it can be caught; else the touchdown
+  rules say what it costs.
+- **The pit** (`terrain.js` `setPits`): 40-90 m across, 20-60 m deep, a level drop with a steep wall. Kept in the site's
+  record (`c`), dug again on entering the system; the tiles that show it are made anew at once.
+- **The undercroft:** surveyed as a structure (8 s, or K). 2-4 t of Artefacts on the pit's floor (a Precursor site's: 1-2 t
+  of Precursor Relics, worth nearly four times as much) and a find one time in three. The record keeps it (`u`). It adds
+  nothing to the site's data.
+- **Mended with it:** canisters lay at a world's bare radius, not on its ground: those of a vault or a structure on low
+  ground hung in the air, on high ground they sank out of reach. They now lie on the ground and turn with it.
+- **Not yet:** in a co-op wing each pilot has their own pits, as they have their own records of sites.
+- **Tests:** `tests/rifthelm_unstable_t.js` (18), `tests/rifthelm_unstable_browser_t.js` (16).
 
 **L4.5, as built (0.7.6):**
 - **In the game:** the Rift's Precursor sites (`play.js` `groundSites`), found, drawn and surveyed as ruin fields.

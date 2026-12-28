@@ -12,6 +12,7 @@
      (titanium, beryllium, uranium, jade, gold, diamond; the Rift's own there): about half of what's mined there
      is that mineral, and its asteroids hold half again as much. Only a ship with a prospecting array (a utility
      module, outfit.js) sees them (what's in each asteroid is read with a resource scanner); the minerals are there for anyone who mines there.
+     (the materials plan, Part 3) A ring that holds lithium or sodium may have a hotspot of it too, on top of these.
    - The mining site: a point in the ring's densest band, the same every visit, for cruise to drop out at.
    - Flying in it (L3.2, 0.4.6): the ring is a navigation target (nearestPoint: the point of it nearest you, in its
      plane, in the nearest band that isn't a gap) that cruise drops out 4 km from; its asteroids are mined anywhere in
@@ -44,6 +45,21 @@ function lodes(comp, id, res) {
 		comp[g] = Math.round(s * 100) / 100;
 	}
 	return comp;
+}
+/* (Part 3, "The rest as built") a lode on top of what an asteroid holds: its yield grows by it, so every other good keeps
+   its tonnes. rk: {comp, yield}; share: the lode's part of the whole. A belt's lodes and a lode hotspot's asteroids */
+function addLode(rk, good, share) {
+	const y = Math.round(rk.yield / (1 - share)), s = (y - rk.yield) / y, r3 = x => Math.round(x * 1000) / 1000;
+	for (const k in rk.comp) rk.comp[k] = r3(rk.comp[k] * (1 - s));
+	rk.comp[good] = r3((rk.comp[good] || 0) + s); rk.yield = y; return rk;
+}
+/* a belt's own lithium and sodium (mining.js): what a ring of its make is likely to hold, by draws of the belt's own, and
+   in such a belt one asteroid in twelve for each carries a lode, as in a ring */
+const BELT = {rocky: 'Stone', metallic: 'Metal'};
+const beltRes = (id, kind) => [['Lithium', G.FACTS.lithium], ['Sodium', G.FACTS.sodium]].filter(([g, L]) => G.rng(G.hashStr('beltres:' + g + ':' + id))() < (L.ring[BELT[kind] || kind] || 0)).map(([g]) => g);
+function beltLodes(rk, res) {
+	for (const g of res) { const r = G.rng(G.hashStr('lode:' + g + ':' + rk.id)); if (r() < LODE.chance) addLode(rk, g, LODE.share[0] + (LODE.share[1] - LODE.share[0]) * r()) }
+	return rk;
 }
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -79,6 +95,8 @@ function ringOf(b, star) {
 	/* (M6.1, docs/plan-rifthelm-core.md: "Rich veins") a Core ring with none takes one more draw, on a seed of its own (core.js) */
 	const Kc = isNode ? require('./core.js') : root.RiftCore;
 	if (Kc && star && Kc.ringVein(ring, star)) ring.hotspots = veinHotspot(ring, Kc.veinRng(ring.id + ':at'));
+	/* (last, so that no hotspot of before moves or goes) */
+	ring.hotspots = ring.hotspots.concat(lodeHotspots(ring));
 	return ring;
 }
 /* a point in the ring's own terms: radius (m), angle, height above the plane, and the band it's in (or null) */
@@ -99,14 +117,17 @@ function cellRocks(ring, B, ri, ai, mined) {
 		const rr = C.r0 + (ri + r()) * dr, a = (ai + r()) / C.nA * 2 * Math.PI, z = (r() - 0.5) * RING.thick, pos = worldAt(ring, rr, a, z);
 		const size = RING.sizes[Math.min(3, Math.floor(Math.pow(r(), 1.6) * 4))], shape = Math.floor(r() * 3);
 		/* in a hotspot, about half of it is its mineral */
-		const hot = ring.hotspots.find(h => len(sub(pos, h.pos)) < RING.hotR), rest = Object.entries(w0).filter(([g]) => !hot || g != hot.good).reduce((t, [, v]) => t + v, 0);
+		const hot = ring.hotspots.find(h => !h.lode && len(sub(pos, h.pos)) < RING.hotR), rest = Object.entries(w0).filter(([g]) => !hot || g != hot.good).reduce((t, [, v]) => t + v, 0);
 		const w = hot ? Object.assign({}, w0, {[hot.good]: rest * RING.hotShare / (1 - RING.hotShare)}) : w0;
 		const comp = {}; for (let j = 0; j < 2 + (r() < 0.4 ? 1 : 0); j++) { const g = pickW(w, r); comp[g] = (comp[g] || 0) + 0.3 + r() }
 		const t = Object.values(comp).reduce((x, y) => x + y, 0); for (const g in comp) comp[g] = Math.round(comp[g] / t * 100) / 100;
 		const id = ring.id + '#' + B.i + '.' + ri + '.' + ai + '.' + k, yieldT = Math.round((size / 6 + r() * size / 6) * (hot ? RING.hotYield : 1));
 		if (ring.res && ring.res.length) lodes(comp, id, ring.res);
-		out.push({id, kind: 'asteroid', name: 'Asteroid ' + ring.body.slice(0, 2).toUpperCase() + '-' + B.i + '.' + (ai % 1000) + '.' + k, pos, radius: size, shape, comp, yield: yieldT,
-			left: Math.max(0, yieldT - ((mined && mined[id]) || 0)), hits: 0, prospected: false, hot: hot ? hot.id : null});
+		/* a hotspot of lithium or sodium: about half of what is mined there is that, on top of what was there */
+		const lh = ring.hotspots.find(h => h.lode && len(sub(pos, h.pos)) < RING.hotR), rk = {comp, yield: yieldT};
+		if (lh) addLode(rk, lh.good, RING.hotShare * (0.8 + 0.4 * G.rng(G.hashStr('hotlode:' + id))()));
+		out.push({id, kind: 'asteroid', name: 'Asteroid ' + ring.body.slice(0, 2).toUpperCase() + '-' + B.i + '.' + (ai % 1000) + '.' + k, pos, radius: size, shape, comp, yield: rk.yield,
+			left: Math.max(0, rk.yield - ((mined && mined[id]) || 0)), hits: 0, prospected: false, hot: hot ? hot.id : lh ? lh.id : null});
 	}
 	return out;
 }
@@ -138,6 +159,20 @@ function hotspots(ring) {
 	}
 	return out;
 }
+/* hotspots of lithium and sodium: a ring that holds one of them (ringRes) has a hotspot of it as often as a ring has any
+   (`hotChance`), one, on a seed of its own, clear of the ring's others (or none, if it finds no such place) */
+function lodeHotspots(ring) {
+	const out = [], full = ring.bands.filter(B => !B.gap); if (!full.length) return out;
+	for (const good of ring.res || []) {
+		const r = G.rng(G.hashStr('hotlode:' + good + ':' + ring.id)); if (r() >= RING.hotChance) continue;
+		for (let t = 0; t < 12; t++) {
+			const B = full[Math.floor(r() * full.length)], rr = (B.r0 + (B.r1 - B.r0) * (0.25 + 0.5 * r())) * ring.R, pos = worldAt(ring, rr, r() * 2 * Math.PI, 0);
+			if (ring.hotspots.concat(out).some(h => len(sub(h.pos, pos)) < 2 * RING.hotR)) continue;
+			out.push({id: ring.id + ':lode:' + good, n: 0, band: B.i, good, pos, radius: RING.hotR, lode: true}); break;
+		}
+	}
+	return out;
+}
 /* (M6.1) a Core ring's one hotspot from its extra draw: placed as the others are, from its own stream */
 function veinHotspot(ring, r) {
 	const full = ring.bands.filter(B => !B.gap), rare = (ring.rift ? RARE_RIFT : RARE)[ring.kind] || RARE.Stone; if (!full.length) return [];
@@ -164,6 +199,6 @@ function nearestPoint(ring, p) {
 /* (L3.2) how far p is from the ring's sheet (m): 0 inside it (gaps and all) */
 function sheetDist(ring, p) { const L = locate(ring, p), rad = Math.max(0, RING.inner * ring.R - L.r, L.r - RING.outer * ring.R); return Math.hypot(rad, Math.max(0, Math.abs(L.z) - RING.thick / 2)) }
 
-const RiftRings = {LODE, nearestPoint, sheetDist, RING, RARE, RARE_RIFT, siteOf, GOODS, hash3, bands, mixOf, ringOf, locate, worldAt, cellsOf, cellRocks, rocksAround, hotspots};
+const RiftRings = {LODE, addLode, beltRes, beltLodes, lodeHotspots, nearestPoint, sheetDist, RING, RARE, RARE_RIFT, siteOf, GOODS, hash3, bands, mixOf, ringOf, locate, worldAt, cellsOf, cellRocks, rocksAround, hotspots};
 if (isNode) module.exports = RiftRings; else root.RiftRings = RiftRings;
 })(typeof window != 'undefined' ? window : this);

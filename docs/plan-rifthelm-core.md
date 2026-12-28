@@ -10,8 +10,9 @@ polish and phones (Rudolf OS 1.6.0), are planned with the touch and small-screen
 **Status (2026-12-27):** M6.1 is built (track K; `maw.js`, `core.js`, the note `tk-maw-core.md`): the Maw and every black
 hole drawn right, the light bent round it on WebGL with a graphics card, the Core's sky, chart packs, rich veins, crowded
 light and heat. Of its list only the optional tidal flares are left out. Chart packs are sold by the Glow's ports, since no
-nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earlier as city lights (0.9.2). M6.3 and on:
-not built. Numbers are starting values for playtests.
+nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earlier as city lights (0.9.2). M6.3, the
+story's frame, is built (track K). **M6.4, Act I, is built (2026-12-28, track rs; `echoes.js`, the note `rs-act-one.md`): the
+story is open to players as far as Act I's end.** M6.5 and on: not built. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -22,6 +23,20 @@ not built. Numbers are starting values for playtests.
 - **9, the Core chart:** everywhere in the Core.
 - **3, time near the Maw:** within 10 radii of the Maw only.
 - **The rest** (2, 4 to 8, 11 to 14): to be gone through with the owner when the story's steps begin.
+
+**The owner's answers (2026-12-28), as recorded for the story's track,** which settle the open questions below:
+- **1:** the player chooses the ending. **10:** the Echo at 1.5 times the pilot's ship. **9:** the Core chart halves misjumps
+  everywhere in the Core.
+- **2 and 3:** neither slower time nor tides near the Maw. (This takes the place of the answer to 3 above: no clock runs
+  slow near the Maw.)
+- **4 and 5:** 6 to 12 woken anchorages, and no colonies in the Core.
+- **6:** (a): patrons sell no Precursor work. (Wasteland ports sell it, which is another plan's.)
+- **7:** English first, every line an i18n key, the other languages in a following PR.
+- **11:** after the story the Core's black holes lead to fixed places, there only.
+- **14:** the optional tutorial and prologue ([plan-rifthelm-prologue.md](plan-rifthelm-prologue.md)) takes the rumour's place.
+  Act I still begins in the Rift, for pilots who skipped the prologue too.
+- **8** (the release number) is the owner's, when M6.8 comes. **12** (vehicles) is decided after crash sites; **13**
+  (atmospheres): the plan only.
 
 ## What the plan already fixes
 
@@ -204,8 +219,20 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
 
 **Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
 missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
-place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). **The story is closed to players**
-(`STORY.open` false; `?story=1` opens it for a try-out) until M6.4 gives it its first act. M6.4 to M6.8: not built.
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.5 to M6.8: not built.
+
+**Status, Act I (2026-12-28):** M6.4 is built (track rs; `echoes.js`). `STORY.open` is true and `STORY.built` 1: no mission of
+an act not yet built begins, and a pilot who has finished goes on by themselves once it is (`?story=1` lets the later acts'
+frame run, for a try-out). As built, where the plan was silent:
+- **The Marshals** have a desk at their anchorage at the Rift's Maw (Contacts): asked, they tell of the vaults and begin
+  mission 1.
+- **The search never stalls:** they and the Steward name the nearest Precursor vault still shut, mark it and plot a route.
+- **A lodestone read stays with the Steward** (so the Deep Archive's "spare" ones are those not read). The first three point to
+  the three vaults, in order.
+- **The near side** is the port nearest the Core of a Hearth power whose ports take the pilot: kept in the save (`story.n`).
+  The wing, three Riftborn (M, S, S), holds 150 km or more off it, a navigation target, and attacks within 14 km. Beaten: 15,000
+  SU and two missions' standing with that power; warned: one mission's. Warning needs no decoder. *Start* values.
+- **In a wing,** the near side is met in the pilot's own galaxy only, not in a host's.
 
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
@@ -355,8 +382,8 @@ The largest of the three. It's what would open the living worlds, and so the gre
 |---|---|---|---|
 | **M6.1** | The Maw and the Core, polished: shadow, photon ring, disc; lensing on WebGL; the Core's sky; chart packs, rich veins, crowded light and heat | | medium · **built** |
 | **M6.2** | Night lights | | small |
-| **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large · **built** (closed until M6.4) |
-| **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium |
+| **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large · **built** |
+| **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium · **built** |
 | **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large |
 | **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large |
 | **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes if wanted | M6.6 | medium |
@@ -435,6 +462,8 @@ The largest of the three. It's what would open the living worlds, and so the gre
     - (a) Only after the first crossing into the Rift, as above.
     - (b) Also from a rumour earlier (a cartographer's tale at any halo once the pilot has a phaser).
     - **Recommended: (b)** for the rumour only. The missions still begin in the Rift.
+    - **The owner, 2026-12-28:** a tutorial with a story prologue, from the starting menu, takes the rumour's place. Its
+      plan: [plan-rifthelm-prologue.md](plan-rifthelm-prologue.md). Act I still begins in the Rift.
 
 **The owner's earlier open questions this plan touches** (not decided here):
 - **The name** (`plan-rifthelm.md`): the story names no galaxy, so "Rifthelm" can change freely.

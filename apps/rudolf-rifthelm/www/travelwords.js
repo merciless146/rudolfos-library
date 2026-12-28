@@ -42,6 +42,10 @@ const LIST = {
 	'Magnify until the inner circle lies on the world': ['Aumenta hasta que el círculo interior quede sobre el mundo', 'Amplie até o círculo interior ficar sobre o mundo', 'Grossissez jusqu’à ce que le cercle intérieur tienne sur le monde', 'Vergrößern, bis der innere Kreis auf der Welt liegt', 'Увеличивайте, пока внутренний круг не ляжет на мир', '放大至内圈落在天体上', '内側の円が天体に重なるまで拡大', '안쪽 원이 천체 위에 놓일 때까지 확대'],
 	'Telescope: a ping': ['Telescopio: un pitido', 'Telescópio: um sinal', 'Télescope : un signal', 'Teleskop: ein Ton', 'Телескоп: сигнал', '望远镜：提示音', '望遠鏡：信号音', '망원경: 신호음'],
 	'Telescope: on a world': ['Telescopio: sobre un mundo', 'Telescópio: sobre um mundo', 'Télescope : sur un monde', 'Teleskop: auf einer Welt', 'Телескоп: на мире', '望远镜：对准天体', '望遠鏡：天体を捕捉', '망원경: 천체 포착'],
+	/* ---- unstable ground (L4.4, unstable.js) ---- */
+	'LOOSE GROUND': ['SUELO INESTABLE', 'SOLO INSTÁVEL', 'SOL INSTABLE', 'LOSER BODEN', 'ЗЫБКИЙ ГРУНТ', '松软地面', '不安定な地盤', '불안정한 지반'],
+	'The ground rumbles': ['El suelo retumba', 'O solo treme', 'Le sol gronde', 'Der Boden grollt', 'Грунт гудит', '地面隆隆作响', '地鳴り', '땅이 울림'],
+	'The ground gives way': ['El suelo cede', 'O solo cede', 'Le sol s’effondre', 'Der Boden bricht ein', 'Грунт проваливается', '地面塌陷', '地面が崩れる', '땅이 꺼짐'],
 	/* ---- distress signals (distress.js) ---- */
 	'Telescope: radio static': ['Telescopio: estática de radio', 'Telescópio: estática de rádio', 'Télescope : friture radio', 'Teleskop: Funkrauschen', 'Телескоп: радиопомехи', '望远镜：无线电静噪', '望遠鏡：無線の雑音', '망원경: 무선 잡음'],
 	'Telescope: Morse beeps': ['Telescopio: pitidos en morse', 'Telescópio: bipes em morse', 'Télescope : bips en morse', 'Teleskop: Morsetöne', 'Телескоп: сигналы морзянки', '望远镜：莫尔斯电码声', '望遠鏡：モールス信号音', '망원경: 모스 부호음'],

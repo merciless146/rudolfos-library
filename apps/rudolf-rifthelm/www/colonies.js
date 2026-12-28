@@ -362,7 +362,7 @@ function turn(P, day) {
 		P.hauls.splice(P.hauls.indexOf(h), 1);
 		const c = colonyAt(P, h.colony); if (!c) continue;
 		if (raided(c, h)) { if (h.job && c.builds) { const j = c.builds.find(b => b.id == h.job) || c; if (j.coming) j.coming[h.good] = Math.max(0, (j.coming[h.good] || 0) - h.tons) } else if (c.coming) c.coming[h.good] = Math.max(0, (c.coming[h.good] || 0) - h.tons);
-			out.push({text: 'Pirates raided the haulers bound for ' + c.star.name + ': ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' lost', ok: false}); continue }
+			out.push({text: (/^R:/.test(c.id) ? 'The Riftborn' : 'Pirates') + ' raided the haulers bound for ' + c.star.name + ': ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' lost', ok: false}); continue }
 		const job = h.job && h.job != 'port' ? (c.builds || []).find(b => b.id == h.job && !b.done) : c.stage == 'building' ? c : null; if (!job) continue;
 		job.got[h.good] = (job.got[h.good] || 0) + h.tons; if (job.coming) job.coming[h.good] = Math.max(0, (job.coming[h.good] || 0) - h.tons);
 		out.push({text: 'Haulers delivered ' + h.tons.toLocaleString('en') + ' t of ' + h.good + ' to ' + c.star.name, ok: true});
@@ -452,7 +452,7 @@ function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' :
 /* ---- (0.4.9) surface mines ---- */
 /* a deposit the ground scan marked, into the record: {id: {star, body, res, tons}} (the latest few hundred) */
 function noteDeposit(P, starId, body, d) {
-	const D = P.deposits = P.deposits || {}; if (D[d.id]) return;
+	const D = P.deposits = P.deposits || {}; if (D[d.id]) { D[d.id].res = d.res; return }   /* (the scan's word: for two days in 2026-12 a world with lithium or sodium had other deposits named so) */
 	D[d.id] = {star: starId, body, res: d.res, tons: d.tons, dir: (d.dir || []).map(v => Math.round(v * 1e6) / 1e6)};
 	const ks = Object.keys(D); if (ks.length > COL.mine.keep) for (const k of ks.slice(0, ks.length - COL.mine.keep)) if (!minedBy(P, k)) delete D[k];
 }

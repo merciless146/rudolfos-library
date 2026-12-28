@@ -67,7 +67,7 @@ function layout(P, star, day) {
 	   fleet carriers in the system today (each by a world of its own choosing, or by the star) */
 	const atWorld = w => !w || byName.has(w);
 	for (const q of T.portsAt(star, day)) if (atWorld(q.world)) out.ports.push({name: q.surface ? q.name : q.maw ? 'The Interstellar Marshals\' anchorage' : q.anchorage ? 'Precursor anchorage' : (q.field && q.field != 'ring' ? star.name + ' belt ' : q.world ? q.world + ' ' : '') + (PORT[q.cls] || 'port'), world: q.field && q.field != 'ring' ? null : q.world || null,   /* (0.9.98: an asteroid port in a belt is at no world) */ cls: q.cls, surface: !!q.surface,
-		dry: !q.surface && !q.maw && Sc.drydockBy(T.population(star, day, 0), !!(q.colony || q.player), !!q.drydock, !!q.anchorage)});   /* (plan-rifthelm-drydock-sectors Part 4, item 2: said on the port's line; no marker of its own) */
+		dry: !q.surface && Sc.drydockBy(T.population(star, day, 0), !!(q.colony || q.player), !!q.drydock, !!q.anchorage)});   /* (plan-rifthelm-drydock-sectors Part 4, item 2: said on the port's line; no marker of its own) */
 	const C = Co(), col = C && P ? C.worldColonyAt(P, star.id) : null;
 	if (col && atWorld(col.world)) out.colony = {world: col.world || null, stage: col.stage, port: col.port, mine: !col.foreign && !col.orphan && !(P.others || []).includes(col), orphan: !!col.orphan};
 	for (const m of F.minors()) {

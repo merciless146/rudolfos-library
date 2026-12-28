@@ -177,7 +177,7 @@ function hullFor(r, where, max) {
    Ruins: plazas first (levelled discs a pilot sets down on, each keeping the ports' 35° cone clear), the vault
    beside the largest, then the structures round the plazas and the guardians farther out, where they don't overlap
    or stand in a plaza's cone. The rest of the site is the ground it levels and keeps clear. Age takes structures down (fallen pillars and spires, broken arches). One structure in four stands
-   over a hollow (loose ground: twice as often on icy worlds and on giants' moons, half as often on hot deserts).
+   beside a hollow, `loose` metres in radius (unstable.js, L4.4; loose ground: twice as often on icy worlds and on giants' moons, half as often on hot deserts).
    Wrecks: the hull, a scar behind it, debris along the scar, and its points of interest. */
 function layout(site) {
 	if (site.kind == 'hulk' || site.kind == 'wreck') return wreckLayout(site);
@@ -224,7 +224,7 @@ function layout(site) {
 		wardens.push({n: i + 1, type: wt, c, r: sr, h: sh, rot: r() * Math.PI * 2}); break;
 	}
 	const ageK = site.kind == 'precursor' ? 1 : 1 - 0.35 * Math.max(0, site.age - 1) / 8, stone = (site.stone || STONE[0]).map(v => v * ageK);
-	return {kind: site.kind, id: site.id, radius: R, style: site.style, age: site.age, plazas, vault, structs, wardens, stone, fallenShare};
+	return {kind: site.kind, id: site.id, seed: site.seed, radius: R, style: site.style, age: site.age, plazas, vault, structs, wardens, stone, fallenShare};
 }
 function wreckLayout(site) {
 	const r = G.rng(site.seed >>> 0), Lh = site.length, heading = r() * Math.PI * 2, w = Lh * 0.36, scarLen = Math.min(Lh * span(r, [3, 6]), Math.max(Lh, site.radius - Lh * 0.6 - w * 1.7 - 4));   /* (a scar kept to its site on a small world) */

@@ -1,13 +1,14 @@
 /* ===== Rifthelm: the story's frame (docs/plan-rifthelm-core.md, "How it's built"; M6.3) =====
    "The Lock", the Core's story, as a model: its state in the save, its missions as data with the triggers that start
    and finish them, the kinds of mission it is made of, its journal, the Steward contact, and its places. This is the
-   frame alone (M6.3). The acts' own content (the Steward's words, the lodestones read, the Riftborn on the near side,
-   the vaults' sites, patrons and the rival, the tide, the Lock, the Echo, the endings' effects) comes with M6.4 on:
-   until then the story is CLOSED to players (STORY.open false: nothing starts, nothing shows), and opens only for the
-   tests and a try-out (the page's ?story=1, which calls open(true)).
+   frame (M6.3); Act I's own content is echoes.js (M6.4). The later acts' (the vaults' sites, patrons and the rival, the
+   tide, the Lock, the Echo, the endings' effects) comes with M6.5 on: STORY.built is the last act that can be played, and no
+   mission of a later one begins (their triggers hold from then on, so a pilot who has finished goes straight on once it is
+   built). The page's ?story=1 lets the later acts' frame run, for the tests and a try-out.
    - State, P.story (saved by pack(), read back by clean()): {a: act (0 not begun, 1 to 3, 4 after the setting), m: {mission id: 1 begun, 2 done}, f: flags,
      r: lodestones read (0 to 3), b: bearings held, p: patron, s: setting, d: the day it began, ad: [the day each act
-     began], w: [woken anchorages' star ids], o: the current objectives' progress}. Under 200 bytes until anchorages
+     began], w: [woken anchorages' star ids], o: the current objectives' progress, n: the star the Riftborn crossed to (echoes.js;
+     only once there is one)}. Under 200 bytes until anchorages
      wake; never trimmed. An older save has none: the triggers can fire from any later point.
    - Events. The game tells the story what happened (event(P, {t, ...}, day)): docked, crossed, read, arrived, opened,
      chose, won, lost, fitted, destroyed, set. Each mission starts when its trigger holds, once, and in order within its
@@ -28,10 +29,10 @@
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const G = req('galaxy.js', 'RiftGalaxy'), St = req('sites.js', 'RiftSites');
-/* open: whether the story can begin (false until its acts are built: M6.4 on). vaults: how many; vaultR: how far from
+/* open: whether the story can begin; built: the last act that can be played through. vaults: how many; vaultR: how far from
    the Maw they are looked for (pc); wake: anchorages that wake by each vault, and within how far (pc); lock: its
    place, in the Maw's radii, and its docks; lodestones: how many are read; bearingsFor3: the bearings that begin Act III */
-const STORY = {open: false, vaults: 3, vaultR: 1.1, wake: [2, 4], wakePc: 0.12, lock: {radii: 3, docks: 3, across: 3000}, lodestones: 3, bearingsFor3: 2, max: {w: 12}};
+const STORY = {open: true, built: 1, vaults: 3, vaultR: 1.1, wake: [2, 4], wakePc: 0.12, lock: {radii: 3, docks: 3, across: 3000}, lodestones: 3, bearingsFor3: 2, max: {w: 12}};
 const PATRONS = ['power', 'marshals', 'freeport', 'syndicate', 'nobody'], SETTINGS = ['seal', 'bind', 'give'];
 function open(v) { if (v !== undefined) STORY.open = !!v; return STORY.open }
 
@@ -54,6 +55,7 @@ function clean(s) {
 	o.ad = Array.isArray(s.ad) ? s.ad.slice(0, 4).map(v => typeof v == 'number' && isFinite(v) ? v : null) : [];
 	o.w = Array.isArray(s.w) ? s.w.filter(v => typeof v == 'string' && v.length <= 40).slice(0, STORY.max.w) : [];
 	if (s.o && typeof s.o == 'object') for (const M of MISSIONS) if (int(s.o[M.id], 0, 99)) o.o[M.id] = s.o[M.id];
+	if (typeof s.n == 'string' && /^[-\d,]{5,24}\/\d{1,9}#\d{1,6}$/.test(s.n)) o.n = s.n;
 	return o;
 }
 /* the story as the save keeps it: the missions as a digit each, nothing that is empty (under 200 bytes until anchorages wake) */
@@ -61,7 +63,7 @@ function pack(S) {
 	if (!S) return undefined;
 	const o = {a: S.a, m: MISSIONS.map(M => S.m[M.id] || 0).join('').replace(/0+$/, '')};
 	if (Object.keys(S.f).length) o.f = S.f; if (S.r) o.r = S.r; if (S.b) o.b = S.b; if (S.p) o.p = S.p; if (S.s) o.s = S.s; if (S.d != null) o.d = S.d;
-	if (S.ad.length) o.ad = S.ad; if (S.w.length) o.w = S.w; if (Object.keys(S.o).length) o.o = S.o;
+	if (S.ad.length) o.ad = S.ad; if (S.w.length) o.w = S.w; if (Object.keys(S.o).length) o.o = S.o; if (S.n) o.n = S.n;
 	return o;
 }
 
@@ -94,7 +96,7 @@ const MISSIONS = [
 	{id: 'voice', act: 1, obj: {kind: 'hear', who: 'steward'},
 		start: (S, ev) => (ev.t == 'dock' && ev.anchorage && ev.lodestones > 0) || (ev.t == 'marshals' && !!S.f.crossed)},
 	{id: 'bearings', act: 1, obj: {kind: 'bring', what: 'lodestone', n: 3}, start: S => done(S, 'voice'), after: (S, n) => { S.r = Math.min(STORY.lodestones, n) }, each: (S, n) => { S.r = Math.min(STORY.lodestones, n) }},
-	{id: 'nearside', act: 1, free: true, obj: {kind: 'choose', of: 'nearside', among: ['fight', 'warn']}, start: S => S.r >= 2},
+	{id: 'nearside', act: 1, free: true, obj: {kind: 'choose', of: 'nearside', among: ['fight', 'warn']}, start: S => S.r >= 2, after: (S, n, ev) => { S.f.near = ev.value == 'fight' ? 1 : 2 }},
 	{id: 'crowd', act: 2, obj: {kind: 'go', star: 'vault:0'}, start: S => S.r >= 3, begin: S => { S.f.chart = 1 }},
 	{id: 'vault1', act: 2, obj: {kind: 'survey', vault: 0}, start: S => done(S, 'crowd'), after: S => { S.b = Math.max(S.b, 1) }},
 	{id: 'patrons', act: 2, obj: {kind: 'choose', of: 'patron', kinds: PATRONS}, start: S => S.b >= 1, after: (S, n, ev) => { S.p = ev.value }},
@@ -139,7 +141,7 @@ function event(P, ev, day, pl) {
 	for (let again = true; again;) {
 		again = false;
 		for (let i = 0; i < MISSIONS.length; i++) {
-			const M = MISSIONS[i]; if (S.m[M.id]) continue;
+			const M = MISSIONS[i]; if (S.m[M.id] || M.act > STORY.built) continue;
 			const prev = MISSIONS.slice(0, i).filter(x => x.act == M.act && !x.free).pop();
 			if (!M.free && prev && !S.m[prev.id]) continue;
 			if (!M.start(S, ev)) continue;
@@ -151,14 +153,14 @@ function event(P, ev, day, pl) {
 }
 
 /* ---------- the journal ---------- */
-/* English, by key; {x} is filled from what the game gives (text(key, fill)). M6.3 has the missions' names and what
-   each asks, from the plan's tables; the Steward's words and the rest are M6.4's on */
+/* English, by key; {x} is filled from what the game gives (text(key, fill)). Here are the missions' names and what
+   each asks, from the plan's tables; what is said in Act I is echoes.js's, which adds it to these */
 const TEXT = {
 	'story.title': 'The Lock', 'story.act.0': 'Not begun', 'story.act.1': 'Act I: Echoes', 'story.act.2': 'Act II: The crowded heart', 'story.act.3': 'Act III: The tide', 'story.act.4': 'After the setting',
 	'story.journal': 'Journal', 'story.none': 'Nothing yet.', 'story.learned': 'What has been learned', 'story.current': 'Under way', 'story.done': 'Done',
-	'story.m.voice': 'A voice in the dock', 'story.m.voice.do': 'Dock at a Precursor anchorage with a lodestone aboard, and hear what speaks there.',
+	'story.m.voice': 'A voice in the dock', 'story.m.voice.do': 'Precursor vaults on the Rift\'s worlds each hold a lodestone. Dock at a Precursor anchorage with one aboard, and hear what speaks there.',
 	'story.m.bearings': 'Three bearings', 'story.m.bearings.do': 'Bring three lodestones to any anchorage to be read: {n} of 3 read.',
-	'story.m.nearside': 'On the near side', 'story.m.nearside.do': 'A Riftborn wing has crossed to this side. Fight it, or warn the port there.',
+	'story.m.nearside': 'On the near side', 'story.m.nearside.do': 'A Riftborn wing has crossed to this side of the Maw, at {place}. Fight it, or warn the port there.',
 	'story.m.crowd': 'Through the crowd', 'story.m.crowd.do': 'Reach the first vault\'s system, {place}, in the Core.',
 	'story.m.vault1': 'The first vault', 'story.m.vault1.do': 'Land at the vault in {place} and open it.',
 	'story.m.patrons': 'Patrons', 'story.m.patrons.do': 'Choose whom to tell of the bearing, or nobody.',
@@ -168,7 +170,8 @@ const TEXT = {
 	'story.m.lock': 'The Lock', 'story.m.lock.do': 'At the Maw, fit the bearings at the Lock\'s three docks: {n} of 3 fitted.',
 	'story.m.echo': 'The Echo', 'story.m.echo.do': 'The Lock\'s keepers have made a copy of your own ship. Beat it.',
 	'story.m.setting': 'The setting', 'story.m.setting.do': 'Tell the Steward how the Lock should be set.',
-	'story.l.steward': 'The Steward is the anchorages\' old mind. It keeps its makers\' house.', 'story.l.read': 'Each lodestone read points to a system in the Core.',
+	'story.l.steward': 'The Steward is the anchorages\' old mind. It keeps its makers\' house.', 'story.l.read': 'The lodestones read point into the Core: {places}.', 'story.l.near1': 'The Riftborn have crossed to the near side. You destroyed the wing at {place}.', 'story.l.near2': 'The Riftborn have crossed to the near side. You warned the port at {place}.',
+	'story.wait': 'The Steward is setting the three bearings against its makers\' chart, and will call when it is done. (Act II is still being made: the story goes on from here once it is.)',
 	'story.l.chart': 'The Steward\'s Core chart steadies jumps inside the Core.', 'story.l.bearing': 'The Lock\'s bearings were taken out long ago and hidden in vaults in the Core.',
 	'story.l.woken': 'Precursor anchorages have woken in the Core: {n}.', 'story.l.patron': 'You have told: {who}.', 'story.l.tide': 'The Lock is failing: the tide is rising.',
 	'story.l.set.seal': 'The Lock is sealed.', 'story.l.set.bind': 'The Lock is bound to you.', 'story.l.set.give': 'The Lock is set, and its records given.',
@@ -176,23 +179,29 @@ const TEXT = {
 	'story.steward.hear': 'Hear it', 'story.steward.known': 'The Steward waits.',
 	'story.patron.power': 'a great power', 'story.patron.marshals': 'the Interstellar Marshals', 'story.patron.freeport': 'a free port', 'story.patron.syndicate': 'a syndicate', 'story.patron.nobody': 'nobody'};
 const text = (key, fill) => (TEXT[key] == null ? key : TEXT[key]).replace(/\{(\w+)\}/g, (m, k) => fill && fill[k] != null ? String(fill[k]) : '…');
-/* what the journal shows: {title, act, current: [{id, name, text, place: {star, name} | null}], done: [names], learned: [lines]}; null before the story begins */
+/* the acts there are have been played through, and the next is not built yet */
+const waiting = P => { const S = state(P); return !!S && S.a > 0 && S.a <= STORY.built && STORY.built < 3 && MISSIONS.every(M => M.act > STORY.built || done(S, M.id)) };
+/* what the journal shows: {title, act, current: [{id, name, text, place: {star, name} | null}], done: [names], learned: [lines], wait: a line, or null}; null before the story begins */
 function journal(P, pl) {
 	const S = state(P); if (!S || !begun(P)) return null;
 	pl = pl || places();
-	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || M.id == 'setting' ? {star: 'heart', name: 'The Maw'} : M.id == 'vaults' ? V[Math.min(2, S.b)] : null;
+	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || M.id == 'setting' ? {star: 'heart', name: 'The Maw'} : M.id == 'vaults' ? V[Math.min(2, S.b)] : M.id == 'nearside' && S.n ? near(S) : null;
 	const current = MISSIONS.filter(M => on(S, M.id)).map(M => { const w = where(M); return {id: M.id, act: M.act, name: text('story.m.' + M.id), text: text('story.m.' + M.id + '.do', {n: S.o[M.id] || 0, place: w ? w.name : name(0), place2: name(2)}), place: w ? {star: w.star, name: w.name} : null} });
 	const learned = [];
 	if (S.m.voice == 2) learned.push(text('story.l.steward'));
-	if (S.r > 0) learned.push(text('story.l.read'));
+	if (S.r > 0) learned.push(text('story.l.read', {places: V.slice(0, S.r).map(v => v.name).join(', ')}));
+	if (S.f.near) learned.push(text('story.l.near' + S.f.near, {place: (near(S) || {name: '…'}).name}));
 	if (S.f.chart) learned.push(text('story.l.chart'));
 	if (S.b > 0 || S.m.vault1) learned.push(text('story.l.bearing'));
 	if (S.w.length) learned.push(text('story.l.woken', {n: S.w.length}));
 	if (S.p) learned.push(text('story.l.patron', {who: text('story.patron.' + String(S.p).split(':')[0])}));
 	if (S.f.tide) learned.push(text('story.l.tide'));
 	if (S.s) learned.push(text('story.l.set.' + S.s));
-	return {title: text('story.title'), act: S.a, actName: text('story.act.' + S.a), current, done: MISSIONS.filter(M => done(S, M.id)).map(M => text('story.m.' + M.id)), learned, day: S.d};
+	return {title: text('story.title'), act: S.a, actName: text('story.act.' + S.a), current, done: MISSIONS.filter(M => done(S, M.id)).map(M => text('story.m.' + M.id)), learned, wait: waiting(P) ? text('story.wait') : null, day: S.d};
 }
+/* the near side's place, by its star's id */
+const NEAR = new Map();
+function near(S) { if (!S.n) return null; if (!NEAR.has(S.n)) { const s = G.inRealm('normal', () => G.lookup(S.n, null)); NEAR.set(S.n, s ? {star: s.id, name: s.name} : null) } return NEAR.get(S.n) }
 /* the place to steer for: the first mission under way that has one ({star, name}), or null */
 function target(P, pl) { const j = journal(P, pl); const c = j && j.current.find(x => x.place); return c ? c.place : null }
 
@@ -257,6 +266,6 @@ function find() {
 /* the journal's heading on the pause screen, which is translated (i18n.js add; the story's own text is in English first, through its keys) */
 const WORDS = {'Journal': {es: 'Diario', pt: 'Diário', fr: 'Journal', de: 'Logbuch', ru: 'Журнал', zh: '日志', ja: '航海日誌', ko: '일지'}};
 if (!isNode && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftStory = {WORDS, STORY, PATRONS, SETTINGS, MISSIONS, KINDS, TEXT, open, fresh, state, begun, clean, pack, progress, byId, event, text, journal, target, lodestones, steward, docked, hear, patrons, places, find};
+const RiftStory = {WORDS, STORY, PATRONS, SETTINGS, MISSIONS, KINDS, TEXT, open, fresh, state, begun, clean, pack, progress, byId, event, text, waiting, journal, target, lodestones, steward, docked, hear, patrons, places, find};
 if (isNode) module.exports = RiftStory; else root.RiftStory = RiftStory;
 })(typeof window != 'undefined' ? window : this);

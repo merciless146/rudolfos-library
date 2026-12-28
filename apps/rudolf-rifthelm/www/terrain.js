@@ -9,6 +9,7 @@
      across down to a few tens of metres (a bowl, a raised rim, and a central peak on the big ones). Each lies wholly inside its own grid cell, so a point only asks its own cell in
      each size, and nothing crosses a cube face: the height is continuous everywhere.
    - Flats: levelled discs with a short ramp (for surface ports, in L2). None yet.
+   - Pits (L4.4, unstable.js): discs fallen in by a depth, with a steep wall, from a site's record on entering its system.
    dir is a unit vector in the world's own (turning) axes (scene.js bodyFrame).
    - Tiles: a cube-sphere quadtree. Six faces, split toward the camera nearest first while the triangles stay in budget,
      down to tiles about 50 m across; a tile splits only once its four children are built, so there are never holes.
@@ -50,7 +51,7 @@ function params(b) {
 	const oct = []; let amp = 1, f = TER.oct0, sum = 0;
 	while (A * amp > TER.minAmp && oct.length < 24) { oct.push({f, amp, wave: 2 * Math.PI * R / f}); sum += amp; amp *= TER.persist; f *= 2 }
 	oct.forEach(o => o.amp /= sum);
-	p = {seed, R, R0, A, icy, oct, maria: R0 > 1e6, flats: []};
+	p = {seed, R, R0, A, icy, oct, maria: R0 > 1e6, flats: [], pits: []};
 	P.set(b.name, p);
 	return p;
 }
@@ -97,15 +98,26 @@ function height(b, d, minWave) {
 		if (a <= fl.r) { core = fl; continue }
 		const t = 1 - smooth(fl.r, fl.r + fl.ramp, a); h = h * (1 - t) + fl.h * t;
 	}
-	return core ? core.h : h;
+	if (core) h = core.h;
+	for (const q of p.pits) if (mw <= q.r) h -= q.depth * pitK(p, q, d);   /* (a grid too coarse to show one leaves it out) */
+	return h;
 }
+/* how far down in a pit a place is: 1 on its floor, 0 outside it */
+const pitK = (p, q, d) => { const c = dot(d, q.dir); return c < 0.5 ? 0 : 1 - smooth(q.floor, q.r, Math.acos(Math.min(1, c)) * p.R) };
+/* a world's pits, all of them at once: [{dir, r, floor, depth}] (L4.4). Returns whether they changed */
+function setPits(b, list) {
+	const p = params(b), k = l => l.map(q => q.dir.concat(q.r, q.depth).join()).sort().join(';'), was = k(p.pits);
+	p.pits = list.map(q => ({dir: nrm(q.dir), r: q.r, floor: q.floor, depth: q.depth})); return k(p.pits) != was;
+}
+/* does a tile show a pit: near enough, and its grid fine enough */
+function showsPit(b, t, res, q) { const I = tileInfo(b, t); return 2 * I.size / res <= q.r && Math.acos(Math.max(-1, Math.min(1, dot(I.c, q.dir)))) <= I.spread * (1 + 2 / res) + q.r / b.radius }
 /* a levelled disc (L2's port sites): at dir, r metres across with a ramp, at the height the ground has there */
 function addFlat(b, dir, r, ramp) { const p = params(b), d = nrm(dir); const h = height(b, d); p.flats.push({dir: d, r, ramp: ramp || r * 0.5, h}); return h }
 /* how high up a world's tiles are drawn (in place of the sphere) and built ahead: 200 km and 400 km, nearer on a small
    world (0.3 and 0.6 of its radius), so a port in orbit of one isn't over its ground */
 const nearOf = b => Math.min(TER.near, 0.3 * b.radius), prebuildOf = b => Math.min(TER.prebuild, 0.6 * b.radius);
 /* the relief's bound for a world (no point is more than this above or below its radius) */
-const bound = b => { const p = params(b); return p.A + 1.5 * p.A * 1.2 + 10 };
+const bound = b => { const p = params(b); return p.A + 1.5 * p.A * 1.2 + 10 + p.pits.reduce((m, q) => Math.max(m, q.depth), 0) };
 
 /* ---------- tiles ---------- */
 /* a tile: face f, level L (0: the whole face), cells i, j of 2^L. Its centre and how big it is */
@@ -159,7 +171,7 @@ function build(b, t, res) {
 		/* the far sphere's colour, darker on slopes, and mottled at this tile's own scale (dust, rock, ejecta) so the
 		   ground has texture all the way down */
 		const dd = dirAt(x, y), col = colour(dd), slope = 1 - dot(nn, dd), mot = 0.82 + 0.18 * noise(dd, motF, p.seed + 401) + 0.12 * noise(dd, motF * 4, p.seed + 402);
-		const k = (0.92 - 0.5 * Math.min(1, slope * 3)) * mot;
+		let k = (0.92 - 0.5 * Math.min(1, slope * 3)) * mot; for (const q of p.pits) if (minWave <= q.r) k *= 1 - 0.45 * pitK(p, q, dd);   /* (a pit's floor in its own shade) */
 		C[y * (n + 1) + x] = [col[0] * k, col[1] * k, col[2] * k, 0];
 	}
 	const m = new Me.Mesh(), V = (x, y) => at(x, y), idx = (x, y) => y * (n + 1) + x;
@@ -172,6 +184,6 @@ function build(b, t, res) {
 	return {mesh: m, centre: c, tris: m.p.length / 9, key: key(t)};
 }
 
-const RiftTerrain = {TER, nearOf, prebuildOf, FACES, onFace, faceOf, params, height, addFlat, bound, key, tileInfo, children, maxLevel, select, build};
+const RiftTerrain = {TER, nearOf, prebuildOf, FACES, onFace, faceOf, params, height, addFlat, setPits, showsPit, bound, key, tileInfo, children, maxLevel, select, build};
 if (isNode) module.exports = RiftTerrain; else root.RiftTerrain = RiftTerrain;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -41,7 +41,7 @@ const has = (p, g) => p.res.includes(g), share = (l, g) => l.filter(p => has(p, 
 	let found = null;
 	for (const s of S) { if (s.kind != 'star') continue; const p = G.system(s).planets.find(p => p.ring && p.ringRes.includes('Lithium') && !p.ringRes.includes('Sodium')); if (p) { found = {s, p}; break } }
 	const sc = Sc.build(found.s, {day: 200, port: null}), b = sc.bodies.find(x => x.name == found.p.name), ring = Rg.ringOf(b, found.s), bare = Rg.ringOf(Object.assign({}, b, {ringRes: null}), found.s);
-	ok('9. the scene carries what the ring holds to the ring', b.ringRes.join() == 'Lithium' && ring.res.join() == 'Lithium' && bare.res.length == 0 && ring.site.join() == bare.site.join() && ring.hotspots.length == bare.hotspots.length);
+	ok('9. the scene carries what the ring holds to the ring', b.ringRes.join() == 'Lithium' && ring.res.join() == 'Lithium' && bare.res.length == 0 && ring.site.join() == bare.site.join() && ring.hotspots.filter(h => !h.lode).length == bare.hotspots.length);
 	const B = ring.bands.filter(x => !x.gap), a = [], z = [];
 	for (const band of B.slice(0, 4)) for (let ai = 0; ai < 120; ai++) { a.push(...Rg.cellRocks(ring, band, 0, ai)); z.push(...Rg.cellRocks(bare, bare.bands[band.i], 0, ai)) }
 	const lode = a.filter(k => k.comp.Lithium), same = (x, y) => x.id == y.id && x.yield == y.yield && x.radius == y.radius && x.pos.join() == y.pos.join();

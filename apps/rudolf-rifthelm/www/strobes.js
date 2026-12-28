@@ -86,6 +86,17 @@ function station(def, parts) {
 	}
 	return out;
 }
+/* (plan-rifthelm-drydock-sectors.md, Part 6, item 2) an anchorage's drydock, in place of the powers' red and green: the same two rows of
+   lights, faint, in the Precursors' own pale green. No colour tells the way in from the way out, their movement does: on the side
+   ships come in by (the port's -x) the glow runs inwards, towards the mouth; on the other it is dimmer, and runs outwards */
+const GLOW = {col: [0.45, 1, 0.68], out: 0.45, period: 3.4, day: 0.3, step: 0.17};   /* (out: how strong the outgoing side is against the incoming; day: how bright by day) */
+function precLane(def) {
+	const D = def.dock, w = D.slot ? D.slot[0] / 2 : D.iris, st = Math.max(LANE.least, w * LANE.step), r = Math.max(1.5, w * 0.045), out = [];
+	for (let i = 0; i < LANE.n; i++) { const dz = Math.max(LANE.least, w * LANE.first) + i * st, x = w * LANE.side + dz * LANE.flare;
+		out.push({p: [-x, 0, D.z + dz], spin: 0, col: GLOW.col, kind: 'bio', ph: (LANE.n - 1 - i) * GLOW.step, r, what: 'glowIn', day: GLOW.day});
+		out.push({p: [x, 0, D.z + dz], spin: 0, col: GLOW.col.map(v => v * GLOW.out), kind: 'bio', ph: i * GLOW.step, r: r * 0.8, what: 'glowOut', day: GLOW.day}) }
+	return out;
+}
 /* a surface port's: a red beacon on top of each tall building (parts: surface.js parts(layout)) */
 function surface(parts) {
 	const tops = {};
@@ -125,6 +136,6 @@ function dark(pos, bodies, AU) {
 	}
 	return false;
 }
-const RiftStrobes = {lanesReach, inTheWay, LANE, faceCol, COL, STROBE, level, ship, riftborn, station, surface, dark};
+const RiftStrobes = {GLOW, precLane, lanesReach, inTheWay, LANE, faceCol, COL, STROBE, level, ship, riftborn, station, surface, dark};
 if (typeof module != 'undefined') module.exports = RiftStrobes; else root.RiftStrobes = RiftStrobes;
 })(this);

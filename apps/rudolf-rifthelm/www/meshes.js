@@ -929,7 +929,7 @@ const DECK = {
 		   lattice, its after end at the bridge; the auxiliary pads in a line on each pontoon, two to a pontoon on each face */
 		{n: 1, kind: 'main', side: 1, x: 0, y: 0.04, z: -0.215, hw: 0.075, hl: 0.225}, {n: 2, kind: 'main', side: -1, x: 0, y: -0.04, z: -0.215, hw: 0.075, hl: 0.225},
 		...[1, -1].flatMap((side, k) => [[-0.15, -0.32], [-0.15, -0.12], [0.15, -0.32], [0.15, -0.12]].map(([x, z], i) => ({n: 3 + k * 4 + i, kind: 'aux', side, x, y: side * 0.04, z, r: 0.032})))]},
-	constructor: {length: 600, pads: [
+	constructor: {length: 600, half: 0.27, pads: [
 		{n: 1, kind: 'main', x: -0.62, y: 0, z: 0, hw: 0.3, hl: 0.75, open: true},
 		{n: 2, kind: 'aux', x: -0.1, y: 0.069, z: -0.26, r: 0.075}, {n: 3, kind: 'aux', x: 0.1, y: 0.069, z: -0.26, r: 0.075}]}};
 function constructorShip(length, quality) {

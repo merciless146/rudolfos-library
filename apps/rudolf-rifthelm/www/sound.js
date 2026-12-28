@@ -177,6 +177,9 @@ A.cue = function (k, arg, at) {
 	case 'docked': [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, f, 0.35, 'sine', 0.07)); break;
 	case 'launch': burst(t, 1.2, 0.4, 'lowpass', 300); tone(t, 90, 1.0, 'sawtooth', 0.05, 140); break;
 	case 'collide': burst(t, 0.45, Math.min(0.9, 0.25 + (arg || 0) / 60), 'lowpass', 260); tone(t, 120, 0.3, 'square', 0.05, 50); break;
+	/* (L4.4, unstable.js) the ground about to go, a long low rumble; and going */
+	case 'rumble': burst(t, 1.7, 0.7, 'lowpass', 110); tone(t, 46, 1.6, 'triangle', 0.14, 34); burst(t + 0.5, 1.1, 0.5, 'lowpass', 160); break;
+	case 'cavein': burst(t, 2.0, 0.95, 'lowpass', 200); tone(t, 70, 1.4, 'triangle', 0.14, 26); for (let i = 0; i < 4; i++) burst(t + 0.25 + i * 0.22, 0.25, 0.4, 'lowpass', 520 - i * 70); break;
 	case 'charge': tone(t, 140, 3.0, 'sawtooth', 0.035, 560); break;
 	case 'cruise': burst(t, 1.4, 0.35, 'bandpass', 900); tone(t, 220, 0.9, 'triangle', 0.06, 880); break;
 	case 'drop': burst(t, 1.0, 0.4, 'lowpass', 500); tone(t, 700, 0.8, 'triangle', 0.06, 120); break;

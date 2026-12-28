@@ -21,9 +21,9 @@ try {
 		&& new Set(pl.anchorages.flat()).size == pl.anchorages.flat().length && !pl.anchorages.flat().some(id => pl.vaults.some(v => v.star == id)));
 
 	/* ---- closed until its acts are built ---- */
-	{ const me = {artifacts: lode(1)}; const a = Sy.docked(me, anch, 200), b = Sy.event(me, {t: 'cross'}, 200);
-		ok('5. the story is closed by default: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
-	Sy.open(true);
+	{ Sy.open(false); const me = {artifacts: lode(1)}; const a = Sy.docked(me, anch, 200), b = Sy.event(me, {t: 'cross'}, 200);
+		ok('5. the story closed: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && Sy.STORY.built === 1 && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
+	Sy.open(true); Sy.STORY.built = 3;   /* (the whole frame: as shipped only the acts that are built run, rifthelm_echoes_t.js) */
 
 	/* ---- the Steward ---- */
 	{ const me = {};
