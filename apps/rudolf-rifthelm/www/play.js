@@ -340,6 +340,7 @@ function enterSystem(star) {
 	game.ringNav = game.fields.filter(f => f.ring && !f.hotspot).map(ringNav); game.mines = minesHere();
 	asHere();   /* (0.9.28) */
 	gyHere();   /* (the materials plan, Part 2, item 5) */
+	yardVisit();
 	meshes();
 }
 /* every mesh, at the graphics setting */
@@ -1875,6 +1876,7 @@ function openMap() {
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
 	map.lowPower = lowPower(); map.reduceMotion = !!game.settings.a11y.motion; map.setTab('galaxy'); if (map.orrery) map.orrery.star = null;   /* (0.9.16) G opens the Galaxy tab; the orrery opens on this system */
 	map.assaults = asMarks();   /* (0.9.32) */
+	map.yards = yardList();
 	mapCarrier(); map.here = game.star; map.range = jumpRange(); map.origin = game.home.id; map.day = game.day; map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.route = game.route; map.routeBy = routeBy(); map.phaser = !!ship.phaser; map.grid = !!game.settings.mapGrid;
 	if (!map.opened) { map.opened = true; map.home() }
 	map.high = highMark(); if (map.high) map.showHigh();   /* (0.9.99) a high wake read: the star it leads to, picked, with you in the view */
@@ -3339,6 +3341,13 @@ function wreckStep() {
 		c.v = mul(c.v, 0.25); c.wreck = w.id; w.made++; game.cans.push(c);
 	}
 }
+/* ---------------- finding ship graveyards (yards.js; the materials plan, Part 2, item 5; the owner, 2026-12-28) ----------------
+   Into a system with graveyards, they are visited: the star map marks it from then on, for as long as they are there. A
+   wing's guest is in the host's galaxy, with its days and wars: nothing is noted, and nothing of the guest's own is lost */
+const Yd = window.RiftYards;
+function yardVisit() { if (!Yd || !game.P || game.duel || game.air || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this ship graveyard while it is here'), '#9fb0cc') }
+const yardList = () => Yd && game.P && !wingGuest() ? Yd.marks(game.P, game.day, game.P.warEvents || []) : [];
+if (DEBUG) Object.assign(window.RiftDebug, {yardList: () => yardList(), openPort: () => openPort()});
 /* ---------------- colonies ---------------- */
 /* (0.9.98) an asteroid port sits in a field: the field's asteroids that would lie in it, or in the way to its mouth, are not there
    (the port's builders cleared them) */
@@ -4133,6 +4142,7 @@ function openPort() {
 		   out a stored one */
 		place: window.RiftHangar.placeOf(game.star, dp, onGround ? dp.name : st.name),
 		world: onGround ? (typeof dp.world == 'string' ? dp.world : dp.world && dp.world.name) || null : st && st.world ? st.world.name : null,   /* (0.9.96: where a carrier bought here parks) */
+		warEvents: () => game.P.warEvents || [], plotTo: x => { plot(x); return !!game.route },   /* (yards.js: the rumours of ship graveyards sold in the lounge) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
 	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = () => storyPlot(); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
@@ -4596,7 +4606,7 @@ function draw() {
 	/* (the telescope) a world not yet observed is seen blurred: the more, the bigger it looks */
 	const tb = scopeBlur(); game.scopeBlur = tb;
 	gl.style.filter = game.vision && game.vision.blur > 0.01 && pilot.conscious ? 'blur(' + (game.vision.blur * 5).toFixed(1) + 'px)' : tb > 0.3 ? 'blur(' + tb.toFixed(1) + 'px)' : '';
-	if (game.mapOpen) { const ctx = view.begin(); if (Math.floor(map.day * 24) != Math.floor(game.day * 24)) map.assaults = asMarks(); map.day = game.day;   /* (the assaults' marks: made again by the hour, now that the clock runs) */ map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
+	if (game.mapOpen) { const ctx = view.begin(); if (Math.floor(map.day * 24) != Math.floor(game.day * 24)) { map.assaults = asMarks(); map.yards = yardList() } map.day = game.day;   /* (the assaults' marks: made again by the hour, now that the clock runs) */ map.fuel = game.fuelU / Fu.stockUnits(ship); map.stock = Fu.stockUnits(ship); map.cruiser = cruMark(); map.wake = wakeMark(); map.high = highMark(); map.draw(ctx, W, Hh, game.t); return }
 	hudDraw(cam);
 }
 /* ---------------- (0.9.82) the target display's wireframe (wire.js; hud.js draws it) ----------------
