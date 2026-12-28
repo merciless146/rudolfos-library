@@ -327,6 +327,7 @@ function accept(P, m, day) {
 }
 /* what's left to do */
 function need(m) {
+	if (m.kind == 'distress') return (isNode ? require('./distress.js') : root.RiftDistress).need(m);
 	if (m.kind == 'surface') return (isNode ? require('./contracts.js') : root.RiftContracts).need(m);
 	const k = NEEDS[m.type];
 	if (k == 'kills') return Math.max(0, ENC.kills - m.kills) + ' ' + F.byId(m.against).name.replace(/^The /, '') + ' ship' + (ENC.kills - m.kills == 1 ? '' : 's') + ' to destroy at ' + m.star.name;
