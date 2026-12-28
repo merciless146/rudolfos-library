@@ -32,7 +32,7 @@ const vec = (x, n) => Array.isArray(x) && x.length == n && x.every(num);
 function pack(g) {
 	const r = v => v.map(x => +x.toPrecision(15));
 	const ref = (x, port) => x ? Object.assign({id: x.id, p: [x.x, x.y, x.z]}, port ? {port} : {}) : null;
-	const out = {v: VERSION, galaxy: GALAXY, power: g.power, port: g.port || null, ship: g.ship, day: g.day, t: +g.t.toFixed(3), docked: !!g.docked, pad: g.pad || null,
+	const out = {v: VERSION, galaxy: GALAXY, power: g.power, port: g.port || null, ship: g.ship, day: g.day, t: +g.t.toFixed(3), docked: !!g.docked, pad: g.pad || null, dry: g.docked ? !!g.dry : undefined,   /* (dry: docked at the port's drydock, its berth's number there: plan-rifthelm-drydock-sectors.md Part 1) */
 		star: ref(g.star), at: g.docked ? g.at || 'orbital' : null, fuel: +(g.fuel == null ? 1 : g.fuel).toFixed(4), fuelU: num(g.fuelU) ? +Math.max(0, g.fuelU).toFixed(3) : undefined, lastPort: ref(g.lastPort, g.lastPortId || 'orbital'), routeTo: ref(g.routeTo),
 		player: g.player ? packPlayer(g.player) : null,
 		p: r(g.s.p), scale: 12, vel: r(g.s.v), q: r(g.s.q), w: r(g.s.w), fa: !!g.s.fa, throttle: +(+g.throttle || 0).toFixed(3),
@@ -93,7 +93,7 @@ function unpack(raw, known) {
 	const qn = Math.hypot(...raw.q); if (qn < 0.5 || qn > 1.5) return null;
 	if (!raw.modules || typeof raw.modules != 'object' || Object.values(raw.modules).some(h => !num(h) || h < 0)) return null;
 	const set = raw.settings || {};
-	return {power: raw.power, port: raw.port, ship: raw.ship, day: raw.day, t: raw.t, docked: !!raw.docked, pad: Number.isInteger(raw.pad) ? raw.pad : null,
+	return {power: raw.power, port: raw.port, ship: raw.ship, day: raw.day, t: raw.t, docked: !!raw.docked, pad: Number.isInteger(raw.pad) ? raw.pad : null, dry: raw.docked && typeof raw.dry == 'boolean' ? raw.dry : null,   /* (null: a save from before it was kept) */
 		star: raw.v >= 2 ? star(raw.star) : null, fuel: raw.v >= 2 ? raw.fuel : 1, fuelU: num(raw.fuelU) && raw.fuelU >= 0 ? raw.fuelU : null,   /* (0.9.1: cells; none before) */
 		 at: raw.docked ? (raw.v >= 4 ? portId(raw.at) : 'orbital') : null, lastPort: raw.v >= 2 ? withPort(star(raw.lastPort), raw.v >= 4 && raw.lastPort ? raw.lastPort.port : null) : null, routeTo: raw.v >= 2 ? star(raw.routeTo) : null, version: raw.v, player,
 		p: raw.scale == 12 ? raw.p : raw.p.map(x => x / 12), v: raw.vel, q: raw.q.map(c => c / qn), w: raw.w, fa: raw.fa !== false, throttle: num(raw.throttle) ? Math.max(-1, Math.min(1, raw.throttle)) : 0,
@@ -209,7 +209,8 @@ function exploreOk(e) {
 }
 /* (L4.2) the sites' records: any entry that isn't sound is dropped (the rest of the record kept) */
 const siteOk = v => obj(v) && num(v.d) && Number.isInteger(v.b) && v.b >= 0 && v.b < 1 << 20 && num(v.s) && v.s >= 0 && (v.f === 0 || v.f === 1) && ['field', 'outlier', 'precursor', 'hulk', 'wreck'].includes(v.k)
-	&& (v.w === undefined || (Number.isInteger(v.w) && v.w >= 0 && v.w < 16 && Number.isInteger(v.ws)));   /* (L4.2b: the wardens down, w, in season ws) */
+	&& (v.w === undefined || (Number.isInteger(v.w) && v.w >= 0 && v.w < 16 && Number.isInteger(v.ws)))   /* (L4.2b: the wardens down, w, in season ws) */
+	&& [v.c, v.u].every(x => x === undefined || (Number.isInteger(x) && x >= 0 && x < 128));   /* (L4.4: the pits open, c, and their undercrofts surveyed, u) */
 function cleanExplore(e) {
 	if (!exploreOk(e)) return null;
 	/* (0.9.13) an older save has no bodies found: every system it charted counts as found whole (explore.js) */

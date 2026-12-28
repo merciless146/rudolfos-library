@@ -34,7 +34,8 @@ ok('10. its form: 2 to 24 letters or digits, spaces, apostrophes and hyphens', !
 { const r = N.set(P, K('*'), ''), r0 = N.set(P, K(other), '   ');
 	ok('13. an empty box gives the default back: the generated name (or its sector\'s) is shown again', r.ok && r.name === null && r.cleared && r0.ok && !(K('*') in P.explore.names) && Se.show(nm + ' / ' + other) == DEF && Se.show(W + ' Lantern') == 'Free Harbour', [Se.show(nm + ' / ' + other), DEF]) }
 ok('14. naming changes nothing of the system itself: its worlds, orbits and seeds are as they were, and the star keeps its generated name', JSON.stringify(G.system(star)) == sys0 && star.name == nm && G.system(star).planets[0].name.startsWith(nm));
-{ const g = {colonies: [col('done', 'soutpost')]}, t = N.targets(g).find(x => x.kind == 'port'), a = {colonies: [col('done', 'asteroid')]}, ta = N.targets(a).find(x => x.kind == 'port'); N.atPort(a, star.id, W + ' ring Geode'); const tb = N.targets(a).find(x => x.kind == 'port');
-	ok('15. a port on the ground is named too; an asteroid port once the game has been there (it is named for its field)', t && t.gen == W + ' ' + require(D0 + 'surface.js').KIND.outpost.name && !ta && tb && tb.gen == W + ' ring Geode', [t, ta, tb]) }
+{ const g = {colonies: [col('done', 'soutpost')]}, t = N.targets(g).find(x => x.kind == 'port'), a = {colonies: [col('done', 'asteroid')]}, ta = N.targets(a).find(x => x.kind == 'port'), Sc = require(D0 + 'scene.js');
+	const seen = Sc.build(star, {day: 200, port: 'geode', portWorld: W, portField: 'ring'}).station.name; N.atPort(a, star.id, seen); const tb = N.targets(a).find(x => x.kind == 'port');
+	ok('15. a port on the ground is named too; an asteroid port before the game has been there, by the same name as the scene gives it on arrival', t && t.gen == W + ' ' + require(D0 + 'surface.js').KIND.outpost.name && ta && ta.gen == seen && tb && tb.gen == seen, [t, ta, tb, seen]) }
 N.apply({colonies: [], explore: {names: {}}});
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

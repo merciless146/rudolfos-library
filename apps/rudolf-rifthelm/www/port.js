@@ -106,6 +106,7 @@ function deckMain() {
 			: Cr.routeEnd(c) ? '<p class="small" id="crMove">On a route to <b>' + esc(Cr.routeEnd(c).name) + '</b>: ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + '. Its drive rests until day ' + clockText(c.ready || 0) + ', then it makes ready for <b>' + esc(c.route.stops[0].name) + '</b>. Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star and press "Move carrier here": one jump within ' + Cr.MOVE.range + ' pc, a route of several to a star farther off. Each jump burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
 		+ crossRow(c)
+		+ patrolLine()
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
 }
 /* (the carriers plan, Part 8) the Lorentzian Drive, where it is fitted: where a crossing would take it, what it burns and when it would be
@@ -117,6 +118,8 @@ function crossRow(c) {
 		+ 'Five days to make ready, a day\'s rest after, and ' + fmt(q.fuel) + ' t of Fuel from its hold; the way back burns as much. Everything aboard goes with it, and you if you stay aboard.' + (q.ok ? '' : ' <b>' + esc(q.why) + '</b>') + '</p>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crcross"' + (q.ok ? '' : ' disabled') + '>' + (q.rift ? 'Cross to the Rift' : 'Cross to the galaxy') + '</button></div>';
 }
+/* (Part 5, item 1) whose security flies about it where it is parked, on the owner's deck and a guest's */
+const patrolLine = () => { const p = env.patrol && env.patrol(); return '<h2>Security here</h2><p class="small" id="crPatrol">' + (p ? 'Patrolled by the security of <b>' + esc(p.name) + '</b>, as its stations are. Pilots it wants are not safe near it.' : 'None: no power keeps the peace in this space. Whoever waits near the carrier is yours to deal with.') + ' The carrier itself is never attacked.</p>' };
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
    the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
 function guestDeck() {
@@ -141,7 +144,7 @@ function guestDeck() {
 		+ (open.length ? '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold, its market, its hangar and its refinery are its owner\'s.</p><p class="small" id="crOpen">Open to you aboard: ' + esc(open.join('; ')) + '.</p>'
 			: '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>')
 		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
-		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : (g.move.cross ? 'crosses ' + (g.move.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' : 'jumps to <b>') + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
+		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : (g.move.cross ? 'crosses ' + (g.move.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' : 'jumps to <b>') + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>' + patrolLine()
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + (cscr == 'carto' && has('carto') ? carto() : card) + '</main>' + bar + '</div>';
 }
@@ -170,17 +173,17 @@ function openBuild(e) {
 function buildDeck() {
 	const c = env.colony, me = env.P, ship = env.ship, K = Co.PORTS[c.port], built = c.stage != 'building', left = built ? {} : Co.left(c), goods = Object.keys(c.need || {}).sort();
 	const have = g => Math.min(left[g] || 0, (me.cargo || {})[g] || 0), can = goods.reduce((t, g) => t + have(g), 0), Cr = window.RiftCarriers, dep = env.carrier && Cr && Cr.of(me) ? Cr.of(me).hold : null, depCan = dep ? goods.reduce((t, g) => t + Math.min(Math.max(0, (left[g] || 0) - have(g)), Math.floor(dep[g] || 0)), 0) : 0;
-	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>Building your ' + esc(K.name.toLowerCase()) + (env.ground ? ' on ' : ' at ') + esc(env.world) + '</span></div><div class="pt-stats">'
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>Building ' + (env.guest ? esc(env.guest) + '\'s' : 'your') + ' ' + esc(K.name.toLowerCase()) + (env.ground ? ' on ' : ' at ') + esc(env.world) + '</span></div><div class="pt-stats">'
 		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + stat('Cargo', Tr.held(me) + '/' + ship.cargo + ' t') + stat('Built', Math.round(Co.progress(c) * 100) + '%', true) + '</div></header>';
 	const rows = goods.map(g => { const need = c.need[g], got = Math.min(need, c.got[g] || 0), l = left[g] || 0, h = (me.cargo || {})[g] || 0;
 		return '<div class="pt-rep" data-cbgood="' + esc(g) + '"><span>' + esc(g) + (h ? ' <span class="' + (l ? 'gold' : 'muted') + '" data-cbhold>· ' + fmt(h) + ' t in your hold</span>' : '') + '</span><span class="num">' + fmt(got) + ' / ' + fmt(need) + ' t</span><span class="' + (l ? 'muted' : 'good') + '">' + (l ? fmt(l) + ' t to come' : 'all in') + '</span></div>' }).join('');
 	root.innerHTML = '<div class="pt">' + top + '<main class="pt-main"><section class="pt-card pt-narrow" id="cbBuild"><h2>The build</h2>'
 		+ (built ? '<p id="cbDone">The ' + esc(K.name.toLowerCase()) + ' is built. It opens tomorrow.</p>'
-			: '<p>Moored' + (env.padWord ? ' at ' + esc(env.padWord) : '') + '. The goods the build needs go over straight from your hold' + (env.ground ? ': nothing has to be flown down to the site.' : '.') + '</p>'
+			: '<p>Moored' + (env.padWord ? ' at ' + esc(env.padWord) : '') + '. ' + (env.guest ? 'The build is ' + esc(env.guest) + '\'s, and its goods are its architect\'s to hand over.' : 'The goods the build needs go over straight from your hold' + (env.ground ? ': nothing has to be flown down to the site.' : '.')) + '</p>'
 				+ '<p class="small" id="cbDue">' + Math.round(Co.progress(c) * 100) + '% built · to be finished by day ' + c.due + ' (' + Math.max(0, Math.ceil(c.due - env.day)) + ' days)' + (c.dry == 'with' ? ' · a drydock is built with it' : '') + '</p>')
 		+ '<div id="cbGoods">' + rows + '</div>'
-		+ (built ? '' : '<p class="small" id="cbCan">' + (can ? fmt(can) + ' t in your hold are wanted.' : 'Nothing in your hold is wanted here.') + (dep ? ' ' + esc(env.carrier) + ', parked here, gives from its hold too' + (depCan ? ': ' + fmt(depCan) + ' t.' : ' (nothing wanted is aboard it).') : '') + '</p>')
-		+ '<div class="pt-btns">' + (built ? '' : '<button class="pt-primary" data-act="cbgive"' + (can || depCan ? '' : ' disabled') + '>Hand over from the hold</button>') + '<button class="' + (built ? 'pt-primary' : 'pt-ghost') + '" data-act="launch">Cast off</button></div>'
+		+ (built || env.guest ? '' : '<p class="small" id="cbCan">' + (can ? fmt(can) + ' t in your hold are wanted.' : 'Nothing in your hold is wanted here.') + (dep ? ' ' + esc(env.carrier) + ', parked here, gives from its hold too' + (depCan ? ': ' + fmt(depCan) + ' t.' : ' (nothing wanted is aboard it).') : '') + '</p>')
+		+ '<div class="pt-btns">' + (built || env.guest ? '' : '<button class="pt-primary" data-act="cbgive"' + (can || depCan ? '' : ' disabled') + '>Hand over from the hold</button>') + '<button class="' + (built || env.guest ? 'pt-primary' : 'pt-ghost') + '" data-act="launch">Cast off</button></div>'
 		+ '<p class="muted small">A constructor is no port: nothing is bought, sold or mended here. Hired haulage and your own carrier deliver here as well.</p></section></main></div>';
 }
 function buildClick(e) {
@@ -304,7 +307,7 @@ const OPEN_ANYWAY = ['launch', 'station', 'status'];
 function lockedScreen() {
 	const o = holder(), l = O.langOf(o);
 	return h1(O.garble('Services of the port', o), 'untranslated · ' + O.langName(l)) + '<section class="pt-card pt-narrow"><p>' + esc(O.garble('Welcome, traveller. Our market, our contracts and our yards are open to all who speak with us.', o)) + '</p>'
-		+ '<p>You can\'t understand the ' + esc(O.langName(l)) + '. Their market, contracts, yards and services are closed to you until you fit a <b>linguistic decoder</b> loaded with their language (at an outfitter whose people you understand). Fuel is sold by sign and dial: you can still refuel.</p></section>';
+		+ '<p>You can\'t understand the ' + esc(O.langName(l)) + '. Their market, contracts, yards and services are closed to you until you fit a <b>linguistic decoder</b> loaded with their language (at an outfitter whose people you understand). Fuel is sold by sign and dial: you can still refuel.</p></section>' + stewardCard();   /* (the harbour's office can be warned without a word in common: echoes.js) */
 }
 function body() {
 	if (lockedHere() && !OPEN_ANYWAY.includes(screen)) return lockedScreen();
@@ -491,7 +494,7 @@ function raidRows(c, me, d) {
 	const list = Rr.days({raids: me.raids, defence: me.defence}, c.id, d - Co.COL.seasonDays + 1, d).slice(0, 3); if (!list.length) return '';
 	const air = a => !a ? 'not fought in the air' : a.won ? 'beaten in the air' : 'lost in the air' + (a.got && a.got.length ? ' (' + a.got.map(x => fmt(x.tons) + ' t ' + x.good).join(', ') + ' taken)' : '');
 	const ground = (g, a) => !g ? (a && a.won ? 'half of them left for the ground' : 'not fought on the ground') : (g.won ? 'held on the ground' : 'lost on the ground') + ' (' + g.n + ' ship' + (g.n == 1 ? '' : 's') + ')';
-	return '<dt>Raids</dt><dd id="ptRaids">' + list.map(x => esc('day ' + x.day + ': ' + air(x.air) + ', ' + ground(x.ground, x.air))).join('<br>') + '</dd>';
+	return '<dt>Raids</dt><dd id="ptRaids">' + list.map(x => esc('day ' + x.day + ': ' + air(x.air) + (Co.isGround(c.port) ? ', ' + ground(x.ground, x.air) : ''))).join('<br>') + '</dd>';
 }
 /* a finished colony: its numbers, its builds, and planning the next */
 function buildOut(c, office) {
@@ -980,7 +983,7 @@ function contacts() {
 		+ insurance()
 		+ broker()
 		+ merchant()
-		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
+		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : env.star.rift ? 'No power files claims in the Rift: claim a system within one jump and build a port there, independent.' : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o || env.star.rift ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
 		+ '<section class="pt-card pt-span2"><h2>Exchange</h2>' + (o ? '<p class="muted small">Spread: 1.5% for the ' + esc(nm(o)) + '\'s own coin, 3% for an ally\'s, 5% for a neutral\'s; an enemy\'s coin is refused.</p>'
 		+ '<div class="pt-form"><label>From<select data-ex="from">' + heldCodes.map(c => opt(c, ex.from)).join('') + '</select></label><label>To<select data-ex="to">' + codes.map(c => opt(c, ex.to)).join('') + '</select></label><label>Amount<input data-ex="amount" inputmode="decimal" value="' + esc(ex.amount) + '" placeholder="0"></label></div>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="expct" data-n="0.25">25%</button><button class="pt-ghost" data-act="expct" data-n="0.5">50%</button><button class="pt-ghost" data-act="expct" data-n="1">All</button>'
@@ -1016,16 +1019,22 @@ function insurance() {
 function journalBlock() {
 	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
 	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
-		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(Y.text('story.none')) + '</p>')
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(j.wait || Y.text('story.none')) + '</p>')
 		+ (j.current.some(c => c.place) && env.storyPlot ? '<button class="pt-ghost" data-act="storyplot">Plot a route to ' + esc(j.current.find(c => c.place).place.name) + '</button>' : '')
 		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
 		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
 }
-/* (M6.3: "The voice: the Steward") the Steward contact at a Precursor anchorage: silent until a lodestone is aboard */
+/* (M6.3: "The voice: the Steward"; Act I, echoes.js) the story's contacts: the Steward at a Precursor anchorage, silent until a
+   lodestone is aboard; the Marshals' desk at the Maw's; the harbour office where the Riftborn have crossed */
 function stewardCard() {
-	const Y = window.RiftStory, s = Y && !env.carrier ? Y.steward(P(), env.port) : null; if (!s || !s.present) return '';
-	return '<section class="pt-card" id="steward"><h2>' + esc(Y.text('story.steward')) + '</h2><p class="small">' + esc(Y.text(s.line)) + '</p>'
-		+ (s.canHear ? '<button class="pt-primary" data-act="steward">' + esc(Y.text('story.steward.hear')) + '</button>' : '') + '</section>';
+	const Y = window.RiftStory, A = window.RiftEchoes; if (!Y || !A || env.carrier) return '';
+	const p = (l, c) => l.map(x => '<p' + (c ? ' class="' + c + '"' : '') + '>' + esc(x) + '</p>').join(''), btn = (act, key, f, c) => '<button class="' + (c || 'pt-primary') + '" data-act="' + act + '">' + esc(Y.text(key, f)) + '</button> ', card = (id, key, h) => '<section class="pt-card" id="' + id + '"><h2>' + esc(Y.text(key)) + '</h2>' + h + '</section>';
+	const s = A.steward(P(), env.port), m = A.marshals(P(), env.port), h = env.wingGuest ? {} : A.harbour(P(), env.star.id, env.port);
+	if (s.present) { const said = A.said(P());
+		return card('steward', 'story.steward', p([Y.text(s.busy ? 'story.steward.busy' : s.line)], 'small') + p(said.now) + (s.canHear ? btn('steward', 'story.steward.hear') : '') + (s.read ? btn('stewardread', 'story.steward.read', {n: s.lodestones}) : '') + (s.seeks ? btn('storywhere', 'story.steward.where', null, 'pt-ghost') : '')
+			+ (said.before.length ? '<details class="small"><summary>' + esc(Y.text('story.steward.earlier')) + '</summary>' + p(said.before) + '</details>' : '')) }
+	if (m.present) return card('marshals', 'story.marshals', m.asked ? p(['story.say.marshals.1', 'story.say.marshals.2'].map(k => Y.text(k))) + btn('storywhere', 'story.marshals.where', null, 'pt-ghost') : p([Y.text('story.marshals.hail')], 'small') + btn('storymarshals', 'story.marshals.ask'));
+	return h.present ? card('harbour', 'story.harbour', p([Y.text(h.line)].concat(h.warn && lockedHere() ? [Y.text('story.harbour.mute')] : [])) + (h.warn ? btn('storywarn', 'story.harbour.warn') : '')) : '';
 }
 function status() {
 	const me = P(), d = env.day;
@@ -1064,7 +1073,7 @@ function click(e) {
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	if (act == 'tankfuel') { if (env.tankFromHold && env.tankFromHold()) render(); return }   /* (0.9.1) */
 	if (act == 'refuel') { const c = Tr.refuelCost(env.ship, env.fuel(), mkt), r = Tr.pay(me, c, here(), d); if (r.ok) { env.setFuel(1); env.say('Refuelled: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to refuel') }
-	if (lockedHere() && act && !['refuel', 'launch', 'purge'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
+	if (lockedHere() && act && !['refuel', 'launch', 'purge', 'storyplot', 'storywarn'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
 	if (act == 'repair') { const c = Tr.repairCost(env.ship, env.fit, mkt, d, hull()), r = Tr.pay(me, c, here(), d); if (r.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); env.say('Repaired: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to repair') }
 	if (act == 'buy') { const n = t.dataset.n == 'max' ? Tr.canBuy(me, env.ship, mkt, sel.good, d) : 1, r = Tr.buy(me, env.ship, mkt, sel.good, n, d); if (r.ok) { env.say('Bought ' + r.qty + ' t ' + sel.good + ' for ' + money(r.paid.amount, r.paid.code)); env.cue('tick') } }
 	if (act == 'sell') { const n = t.dataset.n == 'all' ? Tr.canSell(me, mkt, sel.good) : 1, r = Tr.sell(me, mkt, sel.good, n, d); if (r.ok) { env.say('Sold ' + r.qty + ' t ' + sel.good + ' for ' + money(r.got.amount, r.got.code) + (Math.abs(r.profit) > 0.5 ? ' (' + (r.profit > 0 ? '+' : '') + fmt(r.profit) + ' SU)' : '')); env.cue('tick') } }
@@ -1176,6 +1185,7 @@ function click(e) {
 	if (act == 'inscancel') { Ins.cancel(me); env.say('Policy cancelled. Lose the ship now and you start again at home in a starter ship.'); env.cue('refused') }
 	if (act == 'exchange') { const r = Tr.exchange(me, +ex.amount, ex.from, ex.to, d, holder()); if (r.ok) { env.say('Changed ' + money(+ex.amount, ex.from) + ' into ' + money(r.got, ex.to)); ex.amount = ''; env.cue('tick') } else env.say(r.why || 'The exchange refused') }
 	if (act == 'steward') { const r = env.storyHear ? env.storyHear() : []; env.cue(r.length ? 'docked' : 'refused') }   /* (M6.3: the Steward heard) */
+	if (act && env.storyDo && ['stewardread', 'storymarshals', 'storywarn', 'storywhere'].includes(act)) env.cue(env.storyDo(act) ? 'docked' : 'refused');   /* (Act I: echoes.js) */
 	if (act == 'storyplot') { env.cue(env.storyPlot && env.storyPlot() ? 'tick' : 'refused') }
 	if (act == 'paybounty') { const c = F.byId(holder()).currency.code, b = me.bounties[c]; if (Tr.pay(me, b, c, d).ok) { delete me.bounties[c]; env.say('Bounty paid') } }
 	if (act == 'enlist') { R.enlist(me, holder()); env.say('Commissioned with the ' + nm(holder())) }

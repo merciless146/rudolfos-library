@@ -312,6 +312,33 @@ function touch(pad, ship) {
 /* the carrier as a solid (plan Part 9: a hull that flies into it is stopped): its lattice, its two pontoons and its bridge, as
    boxes in its own frame, in lengths of the ship: [x0, x1, y0, y1, z0, z1] (meshes.js ownCarrier) */
 const SOLID = {carrier: [[-0.118, 0.118, -0.04, 0.04, -0.44, 0.44], [-0.185, -0.118, -0.04, 0.04, -0.44, 0.5], [0.118, 0.185, -0.04, 0.04, -0.44, 0.5], [-0.045, 0.045, -0.04, 0.112, -0.5, -0.44]]};   /* (2026-12-26: the lattice with its main pads, the two pontoons with their pads' saddles, the bridge aft; the comms mast below it is not in it) */
+/* (plan Part 9; track rl, 2026-12-28) the constructor ship as a solid. Most of it is open framework, so what is open to the eye is
+   open to a ship: its solid parts are boxes, and every beam of it (its two six-sided rings, their struts and braces, the crane booms,
+   the mooring's two booms and its rail) a line with a thickness, BEAMS: [from, to, half thickness]; in lengths of the ship
+   (meshes.js constructorShip) */
+SOLID.constructor = [[-0.03, 0.03, -0.03, 0.03, -0.42, 0.37], [-0.06, 0.06, -0.05, 0.06, 0.33, 0.5], [-0.006, 0.006, 0.05, 0.1, 0.37, 0.4], [-0.11, 0.11, -0.085, 0.085, 0.303, 0.317],   /* the spine, the bridge and its sensor, the plate the cranes hold */
+	[-0.071, 0.071, -0.071, 0.071, -0.361, -0.12], [-0.13, -0.07, -0.03, 0.03, -0.4, -0.2], [0.07, 0.13, -0.03, 0.03, -0.4, -0.2], [-0.07, 0.07, -0.05, 0.05, -0.51, -0.42],   /* the stock round the spine, the tanks, the engines */
+	[-0.27, -0.13, -0.004, 0.004, -0.47, -0.36], [0.13, 0.27, -0.004, 0.004, -0.47, -0.36], [-0.19, 0.19, 0.062, 0.07, -0.36, -0.16]];   /* the radiators, the platform with its two auxiliary pads */
+const BEAMS = {constructor: (() => {
+	const V = Array.from({length: 6}, (_, i) => { const a = (i + 0.5) / 6 * 2 * Math.PI; return [Math.cos(a) * 0.2, Math.sin(a) * 0.2] }), ring = Array.from({length: 6}, (_, i) => { const a = i / 6 * 2 * Math.PI; return [Math.cos(a) * 0.2, Math.sin(a) * 0.2] }), zf = 0.1, zb = -0.06, at = (k, z, m) => [V[k % 6][0] * (m || 1), V[k % 6][1] * (m || 1), z], rail = -0.32, out = [];
+	for (let k = 0; k < 6; k++) { for (const z of [zf, zb]) out.push([[...ring[k], z], [...ring[(k + 1) % 6], z], 0.014]); out.push([at(k, zb), at(k, 0.116), 0.01]) }   /* (as the model has them: a ring's corners stand between its struts; a strut ends in a floodlight) */
+	for (const k of [0, 2, 4]) for (const z of [zf, zb]) out.push([[0, 0, z], at(k, z), 0.006]);
+	for (const k of [0, 1, 3, 4]) out.push([at(k, zf), at(k, 0.31, 0.62), 0.008], [at(k, zf, 0.55), at(k, 0.2, 0.8), 0.004]);
+	for (const z of [-0.2, 0.22]) out.push([[0, 0, z], [rail, 0, z], 0.008]);
+	out.push([[rail, 0, -0.2], [rail, 0, 0.22], 0.006]);
+	for (const x of [-0.1, 0.1]) out.push([[x, 0.02, -0.26], [x, 0.063, -0.26], 0.006]); return out })()};
+/* the point of a line nearest to q */
+const onLine = (a, b, q) => { const d = [0, 1, 2].map(i => b[i] - a[i]), l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1] + (q[2] - a[2]) * d[2]) / l2)) : 0; return [0, 1, 2].map(i => a[i] + d[i] * t) };
+/* (plan Part 9, item 6) the lights along a deck's edge, with the lane lights' two faces (strobes.js faceCol): green to a ship on the
+   side the pads are come to from, red to one on the wrong side of it. The constructor's platform is come to from above, its mooring
+   from outside the rail. A carrier has pads on both faces: each face's edge shows green to its own side, and nothing to the other
+   (whose own edge it would gainsay). [{p (in the deck's own frame, m), out (its green side, same frame), back: false (no red)}] */
+function edgeLights(kind) {
+	const D = deckOf(kind); if (!D) return []; const L = D.length, out = [], put = (x, y, z, o, two) => out.push({p: [x * L, y * L, z * L], out: o, two});
+	if (kind == 'carrier') for (const y of [1, -1]) for (const x of [-0.184, 0.184]) for (let i = 0; i < 6; i++) put(x, y * 0.0415, -0.42 + i * 0.084, [0, y, 0], false);
+	else { for (const x of [-0.187, 0.187]) for (const z of [-0.352, -0.26, -0.168]) put(x, 0.0715, z, [0, 1, 0], true); for (let i = 0; i < 4; i++) put(-0.326, 0, -0.16 + i * 0.114, [-1, 0, 0], true) }
+	return out;
+}
 /* how big a ball stands for a hull against a deck: a hull lies flat on it, so far less than half its length */
 const hullBall = length => Math.max(6, Math.min(length / 2, 0.12 * length + 8));
 /* does a ball at p of radius rad touch it? frame: the ship the deck is on. {normal (out of it, in the world), depth, box} or null */
@@ -322,6 +349,8 @@ function hit(kind, frame, p, rad) {
 		if (dist > 1e-9) { if (dist >= rad) return; n = e.map(v => v / dist); depth = rad - dist }
 		else { let m = Infinity, ax = 0, sg = 1; for (let i = 0; i < 3; i++) { if (q[i] - lo[i] < m) { m = q[i] - lo[i]; ax = i; sg = -1 } if (hi[i] - q[i] < m) { m = hi[i] - q[i]; ax = i; sg = 1 } } n = [0, 0, 0]; n[ax] = sg; depth = m + rad }   /* (inside it: out by the nearest face) */
 		if (!best || depth > best.depth) best = {n, depth, box: k} });
+	(Object.prototype.hasOwnProperty.call(BEAMS, kind) ? BEAMS[kind] : []).forEach((b, k) => { const c = onLine(b[0].map(v => v * L), b[1].map(v => v * L), q), e = q.map((v, i) => v - c[i]), dist = Math.hypot(...e), depth = rad + b[2] * L - dist; if (depth <= 0 || best && depth <= best.depth) return;
+		best = {n: dist > 1e-9 ? e.map(v => v / dist) : [0, 1, 0], depth, box: 'beam' + k} });
 	if (!best) return null;
 	return {normal: [0, 1, 2].map(i => frame.right[i] * best.n[0] + frame.up[i] * best.n[1] + frame.fwd[i] * best.n[2]), depth: best.depth, box: best.box};
 }
@@ -552,6 +581,6 @@ function clean(x) {
 		ALLOW.includes(x.allow) && x.allow != 'wing' ? {allow: x.allow} : {}, x.stores === false ? {stores: false} : {},
 		(() => { const fr = []; if (Array.isArray(x.friends)) for (const f of x.friends.slice(0, FRIENDS * 2)) { const n = typeof f == 'string' ? friendName(f) : ''; if (n && fr.length < FRIENDS && !fr.some(g => sameName(g, n))) fr.push(n) } return fr.length ? {friends: fr} : {} })());
 }
-const RiftCarriers = {CROSS, inTheRift, crossStar, canCross, orderCross, ROUTE, stopWhy, routeEnd, planRoute, orderRoute, routeTick, NOTICE, notice, ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {CROSS, inTheRift, crossStar, canCross, orderCross, ROUTE, stopWhy, routeEnd, planRoute, orderRoute, routeTick, NOTICE, notice, ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, BEAMS, edgeLights, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);

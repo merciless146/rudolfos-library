@@ -49,13 +49,13 @@ try {
 	/* the save */
 	{ const e = Sv.cleanExplore({sys: {}, pl: {}, sold: {}, names: {}, charts: {[id0]: 212, 'cp:1:2': 3, bad: 1, 'cp:1:2:3': 'x'}});
 		ok('19. the save keeps the packs held, and drops what is not one', e && JSON.stringify(e.charts) == JSON.stringify({[id0]: 212}), e && e.charts) }
-	/* rich veins */
-	const ringsOf = stars => { const o = []; for (const s of stars) { const sc = Sc.build(s, {day: 200}); for (const b of sc.bodies) if (b.ring) o.push({s, b, ring: Rg.ringOf(b, s)}) } return o };
+	/* rich veins (the hotspots of lithium and sodium a ring may have besides are rifthelm_lodes_t.js's: left out here) */
+	const ringsOf = stars => { const o = []; for (const s of stars) { const sc = Sc.build(s, {day: 200}); for (const b of sc.bodies) if (b.ring) o.push({s, b, ring: Rg.ringOf(Object.assign({}, b, {ringRes: null}), s)}) } return o };
 	const cr = ringsOf(coreStars.slice(0, 260)), outS = G.starsNear(out.x, out.y, out.z, 6).filter(s => s.kind == 'star').slice(0, 200), or = ringsOf(outS);
 	const share = L => L.filter(x => x.ring.hotspots.length).length / L.length, veins = cr.filter(x => x.ring.hotspots.some(h => h.vein));
 	ok('20. rich veins: about half the Core\'s rings have a hotspot (a third elsewhere)', cr.length > 60 && or.length > 40 && share(cr) > 0.4 && share(cr) < 0.62 && share(or) > 0.22 && share(or) < 0.48 && veins.length > 5, [cr.length, share(cr), or.length, share(or), veins.length]);
 	ok('21. no hotspot of before moves: a ring that had one keeps exactly it; the new ones are single, in a band, on their own seed, the same every visit', cr.every(x => { const old = Rg.hotspots(x.ring); return old.length ? JSON.stringify(old) == JSON.stringify(x.ring.hotspots) : x.ring.hotspots.length <= 1 })
-		&& veins.every(x => { const h = x.ring.hotspots[0], B = x.ring.bands[h.band]; return !B.gap && h.id == x.ring.id + ':vein0' && h.radius == Rg.RING.hotR && JSON.stringify(Rg.ringOf(x.b, x.s).hotspots) == JSON.stringify(x.ring.hotspots) })
+		&& veins.every(x => { const h = x.ring.hotspots[0], B = x.ring.bands[h.band]; return !B.gap && h.id == x.ring.id + ':vein0' && h.radius == Rg.RING.hotR && JSON.stringify(Rg.ringOf(x.b, x.s).hotspots.filter(h => !h.lode)) == JSON.stringify(x.ring.hotspots) })
 		&& or.every(x => !x.ring.hotspots.some(h => h.vein)));
 	{ const fieldsOf = stars => stars.map(s => Mi.fields(Sc.build(s, {day: 200}), s)), cf = fieldsOf(coreStars.slice(0, 200)), of = fieldsOf(outS.slice(0, 120));
 		const belts = L => L.flatMap(fs => fs.filter(f => f.belt && f.id == f.belt)), vein = L => L.flatMap(fs => fs.filter(f => f.vein && f.belt)), cb = belts(cf), cv = vein(cf);
