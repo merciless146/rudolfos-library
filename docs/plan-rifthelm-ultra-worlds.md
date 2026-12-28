@@ -462,7 +462,8 @@ follows is for a system with at least one of them. Numbers are *start*.
 - **In the game** (`play.js` `gyHere`): as a war's graveyards: each wreck a navigation target from the moment of arrival
   ("once found" in the plan was read so, as #381 was built), the pilot told in one line, salvaged within 5 km with the
   hatch open. A system whose war has just ended can have both kinds.
-- **Not built here:** anything that says from afar where they are (the owner's answer above), and anybody waiting there.
+- **Finding them from afar** and who waits there are the materials plan's ("Finding graveyards", Part 2; the `rg-` branches,
+  built the same day): they take these graveyards with a war's.
 
 ### Part 9, item 5 as built (the ports' markets)
 

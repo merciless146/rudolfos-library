@@ -14,8 +14,7 @@ materials it will draw on. Numbers marked *start* are starting values, to be tun
 plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 built for ended wars
 in both galaxies (2026-12-27, the PR of branch `tm-graveyards`; "Item 5 as built" below), and for Wasteland systems, whose
 graveyards stand for good (2026-12-28, the PR of branch `rw-graveyards`; the Ultra worlds plan, "Part 9, item 2 as built").
-Not built: finding graveyards from afar (the owner's answers of 2026-12-28: a star map mark once visited, rumours sold at
-ports, distress signals; the `rg-` branches); item 6, which waits for the crafting plan.
+Not built: item 6, which waits for the crafting plan.
 
 **Status of finding graveyards** (the owner's answers of 2026-12-28, "Finding graveyards" in Part 2 below): the star map's
 marks and the rumours built (2026-12-28, the PR of branch `rg-yard-marks`; "Marks and rumours as built"). The distress
