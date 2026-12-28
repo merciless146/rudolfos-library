@@ -51,8 +51,11 @@ item 1, and item 8's half lights. Nothing else built but what is listed below th
 
 **Part 2 (the maps):** the tool is built (the PR of branch `tt-worldmaps`: `tools/worldmaps.py`, `tests/worldmaps_t.py`,
 the manifest's format and the first hundred maps as contact sheets: [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
-**The first hundred wait for the owner's look**; the full sets and everything that puts a map into the game (Parts 3
-to 5) come after it. No map is in the game's files.
+**The owner's answers of 2026-12-28** (track rm): the faint grid of straight valleys in the land is mended first, then all
+3,072 maps are made and put into the game, inside its own files, without another look first. **The grid is mended** (the PR of
+branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **Next, in this
+order:** the full sets in the game's files (Part 3); each world's map and its drawing (Parts 4 and 5); the Wasteland's look
+(Part 9, item 1). Slow or old computers keep today's worlds. No map is in the game's files yet.
 
 ## What the game has already
 
@@ -156,9 +159,9 @@ change, and the same world is always the same).
 
 **Status of Part 2:** the tool, its test and the manifest are built (items 2 to 6, [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
 Item 1's full sets are not made into the repository: the first hundred (25 of each set) are under
-`docs/worldmaps-first-hundred/` for the owner's review. Measured with the tool as built: a map comes to about 19 KB,
-all 3,072 to about 58 MB (as the plan estimated), and the full sets take about an hour and a half to make
-on two processors (about 3.3 seconds a map on one). The stored heights come back in about 218 steps, not 256 (a
+`docs/worldmaps-first-hundred/`. Measured with the tool as built: a map comes to about 19 KB,
+all 3,072 to about 58 MB (as the plan estimated), and the full sets take a little under two hours to make
+on two processors (about 4.2 seconds a map on one, version 2). The stored heights come back in about 218 steps, not 256 (a
 WebP's grey runs from 16 to 235): see "Found in the making" there.
 
 ## Part 3. Getting the maps to the player
