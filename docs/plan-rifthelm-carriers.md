@@ -13,10 +13,10 @@ drawing, 0.9.16, PR #175; its controls, 0.9.20), with the orrery's **Move carrie
 (0.9.100), its pads, the flown docking and its solid hull (plan-rifthelm-drydock-sectors.md Part 9), and what its services do
 aboard ("As built: the services" under Part 3); the market is standard and free. **Part 4 is built:** the jump from the
 star map, the move within a system from the orrery, the star map's mark of where it is, a route of several jumps given at
-once (item 2) and the power's notice on arrival (item 5). **Part 5 in part:** nothing attacks it, free traders
-work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
+once (item 2) and the power's notice on arrival (item 5). **Part 5 is built:** nothing attacks it, the system's
+security patrols about it (item 1), free traders work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
 carried along, may use the services open to a guest, have it on their star map and orrery, and the owner's list says who
-may dock (item 3); not built are the security patrols about it (item 1). **Parts 6 and 7 are not
+may dock (item 3). **Parts 6 and 7 are not
 built. Part 8** (the Rift drive) is planned only and waits on the owner's answers at its end. Numbers marked *start* are
 starting values, to be tuned in play. The owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
@@ -282,8 +282,8 @@ a power; an Unfriendly pilot is warned and not fined ("a fine in a hostile one's
    parking orbit, the save mid-jump (it resumes).
 
 ### Part 5. In the world
-**Built in part.** Item 1: nothing attacks it (no ship targets it and its hull takes no damage; fighting near it is under
-the system's own rules); **the security patrols about it are not built.** Item 2: free traders work its market by the
+**Built.** Item 1: nothing attacks it (no ship targets it and its hull takes no damage; fighting near it is under
+the system's own rules), and the security patrols about it are built ("As built: the patrols", below). Item 2: free traders work its market by the
 pilot's standing orders (an order is the switch: "As built: the services", Market), and parked in a system where the pilot
 builds it is the depot (Part 3, item 7). Item 3: built, below (seen, docked at, carried along; who may dock and a guest's
 services). Item 4's tests: the depot and the traffic in
@@ -293,6 +293,21 @@ and its browser test.
    patrolled by the security of the system it is parked in, as that system's stations are (`encounters.js`: the
    holder's patrols, by the system's security, now also about the carrier); a wild or lawless system has none, so
    a ship that waits for you there is on its own. Fighting near it is as near a port: the system's rules on firing.
+   **As built: the patrols** (track rl, 2026-12-28; `patrols.js`, `play.js` `carrierGuard` / `guardStep`, `port.js` `patrolLine`;
+   11 checks in `tests/rifthelm_carrierpatrol_t.js`, 9 in its browser test):
+   - **Whose:** the great power that holds the space the carrier is parked in; in space nobody claims, the power that sponsors
+     the colony there, if that power's port has a patrol of its own. None in space no power holds, on a front, at the Maw, or in the
+     Rift, nor where the port is a small faction's.
+   - **How many:** as at the system's port: one or two of the power's navy hulls up to Medium, in its capital's system one more and
+     up to Large; one ship where it holds the space and there is no port (*start*). They are besides the port's own patrol.
+   - **Where:** round the carrier in the plane of its deck, 4.5 km off its middle (6 km for a Large one; *start*), so never in the
+     way of a ship coming down on a pad, never through the carrier, and not near enough to hold up a jump by their mass.
+   - **What they do** is any patrol's: they go for pirates, the power's enemies at war, and a pilot that power wants or holds
+     hostile, that pilot at their own carrier too (the power's notice of arrival said so already); a shot at one is a crime.
+     After a chase they take up their round again.
+   - **When it moves** while the pilot is there, those about the old place stand down and leave, and others are at the new one.
+   - **In a wing** the game that keeps the system has them, about the host's carrier. Its deck, and a guest's screen, say whose
+     security patrols where it is parked, or that there is none.
 2. NPC traffic: haulers and traders use its market when you open it to them; your colonies use it as a depot (the
    rented carrier's 30% and half the days) when it is parked in their system.
 3. The wing: a wingmate may dock and use its services (the owner's permission list: wing only, friends, everyone);
