@@ -17,7 +17,8 @@ once (item 2) and the power's notice on arrival (item 5). **Part 5 in part:** no
 work its market, it is a depot for the pilot's colonies, and a wing's guests see the host's carrier, dock on it and are
 carried along, may use the services open to a guest, have it on their star map and orrery, and the owner's list says who
 may dock (item 3); not built are the security patrols about it (item 1). **Parts 6 and 7 are not
-built. Part 8** (the Rift drive) is planned only and waits on the owner's answers at its end. Numbers marked *start* are
+built. Part 8 is built** (track rd, 2026-12-28): the Lorentzian Drive, a carrier's own crossing between the galaxy and the
+Rift, by the owner's name and numbers of 2026-12-28. Numbers marked *start* are
 starting values, to be tuned in play. The owner's decisions of 2026-12-08 are in (see "Decided" at the end).
 
 ## What the game has already
@@ -135,7 +136,7 @@ Its pads, the flown docking and its hull as something solid came with plan-rifth
 **The market is standard** (the owner, 2026-12-26: "Market services are standard on a carrier and do not have to be paid for.
 Market buy/sell amounts and prices are set by the owning player. Bought/sold commodities are stored on the carrier itself and
 take up space in the carrier's capacity."): it is on every carrier from the day it is bought, with nothing to fit and nothing
-to pay (it was 21 million SU); the five other services are bought as before (45.5 million SU for all five). Its orders and its
+to pay (it was 21 million SU); the five other services are bought as before (45.5 million SU for all five; with Part 8's Lorentzian Drive, 25 more, 70.5). Its orders and its
 goods are as built below: the pilot's prices and amounts, the goods in the carrier's own 25,000 t hold.
 
 **As built: the services** (the owner, 2026-12-26: "Services that work"; `carriers.js`, `port.js` `deck()` / `deckClick`, `play.js`
@@ -273,7 +274,7 @@ a power; an Unfriendly pilot is warned and not fined ("a fine in a hostile one's
 3. Timing: *start* 10 minutes of play preparing, the jump, and 5 minutes before the next. Docked aboard you go with
    it; flying nearby you are told to land or be left behind; anywhere else it goes on without you (its arrival is a
    message, and the map shows where it is).
-4. Where it may not go: into the Maw or the Rift without a dimensional phaser fitted to it; a contested system's front;
+4. Where it may not go: into the Maw; the Rift, but by its Lorentzian Drive (Part 8); a contested system's front;
    a capital's own system without that power's standing; inside a body's safety distance (it parks in a high orbit,
    *start* 5 radii, or a star's 20).
 5. Arrival: in orbit of the chosen body, the scene builds it there like a port; the local power notices (its
@@ -375,42 +376,62 @@ and its browser test.
 3. The owner's checklist: buy one, move it within a system and to another, dock aboard while it jumps, on the Vivobook
    and the Dell.
 
-### Part 8. The Rift drive: a carrier's own crossing
+### Part 8. The Lorentzian Drive: a carrier's own crossing
 
 The owner, 2026-12-26: "Player-carriers should have a module that allows the carriers themselves to jump between the Rift
 and normal space regardless of where they are in either galaxy, but doing so should take several in-game days compared to
 the single day it takes for a normal ship to jump between the Rift and normal space via black-hole. This module's price
-should be appropriately determined alongside the other optional service modules provided by a carrier." Not built.
-Numbers are *start*.
+should be appropriately determined alongside the other optional service modules provided by a carrier."
 
-1. **A sixth optional service, the Rift drive** (`carriers.js` `CARRIER.services`; the seventh service with the market,
-   which is standard and free on every carrier since 2026-12-26), fitted like the others where the carrier is parked at a
-   shipyard that builds capital ships. **Price: 35 million SU**, the dearest of the services (the refinery is 16.5, the
-   hangar 12.5, repair and rearm 8.5, refuel and cartographics 4 each: 45.5 for those five, 80.5 with it; the carrier
+The owner's answers, 2026-12-28: its name is **"Lorentzian Drive"** (this plan had proposed "Rift drive"); **"25 million SU, 5
+days (120 minutes) and 300 t of fuel per crossing."** A ship's own crossing by a black hole stays at two hours of the clock
+(`travel.js` `CLOCK.phaseHours`).
+
+**Built** (track rd, 2026-12-28; `carriers.js` `CROSS`, `crossStar`, `canCross`, `orderCross`, `moveTick`; `port.js` `crossRow`;
+`play.js` `carrierWent`, `carriedAcross`; `map.js`; `wing.js`; 22 checks in `tests/rifthelm_carriercross_t.js`, 9 in
+`tests/rifthelm_carriercross_browser_t.js`, and 12x in `tests/rifthelm_carrierwing_browser_t.js`, two pages through the relay).
+
+1. **A sixth optional service, the Lorentzian Drive** (`carriers.js` `CARRIER.services` `lorentz`; the seventh service with
+   the market, which is standard and free on every carrier since 2026-12-26), fitted like the others where the carrier is
+   parked at a shipyard that builds capital ships. **Price: 25 million SU**, the dearest of the services (the refinery is 16.5,
+   the hangar 12.5, repair and rearm 8.5, refuel and cartographics 4 each: 45.5 for those five, 70.5 with it; the carrier
    itself 250): it is the one service that takes the carrier, and everything and everyone aboard, somewhere no other
    road leads a carrier.
 2. **What it does:** from wherever the carrier is parked, in either galaxy, it crosses to the other: no black hole to
-   reach, and none of a jump's 40 parsecs. Without it a carrier cannot cross at all, as now.
+   reach, and none of a jump's 40 parsecs. Without it a carrier cannot cross at all.
 3. **Where it arrives:** at the star nearest the same place in the other galaxy (the Rift lies over the galaxy at three
    quarters of its width, upside down: `galaxy.js` `toRift`, `fromRift`), parked by that star, or by the world of the
    pilot's colony there if there is one. Never the Maw or its counterpart.
-4. **How long:** three days of the game's clock making ready (72 minutes of play), where a jump takes ten hours; then it
+4. **How long:** five days of the game's clock making ready (120 minutes of play), where a jump takes ten hours; then it
    is there, and its drive rests a day before any other order. The order is given from the carrier's own screen
    ("Cross to the Rift" / "Cross to the galaxy"), shown there with its hour, and withdrawn there, like a jump.
-5. **Fuel:** 400 t from its own hold, up to 800 t with its hold full (ten of its longest jumps), set aside at the order
-   and given back if it is withdrawn.
+5. **Fuel:** 300 t a crossing from its own hold, set aside at the order and given back if it is withdrawn.
 6. **Aboard, the pilot crosses with it**, in a ship with no phaser of its own; so do the ships and modules in its
    hangar, its hold and its market's orders. Flying beside it, the pilot is left behind. In a wing, the host's carrier
    takes the docked guests with it as a jump does.
 7. **What stays forbidden:** arriving on a front, or in the home system of a power the pilot is at odds with: the
    nearest star that is neither is taken.
 8. Tests: not without the service; the price; from a far corner of each galaxy to the matching place in the other;
-   three days and a day's rest by the clock; the Fuel set aside and given back; the pilot aboard goes and one beside it
+   five days and a day's rest by the clock; the Fuel set aside and given back; the pilot aboard goes and one beside it
    stays; the hangar and hold cross; the save mid-crossing.
 
-**For the owner:** a ship's own crossing by a black hole now takes two hours of the clock, not a day: it was set with
-jumps "on a scale of hours" on 2026-12-26 (`travel.js` `CLOCK.phaseHours`). Should a ship's crossing go back to a day, or
-stay at two hours beside the carrier's three days? And the module's name: "Rift drive" is proposed.
+**Choices where the plan was silent:**
+- **The Fuel is 300 t whatever is in the hold.** The first plan's doubled with a full hold; the owner's words give one number.
+- The star it will arrive at is named on the screen before the order is given. As with a ship's crossing, it is a star
+  proper, not a black hole or a neutron star. Of 40,000 places tried, it is never more than about 6 pc from the matching
+  place, a front passed over included.
+- The way back is not always to the star it left: half the galaxy's stars have no counterpart in the Rift, so it may come home
+  to a near neighbour (as ships do by the black holes).
+- A crossing can be withdrawn from the star map too, where the star it is bound for is picked in the galaxy it is bound for.
+  That map has the hollow mark where it will be. A crossing is not ordered from the map: sending the carrier to a star of the
+  other galaxy is refused, saying how it is done.
+- Where it comes home into a power's space, the power's notice (Part 4, item 5) is given as for a jump.
+- Aboard at a pilot's first sight of the Rift, the Rift is told and counted as by a black hole. A route plotted in the galaxy
+  left is dropped.
+- A pilot left in the Rift by their carrier, in a ship with no phaser, has no way home until they fit one, or wake at a port of the insurer's; the screen says
+  beforehand that such a ship cannot follow.
+- Days that pass in the galaxy while a pilot is not playing (another pilot's, or a wing's host's) no longer run out a carrier's
+  order or its rest (`save.js` `shiftDays`); before, they did, for jumps too.
 
 ## The order
 
