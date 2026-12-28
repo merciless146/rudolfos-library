@@ -211,7 +211,7 @@ function open(el, S, env) {
 		const c = S.chat, name = n => root.RiftChat && c.filter ? root.RiftChat.filter(n, root.RiftI18n ? root.RiftI18n.lang() : 'en') : n;
 		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" aria-label="' + esc(T('Filter profanity in chat')) + '" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
 			+ noteP('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')
-			+ '<div class="st-row st-check"><label for="fpQChat">' + esc(T('Typed chat in quick matches')) + '</label><input type="checkbox" id="fpQChat" data-set="chat.quick"' + (c.quick ? ' checked' : '') + '></div>'
+			+ '<div class="st-row st-check"><label for="fpQChat">' + esc(T('Typed chat in quick matches')) + '</label><input type="checkbox" id="fpQChat" aria-label="' + esc(T('Typed chat in quick matches')) + '" data-set="chat.quick"' + (c.quick ? ' checked' : '') + '></div>'
 			+ noteP('The others in a quick match may be strangers. With this on, those who have it on too read what you write there, under your mercenary\'s name, and you read what they write.')
 			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'))
 			+ head('Voice') + row('How to talk', pick('voice.mode', S.voice.mode, [['push', T('Hold a key')], ['open', T('Open microphone')]])) + row('Voice chat volume', range('voice.vol', S.voice.vol, 0, 100, 5, '%'))
