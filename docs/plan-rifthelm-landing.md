@@ -373,7 +373,7 @@ beacons, windows) use the emissive channel the stations already use.
    - Precursor ruins on the Rift's airless worlds.
    - Crash sites with salvage.
 6. **Later:**
-   - Worlds with atmospheres (entry heat, drag, lift, weather).
+   - Worlds with atmospheres: planned, not built ([plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md)).
    - Surface vehicles.
    - Night lights on dark sides.
 
