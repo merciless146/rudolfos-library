@@ -190,7 +190,7 @@ Claude before the owner merges, and in a beta before Part D4's LAN button shows.
 ## Part D6. The other battles, and quick match
 **Status:** first half built (items 3 and 4, and item 1's battles by code): `fp-room.js`, `fp-lobby.js`, `flashpoint.js`; `tests/flashpoint_modes_t.js`
 (24), `tests/flashpoint_modes_browser_t.js` (13). Second half built (item 1's quick match, item 2): the same files; `tests/flashpoint_quick_t.js` (21),
-`tests/flashpoint_quick_browser_t.js` (16). People have not played either. **To do:** item 5 on the owner's computers.
+`tests/flashpoint_quick_browser_t.js` (21). People have not played either. **To do:** item 5 on the owner's computers.
 - **One room, any battle:** the host picks from their contract board (king of the hill, team deathmatch, Dreadnought, Bulwark, a colony's
   defence; their tour's battle first), and the room's kind is the picked battle's. A battle with one side for people puts everyone on it and has no
   friendly fire ("Decided" item 3); the sides chosen before come back with the next battle that has two.
@@ -220,7 +220,10 @@ Claude before the owner merges, and in a beta before Part D4's LAN button shows.
   assault, so that both carriers start whole; its mark on the war is the host's, as item 2 of Part D4 has it.
 - **The next battle** begins a minute after the host is back in the room; nobody is sent there meanwhile. Whoever still reads their pay slip is
   not pulled in, and comes in once they are back.
-- **No typed chat in a quick match** (`fp-room.js` `TALK`), since it would be between strangers: it waits for "Still open" below.
+- **Typed chat in a quick match is off until a player turns it on** (the owner, 2026-12-27), each for themselves: *Typed chat in quick matches*, a box
+  in the match's room and in Settings › Language and accessibility, which says that the others may be strangers and stays as it was left. Off, no line is
+  shown, kept or written there. On, it is an ordinary room's: Instance and Team, the filter, mute, block, the host's silencing. The relay sends the lines to
+  every page of the room, and a page with it off throws them away. No voice there (`fp-room.js` `QUICKVOICE`). There is no Report yet in any room (Part D11 item 8).
 - **A room that fills on the way** (the Worker's relay finds a room in one place and asks at another): asked again once, then a room of one's own,
   opened to others. That also serves someone removed from the fullest room, whom the Worker would send back to it each time.
 - **Measured** in the same way, sixteen people by quick match: 55, 49 and 62 KB a second sent by the host (king of the hill, team deathmatch,
@@ -306,7 +309,7 @@ Third built: item 2's second half (both sides in one orbit) and item 4 but for l
 - **While people fly, the computer's orbit does not drift;** when the last is gone, or nothing is heard for 5 s, it goes on from there, and a stripped ship
   has its shields back in two minutes. What pilots did goes into the host's war with the rest.
 - **Chat:** a pilot is in Instance and in their side's Team.
-- **A home network waits for `rudolf-duel`** (RudolfOS, a pull request of its own): a relay says that it has an orbit (`"orbit":1`), and one that does not is not asked.
+- **On a home network** `rudolf-duel` carries pilots from Rudolf OS 1.6.5 on (RudolfOS #1621): a relay says that it has an orbit (`"orbit":1`), and one that does not is not asked.
 - **Measured** in Node on a two-core cloud machine: the ground is told to the pilots in 0.5 KB a second, whoever is there; a step of the host's stays at 0.7 ms.
 - **Balance,** bots below and a stand-in for the pilots' doings above (a fighter lost every 20 s for each pilot, now and then an escort, a ship stripped most of
   the time), from an even orbit:
@@ -319,7 +322,7 @@ Third built: item 2's second half (both sides in one orbit) and item 4 but for l
 
   So pilots on one side alone go far towards winning a king of the hill (11 and 15 of 16 for the side that has them), and stripped ships nearly halve it; a
   Dreadnought hardly feels them. Sixteen battles say only roughly how much. **To look at in play.**
-- **Next:** a home network, which waits for `rudolf-duel`'s second layer (RudolfOS). Landing a squad (item 4's last) is a piece of its own, after people have played this.
+- **Next:** landing a squad (item 4's last) is a piece of its own, after people have played this.
 
 1. **Two layers in a room** (protocol 3): the ground's host and the orbit's host, each heard by its own layer, and a line
    between the two hosts. Pilots and mercenaries run the same version of the same app.
@@ -483,7 +486,7 @@ duels. Step 3's groundwork built (Rifthelm 0.9.116): the microphone tested (belo
 `voice.js`. Step 2's second half built: Flashpoint's screens (`fp-chat.js`), so typed chat is whole in both games. Voice in `rudolf-duel` built (RudolfOS, 1.6.5): a home network
 carries speech as the Library's two relays do. The microphone from Rudolf OS built (item 6; RudolfOS, 1.6.5, `desktop/gamemic165.js`, in a pull
 request a fresh Claude session reviews before the merge; the game kit's `RG.mic`, 1.10.0). Next: voice's screens in both games, kept off where
-typed chat is off (quick match); then Galaxy.
+typed chat was off then (quick match; it has typed chat by choice since 2026-12-27, and no voice); then Galaxy.
 **Voice's screens built** (`voiceui.js`, both games), so steps 1 to 3 are whole. Next: Galaxy (step 4), which waits for the online relay and for
 the question under "Still open".
 Mended after it: speech broke up on a computer that draws slowly (`voice.js`, below).
@@ -658,3 +661,5 @@ C1 is in before the play test if it can be, since people playing together will w
 use it (an age limit, a way to complain, records); a way to complain may be one of them, which bears on when Report comes.
 Claude is not a lawyer: the owner should have this checked before Galaxy and quick match's chat open to the public. Rooms by
 code among friends come first either way.
+Since 2026-12-27 a quick match carries typed chat for those who turn it on (Part D6). Nobody can reach it yet, as quick match needs the online relay
+(`RELAY` in `net.js` is empty): have this checked before that is set.

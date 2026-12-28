@@ -19,7 +19,8 @@
    is ours, a guest's or, with no room to be had, the host's of a new one; quick() then hands over a guest() or a host() like any other,
    but that: sides are given, not chosen; gear is capped at Advanced and there is no friendly fire; the battle starts by itself, WAIT s
    after the host is in the room or as soon as it is full; the relay sends newcomers until LATE of it is over (through()); a battle ended,
-   whoever is back in the room is in the next one, and it waits for the host only. No chat between strangers yet (TALK).
+   whoever is back in the room is in the next one, and it waits for the host only. Typed chat is there for
+   those who turn it on (the page's: fp-chat.js); no voice (QUICKVOICE).
    (Part D9) Two people of the room may trade (fp-trade.js): what one says to the other goes by the host's game, which passes on what
    fp-trade.js clean() makes of it, with the number it really came from, and only so much of it. In a quick match only a trade broken off
    before is settled; none is begun, since its people are strangers.
@@ -35,9 +36,8 @@ const isNode = typeof module != 'undefined';
 const Nt = isNode ? require('../net.js') : root.RiftNet, F = isNode ? require('./fp-net.js') : root.RiftFpNet, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Tx = isNode ? require('./fp-trade.js') : root.RiftFpTrade, Ai = isNode ? require('./fp-air.js') : root.RiftFpAir;
 const GAME = 'flashpoint', SIZE = 16, BACK = 120 /* s a place is kept */, SAY = 0.25 /* s between two tellings of the list */, WISH = 8 /* wishes heard from one guest a second */, DEAL = 6, DEALS = 30 /* a trade's messages passed on a second: one guest's, and everybody's */;
 /* quick match: the kinds of battle; how long a room waits before bots fill it; how far a battle may be for someone still to be sent to it; times
-   the relay is asked before we open a room of our own; typed chat and voice, off until the owner says (the plan's "Still open": the law on chat
-   between strangers) */
-const QUICK = ['koth', 'tdm', 'dread'], WAIT = 60, LATE = 0.75, ASK = 2, TALK = false;
+   the relay is asked before we open a room of our own; voice between strangers (typed chat is each player's own to turn on: the owner, 2026-12-27) */
+const QUICK = ['koth', 'tdm', 'dread'], WAIT = 60, LATE = 0.75, ASK = 2, QUICKVOICE = false;
 const fin = x => typeof x == 'number' && isFinite(x), num = (x, lo, hi, d) => fin(x) ? Math.max(lo, Math.min(hi, x)) : d, obj = o => !!o && typeof o == 'object' && !Array.isArray(o), text = F.text, other = s => s == 'A' ? 'B' : 'A';
 /* the kinds of battle a room can fight, and where (null: the open field) */
 const FIELDS = {koth: [null], tdm: ['shafts', 'market', 'galleries', 'habitat'], dread: ['hollow', 'harbour'], bulwark: ['corewatch'], raid: ['colonyport']};
@@ -179,7 +179,7 @@ function host(o) {
 /* o: {tr, or room (net.js's, let in already: quick()), quick, ver, code, me (claimOf), back (the key of a place dropped out of), now, on(what, a)}; on: 'paired', 'list', 'battle' (brief), 'trade' ({from, m}), 'end' ({why, text}) */
 function guest(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, quick = !!o.quick, G = {role: 'guest', quick, starts: null /* when a quick match's next battle starts, by this computer's clock */, phase: 'joining', id: null, key: o.back || null, code: o.code, list0: [], mode: null, size: null, cap: null, ff: false, plan: null, on: null /* what the host is at: 'lobby' or 'battle' */, brief: null, copy: null, ended: null, heard: now(), pilots: []};
-	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, voice: true, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
+	const R = o.room || Nt.room(o.tr, {proto: 3, game: GAME, ver: o.ver, want: 'join', code: o.code, chat: true, voice: !quick, now, pilot: Object.assign({}, o.me, {back: o.back || undefined})}); G.room = R;
 	if (o.room) { G.id = R.id; G.phase = 'lobby' }
 	/* (a quick match's rules are the same whatever the host's game says) */
 	const ruled = b => { if (b && quick) { b.ff = false; b.cap = 'adv' } return b };
@@ -233,7 +233,7 @@ const AGAIN = ['bfull', 'broom', 'busy', 'bleft', 'blost', 'brefused'];
 function quick(o) {
 	const now = o.now || (() => performance.now() / 1000), tell = (w, a) => { if (o.on) o.on(w, a) }, Q = {role: 'quick', quick: true, phase: 'finding', mode: o.mode, room: null, ended: null, tries: 0}; let next = null, dead = false;
 	const more = R => Object.assign({}, o, {tr: null, room: R, quick: true, size: SIZE, cap: 'adv', ff: false, back: null}), found = r => { dead = true; tell('found', r) };
-	function ask() { const own = Q.tries++ >= ASK, tr = o.dial(own ? 'host' : 'quick'), R = Nt.room(tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: own ? 'host' : 'quick', size: SIZE, chat: TALK, voice: TALK, now, pilot: Object.assign({}, o.me)}); Q.room = R;
+	function ask() { const own = Q.tries++ >= ASK, tr = o.dial(own ? 'host' : 'quick'), R = Nt.room(tr, {proto: 3, game: GAME, mode: o.mode, ver: o.ver, want: own ? 'host' : 'quick', size: SIZE, chat: true, voice: QUICKVOICE, now, pilot: Object.assign({}, o.me)}); Q.room = R;
 		R.on('room', () => found(host(more(R)))); R.on('ready', () => found(guest(Object.assign(more(R), {code: R.code}))));
 		R.on('end', e => { if (dead) return; if (!own && AGAIN.includes(e.why)) { next = now() + 0.4; return } Q.ended = e; tell('end', e) });
 		if (o.wired) o.wired(tr) }

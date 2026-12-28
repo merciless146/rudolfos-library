@@ -153,7 +153,7 @@ For Flashpoint's battles (docs/plan-flashpoint-stage-d.md, Part D2). In the Node
 #### The orbit over a room (Flashpoint's Part D8)
 
 A second layer in a room of protocol 3: up to eight pilots of Rifthelm over the battle, on seats 16 to 23, beside the sixteen below. In the
-Node relay and the Worker; Rudolf OS's `rudolf-duel` does not have it yet. A relay that has it says `"orbit":1` in its `{"t":"room"}` to a host
+Node relay, the Worker and Rudolf OS's `rudolf-duel` (1.6.5). A relay that has it says `"orbit":1` in its `{"t":"room"}` to a host
 of protocol 3; the game says nothing of pilots to one that does not, which would take it for an error.
 
     {"t":"hello", "proto":3, "game":"flashpoint", "ver":..., "want":"join", "code":"ABC234", "layer":"orbit"}

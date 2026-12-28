@@ -25,7 +25,7 @@ const DEFAULTS = () => ({v: V,
 	hud: {size: 100, opacity: 100, reticle: 'cross', retCol: 'white', hitMarks: true, hurtArcs: true, radio: 4, feed: true, names: true, people: true, hints: true},
 	controls: {keys: {}, pad: {}, mouseSens: 100, adsSens: 100, invertMouse: false, padSens: 100, invertPad: false, deadzone: 15, crouch: 'hold', aim: 'hold', sprint: 'hold', view: 'right', readout: false},
 	touch: {show: 'auto', size: 100, opacity: 100, left: false, sens: 100},
-	chat: {filter: true, blocked: []},   /* (Stage D, Part D11) the profanity filter, and the names blocked (chat.js) */
+	chat: {filter: true, quick: false, blocked: []},   /* (Stage D, Part D11) the profanity filter, chat in quick matches, and the names blocked (chat.js) */
 	voice: Vu.DEFAULTS(),   /* (voiceui.js) how one talks, others' loudness together, and each one's own by name */
 	lang: 'os',
 	a11y: {flash: 'os', motion: false, palette: 'off', contrast: false, captions: false}});
@@ -78,7 +78,7 @@ function sanitise(x, langs) {
 		controls: {keys: {}, pad: {}, mouseSens: num(c.mouseSens, 25, 300, 100), adsSens: num(c.adsSens, 40, 150, 100), invertMouse: bool(c.invertMouse, false), padSens: num(c.padSens, 25, 300, 100), invertPad: bool(c.invertPad, false), deadzone: num(c.deadzone, 0, 40, 15),
 			crouch: one(c.crouch, ['hold', 'toggle'], 'hold'), aim: one(c.aim, ['hold', 'toggle'], 'hold'), sprint: one(c.sprint, ['hold', 'toggle'], 'hold'), view: one(c.view, ['right', 'left', 'first'], 'right'), readout: bool(c.readout, false)},
 		touch: {show: one(t.show, ['auto', 'on', 'off'], 'auto'), size: num(t.size, 75, 150, 100), opacity: num(t.opacity, 20, 100, 100), left: bool(t.left, false), sens: num(t.sens, 25, 300, 100)},
-		chat: {filter: bool(obj(x.chat) ? x.chat.filter : null, true), blocked: (obj(x.chat) && Array.isArray(x.chat.blocked) ? x.chat.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)},
+		chat: {filter: bool(obj(x.chat) ? x.chat.filter : null, true), quick: bool(obj(x.chat) ? x.chat.quick : null, false), blocked: (obj(x.chat) && Array.isArray(x.chat.blocked) ? x.chat.blocked : []).filter(n => typeof n == 'string' && n && n.length <= 60).slice(-200)},
 		voice: Vu.sanitise(x.voice),
 		lang: typeof x.lang == 'string' && (x.lang == 'os' || (langs || []).includes(x.lang)) ? x.lang : 'os',
 		a11y: {flash: one(y.flash, ['os', 'on', 'off'], 'os'), motion: bool(y.motion, false), palette: one(y.palette, ['off', 'rg', 'by'], 'off'), contrast: bool(y.contrast, false), captions: bool(y.captions, false)}};
@@ -206,11 +206,13 @@ function open(el, S, env) {
 			+ row('High-contrast HUD', onOff('a11y.contrast', y.contrast)) + row('Sound captions', onOff('a11y.captions', y.captions)) + noteP('Captions name the battle\'s sounds and where they come from: gunfire, explosions, the cannon, drop pods, thunder.')
 			+ chatPart();
 	}
-	/* (Stage D, Part D11) chat: the filter's checkbox, and the names blocked */
+	/* (Stage D, Part D11) chat: the filter's checkbox, the quick matches', and the names blocked */
 	function chatPart() {
 		const c = S.chat, name = n => root.RiftChat && c.filter ? root.RiftChat.filter(n, root.RiftI18n ? root.RiftI18n.lang() : 'en') : n;
 		return head('Chat') + '<div class="st-row st-check"><label for="fpFilter">' + esc(T('Filter profanity in chat')) + '</label><input type="checkbox" id="fpFilter" aria-label="' + esc(T('Filter profanity in chat')) + '" data-set="chat.filter"' + (c.filter ? ' checked' : '') + '></div>'
 			+ noteP('Hides rude words and names on your screen only, in all nine languages. What others see does not change.')
+			+ '<div class="st-row st-check"><label for="fpQChat">' + esc(T('Typed chat in quick matches')) + '</label><input type="checkbox" id="fpQChat" aria-label="' + esc(T('Typed chat in quick matches')) + '" data-set="chat.quick"' + (c.quick ? ' checked' : '') + '></div>'
+			+ noteP('The others in a quick match may be strangers. With this on, those who have it on too read what you write there, under your mercenary\'s name, and you read what they write.')
 			+ '<h4>' + esc(T('Blocked players')) + '</h4>' + (c.blocked.length ? c.blocked.map((n, i) => '<div class="st-row"><label><bdi>' + esc(name(n)) + '</bdi></label><button class="st-key" data-unblock="' + i + '">' + esc(T('Unblock')) + '</button></div>').join('') : noteP('Nobody. Block someone by their name in the chat.'))
 			+ head('Voice') + row('How to talk', pick('voice.mode', S.voice.mode, [['push', T('Hold a key')], ['open', T('Open microphone')]])) + row('Voice chat volume', range('voice.vol', S.voice.vol, 0, 100, 5, '%'))
 			+ noteP('Voice is off until you turn it on in the open chat, and off again when you leave. With the microphone open, your team hears you whenever you speak.');

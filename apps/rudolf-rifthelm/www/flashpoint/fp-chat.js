@@ -6,6 +6,8 @@
      slip) they stay at its foot, or beside it on a wide screen, with a Chat button.
    - While the line is open the soldier has none of the keys, and the mouse is let go of (fp-input.js typing()), so that a name can be
      clicked. The battle goes on. A press anywhere outside closes the line; by the mouse, on the battle, it does nothing else.
+   - A quick match's people may be strangers: there it is off until this player turns it on (settings().chat.quick: a box in the room and in
+     Settings). Off, nothing of it is shown or kept, and nothing can be written.
    - The settings have the keyboard to themselves (a key being bound): no chat there.
    - Voice (../voiceui.js) stands in it: the same channels and names, its keys heard in the lobby and in battle alike.
    env: {el, tr, RG, card (its element), settings() (fp-settings.js's whole), save(), keys(action) (what is bound to it), pad(action) (its gamepad button, or null), keyName(code)}
@@ -29,7 +31,7 @@ function make(env) {
 			want: on => env.RG.wantKeys(on || !!(X.battle && X.battle.active())), may, hide: () => !S().hud.people, nameless: seat => tr('Player {n}', {n: seat + 1}),
 			opened: () => { was = document.activeElement; if (X.battle) X.battle.typing(true); place(); vo.draw(true) },
 			closed: focus => { if (X.battle) X.battle.typing(false); if (focus && carded()) { const b = was && was.isConnected && was != document.body && !el.contains(was) ? was : env.card.querySelector('.btns button'); if (b) b.focus() } was = null; place(); vo.draw(true) },
-			labels: {room: 'Instance', team: 'Team'}, who: (kind, ch) => ch == 'team' ? 'Read by your own side only.' : 'Read by everyone in the room, on both sides.'});
+			labels: {room: 'Instance', team: 'Team'}, who: (kind, ch) => room && room.quick ? ch == 'team' ? 'Read by those of your own side who have chat on: they may be strangers.' : 'Read by everyone here who has chat on, on both sides: they may be strangers.' : ch == 'team' ? 'Read by your own side only.' : 'Read by everyone in the room, on both sides.'});
 		vo = VoU.create({T: tr, RG: env.RG, chat: ui, settings: () => S().voice, save: env.save, codes: a => { const p = env.pad(a); return env.keys(a).filter(Boolean).concat(p == null ? [] : ['pad:' + p]) }, keyName: c => env.keyName(c.startsWith('pad:') ? +c.slice(4) : c), deaf: () => !!$('fpSet'), duck: k => { if (X.battle && X.battle.duck) X.battle.duck(k) },
 			coarse, labels: {room: 'Instance', team: 'Team'}, who: {battle: 'With voice on you hear the others who have it on. Team is heard by your own side only, Instance by everyone in the room, on both sides.'}});
 		/* the key, as it is pressed: what is typed right after it is the line's already. (chatui.js listens first, and has every key while the line is open) */
@@ -45,7 +47,7 @@ function make(env) {
 		if (!ui) build(); said = false; phase = null;
 		const N = r.room, host = r.role == 'host';
 		const names = () => new Map(r.list().concat(r.flyers ? r.flyers() : []).map(p => [p.id, p.name]));
-		ui.room({N, kind: 'battle', me: () => host ? 0 : r.id, names, silent: host ? s => { const m = N.members.get(s); return !!m && !!m.silent } : null, silence: host ? (s, on) => N.silence(s, on) : null}); vo.room({N, kind: 'battle', names});
+		ui.room({N, kind: 'battle', me: () => host ? 0 : r.id, names, off: r.quick ? () => !S().chat.quick : null, silent: host ? s => { const m = N.members.get(s); return !!m && !!m.silent } : null, silence: host ? (s, on) => N.silence(s, on) : null}); vo.room({N, kind: 'battle', names});
 		timer = setInterval(step, 200); step() };
 	function step() {
 		if (!room) return; const ph = X.battle ? 'battle' : 'lobby';

@@ -9,7 +9,7 @@
    (Part D6) The host picks any battle of the board; one with a single side for people shows who they are against in the second column,
    and whoever is past the places it has waits in the room (fp-room.js).
    (Part D6, its second half) Quick match: together() asks for one, by the kind of battle; match() is its room, where nothing is chosen: the
-   battle and when it starts, the two sides, one's fitting. The relay may make this player its host, and it says so.
+   battle and when it starts, the two sides, one's fitting, and whether one has typed chat there (fp-chat.js). The relay may make this player its host, and it says so.
    (Part D9) Trade, beside a name in a room by code or on the network: asked, and if they will, trade() is the two offers side by side
    (fp-trade.js has the rules and changes this mercenary's save). A trade cut off before is settled in any room, whatever is on the screen.
    GPL-2.0-or-later. ===== */
@@ -100,8 +100,9 @@ function make(env) {
 		if (r.role == 'quick' || r.phase == 'joining') { card('<h1 id="ovT">' + esc(tr('Quick match')) + '</h1><p class="small" id="fpLobby" role="status">' + esc(tr('Looking for a battle…')) + '</p>', [leaveB]); $('fpLbLeave').focus(); return }
 		if (host && r.phase == 'lobby') { if (!L.q) { const c = L.q = env.quick(r.mode); if (!c) { env.closeRoom(); return X.together(tr('No war has a battle of that kind today: try another.')) } r.set({plan: Object.assign(env.plan(c), {diff: 'pilot'})}) } r.here() }
 		card('<div id="fpLobby"><h1 id="ovT">' + esc(tr('Quick match')) + '</h1><p id="fpLbCount" role="timer"></p><div id="fpLbInfo"></div><div class="fp-cols" id="fpCols"></div>'
-			+ '<label class="fp-tick"><input type="checkbox" id="fpLbN"' + (game.fs.hud.people ? '' : ' checked') + '> ' + esc(tr('Hide the other players\' names')) + '</label><p class="small" id="fpLbNote" role="status"></p></div>', [[tr('Fitting'), () => env.fitting(null), true, 'fpLbFit'], leaveB]);
-		$('ovBody').onchange = e => { if (e.target.id == 'fpLbN') { game.fs.hud.people = !e.target.checked; env.save(); paint() } };
+			+ '<label class="fp-tick"><input type="checkbox" id="fpLbN"' + (game.fs.hud.people ? '' : ' checked') + '> ' + esc(tr('Hide the other players\' names')) + '</label>'
+			+ (r.room.chat ? '<label class="fp-tick"><input type="checkbox" id="fpLbChat" aria-describedby="fpLbChatT"' + (game.fs.chat.quick ? ' checked' : '') + '> ' + esc(tr('Typed chat in quick matches')) + '</label><p class="small" id="fpLbChatT">' + esc(tr('The others in a quick match may be strangers. With this on, those who have it on too read what you write there, under your mercenary\'s name, and you read what they write.')) + '</p>' : '') + '<p class="small" id="fpLbNote" role="status"></p></div>', [[tr('Fitting'), () => env.fitting(null), true, 'fpLbFit'], leaveB]);
+		$('ovBody').onchange = e => { if (e.target.id == 'fpLbN') { game.fs.hud.people = !e.target.checked; env.save(); paint() } else if (e.target.id == 'fpLbChat') { game.fs.chat.quick = e.target.checked; env.save() } };
 		$('ovBody').onclick = e => { const b = e.target.closest('button[data-out]'); if (b) drop(b) };
 		if (!host) r.ready(true, env.claim());   /* (here, with the gear as it is now: in the next battle, or the one that is on) */
 		paint(); clearInterval(beat); beat = setInterval(() => { if (PLAY.room && PLAY.room.quick && showing()) count(); else clearInterval(beat) }, 500); $('fpLbFit').focus() }

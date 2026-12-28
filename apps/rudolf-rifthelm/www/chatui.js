@@ -11,7 +11,7 @@
    env: {T(text, vars), lang(), settings() ({filter, blocked}), save(names), cue(name), want(on) (the page's keys wanted while the
      keyboard is elsewhere), opened(), closed(focus), may() (may the line open now), labels: {channel: name}, who(kind, channel): who reads it, a text or [text, vars],
      nameless (what somebody without a name is called), hide() (true: everyone but oneself is shown as nameless() says; blocks still go by the name)}
-   room({N, kind, me(), names() (seat -> name), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later.
+   room({N, kind, me(), names() (seat -> name), off() (true: this player has chat off in this room: no line is shown, kept or written), silent(seat), silence(seat, on) (a host's, to silence somebody for everyone)}) starts one; room(null) ends it. GPL-2.0-or-later.
    Voice's screens (voiceui.js) stand in it: slot, their part of the open panel; mark; extra(seat, menu), a name's own loudness. ===== */
 (function (root) {
 'use strict';
@@ -96,8 +96,8 @@ function create(el, env) {
 		const S = env.settings();
 		B = Ch.book({kind: r.kind, lang: env.lang, filtering: () => env.settings().filter !== false, blocked: S.blocked, save: names => env.save(names), now: env.now});
 		if (B.channels.length > 1) B.pick('team');   /* (friends flying together: the wing first) */
-		r.N.on('chat', m => { if (R !== r) return; seats(); const l = B.hear(m); if (l && !l.mine) env.cue('line'); show() });
-		r.N.on('chatno', why => { if (R !== r) return; U.note(why == 'silenced' ? 'The host has silenced you: you can read, not write.' : why == 'fast' ? 'One line a second: send it again.' : why == 'side' ? 'You have no side yet: write to the instance.' : 'Your last line was not sent.') });
+		r.N.on('chat', m => { if (R !== r || off()) return; seats(); const l = B.hear(m); if (l && !l.mine) env.cue('line'); show() });
+		r.N.on('chatno', why => { if (R !== r || off()) return; U.note(why == 'silenced' ? 'The host has silenced you: you can read, not write.' : why == 'fast' ? 'One line a second: send it again.' : why == 'side' ? 'You have no side yet: write to the instance.' : 'Your last line was not sent.') });
 	};
 	/* who sits where, as the game knows it now: a seat with another name is another player, and no longer muted */
 	const at = new Map();
@@ -107,7 +107,8 @@ function create(el, env) {
 		for (const [s, n] of now) if (at.get(s) !== n) { if (at.has(s)) B.left(s); at.set(s, n); B.sit(s, n) }
 	}
 	const hid = () => !!(env.hide && env.hide() && env.nameless), called = s => s === B.me ? T('You') : (hid() ? '' : B.name(s)) || (env.nameless ? env.nameless(s) : '?');
-	U.live = () => !!(R && R.N.chat && R.N.state == 'ready' && !R.N.ended);
+	const off = () => !!(R && R.off && R.off());
+	U.live = () => !!(R && !off() && R.N.chat && R.N.state == 'ready' && !R.N.ended);
 	U.isOpen = () => open;
 	/* the others in the room, for a screen of the game's own; what may be done about each */
 	U.people = () => { if (!U.live()) return []; seats(); return [...at.keys()].filter(s => s !== B.me).map(s => Object.assign({seat: s, name: called(s), muted: B.isMuted(s), blocked: B.isBlocked(s), named: !!at.get(s)}, R.silence ? {silent: R.silent(s)} : null)) };
