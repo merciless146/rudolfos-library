@@ -51,6 +51,9 @@ async function frame(pg, test, tries, arg) {
 		f = await frame(pg, () => window.RiftDebug && RiftDebug.game.docked && !!document.querySelector('#port [data-screen="launch"]'));
 		await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]');
 		f = await frame(pg, () => window.RiftDebug && !RiftDebug.game.docked);
+		/* (the automatic resolution goes by the real clock: on a slow machine it fell to half between two of the pictures compared, and most of
+		   the towns' small lamps were gone from the second) */
+		await f.evaluate(() => { RiftDebug.game.settings.graphics.autoRes = false });
 		await sleep(600);
 		/* the home system: a capital's billions, and a world to live on */
 		const A = await f.evaluate(() => RiftDebug.scene.bodies.filter(b => b.kind == 'planet').map(b => ({name: b.name, type: b.type, city: b.city || null, gas: !!(b.src && b.src.gas)})));
