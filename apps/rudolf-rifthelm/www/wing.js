@@ -103,7 +103,7 @@ function packCarrier(c, col, sd, more) {
 	const x = {nm: c.name, s: c.at.star, at: c.at.p.slice(), w: c.at.world || null};
 	if (more) { x.dk = (more.dock || []).filter(n => Number.isInteger(n) && n >= 1 && n < WING.seats); x.sv = GSVC.filter(k => (more.svc || []).includes(k)); x.st = more.stores ? 1 : 0 }
 	if (Array.isArray(col)) x.col = col.slice(0, 3).map(r2); if (fin(sd)) x.sd = sd;
-	if (c.move) x.mv = {s: c.move.star, at: c.move.p.slice(), nm: c.move.name, w: c.move.world || null, t: c.move.at, l: c.move.local ? 1 : 0};
+	if (c.move) x.mv = {s: c.move.star, at: c.move.p.slice(), nm: c.move.name, w: c.move.world || null, t: c.move.at, l: c.move.local ? 1 : 0}; if (c.move && c.move.cross) x.mv.c = 1;   /* (a crossing: carriers.js CROSS) */
 	return x;
 }
 function unpackCarrier(x) {
@@ -111,7 +111,7 @@ function unpackCarrier(x) {
 	const out = {name: x.nm, star: x.s, at: x.at.slice(), world: x.w ? clean(x.w) : null, col: Array.isArray(x.col) && x.col.length == 3 && x.col.every(v => fin(v) && v >= 0 && v <= 1) ? x.col.slice() : null, sd: fin(x.sd) && x.sd >= 0 ? x.sd : null, move: null,
 		dock: Array.isArray(x.dk) ? [...new Set(x.dk.filter(n => Number.isInteger(n) && n >= 1 && n < WING.seats))] : null, svc: Array.isArray(x.sv) ? GSVC.filter(k => x.sv.includes(k)) : [], stores: x.st === 1};
 	const m = x.mv; if (m != null) { if (typeof m != 'object' || !str(m.s, 60) || !vec3(m.at, 1e6) || typeof m.nm != 'string' || m.nm.length > 60 || !(m.w == null || str(m.w, 60)) || !fin(m.t) || m.t < 0) return null;
-		out.move = {star: m.s, at: m.at.slice(), name: starName(m.nm), world: m.w ? clean(m.w) : null, day: m.t, local: m.l === 1 && m.s == x.s} }
+		out.move = {star: m.s, at: m.at.slice(), name: starName(m.nm), world: m.w ? clean(m.w) : null, day: m.t, local: m.l === 1 && m.s == x.s, cross: m.c === 1 && m.s.startsWith('R:') != x.s.startsWith('R:')} }
 	return out;
 }
 /* has it gone somewhere (another system, or another body of the same one)? a, b: unpackCarrier's */

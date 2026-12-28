@@ -22,11 +22,12 @@ import argparse, hashlib, json, math, os, sys, time
 import numpy as np
 import cv2
 
-VERSION = 1                      # raised when the same seed would give another map
+VERSION = 2                      # raised when the same seed would give another map
 W, H = 1024, 512
 QUALITY = 85                     # 8-bit WebP (the plan's Part 2, item 5)
 SETS = [('earthlike', 1024), ('living', 512), ('traces', 512), ('habitable', 1024)]
 LOCKED_EVERY = 4                 # every fourth map of a set is made for a tidally locked world (a quarter)
+WANDER = ((0.55, 9.0), (0.55, 19.0), (0.45, 41.0))   # how uneven the ground is that rivers cross: (how much, how fine)
 POLE_ROWS = 6                    # the rows nearest a pole are drawn together into one height
 
 # What a set's worlds tend to be: (odds of islands, roughness low..high, volcanic odds and most, craters odds and most)
@@ -66,7 +67,7 @@ class Rng:
 def seed_of(set_name, index):
     """a map's seed: from its set and its number in the set"""
     d = hashlib.sha256(f'rifthelm-worldmap:{VERSION}:{set_name}:{index}'.encode()).digest()
-    return int.from_bytes(d[:4], 'big')
+    return int.from_bytes(d[:6], 'big')          # 48 bits: with 32, two of version 2's 3,072 maps had one seed
 
 def _mix(h):
     h ^= h >> 15; h *= 0x85EBCA6B; h ^= h >> 13; h *= 0xC2B2AE35; h ^= h >> 16
@@ -90,11 +91,21 @@ def vnoise(x, y, z, seed):
     v0 = v00 + (v10 - v00) * ty; v1 = v01 + (v11 - v01) * ty
     return (v0 + (v1 - v0) * tz) * k - 1.0
 
+def turned(P, g):
+    """the sphere's points turned at random about the centre: noise read there has its lattice at another slant"""
+    a = g.unit(); b = g.unit(); d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    while abs(d) > 0.9: b = g.unit(); d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    b = [b[i] - d * a[i] for i in range(3)]; l = math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]); b = [v / l for v in b]
+    c = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    return tuple(P[0] * v[0] + P[1] * v[1] + P[2] * v[2] for v in (a, b, c))
+
 class Field:
     """noise over the sphere's points"""
     def __init__(self, P, rng): self.P, self.rng = P, rng
     def octave(self, f):
-        x, y, z = self.P; g = self.rng
+        # each octave has a lattice turned its own way: left square to the map, the lattices' own planes show as ridges
+        # and valleys along its rows and columns
+        g = self.rng; x, y, z = turned(self.P, g)
         return vnoise(x * f + g.r(3, 90), y * f + g.r(3, 90), z * f + g.r(3, 90), g.u64())
     def fbm(self, f, n, gain=0.5, lac=2.07):
         s, a, t = 0.0, 1.0, 0.0
@@ -189,6 +200,7 @@ def heights(rc):
     cen = np.array(cen); spin = np.array([[g.r(-1, 1), g.r(-1, 1), g.r(-1, 1)] for _ in range(n)])
     want = min(0.9, rc['land'] * 1.5 + 0.08); cont = np.zeros(n, bool); order = sorted(range(n), key=lambda _: g.f())
     dots = P[0][..., None] * cen[:, 0] + P[1][..., None] * cen[:, 1] + P[2][..., None] * cen[:, 2]
+    near = dots.copy()
     pi = np.argmax(dots, axis=2); d1 = np.take_along_axis(dots, pi[..., None], 2)[..., 0]
     np.put_along_axis(dots, pi[..., None], -9.0, 2)
     pj = np.argmax(dots, axis=2); d2 = np.take_along_axis(dots, pj[..., None], 2)[..., 0]
@@ -204,9 +216,14 @@ def heights(rc):
     conv = np.clip(conv / 1.2, -1.0, 1.0); closing, parting = np.maximum(conv, 0.0), np.maximum(-conv, 0.0)
     del N, Wd
 
-    # -- continents: the plate's own crust, blended across the edge, and a slow noise so that coasts wander
-    cf = np.where(ci, 1.0, -1.0); cg = np.where(cj, 1.0, -1.0); t = smooth(dn / 0.16)
-    crust = (cf + cg) * 0.5 + (cf - cg) * 0.5 * t
+    # -- continents: each plate's own crust, blended across the edges by how near every plate is (not only the nearest
+    # two: where three meet, the second and third change places, and the land stood in a cliff along that line), and a
+    # slow noise so that coasts wander
+    crust = np.zeros((H, W)); w = np.zeros((H, W))
+    for k in range(n):
+        t = np.maximum(0.0, 1.0 - (d1 - near[..., k]) / 0.13); t = t * t
+        w += t; crust += t if cont[k] else -t
+    crust = crust / w; del near, w
     E = crust * (0.30 if rc['form'] == 'continents' else 0.16) + F.fbm(1.25, 5, 0.55) * 1.0 + F.fbm(4.5, 4, 0.6) * 0.20
     if rc['locked']:
         # a tidally locked world: one great basin or highland under the star, at the map's middle (longitude 0)
@@ -214,9 +231,10 @@ def heights(rc):
         E = E + (b * 1.5 if rc['locked'] == 'highland' else -b * 1.6)
     E = E - quantile_w(E, area, 1.0 - rc['land'])
     land = E > 0
-    # land rises gently from the shore; the sea bed falls from a shelf to the deep plain
+    # land rises gently from the shore (from nought: a step there, however low, the relief below made a cliff of a
+    # kilometre, one pixel wide); the sea bed falls from a shelf to the deep plain
     up = np.maximum(E, 0.0); dp = np.maximum(-E, 0.0); sh = 0.035
-    h = np.where(land, 0.08 + 1.5 * up / (1.0 + 0.9 * up),
+    h = np.where(land, 0.08 * sat(up / 0.03) + 1.5 * up / (1.0 + 0.9 * up),
                  -0.12 * np.minimum(dp, sh) / sh - 2.3 * np.maximum(dp - sh, 0.0) / (np.maximum(dp - sh, 0.0) + 0.22))
 
     # -- where plates meet: ranges, arcs, trenches, ridges and rifts
@@ -275,52 +293,86 @@ def heights(rc):
     sm = blur(h, 1); k = bell(h, 0.0, 0.18)
     return h + (sm - h) * 0.7 * k
 
+def ways(land, hard, c2):
+    """how hard it is for the water of each place to reach the sea, by the easiest way (0 at sea). A step goes to any of
+    sixteen neighbours (the eight that touch, and the eight a knight's move away): with the eight alone a way at any
+    slant but theirs counts as up to a twelfth longer than it is, and the ways gather along them in straight lines"""
+    import heapq
+    h2, w2 = land.shape; hard = hard.ravel().tolist(); isl = land.ravel().tolist()
+    INF = 1e30; cost = np.where(land, INF, 0.0).ravel().tolist()
+    steps = [(dy, dx) for dy in (-2, -1, 0, 1, 2) for dx in (-2, -1, 0, 1, 2) if (dy or dx) and (abs(dy) + abs(dx) == 3 or max(abs(dy), abs(dx)) == 1)]
+    length = [[(dy, dx, float(math.sqrt(dy * dy + dx * dx * c * c))) for dy, dx in steps] for c in c2.tolist()]
+    # start from the sea's pixels that touch land
+    p = np.pad(land, ((1, 1), (0, 0)), mode='edge'); near = p[:-2] | p[2:] | np.roll(land, 1, 1) | np.roll(land, -1, 1)
+    heap = [(0.0, int(i)) for i in np.flatnonzero((near & ~land).ravel())]; heapq.heapify(heap)
+    pop, push = heapq.heappop, heapq.heappush
+    while heap:
+        c, i = pop(heap)
+        if c > cost[i]: continue
+        yy = i // w2; xx = i - yy * w2; hi = hard[i]
+        for dy, dx, l in length[yy]:
+            ny = yy + dy
+            if ny < 0 or ny >= h2: continue
+            j = ny * w2 + (xx + dx) % w2
+            if not isl[j]: continue
+            n = c + l * (hi + hard[j])
+            if n < cost[j]: cost[j] = n; push(heap, (n, j))
+    C = np.array(cost).reshape(h2, w2)
+    return np.where(C >= INF, 0.0, C)
+
+# the eight triangles about a pixel: the neighbour that shares its side, and the one at the corner beside it
+FACETS = [((0, 1), (-1, 1)), ((-1, 0), (-1, 1)), ((-1, 0), (-1, -1)), ((0, -1), (-1, -1)),
+          ((0, -1), (1, -1)), ((1, 0), (1, -1)), ((1, 0), (1, 1)), ((0, 1), (1, 1))]
+
+def gathered(C, land):
+    """the water each pixel gathers: its own, and all that drains into it. The water leaves a pixel straight down the
+    slope of C, whatever its slant: it is shared between the two neighbours that lie on either side of that line (were it
+    all given to one of them, it could run in eight directions only)"""
+    _, cl = the_grid(); c = np.maximum(cl, 0.03)[:, None]; Cp = padded(C); yy, xx = np.mgrid[0:H, 0:W]
+    best = np.zeros((H, W)); one = np.full((H, W), -1, np.int64); two = one.copy(); part = np.zeros((H, W))
+    def at(d): return Cp[1 + d[0]:H + 1 + d[0], 1 + d[1]:W + 1 + d[1]]
+    def index(d):
+        ny = yy + d[0]; nx = (xx + d[1]) % W; over = (ny < 0) | (ny >= H)
+        return np.clip(ny, 0, H - 1) * W + np.where(over, (nx + W // 2) % W, nx)
+    for side, corner in FACETS:
+        # the slope along the side's own way, and across it towards the corner, on the sphere's distances
+        a, b = (c, 1.0) if side[0] == 0 else (1.0, c)
+        s1 = (C - at(side)) / a; s2 = (at(side) - at(corner)) / b
+        to_side = s2 <= 0.0; to_corner = s2 * a > s1 * b                  # the slope points outside the triangle
+        lc = np.sqrt(a * a + b * b) * np.ones((H, W)); sc = (C - at(corner)) / lc
+        s = np.where(to_side, s1, np.where(to_corner, sc, np.sqrt(s1 * s1 + s2 * s2)))
+        # how much goes to the corner: the slope's slant within the triangle (0 along the side, 1 along the corner)
+        t = np.where(to_side, 0.0, np.where(to_corner, 1.0, s2 * a / np.maximum(s1 * b, 1e-12)))
+        take = s > best
+        best = np.where(take, s, best); one = np.where(take, index(side), one); two = np.where(take, index(corner), two)
+        part = np.where(take, t, part)
+    cell = np.maximum(cl, 0.03)[:, None] * np.ones(W)[None, :]
+    idx = np.flatnonzero(land.ravel() & (one.ravel() >= 0))
+    idx = idx[np.argsort(-C.ravel()[idx], kind='stable')]                 # the furthest from the sea first
+    acc = (cell * land).ravel().tolist()
+    for i, a, b, t in zip(idx.tolist(), one.ravel()[idx].tolist(), two.ravel()[idx].tolist(), part.ravel()[idx].tolist()):
+        v = acc[i]
+        if t < 1.0: acc[a] += v * (1.0 - t)
+        if t > 0.0: acc[b] += v * t
+    return np.array(acc).reshape(H, W)
+
 def erode(h, R, g):
     """rivers: every piece of land drains to the sea by the easiest way down (low country is easy going, high country
-    hard, so the ways gather in the valleys and go round the ranges), and the water gathered along a way cuts its
-    valley. The ways are found on the map at half size, where distances are the sphere's own, then followed at full size"""
-    _, cl = the_grid(); land = h > 0.0
+    hard, so the ways gather in the valleys and go round the ranges; the ground itself is harder here and softer there,
+    so that they wander), and the water gathered along a way cuts its valley. The ways are found on the map at half
+    size, where distances are the sphere's own, then followed at full size"""
+    P, cl = the_grid(); land = h > 0.0
     if not land.any() or land.all(): return h
     h2, w2 = H // 2, W // 2
     hs = h.reshape(h2, 2, w2, 2).mean(axis=(1, 3)); ls = hs > 0.0
     if not ls.any() or ls.all(): return h
     c2 = np.maximum(cl.reshape(h2, 2).mean(axis=1), 0.03)
-    hard = (0.25 + np.maximum(hs, 0.0) * (1.0 + 0.6 * R)).ravel().tolist()
-    lenx = c2.tolist(); lend = np.sqrt(1.0 + c2 * c2).tolist()
-    INF = 1e30; cost = np.where(ls, INF, 0.0).ravel().tolist(); isl = ls.ravel().tolist()
-    # start from the sea's pixels that touch land
-    p = np.pad(ls, ((1, 1), (0, 0)), mode='edge'); near = p[:-2] | p[2:] | np.roll(ls, 1, 1) | np.roll(ls, -1, 1)
-    import heapq
-    heap = [(0.0, int(i)) for i in np.flatnonzero((near & ~ls).ravel())]; heapq.heapify(heap)
-    pop, push = heapq.heappop, heapq.heappush
-    while heap:
-        c, i = pop(heap)
-        if c > cost[i]: continue
-        yy = i // w2; xx = i - yy * w2; hi = hard[i]; lx = lenx[yy]; ld = lend[yy]
-        xl = xx - 1 if xx else w2 - 1; xr = xx + 1 if xx < w2 - 1 else 0
-        for ny, step in ((yy - 1, 1), (yy, 0), (yy + 1, 1)):
-            if ny < 0 or ny >= h2: continue
-            base = ny * w2
-            for j, l in ((base + xl, ld if step else lx), (base + xx, 1.0), (base + xr, ld if step else lx)):
-                if j == i or not isl[j]: continue
-                n = c + l * (hi + hard[j])
-                if n < cost[j]: cost[j] = n; push(heap, (n, j))
-    C = np.array(cost).reshape(h2, w2); C = np.where(C >= INF, 0.0, C)
+    Ps = tuple(v.reshape(h2, 2, w2, 2).mean(axis=(1, 3)) for v in P)
+    soft = sum(a * Field(turned(Ps, g), g).octave(f) for a, f in WANDER)
+    hard = (0.25 + np.maximum(hs, 0.0) * (1.0 + 0.6 * R)) * np.maximum(1.0 + soft, 0.15)
+    C = ways(ls, hard, c2)
     Cf = blur(np.repeat(np.repeat(C, 2, axis=0), 2, axis=1), 1)
-    Cf = np.where(land, Cf + 1e-6, 0.0)
-    Cp = padded(Cf); best = Cf.copy(); to = np.full((H, W), -1, np.int64); yy, xx = np.mgrid[0:H, 0:W]
-    for dy, dx in NB:
-        cn = Cp[1 + dy:H + 1 + dy, 1 + dx:W + 1 + dx]; take = cn < best; best = np.where(take, cn, best)
-        ny = yy + dy; nx = (xx + dx) % W
-        over = (ny < 0) | (ny >= H); ny = np.clip(ny, 0, H - 1); nx = np.where(over, (nx + W // 2) % W, nx)
-        to = np.where(take, ny * W + nx, to)
-    # the water each pixel gathers: its own, and all that drains into it (the furthest from the sea first)
-    cell = np.maximum(cl, 0.03)[:, None] * np.ones(W)[None, :]
-    idx = np.flatnonzero(land.ravel() & (to.ravel() >= 0))
-    idx = idx[np.argsort(-Cf.ravel()[idx], kind='stable')]
-    acc = (cell * land).ravel().tolist(); tl = to.ravel().tolist()
-    for i in idx.tolist(): acc[tl[i]] += acc[i]
-    A = np.array(acc).reshape(H, W)
+    A = gathered(np.where(land, Cf + 1e-6, 0.0), land)
     cut = np.minimum(1.0, np.sqrt(np.sqrt(A / 1500.0))) * (A > 2.0)            # a valley's depth by its water
     cut = np.maximum(cut, blur(cut, 1) * 1.2); cut = blur(cut, 1) * smooth(cl / 0.3)[:, None]
     depth = (0.36 + 0.6 * R) * (0.42 + 0.58 * sat(h / 1.4))                    # deeper in high country
@@ -330,8 +382,7 @@ def erode(h, R, g):
 
 def pack(h):
     """the heights in 8 bits, lowest 0 and highest 255, the rows at each pole drawn together"""
-    _, cl = the_grid(); lo, hi = float(h.min()), float(h.max())
-    v = (h - lo) / max(hi - lo, 1e-9) * 255.0
+    _, cl = the_grid(); v = h.copy()
     # near a pole a pixel is a sliver from east to west: each row there is evened over as many pixels as make it as
     # wide as it is tall, so that the map is no finer one way than the other
     for row in range(H):
@@ -342,6 +393,8 @@ def pack(h):
     for r in range(POLE_ROWS):
         w = 1.0 - r / POLE_ROWS
         for row in (r, H - 1 - r): v[row] = v[row] + (v[row].mean() - v[row]) * w
+    # stretched to 0..255 last: a lowest or highest place near a pole is evened out above
+    lo, hi = float(v.min()), float(v.max()); v = (v - lo) / max(hi - lo, 1e-9) * 255.0
     q = np.clip(np.floor(v + 0.5), 0, 255).astype(np.uint8)
     return q, int(min(255, max(0, math.floor((0.0 - lo) / max(hi - lo, 1e-9) * 255.0 + 0.5))))
 

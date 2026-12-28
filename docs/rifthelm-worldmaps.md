@@ -3,9 +3,13 @@
 The tool of [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 2: `tools/worldmaps.py` makes a
 height map of a whole world from a seed. **Nothing here is in the game yet**: no map is among the game's files, and the
 full sets are not in the repository. What is here is the tool, its test (`tests/worldmaps_t.py`), this description of
-the manifest, and the first hundred maps as contact sheets for the owner's review.
+the manifest, and the first hundred maps as contact sheets.
 
-## The first hundred, for review
+## The first hundred
+
+Made again on 2026-12-28 with version 2 of the making (below, "The grid"): other maps than the first hundred of
+version 1, as every seed comes from the version too. The full sets are made without another look first (the owner,
+2026-12-28).
 
 The first 25 maps of each of the four sets (so that every set is seen; maps 3, 7, 11, 15, 19 and 23 of each are the
 ones made for tidally locked worlds).
@@ -15,6 +19,8 @@ ones made for tidally locked worlds).
   the sheet's only. In the game a world brings its own sea level, colours, ice and clouds (the plan's Parts 4 to 6).
 - [worldmaps-first-hundred/grey.jpg](worldmaps-first-hundred/grey.jpg): **the heights as they are stored**, black the
   lowest and white the highest.
+- [worldmaps-first-hundred/grid.jpg](worldmaps-first-hundred/grid.jpg): land of three maps close up, before the grid was
+  mended and after.
 - [worldmaps-first-hundred/maps.json](worldmaps-first-hundred/maps.json): their manifest, as the tool wrote it.
 
 Under each small picture: the map's name, continents or islands, whether it is made for a locked world, and its tags.
@@ -26,7 +32,7 @@ To make them again, or to look at more:
     python3 tools/worldmaps.py sheet /tmp/maps grey.jpg --grey
     python3 tools/worldmaps.py one earthlike 17 /tmp/one.webp       # a single map, its entry printed
     python3 tools/worldmaps.py build /tmp/all --jobs 4              # all 3,072
-    python3 tests/worldmaps_t.py                                    # the test, about a minute
+    python3 tests/worldmaps_t.py                                    # the test, about a minute and a half
 
 It needs Python with numpy and OpenCV (`pip install numpy opencv-python-headless`).
 
@@ -47,21 +53,21 @@ How it is made, in the order the tool works: plates with a drift each, some carr
 close, a range (two continents), a coastal range and a trench (a continent and an ocean) or an arc of islands (two
 oceans); where they part, a rift or a mid-ocean ridge; old worn ranges, plateaus and hills inside the continents;
 chains of volcanoes over hot spots; craters; then rivers, every piece of land draining to the sea by the easiest way
-down and cutting its valley by the water it gathers; and a last smoothing at the shore.
+down, over ground harder here and softer there so that they wander, and cutting its valley by the water it gathers; and a last smoothing at the shore.
 
 ## The manifest (`maps.json`)
 
     {
      "format": 1,
-     "tool": "worldmaps.py 1",
+     "tool": "worldmaps.py 2",
      "width": 1024, "height": 512,
      "encoding": "webp-q85-8bit",
      "complete": true,
      "sets": {"earthlike": {"count": 1024, "of": 1024, "locked": 256}, "living": {...}, "traces": {...}, "habitable": {...}},
      "maps": [
-      {"id":"earthlike-0000","set":"earthlike","file":"earthlike/0000.webp","seed":3516727314,"form":"continents",
-       "locked":null,"volcanic":0.05,"craters":0,"rough":0.31,"high":0.37,"lands":7,"largest":0.35,"shore":104,
-       "levels":[25,33,43,55,76,103,112,119,125],"bytes":18660,"sha256":"..."},
+      {"id":"earthlike-0000","set":"earthlike","file":"earthlike/0000.webp","seed":159801715434945,"form":"continents",
+       "locked":null,"volcanic":0.0,"craters":0,"rough":0.371,"high":0.387,"lands":8,"largest":0.324,"shore":106,
+       "levels":[37,49,61,78,99,106,113,121,131],"bytes":21088,"sha256":"..."},
       ...
      ]
     }
@@ -99,6 +105,26 @@ The shares are of the sphere's surface, not of the picture's pixels (a row near 
 How the game is to use the tags (the plan's Part 4, not built): the set from what the world is; `locked` from whether
 it is locked; the world's sea level against `high` and `levels`; its gravity and age against `rough` and `craters`;
 volcanic or not against `volcanic`.
+
+## The grid (version 2)
+
+Version 1's land had a faint grid of straight ridges and valleys, along the map's rows and columns. Three causes, the
+first the greatest:
+
+- **The relief's noise.** Each octave is read from a lattice of cubes, and every lattice stood square to the map, so its
+  planes showed as lines. Now each octave's lattice is turned its own way (`turned`).
+- **The rivers.** Water ran to one of eight neighbours, by distances that counted eight directions only: the slopes it
+  cut faced along the rows or columns about 30% oftener than their share. Now the ways are found over sixteen neighbours, water
+  leaves a pixel straight down the slope at any slant (shared between the two neighbours beside that line), and uneven ground makes
+  the ways wander.
+- **Cliffs one pixel wide**, up to a kilometre and more high: where three plates meet, and along coasts, where a small
+  step at the shore was made a great one by the relief. Both now run smoothly.
+
+Measured on eight maps by the test, away from the poles (0: no way oftener than another; 1: all along the rows and
+columns): ridges and valleys **0.10 before, 0.02 after**; the rivers' own cuts 0.05 before, -0.02 after; cliff pixels
+about 450 a map before, about 20 after. The test fails if they come back.
+
+Seeds have 48 bits from version 2 on (32 before): with 32, two of its 3,072 maps had the same one.
 
 ## Found in the making
 

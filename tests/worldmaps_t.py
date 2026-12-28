@@ -3,7 +3,7 @@
 the same seed, every map's edges joined east to west and closed at the poles, the counts and tags as the manifest says.
 GPL-2.0-or-later.
 
-  python3 tests/worldmaps_t.py          (numpy and OpenCV; about a minute)
+  python3 tests/worldmaps_t.py          (numpy and OpenCV; about a minute and a half)
 """
 import hashlib, json, os, shutil, subprocess, sys, tempfile
 import numpy as np
@@ -44,11 +44,11 @@ try:
     ok(r.returncode == 0 and open(os.path.join(tmp, 'one.webp'), 'rb').read() == d0 and json.loads(r.stdout) == e0, 'and the same again from another run of the tool', r.stderr[-300:])
     # heights kept from the tool as it stood when these were written: another computer, or a later numpy, gives them too.
     # A change to the making on purpose raises worldmaps.VERSION and writes these again.
-    KEPT = {('earthlike', 0): '6211dec43364148b428916c6a69ce2f9df8ef5c87e223c85a818c20dbf4a9a83',
-            ('habitable', 3): '5cd8693b29b3aa1bf8c934966b722250aa80465c5b1906ad4a3d35a686222629'}
+    KEPT = {('earthlike', 0): 'fcc9e3d56c3ff7000f3828240b120b27b19a58c15ba27ec69597680eecfef2d0',
+            ('habitable', 3): 'c82df9c7394eb04c83c7259bf10d35149a5b1d7d19fb9feee537ae54ceafa1f5'}
     q3, d3, e3 = wm.make('habitable', 3)
     got = {('earthlike', 0): sha(q0.tobytes()), ('habitable', 3): sha(q3.tobytes())}
-    ok(wm.VERSION == 1 and got == KEPT, 'the heights are those kept here (version 1 of the making)', str(got))
+    ok(wm.VERSION == 2 and got == KEPT, 'the heights are those kept here (version 2 of the making)', str(got))
 
     # ---- the manifest and the files, built twice
     a, b = os.path.join(tmp, 'a'), os.path.join(tmp, 'b')
@@ -103,6 +103,33 @@ try:
     lifts = {k: lift(raw[f'earthlike-{i:04d}']) for k, i in lk.items()}
     ok(lifts['basin'] < -8 and lifts['highland'] > 8, 'a locked map has its basin, or its highland, under the star', str(lifts))
     ok(abs(lift(q0)) < max(abs(v) for v in lifts.values()), 'and a map not made for a locked world has neither there', str(lift(q0)))
+
+    # ---- no grid in the land. Version 1's ridges and valleys lay along the map's rows and columns too often: its
+    # noise stood on lattices square to the map, and its water ran in eight directions only
+    def lean(f, on, power):
+        """how much oftener than any other way the slopes (power 4), or the ridges and valleys (power 2), of f run along
+        the map's rows and columns: 0 no way more than another, 1 all of them (-1: all along the diagonals)"""
+        c = np.maximum(cl, 0.03)[:, None]; p = wm.padded(f)
+        if power == 4: v = (p[1:-1, 2:] - p[1:-1, :-2]) / c + 1j * (p[2:, 1:-1] - p[:-2, 1:-1])
+        else: v = ((p[1:-1, 2:] + p[1:-1, :-2] - 2 * f) / c ** 2 - (p[2:, 1:-1] + p[:-2, 1:-1] - 2 * f)) / 2 + 1j * (p[2:, 2:] + p[:-2, :-2] - p[2:, :-2] - p[:-2, 2:]) / 4 / c
+        v = v[on]; a = np.abs(v); return float((a * ((v / np.maximum(a, 1e-12)) ** power).real).sum() / a.sum())
+    seen = {}; erode = wm.erode
+    def watched(h, R, g): seen['before'] = h; seen['after'] = erode(h, R, g); return seen['after']
+    wm.erode = watched; ridges, rivers, cliffs = [], [], []
+    try:
+        for s, i in [(s, i) for s, _ in wm.SETS for i in (1, 2)]:
+            h = wm.heights(rc[s, i]); b = seen['before']
+            deep = (b > 0.02) & (cl > 0.8)[:, None]                        # land, and no nearer the poles than 37 degrees
+            for d in (1, 2, 3):
+                for ax in (0, 1): deep &= (np.roll(b, d, ax) > 0.02) & (np.roll(b, -d, ax) > 0.02)
+            ridges.append(lean(wm.blur(h, 4), deep, 2)); rivers.append(lean(b - seen['after'], deep, 4))
+            st = np.abs(b - np.roll(b, 1, 1)); by_it = np.maximum(np.roll(st, 1, 1), np.roll(st, -1, 1))
+            cliffs.append(int(((st > 0.15) & (st > 5 * (by_it + 0.02)))[60:-60].sum()))
+    finally: wm.erode = erode
+    print('  ridges', np.round(ridges, 3), 'rivers', np.round(rivers, 3), 'cliffs', cliffs)
+    ok(abs(np.mean(ridges)) < 0.05, "no grid: the land's ridges and valleys run along the map's rows and columns no oftener than any other way (version 1: 0.10 on these measures)", str(ridges))
+    ok(abs(np.mean(rivers)) < 0.04, 'and neither do the valleys its rivers cut (version 1: 0.05)', str(rivers))
+    ok(np.mean(cliffs) < 60, 'and no cliff one pixel wide along a line where plates or land and sea change (version 1: about 450 pixels of them a map)', str(cliffs))
 
     # ---- the contact sheet and the tool's words
     sh1 = wm.sheet(a, os.path.join(tmp, 'sheet.jpg')); sh2 = wm.sheet(a, os.path.join(tmp, 'grey.jpg'), grey=True)

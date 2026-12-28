@@ -103,10 +103,20 @@ function deckMain() {
 		+ '<section class="pt-card"><h2>Services</h2>' + svc + '<p class="muted small">Fitted at a shipyard that builds capital ships, where the carrier is parked. Each does its work here, aboard.</p>'
 		/* (the carriers plan, Part 4; 2026-12-26) its orders */
 		/* (Part 4, item 2) a route of several jumps: the jump in hand, how many follow and where it ends; or, resting between two, the next */
-		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside).' + (Cr.routeEnd(c) ? ' Then ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + ' to <b>' + esc(Cr.routeEnd(c).name) + '</b>, each when its drive has rested.' : '') + ' Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
+		+ '<h2>Moving it</h2>' + (c.move ? '<p class="small" id="crMove">Under orders: it ' + (c.move.local ? 'moves to <b>' + esc(c.move.world || c.move.name) + '</b>, in this system,' : c.move.cross ? 'crosses ' + (String(c.move.star).startsWith('R:') ? 'into the Rift' : 'home to the galaxy') + ', to <b>' + esc(c.move.name) + '</b>' + (c.move.world ? ', by ' + esc(c.move.world) : '') + ',' : 'jumps to <b>' + esc(c.move.name) + '</b>') + ' at day ' + clockText(c.move.at) + ' (' + fmt(c.move.fuel) + ' t of Fuel set aside).' + (Cr.routeEnd(c) ? ' Then ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + ' to <b>' + esc(Cr.routeEnd(c).name) + '</b>, each when its drive has rested.' : '') + ' Stay aboard to go with it.' + (c.move.cross && !ship.phaser ? ' Left behind, a ship with no dimensional phaser cannot follow it.' : '') + '</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: Cr.routeEnd(c) ? '<p class="small" id="crMove">On a route to <b>' + esc(Cr.routeEnd(c).name) + '</b>: ' + c.route.stops.length + ' more ' + (c.route.stops.length == 1 ? 'jump' : 'jumps') + '. Its drive rests until day ' + clockText(c.ready || 0) + ', then it makes ready for <b>' + esc(c.route.stops[0].name) + '</b>. Stay aboard to go with it.</p><div class="pt-btns"><button class="pt-ghost" data-act="crcancel">Withdraw the order</button></div>'
 			: '<p class="muted small" id="crMove">No orders. To move it: on the star map (G, in flight) pick a star and press "Move carrier here": one jump within ' + Cr.MOVE.range + ' pc, a route of several to a star farther off. Each jump burns Fuel from its own hold, about a tonne a parsec empty and twice that full (' + fmt(Math.floor(c.hold.Fuel || 0)) + ' t aboard), takes ten hours to make ready, and rests five after. Within a system: in the orrery (the map\'s second tab) pick a body you have found and press "Move carrier here": ' + Cr.shiftFuel(c) + ' t of Fuel, two hours to make ready, one to rest.</p>')
+		+ crossRow(c)
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>' + dockCard() + '</div>';
+}
+/* (the carriers plan, Part 8) the Lorentzian Drive, where it is fitted: where a crossing would take it, what it burns and when it would be
+   there, and the button that orders it; nothing while it is under orders (withdrawn by the button above, as a jump is) */
+function crossRow(c) {
+	const Cr = window.RiftCarriers; if (!Cr.has(env.P, 'lorentz') || c.move || Cr.routeEnd(c)) return '';
+	const q = Cr.canCross(env.P, env.day);
+	return '<h2>' + esc(Cr.CARRIER.services.lorentz.name) + '</h2><p class="small" id="crCross">' + (q.star ? 'From here it crosses ' + (q.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' + esc(q.star.name) + '</b>' + (q.world ? ', by ' + esc(q.world) : '') + ', the nearest star to the matching place where it may park. ' : '')
+		+ 'Five days to make ready, a day\'s rest after, and ' + fmt(q.fuel) + ' t of Fuel from its hold; the way back burns as much. Everything aboard goes with it, and you if you stay aboard.' + (q.ok ? '' : ' <b>' + esc(q.why) + '</b>') + '</p>'
+		+ '<div class="pt-btns"><button class="pt-ghost" data-act="crcross"' + (q.ok ? '' : ' disabled') + '>' + (q.rift ? 'Cross to the Rift' : 'Cross to the galaxy') + '</button></div>';
 }
 /* (the carriers plan, Part 5, item 3: "Wing guests") aboard the carrier of the wing's host, as a guest: whose it is, its orders, and
    the way out. Its hold and its services are its owner's. env.guest: {owner, move: null | {name, day, local}} */
@@ -132,7 +142,7 @@ function guestDeck() {
 		+ (open.length ? '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold, its market, its hangar and its refinery are its owner\'s.</p><p class="small" id="crOpen">Open to you aboard: ' + esc(open.join('; ')) + '.</p>'
 			: '<p>This is ' + esc(g.owner) + '\'s carrier. Its hold and its services are its owner\'s.</p>')
 		+ '<p class="small">Stay aboard and you go where it goes: when it jumps or moves you are carried with it. The wing\'s clock is its host\'s: being carried adds no time of your own.</p>'
-		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : 'jumps to <b>' + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
+		+ '<h2>Moving it</h2><p class="small" id="crMove">' + (g.move ? 'Under orders: it ' + (g.move.local ? 'moves to <b>' + esc(g.move.name) + '</b>, in this system,' : (g.move.cross ? 'crosses ' + (g.move.rift ? 'into the Rift' : 'home to the galaxy') + ', to <b>' : 'jumps to <b>') + esc(g.move.name) + '</b>') + ' at day ' + clockText(g.move.day) + '. Stay aboard to go with it.' : 'No orders.') + '</p>'
 		+ '<div class="pt-btns"><button class="pt-primary" data-act="launch">Launch</button></div></section>';
 	root.innerHTML = '<div class="pt">' + top + svc + '<main class="pt-main">' + (cscr == 'carto' && has('carto') ? carto() : card) + '</main>' + bar + '</div>';
 }
@@ -224,6 +234,8 @@ function deckClick(e) {
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	/* (2026-12-26) its orders withdrawn, from its own screen */
 	if (act == 'crcancel') { const r = Cr.cancelMove(me); env.say(r.ok ? 'The order to ' + r.to + ' is withdrawn' + (r.route ? ', and its route with it' : '') + ': its Fuel is back in the hold.' : r.why); env.cue(r.ok ? 'tick' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); return }
+	/* (Part 8) the Lorentzian Drive's crossing ordered */
+	if (act == 'crcross') { const r = Cr.orderCross(me, env.day); env.say(r.ok ? Cr.of(me).name + ': making ready to cross ' + (r.rift ? 'into the Rift' : 'home to the galaxy') + ', to ' + r.star.name + ' (' + fmt(r.fuel) + ' t of Fuel). It crosses at day ' + clockText(r.at) + '. Be aboard to go with it.' : r.why); env.cue(r.ok ? 'clearance' : 'refused'); if (r.ok && env.onChange) env.onChange(); deck(); const b = root.querySelector('[data-act="crcancel"]'); if (b) b.focus(); return }
 	/* (the services' work) */
 	if (act == 'crrefuel') { const r = Cr.refuel(me, env.fuelU(), env.ship.cells || 1); if (r.ok) env.setFuel(r.fuelU / (env.ship.cells || 1)); done(r, r.ok && 'Refuelled from ' + Cr.of(me).name + '\'s hold: ' + fmt(r.moved) + ' t of Fuel.'); return }
 	if (act == 'crrepair') { if (!Cr.has(me, 'repair')) return; const c = Tr.repairCost(env.ship, env.fit, mkt, env.day, hull()), p = Tr.pay(me, c, 'SU', env.day), r = p.ok ? {ok: true} : {ok: false, why: 'Not enough ' + p.code + ' to repair'}; if (p.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}) } done(r, p.ok && 'Repaired: ' + money(p.amount, p.code)); return }
