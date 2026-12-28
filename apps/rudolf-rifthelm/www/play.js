@@ -2079,8 +2079,11 @@ function update(dt) {
 	/* collisions */
 	const hit = Sc.collide(scene, s, game.t);
 	if (hit) {
-		if (hit.kind == 'planet' || hit.kind == 'star') { safety(); return }
-		const dmg = Sc.resolve(s, hit);
+		/* (an airless world's low ground lies under the radius collide goes by, two thirds of it: there the ground itself, by
+		   safety and touch, is what stops a ship, and the rest of the step goes on: the ground scan, cargo, the fighting) */
+		const low = hit.kind == 'planet' && !hit.what.atmo;
+		if (hit.kind == 'planet' || hit.kind == 'star') { safety(); if (!low) return }
+		const dmg = low ? 0 : Sc.resolve(s, hit);
 		/* (0.9.9) a station's wall: a crash by the speed, through the shields to the hull, as any other (before, the modules alone) */
 		if (dmg > 0) { say('Collision with ' + st.name + ' at ' + Math.round(hit.impact) + ' m/s', '#f2a33a'); Snd.cue('collide', hit.impact); bumped(hit.impact, 1, 'a collision with ' + st.name) }
 	}
