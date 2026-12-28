@@ -433,6 +433,8 @@ The largest of the three. It's what would open the living worlds, and so the gre
     - (a) Only after the first crossing into the Rift, as above.
     - (b) Also from a rumour earlier (a cartographer's tale at any halo once the pilot has a phaser).
     - **Recommended: (b)** for the rumour only. The missions still begin in the Rift.
+    - **The owner, 2026-12-28:** a tutorial with a story prologue, from the starting menu, takes the rumour's place. Its
+      plan: [plan-rifthelm-prologue.md](plan-rifthelm-prologue.md). Act I still begins in the Rift.
 
 **The owner's earlier open questions this plan touches** (not decided here):
 - **The name** (`plan-rifthelm.md`): the story names no galaxy, so "Rifthelm" can change freely.
