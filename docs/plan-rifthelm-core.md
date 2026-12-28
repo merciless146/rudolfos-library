@@ -302,6 +302,9 @@ software renderer. The cost of drawing there is filling pixels, not JavaScript (
 
 ### Worlds with atmospheres
 
+**Planned in full in [plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md)** (2026-12-28; the owner: "Plan only, for
+now"), which takes the place of this outline: its stages, what thin air means and the costs, now measured, are there.
+
 The largest of the three. It's what would open the living worlds, and so the great powers' homeworlds, to landing.
 
 - **Flight:**
@@ -358,7 +361,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 | **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large |
 | **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes if wanted | M6.6 | medium |
 | **M6.8** | Release (its number is the owner's: open question 8) | M6.1–M6.7 | small |
-| A1–A3 | Atmospheres, in three stages | the owner's decision (question 13) | large each |
+| A1–A3 | Atmospheres, in three stages ([plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md)) | the owner's word: "Plan only, for now" (2026-12-28) | large each |
 | V1 | Surface vehicles | L4, the owner's decision (question 12) | large |
 
 - **In parallel:** M6.1 and M6.2 can go any time, even before L4. M6.3 can start once L4.1 is in.
@@ -424,6 +427,8 @@ The largest of the three. It's what would open the living worlds, and so the gre
     - **Recommended:** decide after playing L4. If the flown surveys work, leave vehicles out.
 13. **Atmospheres:** whether to start, and with what.
     - **Recommended:** if at all, A1 (thin air) first, with no clouds or oceans on the software renderer.
+    - **The owner, 2026-12-28: "Plan only, for now".** The plan and its own questions:
+      [plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md).
 14. **When the story can begin.**
     - (a) Only after the first crossing into the Rift, as above.
     - (b) Also from a rumour earlier (a cartographer's tale at any halo once the pilot has a phaser).
