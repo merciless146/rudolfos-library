@@ -114,6 +114,7 @@ function about(x, o) {
 	case 'port': { const q = x.sp && x.sp.q || {}, m = mine(q); return is(SURFACE[q.kind] ? q.kind : 'outpost', m ? 'yours' : 'structure', ...(m ? ['Your colony'] : []), SURFACE[q.kind] || 'Surface port') }
 	case 'groundsite': { const S = SITE[x.g && x.g.x && x.g.x.kind] || ['ruins', 'Ground site']; return is(S[0], 'site', S[1]) }
 	case 'wreck': return is('wreck', 'site', 'Wreck');
+	case 'riftwing': return is('encounter', 'event', 'Riftborn wing');   /* (echoes.js) */
 	case 'distress': return is('distress', 'event', 'Distress signal');
 	case 'assault': return is('assault', 'event', 'Battle');
 	case 'fight': { const z = x.W && x.W.f && x.W.f.size || x.size; return is(ICONS[z] && ['encounter', 'skirmish', 'battle'].includes(z) ? z : 'encounter', 'event') }   /* (its name says its size, and its line counts its ships) */
@@ -148,6 +149,7 @@ const CODES = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], LIST = {
 	'Precursor site': ['Emplazamiento precursor', 'Local precursor', 'Site des Précurseurs', 'Stätte der Vorläufer', 'Объект Предтеч', '先驱者遗址', '先駆者の遺跡', '선구자 유적'],
 	'Waystation ruin': ['Ruina de una estación de paso', 'Ruína de um posto de passagem', 'Ruine d’un relais', 'Ruine einer Zwischenstation', 'Руины перевалочной станции', '驿站遗迹', '中継所の遺跡', '중계소 유적'],
 	'Hulk': ['Casco abandonado', 'Casco abandonado', 'Carcasse', 'Schiffsrumpf', 'Остов', '废弃船体', '廃船', '폐선'],
+	'Riftborn wing': ['Ala Riftborn', 'Ala Riftborn', 'Escadrille Riftborn', 'Riftborn-Staffel', 'Звено Riftborn', 'Riftborn 编队', 'Riftborn 編隊', 'Riftborn 편대'],
 	'Distress signal': ['Señal de socorro', 'Sinal de socorro', 'Signal de détresse', 'Notsignal', 'Сигнал бедствия', '求救信号', '救難信号', '조난 신호'],
 	'not charted': ['sin cartografiar', 'não cartografado', 'non cartographiée', 'nicht kartiert', 'не картографирована', '未测绘', '未探査', '미탐사'],
 	'Moon': ['Luna', 'Lua', 'Lune', 'Mond', 'Луна', '卫星', '衛星', '위성'],

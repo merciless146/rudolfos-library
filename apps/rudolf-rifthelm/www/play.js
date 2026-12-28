@@ -62,9 +62,9 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
-/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js). Closed until its acts are built; ?story=1
-   opens it, for the tests and a try-out */
-const Story = window.RiftStory; if (Story && Q.get('story') == '1') Story.open(true);
+/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), and Act I (echoes.js). ?story=1 lets the frame
+   of the acts not built yet run too, for the tests and a try-out */
+const Story = window.RiftStory, Echo = window.RiftEchoes; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
 const $ = id => document.getElementById(id);
@@ -341,7 +341,7 @@ function enterSystem(star) {
 	game.ringNav = game.fields.filter(f => f.ring && !f.hotspot).map(ringNav); game.mines = minesHere();
 	asHere();   /* (0.9.28) */
 	gyHere();   /* (the materials plan, Part 2, item 5) */
-	yardVisit(); dsHere();
+	yardVisit(); dsHere(); game.ns = null;
 	meshes();
 }
 /* every mesh, at the graphics setting */
@@ -457,7 +457,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
 const isWake = x => !!x && (x.kind == 'wake' || x.kind == 'highwake');   /* (0.9.99: a high wake only while sensors reach it, or while you read it) */
-const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...nsTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -2198,7 +2198,7 @@ function update(dt) {
 		if (h9) { const v9 = siteVel(s.p), impact = Math.max(0, -dot(sub(s.v, v9), h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact, partV: v9});
 			if (dmg > 0) { say('Collision with the constructor at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with a constructor ship') } } }
 	game.lastStep = r;
-	cargo(dt, cz.on); dsStep(cz.on);
+	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on);
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
 	hintStep(dt);
@@ -4372,7 +4372,7 @@ function docked() {
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
 	dsDeliver(game.portId);
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
-	if (Story) Story.docked(game.P, game.port, game.day).forEach(storySay);   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
+	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay) }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
 	persist();
 	openPort();
@@ -4384,7 +4384,7 @@ function storySay(x) {
 	else if (x.what == 'done') say('Journal: ' + nm + ' · done', '#c9a0ff');
 	else if (x.what == 'step') say('Journal: ' + nm + ' · ' + x.n + ' of ' + x.need, '#c9a0ff');
 }
-function storyTell(ev) { if (!Story || !game.P) return []; const r = Story.event(game.P, ev, game.day); r.forEach(storySay); return r }
+function storyTell(ev) { if (!Story || !game.P) return []; const r = Echo.tell(game.P, ev, game.day); r.forEach(storySay); return r }
 /* the Steward heard (the contact's button at a Precursor anchorage) */
 function storyHear() { if (!Story) return []; const r = Story.hear(game.P, game.port, game.day); r.forEach(storySay); if (r.length) persist(); return r }
 /* the journal's place steered for: a route plotted to its system from where you are (the star map shows it) */
@@ -4392,8 +4392,40 @@ function storyPlot() { const t = Story && Story.target(game.P), st = t && (t.sta
 /* the journal, for the pause screen (story.js journal): nothing before the story begins */
 function storyPause() {
 	const j = Story && game.P ? Story.journal(game.P) : null; if (!j) return '';
-	return '<h2 id="ovJournal">' + esc(tr('Journal')) + ' · ' + esc(j.title) + ' · ' + esc(j.actName) + '</h2>' + (j.current.map(c => '<p><b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</p>').join('') || '<p>' + esc(Story.text('story.none')) + '</p>');
+	return '<h2 id="ovJournal">' + esc(tr('Journal')) + ' · ' + esc(j.title) + ' · ' + esc(j.actName) + '</h2>' + (j.current.map(c => '<p><b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</p>').join('') || '<p>' + esc(j.wait || Story.text('story.none')) + '</p>');
 }
+/* (Act I, echoes.js) the story's contacts: a lodestone handed over, the Marshals asked, the port warned, the nearest vault
+   asked for (marked, and a route plotted to it). Whether anything came of it */
+function storyDo(act) {
+	const P = game.P; if (!Echo) return false;
+	if (act == 'storywhere') { const w = Echo.where(P, game.star, game.day); for (const l of w.lines) say(l, '#c9a0ff'); if (w.vault) plot(w.vault.star, true); persist(); return !!w.vault }
+	if (act == 'storywarn') { if (wingGuest() || !Echo.nearHere(P, game.star.id)) return false; return nsOver('warn') }
+	const r = act == 'stewardread' ? Echo.read(P, game.port, game.day) : act == 'storymarshals' ? Echo.ask(P, game.port, game.day) : []; r.forEach(storySay); if (r.length) persist(); return r.length > 0;
+}
+/* the near side's Riftborn wing: game.ns, in its system while it is there: {kind: 'riftwing', name, pos, radius, crew (its ships,
+   once come near)}. A navigation target. In the pilot's own galaxy only: a wing's guest finds none in the host's */
+function nsHere() {
+	if (!Echo || !game.P || !s || !st || game.duel || game.air || game.docked || wingGuest() || !Echo.nearHere(game.P, game.star.id)) return null;
+	const pos = Echo.spot(st.c || st.pos, scene.bodies.filter(b => b.kind == 'planet').map(b => ({pos: b.pos, hold: b.radius + Sc.lockAlt(b)})), game.star.id);
+	say(Story.text('story.call.near'), '#c9a0ff'); return {kind: 'riftwing', name: Story.text('story.wing'), pos, radius: 60, crew: null};
+}
+const nsTargets = () => game.ns && !game.ns.crew ? [game.ns] : [];
+function nsStep(cruising) {
+	if (!game.ns) { if (!Echo || !game.P || !Echo.nearHere(game.P, game.star.id)) return; game.ns = nsHere(); if (!game.ns) return }
+	const N = game.ns; if (cruising || game.docked) return;
+	if (N.crew && N.crew.every(n => n.cs.dead)) { nsOver('fight'); return }
+	if (N.crew && !N.crew.some(n => game.npcs.includes(n))) N.crew = null;   /* (docked meanwhile, or the ship lost: they are back where they were) */
+	if (N.crew || len(sub(s.p, N.pos)) > Echo.ACT.spring) return;
+	const list = Echo.crew(Math.random); place(list); N.crew = list.filter(n => n.cs); if (!N.crew.length) { N.crew = null; return }
+	for (const n of N.crew) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u), B = Echo.ACT.back, p = add(N.pos, mul([q * Math.cos(a), q * Math.sin(a), u], B[0] + (B[1] - B[0]) * Math.random())); n.s.p = p; n.pos = n.s.p; n.home = N.pos.slice(); n.s.q = Sc.lookRotation(norm(sub(s.p, p)), [0, 0, 1]) }
+	if (game.nav == N) game.nav = null; say(Story.text('story.wing.wakes', {n: N.crew.length}), '#e5484d'); Snd.cue('incoming');
+}
+function nsOver(how) {
+	const r = Echo.settled(game.P, how, game.day); if (!r.line) return false;
+	say(r.line, '#7fd1a8'); say(Story.text('story.call.' + how), '#c9a0ff'); r.events.forEach(storySay); if (game.nav == game.ns) game.nav = null; game.ns = null; persist(); return true;
+}
+function nsCard(Tg, target) { target.kind = Story.text('story.wing'); target.dock = {line1: Story.text('story.wing.card'), line2: Story.text('story.wing.how', {d: H.fmtDist(Echo.ACT.spring)}), col: '#e5484d'} }
+if (DEBUG) Object.assign(window.RiftDebug, {nsCard: () => { const o = {}; nsCard(game.ns, o); return o }});
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
@@ -4410,7 +4442,7 @@ function openPort() {
 		warEvents: () => game.P.warEvents || [], plotTo: x => { plot(x); return !!game.route },   /* (yards.js: the rumours of ship graveyards sold in the lounge) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = () => storyPlot(); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
+	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = () => storyPlot(); env.storyDo = act => storyDo(act); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
 }
 /* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
    and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
@@ -4986,6 +5018,7 @@ function hudDraw(cam) {
 	if (Tg.kind == 'fight') { const F0 = Tg.W; target.kind = tr(FIGHT[F0.f.size]) + ' · ' + fightCount(F0); target.dock = {line1: F0.f.sides.map((k, i) => powerWord(k) + (F0.alive ? ' ' + F0.alive[i] : '')).join(' – '), line2: F0.next < F0.f.waves.length ? tr('More ships may come') : '', col: '#f2d36a'} }
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'distress') dsCard(Tg, target);
+	if (Tg.kind == 'riftwing') nsCard(Tg, target);
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
 	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, pad = carrierMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance : null;
 		target.kind = Tg.guest ? 'the wing\'s fleet carrier' : 'your fleet carrier'; const l2 = Tg.guest ? Tg.owner + '\'s' : 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t';

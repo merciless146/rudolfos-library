@@ -307,7 +307,7 @@ const OPEN_ANYWAY = ['launch', 'station', 'status'];
 function lockedScreen() {
 	const o = holder(), l = O.langOf(o);
 	return h1(O.garble('Services of the port', o), 'untranslated · ' + O.langName(l)) + '<section class="pt-card pt-narrow"><p>' + esc(O.garble('Welcome, traveller. Our market, our contracts and our yards are open to all who speak with us.', o)) + '</p>'
-		+ '<p>You can\'t understand the ' + esc(O.langName(l)) + '. Their market, contracts, yards and services are closed to you until you fit a <b>linguistic decoder</b> loaded with their language (at an outfitter whose people you understand). Fuel is sold by sign and dial: you can still refuel.</p></section>';
+		+ '<p>You can\'t understand the ' + esc(O.langName(l)) + '. Their market, contracts, yards and services are closed to you until you fit a <b>linguistic decoder</b> loaded with their language (at an outfitter whose people you understand). Fuel is sold by sign and dial: you can still refuel.</p></section>' + stewardCard();   /* (the harbour's office can be warned without a word in common: echoes.js) */
 }
 function body() {
 	if (lockedHere() && !OPEN_ANYWAY.includes(screen)) return lockedScreen();
@@ -1019,16 +1019,22 @@ function insurance() {
 function journalBlock() {
 	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
 	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
-		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(Y.text('story.none')) + '</p>')
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(j.wait || Y.text('story.none')) + '</p>')
 		+ (j.current.some(c => c.place) && env.storyPlot ? '<button class="pt-ghost" data-act="storyplot">Plot a route to ' + esc(j.current.find(c => c.place).place.name) + '</button>' : '')
 		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
 		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
 }
-/* (M6.3: "The voice: the Steward") the Steward contact at a Precursor anchorage: silent until a lodestone is aboard */
+/* (M6.3: "The voice: the Steward"; Act I, echoes.js) the story's contacts: the Steward at a Precursor anchorage, silent until a
+   lodestone is aboard; the Marshals' desk at the Maw's; the harbour office where the Riftborn have crossed */
 function stewardCard() {
-	const Y = window.RiftStory, s = Y && !env.carrier ? Y.steward(P(), env.port) : null; if (!s || !s.present) return '';
-	return '<section class="pt-card" id="steward"><h2>' + esc(Y.text('story.steward')) + '</h2><p class="small">' + esc(Y.text(s.line)) + '</p>'
-		+ (s.canHear ? '<button class="pt-primary" data-act="steward">' + esc(Y.text('story.steward.hear')) + '</button>' : '') + '</section>';
+	const Y = window.RiftStory, A = window.RiftEchoes; if (!Y || !A || env.carrier) return '';
+	const p = (l, c) => l.map(x => '<p' + (c ? ' class="' + c + '"' : '') + '>' + esc(x) + '</p>').join(''), btn = (act, key, f, c) => '<button class="' + (c || 'pt-primary') + '" data-act="' + act + '">' + esc(Y.text(key, f)) + '</button> ', card = (id, key, h) => '<section class="pt-card" id="' + id + '"><h2>' + esc(Y.text(key)) + '</h2>' + h + '</section>';
+	const s = A.steward(P(), env.port), m = A.marshals(P(), env.port), h = env.wingGuest ? {} : A.harbour(P(), env.star.id, env.port);
+	if (s.present) { const said = A.said(P());
+		return card('steward', 'story.steward', p([Y.text(s.busy ? 'story.steward.busy' : s.line)], 'small') + p(said.now) + (s.canHear ? btn('steward', 'story.steward.hear') : '') + (s.read ? btn('stewardread', 'story.steward.read', {n: s.lodestones}) : '') + (s.seeks ? btn('storywhere', 'story.steward.where', null, 'pt-ghost') : '')
+			+ (said.before.length ? '<details class="small"><summary>' + esc(Y.text('story.steward.earlier')) + '</summary>' + p(said.before) + '</details>' : '')) }
+	if (m.present) return card('marshals', 'story.marshals', m.asked ? p(['story.say.marshals.1', 'story.say.marshals.2'].map(k => Y.text(k))) + btn('storywhere', 'story.marshals.where', null, 'pt-ghost') : p([Y.text('story.marshals.hail')], 'small') + btn('storymarshals', 'story.marshals.ask'));
+	return h.present ? card('harbour', 'story.harbour', p([Y.text(h.line)].concat(h.warn && lockedHere() ? [Y.text('story.harbour.mute')] : [])) + (h.warn ? btn('storywarn', 'story.harbour.warn') : '')) : '';
 }
 function status() {
 	const me = P(), d = env.day;
@@ -1067,7 +1073,7 @@ function click(e) {
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	if (act == 'tankfuel') { if (env.tankFromHold && env.tankFromHold()) render(); return }   /* (0.9.1) */
 	if (act == 'refuel') { const c = Tr.refuelCost(env.ship, env.fuel(), mkt), r = Tr.pay(me, c, here(), d); if (r.ok) { env.setFuel(1); env.say('Refuelled: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to refuel') }
-	if (lockedHere() && act && !['refuel', 'launch', 'purge'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
+	if (lockedHere() && act && !['refuel', 'launch', 'purge', 'storyplot', 'storywarn'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
 	if (act == 'repair') { const c = Tr.repairCost(env.ship, env.fit, mkt, d, hull()), r = Tr.pay(me, c, here(), d); if (r.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); env.say('Repaired: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to repair') }
 	if (act == 'buy') { const n = t.dataset.n == 'max' ? Tr.canBuy(me, env.ship, mkt, sel.good, d) : 1, r = Tr.buy(me, env.ship, mkt, sel.good, n, d); if (r.ok) { env.say('Bought ' + r.qty + ' t ' + sel.good + ' for ' + money(r.paid.amount, r.paid.code)); env.cue('tick') } }
 	if (act == 'sell') { const n = t.dataset.n == 'all' ? Tr.canSell(me, mkt, sel.good) : 1, r = Tr.sell(me, mkt, sel.good, n, d); if (r.ok) { env.say('Sold ' + r.qty + ' t ' + sel.good + ' for ' + money(r.got.amount, r.got.code) + (Math.abs(r.profit) > 0.5 ? ' (' + (r.profit > 0 ? '+' : '') + fmt(r.profit) + ' SU)' : '')); env.cue('tick') } }
@@ -1179,6 +1185,7 @@ function click(e) {
 	if (act == 'inscancel') { Ins.cancel(me); env.say('Policy cancelled. Lose the ship now and you start again at home in a starter ship.'); env.cue('refused') }
 	if (act == 'exchange') { const r = Tr.exchange(me, +ex.amount, ex.from, ex.to, d, holder()); if (r.ok) { env.say('Changed ' + money(+ex.amount, ex.from) + ' into ' + money(r.got, ex.to)); ex.amount = ''; env.cue('tick') } else env.say(r.why || 'The exchange refused') }
 	if (act == 'steward') { const r = env.storyHear ? env.storyHear() : []; env.cue(r.length ? 'docked' : 'refused') }   /* (M6.3: the Steward heard) */
+	if (act && env.storyDo && ['stewardread', 'storymarshals', 'storywarn', 'storywhere'].includes(act)) env.cue(env.storyDo(act) ? 'docked' : 'refused');   /* (Act I: echoes.js) */
 	if (act == 'storyplot') { env.cue(env.storyPlot && env.storyPlot() ? 'tick' : 'refused') }
 	if (act == 'paybounty') { const c = F.byId(holder()).currency.code, b = me.bounties[c]; if (Tr.pay(me, b, c, d).ok) { delete me.bounties[c]; env.say('Bounty paid') } }
 	if (act == 'enlist') { R.enlist(me, holder()); env.say('Commissioned with the ' + nm(holder())) }
