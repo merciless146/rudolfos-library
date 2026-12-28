@@ -1407,24 +1407,27 @@ function wardenFell(n) {
 	persist();
 }
 /* ---------------- raids on surface ports (L3.6, 0.6.6; raids.js) ----------------
-   Coming within 20 km of a surface port (from farther off), now and then a raid under way: the gang's ships over the port, fighting its traffic,
+   Coming within 20 km of a surface port (from farther off), now and then a raid under way: a gang's ships (in the Rift, the Riftborn's) over the port, fighting its traffic,
    its turrets and you. Driven off with your help, a defence reward and standing with its holder; not driven off in
    three minutes, or left to it, the port is looted. No landing clearance while it's on */
 function raidCtx(q) {
 	if (q.colony) { const c = Co.worldColonyAt(game.P, game.star.id); return {security: c ? Co.stats(c, game.star, Rd.before(game.P.defence, game.day), game.day).security : null} }   /* (0.9.46: its ground defences counted; 0.9.81: those of the days before, as Flashpoint rolls it; anyone's colony, as Flashpoint's are) */
 	return {capital: !!(game.port && game.port.capital)};
 }
+/* the ports raiders come to: the surface ports; and in the Rift, where a colony's port always stands in space, that port */
+const raidPorts = () => (game.surfacePorts || []).concat(st && game.port && game.port.colony && game.star.rift ? [{q: Object.assign({}, game.port, {name: st.name}), space: true}] : []);
+const raidAt = sp => sp.space ? {pos: st.c, up: [0, 0, 1], rot: [1, 0, 0, 0, 1, 0, 0, 0, 1], r: st.def.radius} : surfacePortAt(sp);
 const raidOn = portId => Object.values(game.raids || {}).some(r => r.on && r.port == portId && r.star == game.star.id);
 function raidsStep() {
 	if (!s || game.docked || game.duel || game.air || !wingKeeps() || !window.RiftSurface) return;
 	game.raids = game.raids || {};
 	const day = Math.floor(game.day);
-	for (const sp of game.surfacePorts || []) {
+	for (const sp of raidPorts()) {
 		if (sp.q.lone && !X.found(game.P, game.star.id, sp.q.id)) continue;
 		const key = game.star.id + ':' + sp.q.id + ':' + day; if (game.raids[key]) continue;
 		/* (found flying in from farther: not on launching from the port, or loading the game there) */
 		if (!game.raidFar || game.raidFar.star != game.star.id) game.raidFar = {star: game.star.id, ids: new Set()};
-		const at = surfacePortAt(sp); if (len(sub(s.p, at.pos)) > Rd.RAID.near) { game.raidFar.ids.add(sp.q.id); continue }
+		const at = raidAt(sp); if (len(sub(s.p, at.pos)) > Rd.RAID.near) { game.raidFar.ids.add(sp.q.id); continue }
 		if (!game.raidFar.ids.has(sp.q.id)) continue;
 		game.raids[key] = {port: sp.q.id, star: game.star.id, on: false};
 		if (Rd.under(game.star.id, sp.q, day, raidCtx(sp.q))) raidStart(key, sp);
@@ -1432,24 +1435,22 @@ function raidsStep() {
 	for (const [key, r] of Object.entries(game.raids)) {
 		if (!r.on) continue;
 		if (r.star != game.star.id) { r.on = false; continue }   /* (you left the system: it went on without you) */
-		const sp = (game.surfacePorts || []).find(x => x.q.id == r.port), alive = game.npcs.filter(n => n.raid == key && !n.cs.dead && !n.gone);
+		const sp = raidPorts().find(x => x.q.id == r.port), alive = game.npcs.filter(n => n.raid == key && !n.cs.dead && !n.gone);
 		if (!alive.length) { raidOver(r, sp); continue }
-		if (game.t - r.t0 > Rd.RAID.last || (sp && len(sub(s.p, surfacePortAt(sp).pos)) > Rd.RAID.keep)) raidLooted(r, sp, alive);
+		if (game.t - r.t0 > Rd.RAID.last || (sp && len(sub(s.p, raidAt(sp).pos)) > Rd.RAID.keep)) raidLooted(r, sp, alive);
 	}
 }
 function raidStart(key, sp) {
-	const r = game.raids[key], at = surfacePortAt(sp), q = sp.q, k = Rd.size(q);
-	const gangs = F.minors().filter(m => m.type == 'criminal'), gang = gangs[Math.floor(Math.random() * gangs.length)], hulls = S.ships().filter(x => x.who.includes('pirate') && ['XS', 'S', 'M'].includes(x.size));
-	const E0 = at.rot.slice(0, 3), E1 = cross(at.up, E0), list = [];
-	for (let i = 0; i < k; i++) list.push({role: 'pirate', faction: gang.id, ship: hulls[Math.floor(Math.random() * hulls.length)], where: 'arrival', range: 1, ai: 'attack', wing: 'raid', raid: key});
+	const r = game.raids[key], at = raidAt(sp), q = sp.q, k = Rd.size(q), out = Rd.RAID.spread + (at.r || 0);   /* (round a port in space, clear of it) */
+	const E0 = at.rot.slice(0, 3), E1 = cross(at.up, E0), rift = !!game.star.rift, list = En.raiders(k, rift, () => ({raid: key}));   /* (in the Rift, the Riftborn) */
 	place(list);
 	list.forEach((n, i) => {
 		const a = i / k * Math.PI * 2, alt = Rd.RAID.alt[0] + (Rd.RAID.alt[1] - Rd.RAID.alt[0]) * Math.random();
-		n.s.p = add(at.pos, add(mul(at.up, alt), add(mul(E0, Math.cos(a) * Rd.RAID.spread), mul(E1, Math.sin(a) * Rd.RAID.spread)))); n.pos = n.s.p;
-		n.s.v = Fl.frameAt(Sc.worldFrame(sp.body), n.s.p).v; n.home = add(at.pos, mul(at.up, 800));
+		n.s.p = add(at.pos, add(mul(at.up, alt), add(mul(E0, Math.cos(a) * out), mul(E1, Math.sin(a) * out)))); n.pos = n.s.p;
+		if (!sp.space) n.s.v = Fl.frameAt(Sc.worldFrame(sp.body), n.s.p).v; n.home = add(at.pos, mul(at.up, 800));
 	});
-	Object.assign(r, {on: true, t0: game.t, n: k, helped: 0, name: q.name, owner: q.owner || null});
-	talk(q.owner, q.name + ': we are under attack! ' + k + ' raiders over the port. No clearance until they are driven off', '#e5484d'); Snd.cue('incoming');
+	Object.assign(r, {on: true, t0: game.t, n: k, rift, helped: 0, name: q.name, owner: q.owner || null});
+	talk(q.owner, q.name + ': we are under attack! ' + k + (rift ? ' Riftborn ships' : ' raiders') + ' over the port. No clearance until they are driven off', '#e5484d'); Snd.cue('incoming');
 	/* a clearance there already given is held back */
 	const cl = game.clearance; if (cl && cl.port == q.id) { const C0 = game.atc && game.atc[cl.port]; if (C0) Atc.release(C0, 'me'); game.clearance = null }
 }
@@ -1466,24 +1467,24 @@ function raidRecord(c, r, won, got) {
 function raidOver(r, sp) {
 	r.on = false;
 	const col = raidCol(r, sp); if (col) { raidRecord(col, r, true, []); const n = Rd.groundSize(r.n, {won: true}), g = raidGround(col, game.day);
-		if (!g) say(n ? 'Beaten in the air: only ' + n + ' of the raiders\' ships can put soldiers down on ' + r.name + '\'s ground' : 'Beaten in the air: none of the raiders will reach ' + r.name + '\'s ground', '#9fb0cc') }
+		if (!g && !sp.space) say(n ? 'Beaten in the air: only ' + n + ' of the raiders\' ships can put soldiers down on ' + r.name + '\'s ground' : 'Beaten in the air: none of the raiders will reach ' + r.name + '\'s ground', '#9fb0cc') }
 	if (!r.helped) { say('The raid on ' + r.name + ' was beaten off by its defences', '#9fb0cc'); if (col) persist(); return }
 	const P = game.P, cur = id => { const f = id && F.byId(id); return f && f.kind == 'major' && f.currency ? f.currency.code : null }, code = cur(r.owner) || cur(P.origin) || 'SU';   /* (its holder's coin; a minor's or an independent port's thanks, in yours) */
 	const amount = Cr.reward(P, Math.round(Rd.reward(r.n) * E.rate(code, game.day)));
 	P.wallet[code] = (P.wallet[code] || 0) + amount;
 	if (r.owner) window.RiftReputation.act(P, 'defendPort', r.owner);
-	talk(r.owner, r.name + ': the raiders are driven off. Our thanks: a defence reward of ' + amount.toLocaleString('en') + ' ' + code, '#7fd1a8'); Snd.cue('clearance'); persist();
+	talk(r.owner, r.name + ': the ' + (r.rift ? 'Riftborn' : 'raiders') + ' are driven off. Our thanks: a defence reward of ' + amount.toLocaleString('en') + ' ' + code, '#7fd1a8'); Snd.cue('clearance'); persist();
 }
 function raidLooted(r, sp, alive) {
 	r.on = false;
 	for (const n of alive) { n.gone = true; if (game.tgt == n) game.tgt = null }
 	if (!sp) return;
-	const mkt = E.market(game.star, game.day, {port: sp.q, P: game.P}), col = raidCol(r, sp), ground = raidGround(col, game.day), all = Rd.loot(mkt, game.star.id, sp.q, game.day), got = Rd.airLoot(all, ground);
+	const col = raidCol(r, sp), mkt = E.market(game.star, game.day, Object.assign({port: sp.q, P: game.P}, sp.space && col ? {holder: sp.q.owner, econ: Co.economy(col, game.star), people: col.pop || 0, feed: Co.feeds(col, game.star, game.day)} : {})), ground = raidGround(col, game.day), all = Rd.loot(mkt, game.star.id, sp.q, game.day), got = Rd.airLoot(all, ground);
 	for (const g of got) E.record(game.P, mkt, g.good, g.tons, false, game.day);   /* (taken from its stock, as if bought) */
 	if (col) { raidRecord(col, r, false, got); persist() }
 	/* (0.9.81) its ground's side that day: held, half the loot; lost, the port already stripped */
-	if (ground && !ground.won) { say('Raiders left ' + r.name + ': its stock was already taken on the ground', '#e5484d'); return }
-	say('Raiders looted ' + r.name + (got.length ? ': ' + got.map(g => g.tons.toLocaleString('en') + ' t of ' + g.good).join(' and ') + ' taken' : '') + (ground ? ' (half: its port was held on the ground)' : '') + ', and left', '#e5484d');
+	if (ground && !ground.won) { say((r.rift ? 'The Riftborn' : 'Raiders') + ' left ' + r.name + ': its stock was already taken on the ground', '#e5484d'); return }
+	say((r.rift ? 'The Riftborn' : 'Raiders') + ' looted ' + r.name + (got.length ? ': ' + got.map(g => g.tons.toLocaleString('en') + ' t of ' + g.good).join(' and ') + ' taken' : '') + (ground ? ' (half: its port was held on the ground)' : '') + ', and left', '#e5484d');
 }
 function atcOf(port) {
 	game.atc = game.atc || {};
@@ -1521,7 +1522,7 @@ function requestDock() {
 	if (cl && cl.port == at.port.id) { say(cl.queued ? at.name + ': you are ' + ord(cl.queued) + ' in the queue for a pad' : 'Clearance already granted: pad ' + cl.pad + ' at ' + at.name); return }
 	if (cl) { const C0 = game.atc && game.atc[cl.port]; if (C0) Atc.release(C0, 'me'); game.clearance = null }
 	const o = at.port.surface ? (at.port.owner ? F.byId(at.port.owner) : null) : owner(), stn = at.name, stName = stn;
-	if (at.port.surface && raidOn(at.port.id)) { talk(o && o.id, stn + ': we are under attack. No clearance until the raiders are driven off.', '#e5484d'); Snd.cue('refused'); return }   /* (0.6.6) */
+	if (raidOn(at.port.surface ? at.port.id : T.ORBITAL)) { talk(o && o.id, stn + ': we are under attack. No clearance until the raiders are driven off.', '#e5484d'); Snd.cue('refused'); return }   /* (0.6.6) */
 	if (!at.port.surface && game.port && game.port.maw && En.marshalsWant(game.P, game.day)) { say(stName + ': Interstellar Marshals. Docking denied: you are wanted. Surrender is the only clearance we give you.', '#e5484d'); Snd.cue('refused'); return }
 	if (o && game.P.bounties[o.currency.code] > 0 && game.npcs.some(n => n.role == 'patrol' && !n.cs.dead && n.faction == o.id)) { talk(o.id, stName + ': docking denied. You are wanted here: ' + Math.round(game.P.bounties[o.currency.code]).toLocaleString('en-US') + ' ' + o.currency.code + '.', '#e5484d'); Snd.cue('refused'); return }
 	if (o && o.id != game.home.id && F.relation(game.home.id, o.id) < 0) { talk(o.id, stName + ': docking denied. ' + o.name.replace(/^The /, '') + ' is at war with you.', '#e5484d'); Snd.cue('refused'); return }
@@ -2222,9 +2223,8 @@ function populate() {
 	if (c) {
 		const building = c.stage == 'building' || (c.builds || []).some(b => !b.done), guarded = (c.builds || []).some(b => b.done && b.fac == 'military') || Co.PORTS[c.port].base;
 		if (building && !guarded && Math.random() < (!/^R:/.test(c.id) && F.claimAt(c.star.at).owner ? 0.25 : 0.5)) {
-			const gangs = F.minors().filter(m => m.type == 'criminal'), gang = gangs[Math.floor(Math.random() * gangs.length)], hulls = S.ships().filter(x => x.who.includes('pirate') && ['XS', 'S', 'M'].includes(x.size));
-			place([0, 1].map(i => ({role: 'pirate', faction: gang.id, ship: hulls[Math.floor(Math.random() * hulls.length)], where: 'arrival', range: 5000 + i * 600, ai: 'attack', wing: 'raid'})));
-			say('Raiders are circling your construction at ' + c.star.name, '#e5484d');
+			place(En.raiders(2, !!game.star.rift, i => ({range: 5000 + i * 600})));
+			say((game.star.rift ? 'Riftborn ships' : 'Raiders') + ' are circling your construction at ' + c.star.name, '#e5484d');
 		}
 		const r = Co.rented(c, game.day);
 		if (r && building) place([{role: 'flagship', faction: r.id, ship: S.ships().find(x => x.id == 'bastion'), name: r.name, where: 'arrival', range: 30000, ai: 'hold'}]);

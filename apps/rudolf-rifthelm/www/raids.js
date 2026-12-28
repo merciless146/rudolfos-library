@@ -15,7 +15,10 @@
    - (the Ultra worlds plan, Part 1 item 6 and Part 9 item 4) In the Rift a colony draws the Riftborn: on a living world
      it is raided twice as often as another colony there ("due to their high value"), and anywhere in a system with a
      Wasteland world three times as often. Worked out here from the port's star and world (riftRate), so both games roll
-     the same day.
+     the same day. A colony's port in the Rift always stands in space (colonies.js canClaim), so the raid is round it there
+     by the same rules; Flashpoint has no ground under it to fight on, and no other port's days are moved by it. The
+     raiders there are Riftborn ships, as many as in any raid (encounters.js raiders): no bounty on them, but what they
+     carry is the Rift's.
    The flight screen (play.js) places the raiders and keeps the raid; this file decides.
    (0.9.81, Flashpoint plan Part 5 item 11, "The next items" entry 5) Raids from both sides: a colony's raid is one raid on its
    day, fought from the air here and on the ground in Flashpoint (its security contracts). The galaxy record keeps both: the air
@@ -35,7 +38,7 @@ const G = req('galaxy.js', 'RiftGalaxy');
 
 const RAID = {near: 20000, keep: 25000, last: 180, alt: [1200, 2600], spread: 900,
 	odds: {independent: 0.2, held: 0.08, capital: 0.04, base: 0.12, colony: [0.05, 0.3]},
-	ships: {camp: 2, outpost: 2, settlement: 3, base: 3, field: 3, starport: 4},
+	ships: {camp: 2, outpost: 2, settlement: 3, base: 3, field: 3, starport: 4}, space: {trefoil: 2, lantern: 3, geode: 3, halo: 4},   /* (space: a colony's port in space, in the Rift, by its class) */
 	pay: 1500, loot: {share: [0.15, 0.35], min: 5, goods: 2},
 	rift: {living: 2, wasteland: 3}};
 
@@ -65,7 +68,7 @@ function riftRate(star, q) {
 /* (ctx.rift given: that rate; else worked out from the star and the port) */
 function under(starId, q, day, ctx) { return roll(starId, q, day) < odds(q, ctx && ctx.rift != null ? ctx : Object.assign({}, ctx, {rift: riftRate(starId, q)})) }
 /* how many raiders */
-function size(q) { return RAID.ships[q.kind] || 2 }
+function size(q) { return RAID.ships[q.kind] || (q.surface ? 0 : RAID.space[q.cls]) || 2 }
 /* what they carry off: [{good, tons}], from a market's prices (economy.js market): the goods it has most of */
 function loot(mkt, starId, q, day) {
 	const have = Object.entries((mkt && mkt.prices) || {}).filter(([, p]) => p.stock >= RAID.loot.min).sort((a, b) => b[1].stock - a[1].stock).slice(0, RAID.loot.goods);

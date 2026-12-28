@@ -52,6 +52,15 @@ function riftCast(star, r, add, odds) {
 	const k = star.heart ? 3 + Math.floor(r() * 3) : 1 + Math.floor(r() * 3);
 	for (let i = 0; i < k; i++) { const small = pool.filter(s => SIZES.indexOf(s.size) <= (i == 0 ? SIZES.indexOf(big) : 2)); add({role: 'riftborn', faction: 'riftborn', ship: riftborn(pick(small, r)), where: 'arrival', range: 7000 + r() * 6000, ai: 'attack', wing: 'r'}) }
 }
+/* (the Ultra worlds plan, Part 9: "The raiders in the Rift as built") k raiders of a colony or its port, for play.js to
+   place: in the Rift, where no gang flies, the Riftborn; anywhere else a criminal gang's pirates. Small to medium hulls
+   either way. more(i): what else each carries (its range, the raid it belongs to) */
+function raiders(k, rift, more, r) {
+	r = r || Math.random;
+	const small = (who) => S.ships().filter(x => who.some(w => x.who.includes(w)) && SIZES.indexOf(x.size) <= 2 && x.hard.some(Boolean));
+	const gang = rift ? null : pick(F.minors().filter(m => m.type == 'criminal'), r), pool = small(rift ? ['navy', 'pirate'] : ['pirate']);
+	return Array.from({length: k}, (_, i) => Object.assign(rift ? {role: 'riftborn', faction: 'riftborn', ship: riftborn(pick(pool, r))} : {role: 'pirate', faction: gang.id, ship: pick(pool, r)}, {where: 'arrival', range: 1, ai: 'attack', wing: 'raid'}, more && more(i)));
+}
 /* ---------- the Interstellar Marshals (0.2.0) ----------
    A galactic police force, neutral (no power's, no faction's), keeping the anchorage at the Rift's side of the Maw
    and a strict no-fire zone around it. They hunt, in the main galaxy only, pilots with an excessive bounty (over
@@ -375,6 +384,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
+const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);
