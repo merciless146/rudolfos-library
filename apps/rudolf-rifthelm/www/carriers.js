@@ -20,7 +20,8 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'), Hg = req('hangar.js', 'RiftHangar');
 /* (starting values, to be tuned in play; 2026-12-26, the owner: the carrier at 250 million SU, and "Scale the carrier service costs
-   down accordingly": each a twelfth of what it was, to the half million: 66.5 million for all six, where it was 800; the market since made standard and free: 45.5 million for the five) */
+   down accordingly": each a twelfth of what it was, to the half million: 66.5 million for all six, where it was 800; the market since made standard and free: 45.5 million for the five. 2026-12-28, the owner: the Lorentzian Drive
+   at 25 million, 70.5 with it) */
 const CARRIER = {price: 250e6, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 25000, tank: 2000,
 	services: {
 		hangar: {name: 'Hangar', price: 12.5e6, text: 'Your ships and modules kept aboard, moving with the carrier.'},
@@ -31,7 +32,9 @@ const CARRIER = {price: 250e6, sellBack: 0.5, nameMin: 2, nameMax: 24, hold: 250
 		   and prices are set by the owning player. Bought/sold commodities are stored on the carrier itself and take up space in the
 		   carrier's capacity." So it is on every carrier from the day it is bought: nothing to fit, nothing to pay */
 		market: {name: 'Market', price: 0, standard: true, text: 'Standard on every carrier. You set what it buys and sells, and at what price; the goods are kept in its hold.'},
-		carto: {name: 'Cartographics', price: 4e6, text: 'Sell survey data aboard.'}}};
+		carto: {name: 'Cartographics', price: 4e6, text: 'Sell survey data aboard.'},
+		/* (the carriers plan, Part 8; the owner, 2026-12-28) its own crossing between the galaxy and the Rift: CROSS below */
+		lorentz: {name: 'Lorentzian Drive', price: 25e6, text: 'Crosses between the galaxy and the Rift from wherever the carrier is parked, with all aboard: five days to make ready, 300 t of Fuel.'}}};
 const of = P => (P && P.carrier) || null;
 /* a name as the pilot typed it: trimmed, one space at a time, letters, digits and - ' . only */
 const cleanName = s => String(s == null ? '' : s).replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, CARRIER.nameMax);
@@ -328,7 +331,7 @@ const TOUCH_SAY = {out: 'Over the pad first', high: 'Lower: come down onto it', 
    it can be pre-loaded with 25,000 t and parked at the site") ----
    An order sends it to another system within MOVE.range parsecs: it prepares for MOVE.prep (ten hours of the clock: ten minutes
    of play), jumps, and its drive rests MOVE.cool before the next. It burns Fuel out of its own hold: MOVE.fuel tonnes a parsec
-   empty, up to twice that with its hold full. Not into the Maw, not between the galaxy and the Rift (it has no phaser), not onto
+   empty, up to twice that with its hold full. Not into the Maw, not between the galaxy and the Rift (that is the Lorentzian Drive's: CROSS), not onto
    a front, not to the home system of a power the pilot is at odds with. Farther places are reached in stages.
    The record: c.move = {star, p, name, world, at (the day it jumps), fuel (t burnt, held back from the hold)}; c.ready: the day
    its drive is rested. */
@@ -343,7 +346,9 @@ function stopWhy(P, star) {
 	return null;
 }
 const routeEnd = c => c && c.route && c.route.stops.length ? c.route.stops[c.route.stops.length - 1] : null;
-const ordersSay = c => c.name + ' is under orders already: it ' + (c.move ? (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : 'jumps to ' + c.move.name) + (routeEnd(c) ? ', on its way to ' + routeEnd(c).name : '') : 'is on its way to ' + routeEnd(c).name) + '.';
+const ordersSay = c => c.name + ' is under orders already: it ' + (c.move ? (c.move.local ? 'moves to ' + (c.move.world || c.move.name) : (c.move.cross ? 'crosses to ' : 'jumps to ') + c.move.name) + (routeEnd(c) ? ', on its way to ' + routeEnd(c).name : '') : 'is on its way to ' + routeEnd(c).name) + '.';
+/* a jump does not reach the other galaxy: what does (CROSS) */
+const acrossWhy = P => has(P, 'lorentz') ? of(P).name + ' does not jump between the galaxy and the Rift: its Lorentzian Drive crosses, by an order given aboard, to the star nearest the matching place.' : 'A carrier has no phaser: it cannot cross between the galaxy and the Rift without a Lorentzian Drive.';
 /* may it be sent to star (a galaxy.js star)? {ok, d (pc), fuel (t), at (the day it would jump)} or {ok: false, why}. leg: the next
    jump of the route it is on (routeTick), which its route does not refuse */
 function canMove(P, star, day, leg) {
@@ -352,7 +357,7 @@ function canMove(P, star, day, leg) {
 	if (c.move || (routeEnd(c) && !leg)) return {ok: false, why: ordersSay(c)};
 	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
 	if (star.heart) return {ok: false, why: stopWhy(P, star)};
-	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
+	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: acrossWhy(P)};
 	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last jump.'};
 	const p = [star.x, star.y, star.z], d = distPc(c.at.p, p);
 	if (d > MOVE.range) return {ok: false, why: star.name + ' is ' + d.toFixed(1) + ' pc from ' + c.name + ': its jump reaches ' + MOVE.range + ' pc. Send it there in stages.'};
@@ -389,7 +394,7 @@ function planRoute(P, star, day) {
 	if (!star || star.id == null) return {ok: false, why: 'Pick a star.'};
 	if (c.move || routeEnd(c)) return {ok: false, why: ordersSay(c)};
 	if (c.at.star == star.id) return {ok: false, why: c.name + ' is there.'};
-	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: 'A carrier has no phaser: it cannot cross between the galaxy and the Rift.'};
+	const rift = String(c.at.star).startsWith('R:'); if (!!star.rift != rift) return {ok: false, why: acrossWhy(P)};
 	{ const bad = stopWhy(P, star); if (bad) return {ok: false, why: bad} }
 	if (day < (c.ready || 0)) return {ok: false, why: c.name + '\'s drive is resting from its last jump.'};
 	const tp = [star.x, star.y, star.z], G = Gx(), legs = []; let cur = c.at.p, curId = c.at.star;
@@ -473,12 +478,53 @@ function orderShift(P, starId, body, day) {
 	c.move = {star: c.at.star, p: c.at.p.slice(), name: c.at.star == starId && body.main ? body.name : c.at.name, world: r.world, at: r.at, fuel: r.fuel, local: true};
 	return Object.assign({carrier: c}, r);
 }
-/* as the clock goes: at its hour it jumps and is there. {jumped: true, from (the place it left), to (its record's new place)} or null */
+/* ---- the Lorentzian Drive: its own crossing between the galaxy and the Rift (the carriers plan, Part 8; the owner, 2026-12-28: "25
+   million SU, 5 days (120 minutes) and 300 t of fuel per crossing") ----
+   From wherever it is parked, in either galaxy, with no black hole to reach: it makes ready for CROSS.prep days of the clock, is at the
+   star nearest the matching place in the other galaxy (galaxy.js toRift, fromRift), and rests CROSS.cool. CROSS.fuel tonnes of Fuel out of
+   its hold whatever its load, set aside at the order and given back if it is withdrawn. The record is a jump's with `cross`: c.move =
+   {star, p, name, world, at, fuel, cross: true}. */
+const CROSS = {prep: 5, cool: 1, fuel: 300};
+const inTheRift = c => !!c && String(c.at.star).startsWith('R:');
+/* the star it would cross to: the nearest to the matching place where it may park (stopWhy: not the Maw, not a front, not the home of a
+   power the pilot is at odds with). The same star every time for the same place and standing; the last answer is kept */
+let crossKept = null;
+function crossStar(P) {
+	const c = of(P), G = Gx(); if (!c || !G || !G.inRealm) return null;
+	const rift = inTheRift(c), key = c.at.star + '|' + c.at.p.join() + '|' + (rift ? F.majors().filter(m => ((P.rep || {})[m.id] || 0) < 0).map(m => m.id).join() : '');
+	if (crossKept && crossKept.key == key) return crossKept.star;
+	const p = rift ? G.fromRift(c.at.p) : G.toRift(c.at.p), fits = x => x.kind == 'star' && !x.heart && !stopWhy(P, x);
+	/* (a ball to begin with of about twelve stars, the centre crowded and the rim empty, then twice as wide: fronts are thin enough that the
+	   star taken is never more than some 6 pc off, in 40,000 places tried) */
+	const star = G.inRealm(rift ? 'normal' : 'rift', () => {
+		for (let R = Math.min(40, Math.max(0.01, Math.cbrt(12 / ((G.densityHere(...p) + 1e-9) * 4.19)))); R < 600; R *= 2) { const x = G.starsNear(p[0], p[1], p[2], R).find(fits); if (x) return x }   /* (starsNear: the nearest first) */
+		return null });
+	crossKept = {key, star}; return star;
+}
+/* may it cross? {ok, star, rift (into the Rift, or out of it), world (the pilot's colony there, or null: the star), fuel (t), at} or {ok: false, why} */
+function canCross(P, day) {
+	const c = of(P); if (!c) return {ok: false, why: 'You own no carrier.'};
+	if (!has(P, 'lorentz')) return {ok: false, why: SAY_NOT('lorentz')};
+	const q = {rift: !inTheRift(c), fuel: CROSS.fuel}, no = why => Object.assign(q, {ok: false, why});
+	if (c.move || routeEnd(c)) return no(ordersSay(c));
+	const star = crossStar(P); if (!star) return no('No star to park by was found at the matching place.');
+	const col = (P.colonies || []).find(x => x.id == star.id && x.stage != 'lapsed' && x.stage != 'lost'); Object.assign(q, {star, world: col ? col.world || null : null});
+	if (day < (c.ready || 0)) return no(c.name + '\'s drive is resting from its last jump.');
+	const have = c.hold.Fuel || 0; if (have < q.fuel) return no('A crossing burns ' + q.fuel + ' t of Fuel from its hold (' + Math.floor(have).toLocaleString('en') + ' t aboard).');
+	return Object.assign(q, {ok: true, at: day + CROSS.prep});
+}
+function orderCross(P, day) {
+	const r = canCross(P, day); if (!r.ok) return r; const c = of(P), s = r.star;
+	c.hold.Fuel -= r.fuel; if (c.hold.Fuel <= 0) { delete c.hold.Fuel; if (c.cost) delete c.cost.Fuel }
+	c.move = {star: s.id, p: [s.x, s.y, s.z], name: s.name, world: r.world, at: r.at, fuel: r.fuel, cross: true};
+	return Object.assign({carrier: c}, r);
+}
+/* as the clock goes: at its hour it jumps and is there. {jumped: true, crossed (between the galaxies), from (the place it left), to (its record's new place)} or null */
 function moveTick(P, day) {
 	const c = of(P); if (!c || !c.move || day < c.move.at) return null;
 	const from = c.at, m = c.move, local = !!m.local && m.star == c.at.star;   /* (a move within its system: only the body it is parked by changes) */
-	c.at = local ? Object.assign({}, c.at, {p: c.at.p.slice(), world: m.world || null}) : {star: m.star, p: m.p.slice(), port: 'orbital', name: m.name, world: m.world || null}; c.ready = m.at + (local ? SHIFT.cool : MOVE.cool); delete c.move; carry(P);
-	return {jumped: !local, local, from, to: c.at, name: c.name};
+	c.at = local ? Object.assign({}, c.at, {p: c.at.p.slice(), world: m.world || null}) : {star: m.star, p: m.p.slice(), port: 'orbital', name: m.name, world: m.world || null}; c.ready = m.at + (local ? SHIFT.cool : m.cross ? CROSS.cool : MOVE.cool); delete c.move; carry(P);
+	return {jumped: !local, local, crossed: !!m.cross, from, to: c.at, name: c.name};
 }
 /* a record from a save: itself made safe, or null */
 function clean(x) {
@@ -492,6 +538,7 @@ function clean(x) {
 	const mv = obj(x.move) && typeof x.move.star == 'string' && Array.isArray(x.move.p) && x.move.p.length == 3 && x.move.p.every(num) && typeof x.move.name == 'string' && x.move.name.length <= 60 && num(x.move.at) && num(x.move.fuel) && x.move.fuel >= 0
 		? {star: x.move.star, p: x.move.p.slice(), name: x.move.name, world: typeof x.move.world == 'string' ? x.move.world.slice(0, 60) : null, at: x.move.at, fuel: x.move.fuel} : null;
 	if (mv && x.move.local === true && mv.star == x.at.star) mv.local = true;   /* (a move within its system) */
+	if (mv && x.move.cross === true && mv.star.startsWith('R:') != x.at.star.startsWith('R:')) mv.cross = true;   /* (a crossing: the Lorentzian Drive) */
 	/* (the services aboard) its market's orders */
 	let market = null; if (obj(x.market) && obj(x.market.orders)) { market = {orders: {}, day: num(x.market.day) ? Math.floor(x.market.day) : null};
 		for (const [g, o] of Object.entries(x.market.orders).slice(0, 80)) { if (!Object.prototype.hasOwnProperty.call(E.GOODS, g) || !obj(o)) continue; const pr = v => num(v) && v > 0 && v <= MARKET.max ? v : null, tn = (v, d) => num(v) && v >= 0 && v <= CARRIER.hold ? Math.floor(v) : d, buy = pr(o.buy), sell = pr(o.sell);
@@ -505,6 +552,6 @@ function clean(x) {
 		ALLOW.includes(x.allow) && x.allow != 'wing' ? {allow: x.allow} : {}, x.stores === false ? {stores: false} : {},
 		(() => { const fr = []; if (Array.isArray(x.friends)) for (const f of x.friends.slice(0, FRIENDS * 2)) { const n = typeof f == 'string' ? friendName(f) : ''; if (n && fr.length < FRIENDS && !fr.some(g => sameName(g, n))) fr.push(n) } return fr.length ? {friends: fr} : {} })());
 }
-const RiftCarriers = {ROUTE, stopWhy, routeEnd, planRoute, orderRoute, routeTick, NOTICE, notice, ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
+const RiftCarriers = {CROSS, inTheRift, crossStar, canCross, orderCross, ROUTE, stopWhy, routeEnd, planRoute, orderRoute, routeTick, NOTICE, notice, ALLOW, FRIENDS, GUEST, friendName, allowOf, friendsOf, storesOpen, setAllow, addFriend, dropFriend, mayDock, setStores, guestServices, guestFuel, guestArm, SHIFT, shiftFuel, canShift, orderShift, BERTH, berth, stowed, carry, refuel, rearm, refine, refinable, MARKET, orders, setOrder, marketTick, MOVE, fuelFor, canMove, orderMove, cancelMove, moveTick, SOLID, hullBall, hit, DOCK, deckOf, padKindFor, padAt, touch, PAD_WORD, TOUCH_SAY, get DECK() { const M0 = Me(); return M0 && M0.DECK }, PARK, room, load, unload, holder, parkedPos, CARRIER, of, cleanName, nameOk, sellsCarriers, canBuy, buy, rename, parkedAt, inSystem, held, canFit, fit, has, canSell, sell, clean};
 if (isNode) module.exports = RiftCarriers; else root.RiftCarriers = RiftCarriers;
 })(typeof self != 'undefined' ? self : this);
