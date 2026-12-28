@@ -32,6 +32,7 @@ Part 9, item 5 (the ports' markets) built (2026-12-28, the PR of branch `rw-mark
 Part 9, item 6 (missions) built (2026-12-28, the PR of branch `rw-missions`; `wastework.js`,
 `tests/rifthelm_wastework_t.js`, `tests/rifthelm_wastework_browser_t.js`; "Part 9, item 6 as built" below).
 Part 9, item 8's half lights built (2026-12-28, the PR of branch `rw-lights`; "Part 9, item 8's lights as built" below).
+The Riftborn as the raiders of colonies in the Rift built (track rr, the PR of branch `rr-raiders`; `encounters.js` `raiders`, `play.js` `raidPorts`; "The raiders in the Rift as built" below).
 **Open in Part 9:** the drawing of item 1, with the dark rings about the Riftborn's marks. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
@@ -425,8 +426,8 @@ follows is for a system with at least one of them. Numbers are *start*.
 - **Raids** (`raids.js` `RAID.rift`, `riftRate`): a colony's surface port is raided three times as often in a system
   with a Wasteland world, twice as often on a living world of the Rift (three times where both hold), on the same
   daily roll, so a day that was a raid day stays one. The rate is worked out in `raids.js` from the port's star and
-  world, so Rifthelm and Flashpoint roll the same days without either passing it. The raiders themselves are still
-  the ships every raid has: Riftborn raiders in the Rift are a piece of their own.
+  world, so Rifthelm and Flashpoint roll the same days without either passing it. The raiders themselves: the next
+  section.
 - **Exploration data at 150%** (`explore.js` `EXPLORE.wasteland`, `sites.js` `SURVEY.waste`): the system's chart (60 SU
   for 40), its worlds' and moons' survey and landing data (each knows through a new `wastes` mark from `galaxy.js`),
   and its sites' data. On top of the Rift's doubling. Not the inscriptions and relics found there, which are goods.
@@ -525,6 +526,27 @@ follows is for a system with at least one of them. Numbers are *start*.
   them cannot be told, and the world keeps the faintest lights there are rather than none.
 - **Which worlds:** those of type `Wasteland` alone, a colony's own among them; the other worlds of the system are as they
   were. Its people come at half pace already (above), so its night side fills in late on both counts.
+
+### The raiders in the Rift as built
+
+- **Riftborn ships** (`encounters.js` `raiders`): the raiders of a colony in the Rift are Riftborn, of small to medium
+  hulls, as strong as any met there, and as many as in any raid. They fire on the pilot and on the port's traffic. There
+  is no bounty on them; the port's defence reward is as for any raid, and what they carried (the Rift's own goods) drifts
+  where they fell. So are the two ships that may circle a port being built there, and the news says "The Riftborn" where
+  haulers bound for such a colony are raided. The rest of the galaxy keeps its pirates.
+- **Round the port in space** (`play.js` `raidPorts`): found while building this: a colony in the Rift has its port in
+  space, always (`colonies.js`: "The Rift has no surface ports"), and raids came only to surface ports, so until now no
+  colony in the Rift was ever raided, whatever its rate. A raid there is now fought round the port, by the rules of any
+  other: found coming within 20 km on a day the port's roll says so, no clearance while it lasts, driven off for the
+  reward, or the port looted after three minutes or when the pilot leaves. Two ships at an outpost, three at a station or
+  an asteroid port, four at a great port (`RAID.space`, *start*).
+- **The way to such a colony:** also found: the colonial office at an anchorage of the Rift had everything it needs to file
+  an independent claim there, but its button was shut wherever no power holds the port, so no pilot could open it. It
+  opens now in the Rift, at an anchorage and at the pilot's own colony, where its panel is.
+- **The days:** no port's raid days moved (`rifthelm_riftraiders_t.js` 8). Flashpoint gives no battle for such a raid, as
+  before: the colony has no ground port to hold. The colony's panel leaves the ground's half out.
+- Colonies in space in the normal galaxy are still not raided at their port: that was not asked for.
+- Tests: `tests/rifthelm_riftraiders_t.js` (9), `tests/rifthelm_riftraiders_browser_t.js` (10).
 
 ## Order of building
 

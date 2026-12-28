@@ -6,12 +6,16 @@ the same day: "Write the plan for the items above that haven't been done yet." P
 **Status** (2026-12-27, judged from the code in main, part by part; it replaces the line of 2026-12-25, which said only Part 8's
 item 1 was built):
 
-- **Part 1, the drydock's controller and traffic: built** (PR #321). Left: a save made docked at a drydock does not keep
-  `dockedAt` (item 0's last point): the ship comes back docked at the port and leaves by the drydock, its berth's number taken at
-  the port's controller.
+- **Part 1, the drydock's controller and traffic: built** (PR #321), and the save (item 0's last point; track rl, 2026-12-28:
+  `save.js` `dry`, `play.js` `resume`): a ship saved docked at a drydock is docked there again, its berth held by the drydock's own
+  controller. A save from before does not say; a ship only the drydock takes is put there.
 
-- **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal). Left: the cues read at
-  three places (items 1 and 6), a launch beside a waiting ship (item 3), cruise dropping out by the drydock from each side (item 5).
+- **Part 2, by hand: built** (PR #322: items 2 and 4, and item 6's test of docking and of the refusal), and the rest
+  (track rl, 2026-12-28; `tests/rifthelm_drydockleft_t.js`, 5 checks, and its browser test, 8). The cues (items 1 and 6) were
+  wrong for a big hull and are put right: they said "cleared to enter" to one too high for the mouth, counted the distance from its
+  middle, and once its middle was through said to get in front of the mouth (`play.js` `dockCues`). A launch (item 3) goes past
+  a ship that waits outside (`launchClear`: in a wing; otherwise the system's ships are placed after it). Cruise (item 5) ends 8 km or
+  more off both, on the side it came from, from every side: nothing to mend.
 
 - **Part 3, the sector name everywhere: built.** Items 1, 2 and 5 (PR #323); item 3, chat's line for the System channel, which
   names the system it is read in, and item 4, the Wing screen's "at ..." and "Your wing is at ..." (track D, `play.js`
@@ -23,14 +27,17 @@ item 1 was built):
 
 - **Part 5:** the owner's own checks, open.
 
-- **Part 6, the anchorages' drydock: built** (PR #322). Left: the faint lane of the Precursors' own glow (item 2), and the
-  Marshals' anchorage at the Maw (item 4): its scene gets a drydock of the powers' kind, which no test has tried, and the map and
-  the orrery do not say it has one.
+- **Part 6, the anchorages' drydock: built** (PR #322). The rest (track rl, 2026-12-28): the faint lane (item 2; `strobes.js`
+  `precLane`): the lane lights' places, in one pale green, no red; the glow runs towards the mouth on the side ships come in by,
+  and outwards, dimmer, on the other; still where flashing is reduced. The Marshals' anchorage at the Maw (item 4) has a drydock of the
+  powers' kind, tried now (a wanted pilot refused, an X-Large ship docked), with the same faint lane, as it shows none of the powers'
+  lights either; the star map and the orrery say it has one.
 
 - **Part 7, names of one's own: built.** The star, the worlds and moons and the port (PR #331); the belts and the colony's
   finished facilities, and the naming list's words in the other eight languages (track D: `naming.js` `facilities`, `facName`,
   `WORDS`; `port.js` `namesBlock`). A facility is a line of the colony's books, no place in space: its name heads it in the
-  colony's list and shows nowhere else. Left: an asteroid port can be named only once the game has been to it in the session.
+  colony's list and shows nowhere else. An asteroid port is named for its field, which the game knew only once it had
+  been there in the session; it is worked out now (track rl, 2026-12-28: `naming.js` `fieldPort`), so it can be named from anywhere.
 
 - **Part 8, where drydocks are: built** (PRs #319 and #330), the 5% lift to the port's trade too (item 3; track D:
   `colonies.js` `tradeLift`, `FAC.drydock.trade`, in place of the little wealth it gave; it counts for a drydock built alongside
@@ -39,9 +46,9 @@ item 1 was built):
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
   solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Docking at a
   constructor ship in the game and its build screen (item 5) are built (track D: `play.js` `siteAsk`, `siteStep`, `siteAboard`,
-  `openBuild`; `port.js` `openBuild`). Left: the constructor is not a solid yet (a hull flies through it), its pads are not
-  shared among a wing's pilots, and the deck's edge lights (item 6); who may dock at another pilot's carrier (item 7) is the
-  carriers' (track C, plan-rifthelm-carriers.md).
+  `openBuild`; `port.js` `openBuild`). The constructor as a solid, its pads shared among a wing's pilots (item 4) and the decks'
+  edge lights (item 6) are built (track rl, 2026-12-28: "Built since" under Part 9); who may dock at another pilot's carrier
+  (item 7) is built with the carriers (track C, plan-rifthelm-carriers.md). Nothing is left of this part.
 
 - **Part 10, the Rift as a way across: built** (PRs #329 and #334), the list of the black holes within reach too (track D:
   `travel.js` `holesNear`, `map.js` `holesPanel`, the map's Holes button with the phaser).
@@ -269,8 +276,23 @@ the XL pads and the tips of the pontoons will be where the cargo containers go."
 smaller one, none for a capital ship); set down by hand, or by the autopilot with N again, the ship is moored and the build's own
 screen opens (what the build needs, has, and what the hold has of it; Hand over; Cast off), over a site on the ground too, where
 the constructor turns with the world. The old way stays: within 3 km and under 60 m/s N hands over without setting down.
-**Not built:** the constructor as a solid; its pads shared in a wing; other pilots' carriers (item 7, the carriers' plan);
-the deck's edge lights (item 6).
+
+**Built since** (track rl, 2026-12-28; `tests/rifthelm_constructorsolid_t.js`, 9 checks, and its browser test, 8;
+`tests/rifthelm_constructorwing_browser_t.js`, 7, two pages through the relay):
+- **The constructor is solid** (`carriers.js` `SOLID.constructor`, `BEAMS`, `hit`; `play.js` `update`): a hull that flies into it is
+  stopped, and a hard meeting is a crash, by the speed against the constructor's own (over a site on the ground it turns with the
+  world). Most of it is open framework, so what is open to the eye stays open: its beams are lines with a thickness, and a small
+  ship can pass between its rings and its mooring. The autopilot was flown to each pad from all round it and never touches it.
+- **Its pads in a wing** (`play.js` `siteOfHost`, `siteHeard`, `wingSiteTell`): a guest sees the constructor of the host's colony,
+  which was drawn in the host's game only, asks it for a pad and is moored; each pad is held by one of the wing at a time, and the
+  build's progress is told as it goes on. *Chosen:* whoever asks first has the one mooring (no pad is kept for the host, who would
+  else keep it from the wing for as long as they flew a big ship); and a guest hands nothing over: goods given from one pilot to
+  another's build is a thing for the owner to ask for, as trading with another pilot's carrier is.
+- **The edge lights** (`carriers.js` `edgeLights`, `play.js` `edgeLamps`): along both edges of the constructor's platform, and its
+  mooring's rail: green to a ship on the side the pads are come to from, red to one on the wrong side. A carrier has pads on both
+  faces, so there is no wrong side of it: each face's edge shows green to its own side, and nothing to the other.
+- Seen on the way, not changed: in the constructor's model the struts between its two rings stand a twelfth of a turn off the
+  rings' corners, a few metres clear of them (`meshes.js` `constructorShip`: `V` against `torus`). The solid follows the model.
 
 ## Part 10. The Rift as a way across the galaxy
 

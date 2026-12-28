@@ -31,6 +31,7 @@ button{background:#141a28;color:#d8dde8;border:1px solid #2c3550;border-radius:6
 <script src="economy.js"></script>
 <script src="ships.js"></script>
 <script src="sites.js"></script>
+<script src="unstable.js"></script>
 <script>
 'use strict';
 const St = RiftSites, LEG = {plaza: '#4a4f5c', 'plaza cone (at 40 m)': '#73ccff', vault: '#f2d36a', structure: '#b9ab92', guardian: '#e5484d', 'loose ground': '#ff6b5e', debris: '#7b828c', 'point of interest': '#7fd1a8'};
@@ -49,7 +50,8 @@ function plan(cv, Lo) {
 	} else {
 		for (const p of Lo.plazas) { dot(p.c, p.r, LEG.plaza); const [a, b] = P(p.c); x.strokeStyle = LEG['plaza cone (at 40 m)'] + '66'; x.setLineDash([4, 4]); x.beginPath(); x.arc(a, b, (p.r + 40 * RiftSurface.CONE) * k, 0, 7); x.stroke(); x.setLineDash([]) }
 		dot(Lo.vault.c, Lo.vault.r, LEG.vault);
-		for (const s of Lo.structs) { dot(s.c, s.r, LEG.structure); if (s.loose) { const [a, b] = P(s.c); x.strokeStyle = LEG['loose ground']; x.beginPath(); x.arc(a, b, s.loose * k, 0, 7); x.stroke() } }
+		for (const s of Lo.structs) { dot(s.c, s.r, LEG.structure); }
+		for (const h of RiftUnstable.hollows({id: Lo.id, seed: Lo.seed}, Lo)) { const [a, b] = P(h.c); x.strokeStyle = LEG['loose ground']; x.beginPath(); x.arc(a, b, h.r * k, 0, 7); x.stroke() }
 		for (const w of Lo.wardens) dot(w.c, w.r, LEG.guardian);
 	}
 	x.fillStyle = '#9aa6bb'; x.font = '11px system-ui'; const bar = 100 * k; x.fillRect(12, W - 14, bar, 2); x.fillText('100 m', 12, W - 18);

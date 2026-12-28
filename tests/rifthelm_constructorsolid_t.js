@@ -1,0 +1,33 @@
+/* Rifthelm: a constructor ship as a solid, and the lights along the decks' edges, without a browser (carriers.js SOLID, BEAMS, hit,
+   edgeLights; docs/plan-rifthelm-drydock-sectors.md Part 9).
+     node tests/rifthelm_constructorsolid_t.js */
+const D0 = '../apps/rudolf-rifthelm/www/', K = require(D0 + 'carriers.js'), Me = require(D0 + 'meshes.js'), S = require(D0 + 'ships.js'), Fl = require(D0 + 'flight.js'), Ap = require(D0 + 'autopilot.js'), Sc = require(D0 + 'scene.js'), Sb = require(D0 + 'strobes.js');
+let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' - ' + String(JSON.stringify(x)).slice(0, 900))) };
+const fr = {pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, 1]}, L = 600, H = (p, r) => K.hit('constructor', fr, p.map(v => v * L), r), half = K.deckOf('constructor').half * L;
+let a = 5; const r = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+{ const m = Me.constructorShip(L, 'high').p, out = []; for (let i = 0; i < m.length; i += 3) if (!K.hit('constructor', fr, [m[i], m[i + 1], m[i + 2]], 11)) out.push([m[i] / L, m[i + 1] / L, m[i + 2] / L]);
+	ok('1. every part of the model is solid: no corner of it is more than 11 m outside what stops a hull', m.length > 9000 && !out.length, out.slice(0, 6));
+	/* and nothing invisible is: points on the solid's own surfaces, each with some of the model near */
+	const T = []; for (let i = 0; i < m.length; i += 9) { const A = [m[i], m[i + 1], m[i + 2]], B = [m[i + 3], m[i + 4], m[i + 5]], C = [m[i + 6], m[i + 7], m[i + 8]], n = Math.ceil(Math.max(Math.hypot(...A.map((v, k) => v - B[k])), Math.hypot(...A.map((v, k) => v - C[k]))) / 8); for (let u = 0; u <= n; u++) for (let w = 0; w <= n - u; w++) T.push(A.map((v, k) => v + (B[k] - v) * u / n + (C[k] - v) * w / n)) }
+	const near = p => { let d = 1e9; for (const t of T) { const e = Math.abs(t[0] - p[0]) + Math.abs(t[1] - p[1]) + Math.abs(t[2] - p[2]); if (e < d) d = e } return d }, bad = [];
+	for (const [p, q] of K.BEAMS.constructor) for (const k of [0.1, 0.5, 0.9]) { const x = p.map((v, i) => (v + (q[i] - v) * k) * L), d = near(x); if (d > 25) bad.push([x.map(v => v / L), d]) }
+	for (const b of K.SOLID.constructor) for (const f of [0, 1, 2, 3, 4, 5]) { const x = [0, 1, 2].map(i => (b[2 * i] + b[2 * i + 1]) / 2 * L); x[f >> 1] = b[f] * L; const d = near(x); if (d > 40) bad.push([f, x.map(v => v / L), d]) }
+	ok('2. ...and nothing else is: each beam and each face of the solid has the model at it', !bad.length, bad.slice(0, 5)) }
+{ const top = H([0.1, 0.07 + 5 / L, -0.26], 12), spine = H([0, 0.03 + 5 / L, 0.2], 12), rail = H([-0.32 - 8 / L, 0, 0], 12), ring = H([0.2 + 15 / L, 0, 0.1], 14);
+	ok('3. a hull that meets it is pushed out by the way it came: up off the platform and the spine, outwards off the mooring\'s rail and the ring', top && top.normal[1] > 0.99 && Math.abs(top.depth - 7) < 1e-6 && spine && spine.normal[1] > 0.99 && rail && rail.normal[0] < -0.99 && ring && ring.normal[0] > 0.7 && /^beam/.test(ring.box), [top, spine, rail, ring]);
+	ok('4. what is open to the eye is open: between the rings and the spine, between the mooring\'s booms, past the bow and the stern, nothing stops a small ship', !H([0.1, 0.08, 0.02], 8) && !H([-0.25, 0, 0.05], 12) && !H([0, 0, 0.55], 12) && !H([0, 0, -0.56], 12) && !H([-0.62, 0, 0], K.hullBall(800))) }
+{ const f2 = {pos: [5000, -200, 900], right: [0, 0, 1], up: [-1, 0, 0], fwd: [0, -1, 0]}, t = K.hit('constructor', f2, [5000 - 0.07 * L - 5, -200 + 0.26 * L, 900 + 0.1 * L], 12);
+	ok('5. the same whichever way it lies: off the platform along its own up', t && t.normal[0] < -0.99 && Math.abs(t.depth - 7) < 1e-6, t) }
+/* on each pad a ship is down before it is stopped, and the autopilot brings it there without a knock */
+const longest = z => S.ships().filter(s => s.size == z).sort((x, y) => y.length - x.length)[0];
+ok('6. on every pad the longest hull it takes lies clear of the solid as far down as the clamps take it', [[1, 'XL'], [1, 'L'], [2, 'M'], [3, 'M'], [2, 'S']].every(([n, z]) => { const h = longest(z), p = K.padAt('constructor', n, fr), up = p.open ? 0 : K.hullBall(h.length) + 2, at = p.pos.map((v, i) => v + p.up[i] * up); return !K.hit('constructor', fr, at, K.hullBall(h.length)) && K.touch(p, {p: at, v: [0, 0, 0], up: p.up, fwd: p.fwd, length: h.length}).down }));
+const res = [['S', 2], ['M', 3], ['L', 1], ['XL', 1]].map(([z, n]) => { const h = longest(z), pad = K.padAt('constructor', n, fr), o = {z, down: 0, knocks: 0};
+	for (let k = 0; k < 12; k++) { const d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], l = Math.hypot(...d), R = 700 + r() * 4000, s = Fl.create(h, {p: d.map(v => v / l * R), v: [0, 0, 0], q: Sc.lookRotation(Sc.v.norm([r() - 0.5, r() - 0.5, r() - 0.5]), [0, 1, 0])}); s.radius = h.length / 2;
+		for (let i = 0; i < 60 * 400; i++) { Fl.step(s, Ap.dockDeck(s, pad, null, {length: h.length, centre: fr.pos, half}).input, 1 / 60, null); if (K.hit('constructor', fr, s.p, K.hullBall(h.length))) o.knocks++; if (K.touch(pad, {p: s.p, v: s.v, up: Fl.toWorld(s.q, [0, 1, 0]), fwd: Fl.forward(s), length: h.length}).down) { o.down++; break } } }
+	return o });
+ok('7. the autopilot lands a Small, a Medium, a Large and an X-Large ship from a dozen places round it each, from below and beyond too, and never touches it', res.every(o => o.down == 12 && !o.knocks), res);
+/* the edge lights */
+const C = K.edgeLights('carrier'), B = K.edgeLights('constructor'), col = (e, eye) => Sb.faceCol({col: 'green', back: 'red'}, e.p, eye, e.out);
+ok('8. lights stand along both edges of both faces of a carrier\'s deck, and along the constructor\'s platform and its mooring\'s rail', C.length == 24 && [1, -1].every(y => C.filter(e => e.out[1] == y && Math.sign(e.p[1]) == y).length == 12) && C.every(e => Math.abs(Math.abs(e.p[0]) - 0.184 * 1800) < 1e-6) && B.length == 10 && B.filter(e => e.out[1] == 1).length == 6 && B.filter(e => e.out[0] == -1).length == 4);
+ok('9. the constructor\'s show green to a ship on the pads\' side, red to one on the wrong side: from over the platform and from under it, from outside the rail and from inside; a carrier\'s are for their own face alone', B.filter(e => e.out[1] == 1).every(e => col(e, [0, 900, 0]) == 'green' && col(e, [0, -900, 0]) == 'red' && e.two) && B.filter(e => e.out[0] == -1).every(e => col(e, [-900, 0, 0]) == 'green' && col(e, [300, 0, 0]) == 'red') && C.every(e => !e.two));
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
