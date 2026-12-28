@@ -367,8 +367,8 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th and on the 27th (`notes/fp-fe-games6.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) and its HUD (2026-12-27, `notes/fp-fe-hud.md`); its low detail to do. Then items 2 and 4 (scheduled track FE).
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and the 28th (two tests; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -382,7 +382,7 @@ battle of each kind but a raid, whose words were read in the code); the HUD's te
 | **Sound** | every weapon, hits, blasts, the cannon, the ring, pods, clones, the Riftborn, the convoy, strikes, the weather, the voices; a volume for each of six kinds | **Built 2026-12-25** (a thrown grenade's landing too). It was silent: changing weapon, throwing a grenade, climbing a ledge, shots stopped by the Dreadnought's shield, a Seedbearer taking up the seed; the battle's end had only the radio's click |
 | **Captions** | 26 kinds of sound, with where they come from; the radio always written | **Built 2026-12-25** (and for the new sounds). Heard but not captioned were: the Dreadnought's turrets, sentries, a lance loosed, a Harrow's scream itself, a glob's burst, claws near by, a neutron lancer charged, a grenade bouncing |
 | **HUD** | every kind of battle; its size, opacity, contrast, sights and colour-blind colours | **Built 2026-12-27** (below). It was: Bulwark: "Waves lost" runs into the line about the quartermaster, in every language but Chinese. Dreadnought: the uplinks' and the cannon's labels lie on each other from afar. On a phone, the Scores button covers the world and its weather, and Night vision the end of the Dreadnought's bar |
-| **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
+| **Low detail on each model** | the ground and rocks, the halls (also from afar), the sky, rain and snow, bullet trails | **Built 2026-12-28** (below). It was: none for soldiers (1,824 points each), their weapons (660 for the sidearm to 4,908 for the lever shotgun, drawn whole at any distance), the Riftborn (1,278 to 2,094), the Dreadnought (2,484; its wreck 3,132), its carriers (648), the capital ships overhead (936), the cannon (852) |
 
 `tests/flashpoint_words_t.js` keeps the words so: a line written twice, a battle saying another's, or a new text without its eight
 translations fails it.
@@ -397,6 +397,23 @@ left the screen, and the first row of touch buttons too. The rules since: the le
 middle's lines asks how far they reach (`low`), the orbit's lines go under the middle where they do not fit beside it, a line across the middle is drawn smaller where it would reach what stands at the sides (`obs`, `room`: how wide a line is depends on the computer's fonts too, which GitHub's machine showed, so the test also sets the letters wider), and `touchTop` places the top buttons and tells the
 HUD where all of them are. **Anything new on the HUD** goes into one of those, and its moment into the test.
 **Small text on a phone** is as it was (about 6 px high at a HUD size of 100%): not an overlap, so not changed here.
+
+**Low detail on each model (2026-12-28).** `fp-afar.js` makes a lighter model out of any of the battle's own, so a new weapon or a maker's look
+has one without being drawn twice: small pieces left out, round ones with fewer sides, and what lies inside the model's own boxes. How small is one
+number for each kind (`FAR` in `fp-view.js`: 4 cm of a weapon, 8 cm of a body, 5% of a Riftborn's part, 3 m of a capital ship). It is drawn once
+that number is under a pixel of the screen (a pixel and a half at low quality), not at a set distance: from 32 m for a weapon at 1080 lines, from 63 m
+on a 4K screen, and from 124 m through a sight that shows 20 degrees.
+
+| Model | Points in full | From afar |
+| --- | --- | --- |
+| Weapons | 384 (sidearm) to 3,420 (launcher) | 138 to 1,242 |
+| Soldiers' bodies, by people and frame | 1,608 to 2,076 | 1,146 to 1,758 |
+| Riftborn, by kind | 1,278 to 2,094 | 432 to 918 |
+| Capital ship overhead | 936 | 690 |
+| The cannon | 852 | 720 (its lit rings are kept whole) |
+| The Dreadnought, its wreck, its carriers | 2,484, 3,132, 648 | 2,352, 2,838, 624, at any distance: too big to be far enough for less, only what lies inside them is left out |
+
+**Anything new drawn in a battle** goes to the renderer by `both(V, id, mesh, size)` and has its lighter model by that; `tests/flashpoint_afar_t.js` holds them to it.
 
 ### Item 3: the games check
 
@@ -466,7 +483,14 @@ front outside any assault: it can be fought there again, both ships whole, for t
 | `rifthelm_lights` 4 | 2 runs | the test: the music's Now Playing card, with an amber line, came up over the world in one of its two pictures | the scene alone is in the pictures: 94 warm points with the lights on, 94 without |
 | `rifthelm_airfight` 17 | 2 runs, and #399's own | the test: it shot down the first enemy ship in the list and waited for a fighter lost; the first can be an escort, counted apart | it takes a fighter. (With an escort chosen on purpose, none was counted as a fighter, and it passed only because the computer's ships shot two down meanwhile) |
 
-Not mended here: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
+**A seventh time, 2026-12-28** (main at 060e493, the first run with the sixth's mends in it: two failures, neither the game's):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_lights` 10 | 2 runs of 2 | the test: the automatic resolution goes by the real clock, and on a slow machine it fell towards half between two of the pictures compared, where most of the towns' small lamps are gone (seen here with the resolution set to half: the same failure) | automatic resolution off in it, as in the other tests that compare pictures |
+| `flashpoint_talk` 5 | 1 run | the test: a speaker's name goes from the others' screens 0.4 s after the last piece of voice, and the test looked once, which could fall into a slow machine's pause (seen here with the speaker's page held up for a second: the old test fails, the new one passes) | every name either page shows is kept while Ada talks: hers alone to her own side, none to the other |
+
+Not mended in the sixth: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
