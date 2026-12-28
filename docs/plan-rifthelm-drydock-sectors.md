@@ -39,9 +39,9 @@ item 1 was built):
 - **Part 9, carriers and construction ships:** the pads, their controller, landing by hand and by autopilot, and the carrier as a
   solid are built for the carrier (PRs #335 to #337), a wing's guests on the host's carrier too (PR #362). Docking at a
   constructor ship in the game and its build screen (item 5) are built (track D: `play.js` `siteAsk`, `siteStep`, `siteAboard`,
-  `openBuild`; `port.js` `openBuild`). Left: the constructor is not a solid yet (a hull flies through it), its pads are not
-  shared among a wing's pilots, and the deck's edge lights (item 6); who may dock at another pilot's carrier (item 7) is the
-  carriers' (track C, plan-rifthelm-carriers.md).
+  `openBuild`; `port.js` `openBuild`). The constructor as a solid, its pads shared among a wing's pilots (item 4) and the decks'
+  edge lights (item 6) are built (track rl, 2026-12-28: "Built since" under Part 9); who may dock at another pilot's carrier
+  (item 7) is built with the carriers (track C, plan-rifthelm-carriers.md). Nothing is left of this part.
 
 - **Part 10, the Rift as a way across: built** (PRs #329 and #334), the list of the black holes within reach too (track D:
   `travel.js` `holesNear`, `map.js` `holesPanel`, the map's Holes button with the phaser).
@@ -269,8 +269,23 @@ the XL pads and the tips of the pontoons will be where the cargo containers go."
 smaller one, none for a capital ship); set down by hand, or by the autopilot with N again, the ship is moored and the build's own
 screen opens (what the build needs, has, and what the hold has of it; Hand over; Cast off), over a site on the ground too, where
 the constructor turns with the world. The old way stays: within 3 km and under 60 m/s N hands over without setting down.
-**Not built:** the constructor as a solid; its pads shared in a wing; other pilots' carriers (item 7, the carriers' plan);
-the deck's edge lights (item 6).
+
+**Built since** (track rl, 2026-12-28; `tests/rifthelm_constructorsolid_t.js`, 9 checks, and its browser test, 8;
+`tests/rifthelm_constructorwing_browser_t.js`, 7, two pages through the relay):
+- **The constructor is solid** (`carriers.js` `SOLID.constructor`, `BEAMS`, `hit`; `play.js` `update`): a hull that flies into it is
+  stopped, and a hard meeting is a crash, by the speed against the constructor's own (over a site on the ground it turns with the
+  world). Most of it is open framework, so what is open to the eye stays open: its beams are lines with a thickness, and a small
+  ship can pass between its rings and its mooring. The autopilot was flown to each pad from all round it and never touches it.
+- **Its pads in a wing** (`play.js` `siteOfHost`, `siteHeard`, `wingSiteTell`): a guest sees the constructor of the host's colony,
+  which was drawn in the host's game only, asks it for a pad and is moored; each pad is held by one of the wing at a time, and the
+  build's progress is told as it goes on. *Chosen:* whoever asks first has the one mooring (no pad is kept for the host, who would
+  else keep it from the wing for as long as they flew a big ship); and a guest hands nothing over: goods given from one pilot to
+  another's build is a thing for the owner to ask for, as trading with another pilot's carrier is.
+- **The edge lights** (`carriers.js` `edgeLights`, `play.js` `edgeLamps`): along both edges of the constructor's platform, and its
+  mooring's rail: green to a ship on the side the pads are come to from, red to one on the wrong side. A carrier has pads on both
+  faces, so there is no wrong side of it: each face's edge shows green to its own side, and nothing to the other.
+- Seen on the way, not changed: in the constructor's model the struts between its two rings stand a twelfth of a turn off the
+  rings' corners, a few metres clear of them (`meshes.js` `constructorShip`: `V` against `torus`). The solid follows the model.
 
 ## Part 10. The Rift as a way across the galaxy
 
