@@ -142,26 +142,28 @@ function leaveDays(P, w, nowDay, shift) { const back = w.home + Math.max(0, nowD
    the host's is). The work done is the wing's: the host's game counts the kills (its NPCs, whoever destroys them); the
    rest (time in the system, a delivery, a survey) whoever does it, passed to the host and on to the wing. Each pilot is
    paid in their own game, by their own rules, when it's done; and fails it, late, as ever. */
-const MTYPES = ['strike', 'blockade', 'defend', 'escort', 'recon', 'sabotage', 'supply', 'survey', 'ruin', 'delivery', 'groundsurvey', 'excavation'];
-const MSTR = ['issuer', 'against', 'war', 'system', 'systemName', 'planet', 'port', 'portName', 'world', 'good', 'site'];
+const MTYPES = ['strike', 'blockade', 'defend', 'escort', 'recon', 'sabotage', 'supply', 'survey', 'ruin', 'delivery', 'groundsurvey', 'excavation', 'hunt', 'warship', 'samples', 'graveyard'];
+const MSTR = ['issuer', 'against', 'war', 'system', 'systemName', 'planet', 'port', 'portName', 'world', 'good', 'site', 'by', 'hull', 'foe'];
 const clean = t => t.replace(/[<>]/g, '');
 /* a mission as it travels: what it is, and the work done on it */
 function packMission(m) {
 	const x = {id: m.id, kind: m.kind || null, type: m.type, star: {id: m.star.id, name: m.star.name, at: m.star.at}, text: m.text, reward: m.reward, currency: m.currency, due: m.due, accepted: m.accepted, p: progOf(m)};
 	for (const k of MSTR) if (m[k] != null) x[k] = m[k];
-	if (m.tons != null) x.tons = m.tons; if (m.effort != null) x.effort = m.effort; if (m.done) x.done = 1;
+	if (m.tons != null) x.tons = m.tons; if (m.n != null) x.n = m.n; if (m.effort != null) x.effort = m.effort; if (m.done) x.done = 1;
 	return x;
 }
 function unpackMission(x) {
-	if (!x || !str(x.id, 120) || !(x.kind == null || x.kind == 'explore' || x.kind == 'surface') || !MTYPES.includes(x.type)) return null;
+	if (!x || !str(x.id, 120) || !(x.kind == null || x.kind == 'explore' || x.kind == 'surface' || x.kind == 'waste') || !MTYPES.includes(x.type)) return null;
 	if (!x.star || !str(x.star.id, 60) || !str(x.star.name, 80) || !vec3(x.star.at, 1e6) || !str(x.text, 200) || !str(x.currency, 8)) return null;
 	if (!fin(x.reward) || x.reward < 0 || x.reward > 1e10 || !fin(x.due) || !(x.accepted == null || fin(x.accepted)) || !progOk(x.p)) return null;
 	if (x.tons != null && !(Number.isInteger(x.tons) && x.tons > 0 && x.tons <= 1e4)) return null;
+	if (x.n != null && !(Number.isInteger(x.n) && x.n > 0 && x.n <= 20)) return null;
+	if (x.kind == 'waste' && x.n == null && x.type != 'samples') return null;
 	if (x.effort != null && !(fin(x.effort) && x.effort >= 0 && x.effort <= 1e4)) return null;
 	const m = {id: x.id, type: x.type, star: {id: x.star.id, name: clean(x.star.name), at: x.star.at.slice()}, text: clean(x.text), reward: Math.round(x.reward), currency: x.currency, due: x.due, accepted: x.accepted == null ? x.due : x.accepted, port: null};
 	if (x.kind) m.kind = x.kind;
 	for (const k of MSTR) { if (x[k] == null) continue; if (!str(x[k], 80)) return null; m[k] = clean(x[k]) }
-	if (x.tons != null) m.tons = x.tons; if (x.effort != null) m.effort = x.effort;
+	if (x.tons != null) m.tons = x.tons; if (x.n != null) m.n = x.n; if (x.effort != null) m.effort = x.effort;
 	return {m, p: x.p, done: x.done === 1};
 }
 /* the work done: kills, seconds in the system, the depot, delivered, surveyed */

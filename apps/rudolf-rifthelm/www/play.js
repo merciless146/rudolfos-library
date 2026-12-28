@@ -60,7 +60,7 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
 	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
-const Core = window.RiftCore, Mw = window.RiftMaw;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
+const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), and Act I (echoes.js). ?story=1 lets the frame
    of the acts not built yet run too, for the tests and a try-out */
@@ -2393,7 +2393,7 @@ function place(list) {
 		npcWho(n);
 		n.home = over ? over.S.c : n.where == 'port' && st ? st.c : p;
 		n.pos = n.s.p; n.radius = n.s.radius; n.kind = 'ship'; n.next = 0; n.foe = null;
-		n.name = n.asn && n.asn.ship ? shortName(n.faction) + ' capital ship ' + n.ship.name : (n.role == 'flagship' || n.role == 'sentinel') && n.name ? n.name : n.role == 'depot' ? shortName(n.faction) + ' supply depot' : shortName(n.faction) + ' ' + n.ship.name;
+		n.name = n.asn && n.asn.ship ? shortName(n.faction) + ' capital ship ' + n.ship.name : (n.role == 'flagship' || n.role == 'sentinel' || n.role == 'riftborn') && n.name ? n.name : n.role == 'depot' ? shortName(n.faction) + ' supply depot' : shortName(n.faction) + ' ' + n.ship.name;
 		npcMesh(n);
 		game.npcs.push(n);
 	}
@@ -3020,7 +3020,7 @@ function combat(dt) {
 		}
 	}
 	if (game.npcs.some(n => n.gone)) game.npcs = game.npcs.filter(n => !n.gone);
-	if (!game.cruise.on) { asStep(dt); wreckStep(); turretsNear(); raidsStep() }   /* (0.6.6; 0.9.104: not from cruise, as ever) */
+	if (!game.cruise.on) { asStep(dt); wreckStep(dt); turretsNear(); raidsStep() }   /* (0.6.6; 0.9.104: not from cruise, as ever) */
 	/* your guns */
 	for (const a of C.tick(pc, game.t, dt)) moduleAlert(a);
 	/* (M6.1, "Heat") in a Core system's open space the gauge creeps up to a twentieth and the ship cools a little slower (core.js heat) */
@@ -3423,7 +3423,7 @@ function asHud() {
 		sides: V.p.map((p, i) => ({name: shortName(p), hull: V.h[i], stripped: V.x[i], lost: V.h[i] <= 0, hostile: window.RiftReputation.hostile(game.P, p) || !!(game.as && game.as.angry[i ? 'def' : 'att'])}))};
 }
 function asCard(Tg, target) {
-	if (Tg.kind == 'wreck') { const left = wreckHolds(Tg), d = len(sub(s.p, Tg.pos)) - Tg.radius, old = !!(Tg.gy && Tg.gy.standing), days = Tg.gy && !old ? Math.max(1, Math.ceil(Tg.w.life - (game.day - Tg.gy.ended))) : 0; target.kind = 'wreck · ' + Math.round(Tg.length) + ' m'; target.dock = !left ? {line1: old ? 'Nothing left aboard: it comes back within ' + Ca.YARD.back + ' days' : Tg.gy ? 'Picked clean: nothing left aboard' : 'Salvaged: nothing left aboard', col: '#9fb0cc'} : {line1: left + ' t left to salvage' + (old ? ' · it comes back' : Tg.gy ? ' · picked clean in ' + days + (days == 1 ? ' day' : ' days') : ''), line2: d > Ob.ORB.reach ? 'Cargo works loose within ' + H.fmtDist(Ob.ORB.reach) : !hasHatch() ? 'No cargo hatch on this ship' : 'Scoop the canisters round it (I: the hatch)', col: '#c9a46a'}; return }
+	if (Tg.kind == 'wreck') { const left = wreckHolds(Tg), d = len(sub(s.p, Tg.pos)) - Tg.radius, old = !!(Tg.gy && Tg.gy.standing), days = Tg.gy && !old ? Math.max(1, Math.ceil(Tg.w.life - (game.day - Tg.gy.ended))) : 0; target.kind = 'wreck · ' + Math.round(Tg.length) + ' m'; target.dock = !left ? {line1: old ? 'Nothing left aboard: it comes back within ' + Ca.YARD.back + ' days' : Tg.gy ? 'Picked clean: nothing left aboard' : 'Salvaged: nothing left aboard', col: '#9fb0cc'} : {line1: left + ' t left to salvage' + (old ? ' · it comes back' : Tg.gy ? ' · picked clean in ' + days + (days == 1 ? ' day' : ' days') : ''), line2: d > Ob.ORB.reach ? 'Cargo works loose within ' + H.fmtDist(Ob.ORB.reach) : !hasHatch() ? 'No cargo hatch on this ship' : 'Scoop the canisters round it (I: the hatch)', col: '#c9a46a'}; if (old && Wo.recording(game.P, game.star.id, Tg.gy.id, Tg.w.id)) target.dock.line2 = 'To record: stay within ' + Wo.WORK.graveyard.near / 1000 + ' km for ' + Wo.WORK.graveyard.hold + ' s'; return }
 	if (Tg.run) { target.kind = tr('A run for your squads'); target.dock = {line1: tr(Tg.there ? 'Nose on the battlefield' : 'Fly to the mark'), line2: tr('Hold it there for {n} s', {n: Af.RUN.hold}), col: '#7fd1a8'}; return }
 	const V = game.as; target.kind = 'assault'; if (!V) return;
 	target.dock = V.over ? {line1: 'The assault is over', col: '#9fb0cc'} : {line1: asName('att') + ' attacks ' + asName('def'), line2: 'Orbit: ' + (Math.abs(V.c) < 0.05 ? 'even' : asName(V.c > 0 ? 'att' : 'def') + ' ' + Math.round(Math.abs(V.c) * 100) + '%'), col: '#f2d36a'};
@@ -3466,9 +3466,10 @@ function asEnd(a) {
 if (DEBUG) Object.assign(window.RiftDebug, {gyHere: () => gyHere(), wreckHolds: w => wreckHolds(w), wreckCard: w => { const o = {}; asCard(w, o); return o }});
 if (DEBUG) Object.assign(window.RiftDebug, {asList: () => asList(), asMarks: () => asMarks(), asReport: d0 => asReport(d0), asEnd: a => asEnd(a)});
 /* a wreck close by: cargo works loose from it, a canister at a time, a few adrift at once; what's scooped is gone from it */
-function wreckStep() {
+function wreckStep(dt) {
 	for (const w of game.wrecks || []) {
 		if (wingGuest() && !w.gy) continue;   /* (a graveyard's wrecks are each game's own: canisters.js) */
+		if (w.gy && w.gy.standing) { const k = Wo.record(game.P, game.star.id, w.gy.id, w.id, len(sub(s.p, w.pos)) - w.radius, dt); if (k) { say('Wreck recorded for ' + k.m.by + ': ' + k.n + ' of ' + k.m.n, '#7fd1a8'); Snd.cue('scoop'); if (k.done) settle() } }   /* (wastework.js: a graveyard to record) */
 		if (game.t < w.at || len(sub(s.p, w.pos)) - w.radius > Ob.ORB.reach) continue;
 		const adrift = game.cans.filter(c => c.wreck == w.id).length, left = wreckHolds(w) - adrift; if (left <= 0 || adrift >= Ob.ORB.adrift) continue;
 		w.at = game.t + (w.made < Ob.ORB.adrift ? 0.2 : Ob.ORB.loose);
