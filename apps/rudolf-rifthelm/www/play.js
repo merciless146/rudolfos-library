@@ -3347,7 +3347,7 @@ function wreckStep() {
    Into a system with graveyards, they are visited: the star map marks it from then on, for as long as they are there. A
    wing's guest is in the host's galaxy, with its days and wars: nothing is noted, and nothing of the guest's own is lost */
 const Yd = window.RiftYards;
-function yardVisit() { if (!Yd || !game.P || game.duel || game.air || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this ship graveyard while it is here'), '#9fb0cc') }
+function yardVisit() { if (!Yd || !game.P || game.duel || game.air || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this system while the wrecks are here'), '#9fb0cc') }
 const yardList = () => Yd && game.P && !wingGuest() ? Yd.marks(game.P, game.day, game.P.warEvents || []) : [];
 if (DEBUG) Object.assign(window.RiftDebug, {yardList: () => yardList(), openPort: () => openPort()});
 /* ---------------- distress signals (distress.js; the owner, 2026-12-28) ----------------
