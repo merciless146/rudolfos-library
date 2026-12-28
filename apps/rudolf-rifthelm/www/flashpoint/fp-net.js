@@ -125,7 +125,7 @@ function host(o) {
 		m.s.forEach((a, i) => { const n = m.n + i; if (n <= (p.q.length ? p.q[p.q.length - 1].n : p.n) || n > 1e9) return; const c = controls(a); if (c) p.q.push({n, c}) });
 		/* more waiting than a hiccup explains: the oldest are let go, their presses kept for the next */
 		while (p.q.length > K.queue) { const x = p.q.shift(); carry(x.c, p.q[0].c); p.skipped = (p.skipped || 0) + 1 } };
-	const carry = (x, y) => { for (const k of PRESS) if (x[k]) y[k] = true; for (const k of ['pick', 'call', 'orders']) if (x[k] && !y[k]) y[k] = x[k] };
+	const carry = (x, y) => { for (const k of PRESS) if (x[k]) y[k] = true; for (const k of ['pick', 'call']) if (x[k] && !y[k]) y[k] = x[k]; if (x.orders) y.orders = x.orders.concat(y.orders || []).slice(0, 8) };
 	const take = p => { if (!p.going && p.q.length < K.lead) { p.at = S.t; return p.last ? still_(p) : null } p.going = true;
 		/* always more waiting than need be: one let go, so the guest is not steered late for good */
 		p.low = Math.min(p.low == null ? 99 : p.low, p.q.length); if (++p.looked >= 60 || p.looked == null) { if (p.low > K.lead + 1 && p.q.length > 1) { const x = p.q.shift(), y = p.q[0]; carry(x.c, y.c); p.skipped = (p.skipped || 0) + 1 } p.low = null; p.looked = 0 }

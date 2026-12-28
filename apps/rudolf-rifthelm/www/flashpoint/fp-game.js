@@ -434,7 +434,9 @@ function run(o) {
 		/* the room's clock: the battle goes on by it whenever no frame has been drawn for a tenth of a second. A page not in view, or
 		   one whose frames stopped a second ago, leaves its soldier standing */
 		function beat() { if (done) return; const now = performance.now(), gone = ROOM.gone(); if (gone && !S.over) { finish(false, gone); return }
-			if (now - netAt < 100) return; const at = heldAt, c = held && !document.hidden && now - at < 1000 ? quiet(held) : Object.assign({}, NONE, {lamp, yaw: cam.yaw, pitch: 0, spawn: spawnPick, fit: fits.length ? fitPick : null}); go(now, c); heldAt = at; ended(now) }
+			if (now - netAt < 100) return; const at = heldAt, c = held && !document.hidden && now - at < 1000 ? Object.assign(quiet(held), pend, {fire: held.fire, click: !!pend.fire}) : Object.assign({}, NONE, {lamp, yaw: cam.yaw, pitch: 0, spawn: spawnPick, fit: fits.length ? fitPick : null});
+			/* (what was pressed or bought between two frames goes with it; it was lost on a computer that draws slowly) */
+			c.orders = pend.orders || null; go(now, c); heldAt = at; ended(now) }
 		/* one's own feet */
 		function steps(d) { stepT += d; if (me.state == 'alive' && Math.hypot(me.vx, me.vz) > 1 && me.onGround && Math.floor(me.walk / Math.PI) != g.stepN) { g.stepN = Math.floor(me.walk / Math.PI); SND.step(Math.hypot(me.vx, me.vz) > 5.5) } }
 		/* what the HUD says of the connection */

@@ -367,7 +367,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25 and twice on the 26th (faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th and on the 27th (`notes/fp-fe-games6.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) and its HUD (2026-12-27, `notes/fp-fe-hud.md`); its low detail to do. Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -453,6 +453,20 @@ out of a save now (`settings.js` slim), and the limit stands.
 
 **For the owner, not changed:** an assault won outright (the enemy's ship sunk) leaves its system on the board for the rest of that day, as a
 front outside any assault: it can be fought there again, both ships whole, for the same pay, until a new assault may open the next day.
+
+**A sixth time, 2026-12-27** (the last fifteen runs on main, 639d838 to ac65ad1, all read; the first row alone made all of them red):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `flashpoint_hud` 2, 8 | always since #365 | **the game**: with GitHub's font (wider than Inter) a line across the middle was made no smaller than half its size and reached the walls' lines; held upright, the orbit's lines came one too many and lay on the buttons | two lines where one would be under half its size; the orbit's lines as wide as an upright screen. Seen here with DejaVu alone, the same two; with Liberation Mono, wider still, three more, mended too. The test's wide letters are 0.16 em apart, no longer 0.09, so Inter shows it |
+| `flashpoint_modes` 6 | 1 run | **the game**: what a guest bought in a tenth of a second without a picture was let go by the room's own clock (`fp-game.js` beat) | it goes with that step; the test buys between two pictures, which failed every time before. `fp-net.js` carry kept only the later of two steps' orders: both now (`flashpoint_net` 14b) |
+| `flashpoint_perf` 4 | 1 run | the test: Chromium's software renderer begins at low quality, so it compared low with low, of two moments: chance | high and low set, of one held moment (67k points to 57k), and at least a twentieth fewer |
+| `flashpoint_talk` 5 | 2 runs | the test: it asked once how fast the soldier runs; a page that draws nothing for a second leaves its soldier standing meanwhile | watched for as long as it talks |
+| `rifthelm_batch` 2 | 2 runs | the test: draws averaged over three views, where none to a thousand lamps are lit from moment to moment | one frame drawn both ways, the one with the most lamps of thirty (1,099 draws to 34) |
+| `rifthelm_lights` 4 | 2 runs | the test: the music's Now Playing card, with an amber line, came up over the world in one of its two pictures | the scene alone is in the pictures: 94 warm points with the lights on, 94 without |
+
+Not mended here: `rifthelm_airfight` 17 (2 runs) and 17b (1), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
+runs from 0ac6c03 on.
 
 "focus-without-user-activation is not allowed" is Chromium's own notice, not the kit's fault: any framed page that calls `focus()` before
 the first click there gets it, a blank one too, and the games' dialogs rightly put the keyboard on their first button. It shows in

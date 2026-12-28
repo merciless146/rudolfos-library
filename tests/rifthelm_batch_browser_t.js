@@ -144,7 +144,11 @@ const report = (name, s) => { s.scene = name; console.log('  ' + name + ': befor
       return null });
     let s2 = null;
     if (as && await until(() => RiftDebug.game.npcs.filter(x => x.asn).length >= 10, 150)) { await sleep(1500);
-      s2 = report('rifthelm-assault', await shots(f, k => { const S = window.__asS, s = RiftDebug.s; s.p = RiftOrbit.placeAt(S, [-3000, 2500, -9000]); s.v = [0, 0, 0]; window.__look(S.c, S.up, k) }, 'gl', rR)) }
+      s2 = report('rifthelm-assault', await shots(f, k => { const S = window.__asS, s = RiftDebug.s; s.p = RiftOrbit.placeAt(S, [-3000, 2500, -9000]); s.v = [0, 0, 0]; window.__look(S.c, S.up, k) }, 'gl', rR));
+      /* (how many lamps are lit and in view changes from none to a thousand with the moment and the view, so what batching saves is counted on one
+         frame drawn both ways: of thirty looks at the fleets, the one with the most lamps) */
+      await f.evaluate(() => { const S = window.__asS, s = RiftDebug.s; s.p = RiftOrbit.placeAt(S, [-3000, 2500, -9000]); s.v = [0, 0, 0]; window.__look(S.c, S.up, 0) }); await sleep(SETTLE); s2.one = {off: 0, on: 0};
+      for (let i = 0; i < 30; i++) { const q = await f.evaluate(() => { const gl = document.getElementById('gl').getContext('webgl2'), n = b => { const x = __spy(gl, b); return x.arrays + x.instanced }; return {off: n(false), on: n(true)} }); if (q.off > s2.one.off) s2.one = q; await sleep(100) } }
     /* 3. 6 km over a surface port */
     const sp = await f.evaluate(() => { const D = RiftDebug, g = D.game; D.go(window.__home);
       const sp = (g.surfacePorts || []).find(x => !x.q.lone) || (g.surfacePorts || [])[0]; if (!sp) return null; window.__sp = sp; return sp.q.id });
@@ -177,7 +181,7 @@ const report = (name, s) => { s.scene = name; console.log('  ' + name + ': befor
       await f.evaluate(yaw, 0); await sleep(SETTLE);
       tdmInfo = await f.evaluate(() => ({hall: FpBattle.V.hall.length, far: Object.keys(FpBattle.V.hallFar).length, inFrame: (window.__lastF.items || []).filter(i => /^hall:/.test(i.id)).length})) }
     ok('1. Rifthelm by the home station: the same picture, pixel for pixel, with batching off and on', s1.same);
-    ok('2. Rifthelm, an assault in orbit: the same picture, and its lamps in one draw (' + Math.round(s2 && s2.before.draws) + ' to ' + Math.round(s2 && s2.after.draws) + ' draws a frame)', s2 && s2.same && s2.after.draws < s2.before.draws * 0.5, s2 && {before: s2.before, after: s2.after});
+    ok('2. Rifthelm, an assault in orbit: the same picture, and its lamps in one draw (one frame: ' + (s2 && s2.one.off) + ' draws to ' + (s2 && s2.one.on) + ')', s2 && s2.same && s2.one.on < s2.one.off * 0.5 && s2.after.draws < 40, s2 && {before: s2.before, after: s2.after, one: s2.one});
     ok('3. Rifthelm, 6 km over a surface port: the same picture, pixel for pixel, with batching off and on', s3 && s3.same);
     ok('4. Flashpoint, king of the hill: the same picture, pixel for pixel, with batching off and on', s4 && s4.same);
     ok('5. Flashpoint, team deathmatch: the same picture, pixel for pixel, and fewer draws a frame (' + Math.round(s5 && s5.before.draws) + ' to ' + Math.round(s5 && s5.after.draws) + '; the aim: a few dozen)', s5 && s5.same && s5.after.draws < s5.before.draws && s5.after.draws <= 75, s5 && {before: s5.before, after: s5.after});
