@@ -1470,7 +1470,7 @@ const Wk = window.RiftWrecks;
 const csKnown = g => !!Wk.recOf(game.P, game.star.id, g.x);
 const csRec = g => Wk.recOf(game.P, game.star.id, g.x);
 function crashSites(star) {
-	game.falls = []; game.crashT = null; if (!Wk || !game.P || !window.RiftSites) return [];
+	game.falls = []; game.crashT = null; if (!Wk || !game.P || !window.RiftSites || apart()) return [];
 	if (!wingGuest()) Wk.prune(game.P, game.day);
 	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).map(crashAt).filter(Boolean);
 }
@@ -1545,7 +1545,7 @@ function crashStrip(g) {
 /* ---- a ship that falls: one destroyed below a landable world's Kármán line comes down as a body does, and stays where it hits ---- */
 const FALL = {most: 240};
 function shipFalls(n, byMe) {
-	if (!Wk || !game.P || game.duel || game.air || !wingKeeps() || wingGuest() || n.member != null || n.warden || n.cruiseShip || ['turret', 'depot', 'sentinel', 'flagship'].includes(n.role) || !n.ship || !S.hull(n.ship.id) || !Wk.CS.step[n.ship.size]) return;
+	if (!Wk || !game.P || apart() || !wingKeeps() || wingGuest() || n.member != null || n.warden || n.cruiseShip || ['turret', 'depot', 'sentinel', 'flagship'].includes(n.role) || !n.ship || !S.hull(n.ship.id) || !Wk.CS.step[n.ship.size]) return;
 	const W = Sc.gravityWell(scene, n.s.p); if (!W || !Ld.landable(W.body.src).ok) return;
 	const f = F.byId(n.faction), gang = n.role == 'pirate' || !f || f.type == 'criminal';
 	game.falls.push({b: W.body, p: n.s.p.slice(), v: n.s.v.slice(), q: n.s.q.slice(), t0: game.t, puff: 0, n, o: {ship: n.ship.id, f: gang || n.role == 'riftborn' ? null : f.id, me: !!byMe, r: n.role == 'riftborn'}});
