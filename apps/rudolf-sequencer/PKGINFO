@@ -1,0 +1,10 @@
+name = rudolf-sequencer
+version = 1.0.0
+kind = webapp
+title = Sequencer
+summary = Make music on a note grid with Rifthelm's instruments; save it as MIDI, WAV or MP3
+icon = 🎹
+license = GPL-2.0-or-later, LGPL-3.0 (lamejs, the MP3 encoder)
+homepage = https://github.com/merciless146/rudolfos-library
+category = Music
+description = Draw notes on a grid and hear them played: twenty-three synthesized instruments and a drum kit, the ones Rifthelm's music is made with (leads, plucks, pads, basses, guitars, bells), every sound made on the spot, none a recording. Set the tempo, the bar, the grid and a key to keep to; select, move, stretch, copy and undo. Songs are saved as MIDI files for other music programs, and as WAV or MP3 sound files that any player plays and that Sequencer opens again as notes, since the song is kept inside the file. MIDI files from elsewhere open too.

@@ -2319,7 +2319,7 @@ function arrive() {
 	const inCruise = arriveInCruise();
 	game.cruise = {on: inCruise, v: inCruise ? Sc.CRUISE.min * ARRIVE.k : 0, charge: 0}; game.throttle = 0; if (inCruise) { s.v = mul(Fl.forward(s), game.cruise.v); cruEnter() }
 	settle(); colonyTurn(); populate(); wakeMeet(); asReport(d0);   /* (0.9.32: the news of assaults ended on the way) */
-	const o = owner(), who = o ? (game.port && game.port.contested ? 'contested, held by ' : '') + o.name.replace(/^The /, '') : 'unclaimed space';
+	const o = owner(), who = o ? (game.port && game.port.contested ? 'contested, held by ' : '') + o.name.replace(/^The /, '') : game.pro ? proText('school') : 'unclaimed space';
 	if (a.misjump) say('Misjump! The drive locked onto ' + a.star.name + ', near ' + leg.star.name, '#f2a33a');
 	say('Arrived: ' + a.star.name + ' · ' + who + (st ? ' · ' + st.def.name + (st.field && !st.world ? ' in its belt' : st.field ? ' in the rings of ' + game.port.world : ' at ' + game.port.world) : ' · no port'), '#7fd1a8');
 	Snd.cue('arrive');
@@ -2503,7 +2503,7 @@ function update(dt) {
 	Tc.step(game.touch, dt);
 	if (game.air) airStep(dt);   /* (the pilots over a Flashpoint battle: before the wing they are) */
 	if (game.wing && game.wing.N) wingStep(dt);   /* (0.6.1: the wing, docked or not) */
-	if (game.docked) { if (wingKeeper() && game.wingKept) { game.t += dt; const pc = game.pcs; cruStep(dt); combat(dt); if (game.pcs !== pc) return } return }   /* (0.6.2: docked, a host's system goes on for the wing out in it) */
+	if (game.docked) { if (game.pro) proDock(dt); if (wingKeeper() && game.wingKept) { game.t += dt; const pc = game.pcs; cruStep(dt); combat(dt); if (game.pcs !== pc) return } return }   /* (0.6.2: docked, a host's system goes on for the wing out in it) */
 	game.t += dt;
 	game.nvK = Math.max(0, Math.min(1, (game.nvK || 0) + (game.nv ? 1 : -1) * dt * 4));
 	/* the route's next jump, by itself (an assist) */
@@ -4965,7 +4965,7 @@ function openPort() {
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
 		star: game.star, port: dp, ports: game.ports, stationName: onGround ? dp.name : st.name, get day() { return game.day },
-		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
+		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus(); proTell('launched') },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },
 		/* (0.3.8) storage and transfers (hangar.js): where this port is, the ship's state to store with it, and taking
 		   out a stored one */
@@ -4974,7 +4974,7 @@ function openPort() {
 		warEvents: () => game.P.warEvents || [], plotTo: x => { plot(x); return !!game.route },   /* (yards.js: the rumours of ship graveyards sold in the lounge) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = id => storyPlot(id); env.storyDo = (act, who) => storyDo(act, who); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
+	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = id => storyPlot(id); env.storyDo = (act, who) => storyDo(act, who); if (game.pro) env.school = proSchool(); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
 }
 /* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
    and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
@@ -7110,7 +7110,7 @@ function chatActs(body, N) {
 }
 /* ---------------- the tutorial and prologue (prologue.js, prologuewords.js, prologueview.js; docs/plan-rifthelm-prologue.md) ----------------
    Its own page (?prologue), as duels are. game.pro: {rec (the record 'prologue'), S (the session: chapter, lesson, her lines), V (the panel),
-   sets (the settings may be saved: null where an old save stands in their place), by (the device in hand)}. The game tells the session what
+   sets (the settings may be saved: null where an old save stands in their place), signed (the day the pilot signed for the ship)}. The game tells the session what
    happened (proTell, and proStep for the flight); it answers with what she says. Nothing is saved but the record and the settings */
 async function proLoad(setsKept) {
 	let rec = null; try { rec = await RG.load('prologue') } catch (e) {}
@@ -7137,16 +7137,43 @@ function proKey(a) {
 const proText = (id, fill) => Pw.text(id, {lang: I18.lang(), by: inHand(), key: proKey, fill: Object.assign({name: (game.pro && game.pro.rec.name) || Pw.text('nameless', {lang: I18.lang()})}, fill)});
 const proSimple = () => game.settings.controls.scheme == 'simple';
 function proStart() {
-	const q = game.pro; q.V = Pv.create({document, keys: on => RG.wantKeys(on), back: () => { if ($('ov').hidden) hud.focus() },
+	const q = game.pro; q.V = Pv.create({document, keys: on => RG.wantKeys(on), back: () => { if ($('ov').hidden) Port.isOpen() ? Port.focus() : hud.focus() },
 		on: {name: v => { if (Pro.lesson(q.S)) { q.rec.name = Pro.nameOf(v); proTell('named', q.rec.name) } }, again: () => { Pro.again(q.S); Snd.cue('radio'); proShow(); q.V.repeat() }, skip: () => proSkip(), leave: () => proLeave()}});
 	game.msgs = []; if (q.rec.ch > Pro.BUILT) overlay('proEnd');   /* (gone as far as it goes: the record keeps that) */
 	else proBegin(q.rec.ch, true);
 }
 /* a chapter from its own fixed state (fixed), or straight on from the one before, with what was still being said (first) */
 function proBegin(n, fixed, first) {
-	const q = game.pro; Cr.make(game.P, {name: q.rec.name});
-	if (fixed) { fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = Pro.chapter(n).start.fuel; game.nav = null; game.ap = null; game.vision = null; game.msgs = [] }
-	q.S = Pro.begin(n, {simple: proSimple(), first}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); proNext(); persist();
+	const q = game.pro, at = Pro.chapter(n).start; Cr.make(game.P, {name: q.rec.name});
+	if (fixed) { proPurse(); if (Port.isOpen()) Port.close(); fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = at.fuel; game.nav = null; game.ap = null; game.vision = null; game.msgs = []; if (at.docked) { q.S = null; docked() } }
+	q.S = Pro.begin(n, {simple: proSimple(), first}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); if (game.docked && !Port.isOpen()) openPort(); proNext(); persist();
+}
+/* what a chapter begun anew finds in the pilot's pockets: the school's money, an empty hold, no job, nothing signed, and the market as it was */
+function proPurse() { const P = game.P; P.wallet = {SU: Pro.TUNE.money}; P.cargo = {}; P.cost = {}; P.missions = []; P.markets = {}; game.pro.signed = null }
+/* ---- the school's port (Part 3): what port.js asks of it, and what is done there ---- */
+const proHeld = () => (game.P.missions || []).some(m => m.id == Pro.TUNE.run.id);
+const proRun = () => Pro.testRun(G.byId(Pro.PLACE.next), game.day, proText('run.text'), proText('run.need'));
+function proSchool() {
+	const q = game.pro, a = G.byId(Pro.PLACE.star), b = G.byId(Pro.PLACE.next);
+	return {text: id => proText(id, {n: Pro.TUNE.money}), board: () => Pv.board(proText, proRun(), proHeld(), Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Pro.TUNE.run.days), desk: () => Pv.desk(proText, q.signed),
+		may: act => { const no = q.S && Pro.may(q.S, act); if (no) { if (Pro.aside(q.S, 'later.' + no)) proShow(); Snd.cue('refused') } return !no },
+		act: act => { if (act == 'proaccept') proTake(); else if (act == 'prosign') proSign(); else return; Snd.cue('clearance') }};
+}
+function proTake() { if (!proHeld()) game.P.missions.push(proRun()) }
+function proSign() { if (game.pro.signed == null) game.pro.signed = Math.floor(game.day) }
+/* each step while docked: her lines go on, and the lesson is done when what it asks for stands */
+function proDock(dt) {
+	const q = game.pro; if (!q.S || !Pro.lesson(q.S)) return; Pro.step(q.S, dt, proText);
+	for (const ev of Pro.dock(q.S, {fuel: game.fuelU, cells: ship.cells, job: proHeld(), held: Tr.held(game.P), signed: q.signed != null})) proTell(ev);
+	proShow();
+}
+/* a lesson at the port passed over: done for the pilot, with the school's money */
+function proDockSkip(L) {
+	if (L.id == 'launch') { Port.close(); launch(false); hud.focus(); proTell('launched'); return }
+	const P = game.P, g = Pro.TUNE.good, n = Pro.TUNE.load - Tr.held(P);
+	if (L.id == 'refuel') game.fuelU = ship.cells; else if (L.id == 'job') proTake(); else if (L.id == 'desk') proSign();
+	else if (L.id == 'load' && n > 0 && !Tr.buy(P, ship, E.market(game.star, game.day, {port: game.port, P}), g, n, game.day).ok) { P.cargo[g] = (P.cargo[g] || 0) + n; P.cost[g] = E.GOODS[g] }   /* (the money gone: the school's own) */
+	openPortAgain(); proAfter(Pro.skip(game.pro.S));
 }
 /* a new lesson, or the first: what it needs put there */
 function proNext() {
@@ -7162,7 +7189,7 @@ function proAfter(r) {
 function proTell(ev, v) { const q = game.pro; if (q && q.S) proAfter(Pro.tell(q.S, ev, v)) }
 /* a lesson passed over: what it would have left is put right */
 function proSkip() {
-	const q = game.pro, L = Pro.lesson(q.S); if (!L || game.docked) return;
+	const q = game.pro, L = Pro.lesson(q.S); if (!L) return; if (game.docked) { proDockSkip(L); return }
 	if (L.id == 'assist' && !s.fa) toggleFA();
 	if (L.id == 'ask') { if (!st || len(sub(s.p, st.c)) > Atc.ATC.range * 0.9) launch(true); requestDock(); if (Pro.lesson(q.S) != L) return }   /* (Control gives the pad) */
 	if (L.id == 'dock') { docked(); return }
@@ -7181,16 +7208,17 @@ function proStep(dt, input, r) {
 }
 /* her panel as it stands: called when something changed, and each frame drawn (the device in hand, the screen's size) */
 function proShow() {
-	const q = game.pro, V = q.V, S = q.S, L = S && Pro.lesson(S); if (!V) return; if (!L || !$('ov').hidden) { V.show(null); return }
-	const id = Pro.shown(S), [n, of] = Pro.count(S), hs = game.settings.hud.size / 100, small = !!(touchShown() && (W < 700 || Hh < 500)), ins = small ? safeInset() : {t: 0};
+	const q = game.pro, V = q.V, S = q.S, L = S && Pro.lesson(S); if (!V) return; const port = Port.isOpen(); if (!L || !$('ov').hidden) { V.show(null); V.dock(null); return }
+	const id = Pro.shown(S), [n, of] = Pro.count(S), hs = game.settings.hud.size / 100, small = !!((port || touchShown()) && (W < 700 || Hh < 500)), ins = small ? safeInset() : {t: 0};
 	if (q.line !== id) { q.line = id; Snd.cue('radio') }
 	/* (at the right, clear of the messages, the crosshair and the target's card, and under the touch buttons there. On a phone: upright, under
 	   the target's card; on its side, in the top left corner, over that card. Its buttons are in the menu there: no room for both) */
 	const land = W > Hh, row = !small && touchShown() ? Math.max(0, ...touchLayout().buttons.filter(b => b.y < 60 && b.x > W / 2).map(b => b.y + b.h + 8)) : 0;
-	const sz = small ? 12.5 : 14 * Math.max(0.85, Math.min(1.5, hs)), width = Math.round(small ? land ? Math.min(330, W / 2 - 90) : Math.min(W - 24, 420) : Math.max(280, Math.min(W * 0.31, 390 * Math.max(1, hs))));
+	const sz = small ? 12.5 : port ? 14 : 14 * Math.max(0.85, Math.min(1.5, hs)), width = Math.round(small ? land ? Math.min(330, W / 2 - 90) : Math.min(W - 24, 420) : Math.max(280, Math.min(W * 0.31, 390 * Math.max(1, hs))));
 	V.show({who: proText('who'), chapter: proText('chapter', {n: S.ch, name: proText('ch.' + Pro.chapter(S.ch).id)}), say: proText(id), tw: proText('task'), task: proText(L.task, {n, of}), count: L.need.n || of < 2 ? '' : proText('of', {n, of}),
 		name: L.id == 'name' ? {label: proText('nameLabel'), max: Pro.TUNE.name, send: proText('send'), was: q.rec.name} : null, again: proText('again'), skip: proText('skip'), leave: proText('leave'),
-		size: sz, solid: small || !!game.settings.a11y.contrast, small, coarse: inHand() == 'touch', width, top: small ? (ins.t || 0) + (land ? 10 : 68 + 118 * hs) : Math.max(34, row), left: small ? land ? (ins.l || 0) + 10 : null : W - width - 16});
+		size: sz, port, solid: small || port || !!game.settings.a11y.contrast, small, coarse: inHand() == 'touch', width, top: small ? (ins.t || 0) + (land ? 10 : 68 + 118 * hs) : Math.max(34, row), left: small ? land ? (ins.l || 0) + 10 : null : W - width - 16});
+	V.dock(port ? $('port') : null, has => Pro.ringAt(L, has)); if (port) V.mark(null);
 }
 /* each frame drawn: the panel, the ring about what is meant, and the gates (sixteen buoys on a hoop, their lamps amber, green once through) */
 function proGateMesh() { const m = Me.box([Pro.TUNE.gate.r, 0, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15]); for (let i = 1; i < 16; i++) { const a = i / 16 * 2 * Math.PI; m.add(Me.box([Math.cos(a) * Pro.TUNE.gate.r, Math.sin(a) * Pro.TUNE.gate.r, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15])) } return m }
@@ -7228,7 +7256,7 @@ function overlay(kind) {
 	btns.textContent = ''; game.ovKind = kind;
 	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b }, home = b => { b.dataset.back = b.dataset.close = 1; return b };   /* (a controller's B and Start: padnav.js) */
 	ov.hidden = false;   /* before pausing, so the pause handler sees the dialog is up */
-	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · unclaimed space');
+	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · ' + (game.pro ? proText('school') : 'unclaimed space'));
 	if (kind == 'help' || kind == 'pause') {
 		RG.pause();
 		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Gamepad: the camera button held opens the radial menu: point with the left stick, and let go. In a menu or a starport, the D-pad moves, A chooses, B goes back.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));

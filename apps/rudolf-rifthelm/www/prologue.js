@@ -7,7 +7,9 @@
      says when it is done), full (a lesson for the Full controls only: with Simple ones it is passed over)}.
    - need: {all: [events]} each of them, in any order; {seq: [events]} one after the other; {n, ev} that many of one.
    - the session: begin(), tell() what happened (an event: lessons end on what the game saw, never on a key), step() the time,
-     fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), skip(), aside() a word in between.
+     fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), dock() what stands at the port (the tanks,
+     the job, the hold, the desk), may() what the port sells to a learner, skip(), aside() a word in between.
+   - ring: what of the starport's buttons is meant, the first that is there: [only while this is there too, or null, the button].
    - the record 'prologue' (fresh, sound, reached): which chapter to go on with. A chapter begins from its own fixed state
      (start), so nothing of the flight is kept.
    Built so far: the chapters up to BUILT. While `open` is false no button in the game leads here. GPL-2.0-or-later. ===== */
@@ -17,11 +19,11 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = a => Math.sqrt(dot(a, a)), norm = a => { const l = len(a) || 1; return mul(a, 1 / l) };
 
-const BUILT = 3, open = false;
+const BUILT = 4, open = false;
 /* Voria, 2.5 pc from the Maw: its starport a Bloom over Voria f, held by no power; and Ixarmos, the next system */
 const PLACE = {star: '0,0,-1/4273#6', next: '0,0,-1/4273#14', day: 200, hull: 'wren', port: {cls: 'bloom', world: 'Voria f', owner: null, capital: true, core: true}};
 /* (starting values, to be tuned in play) */
-const TUNE = {quiet: 25, turn: 0.6, quick: [30, 0.15], still: 2, slide: 0.5, gates: 4, gate: {r: 70, first: 800, step: 700, off: 130, keep: 1100}, name: 24};
+const TUNE = {quiet: 25, turn: 0.6, quick: [30, 0.15], still: 2, slide: 0.5, gates: 4, gate: {r: 70, first: 800, step: 700, off: 130, keep: 1100}, name: 24, money: 1000, load: 2, good: 'Machinery', run: {id: 'pro-run', pay: 150, days: 10}};
 /* from which chapter on a thing may be done: before it she says that it comes later */
 const HOLDS = {dock: 3, map: 5, cruise: 5, jump: 5};
 
@@ -36,7 +38,14 @@ const CHAPTERS = [
 		{id: 'gates', say: ['gates'], task: 'gates.task', other: 'gates.other', need: {n: TUNE.gates, ev: 'gate'}}]},
 	{id: 'coming', start: {fuel: 1}, lessons: [
 		{id: 'ask', say: ['ask'], task: 'ask.task', other: 'ask.other', need: {all: ['cleared']}, after: () => ['ask.done']},
-		{id: 'dock', say: ['dock'], task: 'dock.task', other: 'dock.other', need: {all: ['docked']}, back: {revoked: ['ask', 'dock.revoked']}}]}];
+		{id: 'dock', say: ['dock'], task: 'dock.task', other: 'dock.other', need: {all: ['docked']}, back: {revoked: ['ask', 'dock.revoked']}}]},
+	/* (at the port what stands is asked, not what was pressed: whoever took the job before the fuel has done both) */
+	{id: 'starport', start: {fuel: 1, docked: true}, lessons: [
+		{id: 'refuel', say: ['port.1', 'port.2'], task: 'refuel.task', other: 'refuel.other', need: {all: ['refuelled']}, ring: [[null, '[data-act="refuel"]:not([disabled])']]},
+		{id: 'job', say: ['job'], task: 'job.task', other: 'job.other', need: {all: ['accepted']}, ring: [[null, '[data-act="proaccept"]'], [null, '[data-screen="bulletin"]']]},
+		{id: 'load', say: ['load'], task: 'load.task', other: 'load.other', need: {all: ['loaded'], of: TUNE.load}, ring: [['.pt-row.on[data-good="' + TUNE.good + '"]', '[data-act="buy"][data-n="1"]:not([disabled])'], [null, '.pt-row[data-good="' + TUNE.good + '"]'], [null, '[data-screen="market"]']]},
+		{id: 'desk', say: ['desk'], task: 'desk.task', other: 'desk.other', need: {all: ['signed']}, ring: [[null, '[data-act="prosign"]'], [null, '[data-screen="contacts"]']], after: () => ['desk.done']},
+		{id: 'launch', say: ['launch'], task: 'launch.task', other: 'launch.other', need: {all: ['launched']}, ring: [[null, '[data-act="launch"]'], [null, '[data-screen="launch"]']]}]}];
 const chapter = n => CHAPTERS[n - 1] || null;
 
 /* ---- the session ---- */
@@ -55,16 +64,17 @@ function next(S) {
 	fresh0(S); S.over = !L[S.i];
 	if (!S.over) S.lines.push(...lines(L[S.i].say));
 }
-function fresh0(S) { S.got = []; S.idle = 0; S.turned = [0, 0, 0]; S.slid = 0; S.told = false; S.was = null; S.through = [] }
-/* how far it has come: [done, of] */
-function count(S) { const L = lesson(S); if (!L) return [0, 0]; const N = L.need; return [S.got.length, N.n || (N.all || N.seq).length] }
+function fresh0(S) { S.got = []; S.level = 0; S.idle = 0; S.turned = [0, 0, 0]; S.slid = 0; S.told = false; S.was = null; S.through = [] }
+/* how far it has come: [done, of] (of: an amount, the tonnes aboard) */
+const wants = N => N.n || (N.all || N.seq).length;
+function count(S) { const L = lesson(S); if (!L) return [0, 0]; const N = L.need; return N.of ? [Math.min(S.level, N.of), N.of] : [S.got.length, wants(N)] }
 /* something happened. Null when it is nothing to this lesson; else {done: the lesson is, over: the chapter is, id} */
 function tell(S, ev, v) {
 	const L = lesson(S); if (!L) return null; const N = L.need;
 	if (L.back && L.back[ev]) { const [to, say] = L.back[ev], k = chapter(S.ch).lessons.findIndex(x => x.id == to); S.i = k; fresh0(S); S.lines = lines([say]); return {back: true, id: to} }
 	if (N.n ? ev != N.ev : N.seq ? ev != N.seq[S.got.length] : !N.all.includes(ev) || S.got.includes(ev)) return null;
 	S.got.push(ev); S.idle = 0;
-	const [a, b] = count(S); if (a < b) return {done: false, id: L.id};
+	if (S.got.length < wants(N)) return {done: false, id: L.id};
 	return finish(S, L, v);
 }
 function finish(S, L, v) { S.lines = lines(L.after ? L.after(v) : []); next(S); return {done: true, over: S.over, id: L.id} }
@@ -97,6 +107,17 @@ function fly(S, o, dt) {
 	if (L.id == 'gates' && S.gates) { for (const g of S.gates) if (S.was && !S.through.includes(g.n) && passed(g, S.was, o.p)) { S.through.push(g.n); out.push('gate') } S.was = o.p.slice() }
 	return out;
 }
+/* what stands at the port. o: {fuel, cells, job (the test run is taken), held (tonnes aboard), signed}. The events */
+const STANDS = {refuel: o => o.fuel >= o.cells - 0.05 && 'refuelled', job: o => o.job && 'accepted', load: o => o.held >= TUNE.load && 'loaded', desk: o => o.signed && 'signed'};
+function dock(S, o) { const L = lesson(S); if (!L) return []; S.level = L.id == 'load' ? o.held : 0; const e = STANDS[L.id] && STANDS[L.id](o); return e ? [e] : [] }
+/* what the school's port does for a learner: null, or what she says instead ('later.' + it). The ship is the school's: it is not sold,
+   changed or insured here; and nobody launches before the rest is done */
+const DOES = ['menu', 'refuel', 'tankfuel', 'repair', 'restock', 'buy', 'sell', 'proaccept', 'prosign', 'pin', 'unpin', 'sizereset'];
+const may = (S, act) => act == 'launch' ? (lesson(S) || {}).id == 'launch' ? null : 'launch' : DOES.includes(act) ? null : 'yard';
+/* the ring's button: has(sel) says whether the page has one */
+const ringAt = (L, has) => { const r = L && L.ring && L.ring.find(([when, sel]) => (!when || has(when)) && has(sel)); return r ? r[1] : null };
+/* the test run, as the board posts it and as it is taken. to: the star; text, need: its words */
+const testRun = (to, day, text, need) => ({id: TUNE.run.id, kind: 'prologue', type: 'run', star: {id: to.id, name: to.name, at: [to.x, to.y, to.z]}, text, need, reward: TUNE.run.pay, currency: 'SU', due: Math.floor(day) + TUNE.run.days});
 /* ---- the gates ---- */
 /* four ahead of the ship (p, looking along f, up u), first left and right of its way, in a line that keeps clear of the port at c:
    {n, p (its middle), f (the way through), r, u} */
@@ -128,6 +149,6 @@ function sound(x) {
 /* a chapter done: the record goes on to the next */
 function reached(rec, done) { rec.ch = Math.min(ALL, done + 1); rec.top = Math.max(rec.top, rec.ch); return rec }
 
-const RiftPrologue = {BUILT, open, PLACE, TUNE, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, lay, passed, gateNext, fresh, sound, reached, nameOf};
+const RiftPrologue = {BUILT, open, PLACE, TUNE, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, may, ringAt, testRun, lay, passed, gateNext, fresh, sound, reached, nameOf};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftPrologue; else root.RiftPrologue = RiftPrologue;
 })(typeof window != 'undefined' ? window : globalThis);
