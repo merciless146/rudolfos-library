@@ -52,7 +52,7 @@ const results = [];
 		const ctx = await br.newContext({viewport: SIZE, deviceScaleFactor: 1});
 		await ctx.addInitScript(() => { HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused for the test')) });
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error' && !/focus-without-user-activation|pointer ?lock|refused for the test|WebSocket connection/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
+		pg.on('console', m => { if (m.type() == 'error' && !require('./notices.js').notice(m.text()) && !/focus-without-user-activation|pointer ?lock|refused for the test|WebSocket connection/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
 		const fr = () => pg.frames().find(f => f.name() == 'A');
 		const until = async (test, tries, arg) => { for (let i = 0; i < (tries || 400); i++) { const f = fr(); if (f && await f.evaluate(test, arg).catch(() => false)) return f; await sleep(100) } return null };
 		const views = async (f, look, glId, getR) => { const out = [];

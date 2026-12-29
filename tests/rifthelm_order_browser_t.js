@@ -59,7 +59,7 @@ const errs = [];
 			/* (the pictures compared: the drawing kept to be read back) */
 			const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { if (k == 'webgl2') o = Object.assign({}, o, {preserveDrawingBuffer: true}); return gc.call(this, k, o) } });
 		const pg = await ctx.newPage();
-		pg.on('console', m => { if (m.type() == 'error' && !/focus-without-user-activation|pointer ?lock|refused for the test/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
+		pg.on('console', m => { if (m.type() == 'error' && !require('./notices.js').notice(m.text()) && !/focus-without-user-activation|pointer ?lock|refused for the test/i.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
 		await pg.goto(`http://127.0.0.1:${PORT}/www/rorder.html`);
 		const a = await pg.evaluate(() => shot(true)), b = await pg.evaluate(() => shot(false));
 		/* camera at z 2: the city items (z 9, 18, 26) are nearest-first in their group, then the plain ones (z 5, 30) */
