@@ -22,6 +22,8 @@ const CLOUD = {
 	/* [bars, cover]: straight lines between, by the logarithm of the pressure */
 	byBars: [[0.05, 0], [0.3, 0.15], [1, 0.5], [3, 0.75], [10, 1]],
 	wet: 1.15, dry: 0.6, warm: [285, 330],   /* (a warm world with water has more; one without water fewer) */
+	waste: 0.45,   /* the most cloud over a Wasteland (Part 9 item 1): its thick haze stands for the rest, and the ruined ground shows; and its clouds are soiled */
+	soiled: [0.84, 0.76, 0.66],
 	drift: 12, storm: 3,   /* game days: once round the world; a storm's forming and fading */
 	/* the field: the warp's size and reach, the three sizes of noise [how many across the radius, weight], the stretch of a band, the high ground's share, the locked storm's */
 	warp: [2, 0.7], oct: [[2.4, 0.5], [6.5, 0.32], [14.6, 0.18]], band: 0.45, high: 0.03, eye: [0.55, 0.95, 0.35],
@@ -48,6 +50,7 @@ function cover(p) {
 	let c = 1; for (let i = 1; i < T.length; i++) if (b <= T[i][0]) { const k = (Math.log10(b) - Math.log10(T[i - 1][0])) / (Math.log10(T[i][0]) - Math.log10(T[i - 1][0])); c = T[i - 1][1] + (T[i][1] - T[i - 1][1]) * k; break }
 	/* (a dry world has fewer, but air thick enough veils any world: the dryness counts for less from 3 bars up, and for nothing at 10) */
 	if (p.water && p.Ts >= CLOUD.warm[0] && p.Ts <= CLOUD.warm[1]) c *= CLOUD.wet; else if (!p.water) c *= CLOUD.dry + (1 - CLOUD.dry) * Math.max(0, Math.min(1, (Math.log10(b) - Math.log10(3)) / (1 - Math.log10(3))));
+	if (p.type == 'Wasteland') c = Math.min(c, CLOUD.waste);
 	return Math.max(0, Math.min(1, Math.round(c * 1000) / 1000));
 }
 /* how many bands: a world that turns once a day has three; a fast one up to seven, a slow one, or a locked one, one */
@@ -89,7 +92,7 @@ function params(p, day, seed) {
 	const lk = lookOf(p), c = cover(p); if (!lk || c <= 0) return null;
 	const K = LOOKS[lk], sd = ((seed || 1) >>> 0) % 4096, ph = (sd % 97) / 97, turn = (day || 0) / CLOUD.drift + ph, st = (day || 0) / CLOUD.storm + ph * 7, e = Math.floor(st), f = st - e;
 	/* (a whole veil has no edge to stand above: its level is under everything) */
-	return {look: lk, cover: c, col: K.col, alpha: K.alpha, edge: K.edge, level: c >= 0.995 ? -1 : levelFor(c), bands: bandsOf(p), locked: !!p.locked, seed: sd,
+	return {look: lk, cover: c, col: p.type == 'Wasteland' ? K.col.map((v, i) => v * CLOUD.soiled[i]) : K.col, alpha: K.alpha, edge: K.edge, level: c >= 0.995 ? -1 : levelFor(c), bands: bandsOf(p), locked: !!p.locked, seed: sd,
 		drift: 2 * Math.PI * (turn - Math.floor(turn)), epoch: e % 1000, blend: f * f * (3 - 2 * f)};
 }
 /* a world's colour from afar with its clouds over it (for the far-off dot, so a world does not change colour as it is neared) */

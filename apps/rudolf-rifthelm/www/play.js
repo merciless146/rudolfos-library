@@ -5228,7 +5228,7 @@ function draw() {
 			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
 			const cp = cloudOf(b); b.cloudNow = cp;
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo: atmo && ultraOn() && Mw5.airGlow(b.src) || atmo, map: b.mapNow, cloud: far ? null : cp, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
-				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: cp ? Cd.tinted(pal, cp) : pal} : null});   /* (from afar, its colour with its clouds over it) */
+				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: Mw5.hazed(cp ? Cd.tinted(pal, cp) : pal, wm && wm.haze)} : null});   /* (from afar, its colour with its clouds over it, and a Wasteland's haze over both) */
 			/* (M6.1, "Crowded light") mid-pass: the neighbour's light on the far side of every world, in its colour (the
 			   starlight the renderer already puts opposite the sun, made that much stronger: no new light in the shader) */
 			if (game.pass) { const pc = Me.starColour(game.pass.T), k = Core.CORE.pass.light * game.pass.k, it = items[items.length - 1]; it.lc = [1, 1, 1]; it.ac = [1 + pc[0] * k, 1 + pc[1] * k, 1 + pc[2] * k] }
