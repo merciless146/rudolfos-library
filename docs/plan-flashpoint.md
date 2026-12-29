@@ -566,8 +566,9 @@ throat rather than recorded (no one's voice is in it), one for each people; pain
 in a row; the shield's hit the suit's tone; efforts, three deaths; heavy frames through the suit; calls (the cannon taken,
 rounds wanted, man down) in each people's own tongue, captioned with the caller's name. Items 2 and 8 in first person: the
 wearer's own arms on the grips, dirtied with the weapon from the hands up. Item 3's bash (*start*): 55 damage within 1.9 m,
-every 0.9 s, landing after 0.15 s; what it kills is downed; bots do it too. Not yet: dirt changing with the weather
-(washed off, melted) and each maker's own look.
+every 0.9 s, landing after 0.15 s; what it kills is downed; bots do it too. Dirt changing with the weather
+(washed off, melted) came with Stage D (Part D10, `fp-soil.js`); each maker's own look with 0.33.0. Not yet: snow melting by
+fires.
 The owner, 2026-12-09: "Consider the humanoid models in Tremulous and how their joints/movement/controls work, along with
 their vocal responses to impacts or damage. Overhaul the appearance of Flashpoint's humanoid player models." Ideas only;
 nothing of Tremulous's is copied.

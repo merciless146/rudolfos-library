@@ -42,6 +42,7 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
+const So = isNode ? require('./fp-soil.js') : root.RiftFpSoil;
 const Gr = () => isNode ? require('./fp-gear.js') : root.RiftFpGear, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms;
 const COND = ['clear', 'haze', 'storm'], STORM_AIM = 1.5, SURGE = 0.125, SENTRY = {hp: [0, 250, 350, 480], dmg: [0, 5, 7, 9], every: 0.12, reach: 32, cost: [250, 300, 400]};
 /* (0.35.0) the gates and the wall: a giant's blow on them WALL.giant times its melee, a burst WALL.burst times its blast; repair
@@ -194,7 +195,7 @@ function endWave(S, won, api) {
 		if (bw.lost >= LOSE) { end(S, 'B', 'planted', api); return } api.say(S, 'A', 'again', {n: bw.wave + 1, left: LOSE - bw.lost}); api.ev(S, 'waveend', {won: false, n: bw.wave + 1}) }
 	bw.phase = 'break'; bw.breakT = BREAK; bw.breakFor = 0; bw.seed = null; bw.hive = null; bw.queue = [];
 	/* everyone back and whole for the next */
-	for (const u of S.units) { if (u.rift) continue; if (u.state != 'alive') { u.respawn = 0; if (u.state == 'downed') { u.state = 'alive'; u.downs = 0 } else api.respawn(S, u) } whole(S, u); u.dirt = Math.max(0, (u.dirt || 0) - 0.3) }
+	for (const u of S.units) { if (u.rift) continue; if (u.state != 'alive') { u.respawn = 0; if (u.state == 'downed') { u.state = 'alive'; u.downs = 0 } else api.respawn(S, u) } whole(S, u); So.add(S, u, -0.3) }
 	if ((bw.walls || []).some(w => w.hp < w.max)) api.say(S, 'A', 'mend');   /* (0.35.0) */
 	botsBuy(S, api) }
 function end(S, who, how, api) { const bw = S.bw; S.over = S.t; S.winner = who; S.how = how; bw.phase = 'over'; api.say(S, 'A', who == 'A' ? 'won' : how == 'walker' ? 'walker' : 'beaconlost'); api.ev(S, 'ended', {winner: who, how}) }

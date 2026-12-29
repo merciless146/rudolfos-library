@@ -34,6 +34,7 @@
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
+const So = isNode ? require('./fp-soil.js') : root.RiftFpSoil;
 const Dr = () => isNode ? require('./fp-dread.js') : root.RiftFpDread;
 const As = () => { try { return isNode ? require('../assaults.js') : root.RiftAssaults } catch (e) { return null } };
 const DT = 1 / 30;
@@ -118,7 +119,7 @@ function send(S, side, kind, x, z, by, api, yaw, air) {
 function lance(S, q, api) { q.done = true; const gy = S.F.groundAt(q.x, q.z);
 	api.ev(S, 'orbstrike', {side: q.side, x: q.x, y: gy, z: q.z, by: q.by}); S.hits.push({x: q.x, y: gy + 1, z: q.z, t0: S.t, big: true});
 	for (const v of S.units) { if (v.side == q.side || v.rift || v.state == 'dead' || v.state == 'pod') continue; const d = Math.hypot(v.x - q.x, v.z - q.z); if (d >= CALL.R) continue;
-		v.dirt = Math.min(1, (v.dirt || 0) + 0.15);
+		So.add(S, v, 0.15);
 		if (v.state == 'downed') { api.finish(S, v, q.by); continue }
 		const was = live(v), dmg = d < CALL.KILL ? 1e4 : CALL.DMG * (CALL.R - d) / (CALL.R - CALL.KILL); api.hurt(S, v, dmg, q.by, true, false); if (was) api.ev(S, 'hit', {id: v.id, by: q.by, head: false}) } }
 /* (0.26.0) where a strafing run's fire is along its line at a moment (m from the line's middle, -LEN/2 to +LEN/2), and a point's
@@ -132,7 +133,7 @@ function strafeStep(S, q, api) { const t = S.t; if (t < q.start) return; if (!q.
 	if (Math.round(t / DT) % 2 == 0 && f < CALL.LEN / 2) { const sx = (S.Rc() - 0.5) * 2 * CALL.WIDE * 0.6, x = q.x + q.dx * f + q.dz * sx, z = q.z + q.dz * f - q.dx * sx; S.hits.push({x, y: S.F.groundAt(x, z) + 0.2, z, t0: t}) }
 	for (const v of S.units) { if (v.side == q.side || v.rift || q.hit[v.id] || !live(v)) continue; const p = against(q, v.x, v.z);
 		if (p.off >= CALL.WIDE || p.along < -CALL.LEN / 2 - 0.5 || p.along > f) continue; q.hit[v.id] = true;
-		v.dirt = Math.min(1, (v.dirt || 0) + 0.05); api.hurt(S, v, CALL.SDMG * (1 - 0.5 * p.off / CALL.WIDE), q.by, false, false); api.ev(S, 'hit', {id: v.id, by: q.by, head: false}) }
+		So.add(S, v, 0.05); api.hurt(S, v, CALL.SDMG * (1 - 0.5 * p.off / CALL.WIDE), q.by, false, false); api.ev(S, 'hit', {id: v.id, by: q.by, head: false}) }
 	if (t >= q.end) q.done = true }
 /* a soldier wanting a drop's goods: its shield under half, a weapon's reserve under half, or a grenade spent */
 const short = u => u.sh < u.suit.sh * 0.5 || u.nades < u.suit.nades || Object.keys(u.suit.w).some(w => u.ammo[w] && u.suit.w[w].reserve > 0 && u.ammo[w].res < u.suit.w[w].reserve * 0.5);

@@ -705,8 +705,8 @@ function warRecord(c, S, won, flip) {   /* (0.39.0) flip: the player was on the 
 		return {effort: r.event ? r.event.effort : 0, a: r.assault, h: As.hulls(r.assault, c.side, c.fday, ev)} } }
 	const e = As.groundEvent({id, war: c.war, system: c.system, side: c.side, world: c.world, won, mode, day: c.fday}); if (e && !ev.some(x => x && x.id == e.id)) ev.push(e);
 	return {effort: e ? e.effort : 0, a: null} }
-/* (0.6.0) dirt by the place and its weather; (0.11.0) less of it in a confined place that is mostly indoors and paved (its DIRT) */
-function dirtOf(c) { const d = window.RiftFpBody.dirtFor(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null), F = c.field && window.RiftFpHalls ? window.RiftFpHalls.field(c.field) || (window.RiftFpRoad && window.RiftFpRoad.field(c.field)) : null; if (F && F.DIRT) d.rate *= F.DIRT; return d }
+/* (0.6.0) dirt by the place and its weather; (0.11.0) less of it in a confined place that is mostly indoors and paved (its DIRT); what the weather does to it: fp-soil.js */
+function dirtOf(c) { const F = c.field && window.RiftFpHalls ? window.RiftFpHalls.field(c.field) || (window.RiftFpRoad && window.RiftFpRoad.field(c.field)) : null; return window.RiftFpSoil.place(c.P ? {type: c.wtype, Ts: c.P.body.src && c.P.body.src.Ts, air: c.P.body.atmo ? 1 : 0} : null, c.W ? Sk.wxAt(c.W, 0) : null, F && F.DIRT) }
 /* (0.3.0) the suit the player wears: the fitting as its stock allows, how many clones' worth there is, and the
    Standard gear once it runs out (fp-battle.js) */
 function suitOf(m) { const f = M.fitting(m), n = Gr.clones(f, m.stock); return {suit: Gr.derive(Gr.effective(f, m.stock)), clones: n == Infinity ? null : n, suitStd: Gr.derive(Gr.effective(f, {}))} }

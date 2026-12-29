@@ -51,8 +51,8 @@ function skel(build, size) {
 /* ---------- the finish: worn paint, and dirt by kind and step ---------- */
 const DIRT = {mud: [0.21, 0.165, 0.115], snow: [0.86, 0.88, 0.91], dust: [0.6, 0.5, 0.36], ash: [0.15, 0.145, 0.14]};
 const METAL = [0.5, 0.51, 0.52], UNDER = [0.15, 0.16, 0.17], SOLE = [0.08, 0.08, 0.085], SOOT = [0.06, 0.06, 0.06];
-/* sideCol: {field, second, visor}; seed: the soldier's own wear; dirt: {kind, step 0..3}; H: the body's height
-   (dirt climbs to a share of it); look (0.33.0, fp-look.js forBody): {plate, pack}, the makers' looks: Contraband plates
+/* sideCol: {field, second, visor}; seed: the soldier's own wear; dirt: {kind, step 0..3, thin}; H: the body's height
+   (dirt climbs to a share of it); thin: mud rinsed by rain above the knees (fp-soil.js); look (0.33.0, fp-look.js forBody): {plate, pack}, the makers' looks: Contraband plates
    scuffed, and the kinds 'trim' (bright metal), 'scuff' (the pack's metal, scuffed) and 'm:pb', 'm:pm', 'm:kb', 'm:km' (the
    plates' and the pack's maker's band and mark, painted and worn as the plates are) */
 const TRIM = [0.6, 0.61, 0.6];
@@ -61,7 +61,7 @@ function finish(sideCol, seed, dirt, H, look) {
 	const field = sat(mixc(hex(sideCol.field), [0.45, 0.45, 0.43], 0.22)).map(x => x * 0.86), second = sat(mixc(hex(sideCol.second), [0.35, 0.35, 0.33], 0.2)).map(x => x * 0.85);
 	const L = look || {}, cbPlate = !!(L.plate && L.plate.tier == 'cb'), paint = c => c ? sat(c).map(x => x * 0.86) : METAL;
 	const MK = {pb: paint(L.plate && L.plate.band), pm: paint(L.plate && L.plate.mark), kb: paint(L.pack && L.pack.band), km: paint(L.pack && L.pack.mark)};
-	const dk = dirt && DIRT[dirt.kind] ? DIRT[dirt.kind] : DIRT.mud, step = dirt ? clamp(dirt.step | 0, 0, 3) : 0, reach = [0.08, 0.55, 1.05, 1.62][step] * (H || 1.8) / 1.8;
+	const dk = dirt && DIRT[dirt.kind] ? DIRT[dirt.kind] : DIRT.mud, step = dirt ? clamp(dirt.step | 0, 0, 3) : 0, reach = [0.08, 0.55, 1.05, 1.62][step] * (H || 1.8) / 1.8, knee = 0.55 * (H || 1.8) / 1.8, thin = !!(dirt && dirt.thin);
 	return (kind, hAt) => (p, n) => {
 		const h = hAt(p), nz = N(p[0] * 9 + seed, p[1] * 9, p[2] * 9, seed), nz2 = N(p[0] * 31, p[1] * 31 + seed, p[2] * 31, seed + 5), nz3 = N(p[0] * 14 + 3, p[1] * 14, p[2] * 14 + seed, seed + 9);
 		const mk = kind[1] == ':' ? MK[kind.slice(2)] : null;
@@ -72,9 +72,10 @@ function finish(sideCol, seed, dirt, H, look) {
 		if ((cbPlate && kind == 'plate') || kind == 'scuff') { const sc = N(p[0] * 11 + seed, p[1] * 120, p[2] * 11, seed + 17); c = c.map(x => x * 0.82); if (nz2 > 0.6) c = mixc(c, METAL, 0.7); if (sc > 0.8) c = mixc(c, [0.62, 0.62, 0.6], 0.55) }
 		if (kind == 'soot') c = mixc(c, METAL, 0.15 * nz2);
 		/* dirt from the ground up: to its reach a coat (patchy at its edge), spatters a little above */
-		const k = clamp((reach - h) / 0.35, 0, 1) * (0.72 + 0.28 * nz3) + (step && nz2 > 0.86 && h < reach + 0.4 ? 0.35 : 0);
+		let k = clamp((reach - h) / 0.35, 0, 1) * (0.72 + 0.28 * nz3) + (step && nz2 > 0.86 && h < reach + 0.4 ? 0.35 : 0);
+		if (thin) k *= 1 - 0.7 * clamp((h - knee) / 0.15, 0, 1);   /* (streaks of it left above the knees) */
 		if (k > 0) c = mixc(c, dk, clamp(k, 0, 0.85) * (h > 1.3 ? 0.7 + 0.3 * nz2 : 1));
-		if (n && n[1] > 0.6 && step) c = mixc(c, dk, 0.12 * step * nz);   /* (settled on what faces up) */
+		if (n && n[1] > 0.6 && step) c = mixc(c, dk, 0.12 * step * nz * (thin ? 0.3 : 1));   /* (settled on what faces up) */
 		return [c[0], c[1], c[2], 0] } }
 /* ---------- the meshes ---------- */
 const mesh = () => new Me.Mesh();
@@ -224,11 +225,11 @@ function viewArms(K, to, A, z) {
 	return out }
 const scl9 = (m, z) => m.map(x => x * z);
 /* a weapon's copy with the place's dirt on it, in patches from spatters to a coat: the stock, the grips and round the muzzle
-   first; what is lit stays clean */
-function soil(g, kind, step, mz) {
-	const m = mesh(); for (const k of ['p', 'n', 'c']) m[k] = Array.from(g[k]); if (!step) return m; const d = DIRT[kind] || DIRT.mud, cover = [0, 0.22, 0.4, 0.62][step];
+   first; what is lit stays clean. thin: rinsed by rain, half as much */
+function soil(g, kind, step, mz, thin) {
+	const m = mesh(); for (const k of ['p', 'n', 'c']) m[k] = Array.from(g[k]); if (!step) return m; const d = DIRT[kind] || DIRT.mud, cover = [0, 0.22, 0.4, 0.62][step] * (thin ? 0.5 : 1);
 	for (let i = 0; i < m.p.length; i += 9) { const j = i / 3 * 4, c = [0, 1, 2].map(q => (m.p[i + q] + m.p[i + 3 + q] + m.p[i + 6 + q]) / 3), w = c[2] < 0.02 || c[2] > (mz || 0.5) - 0.1 ? 1.25 : c[1] < 0 ? 1.1 : 0.75;
-		for (let q = 0; q < 3; q++) { const a = j + q * 4; if (m.c[a + 3] > 0.1) continue; const p = [m.p[i + q * 3], m.p[i + q * 3 + 1], m.p[i + q * 3 + 2]], n = N(p[0] * 23 + 1, p[1] * 23, p[2] * 17, 13), k = clamp((n - (1 - cover * w)) / 0.22, 0, 0.82) + 0.04 * step; for (let z = 0; z < 3; z++) m.c[a + z] += (d[z] * 0.9 - m.c[a + z]) * Math.min(0.8, k) } }
+		for (let q = 0; q < 3; q++) { const a = j + q * 4; if (m.c[a + 3] > 0.1) continue; const p = [m.p[i + q * 3], m.p[i + q * 3 + 1], m.p[i + q * 3 + 2]], n = N(p[0] * 23 + 1, p[1] * 23, p[2] * 17, 13), k = clamp((n - (1 - cover * w)) / 0.22, 0, 0.82) + 0.04 * step * (thin ? 0.5 : 1); for (let z = 0; z < 3; z++) m.c[a + z] += (d[z] * 0.9 - m.c[a + z]) * Math.min(0.8, k) } }
 	return m }
 /* the bash, by its age in seconds: drawn back a little (below 0), through (1 as it lands, at 0.15 s) and back */
 const swing = a => !(a >= 0 && a < 0.5) ? 0 : a < 0.07 ? -0.35 * a / 0.07 : a < 0.15 ? -0.35 + 1.35 * (a - 0.07) / 0.08 : 1 - (a - 0.15) / 0.35;
