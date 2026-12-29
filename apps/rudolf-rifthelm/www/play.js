@@ -48,10 +48,10 @@
      an airless world's surface (no landing yet).
    - Black holes are wormholes: with an alien dimensional phaser fitted, J within 2,000 km of one phases through to
      a random star anywhere in the galaxy. Phasers and alien relay boosters are built from blueprints found in
-     ruins, by an artifact broker (a station contact).
+     ruins, by an artificer (a contact at some systems' main ports: artificer.js).
    - The Maw, the black hole at the centre, leads into the Rift (galaxy.js): the galaxy upside down (its habitable worlds living worlds or Wastelands: galaxy.js riftLife), with
      no powers, only about 1,600 Precursor anchorages (one at the Maw) and the Riftborn (encounters.js), its own ores and the Precursors' ruins,
-     whose blueprints a broker builds into Precursor modules and hulls (outfit.js, ships.js). The Maw there leads home.
+     whose blueprints an artificer makes into Precursor modules and hulls (outfit.js, ships.js). The Maw there leads home.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -1310,11 +1310,11 @@ function gsVault(g, pz) {
 	for (let i = 0; i < c.tons; i++) { const ang = i / c.tons * Math.PI * 2; game.cans.push(Ca.make(c.good, add(a.pos, add(mul(a.up, 2), add(mul(a.rot.slice(0, 3), Math.cos(ang) * pz.r * 0.55), mul(a.rot.slice(3, 6), Math.sin(ang) * pz.r * 0.55)))), v, game.t)) }
 	say('The vault opens: ' + c.tons + ' t of ' + c.good + ' set out on the plaza. Lift off and scoop them with the hatch (I)', '#f2d36a');
 	/* (L4.5) a Precursor vault: its own Precursor blueprint (a hull 15%, a weapon 20%, a module 50%) and always a lodestone */
-	if (c.preBp != null) { const bp = O.precursorFrom(G.rng(c.preBp), St.SURVEY.pre.bp); if (bp && O.learn(P, bp)) say('In the vault: a blueprint for ' + O.bpName(bp) + '. An artifact broker can build it, with goods from both sides of the Maw.', '#c9a0ff') }
+	if (c.preBp != null) { const bp = O.precursorFrom(G.rng(c.preBp), St.SURVEY.pre.bp); if (bp && O.learn(P, bp)) say('In the vault: a blueprint for ' + O.bpName(bp) + '. An artificer can make it, with goods from both sides of the Maw.', '#c9a0ff') }
 	if (c.lodestone && window.RiftArtifacts) { const Ar = window.RiftArtifacts, ld = Ar.lodestone(game.star.id, g.x);
 		if (ld && Ar.add(P, ld)) say('At the vault\'s heart: ' + Ar.nameOf(ld) + ', a lodestone. A Precursor navigation key: it hums toward the Core. Artifact brokers buy one for ' + Ar.ART.lodestone.toLocaleString('en') + ' SU', '#c9a0ff');
 		else if (ld && (P.artifacts || []).length >= Ar.ART.max) say('A lodestone, but your records hold ' + Ar.ART.max + ' finds already: sell or hand some on at an artifact broker', '#f2a33a') }
-	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it.', '#c9a46a');
+	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artificer can make it.', '#c9a46a');
 	gsFindArt(g, 'v');   /* (L4.3) the vault's find */
 	X.groundDone(P, game.star, g.x); settle();
 	const told = vtOpened(g), wv = told && g.x.story > 0 ? 0 : St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
@@ -4468,7 +4468,7 @@ function surveyed(b) {
 		const cr = G.rng(G.hashStr('cache:' + game.star.id + ':' + p.name)), pre = !!p.precursor, good = pre ? 'Precursor Relics' : 'Artefacts', k = pre ? 1 + Math.floor(cr() * 3) : 2 + Math.floor(cr() * 3), up = norm(sub(s.p, b.pos)), f = Fl.forward(s);
 		for (let i = 0; i < k; i++) game.cans.push(Ca.make(good, add(add(s.p, mul(f, 400 + i * 40)), mul(up, -60)), add(s.v, mul(up, 3)), game.t));
 		const bp = pre ? O.precursorFrom(cr) : O.blueprintFrom(cr);
-		if (bp && O.learn(P, bp)) say('In the ruin\'s records: a blueprint for ' + (pre ? O.bpName(bp) : bp.id == 'alien' ? 'an alien relay booster (size ' + bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it' + (pre ? ', with goods from both sides of the Maw.' : '.'), '#c9a0ff');
+		if (bp && O.learn(P, bp)) say('In the ruin\'s records: a blueprint for ' + (pre ? O.bpName(bp) : bp.id == 'alien' ? 'an alien relay booster (size ' + bp.size + ')' : 'an alien dimensional phaser') + '. An artificer can make it' + (pre ? ', with goods from both sides of the Maw.' : '.'), '#c9a0ff');
 		say('The survey marks a cache: ' + k + ' canisters of ' + good + ' drift up ahead. Open the hatch (I) to scoop them.', '#f2d36a');
 	}
 	persist();
@@ -4638,7 +4638,7 @@ function openPort() {
 	const env = {coreTarget: game.route && game.route.toStar ? game.route.toStar : null, P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
-		star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
+		star: game.star, port: dp, ports: game.ports, stationName: onGround ? dp.name : st.name, get day() { return game.day },
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },
 		/* (0.3.8) storage and transfers (hangar.js): where this port is, the ship's state to store with it, and taking

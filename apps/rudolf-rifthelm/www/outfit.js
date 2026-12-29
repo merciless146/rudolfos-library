@@ -315,20 +315,25 @@ function worth(m, mode) {
 }
 const extra = (ship, fit, mode) => Math.max(0, modules(fit).reduce((t, m) => t + worth(m, mode || 'trade'), 0) - modules(stock(ship)).reduce((t, m) => t + price(m), 0));
 
-/* ---- alien blueprints (found in ruins) and the artifact broker's recipes ---- */
-/* what building one takes: goods from the hold, and the broker's fee in SU */
+/* ---- alien blueprints (found in ruins) and the artificer's recipes (artificer.js; the crafting plan, Part C) ---- */
+/* what building one takes: goods from the hold, and the artificer's fee in SU */
+const AETHER = ['hyperdrive', 'lance'], ENERGY = ['power', 'hyperdrive', 'shield', 'relay', 'needle', 'needleG', 'lance'];
 const RECIPES = {
 	alien: size => ({goods: {Artefacts: 3 * size, Beryllium: 2 * size, Electronics: size}, fee: 60000 * size}),
 	phaser: () => ({goods: {Artefacts: 12, Uranium: 6, Diamond: 2, Electronics: 4}, fee: 250000}),
-	/* Precursor work: the Rift's goods with this side's (so it takes both galaxies to build) */
-	precursor: (size, mod) => ({goods: {'Precursor Relics': 1 + Math.ceil(size / 2), Nullite: 3 * size, Voidglass: size, Titanium: 4 * size, Electronics: 2 * size, ...(mod == 'lance' || mod == 'hyperdrive' ? {Aetherium: 2 * size} : {})}, fee: 120000 * size}),
-	hull: (size, hull) => { const h = PRECURSOR_HULLS().find(x => x.id == hull), z = h ? SIZE[h.size] : 3; return {goods: {'Precursor Relics': 4 * z, Nullite: 20 * z, Voidglass: 8 * z, Aetherium: 6 * z, Titanium: 30 * z, Electronics: 12 * z, Diamond: 3 * z}, fee: Math.round((h ? h.value : 1e6) * 0.5)} }};
+	/* Precursor work: the Rift's goods with this side's (so it takes both galaxies to build), and plutonium in all of it;
+	   beryllium in power plants (twice over) and internal modules, lithium in energy modules (the owner, 2026-12-26) */
+	precursor: (size, mod) => ({goods: {'Precursor Relics': 1 + Math.ceil(size / 2), Nullite: 3 * size, Voidglass: size, ...(AETHER.includes(mod) ? {Aetherium: 2 * size} : {}), Plutonium: Math.ceil(size / 2),
+		...(mod == 'power' ? {Beryllium: 2 * size} : CAT[mod] && CAT[mod].cat == 'internal' ? {Beryllium: size} : {}), ...(ENERGY.includes(mod) ? {Lithium: 2 * size} : {}), Titanium: 2 * size, Electronics: 2 * size}, fee: 120000 * size}),
+	hull: (size, hull) => { const h = PRECURSOR_HULLS().find(x => x.id == hull), z = h ? SIZE[h.size] : 3; return {goods: {'Precursor Relics': 4 * z, Nullite: 20 * z, Voidglass: 8 * z, Aetherium: 6 * z, Plutonium: 2 * z, Beryllium: 4 * z, Lithium: 4 * z, Titanium: 24 * z, Electronics: 12 * z, Diamond: 3 * z}, fee: Math.round((h ? h.value : 1e6) * 0.5)} }};
 const BLUEPRINT = {alien: 'Alien relay booster', phaser: 'Alien dimensional phaser', precursor: 'Precursor', hull: 'Precursor hull'};
 const PRECURSOR_HULLS = () => S.precursors ? S.precursors() : [];
-/* what a Precursor blueprint makes: a module (core ones are built at your hull's size, at the broker) */
+/* what a Precursor blueprint makes: a module (core ones are built at your hull's size, at the artificer's) */
 const PRECURSOR_MODS = ['power', 'thrusters', 'maneuver', 'hyperdrive', 'shield', 'armour', 'relay', 'needle', 'lance', 'needleG'];
 const bpName = bp => bp.id == 'hull' ? (PRECURSOR_HULLS().find(h => h.id == bp.hull) || {name: '?'}).name + ' (Precursor hull)' : bp.id == 'precursor' ? 'Precursor ' + CAT[bp.mod].name.toLowerCase().replace(/^precursor /, '') + (CAT[bp.mod].cat == 'internal' ? ' ' + bp.size + 'P' : '') : BLUEPRINT[bp.id] + (bp.id == 'alien' ? ' ' + bp.size + 'A' : '');
-const recipe = bp => bp.id == 'hull' ? RECIPES.hull(0, bp.hull) : bp.id == 'precursor' ? RECIPES.precursor(bp.size || 4, bp.mod) : RECIPES[bp.id](bp.size);
+/* (size: a core module's, its hull's: its blueprint has none of its own. Until 2026-12-29 every core module was reckoned as
+   size 4; without a size it still is) */
+const recipe = (bp, size) => bp.id == 'hull' ? RECIPES.hull(0, bp.hull) : bp.id == 'precursor' ? RECIPES.precursor((CAT[bp.mod].cat == 'core' ? size : bp.size) || 4, bp.mod) : RECIPES[bp.id](bp.size);
 /* a Precursor ruin's survey: a blueprint more often than not. A hull now and then (10%), a weapon (15%), or a
    module (45%) */
 function precursorFrom(rnd, odds) {   /* (L4.5: a Precursor vault's own cut points, {hull, weapon, module}, cumulative) */
@@ -340,7 +345,7 @@ function precursorFrom(rnd, odds) {   /* (L4.5: a Precursor vault's own cut poin
 }
 /* ---- (the Ultra worlds plan, Part 9, item 5) the Precursors' work for sale ----
    "Precursor gear is sold at Wasteland ports only, for SU, very dear" (the owner, 2026-12-28). *start* values: DEAR.make
-   times what its blueprint's making costs (the broker's fee and the goods at their base value), and never less than
+   times what its blueprint's making costs (the artificer's fee and the goods at their base value), and never less than
    DEAR.list times what it is worth in a trade-in's or an insurer's books, so nothing bought there is sold on at a gain and a
    blueprint found stays worth finding. The cloaking device is not for sale: it is a pilot's own */
 const DEAR = {make: 5, list: 3, most: 6};
@@ -353,7 +358,7 @@ function rare(id, size) {
 }
 /* what making one costs, in SU: the recipe's fee and goods. m: a module ({id, size, grade}); or bp: a hull's blueprint */
 function making(m) {
-	const c = CAT[m.id], bp = m.id == 'hull' ? m : c && c.ruins ? {id: m.id, size: m.size} : {id: 'precursor', mod: m.id, size: c.cat == 'core' ? 0 : m.size}, rc = recipe(bp);
+	const c = CAT[m.id], bp = m.id == 'hull' ? m : c && c.ruins ? {id: m.id, size: m.size} : {id: 'precursor', mod: m.id, size: c.cat == 'core' ? 0 : m.size}, rc = recipe(bp, m.size);
 	return rc.fee + Object.entries(rc.goods).reduce((t, [g, n]) => t + n * (E.GOODS[g] || 0), 0);
 }
 const dear = m => Math.round(Math.max(DEAR.make * making(m), DEAR.list * price(m)));
@@ -363,16 +368,23 @@ function dearHull(h) { const p = Math.max(DEAR.make * making({id: 'hull', hull: 
 function blueprintFrom(rnd) { const r = rnd(); return r < 0.15 ? {id: 'phaser', size: 3} : r < 0.45 ? {id: 'alien', size: 2 + Math.floor(rnd() * 3)} : null }
 /* a blueprint found: it's a material, used up when the module is built (recycling the module gives it back) */
 function learn(P, bp) { const b = {id: bp.id, size: bp.size || 0}; if (bp.mod) b.mod = bp.mod; if (bp.hull) b.hull = bp.hull; (P.blueprints = P.blueprints || []).push(b); return true }
-/* the artifact broker builds one: the blueprint and the goods come from the hold, the fee in the local coin; the
+/* will the cargo left after a hull's making fit the new hull's hold? {ok, why}; ok for anything but a hull. held: t in the hold */
+function hullFits(bp, held) {
+	if (bp.id != 'hull') return {ok: true};
+	const h = PRECURSOR_HULLS().find(x => x.id == bp.hull); if (!h) return {ok: false, why: 'Unknown hull.'};
+	return held != null && held - Object.values(recipe(bp).goods).reduce((t, x) => t + x, 0) > derive(h).cargo ? {ok: false, why: 'Your cargo won\'t fit the ' + h.name + '\'s hold.'} : {ok: true};
+}
+/* the artificer builds one (artificer.js make asks first whether one works here): the blueprint and the goods come
+   from the hold, the fee in the local coin; the
    module goes to storage. pay(feeSU) pays it (trade.js), and returns {ok, code, amount} */
 function build(P, bp, pay, ctx) {
 	ctx = ctx || {};
 	/* a core module is made to fit the hull you're flying; a hull must take your cargo */
 	if (bp.id == 'precursor' && CAT[bp.mod].cat == 'core' && !ctx.coreSize) return {ok: false, why: 'Bring the ship it\'s for: core modules are made to its size.'};
-	if (bp.id == 'hull') { const h = PRECURSOR_HULLS().find(x => x.id == bp.hull); if (!h) return {ok: false, why: 'Unknown hull.'}; if (ctx.held != null && ctx.held - Object.values(recipe(bp).goods).reduce((t, x) => t + x, 0) > derive(h).cargo) return {ok: false, why: 'Your cargo won\'t fit the ' + h.name + '\'s hold.'} }
-	const rc = recipe(bp), short = Object.entries(rc.goods).filter(([g, t]) => (P.cargo[g] || 0) < t);
+	const hf = hullFits(bp, ctx.held); if (!hf.ok) return hf;
+	const rc = recipe(bp, ctx.coreSize), short = Object.entries(rc.goods).filter(([g, t]) => (P.cargo[g] || 0) < t);
 	if (short.length) return {ok: false, why: 'Needs ' + short.map(([g, t]) => t + ' t ' + g).join(', ') + ' in the hold.'};
-	const p = pay(rc.fee); if (!p.ok) return {ok: false, why: 'The broker\'s fee is ' + rc.fee.toLocaleString('en') + ' SU in ' + p.code + '.'};
+	const p = pay(rc.fee); if (!p.ok) return {ok: false, why: 'The artificer\'s fee is ' + p.code + ' ' + Math.round(p.need == null ? rc.fee : p.need).toLocaleString('en') + ', and you have ' + Math.floor(p.have || 0).toLocaleString('en') + '.'};
 	for (const [g, t] of Object.entries(rc.goods)) { P.cargo[g] -= t; if (!P.cargo[g]) { delete P.cargo[g]; delete P.cost[g] } }
 	const i = (P.blueprints || []).indexOf(bp); if (i >= 0) P.blueprints.splice(i, 1);
 	if (bp.id == 'hull') return {ok: true, hull: bp.hull, paid: p};
@@ -389,7 +401,7 @@ function materials(m) {
 	const c = CAT[m.id]; if (!c) return {goods: {}};
 	if (c.ruins) { const rc = RECIPES[m.id](m.size), goods = {}; for (const [g, t] of Object.entries(rc.goods)) goods[g] = Math.floor(t * RECYCLE.share); return {goods, blueprint: {id: m.id, size: m.size}} }
 	/* Precursor work gives its blueprint back too */
-	if (m.grade == 'P') { const bp = {id: 'precursor', mod: m.id, size: c.cat == 'core' ? 0 : m.size}, rc = recipe(bp), goods = {}; for (const [g, t] of Object.entries(rc.goods)) goods[g] = Math.floor(t * RECYCLE.share); return {goods, blueprint: bp} }
+	if (m.grade == 'P') { const bp = {id: 'precursor', mod: m.id, size: c.cat == 'core' ? 0 : m.size}, rc = recipe(bp, m.size), goods = {}; for (const [g, t] of Object.entries(rc.goods)) goods[g] = Math.floor(t * RECYCLE.share); return {goods, blueprint: bp} }
 	const z = m.size || 1, k = {C: 1, B: 1.5, A: 2}[m.grade] || 1, goods = {};
 	const add = (g, t) => { t = Math.floor(t); if (t > 0) goods[g] = (goods[g] || 0) + t };
 	if (c.cat == 'utility') { add('Electronics', 1 * k); add('Aluminum', 1) }
@@ -413,7 +425,7 @@ function recycle(P, j, stationId, day, capacity) {
 	P.recycled = P.recycled || {}; P.recycled[stationId] = [...((P.recycled[stationId] || []).filter(d => day - d < RECYCLE.days)), Math.floor(day)];
 	return {ok: true, module: m, goods: mat.goods, blueprint: mat.blueprint || null};
 }
-/* brokers keep shop at the bigger ports */
+/* artifact brokers keep shop at the bigger ports: they buy, study and recycle finds (artifacts.js) */
 const broker = port => !!port && ['lantern', 'halo', 'bloom'].includes(port.cls);
 
 /* ---- languages ---- */
@@ -474,6 +486,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

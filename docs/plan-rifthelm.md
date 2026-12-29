@@ -519,7 +519,8 @@ ports and outposts come later. (Before this, flying into a planet or star lost t
 
 ### Alien blueprints, the artifact broker and recycling
 
-(What is to become of the broker's making, with upgrades: [plan-rifthelm-crafting.md](plan-rifthelm-crafting.md).)
+(Since 2026-12-29 the artificer makes these, at main ports of technology level 3 and over, and the broker keeps the finds:
+[plan-rifthelm-crafting.md](plan-rifthelm-crafting.md), which has the recipes as they are now.)
 
 - Surveying a ruin sometimes turns up a **blueprint**: an alien relay booster (30%, size 2 to 4) or an alien
   dimensional phaser (15%). Blueprints are materials, kept with the ship's records.
