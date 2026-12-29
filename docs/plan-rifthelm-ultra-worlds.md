@@ -166,9 +166,9 @@ change, and the same world is always the same).
 
 **Status of Part 2:** the tool, its test and the manifest are built (items 2 to 6, [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
 Item 1's full sets are made, and are in the repository (`apps/rudolf-rifthelm/maps`, Part 3 as built); the first hundred (25
-of each set) are under `docs/worldmaps-first-hundred/` as pictures. Measured with the tool as built: a map comes to about 19 KB,
-all 3,072 to about 58 MB (as the plan estimated), and the full sets take a little under two hours to make
-on two processors (about 4.2 seconds a map on one, version 2). The stored heights come back in about 218 steps, not 256 (a
+of each set) are under `docs/worldmaps-first-hundred/` as pictures. Measured with the tool as built: a map comes to about 18 KB,
+all 3,072 to 56.5 MB (the plan estimated 58), and the full sets took a little under three hours to make on two processors, beside
+other work (about 4.2 seconds a map on one alone, version 2). The stored heights come back in about 218 steps, not 256 (a
 WebP's grey runs from 16 to 235): see "Found in the making" there.
 
 ## Part 3. Getting the maps to the player
@@ -192,12 +192,14 @@ The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm/maps`, `
   another version of the WebP writer would give other bytes, so every player's package would change for nothing. In the
   repository they are made once, and what is tested is what is shipped. They stand beside `www`, not in it: over a hundred
   tests copy `www` each, and would take the maps along.
-- **Only the one needed is read.** `worldmaps.js` reads a map when it is asked for it by name (about 19 KB, some 25 to 50 ms
+- **Only the one needed is read.** `worldmaps.js` reads a map when it is asked for it by name (about 18 KB, some 15 to 50 ms
   here, the picture unpacked beside the game and not in its way), keeps the last six, and reads the list the choice is made
   from (`maps/list.json`, the tags alone) the first time it is asked for. At the start of the game nothing is read.
   A map that cannot be read gives nothing, and the world stays as it is drawn today.
-- **What it costs to download.** @@SIZE@@
-  **An update of the game sends the maps again** (item 1 asked for this to be avoided where the Library allows it): the
+- **What it costs to download.** The game's package grows from **4.0 MB to 60.5 MB** (3,985,480 to 60,534,856 bytes, both
+  made by `tools/publish.sh`), and on the disk from 8.1 to 64.7 MB. The maps are 56.5 MB, 18.4 KB each on average, the largest
+  28 KB.
+  **Every update of the game sends the maps again** (item 1 asked for this to be avoided where the Library allows it): the
   Library's packages are fetched whole, and rpk has no way to fetch a part. The two ways out are the owner's to choose,
   neither built: the maps as a package of their own, which the game's package would bring along (rpk and the App Store have
   no such tie yet), or updates that fetch only what changed (a piece of work in Rudolf OS).

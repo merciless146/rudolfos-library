@@ -1,5 +1,5 @@
 /* ===== Rifthelm: the world maps, read (docs/plan-rifthelm-ultra-worlds.md, Part 3; docs/rifthelm-worldmaps.md).
-   The game carries 3,072 height maps of whole worlds in maps/, a file each (about 19 KB) and one list of what they are
+   The game carries 3,072 height maps of whole worlds in maps/, a file each (about 18 KB) and one list of what they are
    like (maps/list.json). In the repository they stand beside www (apps/rudolf-rifthelm/maps); tools/publish.sh puts them
    into the package's www/maps.
    - Nothing is read until it is asked for: not the list when the game opens, and never a map but the one asked for.

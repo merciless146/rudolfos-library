@@ -115,7 +115,7 @@ change to the making (raise `VERSION`, then all of them, never a few):
     python3 tools/worldmaps.py ship /tmp/all apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
     python3 tools/worldmaps.py check apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
 
-Each new making adds about 58 MB to the repository's history for good, and to every player's next update.
+Each new making adds about 56 MB to the repository's history for good, and to every player's next update.
 
 ## How the tags are to be used
 

@@ -18,7 +18,7 @@ const raw = JSON.parse(fs.readFileSync(path.join(APP, 'maps/list.json'), 'utf8')
 	}
 	ok('2. each has its file, a whole WebP picture of 1024 by 512', !wrong.length && sizes.length == 3072, wrong);
 	const mb = sizes.reduce((a, b) => a + b, 0) / 1e6;
-	ok(`3. together about 58 MB (${mb.toFixed(1)} MB), none over 45 KB (${(Math.max(...sizes) / 1000).toFixed(1)} KB)`, mb > 45 && mb < 70 && Math.max(...sizes) < 45000);
+	ok(`3. together about 56 MB (${mb.toFixed(1)} MB), none over 45 KB (${(Math.max(...sizes) / 1000).toFixed(1)} KB)`, mb > 45 && mb < 70 && Math.max(...sizes) < 45000);
 	const files = fs.readdirSync(path.join(APP, 'maps'), {recursive: true}).map(String).filter(f => /\./.test(f)).length;
 	ok('4. and nothing else lies among them', files == 3073, files);
 	ok('5. every map\'s tags are in their ranges, its nine levels rising', all.every(m => ['continents', 'islands'].includes(m.form) && [null, 'basin', 'highland'].includes(m.locked) && ['volcanic', 'rough', 'high', 'largest'].every(k => m[k] >= 0 && m[k] <= 1) && m.craters >= 0 && m.lands >= 1 && m.shore > 0 && m.shore < 255 && m.levels.length == 9 && m.levels.every((v, i) => v >= 0 && v <= 255 && (!i || v >= m.levels[i - 1]))), all.find(m => m.levels.length != 9));
