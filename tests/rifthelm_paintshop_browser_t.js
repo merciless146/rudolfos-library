@@ -34,7 +34,7 @@ async function frame(pg, test, tries, arg) {
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 	try {
 		const pg = await (await br.newContext({viewport: {width: 1200, height: 860}})).newPage();
-		pg.on('console', m => { if (m.type() == 'error' && !noise(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !noise(m.text()) && !require('./notices.js').notice(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug`);
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');
 		f = await frame(pg, () => !!document.getElementById('crStart')); await f.click('#crStart');

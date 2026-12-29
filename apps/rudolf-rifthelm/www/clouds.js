@@ -1,6 +1,8 @@
 /* ===== Rifthelm: clouds and slow weather (docs/plan-rifthelm-ultra-worlds.md, Part 6). At the Ultra quality only.
    - How much cloud (cover): from the air's pressure. None under 0.05 bar, wisps to 0.3, half the sky about 1 bar, heavy
-     over 3, a whole veil over 10; more on a warm world with water, less on a dry one.
+     over 3, a whole veil over 10; more on a warm world with water, less on a dry one. A world drawn from a map (mapworld.js
+     setOf: one people could think of living on) never has more than CLOUD.clear of its sky in cloud, so its ground always
+     shows (the owner, 2026-12-29); the veiled worlds are the others.
    - What it looks like (look): from what the air is made of. White water clouds; pale yellow sulphur veils; orange methane
      haze; thin white carbon-dioxide ice clouds; tan dust on a dry world with air enough for wind. A gas giant, and a world
      without air, has none (a gas giant's bands are its own surface).
@@ -18,10 +20,12 @@
 (function (root) {
 'use strict';
 const Li = root.RiftLights || (typeof module != 'undefined' ? require('./lights.js') : null);
+const MWd = () => typeof require != 'undefined' && typeof window == 'undefined' ? require('./mapworld.js') : root.RiftMapWorld;
 const CLOUD = {
 	/* [bars, cover]: straight lines between, by the logarithm of the pressure */
 	byBars: [[0.05, 0], [0.3, 0.15], [1, 0.5], [3, 0.75], [10, 1]],
 	wet: 1.15, dry: 0.6, warm: [285, 330],   /* (a warm world with water has more; one without water fewer) */
+	clear: 0.28, thin: 1.5, lockedClear: 0.5,   /* a world drawn from a map: the most of its sky in cloud (under the thickest air), and how fast it gets there (a fifth of its sky at 1 bar); a locked one half of that, since its one great storm stands over the middle of the only side that is lit */
 	waste: 0.45,   /* the most cloud over a Wasteland (Part 9 item 1): its thick haze stands for the rest, and the ruined ground shows; and its clouds are soiled */
 	soiled: [0.84, 0.76, 0.66],
 	drift: 12, storm: 3,   /* game days: once round the world; a storm's forming and fading */
@@ -51,6 +55,7 @@ function cover(p) {
 	/* (a dry world has fewer, but air thick enough veils any world: the dryness counts for less from 3 bars up, and for nothing at 10) */
 	if (p.water && p.Ts >= CLOUD.warm[0] && p.Ts <= CLOUD.warm[1]) c *= CLOUD.wet; else if (!p.water) c *= CLOUD.dry + (1 - CLOUD.dry) * Math.max(0, Math.min(1, (Math.log10(b) - Math.log10(3)) / (1 - Math.log10(3))));
 	if (p.type == 'Wasteland') c = Math.min(c, CLOUD.waste);
+	const MW = MWd(); if (MW && MW.setOf(p)) c = CLOUD.clear * (p.locked ? CLOUD.lockedClear : 1) * (1 - Math.pow(1 - Math.max(0, Math.min(1, c)), CLOUD.thin));
 	return Math.max(0, Math.min(1, Math.round(c * 1000) / 1000));
 }
 /* how many bands: a world that turns once a day has three; a fast one up to seven, a slow one, or a locked one, one */

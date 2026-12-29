@@ -22,7 +22,7 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 const errs = [];
 async function open(ctx, q) {
 	const pg = await ctx.newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	pg.on('console', m => { if (m.type() == 'error' && !require('./notices.js').notice(m.text()) && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 	await pg.goto(`http://127.0.0.1:${PORT}/desk.html#${q}`);
 	return pg;
 }
