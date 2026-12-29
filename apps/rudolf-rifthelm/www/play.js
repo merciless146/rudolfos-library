@@ -1926,12 +1926,17 @@ function atcStep() {
 function surfaceTarget(sp) { return {kind: 'port', surface: true, sp, name: sp.q.name, radius: 50, body: sp.body, get pos() { return surfacePortAt(sp).pos }} }
 /* why the ship is mass locked, for a refusal: below a world's Kármán line, or within 10 km of a port */
 function lockWhy(what) { const L = Sc.lockedBy(scene, s.p); return !L ? '' : L.alt != null ? 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(L.alt) + ' of height (its Kármán line)' : 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(Sc.CRUISE.lock) + ' clear' }
+/* (the owner, 2026-12-29: "Making an emergency drop from cruise should only cause as much internal damage as a successful pull
+   from a cruisebreaker, if not less.") A pull breaks nothing inside the ship: it rests the drive of the one pulled out
+   (CRU.driveRest) and throws the ship about. An emergency drop had done 25 points of damage to the modules, which could break
+   three of them. Now it breaks nothing either and rests the drive as a pull does, with no tumbling: the lesser of the two. */
+function emergencyDrop() { game.driveRest = Math.max(game.driveRest || 0, game.t + CRU.driveRest) }
 function toggleCruise() {
 	if (game.air) return airStay();
 	if (proHolds('cruise')) return;
 	if (game.duel) { say('No cruise in a duel', '#f2a33a'); Snd.cue('refused'); return }
 	const cz = game.cruise; if (cruX()) { cruX().tap = true; return }   /* (0.9.90: from a touch button, a tap yields, or lets go) */
-	if (cz.on) { const r = Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say(r.emergency ? 'Emergency drop out: the drive took a knock' : 'Dropped out of cruise', r.emergency ? '#f2a33a' : undefined); Snd.cue(r.emergency ? 'emergency' : 'drop'); if (r.emergency) damage(25); return }
+	if (cz.on) { const r = Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say(r.emergency ? 'Emergency drop out: the drive rests a moment' : 'Dropped out of cruise', r.emergency ? '#f2a33a' : undefined); Snd.cue(r.emergency ? 'emergency' : 'drop'); if (r.emergency) emergencyDrop(); return }
 	if (cz.charge > 0) { cz.charge = 0; say('Cruise cancelled'); return }
 	if (game.landed) { say('Landed: lift off first', '#f2a33a'); Snd.cue('refused'); return }
 	if (driveRest('cruise')) return;
@@ -2446,7 +2451,7 @@ function update(dt) {
 		/* (the telescope up: the drive holds the ship where it is, a steady place to look from; it gathers way again when it is stowed) */
 		const res = game.scope ? (cz.v = 0, s.v = [0, 0, 0], s.w = [0, 0, 0], null) : cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, scoopAt ? null : tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
-		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + ((tgt.kind == 'fight' || tgt.kind == 'lock') && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
+		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + ((tgt.kind == 'fight' || tgt.kind == 'lock') && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) emergencyDrop() }
 		game.gFelt = null; s.grav = null; game.well = null;
 	} else {
 		s.grav = Sc.gravityAt(scene, s.p); game.well = Sc.gravityWell(scene, s.p);
