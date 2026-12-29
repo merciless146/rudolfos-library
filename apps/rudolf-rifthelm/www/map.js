@@ -387,7 +387,8 @@ function create() {
 			/* surface ports (L2.2): the lone ones once found */
 			/* (L4.2b) and the sites you know there: a ruin field, an outlying ruin */
 			surface: (l => l.length ? 'On the ground: ' + l.join(', ') : null)([...ports.filter(q => q.surface && (!q.lone || (M.player && window.RiftExplore && window.RiftExplore.found(M.player, s.id, q.id)))).map(q => q.name),
-				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).concat(window.RiftVaults ? window.RiftVaults.sites(M.player, s.id) : []).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : [])]),
+				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).concat(window.RiftVaults ? window.RiftVaults.sites(M.player, s.id) : []).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : []),
+				...(M.player && window.RiftWrecks ? window.RiftWrecks.known(M.player, s.id, M.day) : [])]),   /* (L4.6: and the crash sites) */
 			assault: assaultLine(s), yard: yardLine(s),
 			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null};
 	}

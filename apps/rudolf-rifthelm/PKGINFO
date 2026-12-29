@@ -3,6 +3,7 @@ version = 0.9.119
 kind = webapp
 title = Rifthelm
 replaces = rudolf-emberreach
+with = rudolf-rifthelm-maps
 summary = Fly, trade, fight and explore a whole galaxy, alone or in a wing of four, out to the Rift beyond the Maw; and Flashpoint, its ground game, with three kinds of battle against bots
 icon = 🌌
 license = GPL-2.0-or-later

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """tools/worldmaps.py, Rifthelm's world maps (docs/plan-rifthelm-ultra-worlds.md, Part 2, item 6): the same file from
-the same seed, every map's edges joined east to west and closed at the poles, the counts and tags as the manifest says.
+the same seed, every map's edges joined east to west and closed at the poles, the counts and tags as the manifest says. And the maps'
+package has them all, as this tool makes them (Part 3).
 GPL-2.0-or-later.
 
-  python3 tests/worldmaps_t.py          (numpy and OpenCV; about a minute and a half)
+  python3 tests/worldmaps_t.py          (numpy and OpenCV; about two minutes)
 """
 import hashlib, json, os, shutil, subprocess, sys, tempfile
 import numpy as np
@@ -139,8 +140,21 @@ try:
     ok(r.returncode == 0 and '3072 maps, 1024 by 512, 8-bit WebP at quality 85' in r.stdout and 'earthlike   1024 maps, 256 for locked worlds' in r.stdout, 'the tool tells its plan', r.stdout)
     r = subprocess.run([sys.executable, TOOL, 'one', 'living', '512', os.path.join(tmp, 'no.webp')], capture_output=True, text=True)
     ok(r.returncode != 0 and not os.path.exists(os.path.join(tmp, 'no.webp')), 'a map past the end of its set is refused')
-    apps = subprocess.run(['git', '-C', TOP, 'ls-files', 'apps'], capture_output=True, text=True).stdout
-    ok('maps.json' not in apps and 'worldmap' not in apps, "no map is among the game's files")
+
+    # ---- what the maps' package carries (apps/rudolf-rifthelm-maps/www): the full sets, as their manifest says
+    MAPS, FULL = os.path.join(TOP, 'apps', 'rudolf-rifthelm-maps', 'www'), os.path.join(TOP, 'docs', 'rifthelm-worldmaps.json')
+    wrong = wm.check(MAPS, FULL)
+    ok(not wrong, "the package holds all 3,072 maps and their list, each the manifest's byte for byte, and nothing else", str(wrong[:5]))
+    fm = json.load(open(FULL, encoding='utf-8')); fe = {e['id']: e for e in fm['maps']}
+    ok(all(e['seed'] == rc[e['set'], int(e['id'][-4:])]['seed'] and e['form'] == rc[e['set'], int(e['id'][-4:])]['form'] and e['locked'] == rc[e['set'], int(e['id'][-4:])]['locked'] for e in fm['maps'])
+       and all(v['count'] == v['of'] for v in fm['sets'].values()), 'and every one of them comes from the seed this tool gives it, whole sets')
+    # the heights in the game are those made here (a WebP file's bytes may differ with the writer's version, its heights by a step or two)
+    same = [(e['id'], int(np.abs(wm.decode(open(os.path.join(MAPS, e['file']), 'rb').read()).astype(int) - q.astype(int)).max())) for q, d, e in made]
+    ok(all(v <= 2 for _, v in same), 'made again here, seven of them give the heights the package has', str(same))
+    ok(all({k: v for k, v in fe[e['id']].items() if k not in ('bytes', 'sha256')} == {k: v for k, v in e.items() if k not in ('bytes', 'sha256')} for q, d, e in made), 'and the same tags')
+    part = os.path.join(tmp, 'part'); os.makedirs(part)
+    r = subprocess.run([sys.executable, TOOL, 'ship', a, part, os.path.join(part, 'm.json')], capture_output=True, text=True)
+    ok(r.returncode != 0 and not os.listdir(part), 'a part of the sets is not taken for the package')
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

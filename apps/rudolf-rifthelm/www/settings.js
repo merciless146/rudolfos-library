@@ -150,7 +150,8 @@ function open(el, S, env) {
 		const g = S.graphics, a = S.audio, h = S.hud;
 		/* (Ultra worlds Part 7) Ultra: chosen here and nowhere else; its effects, each with a switch, listed while it is chosen */
 		const ultra = '<p class="st-note" id="stUltraNote">' + esc(T('Ultra adds effects over the finished frame, a nebula and a denser starfield. It needs a graphics chip, and low-power mode turns it off.')) + '</p>'
-			+ (g.quality == 'ultra' ? '<h4 id="stUltraFx">' + esc(T('Ultra effects')) + '</h4>' + Ux.FX.map(k => row(Ux.LABEL[k], onOff('graphics.fx.' + k, g.fx[k]))).join('') + '<p class="st-note">' + esc(T('Reduce flashing and Reduce motion turn off the flicker of the flare and the film grain.')) + '</p>' : '');
+			+ (g.quality == 'ultra' ? '<h4 id="stUltraFx">' + esc(T('Ultra effects')) + '</h4>' + Ux.FX.map(k => row(Ux.LABEL[k], onOff('graphics.fx.' + k, g.fx[k]))).join('') + '<p class="st-note">' + esc(T('Reduce flashing and Reduce motion turn off the flicker of the flare and the film grain.')) + '</p>'
+				+ (root.RiftMaps ? '<p class="st-note" id="stMaps" hidden>' + esc(T(root.RiftMaps.NONE)) + '</p>' : '') : '');
 		return head('Graphics') + row('Quality', pick('graphics.quality', g.quality, [['low', T('Low')], ['high', T('High')], ['ultra', T('Ultra')]])) + ultra + row('Resolution', range('graphics.res', g.res, 50, 100, 5, '%')) + row('Field of view', range('graphics.fov', g.fov, 50, 100, 1, '°'))
 			+ row('Automatic resolution', onOff('graphics.autoRes', g.autoRes)) + row('Antialiasing', pick('graphics.aa', g.aa, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Automatic resolution lowers the resolution while the frame rate is under 30, and raises it again when there is room. Antialiasing changes take effect when the game next starts.')) + '</p>'
 			+ row('Low-power mode', pick('graphics.power', g.power, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Low-power mode draws fewer pixels and frames, low-detail models, nearer asteroids and less distant terrain detail. Auto turns it on for phones.')) + '</p>'
@@ -209,6 +210,8 @@ function open(el, S, env) {
 	function draw() {
 		const tabs = ['Graphics, audio and HUD', 'Controls', 'Language and accessibility'];
 		el.innerHTML = '<h1 id="ovT">' + esc(T('Settings')) + '</h1><div class="st-tabs" role="tablist">' + tabs.map((t, i) => '<button role="tab" aria-selected="' + (i == tab) + '" data-tab="' + i + '"' + (i == tab ? ' class="on"' : '') + '>' + esc(T(t)) + '</button>').join('') + '</div><div class="st-page">' + [page0, page1, page2][tab]() + '</div>';
+		/* (Ultra worlds Part 3, worldmaps.js) at Ultra on a computer without the maps' package, once worlds are drawn from it: that it is missing, and where it is had */
+		const M = root.RiftMaps; if (M && M.USED && el.querySelector('#stMaps')) M.list().then(L => { const n = el.querySelector('#stMaps'); if (n) n.hidden = !!L });
 	}
 	el.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;

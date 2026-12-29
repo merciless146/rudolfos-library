@@ -7,7 +7,7 @@
    - In combat it's the hatch that takes hits, not the hold. A broken hatch is stuck open: the ship is held to its
      scooping trim, can't scoop (the mechanism is wrecked), and the hold spills a tonne every 8 s, as canisters
      drifting away behind.
-   - Canisters last 15 minutes, then break up.
+   - Canisters last 15 minutes, then break up (c.keep: those lying at a crash site stay while you do).
    - Ship graveyards (docs/plan-rifthelm-materials.md, Part 2, item 5; below): when the fighting over a system ends, one
      to three fields of the two sides' wrecks lie over its worlds for up to 14 game days, thinning as they are picked
      over. The model only: which systems, when, which wrecks, how much each still holds and what comes loose. play.js
@@ -50,7 +50,7 @@ function wreck(role, ship, rnd) {
 function step(list, t, dt, grav, ground) {
 	for (let i = list.length - 1; i >= 0; i--) {
 		const c = list[i];
-		if (t - c.born > CAN.life && !c.take) { list.splice(i, 1); continue }
+		if (t - c.born > CAN.life && !c.take && !c.keep) { list.splice(i, 1); continue }
 		if (grav && !c.take) c.v = add(c.v, mul(grav(c.p), dt));
 		c.p = add(c.p, mul(c.v, dt)); if (ground) ground(c); c.pos = c.p; c.angle += len(c.spin) * dt;
 	}
