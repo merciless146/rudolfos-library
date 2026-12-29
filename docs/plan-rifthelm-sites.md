@@ -17,9 +17,10 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw);
 - L4.4, unstable ground (track rc, 2026-12-28);
 - L4.6a, crash sites: old hulks, fresh wrecks, fallen ships (track rc, 2026-12-28);
-- L4.6b, the pilot's own wreck, escape pods and the salvage law (track rc, 2026-12-29).
+- L4.6b, the pilot's own wreck, escape pods and the salvage law (track rc, 2026-12-29);
+- L4.7, rival salvagers and relic hunters (track rc, 2026-12-29).
 
-Next, by track rc, one pull request at a time: L4.7 (rival salvagers), L4.8 (ties). L4.9, the release, is the owner's.
+Next, by track rc: L4.8 (ties). L4.9, the release, is the owner's.
 
 **The owner's answers (2026-12-28), which stand over the open questions below:**
 - **All of it is to be built:** crash sites, unstable ground and rival salvagers, "with rival salvager
@@ -458,7 +459,7 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 | **L4.4** ✓ | Unstable ground: loose ground on the scan, collapses, pits in `terrain.js`, undercrofts | L4.2 | small |
 | **L4.5** | Precursor sites in the Rift: their forms, pylons, the sealed vault, Precursor finds, lodestones | L4.2, L4.3 | medium |
 | **L4.6** ✓ | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
-| **L4.7** | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
+| **L4.7** ✓ | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
 | **L4.8** | Ties: recovery contracts, the excavation facility, relics at colonies, raids' fallen sites | L4.3, L4.6, L3.5, L3.6 | medium |
 | **L4.9** | Release (its number is the owner's: open question 7) | L4.1–L4.8 | small |
 
@@ -724,3 +725,32 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 - **In a co-op wing** a guest's cargo is lost as before and pods are the host's to take (the days are the host's); the law
   holds for each pilot in their own name.
 - **Tests:** `tests/rifthelm_salvage_t.js` (25), `tests/rifthelm_salvage_browser_t.js` (14).
+
+**L4.7, as built (track rc, 2026-12-29):** `rivals.js` (`RiftRivals`), `play.js` (after "L4.7"), `port.js` (the notices).
+- **Rival salvagers** at fresh wrecks, by the odds above: one day in five for the first two days, three in five until the
+  tenth. After that others have stripped it: only its recorder is left, and the notices and the message on finding it say so.
+- **Whose:** where a power holds, seven in ten are licensed by it (Greyhook's; they count as its people), one in ten nomads, two
+  in ten a gang's; on a front about a third each; elsewhere nomads and gangs by halves. Teratorns and Hippocamps (the plan's
+  Tinker), a gang's Wendigos; one ship or two.
+- **Their manner goes by the pilot's standing with them** (the owner's answer, in place of "lawful are neutral, pirates attack"):
+
+  | Standing | A power's or nomads' crew | A gang's |
+  |---|---|---|
+  | Hostile, wanted by them, or in their enemy's service | attack within 8 km | the same |
+  | Unfriendly | warn, and attack a pilot who takes anything from a wreck they have claimed | attack |
+  | Neutral | work beside the pilot; one crew in eight turns if he helps himself | the same |
+  | Friendly, Allied | never turn; leave him the hull while he is within 2 km | the same |
+
+  A new pilot stands under Neutral with most gangs, so they attack, as the plan had it. A pod is a rescue: nobody minds.
+- **The claim:** whoever is down first. Half the crews are there already; the others come 20 to 90 s after the pilot is within
+  6 km. A pilot landed within 300 m before them is left alone with it.
+- **At work:** they land either side of the hull, take a canister every 30 s and the hull in 3 minutes, and leave. What they took
+  is aboard them, up to a dozen tonnes, and spills if they are shot down.
+- **Fired on,** they climb to fighting height and fight. A licensed or nomad ship destroyed is a crime, as any; a gang's is a
+  pirate's.
+- **Relic hunters:** a gang's crew on the plaza of a ruin field or an outlier the pilot has not begun, in the Glow or where no
+  power holds, 15 visits in a hundred. The same table; calm ones leave after 4 minutes and take nothing.
+- **A crew gone, or driven off,** does not come back that day (remembered while the game runs, not in the save).
+- **Not at** old hulks, ships that fell in front of the pilot, or his own wreck (the owner chose 7 days, without rivals).
+- **In a wing** the crews belong to the game that keeps the system and answer to its pilot's standing and landing.
+- **Tests:** `tests/rifthelm_rivals_t.js` (17), `tests/rifthelm_rivals_browser_t.js` (18).

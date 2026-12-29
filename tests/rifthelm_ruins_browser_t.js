@@ -46,6 +46,7 @@ async function pilot(ctx, hc, origin) {
 	f = await frame(pg, () => window.RiftDebug && RiftDebug.game.docked && !!document.querySelector('#port [data-screen="launch"]'));
 	await f.click('#port [data-screen="launch"]'); await sleep(200); await f.click('#port [data-act="launch"]');
 	f = await frame(pg, () => window.RiftDebug && !RiftDebug.game.docked);
+	await f.evaluate(() => { RiftRivals.RV.hunt.odds = 0 });   /* (no relic hunters on its plaza: rifthelm_rivals_browser_t.js) */
 	return {pg, f};
 }
 const pause = f => f.evaluate(() => send({op: 'pause'})).catch(() => null);
