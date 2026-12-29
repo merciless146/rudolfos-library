@@ -4,8 +4,9 @@ The artificer: a contact at a system's main port, where its technology allows, w
 and ships from the pilot's blueprints and upgrades modules the pilot owns. Part of [plan-rifthelm.md](plan-rifthelm.md);
 what each material is for is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), Parts 1 to 3.
 
-**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (2026-12-29, branch `rk-artificer`; what was
-chosen is under "Part 1 as built"). Parts 2 to 4 are not. Numbers marked *start* are starting values, to be tuned in play.
+**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (#429, 2026-12-29), and **Part 2, for which
+ship** (2026-12-29, branch `rk-for-which-ship`); what was chosen is under "Part 1 as built" and "Part 2 as built". Parts 3
+and 4 are not. Numbers marked *start* are starting values, to be tuned in play.
 Four questions for the owner are at the end; each has a recommendation, which is what gets built if nothing is said.
 
 ## The owner's words (2026-12-28)
@@ -234,6 +235,18 @@ The release number is the owner's.
 - The card's lists are "Modules and weapons" and "Ships"; "Upgrades" comes with Part 3. The nearest artificer, the star
   map's line and the Status screen's list are Part 4's: until then a port without one says where they are usually found.
 - The Wasteland ports' prices for a Precursor core module follow its size, as the recipe now does.
+
+### Part 2 as built
+
+- **The screen does not ask which ship; it shows them all.** A core module's blueprint has a row for each size of ship the
+  pilot has there: the one flown first, then those stored at the port, smallest first, each row with its ships, goods, fee
+  and button. Ships of one size share a row, since the module fits any of them.
+- A ship stored at another port, or still on its way, does not count: it is sent for first.
+- The module goes to storage at that port, and is fitted once the pilot flies the ship it is for.
+- **A Precursor ship has two buttons:** "Make, trading yours in" and "Make, and store yours here", at the same fee. The ship
+  stored keeps its fit, its fuel and its modules' health; the cargo left after the making comes along, as when a yard's ship
+  is bought and the old one stored.
+- With 20 ships in storage only trading in is offered, and the row says why.
 
 ### Tests
 
