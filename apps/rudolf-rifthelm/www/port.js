@@ -1065,7 +1065,7 @@ function insurance() {
 function journalBlock() {
 	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
 	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
-		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(j.wait || Y.text('story.none')) + '</p>')
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || (j.wait ? '' : '<p class="muted">' + esc(Y.text('story.none')) + '</p>')) + (j.wait ? '<p class="muted">' + esc(j.wait) + '</p>' : '')
 		+ (env.storyPlot ? j.current.filter((c, i, l) => c.place && l.findIndex(x => x.place && x.place.star == c.place.star) == i).map(c => '<button class="pt-ghost" data-act="storyplot" data-id="' + esc(c.id) + '">Plot a route to ' + esc(c.place.name) + '</button>').join(' ') : '')
 		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
 		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
@@ -1076,7 +1076,7 @@ function stewardCard() {
 	const Y = window.RiftStory, A = window.RiftEchoes; if (!Y || !A || env.carrier) return '';
 	const p = (l, c) => l.map(x => '<p' + (c ? ' class="' + c + '"' : '') + '>' + esc(x) + '</p>').join(''), btn = (act, key, f, c) => '<button class="' + (c || 'pt-primary') + '" data-act="' + act + '">' + esc(Y.text(key, f)) + '</button> ', card = (id, key, h) => '<section class="pt-card" id="' + id + '"><h2>' + esc(Y.text(key)) + '</h2>' + h + '</section>';
 	const s = A.steward(P(), env.port), m = A.marshals(P(), env.port), h = env.wingGuest ? {} : A.harbour(P(), env.star.id, env.port);
-	if (s.present) { const B = window.RiftVaults, said = B ? B.said(P()) : A.said(P()), ops = B && !env.wingGuest ? B.options(P(), env.day) : [];   /* (Act II: whom to tell of the bearing: vaults.js) */
+	if (s.present) { const B = window.RiftVaults, Td = window.RiftTide, said = Td ? Td.said(P(), env.day) : B ? B.said(P()) : A.said(P()), ops = B && !env.wingGuest ? B.options(P(), env.day) : [];   /* (Act II: whom to tell of the bearing: vaults.js) */
 		return card('steward', 'story.steward', p([Y.text(s.busy ? 'story.steward.busy' : s.line)], 'small') + p(said.now) + (s.canHear ? btn('steward', 'story.steward.hear') : '') + (s.read ? btn('stewardread', 'story.steward.read', {n: s.lodestones}) : '') + (s.seeks ? btn('storywhere', 'story.steward.where', null, 'pt-ghost') : '')
 			+ (ops.length ? '<h3>' + esc(Y.text('story.patron.head')) + '</h3>' + ops.map(o => '<div class="pt-claim"><div><b>' + esc(o.name.replace(/^./, c => c.toUpperCase())) + '</b><p class="small">' + esc(o.text) + '</p></div><button class="pt-ghost" data-act="storytell" data-who="' + esc(o.id) + '">' + esc(o.kind == 'nobody' ? Y.text('story.patron.tell.nobody') : Y.text('story.patron.tell', {who: o.name})) + '</button></div>').join('') : '')
 			+ (said.before.length ? '<details class="small"><summary>' + esc(Y.text('story.steward.earlier')) + '</summary>' + p(said.before) + '</details>' : '')) }

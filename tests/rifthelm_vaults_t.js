@@ -19,7 +19,8 @@ const told = (who, o) => { const me = second(o); if (who == 'syndicate') me.lawf
 try {
 	/* ---- through the crowd ---- */
 	const me = pilot();
-	ok('1. as shipped the third lodestone read begins Act II: "Through the crowd", the first vault named and to steer for', Sy.STORY.built === 2 && me.story.a == 2 && me.story.m.crowd == 1 && Sy.target(me).star == v[0].star && !Sy.waiting(me) && sound(me), me.story);
+	ok('1. as shipped the third lodestone read begins Act II: "Through the crowd", the first vault named and to steer for', Sy.STORY.built === 3 && me.story.a == 2 && me.story.m.crowd == 1 && Sy.target(me).star == v[0].star && !Sy.waiting(me) && sound(me), me.story);
+	Sy.STORY.built = 2;   /* (this act by itself from here on: Act III, which begins with the second bearing, is rifthelm_tide_t.js's) */
 	ok('2. the Steward says so, with its chart; what it said before is kept', V.said(me).now.length == 2 && /Three stones/.test(V.said(me).now[0]) && V.said(me).now[1].includes(v[0].name) && /half as often/.test(V.said(me).now[1]) && V.said(me).before.length == 5 && whole(V.said(me)), V.said(me));
 	{ const s = X.starById(v[1].star), out = F.majors()[0].star, none = R.newPlayer('major9'), pack = copy(me); Kc.buy(pack, Kc.packNear([s.x, s.y, s.z]), D);
 		ok('3. the chart halves misjumps everywhere in the Core, and nowhere else; with a chart pack too, half of that quarter', Kc.misjumpK(me, s) == 0.5 && Kc.misjumpK(none, s) == 1 && Kc.misjumpK(me, out) == 1 && Kc.misjumpK(pack, s) == 0.125 && Math.abs(T.misjumpChance(s, Kc.misjumpK(me, s)) - T.misjumpChance(s) / 2) < 1e-12) }
@@ -87,10 +88,10 @@ try {
 		if (!whole(out) || out.includes(false) || !Sy.waiting(p) || p.story.b != 3 || p.story.a != 2 || p.story.m.tide) bad.push([m.id, w, JSON.stringify(out).match(/.{60}(…|undefined|null|NaN|[Tt]he [Tt]he |\{\w+\}).{30}/)]) }
 		ok('37. played through by a pilot of each of the twelve powers with each kind of patron: every line whole, three bearings, the act over and Act III not begun', n == 60 && !bad.length, bad) }
 	{ const p = told('nobody'); for (const k of [1, 2]) { V.beaten(p, v[k].star, D); V.opened(p, v[k].star, id(k), D) } const j = Sy.journal(p), sz = JSON.stringify(Sy.pack(p.story)).length - JSON.stringify(p.story.w).length;
-		ok('38. then the Steward listens, the journal says why, and the save is still small', /Act III is still being made/.test(j.wait) && !j.current.length && A.steward(p, anch).busy && /Three bearings/.test(V.said(p).now.join()) && sz < 200, [j, sz]);
+		ok('38. then the Steward listens, the journal says why, and the save is still small', /still being made/.test(j.wait) && !j.current.length && A.steward(p, anch).busy && /Three bearings/.test(V.said(p).now.join()) && sz < 200, [j, sz]);
 		Sy.STORY.built = 3; const r = Sy.docked(p, anch, 400); Sy.STORY.built = 2; ok('39. once Act III is built, such a pilot goes straight on', r.some(x => x.id == 'tide' && x.what == 'began') && r.some(x => x.id == 'lock'), r) }
 	{ Sy.STORY.built = 1; const old = pilot(), w = Sy.waiting(old); Sy.STORY.built = 2; const r = Sy.docked(old, {cls: 'halo'}, 300); ok('40. a pilot who finished Act I before this was made goes on at the next dock, and the Steward calls', w && r.some(x => x.id == 'crowd' && x.what == 'began') && /into your ship/.test(V.call(old, 'crowd', 'began'))) }
-	{ const src = ['vaults.js', 'echoes.js', 'port.js', 'play.js'].map(f => require('fs').readFileSync(path.join(DIR, f), 'utf8')).join(''), keys = [...new Set([...src.matchAll(/'(story\.[a-z0-9.]*[a-z0-9])'/gi)].map(m => m[1]))].filter(k => !/\.js$/.test(k)), miss = keys.filter(k => Sy.TEXT[k] == null && !Object.keys(Sy.TEXT).some(x => x.startsWith(k)));
+	{ req('tide.js'); const src = ['vaults.js', 'echoes.js', 'port.js', 'play.js'].map(f => require('fs').readFileSync(path.join(DIR, f), 'utf8')).join(''), keys = [...new Set([...src.matchAll(/'(story\.[a-z0-9.]*[a-z0-9])'/gi)].map(m => m[1]))].filter(k => !/\.js$/.test(k)), miss = keys.filter(k => Sy.TEXT[k] == null && !Object.keys(Sy.TEXT).some(x => x.startsWith(k)));
 		ok('41. every key the act uses has its words', keys.length > 50 && !miss.length, miss) }
 } catch (e) { N++; console.log('FAIL (threw) ' + (e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed'); process.exit(N ? 1 : 0);

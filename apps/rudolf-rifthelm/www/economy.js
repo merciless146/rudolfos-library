@@ -38,6 +38,9 @@ const basketCost = price => Object.entries(BASKET).reduce((t, [g, q]) => t + q *
 
 /* ---------- exchange rates ---------- */
 /* shocks: [{currency, day, size, halfLife}] (size: + makes the currency weaker, - stronger) */
+/* (tide.js) the shocks this pilot's story has given the currencies, set by the game as it enters a system; [] without one */
+let STORY = [];
+function shocked(l) { if (l) STORY = l; return STORY }
 /* colonies' scrips (colonies.js registers each player's) */
 const SCRIP = new Map();
 function registerScrip(code, fn) { SCRIP.set(code, fn) }
@@ -59,7 +62,7 @@ function rate(code, day, ctx) {
 		L -= 0.1 * sc;
 	}
 	/* shocks fade by half every halfLife days */
-	for (const s of (ctx && ctx.shocks) || []) if (s.currency == code && day >= s.day) L += s.size * Math.pow(0.5, (day - s.day) / (s.halfLife || 60));
+	for (const s of ctx && ctx.shocks ? STORY.concat(ctx.shocks) : STORY) if (s.currency == code && day >= s.day) L += s.size * Math.pow(0.5, (day - s.day) / (s.halfLife || 60));
 	return Math.exp(L);
 }
 /* coins of `to` per coin of `from`; spread: what the exchange keeps */
@@ -127,7 +130,7 @@ const BULK = {goods: {Iron: 8, Food: 6}, farm: 0.15};
 const PU = {good: 'Plutonium', from: 'Uranium', per: 128, price: 1800, week: 7, shelf: 4, bg: 0.25, uses: 0.5, wants: 6, back: 8};
 GOODS[PU.good] = PU.price;
 const PEOPLE = {Food: 0.15, Water: 0.1, Medicine: 0.05};   /* what every port's people use, as shares of its market */
-const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500};
+const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500, patron: 1.2};
 const Tv = () => isNode ? require('./travel.js') : root.RiftTravel;
 const portKind = q => !q ? null : q.maw ? 'maw' : q.anchorage ? 'anchorage' : q.surface ? q.kind : q.cls;
 const addMix = (to, mix, k) => { for (const [e, w] of Object.entries(mix)) to[e] = (to[e] || 0) + w * k; return to };
@@ -235,6 +238,9 @@ function recordOk(e) {
 	const part = o => o && typeof o == 'object' && !Array.isArray(o) && Object.keys(o).length <= 80 && Object.entries(o).every(([g, v]) => g.length <= 40 && typeof v == 'number' && isFinite(v) && Math.abs(v) < 1e7);
 	return !!e && typeof e == 'object' && typeof e.day == 'number' && isFinite(e.day) && e.day >= 0 && part(e.s) && part(e.d);
 }
+/* (docs/plan-rifthelm-core.md, "The patrons") whom this pilot's story told of the bearings: 'power', 'freeport'... A free port's buyers
+   come to the woken anchorages and pay more for the Rift's goods there (MKT.patron), from Act III on */
+const storyPatron = P => P && P.story && P.story.p && P.story.a >= 3 ? String(P.story.p).split(':')[0] : null;
 /* the market at a star's port. ctx: {port (travel.js portsAt's record; else the system's first port), P (the player:
    their trades there), holder (a colony's sponsor), econ (a colony's facilities), people (a colony's), feed (its
    surface mines' goods, t a day: 0.4.9), events,
@@ -275,7 +281,7 @@ function market(star, day, ctx) {
 		   anchorages pay half and sell what's mined around them */
 		if (RIFT_GOODS.includes(g)) {
 			const mined = G.system(star).planets.some(p => (p.res || []).includes(g));
-			if (star.rift) { f *= 0.5; buy = true; none = !mined } else { f *= 1.25; buy = true; none = true }
+			if (star.rift) { f *= 0.5; buy = true; none = !mined } else { f *= 1.25 * (q && q.woken && storyPatron(ctx.P) == 'freeport' ? MKT.patron : 1); buy = true; none = true }
 		}
 		/* plutonium: one price everywhere; in stock only where it is made, what its shelf holds */
 		const made = g == PU.good, has = made && puHas ? puHas.stock : 0;
@@ -289,7 +295,7 @@ function market(star, day, ctx) {
 	return {pu, plutonium, star: star.id, key, port: q && q.id, again: P => market(star, day, Object.assign({}, ctx, {P: P || ctx.P})), people, economy: mix, economyName: econLabel(mix), holder, contested: claim.contested, currency: code || 'SU', prices};
 }
 
-const RiftEconomy = {MINED, ADDED, ALSO_USES, BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
+const RiftEconomy = {shocked, MINED, ADDED, ALSO_USES, BULK, onRecord: null, recordOk, MKT, WORLD_ECON, PORT_ECON, PEOPLE, portEconomy, systemEconomy, econLabel, capacities, keyOf, offsets, record, RIFT_GOODS, ECON, registerScrip, GOODS, BASKET, basketCost, rate, crossRate, exchange, exchangeAnywhere, market};
 Object.assign(RiftEconomy, {PU, puKey, puWeek, puRec, puCounted, puMade, puShelf});
 if (isNode) module.exports = RiftEconomy; else root.RiftEconomy = RiftEconomy;
 })(typeof window != 'undefined' ? window : this);

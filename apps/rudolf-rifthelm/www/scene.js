@@ -459,7 +459,7 @@ const cruiseLimit = (scene, p) => Math.min(CRUISE.cap, Math.max(CRUISE.min, CRUI
 /* (0.9.92) and on the way to a low wake: a point in the open, where nothing else slows a ship, so it is slowed for as it
    would be for a surface; less the further off the nose, and not at all once past it */
 function cruiseLimitTo(scene, s, target) {
-	const lim = cruiseLimit(scene, s.p); if (!target || target.kind != 'wake' && target.kind != 'fight') return lim;
+	const lim = cruiseLimit(scene, s.p); if (!target || target.kind != 'wake' && target.kind != 'fight' && target.kind != 'lock') return lim;
 	const d = sub(target.pos, s.p), L = len(d), c = L > 1 ? dot(Fl.forward(s), d) / L : 1;
 	return c <= 0 ? lim : Math.min(lim, Math.max(CRUISE.min, CRUISE.k * L / c));
 }
@@ -467,7 +467,7 @@ function cruiseLimitTo(scene, s, target) {
    assist (autopilot.js) a world is left at the edge of its lock too (and a world you can land on no lower than its
    own drop point): a surface port's target drops out over its world, or at the edge of its own lock, first come;
    a ring (L3.2) 4 km from its nearest point */
-const dropRange = (target, assist) => target.surface && target.body ? dropRange(target.body, assist) : target.kind == 'port' ? CRUISE.drop.station - (target.radius || 0) : target.kind == 'wreck' ? CRUISE.drop.wreck : target.kind == 'ring' ? CRUISE.drop.ring : target.kind == 'wake' ? CRUISE.drop.wake : target.kind == 'fight' || target.kind == 'distress' || target.kind == 'riftwing' || target.kind == 'rivalwing' ? CRUISE.drop.fight :
+const dropRange = (target, assist) => target.surface && target.body ? dropRange(target.body, assist) : target.kind == 'port' ? CRUISE.drop.station - (target.radius || 0) : target.kind == 'wreck' ? CRUISE.drop.wreck : target.kind == 'ring' ? CRUISE.drop.ring : target.kind == 'wake' ? CRUISE.drop.wake : target.kind == 'fight' || target.kind == 'distress' || target.kind == 'riftwing' || target.kind == 'rivalwing' || target.kind == 'tidewing' || target.kind == 'lock' ? CRUISE.drop.fight :
 	assist && target.kind == 'planet' && target.karman ? Math.max(lockAlt(target) * 1.03, landableTarget(target) ? Math.max(target.karman, DROP_LAND) : 0) : target.bh ? bhSafe(target) * 1.5 : landableTarget(target) ? Math.max(target.karman || 0, DROP_LAND) : target.kind == 'planet' ? target.radius * CRUISE.drop.planet : target.kind == 'star' ? target.radius * CRUISE.drop.star : CRUISE.drop.station - (target.def ? target.def.radius : 0);
 /* the ship's proximity safety: how close it lets itself go. Black holes 2,000 km; stars 1.6 radii; worlds with air
    their atmosphere's top (1.12 radii); airless worlds their surface, 300 m up (no landing yet) */
@@ -496,8 +496,9 @@ function cruiseStep(scene, s, cz, input, dt, target, assist) {
 	/* too close to anything else: drop out (a star throws you out sooner, from three of its radii); a targeted world
 	   you could land on is left to its own drop point above */
 	const nb = nearest(scene, s.p);
+	/* (the Lock stands where the safety holds ships off the Maw: on the way to it cruise is left to its own drop point: tide.js) */
 	/* (a drydock is within its port's lock, which ends cruise at its own edge: not a second, wider one round the drydock) */
-	if (nb.what && !nb.what.drydock && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
+	if (nb.what && !nb.what.drydock && !(nb.what.bh && target && target.kind == 'lock') && !(nb.what == target && (landableTarget(target) || assist)) && nb.d < (nb.what.bh ? bhSafe(nb.what) : nb.what.kind == 'planet' ? 0.15 * nb.what.radius : nb.what.kind == 'star' ? 2 * nb.what.radius : CRUISE.lock - nb.what.def.radius)) return 'drop';
 	return null;
 }
 /* (0.9.118) would cruise throw a ship out here, whatever it was heading for? (as cruiseStep does: for a ship another's game
