@@ -91,10 +91,12 @@ async function until(f, test, arg, ms) { for (let i = 0; i < (ms || 8000) / 100;
 		ok('2. aboard, the owner\'s screen has "Who may dock": wing only (as it was), friends, everyone; the pilot flying with them is offered for the friends list; the stores are open to guests', H1.docked && H1s.card && H1s.on == 'wing:true,friends:false,everyone:false' && /Every pilot flying in your wing may dock/.test(H1s.allow) && H1s.add.length == 1 && H1s.add[0] == gname && /Guests aboard may refuel and rearm/.test(H1s.stores) && H1s.wide, {H1, H1s, gname});
 		/* friends only, the guest not on the list: no pad */
 		await A.f.click('#crDock [data-act="crallow"][data-who="friends"]');
-		await until(B.f, s0 => !RiftDebug.game.wing.fc.dock.includes(s0), seat);
+		/* (red once on GitHub, 2026-12-29: the guest had not heard of it in 8 s, where it takes one of the host's game seconds; not seen again in 21 runs. If it
+		   comes back: did the host's game stand still, or did it tell and the guest not hear?) */
+		const host = () => A.f.evaluate(() => { const g = RiftDebug.game; return {t: g.t, mAcc: g.wing.mAcc, told: g.wing.fcSig, paused: RG.paused, net: g.wing.N.state} }), ho0 = await host(), heard = await until(B.f, s0 => !RiftDebug.game.wing.fc.dock.includes(s0), seat), why = heard ? null : [ho0, await host()];
 		const G3 = await B.f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs; D.s.p = V.add(cs.pos, V.add(V.mul(cs.at.up, 1500), V.mul(cs.at.fwd, -1500))); D.s.v = [0, 0, 0]; g.throttle = 0; g.cruise.on = false; g.nav = cs; g.clearance = null; g.msgs.length = 0; D.requestDock(); return {cl: g.clearance, said: g.msgs.slice(-1)[0].text} });
 		const H3 = await A.f.evaluate(() => ({allow: RiftDebug.game.P.carrier.allow, text: document.getElementById('crAllow').textContent, said: RiftDebug.game.msgs.slice(-1)[0].text}));
-		ok('3. the owner opens it to friends only: the guest, not on the list, asks for a pad and is given none, and told why', H3.allow == 'friends' && /Only the pilots on your list may dock/.test(H3.text) && G3.cl == null && /^Long Winter: its deck is not open to you\. .+ decides who may dock\.$/.test(G3.said), {G3, H3});
+		ok('3. the owner opens it to friends only: the guest, not on the list, asks for a pad and is given none, and told why', H3.allow == 'friends' && /Only the pilots on your list may dock/.test(H3.text) && G3.cl == null && /^Long Winter: its deck is not open to you\. .+ decides who may dock\.$/.test(G3.said), {why, G3, H3});
 		/* named a friend: a pad, and aboard */
 		await A.f.click('#crDock [data-act="crfriend"]');
 		await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat);
