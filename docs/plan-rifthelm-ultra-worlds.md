@@ -495,8 +495,8 @@ The PR of branch `rm-waste`, 2026-12-29 (track rm; `mapworld.js` `WASTE`, `hazeO
 - **The marks:** "the world's width" is read as its width as seen, its diameter: a mark is 3 to 5 hundredths of its radius across. "High
   ground" is the highest three tenths of the land; about seven marks in ten stand there, always more than half and never all. They are
   placed when the map has been read, in the map's own frame, so they lie with its mountains.
-- **The dark rings:** no lamp within three of a mark's widths of its edge; from there the lamps come back over another half
-  to three quarters of a width.
+- **The dark rings:** no lamp within three of a mark's widths of its edge; from there the lamps come back over another three
+  quarters of a width.
 
 ### Part 9, items 3, 4, 7 and 8 as built (with Part 1, item 6's raids)
 
