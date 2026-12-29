@@ -4,7 +4,9 @@ const {chromium} = require('playwright');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const TOP = path.join(__dirname, '..'), sleep = ms => new Promise(r => setTimeout(r, ms));
-async function start(port, view, more) {
+/* opts.maps: the world maps' package is installed (served as rudolfd serves it); without it there is none, and that the page asked for
+   the maps' list and did not get it is no error */
+async function start(port, view, more, opts) {
 	const W = fs.mkdtempSync(path.join(os.tmpdir(), 'ecru-'));
 	fs.cpSync(path.join(TOP, 'apps/rudolf-rifthelm/www'), path.join(W, 'www'), {recursive: true});
 	fs.copyFileSync(path.join(TOP, 'lib/gamekit/gamekit.js'), path.join(W, 'www/gamekit.js'));
@@ -18,7 +20,8 @@ document.getElementById('f').src='www/index.html?'+location.hash.slice(1);</scri
 	const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {cwd: W, stdio: 'ignore'}); await sleep(900);
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), errs = [];
 	const pg = await (await br.newContext({viewport: view || {width: 1360, height: 760}})).newPage();
-	pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	pg.on('console', m => { if (m.type() == 'error' && !/\/list\.json$/.test((m.location() || {}).url || '') && !/fetch at '[^']*\/list\.json'/.test(m.text()) && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+	if (opts && opts.maps) await pg.route('**/rudolf-rifthelm-maps/www/**', r => r.fulfill({path: path.join(TOP, 'apps/rudolf-rifthelm-maps/www', new URL(r.request().url()).pathname.split('/rudolf-rifthelm-maps/www/')[1]), headers: {'Access-Control-Allow-Origin': '*'}}));
 	await pg.goto(`http://127.0.0.1:${port}/desk.html#debug${more || ''}`);
 	const frame = async test => { for (let i = 0; i < 400; i++) { const f = pg.frames().find(x => x.url().includes('/www/index.html')); if (f && await f.evaluate(test).catch(() => false)) return f; await sleep(100) } throw new Error('never: ' + test) };
 	let f = await frame(() => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');

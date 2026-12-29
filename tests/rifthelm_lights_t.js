@@ -61,7 +61,7 @@ const D3 = Me.planetSettle('Desert', 3), dv = pts(6000, 5).map(D3), T3 = Me.plan
 ok('18. a desert world: towns in its low country, none in the deep desert; a gas giant none; an ocean world on its ice caps alone', dv.filter(x => x == 0).length > 1500 && dv.filter(x => x > 0.8).length > 800 && Me.planetSettle('Gas', 3)([1, 0, 0]) == 0 && O11([0, 0, 1]) == 1 && O11([1, 0, 0]) == 0 && pts(2000, 7).some(v => T3(v) > 0.5));
 const mesh = Me.planet({type: 'EarthLike', seed: 5}, 'high'), nv = mesh.p.length / 3; let agree = true, some = 0;
 for (let i = 0; i < nv; i++) { const v = [mesh.p[i * 3], mesh.p[i * 3 + 1], mesh.p[i * 3 + 2]], s2 = (mesh.t[i * 2] + 1.99) / 0.99; if (Math.abs(s2 - E5(v)) > 1e-9 || (mesh.t[i * 2 + 1] == 0 && Math.abs(s2) > 1e-9)) agree = false; if (s2 > 0.5) some++ }
-ok('19. the world\'s model carries it for the renderer, beside the land marks (as the shader reads it back); a model made without it is good all over', agree && some > 100 && /clamp\(\(vT\.x \+ 1\.99\) \/ 0\.99, 0\.0, 1\.0\)/.test(REN), {nv, some});
+ok('19. the world\'s model carries it for the renderer, beside the land marks (as the shader reads it back); a model made without it is good all over', agree && some > 100 && /vec2 site = vT;/.test(REN) && /clamp\(\(site\.x \+ 1\.99\) \/ 0\.99, 0\.0, 1\.0\)/.test(REN), {nv, some});
 /* item 4: colours */
 const colOf = n2 => JSON.stringify(Li.colours({res: n2})), C = Li.COLOURS;
 ok('20. cyan where the world has copper, bright red with lithium, yellow-white with sodium, amber with coal', colOf(['Iron', 'Copper']) == JSON.stringify([C.Copper]) && colOf(['Lithium']) == JSON.stringify([C.Lithium]) && colOf(['Water', 'Sodium']) == JSON.stringify([C.Sodium]) && colOf(['Coal']) == JSON.stringify([C.Coal])

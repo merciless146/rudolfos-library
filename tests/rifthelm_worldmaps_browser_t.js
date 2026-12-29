@@ -57,14 +57,14 @@ const srv = http.createServer((q, r) => {
 	ok('4. and they are the heights the tool measured: the share of high ground and the nine levels are the list\'s', got.every(g => g.high <= 0.03 && g.lv <= 4), got);
 	ok('5. east joins west in what the game reads: that step is no greater than others, but for what WebP loses', got.every(g => g.seam <= g.near * 3 + 2), got.map(g => [g.seam, g.near]));
 	ok('6. only the maps asked for were read, each once', asked.join() == ids.map(i => i.replace('-', '/') + '.webp').join(), asked);
-	/* Settings, under Ultra: the line about missing maps, said only once worlds are drawn from them (USED) and only where there are none */
+	/* Settings, under Ultra: the line about missing maps, said now that worlds are drawn from them (USED) and only where there are none */
 	const line = (f, used, q) => f.evaluate(async ([used, q]) => { RiftMaps.USED = used; const el = document.createElement('div'), S = RiftSettings.DEFAULTS(); S.graphics.quality = q; document.body.appendChild(el); RiftSettings.open(el, S, {defaults: {}, apply() { }, close() { }, langs: [], osLang: () => null, nav: 'en'}); await RiftMaps.list(); await new Promise(r => setTimeout(r, 60)); const n = el.querySelector('#stMaps'), r = n ? n.hidden ? 'hidden' : n.textContent : 'none'; el.remove(); return r }, [used, q]);
 	const l1 = [await line(f, false, 'ultra'), await line(f, true, 'ultra'), await line(f, true, 'high')];
 	ok('7. with the maps there, Settings says nothing of them', l1.join() == 'hidden,hidden,none', l1);
 	await pg.close(); have = false; asked.length = 0;
 	const w = await open(), used = await w.f.evaluate(() => RiftMaps.USED);
 	const l2 = [await line(w.f, false, 'ultra'), asked.length, await line(w.f, true, 'ultra'), await line(w.f, true, 'high')];
-	ok('8. without the maps\' package the game opens as ever and gets nothing; the line is said under Ultra once worlds are drawn from the maps, and not before', await w.f.evaluate(async () => await RiftMaps.list() === null && await RiftMaps.load('living-0001') === null) && !used && l2[0] == 'hidden' && /Rifthelm: world maps/.test(l2[2]) && l2[3] == 'none', [used, l2, asked]);
+	ok('8. without the maps\' package the game opens as ever and gets nothing; the line is said under Ultra, now that worlds are drawn from the maps', await w.f.evaluate(async () => await RiftMaps.list() === null && await RiftMaps.load('living-0001') === null) && used && l2[0] == 'hidden' && /Rifthelm: world maps/.test(l2[2]) && l2[3] == 'none', [used, l2, asked]);
 	ok('9. and it looked in both places, once each, for the list alone', asked.join() == 'list.json,beside:maps/list.json', asked);
 	ok('10. no error in the page', !errs.length, errs);
 	await br.close(); srv.close();

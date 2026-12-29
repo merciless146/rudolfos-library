@@ -17,9 +17,9 @@ const made = [], gl = new Proxy({}, {get(t, k) {
 	if (k == 'getContextAttributes') return () => ({antialias: false}); if (k == 'getExtension') return () => null; if (k == 'getAttribLocation') return () => 0; if (k == 'getParameter') return () => 4;
 	return () => ({}) }, set(t, k, v) { t[k] = v; return true }});
 const win = {devicePixelRatio: 1}, box = vm.createContext({window: win, console, navigator: {userAgent: ''}, document: {createElement: () => ({getContext: () => gl})}, performance});
-win.window = win; for (const f of ['skinuv.js', 'paintlist.js']) vm.runInContext(fs.readFileSync(path.join(WWW, f), 'utf8'), box);
+win.window = win; for (const f of ['skinuv.js', 'paintlist.js', 'mapworld.js']) vm.runInContext(fs.readFileSync(path.join(WWW, f), 'utf8'), box);
 vm.runInContext(fs.readFileSync(FILE, 'utf8'), box);
-win.RiftRender.create({width: 64, height: 64, getContext: k => k == 'webgl2' ? gl : null, addEventListener() {}}, {});
+win.RiftRender.create({width: 64, height: 64, getContext: k => k == 'webgl2' ? gl : null, addEventListener() {}}, {}).mapProg();   /* (and the one version made only when a world's map comes) */
 
 /* ---------- read as a compiler would: comments and what no #define asks for taken out ---------- */
 function plain(src) {
@@ -38,7 +38,7 @@ function uses(src) {
 		L.push({what: m[1], ok: depth == 1 && fn == 'main' && !/\b(if|else|for|while)\b|\?|&&|\|\|/.test(says), at: (fn + ': ' + says + s.slice(m.index, m.index + 50)).replace(/\s+/g, ' ').trim()}) }
 	return L }
 const all = made.filter(x => x.type == 'FRAGMENT_SHADER').map(x => x.src), mesh = all.filter(s => /uniform vec3 uL; uniform float uAmb/.test(s) || /flat in vec3 vL/.test(s));
-ok('1. every version of the solid items\' shader is made and read (' + all.length + ' fragment shaders, ' + mesh.length + ' of them these)', mesh.length >= 10 && mesh.some(s => /#define F_PAINT/.test(s)) && mesh.some(s => /#define F_CITY\b/.test(s)) && mesh.some(s => /#define F_PREC/.test(s)), {all: all.length, mesh: mesh.length});
+ok('1. every version of the solid items\' shader is made and read (' + all.length + ' fragment shaders, ' + mesh.length + ' of them these)', mesh.length >= 10 && mesh.some(s => /#define F_PAINT/.test(s)) && mesh.some(s => /#define F_CITY\b/.test(s)) && mesh.some(s => /#define F_PREC/.test(s)) && mesh.some(s => /#define F_MAP/.test(s)), {all: all.length, mesh: mesh.length});
 const found = new Map(); let n = 0; for (const s of all) for (const u of uses(s)) { n++; if (!u.ok) found.set(u.at, (found.get(u.at) || 0) + 1) }
 ok('2. in none of them is dFdx, dFdy, fwidth or texture() used in a branch, or in a function one may call (' + n + ' uses)', n > 0 && !found.size, [...found]);
 /* the reading itself: each way of being in a branch is seen, and a use outside one passes */
