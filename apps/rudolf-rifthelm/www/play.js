@@ -5031,14 +5031,14 @@ const enginesOf = (key, length, hull) => partEngines[key] || (partEngines[key] =
 function particles(cam, CB, po, inCz) {
 	const PS = game.parts || (game.parts = Pa.create(1)), dt = Math.max(0, Math.min(0.1, game.t - (PS.at == null ? game.t : PS.at))); PS.at = game.t;
 	const near = p => len(sub(p, cam.p)) < Pa.PART.exhaust.reach;
+	Pa.step(PS, dt);   /* (2026-12-29: what there is moves first, and the new is made after, where the ship is now: made first, it was drawn a frame's flight ahead of its nozzle) */
 	if (!inCz && !game.docked) {
-		if (game.chase && !game.scope && !cloaked() && M.works(fit, 'engines')) Pa.exhaust(PS, {id: 'me', p: s.p, v: s.v, B: R.basis(s.q), engines: enginesOf('me:' + ship.id + ':' + ship.length, ship.length, baseShip), thr: Math.abs(game.throttle || 0)}, dt);
+		if (game.chase && !game.scope && !cloaked() && M.works(fit, 'engines')) Pa.exhaust(PS, {id: 'me', p: s.p, v: s.v, B: R.basis(s.q), engines: enginesOf('me:' + ship.id + ':' + ship.length, ship.length, baseShip), thr: Math.max(0, game.throttle || 0)}, dt);   /* (a throttle in reverse is not the main engines') */
 		for (const n of game.npcs) { if (n.cs.dead || !n.s || n.warden || n.role == 'turret' || n.role == 'depot' || n.role == 'riftborn' || n.cloak == 2 || (n.member != null && n.docked) || !near(n.s.p)) continue;
 			Pa.exhaust(PS, {id: n.id, p: n.s.p, v: n.s.v, B: R.basis(n.s.q), engines: enginesOf(npcKey(n), n.ship.length, n.ship), thr: n.thr == null ? 0.4 : n.thr}, dt) }
 	}
 	/* sparks: once from each blast that is a fire's colour (an arrival's cool flash throws none) */
 	for (const b of inCz ? [] : game.booms) { if (b.sparks) continue; b.sparks = true; if (b.col[0] > b.col[2] && len(sub(b.pos, cam.p)) < 20000) Pa.burst(PS, {p: b.pos, v: b.v, r: b.r, col: [1, 0.55 + 0.4 * b.col[1], 0.3 + 0.3 * b.col[2]]}) }
-	Pa.step(PS, dt);
 	const c = {p: cam.p, f: CB.f, k: 1 / Math.tan(fovNow() / 2 * Math.PI / 180)}, L = LAMPS.list, n0 = L.length;
 	Pa.lamps(PS, c, L, po.dim);
 	if (po.motes && !inCz && !game.docked) {

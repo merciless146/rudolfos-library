@@ -29,6 +29,14 @@ const PORT = +(process.argv[2] || 8642);
 		ok('2. they light the picture behind the ship; with the Particles switch off there are none', ex.light[0] > ex.light[1] && ex.off.exhaust == 0, ex);
 		ok('3. the throttle closed, the trail is gone within a second and a half; from the cockpit one\'s own exhaust is not drawn', ex.rest.exhaust == 0 && ex.restN == 0 && ex.cockpit.exhaust == 0, ex);
 		/* sparks */
+		/* (the owner, 2026-12-29) at speed, each frame as it is drawn: none of the ship's exhaust is ahead of its nozzles; nor when it slows */
+		const xb = await f.evaluate(() => { const D = RiftDebug, g = D.game, out = {}; away(); g.chase = true; g.throttle = 1; steps(60);
+			const eng = RiftMeshes.engines(RiftMeshes.ship(D.ship.length, D.quality, D.baseShip || D.ship)), zN = Math.max(...eng.map(e => e.p[2]));
+			const ahead = () => { const fw = RiftFlight.forward(D.s); return D.ultra.parts.list.filter(p => p.kind == 'exhaust' && V.dot(V.sub(p.p, D.s.p), fw) > zN + 0.01).length };
+			let fast = 0, n = 0, v = 0; for (let i = 0; i < 90; i++) { D.s.v = V.mul(RiftFlight.forward(D.s), 300); D.step(1); fast += ahead(); n += D.ultra.parts.list.filter(p => p.kind == 'exhaust').length; v = V.len(D.s.v) }
+			let slow = 0, made = 0; g.throttle = 0.2; for (let i = 0; i < 90; i++) { const k = D.ultra.parts.list.filter(p => p.kind == 'exhaust' && p.t < 0.02).length; D.s.v = V.mul(RiftFlight.forward(D.s), Math.max(20, 300 - i * 3)); D.step(1); slow += ahead(); made += D.ultra.parts.list.filter(p => p.kind == 'exhaust' && p.t < 0.02).length }
+			return {zN, fast, n, v, slow, made} });
+		ok('3a. at 300 m/s none of the ship\'s exhaust is drawn ahead of its nozzles, in any frame; nor while it slows, when its engines give none', xb.n > 200 && xb.fast == 0 && xb.slow == 0 && xb.made == 0, xb);
 		const sp = await f.evaluate(() => { const D = RiftDebug, out = {}; away(); const fw = RiftFlight.forward(D.s); D.step(2);
 			D.game.booms.push({pos: V.add(D.s.p, V.mul(fw, 120)), t: D.game.t, r: 12, col: [1, 0.72, 0.4], life: 1.8}); D.game.booms.push({pos: V.add(D.s.p, V.mul(fw, 200)), t: D.game.t, r: 12, col: [0.6, 0.75, 1], life: 1.2});
 			D.step(2); out.first = kinds().spark; out.made = D.ultra.parts.list.filter(p => p.kind == 'spark').length; steps(20); out.later = kinds().spark; steps(90); out.end = D.ultra.parts.list.filter(p => p.kind == 'spark').length; return out });

@@ -69,4 +69,21 @@ try {
 	const PLAY = fs.readFileSync(path.join(DIR, 'play.js'), 'utf8');
 	ok('23. the game makes them only at Ultra with the switch on, moves them by its own clock, and the page loads the file', /if \(upost && upost\.particles\) particles\(cam, CB, upost, inCz\);/.test(PLAY) && /game\.t - \(PS\.at == null \? game\.t : PS\.at\)/.test(PLAY) && /<script src="particles\.js"><\/script>/.test(fs.readFileSync(path.join(DIR, 'index.html'), 'utf8')));
 } catch (e) { N++; console.log('FAIL threw: ' + (e.stack || e)) }
+/* (the owner, 2026-12-29: "emitting thrust particles from in front of the engines instead of just behind them") */
+{
+	const B = {r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1]}, eng = [{p: [0.4, 0, -6], r: 0.6}, {p: [-0.4, 0, -6], r: 0.6}], dt = 1 / 30;
+	/* flown as the game flies it: what there is moves, then the new is made where the ship is; counted as it is drawn */
+	const fly = (acc, thr, secs, v0) => { const PS = Pa.create(5); let p = [0, 0, 0], v = [0, 0, v0 == null ? 300 : v0], ahead = 0, tot = 0, made = 0, madeSlow = 0;
+		for (let i = 0; i < secs / dt; i++) { const t = i * dt, a = acc(t); v = [0, 0, v[2] + a * dt]; p = [0, 0, p[2] + v[2] * dt]; Pa.step(PS, dt); const n = Pa.exhaust(PS, {id: 's', p, v, B, engines: eng, thr: thr(t)}, dt); made += n; if (a < -2) madeSlow += n;
+			for (const q of PS.list) { tot++; if (q.p[2] - p[2] > -6) ahead++ } }
+		return {ahead, tot, made, madeSlow} };
+	const steady = fly(() => 0, () => 0.6, 4), up = fly(() => 25, () => 1, 4), slow = fly(t => t > 1 ? -40 : 0, t => t > 1 ? 0.3 : 0.6, 4), back = fly(() => 0, () => -0.5, 2, -40), gentle = fly(t => -1, () => 0.5, 3);
+	ok('X1. at 300 m/s and 30 frames a second, holding speed or speeding up, none of a ship\'s exhaust is ever drawn ahead of its nozzles', steady.tot > 500 && steady.ahead == 0 && up.tot > 500 && up.ahead == 0, [steady, up]);
+	ok('X2. a ship that slows hard is not overtaken by its exhaust, and its engines give none while it slows; one that only eases off still does', slow.ahead == 0 && slow.made > 20 && slow.madeSlow == 0 && gentle.made > 20 && gentle.ahead == 0, [slow, gentle]);
+	ok('X3. a throttle in reverse gives no exhaust from the main engines', back.made == 0 && back.tot == 0, back);
+	/* behind(): only that ship's, only what is not behind its own nozzle */
+	const PS = Pa.create(2); PS.list.push({kind: 'exhaust', id: 'a', z: -6, p: [0, 0, -5], v: [0, 0, 0], t: 0, life: 1}, {kind: 'exhaust', id: 'a', z: -6, p: [0, 0, -7], v: [0, 0, 0], t: 0, life: 1}, {kind: 'exhaust', id: 'b', z: -6, p: [0, 0, -5], v: [0, 0, 0], t: 0, life: 1}, {kind: 'spark', p: [0, 0, 3], v: [0, 0, 0], t: 0, life: 1});
+	const gone = Pa.behind(PS, {id: 'a', p: [0, 0, 0], B});
+	ok('X4. behind() takes a ship\'s own exhaust that is not behind the nozzle it came from, and nothing else', gone == 1 && PS.list.length == 3 && PS.list.filter(q => q.id == 'a').length == 1 && PS.list.some(q => q.id == 'b') && PS.list.some(q => q.kind == 'spark'), PS.list.map(q => [q.kind, q.id, q.p[2]]));
+}
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);
