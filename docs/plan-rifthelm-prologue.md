@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-29): Parts 1 and 2 are built** (track rt): the frame, the record and chapters 1 to 3, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 3,** the starport and trade (chapter 4). Notes from the building are under each part.
+**Status (2026-12-29): Parts 1 to 3 are built** (track rt): the frame, the record and chapters 1 to 4, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 4,** between stars (chapters 5 and 6). Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -429,6 +429,16 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 ### Part 3. The starport and trade
 1. Core Security as a port's holder; the test run on the board; the licensing desk.
 2. Chapter 4, the rings on the port's buttons.
+
+**Built (2026-12-29), and what was chosen where this plan was silent:**
+- **At the port what stands is asked,** not what was pressed (`prologue.js` `dock`): full tanks, the job taken, 2 t aboard, the desk signed. Done in another order it counts all the same. The last lesson of the chapter is Launch.
+- **Her panel** lies between the port's screen and its bar, and the screen makes room for it, so it covers nothing. What is meant glows: first the way to the screen, then the button on it, scrolled into sight.
+- **What the school's port does:** fuel, repairs, restocking, buying, selling, its board and its desk. Everything else can be looked at; pressed, she says that the ship and the money are the school's. Nobody launches before the rest is done.
+- **The money is 1,000 SU in SU,** and such a purse pays and is paid as it stands (`trade.js`). The free traders' 8% each way, which every other pilot pays where a port trades in SU, would have turned the good trade at Ixarmos into a loss.
+- **The test run** pays 150 SU (*start*) and is a mission of its own kind, `prologue` (`TUNE.run`); it is done at the depot's board. **For Part 4:** the depot at Ixarmos needs `PLACE` and `proPort`; handing in belongs in `prologueview.js` `board`; the job never runs out in the prologue, since nothing there settles missions.
+- **Core Security's mark** on the board is the game's own: a slate shield, a white bar, an amber light.
+- **A lesson skipped at the port** is done for the pilot, with the school's money.
+- **The end for now** is the card after launching.
 
 ### Part 4. Between stars
 1. Chapters 5 and 6: the map, the jump, the telescope, the depot, the sale.

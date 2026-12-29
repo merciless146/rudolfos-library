@@ -8,9 +8,9 @@
 const EN = {
 	/* ---- the panel ---- */
 	who: 'Voria Control', chapter: 'Chapter {n}: {name}', task: 'Task', again: 'Again', skip: 'Skip this lesson', leave: 'Leave', send: 'Tell her', nameless: 'pilot', nameLabel: 'Your name', nokey: 'a key of your choice (Settings, Controls)', of: '{n} of {of}', gate: 'Gate {n}', port: 'Starport',
-	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in',
+	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in', 'ch.starport': 'The starport',
 	/* ---- the menu ---- */
-	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', end: 'Docked at Voria', end1: 'That is as far as the prologue goes in this version. The rest of the flying test comes in a later one, and goes on from here.', from1: 'Start it again',
+	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', end: 'Out of Voria', end1: 'That is as far as the prologue goes in this version. The rest of the flying test comes in a later one, and goes on from here.', from1: 'Start it again',
 	/* ---- 1. Hold position ---- */
 	'hold.1': 'Dodo at two and a half kilometres, this is Voria Control. You\'re holding very nicely. That is because the engine is off.',
 	'hold.2': 'I\'m Controller Marr. I\'ll be taking you through your flying test today. Core Security runs the test, I run Core Security\'s patience. Who am I speaking to?',
@@ -55,7 +55,32 @@ const EN = {
 	'dock.task': 'Dock.',
 	'dock.other': 'By hand: slowly, nose along the lane, under sixty metres a second, and turn with the port. Or {keyDock}, and the computer has it again.',
 	'dock.revoked': 'That was your five minutes, and the pad has gone back on the shelf. {keyDock} and ask again. I have all day; the form doesn\'t.',
+	/* ---- 4. The starport ---- */
+	'port.1': 'Welcome aboard. Everything a port does is on the bar at the bottom, one screen each. What it does for the ship is the row at the top.',
+	'port.2': 'You\'re low on fuel, and that\'s deliberate. Top left: Refuel. The school pays, so don\'t be shy.',
+	'refuel.task': 'Refuel.',
+	'refuel.other': 'The Refuel button, top left. It says what you have, which isn\'t enough to go anywhere worth going.',
+	job: 'Bulletin board. That\'s where the work is. There\'s one job on it with your name on, because I put it there. Take it.',
+	'job.task': 'Accept the test run.',
+	'job.other': 'Bulletin, on the bar at the bottom. One job, one button. Real boards make you choose.',
+	load: 'The job wants you at our depot at Ixarmos, and an empty hold earns nothing. Market: a good that\'s cheap here and dear there. Machinery is a safe bet. Two tonnes.',
+	'load.task': 'Buy 2 t of anything.',
+	'load.other': 'Market, on the bar. Pick a good in the list, then Buy. Not everything in the list is for sale: where it says "wants", they\'d rather have it from you.',
+	desk: 'Last, Contacts: the people behind the port. Insurance lives there, and the authorities, and now and then someone more interesting. See the licensing desk and sign for the ship.',
+	'desk.task': 'Sign at the licensing desk.',
+	'desk.other': 'Contacts, on the bar, then the licensing desk. It\'s the one with the queue. You are the queue.',
+	'desk.done': 'Signed. If you scratch it now, it\'s your handwriting they\'ll show me.',
+	launch: 'Shipyard, Outfitting, Cartographics, Status: have a look, they don\'t bite. When you\'re ready, Launch.',
+	'launch.task': 'Launch.',
+	'launch.other': 'No hurry. Status has your ship and your jobs on one page. Launch is the first button on the bar, and then once more to mean it.',
+	/* ---- the school's port: its board, its desk, and what stands where a power's would ---- */
+	school: 'Core Security', holder: 'Core Security, who keep it as a flying school', keeps: 'A port of Core Security', trade: 'SU', market: 'Core Security\'s port deals in SU, the standard unit', origin: 'the form has a line for it, for later', jobs: 'Jobs in hand', rep: 'No power has heard of you yet. Give it time.',
+	board: 'Bulletin board', boardSub: 'Core Security, Voria', 'run.tag': 'test run', 'run.text': 'Fly to the depot at Ixarmos and report there', 'run.line': '{pc} pc · for {name} · due in {days} days', 'run.need': 'Dock at the depot at Ixarmos, and hand it in on the bulletin board', accept: 'Accept', taken: 'Yours', boardNote: 'Nothing else is posted at a school. At the powers\' own ports this board has their war office\'s contracts, surveys, salvage and deliveries, new ones every day. A job you have taken is on the Status screen.',
+	'desk.head': 'Licensing desk', 'desk.text': 'Pilot: {name}, learner. Ship: a Dodo, property of the school. To be brought back in the number of pieces it left in.', 'desk.sign': 'Sign for the ship', 'desk.signed': 'Signed for, day {day}.', contacts: 'Core Security\'s offices, and free traders',
+	insurance: 'The Dodo is the school\'s, and so is its insurance: lose it, and you begin the lesson again. A ship of your own is insured here, by the week, with one of the powers.', claims: 'Core Security keeps the peace here. It holds no ground of its own and files no claims.', money: 'You have been lent {n} SU of the school\'s, and every power\'s port has its own coin besides. Where the powers hold a port, money is changed here.',
 	/* ---- in between ---- */
+	'later.launch': 'Not yet. There\'s a form, and you\'re halfway down it.',
+	'later.yard': 'Look as long as you like, but that\'s the school\'s ship and the school\'s money. Not today.',
 	'later.dock': 'Not yet. You may come in when I\'ve seen you fly.',
 	'later.map': 'The map comes later. You\'d only want to go somewhere.',
 	'later.cruise': 'No cruise on my doorstep, please. That comes later in the test.',
