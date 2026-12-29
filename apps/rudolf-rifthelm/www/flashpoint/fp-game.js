@@ -411,6 +411,8 @@ function run(o) {
 			flash = Math.max(0, flash - dt * 6);
 			g.sky = st ? {hour: st.hour, wx: wx.kind, lamp, nv} : null;
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
+			/* (Stage D, Part D10) a long sight's sway, as the battle has it (between two of its steps too, so it moves evenly) */
+			cam.sway = me.state == 'alive' ? B.swayOf(me, S.t + (NET ? 0 : stepAcc)) : null;
 			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
 			if ((topT -= dt) <= 0) { topT = 0.25; g.touch = Hd.touchTop(touch, topBox, {scale: g.scale, size: FS.touch.size / 100, lh: FS.touch.left}) }   /* (where the buttons are, for what stands round them) */
 			Hd.draw(H, S, me, C, g);

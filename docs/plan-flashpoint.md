@@ -1317,7 +1317,9 @@ out of the breach and, short of air there, make for the nearest air. No sightlin
 last about 5⅓ minutes, and side A wins 98 of 200 (49%). Choices: the four places go round by the day (with two wars, two of the four);
 Habitat Ring on the airless world of the war's systems nearest 1 g, its decks breathable whatever the world (only the breach is not);
 deck plates underfoot, 0.3 of outdoor dirt.
-Not yet: long optics swaying more at close range.
+(Stage D, Part D10) **Long optics sway at close range** (`fp-battle.js` `SWAY`, item 4): the plan gave no numbers, so these are *start*
+ones: up to 1.2° through the 4× scope and 0.45° through the 2× optic at 8 m and nearer to what the sight is on (a wall or an enemy),
+less with distance, none from 40 m on.
 The owner, 2026-12-10: "one focused on a simple team deathmatch mode usually taking place in more confined spaces."
 1. **The rules:** two sides, 8 against 8 in a lobby of 16 (bots fill empty places). A kill scores a point for the
    killer's side; the first to the score limit wins (*start*: 75), or whoever leads when time runs out (*start*: 10

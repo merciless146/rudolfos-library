@@ -50,12 +50,13 @@ function quat(r, u, f) { const m00 = r[0], m11 = u[1], m22 = f[2], tr = m00 + m1
 	return [w, x, y, z] }
 const dirOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
 /* ---------- the camera (Part 3b, item 2) ----------
-   cam: {yaw, pitch, ads (0..1), side (1 right shoulder, -1 left), fp (first person), kick (the view's recoil, radians up)} */
+   cam: {yaw, pitch, ads (0..1), side (1 right shoulder, -1 left), fp (first person), kick (the view's recoil, radians up),
+   sway ([across, up], radians: a long sight's at close range, fp-battle.js swayOf)} */
 function camera(S, u, cam) {
 	const lying = u.state != 'alive' && u.state != 'pod';
 	/* lying (downed, or the body after termination): from above and behind, looking down on it */
-	const ads = cam.ads || 0, back = 1.9 - 0.5 * ads, over = (0.72 - 0.22 * ads) * (cam.side || 1), pitch = lying ? Math.min(cam.pitch, -0.55) : cam.pitch + (cam.kick || 0);
-	const f = dirOf(cam.yaw, pitch), r = norm(cross([0, 1, 0], f)), up = cross(f, r);
+	const sw = !lying && cam.sway || [0, 0], ads = cam.ads || 0, back = 1.9 - 0.5 * ads, over = (0.72 - 0.22 * ads) * (cam.side || 1), pitch = lying ? Math.min(cam.pitch, -0.55) : cam.pitch + (cam.kick || 0) + sw[1];
+	const f = dirOf(cam.yaw + sw[0], pitch), r = norm(cross([0, 1, 0], f)), up = cross(f, r);
 	const hk = Bd.skel(u.build || 'balanced', (u.suit && u.suit.size) || 'medium').h;   /* (0.6.0: the eyes at the body's own height) */
 	const eye = [u.x, u.y + (lying ? 0.6 : B.eyeH(u) * hk + 0.22), u.z];
 	let back2 = lying ? 4.2 : back;

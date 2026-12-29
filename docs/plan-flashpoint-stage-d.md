@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Then items 2 and 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights built (2026-12-29, `notes/fp-fe-sway.md`; below); its other gaps are next, then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -417,6 +417,18 @@ on a 4K screen, and from 124 m through a sight that shows 20 degrees.
 | The Dreadnought, its wreck, its carriers | 2,484, 3,132, 648 | 2,352, 2,838, 624, at any distance: too big to be far enough for less, only what lies inside them is left out |
 
 **Anything new drawn in a battle** goes to the renderer by `both(V, id, mesh, size)` and has its lighter model by that; `tests/flashpoint_afar_t.js` holds them to it.
+
+### Item 2: the small gaps, as built
+**Long sights sway more at close range (2026-12-29).** Choices, for the owner to overrule:
+- *how much:* 1.2° through the 4× scope, 0.45° through the 2× optic (`OPTICS` `sway`), whole at 8 m, less by the metre, none from 40 m on
+  (`SWAY`). Over open ground nothing is changed. Held on a head without steering against it, two shots in three
+  still strike it at 12 m and nearly half at 20 m; most of the rest strike the body;
+- *what is near:* the first wall, rock, ground or enemy on the sight's own line. A cloaked enemy is not counted (it would give them away), nor
+  a comrade;
+- *no weapon has a rule of its own* (Part 4c item 4): a carbine with a 4× scope sways as the coil marksman does. Crouching doesn't steady it;
+- *who:* whoever a person plays. The battle works out how much (`u.sway`, in `fp-net.js`'s `OWN`) and the view moves by it; the shot goes where
+  the sight is, so over a network it is as honest as the recoil is, which each player's own page adds too. The bots' aim is a roll that knows no
+  sight, and is as it was: so are the battles weighed with them.
 
 ### Item 3: the games check
 
