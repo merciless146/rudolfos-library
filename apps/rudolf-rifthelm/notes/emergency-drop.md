@@ -1,3 +1,4 @@
-# An emergency drop from cruise no longer breaks anything
+# An emergency drop from cruise costs less, and by your speed
 
-- Dropping out of cruise in an emergency (above 300 km/s, or by flying into a world's reach) used to damage the ship's modules. It now harms nothing, as a cruisebreaker's pull harms nothing: the drive rests for ten seconds before cruise or a jump, and that is all.
+- Dropping out of cruise in an emergency (above 300 km/s, or by flying into a world's reach) used to break up to three modules at random. Now every module loses the same small share of its full health: 1% at the slowest such drop, up to 10% at cruise's top speed. The message says how much.
+- A cruisebreaker's pull still harms nothing inside the ship.

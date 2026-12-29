@@ -511,8 +511,17 @@ function cruiseEnds(scene, p) {
 /* leaving cruise: the ship keeps its heading at up to its top speed; above 300 km/s it's an emergency drop */
 function dropOut(s, cz, forced) {
 	const f = Fl.forward(s), emergency = forced || cz.v > CRUISE.emergency;
-	s.v = mul(f, Math.min(s.spec.vmax, cz.v)); cz.v = 0;
-	return {emergency};
+	const was = cz.v; s.v = mul(f, Math.min(s.spec.vmax, cz.v)); cz.v = 0;
+	return {emergency, v: was, harm: emergency ? dropHarm(was) : 0};
+}
+/* (the owner, 2026-12-29) what an emergency drop costs the ship's modules, as a share of all their health when whole: 1% at
+   the least (at 300 km/s, where a drop becomes an emergency, and below it when a world's reach forced the drop), 10% at the
+   most (at cruise's top speed), by the speed the ship was cruising at. Speeds in cruise run over five powers of ten, so
+   the share rises with each tenfold of speed, not with each kilometre a second. */
+const DROP_HARM = {min: 0.01, max: 0.1};
+function dropHarm(v) {
+	const lo = CRUISE.emergency, hi = CRUISE.cap, k = !(v > lo) ? 0 : Math.min(1, Math.log(v / lo) / Math.log(hi / lo));
+	return DROP_HARM.min + (DROP_HARM.max - DROP_HARM.min) * k;
 }
 
 /* where a jump arrives: out from the star (40 of its radii, at least 0.02 AU) on the side of the port (or of the
@@ -528,7 +537,7 @@ function spawn(scene, dist, at) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {DROP_HARM, dropHarm, DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
