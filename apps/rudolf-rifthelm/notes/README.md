@@ -1,6 +1,6 @@
 # Notes: one file for each pull request
 
-A pull request that changes what Rifthelm or Flashpoint ships (`www/`, `PKGINFO`, or `lib/gamekit/gamekit.js`) adds **one
+A pull request that changes what Rifthelm or Flashpoint ships (`www/`, `maps/`, `PKGINFO`, or `lib/gamekit/gamekit.js`) adds **one
 new file here** and **changes no version number**: not in `PKGINFO`, `play.js` or `flashpoint.js`. The numbers are counted
 from these files when the Library is published (`tools/release.py`), one higher for each. So open pull requests no longer
 clash over a number or a note.

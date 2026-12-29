@@ -1,9 +1,10 @@
 # Rifthelm's world maps: the tool and the manifest
 
 The tool of [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 2: `tools/worldmaps.py` makes a
-height map of a whole world from a seed. **Nothing here is in the game yet**: no map is among the game's files, and the
-full sets are not in the repository. What is here is the tool, its test (`tests/worldmaps_t.py`), this description of
-the manifest, and the first hundred maps as contact sheets.
+height map of a whole world from a seed. **All 3,072 maps are in the game's files** (`apps/rudolf-rifthelm/maps`, below, "In
+the game"); no world is drawn from them yet. Here are the tool, its test (`tests/worldmaps_t.py`), this description of the
+manifest, the full sets' manifest ([rifthelm-worldmaps.json](rifthelm-worldmaps.json)), and the first hundred maps as contact
+sheets.
 
 ## The first hundred
 
@@ -32,7 +33,7 @@ To make them again, or to look at more:
     python3 tools/worldmaps.py sheet /tmp/maps grey.jpg --grey
     python3 tools/worldmaps.py one earthlike 17 /tmp/one.webp       # a single map, its entry printed
     python3 tools/worldmaps.py build /tmp/all --jobs 4              # all 3,072
-    python3 tests/worldmaps_t.py                                    # the test, about a minute and a half
+    python3 tests/worldmaps_t.py                                    # the test, about two minutes
 
 It needs Python with numpy and OpenCV (`pip install numpy opencv-python-headless`).
 
@@ -100,6 +101,24 @@ A map's entry:
 | `levels` | Nine heights: the heights below which a tenth, two tenths ... nine tenths of the surface lie. With them the game can put a world's sea at any share of the surface (the plan's Part 1, `sea`) without reading the picture first, and can choose maps whose natural shore is near the world's own sea. |
 | `bytes`, `sha256` | The file's size and checksum. |
 
+## In the game
+
+`apps/rudolf-rifthelm/maps/` holds `SET/NNNN.webp`, every map as the tool wrote it, and `list.json`; `tools/publish.sh` puts the
+folder into the package as `www/maps`. `list.json` is the manifest's tags alone, for the game to choose from: a map is a row,
+its place in its set's list its number, and the row's numbers are named by `fields` (`form` 0 continents, 1 islands; `locked` 0
+no, 1 basin, 2 highland; `levels` the row's last nine). `www/worldmaps.js` reads both (`list()`, `load(id)`).
+
+The full sets were made on one computer, in one go, with numpy 2.5.3 and opencv-python-headless 5.0.0. To make them again after a
+change to the making (raise `VERSION`, then all of them, never a few):
+
+    python3 tools/worldmaps.py build /tmp/all --jobs 4
+    python3 tools/worldmaps.py ship /tmp/all apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
+    python3 tools/worldmaps.py check apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
+
+Each new making adds about 58 MB to the repository's history for good, and to every player's next update.
+
+## How the tags are to be used
+
 The shares are of the sphere's surface, not of the picture's pixels (a row near a pole counts for little).
 
 How the game is to use the tags (the plan's Part 4, not built): the set from what the world is; `locked` from whether
@@ -135,8 +154,8 @@ Seeds have 48 bits from version 2 on (32 before): with 32, two of its 3,072 maps
 - **The same heights on another computer.** The making uses only whole-number hashing and exactly rounded arithmetic,
   with its few sines and cosines rounded, so that the heights do not depend on the computer; the test keeps the
   checksums of two maps' heights and GitHub's check makes them again. The WebP file itself can differ in its bytes from
-  one version of OpenCV's WebP writer to another, which is why the release workflow is to build the sets (Part 3,
-  item 3) and nobody is to mix files from two computers into one manifest.
+  one version of OpenCV's WebP writer to another, which is why the sets are kept in the repository as they were made
+  once, and nobody is to mix files from two computers into one manifest.
 - **Near the poles** a pixel is a thin sliver from east to west. The tool evens each row there over as many pixels as
   make it as wide as it is tall, so the map is no finer one way than the other, and rivers cut nothing in the last
   degrees.

@@ -107,7 +107,7 @@ def check(app, ref):
         if new[p][0] != old[p][0] and num(new[p][0])[:2] == num(old[p][0])[:2]:
             die(f'{p}\'s number was raised by hand ({old[p][0]} to {new[p][0]}): put {old[p][0]} back and add '
                 f'apps/{app}/notes/NAME.md instead (its README.md says how); the last number is counted from the notes')
-    changed = [f for f in git('diff', '--name-only', ref, '--', f'apps/{app}/www', f'apps/{app}/PKGINFO', *SHARED).split('\n') if f]
+    changed = [f for f in git('diff', '--name-only', ref, '--', f'apps/{app}/www', f'apps/{app}/maps', f'apps/{app}/PKGINFO', *SHARED).split('\n') if f]
     if changed and num(new[first][1]) <= num(old[first][1]):
         die(f'what {first} ships has changed ({", ".join(changed[:4])}) and it has no note: add apps/{app}/notes/NAME.md (its README.md says how)')
     print(f'{app}: ' + ', '.join(f'{p} {old[p][1]} -> {new[p][1]}' for p in new) + f'; {len(changed)} shipped files changed')
