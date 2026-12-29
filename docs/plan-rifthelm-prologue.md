@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-28): Part 1 is built** (track rt): the frame, the record and chapters 1 to 3, played at `?prologue`; no button leads there. **Next: Part 2,** a controller and touch, for the whole game. Notes from the building are under Part 1.
+**Status (2026-12-29): Parts 1 and 2 are built** (track rt): the frame, the record and chapters 1 to 3, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 3,** the starport and trade (chapter 4). Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -56,8 +56,8 @@ of them. The ambush is no longer ships dropping in on a firing range: the pilot 
   done. No "press to continue", and nothing in the first nine chapters can be failed.
 - **The real game teaches the game:** the same flight, port screens, market, map and telescope, with real prices, in two
   real systems of the galaxy. Only who is there and when is written.
-- **Three gaps in the game stand in the way** and are mended first, for the whole game: with a controller alone, no card
-  and no starport screen can be worked, and neither a controller nor touch can use the telescope (Part 2).
+- **Three gaps in the game stood in the way** and were mended first, for the whole game (Part 2): with a controller alone, no
+  card and no starport screen could be worked, and neither a controller nor touch could use the telescope.
 
 ## Where things stand
 
@@ -416,6 +416,15 @@ no button anywhere) until Part 6. Each adds its tests and its note.
    magnifies, A observes.
 3. **The telescope by touch:** opened from MENU; one finger moves it, two magnify, a tap observes.
 4. Tests on all three, in the ordinary game. *(Track rg noted the telescope's gap on 2026-12-28.)*
+
+**Built (2026-12-29), and what was chosen where this plan was silent:**
+- **The menus** are in `padnav.js`, which looks at the page's own buttons and fields, so a new card or screen works without a line of its own. A card's way back is the button marked `data-back`; the pause menu's, `data-close`, is Start's too. `held(i)`: a button still down from a menu press, which flight leaves alone.
+- **Sliders, dropdowns and numbers** are taken with A and let go with A or B. With the D-pad changing them at once, whatever stands beside one could not be reached.
+- **The radial menu had no button on a controller,** and all sixteen are taken. It is the camera's (the right stick pressed), held; a short press is the camera still. Settings can give it one of its own.
+- **The telescope** is in the radial menu in cruise only, for keys and touch as well. By touch the reticle moves as much as the finger does, so that the finger is not over it.
+- **A line at the bottom** says what the buttons do. Lessons for a controller can lean on it.
+- **Left as it is:** typing (a name can be empty; a wing's code needs a keyboard), "Load from a file" (a browser may want a real click), and Flashpoint's own menus.
+- **For Part 4:** on the star map a controller turns, zooms, plots and changes tabs, but cannot pick a star. Chapter 5 asks for just that: it needs a way (a cross in the middle of the map, for instance). Touch has it.
 
 ### Part 3. The starport and trade
 1. Core Security as a port's holder; the test run on the board; the licensing desk.

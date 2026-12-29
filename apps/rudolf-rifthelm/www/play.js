@@ -84,7 +84,7 @@ const KEYS = {
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
-const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
+const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : a == 'radial' && padOf('view') >= 0 && padOf(a) < 0 ? [tr('hold {k}', {k: St.keyName('pad:' + padOf('view'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
 
 let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, dd = null, ship = null, s = null, fit = null, pilot = null, map = null;
 const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump: null, lastPort: null, mapOpen: false,
@@ -190,7 +190,7 @@ function applySettings(what) {
 function openSettings(back) {
 	const body = $('ovBody'), btns = $('ovBtns'); btns.textContent = '';
 	St.open(body, game.settings, {defaults: KEYS, osLang: () => RG.lang, nav: navigator.language, unblock: n => chat.ui && chat.ui.unblock(n), apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
-	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
+	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.dataset.back = 1; done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
 }
 /* ---------------- start ---------------- */
 async function start() {
@@ -292,6 +292,7 @@ async function start() {
 	const unlock = () => Snd.unlock();
 	Mu.init({bus: () => Snd.bus(), mood: musicMood, jeopardy: () => musicJeopardy().j});
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
+	if (Pn) { Pn.press = unlock; Pn.back = () => { if (game.ovKind == 'wing' && !$('ov').hidden) overlay('pause') } }   /* (the wing's screen has no way back of its own) */
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (game.scope && !game.radial) { scopeWheel(e.deltaY, e.deltaMode); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
@@ -522,7 +523,7 @@ function readPad() {
 	const z = game.settings.controls.deadzone / 100, ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z) };
 	const bt = i => g.buttons[i] ? g.buttons[i].value || (g.buttons[i].pressed ? 1 : 0) : 0;
 	/* left stick pitch and roll; right stick yaw and throttle (the triggers fire guns and missiles) */
-	return {roll: -ax(0), pitch: ax(1) * (game.settings.controls.invertPad ? -1 : 1), yaw: ax(2), thr: -ax(3)};
+	return {stick: [ax(0), ax(1)], roll: -ax(0), pitch: ax(1) * (game.settings.controls.invertPad ? -1 : 1), yaw: ax(2), thr: -ax(3), zoom: -ax(3)};
 }
 function controls(dt) {
 	if (game.thrown) { game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: 0, thrust: 0} }   /* (0.9.90) */
@@ -555,13 +556,15 @@ function controls(dt) {
 /* the gamepad's A (landing L1.5): a short press asks for docking, held half a second it moves the landing gear */
 function padA(dt) {
 	let g = null; try { g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) } catch (e) {}
-	const on = !!(g && g.buttons[0] && (g.buttons[0].pressed || g.buttons[0].value > 0.5));
+	const on = !!(g && g.buttons[0] && (g.buttons[0].pressed || g.buttons[0].value > 0.5)) && !(Pn && Pn.held(0));   /* (pressed in a menu, it is over with the menu) */
+	if (game.scope || game.padAS) { game.padAS = on; game.padA = 0; return }   /* (the telescope's: scopePad) */
 	if (on) { game.padA = (game.padA || 0) + dt; if (game.padA >= 0.5 && !game.padAGear) { game.padAGear = true; toggleGear() } return }
 	if (game.padA && !game.padAGear) requestDock();
 	game.padA = 0; game.padAGear = false;
 }
 /* the gamepad's target button: a short press targets, held it is the navigation list, turned with the D-pad's up and down (a list
    on a button of its own, bound in Settings, is turned so too). The buttons read themselves: the binding's edge comes at the press */
+const Pn = window.RiftPadNav;   /* (padnav.js) the menus by controller */
 const PADNAV = {hold: 0.3, again: 0.38, every: 0.11};
 function padButton(i) { let g = null; try { g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) } catch (e) {} const b = g && g.buttons[i]; return !!b && (b.pressed || b.value > 0.5) }
 const padOf = a => { const c = (RG.bindings()[a] || []).find(x => /^pad:\d+$/.test(x)); return c ? +c.slice(4) : -1 };
@@ -572,6 +575,13 @@ function padNav(dt) {
 	if (dir != D.d) { D.d = dir; D.t = PADNAV.again; if (dir) Np.move(game.navPick, dir) && Snd.cue('tick') } else if (dir && (D.t -= dt) <= 0) { D.t = PADNAV.every; if (Np.move(game.navPick, dir)) Snd.cue('tick') }
 	return {on, tap: was > 0 && was < PADNAV.hold && !on};
 }
+/* the radial menu by a controller (the prologue's plan, Part 2): the camera button held (R-stick), the left stick points, let go to choose.
+   A short press is the camera's still. Whoever gives the radial menu a button of its own has it on that */
+function padView(dt) {
+	const i = padOf('view'), on = i >= 0 && padButton(i) && !(Pn && Pn.held(i)), was = game.padV || 0;
+	game.padV = on ? was + dt : 0; if (was < PADNAV.hold && game.padV >= PADNAV.hold && !game.radial) { game.radial = {sel: -1, at: game.t, pad: true}; Snd.cue('tick') }
+	return {on, tap: was > 0 && was < PADNAV.hold && !on, held: on && game.padV >= PADNAV.hold};
+}
 function actions(dt) {
 	if (game.navPick && (chatOpen() || Port.isOpen() || game.mapOpen || game.radial || !navPickCan())) game.navPick = null;   /* (put away, nothing taken) */
 	if (chatKeys()) return;   /* (0.9.112) */
@@ -581,12 +591,13 @@ function actions(dt) {
 	if (game.mapOpen) { mapKeys(dt); return }
 	if (RG.pressed('pause')) { RG.pause(); return }
 	if (RG.pressed('map')) { openMap(); return }
-	if (RG.pressed('view')) toggleView();
+	const pv = padView(dt); if (pv.tap && !(game.radial) || RG.pressed('view') && !pv.on) toggleView();
 	if (RG.pressed('systems')) game.systems = !game.systems;
 	if (RG.pressed('mouse')) toggleMouse();
-	if (radialStep()) return;   /* (the radial menu, held on ~, takes the other keys while it's open) */
+	if (radialStep(pv)) return;   /* (the radial menu, held on ~, takes the other keys while it's open) */
 	if (game.docked || game.jump && game.jump.tunnel != null) return;
 	if (!pilot.conscious || game.thrown) return;   /* (0.9.90: nor while thrown out of cruise) */
+	if (game.scope && scopePad(dt)) return;
 	if (RG.pressed('fa')) toggleFA();
 	if (RG.pressed('mode')) toggleMode();
 	const px = padNav(dt); if (px.tap || RG.pressed('target') && !px.on) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
@@ -893,16 +904,18 @@ function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
 	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
-	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
-function radialStep() {
-	const RL = radialMain();   /* (0.5.9) */
+	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['scope', 'Telescope', () => toggleScope()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
+function radialStep(pv) {
+	const RL = radialRing();   /* (0.5.9) */
 	const R0 = game.radial;
 	if (R0 && R0.touch) return true;   /* (0.5.3: opened by touch, it stays open until an item or the outside is tapped) */
-	if (RG.down('radial')) {
-		if (!R0) { game.radial = {sel: -1, at: game.t}; Snd.cue('tick') }
+	if (RG.down('radial') || pv && pv.held) {
+		if (!R0) { game.radial = {sel: -1, at: game.t, pad: RG.lastInput == 'pad'}; Snd.cue('tick') }
 		const g = game.radial;
 		/* pointing: the item in the pointer's direction from the centre */
 		if (game.ptr && !game.ptr.touch) { const dx = game.ptr.x - W / 2, dy = game.ptr.y - Hh / 2; if (Math.hypot(dx, dy) > 40) g.sel = Math.round((Math.atan2(dx, -dy) / (2 * Math.PI)) * RL.length + RL.length) % RL.length }
+		/* or a controller's left stick, well over; it may come back to the middle before the button is let go */
+		{ const p = readPad(); if (p && Math.hypot(p.stick[0], p.stick[1]) > 0.5) g.sel = Math.round((Math.atan2(p.stick[0], -p.stick[1]) / (2 * Math.PI)) * RL.length + RL.length) % RL.length }
 		/* or stepping round with ← → (or A D): the keyboard alone */
 		if (RG.pressed('rollLeft') || RG.pressed('yawLeft')) g.sel = (Math.max(0, g.sel) - 1 + RL.length) % RL.length;
 		if (RG.pressed('rollRight') || RG.pressed('yawRight')) g.sel = (g.sel + 1) % RL.length;
@@ -1852,13 +1865,14 @@ function capitalField() {
 const SCOPE_WHY = {cruise: 'Telescope: only in cruise', speed: 'Telescope: only at cruise\'s lowest speed (throttle to zero)', held: 'Telescope: not while a cruisebreaker holds you', sensors: 'Telescope: the sensors are down'};
 const scopeCan = () => Tl.usable({cruise: game.cruise.on && !game.docked && !game.jump, throttle: game.throttle, held: !!cruX() || !!game.duel, sensors: M.works(fit, 'sensors')});
 const scopeView = () => ({fov: fovNow() * Math.PI / 180, H: Hh});
-const scopePtr = () => { const p = game.ptr && !game.ptr.touch ? game.ptr : null; return p ? {x: Math.max(-W / 2, Math.min(W / 2, p.x - W / 2)), y: Math.max(-Hh / 2, Math.min(Hh / 2, p.y - Hh / 2))} : {x: 0, y: 0} };
+const scopePtr = () => { const q = game.scope && game.scope.at; if (q) return {x: Math.max(-W / 2, Math.min(W / 2, q.x)), y: Math.max(-Hh / 2, Math.min(Hh / 2, q.y))};   /* (by controller or by touch: a reticle of its own) */
+	const p = game.ptr && !game.ptr.touch ? game.ptr : null; return p ? {x: Math.max(-W / 2, Math.min(W / 2, p.x - W / 2)), y: Math.max(-Hh / 2, Math.min(Hh / 2, p.y - Hh / 2))} : {x: 0, y: 0} };
 const scopeKnown = b => X.observed(game.P, game.star.id, b.name);
-function scopeOff(why) { if (!game.scope) return; game.scope = null; if (why) say(why, '#9fb0cc'); Snd.cue('tick') }
+function scopeOff(why) { if (!game.scope) return; game.scope = null; scopeTouch.F.clear(); if (why) say(why, '#9fb0cc'); Snd.cue('tick') }
 function toggleScope() {
 	if (game.scope) { scopeOff(tr('Telescope stowed')); return }
 	const u = scopeCan(); if (!u.ok) { say(tr(SCOPE_WHY[u.why]), '#f2a33a'); Snd.cue('refused'); return }
-	const B = R.basis(s.q); game.scope = {f: B.f.slice(), up: B.u.slice(), mag: 1, pingAt: 0, S: null}; game.ap = null; game.navPick = null;
+	const B = R.basis(s.q); game.scope = {f: B.f.slice(), up: B.u.slice(), mag: 1, pingAt: 0, S: null, at: inHand() == 'keys' ? null : {x: 0, y: 0}, by: inHand()}; game.ap = null; game.navPick = null;
 	const left = scene.bodies.filter(b => b.kind == 'planet' && !scopeKnown(b)).length;
 	if (!dsSeek()) say(tr('Telescope') + ': ' + (left ? tr('{n} worlds here not yet observed. Follow the ping', {n: left}) : tr('every world here is observed')), '#6cc9e8'); Snd.cue('tick');
 }
@@ -1868,6 +1882,43 @@ function scopeZoomTo(m) {
 	sc.mag = m; sc.f = Tl.aimKeeping(d, sc.up, p.x, p.y, scopeView());
 }
 function scopeWheel(dy, mode) { const sc = game.scope; if (!sc || !dy) return; const n = -Math.sign(dy) * Math.max(1, Math.min(3, Math.round(Math.abs(dy) / (mode == 1 ? 3 : 100)))); scopeZoomTo(Tl.zoom(sc.mag, n)) }
+/* the telescope by controller (the prologue's plan, Part 2, item 2): the left stick moves the reticle, finely while it is only a little over,
+   and at an edge it pans; the right stick magnifies; A observes; B stows it. True: a button was the telescope's, and nothing else's */
+function scopePad(dt) {
+	const sc = game.scope, p = readPad(), b = sc.btn || (sc.btn = {}), hit = i => { const on = padButton(i) && !(Pn && Pn.held(i)), was = b[i]; b[i] = on; return on && was === false };
+	if (!p) return false;
+	const [x, y] = p.stick, l = Math.hypot(x, y); if (l || p.zoom) { if (!sc.at) sc.at = scopePtr(); sc.by = 'pad' }
+	if (l) { const v = SCOPE_PAD.speed * Hh * Math.min(1, l) * dt; sc.at = {x: sc.at.x + x * v, y: sc.at.y + y * v}; sc.at = scopePtr() }
+	if (p.zoom) scopeZoomTo(Tl.zoomHeld(sc.mag, p.zoom * SCOPE_PAD.zoom, dt));
+	const a = hit(0), z = hit(1); if (a || z) sc.by = 'pad';
+	if (a) scopeClick(); if (z && game.scope) toggleScope();
+	return a || z;
+}
+const SCOPE_PAD = {speed: 0.75, zoom: 1.6};
+/* and by touch (item 3): one finger moves the reticle as it moves (the finger beside it, not over it), two magnify, a tap observes: what
+   the reticle is on, or else what was tapped. STOW puts it away */
+const SCOPE_TAP = {move: 10, time: 350};
+const stowAt = () => { const i = safeInset(), w = 96; return {x: Math.round((W - w) / 2), y: 8 + (i.t || 0), w, h: 44} };
+const scopeTouch = {F: new globalThis.Map(), tap: null, d: 0,
+	on: e => !!game.scope && !game.mapOpen && !game.radial && !game.docked && (e.pointerType == 'touch' || game.settings.touch.show == 'on'),
+	down(p, id) {
+		const sc = game.scope, B = stowAt(); if (!sc.at) sc.at = scopePtr(); sc.by = 'touch';
+		if (p.x >= B.x - 4 && p.x <= B.x + B.w + 4 && p.y <= B.y + B.h + 4 && p.y >= B.y - 4) { this.F.clear(); toggleScope(); return }
+		this.F.set(id, {x: p.x, y: p.y}); this.tap = this.F.size == 1 ? {id, x: p.x, y: p.y, t: performance.now()} : null; this.d = this.apart();
+	},
+	apart() { const [a, b] = [...this.F.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 },
+	move(p, id) {
+		const f = this.F.get(id), sc = game.scope; if (!f || !sc) return; const dx = p.x - f.x, dy = p.y - f.y; f.x = p.x; f.y = p.y;
+		if (this.F.size > 1) { const d = this.apart(); if (this.d > 20 && d > 20) scopeZoomTo(Math.max(1, Math.min(Tl.SCOPE.magMax, sc.mag * d / this.d))); this.d = d; return }
+		if (this.tap) { if (Math.hypot(p.x - this.tap.x, p.y - this.tap.y) < SCOPE_TAP.move) return; this.tap = null }
+		sc.at = {x: sc.at.x + dx, y: sc.at.y + dy}; sc.at = scopePtr();
+	},
+	up(p, id, off) {
+		const t = this.tap; if (!this.F.delete(id)) return; this.d = this.apart(); this.tap = null;
+		const sc = game.scope; if (off || !sc || !t || t.id != id || performance.now() - t.t > SCOPE_TAP.time) return;
+		if (sc.S && (sc.S.glint || sc.S.ds && sc.S.ds.glint)) { scopeClick(); return }
+		sc.at = {x: t.x - W / 2, y: t.y - Hh / 2}; scopeStep(0); dsTune(0); scopeClick();
+	}};
 function scopeStep(dt) {
 	const sc = game.scope; if (!sc) return;
 	const u = scopeCan(); if (!u.ok) { scopeOff(tr(u.why == 'speed' ? 'Telescope stowed: the ship is under way' : 'Telescope stowed')); return }
@@ -1906,10 +1957,12 @@ function scopeHud() {
 	const orbits = []; for (const x of S.all) if (x.known) { const ob = Tl.orbitOf(x.b, scene.bodies), lines = ob ? Tl.orbitLines(ob, s.p, B, S.k, W, Hh) : []; if (lines.length) orbits.push({lines, moon: ob.moon}) }
 	const worlds = scene.bodies.filter(b => b.kind == 'planet'), seen = worlds.filter(scopeKnown).length;
 	const found = {pct: Tl.discovered(seen, worlds.length), seen, all: worlds.length, label: tr('System discovered').toUpperCase(), sub: worlds.length ? tr('{n} of {m} worlds', {n: seen, m: worlds.length}) : tr('No worlds here')};
-	const zk = keyOf('faster') + ' / ' + keyOf('slower');
+	const zk = keyOf('faster') + ' / ' + keyOf('slower'), by = sc.at ? sc.by : 'keys';
 	return dsHud(S, B, {orbits, found, x: cx, y: cy, mag: sc.mag, state, cover: focus ? focus.cover : 0, fit: Tl.SCOPE.fit, marks, name, sub: sub2, rows, t: performance.now() / 1000, title: tr('Telescope').toUpperCase(),
-		hints: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
-		prompt: S.glint ? tr('Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
+		hints: by == 'pad' ? [tr('Left stick: move; to an edge: pan'), tr('Right stick: magnify'), tr('{k}: stow', {k: St.keyName('pad:1')})] : by == 'touch' ? [tr('One finger: move; to an edge: pan'), tr('Two fingers: magnify')]
+			: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
+		stow: by == 'touch' ? Object.assign({label: tr('STOW')}, stowAt()) : null,
+		prompt: S.glint ? tr(by == 'pad' ? 'A: observe' : by == 'touch' ? 'Tap to observe' : 'Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
 		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))});
 }
 /* ---------------- the Autopilot Computer (autopilot.js) ---------------- */
@@ -3716,10 +3769,10 @@ function dsClick(S) {
 const dsWhat = m => m.type == 'pods' ? tr('Escape pods: {n}', {n: m.n - m.aboard}) : tr('Black box');
 /* what the telescope's screen shows of them, over what it shows of the worlds (scopeview.js) */
 function dsHud(S, B, o) {
-	const x = S.ds; if (!x) return o;
+	const x = S.ds, sc0 = game.scope; if (!x) return o;
 	for (const q of x.all) { const d = sub(q.d.pos, s.p), z = dot(d, B.f); if (z <= 0) continue; const mx = W / 2 + dot(d, B.r) / z * S.k, my = Hh / 2 - dot(d, B.u) / z * S.k, r = Math.tan(q.alpha) * S.k; if (mx < -r || mx > W + r || my < -r || my > Hh + r) continue; if (q.d.m.found || q.glint) o.marks.push({x: mx, y: my, r, glint: !q.d.m.found, seen: q.d.m.found, name: tr('Distress signal')}) }
 	const n = x.near; if (n) {
-		if (x.glint) Object.assign(o, {state: 'glint', cover: n.cover, prompt: tr('Click to identify'), rows: null, name: null, sub: null});
+		if (x.glint) Object.assign(o, {state: 'glint', cover: n.cover, prompt: tr(sc0.at && sc0.by == 'pad' ? 'A: identify' : sc0.at && sc0.by == 'touch' ? 'Tap to identify' : 'Click to identify'), rows: null, name: null, sub: null});
 		else if (n.cover > 0.005 && o.state != 'glint') Object.assign(o, {state: 'near', cover: n.cover, prompt: tr('Magnify until the inner circle lies on the signal'), rows: null, name: null, sub: null});
 		o.signal = {clear: x.clear, title: tr('Distress signal').toUpperCase(), word: tr(Ds.word(x.clear)), way: x.way, wayWord: tr(x.way > 0 ? 'warmer' : 'colder'), trace: Ds.trace(x.clear, game.t, 160, !!game.settings.a11y.motion || reduceFlash())} }
 	else if (x.on && o.state != 'glint') { const m = x.on.d.m, c = Ds.crewOf(m);
@@ -4746,7 +4799,7 @@ function careerScreen(body, button, back) {
 		+ (can.ok ? '' : '<p class="small" id="crWhy">' + esc(tr(hc == 'on' ? 'A Hardcore pilot is an Admiral until Hardcore ends.' : 'The difficulty can be changed while docked.')) + '</p>')
 		+ '<h2 class="org-h">' + esc(tr('Hardcore')) + '</h2><p class="small" id="crHcState">' + esc(tr(hc == 'on' ? 'Hardcore is on: rewards ×1.5 and the Contraband Merchant; if your ship is destroyed, this pilot is lost for good.' : hc == 'done' ? 'Hardcore finished: its rewards and the Contraband Merchant stay.' : hc == 'off' ? 'Hardcore is off for good.' : 'This pilot was made without Hardcore.')) + '</p>';
 	for (const r of body.querySelectorAll('input[name=crDiff]')) r.onchange = () => { const x = Cr.setDiff(P, r.value, game.docked); if (x.ok) { persist(); say(tr('Difficulty') + ': ' + tr(Cr.DIFF[r.value].name), '#9fb0cc') } else say(x.why, '#f2a33a') };
-	button(tr('Done'), back, true).focus();
+	{ const b = button(tr('Done'), back, true); b.dataset.back = 1; b.focus() }
 	if (hc == 'on') { const off = button(tr('Turn Hardcore off'), e => { if (!off.dataset.sure) { off.dataset.sure = 1; off.textContent = tr('Turn Hardcore off: sure? (it can never be turned on again)'); return } Cr.hcOff(P); persist(); say(tr('Hardcore is off for good.'), '#f2a33a'); overlay('career') }); off.id = 'crHcOff' }
 }
 /* (0.5.6) a Hardcore pilot's ship destroyed: the pilot is gone. Their save is cleared and their slot freed; the
@@ -5196,7 +5249,7 @@ function scopeBlur() {
 	const inView = x.sep < scopeView().fov * 0.8 + x.alpha; return inView && r > 1.5 ? Math.min(Tl.SCOPE.blur, 1 + r * 0.12) * Hh / 760 : 0;
 }
 function hudDraw(cam) {
-	if (game.scope && Tv) { const ctx = view.begin(); game.scopeShown = Tv.draw(ctx, W, Hh, scopeHud()); return }
+	if (game.scope && Tv && !game.radial) { const ctx = view.begin(); game.scopeShown = Tv.draw(ctx, W, Hh, scopeHud()); return }   /* (the radial menu is the HUD's) */
 	{ const now = performance.now(); if (game.fpsAt) { const f = 1000 / Math.max(1, now - game.fpsAt); game.fps = game.fps == null ? f : game.fps * 0.95 + f * 0.05 } game.fpsAt = now 
 	  /* (0.9.64, docs/plan-rifthelm-perf.md Part 1) and the slowest 1% of the last 300 frames' times, beside it */
 	  if (game.settings.graphics.fps && window.RiftBench) { const r = game.frameRing || (game.frameRing = RiftBench.ring(300)); r.tick(now); if (++game.slowN >= 30 || game.fpsSlow == null) { game.slowN = 0; const st = r.stats(); game.fpsSlow = st && st.n >= 30 ? st.slow : null } } else if (game.frameRing) { game.frameRing.clear(); game.fpsSlow = null } }
@@ -5314,7 +5367,7 @@ function hudDraw(cam) {
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
 		gear: game.gear, landed: !!game.landed, loose: !!game.overLoose && !cz.on, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
-		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, fpsSlow: game.settings.graphics.fps ? game.fpsSlow : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
+		radial: game.radial ? {sel: game.radial.sel, items: radialRing().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'scope' ? !!game.scope : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, fpsSlow: game.settings.graphics.fps ? game.fpsSlow : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
 		fuel: fuelFrac(), fuelU: game.fuelU, cells: fuelCap(), scooping: game.scooping || 0, refineFuel: !!(game.P && game.P.refineFuel && ship.refinery), mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
@@ -5368,9 +5421,12 @@ function touchLayout() {
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
-const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+/* (a controller's: first what it has no button for) */
+const RADIAL_PAD = [['mode', 'Combat / analysis mode', () => toggleMode()], ['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()]];
+const radialRing = () => game.radial && game.radial.pad ? [...RADIAL_PAD, ...radialMain()] : radialMain();
 const radialList = () => game.radial && game.radial.touch ? [...RADIAL_TOUCH, ...radialMain().filter(([id]) => id != 'mouse' && id != 'flare' && id != 'fa' && id != 'gear')] : radialMain();
-function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'refine' ? !!game.P.refineFuel : id == 'breakerSafety' ? game.settings.wing.safety : null }
+function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'refine' ? !!game.P.refineFuel : id == 'breakerSafety' ? game.settings.wing.safety : id == 'scope' ? !!game.scope : null }
 function touchRadial() { if (game.radial) { game.radial = null; return } game.radial = {sel: -1, at: game.t, touch: true}; Tc.release(game.touch); Snd.cue('tick') }
 /* TARGET by touch: what's nearest the crosshair (within 20°), ships first; or the next target if nothing's there */
 function targetAhead() {
@@ -5402,16 +5458,17 @@ function pointers() {
 	/* (0.5.3, from #97) with the controls set to On, any pointer works them: on Rudolf OS's first phone (X11) a touch
 	   reaches the game as the mouse. Auto and Off keep the mouse as the mouse */
 	const asTouch = e => e.pointerType == 'touch' || (game.settings.touch.show == 'on' && touchShown());
-	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
+	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (scopeTouch.F.size && scopeTouch.on(e)) { scopeTouch.move(game.ptr, e.pointerId); return } if (game.scope && !asTouch(e) && (e.movementX || e.movementY)) game.scope.at = null;   /* (the mouse moved: the reticle is its own again) */ if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
 	hud.addEventListener('pointerdown', e => {
 		/* (0.9.112) a press on the view closes chat's line; by the mouse it does nothing else */
 		if (chatOpen()) { chat.ui.close(); if (!asTouch(e)) { chat.click = performance.now(); return } }
 		const p = mouseLock.locked() && game.ptr ? game.ptr : pt(e); game.ptr = p; hud.focus();   /* (0.7.8: locked, the pointer's place is the virtual one; the event's is meaningless) */
 		RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse'; game.touchAuto = e.pointerType == 'touch';
-		{ const B = H.hintAt; if (B && game.hint && asTouch(e) && !game.mapOpen && !game.docked && !game.radial && p.x >= B.x && p.x <= B.x + B.w && p.y >= B.y && p.y <= B.y + B.h) { hintDone(); e.preventDefault(); return } }   /* (a tap on a first-time hint puts it away: on a phone it lies over the target's panel) */
+		{ const B = H.hintAt; if (B && game.hint && asTouch(e) && !game.mapOpen && !game.docked && !game.radial && !game.scope && p.x >= B.x && p.x <= B.x + B.w && p.y >= B.y && p.y <= B.y + B.h) { hintDone(); e.preventDefault(); return } }   /* (a tap on a first-time hint puts it away: on a phone it lies over the target's panel) */
 		try { hud.setPointerCapture(e.pointerId) } catch (x) {}
 		if (e.pointerType == 'touch') e.preventDefault();   /* (no mouse events after it: a tap is not a click of the left button, which fires) */
 		if (game.mapOpen) { const act = map.down(p); if (act) mapAct(act); return }
+		if (scopeTouch.on(e)) { if (e.pointerType != 'touch') game.ptrTouchAt = performance.now(); scopeTouch.down(p, e.pointerId); return }
 		if (!asTouch(e) || !touchShown()) return;   /* (mouse buttons: mousedown, below) */
 		if (e.pointerType != 'touch') game.ptrTouchAt = performance.now();   /* (a mouse press taken as a touch: not a click as well) */
 		/* the touch radial menu: an item tapped runs it; anywhere else closes it */
@@ -5419,7 +5476,7 @@ function pointers() {
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
 		if (r.act) touchAct(r.act, e.pointerId);
 	});
-	const up = e => { Tc.up(Tt, e.pointerId); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
+	const up = e => { Tc.up(Tt, e.pointerId); if (scopeTouch.F.size) scopeTouch.up(pt(e), e.pointerId, e.type != 'pointerup'); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
 	hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up);
 	/* a key or a gamepad in use hides the touch controls (Auto); the page hidden lets go of everything */
 	addEventListener('keydown', () => { if (!chatOpen()) game.touchAuto = false }, true);   /* (0.9.112: not a phone's own keyboard, writing a line) */
@@ -5729,8 +5786,8 @@ function duelNetWait(body, button) {
 	const D = game.duel, w = D.netWait || {text: ''};
 	body.innerHTML = '<p class="build">Rifthelm · duel ' + howName() + '</p><h1 id="ovT">' + (w.code ? 'Your code: <span class="duel-code">' + esc(w.code) + '</span>' : 'Duel ' + howName()) + '</h1><p id="duelWaitText">' + esc(w.text) + '</p>'
 		+ (w.code ? '<p class="small">Give the other pilot this code: on the duel screen they choose Online, Join with a code, and type it.</p>' : '');
-	if (w.failed) { button('Back', () => overlay('duel'), true).focus(); return }
-	button('Cancel', () => { w.cancelled = true; if (D.net) D.net.leave(); else overlay('duel') }, true).focus();
+	if (w.failed) { const b = button('Back', () => overlay('duel'), true); b.dataset.back = 1; b.focus(); return }
+	const no = button('Cancel', () => { w.cancelled = true; if (D.net) D.net.leave(); else overlay('duel') }, true); no.dataset.back = 1; no.focus();
 }
 function duelNetOver(body, button, close) {
 	const D = game.duel, m = D.m, won = m.wins[0] > m.wins[1];
@@ -6865,13 +6922,13 @@ function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
 	const close = () => { ov.hidden = true; RG.resume(); if (Port.isOpen()) Port.focus(); else hud.focus() };   /* (0.9.23: back to the port when it's open) */
 	btns.textContent = ''; game.ovKind = kind;
-	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b };
+	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b }, home = b => { b.dataset.back = b.dataset.close = 1; return b };   /* (a controller's B and Start: padnav.js) */
 	ov.hidden = false;   /* before pausing, so the pause handler sees the dialog is up */
 	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · unclaimed space');
 	if (kind == 'help' || kind == 'pause') {
 		RG.pause();
-		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
-		button(tr('Resume'), close, true).focus();
+		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Gamepad: the camera button held opens the radial menu: point with the left stick, and let go. In a menu or a starport, the D-pad moves, A chooses, B goes back.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
+		home(button(tr('Resume'), close, true)).focus();
 		button(tr('Settings'), () => openSettings(() => overlay(kind)));
 		/* (0.5.0) duels: their own page; nothing of the game is touched */
 		if (game.pro) { proMenu(button, close); return }

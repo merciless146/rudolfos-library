@@ -4,7 +4,7 @@
    of how much of it lies on the world, the glint on a world to click, the names of worlds observed, the magnification, and
    at the right the observed world's readout. o: {x, y (the reticle, px), mag, state: 'search' | 'near' | 'glint' | 'seen',
    cover (0 to 1), fit, marks: [{x, y, r (px), glint, seen, name}], name, sub, rows: [[label, value]], title, hints: [text],
-   signal (a distress signal listened to: distress.js), msgs: [{text, col}], prompt, t}. No game rules here. GPL-2.0-or-later. ===== */
+   signal (a distress signal listened to: distress.js), msgs: [{text, col}], prompt, stow: null or {x, y, w, h, label} (touch's button), t}. No game rules here. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const C = {cyan: '#6cc9e8', amber: '#f2a33a', green: '#7fd1a8', text: '#e8edf6', muted: '#9fb0cc', panel: 'rgba(8,14,26,0.86)', line: '#2a3a5c', gold: '#f2d36a'};
@@ -57,9 +57,10 @@ function draw(ctx, W, H, o) {
 	text(ctx, fmtMag(o.mag), x, y + R1 + 22, {align: 'center', mono: true, size: 15, weight: 600, col: C.cyan});
 	if (o.prompt) text(ctx, o.prompt, x, y + R1 + 42, {align: 'center', size: 13, weight: 600, col});
 	/* top left: its name, what the keys do, and what the ship has said lately */
-	let ty = 30; text(ctx, o.title || 'TELESCOPE', 16, ty, {mono: true, size: 13, weight: 600, col: C.cyan}); ty += 20;
+	let ty = 30; text(ctx, o.title || 'TELESCOPE', 16, ty, {mono: true, size: 13, weight: 600, col: C.cyan}); ty += o.stow && W < 700 ? Math.max(20, o.stow.y + o.stow.h - ty + 16) : 20;   /* (by touch on a narrow screen: under STOW) */
 	for (const h of o.hints || []) { text(ctx, h, 16, ty, {size: 12, col: C.muted}); ty += 17 }
 	ty += 6; for (const m of o.msgs || []) { text(ctx, '> ' + m.text, 16, ty, {mono: true, size: 12, col: m.col || C.green}); ty += 18 }
+	if (o.stow) { const b = o.stow; ctx.fillStyle = C.panel; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.5; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2 + 5, {align: 'center', size: 13, weight: 700}) }
 	/* top right: how much of the system is discovered (o.found: {pct, seen, all, label, sub}) */
 	if (o.found) { const fx = W - 16, done = o.found.pct >= 100;
 		text(ctx, o.found.label, fx, 30, {align: 'right', mono: true, size: 11, col: C.muted});
