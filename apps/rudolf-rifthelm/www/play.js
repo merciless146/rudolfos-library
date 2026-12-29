@@ -5133,12 +5133,13 @@ const DYN = {low: 28, high: 52, down: 0.85, up: 1.1, floor: 50, terFloor: 0.25, 
 const ultraMeasure = (fps, secs, floor) => { if (Ux.offer(game.ultraSt || (game.ultraSt = {}), {fps, secs, ultra: ultraOn(), floor})) ultraOffer() };
 function adaptRes() {
 	const now = performance.now(), D = game.dyn || (game.dyn = {t0: now, n: 0, upAt: 0});
+	if (!game.settings.graphics.autoRes && (game.dynRes || 1) != 1) { game.dynRes = 1; sizeCanvas() }   /* (switched off: whole again at once, not at the next look two seconds on) */
 	D.n++; if (now - D.t0 < DYN.every * 1000) return;
 	const secs = (now - D.t0) / 1000, fps = D.n / secs, set = game.settings.graphics.res; D.t0 = now; D.n = 0;
 	/* (Ultra worlds Part 7 item 1) at Ultra, under 30 frames a second with nothing lower for the automatic resolution to go to
 	   (or with it off): the offer to go back to High */
 	ultraMeasure(fps, secs, !game.settings.graphics.autoRes || (game.dynRes || 1) <= Math.min(1, DYN.floor / set) + 1e-3);
-	if (!game.settings.graphics.autoRes) { game.dynTer = 1; if (game.dynRes != 1) { game.dynRes = 1; sizeCanvas() } return }
+	if (!game.settings.graphics.autoRes) { game.dynTer = 1; return }
 	const k = game.dynRes || 1, min = Math.min(1, DYN.floor / set), t = game.dynTer || 1, terrain = !!game.lod.terrain;
 	let next = k;
 	if (fps < DYN.low && k > min) next = Math.max(min, k * DYN.down);
