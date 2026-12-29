@@ -64,9 +64,10 @@ the manifest's format and the first hundred maps as contact sheets: [rifthelm-wo
 branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **The full sets are
 made, in a package of their own that the game brings along** (the PR of branch `rm-maps`; "Part 3 as built" below), **Each world's
 map and its drawing are built** (Part 4; Part 5, items 1 to 4: the PR of branch `rm-draw`; `mapworld.js`, `render.js` `F_MAP`;
-"Parts 4 and 5 as built" below). **The Wasteland's look is built** (Part 9, item 1: the PR of branch `rm-waste`). **Next** (the owner, 2026-12-28: "build the rest of
-the Ultra graphics plan"): Part 5, item 6 and Part 6, item 6 (the ground made on landing, and its sky, from the same map and
-facts), then what "Item 5 as built" left (terrain tiles and the ring's asteroids in the rings' shadow). Slow or old computers keep today's worlds.
+"Parts 4 and 5 as built" below). **The Wasteland's look is built** (Part 9, item 1: the PR of branch `rm-waste`). **After those** (the owner, 2026-12-28: "build the rest of
+the Ultra graphics plan"): what "Item 5 as built" left, terrain tiles and the ring's asteroids in the shadows, **is built** (the PR of branch
+`rm-ring-ground`; "The rest of item 5 as built"). **Part 5, item 6 and Part 6, item 6** (the ground made on landing, and its sky, from the
+same map and facts) **wait on the owner:** they can be seen only once ships may land on worlds with air (under item 6). Slow or old computers keep today's worlds.
 
 ## What the game has already
 
@@ -236,10 +237,26 @@ The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm-maps`, `
    on a world drawn as a model and on its rings (a far-off world drawn as one dot has no shadows). The world's shadow on the
    rings is soft over 1.5% of its radius at the edge, as the star is not a point. A dense band keeps 0.72 of the light from
    the world under it, a moderate one 0.52, a sparse one 0.32, a gap none. The rings in the world's shadow keep a little of
-   their own scattered light. An airless ringed world seen from close to its ground is drawn from terrain tiles, which do
-   not take the rings' shadow yet; the ring's asteroids do not either.
+   their own scattered light. (The terrain tiles and the ring's asteroids: below.)
+   **The rest of item 5 as built** (2026-12-29, track rm, the PR of branch `rm-ring-ground`; `render.js` `uRshO`, `meshes.js`
+   `nearRings`, `play.js` `ringShade`; `tests/rifthelm_ringground_browser_t.js`; without and with it, in software:
+   [worldmaps-first-hundred/ring-shadows-near.jpg](worldmaps-first-hundred/ring-shadows-near.jpg)). Where the plan was silent:
+   - **The ground** of an airless ringed world (about one ringed world in four) takes the shadow for every pixel, with the same sums and the same darkness as
+     the world from afar, so nothing changes as the tiles take the sphere's place. The light through a gap is a bright strip.
+   - **What is small beside a world** takes one shade for the whole of it, by where its middle is: the asteroids of the rings, and with them
+     ships, containers, stations, ports, ruins and wrecks, which would else be the only bright things in the dark. It goes into
+     their light's own colour, so they are drawn in batches as before.
+   - **In the world's shadow** an asteroid keeps 6% of the star's light and all of the faint starlight: nearly black. The ship's own
+     lights and night vision show it, and a ring's floating ice or grit is dimmed alike.
+   - **The rings do not shade their own asteroids:** their shadow comes on over a sheet's thickness below them.
+   - **At night near the ground nothing changes:** the world's own shadow is counted out at the rings only (from 1.1 to 1.3 radii). Past
+     2.4 radii both end softly, by 3.2.
 6. **Landing:** the ground made on landing (`terrain.js`) takes its height, sea, sand and vegetation colour from the same
    map and facts, so what was seen from orbit is what is landed on. A stage of its own, after the view from orbit.
+   **Waits on the owner (2026-12-29):** every world with a map has air, and no ship can land or fly low over a world with air
+   yet, so nobody would see it. It belongs to the third stage (A3) of [plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md), of which
+   nothing is built until the owner says so; question 7 there (the maps read at every quality when landing) must be answered first,
+   since the ground has to be the same for everyone. The same holds for Part 6, item 6's sky.
 
 ### Parts 4 and 5 as built (Part 5, items 1 to 4)
 
