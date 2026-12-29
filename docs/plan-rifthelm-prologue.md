@@ -6,8 +6,10 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-28): nothing is built.** Revised the same day at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. This is the plan (track rt, its first pull request). Building starts once
-it is merged. Numbers marked *start* are starting values, to be tuned in play.
+**Status (2026-12-28): Part 1 is built** (track rt): the frame, the record and chapters 1 to 3, played at `?prologue`; no button leads there. **Next: Part 2,** a controller and touch, for the whole game. Notes from the building are under Part 1.
+
+The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
+it was merged. Numbers marked *start* are starting values, to be tuned in play.
 
 ## The owner's words (2026-12-28)
 
@@ -395,6 +397,17 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 2. Voria and its port; the panel; keys by device.
 3. Chapters 1 to 3: the name, handling, docking.
 4. Tests: the record; every lesson's end; a save before and after a prologue is the same to the byte.
+
+**Built (2026-12-28), and what was chosen where this plan was silent:**
+- **Her panel** stands at the right, over the target's card and clear of the messages and the crosshair (under it there is no room at 720 lines). On a phone it is under the target's card, or, on its side, in the top left corner over it; its buttons are in the pause menu there. From Part 4 on, the next jump's card and the Internal systems come up at the right too: they need a place beside it.
+- **From one chapter to the next the flight goes on;** the fixed state is for coming back. Lost in chapters 1 to 3, the pilot starts the chapter again.
+- **Before their lesson** docking (chapter 3), the map, cruise and jumps (chapter 5) wait, and she says so (`HOLDS`).
+- **Simple controls,** which a new player has, keep flight assist on: its lesson comes only with Full controls.
+- **The names:** Voria and Ixarmos are unclaimed, so the game would show them by their sector ("Pongo Sector 0093-0190-9864"). In the prologue they keep their own (`sectors.js` `hold`).
+- **Nobody else flies there** yet, the port's own traffic included.
+- **Words** for sticks and sliders are lines of their own (`.pad`, `.touch`).
+- **The end for now** is a card after docking. An old save not yet moved to the six pilots is not written to; the settings are then not kept.
+- **By controller alone** the flight works from the name to the pad; the cards (pause, the end) wait for Part 2.
 
 ### Part 2. A controller and touch, for the whole game
 1. **Cards and the starport with a controller:** the D-pad moves between buttons, A presses, B goes back, the shoulder
