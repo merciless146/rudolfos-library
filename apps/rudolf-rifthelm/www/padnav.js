@@ -150,7 +150,7 @@ function step(now) {
 	if (!sc) return;
 	if (S.on) { if (!hint.parentNode) D.body.appendChild(hint); say(sc) }
 	/* (a key being given an action in the settings: the next button is the settings') */
-	if (sc.querySelector('.st-key.on')) { fresh.forEach(i => S.menu.add(i)); return }
+	const giving = !!sc.querySelector('.st-key.on'), gave = S.giving; S.giving = giving; if (giving || gave) { fresh.forEach(i => S.menu.add(i)); S.way = way; return }   /* (gave: the settings took it earlier in this frame) */
 	if (S.on && !here(sc)) where(sc);
 	if (!same) return;
 	const F = taken(sc);
@@ -169,6 +169,10 @@ function step(now) {
 /* another device in use: its own ways, until the controller is touched again */
 function idle() { S.on = false; let_go(); D.body.classList.remove('padnav') }
 for (const k of ['keydown', 'pointerdown', 'pointermove', 'wheel']) root.addEventListener(k, e => { if (S.on && (k != 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) idle() }, {capture: true, passive: true});
-const loop = t => { root.requestAnimationFrame(loop); try { step(t) } catch (e) { console.error(e) } };
-root.requestAnimationFrame(loop);
+/* every frame while there is a controller, and only then: without one a frame asked for each time, from the page's first moment, kept a slow
+   computer from the game's own start (seen on a phone's test: its first frames came seconds later) */
+let going = false;
+const loop = t => { try { step(t) } catch (e) { console.error(e) } if (pad()) root.requestAnimationFrame(loop); else going = false };
+const wake = () => { if (!going && pad()) { going = true; S.last = root.performance.now(); root.requestAnimationFrame(loop) } };
+root.addEventListener('gamepadconnected', wake); root.setInterval(wake, 500); wake();
 })(typeof window != 'undefined' ? window : globalThis);
