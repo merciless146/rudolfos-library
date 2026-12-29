@@ -15,7 +15,7 @@
      is aboard and the rival after it; 3, the bearing is the pilot's; 4, the rival has it, on its command ship in the Glow (base).
      Beaten by the rival over a vault, or while it is after you: 4. Beating the command ship gives back every bearing it has.
      Getting away with a bearing (another system reached) keeps it. A ship lost in any other way loses no bearing.
-   The act ends with three bearings; the Steward then listens to the Lock until Act III is built (story.js STORY.built).
+   The act ends with three bearings; Act III (tide.js) begins with the second.
    The words are keys of story.js's TEXT, in English first. Pure functions on plain data: tests/rifthelm_vaults_t.js.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -62,7 +62,7 @@ Object.assign(Y.TEXT, {
 	'story.call.kept': 'Steward: “It is out of their reach now. That is a bearing.”',
 	'story.call.lost': 'Steward: “They have the bearing from {v}. I can hear it: it is going to {base}. It is not lost. It is only somewhere else.”',
 	'story.call.back': 'Steward: “That is what they took. It is not even scratched.”',
-	'story.call.vaults.done': 'Steward: “That is the third. Come to a dock when you can.”',
+	'story.call.vaults.done': 'Steward: “That is the third, and it is whole. I have told the Lock.”',
 	'story.rival': 'Rival ships', 'story.rival.name': '{who}: {n} ships', 'story.rival.how': 'Come within {d} and they attack. They come down too when the vault opens',
 	'story.rival.base': 'Command ship', 'story.rival.base.how': 'It has {n}. Come within {d} and they attack',
 	'story.rival.wakes': 'Under attack by {who}: {n} ships', 'story.rival.navy': 'the navy of {who}',
@@ -190,7 +190,7 @@ const join = L => ({events: L.flatMap(x => x.events), lines: L.flatMap(x => x.li
    {events, lines, come: the rival's ships come down} or null where the story has no part in it */
 function opened(P, starId, siteId, day) {
 	const k = P.story ? vaultAt(starId) : -1; if (k < 0 || site(k).id != siteId) return null;
-	const events = A.tell(P, {t: 'open', vault: k}, day); T.wakened(P.story.w);
+	const events = A.tell(P, {t: 'open', vault: k}, day); T.wakened(Y.awake(P, day));
 	if (k == 0 || !on(P, 'vaults')) return {events, lines: [], come: false};
 	if (stateOf(P, k) == 0) { P.story.f['v' + k] = 2; return {events, lines: [t('story.call.taken')], come: true} }
 	if (stateOf(P, k) != 1) return {events, lines: [], come: false};   /* (the rival had it first) */
@@ -212,7 +212,7 @@ function away(P, starId, day) {
    wake all the same). At its command ship nothing more is lost */
 function lost(P, starId, day) {
 	const w = waits(P, starId); if (!w || w.base) return {events: [], lines: []};
-	const events = w.after ? [] : A.tell(P, {t: 'open', vault: w.k}, day); P.story.f['v' + w.k] = 4; T.wakened(P.story.w);
+	const events = w.after ? [] : A.tell(P, {t: 'open', vault: w.k}, day); P.story.f['v' + w.k] = 4; T.wakened(Y.awake(P, day));
 	return {events: events.concat(A.tell(P, {t: 'lose', what: 'bearing'}, day)), lines: [t('story.call.lost', {v: Y.places().vaults[w.k].name, base: base(P).name})]};
 }
 

@@ -50,7 +50,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 		const base = await f.evaluate(() => RiftVaults.base(RiftDebug.game.P).star), g4 = await go(base), n4 = await near(), b4 = await beat(), s7 = await story();
 		ok('13. their command ship is where it said; beaten, the bearing is back and the act over', g4.rv && g4.nav.includes('rivalwing|Command ship') && n4.names.some(x => /^Command ship/.test(x)) && s7.b == 3 && s7.m.vaults == 2 && b4.said.some(t => /not even scratched/.test(t)), [g4, n4, b4, s7]);
 		await go(pl.anchorages[2][0]); await f.evaluate(() => { RiftDebug.step(2, true); RiftDebug.dock() }); await sleep(600); await screen('contacts'); const c5 = await card('steward'); await screen('status'); const j5 = await card('journal'); await shot('end');
-		ok('14. at a dock by the third vault the Steward ends the act; the journal says the story goes on later', /Three bearings, and all three are whole/.test(c5.text) && /Act III is still being made/.test(j5.text), [c5, j5]);
+		ok('14. at a dock by the third vault the Steward goes on to the next act: the Lock has shown itself, and the journal has a route to it', /The Lock has shown itself/.test(c5.text) && /Act III: The tide/.test(j5.text) && /Plot a route to The Maw/i.test(j5.text), [c5, j5]);
 		/* kept: the page loaded again */
 		await leave(); await sleep(300); await go(pl.anchorages[1][0]); await f.evaluate(() => { RiftDebug.dock() }); await sleep(800);
 		const kept = await pg.evaluate(() => Object.values(window.SAVES).map(x => JSON.stringify(x)).filter(x => /story/.test(x) && /v2/.test(x)).length);

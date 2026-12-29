@@ -22,8 +22,8 @@ try {
 
 	/* ---- closed until its acts are built ---- */
 	{ Sy.open(false); const me = {artifacts: lode(1)}; const a = Sy.docked(me, anch, 200), b = Sy.event(me, {t: 'cross'}, 200);
-		ok('5. the story closed: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && Sy.STORY.built === 2 && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
-	Sy.open(true); Sy.STORY.built = 3;   /* (the whole frame: as shipped only the acts that are built run, rifthelm_echoes_t.js) */
+		ok('5. the story closed: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && Sy.STORY.built === 3 && Sy.STORY.endings === false && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
+	Sy.open(true); Sy.STORY.endings = true;   /* (the whole frame: as shipped only the acts that are built run, rifthelm_echoes_t.js) */
 
 	/* ---- the Steward ---- */
 	{ const me = {};

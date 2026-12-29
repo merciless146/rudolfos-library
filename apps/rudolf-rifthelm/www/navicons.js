@@ -116,6 +116,8 @@ function about(x, o) {
 	case 'wreck': return is('wreck', 'site', 'Wreck');
 	case 'riftwing': return is('encounter', 'event', 'Riftborn wing');   /* (echoes.js) */
 	case 'rivalwing': return is('encounter', 'event', 'Rival ships');   /* (vaults.js) */
+	case 'tidewing': return is('encounter', 'event', 'Riftborn at a woken anchorage');   /* (tide.js) */
+	case 'lock': return is('precursor', 'structure', 'The Lock');
 	case 'distress': return is('distress', 'event', 'Distress signal');
 	case 'assault': return is('assault', 'event', 'Battle');
 	case 'fight': { const z = x.W && x.W.f && x.W.f.size || x.size; return is(ICONS[z] && ['encounter', 'skirmish', 'battle'].includes(z) ? z : 'encounter', 'event') }   /* (its name says its size, and its line counts its ships) */
