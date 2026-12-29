@@ -671,6 +671,17 @@ Nothing open: the map size and the Rift's shares were decided on 2026-12-26 (bel
 
 ## Decided
 
+- 2026-12-29, the worlds at the lower settings (the owner, shown the same worlds at Low, High and Ultra: "Go with the
+  recommended fixes for 1, 2, and 3"): (1) a world that has a map is drawn from it **at High as well**, from a map half as
+  fine each way (512 by 256 on the graphics card, a quarter of the memory), without Ultra's clouds, effects, ring shadows
+  or its sky; never at Low, in low-power mode or without a graphics card. (2) **Without its map** (at Low; while the map
+  is on its way; where the maps' package is not installed) such a world has the map's own colours and as much sea as the
+  world says (meshes.js `plainWorld`: mapworld.js's `look` and `ground` on the model's own noise), so a living desert with
+  seas is not a tan ball at one setting and a sea world at another; where its coasts run is the map's alone. (3) **The
+  clouds are thinned** over a world drawn from a map: never more than 28% of its sky (clouds.js `CLOUD.clear`; a fifth at
+  1 bar; a locked world half of that, its one storm standing over the middle of its lit side), so its ground always
+  shows. Before, cover reached the whole sky from 10 bar, and about four in ten of these worlds were plain white at
+  Ultra. The other worlds with air keep their veils.
 - 2026-12-26, city lights (Part 8): the adjusted placement goes in; amber is coal's, and the light of a world with no
   other light-giving material; yellow-white is sodium's; lithium is added as a material (bright red), for crafting
   recipes in energy-based modules later; tidally locked worlds have lights where they are habitable.

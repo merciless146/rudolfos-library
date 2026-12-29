@@ -39,7 +39,7 @@ const STORY = {h0: {A: 0.9, B: 0.8}, s: 80, e: [[2, 'A'], [3.9, 'a'], [23.9, 'a'
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 	try {
 		const pg = await (await br.newContext({viewport: {width: 1000, height: 640}})).newPage();
-		pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
+		pg.on('console', m => { if (m.type() == 'error' && !require('./notices.js').notice(m.text()) && !/WebSocket connection to .* failed/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e) + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug`);
 		const shot = async n => { if (SHOTS) await pg.screenshot({path: path.join(SHOTS, n + '.png')}) };
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');

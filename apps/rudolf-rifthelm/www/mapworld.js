@@ -1,4 +1,6 @@
-/* ===== Rifthelm: worlds drawn from their maps (docs/plan-rifthelm-ultra-worlds.md, Parts 4 and 5). At the Ultra quality only.
+/* ===== Rifthelm: worlds drawn from their maps (docs/plan-rifthelm-ultra-worlds.md, Parts 4 and 5). At Ultra, and (the owner,
+   2026-12-29) at High from a map half as fine each way, without Ultra's clouds and effects; at Low no map is read, and the world has
+   the same colours and as much sea without one (meshes.js plainWorld).
    - Which worlds (setOf): the planets with liquid water people could think of living on: living worlds, worlds with traces of
      life, and lifeless ones near Earth's conditions, the Rift's Wastelands above all. Moons, gas giants and the dry worlds keep the
      look they have.
@@ -23,6 +25,7 @@ const M = {
 	esi: 0.7,          /* a lifeless world with water is near enough to Earth's conditions from here (galaxy.js: what the Rift's habitable worlds go by) */
 	best: 0.25,        /* the share of the maps that suit a world best, of which it gets one */
 	near: 24,          /* pixels: a world's map is read once it looks this wide in radius (it is drawn as a globe from 48) */
+	half: 1,           /* at High the graphics card gets the map from this level of its pyramid on: half as fine each way, a quarter of the memory */
 	kept: 6,           /* maps on the graphics card at once */
 	relief: 0.045,     /* how strongly slopes take the light */
 	coast: 0.004, beach: 0.02, shelf: 0.22,      /* heights: how soft the coast's edge is; the beach's rise; how deep the sea is dark */
@@ -105,7 +108,7 @@ function ground(o, W) {
 /* the same, for the graphics card */
 const f = x => { const t = String(+x.toFixed(6)); return /[.e]/.test(t) ? t : t + '.0' };
 const GLSL = {
-decl: `uniform highp sampler2D uMapTex; uniform mat3 uRot; uniform vec4 uMapA, uMapB, uMapC; uniform vec3 uMapL, uMapCol[8]; uniform vec4 uMapHaze, uMapMark[${WASTE.marks[1]}]; uniform int uMapMarks;   /* (A: the turn's cosine and sine, the mirroring; B: the sea, the ice, locked, ocean; C: plants, wetness, the seed; a Wasteland's haze and its marks: each one's middle in the map's own frame and its radius) */
+decl: `uniform highp sampler2D uMapTex; uniform mat3 uRot; uniform vec4 uMapA, uMapB, uMapC; uniform vec3 uMapL, uMapCol[8]; uniform vec4 uMapHaze, uMapMark[${WASTE.marks[1]}]; uniform int uMapMarks;   /* (A: the turn's cosine and sine, the mirroring; B: the sea, the ice, locked, ocean; C: plants, wetness, the seed, how fine the map on the card is (1; a half at High); a Wasteland's haze and its marks: each one's middle in the map's own frame and its radius) */
 vec4 mapGround(float h, float ang, float near, float n, float steep, out vec3 col) { float sea = uMapB.x, land = smoothstep(-${f(M.coast)}, ${f(M.coast)}, h - sea);
  float alt = clamp((h - sea) / max(0.05, 1.0 - sea), 0.0, 1.0), deep = clamp((sea - h) / max(0.05, sea), 0.0, 1.0);
  float flt = (ang + 8.0) / (uMapB.y + 8.0) + (n - 0.5) * 0.14, cold = flt + ${f(M.alt)} * alt * alt + 0.15 * alt, ice = smoothstep(0.96, 1.04, cold), floe = smoothstep(1.02, 1.1, flt);
@@ -125,7 +128,7 @@ vec4 mapGround(float h, float ang, float near, float n, float steep, out vec3 co
    coordinates say it), the sea's glint, and the place in the map's own frame (mapDn: its towns stay where its coasts are) */
 main: ` vec3 oDn = normalize(vObj), mapDn = vec3(oDn.x * uMapA.x + oDn.y * uMapA.y, oDn.y * uMapA.x - oDn.x * uMapA.y, oDn.z) * vec3(1.0, uMapA.z, uMapA.w);
  float mapW = length(fwidth(oDn)), mapFine = 1.0 - smoothstep(0.006, 0.016, mapW), mapFiner = 1.0 - smoothstep(0.002, 0.0055, mapW);   /* (a pixel's width on the globe, in radii; the finest unevenness only where it is wider than a pixel) */
- vec4 mt = textureLod(uMapTex, vec2(atan(mapDn.y, mapDn.x) * 0.15915494 + 0.5, acos(clamp(mapDn.z, -1.0, 1.0)) * 0.31830989), log2(max(mapW * 82.0, 1.0)));
+ vec4 mt = textureLod(uMapTex, vec2(atan(mapDn.y, mapDn.x) * 0.15915494 + 0.5, acos(clamp(mapDn.z, -1.0, 1.0)) * 0.31830989), log2(max(mapW * 82.0 * uMapC.w, 1.0)));
  uint ms = uint(uMapC.z); float mn = 0.55 * cNoise(mapDn * 7.0, ms + 40u) + 0.3 * cNoise(mapDn * 23.0, ms + 41u) + 0.15 * cNoise(mapDn * 71.0, ms + 42u);
  float mf = (cNoise(mapDn * 130.0, ms + 43u) - 0.5) * mapFine, mg = (cNoise(mapDn * 390.0, ms + 44u) - 0.5) * mapFiner;
  float ang = uMapB.z > 0.5 ? degrees(acos(clamp(dot(oDn, uMapL), -1.0, 1.0))) : degrees(asin(min(abs(oDn.z), 1.0)));
@@ -234,26 +237,30 @@ function airGlow(p) { const c = p && !p.gas && (p.type == 'Wasteland' && p.air ?
 /* ---------- what the game holds of it ---------- */
 /* o: {maps: worldmaps.js, hash: galaxy.js hashStr, id: b -> the world's own id, age: b -> its star's age, renderer: () -> render.js's, alive: b ->
    whether the world is still here}. of(b, near): what to draw a world with: null (nothing yet, or not a world with a map), or
-   {pal (its colour from afar), haze (a Wasteland's, over that: hazed), map (render.js it.map; null until it is read)}. near: whether it looks wide enough to need its map */
+   {pal (its colour from afar; null until the maps' list is read: the game has its own for that), haze (a Wasteland's, over that: hazed), map (render.js it.map; null until it is read)}. near: whether it looks wide enough to need its map;
+   fine: the whole map (Ultra; the default) or the half-size one (High). A world keeps the one it has until the other is ready */
 function keeper(o) {
 	let list, asked = false; const soon = () => new Promise(r => setTimeout(r));
 	const readList = () => { if (!asked) { asked = true; o.maps.list().then(L => { list = L }, () => { list = null }) } };
-	async function read(b, S) {
+	async function read(b, S, fine) {
 		S.busy = true;
 		try {
 			const m = await o.maps.load(S.pick.id); if (!m) { S.none = true; return }
 			const t = await prepare(m.px, m.w, m.h, S.look.sea, soon), R = o.renderer();
 			if (!o.alive(b) || !R || !R.setMap) return;
-			if (R.setMap(b.name, t)) { S.sea = t.sea; if (S.look.waste && !S.marks) S.marks = new Float32Array(marks(t, o.id(b), o.hash).flat()) } else S.none = true;
+			if (R.setMap(b.name, fine ? t : {w: t.w >> M.half, h: t.h >> M.half, mips: t.mips.slice(M.half)})) { S.sea = t.sea; S.fine = fine; if (S.look.waste && !S.marks) S.marks = new Float32Array(marks(t, o.id(b), o.hash).flat()) } else S.none = true;
 		} catch (e) { S.none = true } finally { S.busy = false }
 	}
-	return {of(b, near) {
+	return {of(b, near, fine) {
+		fine = fine !== false;
 		const p = b.src; if (!setOf(p)) return null;
-		readList(); if (!list) return null;
+		/* (the list is asked for when the first such world comes near, not before: from afar, and without the list, the world has its
+		   colours all the same, meshes.js plainWorld, and a Wasteland its haze) */
+		if (near) readList(); if (!list) return {pal: null, haze: (b.mapLook || (b.mapLook = look(p))).haze || null, map: null};
 		let S = b.mapped; if (!S) { const pick = choose(p, o.id(b), list, o.hash, o.age(b)); if (!pick) return null; const W = look(p); S = b.mapped = {pick, look: W, pal: average(W, pick.m.levels), seed: o.hash('mapnoise:' + o.id(b)) % 4096} }
 		const R = o.renderer(), has = !!(R && R.hasMap && R.hasMap(b.name)) && S.sea != null;
-		if (near && !has && !S.busy && !S.none) read(b, S);
-		return {pal: S.pal, haze: S.look.haze || null, map: has ? {tex: b.name, sea: S.sea, turn: S.pick.turn, east: S.pick.east, north: S.pick.north, look: S.look, seed: S.seed, marks: S.marks || null} : null};
+		if (near && (!has || S.fine != fine) && !S.busy && !S.none) read(b, S, fine);
+		return {pal: S.pal, haze: S.look.haze || null, map: has ? {tex: b.name, sea: S.sea, turn: S.pick.turn, east: S.pick.east, north: S.pick.north, look: S.look, seed: S.seed, marks: S.marks || null, half: !S.fine} : null};
 	}, ready: () => !!list};
 }
 const RiftMapWorld = {M, setOf, misfit, choose, PLANTS, look, ground, GLSL, heightAt, average, levelOf, prepare, WASTE, icy, wasteSea, hazeOf, hazed, marks, AIR, airGlow, keeper};

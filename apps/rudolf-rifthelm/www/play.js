@@ -358,7 +358,7 @@ function enterSystem(star) {
 function meshes() {
 	R.clear();   /* (the last system's meshes, from the GPU too) */
 	TILES.world = null; TILES.built.clear(); TILES.used.clear();
-	for (const b of scene.bodies) { R.upload(b.name, b.kind == 'star' ? Me.star(b.T, quality) : Me.planet(b, quality)); if (b.ring) R.upload(b.name + ':rings', Me.rings(b.ring, b.seed, quality)) }
+	for (const b of scene.bodies) { R.upload(b.name, b.kind == 'star' ? Me.star(b.T, quality) : Me.planet(b, quality, b.src && b.src.locked ? Sc.localDir(scene, b, norm(sub(scene.bodies[0].pos, b.pos)), game.t) : null)); if (b.ring) R.upload(b.name + ':rings', Me.rings(b.ring, b.seed, quality)) }
 	if (st) for (const det of ['hi', 'lo']) Me.station(st.def, st.parts, det).forEach(g => R.upload('station:' + det + ':' + g.spin, g.mesh));
 	if (dd) for (const det of ['hi', 'lo']) Me.station(dd.def, dd.parts, det).forEach(g => R.upload('drydock:' + det + ':' + g.spin, g.mesh));
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
@@ -5103,7 +5103,7 @@ function ringShade(items) {
 const WMAPS = Mw5.keeper({maps: window.RiftMaps, hash: G.hashStr, id: b => G.worldId({id: game.star.id + (b.src.host ? ':' + b.src.host : '')}, b.src), age: () => game.star.age || 0, renderer: () => R, alive: b => !!scene && scene.bodies.includes(b)});
 /* a planet's average colour, for its sprite and the Canvas fallback's disc */
 function avgColour(b) {
-	const f = Me.planetColour(b.type, b.seed), c = [0, 0, 0], r = G.rng(7); let n = 0;
+	const pw = Me.plainWorld(b), f = pw ? pw.colour : Me.planetColour(b.type, b.seed), c = [0, 0, 0], r = G.rng(7); let n = 0;   /* (a world with a map: the map's colours, with or without it) */
 	for (let k = 0; k < 200; k++) { const z = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - z * z), v = f([q * Math.cos(a), q * Math.sin(a), z]); c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; n++ }
 	return c.map(x => x / n);
 }
@@ -5219,7 +5219,9 @@ function draw() {
 	/* (Ultra worlds Part 6, clouds.js) and a world with air has its clouds, as they stand on this game day (with their switch on) */
 	const cloudsOn = ultraOn() && game.settings.graphics.fx.clouds !== false, cloudOf = b => cloudsOn && b.src ? Cd.params(b.src, game.day, b.seed) : null;
 	/* (Ultra worlds Parts 4 and 5, mapworld.js) and a world people could think of living on is drawn from its map, once that is read (noMaps: the tests', to compare) */
-	const mapOf = (b, near) => ultraOn() && !game.noMaps && b.src ? WMAPS.of(b, near) : null;
+	/* (the owner, 2026-12-29) at High as well, from a map half as fine and without Ultra's clouds and effects; never at Low, in low-power mode or without a graphics card */
+	const mapsOn = ultraOn() || game.settings.graphics.quality != 'low' && !lowPower() && R.kind == 'webgl';
+	const mapOf = (b, near) => mapsOn && !game.noMaps && b.src ? WMAPS.of(b, near, ultraOn()) : null;
 	const ringSh = ultraOn() && !game.noRingSh;   /* (Ultra worlds Part 5 item 5: at Ultra a ringed world and its rings shade each other; noRingSh: the tests', to compare) */
 	ringedNow = ringSh ? ringedOf(cam, sun) : [];
 	for (const b of scene.bodies) {
@@ -5243,7 +5245,7 @@ function draw() {
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 1, disc: {radius: b.radius, col: c, glow: true}, sprite: far ? {radius: b.radius, col: c, glow: true} : null});
 			glows.push({pos: b.pos, radius: b.radius, col: c, alpha: b.companion ? 0.5 : 0.9, scale: 7, min: b.companion ? 0.015 : 0.05});
 		} else {
-			const wm = mapOf(b, px(b.pos, b.radius) > Mw5.M.near), pal = wm ? wm.pal : b.pal || (b.pal = avgColour(b)); b.mapNow = wm && !far ? wm.map : null;
+			const wm = mapOf(b, px(b.pos, b.radius) > Mw5.M.near), pal = wm && wm.pal || b.pal || (b.pal = avgColour(b)); b.mapNow = wm && !far ? wm.map : null;
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
 			if (b == ground && terrainItems(b, items, bf, sun, ringSh && b.ring ? ringShadow(b, 1) : null)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
 			const cp = cloudOf(b); b.cloudNow = cp;

@@ -1,12 +1,13 @@
 /* Rifthelm's worlds drawn from their maps, in Chromium (Playwright) (docs/plan-rifthelm-ultra-worlds.md, Parts 4 and 5): at Ultra, with
    the maps' package there, a living world shows the land and sea of its own map, where the map has them; a locked world's map
-   faces its star; its towns stand on its land; from afar it has the colour it has near by; at High no map is read; no errors.
+   faces its star; its towns stand on its land; from afar it has the colour it has near by; at High (the owner, 2026-12-29) the same map
+   half as fine; at Low no map is read; no errors.
      node tests/rifthelm_mapworld_browser_t.js [PORT] [FILE.png] */
 const {start, ok, done, sleep} = require('./cruise_harness.js');
 const PORT = +(process.argv[2] || 8652), PIC = process.argv[3];
 (async () => {
-	const g = await start(PORT, {width: 720, height: 640}, '&quality=high', {maps: true}), asked = [];
-	g.pg.on('request', r => { const m = /rudolf-rifthelm-maps\/www\/(.+)$/.exec(r.url()); if (m) asked.push(m[1]) });
+	const g = await start(PORT, {width: 720, height: 640}, '&quality=high', {maps: true}), asked = [], all = [];
+	g.pg.on('request', r => { const m = /rudolf-rifthelm-maps\/www\/(.+)$/.exec(r.url()); if (m) { asked.push(m[1]); all.push(m[1]) } });
 	try {
 		const f = g.f;
 		await f.evaluate(() => {
@@ -26,13 +27,17 @@ const PORT = +(process.argv[2] || 8652), PIC = process.argv[3];
 			W.height = (n, m, px, L) => { const a = m.look.locked ? Math.atan2(L[1], L[0]) : m.turn * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), x = n[0] * c + n[1] * s, y = (n[1] * c - n[0] * s) * m.east, z = n[2] * m.north; return px[Math.min(511, Math.floor(Math.acos(z) / Math.PI * 512)) * 1024 + Math.min(1023, Math.floor((Math.atan2(y, x) / (2 * Math.PI) + 0.5) * 1024))] / 255 };
 			W.ultra = q => { S.graphics.quality = q; D.ultra.apply() };
 		});
-		/* ---------- High, then Ultra ---------- */
-		const a = await f.evaluate(async () => { const w = T.find(p => p.alive && !p.locked && p.floraCol == 'green' && p.sand == 'tan' && p.sea > 0.4 && p.sea < 0.7 && p.ice > 60); const at = T.go(w); T.w1 = w; T.high = T.shot(2.2, 0.9); await new Promise(r => setTimeout(r, 300)); T.high2 = T.shot(2.2, 0.9); return {at, map: !!T.b.mapNow, still: T.differ(T.high, T.high2, 0)} });
-		ok('1. at High the world is drawn as it always was, and neither a map nor their list is read', !a.map && !asked.length && a.still < 0.001, [a, asked]);
-		const b = await f.evaluate(async () => { T.ultra('ultra'); const t = await T.wait(2.2, 0.9), P = T.shot(2.2, 0.9); T.near = P; return {t, map: T.b.mapNow && {sea: T.b.mapNow.sea}, id: T.b.mapped.pick.id, diff: T.differ(T.high, P, 40), png: T.cv.toDataURL()} });
+		/* ---------- Low, High, then Ultra ---------- */
+		/* (the game opens at High, over a world of its own: what that asked for is not this test's) */
+		await f.evaluate(() => T.ultra('low')); await sleep(400); asked.length = 0;
+		const a = await f.evaluate(async () => { const w = T.find(p => p.alive && !p.locked && p.floraCol == 'green' && p.sand == 'tan' && p.sea > 0.4 && p.sea < 0.7 && p.ice > 60); const at = T.go(w); T.w1 = w; T.t0 = RiftDebug.game.t; T.d0 = RiftDebug.game.day; T.high = T.shot(2.2, 0.9); await new Promise(r => setTimeout(r, 300)); T.high2 = T.shot(2.2, 0.9); return {at, map: !!T.b.mapNow, still: T.differ(T.high, T.high2, 0)} });
+		ok('1. at Low the world is drawn without a map, and neither a map nor their list is read', !a.map && !asked.length && a.still < 0.001, [a, asked]);
+		const hi = await f.evaluate(async () => { T.ultra('high'); const t = await T.wait(2.2, 0.9), P = T.shot(2.2, 0.9); T.hi = P; return {t, half: T.b.mapNow && T.b.mapNow.half, cloud: !!T.b.cloudNow, diff: T.differ(T.high, P, 40)} });
+		ok('1b. at High it is drawn from its map, half as fine, without clouds: the list and that one map are read', hi.half === true && !hi.cloud && hi.diff > 0.1 && asked.filter(x => /\.webp$/.test(x)).length == 1, [hi, asked]);
+		const b = await f.evaluate(async () => { T.ultra('ultra'); const t = await T.wait(2.2, 0.9); for (let i = 0; i < 400 && (!T.b.mapNow || T.b.mapNow.half); i++) { T.put(2.2, 0.9); await new Promise(r => setTimeout(r, 50)) } const P = T.shot(2.2, 0.9); T.near = P; const fine = T.b.mapNow && !T.b.mapNow.half, same = T.differ(T.hi, P, 90); if (!fine) return {t, map: null}; T.near = P; return {t, map: T.b.mapNow && {sea: T.b.mapNow.sea}, id: T.b.mapped.pick.id, diff: T.differ(T.high, P, 40), png: T.cv.toDataURL()} });
 		if (PIC) require('fs').writeFileSync(PIC, Buffer.from(b.png.split(',')[1], 'base64'));
 		console.log('  ' + a.at.name + ' (' + a.at.type + '): ' + b.id + ', read and made ready in ' + b.t.ms + ' ms, no piece of it over ' + b.t.gap + ' ms');
-		ok('2. at Ultra it is drawn from a map: the list and that one map are read, once each', b.map && b.diff > 0.1 && asked.join() == 'list.json,' + b.id.replace('-', '/') + '.webp', [b.map, b.diff, asked]);
+		ok('2. at Ultra it is drawn from the whole map: that one map was read once, for both settings', b.map && b.diff > 0.1 && asked.join() == b.id.replace('-', '/') + '.webp', [b.map, b.diff, asked, all]);
 		const c = await f.evaluate(async () => { const m = await RiftMaps.load(T.b.mapped.pick.id), k = T.b.mapNow; let n = 0, right = 0, land = 0; T.seen(T.near, 4, (d, c) => { const h = T.height(d, k, m.px), white = Math.min(...c) > 110; if (Math.abs(h - k.sea) < 0.02 || white || Math.abs(d[2]) > 0.8) return; n++; const isLand = c[2] < Math.max(c[0], c[1]); if (h > k.sea) land++; if (isLand == (h > k.sea)) right++ }); return {n, right: right / n, land: land / n} });
 		ok('3. land and sea lie where the map has them, at the world\'s own sea level (' + (c.right * 100).toFixed(1) + '% of ' + c.n + ' places)', c.n > 1000 && c.right > 0.94 && c.land > 0.03 && c.land < 0.97, c);
 		/* ---------- two worlds on one map; from afar ---------- */
@@ -41,7 +46,10 @@ const PORT = +(process.argv[2] || 8652), PIC = process.argv[3];
 		const e = await f.evaluate(() => { const mean = P => { const s = [0, 0, 0]; let n = 0; T.seen(P, 3, (d, c) => { for (let i = 0; i < 3; i++) s[i] += c[i]; n++ }); return s.map(v => v / n / 255) }, near = [0, 0, 0]; for (let i = 0; i < 6; i++) { const t = T.b.mapped.pick.turn; T.b.mapped.pick.turn = i / 6; mean(T.shot(2.2, 0.97)).forEach((v, j) => near[j] += v / 6); T.b.mapped.pick.turn = t } T.put(400, 0.97); return {near, pal: T.b.mapped.pal, far: T.b.mapNow === null} });
 		ok('5. from afar it is a dot in the colour its surface has on average', e.far && e.near.every((v, i) => Math.abs(v / (e.near[0] + e.near[1] + e.near[2]) - e.pal[i] / (e.pal[0] + e.pal[1] + e.pal[2])) < 0.08), e);
 		/* ---------- its towns ---------- */
-		const h = await f.evaluate(async () => { const b = T.b, D = RiftDebug, lit = () => { b.cityDay = Math.floor(D.game.day); b.city = [1, 77]; b.cityC = {cols: [[1, 0.8, 0.48]], avg: [1, 0.8, 0.48], locked: false} }; const m = await RiftMaps.load(b.mapped.pick.id); let lamps = 0, wet = 0;
+		/* (the clock is put back to where the world was entered: this count moves with the game's time since then, on the game as it was
+		   before as well (0.7% at once, 1.8% twenty-five steps later, 3.3% sixty later), and the steps before it depend on how long the
+		   maps took to read. Why it moves is not this test's to say: noted for the owner, 2026-12-29) */
+		const h = await f.evaluate(async () => { RiftDebug.game.t = T.t0; RiftDebug.game.day = T.d0; const b = T.b, D = RiftDebug, lit = () => { b.cityDay = Math.floor(D.game.day); b.city = [1, 77]; b.cityC = {cols: [[1, 0.8, 0.48]], avg: [1, 0.8, 0.48], locked: false} }; const m = await RiftMaps.load(b.mapped.pick.id); let lamps = 0, wet = 0;
 			for (let i = 0; i < 4; i++) { const t = b.mapped.pick.turn; b.mapped.pick.turn = i / 4; T.put(2.2, -0.95); lit(); const P = T.shot(2.2, -0.95), k = b.mapNow; T.seen(P, 1, (d, c) => { if (c[0] > 120 && c[0] > c[2] + 30) { lamps++; if (T.height(d, k, m.px) < k.sea - 0.03) wet++ } }); b.mapped.pick.turn = t } b.city = null; b.cityC = null; return {lamps, wet} });
 		ok('6. at night its towns stand on its land, none out at sea (' + h.lamps + ' lit points)', h.lamps > 200 && h.wet / h.lamps < 0.01, h);
 		/* ---------- a locked world ---------- */
@@ -50,9 +58,9 @@ const PORT = +(process.argv[2] || 8652), PIC = process.argv[3];
 			const N = T.shot(2.2, -0.9); let ice = 0, open = 0; T.seen(N, 4, (d, c, v) => { const a = Math.acos(V.dot(v, mid)) * 57.3; if (a > b.src.ice + 12) { open++; if (Math.max(...c) >= 6 && Math.min(...c) > 0.7 * Math.max(...c)) ice++ } });
 			return {at, turned: T.differ(P, Q, 40), right: right / n, n, locked: b.mapped.pick.m.locked, open, ice: open ? ice / open : -1} });
 		ok('7. a locked world\'s map, one made for it, has its middle under the star, however the world is turned; its night side is iced over', l.locked && l.turned < 0.02 && l.right > 0.9 && l.open > 300 && l.ice > 0.8, l);
-		/* ---------- back at High ---------- */
-		asked.length = 0; const z = await f.evaluate(async () => { T.ultra('high'); T.go(T.w1); const P = T.shot(2.2, 0.9); await new Promise(r => setTimeout(r, 200)); return {map: !!T.b.mapNow, atmo: true, n: T.differ(P, T.high, 40)} });
-		ok('8. back at High: today\'s world again, nothing read', !z.map && z.n < 0.02 && !asked.length, [z, asked]);
+		/* ---------- back at Low ---------- */
+		asked.length = 0; const z = await f.evaluate(async () => { T.ultra('low'); T.go(T.w1); const P = T.shot(2.2, 0.9); await new Promise(r => setTimeout(r, 200)); return {map: !!T.b.mapNow, atmo: true, n: T.differ(P, T.high, 40)} });
+		ok('8. back at Low: the world without its map again, nothing read', !z.map && z.n < 0.02 && !asked.length, [z, asked]);
 		await sleep(300);
 		ok('9. no errors', !g.errs.length, g.errs);
 	} catch (e) { ok('threw', false, String(e.stack || e)) } finally { await g.close() }

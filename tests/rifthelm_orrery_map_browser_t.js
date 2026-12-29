@@ -33,7 +33,7 @@ const shots = process.env.RIFT_SHOTS;
 	const br = await chromium.launch();
 	try {
 		const pg = await (await br.newContext({viewport: {width: 1100, height: 700}})).newPage();
-		pg.on('console', m => { if (m.type() == 'error' && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
+		pg.on('console', m => { if (m.type() == 'error' && !require('./notices.js').notice(m.text()) && !/WebSocket connection to .* failed|focus-without-user-activation/.test(m.text())) errs.push(m.text()) }); pg.on('pageerror', e => errs.push(String(e)));
 		await pg.goto(`http://127.0.0.1:${PORT}/desk.html#debug`);
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');
 		f = await frame(pg, () => !!document.getElementById('crStart')); await f.click('#crStart');

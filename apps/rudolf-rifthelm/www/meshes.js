@@ -252,14 +252,35 @@ function planetColour(type, seed) {
 		return [...mix(p[0], p[1], Math.min(1, Math.max(0, (n - 0.25) * 2))), 0];
 	};
 }
+/* (the owner, 2026-12-29: the lower settings agree with the maps about a world's sea, land and colour) a world that has a
+   map (mapworld.js setOf), drawn without it: at Low, where no map is read, while its map is on the way, and where the maps'
+   package is not installed. Its colours are the map's own (mapworld.js look and ground: the sea, the plants in the world's own
+   colour, sand, rock, tundra, ice from where the world has it), and as much of it is sea as the world says; only where the
+   coasts run is its own (this noise, not the map). null for every other world: those keep planetColour.
+   L: for a locked world, the way to its star in the world's own frame (its ice and its rain go by that). Gives the three
+   functions planet() needs: its colour, where a city can stand, how good a place it is. */
+const MWd = () => typeof require != 'undefined' && typeof window == 'undefined' ? require('./mapworld.js') : root.RiftMapWorld;
+function plainWorld(b, L) {
+	const MW = MWd(), p = b && b.src; if (!MW || !p || !MW.setOf(p)) return null;
+	const W = MW.look(p), seed = b.seed || 1, hs = [], cl = x => Math.max(0, Math.min(1, x)); let a = 9;
+	const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+	for (let i = 0; i < 1500; i++) { const z = r() * 2 - 1, an = r() * 6.2831853, q = Math.sqrt(1 - z * z); hs.push(fbm([q * Math.cos(an), q * Math.sin(an), z], seed)) }
+	hs.sort((x, y) => x - y);
+	const lo = hs[0], span = Math.max(1e-6, hs[hs.length - 1] - lo), H = n => cl((n - lo) / span), sea = H(hs[Math.min(hs.length - 1, Math.floor(cl(W.sea) * hs.length))]);
+	/* (its sea bed: this noise falls away from the coast faster than a map's does, and a sea all of the deep's colour is too dark beside the map's: 0.4 of the depth) */
+	const at = v => { const h0 = H(fbm(v, seed)), h = h0 < sea ? sea - (sea - h0) * 0.4 : h0, z = W.locked && L ? v[0] * L[0] + v[1] * L[1] + v[2] * L[2] : v[2];
+		return MW.ground({h, sea, ang: (W.locked ? Math.acos(cl(z * 0.5 + 0.5) * 2 - 1) : Math.asin(Math.min(1, Math.abs(z)))) * 57.29578, near: h < sea ? 1 : cl(1 - (h - sea) / 0.3), n: fbm(v, seed + 17), steep: 0}, W) };
+	const isLand = g => (W.ocean ? g.ice > 0.5 : g.land > 0.5 && g.ice < 0.5) ? 1 : 0;   /* (an ocean world's ice is all there is to build on, as before) */
+	return {sea: W.sea, colour: v => { const c = at(v).col; return [c[0], c[1], c[2], 0] }, land: v => isLand(at(v)), settle: v => { const g = at(v); return isLand(g) ? g.suit : 0 }};
+}
 /* planets and stars only get a mesh up close (render.js draws them as lit sprites from afar); quality sets how
-   fine the mesh is */
-function planet(b, quality) {
-	const m = sphere(quality == 'low' ? 3 : 4, planetColour(b.type, b.seed || 1)), land = planetLand(b.type, b.seed || 1), n = m.p.length / 3;
+   fine the mesh is. L: plainWorld's */
+function planet(b, quality, L) {
+	const pw = plainWorld(b, L), m = sphere(quality == 'low' ? 3 : 4, pw ? pw.colour : planetColour(b.type, b.seed || 1)), land = pw ? pw.land : planetLand(b.type, b.seed || 1), n = m.p.length / 3;
 	/* (0.9.2) land or not, a vertex: in the second texture coordinate (the first stays -1: no skin), for the city lights */
 	/* (Ultra worlds Part 8) and how good a place to live it is, in the first: -1 for the best, down to -1.99 for none (still under
 	   0: no skin; a model made without it has -1 everywhere, and its lights stand anywhere on its land, as before) */
-	const settle = planetSettle(b.type, b.seed || 1);
+	const settle = pw ? pw.settle : planetSettle(b.type, b.seed || 1);
 	m.t = new Array(n * 2); for (let i = 0; i < n; i++) { const v = [m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]]; m.t[i * 2] = -1 - 0.99 * (1 - settle(v)); m.t[i * 2 + 1] = land(v) }
 	return m;
 }
@@ -1142,6 +1163,6 @@ function engines(m, max) {
 	while (out.length > (max || 6)) { let bi = 0, bj = 1, bd = Infinity; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const d = near(out[i], out[j]); if (d < bd) { bd = d; bi = i; bj = j } } const e = join(out[bi], out[bj]); out.splice(bj, 1); out.splice(bi, 1); out.push(e) }
 	return out.map(e => ({p: e.p, r: e.r}));
 }
-const RiftMeshes = {ringShadowOnWorld, worldShadowOnRings, nearRings, NEAR, RING_SOFT, engines, planetSettle, SETTLE, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
+const RiftMeshes = {plainWorld, ringShadowOnWorld, worldShadowOnRings, nearRings, NEAR, RING_SOFT, engines, planetSettle, SETTLE, DECK, hullMesh, familyOf, HULLS, onHull, plateSize, riftborn, riftShape, riftPoints, rock, Mesh, COL, cylinder, frustum, shard, torus, box, sphere, planet, planetColour, planetLand, rings, atmosphere, star, starColour, station, shellRock, ship, constructorShip, ownCarrier, wreck, noise, skin, paint, MAT};
 if (typeof module != 'undefined') module.exports = RiftMeshes; else root.RiftMeshes = RiftMeshes;
 })(typeof window != 'undefined' ? window : this);

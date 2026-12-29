@@ -886,7 +886,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			/* (Parts 4 and 5) it.map: {tex (the world whose map it is), sea, turn, east, north, look (mapworld.js), seed, marks}; a locked world's map is turned to face the star */
 			if (u.uMapTex && it.map) { const m = it.map, k = m.look, L = objL(it), a = m.turn * 2 * Math.PI, r = Math.hypot(L[0], L[1]) || 1, t = maps.get(m.tex); maps.delete(m.tex); maps.set(m.tex, t);
 				gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMapTex, 3);
-				gl.uniform4f(u.uMapA, k.locked ? L[0] / r : Math.cos(a), k.locked ? L[1] / r : Math.sin(a), m.east, m.north); gl.uniform4f(u.uMapB, m.sea, k.ice, k.locked ? 1 : 0, k.ocean ? 1 : 0); gl.uniform4f(u.uMapC, k.flora, k.wet, m.seed, 0);
+				gl.uniform4f(u.uMapA, k.locked ? L[0] / r : Math.cos(a), k.locked ? L[1] / r : Math.sin(a), m.east, m.north); gl.uniform4f(u.uMapB, m.sea, k.ice, k.locked ? 1 : 0, k.ocean ? 1 : 0); gl.uniform4f(u.uMapC, k.flora, k.wet, m.seed, m.half ? 0.5 : 1);
 				gl.uniform3fv(u.uMapL, L); gl.uniform3fv(u['uMapCol[0]'], k.flat || (k.flat = new Float32Array(k.cols.flat())));
 				if (k.haze) gl.uniform4fv(u.uMapHaze, k.haze); else gl.uniform4f(u.uMapHaze, 0, 0, 0, 0);   /* (Part 9 item 1: a Wasteland's haze, and the Riftborn's marks on it, four numbers each) */
 				gl.uniform1i(u.uMapMarks, m.marks ? m.marks.length / 4 : 0); if (m.marks && m.marks.length) gl.uniform4fv(u['uMapMark[0]'], m.marks) }
