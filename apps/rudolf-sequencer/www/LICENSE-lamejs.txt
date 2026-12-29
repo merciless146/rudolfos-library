@@ -1,0 +1,8 @@
+lame.js in this folder is lamejs, an MP3 encoder in JavaScript: a port of LAME (https://lame.sourceforge.io).
+It is the file dist/lamejs.iife.js of the npm package @breezystack/lamejs, version 1.2.7, unchanged.
+
+Licence: GNU Lesser General Public License, version 3 (LGPL-3.0): https://www.gnu.org/licenses/lgpl-3.0.html
+Its source: https://github.com/shijinyu/lamejs (a fork of https://github.com/zhuker/lamejs), and in the same npm
+package as dist/lamejs.js.
+
+Sequencer uses it as a separate file and does not change it: to use another build of it, replace lame.js.
