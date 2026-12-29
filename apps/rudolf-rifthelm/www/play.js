@@ -3081,7 +3081,6 @@ function cruShow(c, cam) {
 	const d = sub(c.n.s.p, cam.p), D = len(d) || 1, L = c.n.ship.length, k = Math.min(1, D / Kz.reachOf(game.cruise.v));
 	return add(cam.p, mul(d, Math.min(D, L * (CRU.near + (CRU.far - CRU.near) * Math.sqrt(k))) / D));
 }
-const TRAIL = {own: [0.45, 0.75, 1], pirate: [1, 0.55, 0.35], riftborn: [0.75, 0.45, 1]};
 function cruDraw(items, glows, cam, sun) {
 	if (game.wakes && game.wakes.length) wakeDraw(glows, cam);
 	if (!game.cruise.on) return;
@@ -3091,10 +3090,15 @@ function cruDraw(items, glows, cam, sun) {
 		if (!c.see && c.n != game.tgt) continue;
 		const n = c.n, at = n.show = cruShow(c, cam), L = n.ship.length;
 		if (c.see == 'streak') { for (let i = 0; i < 26; i++) glows.push({pos: add(at, mul(c.f, L * (4 - i * 0.7))), radius: L * 0.07, col: [0.7, 0.85, 1], alpha: 0.4 * (1 - i / 26), scale: 3, min: 0.0018}); continue }   /* (item 5: someone, no more) */
-		const nb = R.basis(n.s.q), rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + L), fade = c.see ? 1 : Math.max(0, 1 - (game.t - (c.seenAt || 0)) / Kz.SIGHT.hold);
-		if (fade > 0.35) items.push(Object.assign({id: rift ? 'rift:' + L : npcKey(n), pos: at, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.32, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift ? [1, game.t, 7, L / 2] : null}));
-		const col = TRAIL[c.role] || TRAIL.own;
-		for (let i = 0; i < 22; i++) glows.push({pos: add(at, mul(c.f, -L * (0.45 + i * 0.16))), radius: L * 0.12 * (1 - i / 34), col, alpha: fade * 0.5 * (1 - i / 22), scale: 3, min: 0.0008});
+		/* (the owner, 2026-12-29: "other ships that are cruising should appear as pulsing points of light with luminescent
+		   contrails") no hull is drawn in cruise: a point of light that pulses, each ship in its own time, and a long trail
+		   behind it along its course, both in the colour of how it stands to you (cruisers.js LIGHT), which is what a
+		   contact's wireframe shows too. Steady, with Reduce flashing. */
+		const fade = c.see ? 1 : Math.max(0, 1 - (game.t - (c.seenAt || 0)) / Kz.SIGHT.hold), calm = reduceFlash(), st0 = stanceOf(n), hx = n.role != 'riftborn' && H.COLORS[H.STANCE[st0]], col = /^#[0-9a-f]{6}$/i.test(hx || '') ? [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255) : Kz.lightCol(st0, n.role), k = Kz.pulse(game.t, n.id || c.id, calm);   /* (the HUD's colour for it, so a colour-blind palette holds here too) */
+		n.light = {col, k};
+		glows.push({pos: at, radius: L * 0.3 * k, col, alpha: fade * 0.5 * k, scale: 3, min: 0.0045 * k});                     /* its halo */
+		glows.push({pos: at, radius: L * 0.11 * k, col: [1, 1, 1], alpha: fade * Math.min(1, 0.85 * k), scale: 3, min: 0.0018 * k});   /* its heart */
+		const G = Kz.LIGHT.glows; for (let i = 1; i <= G; i++) { const a = Kz.trail(i, G, game.t, calm); glows.push({pos: add(at, mul(c.f, -L * Kz.LIGHT.len * i / G)), radius: L * 0.1 * (1 - 0.6 * i / G), col, alpha: fade * 0.5 * a, scale: 3, min: 0.0008 * (1 - 0.5 * i / G)}) }
 	}
 }
 /* the HUD's markers for the others in sight (the target has its own), with their speed */
@@ -3428,7 +3432,7 @@ if (DEBUG) window.RiftDebug = {get map() { return map }, enterStar: star => { en
 	mapAct: a => mapAct(a), plot: (to, quiet) => plot(to, quiet), openMap: () => openMap(), closeMap: () => closeMap(),
 	fovNow: () => fovNow(), toggleScope: () => toggleScope(), scopeZoomTo: m => scopeZoomTo(m), scopeWheel: (dy, m) => scopeWheel(dy, m), scopeClick: () => scopeClick(), scopeHud: () => scopeHud(), scopeAim: f => { game.scope.f = f.slice() },
 	musicJeopardy: () => musicJeopardy(), musicMood: () => musicMood(),
-	get drydock() { return dd }, pressJump: () => requestJump(), trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
+	get drydock() { return dd }, drawn: () => game.dbgItems || [], pressJump: () => requestJump(), trafficEvent: (id, e) => trafficEvent(id, e), needsDry: h => needsDry(h), dockAt: () => dockAt(), apEngage: (m, q) => apEngage(m, q),
 	refit: () => { ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); arm() },
 	get scene() { return scene }};
 if (DEBUG) Object.assign(window.RiftDebug, {arriveBy: star => { game.jump = {leg: {kind: 'lane', star, d: 0}, charge: 0, tunnel: null, cost: 0}; arrive() }, orreryCourse: () => orreryCourse()});   /* (0.9.20: the orrery's course, arriving by a lane, no misjump) */
@@ -4587,8 +4591,11 @@ function explore(dt, cruising) {
 	game.idOn = Ts && Ts.kind == 'ship' && Ts.member == null && !Ts.known && !Ts.duel ? Ts : null;
 	if (game.idOn && !['friend', 'wing'].includes(stanceOf(Ts)) && Mf.identify(Ts, dt, inCircle(Ts), sensors && (!cruising || !!Ts.cz && Ts.cz.see == 'seen'))) { say('Identified: ' + Ts.name + ' · ' + Ts.ship.size + ' ' + Ts.ship.role, '#6cc9e8'); Snd.cue('chart') }
 	/* scanners: a targeted ship within 3 km, for 3 s */
-	if (Ts && Ts.kind == 'ship' && Ts.member == null && sensors && !cruising && (ship.utility.warrant || ship.utility.manifest) && !Ts.scanned) {
-		if (len(sub(s.p, Ts.s.p)) < 3000) { Ts.scanT = (Ts.scanT || 0) + dt; if (Ts.scanT >= 3) scanned(Ts) } else Ts.scanT = 0;
+	/* (the owner, 2026-12-29: a ship targeted in cruise tells what one in normal space does, by the same rules) in cruise too,
+	   on a ship in cruise that is in sight: within ten seconds of your own flight (cruisers.js SCAN) */
+	if (Ts && Ts.kind == 'ship' && Ts.member == null && sensors && (ship.utility.warrant || ship.utility.manifest) && !Ts.scanned) {
+		const d = len(sub(s.p, Ts.s.p)), near = cruising ? !!Ts.cz && Ts.cz.see == 'seen' && Kz.scanIn(d, game.cruise.v) : !Ts.cz && d < 3000;
+		if (near) { Ts.scanT = (Ts.scanT || 0) + dt; if (Ts.scanT >= Kz.SCAN.secs) scanned(Ts) } else Ts.scanT = 0;
 	}
 	/* ruins: old sentinels rise to meet you, once a visit */
 	if (!cruising) for (const b of scene.bodies) {
@@ -5263,7 +5270,7 @@ function draw() {
 	if (game.chase && !game.scope && quality != 'low' && game.pcs) armsItems(s, game.pcs, ship.length, items, glows);   /* (0.8.2: your guns, seen from behind) */
 	/* other ships, always in full; bolts and missiles as glows; explosions as growing glows */
 	const inCz = game.cruise.on;   /* (0.9.87: from cruise, nothing of normal space but its places) */
-	cruDraw(items, glows, cam, sun);
+	cruDraw(items, glows, cam, sun); if (DEBUG) game.dbgItems = items;   /* (for the tests: what was drawn) */
 	for (const n of game.npcs) {
 		if (n.cs.dead || inCz) continue;
 		const nb = R.basis(n.s.q);

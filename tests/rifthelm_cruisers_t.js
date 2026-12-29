@@ -144,4 +144,13 @@ const pair = (g, a, d, m) => [Object.assign(at(0, 1e6, a), {breaker: {size: 3, g
 	const w9 = K.WORDS, langs = ['es', 'pt', 'fr', 'de', 'ru', 'zh', 'ja', 'ko'], bad9 = Object.keys(w9).filter(k => langs.some(l => !w9[k][l] || (k.match(/\{\w+\}/g) || []).some(v => !w9[k][l].includes(v))));
 	ok('36. every line of it in all nine languages, with what is put into it', !bad9.length, bad9);
 }
+/* (the owner, 2026-12-29) a ship in cruise is a pulsing point of light with a luminescent trail; the scanners reach in cruise */
+{
+	const L = K.LIGHT, ps = Array.from({length: 280}, (_, i) => K.pulse(i * 0.01, 'a1')), same = K.pulse(0.3, 'a1') == K.pulse(0.3 + L.period, 'a1') || Math.abs(K.pulse(0.3, 'a1') - K.pulse(0.3 + L.period, 'a1')) < 1e-9;
+	ok('L1. the point pulses: between 1 - depth and 1 + depth, once a period, each ship in its own time; steady when less flashing is asked', Math.abs(Math.min(...ps) - (1 - L.depth)) < 0.01 && Math.abs(Math.max(...ps) - (1 + L.depth)) < 0.01 && same && Math.abs(K.pulse(0.3, 'a1') - K.pulse(0.3, 'b2')) > 0.01 && K.pulse(0.3, 'a1', true) === 1 && K.pulse(9, 'zz', true) === 1, [Math.min(...ps), Math.max(...ps)]);
+	const tr = Array.from({length: L.glows}, (_, i) => K.trail(i + 1, L.glows, 2)), calm = Array.from({length: L.glows}, (_, i) => K.trail(i + 1, L.glows, 2, true));
+	ok('L2. the trail fades to nothing at its end, is never dark near the ship, and its light moves down it; steady when asked', tr.every(a => a >= 0 && a <= 1) && tr[L.glows - 1] === 0 && tr[0] > 0.55 && calm.every((a, i) => !i || a < calm[i - 1]) && K.trail(5, L.glows, 2) != K.trail(5, L.glows, 2.3) && K.trail(5, L.glows, 2, true) == K.trail(5, L.glows, 2.3, true), [tr[0], tr[L.glows - 1]]);
+	ok('L3. its colour is the HUD\'s for how it stands to you; a Riftborn has its own', ['wing', 'friend', 'neutral', 'hostile', 'wingfoe'].every(st => K.lightCol(st).length == 3) && new Set(['wing', 'friend', 'neutral', 'hostile', 'wingfoe'].map(st => K.lightCol(st).join())).size == 5 && K.lightCol('hostile', 'riftborn').join() == L.cols.riftborn.join() && K.lightCol('whatever').join() == L.cols.neutral.join() && K.lightCol('hostile')[0] > 0.8 && K.lightCol('friend')[1] > 0.8);
+	ok('L4. the scanners reach ten seconds of your own flight in cruise, a third of sight, and never less than a third of its least', K.scanIn(10 * 3e6, 3e6) && !K.scanIn(10.01 * 3e6, 3e6) && K.SCAN.reach * 3 == K.SIGHT.reach && K.scanIn(K.SIGHT.least / 3, 10) && !K.scanIn(K.SIGHT.least / 3 + 1, 10) && K.SCAN.secs == 3);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

@@ -36,6 +36,20 @@ const massK = (mine, theirs) => Math.pow(ML.weight(mine) / ML.weight(theirs), 0.
 /* how many times as fast as another ship you may be going and still see it */
 const sightRatio = (me, o) => clamp(SIGHT.ratio * massK(me.size, o.size) * number(me.breaker), SIGHT.lo, SIGHT.hi);
 const reachOf = v => Math.max(SIGHT.least, SIGHT.reach * v);
+/* (the owner, 2026-12-29) what a ship in cruise looks like to another: a pulsing point of light with a luminescent trail,
+   in the colour of how it stands to you (the HUD's own: hud.js C and STANCE), a Riftborn in its own violet.
+   LIGHT: the pulse's period (seconds) and depth; the trail's length in lengths of the ship, its glows, and its shimmer.
+   pulse(): the point's brightness and size, 1 - depth to 1 + depth, each ship in its own time (its id); steady when the
+   person asked for less flashing. trail(): the share of light at glow i of n: fading to the end, with a slow wave down it.
+   SCAN: the warrant and manifest scanners in cruise reach a third as far as sight does (ten seconds of your own flight),
+   and take what they take in normal space; scanIn(): is a ship d metres off inside that, at your speed v */
+const LIGHT = {period: 1.4, depth: 0.35, len: 16, glows: 44, wave: 0.18, cols: {wing: [0.42, 0.79, 0.91], friend: [0.5, 0.82, 0.66], neutral: [0.95, 0.64, 0.23], hostile: [0.9, 0.28, 0.3], wingfoe: [0.73, 0.55, 1], riftborn: [0.75, 0.45, 1]}};
+const lightCol = (stance, role) => role == 'riftborn' ? LIGHT.cols.riftborn : LIGHT.cols[stance] || LIGHT.cols.neutral;
+const phaseOf = id => { let h = 2166136261; for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return (h >>> 0) / 4294967296 };
+const pulse = (t, id, calm) => calm ? 1 : 1 + LIGHT.depth * Math.sin(2 * Math.PI * (t / LIGHT.period + phaseOf(id)));
+const trail = (i, n, t, calm) => { const k = i / n, fade = (1 - k) * (1 - k); return calm ? fade : fade * (1 - LIGHT.wave + LIGHT.wave * Math.sin(2 * Math.PI * (k * 3 - t * 0.9))) };
+const SCAN = {reach: 10, secs: 3};
+const scanIn = (d, v) => d <= Math.max(SIGHT.least / 3, SCAN.reach * Math.max(1, v));
 /* what me sees of o: 'seen'; 'streak' (it is going too much faster: someone is there, no more); or null (out of reach,
    behind a world, or going too much slower to be seen at all) */
 function sight(me, o, world) {
@@ -352,6 +366,6 @@ const WORDS = {
 	'Beyond one jump: {k} plots a route': {es: 'A más de un salto: {k} para trazar una ruta', pt: 'A mais de um salto: {k} para traçar uma rota', fr: 'À plus d’un saut : {k} pour tracer une route', de: 'Weiter als ein Sprung: {k} plant eine Route', ru: 'Дальше одного прыжка: {k} — проложить маршрут', zh: '超出一次跃迁：按 {k} 规划路线', ja: '一回のジャンプでは届かない：{k} で航路を設定', ko: '한 번의 도약으로는 닿지 않음: {k} 키로 항로 설정'},
 	'Unidentified ship': {es: 'Nave sin identificar', pt: 'Nave não identificada', fr: 'Vaisseau non identifié', de: 'Unbekanntes Schiff', ru: 'Неопознанный корабль', zh: '未识别飞船', ja: '未確認船', ko: '미확인 함선'}};
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftCruisers = {WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, sway, release, pilot, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, LEAVE, HIGH, inReach, trim, bound, turnTo, spin, angle, rng};
+const RiftCruisers = {LIGHT, lightCol, pulse, trail, SCAN, scanIn, WORDS, SIGHT, BREAK, CONTEST, ENDINGS, HAND, SKILL, CARRY, YIELD, HUNT, MIX, CRUISE, HUNTERS, ORDER, rank, number, massK, sightRatio, reachOf, sight, hidden, holds, breakRatio, lights, safety, contest, contestStep, sway, release, pilot, canYield, chase, slip, preys, count, roleOf, make, spawn, fly, step, begin, together, finish, WAKE, wake, wakeLeft, wakeFade, wakeOut, LEAVE, HIGH, inReach, trim, bound, turnTo, spin, angle, rng};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftCruisers; else root.RiftCruisers = RiftCruisers;
 })(typeof window != 'undefined' ? window : this);
