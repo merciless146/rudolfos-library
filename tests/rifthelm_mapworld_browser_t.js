@@ -21,7 +21,7 @@ const PORT = +(process.argv[2] || 8652), PIC = process.argv[3];
 			W.differ = (a, b, lim) => { let n = 0; for (let i = 0; i < a.d.length; i += 4) if (Math.abs(a.d[i] - b.d[i]) + Math.abs(a.d[i + 1] - b.d[i + 1]) + Math.abs(a.d[i + 2] - b.d[i + 2]) > lim) n++; return n / (a.d.length / 4) };
 			/* how far the world has turned, as the game draws it (play.js spinDay): by the day its system was entered on (the scene's) and
 			   the clock since. Not by the game's day, which runs on with the clock, sixty times as fast: reckoned from that, a place
-			   seemed to slide along the map by a quarter of a degree in each second of play, and the towns to stand in the sea
+			   seemed to slide along the map by more than half a degree in each second of play, and the towns to stand in the sea
 			   (found 2026-12-29: the world itself never moved against its map) */
 			W.turn = () => RiftScene.turnOf(W.b, D.scene.day, D.game.t);
 			/* the places seen in a picture just taken: each pixel's way from the world's middle, in the world's own frame */
