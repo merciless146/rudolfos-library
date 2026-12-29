@@ -3,7 +3,7 @@
    played through as shipped, and the save at every step.
      node tests/rifthelm_echoes_t.js */
 const path = require('path'), DIR = path.join(__dirname, '..', 'apps/rudolf-rifthelm/www'), req = n => require(path.join(DIR, n));
-const G = req('galaxy.js'), F = req('factions.js'), T = req('travel.js'), R = req('reputation.js'), Sy = req('story.js'), A = req('echoes.js'), Ar = req('artifacts.js'), X = req('explore.js'), St = req('sites.js'), E = req('economy.js'), Nv = req('navicons.js'), Sc = req('scene.js');
+const G = req('galaxy.js'), F = req('factions.js'), T = req('travel.js'), R = req('reputation.js'), Sy = req('story.js'), A = req('echoes.js'), Ar = req('artifacts.js'), X = req('explore.js'), St = req('sites.js'), E = req('economy.js'), Nv = req('navicons.js'), Sc = req('scene.js'); req('vaults.js');
 let P = 0, N = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d).slice(0, 900) : '')) } };
 const anch = {cls: 'trefoil', anchorage: true}, maw = {cls: 'trefoil', anchorage: true, maw: true}, heart = G.lookup('R:heart');
@@ -11,7 +11,8 @@ const lode = n => [...Array(n)].map((_, i) => ({k: 'lodestone', s: 'x|' + i, n: 
 const pilot = o => R.newPlayer(o || 'major9');
 const same = me => JSON.stringify(Sy.clean(JSON.parse(JSON.stringify(Sy.pack(me.story))))) == JSON.stringify(me.story);
 try {
-	ok('1. as shipped the story is open, as far as Act I', Sy.STORY.open === true && Sy.STORY.built === 1);
+	ok('1. as shipped the story is open, past Act I', Sy.STORY.open === true && Sy.STORY.built >= 2);
+	Sy.STORY.built = 1;   /* (this act alone, as it was first shipped: Act II is rifthelm_vaults_t.js) */
 	/* ---- the Marshals ---- */
 	const me = pilot(); me.artifacts = [];
 	ok('2. the Marshals\' desk is at the Rift\'s Maw only, and is not the Steward', A.marshals(me, maw).present && !A.marshals(me, anch).present && !A.marshals(me, {cls: 'halo'}).present && !A.steward(me, maw).present);
@@ -52,7 +53,7 @@ try {
 	ok('19. once only; the office remembers which it was, and the journal too', !A.settled(a, 'fight', 206).line && !A.settled(b, 'nonsense', 206).line && !A.harbour(a, star.id, port).warn && A.harbour(a, star.id, port).line != A.harbour(b, star.id, port).line && Sy.journal(a).learned.some(l => /You destroyed the wing at/.test(l) && l.includes(star.name)) && Sy.journal(b).learned.some(l => /You warned the port at/.test(l)));
 	/* ---- the act's end ---- */
 	a.artifacts = lode(2); const r3 = A.read(a, anch, 210), je = Sy.journal(a);
-	ok('20. the third read ends the act: the three vaults named, the Steward at work, nothing of Act II begun, and the journal says why', r3.some(x => x.id == 'bearings' && x.what == 'done') && a.story.a == 1 && !a.story.m.crowd && !a.story.f.chart && Sy.waiting(a) && je.act == 1 && !je.current.length && /Act II is still being made/.test(je.wait) && pl.every(x => A.said(a).now[0].includes(x.name)) && A.said(a).now.length == 2 && A.said(a).before.length == 5 && A.steward(a, anch).busy, [r3, je]);
+	ok('20. the third read ends the act: the three vaults named, the Steward at work, nothing of Act II begun, and the journal says why', r3.some(x => x.id == 'bearings' && x.what == 'done') && a.story.a == 1 && !a.story.m.crowd && !a.story.f.chart && Sy.waiting(a) && je.act == 1 && !je.current.length && /still being made/.test(je.wait) && pl.every(x => A.said(a).now[0].includes(x.name)) && A.said(a).now.length == 1 && A.said(a).before.length == 5 && A.steward(a, anch).busy, [r3, je]);
 	ok('21. a lodestone more than three is not taken', a.artifacts.length == 1 && !A.steward(a, anch).read && !A.read(a, anch, 211).length && a.artifacts.length == 1);
 	b.artifacts = lode(1); const c3 = copy(); c3.artifacts = lode(1); A.read(c3, anch, 210);
 	ok('22. all three read before the near side is seen to: that mission still waits, and the act is not over', c3.story.m.nearside == 1 && !Sy.waiting(c3) && Sy.journal(c3).current.length == 1 && Sy.journal(c3).wait === null);
