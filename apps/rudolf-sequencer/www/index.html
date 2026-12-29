@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sequencer</title>
+<link rel="stylesheet" href="seq.css">
+</head>
+<body>
+<header id="bar">
+  <div class="grp">
+    <button id="fileBtn" aria-haspopup="true" aria-expanded="false" title="Open and save">File ▾</button>
+    <input id="title" type="text" maxlength="80" aria-label="The song's title" spellcheck="false">
+  </div>
+  <div class="grp" role="group" aria-label="Playing">
+    <button id="play" class="big" title="Play or stop (Space)">▶ Play</button>
+    <button id="loop" aria-pressed="false" title="Play round and round">Loop</button>
+  </div>
+  <div class="grp">
+    <label title="Beats a minute">Tempo <input id="bpm" type="number" min="30" max="300" step="1"></label>
+    <label title="Beats to the bar">Bar <select id="beats"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
+    <label title="The smallest step notes are placed on, as a part of a beat">Grid <select id="snap"><option value="1">1</option><option value="0.5">1/2</option><option value="0.3333333333">1/3</option><option value="0.25">1/4</option><option value="0.1666666667">1/6</option><option value="0.125">1/8</option></select></label>
+    <label title="Rows outside the key are dimmed">Key <select id="key"></select><select id="scale" aria-label="Scale"><option value="">any note</option><option value="major">major</option><option value="minor">minor</option></select></label>
+  </div>
+  <div class="grp" role="group" aria-label="Tool">
+    <button data-tool="draw" aria-pressed="true" title="Draw notes: press and drag for the length; drag a note to move it, its end to stretch it (D)">✏ Draw</button>
+    <button data-tool="select" aria-pressed="false" title="Select notes with a box (S)">▭ Select</button>
+    <button data-tool="erase" aria-pressed="false" title="Rub notes out (E); the right mouse button does it with any tool">⌫ Erase</button>
+    <button data-tool="pan" aria-pressed="false" title="Move about the grid by dragging it (M)">✋ Move</button>
+  </div>
+  <div class="grp">
+    <button id="undo" title="Undo (Ctrl+Z)">↶</button><button id="redo" title="Redo (Ctrl+Y)">↷</button>
+    <button id="zout" title="Smaller">−</button><button id="zin" title="Larger">+</button>
+    <label title="How loud the selected notes are, and the next ones drawn">Loud <input id="vel" type="range" min="5" max="100" step="5"></label>
+  </div>
+</header>
+<div id="fileMenu" role="menu" hidden>
+  <button role="menuitem" data-cmd="new">New song</button>
+  <button role="menuitem" data-cmd="open">Open… <small>MIDI, or a WAV or MP3 saved here</small></button>
+  <hr>
+  <button role="menuitem" data-cmd="wav">Save as WAV <small>sound, with the song inside</small></button>
+  <button role="menuitem" data-cmd="mp3">Save as MP3 <small>sound, with the song inside</small></button>
+  <button role="menuitem" data-cmd="mid">Save as MIDI <small>notes, for other music programs</small></button>
+  <hr>
+  <button role="menuitem" data-cmd="help">How it works</button>
+</div>
+<main id="main">
+  <aside id="side" aria-label="Instruments">
+    <div id="insts"></div>
+    <label id="volRow">Volume <input id="vol" type="range" min="0" max="150" step="5"></label>
+  </aside>
+  <div id="roll" tabindex="0" aria-label="The note grid"><div id="space"><canvas id="cv"></canvas></div></div>
+</main>
+<footer id="foot"><span id="pos"></span><span id="msg" role="status" aria-live="polite"></span></footer>
+<div id="help" hidden>
+  <div class="card" role="dialog" aria-label="How it works">
+    <h2>How it works</h2>
+    <p>Pick an instrument on the left. With <b>Draw</b>, press on the grid for a note and drag for its length; drag a note to move it, or its right end to stretch it. <b>Select</b> draws a box round notes; <b>Erase</b>, or the right mouse button, rubs them out; <b>Move</b> drags the grid about (on a touch screen, the way to scroll). Press on the numbered strip at the top to say where playing begins.</p>
+    <p><b>Keys:</b> Space plays and stops. Arrows move the selected notes (Shift: by an octave). Delete removes them. Ctrl+C, X, V copy, cut and paste at the start line; Ctrl+A selects all; Ctrl+Z and Ctrl+Y undo and redo. D, S, E and M pick the tool.</p>
+    <p><b>Files:</b> a WAV or MP3 saved here is ordinary sound that any player plays, with the song kept inside, so Sequencer opens it again as notes. A WAV or MP3 from elsewhere has only sound, no notes, and cannot be opened as a song. MIDI files hold notes without sound: they open here from any program, and other programs open the ones saved here with their own instruments.</p>
+    <p>The instruments are Rifthelm's: every sound is made on the spot from oscillators, noise and filters.</p>
+    <button id="helpOk">Close</button>
+  </div>
+</div>
+<input id="file" type="file" accept=".mid,.midi,.wav,.mp3,audio/midi,audio/wav,audio/mpeg" hidden>
+<script src="gamekit.js"></script>
+<script src="instruments.js"></script>
+<script src="song.js"></script>
+<script src="lame.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
