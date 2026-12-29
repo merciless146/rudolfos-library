@@ -1,5 +1,5 @@
 name = rudolf-rifthelm-maps
-version = 1.0.0
+version = 1.0.1
 kind = addon
 for = rudolf-rifthelm
 title = Rifthelm: world maps
@@ -8,4 +8,4 @@ icon = 🗺️
 license = GPL-2.0-or-later
 homepage = https://github.com/merciless146/rudolfos-library
 category = Games
-description = Height maps of whole worlds for Rifthelm: continents, islands, mountain ranges and sea beds for Earth-like worlds, other living worlds, worlds with traces of life and worlds with water and no life. Rifthelm is to draw such worlds from them at its Ultra quality, in an update still to come; until then, and without them, it draws every world as it always has. From Rudolf OS 1.6.5 on they are installed with Rifthelm; on an older Rudolf OS get them here. They have no window of their own. Every map was worked out by a program from a number (tools/worldmaps.py in the Library's source); nothing in them was drawn or taken from outside.
+description = Height maps of whole worlds for Rifthelm: continents, islands, mountain ranges and sea beds for Earth-like worlds, other living worlds, worlds with traces of life and worlds with water and no life. Rifthelm draws such worlds from them at its Ultra quality; without them, and at Low and High, it draws every world as it always has. From Rudolf OS 1.6.5 on they are installed with Rifthelm; on an older Rudolf OS get them here. They have no window of their own. Every map was worked out by a program from a number (tools/worldmaps.py in the Library's source); nothing in them was drawn or taken from outside.

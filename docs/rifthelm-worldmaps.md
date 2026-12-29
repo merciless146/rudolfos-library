@@ -2,7 +2,7 @@
 
 The tool of [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 2: `tools/worldmaps.py` makes a
 height map of a whole world from a seed. **All 3,072 maps are in the Library**, a package of their
-own that comes with the game (`apps/rudolf-rifthelm-maps`, below, "The maps' package"); no world is drawn from them yet. Here are the tool, its test (`tests/worldmaps_t.py`), this description of the
+own that comes with the game (`apps/rudolf-rifthelm-maps`, below, "The maps' package"); the game draws worlds from them at Ultra (`www/mapworld.js`; six of them: [worldmaps-first-hundred/drawn.jpg](worldmaps-first-hundred/drawn.jpg)). Here are the tool, its test (`tests/worldmaps_t.py`), this description of the
 manifest, the full sets' manifest ([rifthelm-worldmaps.json](rifthelm-worldmaps.json)), and the first hundred maps as contact
 sheets.
 
@@ -125,7 +125,7 @@ Each new making adds about 56 MB to the repository's history for good, and is a 
 
 The shares are of the sphere's surface, not of the picture's pixels (a row near a pole counts for little).
 
-How the game is to use the tags (the plan's Part 4, not built): the set from what the world is; `locked` from whether
+How the game uses the tags (the plan's Part 4, `mapworld.js` `choose`): the set from what the world is; `locked` from whether
 it is locked; the world's sea level against `high` and `levels`; its gravity and age against `rough` and `craters`;
 volcanic or not against `volcanic`.
 

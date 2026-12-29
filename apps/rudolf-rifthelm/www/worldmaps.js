@@ -17,9 +17,8 @@ const SETS = ['earthlike', 'living', 'traces', 'habitable'], FORMS = ['continent
 /* the list's fields, in the order tools/worldmaps.py (`ship`) writes them; then the nine levels */
 const FIELDS = ['form', 'locked', 'volcanic', 'craters', 'rough', 'high', 'lands', 'largest', 'shore'];
 
-/* whether the game draws worlds from the maps yet. Until it does (Part 5), Settings does not tell a player without them to
-   get them: they would change nothing */
-const USED = false;
+/* the game draws worlds from the maps (mapworld.js, Part 5), so Settings tells a player without them where to get them */
+const USED = true;
 
 const idOf = (set, n) => set + '-' + String(n).padStart(4, '0');
 const fileOf = id => { const m = /^([a-z]+)-(\d{4})$/.exec(id); return m && SETS.includes(m[1]) ? m[1] + '/' + m[2] + '.webp' : null };
