@@ -29,6 +29,19 @@ const {start, ok, done} = require('./cruise_harness.js');
 		/* held in the circle for four seconds, a pirate is identified in cruise too */
 		const C = await f.evaluate(() => { const D = RiftDebug, g = D.game; g.tgt = pir.n; const id0 = pir.n.known; for (let i = 0; i < 300; i++) { pir.thr = g.cruise.v / D.cru.K.world.limit(pir.p); const d = V.norm(V.sub(pir.p, D.s.p)); D.s.q = RiftScene.lookRotation(d, [0, 0, 1]); D.step(1, false) } D.step(1); return {id0, id: pir.n.known, see: pir.see, name: g.hudData.target.name, real: pir.n.name} });
 		ok('6. the passive scan identifies a ship in cruise', !C.id0 && C.id && C.name == C.real, C);
+		/* (the owner, 2026-12-29) each is a point of light in the colour of how it stands to you, and it pulses; no hull is drawn */
+		const L1 = await f.evaluate(() => { const D = RiftDebug, g = D.game, hex = c => '#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join(''), ks = []; for (let i = 0; i < 90; i++) { D.step(2, false); D.step(1); ks.push(pir.n.light.k) }
+			const C = RiftHUD.COLORS, hulls = D.drawn ? D.drawn().filter(x => x.id && [t1.n, pir.n].some(n => x.pos === n.show)).length : -1;
+			return {friend: hex(t1.n.light.col), foe: hex(pir.n.light.col), green: C.green, red: C.red, lo: Math.min(...ks), hi: Math.max(...ks), hulls, st: [D.stanceOf ? D.stanceOf(t1.n) : null] } });
+		ok('6a. a ship in cruise is a pulsing point of light in the HUD\'s colour for how it stands to you: a friend green, a pirate red', L1.friend == L1.green && L1.foe == L1.red && L1.lo < 0.75 && L1.hi > 1.25, L1);
+		ok('6b. no hull is drawn for a ship in cruise', L1.hulls === 0, L1);
+		/* the warrant scanner in cruise: within ten seconds of your flight, three seconds; not from farther */
+		const S1 = await f.evaluate(() => { const D = RiftDebug, g = D.game, K = RiftCruisers; D.ship.utility.warrant = true; pir.n.scanned = null; pir.n.scanT = 0; g.tgt = pir.n;
+			const put = k => { const d = V.norm(V.sub(pir.p, D.s.p)); pir.p = V.add(D.s.p, V.mul(d, k * g.cruise.v)); pir.n.s.p = pir.p; pir.thr = g.cruise.v / D.cru.K.world.limit(pir.p) };
+			let far = 0; for (let i = 0; i < 240; i++) { put(14); D.step(1, false); far = Math.max(far, pir.n.scanT || 0) } const farDone = !!pir.n.scanned, see = pir.see;
+			let n = 0; for (; n < 400 && !pir.n.scanned; n++) { put(6); D.step(1, false) } D.step(1);
+			return {far, farDone, see, secs: n / 60, got: pir.n.scanned, said: g.msgs.map(m => m.text).filter(t => /^Warrant scan/.test(t)).length, what: g.hudData.target.bars && g.hudData.target.bars.what} });
+		ok('6c. the warrant scanner works in cruise on a ship in sight within ten seconds of your flight, in three seconds, and not from farther', S1.see == 'seen' && !S1.farDone && S1.far == 0 && S1.got && S1.got.warrant && S1.secs > 2.9 && S1.secs < 3.2 && S1.said == 1 && /WANTED|CLEAN/.test(S1.what || ''), S1);
 		/* it cuts its speed: held three seconds, then lost; no wake */
 		const D1 = await f.evaluate(() => {
 			const D = RiftDebug, g = D.game; pir.thr = 0.0001; const t0 = g.t; let gone = null, lost = null;
