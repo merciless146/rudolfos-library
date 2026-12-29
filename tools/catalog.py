@@ -29,7 +29,7 @@ for n in sorted(os.listdir(apps)):
     i = built_info(rpk)
     # (a package of Debian packages is kept as it is downloaded: its .deb files are what it holds)
     inst = os.path.getsize(rpk) if i.get('kind') == 'debs' or i.get('spell') else \
-        sum(os.path.getsize(os.path.join(r, f)) for d in ('www', 'maps') for r, _, fs in os.walk(os.path.join(apps, n, d)) for f in fs)   # (maps: Rifthelm's, packed as www/maps)
+        sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(os.path.join(apps, n, 'www')) for f in fs)
     src = os.path.join('source', i['name'] + '-' + i['version'] + '-src.tar.xz')
     out.append({k: i.get(k, '') for k in ('name', 'version', 'kind', 'title', 'summary', 'description', 'icon', 'category', 'license', 'homepage')}
                | {'download': os.path.getsize(rpk), 'installed': inst, 'sha256': hashlib.sha256(open(rpk, 'rb').read()).hexdigest(),

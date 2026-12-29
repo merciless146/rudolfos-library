@@ -48,9 +48,6 @@ for a in "$TOP"/apps/*/; do
 	T=$(mktemp -d); cp "$a/PKGINFO" "$T/"; cp -r "$a/www" "$T/www"
 	# games: the shared game kit (lib/gamekit), copied into each game whose page loads it, so a package has everything
 	grep -qs 'src="gamekit.js"' "$a/www/index.html" && cp "$TOP/lib/gamekit/gamekit.js" "$T/www/gamekit.js"
-	# Rifthelm's world maps (apps/NAME/maps, tools/worldmaps.py): kept beside www, so that each test's copy of the page does not
-	# take them along, and packed as www/maps
-	[ -d "$a/maps" ] && cp -r "$a/maps" "$T/www/maps"
 	# a game whose version is counted from its notes (apps/NAME/notes, tools/release.py)
 	[ -d "$a/notes" ] && python3 "$HERE/release.py" stamp "$n" "$T"
 	python3 "$HERE/rpk-tool.py" build "$T" "$SITE/$n.rpk" --key "$KEY"

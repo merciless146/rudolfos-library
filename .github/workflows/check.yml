@@ -25,6 +25,8 @@ jobs:
         with: {fetch-depth: 2, persist-credentials: false}
       - name: A note for what is shipped (apps/rudolf-rifthelm/notes/README.md); the version only rises
         run: python3 tools/release.py check rudolf-rifthelm HEAD^1
+      - name: Rifthelm's world maps, a package of their own, change only with a higher version
+        run: python3 tools/release.py byhand rudolf-rifthelm-maps HEAD^1
       - name: Every check stops when its pull request closes (tools/closedruns.py, RudolfOS's; --update writes it)
         run: python3 tools/closedruns.py
   games:

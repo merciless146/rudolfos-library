@@ -1,8 +1,8 @@
 # Rifthelm's world maps: the tool and the manifest
 
 The tool of [plan-rifthelm-ultra-worlds.md](plan-rifthelm-ultra-worlds.md), Part 2: `tools/worldmaps.py` makes a
-height map of a whole world from a seed. **All 3,072 maps are in the game's files** (`apps/rudolf-rifthelm/maps`, below, "In
-the game"); no world is drawn from them yet. Here are the tool, its test (`tests/worldmaps_t.py`), this description of the
+height map of a whole world from a seed. **All 3,072 maps are in the Library**, a package of their
+own that comes with the game (`apps/rudolf-rifthelm-maps`, below, "The maps' package"); no world is drawn from them yet. Here are the tool, its test (`tests/worldmaps_t.py`), this description of the
 manifest, the full sets' manifest ([rifthelm-worldmaps.json](rifthelm-worldmaps.json)), and the first hundred maps as contact
 sheets.
 
@@ -101,21 +101,25 @@ A map's entry:
 | `levels` | Nine heights: the heights below which a tenth, two tenths ... nine tenths of the surface lie. With them the game can put a world's sea at any share of the surface (the plan's Part 1, `sea`) without reading the picture first, and can choose maps whose natural shore is near the world's own sea. |
 | `bytes`, `sha256` | The file's size and checksum. |
 
-## In the game
+## The maps' package
 
-`apps/rudolf-rifthelm/maps/` holds `SET/NNNN.webp`, every map as the tool wrote it, and `list.json`; `tools/publish.sh` puts the
-folder into the package as `www/maps`. `list.json` is the manifest's tags alone, for the game to choose from: a map is a row,
-its place in its set's list its number, and the row's numbers are named by `fields` (`form` 0 continents, 1 islands; `locked` 0
-no, 1 basin, 2 highland; `levels` the row's last nine). `www/worldmaps.js` reads both (`list()`, `load(id)`).
+`apps/rudolf-rifthelm-maps/www/` holds `SET/NNNN.webp`, every map as the tool wrote it, and `list.json`. `list.json` is the
+manifest's tags alone, for the game to choose from: a map is a row, its place in its set's list its number, and the row's numbers
+are named by `fields` (`form` 0 continents, 1 islands; `locked` 0 no, 1 basin, 2 highland; `levels` the row's last nine).
+Rifthelm's `www/worldmaps.js` reads both (`list()`, `load(id)`), at `/pkg/rudolf-rifthelm-maps/www/`.
+
+**Its version** is its own, in its PKGINFO, raised by hand and only when something in the package changes (a map, the list, the
+PKGINFO), since every raise sends all of it to every player again. It takes no note, and Rifthelm's version does not
+follow it. GitHub refuses a change without a higher number (`tools/release.py byhand rudolf-rifthelm-maps`).
 
 The full sets were made on one computer, in one go, with numpy 2.5.3 and opencv-python-headless 5.0.0. To make them again after a
 change to the making (raise `VERSION`, then all of them, never a few):
 
     python3 tools/worldmaps.py build /tmp/all --jobs 4
-    python3 tools/worldmaps.py ship /tmp/all apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
-    python3 tools/worldmaps.py check apps/rudolf-rifthelm/maps docs/rifthelm-worldmaps.json
+    python3 tools/worldmaps.py ship /tmp/all apps/rudolf-rifthelm-maps/www docs/rifthelm-worldmaps.json
+    python3 tools/worldmaps.py check apps/rudolf-rifthelm-maps/www docs/rifthelm-worldmaps.json
 
-Each new making adds about 56 MB to the repository's history for good, and to every player's next update.
+Each new making adds about 56 MB to the repository's history for good, and is a new download of all of it for every player.
 
 ## How the tags are to be used
 

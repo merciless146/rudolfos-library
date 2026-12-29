@@ -59,8 +59,9 @@ The Riftborn as the raiders of colonies in the Rift built (track rr, the PR of b
 the manifest's format and the first hundred maps as contact sheets: [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
 **The owner's answers of 2026-12-28** (track rm): the faint grid of straight valleys in the land is mended first, then all
 3,072 maps are made and put into the game, inside its own files, without another look first. **The grid is mended** (the PR of
-branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **The full sets are in
-the game's files** (the PR of branch `rm-maps`; "Part 3 as built" below), read by nothing yet but the tests. **Next, in this
+branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **The full sets are
+made, in a package of their own that the game brings along** (the PR of branch `rm-maps`; "Part 3 as built" below), read by
+nothing yet but the tests. **Next, in this
 order:** each world's map and its drawing (Parts 4 and 5); the Wasteland's look (Part 9, item 1). Slow or old computers keep
 today's worlds.
 
@@ -165,7 +166,7 @@ change, and the same world is always the same).
    the counts and tags are as the manifest says.
 
 **Status of Part 2:** the tool, its test and the manifest are built (items 2 to 6, [rifthelm-worldmaps.md](rifthelm-worldmaps.md)).
-Item 1's full sets are made, and are in the repository (`apps/rudolf-rifthelm/maps`, Part 3 as built); the first hundred (25
+Item 1's full sets are made, and are in the repository (`apps/rudolf-rifthelm-maps`, Part 3 as built); the first hundred (25
 of each set) are under `docs/worldmaps-first-hundred/` as pictures. Measured with the tool as built: a map comes to about 18 KB,
 all 3,072 to 56.5 MB (the plan estimated 58), and the full sets took a little under three hours to make on two processors, beside
 other work (about 4.2 seconds a map on one alone, version 2). The stored heights come back in about 218 steps, not 256 (a
@@ -176,7 +177,8 @@ WebP's grey runs from 16 to 235): see "Found in the making" there.
 1. **Inside the game's own files** (the owner, 2026-12-26): every player has all the maps with the game, with nothing to
    fetch while playing and nothing missing offline. The game's download grows by the whole set (about 58 MB at the size
    chosen), and so does every update that changes the maps; the maps are kept in files of their own so that an
-   update to the game's code does not send them again where the Library's updates allow it.
+   update to the game's code does not send them again where the Library's updates allow it. *(They do not: hence a package of
+   their own, the owner, 2026-12-28; below.)*
 2. **Without Ultra** (the Low and High settings): the maps are not read and a world is drawn as it is today, from the
    same facts.
 3. The maps are built by the tool in the Library's release workflow with the game; no session handles a key. *(Built
@@ -184,25 +186,28 @@ WebP's grey runs from 16 to 235): see "Found in the making" there.
 
 ### Part 3 as built
 
-The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm/maps`, `worldmaps.js`, `tools/worldmaps.py` `ship` and
+The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm-maps`, `worldmaps.js`, `tools/worldmaps.py` `ship` and
 `check`; `tests/rifthelm_worldmaps_t.js`, `tests/rifthelm_worldmaps_browser_t.js`, `tests/worldmaps_t.py`).
 
-- **All 3,072 maps are kept in the repository**, a file each, and packed with the game as `www/maps`. Not built in the release
-  workflow (item 3): that takes about two hours at every publish, when the Library is published many times a day, and
-  another version of the WebP writer would give other bytes, so every player's package would change for nothing. In the
-  repository they are made once, and what is tested is what is shipped. They stand beside `www`, not in it: over a hundred
-  tests copy `www` each, and would take the maps along.
+- **A package of their own, which Rifthelm brings along** (the owner, 2026-12-28, shown that the Library fetches a package
+  whole, so that inside the game's own the maps would come again with every update: "Do the first now, and then write the second
+  one (Rudolf fetching only what changed) as a later part of 1.6.5's plan"). `rudolf-rifthelm-maps`, an add-on: the game's PKGINFO
+  says `with = rudolf-rifthelm-maps`, the maps' says `for = rudolf-rifthelm`, and from Rudolf OS 1.6.5 on (its plan's Part 20) they
+  are installed together. On an older Rudolf OS the maps are a row of their own in the App Store, got by hand.
+- **Sizes** (made by `tools/publish.sh`): the game 4.0 MB to download, as before (3,985,480 bytes, now 4,001,864); the maps
+  56.5 MB (56,545,352), once, and again only when a map changes. A map is 18.4 KB on average, the largest 28 KB.
+- **Kept in the repository**, a file each, not built in the release workflow (item 3): that takes hours at every publish, when the
+  Library is published many times a day, and another version of the WebP writer would give other bytes, so everyone's
+  package would change for nothing. What is tested is what is shipped.
 - **Only the one needed is read.** `worldmaps.js` reads a map when it is asked for it by name (about 18 KB, some 15 to 50 ms
   here, the picture unpacked beside the game and not in its way), keeps the last six, and reads the list the choice is made
-  from (`maps/list.json`, the tags alone) the first time it is asked for. At the start of the game nothing is read.
-  A map that cannot be read gives nothing, and the world stays as it is drawn today.
-- **What it costs to download.** The game's package grows from **4.0 MB to 60.5 MB** (3,985,480 to 60,534,856 bytes, both
-  made by `tools/publish.sh`), and on the disk from 8.1 to 64.7 MB. The maps are 56.5 MB, 18.4 KB each on average, the largest
-  28 KB.
-  **Every update of the game sends the maps again** (item 1 asked for this to be avoided where the Library allows it): the
-  Library's packages are fetched whole, and rpk has no way to fetch a part. The two ways out are the owner's to choose,
-  neither built: the maps as a package of their own, which the game's package would bring along (rpk and the App Store have
-  no such tie yet), or updates that fetch only what changed (a piece of work in Rudolf OS).
+  from (`list.json`, the tags alone) the first time it is needed. At the start of the game nothing is read. It looks in the maps'
+  package, then in `maps/` beside the page. Where there is none, or a map cannot be read, it gives nothing, and the world stays
+  as it is drawn today.
+- **Said where Ultra is chosen, when there are none:** a line under Ultra's effects in Settings, in the nine languages, naming the
+  package. It waits behind one switch (`worldmaps.js` `USED`), **false until worlds are drawn from the maps**: until then
+  getting them by hand would change nothing. Part 5's pull request turns it on, and takes "in an update still to come" out of the
+  package's description (raising that package's version).
 
 ## Part 4. Which map a world gets
 

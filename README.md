@@ -20,6 +20,7 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 | 🧱 | `rudolf-blockdrop` | Block Drop: a falling-blocks puzzle with prisms that burst a whole colour and set off chains; Classic, Relaxed and Daily | GPL-2.0-or-later |
 | ⛏️ | `rudolf-faultlines` | Fault Lines: a logic puzzle (clear the ground without opening a fault), with a Daily field | GPL-2.0-or-later |
 | 🌌 | `rudolf-rifthelm` | Rifthelm (Single-Player Alpha Build; formerly Ember Reach): a whole galaxy to fly, trade, fight, explore, mine and settle, out to the Rift beyond the Maw; and Flashpoint, its ground game, in the same app, with its first battle against bots | GPL-2.0-or-later |
+| 🗺️ | `rudolf-rifthelm-maps` | Rifthelm's 3,072 world maps, a package of their own that Rifthelm brings along (`with` and `for` in the two PKGINFOs; Rudolf OS 1.6.5), so that the game's updates do not send them again | GPL-2.0-or-later |
 | 🕹️ | `rudolf-emu` | Emu's Nintendo DS (DeSmuME), SNES (LakeSnes), NES (FCEUmm), Genesis / Mega Drive (ClownMDEmu) and PlayStation (PCSX-ReARMed) cores, as WebAssembly. No games, BIOS files or keys | GPL-2.0-or-later, MIT, AGPL-3.0-or-later |
 | 📀 | `rudolf-dvdcss` | DVD playback (libdvdcss): TinyCC's bundle, the libdvdcss version to fetch and VideoLAN's SHA-256 for it; libdvdcss itself is fetched from VideoLAN and built on the computer, confined, when an administrator installs it from the Media Player. Never in the catalog; no libdvdcss here (`dvdcss/`) | LGPL-2.1-or-later, GPL-2.0-or-later |
 | 🔤 | `rudolf-spell-*` | Spelling for Oracle in German, English (UK), Spanish, French, Italian, Portuguese (Brazil, Portugal), Dutch, Polish, Swedish, Norwegian, Russian, Czech, Greek, Romanian and Turkish: Ubuntu's hunspell word lists in Chromium's format (US English is in Rudolf OS) | each list's own, in its PKGINFO |
@@ -28,7 +29,8 @@ Published at **https://merciless146.github.io/rudolfos-library/**:
 ## Layout
 
 ```
-apps/<name>/PKGINFO     name, version, kind, title, summary, description, icon, category, license, homepage
+apps/<name>/PKGINFO     name, version, kind, title, summary, description, icon, category, license, homepage; (Rudolf OS
+                        1.6.5) with = the add-ons it brings along, for = the packages an add-on belongs to
 apps/<name>/www/        the files, served by Rudolf OS at /pkg/<name>/www/
 apps/<name>/notes/      (rudolf-rifthelm) one file for each pull request; the version is counted from them (tools/release.py)
 apps/<name>/source/     (programs built from source) the corresponding source, published as source/<name>-<version>-src.tar.xz

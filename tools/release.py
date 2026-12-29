@@ -11,6 +11,8 @@
 #   release.py list APP             the notes, newest first, each with the version it came in (needs the git history)
 #   release.py check APP REF        this commit against REF (the main it goes onto): a change to what is shipped raises the
 #                                   version, no version ever goes down, and the notes are well formed
+#   release.py byhand APP REF       for an app that keeps no notes (rudolf-rifthelm-maps): what it ships has changed since REF
+#                                   only with a higher version in its PKGINFO
 import os, re, subprocess, sys
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 # APP: what holds a version: the file, and the word a note names it by (None: the package itself, raised by every note)
@@ -107,15 +109,25 @@ def check(app, ref):
         if new[p][0] != old[p][0] and num(new[p][0])[:2] == num(old[p][0])[:2]:
             die(f'{p}\'s number was raised by hand ({old[p][0]} to {new[p][0]}): put {old[p][0]} back and add '
                 f'apps/{app}/notes/NAME.md instead (its README.md says how); the last number is counted from the notes')
-    changed = [f for f in git('diff', '--name-only', ref, '--', f'apps/{app}/www', f'apps/{app}/maps', f'apps/{app}/PKGINFO', *SHARED).split('\n') if f]
+    changed = [f for f in git('diff', '--name-only', ref, '--', f'apps/{app}/www', f'apps/{app}/PKGINFO', *SHARED).split('\n') if f]
     if changed and num(new[first][1]) <= num(old[first][1]):
         die(f'what {first} ships has changed ({", ".join(changed[:4])}) and it has no note: add apps/{app}/notes/NAME.md (its README.md says how)')
     print(f'{app}: ' + ', '.join(f'{p} {old[p][1]} -> {new[p][1]}' for p in new) + f'; {len(changed)} shipped files changed')
 
+def byhand(app, ref):
+    new = one(PKG, read(f'apps/{app}/PKGINFO'), 'PKGINFO'); was = read(f'apps/{app}/PKGINFO', ref)
+    if was is None: print(f'{app}: a new app, {new}'); return
+    old = one(PKG, was, 'PKGINFO')
+    changed = [f for f in git('diff', '--name-only', ref, '--', f'apps/{app}/www', f'apps/{app}/PKGINFO').split('\n') if f]
+    if num(new) < num(old): die(f'{app} would go down from {old} to {new}, and computers that have it would not update')
+    if changed and num(new) <= num(old): die(f'what {app} ships has changed ({", ".join(changed[:4])}): raise the version in its PKGINFO ({old})')
+    print(f'{app}: {old} -> {new}; {len(changed)} shipped files changed')
+
 if __name__ == '__main__':
     a = sys.argv[1:]
+    if a and a[0] == 'byhand' and len(a) == 3 and a[1] not in APPS: byhand(a[1], a[2]); sys.exit(0)
     n = {'version': 2, 'stamp': 3, 'list': 2, 'check': 3}.get(a[0] if a else '')
-    if n != len(a): die('version APP | stamp APP STAGE | list APP | check APP REF')
+    if n != len(a): die('version APP | stamp APP STAGE | list APP | check APP REF | byhand APP REF')
     if a[1] not in APPS: die(f'{a[1]} does not count its version from notes')
     if a[0] == 'version': print('\n'.join(f'{k} {b}' for k, (_, b) in versions(a[1]).items()))
     else: {'stamp': stamp, 'list': listing, 'check': check}[a[0]](*a[1:])

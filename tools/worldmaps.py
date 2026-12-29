@@ -15,13 +15,13 @@ from the map's seed, and the same seed always gives the same file.
                                         a contact sheet of what OUT holds: small pictures, tinted and shaded as a guess
                                         at an Earth-like look, or (--grey) the heights as they are stored
   worldmaps.py one SET INDEX FILE       one map alone
-  worldmaps.py ship OUT MAPS MANIFEST   what the game carries: OUT's maps into the folder MAPS (apps/rudolf-rifthelm/maps)
+  worldmaps.py ship OUT MAPS MANIFEST   what the maps' package carries: OUT's maps into MAPS (apps/rudolf-rifthelm-maps/www)
                                         with the short list the game chooses from (MAPS/list.json), and the manifest
                                         into MANIFEST (docs/rifthelm-worldmaps.json); only from a complete build
   worldmaps.py check MAPS MANIFEST      whether MAPS holds every map of MANIFEST, byte for byte, its list, and no more
 
 docs/rifthelm-worldmaps.md describes the manifest. Needs numpy and OpenCV (cv2). This tool is not shipped with
-the game; the maps it made are (tools/publish.sh).
+the game; the maps it made are, as the package rudolf-rifthelm-maps.
 """
 import argparse, hashlib, json, math, os, shutil, sys, time
 import numpy as np
@@ -490,7 +490,7 @@ def dump(m):
     s = json.dumps(head, indent=1, sort_keys=False)[:-2] + ',\n "maps": [\n'
     return s + ',\n'.join('  ' + json.dumps(e, separators=(',', ':')) for e in m['maps']) + '\n ]\n}\n'
 
-# ---------------------------------------------------------------- what the game carries
+# ---------------------------------------------------------------- what the maps' package carries
 
 FORMS = ['continents', 'islands']; LOCKED = [None, 'basin', 'highland']
 FIELDS = ['form', 'locked', 'volcanic', 'craters', 'rough', 'high', 'lands', 'largest', 'shore', 'levels']
@@ -513,7 +513,7 @@ def ship(out, maps, manifest_file):
     return check(maps, manifest_file)
 
 def check(maps, manifest_file):
-    """what is wrong with the maps the game carries: a list of words, empty when nothing is"""
+    """what is wrong with the maps the package carries: a list of words, empty when nothing is"""
     m = json.load(open(manifest_file, encoding='utf-8')); bad = []
     if [(e['set'], int(e['id'][-4:])) for e in m['maps']] != plan() or m['tool'] != f'worldmaps.py {VERSION}': bad.append('the manifest is not that of the full sets by this tool')
     for e in m['maps']:
