@@ -133,7 +133,7 @@ function ships() {
 	return SHIPS;
 }
 /* the Precursors' hulls: sold by the Wasteland systems' yards alone, very dear (trade.js yard, outfit.js dearHull); otherwise
-   built only by an artifact broker from a blueprint found in the Rift's ruins
+   built only by an artificer from a blueprint found in the Rift's ruins
    (outfit.js), with goods from both galaxies. Named, like their makers, for the oldest things that ever swam:
    stronger, faster and longer-legged than anything of their size the living build */
 const PRECURSOR = [

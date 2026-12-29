@@ -1,4 +1,4 @@
-/* Rifthelm's black holes as wormholes, the proximity safety, and alien blueprints built by an artifact broker,
+/* Rifthelm's black holes as wormholes, the proximity safety, and alien blueprints built by an artificer,
    in node.
      node tests/rifthelm_wormholes_t.js */
 const path = require('path');
@@ -29,11 +29,11 @@ try {
 	O.learn(pl, {id: 'phaser', size: 3});
 	ok('8. a blueprint found goes into your materials (two finds, two blueprints)', O.learn(pl, {id: 'alien', size: 2}) && pl.blueprints.length == 2);
 	const pay = fee => Tr.pay(pl, fee * 6, cur, 200);
-	ok('9. the broker needs the recipe\'s goods in the hold', !O.build(pl, pl.blueprints[0], pay).ok);
+	ok('9. the artificer needs the recipe\'s goods in the hold', !O.build(pl, pl.blueprints[0], pay).ok);
 	pl.cargo = {Artefacts: 12, Uranium: 6, Diamond: 2, Electronics: 5}; pl.wallet[cur] = 1e8; const w0 = pl.wallet[cur];
 	const built = O.build(pl, pl.blueprints[0], pay);
 	ok('10. with them, it builds the module into storage, using up the blueprint, the goods and its fee', built.ok && pl.stored.some(m => m.id == 'phaser') && pl.cargo.Electronics == 1 && !pl.cargo.Artefacts && pl.wallet[cur] < w0 && !pl.blueprints.some(b => b.id == 'phaser'));
-	ok('11. brokers keep shop at lanterns, blooms and halos, not outposts', O.broker({cls: 'halo'}) && O.broker({cls: 'lantern'}) && !O.broker({cls: 'trefoil'}));
+	ok('11. artifact brokers keep shop at lanterns, blooms and halos, not outposts', O.broker({cls: 'halo'}) && O.broker({cls: 'lantern'}) && !O.broker({cls: 'trefoil'}));
 	/* recycling */
 	const j = pl.stored.findIndex(m => m.id == 'phaser'), rc = O.recycle(pl, j, 'st1', 200, 100);
 	ok('10b. recycling an alien module gives its blueprint back, with half its goods', rc.ok && pl.blueprints.some(b => b.id == 'phaser') && rc.goods.Artefacts == 6 && pl.cargo.Artefacts == 6 && !pl.stored.some(m => m.id == 'phaser'));
