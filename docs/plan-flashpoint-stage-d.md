@@ -524,7 +524,7 @@ front outside any assault: it can be fought there again, both ships whole, for t
 | `rifthelm_airpvp` 2, 7, 12 | 1 run (main at c71a694) | the test: it took the first pilot to come for the one whose game runs the orbit, and on a slow machine the other's page can have the orbit in front of it sooner, and is given it, as it should be (seen here with the first pilot's page stopped as it opens) | it asks whose game runs the orbit; and it waits for the line it reads, where a run that a bot asked for can stand first |
 | `rifthelm_ultra` 8 | 1 run (d75d2ec; green on main at c71a694) | **not known**: with Reduce motion on, two pictures of the sky one after the other differed at 95% of their points. None of 330 pairs here did, 105 of them with the clock made to jump | not mended; the failure prints both pictures' size and light and where the ship looked |
 
-**Read on 2026-12-29:** main was red once more, at 9a7f481, and green at the next three runs that finished (0cf00b3, 23c23e2, 93d66f6). Its three failures
+**Read on 2026-12-29:** main was red once more, at 9a7f481, and green at the next four runs that finished (0cf00b3, 23c23e2, 93d66f6, f5cf236). Its three failures
 are other tracks': one of voice's (a touch button missing beside the talk mark; track FC), `rifthelm_carrierguest` 3 (known), and `rifthelm_padnav` 21 (track rt).
 
 The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
