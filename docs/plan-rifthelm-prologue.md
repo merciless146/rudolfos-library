@@ -1,13 +1,15 @@
 # Rifthelm: the tutorial and prologue (plan)
 
 A tutorial that is also the start of the story. A new pilot sits a flying test in a Dodo at a Core Security port near
-the middle of the galaxy, taught by its air-traffic controller. Riftborn ships break into the test. The pilot escapes,
+the middle of the galaxy, taught by its air-traffic controller. The last job of the test is a salvage run to the school's own ship graveyard, and what waits there is not part of the test: Riftborn. The pilot escapes,
 is given a license, names the power they come from, and the ordinary game begins. Part of
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-28): nothing is built.** This is the plan (track rt, its first pull request). Building starts once
-it is merged. Numbers marked *start* are starting values, to be tuned in play.
+**Status (2026-12-28): Part 1 is built** (track rt): the frame, the record and chapters 1 to 3, played at `?prologue`; no button leads there. **Next: Part 2,** a controller and touch, for the whole game. Notes from the building are under Part 1.
+
+The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
+it was merged. Numbers marked *start* are starting values, to be tuned in play.
 
 ## The owner's words (2026-12-28)
 
@@ -35,13 +37,23 @@ What was settled with it for this track:
 - **The ambush cannot be lost for good:** destroyed, the pilot tries again.
 - **The Core's story** still begins in the Rift (Act I, track rs), for everyone, prologue or not.
 
+### The owner's words on the second mission (2026-12-28)
+
+> "Refine the tutorial and show me the entire in-game playthrough from beginning to end. Add a second mission for scanning
+> a graveyard and salvaging a black box, then work that into how the ambush occurs."
+
+**How it was read:** the second mission is one of the game's own distress missions (`distress.js`: a black box at a ship
+graveyard, found with the telescope as a distress signal), so that the prologue teaches the real thing. In the ordinary
+game somebody waits at such a signal; here it is the Riftborn, lying cold among the hulks, and the black box is what tells
+of them. The ambush is no longer ships dropping in on a firing range: the pilot flies into it, carrying the proof out.
+
 ## In short
 
 - **A game of its own,** as duels are: opened by `?prologue`, with its own galaxy in memory. It writes one small record
   (`prologue`) and the settings, nothing else, until the license is given.
-- **Nine chapters.** Each is a checkpoint: leave at any time, go on from the start of the chapter you were in.
+- **Eleven chapters.** Each is a checkpoint: leave at any time, go on from the start of the chapter you were in.
 - **Lessons are done by doing them.** The controller says what to do and with which key; the next line comes when it is
-  done. No "press to continue", and nothing in the first seven chapters can be failed.
+  done. No "press to continue", and nothing in the first nine chapters can be failed.
 - **The real game teaches the game:** the same flight, port screens, market, map and telescope, with real prices, in two
   real systems of the galaxy. Only who is there and when is written.
 - **Three gaps in the game stand in the way** and are mended first, for the whole game: with a controller alone, no card
@@ -76,6 +88,12 @@ Read from the code of main on 2026-12-28 (`24274ca`).
   its home) and held by Core Security.
 - **The testing zone** is open space off Voria h and its rings, marked by four beacons and a buoy: the finest view in the
   system, and far from help.
+- **The school's graveyard** lies over Voria h too, 60 km on from the zone (*start*): three old hulks the school laid
+  years ago for its salvage lesson, and a practice recorder adrift among them. It is a standing graveyard as
+  `canisters.js` makes them, put there by the prologue; its hulks hold a few tonnes of ordinary scrap. **On the day of
+  the test there are five hulls:** two Riftborn ships lie among them with everything shut down, drawn as the game draws
+  a Riftborn wreck. And the recorder adrift is not the school's: it is the black box of the Core Security cutter
+  *Harrow*, lost there four days before.
 - **The next system: Ixarmos** (`0,0,-1/4273#14`), 0.12 pc off: a yellow star with two worlds, both to be found with
   the telescope, and a small Core Security depot over Ixarmos c.
 - **Measured** with the Dodo's starter fit, nose on the target, full throttle: port to Voria h 45 s of cruise; to one of
@@ -110,7 +128,7 @@ alike), because the HUD's messages go by in 8 seconds and are not drawn over the
 again when the device or the binding changes. An action with no key on that device is named by the way there is: the
 radial menu or a touch button. A test goes through every lesson on every device and fails on "Unbound".
 
-## The nine chapters
+## The eleven chapters
 
 "Done when" is what the game sees, never a key pressed: whoever already knows another way is right too.
 
@@ -122,20 +140,27 @@ radial menu or a touch button. A test goes through every lesson on every device 
 | 4 | **The starport** | what the bar's screens are; refuel (the Dodo starts with 1 cell of 3); the bulletin board: take the test run; the market: buy 2 t for the depot; Contacts: the licensing desk | refuelled; the mission taken; 2 t aboard; the desk signed |
 | 5 | **Between stars** | launch; clear of the port's 10 km; the star map: find Ixarmos, plot the route; align and jump | arrived |
 | 6 | **Ixarmos** | arrived in cruise at its lowest speed: the telescope, two worlds; cruise to the depot; dock; sell the 2 t; hand in the mission; jump back | both worlds observed; sold; paid; back at Voria |
-| 7 | **The testing zone** | cruise to the zone; combat mode; aim at a still drone, then a moving one, then two; the Internal systems; a drill: a module fails, a reboot brings it back | four drones; the module working again |
-| 8 | **The ambush** | the Riftborn; get clear, charge cruise, run for the port; dock damaged | docked |
-| 9 | **The license** | repair at the port; the controller's words; the license; "where are you from?" | a power chosen: the ordinary game |
+| 7 | **A second job** | cruise to the port; dock again, by hand if the pilot dares; the bulletin board: take "Recover the black box"; what "Danger" on a job means | docked; the mission taken; launched |
+| 8 | **The testing zone** | cruise to the zone; combat mode; aim at a still drone, then a moving one, then two; the Internal systems; a drill: a module fails, a reboot brings it back | four drones; the module working again |
+| 9 | **The graveyard** | the telescope again: a distress signal, static that clears into Morse; identify it; cruise to it; analysis mode and the pulse scanner: count what is there; target a wreck; the hatch; scoop the black box | the signal identified; arrived; pulsed; the black box aboard |
+| 10 | **The ambush** | the recorder's last entry; two of the hulls light up; get clear, charge cruise, run for the port; dock damaged | docked, the black box still aboard |
+| 11 | **The license** | the black box handed over; repair at the port; the controller's words; the license; "where are you from?" | a power chosen: the ordinary game |
 
 - **Why this order:** near and safe before far. The trade gives the jump a reason; the telescope comes where the game
-  itself first allows it, in slow cruise after a jump; and the weapons come last, in the zone where they will not be
-  enough.
+  itself first allows it, in slow cruise after a jump, and comes back for the signal so that it is used twice; the
+  weapons come before the graveyard because the controller says, truly, that somebody is usually waiting at a signal;
+  and the salvage comes last, at the place where the weapons will not be enough.
+- **Two jobs, two kinds:** the first is a delivery that pays for trade; the second is the game's own distress mission
+  (`distress.js`, `type: 'blackbox'`), with its card, its danger line and its cargo that cannot be sold. The pilot leaves
+  the prologue knowing how the bulletin board works and what its dearest jobs are like.
 - **Real prices:** nine goods in stock at Voria sell for more at Ixarmos, by 3 to 20%. The controller points at
   Machinery (51 SU a tonne at Voria, 60 at Ixarmos on day 200). Any good may be bought. A loss is a lesson too, and she
   says so.
 - **Money:** 1,000 SU of the school's (*start*). It stays with the school.
 - **Told, not practised,** in a sentence each where they belong: missiles and flares (the Dodo has none fitted),
   the shipyard, outfitting, insurance, landing, mining, colonies. Each names where to find it later.
-- **The hold is 3 t** with the starter fit, so 2 t always fit.
+- **The hold is 3 t** with the starter fit, so 2 t always fit, and it is empty again (sold at Ixarmos) when the black
+  box, 1 t, comes aboard. A pilot who kept the cargo still has room for it.
 - **Hydrogen scoops, wakes and cruisebreakers** are left to the first-time hints, which are off during the prologue and
   not marked as seen by it.
 
@@ -200,58 +225,92 @@ filled in. *Task* is the panel's second row.
 - a gain: "{n} SU up. That's a living, that is." / a loss: "{n} SU down. Now you know what the price column is for."
 - "Home, please. Same way you came." *Task: jump back to Voria.*
 
-**7. The testing zone**
-- "One thing left, and it's the one everybody asks about. Fly out to Voria h, the big one with the rings. Look for the
-  amber beacons." *Task: cruise to the testing zone.*
+**7. A second job**
+- "Welcome home. Bring her in yourself this time: {keyDock} for a pad, then fly the lane. Or touch nothing and let the
+  computer do it. I shan't tell." *Task: dock.*
+- "One more job on the board, and it's the kind that pays out here: salvage. The school keeps three old hulks over Voria
+  h, with a recorder adrift among them calling for help. Take it." *Task: accept "Recover the black box".*
+- "See where it says 'Danger'? On a real one, somebody is usually waiting at the signal. Ours is a drill and nobody is.
+  All the same: guns first. Launch." *Task: launch.*
+
+**8. The testing zone**
+- "Fly out to Voria h, the big one with the rings. Look for the amber beacons." *Task: cruise to the testing zone.*
 - "You're inside. Four drones, no feelings. {keyMode} for combat mode, {keyTarget} for what's in your sights, {keyFire}
   to fire. Inside two and a half kilometres, or you're only lighting it up." *Task: {n} of 4 drones.*
 - after the first: "This next one moves. Put your shots on the marker ahead of it, not on it."
 - "Now I break something of yours. Nothing personal." (the manoeuvring jets fail) "{keySystems} shows what's hurt. A
   reboot shuts the ship down, mends what broke with what didn't, and starts again. You'll breathe the reserve for a bit.
   It's plenty." *Task: reboot.*
-- "And there it is. That's everything I have to teach you, {name}. Come home and I'll—"
+- "And there it is. Flying, trading, shooting. One job left on your board, {name}, and then I sign the form."
 
-**8. The ambush**
-- "Hold on. I have a contact in the zone. That isn't one of mine."
-- "That's not possible. They don't come out here. They *don't*—"
-- "{name}, listen to me. Those are Riftborn. In my testing zone. This is not the test. Do not fight them, you cannot fight
-  them. Turn for home and *go*!" *Task: get 5 km clear.*
-- "All units, Riftborn at Voria h, I have a student out there! Pilot, get clear of them, five kilometres, then
-  {keyCruise}!" *Task: start cruise.*
+**9. The graveyard**
+- "A recorder calls on one channel until somebody comes. Start cruise, throttle to nothing, telescope: {keyScope}. You'll
+  hear static. Where it clears into beeps, that's her." *Task: identify the distress signal.*
+- "That's the one, and it's on your list now. Cruise to it. The drive drops you out a little short of a signal, in case
+  of company." *Task: cruise to the signal.*
+- "Before you touch anything out here, look. {keyMode} for analysis mode, {keyPulse} for the pulse." *Task: a pulse
+  scan.*
+- the pulse reads five wrecks: "Five hulls. I laid three." … "Scavengers drag wrecks about, it happens. I'm sending the
+  patrol out to tidy up. Fetch my box and come home, please."
+- "Hatch open: {keyHatch}. Under twenty metres a second, and drift onto the lamp." *Task: scoop the black box.*
+- aboard: "That's on the form. That's… wait. That isn't my recorder. That's off the cutter *Harrow*. She stopped
+  answering four days ago."
+
+**10. The ambush**
+- the recorder, in a row of its own (`HARROW · LAST ENTRY`): "—two hulls, cold, in among the school's wrecks. No lamps,
+  no heat. They are not wre—"
+- "{name}. Shut the hatch. Slowly. Don't—"
+- "They're lighting up. That's not possible. They don't come out here. They *don't*—"
+- "Listen to me. Those are Riftborn. This is not the test. Do not fight them, you cannot fight them. Turn for home and
+  *go*!" *Task: get 5 km clear.*
+- "Patrol, weapons free, the big one is yours! Pilot, five kilometres, then {keyCruise}!" *Task: start cruise.*
 - "It's charging. Keep going straight. Keep going." … "You're away. Don't slow down. I'm lighting every lamp I have."
   *Task: run for the port.*
 - "I see you. Any pad, {name}. Every pad." *Task: dock.*
-- destroyed: "No. No, no— Pilot, answer me." Then the card **"Try again"**, from the first contact.
+- destroyed: "No. No, no— Pilot, answer me." Then the card **"Try again"**, from the recorder's entry.
 
-**9. The license**
-- "You're down. You're down, and you're in one piece, which is more than I can say for my zone. Have that hull seen to.
-  It's on us." *Task: repair.*
+**11. The license**
+- "You're down. You're down, and you're in one piece, which is more than I can say for my graveyard. Have that hull seen
+  to. It's on us." *Task: repair.* (The black box is handed over on docking, as any distress mission's is.)
 - "I'm sorry, {name}. That should have been the safest sky in the galaxy. The Riftborn have never been seen this far out
-  from the Maw. Never. And they've been getting bolder, every season, a little bolder. I filed the reports. I'll be filing
-  a louder one."
-- "But I'll say this. I've watched a great many people take this test, and none of them had to do *that*. You pass. This is
-  your pilot's license. Core Security's seal, and my signature, which is worth more."
+  from the Maw. Never. I filed the reports, season after season. Nobody reads a controller's reports."
+- "They will read a cutter's last words. And you brought those home."
+- "I've watched a great many people take this test, and none of them had to do *that*. You pass. This is your pilot's
+  license. Core Security's seal, and my signature, which is worth more."
 - "There's a transport leaving now, and I want you on it and well away from here. I'll have you sent home. Remind me,
   where is it you're from?" → **the origin menu.**
 - on choosing: "{power}. Of course. Fly safe, {name}. And if you ever see one of those again, you run. Exactly like that."
 
-### The ambush
+### The graveyard and the ambush
 
+- **The second job is a real distress mission** (`{kind: 'distress', type: 'blackbox'}`), written by the prologue rather
+  than drawn: its site Voria, its graveyard the school's, one black box, to be brought back to Voria's port, paying 400 SU
+  of the school's (*start*). Its card, its target display and its scoop are the game's. The telescope finds it exactly as
+  in the ordinary game (track rg): static until the reticle nears it, Morse when it is close, a click to identify.
+- **The pulse counts wrecks,** which it does not today: a phrase more in `play.js` `pulse`, for the whole game ("5 wrecks").
+  That count is the lesson and the warning at once.
+- **Nobody comes out before the box is aboard.** The game's own "waiting at the signal" (`dsCrew`) is off for this
+  mission; the two Riftborn are hulls in `game.wrecks` until the recorder has spoken, then ships at the same places, turning.
 - **What the Dodo is up against** (measured): 90 hull and 40 shield, 220 m/s. A Riftborn Bunyip does about 16 damage a
   second with everything hitting, a Smilodon 126. So the Dodo lasts 8 s against the one and 1 s against the other, and both
   are half again as fast. Left to the ordinary rules, nobody escapes. It has to be written.
 - **How it is written** (*start*):
-  - Three Riftborn drop in on the far side of the zone from home. Two are 6 km off and are met at once by the school's two
-    patrol ships, which hold for as long as the scene lasts. Those two never shoot at the pilot.
-  - **One comes for the pilot,** from 2.5 km: a Bunyip hurt on the way in, so slower: 150 m/s. Its shots land one in three.
+  - The recorder's entry takes 6 s, the lighting up 5 s more: lamps, then engines, then the turn. Nothing fires in that
+    time. A pilot who is already running has 11 s of start.
+  - **The Smilodon,** 6 km off across the field, is met by the school's two patrol ships, sent when the count came out
+    wrong. They hold it for as long as the scene lasts. It never shoots at the pilot.
+  - **The Bunyip comes for the pilot,** from 2.5 km. The *Harrow* hurt it before she died (the recorder's entry is why
+    it is slow): 150 m/s. Its shots land one in three.
   - **Away from it** the Dodo gains 70 m/s: out of its guns' reach in the first seconds, and in about 35 s past the 5 km
     within which a hostile ship holds a drive. Cruise then charges in the usual 3 s.
   - **Fighting it** is allowed. It cannot be won: a Bunyip has 966 hull and 900 shield as a Riftborn, against one small
     laser. The controller shouts, and that is all.
   - It does not follow into cruise.
-- **Always some damage:** the canopy or the jets are hit once, never the engines, so that chapter 9's repair is real.
-- **Trying again:** from the first contact, whole, as often as wanted. The second try takes 0.7 of the damage, the third
-  and later 0.4. From the third the panel also offers **"Skip this lesson"** in words: "Let Control bring you in".
+- **Always some damage:** the canopy or the jets are hit once, never the engines, so that chapter 11's repair is real.
+- **The black box** is the mission's own cargo: it cannot be dropped, sold or lost but with the ship, and a try again
+  begins with it aboard.
+- **Trying again:** from the recorder's entry, whole, as often as wanted. The second try takes 0.7 of the damage, the
+  third and later 0.4. From the third the panel also offers **"Skip this lesson"** in words: "Let Control bring you in".
 - **Difficulty** is not asked before the license, so the ambush is the same for everybody.
 - **Violence and flashes:** as in the ordinary game; Reduce flashing holds here too.
 
@@ -264,8 +323,8 @@ filled in. *Task* is the panel's second row.
    each with its starter ship.
 3. **A power chosen: an ordinary new pilot,** the same as one who skipped: 20,000 SU in the power's currency, its starter
    ship, docked at its capital on the galaxy's own day. Nothing earned in the prologue comes along.
-4. **What stays:** one line on the pilot's Status screen, "Pilot's license: Core Security, day {n}", from `P.license`. The
-   story (track rs) can read it, so that the Steward or a Marshal may speak of Voria. The prologue starts nothing in
+4. **What stays:** one line on the pilot's Status screen, "Pilot's license: Core Security, day {n} · recovered the *Harrow*'s recorder", from `P.license` (`{day, harrow: true}`; a pilot who was brought in by Control has the license without the second half). The
+   story (track rs) can read it, so that the Steward or a Marshal may speak of Voria and of the *Harrow*. The prologue starts nothing in
    `story.js`.
 
 **How the change is made safe.** The choice is written to the `prologue` record as **pending** (`{name, diff, hardcore,
@@ -313,7 +372,7 @@ New pilot uses it. No pilot is ever deleted by the prologue.
 - **`prologue.js`** (new; pure, tested in node): the chapters and lessons as data, each `{id, say, task, need, on(event)}`
   as `story.js` has its missions; the fixed state of each chapter; the record; the ambush's numbers. The game tells it what
   happened (`turned`, `stopped`, `gate`, `docked`, `refuelled`, `bought`, `accepted`, `observed`, `jumped`, `hit`,
-  `rebooted`), and it answers with what to say and what to ring.
+  `rebooted`, `identified`, `pulsed`, `scooped`, `delivered`), and it answers with what to say and what to ring.
 - **`prologueview.js`** (new): the panel, the rings, the license card, the chapters' list.
 - **`prologuewords.js`** (new): every line by key. English first.
 - **`play.js`** changes little: `?prologue` joins `own`; `game.pro` beside `game.duel` and `game.air`; the events above,
@@ -324,6 +383,9 @@ New pilot uses it. No pilot is ever deleted by the prologue.
 - **`port.js`:** a port's holder may be Core Security (a name and an emblem, no power): its bulletin board has the test
   run, its Contacts the licensing desk, and it is not "fought over". Only the prologue has such ports.
 - **The market** needs nothing new: a port without a power trades in SU already.
+- **The second job** needs little: `distress.js` takes a mission written for it (no draw, no crew of its own), and
+  `canisters.js` a standing graveyard at a star that is no Wasteland; `pulse` counts wrecks. All three are small and are
+  tested where those files are.
 
 ## Parts
 
@@ -335,6 +397,17 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 2. Voria and its port; the panel; keys by device.
 3. Chapters 1 to 3: the name, handling, docking.
 4. Tests: the record; every lesson's end; a save before and after a prologue is the same to the byte.
+
+**Built (2026-12-28), and what was chosen where this plan was silent:**
+- **Her panel** stands at the right, over the target's card and clear of the messages and the crosshair (under it there is no room at 720 lines). On a phone it is under the target's card, or, on its side, in the top left corner over it; its buttons are in the pause menu there. From Part 4 on, the next jump's card and the Internal systems come up at the right too: they need a place beside it.
+- **From one chapter to the next the flight goes on;** the fixed state is for coming back. Lost in chapters 1 to 3, the pilot starts the chapter again.
+- **Before their lesson** docking (chapter 3), the map, cruise and jumps (chapter 5) wait, and she says so (`HOLDS`).
+- **Simple controls,** which a new player has, keep flight assist on: its lesson comes only with Full controls.
+- **The names:** Voria and Ixarmos are unclaimed, so the game would show them by their sector ("Pongo Sector 0093-0190-9864"). In the prologue they keep their own (`sectors.js` `hold`).
+- **Nobody else flies there** yet, the port's own traffic included.
+- **Words** for sticks and sliders are lines of their own (`.pad`, `.touch`).
+- **The end for now** is a card after docking. An old save not yet moved to the six pilots is not written to; the settings are then not kept.
+- **By controller alone** the flight works from the name to the pad; the cards (pause, the end) wait for Part 2.
 
 ### Part 2. A controller and touch, for the whole game
 1. **Cards and the starport with a controller:** the D-pad moves between buttons, A presses, B goes back, the shoulder
@@ -351,14 +424,17 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 ### Part 4. Between stars
 1. Chapters 5 and 6: the map, the jump, the telescope, the depot, the sale.
 
-### Part 5. The testing zone and the ambush
-1. The beacons and drones; chapter 7 with the drill.
-2. Chapter 8; trying again; the school's patrol ships.
-3. **Checked by simulation as well as by hand:** a pilot who turns for home within 10 s gets away in at least 19 of 20
-   seeded runs at the first try; one who does nothing does not.
+### Part 5. The testing zone, the graveyard and the ambush
+1. Chapter 7: home again, the second job on the board.
+2. The beacons and drones; chapter 8 with the drill.
+3. The school's graveyard; the written distress mission; the pulse's count; chapter 9.
+4. Chapter 10: the recorder, the two hulls that are ships, the school's patrol; trying again.
+5. **Checked by simulation as well as by hand:** a pilot who turns for home within 10 s of the hulls lighting up gets
+   away in at least 19 of 20 seeded runs at the first try; one who does nothing does not; the black box is aboard at the
+   port in every run that gets there.
 
 ### Part 6. The license, and the doors opened
-1. Chapter 9, the license card, the origin menu, the pending license, `P.license` on the Status screen.
+1. Chapter 11, the black box handed over, the license card, the origin menu, the pending license, `P.license` on the Status screen.
 2. The buttons on the origin screen, the pilots' screen and the pause menu; the chapters' list; `Prologue.open`.
 3. The whole of it played through by a browser test, on keyboard, controller and touch, and its length measured.
 
@@ -369,9 +445,9 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 
 - **Node** (`tests/rifthelm_prologue_t.js`): the chapters in order; each lesson finished by its event and by no other; the
   record sound and unsound; every key in the English table and none unused; both stars where the plan says, with their
-  worlds, in nobody's space; the goods that gain.
+  worlds, in nobody's space; the goods that gain; the second job sound as a distress mission; the graveyard's five hulls.
 - **Browser** (`tests/rifthelm_prologue_browser_t.js`): the chapters by script; leaving and going on; skipping each lesson;
-  no "Unbound" on any device; the ambush lost and tried again; the license made into a pilot; the page closed between the
+  no "Unbound" on any device; the signal found by keys, controller and touch; the ambush lost and tried again with the black box aboard; the license made into a pilot; the page closed between the
   choice and the pilot; six slots full; the panel clear of the lesson at 1280 × 720, on a phone and at the HUD's largest.
 - **Nothing else moves:** the pilots' and the galaxy's records are the same before and after; a pilot who skips has the
   same start as before this plan.
@@ -400,6 +476,9 @@ None of them holds up the building: each is built as recommended unless the owne
 4. **The controller and touch work (Part 2)** changes the whole game, not only the prologue.
    **Recommended: yes.** As the code reads, a player with only a controller cannot pass the first screen today, and could
    not finish chapter 4.
+6. **The cutter's name,** *Harrow*, and her four days lost. **Recommended:** as written; only words.
+7. **Two Riftborn among the hulks, where three dropped in before.** **Recommended:** two: each has a reason to be there,
+   and the pulse's count ("five, I laid three") stays easy to follow.
 5. **Difficulty and Hardcore at the license.** The owner's words go from the question to the game at once.
    **Recommended:** as planned, asked on the license just before that question, so that the choice of a power is the last
    thing asked.

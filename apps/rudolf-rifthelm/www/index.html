@@ -181,7 +181,15 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 .pt-thead:not(.pt-row4):not(.pt-row3)>:nth-child(3),.pt-thead:not(.pt-row4):not(.pt-row3)>:nth-child(6),.pt-row:not(.pt-row4):not(.pt-row3)>:nth-child(3),.pt-row:not(.pt-row4):not(.pt-row3)>:nth-child(6){display:none}
 .pt-row3{grid-template-columns:1.2fr 1.6fr 54px!important}}
 @media (max-height:500px){.pt-bar button{min-height:44px}.pt-bar button svg{display:none}.pt-top{flex-wrap:nowrap}.pt-name{flex-basis:auto}}
+/* The Lite desktop of Rudolf OS, and Safari (WebKit): WebKitGTK draws a dropdown with its own light style and ignores
+   the page's background, so the game's light text sat on white and nothing could be read (the owner's laptop,
+   2026-12-28). Drawn by the page there instead, as Rudolf OS's desktop does for its own (styles25.css): no native
+   look, an arrow, the game's colours; and its list, which the system draws light, gets dark text. Chromium is unchanged. */
+html.webkit select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239fb0cc' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:10px 6px;padding-right:26px;border-radius:3px}
+:where(html.webkit) select{background-color:#0e1830;color:#e8edf6;border:1px solid #2a3a5c}
+html.webkit option,html.webkit optgroup{background-color:#fff;color:#111}
 </style>
+<script src="engine.js"></script>
 </head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -293,6 +301,9 @@ html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inte
 <script src="airwords.js"></script>
 <script src="galstore.js"></script>
 <script src="chooser.js"></script>
+<script src="prologue.js"></script>
+<script src="prologuewords.js"></script>
+<script src="prologueview.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

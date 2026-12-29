@@ -193,6 +193,7 @@ A.cue = function (k, arg, at) {
 	case 'faOn': tone(t, 520, 0.08, 'sine', 0.06); tone(t + 0.08, 780, 0.1, 'sine', 0.06); break;
 	case 'faOff': tone(t, 780, 0.08, 'sine', 0.06); tone(t + 0.08, 520, 0.1, 'sine', 0.06); break;
 	case 'tick': tone(t, 1600, 0.03, 'square', 0.03); break;
+	case 'radio': tone(t, 1250, 0.025, 'square', 0.02); tone(t + 0.05, 900, 0.03, 'square', 0.018); break;   /* (the prologue: a controller begins to speak) */
 	case 'blackout': burst(t, 1.6, 0.3, 'lowpass', 120); break;
 	case 'wake': tone(t, 300, 0.6, 'sine', 0.05, 600); break;
 	case 'jump': set(L.wake.gain, 0, 0.2); burst(t, 2.6, 0.5, 'bandpass', 700); tone(t, 110, 2.4, 'sawtooth', 0.05, 1400); tone(t + 0.4, 220, 2.0, 'triangle', 0.05, 1800); break;

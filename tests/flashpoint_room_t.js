@@ -9,7 +9,7 @@ const BR = {mode: 'koth', seed: 9, side: 'major0', foe: 'major1', star: '0,-1,19
 (async () => {
 const {Lobby} = await import(R + '/tools/duel-relay/protocol.mjs');
 function world() { let T = 0, k = 0, s = 11; const Q = [], at = (t, f) => Q.push([t, k++, f]), L = new Lobby({now: () => T, rnd: () => (s = s * 16807 % 2147483647) / 2147483647}), M = {L, rooms: [], now: () => T};
-	M.plug = (lag, ip) => { const tr = {closed: false}; let c = null, a = 0, b = 0; const w = x => T + lag / 1000, sock = {ip: ip || null, send: t => { b = Math.max(b, w()); at(b, () => { if (tr.closed || !tr.onmessage) return; const m = JSON.parse(t); if (N.seatOk(t, m)) tr.onmessage(m) }) }, close: () => { b = Math.max(b, w()); at(b, () => { if (!tr.closed) { tr.closed = true; if (tr.onclose) tr.onclose('closed') } }) }};
+	M.plug = (lag, ip) => { const tr = {closed: false}; let c = null, a = 0, b = 0; const w = x => T + lag / 1000, sock = {ip: ip || null, send: t => { b = Math.max(b, w()); at(b, () => { if (tr.closed || !tr.onmessage) return; const m = JSON.parse(t); if (!N.seatOk(t, m)) return; if (tr.box) tr.box.push(m); else tr.onmessage(m) }) }, close: () => { b = Math.max(b, w()); at(b, () => { if (!tr.closed) { tr.closed = true; if (tr.onclose) tr.onclose('closed') } }) }};
 		tr.send = m => { const t = js(m); if (tr.closed || tr.cut || N.bytes(t) > 8192) return false; a = Math.max(a, w()); at(a, () => { if (c && !c.gone) L.message(c, t) }); return true };
 		tr.close = () => { if (tr.closed) return; tr.closed = true; at(w(), () => { if (c) L.closed(c) }) }; at(w(), () => { c = L.connect(sock); if (tr.onopen) tr.onopen() }); return tr };
 	let n = 0; M.log = [];
@@ -17,7 +17,9 @@ function world() { let T = 0, k = 0, s = 11; const Q = [], at = (t, f) => Q.push
 	/* a guest whose page draws the battle as soon as it is told of it */
 	M.join = (name, o) => { const tr = M.plug(20, 'ip' + (o && o.ip || name)), x = Rm.guest(Object.assign({tr, ver: 't', code: M.h.code, me: me(name), now: M.now, on: (w, a) => { M.log.push([name, w, a]); if (w == 'battle' && !(o && o.slow)) x.N = x.play(Rm.options(a)) }}, o)); x.tr0 = tr; M.rooms.push(x); return x };
 	M.go = secs => { const end = T + secs; while (T < end) { T += 1 / 30; for (;;) { let b = -1; for (let i = 0; i < Q.length; i++) if (Q[i][0] <= T && (b < 0 || Q[i][0] < Q[b][0] || (Q[i][0] == Q[b][0] && Q[i][1] < Q[b][1]))) b = i; if (b < 0) break; Q.splice(b, 1)[0][2]() }
-		for (const x of M.rooms) { x.tick(); if (x.role == 'host' && x.net) x.step({yaw: 0, pitch: 0}); if (x.N && !x.frozen) x.N.frame(1 / 30, {yaw: 1, pitch: 0, mz: 1, mx: 0}) } } };
+		for (const x of M.rooms) { if (x.asleep) continue; x.tick(); if (x.role == 'host' && x.net) x.step({yaw: 0, pitch: 0}); if (x.N && !x.frozen) x.N.frame(1 / 30, {yaw: 1, pitch: 0, mz: 1, mx: 0}) } } };
+	/* a page stopped for so long (a slow computer opening a battle), with what is said to it meanwhile waiting; its clock is looked at before that is read */
+	M.stop = (x, tr, secs) => { x.asleep = true; tr.box = []; M.go(secs); x.asleep = false; x.tick(); const q = tr.box; tr.box = null; for (const m of q) if (tr.onmessage) tr.onmessage(m) };
 	return M }
 const names = L => L.map(p => p.name + ':' + p.side + (p.ready ? '+' : '')).join(' ');
 
@@ -92,5 +94,15 @@ const names = L => L.map(p => p.name + ':' + p.side + (p.ready ? '+' : '')).join
 { const mk = G.makers().find(x => G.makes(x, 'carbine')), two = G.put(G.put(FIT, 'mount.medium', {id: 'carbine', tier: 'pro', maker: mk.id}), 'mount.small', {id: 'pistol', tier: 'adv', maker: G.makers().find(x => G.makes(x, 'pistol')).id}), keys = G.refs(two).filter(([, x]) => x && x.tier != 'std').map(([, x]) => G.key(x)), stock = Object.fromEntries(keys.map(k => [k, 3])), a = Object.assign({}, stock), b = Object.assign({}, stock);
   const ua = G.use(F.spare(two, null), a, 2), ub = G.use(F.spare(two, 'adv'), b, 2), pro = keys.find(k => /pro/.test(k)), adv = keys.find(k => /adv/.test(k)), c = F.claim(me('Ann', {fits: [two], stock}), {cap: 'adv'}), late = c.refit(0, {0: 3});
   ok('27. under a cap, a clone lost uses up its Advanced item and not its Prototype one, in the host\'s battle as in the owner\'s stock', keys.length == 2 && ua[pro] == 2 && ua[adv] == 2 && !ub[pro] && ub[adv] == 2 && b[pro] == 3 && late.out === true && late.suit.w.carbine.dmg > G.derive(FIT).w.carbine.dmg, {keys, ua, ub, late: late.out}) }
+
+/* (Part D10, item 3) a slow computer's page says nothing for many seconds while it opens the battle: nobody is given up for lost for that */
+{ const M = world(), tr = M.plug(2), h = M.host({tr}); M.go(0.3); const a = M.join('Ann'), b = M.join('Bo', {slow: true}); M.go(1); a.ready(true); b.ready(true); M.go(0.5); const S = B.make(h.start(BR)); h.begin(S); M.go(0.1);
+  M.stop(b, b.tr0, 25); const kept = !b.ended && h.list().length == 3 && !!b.brief; b.N = b.play(Rm.options(b.brief)); M.go(26); const u = b.N.id && S.units.find(q => q.id == b.N.id);
+  ok('28. a guest whose page stops for 25 s while it opens the battle keeps their place, and fights in it', kept && !b.ended && u && u.name == 'Bo' && !u.bot && b.N.me && h.list().length == 3, {kept, ended: b.ended, u: u && [u.name, u.bot], n: h.list().length});
+  M.stop(b, b.tr0, 11); M.go(0.5); ok('29. ...but once it has played on, ten seconds without a word are ten seconds: a bot has the place', b.ended && b.ended.why == 'blost' && u && u.bot && h.list().length == 2, {ended: b.ended, bot: u && u.bot}); }
+{ const M = world(), tr = M.plug(2), h = M.host({tr}); M.go(0.3); const a = M.join('Ann'), b = M.join('Bo'); M.go(1); a.ready(true); b.ready(true); M.go(0.5); const o = h.start(BR);
+  M.stop(h, tr, 14); const there = !a.ended && !b.ended && h.list().length == 3; const S = B.make(o); h.begin(S); M.stop(h, tr, 14); M.go(3);
+  ok('30. the host\'s page stopped before the battle is made and again as it is first drawn: every guest waits, none is let go, and they fight', there && [a, b].every(x => !x.ended && x.N && x.N.me && !S.units.find(q => q.id == x.N.id).bot) && h.list().length == 3, {there, a: a.ended, b: b.ended, n: h.list().length});
+  h.asleep = true; tr.box = []; M.go(11); ok('31. ...and a host who says nothing for ten seconds later on is lost', [a, b].every(x => x.ended && x.ended.why == 'blost'), [a.ended, b.ended]) }
 console.log(P + ' passed, ' + X + ' failed'); process.exit(X ? 1 : 0);
 })();
