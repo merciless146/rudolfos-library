@@ -221,7 +221,7 @@ function fill(P, more) { const q = rival(P), b = q && base(P), v = Y.places().va
 /* the Steward's words, over Act I's (echoes.js said): {now, before} */
 function said(P) {
 	const o = A.said(P), S0 = P.story; if (!S0 || !S0.m.crowd) return o;
-	const f = fill(P), before = o.before.concat(o.now), L = [[t('story.say.chart', f)]];
+	const f = fill(P), before = o.before, L = [o.now.concat(t('story.say.chart', f))];   /* (the third stone's words, and the chart: said together) */
 	if (S0.m.patrons) L.push([t('story.say.patrons.1', f), t('story.say.patrons.2', f)]);
 	if (S0.p) L.push([S0.p == 'nobody' ? t('story.say.told.nobody') : t('story.say.told', f), t('story.say.rival', f)]);
 	if (on(P, 'vaults')) { const x = []; if (held(P).length) x.push(t('story.say.rival.have', f)); if (x.length || got(P).length) { if (f.left) x.push(t('story.say.vaults.left', f)); L.push(x) } }

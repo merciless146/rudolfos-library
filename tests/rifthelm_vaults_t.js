@@ -20,7 +20,7 @@ try {
 	/* ---- through the crowd ---- */
 	const me = pilot();
 	ok('1. as shipped the third lodestone read begins Act II: "Through the crowd", the first vault named and to steer for', Sy.STORY.built === 2 && me.story.a == 2 && me.story.m.crowd == 1 && Sy.target(me).star == v[0].star && !Sy.waiting(me) && sound(me), me.story);
-	ok('2. the Steward says so, with its chart; what it said before is kept', V.said(me).now.length == 1 && V.said(me).now[0].includes(v[0].name) && /half as often/.test(V.said(me).now[0]) && V.said(me).before.length == 6 && whole(V.said(me)), V.said(me));
+	ok('2. the Steward says so, with its chart; what it said before is kept', V.said(me).now.length == 2 && /Three stones/.test(V.said(me).now[0]) && V.said(me).now[1].includes(v[0].name) && /half as often/.test(V.said(me).now[1]) && V.said(me).before.length == 5 && whole(V.said(me)), V.said(me));
 	{ const s = X.starById(v[1].star), out = F.majors()[0].star, none = R.newPlayer('major9'), pack = copy(me); Kc.buy(pack, Kc.packNear([s.x, s.y, s.z]), D);
 		ok('3. the chart halves misjumps everywhere in the Core, and nowhere else; with a chart pack too, half of that quarter', Kc.misjumpK(me, s) == 0.5 && Kc.misjumpK(none, s) == 1 && Kc.misjumpK(me, out) == 1 && Kc.misjumpK(pack, s) == 0.125 && Math.abs(T.misjumpChance(s, Kc.misjumpK(me, s)) - T.misjumpChance(s) / 2) < 1e-12) }
 	/* ---- the vaults' sites ---- */
