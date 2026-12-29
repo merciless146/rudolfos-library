@@ -15,10 +15,15 @@ from the map's seed, and the same seed always gives the same file.
                                         a contact sheet of what OUT holds: small pictures, tinted and shaded as a guess
                                         at an Earth-like look, or (--grey) the heights as they are stored
   worldmaps.py one SET INDEX FILE       one map alone
+  worldmaps.py ship OUT MAPS MANIFEST   what the maps' package carries: OUT's maps into MAPS (apps/rudolf-rifthelm-maps/www)
+                                        with the short list the game chooses from (MAPS/list.json), and the manifest
+                                        into MANIFEST (docs/rifthelm-worldmaps.json); only from a complete build
+  worldmaps.py check MAPS MANIFEST      whether MAPS holds every map of MANIFEST, byte for byte, its list, and no more
 
-docs/rifthelm-worldmaps.md describes the manifest. Needs numpy and OpenCV (cv2). Nothing here is shipped with the game.
+docs/rifthelm-worldmaps.md describes the manifest. Needs numpy and OpenCV (cv2). This tool is not shipped with
+the game; the maps it made are, as the package rudolf-rifthelm-maps.
 """
-import argparse, hashlib, json, math, os, sys, time
+import argparse, hashlib, json, math, os, shutil, sys, time
 import numpy as np
 import cv2
 
@@ -485,6 +490,43 @@ def dump(m):
     s = json.dumps(head, indent=1, sort_keys=False)[:-2] + ',\n "maps": [\n'
     return s + ',\n'.join('  ' + json.dumps(e, separators=(',', ':')) for e in m['maps']) + '\n ]\n}\n'
 
+# ---------------------------------------------------------------- what the maps' package carries
+
+FORMS = ['continents', 'islands']; LOCKED = [None, 'basin', 'highland']
+FIELDS = ['form', 'locked', 'volcanic', 'craters', 'rough', 'high', 'lands', 'largest', 'shore', 'levels']
+
+def short(m):
+    """the game's own list (www/worldmaps.js reads it): the tags alone, a row a map in the order of its number"""
+    row = lambda e: [FORMS.index(e['form']), LOCKED.index(e['locked'])] + [e[k] for k in FIELDS[2:-1]] + e['levels']
+    head = dict(format=1, tool=m['tool'], width=W, height=H, fields=FIELDS)
+    s = json.dumps(head, separators=(',', ':'))[:-1] + ',"sets":{\n'
+    return s + ',\n'.join(f'"{n}":[\n' + ',\n'.join(json.dumps(row(e), separators=(',', ':')) for e in m['maps'] if e['set'] == n) + ']' for n, _ in SETS) + '}}\n'
+
+def ship(out, maps, manifest_file):
+    m = json.load(open(os.path.join(out, 'maps.json'), encoding='utf-8'))
+    if not m['complete'] or len(m['maps']) != len(plan()): sys.exit(f'worldmaps: {out} does not hold the full sets')
+    for s, _ in SETS:
+        d = os.path.join(maps, s); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    for e in m['maps']: shutil.copyfile(os.path.join(out, e['file']), os.path.join(maps, e['file']))
+    with open(os.path.join(maps, 'list.json'), 'w', encoding='utf-8') as f: f.write(short(m))
+    with open(manifest_file, 'w', encoding='utf-8') as f: f.write(dump(m))
+    return check(maps, manifest_file)
+
+def check(maps, manifest_file):
+    """what is wrong with the maps the package carries: a list of words, empty when nothing is"""
+    m = json.load(open(manifest_file, encoding='utf-8')); bad = []
+    if [(e['set'], int(e['id'][-4:])) for e in m['maps']] != plan() or m['tool'] != f'worldmaps.py {VERSION}': bad.append('the manifest is not that of the full sets by this tool')
+    for e in m['maps']:
+        try: b = open(os.path.join(maps, e['file']), 'rb').read()
+        except OSError: bad.append(e['file'] + ' is missing'); continue
+        if len(b) != e['bytes'] or hashlib.sha256(b).hexdigest() != e['sha256']: bad.append(e['file'] + ' is not the manifest\'s')
+    have = {os.path.relpath(os.path.join(r, f), maps) for r, _, fs in os.walk(maps) for f in fs}
+    bad += [f + ' does not belong there' for f in sorted(have - {e['file'] for e in m['maps']} - {'list.json'})]
+    try:
+        if open(os.path.join(maps, 'list.json'), encoding='utf-8').read() != short(m): bad.append('list.json is not the manifest\'s')
+    except OSError: bad.append('list.json is missing')
+    return bad
+
 # ---------------------------------------------------------------- the contact sheet
 
 def tinted(q, shore):
@@ -541,6 +583,8 @@ def main(argv=None):
     s = sub.add_parser('sheet'); s.add_argument('out'); s.add_argument('picture'); s.add_argument('--grey', action='store_true')
     s.add_argument('--cols', type=int); s.add_argument('--thumb', type=int, default=320)
     o = sub.add_parser('one'); o.add_argument('set', choices=[n for n, _ in SETS]); o.add_argument('index', type=int); o.add_argument('file')
+    p = sub.add_parser('ship'); p.add_argument('out'); p.add_argument('maps'); p.add_argument('manifest')
+    c = sub.add_parser('check'); c.add_argument('maps'); c.add_argument('manifest')
     a = ap.parse_args(argv)
     if a.cmd == 'plan':
         for name, n in SETS:
@@ -553,6 +597,11 @@ def main(argv=None):
         q, data, e = make(a.set, a.index)
         with open(a.file, 'wb') as f: f.write(data)
         print(json.dumps(e))
+    elif a.cmd in ('ship', 'check'):
+        bad = ship(a.out, a.maps, a.manifest) if a.cmd == 'ship' else check(a.maps, a.manifest)
+        for w in bad[:20]: print('worldmaps: ' + w)
+        print(f'{len(plan())} maps: ' + (f'{len(bad)} wrong' if bad else 'all as the manifest says'))
+        return 1 if bad else 0
     return 0
 
 if __name__ == '__main__': sys.exit(main())

@@ -40,6 +40,11 @@ try {
 	ok('15. the last number raised by hand is refused, saying what to do instead', r.r && /raised by hand \(0\.9\.119 to 0\.9\.120\)/.test(r.o), r);
 	put(A + 'PKGINFO', get(A + 'PKGINFO').replace('0.9.120', '0.10.0')); put(A + 'www/play.js', get(A + 'www/play.js').replace('0.9.120', '0.10.0')); r = rel('check', G, 'main'); ok('15b. a bigger step of the base passes', !r.r && /0\.9\.121 -> 0\.10\.2/.test(r.o), r);
 	put('docs/x.md', 'x'); git('checkout', '-q', '--', '.'); r = rel('check', G, 'main'); ok('16. a change to nothing that is shipped needs no note', !r.r, r);
+	/* an app whose version is raised by hand (rudolf-rifthelm-maps) */
+	const H = 'rudolf-rifthelm-maps', B = 'apps/' + H + '/'; put(B + 'PKGINFO', 'name = ' + H + '\nversion = 1.0.0\n'); put(B + 'www/a.webp', 'a'); r = rel('byhand', H, 'main'); ok('16b. a new app with its version by hand passes', !r.r && /a new app, 1\.0\.0/.test(r.o), r);
+	git('add', B); git('commit', '-qm', 'maps', '--', B); git('branch', '-f', 'was'); put(B + 'www/a.webp', 'b'); r = rel('byhand', H, 'was'); const up = v => put(B + 'PKGINFO', 'name = ' + H + '\nversion = ' + v + '\n');
+	ok('16c. its files changed with the version left as it was: refused', r.r && /raise the version in its PKGINFO \(1\.0\.0\)/.test(r.o), r); up('1.0.1'); r = rel('byhand', H, 'was'); ok('16d. with a higher one it passes', !r.r && /1\.0\.0 -> 1\.0\.1; 2 shipped/.test(r.o), r);
+	up('0.9.0'); r = rel('byhand', H, 'was'); ok('16e. a lower one is refused; so is an app that counts its version from notes', r.r && /would go down/.test(r.o) && !!rel('byhand', G, 'was').r, r);
 	r = spawnSync('python3', ['tools/release.py', 'version', G], {cwd: top, encoding: 'utf8'}); ok('17. this repository\'s own notes are well formed', r.status === 0 && /^Rifthelm \d+\.\d+\.\d+\nFlashpoint \d+\.\d+\.\d+$/.test(r.stdout.trim()), r.stderr);
 } catch (e) { ok('no error', false, String(e && e.stack || e)) }
 fs.rmSync(D, {recursive: true, force: true});
