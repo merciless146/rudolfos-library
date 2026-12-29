@@ -335,6 +335,7 @@ function enterSystem(star) {
 	if (game.thrown) { s && (s.fa = game.thrown.fa); game.thrown = null }
 	fallOver(); game.loose = null; game.looseT = 0; game.overLoose = false; game.plumes = [];   /* (L4.4) */
 	game.own = game.port && game.port.capital ? {owner: game.port.owner, contested: false} : T.ownerOf(star, game.day);
+	game.crash = crashSites(star); crashArrive();   /* (L4.6) */
 	game.gsites = groundSites(star); game.gsurvey = null; game.vaultT = 0;   /* (L4.2) the ruins on its worlds' ground */
 	site(); beaconAt();
 	game.fields = Mi.fields(scene, star).map(f => Object.assign(f, {kind: 'field', radius: 500, fieldKind: f.kind})); game.field = null; game.rocks = []; game.rocksAt = null; game.hotHere = null;
@@ -457,7 +458,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
 const isWake = x => !!x && (x.kind == 'wake' || x.kind == 'highwake');   /* (0.9.99: a high wake only while sensors reach it, or while you read it) */
-const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...nsTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...(game.crash || []).filter(csKnown).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...nsTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -745,6 +746,7 @@ function groundScan(dt, cruising) {
 	if (!list.length) say('Ground scan of ' + pname(b) + ': no deposits within 5 km', '#9fb0cc');
 	else { const by = {}; for (const d of list) by[d.res] = (by[d.res] || 0) + 1; say('Ground scan: ' + list.length + (list.length == 1 ? ' deposit' : ' deposits') + ' within 5 km (' + Object.entries(by).map(([r, n]) => r + (n > 1 ? ' ×' + n : '')).join(', ') + '). T to target them', '#c9a46a') }
 	gsScanned(b, here);   /* (L4.2) a ruin within 5 km */
+	for (const g of game.crash || []) if (g.body === b && Math.acos(Math.max(-1, Math.min(1, dot(g.dir, here)))) * b.radius < Wk.CS.scan) csFind(g, 'Ground scan');   /* (L4.6) */
 	/* a lone surface port on this world, found (L2.2) */
 	const Su = window.RiftSurface;
 	for (const q of game.ports || []) if (q.lone && q.world == b.name && Su && X.find(game.P, game.star.id, q.id, game.day)) {
@@ -929,6 +931,7 @@ function pulse() {
 	const within = x => len(sub(x, s.p)) < PULSE.range, ships = game.npcs.filter(n => !n.cs.dead && within(n.s.p)), hostile = ships.filter(isHostile).length;
 	const cans = game.cans.filter(c => within(c.p)).length, rocks = game.rocks.filter(r => within(r.pos)).length;
 	say('Pulse: ' + ships.length + (ships.length == 1 ? ' ship' : ' ships') + (hostile ? ' (' + hostile + ' hostile)' : '') + ', ' + cans + (cans == 1 ? ' canister' : ' canisters') + (rocks ? ', ' + rocks + ' asteroids' : '') + ' within 25 km', '#6cc9e8'); Snd.cue('chart');
+	crashPulse();   /* (L4.6) metal on the ground */
 }
 /* Analysis U: the nearest point of interest (not a ship): the port, a canister, an asteroid, a mining site, the beacon,
    a world */
@@ -1413,6 +1416,7 @@ function gsScanNow(Tg) {
 }
 /* the target card: a site, or one of its structures */
 function gsCard(Tg, target) {
+	if (Tg.g.crash) return crashCard(Tg, target);   /* (L4.6) */
 	const St = window.RiftSites, g = Tg.g, rec = X.siteRec(game.P, game.star.id, g.x.id) || {b: 0};
 	let k = 0; for (const st of g.Lo.structs) if (rec.b & St.BITS.struct(st.n)) k++;
 	const open = !!(rec.b & St.BITS.VAULT);
@@ -1445,6 +1449,145 @@ function gsDraw(items, cam, sun) {
 		}
 		game.lod.sites++;
 	}
+}
+/* ---------------- crash sites (L4.6: wrecksites.js) ----------------
+   Old hulks, this season's fresh wrecks, and the ships that fall in front of you, on the ground of worlds that can be
+   landed on. game.crash: [{x (the site), crash: true, body, dir, e, n, Lo, mesh ground, tgt}]. Found by a fresh wreck's
+   beacon on arriving, the pulse scanner below a Kármán line (25 km), a ground scan within 5 km, or coming within 1.5 km.
+   Landed beside one, its recorder and its data core are taken in 10 s and it is stripped in 30; its hold lies round it.
+   In a wing, a guest finds the host's galaxy's wrecks and may strip and scoop them; the recorders and cores are the host's
+   (their days are the host's), and only the game that keeps the system marks where a ship fell */
+const Wk = window.RiftWrecks;
+const csKnown = g => !!Wk.recOf(game.P, game.star.id, g.x);
+const csRec = g => Wk.recOf(game.P, game.star.id, g.x);
+function crashSites(star) {
+	game.falls = []; game.crashT = null; if (!Wk || !game.P || !window.RiftSites) return [];
+	if (!wingGuest()) Wk.prune(game.P, game.day);
+	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).map(crashAt).filter(Boolean);
+}
+function crashAt(x) {
+	const body = scene.bodies.find(b => b.name == x.world); if (!body) return null;
+	const d = norm(x.dir), e0 = Math.hypot(d[0], d[1]) > 1e-6 ? norm([-d[1], d[0], 0]) : [1, 0, 0];
+	const g = {x, crash: true, body, dir: d, e: e0, n: cross(d, e0), Lo: window.RiftSites.layout(x)}, h = S.hull(x.ship) || {name: 'ship', role: 'ship'};
+	g.name = x.fallen ? 'Fallen ship' : x.kind == 'hulk' ? 'Old hulk' : 'Fresh wreck'; g.hull = h;
+	g.tgt = {kind: 'groundsite', surface: true, g, body, name: g.name + ' · ' + x.world, radius: Math.max(4, x.length / 2), get pos() { const a = gsAt(g, [0, 0]); return add(a.pos, mul(a.up, x.length * 0.06)) }};
+	return g;
+}
+/* on arriving: a fresh wreck whose beacon still calls is a target at once */
+function crashArrive() { for (const g of game.crash) if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls') }
+const crashIs = g => { const h = g.hull, s = (g.x.riftborn ? 'Riftborn ' : '') + h.name + ' (' + h.role + ')'; return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s };
+function csFind(g, how) {
+	if (!Wk.find(game.P, game.star.id, g.x, game.day)) return false;
+	const x = g.x, age = Math.floor(game.day) - x.day;
+	say(how + ': ' + (x.kind == 'hulk' ? 'an old hulk' : 'a fresh wreck') + ' on ' + X.nameOf(game.P, game.star.id, x.world) + ', ' + crashIs(g) + (x.kind == 'hulk' ? ', down since before anyone\'s records' : age < 1 ? ', down today' : ', down ' + age + (age == 1 ? ' day' : ' days')) + '. A navigation target now', '#f2d36a'); Snd.cue('chart');
+	persist(); return true;
+}
+/* the pulse scanner, below a world's Kármán line: metal on its ground within 25 km */
+function crashPulse() {
+	const W = Sc.gravityWell(scene, s.p); if (!W) return;
+	for (const g of game.crash || []) {
+		if (g.body !== W.body) continue; const v = sub(gsAt(g, [0, 0]).pos, s.p), d = len(v); if (d > PULSE.range) continue;
+		const up = norm(sub(s.p, g.body.pos)), z = Sc.bodyFrame(g.body, Sc.turnOf(g.body, spinDay(), game.t)).z, no = norm(sub(z, mul(up, dot(z, up)))), ea = cross(no, up), b = (Math.round(Math.atan2(dot(v, ea), dot(v, no)) * 180 / Math.PI) + 360) % 360;
+		say('Metal on the ground, ' + H.fmtDist(d) + ', bearing ' + String(b).padStart(3, '0'), '#c9a46a'); csFind(g, 'Pulse');
+	}
+}
+/* docking: the cartographer's charts mark some of the old hulks near */
+function crashCharts() { if (!Wk || wingGuest()) return; let n = 0; for (const c of Wk.charted(game.star, game.day)) if (Wk.find(game.P, c.star.id, c.site, game.day)) n++; if (n) say('The cartographer\'s charts mark ' + n + (n == 1 ? ' old hulk' : ' old hulks') + ' within ' + Wk.CS.chart.pc + ' pc (the star map shows ' + (n == 1 ? 'it)' : 'them)'), '#9fb0cc') }
+/* how far the ship is from the hull's side (m) */
+const crashFrom = g => Math.max(0, len(sub(gsAt(g, [0, 0]).pos, s.p)) - g.x.length / 2);
+const canStrip = () => (hasHatch() && M.works(fit, 'hatch')) || (!!ship.tractor && M.works(fit, 'weapons'));
+function crashStep(dt, cruising) {
+	fallStep(dt);
+	if (cruising || !(game.crash || []).length) return;
+	let at = null;
+	for (const g of game.crash) {
+		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d > Wk.CS.near + g.x.radius) continue;
+		if (d < Wk.CS.see + g.x.length) csFind(g, 'Sighted');
+		if (!csKnown(g)) continue;
+		/* its hold, on the ground round it: what the pilot has not taken */
+		if (!(game.t < g.canAt)) { g.canAt = game.t + 1; for (const q of Wk.holdLeft(g.x, csRec(g))) if (!game.cans.some(c => c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)) crashCan(g, q.good, 'hold', q.i, Wk.CS.hold).crash = {x: g.x, i: q.i} }
+		if (game.landed && !game.docked && crashFrom(g) < Wk.CS.strip.near && (!at || crashFrom(g) < crashFrom(at))) at = g;
+	}
+	if (!at) { game.crashT = null; return }
+	const x = at.x, r = csRec(at), T0 = game.crashT && game.crashT.g == at ? game.crashT : (game.crashT = {g: at, rec: 0, core: 0, strip: 0}), near = crashFrom(at) < Wk.CS.rec.near, mine = !wingGuest();
+	if (near && mine && Wk.recorder(x) && !Wk.has(r, Wk.REC)) { T0.rec += dt; if (T0.rec >= Wk.CS.rec.time) crashRecorder(at) }
+	else if (near && mine && Wk.core(x) && !Wk.has(r, Wk.CORE)) { T0.core += dt; if (T0.core >= Wk.CS.rec.time) crashCore(at) }
+	if (!Wk.has(r, Wk.STRIP) && canStrip()) { T0.strip += dt; if (T0.strip >= Wk.CS.strip.time) crashStrip(at) }
+}
+/* a canister at rest on the ground round a wreck; it stays while you do */
+function crashCan(g, good, kind, i, n) {
+	const a = gsAt(g, Wk.spot(g.x, g.Lo, kind, i, n)), v = Fl.frameAt(Sc.worldFrame(g.body), a.pos).v, c = Ca.make(good, add(a.pos, mul(a.up, 2)), v, game.t);
+	c.v = v.slice(); c.keep = true; game.cans.push(c); return c;
+}
+function crashRecorder(g) {
+	const it = Wk.takeRecorder(game.P, game.star, g.x, game.day, game.P.warEvents || []); if (!it) return;
+	say('Taken: ' + Wk.label(it) + '. It is ' + Wk.hint(it, game.day), '#f2d36a'); Snd.cue('docked'); persist();
+}
+function crashCore(g) { const it = Wk.takeCore(game.P, game.star, g.x, game.day); if (!it) return; say('Taken: ' + Wk.label(it) + ', ' + it.su.toLocaleString('en') + ' SU of ' + Wk.hint(it, game.day), '#f2d36a'); Snd.cue('docked'); persist() }
+function crashStrip(g) {
+	if (!Wk.mark(game.P, game.star.id, g.x, Wk.STRIP)) return;
+	const y = Wk.strip(g.x), by = {}; y.goods.forEach((q, i) => { by[q] = (by[q] || 0) + 1; crashCan(g, q, 'scrap', i, y.goods.length) });
+	const st0 = game.P.stored = game.P.stored || [], got = []; for (const m of y.modules) if (st0.length < 120) { st0.push(m); got.push(O.CAT[m.id].name + (m.size ? ' ' + m.size : '') + ' (' + Math.round(m.sv * 100) + '% whole)') }
+	say('Stripped: ' + y.goods.length + ' t lie round it (' + Object.entries(by).map(([k, v]) => v + ' t ' + k).join(', ') + '). Lift off and scoop them with the hatch', '#f2d36a');
+	if (got.length) say('Recovered from it: ' + got.join(' and ') + '. The next port with storage takes ' + (got.length == 1 ? 'it' : 'them') + ' in; the outfitter makes one whole before fitting it', '#c9a46a');
+	if (y.bp && O.learn(game.P, y.bp)) say('In its frame: a blueprint for ' + O.bpName(y.bp), '#c9a0ff');
+	Snd.cue('docked'); persist();
+}
+/* ---- a ship that falls: one destroyed below a landable world's Kármán line comes down as a body does, and stays where it hits ---- */
+const FALL = {most: 240};
+function shipFalls(n, byMe) {
+	if (!Wk || !game.P || game.duel || game.air || !wingKeeps() || wingGuest() || n.member != null || n.warden || n.cruiseShip || ['turret', 'depot', 'sentinel', 'flagship'].includes(n.role) || !n.ship || !S.hull(n.ship.id) || !Wk.CS.step[n.ship.size]) return;
+	const W = Sc.gravityWell(scene, n.s.p); if (!W || !Ld.landable(W.body.src).ok) return;
+	const f = F.byId(n.faction), gang = n.role == 'pirate' || !f || f.type == 'criminal';
+	game.falls.push({b: W.body, p: n.s.p.slice(), v: n.s.v.slice(), q: n.s.q.slice(), t0: game.t, puff: 0, n, o: {ship: n.ship.id, f: gang || n.role == 'riftborn' ? null : f.id, me: !!byMe, r: n.role == 'riftborn'}});
+}
+function fallStep(dt) {
+	for (const x of game.falls || []) {
+		const b = x.b; x.v = add(x.v, mul(Sc.gravityAt(scene, x.p), dt)); x.p = add(x.p, mul(x.v, dt));
+		const up = sub(x.p, b.pos), alt = len(up) - b.radius, low = alt < Te.bound(b) + 50 && Sc.groundAt(scene, b, x.p, game.t).alt < x.n.ship.length * 0.1;
+		if (alt > b.karman * 1.1) x.gone = true; else if (low || game.t - x.t0 > FALL.most) { x.gone = true; fellAt(x, len(sub(x.p, s.p)) < 40000) }
+	}
+	if (game.falls) game.falls = game.falls.filter(x => !x.gone);
+}
+function fellAt(x, seen) {
+	const dir = Sc.localDir(scene, x.b, norm(sub(x.p, x.b.pos)), game.t), Su = window.RiftSurface;
+	/* (a port clears its own site) */
+	for (const sp of game.surfacePorts || []) if (sp.body === x.b && Math.acos(Math.max(-1, Math.min(1, dot(sp.dir, dir)))) * x.b.radius < ((Su.KIND[sp.q.kind] || {}).radius || 300) + x.n.ship.length) return;
+	const g = crashAt(Wk.fell(game.P, Object.assign({star: game.star.id, world: x.b.name, dir, day: game.day}, x.o))); if (!g) return;
+	const live = new Set((game.P.salvage.fallen || []).map(f => f.id)); game.crash = game.crash.filter(q => !q.x.fallen || live.has(q.x.id)); game.crash.push(g); g.t0 = game.t;
+	if (seen) { say(x.n.name + ' came down on ' + X.nameOf(game.P, game.star.id, x.b.name) + ': a crash site, and a navigation target now', '#f2d36a'); Snd.cue('boom', Math.max(0.1, Math.min(0.8, 2500 / (len(sub(x.p, s.p)) + 1))), atOf(x.p)) }
+	persist();
+}
+/* drawn: each on its own ground within 30 km, in full within 6; a fresh wreck's beacon; a ship on its way down, and its dust */
+function crashDraw(items, cam, sun) {
+	game.lod.crash = 0;
+	for (const g of game.crash || []) {
+		const a = gsAt(g, [0, 0]), d = len(sub(a.pos, cam.p)); if (d > GSITE.far) continue;
+		const det = d < GSITE.hi ? 'hi' : 'lo', id = 'crash:' + game.star.id + ':' + g.x.id + ':' + det;
+		if (!game.portMeshes.has(id)) { game.portMeshes.add(id); R.upload(id, Wk.mesh(g.x, g.Lo, g.ground || (g.ground = Wk.groundOf(g.dir, g.e, g.n, g.body.radius, q => Te.height(g.body, q))), det)) }
+		items.push({id, pos: a.pos, rot: a.rot, light: norm(sub(sun.pos, a.pos)), amb: 0.12}); game.lod.crash++;
+		if (Wk.calling(g.x, game.day) && !Wk.has(csRec(g), Wk.REC) && (reduceFlash() || game.t % 1.6 < 0.5)) LAMPS.list.push({pos: add(a.pos, mul(a.up, g.x.length * 0.2 + 3)), radius: 2.5, col: [1, 0.35, 0.15], alpha: 0.95, min: 0.003, what: 'beacon'});
+		const t = g.t0 == null ? 99 : game.t - g.t0; if (t < 9) crashDust(a, g.x.length, t, sun);
+	}
+	for (const x of game.falls || []) {
+		const B = R.basis(x.q), k = (game.t - x.t0) * 0.6, c = Math.cos(k), sn = Math.sin(k), u = add(mul(B.u, c), mul(B.f, sn)), f = add(mul(B.f, c), mul(B.u, -sn)), rb = x.o.r && game.npcMeshes.has('rift:' + x.n.ship.length);
+		items.push({id: rb ? 'rift:' + x.n.ship.length : npcKey(x.n), pos: x.p, rot: mat3(B.r, u, f), light: norm(sub(sun.pos, x.p)), amb: 0.08});
+		LAMPS.list.push({pos: x.p, radius: x.n.ship.length * 0.35, col: [1, 0.5, 0.18], alpha: 0.5, min: 0.002, what: 'fall'});
+	}
+}
+function crashDust(a, L0, t, sun) {
+	const lit = 0.25 + 0.75 * Math.max(0, dot(a.up, norm(sub(sun.pos, a.pos)))), x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), R0 = L0 * 0.5 + 8;
+	for (let i = 0; i < 26; i++) { const k = t / (6 + (i % 4)); if (k >= 1) continue; const an = i * 2.399, r = R0 * (0.9 + 1.5 * k + 0.12 * (i % 3)); LAMPS.list.push({pos: add(a.pos, add(mul(a.up, 3 + (R0 * 0.5 + (i % 5) * 6) * k), add(mul(x, Math.cos(an) * r), mul(y, Math.sin(an) * r)))), radius: R0 * (0.12 + 0.3 * k), col: [0.62 * lit, 0.55 * lit, 0.45 * lit], alpha: 0.12 * (1 - k) * Math.min(1, k * 8), min: 0.001, what: 'plume'}) }
+}
+/* its card */
+function crashCard(Tg, target) {
+	const g = Tg.g, x = g.x, r = csRec(g), C0 = Wk.CS, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, left = Wk.holdLeft(x, r).length, has = [], guest = wingGuest(), rk = !guest && Wk.recorder(x), ck = !guest && Wk.core(x), age = Math.floor(game.day) - x.day;
+	target.kind = (x.riftborn ? 'Riftborn ' : '') + g.hull.name + ' · ' + Math.round(x.length) + ' m' + (x.kind == 'hulk' ? '' : age < 1 ? ' · today' : ' · ' + age + (age == 1 ? ' day' : ' days'));
+	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
+	if (!has.length) { target.dock = {line1: 'Picked clean', col: '#9fb0cc'}; return }
+	const pct = (t, of) => Math.min(99, Math.round(100 * t / of)) + '%', now = T0 && (T0.rec > 0 && !Wk.has(r, Wk.REC) ? 'Taking its recorder… ' + pct(T0.rec, C0.rec.time) : T0.core > 0 && !Wk.has(r, Wk.CORE) ? 'Taking its data core… ' + pct(T0.core, C0.rec.time) : !Wk.has(r, Wk.STRIP) && T0.strip > 0 ? 'Stripping it… ' + pct(T0.strip, C0.strip.time) : null);
+	const deep = (rk && !Wk.has(r, Wk.REC)) || (ck && !Wk.has(r, Wk.CORE)), hatch = Wk.has(r, Wk.STRIP) || canStrip();
+	target.dock = {line1: now || 'Holds: ' + has.join(', '), line2: !deep && Wk.has(r, Wk.STRIP) ? 'Scoop them with the hatch (' + keyOf('hatch') + ')' : !hatch && !deep ? 'Stripping needs a hatch or a tractor beam' : 'Land within ' + (deep ? C0.rec.near : C0.strip.near) + ' m and hold' + (game.landed && T0 ? ' · ' + Math.round(crashFrom(g)) + ' m now' : ''), col: '#f2d36a'};
 }
 /* ---------------- (L4.2b) the wardens: a ruin field's old towers (sites.js WARDEN) ----------------
    Within 6 km of a known site, its wardens stand ready on their towers: sentinels that don't move. Each wakes when
@@ -2175,6 +2318,7 @@ function update(dt) {
 			}
 		}
 	}
+	crashStep(dt, cz.on);   /* (L4.6) crash sites found, stripped, their recorders taken */
 	gsStep(dt, cz.on);   /* (L4.2) a site's structures and vault, surveyed from the ground (before the ground's collision check: landed too) */
 	/* proximity safety: held off stars, black holes and worlds with air; stopped at an airless world's surface */
 	safety();
@@ -3185,6 +3329,7 @@ function destroyed(n, byMe) {
 	if (n.duel) { Snd.cue('boom', 1); if (game.tgt == n) game.tgt = null; duelDown(1); return }
 	if (n.raid && game.raids && game.raids[n.raid] && (byMe || n.byWing)) game.raids[n.raid].helped++;   /* (0.6.6: a raider downed by you or your wing) */
 	if (n.warden) wardenFell(n);   /* (L4.2b) */
+	shipFalls(n, byMe);   /* (L4.6) */
 	for (const g of n.cargo || []) game.cans.push(Ca.make(g, n.s.p, n.s.v, game.t));
 	Snd.cue('boom', Math.max(0.15, Math.min(1, 3000 / (len(sub(n.s.p, s.p)) + 1))), atOf(n.s.p, n.s.v));
 	if (byMe) {
@@ -3212,9 +3357,10 @@ function cargo(dt, cruising) {
 	}
 	if (!game.hatch || cruising) return;
 	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
-	const loose = game.cans.filter(c => c.wreck);
+	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash);
 	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
 	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, yard = String(c.wreck).startsWith('gw:'), k = yard ? Ca.yardKey(c.wreck, game.pilotId, game.day) : Ob.wreckKey(c.wreck); if (yard) Ca.yardPrune(m, game.day); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
+	if (r.got.length) for (const c of held) if (!game.cans.includes(c)) Wk.tookHold(game.P, game.star.id, c.crash.x, c.crash.i);   /* (L4.6: from a fresh wreck's hold) */
 	for (const o of r.ore) { const fo = Fu.fuelOre(o.good, o.t, game.P.refineFuel); say('Refinery: ' + o.t + ' t ' + o.good + ' ore' + (fo.good != o.good ? ' into Fuel' : '') + ' · bin ' + ((game.P.refinery || {})[fo.good] || 0).toFixed(2) + ' t', '#c9a46a'); Snd.cue('scoop'); for (const g of o.made) say('Refined: 1 t ' + g + ' to the hold', '#7fd1a8') }
 	if ((r.noRefinery || r.binsFull) && (!game.saidOre || game.t - game.saidOre > 4)) { game.saidOre = game.t; say(r.noRefinery ? 'No refinery: ore can\'t be taken aboard' : 'Refinery bins full: empty one at a port (Status)', '#f2a33a') }
 	for (const g of r.got) { say('Scooped 1 t ' + g + ' · hold ' + Tr.held(game.P) + '/' + ship.cargo + ' t', '#7fd1a8'); Snd.cue('scoop') }
@@ -3483,7 +3629,7 @@ function wreckStep(dt) {
 const Yd = window.RiftYards;
 function yardVisit() { if (!Yd || !game.P || game.duel || game.air || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this system while the wrecks are here'), '#9fb0cc') }
 const yardList = () => Yd && game.P && !wingGuest() ? Yd.marks(game.P, game.day, game.P.warEvents || []) : [];
-if (DEBUG) Object.assign(window.RiftDebug, {yardList: () => yardList(), openPort: () => openPort()});
+if (DEBUG) Object.assign(window.RiftDebug, {crashFrom: g => crashFrom(g), crashCharts: () => crashCharts(), pulse: () => pulse(), kill: (n, me) => { n.cs.dead = true; destroyed(n, me) }, yardList: () => yardList(), openPort: () => openPort()});
 /* ---------------- distress signals (distress.js; the owner, 2026-12-28) ----------------
    game.ds: the signals of the pilot's own distress missions in this system: [{kind: 'distress', m (the mission), pos, radius, name,
    up (its canisters are out), crew (who waited)}]. Beside a graveyard's wrecks (gyHere); a navigation target only once the
@@ -4363,6 +4509,7 @@ function chartsNear() {
 	const near = G.inRealm('normal', () => G.starsNear(S0.x, S0.y, S0.z, CHARTS.pc)).filter(x => x.kind == 'star' && !x.rift && !x.heart).slice(0, CHARTS.max);
 	let n = 0;
 	for (const x of near) { const q = Su.ports(x, null); if (!q.length || T.portFor(x, game.day)) continue; for (const p of q) if (X.find(game.P, x.id, p.id, game.day)) n++ }
+	crashCharts();   /* (L4.6) */
 	if (n) say('The cartographer\'s charts mark ' + n + (n == 1 ? ' surface outpost' : ' surface outposts') + ' within ' + CHARTS.pc + ' pc, with no port above (the star map shows them)', '#9fb0cc');
 }
 /* (0.6.2) docking: the system's ships and shots go, unless you host a wing some of which is out in it: then they're
@@ -4829,6 +4976,7 @@ function draw() {
 			if (pd) { const ex = at.rot.slice(0, 3), ny = at.rot.slice(3, 6), col = (Su.PAD[pd.size] || Su.PAD.S).light, k = 0.6 + 0.4 * Math.sin(game.t * 4);
 				for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; glows.push({pos: add(add(add(at.pos, mul(ex, pd.c[0] + Math.cos(a) * pd.r)), mul(ny, pd.c[1] + Math.sin(a) * pd.r)), mul(at.up, 3)), radius: Math.max(2, pd.r * 0.06), col, alpha: k, scale: 3, min: 0.004}) } } }
 	}
+	crashDraw(items, cam, sun);
 	gsDraw(items, cam, sun); looseDraw(cam, sun);   /* (L4.2) the ruins on the ground; (L4.4) loose ground */
 	if (game.chase && !game.scope) items.push(Object.assign({id: 'ship', pos: s.p, rot: mat3(B.r, B.u, B.f), light: norm(sub(sun.pos, s.p)), amb: 0.15, skin: baseShip && baseShip.precursor ? -1 : SKIN.own, ...(baseShip && !baseShip.precursor && paintItem(baseShip, game.P && game.P.ship && game.P.ship.paint) || {})}, cloaked() ? {fade: [Cl.CLOAK.alpha, -1]} : {}));   /* (0.5.9: under the cloaking field, a faint ghost) */
 	if (game.chase && !game.scope && !cloaked()) lampsOf(shipLamps(ship.length, false, baseShip), s.p, B.r, B.u, B.f, baseShip && baseShip.precursor ? 0 : lampK(s, s.p, LAMPS.dt), game.t, 0, 0, cam.p);   /* (0.9.4) */
