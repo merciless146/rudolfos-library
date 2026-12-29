@@ -8,7 +8,7 @@
    - "On the near side": with the second read, a Riftborn wing has crossed to a border system of the Hearth: the edge nearest
      the Core of a power whose ports take this pilot (edge, place). It holds still away from the port until it is come near.
      Beaten, or its port warned, it is over; the pilot's standing with that power rises, and by the usual spread.
-   The act ends with both done; the Steward is then busy with its chart until Act II is built (story.js STORY.built).
+   The act ends with both done; the third read begins Act II (vaults.js) at once.
    The place is kept as the story's n, a star's id. Nothing here fails or runs out. The words are keys of story.js's TEXT, in
    English first (the owner: the other languages in a following PR).
    Pure functions on plain data: tests/rifthelm_echoes_t.js. GPL-2.0-or-later. ===== */
@@ -28,7 +28,7 @@ const on = (P, id) => !!(P.story && P.story.m[id] === 1), done = (P, id) => !!(P
 
 /* ---------- the words ---------- */
 Object.assign(Y.TEXT, {
-	'story.steward.busy': 'The Steward is at work on its chart.',
+	'story.steward.busy': 'The Steward is listening to the Lock.',
 	'story.steward.read': 'Hand it a lodestone to read ({n} aboard)', 'story.steward.where': 'Ask where another lodestone lies',
 	'story.say.voice.1': '“Hull of an unknown yard. Crew of an unknown kind. You carry a key of this house, so this house will speak to you.”',
 	'story.say.voice.2': '“I am the Steward. I keep the docks. I was told to keep them until my makers came back, and nobody has told me to stop.”',
@@ -36,7 +36,6 @@ Object.assign(Y.TEXT, {
 	'story.say.read.1': '“The first is read. It points to one place and no other: {v0}, on your side, among the crowded stars.”',
 	'story.say.read.2': '“The second points to {v1}. While I read it, the Lock let something out that it should have held. The keepers have crossed to your side, at {place}. They do not know your side from ours. They will do there what they do here.”',
 	'story.say.read.3': '“Three stones, three places: {v0}, {v1} and {v2}. The bearings are there, if they are anywhere.”',
-	'story.say.wait': '“I am setting the three against my makers’ chart, to find a way in that the crowd allows. The chart is old and the stars have moved. I will call you when it is done.”',
 	'story.steward.earlier': 'What it said before',
 	'story.call.near': 'Steward: “This is the place. They hold still. They do that before they begin.”',
 	'story.call.fight': 'Steward: “That wing is gone. The keepers will make another. It is what they are for.”',
@@ -61,8 +60,7 @@ function fill(P, more) { const v = Y.places().vaults, s = starOf(P.story && P.st
 function said(P) {
 	const S0 = P.story; if (!S0 || S0.m.voice != 2) return {now: [], before: []};
 	const f = fill(P), voice = [1, 2, 3].map(i => t('story.say.voice.' + i, f)), reads = [1, 2, 3].slice(0, S0.r).map(i => t('story.say.read.' + i, f)); if (!reads.length) return {now: voice, before: []};
-	const now = [reads.pop()]; if (Y.waiting(P)) now.push(t('story.say.wait', f));
-	return {now, before: voice.concat(reads)};
+	const now = [reads.pop()]; return {now, before: voice.concat(reads)};
 }
 
 /* ---------- vaults and anchorages in the Rift ---------- */

@@ -68,16 +68,23 @@ function know(star) {
 	try { if (unclaimed(star)) { if (ALIAS.size > 40000) ALIAS.clear(); ALIAS.set(base(star), [star.x, star.y, star.z])   /* (its place: the name is made as it is shown, in the language of the moment) */ } } catch (e) { busy = false; return false }
 	busy = false; return true;
 }
+/* a power's or a small faction's name begins with a name made as the stars' are, and a star of the same name may be noted: "the
+   Othis Syndicate" stays that (first word: the names that begin with it) */
+let PEOPLE = null;
+function people(text, w, i) {
+	if (!PEOPLE) { if (!F.ready || !F.ready() || busy) return false; const was = busy; busy = true; try { PEOPLE = new Map(); for (const m of F.majors().concat(F.minors())) { const n = m.name.replace(/^The /, ''), k = n.split(' ')[0]; PEOPLE.set(k, (PEOPLE.get(k) || []).concat(n)) } } finally { busy = was } }
+	const L = PEOPLE.get(w); return !!L && L.some(n => text.startsWith(n, i));
+}
 /* text as it is shown: every noted generated name, standing as a word, written as its sector name */
 function show(text) {
 	if (typeof text != 'string' || text.length < 3 || (!OWN.size && (!on || !ALIAS.size))) return text;
-	if (!OWN.size) return text.replace(/[A-Z][a-z]{2,}/g, w => { const p = ALIAS.get(w); return p ? placeName(p) : w });
+	if (!OWN.size) return text.replace(/[A-Z][a-z]{2,}/g, (w, i) => { const p = ALIAS.get(w); return p && !people(text, w, i) ? placeName(p) : w });
 	/* (plan Part 7) a pilot's own names come first: the longest of them that stands here ("Vesh b Lantern" before "Vesh b" before
 	   "Vesh"), then the sector's */
 	const re = /[A-Z][a-z]{2,}/g; let out = '', last = 0, m;
 	while ((m = re.exec(text))) { const w = m[0], i = m.index, L = FIRST.get(w); let rep = null, len = w.length;
 		if (L) for (const ph of L) if (text.startsWith(ph, i) && !/[\p{L}\p{N}]/u.test(text[i + ph.length] || '')) { rep = OWN.get(ph); len = ph.length; break }
-		if (rep == null && on) { const p = ALIAS.get(w); if (p) rep = placeName(p) }
+		if (rep == null && on) { const p = ALIAS.get(w); if (p && !people(text, w, i)) rep = placeName(p) }
 		if (rep != null) { out += text.slice(last, i) + rep; last = i + len; re.lastIndex = last } }
 	return out + text.slice(last);
 }
