@@ -185,7 +185,7 @@ uniform vec4 uPrec;
 uniform vec4 uVein, uVeinC;
 #endif
 #ifdef F_RSH
-uniform vec4 uRsh; uniform vec3 uRshL; uniform float uRshP[${RSH_BANDS}];
+uniform vec4 uRsh, uRshO; uniform vec3 uRshL; uniform float uRshP[${RSH_BANDS}];
 #endif
 #ifdef F_CLOUD
 /* (Ultra worlds Part 6, clouds.js) a world's clouds. uCloud: the level the field must stand above, how soft the edge, how many
@@ -211,14 +211,16 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
     by its rings; 2: the rings, shaded by the world), the rings' inner and outer edges, how dark.
     On the world: from this point towards the star, where the line crosses the rings' plane; if that is within the rings,
     as dark as the band there is thick (uRshP: each band's, a gap's 0).
+    (A tile of the world's ground has its points about its own middle, in metres: uRshO is where that middle is and how many of the
+    world's radii a metre is; nothing and 1 for the world and its rings themselves.)
     On the rings: the line towards the star passes the world's middle at some distance; under its radius, shadow (a little
     soft at the edge, as the star is not a point). */
 #ifdef F_RSH
- float rshade = 0.0;
- if (uRsh.x > 0.5 && uRsh.x < 1.5) { float lz = uRshL.z, pz = vObj.z;
-  if (abs(lz) > 1e-4 && -pz / lz > 0.0) { vec3 h = vObj + uRshL * (-pz / lz); float r = length(h.xy), k = (r - uRsh.y) / (uRsh.z - uRsh.y);
+ float rshade = 0.0; vec3 rp = vObj * uRshO.w + uRshO.xyz;
+ if (uRsh.x > 0.5 && uRsh.x < 1.5) { float lz = uRshL.z, pz = rp.z;
+  if (abs(lz) > 1e-4 && -pz / lz > 0.0) { vec3 h = rp + uRshL * (-pz / lz); float r = length(h.xy), k = (r - uRsh.y) / (uRsh.z - uRsh.y);
    if (k >= 0.0 && k < 1.0) rshade = uRsh.w * uRshP[int(min(k * ${RSH_BANDS}.0, ${RSH_BANDS - 1}.0))]; } }
- else if (uRsh.x > 1.5) { float t = -dot(vObj, uRshL); if (t > 0.0) rshade = uRsh.w * (1.0 - smoothstep(0.985, 1.015, length(vObj + uRshL * t))); }
+ else if (uRsh.x > 1.5) { float t = -dot(rp, uRshL); if (t > 0.0) rshade = uRsh.w * (1.0 - smoothstep(0.985, 1.015, length(rp + uRshL * t))); }
  d *= 1.0 - rshade;
 #endif
  /* (0.7.7) a skin: where the vertex has a place on the atlas, the skin's colour in place of the model's (its glow kept) */
@@ -874,9 +876,9 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 				if (u['uCityC[0]']) gl.uniform3fv(u['uCityC[0]'], cityCols); if (u.uCityK) gl.uniform4f(u.uCityK, n, cc && cc.locked ? 1 : 0, 0, 0); if (u.uCityA) gl.uniform3fv(u.uCityA, cc && cc.avg || cols[0]) }
 			if (u.uLivA) { if (it.liv) { gl.uniform4f(u.uLivA, it.liv.a[0], it.liv.a[1], it.liv.a[2], 0.85); gl.uniform4f(u.uLivB, it.liv.b[0], it.liv.b[1], it.liv.b[2], it.liv.L); gl.uniform4fv(u.uLivG, it.liv.g || LIV_WEDGE) } else gl.uniform4f(u.uLivA, 0, 0, 0, 0) }
 			if (u.uVein) { gl.uniform4f(u.uVein, it.vein ? it.vein[0] : 0, it.vein ? it.vein[1] : 0, it.vein ? it.vein[2] : 0, it.vein ? it.vein[3] : 1); gl.uniform4f(u.uVeinC, it.veinC ? it.veinC[0] : 0, it.veinC ? it.veinC[1] : 0, it.veinC ? it.veinC[2] : 0, it.veinC ? 1 : 0) }
-			/* (Part 5 item 5) it.rsh: {mode (1 the world, 2 its rings), inner, outer, k (how dark), bands (each band's thickness, 0 to 1)}; the way to the star in the item's own frame, from its rotation */
+			/* (Part 5 item 5) it.rsh: {mode (1 the world, 2 its rings), inner, outer, k (how dark), bands (each band's thickness, 0 to 1), at and unit (a tile of the ground: its middle, in radii, and a metre in radii)}; the way to the star in the item's own frame, from its rotation */
 			if (u.uRsh) { const r = it.rsh; if (r) { const lo = objL(it);
-					gl.uniform4f(u.uRsh, r.mode, r.inner, r.outer, r.k); gl.uniform3fv(u.uRshL, lo); if (u['uRshP[0]']) { for (let i = 0; i < RSH_BANDS; i++) rshBands[i] = r.bands && r.bands[i] || 0; gl.uniform1fv(u['uRshP[0]'], rshBands) } }
+					gl.uniform4f(u.uRsh, r.mode, r.inner, r.outer, r.k); if (r.at) gl.uniform4f(u.uRshO, r.at[0], r.at[1], r.at[2], r.unit); else gl.uniform4f(u.uRshO, 0, 0, 0, 1); gl.uniform3fv(u.uRshL, lo); if (u['uRshP[0]']) { for (let i = 0; i < RSH_BANDS; i++) rshBands[i] = r.bands && r.bands[i] || 0; gl.uniform1fv(u['uRshP[0]'], rshBands) } }
 				else gl.uniform4f(u.uRsh, 0, 1, 2, 0) }
 			/* (Part 6) it.cloud: clouds.js params() (level, edge, bands, drift, seed, epoch, blend, locked, col, alpha) */
 			if (u.uCloud) { const c = it.cloud; if (c) { gl.uniform4f(u.uCloud, c.level, c.edge, c.bands, c.drift); gl.uniform4f(u.uCloudS, c.seed, c.epoch, c.blend, c.locked ? 1 : 0); gl.uniform4f(u.uCloudC, c.col[0], c.col[1], c.col[2], c.alpha); gl.uniform3fv(u.uCloudL, objL(it)) }
@@ -913,10 +915,10 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 		}
 		const ordered = F.order !== false;
 		if (ordered) for (const g of groups.values()) g.sort((a, b) => { const ax = a.pos[0] - F.cam.p[0], ay = a.pos[1] - F.cam.p[1], az = a.pos[2] - F.cam.p[2], bx = b.pos[0] - F.cam.p[0], by = b.pos[1] - F.cam.p[1], bz = b.pos[2] - F.cam.p[2]; return ax * ax + ay * ay + az * az - (bx * bx + by * by + bz * bz) });
+		const ownLight = it => { if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac || AC0); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0); own = null } };
 		const drawSolid = it => { const m = meshes[it.id]; if (!m) return; if (off(it, m)) { culled++; return } drawSolidIn(it) };
 		const drawSolidIn = it => { const m = meshes[it.id];
-			if (it.lc) { gl.uniform3fv(u.uLC, it.lc); gl.uniform3fv(u.uAC, it.ac || AC0); own = cur } else if (own !== null && own === cur) { gl.uniform3fv(u.uLC, LC0); gl.uniform3fv(u.uAC, AC0); own = null }
-			itemU(u, it, false);
+			ownLight(it); itemU(u, it, false);
 			gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 		};
 		/* (0.9.69, docs/plan-rifthelm-perf.md Part 5) within a group whose version an instanced program has (plain or
@@ -955,7 +957,7 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
 			for (const it of faded) {
 				const m = meshes[it.id]; if (!m) continue; if (off(it, m)) { culled++; continue } u = use(progOf(verOf(Object.assign({}, it, {city: null}))));
-				itemU(u, it, true);
+				ownLight(it); itemU(u, it, true);
 				gl.bindVertexArray(m.vao); if (m.ibuf) gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n);
 			}
 			/* (u: none when nothing at all was drawn this frame: every solid and every faded item out of view, as through the telescope
