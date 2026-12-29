@@ -327,6 +327,8 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
   o.rgb *= 1.0 - ${(CL.shadow[1]).toFixed(4)} * cloudAt(normalize(cdn + uCloudL * ${(CL.shadow[0]).toFixed(4)}), cfine, chigh) * (1.0 - cloud);
   o.rgb = mix(o.rgb, uCloudC.rgb * (uAmb * uAC * (0.35 + 0.65 * max(dot(n, -uL), 0.0)) + (1.0 - uAmb) * dc * uLC), cloud * uCloudC.a); }
 #endif
+#ifdef F_MAP
+` + (MWI ? MWI.GLSL.haze : '') + `#endif
  /* (0.9.2) a settled world's cities (uCity: how thick, the world's seed): on land (vT.y), on the night side */
 
 #ifdef F_CITY
@@ -344,6 +346,9 @@ void main() { vec3 n = normalize(vN); float d = max(dot(n, uL), 0.0);
 #ifdef F_CLOUD
    /* (Part 8 item 3) under cloud the lamps fade into a soft glow: the region's own, as from afar */
    if (cloud > 0.02 && lamps > 0.0) lamps = mix(lamps, 1.2 * cityLights(dn, cityW, uCity.x, uCity.y, 1.0, clamp((site.x + 1.99) / 0.99, 0.0, 1.0)), cloud * ${(CL.under).toFixed(4)});
+#endif
+#ifdef F_MAP
+   lamps *= mapClear;   /* (Part 9 item 1: none near a mark of the Riftborn's) */
 #endif
    if (lamps > 0.0) {
 #ifdef F_CITY_GLOW
@@ -876,11 +881,13 @@ void main() { vec3 c = at(vUv), n = at(vUv + vec2(0.0, uPx.y)), s = at(vUv - vec
 			/* (Part 6) it.cloud: clouds.js params() (level, edge, bands, drift, seed, epoch, blend, locked, col, alpha) */
 			if (u.uCloud) { const c = it.cloud; if (c) { gl.uniform4f(u.uCloud, c.level, c.edge, c.bands, c.drift); gl.uniform4f(u.uCloudS, c.seed, c.epoch, c.blend, c.locked ? 1 : 0); gl.uniform4f(u.uCloudC, c.col[0], c.col[1], c.col[2], c.alpha); gl.uniform3fv(u.uCloudL, objL(it)) }
 				else gl.uniform4f(u.uCloudC, 0, 0, 0, 0) }
-			/* (Parts 4 and 5) it.map: {tex (the world whose map it is), sea, turn, east, north, look (mapworld.js), seed}; a locked world's map is turned to face the star */
+			/* (Parts 4 and 5) it.map: {tex (the world whose map it is), sea, turn, east, north, look (mapworld.js), seed, marks}; a locked world's map is turned to face the star */
 			if (u.uMapTex && it.map) { const m = it.map, k = m.look, L = objL(it), a = m.turn * 2 * Math.PI, r = Math.hypot(L[0], L[1]) || 1, t = maps.get(m.tex); maps.delete(m.tex); maps.set(m.tex, t);
 				gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMapTex, 3);
 				gl.uniform4f(u.uMapA, k.locked ? L[0] / r : Math.cos(a), k.locked ? L[1] / r : Math.sin(a), m.east, m.north); gl.uniform4f(u.uMapB, m.sea, k.ice, k.locked ? 1 : 0, k.ocean ? 1 : 0); gl.uniform4f(u.uMapC, k.flora, k.wet, m.seed, 0);
-				gl.uniform3fv(u.uMapL, L); gl.uniform3fv(u['uMapCol[0]'], k.flat || (k.flat = new Float32Array(k.cols.flat()))) }
+				gl.uniform3fv(u.uMapL, L); gl.uniform3fv(u['uMapCol[0]'], k.flat || (k.flat = new Float32Array(k.cols.flat())));
+				if (k.haze) gl.uniform4fv(u.uMapHaze, k.haze); else gl.uniform4f(u.uMapHaze, 0, 0, 0, 0);   /* (Part 9 item 1: a Wasteland's haze, and the Riftborn's marks on it, four numbers each) */
+				gl.uniform1i(u.uMapMarks, m.marks ? m.marks.length / 4 : 0); if (m.marks && m.marks.length) gl.uniform4fv(u['uMapMark[0]'], m.marks) }
 			if (u.uPrec) gl.uniform4f(u.uPrec, it.prec ? it.prec[0] : 0, it.prec ? it.prec[1] : 0, it.prec ? it.prec[2] : 0, it.prec ? it.prec[3] : 1);
 		};
 		const faded = [], cityCols = new Float32Array(12), rshBands = new Float32Array(RSH_BANDS); let own = null;   /* (own: the program last given an item's own light) */

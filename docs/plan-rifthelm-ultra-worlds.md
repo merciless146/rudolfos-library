@@ -33,7 +33,9 @@ Part 9, item 6 (missions) built (2026-12-28, the PR of branch `rw-missions`; `wa
 `tests/rifthelm_wastework_t.js`, `tests/rifthelm_wastework_browser_t.js`; "Part 9, item 6 as built" below).
 Part 9, item 8's half lights built (2026-12-28, the PR of branch `rw-lights`; "Part 9, item 8's lights as built" below).
 The Riftborn as the raiders of colonies in the Rift built (track rr, the PR of branch `rr-raiders`; `encounters.js` `raiders`, `play.js` `raidPorts`; "The raiders in the Rift as built" below).
-**Open in Part 9:** the drawing of item 1, with the dark rings about the Riftborn's marks. Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
+Part 9, item 1's drawing, with the dark rings about the Riftborn's marks, built (2026-12-29, track rm, the PR of branch `rm-waste`;
+`mapworld.js` `WASTE`, `tests/rifthelm_wasteworld_browser_t.js`; "Part 9, item 1's drawing as built" below). **Nothing is open in
+Part 9.** Nothing else built but what is listed below this paragraph. Numbers marked *start* are starting values, to be tuned in play. The questions under
 "For the owner to decide" come before Part 2 is built; Parts 1, 6, 7 and 8 do not wait on them.
 - **Part 7, items 1 to 3 and 6: built** (track U, branch `tu-ultra-setting`; `ultra.js`, `render.js`, `settings.js`): the Ultra
   quality with the offer to go back to High, the seven effects over the frame each with its switch, the nebula band and the
@@ -62,8 +64,9 @@ the manifest's format and the first hundred maps as contact sheets: [rifthelm-wo
 branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **The full sets are
 made, in a package of their own that the game brings along** (the PR of branch `rm-maps`; "Part 3 as built" below), **Each world's
 map and its drawing are built** (Part 4; Part 5, items 1 to 4: the PR of branch `rm-draw`; `mapworld.js`, `render.js` `F_MAP`;
-"Parts 4 and 5 as built" below). **Next:** the Wasteland's look (Part 9, item 1). Not built: Part 5, item 6 (landing on a mapped
-world). Slow or old computers keep today's worlds.
+"Parts 4 and 5 as built" below). **The Wasteland's look is built** (Part 9, item 1: the PR of branch `rm-waste`). **Next** (the owner, 2026-12-28: "build the rest of
+the Ultra graphics plan"): Part 5, item 6 and Part 6, item 6 (the ground made on landing, and its sky, from the same map and
+facts), then what "Item 5 as built" left (terrain tiles and the ring's asteroids in the rings' shadow). Slow or old computers keep today's worlds.
 
 ## What the game has already
 
@@ -246,8 +249,8 @@ The PR of branch `rm-draw`, 2026-12-28 (track rm; `mapworld.js`, `render.js` `F_
 
 - **Which worlds:** planets with liquid water: a living world, one with traces of life (whatever its type: a hot one is called
   Desert, a cold one Tundra), and a lifeless one with an ESI of 0.7 or more, the line the Rift's habitable worlds go by. Every water
-  world of the normal galaxy has at least traces of life, so in practice **the `habitable` set is the Wastelands'**, which wait for
-  Part 9, item 1; until then they keep their plain look. Moons and dry worlds have no maps (as decided).
+  world of the normal galaxy has at least traces of life, so in practice **the `habitable` set is the Wastelands'**, drawn in
+  colours of their own since (Part 9, item 1's drawing as built). Moons and dry worlds have no maps (as decided).
 - **Which map:** those made for a locked world, or not, and of these the quarter that suits the world best (the sea most, then
   roughness, craters, volcanoes); the world's id picks one, a turn, and a mirroring each way. The maps are on average half as far
   from the world's own share of sea as at random. A locked world's map is not turned (its middle faces the star), only mirrored, so
@@ -471,8 +474,29 @@ follows is for a system with at least one of them. Numbers are *start*.
 - **Its words:** "Wasteland world" in the navigation list, with an icon of its own (a world cracked across, with two dark
   marks); the telescope's Life line reads "Laid waste"; the survey says "A wasteland: the Riftborn are said to have held
   this world and ruined it." All in the nine languages; "Riftborn" is left as a name, as everywhere in the game.
-- **Not built:** the drawing (its colours, haze and the Riftborn's marks: with the maps and Ultra; until then it is drawn
-  with the plain rock colours), and items 2, 5 and 6 (graveyards, markets, missions).
+- **Not built with these:** the drawing (built since, the next section; at Low and High it keeps the plain rock colours), and
+  items 2, 5 and 6 (graveyards, markets, missions; built since, below).
+
+### Part 9, item 1's drawing as built
+
+The PR of branch `rm-waste`, 2026-12-29 (track rm; `mapworld.js` `WASTE`, `hazeOf`, `marks`; `render.js`; `clouds.js`;
+`tests/rifthelm_mapworld_t.js` 31 to 36, `tests/rifthelm_wasteworld_browser_t.js`; as drawn, in software:
+[worldmaps-first-hundred/wasteland.jpg](worldmaps-first-hundred/wasteland.jpg)). Where the plan was silent (every number *start*):
+
+- **At Ultra, with the maps**, as every mapped world. At Low and High a Wasteland keeps its plain rock colours, without marks.
+- **The land:** the sand and rock of any world, 45% of the way to grey and a tenth darker; where another world would have plants, dead
+  ground, a duller brown (or grey among black sand). Its ice is soiled.
+- **The sea's rule:** "mostly ice" is read as more than half of the globe past the world's ice line. None of 711 sampled Wastelands is;
+  black sand is about one in four.
+- **The haze** is dust with a fifth of the air's own colour in it. Looking straight down it hides about a fifth of the ground at 1
+  bar, up to about three tenths in the heaviest air, and most of it near the world's edge. The glow at the edge is the same dust.
+- **Its clouds** are soiled by the same dust, and cover at most 45% of it. By Part 6 a Wasteland's air, often heavy (2.3 bars in the
+  middle of the sample), would veil many of them whole, and neither the ruin nor the marks would be seen. The haze stands for the rest.
+- **The marks:** "the world's width" is read as its width as seen, its diameter: a mark is 3 to 5 hundredths of its radius across. "High
+  ground" is the highest three tenths of the land; about seven marks in ten stand there, always more than half and never all. They are
+  placed when the map has been read, in the map's own frame, so they lie with its mountains.
+- **The dark rings:** no lamp within three of a mark's widths of its edge; from there the lamps come back over another half
+  to three quarters of a width.
 
 ### Part 9, items 3, 4, 7 and 8 as built (with Part 1, item 6's raids)
 
