@@ -27,7 +27,7 @@ const F = isNode ? require('./factions.js') : root.RiftFactions;
    belt, and how rich a belt's is; disc: neighbours this near are discs; pass: the share of systems mid-pass in a
    season, how far its neighbour is looked for, and the far side's light at its strongest; heat: per second (a pulse
    laser's is 0.13 of the gauge a second), and the gauge's floor */
-const CORE = {pack: {pc: 0.5, grid: 0.5 / (Math.sqrt(3) / 2), price: 5000, offers: 6, cut: 0.25}, vein: {ring: 0.23, belt: 0.5, rich: 1.8},
+const CORE = {pack: {pc: 0.5, grid: 0.5 / (Math.sqrt(3) / 2), price: 5000, offers: 6, cut: 0.25}, steward: 0.5, vein: {ring: 0.23, belt: 0.5, rich: 1.8},
 	disc: {pc: 0.02, max: 24}, pass: {share: 0.1, pc: 0.05, light: 5}, heat: {rate: 0.0066, floor: 0.05},
 	sky: {high: {stars: 12000, boost: 1.5, haze: 0.05}, low: {stars: 3000, boost: 1.2, haze: 0.11}}};
 const coreR = () => G.REGIONS ? G.REGIONS[0][2] : 30 * G.SCALE;
@@ -67,8 +67,10 @@ function charted(P, s) {
 	for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (let k = k0 - 1; k <= k0 + 1; k++) if (C[packId(i, j, k)] != null && Math.hypot(s.x - i * g(), s.y - j * g(), s.z - k * g()) <= CORE.pack.pc) return true;
 	return false;
 }
-/* what is left of a jump's misjump chance to a star (travel.js): a quarter where it is charted */
-const misjumpK = (P, s) => charted(P, s) ? CORE.pack.cut : 1;
+/* what is left of a jump's misjump chance to a star (travel.js): a quarter where it is charted; and half of that, or of the whole,
+   everywhere in the Core with the Steward's chart (M6.5; the story's f.chart: vaults.js) */
+const steward = P => !!(P && P.story && P.story.f && P.story.f.chart);
+const misjumpK = (P, s) => (charted(P, s) ? CORE.pack.cut : 1) * (steward(P) && inCore(s) ? CORE.steward : 1);
 /* does a port's cartographers sell packs: any port in the Glow */
 const sells = (star, port) => !!port && inGlow(star);
 /* a port's offers for a day: six packs by the season's draw, and first the pack round `target` (a star: where the

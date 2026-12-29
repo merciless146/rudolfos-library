@@ -22,7 +22,7 @@ try {
 
 	/* ---- closed until its acts are built ---- */
 	{ Sy.open(false); const me = {artifacts: lode(1)}; const a = Sy.docked(me, anch, 200), b = Sy.event(me, {t: 'cross'}, 200);
-		ok('5. the story closed: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && Sy.STORY.built === 1 && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
+		ok('5. the story closed: nothing begins, nothing is kept, the Steward is not there, the journal is empty', Sy.STORY.open === false && Sy.STORY.built === 2 && !a.length && !b.length && me.story === undefined && Sy.steward(me, anch).present === false && Sy.journal(me) === null && Sy.target(me) === null) }
 	Sy.open(true); Sy.STORY.built = 3;   /* (the whole frame: as shipped only the acts that are built run, rifthelm_echoes_t.js) */
 
 	/* ---- the Steward ---- */
@@ -102,6 +102,6 @@ try {
 	{ const Pm = Sv.packPlayer, Um = Sv.unpackPlayer; ok('34. the game\'s save carries it (save.js): packed with the pilot, read back the same; an older save has none', typeof Pm == 'function' && typeof Um == 'function' && Sv.story && JSON.stringify(Sv.story.unpack(Sv.story.pack(me.story))) == JSON.stringify(me.story) && Sv.story.pack(undefined) === undefined && Sv.story.unpack(undefined) === undefined) }
 	/* ---- nothing else moves ---- */
 	{ const s = pl.vaults[0], st = G.starsNear(s.at[0], s.at[1], s.at[2], 0.001).find(x => x.id == s.star);
-		ok('35. nothing else moves: no port appears at a vault or a woken anchorage yet, and the galaxy\'s stars are as they were', T.portFor(st, 200) === null && JSON.stringify(G.system(st)) == JSON.stringify(G.system(st)) && G.HEART.id == 'heart') }
+		ok('35. nothing else moves: no port appears at a vault, nor at an anchorage no story has woken, and the galaxy\'s stars are as they were', T.portFor(st, 200) === null && pl.anchorages.flat().every(id => T.portFor(G.lookup(id, null), 200) === null) && JSON.stringify(G.system(st)) == JSON.stringify(G.system(st)) && G.HEART.id == 'heart') }
 } catch (e) { N++; console.log('FAIL (threw) ' + (e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed'); process.exit(N ? 1 : 0);

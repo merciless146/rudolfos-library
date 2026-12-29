@@ -78,14 +78,14 @@ function portsAt(star, day, space) {
 	if (sp && sp.colony) return out;
 	const S = Su(); if (!S) return out;
 	const own = sp ? null : ownerOf(star, day), holder = sp ? sp.owner || null : own.contested ? null : own.owner || null;
-	for (const q of S.ports(star, sp && sp.cls)) out.push(Object.assign({}, q, {surface: true, name: q.world + ' ' + S.KIND[q.kind].name, cls: S.KIND[q.kind].tier, owner: holder, independent: !holder}, G.wasteland(star) ? {waste: true} : null));
+	for (const q of S.ports(star, sp && !sp.woken && sp.cls)) out.push(Object.assign({}, q, {surface: true, name: q.world + ' ' + S.KIND[q.kind].name, cls: S.KIND[q.kind].tier, owner: holder, independent: !holder}, G.wasteland(star) ? {waste: true} : null));
 	return out;
 }
 /* a port in a list by its id (null if it isn't there) */
 const portById = (ports, id) => (ports || []).find(p => p.id == (id || ORBITAL)) || null;
 function portFor(star, day) {
 	/* a capital needs no look at the claims (which are slow to set up the first time) */
-	if (star.rift) return anchorage(star);
+	if (star.rift || WOKEN.has(star.id)) return anchorage(star);
 	const cap = F.majors().find(m => m.star.id == star.id);
 	if (cap) return {cls: 'halo', world: cap.home.name, owner: cap.id, capital: true, contested: false};
 	const o = ownerOf(star, day);
@@ -163,7 +163,12 @@ function havensNear(p, r) {
 }
 /* (kept for older callers: the share of Rift systems with an anchorage) */
 const ANCHORAGE = HAVENS.count / 2e6;
+/* (M6.5, docs/plan-rifthelm-core.md) the anchorages this pilot's story has woken in the Core, on this side of the Maw: their stars'
+   ids, set by the game from the story (story.js w). A lone outpost on the ground there stays as it was */
+const WOKEN = new Set();
+function wakened(ids) { if (ids) { WOKEN.clear(); for (const id of ids) WOKEN.add(id) } return WOKEN }
 function anchorage(star) {
+	if (!star.rift && WOKEN.has(star.id)) { const pl = G.system(star).planets; return pl.length ? {cls: 'trefoil', world: pl[pl.length - 1].name, owner: null, capital: false, contested: false, anchorage: true, woken: true} : null }
 	if (star.heart) return star.rift ? {cls: 'trefoil', world: null, owner: null, capital: false, contested: false, anchorage: true, maw: true} : null;
 	if (!star.rift) return null;
 	const [i, j, k] = cubeOf(at(star)); if (cubeHaven(i, j, k) != star.id) return null;
@@ -481,6 +486,6 @@ const CLOCK = {rate: 60, jumpHours: 2, laneHours: 1, phaseHours: 2};
 function clock(day) { const d = Math.floor(day), mins = Math.min(1439, Math.floor((day - d) * 1440 + 1e-6)), h = Math.floor(mins / 60), m = mins % 60, time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return {day: d, h, m, time, text: 'Day ' + d + ' · ' + time} }
 /* a length of time in days, in words: '2 hours', '1 day 6 hours', '45 minutes' */
 function span(days) { const mins = Math.round(days * 1440), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60, w = (n, u) => n + ' ' + u + (n == 1 ? '' : 's'); return [d ? w(d, 'day') : '', h ? w(h, 'hour') : '', !d && m ? w(m, 'minute') : ''].filter(Boolean).join(' ') || '0 minutes' }
-const RiftTravel = {CLOCK, clock, span, isHole, holesNear, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const RiftTravel = {wakened, CLOCK, clock, span, isHole, holesNear, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

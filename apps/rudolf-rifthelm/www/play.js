@@ -62,9 +62,9 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
-/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), and Act I (echoes.js). ?story=1 lets the frame
+/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js) and Act II (vaults.js). ?story=1 lets the frame
    of the acts not built yet run too, for the tests and a try-out */
-const Story = window.RiftStory, Echo = window.RiftEchoes, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
+const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
 const $ = id => document.getElementById(id);
@@ -313,7 +313,7 @@ async function start() {
 /* a star system: its bodies, its port (if any), meshes and sky */
 function enterSystem(star) {
 	asLeave();   /* (0.9.28: the assault you were at, recorded) */
-	game.star = star;
+	game.star = star; T.wakened(game.P && game.P.story ? game.P.story.w : []);   /* (the anchorages this pilot's story has woken: vaults.js) */
 	G.realm(star.rift ? 'rift' : 'normal');   /* the map, routes and everything near you: in the Rift, or this side */
 	const capHome = star.id == game.home.star.id;
 	/* the ports here (L2.1: a list, by id); game.port is the space port, the one the scene builds */
@@ -349,7 +349,7 @@ function enterSystem(star) {
 	game.ringNav = game.fields.filter(f => f.ring && !f.hotspot).map(ringNav); game.mines = minesHere();
 	asHere();   /* (0.9.28) */
 	gyHere();   /* (the materials plan, Part 2, item 5) */
-	yardVisit(); dsHere(); game.ns = null;
+	yardVisit(); dsHere(); game.ns = null; game.rv = null; game.vtAt = null;
 	meshes();
 }
 /* every mesh, at the graphics setting */
@@ -1175,7 +1175,7 @@ const GSITE = {far: 30000, hi: 6000, near: 6000, see: 1500, scan: 5000};
 const gsLevelled = new Set();
 function groundSites(star) {
 	const St = window.RiftSites; if (!St || !window.RiftTerrain) return [];
-	const own = game.own || {}, list = St.sitesAt(star, F.seasonOf(game.day), {space: own.contested ? 'contested' : own.owner ? 'claimed' : 'unclaimed', port: !!(game.ports || []).length, holder: own.owner || null});
+	const own = game.own || {}, list = St.sitesAt(star, F.seasonOf(game.day), {space: own.contested ? 'contested' : own.owner ? 'claimed' : 'unclaimed', port: !!(game.ports || []).length, holder: own.owner || null}).concat(vtHere() ? Vt.sites(game.P, star.id) : []);   /* (and the story's vault, for the pilot it has come to: vaults.js) */
 	const out = [];
 	for (const x of list) {
 		if (x.kind != 'field' && x.kind != 'outlier' && x.kind != 'precursor') continue;
@@ -1314,7 +1314,7 @@ function gsVault(g, pz) {
 	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it.', '#c9a46a');
 	gsFindArt(g, 'v');   /* (L4.3) the vault's find */
 	X.groundDone(P, game.star, g.x); settle();
-	const wv = St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
+	const told = vtOpened(g), wv = told && g.x.story > 0 ? 0 : St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
 	Snd.cue('docked'); gsAllDone(g); persist();
 }
 /* ---------------- (L4.4) unstable ground (unstable.js) ----------------
@@ -2211,7 +2211,7 @@ function update(dt) {
 		if (h9) { const v9 = siteVel(s.p), impact = Math.max(0, -dot(sub(s.v, v9), h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact, partV: v9});
 			if (dmg > 0) { say('Collision with the constructor at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with a constructor ship') } } }
 	game.lastStep = r;
-	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on);
+	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on);
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
 	hintStep(dt); proStep(dt, input, r);
@@ -4361,6 +4361,7 @@ function lost(how) {
 		for (const x of c.changed) say('The exchange changed ' + Math.round(x.amount).toLocaleString('en-US') + ' ' + x.from + ' into ' + Math.round(x.got).toLocaleString('en-US') + ' ' + c.code + ' for your policy', '#9fb0cc');
 		say('Insurance: a new ' + ship.name + ', fitted as before' + (c.paid > 0 ? ', once ' + Math.round(c.paid).toLocaleString('en-US') + ' ' + c.code + ' owed was settled' : '') + '.', '#f2a33a');
 	}
+	vtLost();
 	if (Ds) { const L = Ds.lose(game.P); for (const x of L) say('The ' + Ds.thing(x.m, x.n) + ' went down with the ship', '#e5484d'); if (L.length) settle() }   /* (distress.js) */
 	game.P.cargo = {}; game.P.cost = {}; game.P.combat = C.refill(ship, {hull: 1}); game.cans = [];
 	fit = M.fit(ship); arm(); game.fuelU = ship.cells; game.route = null;
@@ -4400,7 +4401,7 @@ function docked() {
 }
 /* (M6.3) what happened, told to the story (story.js event); what began or was done is said, and the journal has it */
 function storySay(x) {
-	const nm = Story.text('story.m.' + x.id);
+	const nm = Story.text('story.m.' + x.id), call = Vt && Vt.call(game.P, x.id, x.what); if (call) say(call, '#c9a0ff');
 	if (x.what == 'began') say('Journal: ' + nm + '. ' + ((Story.journal(game.P).current.find(c => c.id == x.id) || {}).text || ''), '#c9a0ff');
 	else if (x.what == 'done') say('Journal: ' + nm + ' · done', '#c9a0ff');
 	else if (x.what == 'step') say('Journal: ' + nm + ' · ' + x.n + ' of ' + x.need, '#c9a0ff');
@@ -4409,7 +4410,7 @@ function storyTell(ev) { if (!Story || !game.P) return []; const r = Echo.tell(g
 /* the Steward heard (the contact's button at a Precursor anchorage) */
 function storyHear() { if (!Story) return []; const r = Story.hear(game.P, game.port, game.day); r.forEach(storySay); if (r.length) persist(); return r }
 /* the journal's place steered for: a route plotted to its system from where you are (the star map shows it) */
-function storyPlot() { const t = Story && Story.target(game.P), st = t && (t.star == 'heart' ? G.HEART : X.starById(t.star)); if (!st) { say('The journal names no place yet', '#9fb0cc'); return false } plot(st); return true }
+function storyPlot(id) { const t = Story && ((id && ((Story.journal(game.P) || {current: []}).current.find(c => c.id == id) || {}).place) || Story.target(game.P)), st = t && (t.star == 'heart' ? G.HEART : X.starById(t.star)); if (!st) { say('The journal names no place yet', '#9fb0cc'); return false } plot(st); return true }
 /* the journal, for the pause screen (story.js journal): nothing before the story begins */
 function storyPause() {
 	const j = Story && game.P ? Story.journal(game.P) : null; if (!j) return '';
@@ -4417,8 +4418,9 @@ function storyPause() {
 }
 /* (Act I, echoes.js) the story's contacts: a lodestone handed over, the Marshals asked, the port warned, the nearest vault
    asked for (marked, and a route plotted to it). Whether anything came of it */
-function storyDo(act) {
+function storyDo(act, who) {
 	const P = game.P; if (!Echo) return false;
+	if (act == 'storytell') { if (wingGuest() || !Vt) return false; const r = Vt.choose(P, who, game.day); vtSay(r); return r.events.length > 0 }
 	if (act == 'storywhere') { const w = Echo.where(P, game.star, game.day); for (const l of w.lines) say(l, '#c9a0ff'); if (w.vault) plot(w.vault.star, true); persist(); return !!w.vault }
 	if (act == 'storywarn') { if (wingGuest() || !Echo.nearHere(P, game.star.id)) return false; return nsOver('warn') }
 	const r = act == 'stewardread' ? Echo.read(P, game.port, game.day) : act == 'storymarshals' ? Echo.ask(P, game.port, game.day) : []; r.forEach(storySay); if (r.length) persist(); return r.length > 0;
@@ -4430,7 +4432,7 @@ function nsHere() {
 	const pos = Echo.spot(st.c || st.pos, scene.bodies.filter(b => b.kind == 'planet').map(b => ({pos: b.pos, hold: b.radius + Sc.lockAlt(b)})), game.star.id);
 	say(Story.text('story.call.near'), '#c9a0ff'); return {kind: 'riftwing', name: Story.text('story.wing'), pos, radius: 60, crew: null};
 }
-const nsTargets = () => game.ns && !game.ns.crew ? [game.ns] : [];
+const nsTargets = () => [game.ns, game.rv].filter(N => N && !N.crew);
 function nsStep(cruising) {
 	if (!game.ns) { if (!Echo || !game.P || !Echo.nearHere(game.P, game.star.id)) return; game.ns = nsHere(); if (!game.ns) return }
 	const N = game.ns; if (cruising || game.docked) return;
@@ -4447,6 +4449,42 @@ function nsOver(how) {
 }
 function nsCard(Tg, target) { target.kind = Story.text('story.wing'); target.dock = {line1: Story.text('story.wing.card'), line2: Story.text('story.wing.how', {d: H.fmtDist(Echo.ACT.spring)}), col: '#e5484d'} }
 if (DEBUG) Object.assign(window.RiftDebug, {nsCard: () => { const o = {}; nsCard(game.ns, o); return o }});
+/* (Act II, vaults.js) the vaults and the rival. game.rv: its ships where they wait: {kind: 'rivalwing', name, pos, radius, crew (once
+   they attack)}, a navigation target. In the pilot's own galaxy only, as the near side is */
+const vtHere = () => !!(Vt && game.P && game.P.story && !game.duel && !game.air && !wingGuest());
+function vtSay(r) { for (const l of r.lines) say(l, /^Steward/.test(l) ? '#c9a0ff' : '#7fd1a8'); r.events.forEach(storySay); if (r.events.length || r.lines.length) persist() }
+/* a wing's ships put round a place, facing the pilot */
+function wingRound(list, c, back) { for (const n of list) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u), p = add(c, mul([q * Math.cos(a), q * Math.sin(a), u], back[0] + (back[1] - back[0]) * Math.random())); n.s.p = p; n.pos = n.s.p; n.home = c.slice(); n.s.q = Sc.lookRotation(norm(sub(s.p, p)), [0, 0, 1]) } }
+function vtCrew(N) {
+	const list = Vt.crew(game.P, game.star.id, Math.random); place(list); N.crew = list.filter(n => n.cs); if (!N.crew.length) { N.crew = null; return false }
+	for (const n of N.crew) { n.ai.fleeAt = 0; if (n.command) n.name = Story.text('story.rival.base') + ' · ' + n.name }   /* (they came for the bearing: they stay) */
+	if (game.nav == N) game.nav = null; say(Story.text('story.rival.wakes', {who: Vt.rival(game.P).name, n: N.crew.length}), '#e5484d'); Snd.cue('incoming'); return true;
+}
+function vtStep(cruising) {
+	if (game.docked || !s || !vtHere()) return; const P = game.P, id = game.star.id;
+	if (game.vtAt != id) { game.vtAt = id; vtSay(Vt.away(P, id, game.day)); vtSay({events: Vt.arrived(P, id, game.day), lines: []}) }   /* (a system reached: a bearing aboard is out of the rival's reach; the first vault's system) */
+	if (!game.rv) {
+		const w = Vt.waits(P, id); if (!w) return;
+		const worlds = scene.bodies.filter(b => b.kind == 'planet'), b = w.base ? worlds[0] : worlds.find(x => x.name == Vt.site(w.k).world); if (!b) return;
+		const bodies = worlds.map(x => ({pos: x.pos, hold: x.radius + Sc.lockAlt(x)})), out = norm(sub(b.pos, scene.bodies[0].pos)), pos = Echo.spot(add(b.pos, mul(out, b.radius + Sc.lockAlt(b))), bodies, id);
+		game.rv = {kind: 'rivalwing', name: Vt.card(P, id, '').kind, pos, radius: 60, crew: null}; say(Vt.seen(P, id), '#c9a0ff');
+	}
+	const N = game.rv; if (cruising) return;
+	if (N.crew && N.crew.every(n => n.cs.dead)) { if (game.nav == N) game.nav = null; game.rv = null; vtSay(Vt.beaten(P, id, game.day)); return }
+	if (N.crew && !N.crew.some(n => game.npcs.includes(n))) N.crew = null;   /* (left behind: back where they were) */
+	if (!N.crew && len(sub(s.p, N.pos)) < Echo.ACT.spring && vtCrew(N)) wingRound(N.crew, N.pos, Echo.ACT.back);
+}
+/* a site's vault opened: the story's? The rival's ships come down from orbit where they still wait. Whether it was one of the story's */
+function vtOpened(g) {
+	if (!vtHere() || g.x.story == null) return false; const r = Vt.opened(game.P, game.star.id, g.x.id, game.day); if (!r) return false; vtSay(r);
+	if (r.come) { if (!game.rv) vtStep(false); const N = game.rv, up = gsAt(g, [0, 0]).up, K = Vt.ACT.near;
+		if (N && !N.crew && vtCrew(N)) for (const n of N.crew) { const side = norm(cross(up, norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]))), p = add(s.p, mul(norm(add(up, mul(side, 0.9))), K[0] + (K[1] - K[0]) * Math.random())); n.s.p = p; n.pos = n.s.p; n.home = add(s.p, mul(up, 3000)); n.s.v = Fl.frameAt(Sc.worldFrame(g.body), p).v; n.s.q = Sc.lookRotation(norm(sub(s.p, p)), side) } }
+	return true;
+}
+/* the ship lost while they were at it: they have the bearing */
+function vtLost() { const N = game.rv; if (vtHere() && N && N.crew && N.crew.some(n => !n.cs.dead && game.npcs.includes(n))) vtSay(Vt.lost(game.P, game.star.id, game.day)) }
+function vtCard(Tg, target) { const c = Vt.card(game.P, game.star.id, H.fmtDist(Echo.ACT.spring)); if (c) { target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: '#e5484d'} } }
+if (DEBUG) Object.assign(window.RiftDebug, {vtCard: () => { const o = {}; vtCard(game.rv, o); return o }, gsVault: g => gsVault(g, g.Lo.plazas.find(p => p.n == g.Lo.vault.plaza))});
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
@@ -4463,7 +4501,7 @@ function openPort() {
 		warEvents: () => game.P.warEvents || [], plotTo: x => { plot(x); return !!game.route },   /* (yards.js: the rumours of ship graveyards sold in the lounge) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = () => storyPlot(); env.storyDo = act => storyDo(act); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
+	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = id => storyPlot(id); env.storyDo = (act, who) => storyDo(act, who); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
 }
 /* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
    and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
@@ -5041,6 +5079,7 @@ function hudDraw(cam) {
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'distress') dsCard(Tg, target);
 	if (Tg.kind == 'riftwing') nsCard(Tg, target);
+	if (Tg.kind == 'rivalwing') vtCard(Tg, target);
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
 	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, pad = carrierMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance : null;
 		target.kind = Tg.guest ? 'the wing\'s fleet carrier' : 'your fleet carrier'; const l2 = Tg.guest ? Tg.owner + '\'s' : 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t';

@@ -12,7 +12,8 @@ hole drawn right, the light bent round it on WebGL with a graphics card, the Cor
 light and heat. Of its list only the optional tidal flares are left out. Chart packs are sold by the Glow's ports, since no
 nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earlier as city lights (0.9.2). M6.3, the
 story's frame, is built (track K). **M6.4, Act I, is built (2026-12-28, track rs; `echoes.js`, the note `rs-act-one.md`): the
-story is open to players as far as Act I's end.** M6.5 and on: not built. Numbers are starting values for playtests.
+story is open to players as far as Act I's end.** **M6.5, Act II, is built (2026-12-29, track rs; `vaults.js`, the note
+`rs-act-two.md`): the story is open as far as Act II's end.** M6.6 and on: not built. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -219,7 +220,7 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
 
 **Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
 missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
-place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.5 to M6.8: not built.
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.6 to M6.8: not built.
 
 **Status, Act I (2026-12-28):** M6.4 is built (track rs; `echoes.js`). `STORY.open` is true and `STORY.built` 1: no mission of
 an act not yet built begins, and a pilot who has finished goes on by themselves once it is (`?story=1` lets the later acts'
@@ -233,6 +234,29 @@ frame run, for a try-out). As built, where the plan was silent:
   The wing, three Riftborn (M, S, S), holds 150 km or more off it, a navigation target, and attacks within 14 km. Beaten: 15,000
   SU and two missions' standing with that power; warned: one mission's. Warning needs no decoder. *Start* values.
 - **In a wing,** the near side is met in the pilot's own galaxy only, not in a host's.
+
+**Status, Act II (2026-12-29):** M6.5 is built (track rs; `vaults.js`). `STORY.built` is 2. As built, where the plan was silent:
+- **The Steward's Core chart** halves misjumps everywhere in the Core; where a chart pack covers a system too, half of its quarter
+  (`core.js` `misjumpK`).
+- **The vaults' sites** are Precursor sites of their own, one in each of the three systems, on the world of the system's ruin
+  and clear of it. They are there only for a pilot the story has brought to them; `sites.js` and every existing site are as they
+  were.
+- **The woken anchorages** are 4, 3 and 2 (nine, within the owner's 6 to 12): ports for the pilot whose story woke them (`travel.js`
+  `wakened`), the same docks as the Rift's. A lone outpost on the ground at one of them stays.
+- **Mission 7** ("The anchorages wake") has no entry of its own in the journal: it asks nothing. The Steward says it.
+- **Whom to tell** is asked by the Steward at any Precursor anchorage. A free port or a syndicate is the one that thinks best of
+  the pilot. At once: a power, four missions' standing by the usual spread; the Marshals, the law's good opinion and the gangs' ill
+  will; a free port, 20,000 SU for each bearing's records; a syndicate, 60,000 SU, and 40 standing lost with every great power.
+  **What each brings to the Lock is Act III's** (the war wing, the depot, the guards, the dreadnought, the free port's premium): the
+  Steward's words promise the wing, the guards and the dreadnought.
+- **The rival** waits 150 km or more off the vault's world, a navigation target, and attacks within 14 km, or comes down when the vault opens. Two
+  or three ships (M, M, S; then L, M, S; the Marshals two). For the second and third vaults the guardian pair stays away.
+- **A bearing** is the pilot's once the rival is beaten, or another system is reached. It goes to the rival only if the ship is
+  lost in the fight with them, vault opened or not; any other loss loses nothing.
+- **The command ship** (the plan's "flagship") lies in the Glow just outside the Core: L, M, M, not one of the gangs' own
+  dreadnoughts, which no single pilot could beat. Beaten, it gives back every bearing it has.
+- **In a wing,** the vaults and the rival are met in the pilot's own galaxy only, as in Act I.
+- *Start* values, all in `vaults.js` `ACT`; the fights are not play-tested.
 
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
@@ -384,7 +408,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 | **M6.2** | Night lights | | small |
 | **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large · **built** |
 | **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium · **built** |
-| **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large |
+| **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large · **built** |
 | **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large |
 | **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes if wanted | M6.6 | medium |
 | **M6.8** | Release (its number is the owner's: open question 8) | M6.1–M6.7 | small |

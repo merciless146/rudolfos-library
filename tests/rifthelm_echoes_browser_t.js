@@ -51,7 +51,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 		/* the end of the act */
 		await lode(1); await dockAt(hav); await contacts(); await press('steward', 'stewardread'); const c9 = await card('steward'); await shot('end');
 		await f.click('#port [data-screen="status"]'); await sleep(300); const j9 = await card('journal'), st = await f.evaluate(() => RiftDebug.game.P.story);
-		ok('14. the third read ends the act: the Steward is at work, the journal says the story goes on later, and Act II has not begun', /Three stones, three places/.test(c9.text) && /I will call you when it is done/.test(c9.text) && !c9.acts.length && /Act II is still being made/.test(j9.text) && st.a == 1 && !st.m.crowd && st.r == 3, [c9, j9, st]);
+		ok('14. the third read ends the act: the Steward names the three places and gives its chart, and Act II begins (rifthelm_vaults_browser_t.js)', /Three stones, three places/.test(c9.text) && /chart of the crowded stars is in your ship/.test(c9.text) && !c9.acts.length && /Through the crowd/.test(j9.text) && j9.acts.includes('storyplot') && st.a == 2 && st.m.crowd == 1 && st.r == 3, [c9, j9, st]);
 		ok('15. no errors', !errs.length, errs.slice(0, 4));
 	} finally { await close() }
 	done();

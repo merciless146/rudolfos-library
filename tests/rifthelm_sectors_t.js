@@ -24,4 +24,7 @@ const P = {explore: {sys: {}, pl: {}, sold: {}, names: {}}}; X.survey(P, w0, pl,
 ok('13. a survey is recorded under the generated names (a save made before sectors reads the same), and reads back by them', Object.keys(P.explore.pl)[0] == w0.id + '|' + pl.name && X.surveyed(P, w0.id, pl.name) && pl.name.startsWith(gen + ' '));
 Se.setOn(false); const off = Se.show('Arrived: ' + w0.name); Se.setOn(true);
 ok('14. (a switch, for tests) with the showing off the text is as written', off == 'Arrived: ' + gen && Se.show('Arrived: ' + w0.name) != off);
+{ const F0 = require('path').join(__dirname, '..', 'apps/rudolf-rifthelm/www/factions.js'), all = require(F0).majors().concat(require(F0).minors()), roots = all.map(m => m.name.replace(/^The /, '')); for (const n of roots) Se.ALIAS.set(n.split(' ')[0], [w0.x, w0.y, w0.z]);
+	const bad = roots.filter(n => Se.show('Paid by the ' + n + ': 5') != 'Paid by the ' + n + ': 5'), star = Se.show('Arrived: ' + roots[0].split(' ')[0] + ' b'); for (const n of roots) Se.ALIAS.delete(n.split(' ')[0]);
+	ok('14b. a power\'s or a gang\'s name stays its own where an unclaimed star has the same first name; the star is still shown by its sector', !bad.length && / Sector .* b$/.test(star), [bad, star]) }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
