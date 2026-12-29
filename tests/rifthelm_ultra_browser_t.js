@@ -47,9 +47,9 @@ const PORT = +(process.argv[2] || 8640);
 			const on = shot(), p = D.ultra.stats.post; fx('shafts', false); const off = shot(), p2 = D.ultra.stats.post; allOn(); return {on: p.shafts, off: p2.shafts, light: [box(on, 0.2, 0.2, 0.8, 0.8), box(off, 0.2, 0.2, 0.8, 0.8)], all: differ(on, off, 0, 0, 1, 1)} });
 		ok('7. Light shafts: the star at a world\'s limb sends light past it (off, the same view is darker)', sh.on && !sh.off && sh.light[0] > sh.light[1] && sh.all > 0.02, sh);
 		/* grain and flicker */
-		const gn = await f.evaluate(() => { allOn(); atSky(); const a = shot(), b = shot(), p = RiftDebug.ultra.stats.post; RiftDebug.game.settings.a11y.motion = true; const c = shot(), d = shot(), pm = RiftDebug.ultra.stats.post;
+		const gn = await f.evaluate(() => { allOn(); atSky(); const a = shot(), b = shot(), p = RiftDebug.ultra.stats.post; RiftDebug.game.settings.a11y.motion = true; const at = () => [...RiftDebug.s.q, ...RiftDebug.s.w].map(x => +x.toFixed(5)), c = shot(), qc = at(), d = shot(), qd = at(), pm = RiftDebug.ultra.stats.post;
 			RiftDebug.game.settings.a11y.motion = false; RiftDebug.game.settings.a11y.flash = 'on'; shot(); const pf = RiftDebug.ultra.stats.post; allOn(); fx('grain', false); shot(); const pg = RiftDebug.ultra.stats.post; allOn();
-			return {grain: differ(a, b, 0.3, 0.1, 0.7, 0.4), still: differ(c, d, 0.3, 0.1, 0.7, 0.4), p: [p.grain, p.flicker], pm: [pm.grain, pm.flicker, pm.bloom, pm.grade], pf: [pf.grain, pf.flicker, pf.bloom, pf.grade], pg: [pg.grain, pg.flicker]} });
+			return {grain: differ(a, b, 0.3, 0.1, 0.7, 0.4), still: differ(c, d, 0.3, 0.1, 0.7, 0.4), /* (red once on GitHub, 2026-12-28, not explained: what the two pictures were) */ two: [c, d].map(x => [x.w, x.h, +box(x, 0.3, 0.1, 0.7, 0.4).toFixed(3)]), way: [qc, qd], post: pm, p: [p.grain, p.flicker], pm: [pm.grain, pm.flicker, pm.bloom, pm.grade], pf: [pf.grain, pf.flicker, pf.bloom, pf.grade], pg: [pg.grain, pg.flicker]} });
 		ok('8. Film grain moves from frame to frame; with Reduce motion the sky holds still, and the flare stops flickering', gn.grain > 0.3 && gn.still < 0.02 && gn.p.join() == 'true,true' && gn.pm.join() == 'false,false,true,true', gn);
 		ok('9. Reduce flashing does the same; the grain\'s own switch leaves the flicker alone', gn.pf.join() == 'false,false,true,true' && gn.pg.join() == 'false,true', gn);
 		/* the sky */

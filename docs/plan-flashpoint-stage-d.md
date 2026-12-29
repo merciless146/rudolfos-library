@@ -105,7 +105,7 @@ battle going on while the page is not in view, and nothing pausing it).
   connection loses nothing and keeps the order); whoever comes later is told the whole first. Two tellings, one a side, so
   that item 6 holds: an enemy's health, ammunition and gear, and where a cloaked enemy is, are never sent.
 - **Item 4:** the host looks back 300 ms at most, not 200, since that includes the 100 ms the others are shown in the past.
-- **Item 8:** a guest silent for 10 s is let go and a bot has the place (net.js, `leave`); coming back to it within two minutes
+- **Item 8:** a guest silent for 10 s is let go and a bot has the place (net.js, `leave`; 45 s while they open the battle, since 2026-12-28); coming back to it within two minutes
   is the lobby's (`join`'s `kept`).
 - **Measured** on a pretended line through the relay's own code: at 25, 75 and 150 ms each way the others are shown within 5 to
   8 cm of where they were (99 in 100; 13 cm in Dreadnought); one's own soldier is put right by a few centimetres now and
@@ -370,7 +370,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and the 28th (two tests; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Then items 2 and 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -492,6 +492,17 @@ front outside any assault: it can be fought there again, both ships whole, for t
 | --- | --- | --- | --- |
 | `rifthelm_lights` 10 | 2 runs of 2 | the test: the automatic resolution goes by the real clock, and on a slow machine it fell towards half between two of the pictures compared, where most of the towns' small lamps are gone (seen here with the resolution set to half: the same failure) | automatic resolution off in it, as in the other tests that compare pictures |
 | `flashpoint_talk` 5 | 1 run | the test: a speaker's name goes from the others' screens 0.4 s after the last piece of voice, and the test looked once, which could fall into a slow machine's pause (seen here with the speaker's page held up for a second: the old test fails, the new one passes) | every name either page shows is kept while Ada talks: hers alone to her own side, none to the other |
+
+**An eighth time, 2026-12-28** (main was green at 7c90b91, 115532b and 1e699ed, red at c71a694; every failed run after 060e493 read, main's and branches'):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `flashpoint_quick` 6, and 8 and 9 after it | 3 runs (12f2b49, d75d2ec, main at c71a694) | **the game**: opening a battle stops a page for as long as it takes to make its field and its models (3.7 s here, with three pages on two cores), and after ten seconds without a word the host gave the newcomer up for lost. It worked the other way too: a host whose page stopped so long lost everyone in the room as the battle began. (Seen here with the page stopped on purpose: the same failure, to the tenth of a second of battle time) | whoever opens a battle has 45 s, until their game has played on for two; the host says that the battle begins before its page makes it; and a page that was stopped itself first reads what was said meanwhile. After that, ten seconds are ten seconds. `flashpoint_quick` 6 stops the third page for 12 s on purpose now; `flashpoint_room_t` 28 to 31 |
+| `rifthelm_airpvp` 2, 7, 12 | 1 run (main at c71a694) | the test: it took the first pilot to come for the one whose game runs the orbit, and on a slow machine the other's page can have the orbit in front of it sooner, and is given it, as it should be (seen here with the first pilot's page stopped as it opens) | it asks whose game runs the orbit; and it waits for the line it reads, where a run that a bot asked for can stand first |
+| `rifthelm_ultra` 8 | 1 run (d75d2ec; green on main at c71a694) | **not known**: with Reduce motion on, two pictures of the sky one after the other differed at 95% of their points. None of 330 pairs here did, 105 of them with the clock made to jump | not mended; the failure prints both pictures' size and light and where the ship looked |
+
+The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
+green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder (#411).
 
 Not mended in the sixth: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.
