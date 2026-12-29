@@ -64,7 +64,7 @@ const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 /* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js) and Act II (vaults.js). ?story=1 lets the frame
    of the acts not built yet run too, for the tests and a try-out */
-const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
+const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
 const $ = id => document.getElementById(id);
@@ -99,6 +99,9 @@ const starMet = id => { const st = id != null && G.byId ? G.byId(id) : null; if 
 /* (the star itself names its sector where it is known: two stars far apart can have one generated name, and by its letters alone
    the one met last would be shown) */
 const placeShown = (name, id) => { const Se = window.RiftSectors, st = id != null ? starMet(id) : null; return !Se || !name ? name || '' : st && st.name == name && !Se.owns(String(name)) ? Se.label(st) : Se.show(String(name)) };
+/* a game apart from the galaxy's own life (docs/plan-rifthelm-prologue.md): a duel, a Flashpoint battle's sky, the prologue. No raids, assaults,
+   graveyards, wakes, day's turn or ships met by chance there */
+const apart = () => !!(game.duel || game.air || game.pro);
 const at = x => [x.x, x.y, x.z];
 const owner = () => game.port ? F.byId(game.port.owner) : null;
 
@@ -198,9 +201,10 @@ async function start() {
 	/* (0.5.5) the saves: the game's own value holds the settings; 'galaxy' the galaxy the pilots share; 'pilot-1' to
 	   'pilot-6' a pilot each (save.js). The save, unless the URL asks for a particular system, port or ship */
 	const known = {powers: majors.length, ports: Object.keys(Sc.STATION), ships: [...S.ships(), ...S.precursors()].map(x => x.id)};
-	const fresh = ['power', 'port', 'ship', 'day'].some(k => Q.has(k)), duel = Q.has('duel'), air = !duel && Q.has('orbit'), own = duel || air;   /* (own: a game of its own, nothing of it saved) */
+	const fresh = ['power', 'port', 'ship', 'day'].some(k => Q.has(k)), duel = Q.has('duel'), air = !duel && Q.has('orbit'), pro = !duel && !air && Q.has('prologue'), own = duel || air || pro;   /* (own: a game of its own, nothing of it saved) */
 	let base = null, gal = null, oldGalaxy = false;
 	try { base = await RG.load() } catch (e) { base = null }
+	const setsKept = !base || !!base.settingsOnly;   /* (else an old save, its pilot in it: the ordinary game moves it, and nothing else writes there) */
 	try { gal = Sv.unpackGalaxy(await loadGalaxy()) } catch (e) { gal = null }
 	{ const b = Sv.unpack(base, known); if (b && b.oldGalaxy) oldGalaxy = true;
 	  /* a save from before 0.5.5 (one value, its pilot in it), or one loaded from such a file: the galaxy and pilot 1 */
@@ -238,6 +242,8 @@ async function start() {
 	if (duel) game.duel = {m: null, pick: Du.ROSTER[0].id, opp: null, seed: 1 + Math.floor(Math.random() * 1e6)};
 	/* (the Stage D plan, Part D8) over a Flashpoint battle: a galaxy of its own too, so that nothing said by another's game reaches this one's */
 	if (air) { const me = gal.slots[gal.cur]; game.air = {name: me && me.name || '', pick: Du.ROSTER[0].id, P: null, on: false, end: null}; game.galaxy = gal = Sv.newGalaxy(200); Wg.WING.seats = Af.AF.seats }
+	/* (docs/plan-rifthelm-prologue.md) the tutorial and prologue: a galaxy of its own, its own record, and no pilot or galaxy read or written */
+	if (pro) { await proLoad(setsKept); game.galaxy = gal = Sv.newGalaxy(Pro.PLACE.day) }
 	let originIdx = own ? 0 : ok ? sv.power : Q.has('power') ? Math.max(0, Math.min(majors.length - 1, +Q.get('power'))) : null;
 	if (originIdx == null) { $('load').style.display = 'none'; originIdx = await chooseOrigin(oldGalaxy); $('load').style.display = '' }
 	game.power = originIdx;
@@ -249,6 +255,7 @@ async function start() {
 	if (Q.has('ship') && !ok) game.P.ship.model = Q.get('ship');
 	Co.registerScrips(game.P);
 	game.homePort = !ok && Sc.STATION[Q.get('port')] ? Q.get('port') : ok && sv.version == 1 ? sv.port : 'halo';
+	if (pro) game.P.ship.model = Pro.PLACE.hull;
 	baseShip = S.hull(game.P.ship.model) || S.hull('wren');
 	/* (0.4.3) a new pilot's first ship has its guns gimballed, and (0.4.4) an Autopilot Computer */
 	if (!ok && !game.P.ship.fit) game.P.ship.fit = O.starter(baseShip);
@@ -263,7 +270,7 @@ async function start() {
 	R = Re.create(gl, {canvas2d: Q.has('canvas'), antialias: game.settings.graphics.aa});
 	loadSkins();   /* (0.7.7) */
 	loadPaints();   /* (0.9.60) */
-	enterSystem(own ? duelStar() : here || game.home.star);
+	enterSystem(pro ? G.byId(Pro.PLACE.star) : own ? duelStar() : here || game.home.star);
 	view = RG.fit(hud, (w, h) => ({w, h}));
 	/* (the 3D view's resolution: the screen's, times the Resolution setting) */
 	RG.on('resize', v => { game.lastView = v; W = v.w; Hh = v.h; sizeCanvas() });
@@ -272,6 +279,7 @@ async function start() {
 	pointers();
 	if (duel) duelArena();
 	else if (air) { airShip(); game.sweep = 0 }
+	else if (pro) launch(true);
 	else if (ok) resume(sv);
 	else {
 		/* a new game starts docked at the capital, in the starport */
@@ -299,8 +307,8 @@ async function start() {
 	if (game.docked) openPort();
 	/* (0.9.87: a debug session's clock can be stopped and stepped, for the tests and the film: RiftDebug.step) */
 	RG.loop(DEBUG ? dt => { if (!game.frozen) update(dt) } : update, DEBUG ? () => { if (!game.frozen) draw() } : draw, DUEL_LOOP);
-	if (duel) overlay('duel'); else if (air) overlay('air');
-	hud.focus();
+	if (duel) overlay('duel'); else if (air) overlay('air'); else if (pro) proStart();
+	if (!pro || !$('ov').hidden) hud.focus(); else proFocus();
 }
 /* a star system: its bodies, its port (if any), meshes and sky */
 function enterSystem(star) {
@@ -309,7 +317,7 @@ function enterSystem(star) {
 	G.realm(star.rift ? 'rift' : 'normal');   /* the map, routes and everything near you: in the Rift, or this side */
 	const capHome = star.id == game.home.star.id;
 	/* the ports here (L2.1: a list, by id); game.port is the space port, the one the scene builds */
-	game.ports = T.portsAt(star, game.day, capHome ? {cls: game.homePort, world: game.home.home.name, owner: game.home.id, capital: true} : Co.portOf(game.P, star, game.day)).concat(Co.groundPorts(game.P, star, game.day));   /* (0.5.1: and your colony's port on the ground) */
+	game.ports = T.portsAt(star, game.day, game.pro ? proPort(star) : capHome ? {cls: game.homePort, world: game.home.home.name, owner: game.home.id, capital: true} : Co.portOf(game.P, star, game.day)).concat(Co.groundPorts(game.P, star, game.day));   /* (0.5.1: and your colony's port on the ground) */
 	game.port = T.portById(game.ports, T.ORBITAL);
 	/* (0.9.8) a Precursor anchorage has a shape of its own in the scene (the port stays a small outpost otherwise); not the Marshals' at the Maw */
 	const precursorPort = p => !!(p && p.anchorage && !p.maw);
@@ -354,7 +362,7 @@ function meshes() {
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
 	R.upload('constructor', Me.constructorShip(600, quality));   /* (0.9.97: its own model) */
 	R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));   /* (0.9.100: a pilot's own fleet carrier, in their power's colour) */
-	R.upload('ore', Me.rock(1.6, 5, 'rocky'));
+	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) R.upload('progate', proGateMesh());
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
 	R.upload('blackbox', Me.box([0, 0, 0], [1.1, 0.8, 1.6], [1, 0.3, 0.05, 0.15])); { const pd = Me.box([0, 0, 0], [1.5, 1.5, 1.9], [0.84, 0.86, 0.88, 0]); for (const [c, h, col] of [[[0, 0, 2.2], [1, 1, 0.5], [0.7, 0.72, 0.75, 0]], [[0, 0, 0.9], [1.6, 1.6, 0.22], [0.95, 0.4, 0.08, 0.1]], [[0, 0, -2.1], [0.9, 0.9, 0.35], [0.2, 0.21, 0.23, 0]], [[0, 1.5, -0.3], [0.5, 0.12, 0.6], [1, 0.85, 0.55, 0.9]]]) pd.add(Me.box(c, h, col)); R.upload('pod', pd) }   /* (distress.js) */
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
@@ -431,6 +439,7 @@ function resume(sv) {
 }
 /* save now (gamekit keeps it); quietly, at most once a second */
 function persist() {
+	if (game.pro) { proSave(); return }   /* (its own record and the settings, nothing else) */
 	if (!s || !fit || game.duel || game.air || game.lostForGood) return;   /* (0.5.6: nothing of a lost Hardcore pilot is saved again) */
 	if (game.saving) { game.savePending = true; return }   /* (a save asked for meanwhile follows the one under way, so the last word is kept) */
 	game.savePending = false;
@@ -1456,7 +1465,7 @@ const gsBit = pc => isGuard(pc.struct.type) ? window.RiftSites.BITS.warden(pc.st
 const gsBitDone = (pc, rec) => pc.croft ? Ug.isDone(rec, pc.croft.n) : !!(rec.b & gsBit(pc));
 function wardenDown(g, n) { const r = X.siteRec(game.P, game.star.id, g.x.id); return !!(r && r.w != null && r.ws == F.seasonOf(game.day) && (r.w & (1 << (n - 1)))) }
 function wardensNear() {
-	if (!s || game.docked || game.duel || game.air || !wingKeeps()) return;
+	if (!s || game.docked || apart() || !wingKeeps()) return;
 	const Wd = window.RiftSites.WARDEN;
 	for (const g of game.gsites || []) {
 		const have = game.npcs.filter(n => n.warden && n.warden.g == g), d = len(sub(s.p, gsAt(g, [0, 0]).pos));
@@ -1523,7 +1532,7 @@ const raidPorts = () => (game.surfacePorts || []).concat(st && game.port && game
 const raidAt = sp => sp.space ? {pos: st.c, up: [0, 0, 1], rot: [1, 0, 0, 0, 1, 0, 0, 0, 1], r: st.def.radius} : surfacePortAt(sp);
 const raidOn = portId => Object.values(game.raids || {}).some(r => r.on && r.port == portId && r.star == game.star.id);
 function raidsStep() {
-	if (!s || game.docked || game.duel || game.air || !wingKeeps() || !window.RiftSurface) return;
+	if (!s || game.docked || apart() || !wingKeeps() || !window.RiftSurface) return;
 	game.raids = game.raids || {};
 	const day = Math.floor(game.day);
 	for (const sp of raidPorts()) {
@@ -1592,7 +1601,7 @@ function raidLooted(r, sp, alive) {
 }
 function atcOf(port) {
 	game.atc = game.atc || {};
-	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, {t: game.t, seed: game.star.id + ':' + Math.floor(game.day)})   /* (the day's number: with the clock running, its minutes changed who was on the pads from one moment to the next) */ }
+	if (!game.atc[port.id]) { const sp = (game.surfacePorts || []).find(x => x.q.id == port.id); game.atc[port.id] = Atc.make(port, sp ? (sp.layout || (sp.layout = window.RiftSurface.layout(port.kind, port.seed))) : null, Object.assign({t: game.t, seed: game.star.id + ':' + Math.floor(game.day)}, game.pro ? {busy: 0, npcRate: 0} : null))   /* (the day's number: with the clock running, its minutes changed who was on the pads from one moment to the next) */ }
 	return game.atc[port.id];
 }
 /* the ports within reach and how far: the space port (its centre) and the surface ports (their sites) */
@@ -1605,6 +1614,7 @@ function portsNear() {
 const padWord = z => ({S: 'small', M: 'medium', L: 'large', XL: 'extra-large', C: 'capital'})[z] || z;
 function requestDock() {
 	if (game.air) return airStay();
+	if (proHolds('dock')) return;
 	/* with an Autopilot Computer, N hands the ship back to it: cruise assist in cruise, docking with a clearance */
 	if (apFitted() && !game.ap) {
 		if (game.cruise.on) { apEngage('cruise'); return }
@@ -1645,7 +1655,7 @@ function cleared(at, r, oid) {
 	if (at.port.surface) { game.nav = at.sp.tgt || (at.sp.tgt = surfaceTarget(at.sp)); talk(oid, at.name + ': cleared to land, pad ' + r.pad + ' (' + padWord(r.size) + '). Set down inside its ring; five minutes.', '#7fd1a8') }
 	else if (at.port.drydock) { game.nav = dd; talk(oid, at.name + ': clearance granted, berth ' + r.pad + ', ' + H.fmtDist(len(sub(s.p, dd.c))) + ' from you. Our mouth faces away from the port: approach along the axis.', '#7fd1a8') }
 	else { game.nav = st; const D = st.def.dock; talk(oid, at.name + ': clearance granted, pad ' + r.pad + '. Approach along the axis' + (D.spins ? ', and match our spin.' : '.'), '#7fd1a8') }
-	Snd.cue('clearance');
+	Snd.cue('clearance'); proTell('cleared');
 	if (oid && !O.understands(game.P, ship, oid)) say('(Untranslated, but the docking computer has the pad: ' + r.pad + ')', '#9fb0cc');
 }
 const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -1660,7 +1670,7 @@ function atcStep() {
 		const at = (id == SITE_ID ? {port: {id}, name: 'Constructor'} : id == DRY_ID && dd && dryPort() ? {port: dryPort(), name: dd.name} : portsNear().find(x => x.port.id == id)) || {port: {id}, name: 'The port'}, oid = at.port.surface ? at.port.owner : owner() && owner().id;
 		if (e.k == 'cleared') cleared(at, e, oid);
 		else if (e.k == 'moved' && game.clearance && game.clearance.port == id) { game.clearance.queued = e.place; game.clearance.of = e.of; talk(oid, at.name + ': you are now ' + ord(e.place) + ' in the queue.', '#6cc9e8') }
-		else if (e.k == 'revoked' && game.clearance && game.clearance.port == id && !game.docked) { game.clearance = null; say('Docking clearance revoked: not down on the pad within 5 minutes. Request again (N).', '#f2a33a'); Snd.cue('refused') }
+		else if (e.k == 'revoked' && game.clearance && game.clearance.port == id && !game.docked) { game.clearance = null; proTell('revoked'); say('Docking clearance revoked: not down on the pad within 5 minutes. Request again (N).', '#f2a33a'); Snd.cue('refused') }
 	}
 }
 /* a surface port as a target (its site, turning with its world) */
@@ -1669,6 +1679,7 @@ function surfaceTarget(sp) { return {kind: 'port', surface: true, sp, name: sp.q
 function lockWhy(what) { const L = Sc.lockedBy(scene, s.p); return !L ? '' : L.alt != null ? 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(L.alt) + ' of height (its Kármán line)' : 'Mass locked by ' + L.name + ': ' + what + ' needs ' + H.fmtDist(Sc.CRUISE.lock) + ' clear' }
 function toggleCruise() {
 	if (game.air) return airStay();
+	if (proHolds('cruise')) return;
 	if (game.duel) { say('No cruise in a duel', '#f2a33a'); Snd.cue('refused'); return }
 	const cz = game.cruise; if (cruX()) { cruX().tap = true; return }   /* (0.9.90: from a touch button, a tap yields, or lets go) */
 	if (cz.on) { const r = Sc.dropOut(s, cz); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say(r.emergency ? 'Emergency drop out: the drive took a knock' : 'Dropped out of cruise', r.emergency ? '#f2a33a' : undefined); Snd.cue(r.emergency ? 'emergency' : 'drop'); if (r.emergency) damage(25); return }
@@ -1882,6 +1893,7 @@ function nextLeg() {
 function requestJump(fromAp) {
 	if ((game.driveRest || 0) > game.t && !game.jump) { driveRest('a jump'); return }   /* (0.9.89) */
 	if (game.air) return airStay();
+	if (proHolds('jump')) return;
 	if (game.duel) { say('No jumping out of a duel', '#f2a33a'); Snd.cue('refused'); return }
 	if (!fromAp && game.ap && game.ap.mode == 'align') { apOff('Jump cancelled'); if (game.jump) game.jump = null; return }
 	if (game.jump) { const ph = game.jump.phase; game.jump = null; say(ph ? 'Phase cancelled' : 'Jump cancelled'); return }
@@ -1975,6 +1987,7 @@ function portSeen() { if (game.P && game.star && game.ports && game.ports.length
 /* ---------------- the map ---------------- */
 function openMap() {
 	if (game.air) return airStay();
+	if (proHolds('map')) return;
 	if (game.duel) { say('No star map in a duel', '#f2a33a'); return }
 	game.mapOpen = true;
 	map.explore = game.P.explore; map.player = game.P; map.info = null;
@@ -2201,7 +2214,7 @@ function update(dt) {
 	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on);
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
-	hintStep(dt);
+	hintStep(dt); proStep(dt, input, r);
 	if (!game.air) explore(dt, cz.on);
 	groundScan(dt, cz.on);
 	if (!cz.on) { const pc = game.pcs; combat(dt); if (game.pcs !== pc) return; shipBumps(); if (game.pcs !== pc) return; bigBumps() }
@@ -2320,7 +2333,7 @@ function npcMesh(n) { const k = npcKey(n); if (!game.npcMeshes.has(k)) { game.np
 /* the system's cast, placed: around the port, or ahead of where you are */
 function populate() {
 	game.npcs = []; game.shots = []; game.booms = []; if (game.as) { asRecord(); game.as.on = false }
-	if (!s) return;
+	if (!s || game.pro) return;   /* (in the prologue who is there is written, not drawn by lot) */
 	const visit = game.visits++, day = Math.floor(game.day);
 	/* (0.7.8) a contested system's fight: an encounter, a skirmish or a battle, ahead of where you arrive; its waves of
 	   reinforcements come in combat() */
@@ -2349,7 +2362,7 @@ function populate() {
    that watched it where it was stand down (off to the port, or away; gone once nobody is near), and others take station about it
    where it is now. In a wing the game that keeps the system has them, about the host's carrier. */
 function carrierGuard() {
-	if (!s || game.duel || game.air || !wingKeeps()) return; const Pt = window.RiftPatrols, cs = game.cs, had = game.npcs.filter(n => n.watch && !n.cs.dead);
+	if (!s || apart() || !wingKeeps()) return; const Pt = window.RiftPatrols, cs = game.cs, had = game.npcs.filter(n => n.watch && !n.cs.dead);
 	if (cs && had.length && had.every(n => len(sub(n.watchAt, cs.pos)) < 1)) return;
 	for (const n of had) { n.watch = null; n.leaving = true; n.home = st ? st.c : add(n.s.p, mul(norm(sub(n.s.p, n.watchAt)), 1e6)) }
 	if (!cs) return;
@@ -2646,7 +2659,7 @@ function hintDue() {
 	return null;
 }
 function hintStep(dt) {
-	const S = game.settings.hints; if (!S.on || game.duel || game.air || !scene) { game.hint = null; return }
+	const S = game.settings.hints; if (!S.on || apart() || !scene) { game.hint = null; return }
 	const h = game.hint; if (cruX() || game.thrown || game.navPick || game.mapOpen || game.jump && game.jump.tunnel != null) return;
 	if (!h) { const id = game.t >= (game.hintAt || 0) && hintDue(); if (id) { const [title, text] = Cw.HINTS[id]; game.hint = {id, title, text, t: 0, secs: Cw.secs(tr(text))} } return }
 	h.t += dt; if (h.t > HINT.kept && !S.seen.includes(h.id)) S.seen.push(h.id);
@@ -2701,7 +2714,7 @@ function highMade(o, was, left) {
 }
 /* followed: those that jumped here a little before you are in cruise across the system, somewhere (item 21: nothing says where) */
 function wakeMeet() {
-	const L = (game.bound || []).filter(b => b.star == game.star.id && game.t - b.t < Kz.HIGH.meet); game.bound = []; if (!L.length || game.duel || game.air || !wingKeeps() || !scene) return [];
+	const L = (game.bound || []).filter(b => b.star == game.star.id && game.t - b.t < Kz.HIGH.meet); game.bound = []; if (!L.length || apart() || !wingKeeps() || !scene) return [];
 	const K = cruOf(), off = q => len(sub(q.p, s.p)), P = K.world.places.slice().sort((a, b) => off(b) - off(a)), far = P.filter((q, i) => !i || off(q) > 1e9); if (P.length < 2) return [];
 	return L.map(b => {
 		const n = b.n, r = Math.random, to = far[Math.floor(r() * far.length)], line = sub(to.p, s.p), p = add(s.p, mul(line, 0.05 + 0.4 * r()));
@@ -2717,7 +2730,7 @@ function highMark() { const w = game.nav; return w && w.kind == 'highwake' && ga
 function wakeMark() { const w = game.nav; return w && w.kind == 'wake' && game.wakes.includes(w) ? {p: w.p.slice(), name: wakeText(w), star: game.star.id} : null }
 /* (Part 2) and into it: a trader that has flown out from a port of this system goes on in cruise, the same ship */
 function cruDepart(n) {
-	if (game.duel || game.air || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
+	if (apart() || !wingKeeps() || !scene || n.cs.dead || n.provoked) return null;
 	const K = cruOf(); if (K.count === 0 || K.C.list.length >= CRU.most) return null;
 	const sp = n.traffic && n.traffic.sp, from = K.world.places.find(q => sp ? q.body == sp.body : q.port); if (!from || K.world.places.length < 2) return null;
 	const out = norm(sub(n.s.p, from.p)), d = Math.max(len(sub(n.s.p, from.p)), from.stop * 1.03), f = Fl.forward(n.s);
@@ -2738,7 +2751,7 @@ function cruEnter() {
 	game.tgt = null; game.sub = null; say(T0.kind == 'ship' && !T0.known && !['friend', 'wing'].includes(stanceOf(T0)) ? tr('In cruise: your target left behind in normal space') : tr('In cruise: {ship} left behind in normal space', {ship: pname(T0)}), '#9fb0cc');
 }
 function cruStep(dt) {
-	if (game.duel || game.air || !scene) { game.cru = null; game.wakes = []; return }
+	if (apart() || !scene) { game.cru = null; game.wakes = []; return }
 	wakeStep();
 	const K = cruOf(), me = game.cruise.on ? cruMe(K) : null, keeps = wingKeeps();
 	if (K.far.size || wingOn()) farAll(K, dt, keeps);   /* (0.9.104) */
@@ -3235,7 +3248,7 @@ const asNews = (text, col, cue) => { say(text, col || '#f2d36a'); if (cue) Snd.c
 /* into a system: the assault under way there, and the wrecks this season's left */
 function asHere() {
 	game.as = null; game.wrecks = []; game.asNet = null;
-	if (!game.P || !game.galaxy || game.duel || game.air || wingGuest() || game.star.rift || game.star.heart) return;
+	if (!game.P || !game.galaxy || apart() || wingGuest() || game.star.rift || game.star.heart) return;
 	const day = game.day, ev = game.P.warEvents = game.P.warEvents || [], kept = asStored(), cols = asColonies(), world = n => scene.bodies.find(b => b.kind == 'planet' && b.name == n);
 	As.settle(kept, ev, day);
 	const at = (id, b) => Ob.spot({id}, b, scene.bodies[0], st ? [{p: st.c, r: st.def.radius}] : [], En.ASSAULT.sep);
@@ -3260,7 +3273,7 @@ function asWreck(w, S0) {
    makes, a Riftborn one drawn as the broken hull it is, and what this pilot took from them back within 30 days. */
 function gyHere() {
 	game.gy = [];
-	if (!game.P || game.duel || game.air || game.star.heart || !Ca.graveyards) return;
+	if (!game.P || apart() || game.star.heart || !Ca.graveyards) return;
 	const list = Ca.graveyards(game.star, game.day, game.P.warEvents || []); if (!list.length) return;
 	const hulls = S.ships().filter(x => x.length >= 20 && x.length <= 800).sort((a, b) => a.length - b.length), small = hulls.filter(x => x.length <= 200), large = hulls.filter(x => x.length >= 135), taken = [...(st ? [{p: st.c, r: st.def.radius}] : []), ...(game.as ? [{p: game.as.S.c, r: Ob.ORB.radius}] : [])];
 	for (const f of list) {
@@ -3481,7 +3494,7 @@ function wreckStep(dt) {
    Into a system with graveyards, they are visited: the star map marks it from then on, for as long as they are there. A
    wing's guest is in the host's galaxy, with its days and wars: nothing is noted, and nothing of the guest's own is lost */
 const Yd = window.RiftYards;
-function yardVisit() { if (!Yd || !game.P || game.duel || game.air || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this system while the wrecks are here'), '#9fb0cc') }
+function yardVisit() { if (!Yd || !game.P || apart() || wingGuest() || !(game.gy || []).length) return; if (Yd.visit(game.P, game.star, game.gy, game.day)) say(tr('The star map marks this system while the wrecks are here'), '#9fb0cc') }
 const yardList = () => Yd && game.P && !wingGuest() ? Yd.marks(game.P, game.day, game.P.warEvents || []) : [];
 if (DEBUG) Object.assign(window.RiftDebug, {yardList: () => yardList(), openPort: () => openPort()});
 /* ---------------- distress signals (distress.js; the owner, 2026-12-28) ----------------
@@ -3490,7 +3503,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {yardList: () => yardList(), openPort
    telescope has identified it. In the game that keeps the system only: a wing's guest finds none, for the graveyards, the days
    and the ships there are the host's */
 const Ds = window.RiftDistress;
-const dsKey = () => !Ds || !game.P || game.duel || game.air || game.docked || wingGuest() ? '' : (game.P.missions || []).filter(m => m.kind == 'distress').map(m => m.id).join();
+const dsKey = () => !Ds || !game.P || apart() || game.docked || wingGuest() ? '' : (game.P.missions || []).filter(m => m.kind == 'distress').map(m => m.id).join();
 function dsHere() {
 	game.ds = []; game.dsKey = dsKey(); if (!game.dsKey) return;
 	for (const m of Ds.here(game.P, game.star.id)) {
@@ -3995,7 +4008,7 @@ function clockStep(dt) {
 	carrierMoveStep(); siteMoored();
 }
 /* a day's turn, once for each day (a wing's guest, set to its host's clock, may see a midnight twice) */
-function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || game.duel || game.air || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); carrierMarketTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
+function dayTurn(d0) { const d = Math.floor(game.day); if (!scene || apart() || (game.turned != null && d <= game.turned)) return; game.turned = d; settle(); colonyTurn(); carrierMarketTurn(); asReport(d0); if (!game.docked) say(T.clock(game.day).text, '#9fb0cc') }
 /* the time a jump, a lane leg, a crossing or a phase takes. (The owner, 2026-12-26: "For sessions with guests, the clock doesn't
    shift whenever they jump, only when the host does. This is to simplify the formula before true online play and server support
    is implemented.") A wing's guest's own travel adds nothing: its clock is its host's (wingFromHost) */
@@ -4332,6 +4345,7 @@ function settle() {
 function lost(how) {
 	if (game.lostForGood) return;
 	if (game.air) return airLost(how);
+	if (game.pro) return proLost(how);
 	if (!game.duel && Cr.diesForGood(game.P)) { say('Ship destroyed: ' + how, '#e5484d'); hardcoreLost(how); return }   /* (0.5.6: Hardcore) */
 	say('Ship destroyed: ' + how, '#e5484d'); Snd.cue('destroyed');
 	/* the cargo goes down with her. The insurer (insurance.js) says where you wake up, and in what: the ship as it
@@ -4377,6 +4391,7 @@ function docked() {
 	game.docked = true; portSeen(); s.v = [0, 0, 0]; s.w = [0, 0, 0]; game.ap = null; fit.o2 = fit.o2Max; game.lastPort = game.star; game.portId = game.lastPortId = game.port ? game.port.id : T.ORBITAL; game.dockPort = game.port;
 	if (game.port) Atc.docked(atcOf(game.dockedAt == 'drydock' && dryPort() ? dryPort() : game.port), 'me');
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
+	if (game.pro) return proDocked();
 	dsDeliver(game.portId);
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
 	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay) }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
@@ -4413,7 +4428,7 @@ function storyDo(act, who) {
 /* the near side's Riftborn wing: game.ns, in its system while it is there: {kind: 'riftwing', name, pos, radius, crew (its ships,
    once come near)}. A navigation target. In the pilot's own galaxy only: a wing's guest finds none in the host's */
 function nsHere() {
-	if (!Echo || !game.P || !s || !st || game.duel || game.air || game.docked || wingGuest() || !Echo.nearHere(game.P, game.star.id)) return null;
+	if (!Echo || !game.P || !s || !st || apart() || game.docked || wingGuest() || !Echo.nearHere(game.P, game.star.id)) return null;
 	const pos = Echo.spot(st.c || st.pos, scene.bodies.filter(b => b.kind == 'planet').map(b => ({pos: b.pos, hold: b.radius + Sc.lockAlt(b)})), game.star.id);
 	say(Story.text('story.call.near'), '#c9a0ff'); return {kind: 'riftwing', name: Story.text('story.wing'), pos, radius: 60, crew: null};
 }
@@ -4942,6 +4957,7 @@ function draw() {
 	if (game.nv && !M.works(fit, 'sensors')) game.nv = false;
 	const fw = Fl.forward(s), spot = game.lights && !game.docked ? {pos: add(s.p, mul(fw, ship.length * 0.5)), dir: fw, strength: SPOT.strength, cos: Math.cos(SPOT.angle * Math.PI / 180), range: SPOT.range} : null;
 	/* (0.9.4: the Canvas fallback has no lamps of its own: there they go in with the glows) */
+	proDraw(items, cam, sun);
 	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	/* (Ultra worlds Part 7) at Ultra: the frame's effects (ultra.js post: each by its switch, calmer with Reduce flashing or
@@ -6583,6 +6599,120 @@ function chatActs(body, N) {
 	});
 	const p = document.createElement('p'); p.className = 'muted small'; p.textContent = tr('Mute hides what they write until they leave; Block, always, by their name. Only on your screen: they are not told.'); if (P.size) body.querySelector('#wingWho').after(p);
 }
+/* ---------------- the tutorial and prologue (prologue.js, prologuewords.js, prologueview.js; docs/plan-rifthelm-prologue.md) ----------------
+   Its own page (?prologue), as duels are. game.pro: {rec (the record 'prologue'), S (the session: chapter, lesson, her lines), V (the panel),
+   sets (the settings may be saved: null where an old save stands in their place), by (the device in hand)}. The game tells the session what
+   happened (proTell, and proStep for the flight); it answers with what she says. Nothing is saved but the record and the settings */
+async function proLoad(setsKept) {
+	let rec = null; try { rec = await RG.load('prologue') } catch (e) {}
+	if (window.RiftSectors) RiftSectors.hold([Pro.PLACE.star, Pro.PLACE.next].map(id => G.byId(id)));   /* (Voria and Ixarmos, by their names) */
+	game.pro = {rec: Pro.sound(rec), S: null, V: null, sets: setsKept ? JSON.stringify(game.settings) : null, saving: Promise.resolve()};
+}
+/* the port that Core Security keeps there: only the prologue has it */
+const proPort = star => star.id == Pro.PLACE.star ? Object.assign({}, Pro.PLACE.port) : undefined;
+function proSave() {
+	const q = game.pro, set = JSON.stringify(game.settings), rec = JSON.stringify(q.rec), L = [];
+	if (q.kept !== rec) { q.kept = rec; L.push(['prologue', q.rec]) }
+	if (q.sets != null && q.sets !== set) { q.sets = set; L.push([undefined, {settingsOnly: true, settings: game.settings}]) }
+	if (L.length) q.saving = q.saving.then(() => Promise.all(L.map(([slot, v]) => RG.save(v, slot)))).catch(e => { if (!game.saveWarned) { game.saveWarned = true; say('Could not save: ' + e.message, '#f2a33a') } });
+	return q.saving;
+}
+/* the keyboard: in the field for the name while she asks it, else the flight's */
+function proFocus() { const i = $('proNameIn'); if (i && i.offsetParent && !game.phone) i.focus(); else hud.focus() }
+/* what does an action on the device in hand: its key, button or touch control; a stick or a slider has a wording of its own */
+const PRO_TOUCH = {dock: 'DOCK', fa: 'FA', gear: 'GEAR', target: 'TARGET', missile: 'MSL', fire: 'FIRE', fire2: 'FIRE 2'};
+function proKey(a) {
+	const by = inHand(); if (by == 'touch' && PRO_TOUCH[a]) return PRO_TOUCH[a]; if (by == 'pad' && a == 'dock') return St.keyName('pad:0');   /* (padA) */
+	const k = inKey(a); return k == tr('Unbound') ? proText('nokey') : k;
+}
+const proText = (id, fill) => Pw.text(id, {lang: I18.lang(), by: inHand(), key: proKey, fill: Object.assign({name: (game.pro && game.pro.rec.name) || Pw.text('nameless', {lang: I18.lang()})}, fill)});
+const proSimple = () => game.settings.controls.scheme == 'simple';
+function proStart() {
+	const q = game.pro; q.V = Pv.create({document, keys: on => RG.wantKeys(on), back: () => { if ($('ov').hidden) hud.focus() },
+		on: {name: v => { if (Pro.lesson(q.S)) { q.rec.name = Pro.nameOf(v); proTell('named', q.rec.name) } }, again: () => { Pro.again(q.S); Snd.cue('radio'); proShow(); q.V.repeat() }, skip: () => proSkip(), leave: () => proLeave()}});
+	game.msgs = []; if (q.rec.ch > Pro.BUILT) overlay('proEnd');   /* (gone as far as it goes: the record keeps that) */
+	else proBegin(q.rec.ch, true);
+}
+/* a chapter from its own fixed state (fixed), or straight on from the one before, with what was still being said (first) */
+function proBegin(n, fixed, first) {
+	const q = game.pro; Cr.make(game.P, {name: q.rec.name});
+	if (fixed) { fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = Pro.chapter(n).start.fuel; game.nav = null; game.ap = null; game.vision = null; game.msgs = [] }
+	q.S = Pro.begin(n, {simple: proSimple(), first}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); proNext(); persist();
+}
+/* a new lesson, or the first: what it needs put there */
+function proNext() {
+	const q = game.pro, L = Pro.lesson(q.S); if (L && L.id == 'gates' && !q.S.gates) q.S.gates = Pro.lay(s.p, Fl.forward(s), R.basis(s.q).u, st ? st.c : null);
+	q.line = null; proShow();
+}
+function proAfter(r) {
+	if (!r) return; const q = game.pro; if (!r.done) { if (r.back) proNext(); else Snd.cue('tick'); return }
+	if (!r.over) { proNext(); return }
+	const done = q.S.ch; Pro.reached(q.rec, done);
+	if (done < Pro.BUILT) proBegin(done + 1, false, q.S.lines.map(x => x.id)); else { q.V.mark(null); persist(); overlay('proEnd') }
+}
+function proTell(ev, v) { const q = game.pro; if (q && q.S) proAfter(Pro.tell(q.S, ev, v)) }
+/* a lesson passed over: what it would have left is put right */
+function proSkip() {
+	const q = game.pro, L = Pro.lesson(q.S); if (!L || game.docked) return;
+	if (L.id == 'assist' && !s.fa) toggleFA();
+	if (L.id == 'ask') { if (!st || len(sub(s.p, st.c)) > Atc.ATC.range * 0.9) launch(true); requestDock(); if (Pro.lesson(q.S) != L) return }   /* (Control gives the pad) */
+	if (L.id == 'dock') { docked(); return }
+	proAfter(Pro.skip(q.S));
+}
+/* before its lesson a thing waits: she says so */
+function proHolds(what) { const q = game.pro; if (!q || !q.S || !Pro.holds(q.S, what)) return false; if (Pro.aside(q.S, 'later.' + what)) proShow(); Snd.cue('refused'); return true }
+function proStep(dt, input, r) {
+	const q = game.pro; if (!q || !q.S || !Pro.lesson(q.S)) return;
+	/* (a controller has no way to the panel's field: A sends what stands in it) */
+	if (Pro.lesson(q.S).id == 'name' && RG.lastInput == 'pad') { const a = padButton(0); if (a && !q.a) { q.a = a; game.padAGear = true; q.rec.name = Pro.nameOf(q.V.typed()); proTell('named', q.rec.name); return } q.a = a }   /* (padAGear: letting it go asks for no docking) */
+	q.S.simple = proSimple(); if (q.S.simple && Pro.lesson(q.S).full && s.fa) { proAfter(Pro.skip(q.S)); return }
+	const rel = Fl.relative(s, frameNear());
+	for (const ev of Pro.fly(q.S, {w: s.w, v: len(rel.v), vmax: s.spec.vmax, strafe: input.strafe, fa: s.fa, p: s.p, auto: !!game.ap}, dt)) proTell(ev);
+	if (Pro.step(q.S, dt, proText)) proShow();
+}
+/* her panel as it stands: called when something changed, and each frame drawn (the device in hand, the screen's size) */
+function proShow() {
+	const q = game.pro, V = q.V, S = q.S, L = S && Pro.lesson(S); if (!V) return; if (!L || !$('ov').hidden) { V.show(null); return }
+	const id = Pro.shown(S), [n, of] = Pro.count(S), hs = game.settings.hud.size / 100, small = !!(touchShown() && (W < 700 || Hh < 500)), ins = small ? safeInset() : {t: 0};
+	if (q.line !== id) { q.line = id; Snd.cue('radio') }
+	/* (at the right, clear of the messages, the crosshair and the target's card, and under the touch buttons there. On a phone: upright, under
+	   the target's card; on its side, in the top left corner, over that card. Its buttons are in the menu there: no room for both) */
+	const land = W > Hh, row = !small && touchShown() ? Math.max(0, ...touchLayout().buttons.filter(b => b.y < 60 && b.x > W / 2).map(b => b.y + b.h + 8)) : 0;
+	const sz = small ? 12.5 : 14 * Math.max(0.85, Math.min(1.5, hs)), width = Math.round(small ? land ? Math.min(330, W / 2 - 90) : Math.min(W - 24, 420) : Math.max(280, Math.min(W * 0.31, 390 * Math.max(1, hs))));
+	V.show({who: proText('who'), chapter: proText('chapter', {n: S.ch, name: proText('ch.' + Pro.chapter(S.ch).id)}), say: proText(id), tw: proText('task'), task: proText(L.task, {n, of}), count: L.need.n || of < 2 ? '' : proText('of', {n, of}),
+		name: L.id == 'name' ? {label: proText('nameLabel'), max: Pro.TUNE.name, send: proText('send'), was: q.rec.name} : null, again: proText('again'), skip: proText('skip'), leave: proText('leave'),
+		size: sz, solid: small || !!game.settings.a11y.contrast, small, coarse: inHand() == 'touch', width, top: small ? (ins.t || 0) + (land ? 10 : 68 + 118 * hs) : Math.max(34, row), left: small ? land ? (ins.l || 0) + 10 : null : W - width - 16});
+}
+/* each frame drawn: the panel, the ring about what is meant, and the gates (sixteen buoys on a hoop, their lamps amber, green once through) */
+function proGateMesh() { const m = Me.box([Pro.TUNE.gate.r, 0, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15]); for (let i = 1; i < 16; i++) { const a = i / 16 * 2 * Math.PI; m.add(Me.box([Math.cos(a) * Pro.TUNE.gate.r, Math.sin(a) * Pro.TUNE.gate.r, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15])) } return m }
+function proDraw(items, cam, sun) {
+	const q = game.pro; if (!q || !q.S || !q.V) return; proShow();
+	const S = q.S, L = Pro.lesson(S), next = L && L.id == 'gates' ? Pro.gateNext(S) : null;
+	for (const g of L && S.gates || []) {
+		const r = cross(g.u, g.f), done = S.through.includes(g.n) || L.id != 'gates', col = done ? [0.35, 0.9, 0.55] : [1, 0.66, 0.2], al = g == next ? 1 : done ? 0.35 : 0.6;
+		items.push({id: 'progate', pos: g.p, rot: mat3(r, g.u, g.f), light: norm(sub(sun.pos, g.p)), amb: 0.25});
+		for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; LAMPS.list.push({pos: add(g.p, add(mul(r, Math.cos(a) * g.r), mul(g.u, Math.sin(a) * g.r))), radius: 5, col, alpha: al, min: 0.0016, what: 'gate'}) }
+	}
+	const to = next ? {p: next.p, r: next.r, name: proText('gate', {n: next.n})} : L && (L.id == 'ask' || L.id == 'dock') && st && !game.ap ? {p: st.c, r: st.def.radius, name: proText('port')} : null;
+	if (!to || !$('ov').hidden || game.mapOpen || game.radial) { q.V.mark(null); return }
+	const box = q.V.box.getBoundingClientRect(), at = Pv.place(project(cam, to.p), to.r, W, Hh, box.bottom); q.V.mark(Object.assign(at, {text: to.name + ' · ' + H.fmtDist(Math.max(0, len(sub(to.p, s.p))))}));
+}
+/* the ship lost: put back where the chapter begins, and nothing is held against anybody */
+function proLost(how) { const q = game.pro; say('Ship destroyed: ' + how, '#e5484d'); Snd.cue('destroyed'); if (!q.S) return; proBegin(q.S.ch, true, ['lost']) }
+function proDocked() { Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true}); proTell('docked') }
+function proLeave() { persist(); game.pro.saving.then(() => { location.href = RiftChoice.url('rifthelm', 'rifthelm') }) }
+/* the pause menu's own buttons there (the panel's too, for a keyboard alone: Tab is a flight key) */
+function proMenu(button, close) {
+	const q = game.pro, on = Pro.lesson(q.S), p = document.createElement('p'); p.className = 'small'; p.id = 'proLeft'; p.textContent = proText('left'); $('ovBody').querySelector('h1').after(p);
+	if (on) { button(proText('again'), () => { close(); Pro.again(q.S); proShow() }).id = 'proMenuAgain'; button(proText('skip'), () => { close(); proSkip() }).id = 'proMenuSkip'; button(proText('restart'), () => { close(); proBegin(q.S.ch, true) }).id = 'proRestart' }
+	button(proText('leaveAll'), () => proLeave()).id = 'proMenuLeave'; proShow();
+}
+/* as far as it is built */
+function proEnd(body, button, close) {
+	RG.pause(); proShow(); body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT"></h1><p id="proEndText"></p>'; $('ovT').textContent = proText('end'); $('proEndText').textContent = proText('end1');
+	button(proText('leaveAll'), () => proLeave(), true).focus(); button(proText('from1'), () => { close(); proBegin(1, true) }).id = 'proAgain1';
+}
+if (DEBUG) Object.assign(window.RiftDebug, {pro: {begin: (n, f) => proBegin(n, f !== false), tell: (e, v) => proTell(e, v), skip: () => proSkip(), text: (i, f) => proText(i, f), docked: () => docked(), lost: () => proLost('a test'), apart: () => apart()}});
 function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
 	const close = () => { ov.hidden = true; RG.resume(); if (Port.isOpen()) Port.focus(); else hud.focus() };   /* (0.9.23: back to the port when it's open) */
@@ -6596,12 +6726,13 @@ function overlay(kind) {
 		button(tr('Resume'), close, true).focus();
 		button(tr('Settings'), () => openSettings(() => overlay(kind)));
 		/* (0.5.0) duels: their own page; nothing of the game is touched */
+		if (game.pro) { proMenu(button, close); return }
 		if (game.air) { button(tr('Leave the battle'), () => airQuit()); ov.hidden = false; return }
 		if (game.duel) { if (!game.duel.net) button('Choose ship', () => overlay('duel')); button('Leave duels', () => { location.href = location.pathname }); ov.hidden = false; return }
 		button(tr('Wing'), () => overlay('wing'));   /* (0.6.1) */
 		if (!wingOn()) button('Duels', () => { persist(); setTimeout(() => { location.href = location.pathname + '?duel' }, 300) });
 		if (!wingOn()) button(tr('Fly over a battle'), () => { persist(); setTimeout(() => { location.href = location.pathname + '?orbit' }, 300) });
-		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), 'galaxy-rev', ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1)), ...Array.from({length: Sv.SLOTS}, (_, i) => 'merc-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot; 0.9.15: and every mercenary) */
+		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), 'galaxy-rev', 'prologue', ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1)), ...Array.from({length: Sv.SLOTS}, (_, i) => 'merc-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot; 0.9.15: and every mercenary) */
 		button(tr('Load from a file'), () => RG.importSave().then(() => location.reload(), e => say(e.message, '#f2a33a')));
 		/* (0.5.5) the pilots' screen (a new pilot, another pilot, or wiping the galaxy) */
 		button(tr('Your pilot'), () => overlay('career'));
@@ -6614,6 +6745,7 @@ function overlay(kind) {
 	if (kind == 'duel') duelPick(body, button, close);
 	if (kind == 'air') airScreen(body, button, close);
 	if (kind == 'airOver') airOver(body, button, close);
+	if (kind == 'proEnd') proEnd(body, button, close);
 	if (kind == 'duelOver') duelOver(body, button, close);
 	if (kind == 'duelWait') duelNetWait(body, button, close);
 	if (kind == 'duelEnd') duelNetEnd(body, button, close);

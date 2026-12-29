@@ -49,8 +49,11 @@ const pad = v => String(Math.min(Math.pow(10, SECTOR.digits) - 1, Math.max(0, Ma
 const word = () => { const I = !isNode && root.RiftI18n; return I && I.T ? I.T('Sector') : 'Sector' };
 function placeName(p) { const s = sectorAt(p); return s.name + ' ' + word() + ' ' + s.at.map(pad).join('-') }
 /* is a star unclaimed: in no power's space and on no front, and of the galaxy itself (not the Rift, not the Maw)? */
+/* systems that somebody keeps in this game though no power claims them (the prologue's: Core Security's school): called by their own names */
+const HELD = new Set();
+function hold(stars) { HELD.clear(); for (const s of stars || []) if (s) { HELD.add(s.id); ALIAS.delete(base(s)) } }
 function unclaimed(star) {
-	if (!star || star.rift || star.heart || String(star.id).startsWith('R:')) return false;
+	if (!star || HELD.has(star.id) || star.rift || star.heart || String(star.id).startsWith('R:')) return false;
 	const c = F.claimAt([star.x, star.y, star.z]); return !c.owner && !c.contested;
 }
 /* the name a star is shown by: its sector's for an unclaimed one, else its own */
@@ -103,6 +106,6 @@ function showIn(el) {
 	while ((node = w.nextNode())) { const t = node.nodeValue, u = t && t.length > 2 ? show(t) : t; if (u !== t) { node.nodeValue = u; n++ } }
 	return n;
 }
-const RiftSectors = {own, owns, word, showIn, SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
+const RiftSectors = {hold, own, owns, word, showIn, SECTOR, GENERA, sectorAt, nameOf, inBlock, all, placeName, unclaimed, label, base, know, show, setOn, ALIAS};
 if (isNode) module.exports = RiftSectors; else root.RiftSectors = RiftSectors;
 })(this);
