@@ -13,6 +13,8 @@
    claims within one jump. Outfitting: the ship's modules in four categories (core, internal, external, utility),
    bought, swapped and stored; linguistic decoders loaded with languages. A port whose people you can't understand
    (no decoder for their language) keeps its services closed, fuel excepted.
+   env.school: the prologue's port, kept by Core Security, which is no power (play.js proSchool): its name, its board and its
+   desk in place of a power's, and what it does for a learner (may).
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
@@ -276,8 +278,8 @@ function render() {
 	const fuelCost = Tr.refuelCost(ship, env.fuel(), mkt), repCost = Tr.repairCost(ship, env.fit, mkt, env.day, hull()), stock = restockCost();
 	/* (0.9.23, the owner, 2026-12-15: the escape menu in port as in flight) the menu's button first, for the mouse and touch;
 	   Esc, P and a controller's Menu open it too (play.js actions) */
-	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(o ? o.name.replace(/^The /, '') : env.port.maw ? 'The Interstellar Marshals · the Maw · no-fire zone' : env.port.anchorage ? 'Precursor anchorage · ' + (env.port.woken ? 'the Core' : 'the Rift') : 'free traders') + (mkt.contested ? ' · contested' : '') + '</span></div><div class="pt-stats">'
-		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', 'SU, via free traders'))
+	const top = '<header class="pt-top"><button class="pt-menu" data-act="menu" aria-label="Menu (Esc)" title="Menu (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="pt-name"><b>' + esc(env.stationName) + '</b><span>' + esc(o ? o.name.replace(/^The /, '') : env.school ? env.school.text('school') : env.port.maw ? 'The Interstellar Marshals · the Maw · no-fire zone' : env.port.anchorage ? 'Precursor anchorage · ' + (env.port.woken ? 'the Core' : 'the Rift') : 'free traders') + (mkt.contested ? ' · contested' : '') + '</span></div><div class="pt-stats">'
+		+ stat('Day', '<span data-clock>' + clockText(env.day) + '</span>', false, true) + (cur != 'SU' ? stat(o.currency.name.split(' ').pop(), E.rate(cur, env.day).toFixed(3) + ' ' + cur + '/SU') : stat('Trade', env.school ? env.school.text('trade') : 'SU, via free traders'))
 		+ stat('Cargo', Tr.held(pl) + '/' + ship.cargo + ' t') + stat('Legal', pl.bounties && Object.keys(pl.bounties).length ? 'Wanted' : 'Clean')
 		+ stat('Wallet', cur != 'SU' ? money(pl.wallet[cur] || 0, cur) : fmt(Tr.walletSU(pl, env.day)) + ' SU in all', true) + '</div></header>';
 	const svc = '<div class="pt-svc">' + svcBtn('refuel', 'Refuel', fuelCost > 0.005 ? money(fuelCost, cur == 'SU' ? 'SU' : cur) + ' · ' + cellsTxt() : 'Tanks full · ' + cellsTxt(), fuelCost <= 0.005)
@@ -329,16 +331,16 @@ function body() {
 }
 function station() {
 	const st = env.star, sy = G.system(st), o = holder() ? F.byId(holder()) : null, me = P();
-	const rows = [['Star', (st.cls || st.kind) + ' class · ' + st.M.toFixed(2) + ' suns'], ['Port', (env.port.capital ? 'Capital · ' : '') + env.stationName], ['From the centre', fmt(G.mRad(st.x, st.y, st.z)) + ' pc'],
-		['Holder', o ? o.name.replace(/^The /, '') + (mkt.contested ? ' (contested)' : '') : env.port.maw ? 'the Interstellar Marshals (neutral), who keep a no-fire zone around it' : env.port.anchorage ? 'nobody: an old Precursor dock, still working' : 'nobody: free traders'], ['Your standing', o ? R.tier(me.rep[o.id] || 0) + ' (' + Math.round(me.rep[o.id] || 0) + ')' : '—']];
+	const rows = [['Star', (st.cls || st.kind) + ' class · ' + st.M.toFixed(2) + ' suns'], ['Port', (env.port.capital && !env.school ? 'Capital · ' : '') + env.stationName], ['From the centre', fmt(G.mRad(st.x, st.y, st.z)) + ' pc'],
+		['Holder', o ? o.name.replace(/^The /, '') + (mkt.contested ? ' (contested)' : '') : env.school ? env.school.text('holder') : env.port.maw ? 'the Interstellar Marshals (neutral), who keep a no-fire zone around it' : env.port.anchorage ? 'nobody: an old Precursor dock, still working' : 'nobody: free traders'], ['Your standing', o ? R.tier(me.rep[o.id] || 0) + ' (' + Math.round(me.rep[o.id] || 0) + ')' : '—']];
 	{ const at = artAt(); if (at) rows.push(['Technology', 'level ' + at.level + ' of ' + At.TECH.most + (at.artificer ? ' · artificer' + (At.here(at, env.port) ? '' : ' at the main port') : '')]) }
 	if (Hg.services(env.port).precursor) rows.push(['Yard and outfitters', 'every hull and module there is, and the Precursors\' own work']);
 	const allies = o ? F.majors().filter(m => m.id != o.id && F.relation(o.id, m.id) > 0) : [], enemies = o ? F.majors().filter(m => F.relation(o.id, m.id) < 0) : [];
 	const rc = m => rel(m.id) < 0 ? ' class="bad"' : rel(m.id) > 0 ? ' class="good"' : '';
-	return h1('Station', o ? (env.port.capital ? 'The ' + o.name.replace(/^The /, '') + '\'s capital' : 'A port of the ' + o.name.replace(/^The /, '')) : '')
+	return h1('Station', o ? (env.port.capital ? 'The ' + o.name.replace(/^The /, '') + '\'s capital' : 'A port of the ' + o.name.replace(/^The /, '')) : env.school ? env.school.text('keeps') : '')
 		+ '<div class="pt-grid3"><section class="pt-card"><h2>System</h2><div class="pt-big">' + esc(st.name) + '</div><dl>' + rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl><div class="pt-chips">' + sy.planets.map(p => '<span' + (p.name == env.port.world ? ' class="on"' : '') + '>' + esc(p.type) + (p.alive ? ' · life' : '') + '</span>').join('') + '</div></section>'
 		+ '<section class="pt-card"><h2>Relations</h2><h3 class="good">Allies</h3>' + (allies.map(m => '<p' + rc(m) + '>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</p>').join('') || '<p class="muted">none</p>') + '<h3 class="bad">At war with</h3>' + (enemies.map(m => '<p' + rc(m) + '>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</p>').join('') || '<p class="muted">none</p>') + '</section>'
-		+ '<section class="pt-card"><h2>You</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, env.day)) + ' SU</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hold</dt><dd>' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</dd></dl><button class="pt-ghost" data-screen="market">Open the market</button></section></div>';
+		+ '<section class="pt-card"><h2>You</h2><dl><dt>Origin</dt><dd>' + esc(env.school ? env.school.text('origin') : nm(me.origin)) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, env.day)) + ' SU</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hold</dt><dd>' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</dd></dl><button class="pt-ghost" data-screen="market">Open the market</button></section></div>';
 }
 function market() {
 	/* (the goods it trades first: what it sells, then what it buys, then the rest, quoted but not traded) */
@@ -349,7 +351,7 @@ function market() {
 	const profit = have && me.cost[g] && q.buy ? (q.su - me.cost[g]) * Math.min(have, q.demand) : null;
 	const noMoney = cur != 'SU' && !(me.wallet[cur] > 0);
 	const econLine = ' · ' + mkt.economyName + ' economy · serves ' + T.fmtPop(mkt.people) + ' people';
-	return h1('Market', (cur != 'SU' ? 'Prices in ' + cur + '; SU = standard units' : env.port.woken ? 'The anchorage trades in SU with whoever comes, taking your coin at an 8% cut' : env.port.anchorage ? 'The anchorage trades in SU with whoever comes, taking your coin at an 8% cut; the Rift\'s goods fetch half what they do across the Maw' : 'Fought over: free traders deal in SU, taking your coin at an 8% cut') + econLine)
+	return h1('Market', (cur != 'SU' ? 'Prices in ' + cur + '; SU = standard units' : env.school ? env.school.text('market') : env.port.woken ? 'The anchorage trades in SU with whoever comes, taking your coin at an 8% cut' : env.port.anchorage ? 'The anchorage trades in SU with whoever comes, taking your coin at an 8% cut; the Rift\'s goods fetch half what they do across the Maw' : 'Fought over: free traders deal in SU, taking your coin at an 8% cut') + econLine)
 		+ '<div class="pt-split"><section class="pt-card pt-table" role="list"><div class="pt-thead"><span>Good</span><span class="num">Price ' + cur + '</span><span class="num">Value SU</span><span class="num">Stock / demand</span><span class="num">Held</span><span class="num">Paid SU</span></div>' + rows + '</section>'
 		+ '<aside class="pt-card pt-side"><span class="pt-label">Selected</span><div class="pt-big">' + g + '</div><dl><dt>Price</dt><dd>' + fmt(q.price, 1) + ' ' + cur + '/t</dd><dt>Value</dt><dd>' + fmt(q.su, 1) + ' SU</dd><dt>In stock</dt><dd>' + (q.none ? 'None' : q.stock + ' t') + '</dd><dt>Port wants</dt><dd>' + (q.buy ? q.demand + ' t' : 'None') + '</dd><dt>In your hold</dt><dd>' + have + ' t</dd><dt>Free space</dt><dd>' + Tr.free(me, env.ship) + ' t</dd>'
 		+ (profit != null ? '<dt>If sold here</dt><dd class="' + (profit >= 0 ? 'good' : 'bad') + '">' + (profit >= 0 ? '+' : '') + fmt(profit) + ' SU</dd>' : '') + '</dl>'
@@ -381,6 +383,7 @@ const offersHere = (me, d) => En.offers(me, env.port, d, assaultsNow().filter(a 
 function storyNews() { const Ed = window.RiftEnding, l = Ed && !env.wingGuest ? Ed.news(P(), env.day) : []; return l.length ? '<div id="storynews"><h2>' + esc(window.RiftStory.text('story.news')) + '</h2>' + l.map(x => '<p>' + esc(x) + '</p>').join('') + '</div><h2>War contracts</h2>' : '' }
 function bulletin() {
 	const o = holder(), me = P();
+	if (env.school) return env.school.board();
 	if (Wo && Wo.posts(env.star, env.port)) return workBoard(me);
 	if (!o) return h1('Bulletin board') + '<section class="pt-card pt-narrow"><p>No great power posts here while the system is fought over.</p></section>';
 	const ms = offersHere(me, env.day), xs = X.offers(me, env.star, env.port, env.day), ss = Ct.offers(me, env.star, env.port, env.day), held = (me.missions || []).length, here = [env.star.x, env.star.y, env.star.z];
@@ -465,7 +468,7 @@ function rumourList() {
 	return Y.rumours(P(), env.day, env.warEvents()).map(x => '<div class="pt-claim"><div><b>' + esc(x.star.name) + '</b><span class="muted small">' + esc((x.star.rift ? 'In the Rift · ' : pc([env.star.x, env.star.y, env.star.z], [x.star.x, x.star.y, x.star.z]).toFixed(1) + ' pc from here · ') + (x.list.length > 1 ? x.list.length + ' ship graveyards' : 'a ship graveyard') + ' · ' + Y.daysWord(x.left)) + '</span></div><button class="pt-ghost" data-act="rumourplot" data-k="' + esc(x.id) + '">Plot a route</button></div>').join('');
 }
 function rumourCard() {
-	const Y = Yd(); if (!Y || !env.warEvents || env.carrier || env.wingGuest) return '';
+	const Y = Yd(); if (!Y || !env.warEvents || env.carrier || env.wingGuest || env.school) return '';
 	const list = rumourOffers(), mine = rumourList();
 	const rows = list.map(o => '<div class="pt-claim"><div><b>Word of a ship graveyard</b><span class="muted small">' + esc((o.rift ? 'In the Rift: a dimensional phaser gets you there' : 'About ' + Math.max(1, Math.round(o.d)) + ' pc from here') + ' · ' + (o.age == null ? 'old wrecks, there for good' : 'the fighting ended ' + (o.age < 1 ? 'today' : o.age == 1 ? 'a day ago' : o.age + ' days ago') + ', ' + Y.daysWord(o.left))) + '</span></div><button class="pt-primary" data-act="rumour" data-k="' + esc(o.id) + '">Buy · ' + money(o.price * rateHere(), here()) + '</button></div>').join('');
 	return '<section class="pt-card" id="rumours"><h2>Rumours</h2><p class="muted small">Crews talk of where the wrecks lie. A rumour names one system with a ship graveyard; the star map marks it once you have been there.</p>' + (rows || '<p class="muted">Nobody here has word of a ship graveyard today. They come when a war leaves a system.</p>') + (mine ? '<h3>Heard</h3>' + mine : '') + '</section>';
@@ -1023,24 +1026,24 @@ function contacts() {
 	const opt = (c, s) => '<option value="' + c + '"' + (c == s ? ' selected' : '') + '>' + c + ' · ' + esc(issuer(c).currency.name) + '</option>';
 	const bounty = o && me.bounties ? me.bounties[F.byId(o).currency.code] || 0 : 0;
 	const fronts = o ? F.wars().filter(w => w.a == o || w.b == o) : [];
-	return h1('Contacts', o ? 'The ' + nm(o) + '\'s authority, war office and exchange' : 'Free traders only')
-		+ '<div class="pt-grid3"><div class="pt-col"><section class="pt-card"><h2>Authority</h2><dl><dt>Legal status</dt><dd>' + (bounty ? 'Wanted' : 'Clean') + '</dd><dt>Standing</dt><dd>' + (o ? R.tier(me.rep[o] || 0) + ' (' + Math.round(me.rep[o] || 0) + ')' : '—') + '</dd><dt>Bounty here</dt><dd>' + (bounty ? money(bounty, F.byId(o).currency.code) : 'none') + '</dd></dl><button class="pt-ghost" data-act="paybounty"' + (!bounty || (me.wallet[F.byId(o).currency.code] || 0) < bounty ? ' disabled' : '') + '>Pay the bounty</button></section>'
+	return h1('Contacts', o ? 'The ' + nm(o) + '\'s authority, war office and exchange' : env.school ? env.school.text('contacts') : 'Free traders only')
+		+ '<div class="pt-grid3"><div class="pt-col">' + (env.school ? env.school.desk() : '') + '<section class="pt-card"><h2>Authority</h2><dl><dt>Legal status</dt><dd>' + (bounty ? 'Wanted' : 'Clean') + '</dd><dt>Standing</dt><dd>' + (o ? R.tier(me.rep[o] || 0) + ' (' + Math.round(me.rep[o] || 0) + ')' : '—') + '</dd><dt>Bounty here</dt><dd>' + (bounty ? money(bounty, F.byId(o).currency.code) : 'none') + '</dd></dl><button class="pt-ghost" data-act="paybounty"' + (!bounty || (me.wallet[F.byId(o).currency.code] || 0) < bounty ? ' disabled' : '') + '>Pay the bounty</button></section>'
 		+ '<section class="pt-card"><h2>War office</h2>' + (o ? fronts.map(w => { const en = w.a == o ? w.b : w.a; return '<div class="pt-front"><span>Front vs ' + esc(nm(en)) + '</span><span class="gold">' + w.systems.length + ' systems</span></div>' }).join('') || '<p class="muted">At peace.</p>' : '<p class="muted">None here.</p>')
 		+ (o ? warAssaults(o, d) : '')
 		+ (o ? '<p class="small">' + (me.commission ? 'Commissioned with the ' + esc(nm(me.commission)) + '.' : 'A commission makes your kills on contested ground count double for this power, and its enemies\' ships fight you on sight.') + '</p><button class="pt-ghost" data-act="enlist"' + (me.commission == o || rel(o) < 0 ? ' disabled' : '') + '>' + (me.commission == o ? 'Commissioned here' : 'Enlist with the ' + esc(nm(o))) + '</button>' : '') + '</section>'
 		+ stewardCard()
-		+ insurance()
+		+ (env.school ? '<section class="pt-card"><h2>Insurance</h2><p class="small">' + esc(env.school.text('insurance')) + '</p></section>' : insurance())
 		+ salvageCard()
 		+ artificer()
 		+ broker()
 		+ merchant()
-		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : env.star.rift ? 'No power files claims in the Rift: claim a system within one jump and build a port there, independent.' : env.port.woken ? 'No claims are filed in the Core.' : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o || env.star.rift ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
+		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : env.star.rift ? 'No power files claims in the Rift: claim a system within one jump and build a port there, independent.' : env.school ? esc(env.school.text('claims')) : env.port.woken ? 'No claims are filed in the Core.' : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o || env.star.rift ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
 		+ '<section class="pt-card pt-span2"><h2>Exchange</h2>' + (o ? '<p class="muted small">Spread: 1.5% for the ' + esc(nm(o)) + '\'s own coin, 3% for an ally\'s, 5% for a neutral\'s; an enemy\'s coin is refused.</p>'
 		+ '<div class="pt-form"><label>From<select data-ex="from">' + heldCodes.map(c => opt(c, ex.from)).join('') + '</select></label><label>To<select data-ex="to">' + codes.map(c => opt(c, ex.to)).join('') + '</select></label><label>Amount<input data-ex="amount" inputmode="decimal" value="' + esc(ex.amount) + '" placeholder="0"></label></div>'
 		+ '<div class="pt-btns"><button class="pt-ghost" data-act="expct" data-n="0.25">25%</button><button class="pt-ghost" data-act="expct" data-n="0.5">50%</button><button class="pt-ghost" data-act="expct" data-n="1">All</button>'
 		+ '<button class="pt-primary" data-act="exchange"' + (!q || !q.ok || !amt || amt > (me.wallet[ex.from] || 0) ? ' disabled' : '') + '>Change</button></div>'
 		+ '<p class="small">' + (!q ? 'Pick two different currencies.' : !q.ok ? esc(q.why) : 'You receive ' + fmt(amt ? q.amount : 0, 2) + ' ' + ex.to + ' · rate ' + E.crossRate(ex.from, ex.to, d).toFixed(4) + ' · spread ' + (q.spread * 100).toFixed(1) + '%') + '</p>'
-		+ '<div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>' : '<p>Free traders change money at an 8% cut when you buy or sell.</p>') + '</section></div>';
+		+ '<div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>' : '<p>' + (env.school ? esc(env.school.text('money')) : 'Free traders change money at an 8% cut when you buy or sell.') + '</p>') + '</section></div>';
 }
 /* (0.9.32) the war office's news of the power's assaults: those under way, and those ended this season, newest first */
 function warAssaults(o, d) {
@@ -1092,15 +1095,15 @@ function stewardCard() {
 }
 function status() {
 	const me = P(), d = env.day;
-	const reps = F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
-	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + ' · ' + esc(me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
+	const reps = env.school ? [] : F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
+	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(env.school ? env.school.text('origin') : nm(me.origin) + ' · ' + me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
 		+ '<h2>Wallet</h2><div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>'
 		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + ((Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') + (Dg() ? Dg().mine(me).filter(m => m.aboard && !m.delivered).map(m => '<span class="gold">' + m.aboard + ' t ' + Dg().thing(m, m.aboard) + ' (mission)</span>').join('') : '') + (window.RiftSalvage && window.RiftSalvage.pods(me).length ? '<span class="gold">' + window.RiftSalvage.pods(me).length + ' t escape pods</span>' : '')) || '<span class="muted">empty</span>') + '</div>'
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ journalBlock()
-		+ '<h2>War missions</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + (rumourList() ? '<h2>Rumours</h2>' + rumourList() : '') + '</section>'
-		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + '</section></div>';
+		+ '<h2>' + (env.school ? esc(env.school.text('jobs')) : 'War missions') + '</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + (rumourList() ? '<h2>Rumours</h2>' + rumourList() : '') + '</section>'
+		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + (env.school ? '<p class="muted small" style="padding:8px 14px">' + esc(env.school.text('rep')) + '</p>' : '') + '</section></div>';
 }
 
 /* ---------- actions ---------- */
@@ -1110,6 +1113,7 @@ function click(e) {
 	const slotPick = e.target.closest && e.target.closest('[data-ofpick]');
 	if (slotPick) { const [cat, id] = slotPick.dataset.ofpick.split(':'); ofTab = cat; ofSlot = cat == 'core' ? {cat, key: id} : {cat, i: +id}; env.cue('tick'); render(); return }
 	const t = e.target.closest('button'); if (!t || t.disabled) return;
+	if (env.school && t.dataset.act && !env.school.may(t.dataset.act)) return;
 	if (t.dataset.ofview) { ofView = t.dataset.ofview; render(); const b = root.querySelector('[data-ofview="' + ofView + '"]'); if (b) b.focus(); return }
 	if (t.dataset.act == 'menu') { if (env.onMenu) env.onMenu(); return }
 	if (t.dataset.screen) { screen = t.dataset.screen; if (screen != 'shipyard') ROLE.pin = null; env.cue('tick'); if (screen == 'launch') {} render(); focusScreen(); return }
@@ -1228,6 +1232,7 @@ function click(e) {
 		}
 		if (act == 'artreturn' && a.k == 'inscription' && a.h && env.port && env.port.owner == a.h) { R.act(me, 'returnFind', a.h); drop(); env.say('You returned ' + nm + ' to ' + F.byId(a.h).name.replace(/^The /, '') + ': its people remember. Your standing with them rises.'); env.cue('docked') }
 	}
+	if (env.school) env.school.act(act);
 	if (act == 'purge') { delete (me.refinery || {})[t.dataset.g]; env.say('Emptied the ' + t.dataset.g + ' bin'); env.cue('tick') }
 	if (act == 'claimi' && env.wingGuest) { env.say('In a wing the galaxy is the host\'s: a colony is claimed in your own galaxy, once you leave the wing.'); env.cue('refused'); return }   /* (0.6.4) */
 	if (act == 'claimi') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, true, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Independent claim filed on ' + st.name + ' (scrip ' + r.colony.scrip + '): drop the beacon by day ' + r.colony.beaconBy + ' near ' + r.colony.world + '.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }

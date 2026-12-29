@@ -33,7 +33,9 @@ const walletSU = (P, day) => Object.entries(P.wallet).reduce((t, [c, a]) => t + 
 const worth = (P, day) => walletSU(P, day) + Object.entries(P.cargo || {}).reduce((t, [g, q]) => t + q * E.GOODS[g], 0);
 const origin = P => F.byId(P.origin);
 
-/* paying `amount` in `code`; SU (free traders) is paid from the currency you hold most of, at their cut */
+/* paying `amount` in `code`; SU (free traders) is paid from the currency you hold most of, at their cut. (A purse in SU itself, the
+   prologue's, pays and is paid as it stands: there is no money to change. No other pilot has one) */
+const cutOf = code => code == 'SU' ? 0 : TRADE.freeCut;
 function pay(P, amount, code, day, dry) {
 	if (code != 'SU') {
 		if ((P.wallet[code] || 0) + 1e-9 < amount) return {ok: false, why: 'money', need: amount, have: P.wallet[code] || 0, code};
@@ -42,14 +44,14 @@ function pay(P, amount, code, day, dry) {
 	}
 	const best = Object.entries(P.wallet).filter(([, a]) => a > 0).sort((a, b) => b[1] / rate(b[0], day) - a[1] / rate(a[0], day))[0];
 	if (!best) return {ok: false, why: 'money', need: amount, have: 0, code: 'SU'};
-	const cost = amount * rate(best[0], day) / (1 - TRADE.freeCut);
+	const cost = amount * rate(best[0], day) / (1 - cutOf(best[0]));
 	if (best[1] + 1e-9 < cost) return {ok: false, why: 'money', need: cost, have: best[1], code: best[0]};
 	if (!dry) P.wallet[best[0]] -= cost;
 	return {ok: true, code: best[0], amount: cost};
 }
 /* being paid; SU from free traders comes in your home currency, less their cut */
 function receive(P, amount, code, day) {
-	if (code == 'SU') { const c = origin(P).currency.code; code = c; amount = amount * rate(c, day) * (1 - TRADE.freeCut) }
+	if (code == 'SU' && P.wallet.SU == null) { const c = origin(P).currency.code; code = c; amount = amount * rate(c, day) * (1 - TRADE.freeCut) }
 	P.wallet[code] = (P.wallet[code] || 0) + amount;
 	return {code, amount};
 }
@@ -65,7 +67,7 @@ function canBuy(P, ship, mkt, good, day) {
 	const space = Math.min(free(P, ship), q.stock == null ? Infinity : q.stock); if (space <= 0) return 0;
 	let money;
 	if (mkt.currency != 'SU') money = (P.wallet[mkt.currency] || 0) / q.price;
-	else { const c = Object.entries(P.wallet).sort((a, b) => b[1] / rate(b[0], day) - a[1] / rate(a[0], day))[0]; money = c ? c[1] / rate(c[0], day) * (1 - TRADE.freeCut) / q.price : 0 }
+	else { const c = Object.entries(P.wallet).sort((a, b) => b[1] / rate(b[0], day) - a[1] / rate(a[0], day))[0]; money = c ? c[1] / rate(c[0], day) * (1 - cutOf(c[0])) / q.price : 0 }
 	return Math.max(0, Math.min(space, Math.floor(money + 1e-9)));
 }
 function buy(P, ship, mkt, good, qty, day) {

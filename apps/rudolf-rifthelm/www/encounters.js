@@ -390,6 +390,7 @@ function accept(P, m, day) {
 }
 /* what's left to do */
 function need(m) {
+	if (m.kind == 'prologue') return m.need;
 	if (m.kind == 'waste') return Wk().need(m);
 	if (m.kind == 'distress') return (isNode ? require('./distress.js') : root.RiftDistress).need(m);
 	if (m.kind == 'surface') return (isNode ? require('./contracts.js') : root.RiftContracts).need(m);

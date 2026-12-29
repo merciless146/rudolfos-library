@@ -1,4 +1,4 @@
-/* Rifthelm's tutorial and prologue (docs/plan-rifthelm-prologue.md, Part 1), without the game: its chapters and lessons
+/* Rifthelm's tutorial and prologue (docs/plan-rifthelm-prologue.md, Parts 1 and 3), without the game: its chapters and lessons
    (prologue.js), her lines (prologuewords.js), where the ring stands (prologueview.js), the place in the galaxy, the record,
    and that play.js keeps it apart from pilots and galaxy.   node tests/rifthelm_prologue_t.js */
 'use strict';
@@ -8,7 +8,7 @@ const P = R('prologue.js'), W = R('prologuewords.js'), V = R('prologueview.js'),
 let p = 0, f = 0;
 const ok = (n, c, d) => { if (c) { p++; console.log('PASS ' + n) } else { f++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d).slice(0, 900) : '')) } };
 const len = a => Math.hypot(...a), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0), norm = a => a.map(v => v / len(a));
-const EVS = ['named', 'pitch', 'yaw', 'roll', 'quick', 'still', 'slid', 'fa:off', 'fa:on', 'gate', 'cleared', 'docked'];
+const EVS = ['named', 'pitch', 'yaw', 'roll', 'quick', 'still', 'slid', 'fa:off', 'fa:on', 'gate', 'cleared', 'docked', 'refuelled', 'accepted', 'loaded', 'signed', 'launched'];
 
 /* ---- the place ---- */
 const v = G.byId(P.PLACE.star), x = G.byId(P.PLACE.next), sys = G.system(v).planets;
@@ -20,7 +20,7 @@ ok('4. in the prologue both systems go by their own names; anywhere else by thei
 
 /* ---- the lessons ---- */
 const run = (S0, evs) => evs.map(e => P.tell(S0, e, 'Ada')), all = P.CHAPTERS.flatMap((c, i) => c.lessons.map((l, k) => ({c: i + 1, k, l})));
-ok('5. three chapters are built, in the plan\'s order, and no button leads there yet', P.BUILT == 3 && P.CHAPTERS.map(c => c.id).join() == 'hold,handling,coming' && P.open === false);
+ok('5. four chapters are built, in the plan\'s order, and no button leads there yet', P.BUILT == 4 && P.CHAPTERS.map(c => c.id).join() == 'hold,handling,coming,starport' && P.open === false);
 { const S1 = P.begin(1), said = P.shown(S1), r = P.tell(S1, 'named', 'Ada'); ok('6. she calls, asks the name, and has it on the form', said == 'hold.1' && r.over && P.shown(S1) == 'hold.named', [said, r]); const S2 = P.begin(1); P.tell(S2, 'named', ''); ok('7. no name is an answer too', P.shown(S2) == 'hold.nameless') }
 { const S0 = P.begin(2), seen = []; for (const e of ['roll', 'pitch', 'pitch', 'yaw', 'quick', 'still', 'slid', 'fa:off', 'fa:on', 'gate', 'gate', 'gate', 'gate']) { seen.push((P.lesson(S0) || {}).id + ':' + P.count(S0)[0]); P.tell(S0, e) }
 	ok('8. handling, lesson by lesson, in any order where order does not matter', S0.over && seen.join(' ') == 'look:0 look:1 look:2 look:2 speed:0 speed:1 slide:0 assist:0 assist:1 gates:0 gates:1 gates:2 gates:3', seen) }
@@ -52,7 +52,8 @@ ok('23. a chapter done moves it on, and playing an old one again takes nothing b
 ok('24. a name: no control or direction marks, one line, 24 letters', P.nameOf('  A\u202eda\n\tR ') == 'A da R' && P.nameOf('x'.repeat(60)).length == 24 && P.nameOf(null) == '' && JSON.stringify(P.sound({v: 1, ch: 11, top: 11, name: 'x'.repeat(5000), tries: 1})).length < 1024);
 
 /* ---- her words ---- */
-const PLAY = SRC('play.js'), ids = new Set(['who', 'chapter', 'task', 'again', 'skip', 'leave', 'send', 'nameless', 'nameLabel', 'nokey', 'of', 'gate', 'port', 'restart', 'leaveAll', 'left', 'end', 'end1', 'from1', 'lost', ...P.CHAPTERS.map(c => 'ch.' + c.id), ...Object.keys(P.HOLDS).map(k => 'later.' + k)]);
+const said = [...SRC('prologueview.js').matchAll(/\bt\('([\w.]+)'/g)].map(m => m[1]);   /* (the board and the desk) */
+const PLAY = SRC('play.js'), PORT = SRC('port.js'), ids = new Set(['who', 'chapter', 'task', 'again', 'skip', 'leave', 'send', 'nameless', 'nameLabel', 'nokey', 'of', 'gate', 'port', 'restart', 'leaveAll', 'left', 'end', 'end1', 'from1', 'lost', 'later.launch', 'later.yard', 'school', 'holder', 'keeps', 'trade', 'market', 'origin', 'jobs', 'rep', 'contacts', 'insurance', 'claims', 'money', 'run.text', 'run.need', ...said, ...P.CHAPTERS.map(c => 'ch.' + c.id), ...Object.keys(P.HOLDS).map(k => 'later.' + k)]);
 for (const {l} of all) { for (const k of [...l.say, l.task, l.other, ...(l.after ? [...l.after('x'), ...l.after('')] : []), ...Object.values(l.back || {}).map(b => b[1])]) ids.add(k) }
 const base = k => k.replace(/\.(pad|touch)$/, ''), missing = [...ids].filter(k => W.EN[k] == null), unused = Object.keys(W.EN).filter(k => !ids.has(base(k)));
 ok('25. every line asked for is in the English table, and none there is never said', !missing.length && !unused.length, {missing, unused});
@@ -70,4 +71,22 @@ ok('29. a pilot\'s name is put in as it stands', W.text('hold.named', {fill: {na
 ok('31. the page loads its three files before the game', /<script src="prologue\.js"><\/script>\n<script src="prologuewords\.js"><\/script>\n<script src="prologueview\.js"><\/script>\n<script src="play\.js">/.test(SRC('index.html')));
 ok('32. persist() saves nothing of a pilot or the galaxy there, and raids, assaults, graveyards, calls, wakes and the day\'s turn ask apart()', /function persist\(\) \{\n\tif \(game\.pro\) \{ proSave\(\); return \}/.test(PLAY) && /apart = \(\) => !!\(game\.duel \|\| game\.air \|\| game\.pro\)/.test(PLAY) && (PLAY.match(/apart\(\)/g) || []).length >= 14);
 ok('33. a save to a file has the record with it', /'galaxy-rev', 'prologue'/.test(PLAY));
+
+/* ---- the starport (Part 3) ---- */
+const Tr = R('trade.js'), E = R('economy.js'), En = R('encounters.js'), port = T.portsAt(v, 200, P.PLACE.port)[0], dodo = O.derive(S.hull('wren'), O.starter(S.hull('wren')));
+const o1 = o => Object.assign({fuel: 1, cells: dodo.cells, job: false, held: 0, signed: false}, o), stands = (S0, o) => { const out = []; for (let i = 0; i < 9; i++) { const e = P.dock(S0, o1(o)); if (!e.length) break; e.forEach(x => { out.push(x); P.tell(S0, x) }) } return out };
+{ const S0 = P.begin(4), L = () => (P.lesson(S0) || {}).id, log = [L()]; for (const o of [{}, {fuel: 3}, {fuel: 3, job: true}, {fuel: 3, job: true, held: 1}]) { stands(S0, o); log.push(L()) } const c1 = P.count(S0).join(); stands(S0, {fuel: 3, job: true, held: 2}); log.push(L()); stands(S0, {fuel: 3, job: true, held: 2, signed: true}); log.push(L()); const r = P.tell(S0, 'launched');
+	ok('35. fuel, the job, two tonnes counted one by one, the desk, launch', log.join() == 'refuel,refuel,job,load,load,desk,launch' && c1 == '1,2' && r.over, [log, c1]) }
+{ const S0 = P.begin(4), e = stands(S0, {fuel: 3, job: true, held: 3, signed: true}); ok('36. done in another order it counts all the same', e.join() == 'refuelled,accepted,loaded,signed' && P.lesson(S0).id == 'launch', e) }
+{ const S0 = P.begin(4), no = P.may(S0, 'launch'); while (P.lesson(S0).id != 'launch') P.skip(S0); const acts = [...new Set([...PORT.matchAll(/act == '(\w+)'/g)].map(m => m[1]))], given = acts.filter(a => !P.may(S0, a)).sort();
+	ok('37. nobody launches before the rest is done, and the school\'s ship is not sold, changed or insured: of all the port does, this much', no == 'launch' && !P.may(S0, 'launch') && given.join() == 'buy,launch,menu,pin,refuel,repair,restock,sell,sizereset,tankfuel,unpin' && ['buyship', 'hgsell', 'insure', 'offit', 'paintbuy', 'rumour', 'selldata'].every(a => P.may(S0, a) == 'yard') && !P.may(S0, 'proaccept') && !P.may(S0, 'prosign'), [no, given]) }
+{ const at2 = id => P.CHAPTERS[3].lessons.find(l => l.id == id), has = (...l) => s => l.includes(s), load = at2('load'), buy = '[data-act="buy"][data-n="1"]:not([disabled])', row = '.pt-row[data-good="Machinery"]';
+	ok('38. what is ringed: the way to the screen, then the thing on it, and nothing where there is no such button', P.ringAt(load, has('[data-screen="market"]')) == '[data-screen="market"]' && P.ringAt(load, has('[data-screen="market"]', row, buy)) == row && P.ringAt(load, has('[data-screen="market"]', row, buy, '.pt-row.on[data-good="Machinery"]')) == buy && P.ringAt(load, () => false) == null && P.ringAt(P.CHAPTERS[1].lessons[0], () => true) == null && P.CHAPTERS[3].lessons.every(l => l.ring)) }
+{ const me = Tr.newPlayer(F.majors()[0].id), dear = JSON.stringify(me.wallet); me.wallet = {SU: P.TUNE.money}; me.markets = {}; const bad = []; for (let d = 200; d < 215; d++) { const m = E.market(v, d, {port, P: me}), q = m.prices[P.TUNE.good]; if (q.none || m.currency != 'SU' || q.stock < 2 || Tr.canBuy(me, dodo, m, P.TUNE.good, d) != 3 || !(q.price * 2 < 200)) bad.push([d, q]) } ok('39. for a fortnight the school\'s market has the safe bet, and the learner the money and the room', !bad.length, bad[0]);
+	const m = E.market(v, 200, {port, P: me}), a = m.prices.Machinery.price, r = Tr.buy(me, dodo, m, 'Machinery', 1, 200), after = me.wallet.SU, g = Tr.receive(me, 60, 'SU', 200); ok('40. a purse in SU pays and is paid as it stands', r.ok && Math.abs(P.TUNE.money - after - a) < 1e-6 && g.code == 'SU' && g.amount == 60 && Object.keys(me.wallet).join() == 'SU', [a, after, g]);
+	const you = Tr.newPlayer(F.majors()[0].id), c = F.majors()[0].currency.code, w = you.wallet[c], rt = E.rate(c, 200), pd = Tr.pay(you, 100, 'SU', 200), gt = Tr.receive(you, 100, 'SU', 200); ok('41. and every other pilot is charged the free traders\' 8% both ways, as before', JSON.stringify(Tr.newPlayer(F.majors()[0].id).wallet) == dear && pd.code == c && Math.abs(pd.amount - 100 * rt / 0.92) < 1e-6 && gt.code == c && Math.abs(gt.amount - 92 * rt) < 1e-6, [pd, gt]) }
+{ const m = P.testRun(x, 200.7, 'go', 'dock there'), t0 = (id, q) => W.text(id, {fill: Object.assign({name: '<b>&'}, q)}), b = V.board(t0, m, false, 0.12, 10), b2 = V.board(t0, m, true, 0.12, 10), d = V.desk(t0, null), d2 = V.desk(t0, 200);
+	ok('42. the test run: to Ixarmos, 150 SU, ten days, sound as a mission', m.star.name == 'Ixarmos' && m.star.at.every(isFinite) && m.reward == 150 && m.due == 210 && En.need(m) == 'dock there' && En.settle({missions: [m], wallet: {}}, 201).length == 0, m);
+	ok('43. the board and the desk: a button until it is done; a name is text, never page', /data-act="proaccept"/.test(b) && !/proaccept/.test(b2) && /data-act="prosign"/.test(d) && !/prosign/.test(d2) && /day 200/.test(d2) && ![b, d].some(h => h.includes('<b>&')) && ![b, b2, d, d2].some(h => /\{|undefined/.test(h))) }
+ok('44. what port.js asks of the school is in the table', [...PORT.matchAll(/school\.text\('(\w+)'\)/g)].length > 10 && [...PORT.matchAll(/school\.text\('(\w+)'\)/g)].every(m => W.EN[m[1]]));
 console.log(p + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
