@@ -20,6 +20,7 @@ const Fl = window.RiftFlags;   /* (0.9.6) the great powers' flags */
 const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S = window.RiftShips, M = window.RiftModules, R = window.RiftReputation, Tr = window.RiftTrade,
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
 const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes, Pa = window.RiftPaints;   /* (0.9.61) the paint shop */
+const At = window.RiftArtificer;   /* (the crafting plan: who makes things from blueprints) */
 const Wo = window.RiftWork;   /* (the board of a Wasteland system's port) */
 const Ro_ = null;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -330,6 +331,7 @@ function station() {
 	const st = env.star, sy = G.system(st), o = holder() ? F.byId(holder()) : null, me = P();
 	const rows = [['Star', (st.cls || st.kind) + ' class · ' + st.M.toFixed(2) + ' suns'], ['Port', (env.port.capital ? 'Capital · ' : '') + env.stationName], ['From the centre', fmt(G.mRad(st.x, st.y, st.z)) + ' pc'],
 		['Holder', o ? o.name.replace(/^The /, '') + (mkt.contested ? ' (contested)' : '') : env.port.maw ? 'the Interstellar Marshals (neutral), who keep a no-fire zone around it' : env.port.anchorage ? 'nobody: an old Precursor dock, still working' : 'nobody: free traders'], ['Your standing', o ? R.tier(me.rep[o.id] || 0) + ' (' + Math.round(me.rep[o.id] || 0) + ')' : '—']];
+	{ const at = artAt(); if (at) rows.push(['Technology', 'level ' + at.level + ' of ' + At.TECH.most + (at.artificer ? ' · artificer' + (At.here(at, env.port) ? '' : ' at the main port') : '')]) }
 	if (Hg.services(env.port).precursor) rows.push(['Yard and outfitters', 'every hull and module there is, and the Precursors\' own work']);
 	const allies = o ? F.majors().filter(m => m.id != o.id && F.relation(o.id, m.id) > 0) : [], enemies = o ? F.majors().filter(m => F.relation(o.id, m.id) < 0) : [];
 	const rc = m => rel(m.id) < 0 ? ' class="bad"' : rel(m.id) > 0 ? ' class="good"' : '';
@@ -407,9 +409,12 @@ function noticeBoard() {
 }
 /* what the pilot took from wrecks: flight recorders and data cores, and what each fetches here */
 function salvageCard() {
-	const W = Wk(), me = P(), list = (me.salvage && me.salvage.rec) || []; if (!W || !list.length || env.carrier || env.wingGuest) return '';
+	const W = Wk(), Q = window.RiftSalvage, me = P(), list = (me.salvage && me.salvage.rec) || []; if (!W || !Q || !(list.length || Q.pods(me).length || Q.owns(me).length) || env.carrier || env.wingGuest) return '';
+	/* (salvage.js) the people in escape pods, and the pilot's own wrecks */
+	const pd = Q.pods(me).map((p, i) => '<div class="pt-claim"><div><b>' + esc('Escape ' + Q.podName(p).replace(/^P/, 'p')) + '</b><span class="muted small">' + esc(Q.podHint(p, env.day)) + '</span></div><div>' + Q.podDeals(p, env.port, holder(), env.day).map(q => '<button class="pt-primary" data-act="poddeal" data-i="' + i + '" data-k="' + q.act + '">' + esc(q.text) + (q.su ? ' · ' + money(q.su * Crr.rewardK(me) * rateHere(), here()) : '') + '</button>').join(' ') + '</div></div>').join('');
+	const ow = Q.owns(me).map(o => ({o, l: Q.left(o, env.day)})).filter(x => x.l > 0).map(({o, l}) => '<div class="pt-claim"><div><b>' + esc('Your wreck on ' + o.world + ' at ' + o.sn) + '</b><span class="muted small">' + esc(Q.list(o).join(', ') + ' · ' + Q.days(l) + ' left') + '</span></div><div>' + (o.star == env.star.id ? '<span class="muted small">this system</span>' : env.plotTo && o.star.startsWith('R:') == !!env.star.rift ? '<button class="pt-ghost" data-act="ownplot" data-k="' + esc(o.id) + '">Plot a route</button>' : '') + '</div></div>').join('');
 	const rows = list.map((it, i) => '<div class="pt-claim"><div><b>' + esc(W.label(it)) + '</b><span class="muted small">' + esc(W.hint(it, env.day)) + '</span></div><div>' + W.deals(it, env.port, holder(), env.day).map(q => '<button class="' + (q.act == 'black' ? 'pt-ghost' : 'pt-primary') + '" data-act="wreckdeal" data-i="' + i + '" data-k="' + q.act + '">' + esc(q.text) + ' · ' + money(q.su * Crr.rewardK(me) * rateHere(), here()) + '</button>').join(' ') + '</div></div>').join('');
-	return '<section class="pt-card" id="ptSalvage"><h2>Salvage</h2>' + rows + '<p class="muted small">Recorders and data cores are kept with the ship\'s records, not in the hold.</p></section>';
+	return '<section class="pt-card" id="ptSalvage"><h2>Salvage</h2>' + ow + pd + rows + (list.length ? '<p class="muted small">Recorders and data cores are kept with the ship\'s records, not in the hold.</p>' : '') + '</section>';
 }
 /* (wastework.js; the Ultra worlds plan, Part 9, item 6) the board of a port in a Wasteland system: research and the Riftborn */
 const WTAG = {survey: 'survey', ruin: 'ruin', graveyard: 'wrecks', samples: 'samples', hunt: 'hunt', warship: 'warship'};
@@ -472,14 +477,29 @@ function corePacks() {
 		+ (o.owned ? '<span class="good">Held</span>' : '<button class="pt-primary" data-act="corepack" data-k="' + esc(o.id) + '">Buy · ' + money(price, here()) + '</button>') + '</div>').join('');
 	return '<section class="pt-card" id="corepacks"><h2>Charts of the Core · ' + held + ' held</h2><p class="muted small">Stars crowd the Core, and a jump there locks onto the wrong one more often than not. A jump to a charted system misjumps a quarter as often. The star map shows the chance for each star.</p>' + rows + '</section>';
 }
-/* the artifact broker: builds alien modules from the blueprints you found in ruins */
+/* the artificer (artificer.js; docs/plan-rifthelm-crafting.md): at the system's main port, where its technology allows */
+const artAt = () => At.system(P(), env.star, env.ports || [env.port], env.day);
+const artRow = (bp, j, at) => {
+	const me = P(), q = At.quote(me, bp, {level: at.level, hull: env.hullShip, held: Tr.held(me)}), fee = q.fee * rateHere(), poor = !q.why && !Tr.pay(me, fee, here(), env.day, true).ok;
+	/* (goods missing are marked in their own list) */
+	return '<div class="pt-claim"><div><b>' + esc(O.bpName(bp)) + '</b><span class="muted small">' + esc(At.better(bp, env.hullShip)) + '</span><span class="muted small">' + q.goods.map(g => g.need + '&nbsp;t ' + esc(g.good) + (g.have >= g.need ? '' : ' <span class="bad">(have&nbsp;' + g.have + ')</span>')).join(', ') + '</span>'
+		+ ((q.why && !(q.level && q.short.length)) || poor ? '<span class="small bad">' + esc(q.why || 'Not enough money for the fee.') + '</span>' : '') + '</div><button class="pt-primary" data-act="bpbuild" data-j="' + j + '"' + (q.why || poor ? ' disabled' : '') + '>Make · ' + money(fee, here()) + (q.studied ? ' (studied)' : '') + '</button></div>';
+};
+function artificer() {
+	const at = artAt(), bps = P().blueprints || [], card = (h, t) => '<section class="pt-card" id="ptArtificer"><h2>Artificer' + h + '</h2>' + t + '</section>';
+	if (!at) return '';
+	if (!at.artificer) return card('', '<p class="muted small">None in this system: its technology level is ' + at.level + ', and artificers work ' + (at.level < At.FROM ? 'where it is ' + At.FROM + ' or more' : 'only at ports with storage') + '. Every capital has one, and most living worlds\' stations.' + (bps.length ? ' You hold ' + bps.length + ' blueprint' + (bps.length == 1 ? '' : 's') + '.' : '') + '</p>');
+	if (!At.here(at, env.port)) return card(' · technology level ' + at.level, '<p class="muted small">This system\'s artificer works at its main port, ' + (at.main.surface ? esc(at.main.name) : 'the one in space') + '.</p>');
+	const rows = f => bps.map((bp, j) => f(bp) ? artRow(bp, j, at) : '').join(''), mods = rows(bp => bp.id != 'hull'), ships = rows(bp => bp.id == 'hull');
+	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold.</p>'
+		+ (mods ? '<h3>Modules and weapons</h3>' + mods : '') + (ships ? '<h3>Ships</h3>' + ships : '')
+		+ (bps.length ? '' : '<p class="muted small">You hold no blueprints. A surveyed ruin sometimes gives one for an alien module; the Precursors\' come from the ruins and vaults of the Rift.</p>')
+		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to the size of the ship you are flying, and a Precursor ship takes yours in part-exchange. Modules go to storage here.</p>');
+}
+/* the artifact broker: buys, studies and recycles the finds of the ruins (what is made of blueprints, the artificer makes) */
 function broker() {
-	const me = P(), bps = me.blueprints || [];
 	if (!O.broker(env.port)) return '<section class="pt-card"><h2>Artifact broker</h2><p class="muted small">No broker keeps shop at a port this small: try a lantern, bloom or halo.</p></section>';
-	const stud = (me.study || 0) > 0 ? 1 - (window.RiftArtifacts ? window.RiftArtifacts.ART.study : 0.25) : 1;   /* (L4.3: a studied device takes a quarter off a build's fee) */
-	const rows = bps.map((bp, j) => { const rc = O.recipe(bp), have = Object.entries(rc.goods).every(([g, t]) => (me.cargo[g] || 0) >= t);
-		return '<div class="pt-claim"><div><b>' + esc(O.bpName(bp)) + '</b><span class="muted small">' + Object.entries(rc.goods).map(([g, t]) => t + ' t ' + g + ((me.cargo[g] || 0) >= t ? '' : ' (have ' + (me.cargo[g] || 0) + ')')).join(', ') + '</span></div><button class="pt-primary" data-act="bpbuild" data-j="' + j + '"' + (have ? '' : ' disabled') + '>Build · ' + money(rc.fee * stud * rateHere(), here()) + (stud < 1 ? ' (studied)' : '') + '</button></div>' }).join('');
-	return '<section class="pt-card"><h2>Artifact broker</h2>' + (rows || '<p class="muted small">Bring a blueprint from a ruin (surveying one sometimes turns one up) and the goods it calls for, and the broker builds the module.</p>') + '<p class="muted small">The blueprint goes into the build. Recycle the module (at the outfitter) to get it back with half the goods. Precursor blueprints come from the Rift\'s ruins and call for its goods as well as this side\'s; a Precursor core module is made to your hull\'s size, and a Precursor hull takes your ship in part-exchange.</p></section>' + finds();
+	return '<section class="pt-card"><h2>Artifact broker</h2><p class="muted small">Buys, studies and recycles what you find in ruins. Blueprints are the artificer\'s work now' + (At.here(artAt(), env.port) ? ': see above.' : '.') + '</p></section>' + finds();
 }
 /* (L4.3) the broker's Finds: the artifacts from the ruins (artifacts.js) */
 function finds() {
@@ -490,13 +510,13 @@ function finds() {
 		const nm = esc(Ar.nameOf(a)), kind = Ar.KIND_NAME[a.k] || a.k, from = esc(a.w || '');
 		let act = '', note = '';
 		if (a.k == 'relic') act = '<button class="pt-primary" data-act="artsell" data-i="' + i + '">Sell · ' + money(a.v * rh, cur) + '</button>';
-		if (a.k == 'device') act = '<button data-act="artstudy" data-i="' + i + '">Study (a build 25% less)</button> <button data-act="artrecycle" data-i="' + i + '">Recycle (2 t Artefacts, 1 t Electronics)</button>';
+		if (a.k == 'device') act = '<button data-act="artstudy" data-i="' + i + '">Study (a making 25% less)</button> <button data-act="artrecycle" data-i="' + i + '">Recycle (2 t Artefacts, 1 t Electronics)</button>';
 		if (a.k == 'inscription') { if (a.h && owner == a.h) act = '<button class="pt-primary" data-act="artreturn" data-i="' + i + '">Return to ' + esc(fname(a.h)) + ' (+' + Ar.ART.returned + ' standing)</button>'; note = ' · cartographers buy it with your data (' + a.v.toLocaleString('en') + ' SU)' + (a.h && owner != a.h ? '; or return it at a port of ' + esc(fname(a.h)) : '') }
 		if (a.k == 'chart') note = ' · read: it marked ' + (a.m ? a.m.length : 0) + (a.p ? ' Precursor site' : ' ruin') + ((a.m || []).length == 1 ? '' : 's') + ' on your map' + (a.a ? ', and named an anchorage' : '');
 		if (a.k == 'lodestone') { act = '<button data-act="artsell" data-i="' + i + '">Sell · ' + money(a.v * rh, cur) + '</button>'; note = ' · a Precursor navigation key: the Precursors\' anchorages read them' }
 		return '<div class="pt-claim"><div><b>' + nm + '</b><span class="muted small">' + kind + ', from ' + from + note + '</span></div>' + (act ? '<div>' + act + '</div>' : '') + '</div>';
 	}).join('');
-	return '<section class="pt-card" id="ptFinds"><h2>Finds</h2>' + (rows || '<p class="muted small">Nothing yet. A ruin\'s vault always holds a find, and one structure in six does: star charts, inscriptions, devices, relics of note; a Precursor vault, a lodestone too.</p>') + ((me.study || 0) > 0 ? '<p class="small">Studied: ' + me.study + ' device' + (me.study == 1 ? '' : 's') + ', each taking a quarter off a build\'s fee.</p>' : '') + '<p class="muted small">Your finds are kept with the ship\'s records (at most ' + Ar.ART.max + '), not in the hold.</p></section>';
+	return '<section class="pt-card" id="ptFinds"><h2>Finds</h2>' + (rows || '<p class="muted small">Nothing yet. A ruin\'s vault always holds a find, and one structure in six does: star charts, inscriptions, devices, relics of note; a Precursor vault, a lodestone too.</p>') + ((me.study || 0) > 0 ? '<p class="small">Studied: ' + me.study + ' device' + (me.study == 1 ? '' : 's') + ', each taking a quarter off an artificer\'s fee.</p>' : '') + '<p class="muted small">Your finds are kept with the ship\'s records (at most ' + Ar.ART.max + '), not in the hold.</p></section>';
 }
 
 /* the colonial office: your colonies, haulage, and the planner */
@@ -1009,6 +1029,7 @@ function contacts() {
 		+ stewardCard()
 		+ insurance()
 		+ salvageCard()
+		+ artificer()
 		+ broker()
 		+ merchant()
 		+ '<section class="pt-card"><h2>Colonial office</h2><p class="small">' + (o ? 'Claim a system within one jump and build a port there, sponsored by the ' + esc(nm(o)) + '. ' + ((me.colonies || []).length ? 'You hold ' + me.colonies.filter(c => c.stage != 'lapsed').length + '.' : '') : env.star.rift ? 'No power files claims in the Rift: claim a system within one jump and build a port there, independent.' : env.port.woken ? 'No claims are filed in the Core.' : 'No sponsor while the system is fought over.') + '</p><button class="pt-ghost" data-screen="colonies"' + (o || env.star.rift ? '' : ' disabled') + '>Open the colonial office</button></section></div>'
@@ -1047,7 +1068,7 @@ function insurance() {
 function journalBlock() {
 	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
 	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
-		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || '<p class="muted">' + esc(j.wait || Y.text('story.none')) + '</p>')
+		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || (j.wait ? '' : '<p class="muted">' + esc(Y.text('story.none')) + '</p>')) + (j.wait ? '<p class="muted">' + esc(j.wait) + '</p>' : '')
 		+ (env.storyPlot ? j.current.filter((c, i, l) => c.place && l.findIndex(x => x.place && x.place.star == c.place.star) == i).map(c => '<button class="pt-ghost" data-act="storyplot" data-id="' + esc(c.id) + '">Plot a route to ' + esc(c.place.name) + '</button>').join(' ') : '')
 		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
 		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
@@ -1058,7 +1079,7 @@ function stewardCard() {
 	const Y = window.RiftStory, A = window.RiftEchoes; if (!Y || !A || env.carrier) return '';
 	const p = (l, c) => l.map(x => '<p' + (c ? ' class="' + c + '"' : '') + '>' + esc(x) + '</p>').join(''), btn = (act, key, f, c) => '<button class="' + (c || 'pt-primary') + '" data-act="' + act + '">' + esc(Y.text(key, f)) + '</button> ', card = (id, key, h) => '<section class="pt-card" id="' + id + '"><h2>' + esc(Y.text(key)) + '</h2>' + h + '</section>';
 	const s = A.steward(P(), env.port), m = A.marshals(P(), env.port), h = env.wingGuest ? {} : A.harbour(P(), env.star.id, env.port);
-	if (s.present) { const B = window.RiftVaults, said = B ? B.said(P()) : A.said(P()), ops = B && !env.wingGuest ? B.options(P(), env.day) : [];   /* (Act II: whom to tell of the bearing: vaults.js) */
+	if (s.present) { const B = window.RiftVaults, Td = window.RiftTide, said = Td ? Td.said(P(), env.day) : B ? B.said(P()) : A.said(P()), ops = B && !env.wingGuest ? B.options(P(), env.day) : [];   /* (Act II: whom to tell of the bearing: vaults.js) */
 		return card('steward', 'story.steward', p([Y.text(s.busy ? 'story.steward.busy' : s.line)], 'small') + p(said.now) + (s.canHear ? btn('steward', 'story.steward.hear') : '') + (s.read ? btn('stewardread', 'story.steward.read', {n: s.lodestones}) : '') + (s.seeks ? btn('storywhere', 'story.steward.where', null, 'pt-ghost') : '')
 			+ (ops.length ? '<h3>' + esc(Y.text('story.patron.head')) + '</h3>' + ops.map(o => '<div class="pt-claim"><div><b>' + esc(o.name.replace(/^./, c => c.toUpperCase())) + '</b><p class="small">' + esc(o.text) + '</p></div><button class="pt-ghost" data-act="storytell" data-who="' + esc(o.id) + '">' + esc(o.kind == 'nobody' ? Y.text('story.patron.tell.nobody') : Y.text('story.patron.tell', {who: o.name})) + '</button></div>').join('') : '')
 			+ (said.before.length ? '<details class="small"><summary>' + esc(Y.text('story.steward.earlier')) + '</summary>' + p(said.before) + '</details>' : '')) }
@@ -1070,7 +1091,7 @@ function status() {
 	const reps = F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
 	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + ' · ' + esc(me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
 		+ '<h2>Wallet</h2><div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>'
-		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + ((Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') + (Dg() ? Dg().mine(me).filter(m => m.aboard && !m.delivered).map(m => '<span class="gold">' + m.aboard + ' t ' + Dg().thing(m, m.aboard) + ' (mission)</span>').join('') : '')) || '<span class="muted">empty</span>') + '</div>'
+		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + ((Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') + (Dg() ? Dg().mine(me).filter(m => m.aboard && !m.delivered).map(m => '<span class="gold">' + m.aboard + ' t ' + Dg().thing(m, m.aboard) + ' (mission)</span>').join('') : '') + (window.RiftSalvage && window.RiftSalvage.pods(me).length ? '<span class="gold">' + window.RiftSalvage.pods(me).length + ' t escape pods</span>' : '')) || '<span class="muted">empty</span>') + '</div>'
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ journalBlock()
@@ -1159,6 +1180,11 @@ function click(e) {
 		const o = holder(), r = Wk().deal(me, +t.dataset.i, t.dataset.k, env.port, o, d, su => Tr.receive(me, su * Crr.rewardK(me) * rateHere(), here(), d));
 		env.say(!r.ok ? r.why : r.act == 'return' ? 'The ' + nm(o) + ' thank you for the recorder: your standing rises.' + (r.it.war ? ' What it shows helps them on the front.' : '') : r.act == 'black' ? 'Sold, no questions. The ' + nm(r.it.f) + ' will hear of it.' : r.act == 'core' ? 'The cartographer bought the charts.' : 'The cartographer bought the old recorder.'); env.cue(r.ok ? 'docked' : 'refused');
 	}
+	if (act == 'poddeal') {
+		const o = holder(), r = window.RiftSalvage.podDeal(me, +t.dataset.i, t.dataset.k, env.port, o, d, su => Tr.receive(me, su * Crr.rewardK(me) * rateHere(), here(), d));
+		env.say(!r.ok ? r.why : r.act == 'warrant' ? 'The ' + nm(o) + ' take ' + r.p.n + ' in, and pay the warrant.' : r.act == 'late' ? r.p.n + ' is ashore at last. ' + (r.p.f ? 'The ' + nm(r.p.f) + ' had given them up, and think less of you.' : 'Nobody pays: it took too long.') : r.p.n + ' is safe ashore.' + (r.p.f ? ' The ' + nm(r.p.f) + ' thank you: your standing rises.' : '')); env.cue(r.ok ? 'docked' : 'refused');
+	}
+	if (act == 'ownplot') { const o = window.RiftSalvage.owns(me).find(q => q.id == t.dataset.k), x = o && G.inRealm(o.star.startsWith('R:') ? 'rift' : 'normal', () => T.starAt(o.star, o.at)); env.cue(x && env.plotTo(x) ? 'tick' : 'refused') }
 	if (act == 'rumourplot') { const x = Yd().rumours(me, d, env.warEvents()).find(q => q.id == t.dataset.k); env.cue(x && env.plotTo(x.star) ? 'tick' : 'refused') }
 	if (act == 'corepack') {
 		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
@@ -1174,14 +1200,14 @@ function click(e) {
 	if (act == 'claim') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, false, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Claim filed on ' + st.name + ': fly there by day ' + r.colony.beaconBy + ' and press N near ' + r.colony.world + ' to drop the beacon.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	if (act && act.startsWith('of')) { outfitAct(act, t, me, d); }
 	if (act == 'bpbuild') {
-		const stud = (me.study || 0) > 0 ? 0.75 : 1, bp = (me.blueprints || [])[+t.dataset.j], r = bp ? O.build(me, bp, fee => { const p = Tr.pay(me, fee * stud * rateHere(), here(), d); if (p.ok && stud < 1) me.study--; return p }, {coreSize: O.layout(env.hullShip).coreSize, held: Tr.held(me)}) : {ok: false, why: 'No such blueprint.'};   /* (L4.3: a studied device, a quarter off) */
+		const r = At.make(me, +t.dataset.j, artAt(), {port: env.port, hull: env.hullShip, held: Tr.held(me), place: env.place, pay: fee => Tr.pay(me, fee * rateHere(), here(), d)});
 		if (r.ok && r.hull) {
 			/* a Precursor hull: your ship (and what's fitted beyond stock) goes in part-exchange */
 			const ti = Tr.tradeIn(env.hullShip, env.star, d), extra = O.extra(env.hullShip, me.ship.fit), fit0 = me.ship.fit && JSON.parse(JSON.stringify(me.ship.fit));
 			Tr.receive(me, ti.amount, ti.currency, d); if (extra > 0) Tr.receive(me, extra * 0.8 * rateHere(), here(), d);
 			me.ship.model = r.hull; env.onShip(r.hull); const kc = keepContraband(fit0); if (kc) env.say(kc.slice(2));
-			env.say('The broker built the ' + env.ship.name + ', a Precursor hull: your old ship went in part-exchange (' + fmt(ti.amount) + ' ' + ti.currency + ').'); env.cue('docked');
-		} else { env.say(r.ok ? 'The broker built the ' + O.bpName(bp) + ': it\'s in storage, ready to fit at the outfitter.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
+			env.say('The artificer built the ' + env.ship.name + ', a Precursor hull: your old ship went in part-exchange (' + fmt(ti.amount) + ' ' + ti.currency + ').'); env.cue('docked');
+		} else { env.say(r.ok ? 'The artificer made the ' + r.name + ': it\'s in storage, ready to fit at the outfitter.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	}
 	/* (L4.3) the Finds */
 	if (act && act.startsWith('art')) {
@@ -1189,7 +1215,7 @@ function click(e) {
 		if (!a || !Ar) { env.say('That find has gone.'); env.cue('refused'); return }
 		const nm = Ar.nameOf(a), drop = () => me.artifacts.splice(i, 1);
 		if (act == 'artsell' && (a.k == 'relic' || a.k == 'lodestone')) { Tr.receive(me, a.v * rateHere(), here(), d); drop(); env.say('The broker bought ' + nm + ' for ' + money(a.v * rateHere(), here()) + '.'); env.cue('docked') }
-		if (act == 'artstudy' && a.k == 'device') { me.study = (me.study || 0) + 1; drop(); env.say('The broker studied ' + nm + ': your next build costs a quarter less.'); env.cue('clearance') }
+		if (act == 'artstudy' && a.k == 'device') { me.study = (me.study || 0) + 1; drop(); env.say('The broker studied ' + nm + ': the artificer\'s next making costs a quarter less.'); env.cue('clearance') }
 		if (act == 'artrecycle' && a.k == 'device') {
 			const g = Ar.recycled(), tons = Object.values(g).reduce((x, y) => x + y, 0);
 			if (Tr.free(me, env.ship) < tons) { env.say('No room in the hold: recycling it gives ' + tons + ' t.'); env.cue('refused'); return }

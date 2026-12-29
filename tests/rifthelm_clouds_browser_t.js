@@ -10,7 +10,7 @@ const PORT = +(process.argv[2] || 8646);
 	try {
 		const f = g.f;
 		const worlds = await f.evaluate(() => {
-			const D = RiftDebug, S = D.game.settings; for (const k of RiftUltra.FX) S.graphics.fx[k] = false; S.graphics.fx.clouds = true; S.graphics.autoRes = false; D.game.npcs.length = 0;   /* (Ultra with nothing over the frame: the worlds as they are drawn) */
+			const D = RiftDebug, S = D.game.settings; for (const k of RiftUltra.FX) S.graphics.fx[k] = false; S.graphics.fx.clouds = true; S.graphics.autoRes = false; D.game.npcs.length = 0; RiftMapWorld.airGlow = () => null;   /* (Ultra with nothing over the frame: the worlds as they are drawn; and the air's glow the same at every pressure, so that only clouds differ) */
 			window.shot = () => { D.step(1); const gl = document.getElementById('gl'), c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d'); x.drawImage(gl, 0, 0); return {w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data} };
 			/* the middle of the picture, well inside the world's disc: how many of its pixels pass a test, as a share; and how many differ between two pictures */
 			window.share = (P, fn) => { let n = 0, k = 0; const x0 = Math.round(P.w / 2 - P.h * 0.15), x1 = Math.round(P.w / 2 + P.h * 0.15), y0 = Math.round(P.h * 0.35), y1 = Math.round(P.h * 0.65); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * P.w + x) * 4; n++; if (fn(P.d[i], P.d[i + 1], P.d[i + 2])) k++ } return k / n };

@@ -6,7 +6,7 @@
      surveyed (their sites found: navigation targets once you're there, on the map's card).
    - Inscription (30): sells to cartographers with your data (3,000-9,000 SU), or is returned to the power whose
      space holds its ruin (at one of its ports' artifact brokers) for standing with it (+20).
-   - Device (20): an artifact broker studies it (your next build's fee 25% less), or recycles it into 2 t of
+   - Device (20): an artifact broker studies it (the artificer's next fee 25% less), or recycles it into 2 t of
      Artefacts and 1 t of Electronics.
    - Relic of note (10): the broker buys it (15,000-40,000 SU).
    Twice as much in the Rift.

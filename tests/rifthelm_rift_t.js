@@ -85,11 +85,11 @@ try {
 	pl2.wallet = {SU: 1e9}; const pay = fee => ({ok: true, code: 'SU', amount: fee});
 	const shBp = {id: 'precursor', mod: 'shield', size: 4}, rc = O.recipe(shBp); pl2.cargo = Object.assign({}, rc.goods); pl2.cost = {};
 	O.learn(pl2, shBp); let res = O.build(pl2, pl2.blueprints[0], pay, {coreSize: cs});
-	ok('26. the broker builds a Precursor shield (grade P), using up the blueprint and the goods', res.ok && res.module.grade == 'P' && res.module.id == 'shield' && !pl2.blueprints.length && !Object.keys(pl2.cargo).length, res.why);
+	ok('26. the artificer\'s recipe builds a Precursor shield (grade P), using up the blueprint and the goods', res.ok && res.module.grade == 'P' && res.module.id == 'shield' && !pl2.blueprints.length && !Object.keys(pl2.cargo).length, res.why);
 	const sA = O.derive(corsair, (() => { const f = O.stock(corsair); f.internal[0] = {id: 'shield', size: 4, grade: 'A'}; f.core.power.grade = 'A'; return f })()).shield;
 	const sP = O.derive(corsair, (() => { const f = O.stock(corsair); f.internal[0] = {id: 'shield', size: 4, grade: 'P'}; f.core.power.grade = 'A'; return f })()).shield;
 	ok('27. stronger than the best you can buy (an A-grade of the same size)', sP > sA * 1.2, Math.round(sA) + ' vs ' + Math.round(sP));
-	const pw = {id: 'precursor', mod: 'power', size: 0}; pl2.cargo = Object.assign({}, O.recipe(pw).goods); O.learn(pl2, pw);
+	const pw = {id: 'precursor', mod: 'power', size: 0}; pl2.cargo = Object.assign({}, O.recipe(pw, cs).goods); O.learn(pl2, pw);
 	ok('28. a Precursor core module is made at your hull\'s size (and needs the hull there to measure)', !O.build(pl2, pl2.blueprints[0], pay, {}).ok && (res = O.build(pl2, pl2.blueprints[0], pay, {coreSize: cs})).ok && res.module.size == cs);
 	const lance = {id: 'lance', size: 3, grade: 'P'};
 	ok('29. the Precursor lance outhits the heavy laser, and the needle the pulse laser', C.WEAPONS.lance.dmg > C.WEAPONS.heavy.dmg * 2 && C.WEAPONS.needle.dmg > C.WEAPONS.pulse.dmg * 2 && O.install(corsair, (() => { const f = O.stock(corsair); f.core.power.grade = 'A'; return f })(), {cat: 'external', i: O.layout(corsair).external.indexOf(3)}, lance).ok);
@@ -100,7 +100,7 @@ try {
 	ok('31. four Precursor hulls, named for the oldest extinct things, never sold', H.length == 4 && H.every(h => /^[A-Z][a-z]+$/.test(h.name) && h.precursor && S.price(h.id, home, 200) == null) && Tr.yard('halo', home, 200).every(x => !x.ship.precursor));
 	ok('32. each beats every stock hull of its size on hull, shields and speed', H.every(h => bySize(h.size).every(s => h.hull > s.hull * 0.95 && h.shield > s.shield && h.speed > s.speed * 0.95)));
 	const hb = {id: 'hull', hull: 'anomalocaris', size: 0}, hr = O.recipe(hb); pl2.cargo = Object.assign({}, hr.goods); O.learn(pl2, hb); res = O.build(pl2, pl2.blueprints[0], pay, {coreSize: cs, held: 0});
-	ok('33. the broker builds a Precursor hull from its blueprint', res.ok && res.hull == 'anomalocaris' && S.hull('anomalocaris').precursor);
+	ok('33. the artificer\'s recipe builds a Precursor hull from its blueprint', res.ok && res.hull == 'anomalocaris' && S.hull('anomalocaris').precursor);
 	/* the save */
 	const sv = Sv.unpackPlayer(JSON.parse(JSON.stringify(Sv.packPlayer(Object.assign(pl2, {blueprints: [shBp, hb, {id: 'precursor', mod: 'bogus', size: 1}], rift: {first: 300, crossings: 2}, ship: {model: 'anomalocaris', fit: O.stock(S.hull('anomalocaris'))}})))));
 	ok('34. the save keeps Precursor blueprints (and drops nonsense), the first crossing, and a Precursor hull with its fit', sv && sv.blueprints.length == 2 && sv.rift.first == 300 && sv.ship.model == 'anomalocaris' && sv.ship.fit);

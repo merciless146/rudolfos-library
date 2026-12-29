@@ -519,7 +519,8 @@ ports and outposts come later. (Before this, flying into a planet or star lost t
 
 ### Alien blueprints, the artifact broker and recycling
 
-(What is to become of the broker's making, with upgrades: [plan-rifthelm-crafting.md](plan-rifthelm-crafting.md).)
+(Since 2026-12-29 the artificer makes these, at main ports of technology level 3 and over, and the broker keeps the finds:
+[plan-rifthelm-crafting.md](plan-rifthelm-crafting.md), which has the recipes as they are now.)
 
 - Surveying a ruin sometimes turns up a **blueprint**: an alien relay booster (30%, size 2 to 4) or an alien
   dimensional phaser (15%). Blueprints are materials, kept with the ship's records.
@@ -1117,7 +1118,8 @@ In the game since this change (`insurance.js`; tested in `tests/rifthelm_insuran
   every power's capitals and lane hubs, your colonies, your last port, your start, and every port within 6 pc.
 - **Settling up.** Anything owed on the policy is settled at that port: first from the policy's currency, then
   the port's exchange changes the pilot's other money into it, largest holdings first.
-  - **Paid up:** the insurer replaces the ship as it was, the same hull with the same fit. The cargo is lost.
+  - **Paid up:** the insurer replaces the ship as it was, the same hull with the same fit. The cargo is lost, but for what lies at
+    the wreck of a ship lost over an airless world, for 7 days (plan-rifthelm-sites.md, L4.6b).
   - **Short of money in every currency, or not insured:** the pilot starts again at their starting station in a
     basic starter ship, with the starter's cover.
 - Crashing on the ground (see `plan-rifthelm-landing.md`) is a loss like any other.

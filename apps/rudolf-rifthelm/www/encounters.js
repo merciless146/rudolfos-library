@@ -19,7 +19,7 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const Wk = () => isNode ? require('./wastework.js') : root.RiftWork;   /* (the board of a Wasteland system's port: loaded after this) */
 const As = () => req('assaults.js', 'RiftAssaults');   /* (0.9.32: asked for when needed: assaults.js is loaded after this) */
-const Ca = req('career.js', 'RiftCareer'), F = req('factions.js', 'RiftFactions'), R = req('reputation.js', 'RiftReputation'), S = req('ships.js', 'RiftShips'), T = req('travel.js', 'RiftTravel'), E = req('economy.js', 'RiftEconomy');
+const Ca = req('career.js', 'RiftCareer'), F = req('factions.js', 'RiftFactions'), R = req('reputation.js', 'RiftReputation'), S = req('ships.js', 'RiftShips'), T = req('travel.js', 'RiftTravel'), E = req('economy.js', 'RiftEconomy'), G = req('galaxy.js', 'RiftGalaxy');
 
 const ENC = {pirateOdds: {unclaimed: 0.5, contested: 0.45, claimed: 0.18, capital: 0.04}, missionDays: 10, maxMissions: 3, kills: 3, reconTime: 30, supplyTons: 5, bountyShare: 0.01, gangHarm: 40};
 const NEEDS = {strike: 'kills', blockade: 'kills', defend: 'kills', escort: 'kills', recon: 'stay', sabotage: 'depot', supply: 'deliver', survey: 'surveyed', ruin: 'surveyed', excavation: 'surveyed',   /* (L4.3: a ruin field surveyed from the ground) */
@@ -88,6 +88,9 @@ function marshalsWant(P, day) {
 	const d = day == null ? P.day || 0 : day, b = bountySU(P, d), k = policeKills(P, d);
 	return b >= MARSHALS.bounty || k >= MARSHALS.police ? {bounty: Math.round(b), kills: k} : null;
 }
+/* (docs/plan-rifthelm-core.md, "The patrons") a pilot who told the Marshals of the bearings may dock at their anchorage at the Maw
+   while wanted by the powers; not when it is for ships of the law destroyed */
+const excused = (P, day) => !!(P && P.story && P.story.p == 'marshals') && policeKills(P, day == null ? P.day || 0 : day) < MARSHALS.police;
 /* a Marshal ship from a navy hull: 90% of the Precursor hull of its size, disruptors, heavy lasers, a missile rack */
 function marshalShip(base) {
 	const pre = S.precursors().find(p => p.size == base.size) || S.precursors().find(p => p.size == 'M');
@@ -113,6 +116,24 @@ function hunted(star, P, r, add) {
 		add(Object.assign({role: 'riftborn', faction: 'riftborn', ship: riftborn(h), where: 'arrival', range: (f.name ? 11000 : 9000) + r() * 4000, ai: 'attack', wing: 'r'}, f.mission ? {mission: f.mission} : null, f.name ? {name: f.name} : null));
 	}
 }
+/* ---------- the tide (docs/plan-rifthelm-core.md, Act III; tide.js) ----------
+   While a pilot's story has it risen (P.story.f.tide) the Riftborn cross on every visit to the Maw, are met on a fifth of
+   arrivals in the Core's systems, and on one in twenty at the Hearth's edge: a Hearth power's space on the side towards the Core
+   (nearer the middle than its capital). It has draws of its own: who else is met stays as it was. */
+const TIDE = {maw: 1, core: 0.2, edge: 0.05};
+const risen = P => !!(P && P.story && P.story.f && P.story.f.tide);
+function tideOdds(P, star, owner) {
+	if (!risen(P) || star.rift) return 0; if (star.heart) return TIDE.maw;
+	if (G.regionAt(star.x, star.y, star.z).name == 'Core') return TIDE.core;
+	const m = owner && F.majors().find(x => x.id == owner), h = m && G.clusters().find(c => c.name == 'Hearth');
+	return h && m.cluster == h.id && Math.hypot(star.x, star.y, star.z) < Math.hypot(m.star.x, m.star.y, m.star.z) ? TIDE.edge : 0;
+}
+/* those met away from the Maw: one to three of up to a medium hull */
+function tideCast(star, day, P, visit, owner, add) {
+	const odds = tideOdds(P, star, owner), r = odds ? rng(hash('tide:' + star.id + ':' + Math.floor(day) + ':' + visit)) : null; if (!r || r() >= odds) return;
+	const pool = S.ships().filter(s => s.who.some(w => w == 'navy' || w == 'pirate') && SIZES.indexOf(s.size) <= 2 && s.hard.some(Boolean));
+	for (let i = 0, k = 1 + Math.floor(r() * 3); i < k; i++) add({role: 'riftborn', faction: 'riftborn', ship: riftborn(pick(pool, r)), where: 'arrival', range: 8000 + r() * 5000, ai: 'attack', wing: 'r', tide: true});
+}
 /* the cast at a star on a day. ctx: {port (portFor result or null), visit (a count, so each arrival differs), missions} */
 function cast(star, day, P, ctx) {
 	ctx = ctx || {};
@@ -121,7 +142,7 @@ function cast(star, day, P, ctx) {
 	const add = (o) => { o.id = 'n' + (n++); o.provoked = false; out.push(o); return o };
 	/* the Rift has only the Riftborn; some slip through the Maw to this side too */
 	if (star.rift) { if (star.heart) marshalGuards(r).forEach(add); riftCast(star, r, add, star.heart ? RIFTBORN.heart : RIFTBORN.odds); hunted(star, P, r, add); return out }
-	if (star.heart) { riftCast(star, r, add, RIFTBORN.maw); return out }
+	if (star.heart) { riftCast(star, r, add, risen(P) ? TIDE.maw : RIFTBORN.maw); return out }
 	const capital = F.majors().find(m => m.star.id == star.id);
 	const own = capital ? {owner: capital.id, contested: false} : T.ownerOf(star, day);
 	const port = ctx.port;
@@ -156,6 +177,7 @@ function cast(star, day, P, ctx) {
 		if (need == 'kills') for (let i = 0; i < ENC.kills - (m.kills || 0); i++) add({role: 'navy', faction: m.against, ship: pick(hulls('navy', 'M', m.against), r), where: 'arrival', range: 9000 + r() * 4000, ai: 'attack', wing: m.against, war: m.war, mission: m.id});
 		if (need == 'depot') { add({role: 'depot', faction: m.against, ship: DEPOT, where: 'arrival', range: 12000, ai: 'hold', mission: m.id}); add({role: 'navy', faction: m.against, ship: pick(hulls('navy', 'S', m.against), r), where: 'arrival', range: 11000, ai: 'patrol', wing: m.against, war: m.war}) }
 	}
+	tideCast(star, day, P, ctx.visit || 0, own.contested ? null : own.owner, add);
 	return out;
 }
 
@@ -247,7 +269,8 @@ const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map(x
 function hostile(P, npc, ctx) {
 	if (npc.provoked) return true;
 	if (npc.role == 'sentinel' || npc.role == 'riftborn') return true;   /* the old defences around ruins answer to nobody living */
-	if (npc.role == 'marshal') return !!marshalsWant(P);   /* the Marshals: only the wanted */
+	if (npc.ally) return false;   /* (tide.js: a patron's ships at the Lock) */
+	if (npc.role == 'marshal') return !!marshalsWant(P) && !(npc.guard && excused(P));   /* the Marshals: only the wanted */
 	if (npc.role == 'trader' || npc.role == 'depot') return false;
 	const rep = P.rep[npc.faction] || 0;
 	if (npc.role == 'pirate') return rep < 500;
@@ -401,6 +424,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
+const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, excused, TIDE, risen, tideOdds, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);

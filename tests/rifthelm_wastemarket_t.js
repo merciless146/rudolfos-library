@@ -19,7 +19,7 @@ try {
 	const yd = Tr.yard(port, W, day);
 	ok('3. every hull there is, the living\'s forty and the Precursors\' four, all priced in SU', S.ships().every(s => yd.some(x => x.ship.id == s.id)) && S.precursors().every(s => yd.some(x => x.ship.id == s.id)) && yd.length == S.ships().length + S.precursors().length && yd.every(x => x.price.currency == 'SU' && x.price.low > 0 && x.price.high >= x.price.low), yd.length);
 	const cost = h => O.making({id: 'hull', hull: h.id});
-	ok('4. a Precursor hull is very dear: at least five times what the broker\'s making of it costs, goods and fee, and three times its worth', S.precursors().every(h => { const x = yd.find(y => y.ship.id == h.id); return x.price.low >= 5 * cost(h) - 1 && x.price.low >= 3 * h.value - 1 }), S.precursors().map(h => [h.name, O.dearHull(h), cost(h)]));
+	ok('4. a Precursor hull is very dear: at least five times what the artificer\'s making of it costs, goods and fee, and three times its worth', S.precursors().every(h => { const x = yd.find(y => y.ship.id == h.id); return x.price.low >= 5 * cost(h) - 1 && x.price.low >= 3 * h.value - 1 }), S.precursors().map(h => [h.name, O.dearHull(h), cost(h)]));
 	/* modules */
 	const big = S.ships().find(s => s.id == 'tyrant'), slots = h => { const L = O.layout(h); return [...L.core.map(key => ({cat: 'core', key})), ...L.internal.map((z, i) => ({cat: 'internal', i})), ...L.external.map((z, i) => ({cat: 'external', i})), ...Array.from({length: L.utility}, (_, i) => ({cat: 'utility', i}))] };
 	const sold = (h, q, s) => slots(h).flatMap(sl => O.offers(h, sl, q, s.id)), key = m => m.id + ':' + m.size + ':' + m.grade;
@@ -62,7 +62,7 @@ try {
 	ok('19. a fleet carrier is still sold only by a power\'s own great yards', !Cr.sellsCarriers(port) && Cr.sellsCarriers(cap));
 	/* making costs: the recipe's own figures */
 	{ const rc = O.recipe({id: 'precursor', mod: 'shield', size: 4}), goods = Object.entries(rc.goods).reduce((t, [g, n]) => t + n * E.GOODS[g], 0);
-		ok('20. the making is counted from the broker\'s recipe: its fee and its goods at their base value', O.making({id: 'shield', size: 4, grade: 'P'}) == rc.fee + goods && O.DEAR.make == 5 && O.dear({id: 'shield', size: 4, grade: 'P'}) >= 5 * (rc.fee + goods)) }
+		ok('20. the making is counted from the artificer\'s recipe: its fee and its goods at their base value', O.making({id: 'shield', size: 4, grade: 'P'}) == rc.fee + goods && O.DEAR.make == 5 && O.dear({id: 'shield', size: 4, grade: 'P'}) >= 5 * (rc.fee + goods)) }
 	{ const share = [...T.havens()].map(lk).filter(s => s && G.wasteland(s)).length;
 		ok('21. there are such anchorages to find without building a colony: some dozens of the Rift\'s 1,600', share > 50 && share < 160, share) }
 } catch (e) { ok('ran to the end', false, String(e && e.stack || e)) }

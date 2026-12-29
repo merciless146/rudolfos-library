@@ -48,23 +48,23 @@
      an airless world's surface (no landing yet).
    - Black holes are wormholes: with an alien dimensional phaser fitted, J within 2,000 km of one phases through to
      a random star anywhere in the galaxy. Phasers and alien relay boosters are built from blueprints found in
-     ruins, by an artifact broker (a station contact).
+     ruins, by an artificer (a contact at some systems' main ports: artificer.js).
    - The Maw, the black hole at the centre, leads into the Rift (galaxy.js): the galaxy upside down (its habitable worlds living worlds or Wastelands: galaxy.js riftLife), with
      no powers, only about 1,600 Precursor anchorages (one at the Maw) and the Riftborn (encounters.js), its own ores and the Precursors' ruins,
-     whose blueprints a broker builds into Precursor modules and hulls (outfit.js, ships.js). The Maw there leads home.
+     whose blueprints an artificer makes into Precursor modules and hulls (outfit.js, ships.js). The Maw there leads home.
    GPL-2.0-or-later. ===== */
 (function () {
 'use strict';
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
-/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js) and Act II (vaults.js). ?story=1 lets the frame
+/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js), Act II (vaults.js) and Act III (tide.js). ?story=1 lets the frame
    of the acts not built yet run too, for the tests and a try-out */
-const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') Story.STORY.built = 3;
+const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Td = window.RiftTide, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') { Story.STORY.built = 3; Story.STORY.endings = true }
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
 const $ = id => document.getElementById(id);
@@ -84,7 +84,7 @@ const KEYS = {
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
-const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
+const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : a == 'radial' && padOf('view') >= 0 && padOf(a) < 0 ? [tr('hold {k}', {k: St.keyName('pad:' + padOf('view'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
 
 let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, dd = null, ship = null, s = null, fit = null, pilot = null, map = null;
 const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump: null, lastPort: null, mapOpen: false,
@@ -190,7 +190,7 @@ function applySettings(what) {
 function openSettings(back) {
 	const body = $('ovBody'), btns = $('ovBtns'); btns.textContent = '';
 	St.open(body, game.settings, {defaults: KEYS, osLang: () => RG.lang, nav: navigator.language, unblock: n => chat.ui && chat.ui.unblock(n), apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
-	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
+	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.dataset.back = 1; done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
 }
 /* ---------------- start ---------------- */
 async function start() {
@@ -292,6 +292,7 @@ async function start() {
 	const unlock = () => Snd.unlock();
 	Mu.init({bus: () => Snd.bus(), mood: musicMood, jeopardy: () => musicJeopardy().j});
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
+	if (Pn) { Pn.press = unlock; Pn.back = () => { if (game.ovKind == 'wing' && !$('ov').hidden) overlay('pause') } }   /* (the wing's screen has no way back of its own) */
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
 	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (game.scope && !game.radial) { scopeWheel(e.deltaY, e.deltaMode); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
@@ -313,7 +314,7 @@ async function start() {
 /* a star system: its bodies, its port (if any), meshes and sky */
 function enterSystem(star) {
 	asLeave();   /* (0.9.28: the assault you were at, recorded) */
-	game.star = star; T.wakened(game.P && game.P.story ? game.P.story.w : []);   /* (the anchorages this pilot's story has woken: vaults.js) */
+	game.star = star; storyWorld();   /* (the anchorages this pilot's story has woken, and what the tide does to money) */
 	G.realm(star.rift ? 'rift' : 'normal');   /* the map, routes and everything near you: in the Rift, or this side */
 	const capHome = star.id == game.home.star.id;
 	/* the ports here (L2.1: a list, by id); game.port is the space port, the one the scene builds */
@@ -350,7 +351,7 @@ function enterSystem(star) {
 	game.ringNav = game.fields.filter(f => f.ring && !f.hotspot).map(ringNav); game.mines = minesHere();
 	asHere();   /* (0.9.28) */
 	gyHere();   /* (the materials plan, Part 2, item 5) */
-	yardVisit(); dsHere(); game.ns = null; game.rv = null; game.vtAt = null;
+	yardVisit(); dsHere(); game.ns = null; game.rv = null; game.vtAt = null; game.tw = null; game.lk = null;
 	meshes();
 }
 /* every mesh, at the graphics setting */
@@ -363,7 +364,7 @@ function meshes() {
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
 	R.upload('constructor', Me.constructorShip(600, quality));   /* (0.9.97: its own model) */
 	R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));   /* (0.9.100: a pilot's own fleet carrier, in their power's colour) */
-	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) R.upload('progate', proGateMesh());
+	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) R.upload('progate', proGateMesh()); if (Td && game.star.heart && !game.star.rift) R.upload('lock', Td.mesh(Me, quality));   /* (tide.js) */
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
 	R.upload('blackbox', Me.box([0, 0, 0], [1.1, 0.8, 1.6], [1, 0.3, 0.05, 0.15])); { const pd = Me.box([0, 0, 0], [1.5, 1.5, 1.9], [0.84, 0.86, 0.88, 0]); for (const [c, h, col] of [[[0, 0, 2.2], [1, 1, 0.5], [0.7, 0.72, 0.75, 0]], [[0, 0, 0.9], [1.6, 1.6, 0.22], [0.95, 0.4, 0.08, 0.1]], [[0, 0, -2.1], [0.9, 0.9, 0.35], [0.2, 0.21, 0.23, 0]], [[0, 1.5, -0.3], [0.5, 0.12, 0.6], [1, 0.85, 0.55, 0.9]]]) pd.add(Me.box(c, h, col)); R.upload('pod', pd) }   /* (distress.js) */
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
@@ -522,7 +523,7 @@ function readPad() {
 	const z = game.settings.controls.deadzone / 100, ax = i => { const v = g.axes[i] || 0; return Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z) };
 	const bt = i => g.buttons[i] ? g.buttons[i].value || (g.buttons[i].pressed ? 1 : 0) : 0;
 	/* left stick pitch and roll; right stick yaw and throttle (the triggers fire guns and missiles) */
-	return {roll: -ax(0), pitch: ax(1) * (game.settings.controls.invertPad ? -1 : 1), yaw: ax(2), thr: -ax(3)};
+	return {stick: [ax(0), ax(1)], roll: -ax(0), pitch: ax(1) * (game.settings.controls.invertPad ? -1 : 1), yaw: ax(2), thr: -ax(3), zoom: -ax(3)};
 }
 function controls(dt) {
 	if (game.thrown) { game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; return {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: 0, thrust: 0} }   /* (0.9.90) */
@@ -555,13 +556,15 @@ function controls(dt) {
 /* the gamepad's A (landing L1.5): a short press asks for docking, held half a second it moves the landing gear */
 function padA(dt) {
 	let g = null; try { g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) } catch (e) {}
-	const on = !!(g && g.buttons[0] && (g.buttons[0].pressed || g.buttons[0].value > 0.5));
+	const on = !!(g && g.buttons[0] && (g.buttons[0].pressed || g.buttons[0].value > 0.5)) && !(Pn && Pn.held(0));   /* (pressed in a menu, it is over with the menu) */
+	if (game.scope || game.padAS) { game.padAS = on; game.padA = 0; return }   /* (the telescope's: scopePad) */
 	if (on) { game.padA = (game.padA || 0) + dt; if (game.padA >= 0.5 && !game.padAGear) { game.padAGear = true; toggleGear() } return }
 	if (game.padA && !game.padAGear) requestDock();
 	game.padA = 0; game.padAGear = false;
 }
 /* the gamepad's target button: a short press targets, held it is the navigation list, turned with the D-pad's up and down (a list
    on a button of its own, bound in Settings, is turned so too). The buttons read themselves: the binding's edge comes at the press */
+const Pn = window.RiftPadNav;   /* (padnav.js) the menus by controller */
 const PADNAV = {hold: 0.3, again: 0.38, every: 0.11};
 function padButton(i) { let g = null; try { g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) } catch (e) {} const b = g && g.buttons[i]; return !!b && (b.pressed || b.value > 0.5) }
 const padOf = a => { const c = (RG.bindings()[a] || []).find(x => /^pad:\d+$/.test(x)); return c ? +c.slice(4) : -1 };
@@ -572,6 +575,13 @@ function padNav(dt) {
 	if (dir != D.d) { D.d = dir; D.t = PADNAV.again; if (dir) Np.move(game.navPick, dir) && Snd.cue('tick') } else if (dir && (D.t -= dt) <= 0) { D.t = PADNAV.every; if (Np.move(game.navPick, dir)) Snd.cue('tick') }
 	return {on, tap: was > 0 && was < PADNAV.hold && !on};
 }
+/* the radial menu by a controller (the prologue's plan, Part 2): the camera button held (R-stick), the left stick points, let go to choose.
+   A short press is the camera's still. Whoever gives the radial menu a button of its own has it on that */
+function padView(dt) {
+	const i = padOf('view'), on = i >= 0 && padButton(i) && !(Pn && Pn.held(i)), was = game.padV || 0;
+	game.padV = on ? was + dt : 0; if (was < PADNAV.hold && game.padV >= PADNAV.hold && !game.radial) { game.radial = {sel: -1, at: game.t, pad: true}; Snd.cue('tick') }
+	return {on, tap: was > 0 && was < PADNAV.hold && !on, held: on && game.padV >= PADNAV.hold};
+}
 function actions(dt) {
 	if (game.navPick && (chatOpen() || Port.isOpen() || game.mapOpen || game.radial || !navPickCan())) game.navPick = null;   /* (put away, nothing taken) */
 	if (chatKeys()) return;   /* (0.9.112) */
@@ -581,12 +591,13 @@ function actions(dt) {
 	if (game.mapOpen) { mapKeys(dt); return }
 	if (RG.pressed('pause')) { RG.pause(); return }
 	if (RG.pressed('map')) { openMap(); return }
-	if (RG.pressed('view')) toggleView();
+	const pv = padView(dt); if (pv.tap && !(game.radial) || RG.pressed('view') && !pv.on) toggleView();
 	if (RG.pressed('systems')) game.systems = !game.systems;
 	if (RG.pressed('mouse')) toggleMouse();
-	if (radialStep()) return;   /* (the radial menu, held on ~, takes the other keys while it's open) */
+	if (radialStep(pv)) return;   /* (the radial menu, held on ~, takes the other keys while it's open) */
 	if (game.docked || game.jump && game.jump.tunnel != null) return;
 	if (!pilot.conscious || game.thrown) return;   /* (0.9.90: nor while thrown out of cruise) */
+	if (game.scope && scopePad(dt)) return;
 	if (RG.pressed('fa')) toggleFA();
 	if (RG.pressed('mode')) toggleMode();
 	const px = padNav(dt); if (px.tap || RG.pressed('target') && !px.on) game.mode == 'analysis' ? reticleTarget(true) : reticleTarget();   /* (0.8.2: what's in the reticle, not the next in a list) */
@@ -893,16 +904,18 @@ function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
 	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
-	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
-function radialStep() {
-	const RL = radialMain();   /* (0.5.9) */
+	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['scope', 'Telescope', () => toggleScope()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
+function radialStep(pv) {
+	const RL = radialRing();   /* (0.5.9) */
 	const R0 = game.radial;
 	if (R0 && R0.touch) return true;   /* (0.5.3: opened by touch, it stays open until an item or the outside is tapped) */
-	if (RG.down('radial')) {
-		if (!R0) { game.radial = {sel: -1, at: game.t}; Snd.cue('tick') }
+	if (RG.down('radial') || pv && pv.held) {
+		if (!R0) { game.radial = {sel: -1, at: game.t, pad: RG.lastInput == 'pad'}; Snd.cue('tick') }
 		const g = game.radial;
 		/* pointing: the item in the pointer's direction from the centre */
 		if (game.ptr && !game.ptr.touch) { const dx = game.ptr.x - W / 2, dy = game.ptr.y - Hh / 2; if (Math.hypot(dx, dy) > 40) g.sel = Math.round((Math.atan2(dx, -dy) / (2 * Math.PI)) * RL.length + RL.length) % RL.length }
+		/* or a controller's left stick, well over; it may come back to the middle before the button is let go */
+		{ const p = readPad(); if (p && Math.hypot(p.stick[0], p.stick[1]) > 0.5) g.sel = Math.round((Math.atan2(p.stick[0], -p.stick[1]) / (2 * Math.PI)) * RL.length + RL.length) % RL.length }
 		/* or stepping round with ← → (or A D): the keyboard alone */
 		if (RG.pressed('rollLeft') || RG.pressed('yawLeft')) g.sel = (Math.max(0, g.sel) - 1 + RL.length) % RL.length;
 		if (RG.pressed('rollRight') || RG.pressed('yawRight')) g.sel = (g.sel + 1) % RL.length;
@@ -1310,11 +1323,11 @@ function gsVault(g, pz) {
 	for (let i = 0; i < c.tons; i++) { const ang = i / c.tons * Math.PI * 2; game.cans.push(Ca.make(c.good, add(a.pos, add(mul(a.up, 2), add(mul(a.rot.slice(0, 3), Math.cos(ang) * pz.r * 0.55), mul(a.rot.slice(3, 6), Math.sin(ang) * pz.r * 0.55)))), v, game.t)) }
 	say('The vault opens: ' + c.tons + ' t of ' + c.good + ' set out on the plaza. Lift off and scoop them with the hatch (I)', '#f2d36a');
 	/* (L4.5) a Precursor vault: its own Precursor blueprint (a hull 15%, a weapon 20%, a module 50%) and always a lodestone */
-	if (c.preBp != null) { const bp = O.precursorFrom(G.rng(c.preBp), St.SURVEY.pre.bp); if (bp && O.learn(P, bp)) say('In the vault: a blueprint for ' + O.bpName(bp) + '. An artifact broker can build it, with goods from both sides of the Maw.', '#c9a0ff') }
+	if (c.preBp != null) { const bp = O.precursorFrom(G.rng(c.preBp), St.SURVEY.pre.bp); if (bp && O.learn(P, bp)) say('In the vault: a blueprint for ' + O.bpName(bp) + '. An artificer can make it, with goods from both sides of the Maw.', '#c9a0ff') }
 	if (c.lodestone && window.RiftArtifacts) { const Ar = window.RiftArtifacts, ld = Ar.lodestone(game.star.id, g.x);
 		if (ld && Ar.add(P, ld)) say('At the vault\'s heart: ' + Ar.nameOf(ld) + ', a lodestone. A Precursor navigation key: it hums toward the Core. Artifact brokers buy one for ' + Ar.ART.lodestone.toLocaleString('en') + ' SU', '#c9a0ff');
 		else if (ld && (P.artifacts || []).length >= Ar.ART.max) say('A lodestone, but your records hold ' + Ar.ART.max + ' finds already: sell or hand some on at an artifact broker', '#f2a33a') }
-	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it.', '#c9a46a');
+	if (c.bp && O.learn(P, c.bp)) say('In the vault: a blueprint for ' + (c.bp.id == 'alien' ? 'an alien relay booster (size ' + c.bp.size + ')' : 'an alien dimensional phaser') + '. An artificer can make it.', '#c9a46a');
 	gsFindArt(g, 'v');   /* (L4.3) the vault's find */
 	X.groundDone(P, game.star, g.x); settle();
 	const told = vtOpened(g), wv = told && g.x.story > 0 ? 0 : St.vaultWave(g.x); if (wv) game.vaultWave = {t: game.t + wv, body: g.body, star: game.star.id, site: g.x.kind == 'precursor' ? g.x : null};   /* (L4.2b) half the time, a second wave */
@@ -1466,27 +1479,29 @@ function gsDraw(items, cam, sun) {
    Landed beside one, its recorder and its data core are taken in 10 s and it is stripped in 30; its hold lies round it.
    In a wing, a guest finds the host's galaxy's wrecks and may strip and scoop them; the recorders and cores are the host's
    (their days are the host's), and only the game that keeps the system marks where a ship fell */
-const Wk = window.RiftWrecks;
-const csKnown = g => !!Wk.recOf(game.P, game.star.id, g.x);
+const Wk = window.RiftWrecks, Sa = window.RiftSalvage;
+const csKnown = g => !!g.x.own || !!Wk.recOf(game.P, game.star.id, g.x);
 const csRec = g => Wk.recOf(game.P, game.star.id, g.x);
 function crashSites(star) {
-	game.falls = []; game.crashT = null; if (!Wk || !game.P || !window.RiftSites || apart()) return [];
-	if (!wingGuest()) Wk.prune(game.P, game.day);
-	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).map(crashAt).filter(Boolean);
+	game.falls = []; game.crashT = null; game.lawDone = new Set(); if (!Wk || !game.P || !window.RiftSites || apart()) return [];
+	if (!wingGuest()) { Wk.prune(game.P, game.day); ownExpire() }
+	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).concat(wingGuest() ? [] : Sa.sites(game.P, star.id, game.day)).map(crashAt).filter(Boolean);
 }
 function crashAt(x) {
 	const body = scene.bodies.find(b => b.name == x.world); if (!body) return null;
 	const d = norm(x.dir), e0 = Math.hypot(d[0], d[1]) > 1e-6 ? norm([-d[1], d[0], 0]) : [1, 0, 0];
 	const g = {x, crash: true, body, dir: d, e: e0, n: cross(d, e0), Lo: window.RiftSites.layout(x)}, h = S.hull(x.ship) || {name: 'ship', role: 'ship'};
-	g.name = x.fallen ? 'Fallen ship' : x.kind == 'hulk' ? 'Old hulk' : 'Fresh wreck'; g.hull = h;
+	g.name = x.own ? 'Your own wreck' : x.fallen ? 'Fallen ship' : x.kind == 'hulk' ? 'Old hulk' : 'Fresh wreck'; g.hull = h;
 	g.tgt = {kind: 'groundsite', surface: true, g, body, name: g.name + ' · ' + x.world, radius: Math.max(4, x.length / 2), get pos() { const a = gsAt(g, [0, 0]); return add(a.pos, mul(a.up, x.length * 0.06)) }};
 	return g;
 }
 /* on arriving: a fresh wreck whose beacon still calls is a target at once */
-function crashArrive() { for (const g of game.crash) if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls') }
+function crashArrive() {
+	for (const g of game.crash) if (g.x.own) say('Your own wreck lies on ' + X.nameOf(game.P, game.star.id, g.x.world) + ' with ' + Sa.tons(g.x.own) + ' t aboard, for ' + Sa.days(Sa.left(g.x.own, game.day)) + ' more. A navigation target', '#f2d36a'); else if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls');
+}
 const crashIs = g => { const h = g.hull, s = (g.x.riftborn ? 'Riftborn ' : '') + h.name + ' (' + h.role + ')'; return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s };
 function csFind(g, how) {
-	if (!Wk.find(game.P, game.star.id, g.x, game.day)) return false;
+	if (g.x.own || !Wk.find(game.P, game.star.id, g.x, game.day)) return false;
 	const x = g.x, age = Math.floor(game.day) - x.day;
 	say(how + ': ' + (x.kind == 'hulk' ? 'an old hulk' : 'a fresh wreck') + ' on ' + X.nameOf(game.P, game.star.id, x.world) + ', ' + crashIs(g) + (x.kind == 'hulk' ? ', down since before anyone\'s records' : age < 1 ? ', down today' : ', down ' + age + (age == 1 ? ' day' : ' days')) + '. A navigation target now', '#f2d36a'); Snd.cue('chart');
 	persist(); return true;
@@ -1510,14 +1525,15 @@ function crashStep(dt, cruising) {
 	if (cruising || !(game.crash || []).length) return;
 	let at = null;
 	for (const g of game.crash) {
-		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d > Wk.CS.near + g.x.radius) continue;
+		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d < Sa.LAW.from) patrolLook(g); if (d > Wk.CS.near + g.x.radius) continue;
 		if (d < Wk.CS.see + g.x.length) csFind(g, 'Sighted');
 		if (!csKnown(g)) continue;
 		/* its hold, on the ground round it: what the pilot has not taken */
-		if (!(game.t < g.canAt)) { g.canAt = game.t + 1; for (const q of Wk.holdLeft(g.x, csRec(g))) if (!game.cans.some(c => c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)) crashCan(g, q.good, 'hold', q.i, Wk.CS.hold).crash = {x: g.x, i: q.i} }
+		if (g.x.own) ownCans(g); else if (!(game.t < g.canAt)) { g.canAt = game.t + 1; podCan(g); for (const q of Wk.holdLeft(g.x, csRec(g))) if (!game.cans.some(c => c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)) crashCan(g, q.good, 'hold', q.i, Wk.CS.hold).crash = {x: g.x, i: q.i} }
 		if (game.landed && !game.docked && crashFrom(g) < Wk.CS.strip.near && (!at || crashFrom(g) < crashFrom(at))) at = g;
 	}
 	if (!at) { game.crashT = null; return }
+	if (at.x.own) return ownLoad(at, dt);
 	const x = at.x, r = csRec(at), T0 = game.crashT && game.crashT.g == at ? game.crashT : (game.crashT = {g: at, rec: 0, core: 0, strip: 0}), near = crashFrom(at) < Wk.CS.rec.near, mine = !wingGuest();
 	if (near && mine && Wk.recorder(x) && !Wk.has(r, Wk.REC)) { T0.rec += dt; if (T0.rec >= Wk.CS.rec.time) crashRecorder(at) }
 	else if (near && mine && Wk.core(x) && !Wk.has(r, Wk.CORE)) { T0.core += dt; if (T0.core >= Wk.CS.rec.time) crashCore(at) }
@@ -1563,7 +1579,7 @@ function fellAt(x, seen) {
 	/* (a port clears its own site) */
 	for (const sp of game.surfacePorts || []) if (sp.body === x.b && Math.acos(Math.max(-1, Math.min(1, dot(sp.dir, dir)))) * x.b.radius < ((Su.KIND[sp.q.kind] || {}).radius || 300) + x.n.ship.length) return;
 	const g = crashAt(Wk.fell(game.P, Object.assign({star: game.star.id, world: x.b.name, dir, day: game.day}, x.o))); if (!g) return;
-	const live = new Set((game.P.salvage.fallen || []).map(f => f.id)); game.crash = game.crash.filter(q => !q.x.fallen || live.has(q.x.id)); game.crash.push(g); g.t0 = game.t;
+	const live = new Set((game.P.salvage.fallen || []).map(f => f.id)); game.crash = game.crash.filter(q => !q.x.fallen || q.x.own || live.has(q.x.id)); game.crash.push(g); g.t0 = game.t;
 	if (seen) { say(x.n.name + ' came down on ' + X.nameOf(game.P, game.star.id, x.b.name) + ': a crash site, and a navigation target now', '#f2d36a'); Snd.cue('boom', Math.max(0.1, Math.min(0.8, 2500 / (len(sub(x.p, s.p)) + 1))), atOf(x.p)) }
 	persist();
 }
@@ -1588,15 +1604,105 @@ function crashDust(a, L0, t, sun) {
 	const lit = 0.25 + 0.75 * Math.max(0, dot(a.up, norm(sub(sun.pos, a.pos)))), x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), R0 = L0 * 0.5 + 8;
 	for (let i = 0; i < 26; i++) { const k = t / (6 + (i % 4)); if (k >= 1) continue; const an = i * 2.399, r = R0 * (0.9 + 1.5 * k + 0.12 * (i % 3)); LAMPS.list.push({pos: add(a.pos, add(mul(a.up, 3 + (R0 * 0.5 + (i % 5) * 6) * k), add(mul(x, Math.cos(an) * r), mul(y, Math.sin(an) * r)))), radius: R0 * (0.12 + 0.3 * k), col: [0.62 * lit, 0.55 * lit, 0.45 * lit], alpha: 0.12 * (1 - k) * Math.min(1, k * 8), min: 0.001, what: 'plume'}) }
 }
+/* ---- (L4.6b, salvage.js) the pilot's own wreck, a wreck's escape pod, and the salvage law ----
+   Not for a wing's guest: the days are the host's, so a guest's cargo is lost as before, and pods are the host's to take. The law
+   holds for a guest too, in their own name */
+/* the ship is lost: where she comes down, if it is a world she can lie on, and what was aboard stays with her for a week */
+function ownLost() {
+	const P = game.P, n = Tr.held(P); if (!Sa || wingGuest() || !n) return;
+	const w = ownFall(), o = w && Sa.lost(P, {star: game.star, world: w.b.name, dir: w.dir, ship: baseShip.id, day: game.day});
+	if (o) say('Her cargo, ' + Sa.tons(o) + ' t, lies where she came down, on ' + X.nameOf(P, game.star.id, o.world) + ' at ' + game.star.name + '. It waits there for ' + Sa.OWN.days + ' days', '#f2d36a');
+	else { if (P.salvage) delete P.salvage.pods; say('Her cargo is lost with her', '#e5484d') }
+}
+/* her fall, run through at once: {b, dir (on the turning world)}, or null: above no world she can lie on, or thrown clear of it */
+function ownFall() {
+	const W = Sc.gravityWell(scene, s.p), b = W && W.body; if (!b || !Ld.landable(b.src).ok) return null;
+	let p = s.p.slice(), v = s.v.slice(); const dt = 0.25;
+	for (let i = 0; i < 3600; i++) {
+		if (len(sub(p, b.pos)) - b.radius < Te.bound(b) + 50 && Sc.groundAt(scene, b, p, game.t).alt < 3) break;
+		v = add(v, mul(Sc.gravityAt(scene, p), dt)); p = add(p, mul(v, dt)); if (len(sub(p, b.pos)) - b.radius > b.karman * 1.1) return null;
+	}
+	let dir = Sc.localDir(scene, b, norm(sub(p, b.pos)), game.t);
+	/* (a port clears its own site: she is hauled to its edge) */
+	for (const sp of game.surfacePorts || []) {
+		if (sp.body !== b) continue; const c = Math.max(-1, Math.min(1, dot(sp.dir, dir))), room = (((window.RiftSurface.KIND[sp.q.kind] || {}).radius || 300) + baseShip.length * 2 + 150) / b.radius; if (Math.acos(c) >= room) continue;
+		let e = sub(dir, mul(sp.dir, c)); if (len(e) < 1e-9) e = cross(sp.dir, Math.abs(sp.dir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]); dir = add(mul(sp.dir, Math.cos(room)), mul(norm(e), Math.sin(room)));
+	}
+	return {b, dir};
+}
+/* a week on, what was not fetched is gone */
+function ownExpire() {
+	if (!Sa || !game.P) return; for (const o of Sa.expire(game.P, game.day)) say('Your wreck on ' + o.world + ' at ' + o.sn + ' has been picked clean by others: ' + Sa.tons(o) + ' t', '#9fb0cc');
+	if (game.crash) game.crash = game.crash.filter(g => !g.x.own || Sa.owns(game.P).includes(g.x.own));
+}
+/* what lies out round it: a dozen canisters, and the next as they are taken */
+function ownCans(g) {
+	if (game.t < g.canAt) return; g.canAt = game.t + 1; const o = g.x.own; if (Sa.left(o, game.day) <= 0) { game.cans = game.cans.filter(c => c.own !== o); return ownExpire() }
+	const out = game.cans.filter(c => c.own === o), used = new Set(out.map(c => c.slot));
+	for (const good of Sa.next(o, out.map(c => c.pod ? 'pod' : c.good))) { let i = 0; while (used.has(i)) i++; used.add(i); const c = crashCan(g, good == 'pod' ? 'Escape pod' : good, 'hold', i, Sa.OWN.out); c.own = o; c.slot = i; if (good == 'pod') podLook(c, o.p[0], () => { Sa.tookPod(game.P, o); ownDone(o) }) }
+}
+function podLook(c, p, take) { c.pod = true; c.mesh = 'pod'; c.radius = 3; c.name = Sa.podName(p); c.what = 'escape pod · 1 t'; c.take = take }
+/* its lamp: small, just over it (the one of a distress signal is made to be seen across space, and would hide it here) */
+function podLamp(c) { if (!(reduceFlash() || (game.t + c.angle * 0.01) % 1.4 < 0.7)) return; const W = Sc.gravityWell(scene, c.p); LAMPS.list.push({pos: W ? add(c.p, mul(norm(sub(c.p, W.body.pos)), 3)) : c.p, radius: 0.6, col: [1, 1, 1], alpha: 0.9, min: 0.002, what: 'pod'}) }
+function ownTook(c) { if (!c.pod) { Sa.took(c.own, c.good); ownDone(c.own) } }
+function ownDone(o) { if (Sa.tons(o)) return; say('That was the last of what your wreck held', '#7fd1a8'); Snd.cue('docked'); game.crashT = null; ownExpire(); if (game.tgt && game.tgt.g && game.tgt.g.x.own === o) game.tgt = null; if (game.nav && game.nav.g && game.nav.g.x && game.nav.g.x.own === o) game.nav = null; persist() }
+/* landed beside it with a hatch that works: she loads herself, two tonnes a second */
+function ownLoad(g, dt) {
+	const o = g.x.own, T0 = game.crashT && game.crashT.g == g ? game.crashT : (game.crashT = {g, own: 0, n: 0}); if (!hasHatch() || !M.works(fit, 'hatch')) return;
+	for (T0.own += dt; T0.own >= Sa.OWN.load; T0.own -= Sa.OWN.load) {
+		const y = Sa.load(game.P, o, Tr.held(game.P), ship.cargo); if (!y) { if (!T0.full) { T0.full = true; if (T0.n) say('Loaded ' + T0.n + ' t from your wreck: the hold is full', '#7fd1a8'); T0.n = 0; persist() } return }
+		T0.n++; const i = game.cans.findIndex(c => c.own === o && (y == 'pod' ? c.pod : !c.pod && c.good == y)); if (i >= 0) game.cans.splice(i, 1); Snd.cue('scoop');
+		if (!Sa.tons(o)) { say('Loaded ' + T0.n + ' t from your wreck', '#7fd1a8'); ownDone(o); return }
+	}
+}
+function ownCard(Tg, target) {
+	const g = Tg.g, o = g.x.own, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, L = Sa.list(o), age = Math.floor(game.day - o.day), hatch = hasHatch() && M.works(fit, 'hatch');
+	target.kind = g.hull.name + ' · ' + Math.round(g.x.length) + ' m · ' + (age < 1 ? 'today' : age + (age == 1 ? ' day' : ' days'));
+	target.dock = {line1: T0 && T0.own != null && hatch ? (T0.full ? 'Hold full · ' : 'Loading… ') + Sa.tons(o) + ' t left' : 'Your cargo: ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' and more' : ''), line2: (hatch ? 'Land within ' + Sa.OWN.near + ' m to load' : 'Needs a working hatch') + ' · ' + Sa.days(Sa.left(o, game.day)) + ' left', col: '#f2d36a'};
+}
+/* a fresh wreck's escape pod, beside it with its lamp lit, while the beacon calls */
+function podCan(g) {
+	if (wingGuest() || !Sa.hasPod(g.x, csRec(g), game.day) || game.cans.some(c => c.pod && c.of === g)) return;
+	const law = lawHere(), poi = g.Lo.pois.find(q => q.type == 'pod'), p = Sa.podOf(g.x, law), c = crashCan(g, 'Escape pod', 'hold', 0, 1), a = gsAt(g, poi ? poi.c : [g.x.length, 0]); c.p = add(a.pos, mul(a.up, 2)); c.pos = c.p; c.of = g;
+	podLook(c, p, () => {
+		const q = Sa.takePod(game.P, game.star.id, g.x, law, game.day); if (!q) return; say(q.n + ' is aboard, ' + Sa.podHint(q, game.day), '#f2d36a'); if (q.w) lawBreak(q.n + ' aboard, who is wanted', g.x.id + ':pod'); persist();
+	});
+	if (!g.podSaid) { g.podSaid = true; say('An escape pod lies by the wreck. It answers with a name: ' + p.n + (p.w ? ', wanted by the ' + shortName(law) + '. It is a crime if their patrol sees you take it aboard' : '. Scoop it with the hatch'), p.w ? '#f2a33a' : '#f2d36a') }
+}
+/* the law here, and the patrol that sees the pilot. A cloaked ship is not seen; a world's ground hides what is behind it */
+const lawHere = () => Sa && !apart() ? Sa.lawOf(game.star, game.own) : null;
+function lawSeen() {
+	const law = lawHere(); if (!law || cloaked()) return null; const W = Sc.gravityWell(scene, s.p), h = W ? Math.min(0, Sc.groundAt(scene, W.body, s.p, game.t).h) : 0;
+	return Sa.sees(law, game.npcs.filter(n => !n.cs.dead && !n.gone && n.s).map(n => ({role: n.role, faction: n.faction, p: n.s.p, n})), s.p, scene.bodies.filter(b => b.kind == 'planet').map(b => ({p: b.pos, r: b.radius - 40 + (W && b === W.body ? h : 0)})));
+}
+/* something unlawful was taken: a crime if it was seen, once for each wreck (key) a visit, however many tonnes */
+function lawBreak(what, key) {
+	const law = lawHere(), by = law && !game.lawDone.has(key) && lawSeen(); if (!by) return false; game.lawDone.add(key);
+	const b = Sa.crime(game.P, law, game.day); say('Crime: a ' + shortName(law) + ' patrol saw you take ' + what + '. A bounty of ' + b.amount.toLocaleString('en-US') + ' ' + b.code + ' is on you.', '#e5484d'); Snd.cue('warning'); persist(); return true;
+}
+function lawTaken(cans) { for (const c of cans) if (c.good && !c.ore && !c.pod && Sa && Sa.illegal(c.good)) lawBreak(c.good.toLowerCase() + ' from a wreck', c.crash ? c.crash.x.id : String(c.wreck)) }
+/* the holder's patrol comes to look at a wreck that calls, some days; it stays a few minutes, then goes */
+function patrolLook(g) {
+	const L = g.look; if (L) { if (!L.gone && L.ships.length && game.t - L.t > Sa.LAW.stay && !L.ships.some(n => n.foe)) { L.gone = true; const up = gsAt(g, [0, 0]).up, go = L.ships.filter(n => game.npcs.includes(n) && !n.cs.dead); for (const n of go) { n.leaving = true; n.home = add(n.s.p, mul(up, 1e6)) } if (go.length) say('The patrol has seen enough of the wreck, and leaves', '#9fb0cc') } return }
+	if (g.x.own || !wingKeeps()) return; g.look = {t: game.t, ships: [], gone: false};
+	const law = lawHere(), k = Sa.looks(g.x, law, game.day, Wk.holdLeft(g.x, csRec(g)).map(q => q.good)); if (!k) return;
+	const a = gsAt(g, [0, 0]), list = Sa.patrol(law, k, Math.random); place(list); g.look.ships = list.filter(n => n.cs);
+	g.look.ships.forEach((n, i) => { const x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), an = i * 2.6 + 0.7, p = add(a.pos, add(mul(a.up, 1300 + 250 * i), add(mul(x, Math.cos(an) * 1800), mul(y, Math.sin(an) * 1800)))); n.s.p = p; n.pos = n.s.p; n.s.v = Fl.frameAt(Sc.worldFrame(g.body), p).v; n.s.q = Sc.lookRotation(norm(cross(a.up, norm(sub(p, a.pos)))), a.up); n.home = add(a.pos, mul(a.up, 1500)) });
+	say('A ' + shortName(law) + ' patrol is looking over the wreck: ' + g.look.ships.length + (g.look.ships.length == 1 ? ' ship' : ' ships'), '#9fb0cc');
+}
 /* its card */
 function crashCard(Tg, target) {
+	if (Tg.g.x.own) return ownCard(Tg, target);
 	const g = Tg.g, x = g.x, r = csRec(g), C0 = Wk.CS, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, left = Wk.holdLeft(x, r).length, has = [], guest = wingGuest(), rk = !guest && Wk.recorder(x), ck = !guest && Wk.core(x), age = Math.floor(game.day) - x.day;
 	target.kind = (x.riftborn ? 'Riftborn ' : '') + g.hull.name + ' · ' + Math.round(x.length) + ' m' + (x.kind == 'hulk' ? '' : age < 1 ? ' · today' : ' · ' + age + (age == 1 ? ' day' : ' days'));
-	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
+	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!guest && Sa.hasPod(x, r, game.day)) has.push('an escape pod'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
 	if (!has.length) { target.dock = {line1: 'Picked clean', col: '#9fb0cc'}; return }
 	const pct = (t, of) => Math.min(99, Math.round(100 * t / of)) + '%', now = T0 && (T0.rec > 0 && !Wk.has(r, Wk.REC) ? 'Taking its recorder… ' + pct(T0.rec, C0.rec.time) : T0.core > 0 && !Wk.has(r, Wk.CORE) ? 'Taking its data core… ' + pct(T0.core, C0.rec.time) : !Wk.has(r, Wk.STRIP) && T0.strip > 0 ? 'Stripping it… ' + pct(T0.strip, C0.strip.time) : null);
 	const deep = (rk && !Wk.has(r, Wk.REC)) || (ck && !Wk.has(r, Wk.CORE)), hatch = Wk.has(r, Wk.STRIP) || canStrip();
 	target.dock = {line1: now || 'Holds: ' + has.join(', '), line2: !deep && Wk.has(r, Wk.STRIP) ? 'Scoop them with the hatch (' + keyOf('hatch') + ')' : !hatch && !deep ? 'Stripping needs a hatch or a tractor beam' : 'Land within ' + (deep ? C0.rec.near : C0.strip.near) + ' m and hold' + (game.landed && T0 ? ' · ' + Math.round(crashFrom(g)) + ' m now' : ''), col: '#f2d36a'};
+	/* the salvage law: what here is unlawful to take, and whether someone is looking */
+	const law = lawHere(), bad = law && [Sa.unlawful(Wk.holdLeft(x, r).map(q => q.good)), !guest && Sa.hasPod(x, r, game.day) && Sa.podOf(x, law).w ? 'the pod' : ''].filter(Boolean).join(', ');
+	if (bad && !now) { const seen = lawSeen(); if (seen || game.t % 8 < 4) target.dock.line2 = (seen ? 'Patrol watching! A crime: ' : 'Unlawful if seen: ') + bad; if (seen) target.dock.col = '#e5484d' }   /* (in turn with how it is worked) */
 }
 /* ---------------- (L4.2b) the wardens: a ruin field's old towers (sites.js WARDEN) ----------------
    Within 6 km of a known site, its wardens stand ready on their towers: sentinels that don't move. Each wakes when
@@ -1780,7 +1886,7 @@ function requestDock() {
 	if (cl) { const C0 = game.atc && game.atc[cl.port]; if (C0) Atc.release(C0, 'me'); game.clearance = null }
 	const o = at.port.surface ? (at.port.owner ? F.byId(at.port.owner) : null) : owner(), stn = at.name, stName = stn;
 	if (raidOn(at.port.surface ? at.port.id : T.ORBITAL)) { talk(o && o.id, stn + ': we are under attack. No clearance until the raiders are driven off.', '#e5484d'); Snd.cue('refused'); return }   /* (0.6.6) */
-	if (!at.port.surface && game.port && game.port.maw && En.marshalsWant(game.P, game.day)) { say(stName + ': Interstellar Marshals. Docking denied: you are wanted. Surrender is the only clearance we give you.', '#e5484d'); Snd.cue('refused'); return }
+	if (!at.port.surface && game.port && game.port.maw && En.marshalsWant(game.P, game.day) && !En.excused(game.P, game.day)) { say(stName + ': Interstellar Marshals. Docking denied: you are wanted. Surrender is the only clearance we give you.', '#e5484d'); Snd.cue('refused'); return }
 	if (o && game.P.bounties[o.currency.code] > 0 && game.npcs.some(n => n.role == 'patrol' && !n.watch && !n.cs.dead && n.faction == o.id)) { talk(o.id, stName + ': docking denied. You are wanted here: ' + Math.round(game.P.bounties[o.currency.code]).toLocaleString('en-US') + ' ' + o.currency.code + '.', '#e5484d'); Snd.cue('refused'); return }
 	if (o && o.id != game.home.id && F.relation(game.home.id, o.id) < 0) { talk(o.id, stName + ': docking denied. ' + o.name.replace(/^The /, '') + ' is at war with you.', '#e5484d'); Snd.cue('refused'); return }
 	/* the controller: a pad of the ship's class (or larger), a place in the queue, or no pad here for it at all;
@@ -1852,13 +1958,14 @@ function capitalField() {
 const SCOPE_WHY = {cruise: 'Telescope: only in cruise', speed: 'Telescope: only at cruise\'s lowest speed (throttle to zero)', held: 'Telescope: not while a cruisebreaker holds you', sensors: 'Telescope: the sensors are down'};
 const scopeCan = () => Tl.usable({cruise: game.cruise.on && !game.docked && !game.jump, throttle: game.throttle, held: !!cruX() || !!game.duel, sensors: M.works(fit, 'sensors')});
 const scopeView = () => ({fov: fovNow() * Math.PI / 180, H: Hh});
-const scopePtr = () => { const p = game.ptr && !game.ptr.touch ? game.ptr : null; return p ? {x: Math.max(-W / 2, Math.min(W / 2, p.x - W / 2)), y: Math.max(-Hh / 2, Math.min(Hh / 2, p.y - Hh / 2))} : {x: 0, y: 0} };
+const scopePtr = () => { const q = game.scope && game.scope.at; if (q) return {x: Math.max(-W / 2, Math.min(W / 2, q.x)), y: Math.max(-Hh / 2, Math.min(Hh / 2, q.y))};   /* (by controller or by touch: a reticle of its own) */
+	const p = game.ptr && !game.ptr.touch ? game.ptr : null; return p ? {x: Math.max(-W / 2, Math.min(W / 2, p.x - W / 2)), y: Math.max(-Hh / 2, Math.min(Hh / 2, p.y - Hh / 2))} : {x: 0, y: 0} };
 const scopeKnown = b => X.observed(game.P, game.star.id, b.name);
-function scopeOff(why) { if (!game.scope) return; game.scope = null; if (why) say(why, '#9fb0cc'); Snd.cue('tick') }
+function scopeOff(why) { if (!game.scope) return; game.scope = null; scopeTouch.F.clear(); if (why) say(why, '#9fb0cc'); Snd.cue('tick') }
 function toggleScope() {
 	if (game.scope) { scopeOff(tr('Telescope stowed')); return }
 	const u = scopeCan(); if (!u.ok) { say(tr(SCOPE_WHY[u.why]), '#f2a33a'); Snd.cue('refused'); return }
-	const B = R.basis(s.q); game.scope = {f: B.f.slice(), up: B.u.slice(), mag: 1, pingAt: 0, S: null}; game.ap = null; game.navPick = null;
+	const B = R.basis(s.q); game.scope = {f: B.f.slice(), up: B.u.slice(), mag: 1, pingAt: 0, S: null, at: inHand() == 'keys' ? null : {x: 0, y: 0}, by: inHand()}; game.ap = null; game.navPick = null;
 	const left = scene.bodies.filter(b => b.kind == 'planet' && !scopeKnown(b)).length;
 	if (!dsSeek()) say(tr('Telescope') + ': ' + (left ? tr('{n} worlds here not yet observed. Follow the ping', {n: left}) : tr('every world here is observed')), '#6cc9e8'); Snd.cue('tick');
 }
@@ -1868,6 +1975,43 @@ function scopeZoomTo(m) {
 	sc.mag = m; sc.f = Tl.aimKeeping(d, sc.up, p.x, p.y, scopeView());
 }
 function scopeWheel(dy, mode) { const sc = game.scope; if (!sc || !dy) return; const n = -Math.sign(dy) * Math.max(1, Math.min(3, Math.round(Math.abs(dy) / (mode == 1 ? 3 : 100)))); scopeZoomTo(Tl.zoom(sc.mag, n)) }
+/* the telescope by controller (the prologue's plan, Part 2, item 2): the left stick moves the reticle, finely while it is only a little over,
+   and at an edge it pans; the right stick magnifies; A observes; B stows it. True: a button was the telescope's, and nothing else's */
+function scopePad(dt) {
+	const sc = game.scope, p = readPad(), b = sc.btn || (sc.btn = {}), hit = i => { const on = padButton(i) && !(Pn && Pn.held(i)), was = b[i]; b[i] = on; return on && was === false };
+	if (!p) return false;
+	const [x, y] = p.stick, l = Math.hypot(x, y); if (l || p.zoom) { if (!sc.at) sc.at = scopePtr(); sc.by = 'pad' }
+	if (l) { const v = SCOPE_PAD.speed * Hh * Math.min(1, l) * dt; sc.at = {x: sc.at.x + x * v, y: sc.at.y + y * v}; sc.at = scopePtr() }
+	if (p.zoom) scopeZoomTo(Tl.zoomHeld(sc.mag, p.zoom * SCOPE_PAD.zoom, dt));
+	const a = hit(0), z = hit(1); if (a || z) sc.by = 'pad';
+	if (a) scopeClick(); if (z && game.scope) toggleScope();
+	return a || z;
+}
+const SCOPE_PAD = {speed: 0.75, zoom: 1.6};
+/* and by touch (item 3): one finger moves the reticle as it moves (the finger beside it, not over it), two magnify, a tap observes: what
+   the reticle is on, or else what was tapped. STOW puts it away */
+const SCOPE_TAP = {move: 10, time: 350};
+const stowAt = () => { const i = safeInset(), w = 96; return {x: Math.round((W - w) / 2), y: 8 + (i.t || 0), w, h: 44} };
+const scopeTouch = {F: new globalThis.Map(), tap: null, d: 0,
+	on: e => !!game.scope && !game.mapOpen && !game.radial && !game.docked && (e.pointerType == 'touch' || game.settings.touch.show == 'on'),
+	down(p, id) {
+		const sc = game.scope, B = stowAt(); if (!sc.at) sc.at = scopePtr(); sc.by = 'touch';
+		if (p.x >= B.x - 4 && p.x <= B.x + B.w + 4 && p.y <= B.y + B.h + 4 && p.y >= B.y - 4) { this.F.clear(); toggleScope(); return }
+		this.F.set(id, {x: p.x, y: p.y}); this.tap = this.F.size == 1 ? {id, x: p.x, y: p.y, t: performance.now()} : null; this.d = this.apart();
+	},
+	apart() { const [a, b] = [...this.F.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 },
+	move(p, id) {
+		const f = this.F.get(id), sc = game.scope; if (!f || !sc) return; const dx = p.x - f.x, dy = p.y - f.y; f.x = p.x; f.y = p.y;
+		if (this.F.size > 1) { const d = this.apart(); if (this.d > 20 && d > 20) scopeZoomTo(Math.max(1, Math.min(Tl.SCOPE.magMax, sc.mag * d / this.d))); this.d = d; return }
+		if (this.tap) { if (Math.hypot(p.x - this.tap.x, p.y - this.tap.y) < SCOPE_TAP.move) return; this.tap = null }
+		sc.at = {x: sc.at.x + dx, y: sc.at.y + dy}; sc.at = scopePtr();
+	},
+	up(p, id, off) {
+		const t = this.tap; if (!this.F.delete(id)) return; this.d = this.apart(); this.tap = null;
+		const sc = game.scope; if (off || !sc || !t || t.id != id || performance.now() - t.t > SCOPE_TAP.time) return;
+		if (sc.S && (sc.S.glint || sc.S.ds && sc.S.ds.glint)) { scopeClick(); return }
+		sc.at = {x: t.x - W / 2, y: t.y - Hh / 2}; scopeStep(0); dsTune(0); scopeClick();
+	}};
 function scopeStep(dt) {
 	const sc = game.scope; if (!sc) return;
 	const u = scopeCan(); if (!u.ok) { scopeOff(tr(u.why == 'speed' ? 'Telescope stowed: the ship is under way' : 'Telescope stowed')); return }
@@ -1906,10 +2050,12 @@ function scopeHud() {
 	const orbits = []; for (const x of S.all) if (x.known) { const ob = Tl.orbitOf(x.b, scene.bodies), lines = ob ? Tl.orbitLines(ob, s.p, B, S.k, W, Hh) : []; if (lines.length) orbits.push({lines, moon: ob.moon}) }
 	const worlds = scene.bodies.filter(b => b.kind == 'planet'), seen = worlds.filter(scopeKnown).length;
 	const found = {pct: Tl.discovered(seen, worlds.length), seen, all: worlds.length, label: tr('System discovered').toUpperCase(), sub: worlds.length ? tr('{n} of {m} worlds', {n: seen, m: worlds.length}) : tr('No worlds here')};
-	const zk = keyOf('faster') + ' / ' + keyOf('slower');
+	const zk = keyOf('faster') + ' / ' + keyOf('slower'), by = sc.at ? sc.by : 'keys';
 	return dsHud(S, B, {orbits, found, x: cx, y: cy, mag: sc.mag, state, cover: focus ? focus.cover : 0, fit: Tl.SCOPE.fit, marks, name, sub: sub2, rows, t: performance.now() / 1000, title: tr('Telescope').toUpperCase(),
-		hints: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
-		prompt: S.glint ? tr('Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
+		hints: by == 'pad' ? [tr('Left stick: move; to an edge: pan'), tr('Right stick: magnify'), tr('{k}: stow', {k: St.keyName('pad:1')})] : by == 'touch' ? [tr('One finger: move; to an edge: pan'), tr('Two fingers: magnify')]
+			: [tr('Wheel or {k}: magnify', {k: zk}), tr('Pointer to an edge: pan'), tr('{k}: stow', {k: keyOf('scope')})],
+		stow: by == 'touch' ? Object.assign({label: tr('STOW')}, stowAt()) : null,
+		prompt: S.glint ? tr(by == 'pad' ? 'A: observe' : by == 'touch' ? 'Tap to observe' : 'Click to observe') : on ? null : focus ? tr('Magnify until the inner circle lies on the world') : null,
 		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))});
 }
 /* ---------------- the Autopilot Computer (autopilot.js) ---------------- */
@@ -2300,7 +2446,7 @@ function update(dt) {
 		/* (the telescope up: the drive holds the ship where it is, a steady place to look from; it gathers way again when it is stowed) */
 		const res = game.scope ? (cz.v = 0, s.v = [0, 0, 0], s.w = [0, 0, 0], null) : cruX() ? cruContest(input, dt) : Sc.cruiseStep(scene, s, cz, input, dt, scoopAt ? null : tgt, !!(game.ap && game.ap.mode == 'cruise'));
 		if (res == 'drop' && tgt.kind == 'wake' && len(sub(tgt.p, s.p)) <= Kz.WAKE.near * 1.05) wakeReached(tgt);   /* (0.9.92) */
-		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + (tgt.kind == 'fight' && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
+		else if (res == 'drop' || res == 'lock') { const d = Sc.dropOut(s, cz, res == 'lock'); cz.on = false; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out near ' + ((tgt.kind == 'fight' || tgt.kind == 'lock') && Sc.dropRange(tgt) * 1.5 > navDist(tgt) ? tgt.name : Sc.nearest(scene, s.p).what.name) + (d.emergency ? ' (emergency)' : '')); Snd.cue(d.emergency ? 'emergency' : 'drop'); if (d.emergency) damage(25) }
 		game.gFelt = null; s.grav = null; game.well = null;
 	} else {
 		s.grav = Sc.gravityAt(scene, s.p); game.well = Sc.gravityWell(scene, s.p);
@@ -2355,7 +2501,7 @@ function update(dt) {
 		if (h9) { const v9 = siteVel(s.p), impact = Math.max(0, -dot(sub(s.v, v9), h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact, partV: v9});
 			if (dmg > 0) { say('Collision with the constructor at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with a constructor ship') } } }
 	game.lastStep = r;
-	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on);
+	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on); twStep(cz.on); lkStep(dt, cz.on);
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
 	hintStep(dt); proStep(dt, input, r);
@@ -2483,7 +2629,8 @@ function populate() {
 	   reinforcements come in combat() */
 	const wf = En.warFight(game.star, day, game.P, visit);
 	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
-	place(En.cast(game.star, day, game.P, {port: game.port, visit}));
+	{ const L = En.cast(game.star, day, game.P, {port: game.port, visit}); place(L); if (wingKeeps() && L.some(n => n.tide)) say(Story.text('story.tide.here'), '#e5484d') }
+	if (vtHere() && Td) { const L = Td.guards(game.P, game.port, Math.random); if (L.length && wingKeeps()) { place(L); say(Story.text('story.tide.guards'), '#7fd1a8') } }   /* (the Marshals', at a woken anchorage) */
 	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships (' + (inHand() == 'keys' ? keyOf('navTarget') + ' or ' + keyOf('navList') : inHand() == 'pad' ? 'hold ' + inKey('navList') : inKey('navTarget')) + ' to target it)', '#f2d36a');
 	asSay();   /* (0.9.28) */
 	/* the Interstellar Marshals: in the main galaxy they find a wanted pilot more often than not, some seconds on */
@@ -2522,7 +2669,7 @@ function guardStep(n) {
 function npcHull(n, p, q) {
 	n.s = Fl.create(n.ship, {p, q, v: [0, 0, 0]});
 	n.s.radius = Math.max(2, n.ship.length / 2);
-	n.cs = C.state(n.ship.marshal ? n.ship : O.derive(n.ship)); n.cs.id = n.id;
+	n.cs = C.state(n.ship.marshal || n.ship.built ? n.ship : O.derive(n.ship)); n.cs.id = n.id;
 }
 function npcWho(n) {
 	/* who's wanted, and what's aboard (warrant and manifest scanners read these) */
@@ -3370,10 +3517,12 @@ function cargo(dt, cruising) {
 	}
 	if (!game.hatch || cruising) return;
 	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
-	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash);
+	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash), mineOut = game.cans.filter(c => c.own);
 	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
 	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, yard = String(c.wreck).startsWith('gw:'), k = yard ? Ca.yardKey(c.wreck, game.pilotId, game.day) : Ob.wreckKey(c.wreck); if (yard) Ca.yardPrune(m, game.day); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
 	if (r.got.length) for (const c of held) if (!game.cans.includes(c)) Wk.tookHold(game.P, game.star.id, c.crash.x, c.crash.i);   /* (L4.6: from a fresh wreck's hold) */
+	if (r.got.length) for (const c of mineOut) if (!game.cans.includes(c)) ownTook(c);   /* (L4.6b: from the pilot's own wreck) */
+	if (r.got.length) lawTaken(loose.concat(held).filter(c => !game.cans.includes(c)));
 	for (const o of r.ore) { const fo = Fu.fuelOre(o.good, o.t, game.P.refineFuel); say('Refinery: ' + o.t + ' t ' + o.good + ' ore' + (fo.good != o.good ? ' into Fuel' : '') + ' · bin ' + ((game.P.refinery || {})[fo.good] || 0).toFixed(2) + ' t', '#c9a46a'); Snd.cue('scoop'); for (const g of o.made) say('Refined: 1 t ' + g + ' to the hold', '#7fd1a8') }
 	if ((r.noRefinery || r.binsFull) && (!game.saidOre || game.t - game.saidOre > 4)) { game.saidOre = game.t; say(r.noRefinery ? 'No refinery: ore can\'t be taken aboard' : 'Refinery bins full: empty one at a port (Status)', '#f2a33a') }
 	for (const g of r.got) { say('Scooped 1 t ' + g + ' · hold ' + Tr.held(game.P) + '/' + ship.cargo + ' t', '#7fd1a8'); Snd.cue('scoop') }
@@ -3676,8 +3825,10 @@ function dsStep(cruising) {
 /* one of its canisters: it keeps its place, lasts, and goes to its mission when it is scooped */
 function dsCan(d, i) {
 	const m = d.m, pod = m.type == 'pods', c = Ca.make(pod ? 'Escape pod' : 'Black box', Ds.canAt(m, d.pos, i), [0, 0, 0], game.t);
-	c.v = [0, 0, 0]; c.name = pod ? 'Escape pod' : 'Black box'; c.mesh = pod ? 'pod' : 'blackbox'; c.radius = pod ? 3 : 2;
-	c.take = () => { Ds.take(m); if (Ds.whole(m)) { say('All aboard. ' + Ds.need(m) + ' by day ' + m.due + '. It can\'t be sold: it is the mission\'s.', '#f2d36a'); if (game.nav == d) game.nav = null } else say(m.aboard + ' of ' + m.n + ' aboard', '#9fb0cc'); persist() };
+	const wp = pod && Sa ? Sa.missionPod(m, i, lawHere()) : null;   /* (L4.6b: someone the holder of the system wants) */
+	c.v = [0, 0, 0]; c.name = pod ? (wp ? 'Pod · ' + wp.n + ', WANTED' : 'Escape pod') : 'Black box'; c.mesh = pod ? 'pod' : 'blackbox'; c.radius = pod ? 3 : 2;
+	if (wp) say('One of the escape pods answers with a name, ' + wp.n + ': wanted by the ' + shortName(wp.w.f) + '. It is a crime if their patrol sees you take it aboard', '#f2a33a');
+	c.take = () => { Ds.take(m); if (wp) lawBreak(wp.n + ' aboard, who is wanted', m.id + ':' + i); if (Ds.whole(m)) { say('All aboard. ' + Ds.need(m) + ' by day ' + m.due + '. It can\'t be sold: it is the mission\'s.', '#f2d36a'); if (game.nav == d) game.nav = null } else say(m.aboard + ' of ' + m.n + ' aboard', '#9fb0cc'); persist() };
 	game.cans.push(c);
 }
 /* those who wait, round the signal; or, once the cargo is aboard, those who come for it */
@@ -3716,10 +3867,10 @@ function dsClick(S) {
 const dsWhat = m => m.type == 'pods' ? tr('Escape pods: {n}', {n: m.n - m.aboard}) : tr('Black box');
 /* what the telescope's screen shows of them, over what it shows of the worlds (scopeview.js) */
 function dsHud(S, B, o) {
-	const x = S.ds; if (!x) return o;
+	const x = S.ds, sc0 = game.scope; if (!x) return o;
 	for (const q of x.all) { const d = sub(q.d.pos, s.p), z = dot(d, B.f); if (z <= 0) continue; const mx = W / 2 + dot(d, B.r) / z * S.k, my = Hh / 2 - dot(d, B.u) / z * S.k, r = Math.tan(q.alpha) * S.k; if (mx < -r || mx > W + r || my < -r || my > Hh + r) continue; if (q.d.m.found || q.glint) o.marks.push({x: mx, y: my, r, glint: !q.d.m.found, seen: q.d.m.found, name: tr('Distress signal')}) }
 	const n = x.near; if (n) {
-		if (x.glint) Object.assign(o, {state: 'glint', cover: n.cover, prompt: tr('Click to identify'), rows: null, name: null, sub: null});
+		if (x.glint) Object.assign(o, {state: 'glint', cover: n.cover, prompt: tr(sc0.at && sc0.by == 'pad' ? 'A: identify' : sc0.at && sc0.by == 'touch' ? 'Tap to identify' : 'Click to identify'), rows: null, name: null, sub: null});
 		else if (n.cover > 0.005 && o.state != 'glint') Object.assign(o, {state: 'near', cover: n.cover, prompt: tr('Magnify until the inner circle lies on the signal'), rows: null, name: null, sub: null});
 		o.signal = {clear: x.clear, title: tr('Distress signal').toUpperCase(), word: tr(Ds.word(x.clear)), way: x.way, wayWord: tr(x.way > 0 ? 'warmer' : 'colder'), trace: Ds.trace(x.clear, game.t, 160, !!game.settings.a11y.motion || reduceFlash())} }
 	else if (x.on && o.state != 'glint') { const m = x.on.d.m, c = Ds.crewOf(m);
@@ -4468,7 +4619,7 @@ function surveyed(b) {
 		const cr = G.rng(G.hashStr('cache:' + game.star.id + ':' + p.name)), pre = !!p.precursor, good = pre ? 'Precursor Relics' : 'Artefacts', k = pre ? 1 + Math.floor(cr() * 3) : 2 + Math.floor(cr() * 3), up = norm(sub(s.p, b.pos)), f = Fl.forward(s);
 		for (let i = 0; i < k; i++) game.cans.push(Ca.make(good, add(add(s.p, mul(f, 400 + i * 40)), mul(up, -60)), add(s.v, mul(up, 3)), game.t));
 		const bp = pre ? O.precursorFrom(cr) : O.blueprintFrom(cr);
-		if (bp && O.learn(P, bp)) say('In the ruin\'s records: a blueprint for ' + (pre ? O.bpName(bp) : bp.id == 'alien' ? 'an alien relay booster (size ' + bp.size + ')' : 'an alien dimensional phaser') + '. An artifact broker can build it' + (pre ? ', with goods from both sides of the Maw.' : '.'), '#c9a0ff');
+		if (bp && O.learn(P, bp)) say('In the ruin\'s records: a blueprint for ' + (pre ? O.bpName(bp) : bp.id == 'alien' ? 'an alien relay booster (size ' + bp.size + ')' : 'an alien dimensional phaser') + '. An artificer can make it' + (pre ? ', with goods from both sides of the Maw.' : '.'), '#c9a0ff');
 		say('The survey marks a cache: ' + k + ' canisters of ' + good + ' drift up ahead. Open the hatch (I) to scoop them.', '#f2d36a');
 	}
 	persist();
@@ -4497,6 +4648,7 @@ function lost(how) {
 	/* the cargo goes down with her. The insurer (insurance.js) says where you wake up, and in what: the ship as it
 	   was if the policy's paid up, or a starter at home if not */
 	const S0 = game.star, at = S0.rift ? [0, 0, 0] : [S0.x, S0.y, S0.z];
+	ownLost();   /* (L4.6b: low over a world that can be landed on, it lies there for a week) */
 	const c = Ins.claim(game.P, baseShip, game.P.ship.fit, at, {start: game.home.star, startHolder: game.home.id, stars: [game.lastPort, ...(game.P.colonies || []).map(k => k.star && T.starAt(k.star.id, k.star.at))].filter(Boolean)}, game.day);
 	G.realm('normal');
 	if (c.starter) {
@@ -4507,7 +4659,7 @@ function lost(how) {
 		for (const x of c.changed) say('The exchange changed ' + Math.round(x.amount).toLocaleString('en-US') + ' ' + x.from + ' into ' + Math.round(x.got).toLocaleString('en-US') + ' ' + c.code + ' for your policy', '#9fb0cc');
 		say('Insurance: a new ' + ship.name + ', fitted as before' + (c.paid > 0 ? ', once ' + Math.round(c.paid).toLocaleString('en-US') + ' ' + c.code + ' owed was settled' : '') + '.', '#f2a33a');
 	}
-	vtLost();
+	vtLost(); twLost();
 	if (Ds) { const L = Ds.lose(game.P); for (const x of L) say('The ' + Ds.thing(x.m, x.n) + ' went down with the ship', '#e5484d'); if (L.length) settle() }   /* (distress.js) */
 	game.P.cargo = {}; game.P.cost = {}; game.P.combat = C.refill(ship, {hull: 1}); game.cans = [];
 	fit = M.fit(ship); arm(); game.fuelU = ship.cells; game.route = null;
@@ -4539,7 +4691,7 @@ function docked() {
 	if (game.port) Atc.docked(atcOf(game.dockedAt == 'drydock' && dryPort() ? dryPort() : game.port), 'me');
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
 	if (game.pro) return proDocked();
-	dsDeliver(game.portId);
+	dsDeliver(game.portId); if (!wingGuest()) ownExpire();
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
 	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay) }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
@@ -4548,7 +4700,7 @@ function docked() {
 }
 /* (M6.3) what happened, told to the story (story.js event); what began or was done is said, and the journal has it */
 function storySay(x) {
-	const nm = Story.text('story.m.' + x.id), call = Vt && Vt.call(game.P, x.id, x.what); if (call) say(call, '#c9a0ff');
+	const nm = Story.text('story.m.' + x.id), call = Td && Td.call(game.P, x.id, x.what); if (x.id == 'tide') storyWorld(); if (call) say(call, '#c9a0ff');
 	if (x.what == 'began') say('Journal: ' + nm + '. ' + ((Story.journal(game.P).current.find(c => c.id == x.id) || {}).text || ''), '#c9a0ff');
 	else if (x.what == 'done') say('Journal: ' + nm + ' · done', '#c9a0ff');
 	else if (x.what == 'step') say('Journal: ' + nm + ' · ' + x.n + ' of ' + x.need, '#c9a0ff');
@@ -4561,7 +4713,7 @@ function storyPlot(id) { const t = Story && ((id && ((Story.journal(game.P) || {
 /* the journal, for the pause screen (story.js journal): nothing before the story begins */
 function storyPause() {
 	const j = Story && game.P ? Story.journal(game.P) : null; if (!j) return '';
-	return '<h2 id="ovJournal">' + esc(tr('Journal')) + ' · ' + esc(j.title) + ' · ' + esc(j.actName) + '</h2>' + (j.current.map(c => '<p><b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</p>').join('') || '<p>' + esc(j.wait || Story.text('story.none')) + '</p>');
+	return '<h2 id="ovJournal">' + esc(tr('Journal')) + ' · ' + esc(j.title) + ' · ' + esc(j.actName) + '</h2>' + (j.current.map(c => '<p><b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</p>').join('') || (j.wait ? '' : '<p>' + esc(Story.text('story.none')) + '</p>')) + (j.wait ? '<p>' + esc(j.wait) + '</p>' : '');
 }
 /* (Act I, echoes.js) the story's contacts: a lodestone handed over, the Marshals asked, the port warned, the nearest vault
    asked for (marked, and a route plotted to it). Whether anything came of it */
@@ -4579,7 +4731,7 @@ function nsHere() {
 	const pos = Echo.spot(st.c || st.pos, scene.bodies.filter(b => b.kind == 'planet').map(b => ({pos: b.pos, hold: b.radius + Sc.lockAlt(b)})), game.star.id);
 	say(Story.text('story.call.near'), '#c9a0ff'); return {kind: 'riftwing', name: Story.text('story.wing'), pos, radius: 60, crew: null};
 }
-const nsTargets = () => [game.ns, game.rv].filter(N => N && !N.crew);
+const nsTargets = () => [game.ns, game.rv, game.tw].filter(N => N && !N.crew).concat(game.lk || []);
 function nsStep(cruising) {
 	if (!game.ns) { if (!Echo || !game.P || !Echo.nearHere(game.P, game.star.id)) return; game.ns = nsHere(); if (!game.ns) return }
 	const N = game.ns; if (cruising || game.docked) return;
@@ -4632,13 +4784,83 @@ function vtOpened(g) {
 function vtLost() { const N = game.rv; if (vtHere() && N && N.crew && N.crew.some(n => !n.cs.dead && game.npcs.includes(n))) vtSay(Vt.lost(game.P, game.star.id, game.day)) }
 function vtCard(Tg, target) { const c = Vt.card(game.P, game.star.id, H.fmtDist(Echo.ACT.spring)); if (c) { target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: '#e5484d'} } }
 if (DEBUG) Object.assign(window.RiftDebug, {vtCard: () => { const o = {}; vtCard(game.rv, o); return o }, gsVault: g => gsVault(g, g.Lo.plazas.find(p => p.n == g.Lo.vault.plaza))});
+/* (Act III, tide.js) what the pilot's story does to the galaxy round it: the anchorages awake, and the Hearth's money */
+function storyWorld() { const P = game.P; T.wakened(Story && P && P.story ? Story.awake(P, game.day) : []); E.shocked(Td && P ? Td.shocks(P) : []) }
+/* the Riftborn off a woken anchorage: game.tw: {kind: 'tidewing', name, pos, radius, crew (once they attack)}, as the rival's ships are */
+function twStep(cruising) {
+	if (!Td || game.docked || !s || !vtHere()) return; const P = game.P, id = game.star.id;
+	if (!game.tw) {
+		if (!st || !Td.waveHere(P, id)) return;
+		const pos = Echo.spot(st.c, scene.bodies.filter(b => b.kind == 'planet').map(x => ({pos: x.pos, hold: x.radius + Sc.lockAlt(x)})), id);
+		game.tw = {kind: 'tidewing', name: Story.text('story.wave'), pos, radius: 60, crew: null}; say(Story.text('story.call.wave', Td.fill(P)), '#c9a0ff');
+	}
+	const N = game.tw; if (cruising) return;
+	if (N.crew && N.crew.every(n => n.cs.dead)) { if (game.nav == N) game.nav = null; game.tw = null; vtSay(Td.held(P, id, game.day)); return }
+	if (N.crew && !N.crew.some(n => game.npcs.includes(n))) N.crew = null;   /* (docked meanwhile: back where they were) */
+	if (N.crew || len(sub(s.p, N.pos)) > Echo.ACT.spring) return;
+	const list = Td.waveCrew(P, Math.random); place(list); N.crew = list.filter(n => n.cs); if (!N.crew.length) { N.crew = null; return }
+	wingRound(N.crew, N.pos, Echo.ACT.back); if (game.nav == N) game.nav = null; say(Story.text('story.wave.wakes', {n: N.crew.length}), '#e5484d'); Snd.cue('incoming');
+}
+/* the ship lost to them: the anchorage closes its doors for a season */
+function twLost() { const N = game.tw; if (Td && vtHere() && N && N.crew && N.crew.some(n => !n.cs.dead && game.npcs.includes(n))) vtSay(Td.fell(game.P, game.star.id, game.day)) }
+/* the Lock, at the Maw on this side: game.lk: {kind: 'lock', name, pos (the nearest dark dock, near by; else the ring's middle), radius, L (where it
+   is: tide.js at), came (its ships have come), hold (how long the ship has held at a dock, s), echo (the Echo and its shards), help, mendT, mendAt} */
+function lkMake() {
+	const b = scene.bodies.find(x => x.bh); if (!b) return null; const L = Td.at(b.radius, Sc.safeDist(b), holeAxis(b)); L.pos = add(L.pos, b.pos); for (const k of L.docks) k.pos = add(k.pos, b.pos);
+	return {kind: 'lock', name: Story.text('story.lock'), radius: Td.ACT.dock, L, came: false, hold: 0, echo: null, help: null, mendT: 0, mendAt: -1e9, get pos() { const k = s && len(sub(s.p, L.pos)) < 9000 ? Td.dark(game.P, L, s.p) : null; return k ? k.pos : L.pos }};
+}
+/* ships put on the Lock's outer side: back (m) from its middle, out (m) from its plane; across the ring from the pilot, who may be holding
+   still at a dock */
+function lkPlace(list, back, out) {
+	const L = game.lk.L, me = sub(s.p, L.pos), a0 = Math.atan2(dot(me, L.y), dot(me, L.x)) + Math.PI; for (const n of list) if (n.cs) { const a = a0 + (Math.random() - 0.5) * 1.6, r = back[0] + (back[1] - back[0]) * Math.random(), p = add(add(L.pos, mul(L.n, out + r * 0.5)), add(mul(L.x, Math.cos(a) * r), mul(L.y, Math.sin(a) * r))); n.s.p = p; n.pos = n.s.p; n.home = add(L.pos, mul(L.n, 2500)); n.s.q = Sc.lookRotation(n.ally ? L.n : norm(sub(s.p, p)), L.x) }
+	return list.filter(n => n.cs);
+}
+function lkCome() { const list = Td.lockCrew(game.P, Math.random); place(list); const l = lkPlace(list, [900, 1300], 300); if (l.length) { say(Story.text('story.lock.wakes', {n: l.length}), '#e5484d'); Snd.cue('incoming') } }
+function lkEcho() {
+	const K = game.lk, list = Td.echo(ship, game.npcs.filter(n => n.member != null && !n.cs.dead).length, Math.random); place(list); const l = list.filter(n => n.cs); if (!l.length) return;
+	lkPlace(l, [600, 1200], 200); for (const n of l) { n.ai.fleeAt = 0; n.known = true; if (n.echo) n.rival = ME } /* (it is after the pilot, whoever else is there) */ K.echo = l; game.tgt = l[0];
+	say(Story.text(l.length > 1 ? 'story.echo.wakes.n' : 'story.echo.wakes', {n: l.length - 1}), '#e5484d'); Snd.cue('incoming');
+}
+function lkStep(dt, cruising) {
+	if (!Td || game.docked || !s || !vtHere() || !game.star.heart || game.star.rift || !Td.shown(game.P)) return; const P = game.P, A = Td.ACT;
+	const on = id => P.story.m[id] == 1;
+	if (!game.lk) { game.lk = lkMake(); if (!game.lk) return; if (on('lock') || on('echo')) say(Story.text(on('echo') ? 'story.call.echo' : 'story.call.lock'), '#c9a0ff') }
+	const K = game.lk, L = K.L, D = len(sub(s.p, L.pos)); if (cruising || D > 4 * A.near) { K.hold = 0; return }
+	/* solid */
+	const h = Td.hit(L, s.p, window.RiftCarriers.hullBall(ship.length));
+	if (h) { const impact = Math.max(0, -dot(s.v, h.normal)), dmg = Sc.resolve(s, {normal: h.normal, depth: h.depth, impact}); if (dmg > 0) { say('Collision with the Lock at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with ' + Story.text('story.lock.hit')); if (game.lk != K) return } }
+	/* the patron's ships, once a visit; and who comes through the ring */
+	if (K.help && !K.help.some(n => game.npcs.includes(n) || n.cs.dead)) K.help = null;
+	if (!K.help) { const l = Td.help(P, Math.random); if (l.length && wingKeeps()) { place(l); K.help = l.filter(n => n.cs); const war = l.filter(n => !n.mends), big = l.find(n => n.mends); lkPlace(war, [2500, 3500], 2500); if (big && big.cs) { big.s.p = add(add(L.pos, mul(L.n, 5000)), mul(L.x, 5500)); big.pos = big.s.p; big.home = big.s.p.slice(); big.s.q = Sc.lookRotation(L.y, L.n) } say(Td.helpLine(P, H.fmtDist(A.mend.reach)), '#7fd1a8') } }
+	if (D < A.near && on('lock') && !K.came) { K.came = true; lkCome() }
+	if (K.echo && !K.echo.some(n => game.npcs.includes(n) || n.cs.dead)) K.echo = null;   /* (left behind: it is in the ring again) */
+	if (K.echo && K.echo.find(n => n.echo).cs.dead) { K.echo = null; vtSay(Td.echoDown(P, game.day)) }
+	else if (on('echo') && !K.echo && D < A.near) lkEcho();
+	/* a bearing goes in: held still at a dark dock */
+	const k = Td.dark(P, L, s.p), at = k && k.d - s.radius < A.reach && len(s.v) < A.still; K.hold = at ? K.hold + dt : 0;
+	if (at && K.hold >= A.hold) { K.hold = 0; const r = Td.fit(P, k.i, game.day); vtSay(r); Snd.cue('docked'); if (on('lock')) lkCome() }
+	/* mended and rearmed beside the patron's ship */
+	const big = (K.help || []).find(n => n.mends && !n.cs.dead && game.npcs.includes(n)), M9 = A.mend, by = big && len(sub(s.p, big.s.p)) - big.s.radius < M9.reach && len(sub(s.v, big.s.v)) < M9.still && game.t > K.mendAt + M9.again; K.mendT = by ? K.mendT + dt : 0;
+	if (by && K.mendT >= M9.hold) { K.mendT = 0; K.mendAt = game.t; M.repair(fit); M.apply(fit, s); const heat = game.pcs.heat; P.combat = C.refill(ship, {hull: 1}); arm(); game.pcs.heat = heat; say(Story.text('story.help.mended', Td.fill(P)), '#7fd1a8'); Snd.cue('clearance'); persist() }
+}
+function twCard(Tg, target) { const c = Td.waveCard(game.P, H.fmtDist(Echo.ACT.spring)); target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: '#e5484d'} }
+function lkCard(Tg, target) { const A = Td.ACT, k = Td.dark(game.P, Tg.L, s.p), c = Td.lockCard(game.P, {holding: Tg.hold > 0, near: k && k.d - s.radius < 3 * A.reach, reach: H.fmtDist(A.reach), dark: k ? H.fmtDist(Math.max(0, k.d - s.radius)) : ''}); target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: Tg.hold > 0 ? '#7fd1a8' : '#c9a0ff'} }
+/* the Lock as it is drawn: its ring, and a lamp in each dock's socket: steady where a bearing is, a slow blink where one is wanted (steady, and dimmer,
+   with Reduce flashing) */
+function lkDraw(items, sun, cam) {
+	const K = game.lk; if (!K) return; const L = K.L, d = len(sub(L.pos, cam.p)), light = norm(sub(sun.pos, L.pos));
+	if (d > LOD.stationLo) { items.push({id: 'lock:far', pos: L.pos, light, sprite: {radius: 500, col: [0.5, 0.36, 0.8]}}); return }
+	items.push({id: 'lock', pos: L.pos, rot: mat3(L.x, L.y, L.n), light, amb: 0.6});
+	for (const k of L.docks) { const has = Td.fittedAt(game.P, k.i), blink = has || reduceFlash() || game.t % 2 < 1.2; if (!blink) continue; const p = add(k.pos, mul(L.n, Td.ACT.dock * 0.6)), size = Math.max(9, Math.min(has ? 80 : 45, len(sub(p, cam.p)) * 0.02)); /* (small near by, so that it does not dazzle a ship that holds there) */ LAMPS.list.push({pos: p, radius: size, col: has ? [0.72, 0.5, 1] : [1, 0.75, 0.4], alpha: has ? 0.9 : reduceFlash() ? 0.5 : 0.8, min: 0.003, what: 'lock'}) }
+}
+if (DEBUG) Object.assign(window.RiftDebug, {twCard: () => { const o = {}; twCard(game.tw, o); return o }, lkCard: () => { const o = {}; lkCard(game.lk, o); return o }});
 /* the starport, while docked */
 function openPort() {
 	const dp = game.dockPort || game.port, onGround = !!(dp && dp.surface);
 	const env = {coreTarget: game.route && game.route.toStar ? game.route.toStar : null, P: game.P, ship, hullShip: baseShip, fit, reduceMotion: () => !!game.settings.a11y.motion || reduceFlash(), lowPower: () => lowPower(),   /* (0.9.52: the role profile's easing) */
 		yard: () => game.settings.yard, savePrefs: () => persist(),   /* (0.9.53: the shipyard card's tab and size reference) */
 		paintThumb: id => (game.paintThumbs || {})[id] || '', paintPreview: (el, id) => paintPreview(el, id),   /* (0.9.61: the paint shop) */
-		star: game.star, port: dp, stationName: onGround ? dp.name : st.name, get day() { return game.day },
+		star: game.star, port: dp, ports: game.ports, stationName: onGround ? dp.name : st.name, get day() { return game.day },
 		onLaunch: () => { if (onGround) undockGround(); else { persist(); launch(false) } hud.focus() },
 		onShip: id => { baseShip = S.hull(id); game.P.ship.fit = O.stock(baseShip); ship = O.derive(baseShip, game.P.ship.fit); fit = M.fit(ship); env.ship = ship; env.hullShip = baseShip; game.fuelU = ship.cells; game.P.combat = C.refill(ship, {hull: 1}); arm(); R.upload('ship', Me.ship(ship.length, quality)); openPortAgain(); persist() },
 		/* (0.3.8) storage and transfers (hangar.js): where this port is, the ship's state to store with it, and taking
@@ -4746,7 +4968,7 @@ function careerScreen(body, button, back) {
 		+ (can.ok ? '' : '<p class="small" id="crWhy">' + esc(tr(hc == 'on' ? 'A Hardcore pilot is an Admiral until Hardcore ends.' : 'The difficulty can be changed while docked.')) + '</p>')
 		+ '<h2 class="org-h">' + esc(tr('Hardcore')) + '</h2><p class="small" id="crHcState">' + esc(tr(hc == 'on' ? 'Hardcore is on: rewards ×1.5 and the Contraband Merchant; if your ship is destroyed, this pilot is lost for good.' : hc == 'done' ? 'Hardcore finished: its rewards and the Contraband Merchant stay.' : hc == 'off' ? 'Hardcore is off for good.' : 'This pilot was made without Hardcore.')) + '</p>';
 	for (const r of body.querySelectorAll('input[name=crDiff]')) r.onchange = () => { const x = Cr.setDiff(P, r.value, game.docked); if (x.ok) { persist(); say(tr('Difficulty') + ': ' + tr(Cr.DIFF[r.value].name), '#9fb0cc') } else say(x.why, '#f2a33a') };
-	button(tr('Done'), back, true).focus();
+	{ const b = button(tr('Done'), back, true); b.dataset.back = 1; b.focus() }
 	if (hc == 'on') { const off = button(tr('Turn Hardcore off'), e => { if (!off.dataset.sure) { off.dataset.sure = 1; off.textContent = tr('Turn Hardcore off: sure? (it can never be turned on again)'); return } Cr.hcOff(P); persist(); say(tr('Hardcore is off for good.'), '#f2a33a'); overlay('career') }); off.id = 'crHcOff' }
 }
 /* (0.5.6) a Hardcore pilot's ship destroyed: the pilot is gone. Their save is cleared and their slot freed; the
@@ -4841,6 +5063,8 @@ function ringShadow(b, mode) {
 	const B = b.ringSh || (b.ringSh = Rg.bands(b.seed).map(x => x.gap ? 0 : RING_SHADE[x.density] || 0.5));
 	return {mode, inner: Rg.RING.inner, outer: Rg.RING.outer, k: mode == 1 ? RING_SHADE.world : RING_SHADE.rings, bands: B};
 }
+/* (Ultra worlds Part 4) the worlds near by that are drawn from maps. A companion star's worlds have ids of its own, as in galaxy.js */
+const WMAPS = Mw5.keeper({maps: window.RiftMaps, hash: G.hashStr, id: b => G.worldId({id: game.star.id + (b.src.host ? ':' + b.src.host : '')}, b.src), age: () => game.star.age || 0, renderer: () => R, alive: b => !!scene && scene.bodies.includes(b)});
 /* a planet's average colour, for its sprite and the Canvas fallback's disc */
 function avgColour(b) {
 	const f = Me.planetColour(b.type, b.seed), c = [0, 0, 0], r = G.rng(7); let n = 0;
@@ -4957,6 +5181,8 @@ function draw() {
 	let ground = null, gd = Infinity; for (const b of scene.bodies) { if (b.kind != 'planet' || b.atmo) continue; const a = len(sub(cam.p, b.pos)) - b.radius; if (a < Te.prebuildOf(b) && a < gd) { gd = a; ground = b } }
 	/* (Ultra worlds Part 6, clouds.js) and a world with air has its clouds, as they stand on this game day (with their switch on) */
 	const cloudsOn = ultraOn() && game.settings.graphics.fx.clouds !== false, cloudOf = b => cloudsOn && b.src ? Cd.params(b.src, game.day, b.seed) : null;
+	/* (Ultra worlds Parts 4 and 5, mapworld.js) and a world people could think of living on is drawn from its map, once that is read (noMaps: the tests', to compare) */
+	const mapOf = (b, near) => ultraOn() && !game.noMaps && b.src ? WMAPS.of(b, near) : null;
 	const ringSh = ultraOn() && !game.noRingSh;   /* (Ultra worlds Part 5 item 5: at Ultra a ringed world and its rings shade each other; noRingSh: the tests', to compare) */
 	for (const b of scene.bodies) {
 		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
@@ -4979,11 +5205,11 @@ function draw() {
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, amb: 1, disc: {radius: b.radius, col: c, glow: true}, sprite: far ? {radius: b.radius, col: c, glow: true} : null});
 			glows.push({pos: b.pos, radius: b.radius, col: c, alpha: b.companion ? 0.5 : 0.9, scale: 7, min: b.companion ? 0.015 : 0.05});
 		} else {
-			const pal = b.pal || (b.pal = avgColour(b));
+			const wm = mapOf(b, px(b.pos, b.radius) > Mw5.M.near), pal = wm ? wm.pal : b.pal || (b.pal = avgColour(b)); b.mapNow = wm && !far ? wm.map : null;
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
 			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
 			const cp = cloudOf(b); b.cloudNow = cp;
-			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo, cloud: far ? null : cp, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
+			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo: atmo && ultraOn() && Mw5.airGlow(b.src) || atmo, map: b.mapNow, cloud: far ? null : cp, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
 				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: cp ? Cd.tinted(pal, cp) : pal} : null});   /* (from afar, its colour with its clouds over it) */
 			/* (M6.1, "Crowded light") mid-pass: the neighbour's light on the far side of every world, in its colour (the
 			   starlight the renderer already puts opposite the sun, made that much stronger: no new light in the shader) */
@@ -5042,8 +5268,8 @@ function draw() {
 		const nb = R.basis(n.s.q);
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
-		const rift = n.role == 'riftborn' && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
-		items.push(Object.assign({id: rift ? 'rift:' + n.ship.length : npcKey(n), pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
+		const rift = n.role == 'riftborn' && !n.echo && game.npcMeshes.has('rift:' + n.ship.length);   /* (0.9.6: its own hull, veined with light, each ship's veins its own) */
+		items.push(Object.assign({id: rift ? 'rift:' + n.ship.length : npcKey(n), pos: n.s.p, rot: mat3(nb.r, nb.u, nb.f), light: norm(sub(sun.pos, n.s.p)), amb: 0.15, skin: skinOfShip(n), liv: liveryOf(n), ...(paintItem(n.ship, paintOf(n)) || {}), vein: rift || n.echo ? [1, game.t + (n.lampPh || 0) * 3.4, Math.floor((n.lampPh || 0) * 997) + 1, n.ship.length / 2] : null}, n.member != null && n.cloak == 2 ? {fade: [Cl.CLOAK.alpha * 1.6, -1]} : {}));   /* (a cloaked friend: a faint outline) */
 		if (quality != 'low' && !rift && n.cs && len(sub(n.s.p, cam.p)) < (n.ship.length > 100 ? Ar.ARMS.farBig : Ar.ARMS.far)) armsItems(n.s, n.cs, n.ship.length, items, glows);   /* (0.8.2) */
 		/* (0.9.4) its running lights (each ship's flashes at its own moment); a Riftborn hull's own glow; none on a cloaked ship or a Precursor craft */
 		if (n.cloak != 2 && n.role != 'turret' && n.role != 'depot') { const rb = n.role == 'riftborn', pre = !rb && skinOfShip(n) == -1, dk = lampK(n, n.s.p, LAMPS.dt);
@@ -5060,6 +5286,7 @@ function draw() {
 				const hx = pad.kind == 'main' ? pad.hw : pad.r * 0.8, hz = pad.kind == 'main' ? pad.hl : pad.r * 0.8;
 				for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) LAMPS.list.push({pos: add(pad.pos, add(add(mul(pad.right, sx * hx), mul(pad.fwd, sz * hz)), mul(pad.up, 3))), radius: pad.kind == 'main' ? 7 : 4, col, alpha: a, min: 0.004, what: 'pad', pad: p0.n}) }
 			if (len(sub(game.cs.pos, cam.p)) < EDGE_FAR) edgeLamps('carrier', carrierFrame(), cam.p) } }
+	lkDraw(items, sun, cam);   /* (tide.js) */
 	if (game.site && game.site.kind == 'site' && game.site.colony.stage == 'building') {
 		/* (0.9.97) level with its world: its keel towards the ground it builds on (it had lain as the galaxy's axes fell) */
 		const F9 = siteFrame();
@@ -5077,7 +5304,7 @@ function draw() {
 	for (const c of inCz ? [] : game.cans) {
 		if (len(sub(c.p, cam.p)) > 20000) continue;
 		const ax = norm(c.spin), a = c.angle, co = Math.cos(a), si = Math.sin(a), rotAx = v => add(add(mul(v, co), mul(cross(ax, v), si)), mul(ax, dot(ax, v) * (1 - co)));
-		if (c.take) dsLamp(c); items.push({id: c.mesh || (c.ore ? 'ore' : 'can'), pos: c.p, rot: mat3(rotAx([1, 0, 0]), rotAx([0, 1, 0]), rotAx([0, 0, 1])), light: norm(sub(sun.pos, c.p)), amb: 0.2});
+		if (c.pod) podLamp(c); else if (c.take) dsLamp(c); items.push({id: c.mesh || (c.ore ? 'ore' : 'can'), pos: c.p, rot: mat3(rotAx([1, 0, 0]), rotAx([0, 1, 0]), rotAx([0, 0, 1])), light: norm(sub(sun.pos, c.p)), amb: 0.2});
 	}
 	if (game.beacon) glows.push({pos: game.beacon.pos, radius: 12, col: [0.45, 0.8, 1], alpha: 0.6 + 0.4 * Math.sin(game.t * 3), scale: 6, min: 0.005});
 	/* (0.8.2, arms.js) what's in flight: lasers' beams (a core in a halo), tracers, slugs' trails, missiles' exhaust */
@@ -5196,7 +5423,7 @@ function scopeBlur() {
 	const inView = x.sep < scopeView().fov * 0.8 + x.alpha; return inView && r > 1.5 ? Math.min(Tl.SCOPE.blur, 1 + r * 0.12) * Hh / 760 : 0;
 }
 function hudDraw(cam) {
-	if (game.scope && Tv) { const ctx = view.begin(); game.scopeShown = Tv.draw(ctx, W, Hh, scopeHud()); return }
+	if (game.scope && Tv && !game.radial) { const ctx = view.begin(); game.scopeShown = Tv.draw(ctx, W, Hh, scopeHud()); return }   /* (the radial menu is the HUD's) */
 	{ const now = performance.now(); if (game.fpsAt) { const f = 1000 / Math.max(1, now - game.fpsAt); game.fps = game.fps == null ? f : game.fps * 0.95 + f * 0.05 } game.fpsAt = now 
 	  /* (0.9.64, docs/plan-rifthelm-perf.md Part 1) and the slowest 1% of the last 300 frames' times, beside it */
 	  if (game.settings.graphics.fps && window.RiftBench) { const r = game.frameRing || (game.frameRing = RiftBench.ring(300)); r.tick(now); if (++game.slowN >= 30 || game.fpsSlow == null) { game.slowN = 0; const st = r.stats(); game.fpsSlow = st && st.n >= 30 ? st.slow : null } } else if (game.frameRing) { game.frameRing.clear(); game.fpsSlow = null } }
@@ -5206,7 +5433,7 @@ function hudDraw(cam) {
 	const tp = posOf(Tg), pr = project(cam, Tg.cz && Tg.show || tp), dist = len(sub(tp, s.p)) - (isPort(Tg) ? 0 : radiusOf(Tg));
 	const on = pr.z > 0 && pr.x > 0 && pr.x < W && pr.y > 0 && pr.y < Hh;
 	const isShip = Tg.kind == 'ship', isCan = Tg.kind == 'canister';
-	const target = {name: pname(Tg), kind: isPort(Tg) ? Tg.def.name + ' · ' + Tg.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + (game.air && Tg.member != null ? tr('Pilot').toLowerCase() : Tg.role) : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
+	const target = {name: pname(Tg), kind: isPort(Tg) ? Tg.def.name + ' · ' + Tg.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + (game.air && Tg.member != null ? tr('Pilot').toLowerCase() : Tg.role) : isCan ? Tg.what || 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
 		size: on ? radiusOf(Tg) * pr.k / pr.z : 0, dx: pr.dx, dy: pr.dy, closing: dot(cz.on ? sub(mul(Fl.forward(s), cz.v), isShip ? Tg.s.v : [0, 0, 0]) : sub(s.v, isShip ? Tg.s.v : isCan ? Tg.v : [0, 0, 0]), norm(sub(tp, s.p)))};
 	if (isPort(Tg)) target.dock = dockCues(rel, Tg);
 	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */
@@ -5228,6 +5455,8 @@ function hudDraw(cam) {
 	if (Tg.kind == 'distress') dsCard(Tg, target);
 	if (Tg.kind == 'riftwing') nsCard(Tg, target);
 	if (Tg.kind == 'rivalwing') vtCard(Tg, target);
+	if (Tg.kind == 'tidewing') twCard(Tg, target);
+	if (Tg.kind == 'lock') lkCard(Tg, target);
 	if (Tg.kind == 'beacon') { target.kind = 'navigation beacon'; target.dock = {line1: 'Hyperspace arrivals come out here', line2: navWorks() ? 'Receiver working' : ship.utility.nav ? 'Receiver offline' : 'No nav beacon receiver fitted', col: '#6cc9e8'} }
 	if (Tg.kind == 'carrier') { const K = window.RiftCarriers, d = len(sub(s.p, Tg.pos)) - Tg.radius, pad = carrierMine(), t = Tg.touch, cl = game.clearance && game.clearance.port == CARRIER_ID ? game.clearance : null;
 		target.kind = Tg.guest ? 'the wing\'s fleet carrier' : 'your fleet carrier'; const l2 = Tg.guest ? Tg.owner + '\'s' : 'Hold ' + K.held(Tg.rec).toLocaleString('en') + ' / ' + K.CARRIER.hold.toLocaleString('en') + ' t';
@@ -5314,7 +5543,7 @@ function hudDraw(cam) {
 		target, prograde: vm && game.settings.hud.prograde ? {x: vm.x, y: vm.y, on: vm.z > 0} : null, alerts: M.alerts(fit), modules: fit.modules, showSystems: game.systems, shipName: ship.name,
 		messages: game.msgs, vision: game.vision, gFelt: game.gFelt, reduceFlash: reduceFlash(), reduceMotion: game.settings.a11y.motion, thrustNote: s.fa ? null : tr('Thrust') + ' ' + Math.round(game.throttle * 100) + '%',
 		gear: game.gear, landed: !!game.landed, loose: !!game.overLoose && !cz.on, lights: !!game.lights, nv: !!game.nv, cloak: game.cloak && game.cloak.on ? (cloaked() ? 'on' : Math.ceil(game.cloak.until - game.t)) : null, mode: game.mode || 'combat',
-		radial: game.radial ? {sel: game.radial.sel, items: radialMain().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, fpsSlow: game.settings.graphics.fps ? game.fpsSlow : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
+		radial: game.radial ? {sel: game.radial.sel, items: radialRing().map(([id, name]) => ({name: tr(name) + (id == 'turrets' ? ': ' + tr(TURRET_SHORT[game.P.turretMode || 'manual']) : ''), on: id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'scope' ? !!game.scope : null}))} : null, fps: game.settings.graphics.fps ? game.fps : null, fpsSlow: game.settings.graphics.fps ? game.fpsSlow : null, captions: game.settings.a11y.captions ? game.captions.filter(c => game.t - c.t < 3) : null,
 		fuel: fuelFrac(), fuelU: game.fuelU, cells: fuelCap(), scooping: game.scooping || 0, refineFuel: !!(game.P && game.P.refineFuel && ship.refinery), mstick: mouseLock.locked() && game.ptr ? {x: game.ptr.x, y: game.ptr.y} : null, jumpCharge: J && J.tunnel == null ? J.charge * (game.lockK || 1) : 0, lockK: (J && J.tunnel == null) || cz.charge > 0 ? game.lockK || 1 : 1, witch: J && J.tunnel != null ? 1 - J.tunnel / JUMP.tunnel : null, witchTo: J && J.leg.star.name,
 		nextLeg: leg ? tr('Next') + ': ' + leg.star.name + ' · ' + leg.d.toFixed(1) + ' pc' + (leg.kind != 'jump' ? ' (lane)' : '') + ' · J' : null,
 		...touchHud(cam),
@@ -5368,9 +5597,12 @@ function touchLayout() {
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
-const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+/* (a controller's: first what it has no button for) */
+const RADIAL_PAD = [['mode', 'Combat / analysis mode', () => toggleMode()], ['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()]];
+const radialRing = () => game.radial && game.radial.pad ? [...RADIAL_PAD, ...radialMain()] : radialMain();
 const radialList = () => game.radial && game.radial.touch ? [...RADIAL_TOUCH, ...radialMain().filter(([id]) => id != 'mouse' && id != 'flare' && id != 'fa' && id != 'gear')] : radialMain();
-function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'refine' ? !!game.P.refineFuel : id == 'breakerSafety' ? game.settings.wing.safety : null }
+function radialOn(id) { return id == 'cloak' ? !!(game.cloak && game.cloak.on) : id == 'gear' ? game.gear : id == 'hatch' ? game.hatch : id == 'lights' ? game.lights : id == 'nightVision' ? game.nv : id == 'systems' ? game.systems : id == 'view' ? !!game.chase : id == 'autopilot' ? !!game.ap : id == 'reboot' ? fit.reboot > 0 : id == 'mouse' ? game.mouseFly : id == 'fa' ? s.fa : id == 'refine' ? !!game.P.refineFuel : id == 'breakerSafety' ? game.settings.wing.safety : id == 'scope' ? !!game.scope : null }
 function touchRadial() { if (game.radial) { game.radial = null; return } game.radial = {sel: -1, at: game.t, touch: true}; Tc.release(game.touch); Snd.cue('tick') }
 /* TARGET by touch: what's nearest the crosshair (within 20°), ships first; or the next target if nothing's there */
 function targetAhead() {
@@ -5402,16 +5634,17 @@ function pointers() {
 	/* (0.5.3, from #97) with the controls set to On, any pointer works them: on Rudolf OS's first phone (X11) a touch
 	   reaches the game as the mouse. Auto and Off keep the mouse as the mouse */
 	const asTouch = e => e.pointerType == 'touch' || (game.settings.touch.show == 'on' && touchShown());
-	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
+	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (scopeTouch.F.size && scopeTouch.on(e)) { scopeTouch.move(game.ptr, e.pointerId); return } if (game.scope && !asTouch(e) && (e.movementX || e.movementY)) game.scope.at = null;   /* (the mouse moved: the reticle is its own again) */ if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
 	hud.addEventListener('pointerdown', e => {
 		/* (0.9.112) a press on the view closes chat's line; by the mouse it does nothing else */
 		if (chatOpen()) { chat.ui.close(); if (!asTouch(e)) { chat.click = performance.now(); return } }
 		const p = mouseLock.locked() && game.ptr ? game.ptr : pt(e); game.ptr = p; hud.focus();   /* (0.7.8: locked, the pointer's place is the virtual one; the event's is meaningless) */
 		RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse'; game.touchAuto = e.pointerType == 'touch';
-		{ const B = H.hintAt; if (B && game.hint && asTouch(e) && !game.mapOpen && !game.docked && !game.radial && p.x >= B.x && p.x <= B.x + B.w && p.y >= B.y && p.y <= B.y + B.h) { hintDone(); e.preventDefault(); return } }   /* (a tap on a first-time hint puts it away: on a phone it lies over the target's panel) */
+		{ const B = H.hintAt; if (B && game.hint && asTouch(e) && !game.mapOpen && !game.docked && !game.radial && !game.scope && p.x >= B.x && p.x <= B.x + B.w && p.y >= B.y && p.y <= B.y + B.h) { hintDone(); e.preventDefault(); return } }   /* (a tap on a first-time hint puts it away: on a phone it lies over the target's panel) */
 		try { hud.setPointerCapture(e.pointerId) } catch (x) {}
 		if (e.pointerType == 'touch') e.preventDefault();   /* (no mouse events after it: a tap is not a click of the left button, which fires) */
 		if (game.mapOpen) { const act = map.down(p); if (act) mapAct(act); return }
+		if (scopeTouch.on(e)) { if (e.pointerType != 'touch') game.ptrTouchAt = performance.now(); scopeTouch.down(p, e.pointerId); return }
 		if (!asTouch(e) || !touchShown()) return;   /* (mouse buttons: mousedown, below) */
 		if (e.pointerType != 'touch') game.ptrTouchAt = performance.now();   /* (a mouse press taken as a touch: not a click as well) */
 		/* the touch radial menu: an item tapped runs it; anywhere else closes it */
@@ -5419,7 +5652,7 @@ function pointers() {
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
 		if (r.act) touchAct(r.act, e.pointerId);
 	});
-	const up = e => { Tc.up(Tt, e.pointerId); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
+	const up = e => { Tc.up(Tt, e.pointerId); if (scopeTouch.F.size) scopeTouch.up(pt(e), e.pointerId, e.type != 'pointerup'); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
 	hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up);
 	/* a key or a gamepad in use hides the touch controls (Auto); the page hidden lets go of everything */
 	addEventListener('keydown', () => { if (!chatOpen()) game.touchAuto = false }, true);   /* (0.9.112: not a phone's own keyboard, writing a line) */
@@ -5729,8 +5962,8 @@ function duelNetWait(body, button) {
 	const D = game.duel, w = D.netWait || {text: ''};
 	body.innerHTML = '<p class="build">Rifthelm · duel ' + howName() + '</p><h1 id="ovT">' + (w.code ? 'Your code: <span class="duel-code">' + esc(w.code) + '</span>' : 'Duel ' + howName()) + '</h1><p id="duelWaitText">' + esc(w.text) + '</p>'
 		+ (w.code ? '<p class="small">Give the other pilot this code: on the duel screen they choose Online, Join with a code, and type it.</p>' : '');
-	if (w.failed) { button('Back', () => overlay('duel'), true).focus(); return }
-	button('Cancel', () => { w.cancelled = true; if (D.net) D.net.leave(); else overlay('duel') }, true).focus();
+	if (w.failed) { const b = button('Back', () => overlay('duel'), true); b.dataset.back = 1; b.focus(); return }
+	const no = button('Cancel', () => { w.cancelled = true; if (D.net) D.net.leave(); else overlay('duel') }, true); no.dataset.back = 1; no.focus();
 }
 function duelNetOver(body, button, close) {
 	const D = game.duel, m = D.m, won = m.wins[0] > m.wins[1];
@@ -6865,13 +7098,13 @@ function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
 	const close = () => { ov.hidden = true; RG.resume(); if (Port.isOpen()) Port.focus(); else hud.focus() };   /* (0.9.23: back to the port when it's open) */
 	btns.textContent = ''; game.ovKind = kind;
-	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b };
+	const button = (label, fn, primary) => { const b = document.createElement('button'); b.textContent = label; if (primary) b.className = 'primary'; b.onclick = fn; btns.appendChild(b); return b }, home = b => { b.dataset.back = b.dataset.close = 1; return b };   /* (a controller's B and Start: padnav.js) */
 	ov.hidden = false;   /* before pausing, so the pause handler sees the dialog is up */
 	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · unclaimed space');
 	if (kind == 'help' || kind == 'pause') {
 		RG.pause();
-		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
-		button(tr('Resume'), close, true).focus();
+		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Gamepad: the camera button held opens the radial menu: point with the left stick, and let go. In a menu or a starport, the D-pad moves, A chooses, B goes back.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
+		home(button(tr('Resume'), close, true)).focus();
 		button(tr('Settings'), () => openSettings(() => overlay(kind)));
 		/* (0.5.0) duels: their own page; nothing of the game is touched */
 		if (game.pro) { proMenu(button, close); return }

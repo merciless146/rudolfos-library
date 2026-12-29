@@ -13,7 +13,8 @@ light and heat. Of its list only the optional tidal flares are left out. Chart p
 nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earlier as city lights (0.9.2). M6.3, the
 story's frame, is built (track K). **M6.4, Act I, is built (2026-12-28, track rs; `echoes.js`, the note `rs-act-one.md`): the
 story is open to players as far as Act I's end.** **M6.5, Act II, is built (2026-12-29, track rs; `vaults.js`, the note
-`rs-act-two.md`): the story is open as far as Act II's end.** M6.6 and on: not built. Numbers are starting values for playtests.
+`rs-act-two.md`): the story is open as far as Act II's end.** **M6.6, Act III, is built (2026-12-29, track rs; `tide.js`, the
+note `rs-act-three.md`): the story is open as far as the Echo's end; how the Lock is set is M6.7, not built.** Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -220,7 +221,7 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
 
 **Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
 missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
-place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.6 to M6.8: not built.
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.7 and M6.8: not built.
 
 **Status, Act I (2026-12-28):** M6.4 is built (track rs; `echoes.js`). `STORY.open` is true and `STORY.built` 1: no mission of
 an act not yet built begins, and a pilot who has finished goes on by themselves once it is (`?story=1` lets the later acts'
@@ -257,6 +258,28 @@ frame run, for a try-out). As built, where the plan was silent:
   dreadnoughts, which no single pilot could beat. Beaten, it gives back every bearing it has.
 - **In a wing,** the vaults and the rival are met in the pilot's own galaxy only, as in Act I.
 - *Start* values, all in `vaults.js` `ACT`; the fights are not play-tested.
+
+**Status, Act III (2026-12-29):** M6.6 is built (track rs; `tide.js`). `STORY.built` is 3; `STORY.endings` is false, and "The
+setting" does not begin until it is true (M6.7). As built, where the plan was silent:
+- **The Hearth's edge** is the space of its six powers on the side towards the Core (nearer the middle than each one's capital). The
+  tide's Riftborn there and in the Core are one to three of up to a medium hull, drawn apart: who else is met is as it was.
+- **The shock:** the six powers' money falls by about a seventh on the day Act III begins, half of that gone every 30 days.
+- **Holding the anchorages:** they gather off one woken anchorage at a time, 150 km or more off it, a navigation target, and attack
+  within 14 km: M, S, S; then M, M, S; then L, S, S. Seen off three times, it is done. It is lost only with the ship: leaving is not
+  losing. An anchorage lost sleeps for a season (30 days), but three always stay awake.
+- **The Lock** is there only for a pilot whose story has come to it: a ring 3 km across, 2.6 km outside the safety, facing the Maw,
+  on the side ships arrive from. Cruise goes to it. It is solid. A bearing goes in when the ship holds within 300 m of a
+  dark dock, under 15 m/s, for four seconds; no key is pressed, so keys, controller and touch all do it. Two Riftborn wait there,
+  and two more come through as the first and the second go in.
+- **The Echo** copies the ship flown when it comes out, so another ship meets another Echo. It has 1.5 times the hull, shield and
+  damage, not the speed. Its escorts are plain ships a size smaller than the pilot's. Beaten by it, the bearings stay where they are.
+- **The patrons' help.** A power: three medium warships and a carrier 7 km off the Lock that repairs and rearms a ship held
+  beside it, free. A syndicate: its dreadnought, the same. The Marshals: two guards at each woken anchorage; and their anchorage at the
+  Rift's Maw takes a pilot wanted by the powers, though not one wanted for ships of the law destroyed. A free port: no port of the four
+  exists in the game yet, so its buyers are at the woken anchorages, a fifth more for the Rift's goods.
+- **After the Echo** the tide goes on, as with "Leave it", and the journal says the ending is still being made.
+- **In a wing,** all of it is met in the pilot's own galaxy only; a guest sees the ships there, but not the Lock.
+- *Start* values, in `tide.js` `ACT` and `encounters.js` `TIDE`; the fights are not play-tested.
 
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
@@ -409,7 +432,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 | **M6.3** | `story.js`: state, triggers, mission kinds, the journal, the Steward contact, places, the save; node tests | L4.1 | large · **built** |
 | **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium · **built** |
 | **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large · **built** |
-| **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large |
+| **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large · **built** |
 | **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes if wanted | M6.6 | medium |
 | **M6.8** | Release (its number is the owner's: open question 8) | M6.1–M6.7 | small |
 | A1–A3 | Atmospheres, in three stages ([plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md)) | the owner's word: "Plan only, for now" (2026-12-28) | large each |

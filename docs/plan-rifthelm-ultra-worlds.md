@@ -60,10 +60,10 @@ the manifest's format and the first hundred maps as contact sheets: [rifthelm-wo
 **The owner's answers of 2026-12-28** (track rm): the faint grid of straight valleys in the land is mended first, then all
 3,072 maps are made and put into the game, inside its own files, without another look first. **The grid is mended** (the PR of
 branch `rm-grid`; version 2 of the making, a new first hundred for the record, "The grid" in that document). **The full sets are
-made, in a package of their own that the game brings along** (the PR of branch `rm-maps`; "Part 3 as built" below), read by
-nothing yet but the tests. **Next, in this
-order:** each world's map and its drawing (Parts 4 and 5); the Wasteland's look (Part 9, item 1). Slow or old computers keep
-today's worlds.
+made, in a package of their own that the game brings along** (the PR of branch `rm-maps`; "Part 3 as built" below), **Each world's
+map and its drawing are built** (Part 4; Part 5, items 1 to 4: the PR of branch `rm-draw`; `mapworld.js`, `render.js` `F_MAP`;
+"Parts 4 and 5 as built" below). **Next:** the Wasteland's look (Part 9, item 1). Not built: Part 5, item 6 (landing on a mapped
+world). Slow or old computers keep today's worlds.
 
 ## What the game has already
 
@@ -205,9 +205,8 @@ The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm-maps`, `
   package, then in `maps/` beside the page. Where there is none, or a map cannot be read, it gives nothing, and the world stays
   as it is drawn today.
 - **Said where Ultra is chosen, when there are none:** a line under Ultra's effects in Settings, in the nine languages, naming the
-  package. It waits behind one switch (`worldmaps.js` `USED`), **false until worlds are drawn from the maps**: until then
-  getting them by hand would change nothing. Part 5's pull request turns it on, and takes "in an update still to come" out of the
-  package's description (raising that package's version).
+  package. It waited behind one switch (`worldmaps.js` `USED`) until worlds were drawn from the maps; Part 5's
+  pull request turned it on, and took "in an update still to come" out of the package's description (its version 1.0.1).
 
 ## Part 4. Which map a world gets
 
@@ -238,6 +237,36 @@ The PR of branch `rm-maps`, 2026-12-28 (track rm; `apps/rudolf-rifthelm-maps`, `
    not take the rings' shadow yet; the ring's asteroids do not either.
 6. **Landing:** the ground made on landing (`terrain.js`) takes its height, sea, sand and vegetation colour from the same
    map and facts, so what was seen from orbit is what is landed on. A stage of its own, after the view from orbit.
+
+### Parts 4 and 5 as built (Part 5, items 1 to 4)
+
+The PR of branch `rm-draw`, 2026-12-28 (track rm; `mapworld.js`, `render.js` `F_MAP` and `setMap`, `play.js` `WMAPS`;
+`tests/rifthelm_mapworld_t.js`, `tests/rifthelm_mapworld_browser_t.js`; six worlds as drawn:
+[worldmaps-first-hundred/drawn.jpg](worldmaps-first-hundred/drawn.jpg)). Where the plan was silent:
+
+- **Which worlds:** planets with liquid water: a living world, one with traces of life (whatever its type: a hot one is called
+  Desert, a cold one Tundra), and a lifeless one with an ESI of 0.7 or more, the line the Rift's habitable worlds go by. Every water
+  world of the normal galaxy has at least traces of life, so in practice **the `habitable` set is the Wastelands'**, which wait for
+  Part 9, item 1; until then they keep their plain look. Moons and dry worlds have no maps (as decided).
+- **Which map:** those made for a locked world, or not, and of these the quarter that suits the world best (the sea most, then
+  roughness, craters, volcanoes); the world's id picks one, a turn, and a mirroring each way. The maps are on average half as far
+  from the world's own share of sea as at random. A locked world's map is not turned (its middle faces the star), only mirrored, so
+  two of those on one map are told apart by that and by sea, ice and colours.
+- **The sea's height** is found from the map itself, so that exactly the world's own share of it is under water.
+- **Climate, simply:** ice from the world's own ice line, sooner on high ground; rain at the equator and in the middle latitudes with
+  a dry belt about 26 degrees, more by the sea; on a locked world none under the star and more towards the night side. The colours
+  are worked out for every pixel, so a coast stays sharp from close by; finer hills and ragged coasts are added by a noise where the
+  map holds no more.
+- **When a map is read:** once the world is 24 pixels in radius (it is a dot under 48 across). Its heights are smoothed and its
+  slopes worked out in some forty pieces with the game going on between them (50 to 90 ms of work here, no piece over about 20). Until then the world is drawn as at High; its dot has the colour its
+  surface will have. At most six are on the graphics card, 5.6 MB each.
+- **Nothing is added to the start:** the shader for mapped worlds is made when the first map comes, so Low, High and Flashpoint start
+  as before.
+- **The air's glow by composition** (item 4) is on every world with air but the gas giants, at Ultra, as "Other worlds" below asks.
+- **Towns and clouds** follow the map (Part 8, item 2; Part 6): lamps on its coasts and lowlands, cloud over its high ground. An ocean
+  world's towns stand on its islands and ice, so one with neither shows hardly any.
+- **Not tried on a real graphics card:** all pictures were made in software. How fast it is there belongs to Ultra's check on the
+  Thinkpad (Part 7, item 7).
 
 ## Part 6. Clouds and slow weather
 

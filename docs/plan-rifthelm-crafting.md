@@ -4,10 +4,9 @@ The artificer: a contact at a system's main port, where its technology allows, w
 and ships from the pilot's blueprints and upgrades modules the pilot owns. Part of [plan-rifthelm.md](plan-rifthelm.md);
 what each material is for is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), Parts 1 to 3.
 
-**Status:** the plan only (2026-12-28, the PR of branch `rk-crafting-plan`). Nothing is built. Building starts once this
-is merged (the owner's order), in the parts at the end, one pull request each. Numbers marked *start* are starting values,
-to be tuned in play. Four questions for the owner are at the end; each has a recommendation, which is what gets built if
-nothing is said.
+**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (2026-12-29, branch `rk-artificer`; what was
+chosen is under "Part 1 as built"). Parts 2 to 4 are not. Numbers marked *start* are starting values, to be tuned in play.
+Four questions for the owner are at the end; each has a recommendation, which is what gets built if nothing is said.
 
 ## The owner's words (2026-12-28)
 
@@ -220,6 +219,21 @@ translated go in all nine languages.
 
 Part 1 joins cleanly with #416 (Wasteland ports) whichever is merged first; if #416 is not in by then, A5 waits for it.
 The release number is the owner's.
+
+### Part 1 as built
+
+- `artificer.js`: the main port, the level, who makes what, the quote for a blueprint and the making. The recipes stay in
+  `outfit.js`; the card is in `port.js`; the level is on the Station screen too.
+- **Measured again** on 514 systems with ports near the capitals: level 1 or 2 in 370 (72%), 3 in 44, 4 in 71, 5 in 29.
+  Every one of the 88 living worlds' stations is level 4 or 5, and every capital 5.
+- **Question 1 is built as recommended:** a Wasteland system's anchorage or station with the Precursors' gear is level 5. A
+  camp or outpost there with no outfitters goes by the ordinary rule.
+- **No artificer at a port that keeps nothing in storage**, since a module made goes there. No main port measured is one at
+  level 3 or over; a forward base built up with research could be.
+- A module made is in storage at once. Before, it had no place until the pilot docked again.
+- The card's lists are "Modules and weapons" and "Ships"; "Upgrades" comes with Part 3. The nearest artificer, the star
+  map's line and the Status screen's list are Part 4's: until then a port without one says where they are usually found.
+- The Wasteland ports' prices for a Precursor core module follow its size, as the recipe now does.
 
 ### Tests
 
