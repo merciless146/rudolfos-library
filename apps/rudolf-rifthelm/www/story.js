@@ -2,13 +2,12 @@
    "The Lock", the Core's story, as a model: its state in the save, its missions as data with the triggers that start
    and finish them, the kinds of mission it is made of, its journal, the Steward contact, and its places. This is the
    frame (M6.3); Act I's own content is echoes.js (M6.4), Act II's vaults.js (M6.5: the vaults' sites, patrons and the rival), Act III's
-   tide.js (M6.6: the tide, the anchorages held, the Lock, the Echo). The endings' effects come with M6.7: STORY.built is the
-   last act that can be played, STORY.endings whether the Lock can be set, and no mission of a later act, nor "The setting"
-   before then, begins (their triggers hold from then on, so a pilot who has finished goes straight on once it is
-   built). The page's ?story=1 lets the frame of what is not built run, for the tests and a try-out.
+   tide.js (M6.6: the tide, the anchorages held, the Lock, the Echo), and how the Lock is set and what follows ending.js (M6.7).
+   STORY.built is the last act that can be played, STORY.endings whether the Lock can be set: no mission of a later act, nor "The
+   setting" before then, begins (their triggers hold from then on, so a pilot who has finished goes straight on once it is built).
    - State, P.story (saved by pack(), read back by clean()): {a: act (0 not begun, 1 to 3, 4 after the setting), m: {mission id: 1 begun, 2 done}, f: flags,
      r: lodestones read (0 to 3), b: bearings held (once found: those fitted to the Lock too), p: patron, s: setting, d: the day it began, ad: [the day each act
-     began], w: [woken anchorages' star ids], o: the current objectives' progress, n: the star the Riftborn crossed to (echoes.js;
+     began, and the Lock was set], w: [woken anchorages' star ids], o: the current objectives' progress, n: the star the Riftborn crossed to (echoes.js;
      only once there is one)}. Under 200 bytes until anchorages
      wake; never trimmed. An older save has none: the triggers can fire from any later point.
    - Events. The game tells the story what happened (event(P, {t, ...}, day)): docked, crossed, read, arrived, opened,
@@ -33,7 +32,7 @@ const G = req('galaxy.js', 'RiftGalaxy'), St = req('sites.js', 'RiftSites');
 /* open: whether the story can begin; built: the last act that can be played through; endings: whether the Lock can be set (M6.7). vaults: how many; vaultR: how far from
    the Maw they are looked for (pc); wake: anchorages that wake by each vault, and within how far (pc); lock: its
    place, in the Maw's radii, and its docks; lodestones: how many are read; bearingsFor3: the bearings that begin Act III */
-const STORY = {open: true, built: 3, endings: false, vaults: 3, vaultR: 1.1, wake: [2, 4], wakePc: 0.12, lock: {radii: 3, docks: 3, across: 3000}, lodestones: 3, bearingsFor3: 2, max: {w: 12}};
+const STORY = {open: true, built: 3, endings: true, vaults: 3, vaultR: 1.1, wake: [2, 4], wakePc: 0.12, lock: {radii: 3, docks: 3, across: 3000}, lodestones: 3, bearingsFor3: 2, max: {w: 12}};
 const PATRONS = ['power', 'marshals', 'freeport', 'syndicate', 'nobody'], SETTINGS = ['seal', 'bind', 'give'];
 function open(v) { if (v !== undefined) STORY.open = !!v; return STORY.open }
 
@@ -201,8 +200,9 @@ const WHERE = {};
 function journal(P, pl) {
 	const S = state(P); if (!S || !begun(P)) return null;
 	pl = pl || places();
-	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || M.id == 'setting' ? {star: 'heart', name: 'The Maw'} : M.id == 'vaults' && !WHERE.vaults ? V[Math.min(2, S.b)] : WHERE[M.id] ? WHERE[M.id](P) : M.id == 'nearside' && S.n ? near(S) : null;
+	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || (M.id == 'setting' && !WHERE.setting) ? {star: 'heart', name: 'The Maw'} : M.id == 'vaults' && !WHERE.vaults ? V[Math.min(2, S.b)] : WHERE[M.id] ? WHERE[M.id](P) : M.id == 'nearside' && S.n ? near(S) : null;
 	const current = MISSIONS.filter(M => on(S, M.id)).map(M => { const w = where(M); return {id: M.id, act: M.act, name: text('story.m.' + M.id), text: w && w.text || text('story.m.' + M.id + '.do', {n: S.o[M.id] || 0, place: w ? w.name : name(0), place2: name(2)}), place: w ? {star: w.star, name: w.name} : null} });
+	{ const w = S.s && WHERE.archive ? WHERE.archive(P) : null; if (w) current.push({id: 'archive', act: 4, name: text('story.m.archive'), text: w.text, place: {star: w.star, name: w.name}}) }   /* (after the setting: the Lock's own vault, for as long as the pilot likes: ending.js) */
 	const learned = [];
 	if (S.m.voice == 2) learned.push(text('story.l.steward'));
 	if (S.r > 0) learned.push(text('story.l.read', {places: V.slice(0, S.r).map(v => v.name).join(', ')}));

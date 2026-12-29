@@ -95,6 +95,7 @@ const LIST = {
 	'about {n} jumps': ['unos {n} saltos', 'cerca de {n} saltos', 'environ {n} sauts', 'etwa {n} Sprünge', 'около {n} прыжков', '约 {n} 次跳跃', '約 {n} ジャンプ', '약 {n}회 도약'],
 	'leads home, to {name}': ['lleva a casa, a {name}', 'leva para casa, a {name}', 'mène chez nous, à {name}', 'führt heim, nach {name}', 'ведёт домой, к {name}', '通往家园：{name}', '故郷の銀河へ：{name}', '고향 은하로: {name}'],
 	'leads into the Rift, to {name}': ['lleva a la Grieta, a {name}', 'leva à Fenda, a {name}', 'mène dans la Faille, à {name}', 'führt in den Riss, nach {name}', 'ведёт в Разлом, к {name}', '通往裂隙：{name}', 'リフトへ：{name}', '리프트로: {name}'],
+	'leads to {name}, by the chart': ['lleva a {name}, según la carta', 'leva a {name}, segundo a carta', 'mène à {name}, selon la carte', 'führt nach {name}, laut der Karte', 'ведёт к {name}, по карте', '按星图通往：{name}', '星図によれば{name}へ', '성도에 따르면 {name}(으)로'],
 	'leads to somewhere': ['lleva a algún lugar', 'leva a algum lugar', 'mène quelque part', 'führt irgendwohin', 'ведёт куда-то', '通往某处', 'どこかへ通じる', '어딘가로 이어짐'],
 	'No black hole within reach to pick': ['No hay ningún agujero negro al alcance', 'Não há nenhum buraco negro ao alcance', 'Aucun trou noir à portée', 'Kein Schwarzes Loch in Reichweite', 'В пределах досягаемости чёрных дыр нет', '可到达范围内没有黑洞', '到達できるブラックホールはない', '도달 가능한 블랙홀이 없음'],
 	'Grid': ['Cuadrícula', 'Grade', 'Grille', 'Raster', 'Сетка', '网格', 'グリッド', '격자'],

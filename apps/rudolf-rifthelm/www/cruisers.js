@@ -146,7 +146,7 @@ const HUNT = {ready: 3, search: 20, chase: 90, rest: 60, grace: 25, again: 120, 
 function preys(h, o) {
 	if (h == o || !HUNTERS.includes(h.role) || h.role == o.role && !o.me) return false;
 	const hunter = HUNTERS.includes(o.role);
-	if (h.role == 'riftborn') return o.role != 'riftborn';
+	if (h.role == 'riftborn') return o.role != 'riftborn' && !o.bound;   /* (ending.js: bound: a pilot they keep the peace with) */
 	if (o.role == 'riftborn') return false;
 	if (h.role == 'pirate') return !hunter && o.cargo > 0;
 	if (h.role == 'assassin') return o.role == 'target' || !!(o.me && o.price);

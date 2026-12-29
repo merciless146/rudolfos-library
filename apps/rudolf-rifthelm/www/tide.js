@@ -1,5 +1,5 @@
 /* ===== Rifthelm: the Core's story, Act III: The tide (docs/plan-rifthelm-core.md, M6.6) =====
-   What story.js's missions of Act III are made of, to the Echo's end; how the Lock is set, and what follows, is M6.7.
+   What story.js's missions of Act III are made of, to the Echo's end; how the Lock is set, and what follows, is ending.js's.
    - "The tide rises", from the second bearing until the Lock is set: the Riftborn cross on every visit to the Maw, are met on a
      fifth of arrivals in the Core's systems and one in twenty at the Hearth's edge (encounters.js TIDE), and the money of the
      Hearth's powers falls, a fall that fades (shocks; economy.js shocked). No system changes hands.
@@ -60,7 +60,7 @@ Object.assign(Y.TEXT, {
 	'story.say.fitted': '“Bearings in the Lock: {fitted} of three.”',
 	'story.say.help.power': '“{Who} has sent three warships there, and a carrier that will mend and rearm you.”', 'story.say.help.marshals': '“The Marshals have put guards at the docks that woke. They will let you into their own, whatever the powers want you for.”', 'story.say.help.freeport': '“{Who} has buyers at the docks that woke. They pay a fifth more there for what comes out of the other place.”', 'story.say.help.syndicate': '“{Who} has brought its dreadnought there. It will mend and rearm you, and ask nothing, which I would remember.”', 'story.say.help.nobody': '“Nobody is coming to help you. That was the arrangement.”',
 	'story.say.echo': '“The Lock has made a copy of your ship, half as strong again. It waits in the ring, and it will be whatever you come in. My makers wanted to be sure of whoever closed it.”',
-	'story.say.after': '“The Echo is beaten and the Lock is open. It has to be told how to stand, and it is asking you, not me. I am reading what it says. It is long, and some of it is about me.”',
+	'story.say.after': '“The Echo is beaten and the Lock is open. It has to be told how to stand, and it is asking you, not me.”',
 	'story.m.holding.at': 'Riftborn are gathering off the woken anchorage at {dock}. Go there and see them off: {n} of 3 times.',
 	'story.m.echo.at': 'The Lock’s keepers have made a copy of the ship you fly. It waits in the Lock’s ring, at the Maw. Beat it.',
 	'story.tide.here': 'Riftborn have crossed to this system', 'story.tide.guards': 'The Interstellar Marshals keep a guard here',
@@ -141,9 +141,10 @@ function echo(ship, others, r) {
 const echoDown = (P, day) => ({events: on(P, 'echo') ? tell(P, {t: 'destroyed', what: 'echo'}, day) : [], lines: []});
 
 /* ---------- the patron's help ---------- */
-/* at the Lock, until the Echo is beaten: [ships for play.js to place]; the one with `mends` repairs and rearms */
+/* at the Lock, until the Echo is beaten (the Marshals', once it is given to them): [ships for play.js to place]; the one with `mends` repairs and rearms */
 function help(P, r) {
-	const k = kindOf(P), id = P.story && String(P.story.p).split(':')[1]; if (!shown(P) || done(P, 'echo') || (k != 'power' && k != 'syndicate')) return [];
+	const k = kindOf(P), id = P.story && String(P.story.p).split(':')[1]; if (shown(P) && P.story.s == 'give' && k == 'marshals') return En.marshalGuards(r).map(n => Object.assign(n, {where: 'arrival', range: 6000}));   /* (ending.js: they keep the Lock) */
+	if (!shown(P) || done(P, 'echo') || (k != 'power' && k != 'syndicate')) return [];
 	const hull = h => S.ships().find(s => s.id == h), big = {role: 'flagship', faction: id, where: 'arrival', range: 9000, ai: 'hold', ally: true, mends: true, name: Cap(V.nameOf(P.story.p)).replace(/^The /, '') + ' · ' + t('story.help.' + k + '.name')};
 	if (k == 'syndicate') return [Object.assign(big, {ship: hull('tyrant')})];
 	const navy = size => { const all = armed(['navy'], size), own = all.filter(s => s.maker == id); return own.length ? own : all };

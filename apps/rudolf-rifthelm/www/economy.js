@@ -130,7 +130,7 @@ const BULK = {goods: {Iron: 8, Food: 6}, farm: 0.15};
 const PU = {good: 'Plutonium', from: 'Uranium', per: 128, price: 1800, week: 7, shelf: 4, bg: 0.25, uses: 0.5, wants: 6, back: 8};
 GOODS[PU.good] = PU.price;
 const PEOPLE = {Food: 0.15, Water: 0.1, Medicine: 0.05};   /* what every port's people use, as shares of its market */
-const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500, patron: 1.2};
+const MKT = {feedDays: 10, per: 25, makeLow: 0.78, needHigh: 0.25, popK: 0.015, untraded: 1.1, level: 0.6, swing: 0.25, cycle: [45, 135], recover: 0.95, front: 1.6, riftDemand: 500, patron: 1.2, given: 1.3};
 const Tv = () => isNode ? require('./travel.js') : root.RiftTravel;
 const portKind = q => !q ? null : q.maw ? 'maw' : q.anchorage ? 'anchorage' : q.surface ? q.kind : q.cls;
 const addMix = (to, mix, k) => { for (const [e, w] of Object.entries(mix)) to[e] = (to[e] || 0) + w * k; return to };
@@ -239,7 +239,8 @@ function recordOk(e) {
 	return !!e && typeof e == 'object' && typeof e.day == 'number' && isFinite(e.day) && e.day >= 0 && part(e.s) && part(e.d);
 }
 /* (docs/plan-rifthelm-core.md, "The patrons") whom this pilot's story told of the bearings: 'power', 'freeport'... A free port's buyers
-   come to the woken anchorages and pay more for the Rift's goods there (MKT.patron), from Act III on */
+   come to the woken anchorages and pay more for the Rift's goods there (MKT.patron), from Act III on; more still once the Lock's
+   records are theirs (MKT.given: ending.js) */
 const storyPatron = P => P && P.story && P.story.p && P.story.a >= 3 ? String(P.story.p).split(':')[0] : null;
 /* the market at a star's port. ctx: {port (travel.js portsAt's record; else the system's first port), P (the player:
    their trades there), holder (a colony's sponsor), econ (a colony's facilities), people (a colony's), feed (its
@@ -281,7 +282,7 @@ function market(star, day, ctx) {
 		   anchorages pay half and sell what's mined around them */
 		if (RIFT_GOODS.includes(g)) {
 			const mined = G.system(star).planets.some(p => (p.res || []).includes(g));
-			if (star.rift) { f *= 0.5; buy = true; none = !mined } else { f *= 1.25 * (q && q.woken && storyPatron(ctx.P) == 'freeport' ? MKT.patron : 1); buy = true; none = true }
+			if (star.rift) { f *= 0.5; buy = true; none = !mined } else { f *= 1.25 * (q && q.woken && storyPatron(ctx.P) == 'freeport' ? (ctx.P.story.s == 'give' ? MKT.given : MKT.patron) : 1); buy = true; none = true }
 		}
 		/* plutonium: one price everywhere; in stock only where it is made, what its shelf holds */
 		const made = g == PU.good, has = made && puHas ? puHas.stock : 0;

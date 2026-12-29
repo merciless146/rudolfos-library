@@ -122,17 +122,30 @@ function hunted(star, P, r, add) {
    (nearer the middle than its capital). It has draws of its own: who else is met stays as it was. */
 const TIDE = {maw: 1, core: 0.2, edge: 0.05};
 const risen = P => !!(P && P.story && P.story.f && P.story.f.tide);
-function tideOdds(P, star, owner) {
-	if (!risen(P) || star.rift) return 0; if (star.heart) return TIDE.maw;
-	if (G.regionAt(star.x, star.y, star.z).name == 'Core') return TIDE.core;
+/* (ending.js: how the pilot had the Lock set) sealed, or given: no Riftborn on this side at all; bound to the pilot: a small tide in one
+   season of four, at half the odds, and between them the Maw as it always was */
+const SMALL = {every: 4, k: 0.5, maw: 0.75}, setAs = P => (P && P.story && P.story.s) || null;
+const smallTide = (P, day) => setAs(P) == 'bind' && day != null && (F.seasonOf(day) + hash('story:tides')) % SMALL.every == 0;
+const mawOdds = (P, day) => risen(P) ? TIDE.maw : setAs(P) == 'seal' || setAs(P) == 'give' ? 0 : smallTide(P, day) ? SMALL.maw : RIFTBORN.maw;
+function tideOdds(P, star, owner, day) {
+	const small = !risen(P) && smallTide(P, day), k = small ? SMALL.k : 1; if ((!risen(P) && !small) || star.rift) return 0; if (star.heart) return mawOdds(P, day);
+	if (G.regionAt(star.x, star.y, star.z).name == 'Core') return TIDE.core * k;
 	const m = owner && F.majors().find(x => x.id == owner), h = m && G.clusters().find(c => c.name == 'Hearth');
-	return h && m.cluster == h.id && Math.hypot(star.x, star.y, star.z) < Math.hypot(m.star.x, m.star.y, m.star.z) ? TIDE.edge : 0;
+	return h && m.cluster == h.id && Math.hypot(star.x, star.y, star.z) < Math.hypot(m.star.x, m.star.y, m.star.z) ? TIDE.edge * k : 0;
 }
 /* those met away from the Maw: one to three of up to a medium hull */
 function tideCast(star, day, P, visit, owner, add) {
-	const odds = tideOdds(P, star, owner), r = odds ? rng(hash('tide:' + star.id + ':' + Math.floor(day) + ':' + visit)) : null; if (!r || r() >= odds) return;
+	const odds = tideOdds(P, star, owner, day), r = odds ? rng(hash('tide:' + star.id + ':' + Math.floor(day) + ':' + visit)) : null; if (!r || r() >= odds) return;
 	const pool = S.ships().filter(s => s.who.some(w => w == 'navy' || w == 'pirate') && SIZES.indexOf(s.size) <= 2 && s.hard.some(Boolean));
 	for (let i = 0, k = 1 + Math.floor(r() * 3); i < k; i++) add({role: 'riftborn', faction: 'riftborn', ship: riftborn(pick(pool, r)), where: 'arrival', range: 8000 + r() * 5000, ai: 'attack', wing: 'r', tide: true});
+}
+/* (ending.js, "Give" to a syndicate) its privateers, bolder: one or two of them on one arrival in ten in a great power's space, no foes of
+   the pilot who gave it the Lock's records. A draw of their own, as the tide's */
+const BOLD = 0.1;
+function boldCast(star, day, P, visit, owner, add) {
+	if (setAs(P) != 'give' || !String(P.story.p).startsWith('syndicate:') || !owner) return;
+	const id = String(P.story.p).split(':')[1], r = rng(hash('bold:' + star.id + ':' + Math.floor(day) + ':' + visit)); if (r() >= BOLD) return;
+	for (let i = 0, k = 1 + Math.floor(r() * 2); i < k; i++) add({role: 'pirate', faction: id, ship: pick(hulls('pirate', 'M'), r), where: 'arrival', range: 7000 + r() * 5000, ai: 'attack', wing: 'bold', ally: true, bold: true});
 }
 /* the cast at a star on a day. ctx: {port (portFor result or null), visit (a count, so each arrival differs), missions} */
 function cast(star, day, P, ctx) {
@@ -142,7 +155,7 @@ function cast(star, day, P, ctx) {
 	const add = (o) => { o.id = 'n' + (n++); o.provoked = false; out.push(o); return o };
 	/* the Rift has only the Riftborn; some slip through the Maw to this side too */
 	if (star.rift) { if (star.heart) marshalGuards(r).forEach(add); riftCast(star, r, add, star.heart ? RIFTBORN.heart : RIFTBORN.odds); hunted(star, P, r, add); return out }
-	if (star.heart) { riftCast(star, r, add, risen(P) ? TIDE.maw : RIFTBORN.maw); return out }
+	if (star.heart) { riftCast(star, r, add, mawOdds(P, day)); return out }
 	const capital = F.majors().find(m => m.star.id == star.id);
 	const own = capital ? {owner: capital.id, contested: false} : T.ownerOf(star, day);
 	const port = ctx.port;
@@ -178,6 +191,7 @@ function cast(star, day, P, ctx) {
 		if (need == 'depot') { add({role: 'depot', faction: m.against, ship: DEPOT, where: 'arrival', range: 12000, ai: 'hold', mission: m.id}); add({role: 'navy', faction: m.against, ship: pick(hulls('navy', 'S', m.against), r), where: 'arrival', range: 11000, ai: 'patrol', wing: m.against, war: m.war}) }
 	}
 	tideCast(star, day, P, ctx.visit || 0, own.contested ? null : own.owner, add);
+	if (!capital) boldCast(star, day, P, ctx.visit || 0, own.contested ? null : own.owner, add);
 	return out;
 }
 
@@ -265,10 +279,14 @@ function assaultWave(a, r, alive, low) {
 }
 const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map(x => x / l) };
 
+/* (ending.js, "Bind") the Riftborn keep the peace with this pilot, here: set by the game as it enters a system. Fired on, they fight */
+let CALM = false;
+function calm(v) { if (v !== undefined) CALM = !!v; return CALM }
 /* will this ship attack the player? */
 function hostile(P, npc, ctx) {
 	if (npc.provoked) return true;
-	if (npc.role == 'sentinel' || npc.role == 'riftborn') return true;   /* the old defences around ruins answer to nobody living */
+	if (npc.role == 'riftborn') return !CALM;
+	if (npc.role == 'sentinel') return true;   /* the old defences around ruins answer to nobody living */
 	if (npc.ally) return false;   /* (tide.js: a patron's ships at the Lock) */
 	if (npc.role == 'marshal') return !!marshalsWant(P) && !(npc.guard && excused(P));   /* the Marshals: only the wanted */
 	if (npc.role == 'trader' || npc.role == 'depot') return false;
@@ -424,6 +442,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, excused, TIDE, risen, tideOdds, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
+const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, excused, TIDE, risen, tideOdds, smallTide, mawOdds, calm, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);

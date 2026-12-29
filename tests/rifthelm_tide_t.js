@@ -6,6 +6,7 @@ const path = require('path'), DIR = path.join(__dirname, '..', 'apps/rudolf-rift
 const G = req('galaxy.js'), F = req('factions.js'), T = req('travel.js'), R = req('reputation.js'), Sy = req('story.js'), A = req('echoes.js'), V = req('vaults.js'), Td = req('tide.js'), X = req('explore.js'), E = req('economy.js'), En = req('encounters.js'), Sc = req('scene.js'), O = req('outfit.js'), S = req('ships.js'), C = req('combat.js'), Me = req('meshes.js'), Nv = req('navicons.js');
 let P = 0, N = 0;
 const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n) } else { N++; console.log('FAIL ' + n + (d !== undefined ? ' - ' + JSON.stringify(d).slice(0, 900) : '')) } };
+Sy.STORY.endings = false;   /* (this act by itself: how the Lock is set is rifthelm_ending_t.js) */
 const anch = {cls: 'trefoil', anchorage: true}, pl = Sy.places(), v = pl.vaults, D = 300, copy = o => JSON.parse(JSON.stringify(o)), len = Sc.v.len, sub = Sc.v.sub;
 const lode = n => [...Array(n)].map((_, i) => ({k: 'lodestone', s: 'x|' + i, n: 'L'}));
 const sound = me => JSON.stringify(Sy.clean(copy(Sy.pack(me.story)))) == JSON.stringify(me.story);
@@ -82,7 +83,7 @@ try {
 		ok('28. played through by a pilot of each of the twelve powers with each kind of patron: every line whole, the save sound at every step and small', n == 60 && !bad.length && size < 220, [bad, size]) }
 	{ const hi = Td.mesh(Me, 'high'), lo = Td.mesh(Me, 'low'), r = m => { let x = 0, z = 0; for (let i = 0; i < m.p.length; i += 3) { x = Math.max(x, Math.hypot(m.p[i], m.p[i + 1])); z = Math.max(z, Math.abs(m.p[i + 2])) } return [x, z] };
 		ok('29. its model is the ring the numbers say, whole, and lighter at low quality', hi.count() < 6000 && lo.count() < hi.count() * 0.6 && r(hi)[0] < 1500 + Td.ACT.dock * 1.05 && r(hi)[1] < Td.ACT.dock * 1.05 && hi.p.every(Number.isFinite) && hi.n.every(Number.isFinite) && hi.p.length == hi.c.length / 4 * 3, [hi.count(), lo.count(), r(hi), hi.p.length, hi.c.length]) }
-	{ const src = ['tide.js', 'vaults.js', 'port.js', 'play.js'].map(f => require('fs').readFileSync(path.join(DIR, f), 'utf8')).join(''), keys = [...new Set([...src.matchAll(/'(story\.[a-z0-9.]*[a-z0-9])'/gi)].map(m => m[1]))].filter(k => !/\.js$/.test(k)), miss = keys.filter(k => Sy.TEXT[k] == null && !Object.keys(Sy.TEXT).some(x => x.startsWith(k)));
+	{ req('ending.js'); const src = ['tide.js', 'vaults.js', 'port.js', 'play.js'].map(f => require('fs').readFileSync(path.join(DIR, f), 'utf8')).join(''), keys = [...new Set([...src.matchAll(/'(story\.[a-z0-9.]*[a-z0-9])'/gi)].map(m => m[1]))].filter(k => !/\.js$/.test(k)), miss = keys.filter(k => Sy.TEXT[k] == null && !Object.keys(Sy.TEXT).some(x => x.startsWith(k)));
 		ok('30. every key the act uses has its words', keys.length > 80 && !miss.length, miss) }
 } catch (e) { N++; console.log('FAIL (threw) ' + (e && e.stack || e)) }
 console.log(P + ' passed, ' + N + ' failed'); process.exit(N ? 1 : 0);

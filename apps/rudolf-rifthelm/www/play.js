@@ -62,9 +62,9 @@ const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTra
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
-/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js), Act II (vaults.js) and Act III (tide.js). ?story=1 lets the frame
+/* (M6.3, docs/plan-rifthelm-core.md) the Core's story: its frame (story.js), Act I (echoes.js), Act II (vaults.js), Act III (tide.js) and the endings (ending.js). ?story=1 lets the frame
    of the acts not built yet run too, for the tests and a try-out */
-const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Td = window.RiftTide, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') { Story.STORY.built = 3; Story.STORY.endings = true }
+const Story = window.RiftStory, Echo = window.RiftEchoes, Vt = window.RiftVaults, Td = window.RiftTide, Ed = window.RiftEnding, Pro = window.RiftPrologue, Pw = window.RiftPrologueWords, Pv = window.RiftPrologueView; if (Story && Q.get('story') == '1') { Story.STORY.built = 3; Story.STORY.endings = true }
 /* the release in the Rudolf OS Library: Rifthelm (named the Single-Player Alpha Build, SPAB, from 0.1.0 to 0.6.6) */
 const BUILD = {name: 'Rifthelm', version: '0.9.119'};
 const $ = id => document.getElementById(id);
@@ -2261,7 +2261,7 @@ const ROUTE_RIFT = 8, riftRoutes = () => !!ship.phaser && M.works(fit, 'power') 
 /* plot a route to a star (needs the lanes, charted with the map): by the fewest jumps, or the least fuel (Settings, and the map's card) */
 function plot(toStar, quiet) {
 	/* (the Rift's black holes are its lanes: from one, with the phaser, a route to another within reach is one phase) */
-	const lane = ship.phaser && game.star.rift ? T.phaseLane(game.star, toStar) : null;
+	const lane = ship.phaser && (game.star.rift || T.charted(game.star)) ? T.phaseLane(game.star, toStar) : null;   /* (or the Core's, by the Steward's chart: where it leads) */
 	if (lane && lane.ok) { game.route = {ok: true, legs: [{kind: 'phase', star: toStar, d: lane.d}], jumps: 1, fuel: 0, by: 'phase', to: toStar.id, toStar}; say('Phase lane to ' + toStar.name + ': ' + lane.d.toFixed(1) + ' pc, ' + T.span(T.WORM.days) + ', no fuel. Phase at the black hole here (target it, then J).', '#c9a0ff'); Snd.cue('tick'); return }
 	if (lane && lane.why == 'far' && !quiet) say(toStar.name + ' is ' + lane.d.toFixed(0) + ' pc off: a phase from black hole to black hole reaches ' + T.WORM.reach + ' pc. Plotting by jumps.', '#9fb0cc');
 	/* (plan Part 10, item 4) with the phaser, and unless the settings forbid it: by way of the Rift where that is fewer jumps (or
@@ -2639,7 +2639,7 @@ function populate() {
 	   reinforcements come in combat() */
 	const wf = En.warFight(game.star, day, game.P, visit);
 	game.fight = wf && {f: wf, star: game.star.id, t0: game.t, centre: add(s.p, mul(Fl.forward(s), wf.centre)), next: 0};
-	{ const L = En.cast(game.star, day, game.P, {port: game.port, visit}); place(L); if (wingKeeps() && L.some(n => n.tide)) say(Story.text('story.tide.here'), '#e5484d') }
+	{ const L = En.cast(game.star, day, game.P, {port: game.port, visit}); place(L); if (wingKeeps() && L.some(n => n.tide)) say(Story.text('story.tide.here'), '#e5484d'); { const b = Ed && wingKeeps() && L.find(n => n.bold); if (b) talk(b.faction, Ed.hail(game.P), '#7fd1a8') } }
 	if (vtHere() && Td) { const L = Td.guards(game.P, game.port, Math.random); if (L.length && wingKeeps()) { place(L); say(Story.text('story.tide.guards'), '#7fd1a8') } }   /* (the Marshals', at a woken anchorage) */
 	if (wf && wingKeeps()) say(fightWord(wf) + ' between ' + shortName(wf.sides[0]) + ' and ' + shortName(wf.sides[1]) + ' ships, ' + H.fmtDist(wf.centre) + ' ahead: ' + wf.start.length + ' ships (' + (inHand() == 'keys' ? keyOf('navTarget') + ' or ' + keyOf('navList') : inHand() == 'pad' ? 'hold ' + inKey('navList') : inKey('navTarget')) + ' to target it)', '#f2d36a');
 	asSay();   /* (0.9.28) */
@@ -2853,7 +2853,7 @@ function cruMe(K) {
 	{ const c = game.tgt && game.tgt.cz; me.prey = me.breaker && c && c.see == 'seen' && len(sub(c.p, s.p)) < Kz.BREAK.range[me.breaker.grade] * me.v ? c : null }   /* (0.9.99: one you are close behind with a cruisebreaker knows it is hunted) */
 	/* what makes you prey: cargo for a pirate, a bounty here for the police, a price worth a bounty hunter's while */
 	const P = game.P, own = game.own && game.own.owner;
-	me.cargo = Object.values(P.cargo || {}).reduce((a, b) => a + (+b || 0), 0); me.wanted = !!own && En.hostile(P, {role: 'patrol', faction: own}); me.price = En.bountySU(P, game.day) >= CRU.price;
+	me.cargo = Object.values(P.cargo || {}).reduce((a, b) => a + (+b || 0), 0); me.wanted = !!own && En.hostile(P, {role: 'patrol', faction: own}); me.price = En.bountySU(P, game.day) >= CRU.price; me.bound = En.calm();
 	return me;
 }
 const cruList = () => game.cru && game.cru.scene === scene ? [...game.cru.C.list, ...game.cru.far.values()].filter(c => c.n) : [];
@@ -4465,6 +4465,8 @@ const holeLens = () => Q.get('lens') != null ? Q.get('lens') == '1' && R.kind ==
 const PHASE = {range: 2.5e6, charge: 8};
 /* within reach of a black hole's throat: 2,500 km, or (the Maw) a little past the safety's hold */
 const phaseRange = b => Math.max(PHASE.range, Sc.bhSafe(b) * 1.25);
+/* where the black hole here leads, for its target card */
+function holeTo() { const l = phaseLaneNow(), w = l ? null : chartedNow(), o = l || w ? null : T.across(game.star); return l ? 'Phase lane, to ' + l.name : w ? Story.text('story.way.card', {name: w.name}) : o ? (o.rift ? 'Into the Rift, to ' : 'Home, to ') + o.name : 'Nobody can say where to' }
 /* J near a black hole: phase through its wormhole, if the ship carries a dimensional phaser */
 function requestPhase(b) {
 	if (!ship.phaser) { say('A black hole\'s wormhole needs an alien dimensional phaser. Their blueprints lie in ruins.', '#f2a33a'); Snd.cue('refused'); return true }
@@ -4472,18 +4474,21 @@ function requestPhase(b) {
 	const d = len(sub(s.p, b.pos)); if (d > phaseRange(b)) { say('Phase within ' + H.fmtDist(phaseRange(b)) + ' of ' + b.name + ' (' + H.fmtDist(d) + ' now)', '#f2a33a'); Snd.cue('refused'); return true }
 	shutHatch('the phase');
 	game.jump = {phase: true, leg: {star: {name: 'somewhere'}, kind: 'phase', d: 0}, charge: PHASE.charge, tunnel: null, cost: 0};
-	const lane = phaseLaneNow(), over = lane ? null : T.across(game.star);
-	say('Dimensional phaser: charging. ' + (lane ? 'Along the phase lane to ' + lane.name + '.' : game.star.heart ? (game.star.rift ? 'The Maw leads home.' : 'The Maw leads into the Rift.') : over ? (game.star.rift ? 'This wormhole leads home, to ' + over.name + '.' : 'This wormhole leads into the Rift, to ' + over.name + '.') : 'Where the wormhole leads, nobody can say.'), '#c9a0ff'); Snd.cue('charge');
+	const lane = phaseLaneNow(), way = lane ? null : chartedNow(), over = lane ? null : T.across(game.star);
+	say('Dimensional phaser: charging. ' + (lane ? 'Along the phase lane to ' + lane.name + '.' : way ? Story.text('story.way', {name: way.name}) : game.star.heart ? (game.star.rift ? 'The Maw leads home.' : 'The Maw leads into the Rift.') : over ? (game.star.rift ? 'This wormhole leads home, to ' + over.name + '.' : 'This wormhole leads into the Rift, to ' + over.name + '.') : 'Where the wormhole leads, nobody can say.'), '#c9a0ff'); Snd.cue('charge');
 	return true;
 }
 /* out of the wormhole: a random star, anywhere the galaxy has stars (by its own density) */
 /* the phase lane plotted from here, if there is one and it still holds */
 const phaseLaneNow = () => { const r = game.route, l = r && r.ok && r.legs[0]; return l && l.kind == 'phase' && T.phaseLane(game.star, l.star).ok ? l.star : null };
+/* (ending.js) where a black hole of the Core leads by the Steward's chart, for a pilot who has it; not on a route that crosses here into the
+   Rift */
+const chartedNow = () => { const r = game.route, l = r && r.ok && r.legs[0]; return l && l.kind == 'cross' ? null : T.charted(game.star) };
 /* out of the wormhole (2026-12-26, plan Part 10): along a phase lane plotted in the Rift, to its black hole; else across, to the
    matching place in the other galaxy (the same star every time); the Maw to the Maw */
 function phaseOut() {
 	const lane = phaseLaneNow(), cross = !!game.star.heart && !lane, wasRift = !!game.star.rift;
-	let to = lane || T.across(game.star);
+	let to = lane || chartedNow() || T.across(game.star);
 	if (!to) { const s0 = G.sampleGalaxy(1, Math.floor(Math.random() * 1e9))[0]; for (let R0 = 1; !to && R0 < 200; R0 *= 2) to = G.starsNear(s0.x, s0.y, s0.z, R0).find(x => x.kind == 'star' && x.id != game.star.id) }   /* (none found: anywhere, as it was) */
 	const d0 = game.day; game.jump = null; travelTime(T.WORM.days);
 	enterSystem(to);
@@ -4500,7 +4505,7 @@ function phaseOut() {
 	} else if (cross) { say('Through the Maw: home, at the heart of the galaxy', '#c9a0ff'); Snd.cue('arrive') }
 	else if (!wasRift && to.rift) { const R0 = game.P.rift = game.P.rift || {first: null, crossings: 0}; R0.crossings++; if (R0.first == null) { R0.first = Math.floor(game.day); say('The Rift. The galaxy, turned over: every star you know, upside down, its worlds grown over with strange life or laid waste. What crews the ships here attacks everything.', '#c9a0ff') }
 		say('Through the wormhole, into the Rift: ' + to.name + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from its Maw. A black hole here leads back to the matching place at home; from one, a phase reaches another within ' + T.WORM.reach + ' pc.', '#c9a0ff') }
-	else if (lane) say('Along the phase lane: ' + to.name + ' (the Rift), ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the Maw', '#c9a0ff');
+	else if (lane && to.rift) say('Along the phase lane: ' + to.name + ' (the Rift), ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the Maw', '#c9a0ff');
 	else say('Through the wormhole: ' + to.name + (to.rift ? ' (the Rift)' : '') + ', ' + Math.round(Math.hypot(to.x, to.y, to.z)) + ' pc from the galaxy\'s centre' + (to.rift ? '' : ', ' + Math.round(home) + ' pc from home'), '#c9a0ff'); if (!cross) Snd.cue('arrive');
 	persist();
 	if (game.route) { const l = game.route.legs[0]; say('Next: ' + l.star.name + (l.kind == 'cross' ? ' (across, at the black hole here)' : l.kind == 'phase' ? ' (a phase, at the black hole here)' : '') + ' (' + game.route.legs.length + ' to go)', '#6cc9e8') }
@@ -4710,7 +4715,7 @@ function docked() {
 	if (game.pro) return proDocked();
 	dsDeliver(game.portId); if (!wingGuest()) ownExpire();
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
-	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay) }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
+	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay); const g9 = Ed && !wingGuest() ? Ed.greet(game.P, game.port, game.day) : null; if (g9) talk(game.port.owner, g9, '#7fd1a8') }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
 	persist();
 	openPort();
@@ -4737,6 +4742,7 @@ function storyPause() {
 function storyDo(act, who) {
 	const P = game.P; if (!Echo) return false;
 	if (act == 'storytell') { if (wingGuest() || !Vt) return false; const r = Vt.choose(P, who, game.day); vtSay(r); return r.events.length > 0 }
+	if (act == 'storyset') { if (wingGuest() || !Ed) return false; const r = Ed.choose(P, who, game.day); storyWorld(); vtSay(r); return r.events.length > 0 }   /* (the Lock set: ending.js) */
 	if (act == 'storywhere') { const w = Echo.where(P, game.star, game.day); for (const l of w.lines) say(l, '#c9a0ff'); if (w.vault) plot(w.vault.star, true); persist(); return !!w.vault }
 	if (act == 'storywarn') { if (wingGuest() || !Echo.nearHere(P, game.star.id)) return false; return nsOver('warn') }
 	const r = act == 'stewardread' ? Echo.read(P, game.port, game.day) : act == 'storymarshals' ? Echo.ask(P, game.port, game.day) : []; r.forEach(storySay); if (r.length) persist(); return r.length > 0;
@@ -4801,8 +4807,9 @@ function vtOpened(g) {
 function vtLost() { const N = game.rv; if (vtHere() && N && N.crew && N.crew.some(n => !n.cs.dead && game.npcs.includes(n))) vtSay(Vt.lost(game.P, game.star.id, game.day)) }
 function vtCard(Tg, target) { const c = Vt.card(game.P, game.star.id, H.fmtDist(Echo.ACT.spring)); if (c) { target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: '#e5484d'} } }
 if (DEBUG) Object.assign(window.RiftDebug, {vtCard: () => { const o = {}; vtCard(game.rv, o); return o }, gsVault: g => gsVault(g, g.Lo.plazas.find(p => p.n == g.Lo.vault.plaza))});
-/* (Act III, tide.js) what the pilot's story does to the galaxy round it: the anchorages awake, and the Hearth's money */
-function storyWorld() { const P = game.P; T.wakened(Story && P && P.story ? Story.awake(P, game.day) : []); E.shocked(Td && P ? Td.shocks(P) : []) }
+/* (Act III, tide.js; the endings, ending.js) what the pilot's story does to the galaxy round it: the anchorages awake, the money, the Riftborn's peace,
+   and the Core's black holes by the chart (the last two in the pilot's own galaxy only) */
+function storyWorld() { const P = game.P, mine = !!(Ed && P && P.story && !wingGuest()); T.wakened(Story && P && P.story ? Story.awake(P, game.day) : []); E.shocked(Ed && P ? Ed.shocks(P) : []); En.calm(mine && Ed.bound(P, game.star)); T.chart(mine && !!Ed.setting(P)) }
 /* the Riftborn off a woken anchorage: game.tw: {kind: 'tidewing', name, pos, radius, crew (once they attack)}, as the rival's ships are */
 function twStep(cruising) {
 	if (!Td || game.docked || !s || !vtHere()) return; const P = game.P, id = game.star.id;
@@ -4824,7 +4831,7 @@ function twLost() { const N = game.tw; if (Td && vtHere() && N && N.crew && N.cr
    is: tide.js at), came (its ships have come), hold (how long the ship has held at a dock, s), echo (the Echo and its shards), help, mendT, mendAt} */
 function lkMake() {
 	const b = scene.bodies.find(x => x.bh); if (!b) return null; const L = Td.at(b.radius, Sc.safeDist(b), holeAxis(b)); L.pos = add(L.pos, b.pos); for (const k of L.docks) k.pos = add(k.pos, b.pos);
-	return {kind: 'lock', name: Story.text('story.lock'), radius: Td.ACT.dock, L, came: false, hold: 0, echo: null, help: null, mendT: 0, mendAt: -1e9, get pos() { const k = s && len(sub(s.p, L.pos)) < 9000 ? Td.dark(game.P, L, s.p) : null; return k ? k.pos : L.pos }};
+	return {kind: 'lock', name: Story.text('story.lock'), radius: Td.ACT.dock, L, came: false, hold: 0, echo: null, help: null, mendT: 0, mendAt: -1e9, get pos() { const k = s && len(sub(s.p, L.pos)) < 9000 ? Td.dark(game.P, L, s.p) || (Ed && Ed.ready(game.P, game.day) ? Ed.dock(L, s.p) : null) : null; return k ? k.pos : L.pos }};
 }
 /* ships put on the Lock's outer side: back (m) from its middle, out (m) from its plane; across the ring from the pilot, who may be holding
    still at a dock */
@@ -4841,7 +4848,7 @@ function lkEcho() {
 function lkStep(dt, cruising) {
 	if (!Td || game.docked || !s || !vtHere() || !game.star.heart || game.star.rift || !Td.shown(game.P)) return; const P = game.P, A = Td.ACT;
 	const on = id => P.story.m[id] == 1;
-	if (!game.lk) { game.lk = lkMake(); if (!game.lk) return; if (on('lock') || on('echo')) say(Story.text(on('echo') ? 'story.call.echo' : 'story.call.lock'), '#c9a0ff') }
+	if (!game.lk) { game.lk = lkMake(); if (!game.lk) return; if (on('lock') || on('echo')) say(Story.text(on('echo') ? 'story.call.echo' : 'story.call.lock'), '#c9a0ff'); else if (Ed && Ed.open(P, game.day)) say(Ed.openLine(game.day), '#c9a0ff') }
 	const K = game.lk, L = K.L, D = len(sub(s.p, L.pos)); if (cruising || D > 4 * A.near) { K.hold = 0; return }
 	/* solid */
 	const h = Td.hit(L, s.p, window.RiftCarriers.hullBall(ship.length));
@@ -4854,14 +4861,15 @@ function lkStep(dt, cruising) {
 	if (K.echo && K.echo.find(n => n.echo).cs.dead) { K.echo = null; vtSay(Td.echoDown(P, game.day)) }
 	else if (on('echo') && !K.echo && D < A.near) lkEcho();
 	/* a bearing goes in: held still at a dark dock */
-	const k = Td.dark(P, L, s.p), at = k && k.d - s.radius < A.reach && len(s.v) < A.still; K.hold = at ? K.hold + dt : 0;
-	if (at && K.hold >= A.hold) { K.hold = 0; const r = Td.fit(P, k.i, game.day); vtSay(r); Snd.cue('docked'); if (on('lock')) lkCome() }
+	const gift = Ed && Ed.ready(P, game.day), k = gift ? Ed.dock(L, s.p) : Td.dark(P, L, s.p), at = k && k.d - s.radius < A.reach && len(s.v) < A.still; K.hold = at ? K.hold + dt : 0;
+	if (gift && at && K.hold >= A.hold) { K.hold = 0; vtSay(Ed.take(P, game.day)); Snd.cue('docked') }   /* (the Deep Archive: ending.js) */
+	else if (at && K.hold >= A.hold) { K.hold = 0; const r = Td.fit(P, k.i, game.day); vtSay(r); Snd.cue('docked'); if (on('lock')) lkCome() }
 	/* mended and rearmed beside the patron's ship */
 	const big = (K.help || []).find(n => n.mends && !n.cs.dead && game.npcs.includes(n)), M9 = A.mend, by = big && len(sub(s.p, big.s.p)) - big.s.radius < M9.reach && len(sub(s.v, big.s.v)) < M9.still && game.t > K.mendAt + M9.again; K.mendT = by ? K.mendT + dt : 0;
 	if (by && K.mendT >= M9.hold) { K.mendT = 0; K.mendAt = game.t; M.repair(fit); M.apply(fit, s); const heat = game.pcs.heat; P.combat = C.refill(ship, {hull: 1}); arm(); game.pcs.heat = heat; say(Story.text('story.help.mended', Td.fill(P)), '#7fd1a8'); Snd.cue('clearance'); persist() }
 }
 function twCard(Tg, target) { const c = Td.waveCard(game.P, H.fmtDist(Echo.ACT.spring)); target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: '#e5484d'} }
-function lkCard(Tg, target) { const A = Td.ACT, k = Td.dark(game.P, Tg.L, s.p), c = Td.lockCard(game.P, {holding: Tg.hold > 0, near: k && k.d - s.radius < 3 * A.reach, reach: H.fmtDist(A.reach), dark: k ? H.fmtDist(Math.max(0, k.d - s.radius)) : ''}); target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: Tg.hold > 0 ? '#7fd1a8' : '#c9a0ff'} }
+function lkCard(Tg, target) { const A = Td.ACT, set = Ed && Ed.setting(game.P), k = set ? Ed.dock(Tg.L, s.p) : Td.dark(game.P, Tg.L, s.p), far = k ? H.fmtDist(Math.max(0, k.d - s.radius)) : '', c = set ? Ed.card(game.P, game.day, {holding: Tg.hold > 0, near: k.d - s.radius < 3 * A.reach, reach: H.fmtDist(A.reach), away: far}) : Td.lockCard(game.P, {holding: Tg.hold > 0, near: k && k.d - s.radius < 3 * A.reach, reach: H.fmtDist(A.reach), dark: far}); target.kind = c.kind; target.dock = {line1: c.line1, line2: c.line2, col: Tg.hold > 0 ? '#7fd1a8' : '#c9a0ff'} }
 /* the Lock as it is drawn: its ring, and a lamp in each dock's socket: steady where a bearing is, a slow blink where one is wanted (steady, and dimmer,
    with Reduce flashing) */
 function lkDraw(items, sun, cam) {
@@ -4887,7 +4895,7 @@ function openPort() {
 		warEvents: () => game.P.warEvents || [], plotTo: x => { plot(x); return !!game.route },   /* (yards.js: the rumours of ship graveyards sold in the lounge) */
 		assaults: () => asList(),   /* (0.9.32: orbital cover on the bulletin board, the assaults in the war office) */
 		say: t => say(t), cue: k => Snd.cue(k), pilotId: game.pilotId, wingGuest: wingGuest(), onMenu: () => RG.pause()};   /* (pilotId: what contraband is bound to, 0.5.7; wingGuest, 0.6.4: no claims in the host's galaxy) */
-	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = id => storyPlot(id); env.storyDo = (act, who) => storyDo(act, who); Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
+	shipEnv(env, openPortAgain); env.storyHear = () => storyHear(); env.storyPlot = id => storyPlot(id); env.storyDo = (act, who) => { const r = storyDo(act, who); if (r && act == 'storyset') env.onRefit(); /* (the cloaking device may be aboard now) */ return r }; Port.open(env);   /* (M6.3: the Steward heard, a route to the journal's place) */
 }
 /* what a port's screens and the carrier's both ask of the ship flown: its fuel, its fit changed, its state to store with it,
    and another taken out of storage (hangar.js). again: the screen opened again with the new ship */
@@ -5461,7 +5469,7 @@ function hudDraw(cam) {
 	if (Tg.kind == 'wake') { target.name = Tg.ship; target.kind = tr('Low wake'); target.dock = {line1: tr('It fades in {t}', {t: fmtClock(Kz.wakeLeft(Tg, game.t))}), line2: mapHint(), col: '#6cc9e8'} }   /* (0.9.92) */
 	if (Tg.kind == 'highwake') { target.name = Tg.ship; target.kind = tr('High wake'); target.dock = {line1: tr('Bound for {system}', {system: Tg.star.name}), line2: tr('It fades in {t}', {t: fmtClock(Kz.wakeLeft(Tg, game.t))}) + ' · ' + galHint(), col: '#6cc9e8'} }   /* (0.9.99) */
 	if (Tg.kind == 'field') { target.kind = Tg.hotspot ? 'mineral hotspot · ' + Tg.hotspot.good + ' · 5 km across' : 'mining site · ' + Mi.KINDS[Tg.fieldKind].name + (Tg.hidden ? (charted(Tg) ? ' · charted' : ' · found by resource scanner') + ' · dense, rich' : ''); target.dock = {line1: 'Cruise here and drop out to mine', line2: (ship.mining ? ship.mining + ' mining laser' + (ship.mining > 1 ? 's' : '') : 'No mining laser') + ' · ' + (ship.refinery ? ship.refinery + ' refinery bins' : 'no refinery'), col: '#c9a46a'} }
-	if (Tg.bh) { const d = len(sub(s.p, Tg.pos)), pr = phaseRange(Tg), maw = game.star.heart; target.kind = maw ? 'the Maw · ' + Math.round(game.star.M).toLocaleString('en-US') + ' suns · ' + (game.star.rift ? 'the way home' : 'the way into the Rift') : 'black hole · ' + (game.star.M || 0).toFixed(1) + ' suns · a wormhole'; target.dock = !ship.phaser ? {line1: 'No dimensional phaser: the wormhole is closed to you', line2: 'Blueprints lie in ruins; an artifact broker builds them', col: '#9fb0cc'} : {line1: d < pr ? 'Press J to phase through' : 'Phase within ' + H.fmtDist(pr), line2: maw ? (game.star.rift ? 'Home: the heart of the galaxy' : 'The Rift: the galaxy upside down') : game.star.rift ? 'To a random star in the Rift' : 'To a random star, anywhere', col: d < pr ? '#c9a0ff' : '#9fb0cc'} }
+	if (Tg.bh) { const d = len(sub(s.p, Tg.pos)), pr = phaseRange(Tg), maw = game.star.heart; target.kind = maw ? 'the Maw · ' + Math.round(game.star.M).toLocaleString('en-US') + ' suns · ' + (game.star.rift ? 'the way home' : 'the way into the Rift') : 'black hole · ' + (game.star.M || 0).toFixed(1) + ' suns · a wormhole'; target.dock = !ship.phaser ? {line1: 'No dimensional phaser: the wormhole is closed to you', line2: 'Blueprints lie in ruins; an artifact broker builds them', col: '#9fb0cc'} : {line1: d < pr ? 'Press J to phase through' : 'Phase within ' + H.fmtDist(pr), line2: maw ? (game.star.rift ? 'Home: the heart of the galaxy' : 'The Rift: the galaxy upside down') : holeTo(), col: d < pr ? '#c9a0ff' : '#9fb0cc'} }
 	if (Tg.kind == 'ring') {
 		const Lr = Rg.locate(Tg.ring, s.p), inside = Rg.sheetDist(Tg.ring, s.p) < 1000, B = Lr.band;
 		target.kind = Mi.KINDS[Tg.ring.kind].name + ' · ' + STREWN[Tg.ring.density] + ' · ' + Tg.ring.bands.filter(b => !b.gap).length + ' bands';
