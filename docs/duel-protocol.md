@@ -70,7 +70,9 @@ For Rifthelm's co-op wing (docs/plan-rifthelm-pilots.md, P5). The same relays (N
 The games' own part (net.js `room()`): each guest says `{"k":"hi","proto":2,"ver","pilot"}`; the host answers
 `{"k":"welcome","id"}` or `{"k":"bye","why"}` (`version`, or its own rule: `hardcore`, a Hardcore host taking only
 Hardcore pilots) and the relay frees the seat when the guest closes. Pings go both ways as in duels; a guest silent
-for 10 s is let go by the host, and a host silent for 10 s ends the guest's session.
+for 10 s is let go by the host, and a host silent for 10 s ends the guest's session. In a Flashpoint battle's room whoever is
+opening the battle has longer: 45 s, until their game has played on for two seconds, and for a minute at most (`opening()`, `opened()`);
+a page that was stopped itself blames nobody for that time.
 
 ### Rifthelm's wing messages (0.6.1, `wing.js`)
 

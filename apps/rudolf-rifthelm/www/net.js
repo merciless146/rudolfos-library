@@ -20,7 +20,8 @@
    host's game is the room's: each guest says hello ({k:'hi', ver, pilot}) and the host welcomes them ({k:'welcome',
    id}) or turns them away ({k:'bye', why}: another version, or the host's own rule, admit(): a Hardcore host's,
    Hardcore pilots only). Then the host sends to every guest, or to one (sendTo), and each guest to the host, who
-   hears who sent it (m.f). A guest gone quiet for 10 s is let go; a host gone quiet ends the guest's session.
+   hears who sent it (m.f). A guest gone quiet for 10 s is let go; a host gone quiet ends the guest's session (longer while a
+   Flashpoint battle opens: S.opening()).
    (0.9.110) Typed chat (docs/plan-flashpoint-stage-d.md Part D11), in both: with o.chat the hello asks for it, and S.chat is true
    once the relay has said it carries it (an older one does not, and nothing is offered). S.say(channel, text) writes a line,
    'room' or 'team'; 'chat' hears one, {f (the seat, the relay's word), ch, s}, the writer's own too; 'chatno' why one was not
@@ -230,7 +231,9 @@ function session(tr, o) {
    open(on) opens it to quick match; kick(id, 'removed') is the relay's own, and lasts. Messages too long for one frame go in parts */
 /* o: {ver, want: 'host' | 'join', code, layer ('orbit': a pilot's, protocol 3), size (2-4, hosting), pilot (what a guest tells the host: name, hc...),
    chat (typed chat wanted), admit(pilot) (the host's rule: null, or why not as {why, text}), now} */
-const WING = {size: 4, quiet: 10};
+const WING = {size: 4, quiet: 10,
+	slow: 45, opening: 60,   /* (Flashpoint) whoever opens a battle (S.opening(), until S.opened(), or this long) may say nothing for so long: it stops a slow computer's page for many seconds. (The relay says at once when a line is closed, and lets go itself after 60 s) */
+	asleep: 2};   /* a page that has not looked for longer than this was stopped itself: nobody else is to blame for that time */
 const PART = 7600;   /* (0.9.106) characters of a long message in one frame, at most */
 function room(tr, o) {
 	const now = o.now || clock, P3 = o.proto == 3, up = P3 && o.layer == 'orbit', G = up ? {t: 'g', to: 0} : {t: 'g'}; let host = o.want == 'host' && !up;
@@ -240,6 +243,9 @@ function room(tr, o) {
 	/* (0.9.110) typed chat. The relay lets a guest hear and write once the host has welcomed them (may), and no longer once let go; the
 	   host may silence one. place(at): the system one is in, so that a wing's 'room' line reaches those in it only */
 	const chat = chatOf(S, tr, emit, o.chat, () => S.state == 'ready'), voice = voiceOf(S, tr, emit, o.voice, () => S.state == 'ready'), may = (id, m) => { if ((S.chat || S.voice) && host) tr.send({t: 'talk', id, may: m}) };
+	/* the host's page (told of by a guest's game) or a guest's (by the host's, by id) opens a battle: patience with it, and the end of that */
+	let looked = null; const whose = id => host ? S.members.get(id) : S, quiet = (w, t) => t < (w.easy || 0) ? WING.slow : WING.quiet;
+	S.opening = id => { const w = whose(id); if (w) w.easy = now() + WING.opening }; S.opened = id => { const w = whose(id); if (w) w.easy = 0 };
 	let place = null; S.place = at => { at = String(at); if ((S.chat || S.voice) && !P3 && !S.ended && at !== place) { place = at; tr.send({t: 'at', at}) } };
 	S.silence = (id, yes) => { if (host && S.members.has(id) && S.members.get(id).ok) { S.members.get(id).silent = !!yes; may(id, yes ? 'hear' : 'all') } };
 	const wy = w => P3 ? ({full: 'bfull', air: 'bair', noair: 'bnoair', room: 'broom', left: 'bleft', lost: 'blost', version: 'bversion', mine: 'bmine', removed: 'bremoved', refused: 'brefused', unreachable: 'bunreachable'})[w] || w : !host && ({full: 'wfull', room: 'wroom', left: 'wleft', lost: 'wlost', version: 'wversion', mine: 'wmine'})[w] || w;
@@ -276,12 +282,14 @@ function room(tr, o) {
 	S.kick = (id, why, text) => { if (!host || !S.members.has(id)) return; may(id, 'none'); tr.send({t: 'g', to: id, k: 'bye', why: why || 'refused', text}); if (P3 && why == 'removed') tr.send({t: 'kick', id}); S.members.delete(id); emit('left', id, why || 'refused') };
 	S.tick = () => {
 		if (S.ended) return;
-		const t = now();
+		const t = now(), stopped = looked != null && t - looked > WING.asleep ? t - looked : 0; looked = t;
+		/* (what the others said meanwhile waits behind this very step: they were given up for lost before it was read) */
+		if (stopped) for (const w of [S, ...S.members.values()]) w.heard = Math.min(t, w.heard + stopped);
 		if (host) {
 			if (S.state == 'ready' && t - S.pinged > NET.ping) { S.pinged = t; tr.send(Object.assign({}, G, {k: 'ping', at: r4(t)})) }
-			for (const [id, m] of S.members) if (t - m.heard > WING.quiet) S.kick(id, 'lost');
+			for (const [id, m] of S.members) if (t - m.heard > quiet(m, t)) S.kick(id, 'lost');
 		} else if (S.state == 'paired' || S.state == 'ready') {
-			if (t - S.heard > WING.quiet) return end('lost');
+			if (t - S.heard > quiet(S, t)) return end('lost');
 			if (S.state == 'ready' && t - S.pinged > NET.ping) { S.pinged = t; tr.send(Object.assign({}, G, {k: 'ping', at: r4(t)})) }
 		}
 	};
