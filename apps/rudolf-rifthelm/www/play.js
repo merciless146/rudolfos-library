@@ -1629,6 +1629,8 @@ function ownCans(g) {
 	for (const good of Sa.next(o, out.map(c => c.pod ? 'pod' : c.good))) { let i = 0; while (used.has(i)) i++; used.add(i); const c = crashCan(g, good == 'pod' ? 'Escape pod' : good, 'hold', i, Sa.OWN.out); c.own = o; c.slot = i; if (good == 'pod') podLook(c, o.p[0], () => { Sa.tookPod(game.P, o); ownDone(o) }) }
 }
 function podLook(c, p, take) { c.pod = true; c.mesh = 'pod'; c.radius = 3; c.name = Sa.podName(p); c.what = 'escape pod · 1 t'; c.take = take }
+/* its lamp: small, just over it (the one of a distress signal is made to be seen across space, and would hide it here) */
+function podLamp(c) { if (!(reduceFlash() || (game.t + c.angle * 0.01) % 1.4 < 0.7)) return; const W = Sc.gravityWell(scene, c.p); LAMPS.list.push({pos: W ? add(c.p, mul(norm(sub(c.p, W.body.pos)), 3)) : c.p, radius: 0.6, col: [1, 1, 1], alpha: 0.9, min: 0.002, what: 'pod'}) }
 function ownTook(c) { if (!c.pod) { Sa.took(c.own, c.good); ownDone(c.own) } }
 function ownDone(o) { if (Sa.tons(o)) return; say('That was the last of what your wreck held', '#7fd1a8'); Snd.cue('docked'); game.crashT = null; ownExpire(); if (game.tgt && game.tgt.g && game.tgt.g.x.own === o) game.tgt = null; if (game.nav && game.nav.g && game.nav.g.x && game.nav.g.x.own === o) game.nav = null; persist() }
 /* landed beside it with a hatch that works: she loads herself, two tonnes a second */
@@ -5173,7 +5175,7 @@ function draw() {
 	for (const c of inCz ? [] : game.cans) {
 		if (len(sub(c.p, cam.p)) > 20000) continue;
 		const ax = norm(c.spin), a = c.angle, co = Math.cos(a), si = Math.sin(a), rotAx = v => add(add(mul(v, co), mul(cross(ax, v), si)), mul(ax, dot(ax, v) * (1 - co)));
-		if (c.take) dsLamp(c); items.push({id: c.mesh || (c.ore ? 'ore' : 'can'), pos: c.p, rot: mat3(rotAx([1, 0, 0]), rotAx([0, 1, 0]), rotAx([0, 0, 1])), light: norm(sub(sun.pos, c.p)), amb: 0.2});
+		if (c.pod) podLamp(c); else if (c.take) dsLamp(c); items.push({id: c.mesh || (c.ore ? 'ore' : 'can'), pos: c.p, rot: mat3(rotAx([1, 0, 0]), rotAx([0, 1, 0]), rotAx([0, 0, 1])), light: norm(sub(sun.pos, c.p)), amb: 0.2});
 	}
 	if (game.beacon) glows.push({pos: game.beacon.pos, radius: 12, col: [0.45, 0.8, 1], alpha: 0.6 + 0.4 * Math.sin(game.t * 3), scale: 6, min: 0.005});
 	/* (0.8.2, arms.js) what's in flight: lasers' beams (a core in a halo), tracers, slugs' trails, missiles' exhaust */
