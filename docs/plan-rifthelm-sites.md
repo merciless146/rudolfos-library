@@ -16,10 +16,10 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.3, artifacts (0.7.4);
 - L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw);
 - L4.4, unstable ground (track rc, 2026-12-28);
-- L4.6a, crash sites: old hulks, fresh wrecks, fallen ships (track rc, 2026-12-28).
+- L4.6a, crash sites: old hulks, fresh wrecks, fallen ships (track rc, 2026-12-28);
+- L4.6b, the pilot's own wreck, escape pods and the salvage law (track rc, 2026-12-29).
 
-Next, by track rc, one pull request at a time: L4.6b (the pilot's own wreck, escape pods and the salvage law), L4.7
-(rival salvagers), L4.8 (ties). L4.9, the release, is the owner's.
+Next, by track rc, one pull request at a time: L4.7 (rival salvagers), L4.8 (ties). L4.9, the release, is the owner's.
 
 **The owner's answers (2026-12-28), which stand over the open questions below:**
 - **All of it is to be built:** crash sites, unstable ground and rival salvagers, "with rival salvager
@@ -457,7 +457,7 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 | **L4.3** ✓ | Artifacts: `P.artifacts`, the broker's Finds tab, star charts on the map, inscriptions returned, devices; the excavation contract (0.7.4) | L4.2 | medium |
 | **L4.4** ✓ | Unstable ground: loose ground on the scan, collapses, pits in `terrain.js`, undercrofts | L4.2 | small |
 | **L4.5** | Precursor sites in the Rift: their forms, pylons, the sealed vault, Precursor finds, lodestones | L4.2, L4.3 | medium |
-| **L4.6** (a ✓) | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
+| **L4.6** ✓ | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
 | **L4.7** | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
 | **L4.8** | Ties: recovery contracts, the excavation facility, relics at colonies, raids' fallen sites | L4.3, L4.6, L3.5, L3.6 | medium |
 | **L4.9** | Release (its number is the owner's: open question 7) | L4.1–L4.8 | small |
@@ -692,6 +692,35 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 - **In a wing:** a guest finds, strips and scoops the host's galaxy's wrecks; recorders, cores and fallen ships are the
   host's.
 - **The save:** `P.salvage` ({sites, fallen, rec}), checked on loading. Fresh and fallen ones go when the season turns.
-- **Not yet:** escape pods (not shown on the card), the pilot's own wreck, the salvage law (L4.6b); wrecks have no collision,
+- **Not yet:** wrecks have no collision,
   like the ruins' structures.
 - **Tests:** `tests/rifthelm_crashsites_t.js` (32), `tests/rifthelm_crashsites_browser_t.js` (16).
+
+**L4.6b, as built (track rc, 2026-12-29):** `salvage.js`, `play.js` (after "L4.6b"), `port.js` (the Salvage card).
+- **The pilot's own wreck** (`P.salvage.own`, three at most):
+  - A ship lost below the Kármán line of a world that can be landed on: her fall is run through at once, and where she comes
+    down is a site for 7 days of the clock, to the hour. A port's own ground is cleared: she lies at its edge.
+  - What was aboard lies round it, a dozen canisters at a time. Landed within 100 m with a working hatch, a ship loads it
+    herself, two tonnes a second.
+  - No scrap, module or recorder: the hull is the insurer's, who has already given a new one.
+  - Lost anywhere else (in space, over a world with air, or thrown clear), the cargo is lost, as before.
+  - A target on arriving; the star map's card and Contacts (Salvage) say where and how long, and plot the way.
+- **Escape pods** (`P.salvage.pods`): beside a fresh wreck three times in ten, while its beacon calls; a tonne of the hold,
+  never a good.
+  - Any port: 2,000 SU and +25 with their people within 10 days; after that nothing, and -10.
+  - One in eight is wanted by the great power that holds the system (three in five of a gang's own). Its ports pay the
+    warrant instead, 1,500 to 6,000 SU, and +8. The pods of distress missions too, but never by the power that sent for them.
+  - Aboard a ship lost over such a world, they lie with her cargo.
+- **The salvage law:**
+  - *Illegal cargo* is what the game's smugglers already carried with no papers (Munitions, Uranium, Artefacts), and Plutonium.
+  - *Sees you*: a patrol of the power that holds the system within 10 km, no world between, the pilot not cloaked.
+  - It covers what is taken from a wreck: crash sites, ship graveyards, sunk capital ships, pods. Not a canister from a ship
+    just shot down, which is no wreck yet, nor the pilot's own cargo.
+  - The crime: -15 with that power, a step towards outlaw, 500 SU of bounty in its coin, once for each wreck (and each pod) a
+    visit. Its patrols then attack, as they do anyone wanted.
+  - The wreck's card says what is unlawful, and turns red while a patrol watches.
+  - So that it is ever seen: a patrol of one or two ships comes to look at a calling wreck on three days in ten, six where
+    there is something unlawful there, and leaves after 4 minutes.
+- **In a co-op wing** a guest's cargo is lost as before and pods are the host's to take (the days are the host's); the law
+  holds for each pilot in their own name.
+- **Tests:** `tests/rifthelm_salvage_t.js` (25), `tests/rifthelm_salvage_browser_t.js` (14).

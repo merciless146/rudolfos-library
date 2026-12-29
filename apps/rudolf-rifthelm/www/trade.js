@@ -24,7 +24,7 @@ const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'Capital'];
 function newPlayer(originId) { const P = R.newPlayer(originId); P.cargo = {}; P.cost = {}; return P }
 const shipOf = id => S.hull(id);
 /* (distress.js: a distress mission's black box or escape pods take their room too, and are the mission's, never the hold's) */
-const held = P => Object.values(P.cargo || {}).reduce((t, q) => t + q, 0) + (P.missions || []).reduce((t, m) => t + (m && m.kind == 'distress' && !m.done && !m.delivered && m.aboard > 0 ? m.aboard : 0), 0);
+const held = P => Object.values(P.cargo || {}).reduce((t, q) => t + q, 0) + (P.missions || []).reduce((t, m) => t + (m && m.kind == 'distress' && !m.done && !m.delivered && m.aboard > 0 ? m.aboard : 0), 0) + ((P.salvage && P.salvage.pods) || []).length;   /* (and escape pods from wrecks: salvage.js) */
 const free = (P, ship) => Math.max(0, ship.cargo - held(P));
 const rate = (code, day) => code == 'SU' ? 1 : E.rate(code, day);
 /* a wallet's worth in SU, at the day's rates */

@@ -74,7 +74,7 @@ function scoop(list, s, down, back, P, capacity, opts) {
 		}
 		/* a module (an alien relay from a ruin) goes to storage, not the hold */
 		if (c.module) { (P.stored = P.stored || []).push(c.module); out.got.push(c.good); list.splice(i, 1); continue }
-		const held = Object.values(P.cargo).reduce((t, q) => t + q, 0) + (P.missions || []).reduce((t, m) => t + (m && m.kind == 'distress' && !m.done && !m.delivered && m.aboard > 0 ? m.aboard : 0), 0);
+		const held = Object.values(P.cargo).reduce((t, q) => t + q, 0) + (P.missions || []).reduce((t, m) => t + (m && m.kind == 'distress' && !m.done && !m.delivered && m.aboard > 0 ? m.aboard : 0), 0) + ((P.salvage && P.salvage.pods) || []).length;
 		if (held + 1 > capacity) { out.full = true; continue }
 		/* a mission's own cargo (distress.js): it goes to its mission, not among the hold's goods */
 		if (c.take) { c.take(); out.got.push(c.good); list.splice(i, 1); continue }

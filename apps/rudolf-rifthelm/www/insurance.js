@@ -7,7 +7,7 @@
      they started the game at.
    - Anything owed on the policy is settled there: from the policy's currency, and if that's short, the port's
      exchange changes the pilot's other money (whatever it will take) into it.
-   - Paid up, the insurer replaces the ship as it was (hull and fit; the cargo is lost). Not paid up, or not
+   - Paid up, the insurer replaces the ship as it was (hull and fit; the cargo is lost, or lies at the wreck: salvage.js). Not paid up, or not
      insured, the pilot starts again at their starting station in a basic starter ship, with the starter's cover.
    - Every pilot starts with that cover: their home power's, the first week paid.
    - Lost in the Rift: the search starts from the Maw, this side (no power reaches the Rift).

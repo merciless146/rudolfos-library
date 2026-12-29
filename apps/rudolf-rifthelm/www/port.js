@@ -409,9 +409,12 @@ function noticeBoard() {
 }
 /* what the pilot took from wrecks: flight recorders and data cores, and what each fetches here */
 function salvageCard() {
-	const W = Wk(), me = P(), list = (me.salvage && me.salvage.rec) || []; if (!W || !list.length || env.carrier || env.wingGuest) return '';
+	const W = Wk(), Q = window.RiftSalvage, me = P(), list = (me.salvage && me.salvage.rec) || []; if (!W || !Q || !(list.length || Q.pods(me).length || Q.owns(me).length) || env.carrier || env.wingGuest) return '';
+	/* (salvage.js) the people in escape pods, and the pilot's own wrecks */
+	const pd = Q.pods(me).map((p, i) => '<div class="pt-claim"><div><b>' + esc('Escape ' + Q.podName(p).replace(/^P/, 'p')) + '</b><span class="muted small">' + esc(Q.podHint(p, env.day)) + '</span></div><div>' + Q.podDeals(p, env.port, holder(), env.day).map(q => '<button class="pt-primary" data-act="poddeal" data-i="' + i + '" data-k="' + q.act + '">' + esc(q.text) + (q.su ? ' · ' + money(q.su * Crr.rewardK(me) * rateHere(), here()) : '') + '</button>').join(' ') + '</div></div>').join('');
+	const ow = Q.owns(me).map(o => ({o, l: Q.left(o, env.day)})).filter(x => x.l > 0).map(({o, l}) => '<div class="pt-claim"><div><b>' + esc('Your wreck on ' + o.world + ' at ' + o.sn) + '</b><span class="muted small">' + esc(Q.list(o).join(', ') + ' · ' + Q.days(l) + ' left') + '</span></div><div>' + (o.star == env.star.id ? '<span class="muted small">this system</span>' : env.plotTo && o.star.startsWith('R:') == !!env.star.rift ? '<button class="pt-ghost" data-act="ownplot" data-k="' + esc(o.id) + '">Plot a route</button>' : '') + '</div></div>').join('');
 	const rows = list.map((it, i) => '<div class="pt-claim"><div><b>' + esc(W.label(it)) + '</b><span class="muted small">' + esc(W.hint(it, env.day)) + '</span></div><div>' + W.deals(it, env.port, holder(), env.day).map(q => '<button class="' + (q.act == 'black' ? 'pt-ghost' : 'pt-primary') + '" data-act="wreckdeal" data-i="' + i + '" data-k="' + q.act + '">' + esc(q.text) + ' · ' + money(q.su * Crr.rewardK(me) * rateHere(), here()) + '</button>').join(' ') + '</div></div>').join('');
-	return '<section class="pt-card" id="ptSalvage"><h2>Salvage</h2>' + rows + '<p class="muted small">Recorders and data cores are kept with the ship\'s records, not in the hold.</p></section>';
+	return '<section class="pt-card" id="ptSalvage"><h2>Salvage</h2>' + ow + pd + rows + (list.length ? '<p class="muted small">Recorders and data cores are kept with the ship\'s records, not in the hold.</p>' : '') + '</section>';
 }
 /* (wastework.js; the Ultra worlds plan, Part 9, item 6) the board of a port in a Wasteland system: research and the Riftborn */
 const WTAG = {survey: 'survey', ruin: 'ruin', graveyard: 'wrecks', samples: 'samples', hunt: 'hunt', warship: 'warship'};
@@ -1088,7 +1091,7 @@ function status() {
 	const reps = F.majors().filter(m => (me.rep[m.id] || 0) != 0 || m.id == me.origin).sort((a, b) => (me.rep[b.id] || 0) - (me.rep[a.id] || 0)).slice(0, 14);
 	return h1('Commander & ship') + '<div class="pt-split"><section class="pt-card pt-side pt-wide"><h2>Commander</h2><dl><dt>Origin</dt><dd>' + esc(nm(me.origin)) + ' · ' + esc(me.species) + '</dd><dt>Worth</dt><dd>' + fmt(Tr.worth(me, d)) + ' SU</dd><dt>Lawful</dt><dd>' + me.lawful + '</dd><dt>Commission</dt><dd>' + (me.commission ? esc(nm(me.commission)) : 'none') + '</dd></dl>'
 		+ '<h2>Wallet</h2><div class="pt-wallet">' + Object.entries(me.wallet).filter(([, a]) => a > 0.005).map(([c, a]) => '<span><b>' + money(a, c) + '</b> ≈ ' + fmt(a / E.rate(c, d)) + ' SU</span>').join('') + '</div>'
-		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + ((Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') + (Dg() ? Dg().mine(me).filter(m => m.aboard && !m.delivered).map(m => '<span class="gold">' + m.aboard + ' t ' + Dg().thing(m, m.aboard) + ' (mission)</span>').join('') : '')) || '<span class="muted">empty</span>') + '</div>'
+		+ '<h2>Hold · ' + Tr.held(me) + ' / ' + env.ship.cargo + ' t</h2><div class="pt-chips">' + ((Object.entries(me.cargo).map(([g, n]) => '<span>' + n + ' t ' + g + '</span>').join('') + (Dg() ? Dg().mine(me).filter(m => m.aboard && !m.delivered).map(m => '<span class="gold">' + m.aboard + ' t ' + Dg().thing(m, m.aboard) + ' (mission)</span>').join('') : '') + (window.RiftSalvage && window.RiftSalvage.pods(me).length ? '<span class="gold">' + window.RiftSalvage.pods(me).length + ' t escape pods</span>' : '')) || '<span class="muted">empty</span>') + '</div>'
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ journalBlock()
@@ -1177,6 +1180,11 @@ function click(e) {
 		const o = holder(), r = Wk().deal(me, +t.dataset.i, t.dataset.k, env.port, o, d, su => Tr.receive(me, su * Crr.rewardK(me) * rateHere(), here(), d));
 		env.say(!r.ok ? r.why : r.act == 'return' ? 'The ' + nm(o) + ' thank you for the recorder: your standing rises.' + (r.it.war ? ' What it shows helps them on the front.' : '') : r.act == 'black' ? 'Sold, no questions. The ' + nm(r.it.f) + ' will hear of it.' : r.act == 'core' ? 'The cartographer bought the charts.' : 'The cartographer bought the old recorder.'); env.cue(r.ok ? 'docked' : 'refused');
 	}
+	if (act == 'poddeal') {
+		const o = holder(), r = window.RiftSalvage.podDeal(me, +t.dataset.i, t.dataset.k, env.port, o, d, su => Tr.receive(me, su * Crr.rewardK(me) * rateHere(), here(), d));
+		env.say(!r.ok ? r.why : r.act == 'warrant' ? 'The ' + nm(o) + ' take ' + r.p.n + ' in, and pay the warrant.' : r.act == 'late' ? r.p.n + ' is ashore at last. ' + (r.p.f ? 'The ' + nm(r.p.f) + ' had given them up, and think less of you.' : 'Nobody pays: it took too long.') : r.p.n + ' is safe ashore.' + (r.p.f ? ' The ' + nm(r.p.f) + ' thank you: your standing rises.' : '')); env.cue(r.ok ? 'docked' : 'refused');
+	}
+	if (act == 'ownplot') { const o = window.RiftSalvage.owns(me).find(q => q.id == t.dataset.k), x = o && G.inRealm(o.star.startsWith('R:') ? 'rift' : 'normal', () => T.starAt(o.star, o.at)); env.cue(x && env.plotTo(x) ? 'tick' : 'refused') }
 	if (act == 'rumourplot') { const x = Yd().rumours(me, d, env.warEvents()).find(q => q.id == t.dataset.k); env.cue(x && env.plotTo(x.star) ? 'tick' : 'refused') }
 	if (act == 'corepack') {
 		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;
