@@ -1466,27 +1466,29 @@ function gsDraw(items, cam, sun) {
    Landed beside one, its recorder and its data core are taken in 10 s and it is stripped in 30; its hold lies round it.
    In a wing, a guest finds the host's galaxy's wrecks and may strip and scoop them; the recorders and cores are the host's
    (their days are the host's), and only the game that keeps the system marks where a ship fell */
-const Wk = window.RiftWrecks;
-const csKnown = g => !!Wk.recOf(game.P, game.star.id, g.x);
+const Wk = window.RiftWrecks, Sa = window.RiftSalvage;
+const csKnown = g => !!g.x.own || !!Wk.recOf(game.P, game.star.id, g.x);
 const csRec = g => Wk.recOf(game.P, game.star.id, g.x);
 function crashSites(star) {
-	game.falls = []; game.crashT = null; if (!Wk || !game.P || !window.RiftSites || apart()) return [];
-	if (!wingGuest()) Wk.prune(game.P, game.day);
-	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).map(crashAt).filter(Boolean);
+	game.falls = []; game.crashT = null; game.lawDone = new Set(); if (!Wk || !game.P || !window.RiftSites || apart()) return [];
+	if (!wingGuest()) { Wk.prune(game.P, game.day); ownExpire() }
+	return Wk.here(wingGuest() ? null : game.P, star, game.day, Wk.ctxOf(star, game.day, game.own, game.ports)).concat(wingGuest() ? [] : Sa.sites(game.P, star.id, game.day)).map(crashAt).filter(Boolean);
 }
 function crashAt(x) {
 	const body = scene.bodies.find(b => b.name == x.world); if (!body) return null;
 	const d = norm(x.dir), e0 = Math.hypot(d[0], d[1]) > 1e-6 ? norm([-d[1], d[0], 0]) : [1, 0, 0];
 	const g = {x, crash: true, body, dir: d, e: e0, n: cross(d, e0), Lo: window.RiftSites.layout(x)}, h = S.hull(x.ship) || {name: 'ship', role: 'ship'};
-	g.name = x.fallen ? 'Fallen ship' : x.kind == 'hulk' ? 'Old hulk' : 'Fresh wreck'; g.hull = h;
+	g.name = x.own ? 'Your own wreck' : x.fallen ? 'Fallen ship' : x.kind == 'hulk' ? 'Old hulk' : 'Fresh wreck'; g.hull = h;
 	g.tgt = {kind: 'groundsite', surface: true, g, body, name: g.name + ' · ' + x.world, radius: Math.max(4, x.length / 2), get pos() { const a = gsAt(g, [0, 0]); return add(a.pos, mul(a.up, x.length * 0.06)) }};
 	return g;
 }
 /* on arriving: a fresh wreck whose beacon still calls is a target at once */
-function crashArrive() { for (const g of game.crash) if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls') }
+function crashArrive() {
+	for (const g of game.crash) if (g.x.own) say('Your own wreck lies on ' + X.nameOf(game.P, game.star.id, g.x.world) + ' with ' + Sa.tons(g.x.own) + ' t aboard, for ' + Sa.days(Sa.left(g.x.own, game.day)) + ' more. A navigation target', '#f2d36a'); else if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls');
+}
 const crashIs = g => { const h = g.hull, s = (g.x.riftborn ? 'Riftborn ' : '') + h.name + ' (' + h.role + ')'; return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s };
 function csFind(g, how) {
-	if (!Wk.find(game.P, game.star.id, g.x, game.day)) return false;
+	if (g.x.own || !Wk.find(game.P, game.star.id, g.x, game.day)) return false;
 	const x = g.x, age = Math.floor(game.day) - x.day;
 	say(how + ': ' + (x.kind == 'hulk' ? 'an old hulk' : 'a fresh wreck') + ' on ' + X.nameOf(game.P, game.star.id, x.world) + ', ' + crashIs(g) + (x.kind == 'hulk' ? ', down since before anyone\'s records' : age < 1 ? ', down today' : ', down ' + age + (age == 1 ? ' day' : ' days')) + '. A navigation target now', '#f2d36a'); Snd.cue('chart');
 	persist(); return true;
@@ -1510,14 +1512,15 @@ function crashStep(dt, cruising) {
 	if (cruising || !(game.crash || []).length) return;
 	let at = null;
 	for (const g of game.crash) {
-		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d > Wk.CS.near + g.x.radius) continue;
+		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d < Sa.LAW.from) patrolLook(g); if (d > Wk.CS.near + g.x.radius) continue;
 		if (d < Wk.CS.see + g.x.length) csFind(g, 'Sighted');
 		if (!csKnown(g)) continue;
 		/* its hold, on the ground round it: what the pilot has not taken */
-		if (!(game.t < g.canAt)) { g.canAt = game.t + 1; for (const q of Wk.holdLeft(g.x, csRec(g))) if (!game.cans.some(c => c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)) crashCan(g, q.good, 'hold', q.i, Wk.CS.hold).crash = {x: g.x, i: q.i} }
+		if (g.x.own) ownCans(g); else if (!(game.t < g.canAt)) { g.canAt = game.t + 1; podCan(g); for (const q of Wk.holdLeft(g.x, csRec(g))) if (!game.cans.some(c => c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)) crashCan(g, q.good, 'hold', q.i, Wk.CS.hold).crash = {x: g.x, i: q.i} }
 		if (game.landed && !game.docked && crashFrom(g) < Wk.CS.strip.near && (!at || crashFrom(g) < crashFrom(at))) at = g;
 	}
 	if (!at) { game.crashT = null; return }
+	if (at.x.own) return ownLoad(at, dt);
 	const x = at.x, r = csRec(at), T0 = game.crashT && game.crashT.g == at ? game.crashT : (game.crashT = {g: at, rec: 0, core: 0, strip: 0}), near = crashFrom(at) < Wk.CS.rec.near, mine = !wingGuest();
 	if (near && mine && Wk.recorder(x) && !Wk.has(r, Wk.REC)) { T0.rec += dt; if (T0.rec >= Wk.CS.rec.time) crashRecorder(at) }
 	else if (near && mine && Wk.core(x) && !Wk.has(r, Wk.CORE)) { T0.core += dt; if (T0.core >= Wk.CS.rec.time) crashCore(at) }
@@ -1563,7 +1566,7 @@ function fellAt(x, seen) {
 	/* (a port clears its own site) */
 	for (const sp of game.surfacePorts || []) if (sp.body === x.b && Math.acos(Math.max(-1, Math.min(1, dot(sp.dir, dir)))) * x.b.radius < ((Su.KIND[sp.q.kind] || {}).radius || 300) + x.n.ship.length) return;
 	const g = crashAt(Wk.fell(game.P, Object.assign({star: game.star.id, world: x.b.name, dir, day: game.day}, x.o))); if (!g) return;
-	const live = new Set((game.P.salvage.fallen || []).map(f => f.id)); game.crash = game.crash.filter(q => !q.x.fallen || live.has(q.x.id)); game.crash.push(g); g.t0 = game.t;
+	const live = new Set((game.P.salvage.fallen || []).map(f => f.id)); game.crash = game.crash.filter(q => !q.x.fallen || q.x.own || live.has(q.x.id)); game.crash.push(g); g.t0 = game.t;
 	if (seen) { say(x.n.name + ' came down on ' + X.nameOf(game.P, game.star.id, x.b.name) + ': a crash site, and a navigation target now', '#f2d36a'); Snd.cue('boom', Math.max(0.1, Math.min(0.8, 2500 / (len(sub(x.p, s.p)) + 1))), atOf(x.p)) }
 	persist();
 }
@@ -1588,15 +1591,103 @@ function crashDust(a, L0, t, sun) {
 	const lit = 0.25 + 0.75 * Math.max(0, dot(a.up, norm(sub(sun.pos, a.pos)))), x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), R0 = L0 * 0.5 + 8;
 	for (let i = 0; i < 26; i++) { const k = t / (6 + (i % 4)); if (k >= 1) continue; const an = i * 2.399, r = R0 * (0.9 + 1.5 * k + 0.12 * (i % 3)); LAMPS.list.push({pos: add(a.pos, add(mul(a.up, 3 + (R0 * 0.5 + (i % 5) * 6) * k), add(mul(x, Math.cos(an) * r), mul(y, Math.sin(an) * r)))), radius: R0 * (0.12 + 0.3 * k), col: [0.62 * lit, 0.55 * lit, 0.45 * lit], alpha: 0.12 * (1 - k) * Math.min(1, k * 8), min: 0.001, what: 'plume'}) }
 }
+/* ---- (L4.6b, salvage.js) the pilot's own wreck, a wreck's escape pod, and the salvage law ----
+   Not for a wing's guest: the days are the host's, so a guest's cargo is lost as before, and pods are the host's to take. The law
+   holds for a guest too, in their own name */
+/* the ship is lost: where she comes down, if it is a world she can lie on, and what was aboard stays with her for a week */
+function ownLost() {
+	const P = game.P, n = Tr.held(P); if (!Sa || wingGuest() || !n) return;
+	const w = ownFall(), o = w && Sa.lost(P, {star: game.star, world: w.b.name, dir: w.dir, ship: baseShip.id, day: game.day});
+	if (o) say('Her cargo, ' + Sa.tons(o) + ' t, lies where she came down, on ' + X.nameOf(P, game.star.id, o.world) + ' at ' + game.star.name + '. It waits there for ' + Sa.OWN.days + ' days', '#f2d36a');
+	else { if (P.salvage) delete P.salvage.pods; say('Her cargo is lost with her', '#e5484d') }
+}
+/* her fall, run through at once: {b, dir (on the turning world)}, or null: above no world she can lie on, or thrown clear of it */
+function ownFall() {
+	const W = Sc.gravityWell(scene, s.p), b = W && W.body; if (!b || !Ld.landable(b.src).ok) return null;
+	let p = s.p.slice(), v = s.v.slice(); const dt = 0.25;
+	for (let i = 0; i < 3600; i++) {
+		if (len(sub(p, b.pos)) - b.radius < Te.bound(b) + 50 && Sc.groundAt(scene, b, p, game.t).alt < 3) break;
+		v = add(v, mul(Sc.gravityAt(scene, p), dt)); p = add(p, mul(v, dt)); if (len(sub(p, b.pos)) - b.radius > b.karman * 1.1) return null;
+	}
+	let dir = Sc.localDir(scene, b, norm(sub(p, b.pos)), game.t);
+	/* (a port clears its own site: she is hauled to its edge) */
+	for (const sp of game.surfacePorts || []) {
+		if (sp.body !== b) continue; const c = Math.max(-1, Math.min(1, dot(sp.dir, dir))), room = (((window.RiftSurface.KIND[sp.q.kind] || {}).radius || 300) + baseShip.length * 2 + 150) / b.radius; if (Math.acos(c) >= room) continue;
+		let e = sub(dir, mul(sp.dir, c)); if (len(e) < 1e-9) e = cross(sp.dir, Math.abs(sp.dir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]); dir = add(mul(sp.dir, Math.cos(room)), mul(norm(e), Math.sin(room)));
+	}
+	return {b, dir};
+}
+/* a week on, what was not fetched is gone */
+function ownExpire() {
+	if (!Sa || !game.P) return; for (const o of Sa.expire(game.P, game.day)) say('Your wreck on ' + o.world + ' at ' + o.sn + ' has been picked clean by others: ' + Sa.tons(o) + ' t', '#9fb0cc');
+	if (game.crash) game.crash = game.crash.filter(g => !g.x.own || Sa.owns(game.P).includes(g.x.own));
+}
+/* what lies out round it: a dozen canisters, and the next as they are taken */
+function ownCans(g) {
+	if (game.t < g.canAt) return; g.canAt = game.t + 1; const o = g.x.own; if (Sa.left(o, game.day) <= 0) { game.cans = game.cans.filter(c => c.own !== o); return ownExpire() }
+	const out = game.cans.filter(c => c.own === o), used = new Set(out.map(c => c.slot));
+	for (const good of Sa.next(o, out.map(c => c.pod ? 'pod' : c.good))) { let i = 0; while (used.has(i)) i++; used.add(i); const c = crashCan(g, good == 'pod' ? 'Escape pod' : good, 'hold', i, Sa.OWN.out); c.own = o; c.slot = i; if (good == 'pod') podLook(c, o.p[0], () => { Sa.tookPod(game.P, o); ownDone(o) }) }
+}
+function podLook(c, p, take) { c.pod = true; c.mesh = 'pod'; c.radius = 3; c.name = Sa.podName(p); c.what = 'escape pod · 1 t'; c.take = take }
+function ownTook(c) { if (!c.pod) { Sa.took(c.own, c.good); ownDone(c.own) } }
+function ownDone(o) { if (Sa.tons(o)) return; say('That was the last of what your wreck held', '#7fd1a8'); Snd.cue('docked'); game.crashT = null; ownExpire(); if (game.tgt && game.tgt.g && game.tgt.g.x.own === o) game.tgt = null; if (game.nav && game.nav.g && game.nav.g.x && game.nav.g.x.own === o) game.nav = null; persist() }
+/* landed beside it with a hatch that works: she loads herself, two tonnes a second */
+function ownLoad(g, dt) {
+	const o = g.x.own, T0 = game.crashT && game.crashT.g == g ? game.crashT : (game.crashT = {g, own: 0, n: 0}); if (!hasHatch() || !M.works(fit, 'hatch')) return;
+	for (T0.own += dt; T0.own >= Sa.OWN.load; T0.own -= Sa.OWN.load) {
+		const y = Sa.load(game.P, o, Tr.held(game.P), ship.cargo); if (!y) { if (!T0.full) { T0.full = true; if (T0.n) say('Loaded ' + T0.n + ' t from your wreck: the hold is full', '#7fd1a8'); T0.n = 0; persist() } return }
+		T0.n++; const i = game.cans.findIndex(c => c.own === o && (y == 'pod' ? c.pod : !c.pod && c.good == y)); if (i >= 0) game.cans.splice(i, 1); Snd.cue('scoop');
+		if (!Sa.tons(o)) { say('Loaded ' + T0.n + ' t from your wreck', '#7fd1a8'); ownDone(o); return }
+	}
+}
+function ownCard(Tg, target) {
+	const g = Tg.g, o = g.x.own, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, L = Sa.list(o), age = Math.floor(game.day - o.day), hatch = hasHatch() && M.works(fit, 'hatch');
+	target.kind = g.hull.name + ' · ' + Math.round(g.x.length) + ' m · ' + (age < 1 ? 'today' : age + (age == 1 ? ' day' : ' days'));
+	target.dock = {line1: T0 && T0.own != null && hatch ? (T0.full ? 'Hold full · ' : 'Loading… ') + Sa.tons(o) + ' t left' : 'Your cargo: ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' and more' : ''), line2: (hatch ? 'Land within ' + Sa.OWN.near + ' m to load' : 'Needs a working hatch') + ' · ' + Sa.days(Sa.left(o, game.day)) + ' left', col: '#f2d36a'};
+}
+/* a fresh wreck's escape pod, beside it with its lamp lit, while the beacon calls */
+function podCan(g) {
+	if (wingGuest() || !Sa.hasPod(g.x, csRec(g), game.day) || game.cans.some(c => c.pod && c.of === g)) return;
+	const law = lawHere(), poi = g.Lo.pois.find(q => q.type == 'pod'), p = Sa.podOf(g.x, law), c = crashCan(g, 'Escape pod', 'hold', 0, 1), a = gsAt(g, poi ? poi.c : [g.x.length, 0]); c.p = add(a.pos, mul(a.up, 2)); c.pos = c.p; c.of = g;
+	podLook(c, p, () => {
+		const q = Sa.takePod(game.P, game.star.id, g.x, law, game.day); if (!q) return; say(q.n + ' is aboard, ' + Sa.podHint(q, game.day), '#f2d36a'); if (q.w) lawBreak(q.n + ' aboard, who is wanted', g.x.id + ':pod'); persist();
+	});
+	if (!g.podSaid) { g.podSaid = true; say('An escape pod lies by the wreck. It answers with a name: ' + p.n + (p.w ? ', wanted by the ' + shortName(law) + '. It is a crime if their patrol sees you take it aboard' : '. Scoop it with the hatch'), p.w ? '#f2a33a' : '#f2d36a') }
+}
+/* the law here, and the patrol that sees the pilot. A cloaked ship is not seen; a world's ground hides what is behind it */
+const lawHere = () => Sa && !apart() ? Sa.lawOf(game.star, game.own) : null;
+function lawSeen() {
+	const law = lawHere(); if (!law || cloaked()) return null; const W = Sc.gravityWell(scene, s.p), h = W ? Math.min(0, Sc.groundAt(scene, W.body, s.p, game.t).h) : 0;
+	return Sa.sees(law, game.npcs.filter(n => !n.cs.dead && !n.gone && n.s).map(n => ({role: n.role, faction: n.faction, p: n.s.p, n})), s.p, scene.bodies.filter(b => b.kind == 'planet').map(b => ({p: b.pos, r: b.radius - 40 + (W && b === W.body ? h : 0)})));
+}
+/* something unlawful was taken: a crime if it was seen, once for each wreck (key) a visit, however many tonnes */
+function lawBreak(what, key) {
+	const law = lawHere(), by = law && !game.lawDone.has(key) && lawSeen(); if (!by) return false; game.lawDone.add(key);
+	const b = Sa.crime(game.P, law, game.day); say('Crime: a ' + shortName(law) + ' patrol saw you take ' + what + '. A bounty of ' + b.amount.toLocaleString('en-US') + ' ' + b.code + ' is on you.', '#e5484d'); Snd.cue('warning'); persist(); return true;
+}
+function lawTaken(cans) { for (const c of cans) if (c.good && !c.ore && !c.pod && Sa && Sa.illegal(c.good)) lawBreak(c.good.toLowerCase() + ' from a wreck', c.crash ? c.crash.x.id : String(c.wreck)) }
+/* the holder's patrol comes to look at a wreck that calls, some days; it stays a few minutes, then goes */
+function patrolLook(g) {
+	const L = g.look; if (L) { if (!L.gone && L.ships.length && game.t - L.t > Sa.LAW.stay && !L.ships.some(n => n.foe)) { L.gone = true; const up = gsAt(g, [0, 0]).up, go = L.ships.filter(n => game.npcs.includes(n) && !n.cs.dead); for (const n of go) { n.leaving = true; n.home = add(n.s.p, mul(up, 1e6)) } if (go.length) say('The patrol has seen enough of the wreck, and leaves', '#9fb0cc') } return }
+	if (g.x.own || !wingKeeps()) return; g.look = {t: game.t, ships: [], gone: false};
+	const law = lawHere(), k = Sa.looks(g.x, law, game.day, Wk.holdLeft(g.x, csRec(g)).map(q => q.good)); if (!k) return;
+	const a = gsAt(g, [0, 0]), list = Sa.patrol(law, k, Math.random); place(list); g.look.ships = list.filter(n => n.cs);
+	g.look.ships.forEach((n, i) => { const x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), an = i * 2.6 + 0.7, p = add(a.pos, add(mul(a.up, 1300 + 250 * i), add(mul(x, Math.cos(an) * 1800), mul(y, Math.sin(an) * 1800)))); n.s.p = p; n.pos = n.s.p; n.s.v = Fl.frameAt(Sc.worldFrame(g.body), p).v; n.s.q = Sc.lookRotation(norm(cross(a.up, norm(sub(p, a.pos)))), a.up); n.home = add(a.pos, mul(a.up, 1500)) });
+	say('A ' + shortName(law) + ' patrol is looking over the wreck: ' + g.look.ships.length + (g.look.ships.length == 1 ? ' ship' : ' ships'), '#9fb0cc');
+}
 /* its card */
 function crashCard(Tg, target) {
+	if (Tg.g.x.own) return ownCard(Tg, target);
 	const g = Tg.g, x = g.x, r = csRec(g), C0 = Wk.CS, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, left = Wk.holdLeft(x, r).length, has = [], guest = wingGuest(), rk = !guest && Wk.recorder(x), ck = !guest && Wk.core(x), age = Math.floor(game.day) - x.day;
 	target.kind = (x.riftborn ? 'Riftborn ' : '') + g.hull.name + ' · ' + Math.round(x.length) + ' m' + (x.kind == 'hulk' ? '' : age < 1 ? ' · today' : ' · ' + age + (age == 1 ? ' day' : ' days'));
-	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
+	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!guest && Sa.hasPod(x, r, game.day)) has.push('an escape pod'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
 	if (!has.length) { target.dock = {line1: 'Picked clean', col: '#9fb0cc'}; return }
 	const pct = (t, of) => Math.min(99, Math.round(100 * t / of)) + '%', now = T0 && (T0.rec > 0 && !Wk.has(r, Wk.REC) ? 'Taking its recorder… ' + pct(T0.rec, C0.rec.time) : T0.core > 0 && !Wk.has(r, Wk.CORE) ? 'Taking its data core… ' + pct(T0.core, C0.rec.time) : !Wk.has(r, Wk.STRIP) && T0.strip > 0 ? 'Stripping it… ' + pct(T0.strip, C0.strip.time) : null);
 	const deep = (rk && !Wk.has(r, Wk.REC)) || (ck && !Wk.has(r, Wk.CORE)), hatch = Wk.has(r, Wk.STRIP) || canStrip();
 	target.dock = {line1: now || 'Holds: ' + has.join(', '), line2: !deep && Wk.has(r, Wk.STRIP) ? 'Scoop them with the hatch (' + keyOf('hatch') + ')' : !hatch && !deep ? 'Stripping needs a hatch or a tractor beam' : 'Land within ' + (deep ? C0.rec.near : C0.strip.near) + ' m and hold' + (game.landed && T0 ? ' · ' + Math.round(crashFrom(g)) + ' m now' : ''), col: '#f2d36a'};
+	/* the salvage law: what here is unlawful to take, and whether someone is looking */
+	const law = lawHere(), bad = law && [Sa.unlawful(Wk.holdLeft(x, r).map(q => q.good)), !guest && Sa.hasPod(x, r, game.day) && Sa.podOf(x, law).w ? 'the pod' : ''].filter(Boolean).join(', ');
+	if (bad && !now) { const seen = lawSeen(); if (seen || game.t % 8 < 4) target.dock.line2 = (seen ? 'Patrol watching! A crime: ' : 'Unlawful if seen: ') + bad; if (seen) target.dock.col = '#e5484d' }   /* (in turn with how it is worked) */
 }
 /* ---------------- (L4.2b) the wardens: a ruin field's old towers (sites.js WARDEN) ----------------
    Within 6 km of a known site, its wardens stand ready on their towers: sentinels that don't move. Each wakes when
@@ -3370,10 +3461,12 @@ function cargo(dt, cruising) {
 	}
 	if (!game.hatch || cruising) return;
 	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
-	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash);
+	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash), mineOut = game.cans.filter(c => c.own);
 	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
 	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, yard = String(c.wreck).startsWith('gw:'), k = yard ? Ca.yardKey(c.wreck, game.pilotId, game.day) : Ob.wreckKey(c.wreck); if (yard) Ca.yardPrune(m, game.day); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
 	if (r.got.length) for (const c of held) if (!game.cans.includes(c)) Wk.tookHold(game.P, game.star.id, c.crash.x, c.crash.i);   /* (L4.6: from a fresh wreck's hold) */
+	if (r.got.length) for (const c of mineOut) if (!game.cans.includes(c)) ownTook(c);   /* (L4.6b: from the pilot's own wreck) */
+	if (r.got.length) lawTaken(loose.concat(held).filter(c => !game.cans.includes(c)));
 	for (const o of r.ore) { const fo = Fu.fuelOre(o.good, o.t, game.P.refineFuel); say('Refinery: ' + o.t + ' t ' + o.good + ' ore' + (fo.good != o.good ? ' into Fuel' : '') + ' · bin ' + ((game.P.refinery || {})[fo.good] || 0).toFixed(2) + ' t', '#c9a46a'); Snd.cue('scoop'); for (const g of o.made) say('Refined: 1 t ' + g + ' to the hold', '#7fd1a8') }
 	if ((r.noRefinery || r.binsFull) && (!game.saidOre || game.t - game.saidOre > 4)) { game.saidOre = game.t; say(r.noRefinery ? 'No refinery: ore can\'t be taken aboard' : 'Refinery bins full: empty one at a port (Status)', '#f2a33a') }
 	for (const g of r.got) { say('Scooped 1 t ' + g + ' · hold ' + Tr.held(game.P) + '/' + ship.cargo + ' t', '#7fd1a8'); Snd.cue('scoop') }
@@ -3676,8 +3769,10 @@ function dsStep(cruising) {
 /* one of its canisters: it keeps its place, lasts, and goes to its mission when it is scooped */
 function dsCan(d, i) {
 	const m = d.m, pod = m.type == 'pods', c = Ca.make(pod ? 'Escape pod' : 'Black box', Ds.canAt(m, d.pos, i), [0, 0, 0], game.t);
-	c.v = [0, 0, 0]; c.name = pod ? 'Escape pod' : 'Black box'; c.mesh = pod ? 'pod' : 'blackbox'; c.radius = pod ? 3 : 2;
-	c.take = () => { Ds.take(m); if (Ds.whole(m)) { say('All aboard. ' + Ds.need(m) + ' by day ' + m.due + '. It can\'t be sold: it is the mission\'s.', '#f2d36a'); if (game.nav == d) game.nav = null } else say(m.aboard + ' of ' + m.n + ' aboard', '#9fb0cc'); persist() };
+	const wp = pod && Sa ? Sa.missionPod(m, i, lawHere()) : null;   /* (L4.6b: someone the holder of the system wants) */
+	c.v = [0, 0, 0]; c.name = pod ? (wp ? 'Pod · ' + wp.n + ', WANTED' : 'Escape pod') : 'Black box'; c.mesh = pod ? 'pod' : 'blackbox'; c.radius = pod ? 3 : 2;
+	if (wp) say('One of the escape pods answers with a name, ' + wp.n + ': wanted by the ' + shortName(wp.w.f) + '. It is a crime if their patrol sees you take it aboard', '#f2a33a');
+	c.take = () => { Ds.take(m); if (wp) lawBreak(wp.n + ' aboard, who is wanted', m.id + ':' + i); if (Ds.whole(m)) { say('All aboard. ' + Ds.need(m) + ' by day ' + m.due + '. It can\'t be sold: it is the mission\'s.', '#f2d36a'); if (game.nav == d) game.nav = null } else say(m.aboard + ' of ' + m.n + ' aboard', '#9fb0cc'); persist() };
 	game.cans.push(c);
 }
 /* those who wait, round the signal; or, once the cargo is aboard, those who come for it */
@@ -4497,6 +4592,7 @@ function lost(how) {
 	/* the cargo goes down with her. The insurer (insurance.js) says where you wake up, and in what: the ship as it
 	   was if the policy's paid up, or a starter at home if not */
 	const S0 = game.star, at = S0.rift ? [0, 0, 0] : [S0.x, S0.y, S0.z];
+	ownLost();   /* (L4.6b: low over a world that can be landed on, it lies there for a week) */
 	const c = Ins.claim(game.P, baseShip, game.P.ship.fit, at, {start: game.home.star, startHolder: game.home.id, stars: [game.lastPort, ...(game.P.colonies || []).map(k => k.star && T.starAt(k.star.id, k.star.at))].filter(Boolean)}, game.day);
 	G.realm('normal');
 	if (c.starter) {
@@ -4539,7 +4635,7 @@ function docked() {
 	if (game.port) Atc.docked(atcOf(game.dockedAt == 'drydock' && dryPort() ? dryPort() : game.port), 'me');
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
 	if (game.pro) return proDocked();
-	dsDeliver(game.portId);
+	dsDeliver(game.portId); if (!wingGuest()) ownExpire();
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
 	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay) }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
@@ -5206,7 +5302,7 @@ function hudDraw(cam) {
 	const tp = posOf(Tg), pr = project(cam, Tg.cz && Tg.show || tp), dist = len(sub(tp, s.p)) - (isPort(Tg) ? 0 : radiusOf(Tg));
 	const on = pr.z > 0 && pr.x > 0 && pr.x < W && pr.y > 0 && pr.y < Hh;
 	const isShip = Tg.kind == 'ship', isCan = Tg.kind == 'canister';
-	const target = {name: pname(Tg), kind: isPort(Tg) ? Tg.def.name + ' · ' + Tg.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + (game.air && Tg.member != null ? tr('Pilot').toLowerCase() : Tg.role) : isCan ? 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
+	const target = {name: pname(Tg), kind: isPort(Tg) ? Tg.def.name + ' · ' + Tg.def.size : isShip ? Tg.ship.size + ' ' + Tg.ship.role + ' · ' + (game.air && Tg.member != null ? tr('Pilot').toLowerCase() : Tg.role) : isCan ? Tg.what || 'cargo canister · 1 t' : Tg.kind == 'planet' ? Tg.type + ' world' : Tg.kind == 'port' ? tr('Surface port') : 'star, class ' + (Tg.cls || ''), x: pr.x, y: pr.y, on, dist: Math.max(0, dist),
 		size: on ? radiusOf(Tg) * pr.k / pr.z : 0, dx: pr.dx, dy: pr.dy, closing: dot(cz.on ? sub(mul(Fl.forward(s), cz.v), isShip ? Tg.s.v : [0, 0, 0]) : sub(s.v, isShip ? Tg.s.v : isCan ? Tg.v : [0, 0, 0]), norm(sub(tp, s.p)))};
 	if (isPort(Tg)) target.dock = dockCues(rel, Tg);
 	target.wire = wireOf(Tg, cam); target.nav = navTarget() == Tg;   /* (0.9.82) the target display */

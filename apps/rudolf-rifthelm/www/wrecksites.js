@@ -4,7 +4,7 @@
    alone: which are there on a day, what each still holds, the record of what the pilot did, the flight recorders and
    data cores and what they are worth where, the notices ports post, and the wreck's mesh laid on its ground. play.js
    finds, draws and works them; port.js shows the notices and the salvage in hand.
-   - The record, P.salvage: {sites: {star|site: {d: day found, b: bits (STRIP, REC, CORE), h: the hold's canisters taken}},
+   - The record, P.salvage: {sites: {star|site: {d: day found, b: bits (STRIP, REC, CORE, and 8 the escape pod: salvage.js), h: the hold's canisters taken}},
      fallen: [ships seen to fall], rec: [recorders and data cores in hand]}. A site is known once it has an entry. A fresh
      wreck and a fallen ship go when the season turns, and their entries with them.
    - A recorder: {k: 'rec', f: whose, w: ship, n: size step, d: day taken, me: 1 if the pilot shot it down, war, key: the
@@ -224,7 +224,7 @@ function spot(x, Lo, kind, i, n) { const r = rng(kind + ':' + x.id + ':' + i), a
 const obj = o => !!o && typeof o == 'object' && !Array.isArray(o), num = v => typeof v == 'number' && Number.isFinite(v), str = (v, n) => typeof v == 'string' && v.length <= n, nat = (v, top) => Number.isInteger(v) && v >= 0 && v <= top;
 /* anything unsound is dropped, and only that */
 function clean(o) {
-	if (!obj(o)) return undefined; const out = {}, sites = obj(o.sites) ? Object.entries(o.sites).filter(([k, v]) => k.length <= 160 && obj(v) && num(v.d) && nat(v.b, 7) && (v.h === undefined || nat(v.h, (1 << CS.hold) - 1))) : [];
+	if (!obj(o)) return undefined; const out = {}, sites = obj(o.sites) ? Object.entries(o.sites).filter(([k, v]) => k.length <= 160 && obj(v) && num(v.d) && nat(v.b, 15) && (v.h === undefined || nat(v.h, (1 << CS.hold) - 1))) : [];
 	if (sites.length) out.sites = Object.fromEntries(sites.slice(-CS.keep).map(([k, v]) => [k, v.h ? {d: v.d, b: v.b, h: v.h} : {d: v.d, b: v.b}]));
 	const fa = Array.isArray(o.fallen) ? o.fallen.filter(f => obj(f) && str(f.id, 120) && str(f.star, 60) && str(f.world, 80) && Array.isArray(f.dir) && f.dir.length == 3 && f.dir.every(num) && len(f.dir) > 0.5 && str(f.ship, 60) && S.hull(f.ship) && num(f.day) && num(f.season) && (f.f === null || str(f.f, 40))).slice(-CS.fallen) : [];
 	if (fa.length) out.fallen = fa;

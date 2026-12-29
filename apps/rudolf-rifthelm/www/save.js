@@ -187,7 +187,10 @@ const unpackPlayer = x => { const P = unpackPlayer0(x); return P && Ca ? Ca.unpa
 const obj = o => o && typeof o == 'object' && !Array.isArray(o);
 /* (M6.3) the story's state as the save keeps it (story.js pack and clean); kept as it is where story.js isn't loaded */
 /* (L4.6) the crash sites' record, checked by its own model; Flashpoint's page, which has no such model, keeps it as it is */
-const wreckRec = o => { const W = typeof module != 'undefined' ? require('./wrecksites.js') : (typeof window != 'undefined' ? window.RiftWrecks : null); return o == null ? undefined : W ? W.clean(o) : o };
+const wreckRec = o => {
+	const N = typeof module != 'undefined', W = N ? require('./wrecksites.js') : (typeof window != 'undefined' ? window.RiftWrecks : null), Sa = N ? require('./salvage.js') : (typeof window != 'undefined' ? window.RiftSalvage : null);
+	if (o == null) return undefined; if (!W || !Sa) return o; const x = Object.assign({}, W.clean(o), Sa.clean(o)); return Object.keys(x).length ? x : undefined;   /* (and the pilot's own wrecks and escape pods: salvage.js) */
+};
 const Sy = () => typeof module != 'undefined' ? require('./story.js') : (typeof window != 'undefined' ? window.RiftStory : null);
 const story = {pack: s => { const Y = Sy(); return s == null ? undefined : Y ? Y.pack(s) : s }, unpack: s => { const Y = Sy(); return s == null ? undefined : Y ? Y.clean(s) || undefined : s }};
 const O = typeof module != 'undefined' ? require('./outfit.js') : (typeof window != 'undefined' ? window.RiftOutfit : null);
