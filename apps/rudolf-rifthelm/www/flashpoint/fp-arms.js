@@ -20,7 +20,7 @@
    - (0.7.0, Part 3b, item 2) OPTICS: what can sit on a weapon's sight mount. Every weapon comes with its own (its sight);
      a sidearm takes iron sights or a reflex, a primary those or the 2x optic or the 4x scope (takes). The closer a sight
      brings things, the steadier the aim and the longer it takes to come up to the eye (ads: the aimed spread, against the
-     others'; raise: seconds). The needle lance's ring is part of it, and the heavy weapons are braced, not aimed.
+     others'; raise: seconds). A long one sways at close range (sway: degrees each way at the most; fp-battle.js SWAY). The needle lance's ring is part of it, and the heavy weapons are braced, not aimed.
    - (0.27.0, Part 3c) Bursts (burst: {n, gap}: a pull fires n rounds gap seconds apart, the next pull waits for the burst and
      the rate), and a cylinder emptied into the reserve when it is reloaded (dump): the burst rifle and the magnum revolver.
      A bot's weapon may say how far it fires at most (bot.max, m). arms2: one of Part 3c's (fp-gear.js draws who makes them apart).
@@ -104,8 +104,8 @@ const MOUNTS = ['medium', 'small', 'large'];   /* (the order the weapon key goes
 const OPTICS = {
 	iron: {name: 'Iron sights', text: 'A notch and a post: the quickest to the eye', price: 30, zoom: 1.3, ads: 1.2, raise: 0.14, fov: 56},
 	reflex: {name: 'Reflex sight', text: 'A lit dot on clear glass', price: 35, zoom: 1.3, ads: 1, raise: 0.18, fov: 56},
-	optic: {name: '2× optic', text: 'Twice as close and steadier, slower to the eye', price: 55, zoom: 2, ads: 0.8, raise: 0.26, fov: 38.6},
-	scope: {name: '4× scope', text: 'Four times as close: the steadiest, and the slowest to the eye', price: 75, zoom: 4, ads: 0.6, raise: 0.36, fov: 19.9}};
+	optic: {name: '2× optic', text: 'Twice as close and steadier, slower to the eye; sways a little at close range', price: 55, zoom: 2, ads: 0.8, raise: 0.26, fov: 38.6, sway: 0.45},
+	scope: {name: '4× scope', text: 'Four times as close: the steadiest far off, the slowest to the eye, and it sways at close range', price: 75, zoom: 4, ads: 0.6, raise: 0.36, fov: 19.9, sway: 1.2}};
 /* the sight a weapon comes with, as one of OPTICS (null: part of the weapon); and the ones its mount takes */
 const own = id => { const t = ARMS[id].sight; return t == 'amber' ? 'reflex' : OPTICS[t] ? t : null };
 const takes = id => !own(id) ? [] : ARMS[id].optics || (ARMS[id].mount == 'small' ? ['iron', 'reflex'] : Object.keys(OPTICS));   /* (0.28.0: a weapon's own list, the shotgun's) */
