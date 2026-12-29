@@ -139,8 +139,11 @@ const relayOf = m => m.id == 'alien' ? 1.5 * m.size : 0.35 * m.size * kOf(m);
 const powerOf = (ship, m) => (3 + 3.5 * m.size) * kOf(m) * (ship.size == 'Capital' ? 3 : ship.size == 'XL' ? 1.6 : 1);
 function drawOf(m) { const d = CAT[m.id].draw; return CAT[m.id].cat == 'utility' ? d : d * (m.size || 1) * (m.grade == 'A' ? 1.2 : m.grade == 'P' ? 1.1 : 1) }
 /* the price of a module, in SU */
+/* (L4.6) making a salvaged module whole, before it is fitted: four fifths of what it is short of */
+const mend = m => m && m.sv > 0 && m.sv < 1 ? Math.round((price(Object.assign({}, m, {sv: undefined})) - price(m)) * 0.8) : 0;
 function price(m) {
 	const c = CAT[m.id]; if (!c) return 0;
+	if (m.sv > 0 && m.sv < 1) return Math.round(price(Object.assign({}, m, {sv: undefined})) * m.sv);   /* (L4.6) salvaged from a wreck: worth the health it has left */
 	if (c.ruins) return c.value * m.size;
 	const sz = c.cat == 'utility' ? 1 : Math.pow(2.4, (m.size || 1) - 1);
 	return Math.round((c.price * sz * GRADE[m.grade || 'C'].price + (m.id == 'decoder' ? LANG_PRICE * ((m.langs || []).length) : 0)) * (m.cb ? CB.price : 1));
@@ -471,6 +474,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

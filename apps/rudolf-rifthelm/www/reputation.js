@@ -34,6 +34,8 @@ const ACTIONS = {
 	scanRuins: {rep: 10, lawful: 0},         /* surveys sold to it */
 	rescue: {rep: 25, lawful: 1},
 	defendPort: {rep: 20, lawful: 1},
+	recorder: {rep: 15, lawful: 1},          /* (L4.6) a lost ship's flight recorder returned to its people */
+	recorderSold: {rep: -25, lawful: -3},    /* and one sold where nobody asks */
 	returnFind: {rep: 20, lawful: 1}};      /* (L4.3) an inscription from a ruin in its space, returned */      /* (0.6.6) a raid on one of its surface ports driven off with your help */
 
 /* the cheapest jump-capable ship from home yards that sells for under 100,000 SU; else the independent Wren */

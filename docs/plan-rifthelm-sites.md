@@ -15,9 +15,10 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.2b, their wardens (0.7.3);
 - L4.3, artifacts (0.7.4);
 - L4.5, Precursor sites and lodestones (0.7.6; 0.7.5 was the mouse's yaw);
-- L4.4, unstable ground (track rc, 2026-12-28).
+- L4.4, unstable ground (track rc, 2026-12-28);
+- L4.6a, crash sites: old hulks, fresh wrecks, fallen ships (track rc, 2026-12-28).
 
-Next, by track rc, one pull request at a time: L4.6 (crash sites, with the pilot's own wreck and the salvage law), L4.7
+Next, by track rc, one pull request at a time: L4.6b (the pilot's own wreck, escape pods and the salvage law), L4.7
 (rival salvagers), L4.8 (ties). L4.9, the release, is the owner's.
 
 **The owner's answers (2026-12-28), which stand over the open questions below:**
@@ -456,7 +457,7 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 | **L4.3** ✓ | Artifacts: `P.artifacts`, the broker's Finds tab, star charts on the map, inscriptions returned, devices; the excavation contract (0.7.4) | L4.2 | medium |
 | **L4.4** ✓ | Unstable ground: loose ground on the scan, collapses, pits in `terrain.js`, undercrofts | L4.2 | small |
 | **L4.5** | Precursor sites in the Rift: their forms, pylons, the sealed vault, Precursor finds, lodestones | L4.2, L4.3 | medium |
-| **L4.6** | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
+| **L4.6** (a ✓) | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
 | **L4.7** | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
 | **L4.8** | Ties: recovery contracts, the excavation facility, relics at colonies, raids' fallen sites | L4.3, L4.6, L3.5, L3.6 | medium |
 | **L4.9** | Release (its number is the owner's: open question 7) | L4.1–L4.8 | small |
@@ -667,3 +668,30 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
   [plan-rifthelm-colonies.md](plan-rifthelm-colonies.md).
 - The measurements above come from running 0.5.0's `galaxy.js` and `landing.js` in node over about 16,000 systems
   (and 30,000 in the Rift).
+
+**L4.6a, as built (track rc, 2026-12-28):**
+- **The model** is `wrecksites.js` (`RiftWrecks`): which are there on a day, what each holds, the record, the recorders'
+  worth, the notices and charts, and the wreck's mesh. `sites.js`'s draws are unchanged. `play.js` finds, draws and works them
+  (`game.crash`); `port.js` has the notices (Bulletin) and the salvage in hand (Contacts).
+- **Near a long lane** is told from the line between the two facing capitals (`nearLane`): working out every beacon takes a
+  second.
+- **Drawn:** the ship's own hull, burnt dark, tilted to the slope and a third buried (an old one half); the scar and debris lie
+  on the ground as it is. At most 600 triangles besides the hull.
+- **Found** as the table above says. Below a Kármán line the pulse gives distance and bearing. Where stars crowd, notices and
+  charts look only as far as about 3,000 stars reach.
+- **Stripped** landed within 100 m of the hull's side, for 30 s, with a working hatch or a tractor beam: iron, aluminium,
+  titanium, copper and electronics (the game has no good called metals). XL ships too, 12 to 16 t.
+- **Salvaged modules** carry their health (`sv`). One is worth that share of its price, and the outfitter repairs it when it
+  is fitted, for four fifths of what it is short of, so repairing one to sell it earns nothing.
+- **Recorders:** a power's or a faction's ship has one; a pirate's has none. An independent's, like an old hulk's, is history
+  (800 SU). "A free port" is read as a port nobody holds, since the syndicates' dreadnoughts can't be docked at yet. **A ship
+  the pilot shot down:** its people don't pay for its recorder, or killing one would earn a reward.
+- **Data cores** are in the wrecks of explorers' and prospectors' ships.
+- **Fallen ships** fall by the world's gravity and lie where they hit; their cargo falls as it did. None stays on a surface
+  port's own ground, and one still falling when the pilot leaves the system leaves no site.
+- **In a wing:** a guest finds, strips and scoops the host's galaxy's wrecks; recorders, cores and fallen ships are the
+  host's.
+- **The save:** `P.salvage` ({sites, fallen, rec}), checked on loading. Fresh and fallen ones go when the season turns.
+- **Not yet:** escape pods (not shown on the card), the pilot's own wreck, the salvage law (L4.6b); wrecks have no collision,
+  like the ruins' structures.
+- **Tests:** `tests/rifthelm_crashsites_t.js` (32), `tests/rifthelm_crashsites_browser_t.js` (16).

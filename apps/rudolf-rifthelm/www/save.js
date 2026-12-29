@@ -107,7 +107,7 @@ function landed(x) { return x && typeof x == 'object' && typeof x.world == 'stri
 function packPlayer(P) {
 	const r = (o, d) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(d)]));
 	return {origin: P.origin, species: P.species, wallet: r(P.wallet, 2), cargo: r(P.cargo, 0), cost: r(P.cost, 3), rep: r(P.rep, 2), start: r(P.start, 0), lawful: P.lawful || 0,
-		bounties: r(P.bounties, 0), commission: P.commission || null, warEvents: (P.warEvents || []).slice(-200), ship: P.ship, stored: P.stored || [], contraband: P.contraband || undefined, cloak: P.cloak || undefined, artifacts: P.artifacts && P.artifacts.length ? P.artifacts : undefined, study: P.study || undefined, blueprints: P.blueprints || [], recycled: P.recycled || {}, day: P.day || 0,
+		bounties: r(P.bounties, 0), commission: P.commission || null, warEvents: (P.warEvents || []).slice(-200), ship: P.ship, stored: P.stored || [], contraband: P.contraband || undefined, cloak: P.cloak || undefined, artifacts: P.artifacts && P.artifacts.length ? P.artifacts : undefined, study: P.study || undefined, salvage: wreckRec(P.salvage), blueprints: P.blueprints || [], recycled: P.recycled || {}, day: P.day || 0,
 		mined: P.mined || {}, charted: P.charted && Object.keys(P.charted).length ? P.charted : undefined, refinery: P.refinery || {}, refineFuel: P.refineFuel ? true : undefined, combat: P.combat || null, missions: (P.missions || []).filter(m => !m.done), workDone: P.workDone && P.workDone.length ? P.workDone.slice(-20) : undefined, explore: P.explore || null, story: story.pack(P.story),
 		colonies: P.colonies || [], hauls: P.hauls || [], deposits: P.deposits && Object.keys(P.deposits).length ? P.deposits : undefined, rift: P.rift || null, insurance: P.insurance === undefined ? undefined : P.insurance, policeKills: (P.policeKills || []).slice(-60),
 		/* (0.3.7) the ports' markets as your trades left them: {key: {day, s: {good: t}, d: {good: t}}} */
@@ -144,6 +144,8 @@ function unpackPlayer0(x) {
 			&& (a.h === null || typeof a.h == 'string') && num(a.v) && a.v >= 0 && a.v <= 1e6 && (a.r === 0 || a.r === 1) && (a.m === undefined || (Array.isArray(a.m) && a.m.length <= 3 && a.m.every(v => typeof v == 'string' && v.length <= 60)))
 			&& (a.p === undefined || a.p === 1) && (a.a === undefined || (typeof a.a == 'string' && a.a.length <= 60))).slice(0, 64) : [],   /* (L4.5: p a Precursor find, a the anchorage its chart names) */
 		study: Number.isInteger(x.study) && x.study >= 0 && x.study <= 64 ? x.study : 0,
+		/* (L4.6) crash sites found, ships seen to fall, recorders and data cores in hand (wrecksites.js) */
+		salvage: wreckRec(x.salvage),
 		/* alien blueprints found in ruins */
 		blueprints: Array.isArray(x.blueprints) ? x.blueprints.filter(b => obj(b) && num(b.size) && (b.id == 'alien' || b.id == 'phaser' || (b.id == 'precursor' && O && O.PRECURSOR_MODS.includes(b.mod)) || (b.id == 'hull' && typeof b.hull == 'string' && S0 && S0.hull(b.hull) && S0.hull(b.hull).precursor))).slice(0, 30) : [],
 		/* the Rift: whether you've been (and the Maw's side you're on comes back with the star) */
@@ -184,6 +186,8 @@ function unpackPlayer0(x) {
 const unpackPlayer = x => { const P = unpackPlayer0(x); return P && Ca ? Ca.unpack(x, P) : P };
 const obj = o => o && typeof o == 'object' && !Array.isArray(o);
 /* (M6.3) the story's state as the save keeps it (story.js pack and clean); kept as it is where story.js isn't loaded */
+/* (L4.6) the crash sites' record, checked by its own model; Flashpoint's page, which has no such model, keeps it as it is */
+const wreckRec = o => { const W = typeof module != 'undefined' ? require('./wrecksites.js') : (typeof window != 'undefined' ? window.RiftWrecks : null); return o == null ? undefined : W ? W.clean(o) : o };
 const Sy = () => typeof module != 'undefined' ? require('./story.js') : (typeof window != 'undefined' ? window.RiftStory : null);
 const story = {pack: s => { const Y = Sy(); return s == null ? undefined : Y ? Y.pack(s) : s }, unpack: s => { const Y = Sy(); return s == null ? undefined : Y ? Y.clean(s) || undefined : s }};
 const O = typeof module != 'undefined' ? require('./outfit.js') : (typeof window != 'undefined' ? window.RiftOutfit : null);
