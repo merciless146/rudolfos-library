@@ -5052,8 +5052,10 @@ function particles(cam, CB, po, inCz) {
 	const c = {p: cam.p, f: CB.f, k: 1 / Math.tan(fovNow() / 2 * Math.PI / 180)}, L = LAMPS.list, n0 = L.length;
 	Pa.lamps(PS, c, L, po.dim);
 	if (po.motes && !inCz && !game.docked) {
+		const m0 = L.length;
 		if (st) Pa.motes('dust', st.c, c, Pa.dustNear(len(sub(cam.p, st.c)), st.def.radius), game.t, po.dim, L);
 		const rf = game.field && game.field.ring ? game.field : null; if (rf) Pa.motes(rf.fieldKind == 'Ice' ? 'ice' : 'grit', rf.ring.c, c, Math.max(0, 1 - Rg.sheetDist(rf.ring, cam.p) / 600), game.t, po.dim, L);   /* (in the ring's sheet, thinning out over 600 m from it) */
+		const lit = ringLit(cam.p); if (lit < 0.999) for (let i = m0; i < L.length; i++) L[i].alpha *= lit;   /* (Part 5 item 5: motes shine by the star's light, so not in a ringed world's shadow) */
 	}
 	game.partsShown = L.length - n0;
 }
@@ -5080,6 +5082,23 @@ function ringShadow(b, mode) {
 	const B = b.ringSh || (b.ringSh = Rg.bands(b.seed).map(x => x.gap ? 0 : RING_SHADE[x.density] || 0.5));
 	return {mode, inner: Rg.RING.inner, outer: Rg.RING.outer, k: mode == 1 ? RING_SHADE.world : RING_SHADE.rings, bands: B};
 }
+/* (the same item) and what is near a ringed world: its rings' asteroids, ships, containers, ports and wrecks on its ground take the
+   shadow where they are, each as a whole (meshes.js nearRings), through their own light's colour, which the renderer draws
+   in batches as before. ringedNow: this frame's ringed worlds, none but at Ultra */
+let ringedNow = [];
+const ringedOf = (cam, sun) => scene.bodies.filter(b => b.ring && b.kind == 'planet' && len(sub(b.pos, cam.p)) < b.radius * Me.NEAR.far[1] + 1e5).map(b => { const bf = Sc.bodyFrame(b, 0), L = norm(sub(sun.pos, b.pos)); return {b, bf, L: [dot(L, bf.x), dot(L, bf.y), dot(L, bf.z)], bands: ringShadow(b, 1).bands} });
+function ringLit(p) {
+	let k = 1;
+	for (const {b, bf, L, bands} of ringedNow) { const d = sub(p, b.pos); if (len(d) >= b.radius * Me.NEAR.far[1]) continue;
+		k *= Me.nearRings([dot(d, bf.x) / b.radius, dot(d, bf.y) / b.radius, dot(d, bf.z) / b.radius], L, bands, Rg.RING.inner, Rg.RING.outer, RING_SHADE, Rg.RING.thick / b.radius) }
+	return k;
+}
+/* (not the worlds themselves (disc) nor another's ground: only what is small beside a world) */
+function ringShade(items) {
+	if (!ringedNow.length) return; let n = 0;
+	for (const it of items) { if (it.rsh || it.lc || it.disc || it.sprite || !it.light || /^ter:/.test(it.id)) continue; const k = ringLit(it.pos); if (k < 0.999) { it.lc = [k, k, k]; n++ } }
+	game.lod.shaded = n;
+}
 /* (Ultra worlds Part 4) the worlds near by that are drawn from maps. A companion star's worlds have ids of its own, as in galaxy.js */
 const WMAPS = Mw5.keeper({maps: window.RiftMaps, hash: G.hashStr, id: b => G.worldId({id: game.star.id + (b.src.host ? ':' + b.src.host : '')}, b.src), age: () => game.star.age || 0, renderer: () => R, alive: b => !!scene && scene.bodies.includes(b)});
 /* a planet's average colour, for its sprite and the Canvas fallback's disc */
@@ -5093,7 +5112,7 @@ function avgColour(b) {
    nearest first; under 200 km, once the tiles in view are ready, they're drawn in place of the world's sphere. Tiles
    unused for 10 s are let go. On low quality the tiles are half as fine and the budget half as big. */
 const TILES = {world: null, res: 0, built: new globalThis.Map(), used: new globalThis.Map(), sweep: 0};   /* (Map here is the star map) */
-function terrainItems(b, items, bf, sun) {
+function terrainItems(b, items, bf, sun, rsh) {
 	if (R.kind != 'webgl' || b.kind != 'planet' || b.atmo || (b.src && b.src.gas)) return false;
 	const camD = sub(game.camP || s.p, b.pos), alt = len(camD) - b.radius;
 	if (alt > Te.prebuildOf(b)) return false;
@@ -5115,7 +5134,7 @@ function terrainItems(b, items, bf, sun) {
 	let tris = 0;
 	for (const t of sel.draw) {
 		const k = id(t), T = TILES.built.get(k), c = T.centre, pos = add(b.pos, add(add(mul(bf.x, c[0]), mul(bf.y, c[1])), mul(bf.z, c[2])));
-		items.push({id: k, pos, rot, light: norm(sub(sun.pos, pos)), amb: 0.03}); TILES.used.set(k, game.t); tris += T.tris;
+		items.push({id: k, pos, rot, light: norm(sub(sun.pos, pos)), amb: 0.03, rsh: rsh ? Object.assign({at: mul(c, 1 / b.radius), unit: 1 / b.radius}, rsh) : null}); TILES.used.set(k, game.t); tris += T.tris;
 	}
 	game.lod.terrain = {world: b.name, tiles: sel.draw.length, tris, built: TILES.built.size, deepest: Math.max(...sel.draw.map(t => t.L))};
 	return true;
@@ -5204,6 +5223,7 @@ function draw() {
 	const mapsOn = ultraOn() || game.settings.graphics.quality != 'low' && !lowPower() && R.kind == 'webgl';
 	const mapOf = (b, near) => mapsOn && !game.noMaps && b.src ? WMAPS.of(b, near, ultraOn()) : null;
 	const ringSh = ultraOn() && !game.noRingSh;   /* (Ultra worlds Part 5 item 5: at Ultra a ringed world and its rings shade each other; noRingSh: the tests', to compare) */
+	ringedNow = ringSh ? ringedOf(cam, sun) : [];
 	for (const b of scene.bodies) {
 		const lightDir = norm(sub(sun.pos, b.pos)), bf = Sc.bodyFrame(b, Sc.turnOf(b, spinDay(), game.t)), rot = mat3(mul(bf.x, b.radius), mul(bf.y, b.radius), mul(bf.z, b.radius));
 		const far = px(b.pos, b.radius * (b.ring ? 2.3 : 1)) < LOD.spritePx, atmo = b.atmo ? Me.atmosphere(b.type) : null;
@@ -5227,7 +5247,7 @@ function draw() {
 		} else {
 			const wm = mapOf(b, px(b.pos, b.radius) > Mw5.M.near), pal = wm && wm.pal || b.pal || (b.pal = avgColour(b)); b.mapNow = wm && !far ? wm.map : null;
 			/* close to an airless world, its terrain's tiles stand in for the sphere */
-			if (b == ground && terrainItems(b, items, bf, sun)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
+			if (b == ground && terrainItems(b, items, bf, sun, ringSh && b.ring ? ringShadow(b, 1) : null)) { if (b.ring) items.push({id: b.name + ':rings', pos: b.pos, rot, light: lightDir, amb: 0.45, fade: RING_FADE, rsh: ringSh ? ringShadow(b, 2) : null}); game.lod.meshes++; continue }
 			const cp = cloudOf(b); b.cloudNow = cp;
 			items.push({id: b.name, pos: b.pos, rot, light: lightDir, atmo: atmo && ultraOn() && Mw5.airGlow(b.src) || atmo, map: b.mapNow, cloud: far ? null : cp, rsh: ringSh && b.ring && !far ? ringShadow(b, 1) : null, city: lowPower() && cityOf(b) ? cityOf(b).concat(1) : cityOf(b), cityC: b.cityC,   /* (0.9.10: in low-power mode, each region's glow without its lamps) */
 				 disc: {radius: b.radius, col: pal}, sprite: far ? {radius: b.radius, col: Mw5.hazed(cp ? Cd.tinted(pal, cp) : pal, wm && wm.haze)} : null});   /* (from afar, its colour with its clouds over it, and a Wasteland's haze over both) */
@@ -5353,6 +5373,7 @@ function draw() {
 	const fw = Fl.forward(s), spot = game.lights && !game.docked ? {pos: add(s.p, mul(fw, ship.length * 0.5)), dir: fw, strength: SPOT.strength, cos: Math.cos(SPOT.angle * Math.PI / 180), range: SPOT.range} : null;
 	/* (0.9.4: the Canvas fallback has no lamps of its own: there they go in with the glows) */
 	proDraw(items, cam, sun);
+	ringShade(items);   /* (Ultra worlds Part 5 item 5) */
 	const lamps = LAMPS.list; LAMPS.list = []; game.lampsShown = lamps;
 	if (R.kind != 'webgl') for (const L of lamps) glows.push({pos: L.pos, radius: L.radius, col: L.col, alpha: L.alpha, scale: 3, min: 0.004});
 	/* (Ultra worlds Part 7) at Ultra: the frame's effects (ultra.js post: each by its switch, calmer with Reduce flashing or
