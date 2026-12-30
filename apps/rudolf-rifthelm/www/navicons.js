@@ -121,6 +121,7 @@ function about(x, o) {
 	case 'distress': return is('distress', 'event', 'Distress signal');
 	case 'assault': return is('assault', 'event', 'Battle');
 	case 'fight': { const z = x.W && x.W.f && x.W.f.size || x.size; return is(ICONS[z] && ['encounter', 'skirmish', 'battle'].includes(z) ? z : 'encounter', 'event') }   /* (its name says its size, and its line counts its ships) */
+	case 'zone': return is('distress', 'structure');   /* (the prologue's testing zone: its name says it) */
 	case 'ring': return is('rings', 'body', 'Rings');
 	case 'planet': if (!(o.seen && o.seen(x.name))) return is('unknown', 'body', 'Planet', 'not charted');
 		return is(WORLD[x.type] ? x.type : 'unknown', 'body', ...(x.parent ? ['Moon'] : []), WORLD[x.type] || 'Planet');
