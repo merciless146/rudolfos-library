@@ -34,6 +34,10 @@ const LIST = {
 	'Telescope: only at cruise\'s lowest speed (throttle to zero)': ['Telescopio: solo a la velocidad mínima de crucero (acelerador a cero)', 'Telescópio: só na velocidade mínima de cruzeiro (acelerador a zero)', 'Télescope : seulement à la vitesse minimale de croisière (gaz à zéro)', 'Teleskop: nur bei kleinster Reisefahrt (Schub auf null)', 'Телескоп: только на самой малой круизной скорости (тяга на ноль)', '望远镜：仅限巡航最低速度（油门归零）', '望遠鏡：巡航の最低速度のみ（スロットルをゼロに）', '망원경: 순항 최저 속도에서만 (스로틀 0)'],
 	'Telescope: not while a cruisebreaker holds you': ['Telescopio: no mientras un rompecruceros te retiene', 'Telescópio: não enquanto um quebra-cruzeiro o retém', 'Télescope : pas tant qu’un brise-croisière vous retient', 'Teleskop: nicht, solange ein Reisebrecher Sie hält', 'Телескоп: не пока вас держит круизолом', '望远镜：被巡航阻断器牵制时不可用', '望遠鏡：クルーズブレーカーに捕まっている間は使えません', '망원경: 크루즈브레이커에 붙잡힌 동안은 불가'],
 	'Telescope: the sensors are down': ['Telescopio: los sensores no funcionan', 'Telescópio: os sensores estão inoperantes', 'Télescope : les capteurs sont en panne', 'Teleskop: Die Sensoren sind ausgefallen', 'Телескоп: сенсоры не работают', '望远镜：传感器失效', '望遠鏡：センサーが故障中', '망원경: 센서 고장'],
+	/* (the damage box: the owner, 2026-12-29) */
+	'Damage box': ['Cuadro de daños', 'Caixa de dano', 'Journal des dégâts', 'Schadensanzeige', 'Журнал урона', '伤害记录', 'ダメージ表示', '피해 기록'],
+	'miss': ['fallo', 'errou', 'manqué', 'verfehlt', 'промах', '未命中', 'ミス', '빗나감'],
+	'Another pilot': ['Otro piloto', 'Outro piloto', 'Un autre pilote', 'Anderer Pilot', 'Другой пилот', '其他飞行员', '他のパイロット', '다른 조종사'],
 	/* (orbital lines in flight: the owner, 2026-12-29) */
 	'Orbital lines': ['Líneas orbitales', 'Linhas orbitais', 'Lignes orbitales', 'Umlaufbahnen', 'Линии орбит', '轨道线', '軌道線', '궤도선'],
 	'Orbital lines shown': ['Líneas orbitales visibles', 'Linhas orbitais visíveis', 'Lignes orbitales affichées', 'Umlaufbahnen eingeblendet', 'Линии орбит показаны', '轨道线已显示', '軌道線を表示', '궤도선 표시'],

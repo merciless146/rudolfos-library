@@ -22,7 +22,7 @@ const Ux = root.RiftUltra || (typeof module != 'undefined' ? require('./ultra.js
 const DEFAULTS = () => ({
 	graphics: {quality: 'high', res: 100, fov: 70, glow: true, fps: false, aa: 'auto', autoRes: true, power: 'auto', fx: Ux.DEFAULTS()},   /* (quality: high, low or ultra; Ultra is never the default. fx: Ultra's effects) */
 	audio: {on: true, master: 80, engines: 80, effects: 80, alerts: 100, space: 'speakers', music: true, musicVol: 60, ambient: 100, combat: 100},   /* (music.js: the music, its volume, and the quiet and the fighting pieces' own; space, 0.8.0: 3D sound for headphones, speakers, or off) */
-	hud: {size: 100, opacity: 100, messages: 3, msgTime: 8, scanner: true, prograde: true, lead: true, orbits: true},
+	hud: {size: 100, opacity: 100, messages: 3, msgTime: 8, scanner: true, prograde: true, lead: true, orbits: true, damage: true},
 	/* the control scheme (Simple: the core keys, the rest in the radial menu, and the assists on; Full: every key) and
 	   the assists, each on or off whatever the scheme */
 	controls: {keys: {}, mice: 1, mouseSens: 100, mouseRoll: false, invertMouse: false, invertPad: false, deadzone: 12, scheme: 'simple', autoGear: true, autoLights: true, landAssist: true, routeBy: 'jumps', autoRoute: true, routeRift: true},
@@ -88,7 +88,7 @@ function sanitise(x, actions, langs) {
 	return {
 		graphics: {quality: one(g.quality || x.quality, ['high', 'low', 'ultra'], 'high'), res: num(g.res, 50, 100, 100), fov: num(g.fov, 50, 100, 70), glow: bool(g.glow, true), fps: bool(g.fps, false), aa: one(g.aa, ['auto', 'on', 'off'], 'auto'), autoRes: bool(g.autoRes, true), power: one(g.power, ['auto', 'on', 'off'], 'auto'), fx: Ux.sanitise(g.fx)},
 		audio: {on: bool(a.on, x.sound === undefined ? true : x.sound !== false), master: num(a.master, 0, 100, 80), engines: num(a.engines, 0, 100, 80), effects: num(a.effects, 0, 100, 80), alerts: num(a.alerts, 0, 100, 100), music: bool(a.music, true), musicVol: num(a.musicVol, 0, 100, 60), ambient: num(a.ambient, 0, 100, 100), combat: num(a.combat, 0, 100, 100), space: ['headphones', 'speakers', 'off'].includes(a.space) ? a.space : 'speakers'},
-		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), messages: num(h.messages, 0, 8, 3), msgTime: num(h.msgTime, 3, 20, 8), scanner: bool(h.scanner, true), prograde: bool(h.prograde, true), lead: bool(h.lead, true), orbits: bool(h.orbits, true)},
+		hud: {size: num(h.size, 75, 150, 100), opacity: num(h.opacity, 30, 100, 100), messages: num(h.messages, 0, 8, 3), msgTime: num(h.msgTime, 3, 20, 8), scanner: bool(h.scanner, true), prograde: bool(h.prograde, true), lead: bool(h.lead, true), orbits: bool(h.orbits, true), damage: bool(h.damage, true)},
 		controls: (() => {
 			/* (a player from before the schemes keeps Full, the keys they know; a new one starts Simple) */
 			const scheme = one(c.scheme, ['simple', 'full'], x.controls ? 'full' : 'simple'), on = scheme == 'simple';
@@ -162,7 +162,7 @@ function open(el, S, env) {
 			+ row('Music volume', range('audio.musicVol', a.musicVol, 0, 100, 5, '%')) + row('Ambient music', range('audio.ambient', a.ambient, 0, 100, 5, '%')) + row('Combat music', range('audio.combat', a.combat, 0, 100, 5, '%'))
 			+ row('3D sound', pick('audio.space', a.space, [['headphones', T('Headphones (all round)')], ['speakers', T('Speakers (left and right)')], ['off', T('Off')]]))
 			+ head('HUD') + row('HUD size', range('hud.size', h.size, 75, 150, 5, '%')) + row('HUD opacity', range('hud.opacity', h.opacity, 30, 100, 5, '%')) + row('Messages shown', range('hud.messages', h.messages, 0, 8, 1))
-			+ row('Message time', range('hud.msgTime', h.msgTime, 3, 20, 1, ' s')) + row('Scanner', onOff('hud.scanner', h.scanner)) + row('Velocity marker', onOff('hud.prograde', h.prograde)) + row('Lead marker', onOff('hud.lead', h.lead)) + row('Orbital lines', onOff('hud.orbits', h.orbits))
+			+ row('Message time', range('hud.msgTime', h.msgTime, 3, 20, 1, ' s')) + row('Scanner', onOff('hud.scanner', h.scanner)) + row('Velocity marker', onOff('hud.prograde', h.prograde)) + row('Lead marker', onOff('hud.lead', h.lead)) + row('Orbital lines', onOff('hud.orbits', h.orbits)) + row('Damage box', onOff('hud.damage', h.damage))
 			+ row('First-time hints', onOff('hints.on', S.hints.on)) + '<p class="st-note">' + esc(T('A short note the first time you meet something new in flight. Turned off and on again, they are all shown once more.')) + '</p>';
 	}
 	function page1() {

@@ -379,7 +379,8 @@ function hullRay(s, p, dir, s0, s1) {
 	}
 	return s0;
 }
-function stepProjectiles(list, ships, dt, beams) {
+/* gone (if given): what ended without hitting a ship is put there, a ray that met nothing and a round or a missile that ran out (the damage box's misses) */
+function stepProjectiles(list, ships, dt, beams, gone) {
 	const hits = [];
 	for (let i = list.length - 1; i >= 0; i--) {
 		const m = list[i], W = WEAPONS[m.kind];
@@ -397,10 +398,10 @@ function stepProjectiles(list, ships, dt, beams) {
 			const end = add(m.p, mul(m.dir, best));
 			if (beams) beams.push({a: m.p, b: end, kind: m.kind});
 			list.splice(i, 1);
-			if (hit) { m.p = end; hits.push({proj: m, ship: hit}) }
+			if (hit) { m.p = end; hits.push({proj: m, ship: hit}) } else if (gone) gone.push(m);
 			continue;
 		}
-		m.ttl -= dt; if (m.ttl <= 0) { list.splice(i, 1); continue }
+		m.ttl -= dt; if (m.ttl <= 0) { list.splice(i, 1); if (gone) gone.push(m); continue }
 		if (W.homing && m.target != null) {
 			const tg = ships.find(x => x.id == m.target && !x.cs.dead);
 			if (tg) { const want = norm(sub(lead(m.p, [0, 0, 0], tg.s.p, tg.s.v, W.speed), m.p)), cur = norm(m.v), turn = Math.min(1, W.homing * dt); m.v = mul(norm(add(mul(cur, 1 - turn), mul(want, turn))), Math.min(W.speed, len(m.v) + W.speed * dt)) }

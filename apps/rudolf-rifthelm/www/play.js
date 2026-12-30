@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Dl = window.RiftDamageLog, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
@@ -2472,7 +2472,7 @@ function mapKeys(dt) {
 /* (0.9.9) v: the speed met at (m/s); share: the weight's share (combat.js crash) */
 function bumped(v, share, how, by) {
 	if (!by && duelGuest()) duelNetRock(v);
-	const out = C.crash(game.pcs, v, share, takenK(), game.t); game.hitAt = game.t;
+	const out = C.crash(game.pcs, v, share, takenK(), game.t); game.hitAt = game.t; dmgSay(false, by && by.name || '', 'ram', out);
 	for (const a of out.alerts) moduleAlert(a);
 	if (game.duel) { if (by && by.duel) duelHit(1, out.shield + out.hull); if (game.pcs.dead) duelDown(0); return out }
 	if (game.pcs.dead) lost(how);
@@ -3436,7 +3436,7 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
+			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const n0 = game.shots.length, k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (f == ME) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
 			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver', null, atOf(n.s.p, n.s.v));
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
@@ -3465,6 +3465,7 @@ function combat(dt) {
 	/* the triggers (0.3.4): Fire (the left mouse button) the primary guns, Fire secondary (the right) the secondary; with
 	   guns in only one group, either fires them; a gamepad's trigger fires every gun; (0.5.3) touch's FIRE the primary,
 	   FIRE 2 the secondary */
+	const shots0 = game.shots.length;   /* (what you fire from here on is aimed at your target: the damage box's misses) */
 	const zoned = inZone(s.p), can = pilot.conscious && !game.thrown && !game.jump && !zoned && !outOfIt() && (!game.duel || duelLive());   /* (0.6.2: docked, the wing's world runs on without you) */
 	const allG = RG.lastInput == 'pad' && RG.down('fire'), t1 = RG.down('fire') || allG || game.touch.fire != null, t2 = RG.down('fire2') || allG || game.touch.fire2 != null;
 	const oneGroup = new Set(pc.load.guns.filter(g => !C.WEAPONS[g.kind].homing).map(C.groupOf)).size < 2, heldG = g => oneGroup ? t1 || t2 : C.groupOf(g) == 1 ? t1 : t2, trigger = heldG;
@@ -3487,6 +3488,7 @@ function combat(dt) {
 		const k = C.fireTurrets(pc, s, game.t, cands, game.shots, game.mode == 'analysis' ? g => g.kind == 'mining' : g => g.kind != 'mining');
 		if (k && game.mode != 'analysis') { gunSounds(pc, null); Cl.reveal(game.cloak, game.t) }
 	}
+	if (foe && tg && tg.cs) aimed(shots0, tg.id, tg.name);
 	gunPrep(pc, null);   /* (0.8.2: your gatlings' spool, your driver's charge) */
 	if (outOfIt()) { /* (0.6.2) */ }
 	else if (game.mode == 'analysis' && (RG.pressed('missile') || game.touch.msl)) { game.touch.msl = false; scanNow() }
@@ -3511,7 +3513,8 @@ function combat(dt) {
 	/* everything in flight */
 	if (cloaked()) for (const m of game.shots) if (m.target == 'me') m.target = null;   /* (0.5.9) hidden: missiles lose their lock */
 	const ships = [...(outOfIt() ? [] : [{id: 'me', s, cs: pc}]), ...game.npcs.filter(n => !n.cs.dead).map(n => ({id: n.id, s: n.s, cs: n.cs, n}))];   /* (0.6.2: a docked host's ship is out of it) */
-	const beams = []; const hits = C.stepProjectiles(game.shots, ships, dt, beams); for (const b of beams) { b.t = game.t; game.beams.push(b) }
+	const beams = [], gone = []; const hits = C.stepProjectiles(game.shots, ships, dt, beams, gone); for (const b of beams) { b.t = game.t; game.beams.push(b) }
+	for (const m of gone) { if (m.owner == 'me' && m.aim != null && m.aim != 'me') dmgSay(true, m.aimName, m.kind, null, true); else if (m.aim == 'me' && m.owner != 'me') dmgSay(false, m.aimName, m.kind, null, true) }
 	game.beams = game.beams.filter(b => game.t - b.t < (C.WEAPONS[b.kind].beam || 0.05));
 	for (const h of hits) {
 		const pr = h.proj, W = C.WEAPONS[pr.kind], big = pr.kind == 'missile' || pr.kind == 'torpedo';
@@ -3529,6 +3532,7 @@ function combat(dt) {
 		const own = pr.owner == 'me' || (game.npcs.find(k => k.id == pr.owner) || {}).member != null, hull = n.asn && n.asn.ship && !own, was = n.cs.lastHit;   /* (0.9.28: an assault's capital ship: the computer's ships wear it only a little, and don't keep its shields down) */
 		if (game.air && own && !airFoe(n)) continue;
 		const done = C.damage(n.cs, hull ? pr.dmg * Ob.ORB.computer : n.rival && n.rival != ME && n.rival.id == pr.owner ? pr.dmg * CRU.rival : pr.dmg, pr.kind, game.t, null, pr.owner == 'me' && game.tgt == n ? game.sub : null); if (hull) n.cs.lastHit = was; if (game.air) airHurt(n, own ? done.hull : 0);   /* (0.8.2: a sub-target takes most of it) */
+		if (pr.owner == 'me') dmgSay(true, n.name, pr.kind, done);
 		if (pr.owner == 'me' && pr.kind != 'mining') Snd.cue('hitmark', done.hull > 0 ? 'hull' : 'shield');   /* (0.8.1: your hit, heard) */
 		if (n.duel && pr.owner == 'me') duelHit(0, done.shield + done.hull);
 		if (pr.owner == 'me' && !n.duel && !n.provoked && !En.hostile(P, n)) provoke(n);
@@ -3600,8 +3604,19 @@ const gunCue = cs => cs.load.guns.some(g => g.kind == 'heavy' || g.kind == 'lanc
 const railCharge = cs => { const g = cs.load.guns.find(x => C.WEAPONS[x.kind].charge && x.charge > 0); return g ? g.charge / C.WEAPONS[g.kind].charge : 0 };
 /* (0.5.6) the damage the pilot takes, by their difficulty (career.js); duels are always even */
 const takenK = () => game.duel ? 1 : Cr.takenK(game.P);
+/* (the damage box: damagelog.js; docs/plan-rifthelm-big-ships.md, Part 2) what you hit, what hit you, and what missed. A shot
+   knows whom it was fired at (aimed, below) so that one that ends without hitting can be called a miss on that ship. */
+const DLOG = Dl.create();
+const dmgSay = (out, who, kind, d, miss) => { if (kind != 'mining' || !miss) Dl.add(DLOG, {t: game.t, out, who, kind, shield: d ? d.shield : 0, hull: d ? d.hull : 0, miss: !!miss}) };
+const aimed = (n0, id, name) => { for (let i = n0; i < game.shots.length; i++) if (game.shots[i].aim == null) { game.shots[i].aim = id; game.shots[i].aimName = name } };
+const byName = pr => { const o = game.npcs.find(k => k.id == pr.owner); return o ? o.name : tr('Another pilot') };
+function dmgLines() {
+	if (!game.settings.hud.damage || game.docked) return null;
+	const L = Dl.lines(DLOG, game.t, !!game.settings.a11y.motion); if (!L.length) return null;
+	return L.map(l => Object.assign(l, {with: l.kind == 'ram' ? tr('Collision') : tr((C.WEAPONS[l.kind] || {}).name || ''), missed: tr('miss')}));
+}
 function hitMe(pr) {
-	const out = C.damage(game.pcs, pr.dmg * takenK(), pr.kind, game.t);
+	const out = C.damage(game.pcs, pr.dmg * takenK(), pr.kind, game.t); dmgSay(false, byName(pr), pr.kind, out);
 	game.hitAt = game.t; Cl.reveal(game.cloak, game.t);
 	{ const dir = pr.dir || pr.v; Snd.cue(out.hull > 0 ? 'hullHit' : 'shieldHit', null, dir && game.camP ? {rel: sub(sub(s.p, mul(norm(dir), 30)), game.camP)} : null) }   /* (0.8.0: from the side the shot came from) */
 	for (const a of out.alerts) moduleAlert(a);
@@ -5702,7 +5717,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		orbits: orbitsNow(cam),
+		orbits: orbitsNow(cam), damage: dmgLines(),
 		clock: T.clock(game.day).text, nowPlaying: nowPlaying(),
 		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,

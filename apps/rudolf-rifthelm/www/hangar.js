@@ -16,10 +16,11 @@
    Transfers: a stored ship or module can be sent for from another port, to this one:
    - only with an empty hold (no commodities aboard; no passengers either, when ships carry them);
    - between ports in the same system: a flat 100 SU (in the port's coin), at once;
-   - from another system: half the item's insurance premium (5% of its value: insurance.js) plus 25 SU a parsec for
+   - from another system: a week's insurance premium on the item (2% of its value: insurance.js; the owner, 2026-12-29, it was
+     5%) plus 25 SU a parsec for
      each step of its size class (a module 1 a size, a ship XS 1 to a capital ship 32), and a day plus a day for
      every 5 parsecs, rounded up. It arrives on that day.
-   - never more than 5 weeks' insurance on it (0.3.9): 50% of the ship's whole value with what's fitted, or of the
+   - never more than 5 weeks' insurance on it (0.3.9): 10% of the ship's whole value with what's fitted, or of the
      module's; the days have no such cap.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -27,7 +28,7 @@
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const S = req('ships.js', 'RiftShips'), O = req('outfit.js', 'RiftOutfit'), G = req('galaxy.js', 'RiftGalaxy');
-const HANGAR = {local: 100, insureShare: 0.05, capWeeks: 5, weekly: 0.10, perPc: 25, pcPerDay: 5, minDays: 1, mass: {XS: 1, S: 2, M: 4, L: 8, XL: 16, Capital: 32}, maxShips: 20, maxModules: 120};
+const HANGAR = {local: 100, insureShare: 0.02, capWeeks: 5, weekly: 0.02, perPc: 25, pcPerDay: 5, minDays: 1, mass: {XS: 1, S: 2, M: 4, L: 8, XL: 16, Capital: 32}, maxShips: 20, maxModules: 120};
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'Capital'];
 /* what each kind of port offers: the largest ship its yard sells (null: none), its outfitters (null: none), storage */
 const SERVICE = {
