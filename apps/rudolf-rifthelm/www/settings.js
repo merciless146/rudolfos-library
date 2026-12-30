@@ -33,6 +33,7 @@ const DEFAULTS = () => ({
 	voice: Vu.DEFAULTS(),   /* (voiceui.js) how one talks, others' loudness together, and each one's own by name */
 	hints: {on: true, seen: []},   /* the first-time hints (cruisewords.js), and those shown already */
 	mapGrid: false,   /* (the star map's sector grid: sectors.js) */
+	drones: {auto: false},   /* (collector drones go out by themselves: drones.js) */
 	wing: {safety: true},   /* (0.9.118) the breaker safety: on, no cruisebreaker works between you and the wing's other pilots (wingcruise.js) */
 	yard: {tab: 'role', ref: 'auto', scale: 'class'}});   /* (0.9.53) the shipyard card's profile tab and its size reference */
 
@@ -121,6 +122,7 @@ function sanitise(x, actions, langs) {
 		voice: Vu.sanitise(x.voice),
 		hints: (h => ({on: bool(h.on, true), seen: [...new Set((Array.isArray(h.seen) ? h.seen : []).filter(n => typeof n == 'string' && /^[a-z]{2,12}$/.test(n)))].slice(0, 40)}))(x.hints || {}),
 		mapGrid: bool(x.mapGrid, false),
+		drones: {auto: bool((x.drones || {}).auto, false)},
 		wing: {safety: bool((x.wing || {}).safety, true)},
 		yard: (yd => ({tab: one(yd.tab, ['role', 'size', 'paint'], 'role'), ref: typeof yd.ref == 'string' && /^[a-z]{2,12}$/.test(yd.ref) ? yd.ref : 'auto', scale: one(yd.scale, ['class', 'all'], 'class')}))(x.yard || {})};
 }
@@ -193,6 +195,7 @@ function open(el, S, env) {
 			+ '<p class="st-note">' + esc(T(simple ? 'Simple: the core keys only, flight assist always on, and the assists below on. Everything else is in the radial menu (~).' : 'Full: every key, and flight assist yours to switch off.')) + '</p>'
 			+ head('Assists') + row('Automatic landing gear', onOff('controls.autoGear', c.autoGear)) + row('Automatic spotlights', onOff('controls.autoLights', c.autoLights))
 			+ row('Landing assist', onOff('controls.landAssist', c.landAssist)) + row('Automatic jumps along a route', onOff('controls.autoRoute', c.autoRoute)) + row('Routes plotted by', pick('controls.routeBy', c.routeBy, [['jumps', T('Fewest jumps')], ['fuel', T('Least fuel')]])) + row('Routes through the Rift (with a phaser)', onOff('controls.routeRift', c.routeRift))
+			+ (env.big ? head('Collector drones') + row('Collector drones: automatic', onOff('drones.auto', S.drones.auto)) + '<p class="st-note">' + esc(T('On, the drones of a big ship go out by themselves when something on their list is in reach and there is room aboard.')) + '</p>' : '')
 			+ head('Wing') + row('Breaker safety', onOff('wing.safety', S.wing.safety)) + '<p class="st-note">' + esc(T('While it is on, no cruisebreaker works between you and your wing. A contest between two of a wing needs both to have it off. It changes nothing about other ships.')) + '</p>'
 			+ head('Keyboard and gamepad') + (wait ? '<p class="st-wait">' + esc(T(wait.slot == 2 ? 'Press a key or gamepad button (Esc cancels)' : 'Press a key, a mouse button or the wheel (Esc cancels)')) + '</p>' : '') + (note ? '<p class="st-note">' + esc(note) + '</p>' : '');
 		/* three categories: the small ships' own, the big ships' own, and what every ship has */

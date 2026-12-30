@@ -138,6 +138,8 @@ function slots(guns, kinds, o) {
 	const group = (kind, n) => ({id: 'g:' + kind, kind: 'guns', gun: kind, name: kinds[kind].name, n, held: true, safe: (kind == 'mining') != !!o.analysis});
 	if (o.analysis) { for (const [k, n] of by) if (k == 'mining') out.push(group(k, n)); if (o.scan) { out.push({id: 'scan', kind: 'scan', name: 'Scan', n: 0, held: false, safe: false}); out.push({id: 'pulse', kind: 'pulse', name: 'Pulse scan', n: 0, held: false, safe: false}) } for (const [k, n] of by) if (k != 'mining') out.push(group(k, n)) }
 	else { for (const [k, n] of by) if (k != 'mining') out.push(group(k, n)); if (o.missiles > 0) out.push({id: 'missile', kind: 'missile', name: 'Missiles', n: o.missiles, held: false, safe: false}); if (o.flares > 0) out.push({id: 'flare', kind: 'flare', name: 'Flares', n: o.flares, held: false, safe: false}); for (const [k, n] of by) if (k == 'mining') out.push(group(k, n)) }
+	/* (collector drones: one slot that sends them out and calls them in; its number is how many are aboard) */
+	if (o.drones) { const d = {id: 'drones', kind: 'drones', name: 'Drones', n: o.drones.aboard, held: false, safe: false, on: !!o.drones.on}; if (out.length >= 10) out[9] = d; else out.push(d) }
 	return out.slice(0, 10);
 }
 /* which hulls the helm flies: L, XL and Capital (ships.js SIZES) */
