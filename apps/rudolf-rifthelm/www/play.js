@@ -4836,15 +4836,15 @@ function docked() {
 /* (M6.3) what happened, told to the story (story.js event); what began or was done is said, and the journal has it */
 function storySay(x) {
 	const nm = Story.text('story.m.' + x.id), call = Td && Td.call(game.P, x.id, x.what); if (x.id == 'tide') storyWorld(); if (call) say(call, '#c9a0ff');
-	if (x.what == 'began') say('Journal: ' + nm + '. ' + ((Story.journal(game.P).current.find(c => c.id == x.id) || {}).text || ''), '#c9a0ff');
-	else if (x.what == 'done') say('Journal: ' + nm + ' · done', '#c9a0ff');
-	else if (x.what == 'step') say('Journal: ' + nm + ' · ' + x.n + ' of ' + x.need, '#c9a0ff');
+	if (x.what == 'began') say(Story.text('story.tell.began', {name: nm, text: (Story.journal(game.P).current.find(c => c.id == x.id) || {}).text || ''}), '#c9a0ff');
+	else if (x.what == 'done') say(Story.text('story.tell.done', {name: nm}), '#c9a0ff');
+	else if (x.what == 'step') say(Story.text('story.tell.step', {name: nm, n: x.n, need: x.need}), '#c9a0ff');
 }
 function storyTell(ev) { if (!Story || !game.P || game.pro) return []; const r = Echo.tell(game.P, ev, game.day); r.forEach(storySay); return r }
 /* the Steward heard (the contact's button at a Precursor anchorage) */
 function storyHear() { if (!Story) return []; const r = Story.hear(game.P, game.port, game.day); r.forEach(storySay); if (r.length) persist(); return r }
 /* the journal's place steered for: a route plotted to its system from where you are (the star map shows it) */
-function storyPlot(id) { const t = Story && ((id && ((Story.journal(game.P) || {current: []}).current.find(c => c.id == id) || {}).place) || Story.target(game.P)), st = t && (t.star == 'heart' ? G.HEART : X.starById(t.star)); if (!st) { say('The journal names no place yet', '#9fb0cc'); return false } plot(st); return true }
+function storyPlot(id) { const t = Story && ((id && ((Story.journal(game.P) || {current: []}).current.find(c => c.id == id) || {}).place) || Story.target(game.P)), st = t && (t.star == 'heart' ? G.HEART : X.starById(t.star)); if (!st) { say(Story.text('story.noplace'), '#9fb0cc'); return false } plot(st); return true }
 /* the journal, for the pause screen (story.js journal): nothing before the story begins */
 function storyPause() {
 	const j = Story && game.P ? Story.journal(game.P) : null; if (!j) return '';
@@ -4887,7 +4887,7 @@ if (DEBUG) Object.assign(window.RiftDebug, {nsCard: () => { const o = {}; nsCard
 /* (Act II, vaults.js) the vaults and the rival. game.rv: its ships where they wait: {kind: 'rivalwing', name, pos, radius, crew (once
    they attack)}, a navigation target. In the pilot's own galaxy only, as the near side is */
 const vtHere = () => !!(Vt && game.P && game.P.story && !game.duel && !game.air && !wingGuest());
-function vtSay(r) { for (const l of r.lines) say(l, /^Steward/.test(l) ? '#c9a0ff' : '#7fd1a8'); r.events.forEach(storySay); if (r.events.length || r.lines.length) persist() }
+function vtSay(r) { for (const l of r.lines) say(l, Story.speaks(l) ? '#c9a0ff' : '#7fd1a8'); r.events.forEach(storySay); if (r.events.length || r.lines.length) persist() }
 /* a wing's ships put round a place, facing the pilot */
 function wingRound(list, c, back) { for (const n of list) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u), p = add(c, mul([q * Math.cos(a), q * Math.sin(a), u], back[0] + (back[1] - back[0]) * Math.random())); n.s.p = p; n.pos = n.s.p; n.home = c.slice(); n.s.q = Sc.lookRotation(norm(sub(s.p, p)), [0, 0, 1]) } }
 function vtCrew(N) {
@@ -4965,7 +4965,7 @@ function lkStep(dt, cruising) {
 	const K = game.lk, L = K.L, D = len(sub(s.p, L.pos)); if (cruising || D > 4 * A.near) { K.hold = 0; return }
 	/* solid */
 	const h = Td.hit(L, s.p, window.RiftCarriers.hullBall(ship.length));
-	if (h) { const impact = Math.max(0, -dot(s.v, h.normal)), dmg = Sc.resolve(s, {normal: h.normal, depth: h.depth, impact}); if (dmg > 0) { say('Collision with the Lock at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with ' + Story.text('story.lock.hit')); if (game.lk != K) return } }
+	if (h) { const impact = Math.max(0, -dot(s.v, h.normal)), dmg = Sc.resolve(s, {normal: h.normal, depth: h.depth, impact}); if (dmg > 0) { say(Story.text('story.lock.bump', {v: Math.round(impact)}), '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with ' + Story.TEXT['story.lock.hit'] /* (part of an English sentence) */); if (game.lk != K) return } }
 	/* the patron's ships, once a visit; and who comes through the ring */
 	if (K.help && !K.help.some(n => game.npcs.includes(n) || n.cs.dead)) K.help = null;
 	if (!K.help) { const l = Td.help(P, Math.random); if (l.length && wingKeeps()) { place(l); K.help = l.filter(n => n.cs); const war = l.filter(n => !n.mends), big = l.find(n => n.mends); lkPlace(war, [2500, 3500], 2500); if (big && big.cs) { big.s.p = add(add(L.pos, mul(L.n, 5000)), mul(L.x, 5500)); big.pos = big.s.p; big.home = big.s.p.slice(); big.s.q = Sc.lookRotation(L.y, L.n) } say(Td.helpLine(P, H.fmtDist(A.mend.reach)), '#7fd1a8') } }

@@ -15,7 +15,8 @@ story's frame, is built (track K). **M6.4, Act I, is built (2026-12-28, track rs
 story is open to players as far as Act I's end.** **M6.5, Act II, is built (2026-12-29, track rs; `vaults.js`, the note
 `rs-act-two.md`): the story is open as far as Act II's end.** **M6.6, Act III, is built (2026-12-29, track rs; `tide.js`, the
 note `rs-act-three.md`): the story is open as far as the Echo's end.** **M6.7, the endings and after, is built (2026-12-29, track rs; `ending.js`, the
-note `rs-endings.md`): the story can be played to its end.** Left: its words in the other eight languages, and M6.8, the release. Numbers are starting values for playtests.
+note `rs-endings.md`): the story can be played to its end.** **Its words are in all nine
+languages (2026-12-30, track rs; `storywords/`, the note `rs-languages.md`).** Left: M6.8, the release, which is the owner's. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -34,7 +35,8 @@ note `rs-endings.md`): the story can be played to its end.** Left: its words in 
   slow near the Maw.)
 - **4 and 5:** 6 to 12 woken anchorages, and no colonies in the Core.
 - **6:** (a): patrons sell no Precursor work. (Wasteland ports sell it, which is another plan's.)
-- **7:** English first, every line an i18n key, the other languages in a following PR.
+- **7:** English first, every line an i18n key, the other languages in a following PR. (Built: `storywords/`, one file for each language,
+  by the story's own keys.)
 - **11:** after the story the Core's black holes lead to fixed places, there only.
 - **14:** the optional tutorial and prologue ([plan-rifthelm-prologue.md](plan-rifthelm-prologue.md)) takes the rumour's place.
   Act I still begins in the Rift, for pilots who skipped the prologue too.

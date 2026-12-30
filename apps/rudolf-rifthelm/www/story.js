@@ -22,13 +22,14 @@
    - Places, by seeded draws over the galaxy's own data, so every save has the same: three vaults (Core ruin systems
      with a site that can be landed at, spread round the Maw), the Lock (at the Maw, standing still at three of its
      radii, three docks), and two to four anchorages that wake near each vault.
-   Text is through keys (TEXT: English; a key not there shows as itself), written round placeholders the game fills.
+   Text is through keys (TEXT: English; a key not there shows as itself), written round placeholders the game fills. LINES has the
+   same keys in the other eight languages (storywords/es.js and its fellows put them in); one that is missing there is said in English.
    Pure functions. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
-const G = req('galaxy.js', 'RiftGalaxy'), St = req('sites.js', 'RiftSites');
+const G = req('galaxy.js', 'RiftGalaxy'), St = req('sites.js', 'RiftSites'), I = req('i18n.js', 'RiftI18n');
 /* open: whether the story can begin; built: the last act that can be played through; endings: whether the Lock can be set (M6.7). vaults: how many; vaultR: how far from
    the Maw they are looked for (pc); wake: anchorages that wake by each vault, and within how far (pc); lock: its
    place, in the Maw's radii, and its docks; lodestones: how many are read; bearingsFor3: the bearings that begin Act III */
@@ -188,8 +189,17 @@ const TEXT = {
 	'story.l.set.seal': 'The Lock is sealed.', 'story.l.set.bind': 'The Lock is bound to you.', 'story.l.set.give': 'The Lock is set, and its records given.',
 	'story.steward': 'Steward', 'story.steward.silent': 'The docking computer answers and nothing else does.', 'story.steward.hears': 'Something in the docking computer turns towards the lodestone you carry.',
 	'story.steward.hear': 'Hear it', 'story.steward.known': 'The Steward waits.',
-	'story.patron.power': 'a great power', 'story.patron.marshals': 'the Interstellar Marshals', 'story.patron.freeport': 'a free port', 'story.patron.syndicate': 'a syndicate', 'story.patron.nobody': 'nobody'};
-const text = (key, fill) => (TEXT[key] == null ? key : TEXT[key]).replace(/\{(\w+)\}/g, (m, k) => fill && fill[k] != null ? String(fill[k]) : '…');
+	'story.patron.power': 'a great power', 'story.patron.marshals': 'the Interstellar Marshals', 'story.patron.freeport': 'a free port', 'story.patron.syndicate': 'a syndicate', 'story.patron.nobody': 'nobody',
+	/* (what sentences are put together from, and what the game says round the story) */
+	'story.the': 'the {name}', 'story.whoever': 'whoever holds it', 'story.edge': 'the Hearth’s edge', 'story.and': ' and ', 'story.pilot': 'pilot', 'story.maw': 'The Maw',
+	'story.tell.began': 'Journal: {name}. {text}', 'story.tell.done': 'Journal: {name} · done', 'story.tell.step': 'Journal: {name} · {n} of {need}', 'story.begun': 'begun day {d}', 'story.plot': 'Plot a route to {place}', 'story.noplace': 'The journal names no place yet'};
+const LINES = {};   /* {language: {key: text}} */
+const line = key => { const L = I && LINES[I.lang()]; return L && L[key] || (TEXT[key] == null ? key : TEXT[key]) };
+/* a power's name in a sentence: English says "the", the others have the name by itself */
+const the = name => text('story.the', {name: String(name).replace(/^The /, '')});
+/* is it the Steward who says this line? (its name stands before what it says) */
+const speaks = l => { const n = text('story.steward'); return String(l).startsWith(n) && /^\s?[:：]/.test(String(l).slice(n.length)) };
+const text = (key, fill) => line(key).replace(/\{(\w+)\}/g, (m, k) => fill && fill[k] != null ? String(fill[k]) : '…');
 /* what there is has been played through, and the next is not built yet (the tide lasts until the Lock is set, and the anchorages
    can be held as long as it does: neither is waited for) */
 const waiting = P => { const S = state(P); return !!S && S.a > 0 && S.a <= STORY.built && MISSIONS.some(M => closed(M) && !S.m[M.id]) && MISSIONS.every(M => closed(M) || done(S, M.id) || (M.act == 3 && ['tide', 'holding'].includes(M.id))) };
@@ -200,7 +210,7 @@ const WHERE = {};
 function journal(P, pl) {
 	const S = state(P); if (!S || !begun(P)) return null;
 	pl = pl || places();
-	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || (M.id == 'setting' && !WHERE.setting) ? {star: 'heart', name: 'The Maw'} : M.id == 'vaults' && !WHERE.vaults ? V[Math.min(2, S.b)] : WHERE[M.id] ? WHERE[M.id](P) : M.id == 'nearside' && S.n ? near(S) : null;
+	const V = pl.vaults, name = i => V[i] ? V[i].name : '…', where = M => M.obj.kind == 'go' || M.obj.kind == 'survey' ? V[M.obj.kind == 'go' ? +String(M.obj.star).slice(6) || 0 : M.obj.vault] : M.id == 'lock' || M.id == 'echo' || (M.id == 'setting' && !WHERE.setting) ? {star: 'heart', name: text('story.maw')} : M.id == 'vaults' && !WHERE.vaults ? V[Math.min(2, S.b)] : WHERE[M.id] ? WHERE[M.id](P) : M.id == 'nearside' && S.n ? near(S) : null;
 	const current = MISSIONS.filter(M => on(S, M.id)).map(M => { const w = where(M); return {id: M.id, act: M.act, name: text('story.m.' + M.id), text: w && w.text || text('story.m.' + M.id + '.do', {n: S.o[M.id] || 0, place: w ? w.name : name(0), place2: name(2)}), place: w ? {star: w.star, name: w.name} : null} });
 	{ const w = S.s && WHERE.archive ? WHERE.archive(P) : null; if (w) current.push({id: 'archive', act: 4, name: text('story.m.archive'), text: w.text, place: {star: w.star, name: w.name}}) }   /* (after the setting: the Lock's own vault, for as long as the pilot likes: ending.js) */
 	const learned = [];
@@ -284,6 +294,6 @@ function find() {
 /* the journal's heading on the pause screen, which is translated (i18n.js add; the story's own text is in English first, through its keys) */
 const WORDS = {'Journal': {es: 'Diario', pt: 'Diário', fr: 'Journal', de: 'Logbuch', ru: 'Журнал', zh: '日志', ja: '航海日誌', ko: '일지'}};
 if (!isNode && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
-const RiftStory = {WORDS, STORY, PATRONS, SETTINGS, MISSIONS, KINDS, TEXT, open, fresh, state, begun, clean, pack, progress, byId, AFTER, event, text, waiting, WHERE, journal, target, QUIET, awake, asleep, closed, lodestones, steward, docked, hear, patrons, places, find};
+const RiftStory = {WORDS, STORY, PATRONS, SETTINGS, MISSIONS, KINDS, TEXT, LINES, open, fresh, state, begun, clean, pack, progress, byId, AFTER, event, text, the, speaks, waiting, WHERE, journal, target, QUIET, awake, asleep, closed, lodestones, steward, docked, hear, patrons, places, find};
 if (isNode) module.exports = RiftStory; else root.RiftStory = RiftStory;
 })(typeof window != 'undefined' ? window : this);
