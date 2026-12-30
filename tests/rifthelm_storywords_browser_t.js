@@ -20,7 +20,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 		for (const l of LANGS) {
 			await lang(l); await screen('contacts'); const c = await card('steward'), want = await f.evaluate(() => ['story.steward', 'story.set.head', 'story.set.bind', 'story.set.leave.do'].map(k => RiftStory.text(k)));
 			if (!c || !c.wide || want.some(w => !c.text.includes(w.replace(/\s+/g, ' '))) || /…|undefined|story\.|Riftborn no longer|Lock/.test(c.text)) bad.push([l, c]); await shot('steward-' + l);
-			await screen('status'); const j = await card('journal'), jw = await f.evaluate(() => ['story.journal', 'story.title', 'story.act.3', 'story.learned'].map(k => RiftStory.text(k)).concat(RiftStory.text('story.plot', {place: ''}).trim()));
+			await screen('status'); const j = await card('journal'), jw = await f.evaluate(() => ['story.journal', 'story.title', 'story.act.3', 'story.learned'].map(k => RiftStory.text(k)).concat(RiftStory.text('story.plot', {place: '|'}).split('|').map(x => x.trim()).filter(Boolean)));
 			if (!j || !j.wide || jw.some(w => !j.text.toLowerCase().includes(w.toLowerCase())) /* (its headings are in capitals) */ || /…|undefined|story\.|Plot a route|begun day/.test(j.text)) jb.push([l, j, jw]); await shot('journal-' + l);
 		}
 		ok('1. in each of the eight the Steward asks in that language, every way said, nothing in English and nothing cut off', LANGS.length == 8 && !bad.length && /How should the Lock be set/.test(en.s), bad.slice(0, 2));
@@ -37,6 +37,9 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 			return {l, k, n: all.length, one: got.includes(flat(C.line1)), two: got.includes(flat(C.line2)), out: all.filter(d => d.t.length > 3 && (flat(C.line1).includes(flat(d.t)) || flat(C.line2).includes(flat(d.t))) && (d.r > d.W - 16 || d.y > d.H - 8)).map(d => d.t)} }, [l, make]);
 		const cards = []; for (const l of ['en'].concat(LANGS)) for (const k of ['rival', 'near', 'lock']) { cards.push(await rows(l, k)); if (k == 'rival' && (l == 'en' || l == 'fr' || l == 'ja')) await shot('card-' + l) }
 		ok('4. the target cards\' lines are whole and stay on the screen, in all nine', cards.length == 27 && cards.every(c => c.one && c.two && !c.out.length), cards.filter(c => !c.one || !c.two || c.out.length).slice(0, 6));
+		/* and on a phone */
+		await pg.setViewportSize({width: 844, height: 390}); await sleep(300); await f.evaluate(() => { RiftDebug.game.settings.touch.show = 'on'; window.dispatchEvent(new Event('resize')) }); const small = []; for (const l of ['en'].concat(LANGS)) { small.push(await rows(l, 'rival')); if (l == 'ru') await shot('small-' + l) } await pg.setViewportSize({width: 1280, height: 720});
+		ok('4b. ...and on a phone, with the touch controls', await f.evaluate(() => !!RiftDebug.game.hudData.touchUI) && small.length == 9 && small.every(c => c.one && c.two && !c.out.length), small.filter(c => !c.one || !c.two || c.out.length).slice(0, 6));
 		ok('5. the language changes nothing the save keeps but what was done', await f.evaluate(k => { const a = JSON.parse(k), b = RiftStory.pack(RiftDebug.game.P.story); return a.n == b.n && a.p == b.p && JSON.stringify(a.w) == JSON.stringify(b.w) && b.s == 'seal' }, kept));
 		ok('6. no errors', !errs.length, errs.slice(0, 4));
 	} finally { await close() }

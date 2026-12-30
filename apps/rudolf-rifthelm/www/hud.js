@@ -307,8 +307,8 @@ function phonePlaces(W, H, h, k, more) {
 /* text in lines (cruisewords.js), where that is loaded */
 const wrapText = (q, room, measure) => root.RiftCruiseWords ? root.RiftCruiseWords.wrap(q, room, measure) : [String(q)];
 /* the target card's docking lines, each in as many rows as it needs (a long one ran off the screen): [{t, line1: is it the first line's}] */
-function dockRows(ctx, d, room) {
-	const L = [], put = (q, one) => { if (!q) return; if (root.RiftSectors) q = root.RiftSectors.show(q); ctx.font = (one ? '600' : '500') + ' 12px ' + SANS; const w = wrapText(q, room, x => ctx.measureText(x).width); (w.length ? w : ['']).forEach(t => L.push({t, one})) };
+function dockRows(ctx, d, room, size) {
+	const L = [], put = (q, one) => { if (!q) return; if (root.RiftSectors) q = root.RiftSectors.show(q); ctx.font = (one ? '600' : '500') + ' ' + size + 'px ' + SANS; const w = wrapText(q, room, x => ctx.measureText(x).width); (w.length ? w : ['']).forEach(t => L.push({t, one})) };
 	put(d.line1, true); put(d.line2, false); return L;
 }
 /* (cruise plan, Part 8) a first-time hint: its title, what does more of it, and its text in lines, under the messages. Where
@@ -482,7 +482,9 @@ function draw(ctx, W, H, h, t) {
 	if (phone && h.contest) h = Object.assign({}, h, {scanner: null, combat: null, target: null, system: null});   /* (cruise plan, Part 8: on a phone the contest's meter has the top of the screen, and nothing over it) */
 	const cxk = W / 2, small2 = W < 700 || phone;
 	const lift = side => h.touchUI && h.touchUI.top ? (h.touchUI.top[side] - 8) / k0 : H - 16;
-	const DR = h.target && h.target.dock ? dockRows(ctx, h.target.dock, (small2 ? 210 : 280) - 24) : [], more = Math.max(0, DR.length - 2) * 16;   /* (the target card is so much taller) */
+	/* (the target card is so much taller; on a phone, where the room for it is small, the rows are smaller first, and three fit) */
+	let DR = h.target && h.target.dock ? dockRows(ctx, h.target.dock, phone ? h.target.wire ? 218 : 186 : (small2 ? 210 : 280) - 24, 12) : [], dStep = 18, dSize = 12, more = 0;
+	if (DR.length > 2) { if (phone) { dSize = 10; dStep = 12; DR = dockRows(ctx, h.target.dock, h.target.wire ? 218 : 186, dSize); more = Math.max(0, DR.length - 3) * dStep } else { dStep = 16; more = (DR.length - 2) * dStep } }
 	const PL = phone ? phonePlaces(W0, H0, h, k0, more) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
 	/* sound captions, above the scanner */
 	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 - (h.assault ? 38 : 0) : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
@@ -595,7 +597,7 @@ function draw(ctx, W, H, h, t) {
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
 		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', xr, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
 		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); if (!(T.wire && T.pool)) { bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) } }   /* (0.9.82: the half rings show them) */
-		DR.forEach((q, i) => text(ctx, q.t, x + 12, y + 90 + i * (more ? 16 : 18), {size: 12, col: q.one ? T.dock.col || C.text : C.muted, weight: q.one ? 600 : 500}));
+		DR.forEach((q, i) => text(ctx, q.t, x + 12, y + (dSize < 12 ? 87 : 90) + i * dStep, {size: dSize, col: q.one ? T.dock.col || C.text : C.muted, weight: q.one ? 600 : 500}));
 		if (T.note) text(ctx, T.note, x + 12, y + 108, {size: 12, col: C.muted});   /* (0.9.87) */
 	}
 	/* ---- the radial menu (held on ~): its functions round a ring, the one pointed at lit ---- */
