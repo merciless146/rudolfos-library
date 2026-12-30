@@ -23,6 +23,7 @@ const G = window.RiftGalaxy, F = window.RiftFactions, E = window.RiftEconomy, S 
 	C = window.RiftCombat, En = window.RiftEncounters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Ins = window.RiftInsurance, T = window.RiftTravel, Hg = window.RiftHangar, Ct = window.RiftContracts, Sp = window.RiftShipPlan, Cb = window.RiftContraband, Ca = window.RiftCareer, Cl = window.RiftCloak;
 const Ro = window.RiftRoles, Sz = window.RiftSizeView, Me = window.RiftMeshes, Pa = window.RiftPaints;   /* (0.9.61) the paint shop */
 const At = window.RiftArtificer;   /* (the crafting plan: who makes things from blueprints) */
+const Af = window.RiftArtFind;   /* (its Part 4: where the nearest one is, and what the blueprints still need) */
 const Wo = window.RiftWork;   /* (the board of a Wasteland system's port) */
 const Ro_ = null;   /* (0.9.52) ships' role profiles; (0.9.53) their size profiles */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -509,14 +510,42 @@ function upgrades(at) {
 	return part(true, 'Upgrades: fitted to the ' + esc(env.hullShip.name)) + part(false, 'Upgrades: in storage here')
 		+ '<p class="muted small">Each step makes a module ' + Math.round(O.UP.k * 100) + '% stronger for ' + Math.round(O.UP.draw * 100) + '% more power, and what you pay counts in its price. Here to step ' + a + (b ? '; Precursor work to step ' + b : '; Precursor work from technology level 4') + '. Recycling a module loses its steps. Not for contraband, mining lasers, missile racks, cargo racks or scanners.</p>';
 }
+/* (the plan's Part 4: artfind.js) the nearest artificer the pilot knows of, and who has the goods their blueprints need. Kept
+   until the day, the place, what is held or what is known changes: looking takes a while */
+let FOUND = {k: null, of: null, near: {}, plan: null};
+function finding() {
+	const me = P(), X0 = me.explore || {}, k = [env.star.id, Math.floor(env.day), Object.keys(X0.sys || {}).length, Object.keys(X0.seen || {}).length, (me.colonies || []).map(c => c.stage + (c.builds || []).filter(b => b.done).length).join(), F.majors().map(m => O.understands(me, env.ship, m.id) ? 1 : 0).join(''), env.hullShip.id, JSON.stringify(me.blueprints || []), JSON.stringify(me.cargo || {})].join('|');
+	if (FOUND.k !== k || FOUND.of !== me) FOUND = {k, of: me, near: {}, plan: null}; return FOUND;
+}
+const findOpts = () => ({origin: P().origin, speaks: o => O.understands(P(), env.ship, o), events: env.warEvents ? env.warEvents() : []});
+const artNear = level => { const f = finding(); return f.near[level] !== undefined ? f.near[level] : (f.near[level] = Af.nearest(P(), env.star, env.day, Object.assign(findOpts(), {level}))) };
+const away = x => x.star.id == env.star.id ? 'in this system' : x.other ? (env.star.rift ? 'outside the Rift' : 'in the Rift') : pc([env.star.x, env.star.y, env.star.z], [x.star.x, x.star.y, x.star.z]).toFixed(1) + ' pc from here';
+const goThere = x => x.star.id != env.star.id && env.plotTo ? '<button class="pt-ghost" data-act="findplot" data-k="' + esc(x.star.id) + '" aria-label="Plot a route to ' + esc(x.star.name) + '">Plot a route</button>' : '';
+/* a line of the card: the nearest of a level, with a route to it. head: what it is for */
+function artNearRow(level, head) {
+	if (env.school || !Af) return ''; const x = artNear(level);
+	return x ? '<div class="pt-claim" data-near="' + level + '"><div><b>' + head + ': ' + esc(x.star.name) + '</b><span class="muted small">Technology level ' + x.level + ' · ' + away(x) + '</span></div>' + goThere(x) + '</div>' : '<p class="muted small">' + head + ': none that you know of.</p>';
+}
+/* the Status screen's blueprints: what each still needs, who can make it, and which port you have been to has the goods */
+function blueprintBlock() {
+	const me = P(); if (!(me.blueprints || []).length || env.school || !Af) return '';
+	const f = finding(), pl = f.plan || (f.plan = Af.plan(me, env.star, env.hullShip, env.day, findOpts()));
+	const rows = pl.rows.map(r => '<div class="pt-claim"><div><b>' + esc(r.name) + (r.n > 1 ? ' × ' + r.n : '') + '</b><span class="muted small">' + (r.size ? 'For a ship of size ' + r.size + ', as the one you fly · ' : '') + (r.short.length ? 'Still needed: ' + r.goods.filter(g => g.have < g.need).map(g => (g.need - g.have) + '&nbsp;t ' + esc(g.good)).join(', ') : 'You have all its goods') + '</span><span class="muted small">'
+		+ (r.at ? 'Nearest artificer for it: ' + esc(r.at.star.name) + ', ' + away(r.at) : 'You know of no artificer for it (technology level ' + r.level + (r.level < At.TECH.most ? ' or over' : '') + ')') + '</span></div>' + (r.at ? goThere(r.at) : '') + '</div>').join('');
+	const goods = pl.goods.filter(g => g.at).map(g => '<div class="pt-claim" data-good-at="' + esc(g.good) + '"><div><b>' + esc(g.good) + '</b><span class="muted small">' + esc(g.at.star.name) + (g.at.port.surface ? ', ' + esc(g.at.port.name) : '') + ' · ' + away(g.at) + ' · ' + g.at.stock + ' t today</span></div>' + goThere(g.at) + '</div>').join('')
+		+ (l => l.length ? '<p class="muted small" id="goodsNone">No port you have been to has these today: ' + l.map(g => esc(g.good) + (g.rift ? g.good == 'Precursor Relics' ? ' (from the ruins of the Rift)' : ' (mined in the Rift)' : '')).join(', ') + '.</p>' : '')(pl.goods.filter(g => !g.at));
+	return '<div id="blueprints"><h2>Blueprints</h2>' + rows + (goods ? '<h3>Where the goods are</h3>' + goods : '') + '</div>';
+}
 function artificer() {
 	const at = artAt(), bps = P().blueprints || [], card = (h, t) => '<section class="pt-card" id="ptArtificer"><h2>Artificer' + h + '</h2>' + t + '</section>';
 	if (!at) return '';
-	if (!at.artificer) return card('', '<p class="muted small">None in this system: its technology level is ' + at.level + ', and artificers work ' + (at.level < At.FROM ? 'where it is ' + At.FROM + ' or more' : 'only at ports with storage') + '. Every capital has one, and most living worlds\' stations.' + (bps.length ? ' You hold ' + bps.length + ' blueprint' + (bps.length == 1 ? '' : 's') + '.' : '') + '</p>');
+	/* (what the blueprints held need at most: the nearest of that level too, where the nearest of all is not) */
+	const most = Math.max(0, ...bps.map(At.needs)), forMost = have => most > have ? artNearRow(most, 'For ' + At.WORK[most]) : '', first = !at.artificer && !env.school && Af ? artNear(At.FROM) : null;
+	if (!at.artificer) return card('', '<p class="muted small">None in this system: its technology level is ' + at.level + ', and artificers work ' + (at.level < At.FROM ? 'where it is ' + At.FROM + ' or more' : 'only at ports with storage') + '. Every capital has one, and most living worlds\' stations.' + (bps.length ? ' You hold ' + bps.length + ' blueprint' + (bps.length == 1 ? '' : 's') + '.' : '') + '</p>' + artNearRow(At.FROM, 'The nearest you know of') + forMost(first ? first.level : most));
 	if (!At.here(at, env.port)) return card(' · technology level ' + at.level, '<p class="muted small">This system\'s artificer works at its main port, ' + (at.main.surface ? esc(at.main.name) : 'the one in space') + '.</p>');
 	const fits = At.fitters(P(), env.hullShip, env.place, env.day), rowsOf = (bp, j) => !At.isCore(bp) ? artRow(bp, j, at) : (at.level < At.needs(bp) ? fits.slice(0, 1) : fits).map(f => artRow(bp, j, at, f)).join('');
 	const rows = f => bps.map((bp, j) => f(bp) ? rowsOf(bp, j) : '').join(''), mods = rows(bp => bp.id != 'hull'), ships = rows(bp => bp.id == 'hull');
-	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold; and upgrades modules you own, with no blueprint.</p>'
+	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold; and upgrades modules you own, with no blueprint.</p>' + forMost(at.level)
 		+ (mods ? '<h3>Modules and weapons</h3>' + mods : '') + (ships ? '<h3>Ships</h3>' + ships : '')
 		+ (bps.length ? '' : '<p class="muted small">You hold no blueprints. A surveyed ruin sometimes gives one for an alien module; the Precursors\' come from the ruins and vaults of the Rift.</p>')
 		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to a ship\'s size: the one you are flying, or one you have stored at this port. For a Precursor ship, trade yours in or store it here; your cargo comes with you. Modules go to storage here.</p>' + upgrades(at));
@@ -1123,7 +1152,7 @@ function status() {
 		+ '<h2>Ship</h2>' + fittedBlock() + '<dl><dt>Hull</dt><dd>' + esc(env.ship.name + ' ' + env.ship.size + ' ' + env.ship.role) + '</dd><dt>Jump</dt><dd>' + (env.ship.jump ? env.ship.jump + ' pc' : 'none') + '</dd><dt>Fuel</dt><dd>' + cellsTxt() + '</dd><dt>Hull</dt><dd>' + Math.round(hull() * 100) + '%</dd><dt>Modules down</dt><dd>' + M.alerts(env.fit).length + '</dd></dl>'
 		+ (Object.keys(me.refinery || {}).length ? '<h2>Refinery bins</h2>' + Object.entries(me.refinery).map(([g, t]) => '<div class="pt-claim"><span>' + g + ' · ' + t.toFixed(2) + ' t</span><button class="pt-ghost" data-act="purge" data-g="' + g + '">Empty the bin</button></div>').join('') : '')
 		+ journalBlock()
-		+ '<h2>' + (env.school ? esc(env.school.text('jobs')) : 'War missions') + '</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + (rumourList() ? '<h2>Rumours</h2>' + rumourList() : '') + '</section>'
+		+ '<h2>' + (env.school ? esc(env.school.text('jobs')) : 'War missions') + '</h2>' + ((me.missions || []).map(m => '<p><b>' + esc(m.text) + '</b><br><span class="small">' + esc(En.need(m)) + ' · due day ' + m.due + ' · ' + money(m.reward, m.currency) + '</span></p>').join('') || '<p class="muted">None. Take contracts at a bulletin board.</p>') + blueprintBlock() + (rumourList() ? '<h2>Rumours</h2>' + rumourList() : '') + '</section>'
 		+ '<section class="pt-card pt-table"><h2>Reputation</h2>' + reps.map(m => { const v = Math.round(me.rep[m.id] || 0), t = R.tier(v); return '<div class="pt-rep"><span>' + Fl.img(m, 14) + esc(m.name.replace(/^The /, '')) + '</span><span class="num">' + (v > 0 ? '+' : '') + v + '</span><span class="' + (v >= 100 ? 'good' : v < -100 ? 'bad' : 'muted') + '">' + t + '</span></div>' }).join('') + (env.school ? '<p class="muted small" style="padding:8px 14px">' + esc(env.school.text('rep')) + '</p>' : '') + '</section></div>';
 }
 
@@ -1152,7 +1181,7 @@ function click(e) {
 	if (act == 'launch') { const l = env.onLaunch; close(); l(); return }
 	if (act == 'tankfuel') { if (env.tankFromHold && env.tankFromHold()) render(); return }   /* (0.9.1) */
 	if (act == 'refuel') { const c = Tr.refuelCost(env.ship, env.fuel(), mkt), r = Tr.pay(me, c, here(), d); if (r.ok) { env.setFuel(1); env.say('Refuelled: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to refuel') }
-	if (lockedHere() && act && !['refuel', 'launch', 'purge', 'storyplot', 'storywarn'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
+	if (lockedHere() && act && !['refuel', 'launch', 'purge', 'storyplot', 'storywarn', 'findplot'].includes(act)) { env.say('Untranslated: you can\'t make yourself understood here. Fit a linguistic decoder for the ' + O.langName(O.langOf(holder())) + '.'); env.cue('refused'); return }
 	if (act == 'repair') { const c = Tr.repairCost(env.ship, env.fit, mkt, d, hull()), r = Tr.pay(me, c, here(), d); if (r.ok) { M.repair(env.fit); me.combat = Object.assign(me.combat || {}, {hull: 1}); env.say('Repaired: ' + money(r.amount, r.code)); env.cue('clearance') } else env.say('Not enough ' + r.code + ' to repair') }
 	if (act == 'buy') { const n = t.dataset.n == 'max' ? Tr.canBuy(me, env.ship, mkt, sel.good, d) : 1, r = Tr.buy(me, env.ship, mkt, sel.good, n, d); if (r.ok) { env.say('Bought ' + r.qty + ' t ' + sel.good + ' for ' + money(r.paid.amount, r.paid.code)); env.cue('tick') } }
 	if (act == 'sell') { const n = t.dataset.n == 'all' ? Tr.canSell(me, mkt, sel.good) : 1, r = Tr.sell(me, mkt, sel.good, n, d); if (r.ok) { env.say('Sold ' + r.qty + ' t ' + sel.good + ' for ' + money(r.got.amount, r.got.code) + (Math.abs(r.profit) > 0.5 ? ' (' + (r.profit > 0 ? '+' : '') + fmt(r.profit) + ' SU)' : '')); env.cue('tick') } }
@@ -1214,6 +1243,7 @@ function click(e) {
 		env.say(!r.ok ? r.why : r.act == 'warrant' ? 'The ' + nm(o) + ' take ' + r.p.n + ' in, and pay the warrant.' : r.act == 'late' ? r.p.n + ' is ashore at last. ' + (r.p.f ? 'The ' + nm(r.p.f) + ' had given them up, and think less of you.' : 'Nobody pays: it took too long.') : r.p.n + ' is safe ashore.' + (r.p.f ? ' The ' + nm(r.p.f) + ' thank you: your standing rises.' : '')); env.cue(r.ok ? 'docked' : 'refused');
 	}
 	if (act == 'ownplot') { const o = window.RiftSalvage.owns(me).find(q => q.id == t.dataset.k), x = o && G.inRealm(o.star.startsWith('R:') ? 'rift' : 'normal', () => T.starAt(o.star, o.at)); env.cue(x && env.plotTo(x) ? 'tick' : 'refused') }
+	if (act == 'findplot') { const x = Af.star(t.dataset.k); env.cue(x && env.plotTo(x) ? 'tick' : 'refused') }
 	if (act == 'rumourplot') { const x = Yd().rumours(me, d, env.warEvents()).find(q => q.id == t.dataset.k); env.cue(x && env.plotTo(x.star) ? 'tick' : 'refused') }
 	if (act == 'corepack') {
 		const Kc = window.RiftCore, id = t.dataset.k; if (!Kc || !Kc.sells(env.star, env.port) || !Kc.offers(me, env.star, env.port, d, env.coreTarget).some(o => o.id == id && !o.owned)) return;

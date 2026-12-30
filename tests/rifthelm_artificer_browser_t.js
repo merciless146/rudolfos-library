@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 (async () => {
 	const {pg, f, errs, close} = await start(+(process.argv[2] || 8996));
 	const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await f.evaluate(() => { const c = document.getElementById('ptArtificer'); if (c) c.scrollIntoView() }); await sleep(300); await pg.screenshot({path: path.join(SHOTS, n + '.png')}) } };
-	const card = () => f.evaluate(() => { const c = document.getElementById('ptArtificer'); return c ? {t: c.innerText.replace(/\s+/g, ' '), rows: [...c.querySelectorAll('.pt-claim:not([data-up])')].map(r => ({t: r.innerText.replace(/\s+/g, ' '), on: !r.querySelector('button').disabled}))} : null });
+	const card = () => f.evaluate(() => { const c = document.getElementById('ptArtificer'); return c ? {t: c.innerText.replace(/\s+/g, ' '), rows: [...c.querySelectorAll('.pt-claim:not([data-up]):not([data-near])')].map(r => ({t: r.innerText.replace(/\s+/g, ' '), on: !r.querySelector('button').disabled}))} : null });
 	const contacts = async () => { await f.click('#port [data-screen="station"]'); await sleep(150); const s = await f.evaluate(() => document.querySelector('#port .pt-main').innerText.replace(/\s+/g, ' ')); await f.click('#port [data-screen="contacts"]'); await sleep(300); return s };
 	const dock = async id => { await f.evaluate(id => { const D = RiftDebug; D.enterStar(id == 'home' ? RiftDebug.game.home.star : window[id]); D.game.cruise.on = false; D.step(2, true); D.dock() }, id); await sleep(700) };
 	try {
@@ -56,7 +56,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 		const by = r => c3.rows.find(x => r.test(x.t));
 		ok('9. at a level 3 port: the alien module can be made, the Precursor work is listed and says which level makes it', X.l3 && /level 3 of 5 · artificer/.test(s3) && by(/^Alien relay/).on && !by(/^Precursor shield/).on && /technology level 4 and over/.test(by(/^Precursor shield/).t) && /technology level 5\./.test(by(/Precursor hull/).t), {s3: s3.slice(0, 300), c3});
 		await dock('L1'); const s1 = await contacts(), c4 = await card(); await shot('level1');
-		ok('10. at a level 1 port: none, why, and where they are found; nothing to press', X.l1 && /level 1 of 5(?! · artificer)/.test(s1) && /None in this system/.test(c4.t) && /Every capital has one/.test(c4.t) && !c4.rows.length, {s1: s1.slice(0, 300), c4});
+		ok('10. at a level 1 port: none, why, and where they are found; nothing to make', X.l1 && /level 1 of 5(?! · artificer)/.test(s1) && /None in this system/.test(c4.t) && /Every capital has one/.test(c4.t) && await f.evaluate(() => !document.querySelector('#ptArtificer [data-act="bpbuild"], #ptArtificer [data-act="modup"]')), {s1: s1.slice(0, 300), c4});
 		ok('11. no errors', !errs.length, errs.join(' | '));
 	} catch (e) { ok('ran to the end', false, String(e && e.stack || e)) }
 	await close(); done();

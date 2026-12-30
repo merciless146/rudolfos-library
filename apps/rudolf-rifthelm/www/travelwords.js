@@ -91,6 +91,9 @@ const LIST = {
 	'Ship graveyard, there for good: {w}': ['Cementerio de naves, permanente: {w}', 'Cemitério de naves, permanente: {w}', 'Cimetière de vaisseaux, permanent : {w}', 'Schiffsfriedhof, dauerhaft: {w}', 'Кладбище кораблей, постоянное: {w}', '飞船坟场（永久）：{w}', '船の墓場（常在）：{w}', '함선 무덤(영구): {w}'],
 	'Ship graveyard, 1 day left: {w}': ['Cementerio de naves, queda 1 día: {w}', 'Cemitério de naves, resta 1 dia: {w}', 'Cimetière de vaisseaux, encore 1 jour : {w}', 'Schiffsfriedhof, noch 1 Tag: {w}', 'Кладбище кораблей, остался 1 день: {w}', '飞船坟场，剩余 1 天：{w}', '船の墓場、残り1日：{w}', '함선 무덤, 1일 남음: {w}'],
 	'Ship graveyard, {n} days left: {w}': ['Cementerio de naves, quedan {n} días: {w}', 'Cemitério de naves, restam {n} dias: {w}', 'Cimetière de vaisseaux, encore {n} jours : {w}', 'Schiffsfriedhof, noch {n} Tage: {w}', 'Кладбище кораблей, осталось дней: {n}: {w}', '飞船坟场，剩余 {n} 天：{w}', '船の墓場、残り{n}日：{w}', '함선 무덤, {n}일 남음: {w}'],
+	/* ---- a system's technology level, on the star map (artfind.js) ---- */
+	'Technology level {n}': ['Nivel tecnológico {n}', 'Nível tecnológico {n}', 'Niveau technologique {n}', 'Technologiestufe {n}', 'Технологический уровень {n}', '科技等级 {n}', '技術レベル {n}', '기술 수준 {n}'],
+	'Technology level {n} · artificer': ['Nivel tecnológico {n} · artífice', 'Nível tecnológico {n} · artífice', 'Niveau technologique {n} · maître artisan', 'Technologiestufe {n} · Meisterschmied', 'Технологический уровень {n} · мастер', '科技等级 {n} · 巧匠', '技術レベル {n} · 名工', '기술 수준 {n} · 장인'],
 	'Sector': ['Sector', 'Setor', 'Secteur', 'Sektor', 'Сектор', '星区', 'セクター', '섹터'],
 	/* ---- the map's list of the black holes within reach (plan-rifthelm-drydock-sectors.md, Part 10) ---- */
 	'Holes': ['Agujeros', 'Buracos', 'Trous', 'Löcher', 'Дыры', '黑洞', 'BH一覧', '블랙홀'],

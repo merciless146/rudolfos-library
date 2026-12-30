@@ -8,14 +8,14 @@ lights that some of these colour and the Wasteland worlds' ship graveyards are i
 **Status:** Part 3 built as data (2026-12-27, the PR of branch `tw-lithium-sodium`; "Part 3 as built" below): lithium and
 sodium are goods, in the worlds' and rings' materials and in the markets. The lights' colours from them are the Ultra
 worlds plan's Part 8 (another piece of work). The rest of Part 3 (asteroid belts, hotspots, deposits in the ground)
-built (2026-12-28, track rr, the PR of branch `rr-lodes`; "The rest as built" below). Nothing else built. Crafting itself (recipes, where things are made) has no plan yet: this one fixes the
-materials it will draw on. Numbers marked *start* are starting values, to be tuned in play.
+built (2026-12-28, track rr, the PR of branch `rr-lodes`; "The rest as built" below). Crafting itself (recipes, where
+things are made) is [plan-rifthelm-crafting.md](plan-rifthelm-crafting.md): this one fixes the materials it draws on. Numbers marked *start* are starting values, to be tuned in play.
 
 **Status of Part 2:** items 1 to 4 built (2026-12-27, the PR of branch `tm-plutonium`; "Part 2 as built" below):
 plutonium is a good, high-tech markets buy uranium and make plutonium of what they receive. Item 5 built for ended wars
 in both galaxies (2026-12-27, the PR of branch `tm-graveyards`; "Item 5 as built" below), and for Wasteland systems, whose
 graveyards stand for good (2026-12-28, the PR of branch `rw-graveyards`; the Ultra worlds plan, "Part 9, item 2 as built").
-Not built: item 6, which waits for the crafting plan.
+Item 6 built with the artificer (#429, 2026-12-29).
 
 **Status of finding graveyards** (the owner's answers of 2026-12-28, "Finding graveyards" in Part 2 below): the star map's
 marks and the rumours built (2026-12-28, the PR of branch `rg-yard-marks`; "Marks and rumours as built"). The distress

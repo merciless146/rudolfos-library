@@ -168,6 +168,6 @@ function find(P, key, place, day) {
 /* is the pilot, docked at this port, where the artificer is? */
 const here = (at, port) => !!at && at.artificer && !!port && (port.id || 'orbital') == (at.main.id || 'orbital');
 
-const RiftArtificer = {UPS, upLevel, upgradable, upQuote, upgrade, TECH, FROM, mainPort, levelOf, system, here, needs, makes, isCore, fitters, whose, studied, quote, better, make};
+const RiftArtificer = {WORK, UPS, upLevel, upgradable, upQuote, upgrade, TECH, FROM, mainPort, levelOf, system, here, needs, makes, isCore, fitters, whose, studied, quote, better, make};
 if (isNode) module.exports = RiftArtificer; else root.RiftArtificer = RiftArtificer;
 })(typeof window != 'undefined' ? window : globalThis);

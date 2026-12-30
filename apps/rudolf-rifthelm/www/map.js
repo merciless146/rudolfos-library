@@ -325,7 +325,7 @@ function create() {
 	const highSel = () => M.high && M.sel && M.sel.id == M.high.star.id;
 	/* the info panel and buttons */
 	function panel(ctx, t) {
-		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (M.sel && M.info.yard ? 18 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.carrier ? 46 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
+		const small = W < 700, pw = small ? W - 32 : 340, px = 16, extra = (M.sel && (M.info || (M.info = describe(M.sel))).surface ? 18 : 0) + (M.sel && M.info.assault ? 36 : 0) + (M.sel && M.info.yard ? 18 : 0) + (M.sel && M.info.tech ? 18 : 0) + (highSel() ? 36 : 0) + (M.sel && O ? 44 : 0) + (M.sel && M.carrier ? 46 : 0) + (M.sel && M.info && M.info.sector ? 16 : 0) + (M.sel ? 40 + (M.route && M.route.ok && M.route.to == M.sel.id && M.dryAt >= 0 ? 18 : 0) : 0), ph = (small ? 230 : 214) + extra, py = H - ph - 16;
 		box(ctx, px, py, pw, ph);
 		let y = py + 22;
 		/* (0.5.3) a phone's narrow panel: a line too long for it is set smaller (down to 10 px), then clipped */
@@ -338,6 +338,7 @@ function create() {
 			text(ctx, i.owner, px + 12, y, {size: 12, col: i.ownerCol}); y += 18;
 			text(ctx, i.port, px + 12, y, {size: 12}); y += 18;
 			if (i.surface) { text(ctx, i.surface, px + 12, y, {size: 12}); y += 18 }
+			if (i.tech) { text(ctx, i.tech, px + 12, y, {size: 12, col: i.artificer ? '#c9a0ff' : C.muted}); y += 18 }   /* (artfind.js) */
 			if (i.assault) { text(ctx, i.assault[0], px + 12, y, {size: 12, weight: 600, col: '#f2d36a'}); y += 18; text(ctx, i.assault[1], px + 12, y, {size: 12, col: C.muted}); y += 18 }   /* (0.9.32) */
 			if (i.yard) { text(ctx, i.yard, px + 12, y, {size: 12, weight: 600, col: '#c9a46a'}); y += 18 }   /* (yards.js) */
 			if (highSel()) { const TT = window.RiftI18n ? window.RiftI18n.T : q => q, one = M.here && dist(at(M.here), at(s)) <= M.range; text(ctx, M.high.name, px + 12, y, {size: 12, weight: 600, col: C.cyan}); y += 18; text(ctx, one ? TT('In your jump range: {k} jumps there', {k: M.high.keys.jump}) : TT('Beyond one jump: {k} plots a route', {k: M.high.keys.route}), px + 12, y, {size: 12, col: C.cyan}); y += 18 }   /* (0.9.99) */
@@ -391,7 +392,14 @@ function create() {
 				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).concat(window.RiftVaults ? window.RiftVaults.sites(M.player, s.id) : []).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : []),
 				...(M.player && window.RiftWrecks ? window.RiftWrecks.known(M.player, s.id, M.day) : []), ...(M.player && window.RiftSalvage ? window.RiftSalvage.known(M.player, s.id, M.day) : [])]),   /* (L4.6: and the crash sites) */
 			assault: assaultLine(s), yard: yardLine(s),
-			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null}, own);
+			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null}, own ? null : techLine(s), own);
+	}
+	/* (docs/plan-rifthelm-crafting.md, Part 4; artfind.js) a system's technology level, and whether an artificer works there: where a
+	   power holds it, or the pilot has been */
+	function techLine(s) {
+		const A = window.RiftArtFind, k = A && M.player ? A.known(M.player, s, M.day) : null; if (!k) return null;
+		const say = window.RiftI18n ? window.RiftI18n.T : (q, v) => q.replace('{n}', v.n);
+		return {tech: k.artificer ? say('Technology level {n} · artificer', {n: k.level}) : say('Technology level {n}', {n: k.level}), artificer: k.artificer};
 	}
 	/* (0.9.32) a star's assault, in two lines: the one under way there, else the last ended this season */
 	function assaultLine(s) {
