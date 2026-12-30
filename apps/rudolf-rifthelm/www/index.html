@@ -5,6 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rifthelm</title>
 <style>
+/* (a big ship's overview: play.js helmList) */
+#helmList { position: absolute; z-index: 20; right: 16px; top: 190px; width: 250px; max-height: calc(100% - 190px - 215px); display: flex; flex-direction: column; background: rgba(8,14,26,0.78); border: 1px solid #2a3a5c; border-radius: 6px; font: 12px system-ui, sans-serif; color: #e8edf6; }
+#helmList[hidden] { display: none; }
+#helmList button { font: inherit; color: inherit; background: none; border: 1px solid transparent; cursor: pointer; }
+#helmList button:focus-visible { border-color: #6cc9e8; outline: none; }
+#helmList .hl-tabs { display: flex; align-items: center; gap: 2px; padding: 4px; border-bottom: 1px solid #2a3a5c; }
+#helmList .hl-tabs button { padding: 3px 8px; border-radius: 4px; color: #9fb0cc; }
+#helmList .hl-tabs button[aria-selected="true"] { background: #16233f; color: #e8edf6; }
+#helmList .hl-n { margin-left: auto; padding-right: 6px; color: #9fb0cc; font: 11px ui-monospace, monospace; }
+#helmList .hl-rows { overflow-y: auto; min-height: 0; }
+#helmList .hl-row { display: flex; width: 100%; gap: 6px; padding: 3px 8px; text-align: left; align-items: baseline; }
+#helmList .hl-row:hover { background: #16233f; }
+#helmList .hl-row.sel { background: #1d2f55; }
+#helmList .hl-k { width: 12px; color: #9fb0cc; }
+#helmList .hl-nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#helmList .hl-d { color: #9fb0cc; font: 11px ui-monospace, monospace; }
+#helmList .st-red .hl-nm { color: #e5484d; } #helmList .st-green .hl-nm { color: #7fd1a8; } #helmList .st-amber .hl-nm { color: #f2a33a; } #helmList .st-cyan .hl-nm { color: #6cc9e8; } #helmList .st-purple .hl-nm { color: #b98cff; }
+#helmList .hl-none { margin: 8px; color: #9fb0cc; }
+#helmList .hl-do { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px; border-top: 1px solid #2a3a5c; }
+#helmList .hl-do button { padding: 3px 7px; border: 1px solid #2a3a5c; border-radius: 4px; }
+#helmList .hl-do button:hover { border-color: #6cc9e8; }
 /* (a big ship's orders: play.js helmMenu) */
 #helmMenu { position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 180px; padding: 6px; background: rgba(8,14,26,0.94); border: 1px solid #2a3a5c; border-radius: 8px; font: 13px system-ui, sans-serif; color: #e8edf6; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
 #helmMenu button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 5px; padding: 6px 9px; text-align: left; cursor: pointer; }

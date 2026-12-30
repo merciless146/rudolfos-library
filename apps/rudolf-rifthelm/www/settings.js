@@ -52,7 +52,9 @@ const GROUPS = [
    Every other action of GROUPS is the small ships' alone. */
 const BIG_GROUPS = [
 	['Orders', ['bigApproach', 'bigOrbit', 'bigRange', 'bigAlign', 'bigStop']],
-	['Speed', ['bigFaster', 'bigSlower']]];
+	['Speed', ['bigFaster', 'bigSlower']],
+	['Targets', ['bigLock', 'bigUnlock', 'bigNext', 'bigOverview']],
+	['Weapons and modules', ['bigSlot1', 'bigSlot2', 'bigSlot3', 'bigSlot4', 'bigSlot5', 'bigSlot6', 'bigSlot7', 'bigSlot8', 'bigSlot9', 'bigSlot0']]];
 const SHARED = ['mode', 'map', 'route', 'home', 'showOrrery', 'scope', 'orbits', 'manifest', 'systems', 'hatch', 'radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
 const BIG = BIG_GROUPS.flatMap(g => g[1]);
 const CATEGORY = {small: 'XS/S/M Ship Controls', big: 'L/XL/Capital Controls', both: 'All ships'};
@@ -65,7 +67,8 @@ const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yaw
 function applyScheme(S, scheme) { const on = scheme == 'simple'; Object.assign(S.controls, {scheme, autoGear: true, autoLights: on, landAssist: on, autoRoute: on}) }
 const ACTION = {pitchDown: 'Pitch down', pitchUp: 'Pitch up', rollLeft: 'Roll left', rollRight: 'Roll right', yawLeft: 'Yaw left', yawRight: 'Yaw right', faster: 'Throttle up', slower: 'Throttle down', stop: 'Throttle to zero',
 	strafeL: 'Strafe left', strafeR: 'Strafe right', strafeU: 'Strafe up', strafeD: 'Strafe down', fa: 'Flight assist', gear: 'Landing gear', lights: 'Spotlights', nightVision: 'Night vision', cloak: 'Cloaking device', mode: 'Combat / analysis mode', radial: 'Radial menu', fire: 'Fire', fire2: 'Fire secondary', missile: 'Missile', flare: 'Flare', target: 'Target in reticle (hold + wheel: module)', hostile: 'Nearest hostile',
-	bigApproach: 'Approach', bigOrbit: 'Orbit', bigRange: 'Keep at range', bigAlign: 'Align', bigStop: 'Stop', bigFaster: 'Speed up', bigSlower: 'Speed down',
+	bigApproach: 'Approach', bigOrbit: 'Orbit', bigRange: 'Keep at range', bigAlign: 'Align', bigStop: 'Stop', bigFaster: 'Speed up', bigSlower: 'Speed down', bigLock: 'Lock target', bigUnlock: 'Unlock target', bigNext: 'Next locked target', bigOverview: 'Overview',
+	bigSlot1: 'Slot 1', bigSlot2: 'Slot 2', bigSlot3: 'Slot 3', bigSlot4: 'Slot 4', bigSlot5: 'Slot 5', bigSlot6: 'Slot 6', bigSlot7: 'Slot 7', bigSlot8: 'Slot 8', bigSlot9: 'Slot 9', bigSlot0: 'Slot 10',
 	navTarget: 'Next navigation target', navList: 'Navigation list (hold + wheel)', scope: 'Telescope (in cruise, at the lowest speed)', orbits: 'Orbital lines', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', chat: 'Chat: write a line', chatChannel: 'Chat: change channel', talk: 'Talk to your team (hold)', talkRoom: 'Talk to the system (hold)', help: 'Controls help', pause: 'Pause'};
 
 /* how a key or gamepad button reads */

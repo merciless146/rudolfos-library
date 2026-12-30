@@ -62,6 +62,8 @@ function fmtSpeed(v) {
 function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
 function text(ctx, s, x, y, o) { o = o || {}; if (typeof s == 'string' && root.RiftSectors) s = root.RiftSectors.show(s);   /* (an unclaimed system by its sector's name: sectors.js) */ ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic'; ctx.fillText(s, x, y) }
 /* where a big ship's speed bar is (the pointer sets it there: play.js helmDown) */
+/* a big ship's slots: a row over the speed bar, n of them (the pointer turns them on there: play.js helmDown) */
+const helmSlotRects = (W, H, n) => { const b = helmBar(W, H), w = 62, g = 4, tot = n * w + (n - 1) * g, x0 = Math.round((W - tot) / 2); return Array.from({length: n}, (_, i) => ({x: x0 + i * (w + g), y: b.y - 26 - 6 - 38, w, h: 38})) };
 const helmBar = (W, H) => { const w = Math.min(360, W - 120); return {x: Math.round((W - w) / 2), y: Math.round(H - 150 * (OPT.size || 1) - 34), w, h: 10} };   /* (over the scanner, whatever the HUD's size) */
 function bar(ctx, x, y, w, h, v, col, back) { ctx.fillStyle = back || '#1a2540'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, v)), h) }
 function triangle(ctx, x, y, col) {
@@ -732,6 +734,13 @@ function draw(ctx, W, H, h, t) {
 		if (S) { const r = S.r + 6, n = 9; ctx.save(); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9; ctx.beginPath();
 			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(S.x + sx * r, S.y + sy * (r - n)); ctx.lineTo(S.x + sx * r, S.y + sy * r); ctx.lineTo(S.x + sx * (r - n), S.y + sy * r) } ctx.stroke(); ctx.restore();
 			if (!S.ship) text(ctx, S.name + ' · ' + S.dist, S.x, Math.min(b.y - 40, S.y + r + 16), {size: 12, col: C.cyan, align: 'center'}) }   /* (a ship has its target's label already) */
+		/* the locked targets: a ring that fills as the lock comes; the active one's is doubled */
+		for (const L of M.locks || []) { ctx.save(); ctx.strokeStyle = C.red; ctx.lineWidth = 1.5; ctx.globalAlpha = L.k < 1 ? 0.6 : 0.95; ctx.beginPath(); ctx.arc(L.x, L.y, L.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * L.k); ctx.stroke();
+			if (L.k < 1) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(L.x, L.y, L.r, 0, 7); ctx.stroke() } else if (L.active) { ctx.beginPath(); ctx.arc(L.x, L.y, L.r + 5, 0, 7); ctx.stroke() } ctx.restore() }
+		/* the slots: its number, what it is, how many; lit while it is on, dim where the mode makes it safe */
+		{ const R0 = helmSlotRects(W, H, (M.slots || []).length); (M.slots || []).forEach((S0, i) => { const r = R0[i]; ctx.globalAlpha = S0.safe ? 0.45 : 1; ctx.fillStyle = S0.on ? 'rgba(108,201,232,0.28)' : C.panel; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = S0.on ? C.cyan : C.line; ctx.lineWidth = S0.on ? 1.5 : 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+			text(ctx, S0.key, r.x + 5, r.y + 13, {mono: true, size: 11, weight: 700, col: S0.on ? C.cyan : C.muted}); if (S0.n) text(ctx, (S0.held ? '×' : '') + S0.n, r.x + r.w - 5, r.y + 13, {mono: true, size: 10, col: C.muted, align: 'right'});
+			let nm = S0.name; ctx.font = '500 10px ' + SANS; while (nm.length > 3 && ctx.measureText(nm).width > r.w - 8) nm = nm.slice(0, -2) + '…'; text(ctx, nm, r.x + r.w / 2, r.y + 30, {size: 10, col: S0.on ? C.text : C.muted, align: 'center'}); ctx.globalAlpha = 1 }) }
 		ctx.fillStyle = C.panel; ctx.fillRect(b.x - 10, b.y - 26, b.w + 20, b.h + 50); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x - 9.5, b.y - 25.5, b.w + 19, b.h + 49);
 		text(ctx, M.order, b.x, b.y - 9, {size: 12, weight: 600, col: C.text}); text(ctx, M.view, b.x + b.w, b.y - 9, {mono: true, size: 10, col: C.muted, align: 'right'});
 		bar(ctx, b.x, b.y, b.w, b.h, M.speed, C.cyan); ctx.fillStyle = C.text; ctx.fillRect(Math.round(b.x + b.w * M.speed) - 1, b.y - 3, 3, b.h + 6);
@@ -745,6 +754,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {helmBar, NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {helmBar, helmSlotRects, NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

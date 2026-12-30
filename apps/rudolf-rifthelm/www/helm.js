@@ -91,10 +91,59 @@ function say(order, name, fmt) {
 	const o = order || {}, d = v => fmt ? fmt(v) : Math.round(v) + ' m';
 	return o.k == 'way' ? ['Flying on a heading'] : o.k == 'approach' ? ['Approaching', name] : o.k == 'range' ? ['Keeping at range', name, d(o.r)] : o.k == 'orbit' ? ['Orbiting', name, d(o.r)] : o.k == 'align' ? ['Aligning', name] : o.k == 'follow' ? ['Following', name] : ['Stopped'];
 }
+/* ---------- targets (Part 5) ----------
+   A big ship locks several targets at once: LOCK.most by its size. A lock takes time: LOCK.base seconds for a ship its own
+   length at LOCK.at metres, longer on a smaller or a more distant one (the square root of the lengths' ratio; the distance's
+   share of LOCK.at, between a half and three), never under LOCK.least or over LOCK.longest. Past LOCK.reach it cannot be
+   locked, and a lock is lost there. One of the locked is the active target: what the weapons fire at.
+   L: {list: [{id, t0, dur, done}], active (an id or null)}. Nothing here knows what a target is: ids only. */
+const LOCK = {most: {L: 4, XL: 6, Capital: 8}, base: 2, at: 5000, least: 1, longest: 15, reach: 30000};
+const lockMost = hull => hull && LOCK.most[hull.size] || 0;
+const lockTime = (own, theirs, dist) => clamp(LOCK.base * Math.sqrt(Math.max(1, own) / Math.max(1, theirs)) * clamp(dist / LOCK.at, 0.5, 3), LOCK.least, LOCK.longest);
+const locks = () => ({list: [], active: null});
+const lockOf = (L, id) => L.list.find(l => l.id === id) || null;
+/* begins a lock. Gives 'locking', or why not: 'has' (it is locked or being locked), 'full', 'far' */
+function lockAsk(L, id, t, most, dur, dist) {
+	if (lockOf(L, id)) return 'has'; if (dist > LOCK.reach) return 'far'; if (L.list.length >= most) return 'full';
+	L.list.push({id, t0: t, dur, done: false}); return 'locking';
+}
+function lockDrop(L, id) { const i = L.list.findIndex(l => l.id === id); if (i < 0) return false; L.list.splice(i, 1); if (L.active === id) { const d = L.list.find(l => l.done); L.active = d ? d.id : null } return true }
+/* time passes: locks complete (the first to complete is the active one if there is none), and those whose target is gone or
+   out of reach are lost. gone(id): it is no more; dist(id): how far it is. Gives [{id, what: 'locked' | 'lost'}] */
+function lockStep(L, t, gone, dist) {
+	const out = [];
+	for (const l of L.list.slice()) {
+		if (gone(l.id) || dist(l.id) > LOCK.reach) { lockDrop(L, l.id); out.push({id: l.id, what: 'lost'}); continue }
+		if (!l.done && t - l.t0 >= l.dur) { l.done = true; if (L.active == null) L.active = l.id; out.push({id: l.id, what: 'locked'}) }
+	}
+	if (L.active != null && !lockOf(L, L.active)) L.active = null;
+	return out;
+}
+/* the next locked target after the active one (round and round); makes it active */
+function lockNext(L) { const d = L.list.filter(l => l.done); if (!d.length) return null; const i = d.findIndex(l => l.id === L.active); L.active = d[(i + 1) % d.length].id; return L.active }
+function lockActive(L, id) { const l = lockOf(L, id); if (!l || !l.done) return false; L.active = id; return true }
+/* how far a lock has come, 0 to 1 */
+const lockShare = (l, t) => l.done ? 1 : clamp((t - l.t0) / Math.max(0.01, l.dur), 0, 1);
+
+/* ---------- slots (Part 5) ----------
+   Weapons of a kind are one group; groups and what else can be used sit in numbered slots, 1 to 0. guns: [{kind}], kinds: what
+   each kind is ({name, homing}: combat.js WEAPONS), o: {missiles, flares, analysis (the mode), scan (a scanner is fitted)}.
+   A slot: {id, kind ('guns', 'missile', 'flare', 'scan', 'pulse'), name, n (how many guns, or how many are left), held (it
+   stays on once turned on: a weapon group) or not (it is used once each press), safe (it cannot be used in this mode)}.
+   In Combat mode: every weapon group but the mining lasers, then missiles, then flares. In Analysis mode: the mining lasers,
+   then the scans; the other weapons are there and safe. */
+function slots(guns, kinds, o) {
+	o = o || {}; const by = new Map(), out = [];
+	for (const g of guns || []) { const K = kinds[g.kind]; if (!K || K.homing) continue; by.set(g.kind, (by.get(g.kind) || 0) + 1) }
+	const group = (kind, n) => ({id: 'g:' + kind, kind: 'guns', gun: kind, name: kinds[kind].name, n, held: true, safe: (kind == 'mining') != !!o.analysis});
+	if (o.analysis) { for (const [k, n] of by) if (k == 'mining') out.push(group(k, n)); if (o.scan) { out.push({id: 'scan', kind: 'scan', name: 'Scan', n: 0, held: false, safe: false}); out.push({id: 'pulse', kind: 'pulse', name: 'Pulse scan', n: 0, held: false, safe: false}) } for (const [k, n] of by) if (k != 'mining') out.push(group(k, n)) }
+	else { for (const [k, n] of by) if (k != 'mining') out.push(group(k, n)); if (o.missiles > 0) out.push({id: 'missile', kind: 'missile', name: 'Missiles', n: o.missiles, held: false, safe: false}); if (o.flares > 0) out.push({id: 'flare', kind: 'flare', name: 'Flares', n: o.flares, held: false, safe: false}); for (const [k, n] of by) if (k == 'mining') out.push(group(k, n)) }
+	return out.slice(0, 10);
+}
 /* which hulls the helm flies: L, XL and Capital (ships.js SIZES) */
 const BIG = ['L', 'XL', 'Capital'];
 const flies = hull => !!hull && BIG.includes(hull.size);
 
-const RiftHelm = {HELM, BIG, flies, step, closing, say};
+const RiftHelm = {HELM, BIG, flies, step, closing, say, LOCK, lockMost, lockTime, locks, lockOf, lockAsk, lockDrop, lockStep, lockNext, lockActive, lockShare, slots};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftHelm; else root.RiftHelm = RiftHelm;
 })(typeof window != 'undefined' ? window : this);
