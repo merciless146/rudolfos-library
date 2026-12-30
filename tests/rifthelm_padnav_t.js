@@ -29,4 +29,11 @@ const b = (l, t, w, h) => ({l, t, r: l + w, b: t + h});
 	ok('8. what is said of it, in all nine languages', langs.length == 8 && Object.keys(N.WORDS).length == 7 && !bad.length, bad);
 	const src = fs.readFileSync(path.join(DIR, 'padnav.js'), 'utf8'), play = fs.readFileSync(path.join(DIR, 'play.js'), 'utf8'); const none = [...src.matchAll(/T\('([^']+)'\)/g)].map(m => m[1]).filter(k => !N.WORDS[k]); ok('9. no line asked for that is not there; and play.js asks for the telescope\'s', !none.length && [...mine, long].every(k => play.includes("'" + k + "'")), none);
 }
+/* the star map's stars (Part 4): from any to any other that is on the screen, by the way it mostly is, without going round for ever */
+{
+	let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647, S = Array.from({length: 90}, () => ({x: rnd() * 1280, y: rnd() * 720})); let most = 0; const lost = [];
+	for (let a = 0; a < 90; a += 3) for (let z = 1; z < 90; z += 4) { let at = a, n = 0; while (at != z && n++ < 60) { const dx = S[z].x - S[at].x, dy = S[z].y - S[at].y, w = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up', L = S.filter((_, i) => i != at), k = N.toward(S[at], L, w); if (k < 0) break; at = S.indexOf(L[k]) } if (at != z) lost.push([a, z]); most = Math.max(most, n) }
+	ok('10. on the star map the D-pad reaches every star in view', !lost.length && most < 40, [lost.length, most, lost.slice(0, 5)]);
+	const c = {x: 0, y: 0}; ok('11. the nearest that way, one straight ahead before one off to a side, and none where there is none', N.toward(c, [{x: 50, y: 40}, {x: 70, y: 0}], 'right') == 1 && N.toward(c, [{x: 50, y: 60}], 'right') == -1 && N.toward(c, [{x: 1, y: 0}], 'right') == -1 && N.toward(c, [{x: -20, y: 3}], 'left') == 0);
+}
 console.log(P + ' passed, ' + F + ' failed'); process.exit(F ? 1 : 0);

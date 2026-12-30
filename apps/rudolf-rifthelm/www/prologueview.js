@@ -14,7 +14,7 @@ const CSS = '#pro{position:fixed;z-index:6;box-sizing:border-box;left:50%;transf
 	+ '#pro .pro-acts{display:flex;flex-wrap:wrap;gap:.5em;margin-top:.55em}#pro button{font:600 .86em Inter,system-ui,sans-serif;min-height:32px;padding:0 .8em;border:1px solid #33507a;background:#101a2d;color:#c9d4e6;cursor:pointer}#pro button:hover,#pro button:focus-visible{border-color:#f2a33a;outline:none}'
 	+ '#proName{display:flex;gap:.5em;margin:.1em 0 .55em}#proName input{flex:1;min-width:0;font:inherit;padding:0 .6em;min-height:36px;background:#0e1830;border:1px solid #33507a;color:#e8edf6;box-sizing:border-box}#proName input:focus{border-color:#f2a33a;outline:none}#proName button{background:#f2a33a;border-color:#f2a33a;color:#1a1205;min-height:36px}'
 	+ '#pro.small{padding:.45em .7em .5em}#pro.small #proSay{margin:.2em 0 .35em}#pro.small .pro-acts{display:none}#pro.coarse button{min-height:44px}'
-	+ '#pro.port{display:grid;grid-template-columns:1fr auto;gap:0 1.4em;transform:none;border-width:3px 0 0;padding:.5em 20px .55em}#pro.port .pro-top{grid-column:1/-1}#pro.port #proSay{margin:.2em 0 .35em}#pro.port .pro-task{grid-column:1;border-top:0;padding-top:0}#pro.port .pro-task #proCount{margin-left:.6em}#pro.port .pro-acts{grid-column:2;grid-row:2/4;align-self:center;margin:0;flex-wrap:nowrap}#pro.port.small{grid-template-columns:1fr;padding:.4em 12px .45em}'
+	+ '#pro.clear{pointer-events:none}#pro.clear button{pointer-events:auto}#pro.port{display:grid;grid-template-columns:1fr auto;gap:0 1.4em;transform:none;border-width:3px 0 0;padding:.5em 20px .55em}#pro.port .pro-top{grid-column:1/-1}#pro.port #proSay{margin:.2em 0 .35em}#pro.port .pro-task{grid-column:1;border-top:0;padding-top:0}#pro.port .pro-task #proCount{margin-left:.6em}#pro.port .pro-acts{grid-column:2;grid-row:2/4;align-self:center;margin:0;flex-wrap:nowrap}#pro.port.small{grid-template-columns:1fr;padding:.4em 12px .45em}'
 	+ '#proRing{position:fixed;z-index:4;pointer-events:none;box-sizing:border-box;border:2px solid #f2a33a;border-radius:50%;transform:translate(-50%,-50%)}#proRing span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;white-space:nowrap;font:600 11px ui-monospace,Menlo,Consolas,monospace;color:#f6c27a;text-shadow:0 0 3px #000,0 0 3px #000}'
 	+ '#proRing.off{border:0;width:0!important;height:0!important}#proRing b{display:none;position:absolute;left:0;top:0;width:0;height:0;border:9px solid transparent;border-bottom:18px solid #f2a33a;border-top:0;margin:-9px 0 0 -9px}#proRing.off b{display:block}#proRing.off span{margin-top:14px}';
 /* o: {document, on: {again, skip, leave, name(text)}, keys(on): the game's keys asked of the desktop while a name is typed,
@@ -34,13 +34,14 @@ function create(o) {
 	d.body.append(ring, box);
 	const set = (e, t) => { if (e.textContent !== t) e.textContent = t }, css1 = (e, k, v) => { if (e.style[k] !== v) e.style[k] = v };
 	return {box,
-		/* q: null, or {who, chapter, say, task, tw, count, name: null or {label, max, send, ph}, again, skip, leave, size, solid, small, coarse, top, left, width} */
+		/* q: null, or {who, chapter, say, task, tw, count, name: null or {label, max, send, ph}, again, skip, leave, size, solid, small, coarse, top (or bottom: from the screen's lower edge), left, width,
+		   clear: the pointer passes through it but for its buttons (over the map and the telescope, which the pointer works)} */
 		show(q) {
 			if (!q) { box.hidden = form.hidden = true; return }
 			set(who, q.who); set(ch, q.chapter); set(say, q.say); set(tw, q.tw); set(task, q.task); set(cnt, q.count || ''); for (const k in B) set(B[k], q[k]);
-			box.setAttribute('aria-label', q.who); box.className = (q.solid ? 'solid ' : '') + (q.port ? 'port ' : '') + (q.small ? 'small ' : '') + (q.coarse ? 'coarse' : '');
+			box.setAttribute('aria-label', q.who); box.className = (q.solid ? 'solid ' : '') + (q.port ? 'port ' : '') + (q.small ? 'small ' : '') + (q.clear ? 'clear ' : '') + (q.coarse ? 'coarse' : '');
 			css1(box, 'fontSize', q.size + 'px'); if (q.port) for (const [k, v] of [['width', '100%'], ['top', 'auto'], ['left', '0px'], ['transform', 'none']]) css1(box, k, v);
-			else { css1(box, 'width', q.width + 'px'); css1(box, 'top', q.top + 'px'); css1(box, 'bottom', ''); css1(box, 'left', q.left == null ? '50%' : q.left + 'px'); css1(box, 'transform', q.left == null ? '' : 'none') }
+			else { css1(box, 'width', q.width + 'px'); css1(box, 'top', q.bottom != null ? 'auto' : q.top + 'px'); css1(box, 'bottom', q.bottom != null ? q.bottom + 'px' : ''); css1(box, 'left', q.left == null ? '50%' : q.left + 'px'); css1(box, 'transform', q.left == null ? '' : 'none') }
 			const was = form.hidden; form.hidden = !q.name; box.hidden = false;
 			if (q.name) { inp.maxLength = q.name.max; inp.setAttribute('aria-label', q.name.label); if (inp.placeholder !== q.name.label) inp.placeholder = q.name.label; set(send, q.name.send); if (was) { if (!inp.value) inp.value = q.name.was || ''; if (!q.coarse) inp.focus() } }
 		},
@@ -66,10 +67,10 @@ function create(o) {
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 /* (Core Security's mark, of this game's own making: a slate shield, a white bar held across it, an amber light behind) */
 const MARK = '<svg width="22" height="24" viewBox="0 0 22 24" style="align-self:center" aria-hidden="true"><path d="M11 1l9 3v8c0 5-4 9-9 11-5-2-9-6-9-11V4z" fill="#46515c" stroke="#e6e6df" stroke-width="1.4"/><circle cx="11" cy="8" r="2.6" fill="#f2a33a"/><path d="M5 13h12" stroke="#e6e6df" stroke-width="2.6"/></svg>';
-/* m: the test run; taken; pc: how far */
-function board(t, m, taken, pc, days) {
+/* m: the test run; taken; pc: how far; at: null at the school, or how it stands at the depot, 'hand' (to be handed in) or 'paid' */
+function board(t, m, taken, pc, days, at) {
 	return '<div class="pt-h">' + MARK + '<h1>' + esc(t('board')) + '</h1><span>' + esc(t('boardSub')) + '</span></div><section class="pt-card" id="proBoard"><div class="pt-list"><div class="pt-ad"><span class="tag">' + esc(t('run.tag')) + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc(t('run.line', {pc: pc.toFixed(1), days})) + '</span></div><span class="gold num">SU ' + m.reward + '</span>'
-		+ (taken ? '<span class="good">' + esc(t('taken')) + '</span>' : '<button class="pt-ghost" data-act="proaccept">' + esc(t('accept')) + '</button>') + '</div></div><p class="muted small">' + esc(t('boardNote')) + '</p></section>';
+		+ (at == 'hand' ? '<button class="pt-ghost" data-act="prohand">' + esc(t('hand')) + '</button>' : at ? '<span class="good">' + esc(t('paid')) + '</span>' : taken ? '<span class="good">' + esc(t('taken')) + '</span>' : '<button class="pt-ghost" data-act="proaccept">' + esc(t('accept')) + '</button>') + '</div></div><p class="muted small">' + esc(t('boardNote')) + '</p></section>';
 }
 const desk = (t, signed) => '<section class="pt-card" id="proDesk"><h2>' + esc(t('desk.head')) + '</h2><p class="small">' + esc(t('desk.text')) + '</p>' + (signed != null ? '<p class="good">' + esc(t('desk.signed', {day: signed})) + '</p>' : '<button class="pt-primary" data-act="prosign">' + esc(t('desk.sign')) + '</button>') + '</section>';
 /* where the ring stands on a screen w by h, for a thing seen at q (play.js project: x, y, z, dx, dy, k) r metres round; the free part

@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-29): Parts 1 to 3 are built** (track rt): the frame, the record and chapters 1 to 4, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 4,** between stars (chapters 5 and 6). Notes from the building are under each part.
+**Status (2026-12-29): Parts 1 to 4 are built** (track rt): the frame, the record and chapters 1 to 6, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 5,** the testing zone, the graveyard and the ambush (chapters 7 to 10). Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -426,7 +426,7 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **Left as it is:** typing (a name can be empty; a wing's code needs a keyboard), "Load from a file" (a browser may want a real click), and Flashpoint's own menus.
 - **For Part 4:** on the star map a controller turns, zooms, plots and changes tabs, but cannot pick a star. Chapter 5 asks for just that: it needs a way (a cross in the middle of the map, for instance). Touch has it.
 
-### Part 3. The starport and trade
+### Part 3. The starport and trade (merged, #444)
 1. Core Security as a port's holder; the test run on the board; the licensing desk.
 2. Chapter 4, the rings on the port's buttons.
 
@@ -442,6 +442,19 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 
 ### Part 4. Between stars
 1. Chapters 5 and 6: the map, the jump, the telescope, the depot, the sale.
+
+**Built (2026-12-29), and what was chosen where this plan was silent:**
+- **The star map by controller, for the whole game:** the D-pad goes from star to star on the screen (the nearest that way), and the view goes along at its edge; A plots the route, as before. The keys for the small jets do the same on a keyboard. A cross in the middle was not taken: the map turns about one star, so most others can never be brought there. With a dimensional phaser left and right are still the list of black holes, until up or down is used.
+- **What stands is asked** (`prologue.js` `dock`), as at the port: the map may be opened before the port lets go, and a star picked and jumped to without a route has done both lessons. The ship's own survey of a system is not taken for the telescope's work.
+- **The map opens close in** in these chapters, Voria and Ixarmos side by side: they are 0.12 pc apart, one dot at the map's ordinary scale.
+- **A jump anywhere else waits** (`bound`), and she says so; so does a jump from Ixarmos before the job is handed in. In the prologue a jump always arrives.
+- **The depot** is a Trefoil over Ixarmos c, Core Security's (`PLACE.depot`). Machinery sells there at 63 SU against 51 at Voria. It does not buy everything Voria sells: a pilot who brings only what it does not want goes on with a word about it.
+- **Handing in** is a button on the depot's board; it pays 150 SU. Nobody launches between docking and that.
+- **Her panel:** over the map under its buttons at the right (at the top on an upright phone); over the telescope at the lower left (under the messages on an upright phone). The mouse passes through it there, but for its buttons. In flight the next jump's card moves down to make room for it.
+- **An arrow and a ring, "Open space",** show the way out of a port's hold; the depot has a ring too.
+- **From a fixed start** chapters 5 and 6 have the goods, the job and the signature as if the starport had been done.
+- **The end for now** is the card on arriving at Voria again.
+- **For Part 5:** `STAY` in `prologue.js` has the lessons nobody launches from; `bound()` answers for chapters 5 and 6 only; `arrive()` puts the ship near Voria's star, in cruise. **For Part 6:** the map's own words are English on every language's screen, as they were.
 
 ### Part 5. The testing zone, the graveyard and the ambush
 1. Chapter 7: home again, the second job on the board.
