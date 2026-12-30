@@ -28,6 +28,7 @@ function page() {
 		'Bulwark, at the quartermaster': () => { const S = B.make({seed: 1, mode: 'bulwark', field: 'corewatch', squad: 3}); run(S, 2); S.bw.lost = 2; return [S, {nearQm: () => true}] },
 		'Bulwark, a wave in the haze': () => wave('haze'), 'Bulwark, a wave in a storm': () => wave('storm'), 'Bulwark, a Rift surge': () => wave('surge'),
 		'Dreadnought, attacking': () => dread(true, 0), 'Dreadnought, defending': () => dread(false, 0), 'Dreadnought, the shield down': () => { const r = dread(false, 1); r[0].dr.shield = false; r[0].dr.window = r[0].t + 25; return r },
+		'Dreadnought, a rocket locking on': () => tube(0.5), 'Dreadnought, a rocket locked on beside the hull': () => { const r = tube(1), S = r[0], m = B.player(S), F = S.F; S.dr.shield = false; S.dr.window = S.t + 25; [m.x, m.z] = F.world(S.dr, 8, 0); m.y = F.groundAt(m.x, m.z); return r },
 		'Dreadnought, a strike landing': () => { const r = dread(false, 1); r[0].dr.strike = {land: r[0].t + 3}; return r },
 		'a raid on the stockpile': () => { const S = B.make({seed: 1, mode: 'raid', field: 'colonyport', raiders: 2}); run(S, 6); S.ring.held = 'B'; S.raid.load = 0.7; return [S] },
 		'a big raid': () => { const S = B.make({seed: 1, mode: 'raid', field: 'colonyport', raiders: 3}); run(S, 2); return [S] }
@@ -35,6 +36,7 @@ function page() {
 	function wave(c) { const S = B.make({seed: 1, mode: 'bulwark', field: 'corewatch', squad: 1}), bw = S.bw; run(S, 1); bw.breakT = 0.05; run(S, 4); bw.lost = 1; bw.cond = c == 'surge' ? null : c; bw.surge = c == 'surge'; const A = S.F.ANCHOR;
 		bw.seed = {state: 'carried', x: A.x + 30, y: 1, z: A.z + 40, plant: 2}; const r = S.units.find(u => u.rift); if (r) { bw.hive = r.id; r.hp = r.suit.hp * 0.6 } for (const w of bw.walls) { w.hp = w.max * 0.4; w.hitAt = -9 } bw.walls[0].broken = true; const m = B.player(S); m.sentryTier = 3; m.sentryReady = S.t + 12; return [S, {nearQm: () => false}] }
 	function dread(attack, phase) { const S = B.make({seed: 2, mode: 'dread', field: 'hollow', attack, orbit: {c: 0.62, level: 0.62}}); run(S, 2); S.dr.phase = phase; S.dr.charge = 0.4; orbit(S); return [S] }
+	function tube(k) { const r = dread(false, 1), m = B.player(r[0]); m.suit = Object.assign({}, m.suit, {w: Object.assign({}, m.suit.w, {rockets: RiftFpArms.base('rockets')})}); m.ammo.rockets = {mag: 4, res: 8}; m.weapon = 'rockets'; m.lock = 'crawler'; m.lockK = k; return r }
 	const list = Object.keys(SC), made = {};
 	/* the eyes far back down the road or the field, where labels crowd; or where the soldier stands */
 	const eyes = (S, back) => { const m = B.player(S), at = S.dr ? [S.dr.x, S.dr.z] : S.F.ANCHOR ? [S.F.ANCHOR.x, S.F.ANCHOR.z] : [0, 0], yaw = m.yaw, C = Vw.camera(S, m, {yaw, pitch: 0, ads: 0, side: 1, fp: true, kick: 0, fov: 62}); if (!back) return C;
