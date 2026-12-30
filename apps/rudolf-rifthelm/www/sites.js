@@ -419,10 +419,20 @@ function partMesh(q, lo) {
 }
 /* one piece's mesh */
 function pieceMesh(pc, detail) { const m = new Me.Mesh(); for (const q of pc.parts) { const x = partMesh(q, detail == 'lo'); if (x) m.add(x) } return m }
+/* (L4.8) an excavation's camp, just outside a ruin: {c (from its centre, m), r, parts}. Three huts, a spoil heap, a crane
+   over the trench, and a lit mast; the same every time */
+function camp(site) {
+	const r = G.rng(G.hashStr('camp:' + site.id)), a = r() * 2 * Math.PI, d = site.radius + 45, white = [0.74, 0.74, 0.7, 0], steel = [0.35, 0.37, 0.4, 0], orange = [0.8, 0.42, 0.1, 0], lamp = [1, 0.85, 0.55, 1], earth = [0.3, 0.26, 0.21, 0], P = [];
+	for (let i = 0; i < 3; i++) { const y = -14 + i * 13; P.push({shape: 'box', c: [-16, y, 2.2], h: [6, 4, 3.2], col: white}, {shape: 'box', c: [-16, y, 5.6], h: [6.4, 4.4, 0.3], col: orange}, {shape: 'box', c: [-9.9, y, 3], h: [0.15, 2.4, 0.5], col: lamp}) }
+	P.push({shape: 'frustum', r0: 9, r1: 1.5, z0: -2, z1: 5, c: [15, -14, 0], col: earth}, {shape: 'box', c: [12, 10, -0.6], h: [9, 4, 1.2], col: [0.12, 0.1, 0.09, 0]});
+	for (const x of [2, 22]) P.push({shape: 'box', c: [x, 10, 5], h: [0.5, 0.5, 7], col: orange});
+	P.push({shape: 'box', c: [12, 10, 12], h: [11, 0.6, 0.6], col: orange}, {shape: 'box', c: [12, 10, 8], h: [0.12, 0.12, 4], col: steel}, {shape: 'box', c: [-2, -20, 8], h: [0.35, 0.35, 10], col: steel}, {shape: 'box', c: [-2, -20, 18.4], h: [1.2, 0.5, 0.5], col: lamp});
+	return {c: [Math.cos(a) * d, Math.sin(a) * d], r: 24, parts: P};
+}
 /* the triangles a site may take (the plan's budgets): a ruin at most 3,000 at full detail and 1,400 at low; a wreck its
    ship's own mesh, plus at most 600 for the rest */
 const BUDGET = {hi: 3000, lo: 1400, debris: 600};
 
-const RiftSites = {SITES, STRUCT, STYLES, RELAY, PRECURSOR, BUDGET, peopleOf, sitesAt, layout, check, parts, meshes, hullFor, worldR, allPorts, SURVEY, BITS, structYield, vaultCache, dataWorth, pieces, pieceMesh, WARDEN, vaultWave, PYLON, pylonDrop, guardians, sealed};
+const RiftSites = {SITES, STRUCT, STYLES, RELAY, PRECURSOR, BUDGET, peopleOf, sitesAt, layout, check, parts, meshes, hullFor, worldR, allPorts, SURVEY, BITS, structYield, vaultCache, dataWorth, pieces, pieceMesh, camp, WARDEN, vaultWave, PYLON, pylonDrop, guardians, sealed};
 if (isNode) module.exports = RiftSites; else root.RiftSites = RiftSites;
 })(typeof window != 'undefined' ? window : globalThis);

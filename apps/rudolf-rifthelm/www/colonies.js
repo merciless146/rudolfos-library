@@ -45,6 +45,11 @@
      a deposit the ground scan has found (P.deposits) on one of the colony's worlds, one mine a deposit, taking no
      slot. Built, it works the deposit at 25 t a day (30 round a metal-rich star) and feeds that good to the colony
      port's market (feeds(): economy.js counts ten days of it as the market's stock), until the deposit runs out.
+   Excavations (L4.8, docs/plan-rifthelm-sites.md): dug at a ruin in the colony's system once its ground survey is done (three
+     of its structures and the vault: explore.js excavated), one a ruin, taking no slot, as a surface mine. Built, it counts as
+     research and tourism by halves in the port's economy, and feeds Artefacts to its market (0.4 t a day).
+   A relic of note (artifacts.js) shown at a colony's research station, one a colony: its tourism counts a tenth more, and so
+     does the trade that comes of it. The pilot may take it back.
    Colonies on the ground (0.5.1, landing L3.5): a claim may put its primary port on an airless world instead of in
      orbit, as one of surface.js's kinds: a surface outpost (the outpost's fee and 1,500 t) or a surface settlement
      (the station's fee; the surface port's 6,000 t with the first port's 20%). The world must be landable, under
@@ -89,7 +94,7 @@ const PORTS = {
 	sstarport: {name: 'Surface starport', cls: 'lantern', surface: 'starport', fee: 0, goods: {}, grown: true}};
 const COL = {wastelandPace: 0.5, treasury: {share: 0.15, indep: 0.25, seed: 3000}, ground: {each: 0.05, most: 0.15}, claimDays: 2, seasonDays: 30, salvage: 1 / 3, core: G.REGIONS[0][2], beaconRadii: 30, deliverRange: 3000, charter: 100, neutral: -100, perRep: 100, finishRep: 150,
 	raid: {unclaimed: 0.10, claimed: 0.05}, baseEffort: 5, rent: {fee: 40000, cut: 0.3}, scrip: {drift: 0.15}, takeover: 2, indep: {share: [0.10, 0.15], security: -0.15},
-	mine: {rate: 25, metals: 1.2, keep: 400},
+	mine: {rate: 25, metals: 1.2, keep: 400}, dig: {rate: 0.4, good: 'Artefacts'}, relic: 1.1,
 	/* (the owner, 2026-12-26: "Make all of the suggested changes above": "Limit hired haulers ... to one 3,000 t contract per day. Then
 	   they help but can't build a great port overnight") day: the tonnes of contracts a build may be sent in a day, all goods
 	   together; depot: times that with a carrier there as its depot (a rented one, or your own). The 30,000 t Brontosaur is no
@@ -390,7 +395,8 @@ function portOf(P, star, day) {
 /* ---------------- part 2: building out ---------------- */
 const PORT_TIER = {outpost: 1, station: 2, asteroid: 2, great: 3, soutpost: 1, ssettle: 2, sstarport: 3};
 /* the goods mix for a facility (shares of its tonnage) */
-const MIX = {base: {Iron: .3, Aluminum: .2, Titanium: .1, Machinery: .15, Electronics: .1, Food: .05, Water: .05, Fuel: .05},
+const MIX = {dig: {Iron: .2, Aluminum: .15, Titanium: .05, Machinery: .3, Electronics: .1, Food: .07, Water: .07, Fuel: .06},
+	base: {Iron: .3, Aluminum: .2, Titanium: .1, Machinery: .15, Electronics: .1, Food: .05, Water: .05, Fuel: .05},
 	farm: {Iron: .15, Aluminum: .15, Machinery: .2, Water: .3, Food: .1, Electronics: .1}, military: {Iron: .25, Titanium: .2, Machinery: .15, Electronics: .15, Munitions: .25},
 	research: {Aluminum: .2, Titanium: .1, Electronics: .4, Machinery: .15, Medicine: .15}, habitat: {Iron: .2, Aluminum: .2, Food: .2, Water: .2, Medicine: .1, Machinery: .1}};
 /* the catalogue: where (orbit, surface, either), tier, tonnes, economy, and what else it gives */
@@ -398,6 +404,8 @@ const FAC = {
 	mining: {name: 'Mining installation', where: 'either', tier: 1, t: 600, econ: 'extraction'},
 	/* (0.4.9) at a deposit the ground scan found: feeds its good to the port's market */
 	mine: {name: 'Surface mine', where: 'surface', tier: 1, t: 500, econ: 'extraction', deposit: true},
+	/* (L4.8) at a ruin surveyed from the ground: the good of the ruins to the port's market */
+	dig: {name: 'Excavation', where: 'surface', tier: 1, t: 800, mix: 'dig', econ: 'hightech', econs: {hightech: 0.5, tourism: 0.5}, dig: true},
 	refinery: {name: 'Refinery', where: 'orbit', tier: 1, t: 900, econ: 'refinery', needs: b => b.gas || !!b.ring, needsText: 'a gas giant or a ringed world'},
 	farm: {name: 'Agriculture', where: 'either', tier: 1, t: 700, econ: 'agriculture', mix: 'farm', needs: (b, w) => w == 'orbit' || b.atmo, needsText: 'air, on the surface'},
 	habitat: {name: 'Habitat ring', where: 'orbit', tier: 1, t: 1000, pop: 50000, mix: 'habitat'},
@@ -448,7 +456,7 @@ function slotOf(star, body) { const sl = slots(star).find(x => x.body == body); 
 function colonySlots(c, star) { const sl = slots(star); if (!sl.some(x => x.body == c.world)) { const m = slotOf(star, c.world); if (m) sl.push(m) } return sl }
 /* what's taken: the primary port (an orbital slot at its world, or a surface one for a port on the ground) and the
    builds (mines and a port's growing take none) */
-function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' : 'orbit') && body == c.world ? 1 : 0) + (c.builds || []).filter(b => b.body == body && b.where == where && !FAC[b.fac].deposit && !FAC[b.fac].upgrade && !FAC[b.fac].drydock).length }
+function used(c, body, where) { return (where == (isGround(c.port) ? 'surface' : 'orbit') && body == c.world ? 1 : 0) + (c.builds || []).filter(b => b.body == body && b.where == where && !FAC[b.fac].deposit && !FAC[b.fac].dig && !FAC[b.fac].upgrade && !FAC[b.fac].drydock).length }
 /* ---- (0.4.9) surface mines ---- */
 /* a deposit the ground scan marked, into the record: {id: {star, body, res, tons}} (the latest few hundred) */
 function noteDeposit(P, starId, body, d) {
@@ -466,8 +474,33 @@ const mineLeft = (b, star, day) => !b.done ? b.dep.tons : Math.max(0, b.dep.tons
 function feeds(c, star, day) {
 	const out = {};
 	for (const b of (c.builds || []).filter(x => x.done && x.dep)) if (mineLeft(b, star, day) > 0) out[b.dep.res] = (out[b.dep.res] || 0) + mineRate(star);
+	for (const b of (c.builds || []).filter(x => x.done && x.dig)) out[COL.dig.good] = +((out[COL.dig.good] || 0) + COL.dig.rate).toFixed(2);
 	return out;
 }
+/* ---- (L4.8) excavations and the relic ---- */
+/* the ruins of a colony's system, the ones to dig: [{id, star, body, kind, ready (surveyed from the ground), b (the dig there)}] */
+function ruins(P, c, star) {
+	const St = req('sites.js', 'RiftSites'), X = req('explore.js', 'RiftExplore'); if (!St || !X || !star) return [];
+	return St.sitesAt(star, 0, {}).filter(x => x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor').map(x => ({id: x.id, star: c.id, body: x.world, kind: x.kind, ready: X.excavated(P, star.id, x), b: digOf(c, x.id)}));
+}
+const digOf = (c, site) => ((c && c.builds) || []).find(b => b.dig && b.dig.id == site) || null;
+const RUIN = {field: 'ruin field', outlier: 'outlying ruin', precursor: 'Precursor site'};
+/* those that can be dug now */
+const openDigs = (P, c, star) => ruins(P, c, star).filter(x => x.ready && !x.b);
+const researches = c => ((c && c.builds) || []).some(b => b.done && b.fac == 'research');
+function showRelic(P, c, i) {
+	const a = (P.artifacts || [])[i]; if (!a || a.k != 'relic') return {ok: false, why: 'That find has gone.'};
+	if (c.stage != 'done' || !researches(c)) return {ok: false, why: 'A relic is shown at a research station: build one first.'};
+	if (c.relic) return {ok: false, why: c.star.name + ' shows a relic already.'};
+	P.artifacts.splice(i, 1); c.relic = a; return {ok: true, relic: a};
+}
+function takeRelic(P, c) {
+	const Ar = req('artifacts.js', 'RiftArtifacts'); if (!c.relic) return {ok: false, why: 'No relic is shown here.'};
+	if (!Ar.add(P, c.relic)) return {ok: false, why: 'Your records have no room for it: at most ' + Ar.ART.max + ' finds.'};
+	const a = c.relic; delete c.relic; return {ok: true, relic: a};
+}
+/* what a relic does for a colony's trade: a tenth more of what its tourism brings */
+const relicLift = (c, econ) => c.relic ? 1 + (COL.relic - 1) * ((econ || {}).tourism || 0) : 1;
 const t3cost = c => 4 + 2 * (c.builds || []).filter(b => FAC[b.fac].tier == 3).length;
 const cost = (c, fac) => FAC[fac].tier == 2 ? {t2: 1} : FAC[fac].tier == 3 ? {t3: t3cost(c)} : {};
 /* can this facility go there? {ok, why, goods, cost} */
@@ -480,6 +513,14 @@ function canBuild(c, star, fac, body, where, dep, P) {
 		if (P && minedBy(P, dep.id)) return {ok: false, why: 'That deposit has a mine already.'};
 		const sl = slotOf(star, body); if (!sl) return {ok: false, why: 'No such body.'};
 		return {ok: true, goods: facGoods(fac, sl.p, 'surface'), cost: {}};
+	}
+	if (F0.dig) {
+		const here = P ? ruins(P, c, star) : [], x = here.find(q => dep && q.id == dep.id);
+		if (!here.length) return {ok: false, why: c.star.name + ' has no ruin on ground a ship can land on.'};
+		if (!x || !x.ready) return {ok: false, why: here.every(q => q.b) ? 'Every ruin here has its excavation.' : 'An excavation goes at a ruin surveyed from the ground: three of its structures, and its vault open (' + here.filter(q => !q.b).map(q => q.body).join(', ') + ').'};
+		if (x.body != body) return {ok: false, why: 'That ruin isn\'t on ' + body + '.'};
+		if (x.b) return {ok: false, why: 'That ruin has its excavation.'};
+		return {ok: true, goods: facGoods(fac, worldOf(star, body), 'surface'), cost: {}};
 	}
 	/* (Part 8) a drydock: on an existing starport of the colony's, by it, and only one */
 	if (F0.drydock) {
@@ -534,6 +575,7 @@ function startBuild(c, star, fac, body, where, day, dep, P) {
 	c.points.t2 -= ck.cost.t2 || 0; c.points.t3 -= ck.cost.t3 || 0;
 	const b = {id: 'b' + (c.builds.length + 1) + '-' + fac, fac, body, where, need: ck.goods, got: {}, done: false, started: Math.floor(day)};
 	if (FAC[fac].deposit) b.dep = {id: dep.id, res: dep.res, tons: dep.tons, dir: dep.dir};
+	if (FAC[fac].dig) b.dig = {id: dep.id, kind: dep.kind};
 	c.builds.push(b);
 	return {ok: true, build: b};
 }
@@ -574,9 +616,9 @@ function boost(econ, p, star) {
 function economy(c, star) {
 	const by = {}, bodies = Object.fromEntries(worldsOf(star).map(p => [p.name, p]));
 	for (const b of (c.builds || []).filter(x => x.done)) {
-		const e = FAC[b.fac].econ; if (!e) continue;
-		by[e] = (by[e] || 0) + (b.body == c.world ? 1 : 0.05) * boost(e, bodies[b.body] || {}, star);
+		const F0 = FAC[b.fac]; for (const [e, k] of Object.entries(F0.econs || (F0.econ ? {[F0.econ]: 1} : {}))) by[e] = (by[e] || 0) + k * (b.body == c.world ? 1 : 0.05) * boost(e, bodies[b.body] || {}, star);
 	}
+	if (c.relic && by.tourism) by.tourism *= COL.relic;   /* (L4.8) */
 	const sum = Object.values(by).reduce((t, v) => t + v, 0);
 	return sum ? Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / sum])) : {};
 }
@@ -630,7 +672,7 @@ function stats(c, star, defence, day) {
 /* a season's trade, in SU, and the architect's share (5-10% by wealth). With its drydock the port takes the Large and X-Large
    freighters: 5% more trade (plan-rifthelm-drydock-sectors.md, Part 8, item 3; a starting value) */
 const tradeLift = c => hasDrydock(c) ? 1 + FAC.drydock.trade : 1;
-const tradeOf = (c, st) => ((c.pop || 0) * 2 + 5000 * (1 + st.facilities)) * tradeLift(c);
+const tradeOf = (c, st) => ((c.pop || 0) * 2 + 5000 * (1 + st.facilities)) * tradeLift(c) * relicLift(c, st.econ);
 function payment(c, star) { const st = stats(c, star), trade = tradeOf(c, st), sh = c.independent ? COL.indep.share : [0.05, 0.10]; return Math.round(trade * (sh[0] + (sh[1] - sh[0]) * st.wealth)) }
 /* the days since the last turn: population grows towards its cap (about 30% of the gap a season); each full season
    since opening pays the architect */
@@ -669,6 +711,6 @@ function starOf(c) {
 	STARS.set(c.id, s); return s;
 }
 
-const RiftColonies = {tradeLift, buildDays, haulRoom, CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
+const RiftColonies = {RUIN, ruins, digOf, openDigs, researches, showRelic, takeRelic, relicLift, tradeLift, buildDays, haulRoom, CLAIM_FEE, spaceBody, hasDrydock, canWithDrydock, withDrydock, treasury, groundSecurity, defencesOf, tradeOf, othersAt, worldColonyAt, siteMap, isGround, worldsOf, worldOf, groundWorlds, groundSite, portGoods, groundPorts, slotOf, colonySlots, GROUND, noteDeposit, minedBy, openDeposits, mineRate, mineLeft, feeds, raided, scripCode, registerScrips, carriers, rent, rented, FAC, MIX, ECONS, slots, used, canBuild, startBuild, deliverBuilds, finishBuild, economy, boost, popCap, stats, payment, grow, facGoods, t3cost, PORT_TIER, starOf,PORTS, COL, portWorld, budget, colonyAt, canClaim, candidates, claim, beacon, left, progress, deliver, haulQuote, postHaul, turn, portOf, open};
 if (isNode) module.exports = RiftColonies; else root.RiftColonies = RiftColonies;
 })(typeof window != 'undefined' ? window : this);

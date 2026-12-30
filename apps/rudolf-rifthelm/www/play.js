@@ -704,7 +704,7 @@ function dockGround(sp) {
 	Atc.docked(atcOf(sp.q), 'me');
 	game.docked = true; portSeen(); game.dockPort = sp.q; game.lastPort = game.star; game.portId = game.lastPortId = sp.q.id;
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
-	dsDeliver(sp.q.id);
+	dsDeliver(sp.q.id); rcDeliver(sp.q);
 	/* (0.3.10) surface deliveries due here are handed over, before the missions settle */
 	for (const m of Ct.deliverAt(game.P, game.star.id, sp.q.id)) say('Delivered ' + m.tons + ' t of ' + m.good + ' to ' + sp.q.name, '#7fd1a8');
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
@@ -1582,6 +1582,17 @@ function gsScanNow(Tg) {
 	if (dd > (game.landed ? St.SURVEY.land : St.SURVEY.hover)) { say('Survey: hover within ' + St.SURVEY.hover + ' m of it, or land within ' + St.SURVEY.land + ' m (' + H.fmtDist(Math.max(0, dd)) + ' now)', '#f2a33a'); Snd.cue('refused'); return }
 	gsDone(Tg.g, pc); game.gsurvey = null;
 }
+/* (L4.8, colonies.js) the pilot's own colony's excavation at a ruin: what the card says of it, and its camp at the site's edge */
+const digHere = g => { const c = Co.colonyAt(game.P, g.star); return c ? {c, b: Co.digOf(c, g.x.id)} : null };
+function digLine(g) {
+	const q = digHere(g); if (!q || q.c.stage != 'done') return '';
+	return !q.b ? X.excavated(game.P, g.star, g.x) ? 'Your colony can dig here (colonial office)' : '' : q.b.done ? 'Your excavation: ' + Co.COL.dig.rate + ' t of ' + Co.COL.dig.good + ' a day' : 'Your excavation, being built: ' + Math.round(Co.progress(q.b) * 100) + '% of its goods in';
+}
+function digCamp(g) {
+	if (g.camp || !g.star) return; const q = digHere(g); if (!q || !q.b || !q.b.done) return; g.camp = true;
+	const b = g.body, k = window.RiftSites.camp(g.x), dir = norm(add(g.dir, add(mul(g.e, k.c[0] / b.radius), mul(g.n, k.c[1] / b.radius)))), at = o => Te.height(b, norm(add(dir, add(mul(g.e, o[0] / b.radius), mul(g.n, o[1] / b.radius)))));
+	g.pieces.push({key: 'camp', c: k.c, r: k.r, flat: false, dir, h: Math.min(...[[0, 0], [k.r, 0], [-k.r, 0], [0, k.r], [0, -k.r]].map(at)), parts: k.parts});
+}
 /* the target card: a site, or one of its structures */
 function gsCard(Tg, target) {
 	if (Tg.g.crash) return crashCard(Tg, target);   /* (L4.6) */
@@ -1591,7 +1602,7 @@ function gsCard(Tg, target) {
 	if (Tg.kind == 'groundsite') {
 		target.kind = (g.x.kind == 'field' ? 'ruin field' : g.x.kind == 'precursor' ? 'Precursor site' : 'outlying ruin · a waystation') + ' · ' + (g.x.radius * 2 / 1000).toFixed(1) + ' km across' + (g.x.peopleName ? ' · the ' + g.x.peopleName + ' people' : '');
 		const seal = St.sealed(g.x, g.Lo, rec.b);
-		target.dock = {line1: k + ' of ' + g.Lo.structs.length + ' structures surveyed · the vault ' + (open ? 'open' : seal.sealed ? 'sealed (survey ' + seal.left + ' more)' : g.x.kind == 'precursor' ? 'unsealed' : 'sealed'), line2: 'Hover within ' + St.SURVEY.hover + ' m of a structure, or land on a plaza (U steps through them)', col: '#f2d36a'};
+		target.dock = {line1: k + ' of ' + g.Lo.structs.length + ' structures surveyed · the vault ' + (open ? 'open' : seal.sealed ? 'sealed (survey ' + seal.left + ' more)' : g.x.kind == 'precursor' ? 'unsealed' : 'sealed'), line2: digLine(g) || 'Hover within ' + St.SURVEY.hover + ' m of a structure, or land on a plaza (U steps through them)', col: '#f2d36a'};
 		return;
 	}
 	const pc = Tg.pc;
@@ -1609,7 +1620,7 @@ function gsDraw(items, cam, sun) {
 	const St = window.RiftSites; game.lod.sites = 0;
 	for (const g of game.gsites || []) {
 		const c = gsAt(g, [0, 0]), d = len(sub(c.pos, cam.p)); if (d > GSITE.far + g.x.radius) continue;
-		const det = d < GSITE.hi + g.x.radius ? 'hi' : 'lo';
+		const det = d < GSITE.hi + g.x.radius ? 'hi' : 'lo'; digCamp(g);
 		for (const pc of g.pieces) {
 			const id = 'gsite:' + game.star.id + ':' + g.x.id + ':' + pc.key + ':' + det;
 			if (!game.portMeshes.has(id)) { game.portMeshes.add(id); R.upload(id, St.pieceMesh(pc, det)) }
@@ -1625,7 +1636,7 @@ function gsDraw(items, cam, sun) {
    Landed beside one, its recorder and its data core are taken in 10 s and it is stripped in 30; its hold lies round it.
    In a wing, a guest finds the host's galaxy's wrecks and may strip and scoop them; the recorders and cores are the host's
    (their days are the host's), and only the game that keeps the system marks where a ship fell */
-const Wk = window.RiftWrecks, Sa = window.RiftSalvage;
+const Wk = window.RiftWrecks, Sa = window.RiftSalvage, Rc = window.RiftRecovery;
 const csKnown = g => !!g.x.own || !!Wk.recOf(game.P, game.star.id, g.x);
 const csRec = g => Wk.recOf(game.P, game.star.id, g.x);
 function crashSites(star) {
@@ -1645,7 +1656,11 @@ function crashAt(x) {
 function crashArrive() {
 	for (const g of game.crash) if (Rv.picked(g.x, game.day)) Rv.strip(game.P, game.star.id, g.x);   /* (L4.7: a wreck you knew, ten days down) */
 	for (const g of game.crash) if (g.x.own) say('Your own wreck lies on ' + X.nameOf(game.P, game.star.id, g.x.world) + ' with ' + Sa.tons(g.x.own) + ' t aboard, for ' + Sa.days(Sa.left(g.x.own, game.day)) + ' more. A navigation target', '#f2d36a'); else if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls');
+	if (Rc && !wingGuest()) for (const g of game.crash) if (Rc.wanted(game.P, game.star.id, g.x)) say('The wreck your contract asks after lies on ' + X.nameOf(game.P, game.star.id, g.x.world) + ', ' + crashIs(g) + '. A navigation target', '#f2d36a');   /* (L4.8) */
 }
+/* (L4.8, recovery.js) recovery contracts: what is due at this port handed over; those a season or a sale has ended */
+function rcDeliver(port) { if (!Rc || !game.P || wingGuest() || !port) return; for (const m of Rc.deliver(game.P, port, E.market(game.star, game.day, {port, P: game.P, holder: port.colony ? port.owner : undefined}).holder, game.day)) say('Handed over: the flight recorder from ' + m.world, '#7fd1a8') }
+function rcCheck() { if (!Rc || !game.P || wingGuest() || game.pro) return; for (const x of Rc.check(game.P, game.day)) say(x.text, '#f2a33a') }
 const crashIs = g => { const h = g.hull, s = (g.x.riftborn ? 'Riftborn ' : '') + h.name + ' (' + h.role + ')'; return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s };
 function csFind(g, how) {
 	if (g.x.own || !Wk.find(game.P, game.star.id, g.x, game.day)) return false;
@@ -1693,7 +1708,8 @@ function crashCan(g, good, kind, i, n) {
 }
 function crashRecorder(g) {
 	const it = Wk.takeRecorder(game.P, game.star, g.x, game.day, game.P.warEvents || []); if (!it) return;
-	say('Taken: ' + Wk.label(it) + '. It is ' + Wk.hint(it, game.day), '#f2d36a'); Snd.cue('docked'); persist();
+	const m = Rc && Rc.took(game.P, game.star.id, g.x, it);   /* (L4.8: a contract asked for it) */
+	say('Taken: ' + Wk.label(it) + '. It is ' + Wk.hint(it, game.day), '#f2d36a'); if (m) say('Your contract\'s recorder is aboard: ' + Rc.need(m).replace(/^./, c => c.toLowerCase()), '#7fd1a8'); Snd.cue('docked'); persist();
 }
 function crashCore(g) { const it = Wk.takeCore(game.P, game.star, g.x, game.day); if (!it) return; say('Taken: ' + Wk.label(it) + ', ' + it.su.toLocaleString('en') + ' SU of ' + Wk.hint(it, game.day), '#f2d36a'); Snd.cue('docked'); persist() }
 function crashStrip(g) {
@@ -4912,6 +4928,7 @@ function sentinels(b) {
 /* war missions: pay what's done, fail what's late */
 function settle() {
 	if (game.pro) return;   /* (the test run is handed in at its board; nothing else is owed there) */
+	rcCheck();
 	game.settledAt = game.t;
 	for (const r of Ins.tick(game.P, baseShip, game.P.ship.fit, game.day)) { say(r.text, r.ok ? '#9fb0cc' : '#f2a33a'); if (!r.ok) Snd.cue('warning') }
 	for (const r of En.settle(game.P, game.day)) { say(r.text, r.ok ? '#7fd1a8' : '#e5484d'); Snd.cue(r.ok ? 'clearance' : 'warning') }
@@ -4969,7 +4986,7 @@ function docked() {
 	if (game.port) Atc.docked(atcOf(game.dockedAt == 'drydock' && dryPort() ? dryPort() : game.port), 'me');
 	game.P.combat = C.keep(game.pcs); dockedWorld();   /* (0.6.2) */
 	if (game.pro) return proDocked();
-	dsDeliver(game.portId); if (!wingGuest()) ownExpire();
+	dsDeliver(game.portId); rcDeliver(game.port); if (!wingGuest()) ownExpire();
 	En.tick(game.P, game.star.id, 0, true); settle(); chartsNear();
 	if (Story) { const r9 = Story.docked(game.P, game.port, game.day); Echo.settle(game.P, game.day); r9.forEach(storySay); const g9 = Ed && !wingGuest() ? Ed.greet(game.P, game.port, game.day) : null; if (g9) talk(game.port.owner, g9, '#7fd1a8') }   /* (M6.3: docking at a Precursor anchorage with a lodestone aboard begins the story, once it is open) */
 	Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true});
@@ -6349,7 +6366,7 @@ function wingMissionsHtml() {
 	const row = (m, b) => '<li><b>' + esc(m.text) + '</b>' + b + '<br><span class="small">' + esc(En.need(m)) + ' · due day ' + Math.floor(m.due) + ' · ' + pay(m) + '</span></li>';
 	if (wingHost()) {
 		const ms = (P.missions || []).filter(x => !x.done);
-		return '<h2 class="small">Your missions</h2>' + (ms.length ? '<ul id="wingMs">' + ms.map((m, i) => row(m, W.shared.includes(m) ? ' <span class="small">· shared with the wing</span>' : m.kind == 'distress' ? ' <span class="small">· your own: what it brings back goes in your hold</span>' : ' <button class="small" data-wshare="' + i + '">Share with the wing</button>')).join('') + '</ul>'
+		return '<h2 class="small">Your missions</h2>' + (ms.length ? '<ul id="wingMs">' + ms.map((m, i) => row(m, W.shared.includes(m) ? ' <span class="small">· shared with the wing</span>' : m.kind == 'distress' ? ' <span class="small">· your own: what it brings back goes in your hold</span>' : m.kind == 'recovery' ? ' <span class="small">· your own: its recorder is kept with your records</span>' : ' <button class="small" data-wshare="' + i + '">Share with the wing</button>')).join('') + '</ul>'
 			: '<p class="muted small" id="wingMs">None in hand. Take work at a bulletin board, and share it here.</p>')
 			+ '<p class="muted small">A mission you share: each of the wing may take it as their own. Its ships come to your game, and the work counts for everyone who took it, whoever does it; each is paid, in their own game, when it\'s done.</p>';
 	}

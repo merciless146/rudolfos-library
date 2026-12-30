@@ -24,6 +24,8 @@ const CS = {beacon: 6, lane: 10, see: 1500, scan: 5000, near: 6000, notice: 8, n
 	tons: {XS: [3, 4], S: [4, 6], M: [6, 9], L: [9, 12], XL: [12, 16]}, hp: [0.3, 0.7], bp: 0.3, step: {XS: 1, S: 2, M: 4, L: 8, XL: 16}, war: 4,
 	munitions: [2, 6], fallen: 16, keep: 600, hold: 12};
 const METALS = ['Iron', 'Iron', 'Iron', 'Aluminum', 'Aluminum', 'Aluminum', 'Titanium', 'Titanium', 'Copper', 'Copper'];
+/* (L4.8) a capital ship's wreck: worth what an extra large one is (it had counted as the smallest) */
+const sizeOf = x => CS.step[x.size] ? x.size : x.size == 'Capital' ? 'XL' : 'S', stepOf = x => x.size == 'Capital' ? CS.step.XL : CS.step[x.size] || 1;
 const STRIP = 1, REC = 2, CORE = 4;
 const hash = s => G.hashStr(s), rng = s => G.rng(hash(s)), at = s => [s.x, s.y, s.z], int = (r, a) => a[0] + Math.floor(r() * (a[1] - a[0] + 1));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -107,7 +109,7 @@ function tookHold(P, starId, x, i) { const r = recOf(P, starId, x); if (r) r.h =
 /* stripped: metals and electronics by its size, and one or two of the modules it was built with, damaged (sv: the health
    left); a Precursor craft gives no module, and three times in ten a blueprint for one */
 function strip(x) {
-	const r = rng('strip:' + x.id + ':' + (x.seed >>> 0)), h = hullOf(x), n = int(r, CS.tons[x.size] || CS.tons.S), goods = [], modules = [];
+	const r = rng('strip:' + x.id + ':' + (x.seed >>> 0)), h = hullOf(x), n = int(r, CS.tons[sizeOf(x)]), goods = [], modules = [];
 	for (let i = 0; i < n; i++) goods.push(r() < 0.28 ? 'Electronics' : METALS[Math.floor(r() * METALS.length)]);
 	if (x.precursor) return {goods, modules, bp: O.precursorFrom(r, {hull: 0, weapon: 0, module: CS.bp})};
 	const f = O.stock(h), all = [...f.internal, ...f.external, ...f.utility].filter(Boolean), good = all.filter(m => m.id != 'cargo'), pool = good.length ? good : all, k = Math.min(pool.length, r() < 0.5 ? 2 : 1);
@@ -120,7 +122,7 @@ const core = x => x.kind == 'wreck' && !x.riftborn && !x.precursor && surveyor(x
 /* taken: into the pilot's records. star, day; events: the wars' */
 function takeRecorder(P, star, x, day, events) {
 	const k = recorder(x); if (!k || !mark(P, star.id, x, REC)) return null;
-	const it = {k, f: k == 'rec' ? x.faction : null, w: x.ship, n: CS.step[x.size] || 1, d: Math.floor(day), at: x.world}; if (x.me) it.me = 1;
+	const it = {k, f: k == 'rec' ? x.faction : null, w: x.ship, n: stepOf(x), d: Math.floor(day), at: x.world}; if (x.me) it.me = 1;
 	if (k == 'rec' && !star.rift) { const c = F.contestedHolder(at(star), day, events || []), w = c.war && F.wars().find(q => q.id == c.war); if (w && c.key && (w.a == x.faction || w.b == x.faction)) { it.war = w.id; it.key = c.key } }
 	record(P).rec.push(it); return it;
 }
@@ -228,11 +230,11 @@ function clean(o) {
 	if (sites.length) out.sites = Object.fromEntries(sites.slice(-CS.keep).map(([k, v]) => [k, v.h ? {d: v.d, b: v.b, h: v.h} : {d: v.d, b: v.b}]));
 	const fa = Array.isArray(o.fallen) ? o.fallen.filter(f => obj(f) && str(f.id, 120) && str(f.star, 60) && str(f.world, 80) && Array.isArray(f.dir) && f.dir.length == 3 && f.dir.every(num) && len(f.dir) > 0.5 && str(f.ship, 60) && S.hull(f.ship) && num(f.day) && num(f.season) && (f.f === null || str(f.f, 40))).slice(-CS.fallen) : [];
 	if (fa.length) out.fallen = fa;
-	const rec = Array.isArray(o.rec) ? o.rec.filter(q => obj(q) && ['rec', 'old', 'core'].includes(q.k) && (q.k == 'rec' ? str(q.f, 40) && !!F.byId(q.f) : q.f === null) && str(q.w, 60) && nat(q.n, 16) && num(q.d) && str(q.at, 80) && (q.k != 'core' || (num(q.su) && q.su >= 0 && q.su <= CS.core[1])) && [q.war, q.key].every(v => v === undefined || str(v, 80))).slice(-64) : [];
+	const rec = Array.isArray(o.rec) ? o.rec.filter(q => obj(q) && ['rec', 'old', 'core'].includes(q.k) && (q.k == 'rec' ? str(q.f, 40) && !!F.byId(q.f) : q.f === null) && str(q.w, 60) && nat(q.n, 16) && num(q.d) && str(q.at, 80) && (q.k != 'core' || (num(q.su) && q.su >= 0 && q.su <= CS.core[1])) && [q.war, q.key, q.c].every(v => v === undefined || str(v, 140))).slice(-64) : [];
 	if (rec.length) out.rec = rec;
 	return Object.keys(out).length ? out : undefined;
 }
 
-const RiftWrecks = {CS, STRIP, REC, CORE, nearLane, ctxOf, here, calling, recOf, find, mark, has, prune, fell, fallenSite, known, hold, holdLeft, tookHold, strip, recorder, core, takeRecorder, takeCore, spent, deals, deal, label, hint, freePort, notices, charted, groundOf, mesh, spot, clean};
+const RiftWrecks = {CS, stepOf, STRIP, REC, CORE, nearLane, ctxOf, here, calling, recOf, find, mark, has, prune, fell, fallenSite, known, hold, holdLeft, tookHold, strip, recorder, core, takeRecorder, takeCore, spent, deals, deal, label, hint, freePort, notices, charted, groundOf, mesh, spot, clean};
 if (isNode) module.exports = RiftWrecks; else root.RiftWrecks = RiftWrecks;
 })(typeof window != 'undefined' ? window : globalThis);
