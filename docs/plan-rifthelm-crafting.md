@@ -4,9 +4,9 @@ The artificer: a contact at a system's main port, where its technology allows, w
 and ships from the pilot's blueprints and upgrades modules the pilot owns. Part of [plan-rifthelm.md](plan-rifthelm.md);
 what each material is for is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), Parts 1 to 3.
 
-**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (#429, 2026-12-29), and **Part 2, for which
-ship** (2026-12-29, branch `rk-for-which-ship`); what was chosen is under "Part 1 as built" and "Part 2 as built". Parts 3
-and 4 are not. Numbers marked *start* are starting values, to be tuned in play.
+**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (#429, 2026-12-29), **Part 2, for which
+ship** (#447, 2026-12-29), and **Part 3, upgrades** (2026-12-30, branch `rk-upgrades`); what was chosen is under "Part 1 as
+built" to "Part 3 as built". Part 4 is not. Numbers marked *start* are starting values, to be tuned in play.
 Four questions for the owner are at the end; each has a recommendation, which is what gets built if nothing is said.
 
 ## The owner's words (2026-12-28)
@@ -248,18 +248,36 @@ The release number is the owner's.
   is bought and the old one stored.
 - With 20 ships in storage only trading in is offered, and the row says why.
 
+### Part 3 as built
+
+- The steps, fees and goods are in `outfit.js` (`UP`, `upFee`, `upGoods`), who does how many at which level in `artificer.js`
+  (`UPS`, `upgradable`, `upQuote`, `upgrade`). All numbers are the plan's.
+- **Question 3 is built as recommended:** Precursor modules take three steps.
+- **What is listed:** the modules of the ship flown and those in storage at that port. A stored ship's own modules are not:
+  fly it first, or take them out. Like modules share a row ("Pulse laser (fixed) 1 × 2") and go up one at a time.
+- The upgrades come last on the card, after the ships, since the list is the longest: each row has the step, what it gains,
+  its goods, its fee and one button. A module with all its steps stays listed as "Fully upgraded".
+- **A torpedo rack counts as a gun** and can be upgraded; a missile rack cannot.
+- **A studied device's quarter off** is for making, as before, and not for upgrades.
+- A module salvaged from a wreck is made whole at the outfitter before it can be upgraded.
+- The power plant itself can always be raised, even on a ship that is short of power.
+- A step no module can have, from a changed save or another player's game, counts for no more than the last one allowed.
+- The steps show in the name at the outfitter, on the ship plan and at the artificer.
+
 ### Tests
 
 - **`tests/rifthelm_artificer_t.js`** (node): the levels of the twelve capitals, of a sample of stations, outposts and
   colonies, and the share of systems that have one; who makes what at which level; every Precursor recipe holds plutonium,
   every power plant's and internal module's beryllium, every energy module's lithium; a core module's recipe by its hull's
   size, and recycling the same; the goods, fee and blueprint are taken once, and nothing is taken when it is refused.
-- **Upgrades** (node): each step's strength, draw, fee and goods; no upgraded C, B or A module reaches Precursor strength;
+- **`tests/rifthelm_upgrades_t.js`** (node): each step's strength, draw, fee and goods; no upgraded C, B or A module reaches Precursor strength;
   contraband refused; not enough power refused before paying; selling, trading in, insuring and recycling never gain.
-- **The save** (node): old saves with blueprints and a studied device keep them; `up` out of bounds is brought down and the
+- **The save** (in both node tests): old saves with blueprints and a studied device keep them; `up` out of bounds is brought down and the
   fit stays; a round trip.
-- **`tests/rifthelm_artificer_browser_t.js`**: the card at a level 5, a level 3 and a level 1 port; one making, one
-  upgrade of a fitted module, one Precursor ship with the old one stored; the broker's finds still work.
+- **`tests/rifthelm_artificer_browser_t.js`**: the card at a level 5, a level 3 and a level 1 port; one making,
+  one Precursor ship with the old one stored; the broker's finds still work.
+- **`tests/rifthelm_upgrades_browser_t.js`**: a fitted module, a stored one and a gun raised a step; the focus; the
+  outfitter's names; level 3's limit; a phone's screen.
 - The tests that build at the broker today (`rifthelm_outfit_t.js`, `rifthelm_rift_t.js`, `rifthelm_precursor_browser_t.js`)
   are moved to the artificer, and keep what they check.
 

@@ -25,7 +25,22 @@ const GRADE = {C: {k: 1, price: 1}, B: {k: 1.15, price: 2.6}, A: {k: 1.3, price:
 /* (0.5.7) contraband (contraband.js): a variant a fifth stronger than its grade (an A's 1.3 becomes 1.56, still under
    the Precursor's 1.6), at 1.6 times the price. m.cb marks it; m.by is the pilot it's bound to */
 const CB = {k: 1.2, price: 1.6};
-const kOf = m => GRADE[m.grade].k * (m.cb ? CB.k : 1);
+/* (the crafting plan, Part D) an artificer's upgrades: m.up steps, each a little more of the module's own strength for a
+   little more power. *start* values: k, draw: what a step adds; most: the steps a grade can take, so that nothing upgraded
+   passes Precursor work but Precursor work; fee: of the module's price, times the step; floor: SU, times the step and the
+   size, at least. MODS: what can be upgraded, those whose strength is a number the game scales */
+const UP = {k: 0.03, draw: 0.02, most: {C: 5, B: 5, A: 5, P: 3}, fee: 0.15, floor: 2000};
+const UPMODS = new Set(['power', 'thrusters', 'maneuver', 'hyperdrive', 'life', 'fuel', 'canopy', 'shield', 'armour', 'relay', 'scoop']);
+const canUp = m => !!m && !m.cb && !!GRADE[m.grade] && !!CAT[m.id] && (UPMODS.has(m.id) || (CAT[m.id].cat == 'external' && !!CAT[m.id].weapon && !['mining', 'miningT', 'missile'].includes(m.id)));
+/* the steps a module can take, and those it has: whatever a save or another game says, never more than are allowed */
+const mostUp = m => canUp(m) ? UP.most[m.grade] : 0;
+const upOf = m => m && m.up > 0 ? Math.min(mostUp(m), Math.floor(+m.up)) || 0 : 0;
+/* a module with its steps put right; the same one where they are */
+function trim(m) { if (!m || m.up === undefined) return m; const n = upOf(m); if (n && m.up === n) return m; const o = Object.assign({}, m); if (n) o.up = n; else delete o.up; return o }
+const trimFit = fit => Object.assign({}, fit, {core: Object.fromEntries(Object.entries(fit.core).map(([k, m]) => [k, trim(m)])), internal: fit.internal.map(trim), external: fit.external.map(trim), utility: fit.utility.map(trim)});
+/* a gun's damage beside an ordinary one's: contraband's fifth, and its steps */
+const gunOf = m => (m.cb ? CB.k : 1) * (1 + UP.k * upOf(m));
+const kOf = m => GRADE[m.grade].k * gunOf(m);
 /* internal slots by hull size (largest first); freighters, miners and carriers get a bigger second slot */
 const INTERNAL = {XS: [2, 1, 1], S: [3, 3, 2, 1], M: [4, 4, 3, 2, 2], L: [5, 5, 4, 3, 3, 2], XL: [7, 6, 5, 5, 4, 3], Capital: [7, 7, 7, 6, 6, 5, 5]};
 const UTILITY = {XS: 2, S: 3, M: 4, L: 5, XL: 6, Capital: 8};
@@ -137,16 +152,29 @@ function shieldSize(ship) { const L = layout(ship).internal; return Math.max(1, 
 const armourOf = (ship, m) => ship.hull * 0.08 * m.size * kOf(m);
 const relayOf = m => m.id == 'alien' ? 1.5 * m.size : 0.35 * m.size * kOf(m);
 const powerOf = (ship, m) => (3 + 3.5 * m.size) * kOf(m) * (ship.size == 'Capital' ? 3 : ship.size == 'XL' ? 1.6 : 1);
-function drawOf(m) { const d = CAT[m.id].draw; return CAT[m.id].cat == 'utility' ? d : d * (m.size || 1) * (m.grade == 'A' ? 1.2 : m.grade == 'P' ? 1.1 : 1) }
+function drawOf(m) { const d = CAT[m.id].draw; return CAT[m.id].cat == 'utility' ? d : d * (m.size || 1) * (m.grade == 'A' ? 1.2 : m.grade == 'P' ? 1.1 : 1) * (1 + UP.draw * upOf(m)) }
 /* the price of a module, in SU */
 /* (L4.6) making a salvaged module whole, before it is fitted: four fifths of what it is short of */
 const mend = m => m && m.sv > 0 && m.sv < 1 ? Math.round((price(Object.assign({}, m, {sv: undefined})) - price(m)) * 0.8) : 0;
 function price(m) {
 	const c = CAT[m.id]; if (!c) return 0;
 	if (m.sv > 0 && m.sv < 1) return Math.round(price(Object.assign({}, m, {sv: undefined})) * m.sv);   /* (L4.6) salvaged from a wreck: worth the health it has left */
+	if (upOf(m)) { const base = Object.assign({}, m, {up: undefined}); let t = price(base); for (let n = 1; n <= upOf(m); n++) t += upFee(base, n); return t }   /* (what its steps cost counts) */
 	if (c.ruins) return c.value * m.size;
 	const sz = c.cat == 'utility' ? 1 : Math.pow(2.4, (m.size || 1) - 1);
 	return Math.round((c.price * sz * GRADE[m.grade || 'C'].price + (m.id == 'decoder' ? LANG_PRICE * ((m.langs || []).length) : 0)) * (m.cb ? CB.price : 1));
+}
+
+/* step n of a module: the artificer's fee (SU), and the goods. Electronics in all; beryllium in internal modules and power
+   plants, lithium in energy modules, titanium in the rest; plutonium in Precursor work */
+const upFee = (m, n) => Math.round(Math.max(UP.fee * price(Object.assign({}, m, {up: undefined, sv: undefined})), UP.floor * (m.size || 1)) * n);
+const LASER = /^(pulse|burst|heavy)/;
+function upGoods(m, n) {
+	const z = m.size || 1, c = CAT[m.id], g = {Electronics: Math.ceil(z * n / 4)};
+	if (m.id == 'power' || c.cat == 'internal') g.Beryllium = Math.ceil(z * n / 3);
+	g[ENERGY.includes(m.id) || LASER.test(m.id) ? 'Lithium' : 'Titanium'] = Math.ceil(z * n / 2);
+	if (m.grade == 'P') g.Plutonium = 1;
+	return g;
 }
 
 /* ---- the stock loadout: today's hold, shields and guns ---- */
@@ -225,7 +253,7 @@ function derive(ship, fit) {
 	out.canopyK = 1 + (g('canopy') - 1) * 4; out.lifeK = 1 + (g('life') - 1) * 4;
 	out.guns = fit.external.filter(m => m && CAT[m.id].weapon).map(m => m.id);
 	/* (0.4.5) which hardpoint each gun is in, so it fires from that hardpoint's mount (combat.js mounts) */
-	out.gunK = fit.external.filter(m => m && CAT[m.id].weapon).map(m => m.cb ? CB.k : 1);   /* (0.5.7: a contraband gun's damage, by out.guns) */
+	out.gunK = fit.external.filter(m => m && CAT[m.id].weapon).map(gunOf);   /* (0.5.7: a contraband gun's damage, and an upgraded one's, by out.guns) */
 	out.gunSlots = fit.external.map((m, i) => m && CAT[m.id].weapon && m.id != 'missile' ? i : -1).filter(i => i >= 0); out.hardSlots = fit.external.length;
 	{ const F = layout(ship).faces; out.hardFaces = F; out.gunFaces = fit.external.map((m, i) => m && CAT[m.id].weapon ? F[i] : null).filter((f, i) => fit.external[i] && CAT[fit.external[i].id].weapon) }   /* (0.7.9: which way each hardpoint, and each gun, faces) */
 	out.mining = fit.external.filter(m => m && (m.id == 'mining' || m.id == 'miningT')).length; out.tractor = fit.external.filter(m => m && (m.id == 'tractor' || m.id == 'tractorT')).length;
@@ -486,6 +514,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {UP, canUp, mostUp, upOf, trim, trimFit, gunOf, upFee, upGoods, mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

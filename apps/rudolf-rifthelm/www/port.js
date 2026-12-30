@@ -494,6 +494,21 @@ const artRow = (bp, j, at, f) => {
 		+ (ship ? '<div class="pt-btns">' + btn('pt-primary', '', q.why || poor, 'Make, trading yours in · ' + price) + btn('pt-ghost', ' data-keep="1"', q.why || poor || q.keep, 'Make, and store yours here · ' + price) + '</div>'
 			: btn('pt-primary', f ? ' data-size="' + f.size + '"' : '', q.why || poor, 'Make · ' + price)) + '</div>';
 };
+/* (the plan's Part D) a module's next step: what it gains, its goods and fee. x: artificer.js upgradable's */
+function upRow(x, at) {
+	const me = P(), q = At.upQuote(me, x, {level: at.level, hull: env.hullShip, fit: me.ship.fit}), m = x.m, c = O.CAT[m.id], name = '<b>' + esc(gname(m)) + (x.n > 1 ? ' × ' + x.n : '') + '</b>';
+	if (q.done) return '<div class="pt-claim" data-up="' + x.key + '"><div>' + name + '<span class="muted small">' + esc(effect(m)) + '</span></div><span class="muted small">Fully upgraded</span></div>';
+	const pct = u => Math.round(u * O.UP.k * 100) + '%', e = effect0(m), mw = [O.drawOf(m), O.drawOf(q.next)], fee = q.fee * rateHere(), poor = !q.why && !Tr.pay(me, fee, here(), env.day, true).ok, say = !q.level || q.power ? q.why : poor ? 'Not enough money for the fee.' : '';
+	const gain = c.weapon ? dmgOf(m) + ' → ' + dmgOf(q.next) + ' dmg' : e != c.text ? e + ' → ' + effect0(q.next) : c.text + ': ' + (q.n > 1 ? pct(q.n - 1) + ' → ' : '') + pct(q.n) + ' stronger';
+	return '<div class="pt-claim" data-up="' + x.key + '"><div>' + name + '<span class="muted small">Step ' + q.n + ' of ' + O.mostUp(m) + ': ' + esc(gain) + (mw[0] ? ' · draws ' + fmt(mw[0], 2) + ' → ' + fmt(mw[1], 2) + ' MW' : '') + '</span>'
+		+ '<span class="muted small">' + q.goods.map(g => g.need + '&nbsp;t ' + esc(g.good) + (g.have >= g.need ? '' : ' <span class="bad">(have&nbsp;' + g.have + ')</span>')).join(', ') + '</span>' + (say ? '<span class="small bad">' + esc(say) + '</span>' : '') + '</div>'
+		+ '<button class="pt-ghost" data-act="modup" data-key="' + x.key + '" aria-label="Upgrade ' + esc(gname(m)) + ' to step ' + q.n + '"' + (q.why || poor ? ' disabled' : '') + '>Upgrade · ' + money(fee, here()) + '</button></div>';
+}
+function upgrades(at) {
+	const all = At.upgradable(P(), env.place, env.day), part = (f, h) => { const r = all.filter(x => x.fitted == f); return r.length ? '<h3>' + h + '</h3>' + r.map(x => upRow(x, at)).join('') : '' }, [a, b] = At.UPS[at.level];
+	return part(true, 'Upgrades: fitted to the ' + esc(env.hullShip.name)) + part(false, 'Upgrades: in storage here')
+		+ '<p class="muted small">Each step makes a module ' + Math.round(O.UP.k * 100) + '% stronger for ' + Math.round(O.UP.draw * 100) + '% more power, and what you pay counts in its price. Here to step ' + a + (b ? '; Precursor work to step ' + b : '; Precursor work from technology level 4') + '. Recycling a module loses its steps. Not for contraband, mining lasers, missile racks, cargo racks or scanners.</p>';
+}
 function artificer() {
 	const at = artAt(), bps = P().blueprints || [], card = (h, t) => '<section class="pt-card" id="ptArtificer"><h2>Artificer' + h + '</h2>' + t + '</section>';
 	if (!at) return '';
@@ -501,10 +516,10 @@ function artificer() {
 	if (!At.here(at, env.port)) return card(' · technology level ' + at.level, '<p class="muted small">This system\'s artificer works at its main port, ' + (at.main.surface ? esc(at.main.name) : 'the one in space') + '.</p>');
 	const fits = At.fitters(P(), env.hullShip, env.place, env.day), rowsOf = (bp, j) => !At.isCore(bp) ? artRow(bp, j, at) : (at.level < At.needs(bp) ? fits.slice(0, 1) : fits).map(f => artRow(bp, j, at, f)).join('');
 	const rows = f => bps.map((bp, j) => f(bp) ? rowsOf(bp, j) : '').join(''), mods = rows(bp => bp.id != 'hull'), ships = rows(bp => bp.id == 'hull');
-	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold.</p>'
+	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold; and upgrades modules you own, with no blueprint.</p>'
 		+ (mods ? '<h3>Modules and weapons</h3>' + mods : '') + (ships ? '<h3>Ships</h3>' + ships : '')
 		+ (bps.length ? '' : '<p class="muted small">You hold no blueprints. A surveyed ruin sometimes gives one for an alien module; the Precursors\' come from the ruins and vaults of the Rift.</p>')
-		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to a ship\'s size: the one you are flying, or one you have stored at this port. For a Precursor ship, trade yours in or store it here; your cargo comes with you. Modules go to storage here.</p>');
+		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to a ship\'s size: the one you are flying, or one you have stored at this port. For a Precursor ship, trade yours in or store it here; your cargo comes with you. Modules go to storage here.</p>' + upgrades(at));
 }
 /* the artifact broker: buys, studies and recycles the finds of the ruins (what is made of blueprints, the artificer makes) */
 function broker() {
@@ -676,7 +691,7 @@ function groundClaims(s, o, cl, office, jump) {
 let ofTab = 'core', ofSlot = null, ofLang = '', ofView = 'side';   /* (0.4.5: the ship plan's view: 'side' or 'top') */
 const TABS = [['core', 'Core'], ['internal', 'Internal'], ['external', 'External'], ['utility', 'Utility']];
 const HP = ['', 'small', 'medium', 'large', 'huge'];
-const gname = m => !m ? 'Empty' : (m.cb ? 'Contraband ' : '') + O.CAT[m.id].name + (m.size || O.CAT[m.id].grades.length > 1 || m.grade != 'C' ? ' ' : '') + (m.size ? m.size : '') + (O.CAT[m.id].grades.length > 1 || m.grade != 'C' ? m.grade : '') + (m.id == 'decoder' ? ' · ' + ((m.langs || []).map(l => O.langName(l)).join(', ') || 'no languages') : '');
+const gname = m => !m ? 'Empty' : (m.cb ? 'Contraband ' : '') + O.CAT[m.id].name + (m.size || O.CAT[m.id].grades.length > 1 || m.grade != 'C' ? ' ' : '') + (m.size ? m.size : '') + (O.CAT[m.id].grades.length > 1 || m.grade != 'C' ? m.grade : '') + (O.upOf(m) ? ' +' + O.upOf(m) : '') + (m.id == 'decoder' ? ' · ' + ((m.langs || []).map(l => O.langName(l)).join(', ') || 'no languages') : '');
 const rateHere = () => here() == 'SU' ? 1 : E.rate(here(), env.day);
 function slotsOf(tab) {
 	const L = O.layout(env.hullShip), f = P().ship.fit;
@@ -688,10 +703,11 @@ function slotsOf(tab) {
 /* (0.5.7) contraband: weapons say their damage is a fifth more; modules described only in words, that they're a fifth
    stronger (the figures shown elsewhere already carry it) */
 function effect(m) {
-	const e = effect0(m); if (!m || !m.cb) return e;
-	const c = O.CAT[m.id];
-	return c.weapon ? e.replace(/(\d+(?:\.\d+)?) dmg/, (x, n) => fmt(+n * O.CB.k, 2).replace(/\.?0+$/, '') + ' dmg') + ' (contraband: +20% damage)' : e == c.text ? e + ' · contraband: a fifth stronger' : e;
+	const e = effect0(m), up = O.upOf(m); if (!m || !(m.cb || up)) return e;
+	const c = O.CAT[m.id], more = Math.round(up * O.UP.k * 100) + '%';   /* (contraband takes no steps) */
+	return c.weapon ? e.replace(DMG, dmgOf(m) + ' dmg') + (m.cb ? ' (contraband: +20% damage)' : ' (upgraded: +' + more + ' damage)') : e == c.text ? e + (m.cb ? ' · contraband: a fifth stronger' : ' · upgraded: ' + more + ' stronger') : e;
 }
+const DMG = /(\d+(?:\.\d+)?) dmg/, dmgOf = m => fmt(+(O.CAT[m.id].text.match(DMG) || [0, 0])[1] * O.gunOf(m), 2).replace(/\.?0+$/, '');
 function effect0(m) {
 	const sh = env.hullShip, c = O.CAT[m.id];
 	if (m.id == 'cargo') return O.rack(m.size) + ' t';
@@ -717,7 +733,7 @@ function outfitting() {
 			+ (cur0 ? '<p class="small">' + esc(effect(cur0)) + (cur0.id == 'cloak' ? ' · <span class="gold">yours for good: never stored or sold</span>' : cur0.cb ? ' · <span class="gold">contraband: bound to you, never sold</span>' : env.carrier ? '' : ' · sells for ' + money(O.price(cur0) * 0.8 * rate, cur)) + '</p>' + (ofSlot.cat != 'core' ? '<div class="pt-btns">' + (cur0.id == 'cloak' ? '<button class="pt-ghost" data-act="ofstore">Take out (it stays yours)</button>' : '<button class="pt-ghost" data-act="ofstore">Take out (store)</button>' + (cur0.cb || env.carrier ? '' : '<button class="pt-ghost" data-act="ofsell">Take out and sell</button>')) + '</div>' : '') : '')
 			+ (ofSlot.cat == 'utility' && Cl.where(me) == 'free' ? '<div class="pt-btns"><button class="pt-ghost" data-act="ofcloakin">Fit your Precursor cloaking device here' + (cur0 ? ' (' + esc(gname(cur0)) + ' to storage)' : '') + '</button></div>' : '')
 			+ (cur0 && cur0.id == 'decoder' && !env.carrier ? langLoader(cur0) : '')
-			+ (stored.length ? '<h3>In storage</h3>' + stored.map(x => '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(effect(x.m)) + (O.mend(x.m) ? ' · salvaged, ' + Math.round(x.m.sv * 100) + '% whole' : '') + '</span><span><button class="pt-ghost" data-act="offitstore" data-j="' + x.j + '">Fit' + (O.mend(x.m) ? ' · repair ' + money(O.mend(x.m) * rate, cur) : '') + '</button> ' + (env.carrier ? '' : (O.CAT[x.m.id].ruins || x.m.cb ? '' : '<button class="pt-ghost" data-act="ofsellstore" data-j="' + x.j + '">Sell · ' + money(O.price(x.m) * 0.8 * rate, cur) + '</button> ') + (x.m.cb ? '' : '<button class="pt-ghost" data-act="ofrecycle" data-j="' + x.j + '" title="' + esc(recycleText(x.m)) + '">Recycle</button>')) + '</span></div>').join('') + (env.carrier ? '' : '<p class="muted small">Recycling: ' + recycleNote() + '</p>') : '')
+			+ (stored.length ? '<h3>In storage</h3>' + stored.map(x => '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(effect(x.m)) + (O.mend(x.m) ? ' · salvaged, ' + Math.round(x.m.sv * 100) + '% whole' : '') + '</span><span><button class="pt-ghost" data-act="offitstore" data-j="' + x.j + '">Fit' + (O.mend(x.m) ? ' · repair ' + money(O.mend(x.m) * rate, cur) : '') + '</button> ' + (env.carrier ? '' : (O.CAT[x.m.id].ruins || x.m.cb ? '' : '<button class="pt-ghost" data-act="ofsellstore" data-j="' + x.j + '">Sell · ' + money(O.price(x.m) * 0.8 * rate, cur) + '</button> ') + (x.m.cb ? '' : '<button class="pt-ghost" data-act="ofrecycle" data-j="' + x.j + '" title="' + esc(recycleText(x.m)) + '">Recycle' + (O.upOf(x.m) ? ' (its upgrades are lost)' : '') + '</button>')) + '</span></div>').join('') + (env.carrier ? '' : '<p class="muted small">Recycling: ' + recycleNote() + '</p>') : '')
 			+ (away.length ? '<h3>Stored elsewhere</h3>' + away.map(x => { const q = Hg.moduleQuote(me, x.j, env.place, env.day); return '<div class="pt-claim"><span>' + esc(gname(x.m)) + ' · ' + esc(x.m.at ? (Hg.ready(x.m, env.day) ? 'at ' + x.m.at.name : 'arrives ' + (Hg.samePlace(x.m.at, env.place) ? 'here' : 'at ' + x.m.at.name) + ' on day ' + x.m.ready) : '') + '</span><span>' + (q.ok ? '<button class="pt-ghost" data-act="ofsend" data-j="' + x.j + '">Transfer here · ' + esc(transferText(q)) + '</button>' : '') + '</span></div>' }).join('') : '')
 			+ (env.carrier ? '<p class="muted small">Nothing is sold or bought aboard: a port\'s outfitter does that. Modules stored aboard go where the carrier goes.</p>' : '<h3>For sale here</h3>' + (offers.length ? offers.map((o, j) => { const ck = O.install(env.hullShip, me.ship.fit, ofSlot, o); return '<div class="pt-claim"><div><b>' + esc(gname(o)) + '</b><span class="muted small">' + esc(effect(o)) + (o.grade == 'P' && !/Precursor/.test(effect(o)) ? ' · Precursor work' : '') + ' · ' + fmt(O.drawOf(o), 1) + ' MW</span></div><button class="pt-ghost" data-act="ofbuy" data-j="' + j + '"' + (ck.ok ? '' : ' disabled title="' + esc(ck.why) + '"') + '>Buy and fit · ' + money(o.price * rate, cur) + '</button>' + (ck.ok ? '' : '<span class="bad small">' + esc(ck.why) + '</span>') + '</div>' }).join('') : '<p class="muted small">Nothing for this slot here.</p>'));
 	}
@@ -1212,6 +1228,14 @@ function click(e) {
 	if (act == 'claim' && env.wingGuest) { env.say('In a wing the galaxy is the host\'s: a colony is claimed in your own galaxy, once you leave the wing.'); env.cue('refused'); return }   /* (0.6.4) */
 	if (act == 'claim') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, false, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Claim filed on ' + st.name + ': fly there by day ' + r.colony.beaconBy + ' and press N near ' + r.colony.world + ' to drop the beacon.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	if (act && act.startsWith('of')) { outfitAct(act, t, me, d); }
+	if (act == 'modup') {
+		const r = At.upgrade(me, t.dataset.key, artAt(), {port: env.port, hull: env.hullShip, place: env.place, day: d, pay: fee => Tr.pay(me, fee * rateHere(), here(), d)});
+		if (r.ok) env.onRefit();
+		env.say(r.ok ? 'Upgraded: ' + gname(r.module) + ' for ' + money(r.paid.amount, r.paid.code) : r.why); env.cue(r.ok ? 'docked' : 'refused'); render();
+		/* (the focus stays with that module: its next step, or where it is listed now) */
+		const x = r.ok ? At.upgradable(me, env.place, d).find(q => q.fitted == r.fitted && gname(q.m) == gname(r.module)) : {key: t.dataset.key}, b = x && root.querySelector('[data-act="modup"][data-key="' + x.key + '"]:not([disabled])');
+		if (b) b.focus(); return;
+	}
 	if (act == 'bpbuild') {
 		const size = +t.dataset.size || 0, keep = !!t.dataset.keep, old = env.hullShip.name;
 		const r = At.make(me, +t.dataset.j, artAt(), {port: env.port, hull: env.hullShip, held: Tr.held(me), place: env.place, day: d, size, keep, state: keep ? env.state() : null, pay: fee => Tr.pay(me, fee * rateHere(), here(), d)});
