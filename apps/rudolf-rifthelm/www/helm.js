@@ -13,8 +13,9 @@
        'align'    {dir}             turn onto the target (or dir) and hold the speed bar's speed: ready for cruise or a jump
        'stop'                       come to rest
        'follow'   {off}             keep station on the target: off (world, m) from it, flying as it flies
-   - step(s, order, tgt, speed): s the ship (flight.js create, with s.radius), tgt {p, v, r (its radius), f (its nose, for
-     'follow')} or null, speed the speed bar's (m/s). Gives {input (for flight.js step), off (rad the nose is from where it is
+   - step(s, order, tgt, speed, base): s the ship (flight.js create, with s.radius), tgt {p, v, r (its radius), f (its nose, for
+     'follow')} or null, speed the speed bar's (m/s), base the velocity that speed is against where there is no target (the port's
+     or the world's the ship is at: flight assist's own frame; none: space itself). Gives {input (for flight.js step), off (rad the nose is from where it is
      wanted), range (m from where it is to be, where that means something), done (the order is carried out: it arrived, it
      stopped, it is aligned), held (it is where it is to be and staying)}.
    GPL-2.0-or-later. ===== */
@@ -56,12 +57,12 @@ function hold(s, tgt, D, speed) {
 }
 const there = (e, D) => Math.abs(e) <= Math.max(HELM.near, D * HELM.within);
 
-function step(s, order, tgt, speed) {
-	const S = s.spec, o = order || {k: 'stop'}; speed = clamp(speed == null ? S.vmax : speed, 0, S.vmax);
+function step(s, order, tgt, speed, base) {
+	const S = s.spec, o = order || {k: 'stop'}, V0 = base || Z; speed = clamp(speed == null ? S.vmax : speed, 0, S.vmax);
 	const R = (tgt && tgt.r || 0) + (s.radius || 0);
-	if (o.k == 'way') { const dir = norm(o.dir), F = fly(s, mul(dir, speed), dir); return {input: F.input, off: F.off, done: false, held: F.off < HELM.aligned && Math.abs(len(s.v) - speed) < Math.max(2, speed * 0.1)} }
-	if (o.k == 'align') { const dir = norm(o.dir || sub(tgt.p, s.p)), F = fly(s, mul(dir, speed), dir), on = F.off < HELM.aligned; return {input: F.input, off: F.off, done: on, held: on} }
-	if (o.k == 'stop' || !tgt) { const V = Ap.velocityInput(s, Z, null), v = len(s.v); return {input: {pitch: 0, yaw: 0, roll: 0, throttle: V.throttle, strafe: V.strafe}, off: 0, done: v < HELM.rest, held: v < HELM.rest} }
+	if (o.k == 'way') { const dir = norm(o.dir), F = fly(s, add(V0, mul(dir, speed)), dir); return {input: F.input, off: F.off, done: false, held: F.off < HELM.aligned && Math.abs(len(sub(s.v, V0)) - speed) < Math.max(2, speed * 0.1)} }
+	if (o.k == 'align') { const dir = norm(o.dir || sub(tgt.p, s.p)), F = fly(s, add(V0, mul(dir, speed)), dir), on = F.off < HELM.aligned; return {input: F.input, off: F.off, done: on, held: on} }
+	if (o.k == 'stop' || !tgt) { const V = Ap.velocityInput(s, V0, null), v = len(sub(s.v, V0)); return {input: {pitch: 0, yaw: 0, roll: 0, throttle: V.throttle, strafe: V.strafe}, off: 0, done: v < HELM.rest, held: v < HELM.rest} }
 	if (o.k == 'approach' || o.k == 'range') {
 		const D = (o.k == 'approach' ? (o.dist == null ? HELM.reach : o.dist) : o.r) + R, H = hold(s, tgt, D, speed), ok = there(H.e, D - R) && H.rel < HELM.rest;
 		/* (the nose stays on the target: backing off is done on the retros, as a big ship would) */
@@ -83,7 +84,7 @@ function step(s, order, tgt, speed) {
 		const nose = near ? (tgt.f || (len(at.v) > 1 ? norm(at.v) : Fl.forward(s))) : H.d > 1 ? norm(add(mul(H.u, 1), mul(norm(len(at.v) > 1 ? at.v : H.u), near ? 1 : 0))) : Fl.forward(s);
 		const F = fly(s, H.want, nose); return {input: F.input, off: F.off, range: H.d, done: false, held: near && H.rel < HELM.rest * 2};
 	}
-	return step(s, {k: 'stop'}, null, speed);
+	return step(s, {k: 'stop'}, null, speed, base);
 }
 /* how an order reads beside the speed bar: its words and what it is about (the page puts them in the pilot's language) */
 function say(order, name, fmt) {

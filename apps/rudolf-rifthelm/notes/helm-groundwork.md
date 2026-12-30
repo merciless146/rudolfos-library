@@ -1,3 +1,3 @@
 # Groundwork for commanding big ships
 
-- The part that will fly L, XL and Capital ships from orders (approach, orbit, keep at range, align, stop) is in the game, not yet in use. Nothing changes in play with this update.
+- The parts that will let L, XL and Capital ships be commanded instead of flown are in the game: orders (approach, orbit, keep at range, align, stop), a view from outside the ship, a pointer to select things and give orders, and a speed bar. They are not turned on yet. Nothing changes in play with this update.

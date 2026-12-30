@@ -87,5 +87,18 @@ try {
 	ok('26. (0.9.112) chat: the filter is on at first; turned off, and the names blocked, are kept; nonsense is dropped', c0.filter === true && !c0.blocked.length && c1.filter === false && c1.blocked.join() == 'Rook,Ada' && c2.filter === true && !c2.blocked.length, [c0, c1, c2]);
 	const KC = {chat: ['Slash'], chatChannel: ['Backslash'], fire: ['Semicolon'], gear: ['KeyL']}, S3 = St.DEFAULTS(); S3.controls.keys.fire = ['Slash'];
 	ok('27. (0.9.112) chat\'s keys are / and \\, on the Controls page in both schemes; a key the player had given to something else before stays that action\'s alone', /chat: \['Slash'\], chatChannel: \['Backslash'\]/.test(PLAY) && ['chat', 'chatChannel'].every(a => St.SIMPLE.includes(a) && St.GROUPS.some(g => g[1].includes(a))) && !St.bindings(KC, S3).chat.length && St.bindings(KC, S3).fire.join() == 'Slash' && St.bindings(KC, S3).chatChannel.join() == 'Backslash' && St.bindings(KC, St.DEFAULTS()).chat.join() == 'Slash');
+	/* (the owner, 2026-12-29; docs/plan-rifthelm-big-ships.md, Part 4) the two categories of controls, each with its own keys */
+	{ const K2 = {strafeL: ['KeyQ'], bigApproach: ['KeyQ'], bigOrbit: ['KeyW'], pitchDown: ['KeyW'], map: ['Comma'], fire: ['Semicolon'], bigStop: ['KeyX'], stop: ['KeyX']}, S4 = St.DEFAULTS();
+		const small = St.effective(K2, S4, false), big = St.effective(K2, S4, true);
+		ok('28. the two categories are named as the owner named them, and a third holds what every ship has', St.CATEGORY.small == 'XS/S/M Ship Controls' && St.CATEGORY.big == 'L/XL/Capital Controls' && St.sideOf('pitchDown') == 'small' && St.sideOf('fire') == 'small' && St.sideOf('bigApproach') == 'big' && St.sideOf('map') == 'both' && St.sideOf('pause') == 'both' && St.BIG.every(a => St.ACTION[a]) && /orbits: \['F2'\], dock/.test(PLAY) && St.BIG.every(a => new RegExp(a + ': \\[').test(PLAY)));
+		ok('29. only the keys of the ship in hand are live: a small ship\'s in a small ship, a big ship\'s in a big one, the shared ones in both', small.strafeL.join() == 'KeyQ' && !small.bigApproach.length && !small.bigStop.length && small.map.join() == 'Comma' && big.bigApproach.join() == 'KeyQ' && !big.strafeL.length && !big.fire.length && !big.pitchDown.length && big.map.join() == 'Comma');
+		const t1 = St.rebind(K2, S4, 'bigOrbit', 0, 'KeyQ'), B1 = St.bindings(K2, S4);
+		ok('30. a key given to a big ship\'s action is taken from another of the big ships\', never from a small ship\'s', t1.join() == 'bigApproach' && B1.bigOrbit.includes('KeyQ') && !B1.bigApproach.includes('KeyQ') && B1.strafeL.join() == 'KeyQ');
+		const t2 = St.rebind(K2, S4, 'map', 0, 'KeyX'), B2 = St.bindings(K2, S4);
+		ok('31. and one given to what every ship has is taken from both sides', t2.sort().join() == 'bigStop,stop' && B2.map.includes('KeyX') && !B2.stop.length && !B2.bigStop.length);
+		const S5 = St.DEFAULTS(); S5.controls.keys.fire = ['KeyQ']; S5.controls.keys.map = ['KeyW']; const B3 = St.bindings(K2, S5);
+		ok('32. a big ship\'s action, new to a player who has keys of their own, keeps its key against a small ship\'s use of it, and gives way to a shared one', B3.bigApproach.join() == 'KeyQ' && !B3.bigOrbit.length);
+		const SRC = fs.readFileSync(path.join(DIR, 'settings.js'), 'utf8');
+		ok('33. the Controls page reads as the source says: the three headings in their order, the big ships\' note', /\['small', GROUPS\.map/.test(SRC) && SRC.indexOf("['small', GROUPS") < SRC.indexOf("['big', BIG_GROUPS") && SRC.indexOf("['big', BIG_GROUPS") < SRC.indexOf("['both', GROUPS") && /class="st-cat" data-cat="/.test(SRC)); }
 } catch (e) { N++; console.log('FAIL (error) ' + (e.stack || e)) }
 console.log(P + '/' + (P + N) + ' passed'); process.exit(N ? 1 : 0);
