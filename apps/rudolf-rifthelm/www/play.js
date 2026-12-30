@@ -77,7 +77,7 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
-	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
+	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], orbits: ['F2'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
 	systems: ['KeyO'], lights: ['Digit1'], nightVision: ['Digit2'], cloak: ['Digit3'], breaker: ['Digit4'], chat: ['Slash'], chatChannel: ['Backslash'], talk: ['BracketRight', 'mouse:3'], talkRoom: ['Insert', 'mouse:4'], mode: ['KeyM'], radial: ['Backquote'], mouse: [], help: ['KeyH', 'F1'], pause: ['KeyP', 'Escape', 'pad:9'],
@@ -611,6 +611,7 @@ function actions(dt) {
 	padA(dt);
 	if (RG.pressed('lights')) toggleLights();
 	if (RG.pressed('nightVision')) toggleNightVision();
+	if (RG.pressed('orbits')) toggleOrbits();
 	if (RG.pressed('cloak')) toggleCloak();
 	if (RG.pressed('dock')) requestDock();
 	if (RG.pressed('breaker') || breakerPad()) breakerGo();   /* (0.9.89) */
@@ -970,6 +971,25 @@ function toggleLights() {
 	game.lights = !game.lights; game.lightsAuto = false; say('Spotlights ' + (game.lights ? 'on' : 'off'), '#9fb0cc'); Snd.cue('hatch');
 }
 /* night vision, a separate function: the view through the sensors, amplified and shown green; it needs working sensors */
+/* (the owner, 2026-12-29: "Orbital lines for planets, stars, moons, and starports should be visible outside of telescope view when
+   charted/discovered. This visibility should be able to be toggled by a keybind. Undiscovered/uncharted celestial bodies still hide
+   their orbital lines.") The paths of what is known here, drawn thin on the sky in flight and in cruise: a world or a moon that is
+   found (the sweep, a chart bought) or observed (the telescope); the companion star and the starport once the system is charted or
+   anything in it is found.
+   Shown or hidden by a key (F2 at first) and by Settings' "Orbital lines"; the telescope keeps its own, as it was. A moon's or a
+   port's is left out while it would be smaller than a few pixels, and the work is bounded: ORBITS. */
+const ORBITS = {px: 26, most: 420, small: 5, n: 40};
+function toggleOrbits() { const h = game.settings.hud; h.orbits = !h.orbits; say(tr(h.orbits ? 'Orbital lines shown' : 'Orbital lines hidden'), '#9fb0cc'); Snd.cue(h.orbits ? 'faOn' : 'faOff'); persist() }
+const orbitKnown = b => !!game.P && (X.hasSeen(game.P, game.star.id, b.name) || X.observed(game.P, game.star.id, b.name));
+function orbitsNow(cam) {
+	if (!game.settings.hud.orbits || !scene || !game.P || game.docked || game.scope || game.landed) return null;
+	const B = R.basis(cam.q), k = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180), out = [], charted = X.isCharted(game.P, game.star.id) || X.seenOf(game.P, game.star.id) != null;   /* (the system is charted, or something in it is found) */
+	const put = (ob, kind) => { if (!ob) return; if (kind != 'world' && kind != 'star' && ob.a / (len(sub(ob.c, cam.p)) || 1) * k < ORBITS.small) return;
+		const lines = Tl.orbitLines(ob, cam.p, B, k, W, Hh, ORBITS); if (lines.length) out.push({lines, kind}) };
+	for (const b of scene.bodies) { if (b.kind == 'planet') { if (orbitKnown(b)) put(Tl.orbitOf(b, scene.bodies), b.parent ? 'moon' : 'world') } else if (b.companion && charted) put(Tl.starOrbit(b), 'star') }
+	if (st && charted) put(Tl.portOrbit(st, scene.bodies), 'port');
+	return out.length ? out : null;
+}
 function toggleNightVision() {
 	if (!game.nv && !M.works(fit, 'sensors')) { say('Night vision: the sensors are down', '#e5484d'); Snd.cue('refused'); return }
 	game.nv = !game.nv; say('Night vision ' + (game.nv ? 'on' : 'off'), '#9fb0cc'); Snd.cue(game.nv ? 'faOn' : 'faOff');
@@ -5577,6 +5597,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
+		orbits: orbitsNow(cam),
 		clock: T.clock(game.day).text, nowPlaying: nowPlaying(),
 		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,

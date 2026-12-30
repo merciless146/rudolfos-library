@@ -126,7 +126,27 @@ function orbitOf(b, bodies) {
 	const B = b.host == 'B' ? (bodies || []).find(x => x.companion) : null, c = B ? B.pos : [0, 0, 0], d = sub(b.pos, c), a = Math.hypot(d[0], d[1]);
 	return a > 0 ? {c, a, s: Math.abs(d[1]) > 1e-6 * a ? clamp(d[2] / d[1], -0.2, 0.2) : 0, z: 0, moon: false} : null;
 }
-const orbitAt = (o, t) => [o.c[0] + o.a * Math.cos(t), o.c[1] + o.a * Math.sin(t), o.c[2] + o.z + o.a * o.s * Math.sin(t)];
+const orbitAt = (o, t) => o.u ? [o.c[0] + o.u[0] * Math.cos(t) + o.v[0] * Math.sin(t), o.c[1] + o.u[1] * Math.cos(t) + o.v[1] * Math.sin(t), o.c[2] + o.u[2] * Math.cos(t) + o.v[2] * Math.sin(t)]
+	: [o.c[0] + o.a * Math.cos(t), o.c[1] + o.a * Math.sin(t), o.c[2] + o.z + o.a * o.s * Math.sin(t)];
+/* (the owner, 2026-12-29: "Orbital lines for planets, stars, moons, and starports should be visible outside of telescope view when
+   charted/discovered") the two other things that have a path:
+   - a companion star's, about the first star (the scene's middle), through where the scene has it;
+   - a starport's (scene.js station: {c, world}): about its world, through the port, level with the world's own path (the circle
+     through it whose plane holds the port and the way the world goes round); a port with no world (in a belt, or the star's own)
+     about the star, as a world's is.
+   The first star has none. */
+function starOrbit(b) {
+	if (!b || b.kind != 'star' || !b.companion || !b.pos) return null; const a = Math.hypot(b.pos[0], b.pos[1]);
+	return a > 0 ? {c: [0, 0, 0], a, s: Math.abs(b.pos[1]) > 1e-6 * a ? clamp(b.pos[2] / b.pos[1], -0.2, 0.2) : 0, z: 0, star: true} : null;
+}
+function portOrbit(st, bodies) {
+	if (!st || !st.c) return null;
+	const w = st.world ? (bodies || []).find(x => x.kind == 'planet' && x.name == st.world.name) : null;
+	if (!w) { const a = Math.hypot(st.c[0], st.c[1]); return a > 0 ? {c: [0, 0, 0], a, s: Math.abs(st.c[1]) > 1e-6 * a ? clamp(st.c[2] / st.c[1], -0.2, 0.2) : 0, z: 0, port: true} : null }
+	const u = sub(st.c, w.pos), a = len(u); if (!(a > 0)) return null;
+	const n = norm(u), up = Math.abs(n[2]) > 0.98 ? [1, 0, 0] : [0, 0, 1], k = dot(up, n), e = norm([up[0] - n[0] * k, up[1] - n[1] * k, up[2] - n[2] * k]), t = [n[1] * e[2] - n[2] * e[1], n[2] * e[0] - n[0] * e[2], n[0] * e[1] - n[1] * e[0]];
+	return {c: w.pos, a, u, v: [t[0] * a, t[1] * a, t[2] * a], port: true};
+}
 /* an orbit as it is seen: lines on the screen ([[x, y], ...] each, px), from `from` through the basis B, k px to the tangent of
    one, on a W by H screen. Only the part in view is worked out, finely enough to stay on the world however much it is magnified:
    an arc is halved until its ends are close on the screen (o: {n (arcs to begin with), px (a chord's most), deep, most (points)}) */
@@ -151,6 +171,6 @@ function orbitLines(orb, from, B, k, W, H, o) {
    worlds is all discovered */
 const discovered = (seen, all) => all > 0 ? Math.floor(100 * Math.min(seen, all) / all) : 100;
 const LABELS = ['', 'Type', 'Moon of', 'Distance', 'Radius', 'Mass', 'Gravity', 'Temperature', 'Atmosphere', 'Orbit', 'Year', 'Day', 'Earth similarity', 'Water', 'Life', 'Rings', 'Moons', 'Resources', 'Ruins', 'Data'];
-const RiftScope = {orbitOf, orbitAt, orbitLines, discovered, SCOPE, fovOf, magOf, zoom, zoomHeld, tanPerPx, reticle, dirAt, basis, aimKeeping, pan, cover, sight, magToFit, ping, nearest, usable, readout, LABELS};
+const RiftScope = {orbitOf, starOrbit, portOrbit, orbitAt, orbitLines, discovered, SCOPE, fovOf, magOf, zoom, zoomHeld, tanPerPx, reticle, dirAt, basis, aimKeeping, pan, cover, sight, magToFit, ping, nearest, usable, readout, LABELS};
 if (typeof module != 'undefined') module.exports = RiftScope; else root.RiftScope = RiftScope;
 })(this);

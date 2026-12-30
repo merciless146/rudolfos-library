@@ -355,6 +355,12 @@ function draw(ctx, W, H, h, t) {
 		const d = h.vision.dark, g = ctx.createRadialGradient(cx, cy, Math.max(W, H) * 0.62 * (1 - d), cx, cy, Math.max(W, H) * (0.78 - 0.35 * d));
 		g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + Math.min(1, 0.55 + d) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 	}
+	/* ---- the paths of what is known here (play.js orbitsNow: [{lines: [[[x, y], ...]], kind}]): thin, under everything else; a moon's
+	   fainter, a starport's dashed ---- */
+	if (h.orbits) { ctx.save(); ctx.lineWidth = 1; ctx.lineJoin = 'round';
+		for (const ob of h.orbits) { ctx.strokeStyle = ob.kind == 'port' ? '#8fd0ff' : ob.kind == 'star' ? '#f2d36a' : '#7fd1a8'; ctx.globalAlpha = ob.kind == 'moon' ? 0.22 : ob.kind == 'port' ? 0.4 : 0.34; ctx.setLineDash(ob.kind == 'port' ? [6, 5] : []);
+			ctx.beginPath(); for (const L of ob.lines) { ctx.moveTo(L[0][0], L[0][1]); for (let i = 1; i < L.length; i++) ctx.lineTo(L[i][0], L[i][1]) } ctx.stroke() }
+		ctx.restore() }
 	/* ---- hit: the edges flash red ---- */
 	if (h.hitAge != null && h.hitAge < 0.35) {
 		const a = (1 - h.hitAge / 0.35) * (h.reduceFlash ? 0.18 : 0.45), g = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.35, cx, cy, Math.max(W, H) * 0.75);
