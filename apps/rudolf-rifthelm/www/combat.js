@@ -82,7 +82,7 @@ const COMBAT = {gimbalDmg: 0.85, gimbalDeg: gimbalFor(70), heatLock: 1, lockCone
 function loadout(ship) {
 	/* a fitted ship (outfit.js) carries what its external modules are; missile racks hold four missiles each */
 	if (ship.guns) {
-		const guns = ship.guns.map((k, i) => [k, i]).filter(([k]) => k != 'missile').map(([k, i]) => { const g = gunOf(k), o = {kind: g.kind, mount: g.mount, cool: 0, ammo: WEAPONS[g.kind].ammo}; if (ship.gunK && ship.gunK[i] > 1) o.k = ship.gunK[i]; if (ship.gunFaces && ship.gunFaces[i]) o.face = ship.gunFaces[i]; return o });   /* (o.k: a contraband gun's damage, 0.5.7; o.face: its hardpoint's way, 0.7.9) */
+		const guns = ship.guns.map((k, i) => [k, i]).filter(([k]) => k != 'missile').map(([k, i]) => { const g = gunOf(k), o = {kind: g.kind, mount: g.mount, cool: 0, ammo: WEAPONS[g.kind].ammo}; if (ship.gunK && ship.gunK[i] > 1) o.k = ship.gunK[i]; if (ship.gunFaces && ship.gunFaces[i]) o.face = ship.gunFaces[i]; return o });   /* (o.k: a contraband or upgraded gun's damage, 0.5.7; o.face: its hardpoint's way, 0.7.9) */
 		return {guns, missiles: ship.guns.filter(k => k == 'missile').length * WEAPONS.missile.ammo, flares: COMBAT.flares, turrets: ship.size == 'Capital'};
 	}
 	const guns = [], h = ship.hard || [0, 0, 0, 0];
@@ -346,7 +346,7 @@ function launch(cs, s, target, out) {
 	const kinds = []; if (cs.load.missiles > 0) kinds.push('missile'); if (torp) kinds.push('torpedo');
 	for (const k of kinds) {
 		const W = WEAPONS[k], dir = Fl.forward(s);
-		out.push({kind: k, p: add(s.p, mul(dir, s.radius * 1.3)), v: add(s.v, mul(dir, W.speed * 0.5)), ttl: W.range / W.speed * 1.5, dmg: W.dmg * (cs.dmgK || 1), owner: cs.id, target: target.id});
+		out.push({kind: k, p: add(s.p, mul(dir, s.radius * 1.3)), v: add(s.v, mul(dir, W.speed * 0.5)), ttl: W.range / W.speed * 1.5, dmg: W.dmg * (cs.dmgK || 1) * (k == 'torpedo' && torp.k || 1), owner: cs.id, target: target.id});
 		if (k == 'missile') cs.load.missiles--; else { torp.ammo--; torp.cool = 1 / W.rate }
 		n++;
 	}

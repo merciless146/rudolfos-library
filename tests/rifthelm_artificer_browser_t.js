@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
 (async () => {
 	const {pg, f, errs, close} = await start(+(process.argv[2] || 8996));
 	const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await f.evaluate(() => { const c = document.getElementById('ptArtificer'); if (c) c.scrollIntoView() }); await sleep(300); await pg.screenshot({path: path.join(SHOTS, n + '.png')}) } };
-	const card = () => f.evaluate(() => { const c = document.getElementById('ptArtificer'); return c ? {t: c.innerText.replace(/\s+/g, ' '), rows: [...c.querySelectorAll('.pt-claim')].map(r => ({t: r.innerText.replace(/\s+/g, ' '), on: !r.querySelector('button').disabled}))} : null });
+	const card = () => f.evaluate(() => { const c = document.getElementById('ptArtificer'); return c ? {t: c.innerText.replace(/\s+/g, ' '), rows: [...c.querySelectorAll('.pt-claim:not([data-up])')].map(r => ({t: r.innerText.replace(/\s+/g, ' '), on: !r.querySelector('button').disabled}))} : null });
 	const contacts = async () => { await f.click('#port [data-screen="station"]'); await sleep(150); const s = await f.evaluate(() => document.querySelector('#port .pt-main').innerText.replace(/\s+/g, ' ')); await f.click('#port [data-screen="contacts"]'); await sleep(300); return s };
 	const dock = async id => { await f.evaluate(id => { const D = RiftDebug; D.enterStar(id == 'home' ? RiftDebug.game.home.star : window[id]); D.game.cruise.on = false; D.step(2, true); D.dock() }, id); await sleep(700) };
 	try {

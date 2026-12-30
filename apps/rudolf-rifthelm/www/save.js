@@ -160,7 +160,7 @@ function unpackPlayer0(x) {
 		cloak: obj(x.cloak) && num(x.cloak.day) ? {day: x.cloak.day} : undefined,
 		/* (0.5.7) what was bought from the Contraband Merchant this week (contraband.js) */
 		contraband: obj(x.contraband) && num(x.contraband.w) && Array.isArray(x.contraband.got) ? {w: x.contraband.w, got: x.contraband.got.filter(k => typeof k == 'string' && k.length <= 80).slice(0, 60)} : undefined,
-		stored: Array.isArray(x.stored) ? x.stored.filter(m => obj(m) && O && O.CAT[m.id] && O.GRADE[m.grade] && (m.at === undefined || place(m.at))).slice(0, 120) : [],
+		stored: Array.isArray(x.stored) ? x.stored.filter(m => obj(m) && O && O.CAT[m.id] && O.GRADE[m.grade] && (m.at === undefined || place(m.at))).slice(0, 120).map(O.trim) : [],
 		hangar: Array.isArray(x.hangar) ? x.hangar.filter(h => obj(h) && obj(h.ship) && typeof h.ship.model == 'string' && place(h.at) && numMap(h.modules || {}) && numMap(h.cargo || {}) && numMap(h.cost || {}) && (h.fuel == null || num(h.fuel))).slice(0, 20)
 			.map(h => Object.assign({}, h, {ship: Object.assign({}, h.ship, {fit: shipFit(h.ship)})})) : [],
 		hangarSeq: num(x.hangarSeq) ? x.hangarSeq : 0,
@@ -204,10 +204,10 @@ const Cr = typeof module != 'undefined' ? require('./carriers.js') : (typeof win
    place rides along as fit.left, refunded when the game loads */
 function shipFit(sh) {
 	const hull = S0 && (S0.hull ? S0.hull(sh.model) : S0.ships().find(s => s.id == sh.model)); if (!hull || !O) return null;
-	if (O.valid(hull, sh.fit)) return sh.fit;
+	if (O.valid(hull, sh.fit)) return O.trimFit(sh.fit);   /* (an artificer's steps beyond what a module takes are brought down) */
 	const r = O.reslot && O.reslot(hull, sh.fit); if (!r) return null;
-	if (r.left.length) r.fit.left = r.left;
-	return r.fit;
+	const f = O.trimFit(r.fit); if (r.left.length) f.left = r.left;
+	return f;
 }
 function exploreOk(e) {
 	return obj(e) && obj(e.sys) && obj(e.pl) && obj(e.sold) && obj(e.names) && Object.values(e.sys).every(num) && Object.values(e.pl).every(obj)

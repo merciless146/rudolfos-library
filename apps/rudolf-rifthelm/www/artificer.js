@@ -1,4 +1,4 @@
-/* ===== Rifthelm: the artificer (docs/plan-rifthelm-crafting.md, Parts 1 and 2) =====
+/* ===== Rifthelm: the artificer (docs/plan-rifthelm-crafting.md, Parts 1 to 3) =====
    A contact at a system's main port, where its technology allows, who makes the Precursors' modules, weapons and ships
    and the ruins' alien modules from the pilot's blueprints (outfit.js has the recipes; the artifact broker, who made them
    before, keeps the finds).
@@ -13,6 +13,8 @@
    - For which ship: a core module is made to the size of the ship flown or of any stored at that port (fitters), so a
      freighter can bring the goods for a scout. A Precursor ship takes the ship flown in part-exchange, or the old one is
      stored there (ctx.keep).
+   - Upgrades (outfit.js UP): a module fitted to the ship flown or stored at that port made a little stronger, a step at a
+     time, for goods and a fee; no blueprint. How many steps by the level here (UPS) and the module's grade.
    No drawing here: tests/rifthelm_artificer_t.js. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -25,6 +27,8 @@ const E = req('economy.js', 'RiftEconomy'), T = req('travel.js', 'RiftTravel'), 
    alien, module, hull: the level each kind of work needs */
 const TECH = {most: 5, share: 0.3, people: [3, 9], colony: [0.4, 0.5, 0.7], alien: 3, module: 4, hull: 5};
 const FROM = TECH.alien;
+/* the steps an artificer of each level can take a module to, and Precursor work */
+const UPS = {3: [2, 0], 4: [4, 2], 5: [5, 3]};
 
 /* the main port of a list (travel.js portsAt's shape), or null */
 function mainPort(star, ports) {
@@ -114,9 +118,56 @@ function make(P, j, at, ctx) {
 	return Object.assign(r, {name: O.bpName(bp)});
 }
 
+/* ---- upgrades (the plan's Part D) ---- */
+/* the level step n of a module needs */
+const upLevel = (m, n) => [3, 4, 5].find(l => UPS[l][m.grade == 'P' ? 1 : 0] >= n) || TECH.most;
+/* what can be upgraded here, like ones together: [{key (the first one's place: 'core:power', 'internal:2', 'external:0',
+   'stored:5'), m, n (how many), fitted}], those fitted first, in the order of their slots */
+function upgradable(P, place, day) {
+	const out = [], fit = P.ship.fit || {}, add = (key, m, fitted) => {
+		if (!O.canUp(m) || (m.sv > 0 && m.sv < 1)) return;   /* (one salvaged from a wreck is made whole first) */
+		const q = out.find(x => x.fitted == fitted && x.m.id == m.id && x.m.size == m.size && x.m.grade == m.grade && O.upOf(x.m) == O.upOf(m)); if (q) q.n++; else out.push({key, m, n: 1, fitted});
+	};
+	for (const k in fit.core || {}) add('core:' + k, fit.core[k], true);
+	for (const c of ['internal', 'external']) (fit[c] || []).forEach((m, i) => add(c + ':' + i, m, true));
+	for (const x of place ? Hg.modulesAt(P, place, day) : []) add('stored:' + x.j, x.m, false);
+	return out;
+}
+/* a module's next step: {n, next (the module with it), done (it has all it can take), goods, fee (SU), short, level (high
+   enough here), why: what is missing, in words, or null}. ctx: {level, hull (for the power of one that is fitted), fit} */
+function upQuote(P, x, ctx) {
+	const m = x.m, n = O.upOf(m) + 1, next = Object.assign({}, m, {up: n});
+	if (n > O.mostUp(m)) return {n: n - 1, next: null, done: true, goods: [], fee: 0, short: [], level: true, why: 'It has all the steps it can take.'};
+	const goods = Object.entries(O.upGoods(m, n)).map(([good, need]) => ({good, need, have: Math.floor((P.cargo || {})[good] || 0)})), short = goods.filter(g => g.have < g.need), at = upLevel(m, n);
+	let why = null; const level = ctx.level >= at;
+	if (!level) why = 'Step ' + n + ' is made at technology level ' + at + (at < TECH.most ? ' and over.' : '.');
+	else if (x.fitted && m.id != 'power') { const w = O.power(ctx.hull, put(ctx.fit, x.key, next)); if (!w.ok) why = 'Not enough power: it would draw ' + w.draw.toFixed(1) + ' of ' + w.out.toFixed(1) + ' MW. Upgrade the power plant, or fit a better one, first.' }
+	const power = !!why && level;
+	if (!why && short.length) why = 'Still needed: ' + short.map(g => (g.need - g.have) + ' t ' + g.good).join(', ') + '.';
+	return {n, next, done: false, goods, fee: O.upFee(m, n), short: short.map(g => g.good), level, power, why};
+}
+/* a fit with the module at key changed */
+function put(fit, key, m) { const [c, k] = key.split(':'), f = Object.assign({}, fit); f[c] = c == 'core' ? Object.assign({}, fit.core, {[k]: m}) : fit[c].map((q, i) => i == +k ? m : q); return f }
+/* take the module at key a step further. ctx: as make's: {port, hull, place, day, pay}. Nothing is taken unless all of it
+   can be. Returns {ok, module, fitted, paid} */
+function upgrade(P, key, at, ctx) {
+	if (!here(at, ctx.port)) return {ok: false, why: 'No artificer works at this port.'};
+	const x = find(P, key, ctx.place, ctx.day); if (!x) return {ok: false, why: 'That module can\'t be upgraded here.'};
+	const q = upQuote(P, x, {level: at.level, hull: ctx.hull, fit: P.ship.fit}); if (q.why) return {ok: false, why: q.why};
+	const p = ctx.pay(q.fee); if (!p.ok) return {ok: false, why: 'Not enough ' + p.code + ' for the artificer\'s fee.'};
+	for (const g of q.goods) { P.cargo[g.good] -= g.need; if (!P.cargo[g.good]) { delete P.cargo[g.good]; if (P.cost) delete P.cost[g.good] } }
+	if (x.fitted) P.ship.fit = put(P.ship.fit, key, q.next); else P.stored[+key.split(':')[1]] = q.next;
+	return {ok: true, module: q.next, fitted: x.fitted, paid: p};
+}
+/* the module at a key, if it is here and can be upgraded */
+function find(P, key, place, day) {
+	const [c, k] = String(key).split(':'), fit = P.ship.fit || {}, st = c == 'stored', m = st ? (place ? Hg.modulesAt(P, place, day) : []).filter(x => x.j == +k).map(x => x.m)[0] : c == 'core' ? (fit.core || {})[k] : c == 'internal' || c == 'external' ? (fit[c] || [])[+k] : null;
+	return m && O.canUp(m) && !(m.sv > 0 && m.sv < 1) ? {key, m, n: 1, fitted: !st} : null;
+}
+
 /* is the pilot, docked at this port, where the artificer is? */
 const here = (at, port) => !!at && at.artificer && !!port && (port.id || 'orbital') == (at.main.id || 'orbital');
 
-const RiftArtificer = {TECH, FROM, mainPort, levelOf, system, here, needs, makes, isCore, fitters, whose, studied, quote, better, make};
+const RiftArtificer = {UPS, upLevel, upgradable, upQuote, upgrade, TECH, FROM, mainPort, levelOf, system, here, needs, makes, isCore, fitters, whose, studied, quote, better, make};
 if (isNode) module.exports = RiftArtificer; else root.RiftArtificer = RiftArtificer;
 })(typeof window != 'undefined' ? window : globalThis);
