@@ -16,7 +16,7 @@
      Beaten by the rival over a vault, or while it is after you: 4. Beating the command ship gives back every bearing it has.
      Getting away with a bearing (another system reached) keeps it. A ship lost in any other way loses no bearing.
    The act ends with three bearings; Act III (tide.js) begins with the second.
-   The words are keys of story.js's TEXT, in English first. Pure functions on plain data: tests/rifthelm_vaults_t.js.
+   The words are keys of story.js's TEXT, in English here (the other languages: storywords/). Pure functions on plain data: tests/rifthelm_vaults_t.js.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -30,7 +30,7 @@ const G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions')
 const ACT = {crew: [['M', 'M', 'S'], ['L', 'M', 'S'], ['L', 'M', 'M']], marshals: [['M', 'M'], ['L', 'M'], ['L', 'M']], standing: 4, cool: -40, gang: -60, law: 10, records: 20000, fee: 60000, near: [4500, 7000]};
 const VAULTS = [1, 2];   /* (those the rival wants: the first is opened before anybody knows) */
 const at = s => [s.x, s.y, s.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const the = id => { const f = F.byId(id); return f ? (f.type == 'freeport' ? f.name : 'the ' + f.name.replace(/^The /, '')) : 'nobody' };
+const the = id => { const f = F.byId(id); return f ? (f.type == 'freeport' ? f.name : Y.the(f.name)) : Y.text('story.patron.nobody') };
 const Cap = s => s.replace(/^./, c => c.toUpperCase());
 const on = (P, id) => !!(P.story && P.story.m[id] === 1), done = (P, id) => !!(P.story && P.story.m[id] === 2);
 const t = Y.text, starOf = id => typeof id == 'string' && id ? X.starById(id) : null;
@@ -119,7 +119,7 @@ function whole(P, id) {
 	const type = id == 'freeport' ? 'freeport' : id == 'syndicate' ? 'criminal' : null; if (!type) return id;
 	return id + ':' + F.minors().filter(m => m.type == type).sort((a, b) => (P.rep[b.id] || 0) - (P.rep[a.id] || 0))[0].id;
 }
-const nameOf = p => p == 'marshals' ? 'the Interstellar Marshals' : !p || p == 'nobody' ? 'nobody' : the(String(p).split(':')[1]);
+const nameOf = p => p == 'marshals' ? t('story.patron.marshals') : !p || p == 'nobody' ? t('story.patron.nobody') : the(String(p).split(':')[1]);
 /* the pilot is paid, SU in its own power's coin: {sum: '1,234 ABC'} */
 function paid(P, su, day) { const code = F.byId(P.origin).currency.code, n = Ca.reward(P, Math.round(su * E.rate(code, day))); P.wallet[code] = (P.wallet[code] || 0) + n; return n.toLocaleString('en') + ' ' + code }
 const bump = (P, id, v) => { P.rep[id] = Math.max(-1000, Math.min(1000, (P.rep[id] || 0) + v)) };
@@ -141,7 +141,7 @@ function choose(P, id, day) {
    the choice. A power's: one of its enemies, not the pilot's own people where there is another */
 function rival(P) {
 	const p = P.story && P.story.p; if (!p) return null; const [kind, id] = String(p).split(':'), r = G.rng(G.hashStr('story:rival:' + p));
-	if (kind == 'syndicate') return {id: 'marshals', kind: 'marshals', name: 'the Interstellar Marshals'};
+	if (kind == 'syndicate') return {id: 'marshals', kind: 'marshals', name: t('story.patron.marshals')};
 	if (kind == 'power') { const foes = F.majors().filter(m => F.relation(id, m.id) < 0), far = foes.filter(m => m.id != P.origin), L = far.length ? far : foes; if (L.length) { const m = L[Math.floor(r() * L.length)]; return {id: m.id, kind: 'navy', name: t('story.rival.navy', {who: the(m.id)})} } }
 	const L = F.minors().filter(m => m.type == 'criminal'), m = L[Math.floor(r() * L.length)]; return {id: m.id, kind: 'gang', name: the(m.id)};
 }
@@ -217,7 +217,7 @@ function lost(P, starId, day) {
 }
 
 /* ---------- what is said, and the journal ---------- */
-function fill(P, more) { const q = rival(P), b = q && base(P), v = Y.places().vaults; return A.fill(P, Object.assign({w0: site(0).world, rival: q ? q.name : '', base: b ? b.name : '', who: nameOf(P.story && P.story.p), n: nOf(held(P).length), left: VAULTS.filter(k => stateOf(P, k) < 3).map(k => v[k].name).join(' and ')}, more)) }
+function fill(P, more) { const q = rival(P), b = q && base(P), v = Y.places().vaults; return A.fill(P, Object.assign({w0: site(0).world, rival: q ? q.name : '', base: b ? b.name : '', who: nameOf(P.story && P.story.p), n: nOf(held(P).length), left: VAULTS.filter(k => stateOf(P, k) < 3).map(k => v[k].name).join(t('story.and'))}, more)) }
 /* the Steward's words, over Act I's (echoes.js said): {now, before} */
 function said(P) {
 	const o = A.said(P), S0 = P.story; if (!S0 || !S0.m.crowd) return o;

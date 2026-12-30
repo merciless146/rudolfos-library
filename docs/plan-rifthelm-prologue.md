@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-29): Parts 1 to 4 are built** (track rt): the frame, the record and chapters 1 to 6, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 5,** the testing zone, the graveyard and the ambush (chapters 7 to 10). Notes from the building are under each part.
+**Status (2026-12-30): Parts 1 to 4 are built, and items 1 and 2 of Part 5** (track rt): the frame, the record and chapters 1 to 8, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 5, items 3 to 5,** the graveyard and the ambush (chapters 9 and 10). Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -440,7 +440,7 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **A lesson skipped at the port** is done for the pilot, with the school's money.
 - **The end for now** is the card after launching.
 
-### Part 4. Between stars
+### Part 4. Between stars (merged, #451)
 1. Chapters 5 and 6: the map, the jump, the telescope, the depot, the sale.
 
 **Built (2026-12-29), and what was chosen where this plan was silent:**
@@ -464,6 +464,19 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 5. **Checked by simulation as well as by hand:** a pilot who turns for home within 10 s of the hulls lighting up gets
    away in at least 19 of 20 seeded runs at the first try; one who does nothing does not; the black box is aboard at the
    port in every run that gets there.
+
+**Items 1 and 2 built (2026-12-30), and what was chosen where this plan was silent:**
+- **The day is 204,** not 200. On day 200 the star Voria itself stands between the port and Voria h, and threw the ship out of cruise with every module damaged. On day 204 the way is clear for days, and the port's mouth looks along it. Machinery still gains at Ixarmos. **The way home in chapter 10 is the same line.**
+- **The zone** is 3.2 radii from Voria h, on its lit side and 18° over the rings: four amber beacons 2.6 km from a buoy. It is a navigation target of its own (`kind: 'zone'`), and cruise ends 5 km short of the buoy.
+- **The drones** are among the ships (`n.drone`), so they are targeted, shot and seen on the scanner as ships are, but they are nobody's: hitting one is no crime. They fly round the buoy, never at the pilot, and take about 3 seconds of the Dodo's laser each. One not yet down is out again after docking or flying off.
+- **Three lessons for four drones:** the one that waits, the one that moves, the two. Each can be skipped by itself.
+- **"Put your shots on the marker ahead of it"** was not true of the Dodo: its laser hits at once and turns after the target by itself. She says to keep it inside the circle instead.
+- **Combat mode** is how the ship comes, so its key is named only to a pilot who pulls the trigger in analysis mode. Analysis mode has its lesson in chapter 9.
+- **The drill** breaks the RCS thrusters. Open the internal systems, then reboot; a repair at the port counts as well. A reboot leaves a tenth, and she puts the rest right herself, so the ship is whole for chapter 10.
+- **The internal systems and her panel** stand side by side; with the HUD very large or the window narrow she goes to the left corner. On an upright phone she covers part of the list, not the broken line.
+- **The second job** is a true distress mission (`prologue.js` `boxRun`), on the board under the paid run and then on the Status screen. Nothing looks for its signal yet: `play.js` keeps distress calls out of the prologue (`dsKey`, `apart()`).
+- **The end for now** is the card after the reboot.
+- **For items 3 to 5:** `scene.js` slows cruise for `kind: 'zone'`, not for `'distress'`: see whether the graveyard's target needs it. `bound()` answers null from chapter 7 on. The black box's graveyard is `yard: 'gy:school'`.
 
 ### Part 6. The license, and the doors opened
 1. Chapter 11, the black box handed over, the license card, the origin menu, the pending license, `P.license` on the Status screen.

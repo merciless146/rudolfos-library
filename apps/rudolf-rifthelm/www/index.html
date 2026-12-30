@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rifthelm</title>
 <style>
+/* (a big ship's orders: play.js helmMenu) */
+#helmMenu { position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 180px; padding: 6px; background: rgba(8,14,26,0.94); border: 1px solid #2a3a5c; border-radius: 8px; font: 13px system-ui, sans-serif; color: #e8edf6; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+#helmMenu button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 5px; padding: 6px 9px; text-align: left; cursor: pointer; }
+#helmMenu button:hover, #helmMenu button:focus-visible { background: #16233f; border-color: #6cc9e8; outline: none; }
+#helmMenu .hm-head { padding: 4px 9px 6px; color: #6cc9e8; font-weight: 600; border-bottom: 1px solid #2a3a5c; margin-bottom: 2px; }
+#helmMenu .hm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+#helmMenu .hm-row span { padding: 6px 9px; min-width: 96px; }
+#helmMenu .hm-row button { padding: 5px 7px; font-variant-numeric: tabular-nums; }
 /* (0.5.3) the safe area (a phone's notch and corners), read by play.js for the touch controls */
 #safe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 html,body{margin:0;height:100%;background:#010204;color:#e8edf6;font-family:Inter,system-ui,sans-serif;overflow:hidden}
@@ -244,6 +252,7 @@ html.webkit option,html.webkit optgroup{background-color:#fff;color:#111}
 <script src="artifacts.js"></script>
 <script src="traffic.js"></script>
 <script src="autopilot.js"></script>
+<script src="helm.js"></script>
 <script src="flags.js"></script>
 <script src="particles.js"></script>
 <script src="lights.js"></script>
@@ -286,6 +295,14 @@ html.webkit option,html.webkit optgroup{background-color:#fff;color:#111}
 <script src="vaults.js"></script>
 <script src="tide.js"></script>
 <script src="ending.js"></script>
+<script src="storywords/es.js"></script>
+<script src="storywords/pt.js"></script>
+<script src="storywords/fr.js"></script>
+<script src="storywords/de.js"></script>
+<script src="storywords/ru.js"></script>
+<script src="storywords/zh.js"></script>
+<script src="storywords/ja.js"></script>
+<script src="storywords/ko.js"></script>
 <script src="carriers.js"></script>
 <script src="carrierwords.js"></script>
 <script src="port.js"></script>

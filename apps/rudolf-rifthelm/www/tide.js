@@ -15,7 +15,7 @@
    - The patron's help (help, guards): a power's three warships and a carrier that mends and rearms; the Marshals' guards at the woken
      anchorages, and their own anchorage open to a pilot wanted by the powers (encounters.js excused); a free port's buyers at the woken
      anchorages (economy.js); a syndicate's dreadnought, as the carrier.
-   Nothing here fails or runs out. The words are keys of story.js's TEXT, in English first.
+   Nothing here fails or runs out. The words are keys of story.js's TEXT, in English here (the other languages: storywords/).
    Pure functions on plain data (mesh aside): tests/rifthelm_tide_t.js. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -58,6 +58,7 @@ Object.assign(Y.TEXT, {
 	'story.say.asleep': '“Asleep for now: {asleep}.”',
 	'story.say.lock': '“The Lock has shown itself, at the great dark on your side. It stands still at three times the dark’s own radius, where your ship will go no closer, and it has three docks. Come up to each one slowly, and hold still. The bearing knows the rest.”',
 	'story.say.fitted': '“Bearings in the Lock: {fitted} of three.”',
+	'story.fitted.0': 'none', 'story.fitted.1': 'one', 'story.fitted.2': 'two', 'story.fitted.3': 'three',
 	'story.say.help.power': '“{Who} has sent three warships there, and a carrier that will mend and rearm you.”', 'story.say.help.marshals': '“The Marshals have put guards at the docks that woke. They will let you into their own, whatever the powers want you for.”', 'story.say.help.freeport': '“{Who} has buyers at the docks that woke. They pay a fifth more there for what comes out of the other place.”', 'story.say.help.syndicate': '“{Who} has brought its dreadnought there. It will mend and rearm you, and ask nothing, which I would remember.”', 'story.say.help.nobody': '“Nobody is coming to help you. That was the arrangement.”',
 	'story.say.echo': '“The Lock has made a copy of your ship, half as strong again. It waits in the ring, and it will be whatever you come in. My makers wanted to be sure of whoever closed it.”',
 	'story.say.after': '“The Echo is beaten and the Lock is open. It has to be told how to stand, and it is asking you, not me.”',
@@ -66,7 +67,7 @@ Object.assign(Y.TEXT, {
 	'story.tide.here': 'Riftborn have crossed to this system', 'story.tide.guards': 'The Interstellar Marshals keep a guard here',
 	'story.wave': 'Riftborn at the anchorage', 'story.wave.card': '{n} Riftborn ships, off {dock}', 'story.wave.how': 'Come within {d} and they attack', 'story.wave.wakes': 'The Riftborn turn towards you: {n} ships', 'story.wave.off': 'The Riftborn are gone from {dock}',
 	'story.lock': 'The Lock', 'story.lock.card': 'Bearings fitted: {n} of 3', 'story.lock.how': 'Hold within {d} of a dark dock, under {v} m/s', 'story.lock.away': 'The nearest dark dock: {d}', 'story.lock.holding': 'Hold still: the bearing is going in', 'story.lock.echo': 'The Echo waits in the ring', 'story.lock.open': 'It has its three bearings, and waits',
-	'story.lock.fit': 'A bearing is fitted to the Lock: {n} of 3', 'story.lock.wakes': 'Riftborn come through the Lock: {n} ships', 'story.lock.hit': 'the Lock',
+	'story.lock.fit': 'A bearing is fitted to the Lock: {n} of 3', 'story.lock.wakes': 'Riftborn come through the Lock: {n} ships', 'story.lock.hit': 'the Lock', 'story.lock.bump': 'Collision with the Lock at {v} m/s',
 	'story.echo': 'The Echo', 'story.echo.escort': 'Echo’s shard', 'story.echo.wakes': 'The Echo comes out of the ring: your own ship', 'story.echo.wakes.n': 'The Echo comes out of the ring: your own ship, and {n} with it',
 	'story.help.power': '{Who} has three warships here, and a carrier: hold within {d} of it, and it mends and rearms you', 'story.help.syndicate': '{Who} has its dreadnought here: hold within {d} of it, and it mends and rearms you',
 	'story.help.power.name': 'Depot carrier', 'story.help.syndicate.name': 'Dreadnought', 'story.help.mended': '{Who}: repaired and rearmed, at no charge'});
@@ -156,7 +157,7 @@ const guards = (P, port, r) => risen(P) && kindOf(P) == 'marshals' && port && po
 
 /* ---------- what is said, and the journal ---------- */
 function fill(P, more) {
-	const S0 = P.story, d = dockAt(P), who = V.nameOf(S0 && S0.p); return V.fill(P, Object.assign({dock: d ? d.name : '', days: Y.QUIET, Who: Cap(who), fitted: ['none', 'one', 'two', 'three'][fitted(P)]}, more));
+	const S0 = P.story, d = dockAt(P), who = V.nameOf(S0 && S0.p); return V.fill(P, Object.assign({dock: d ? d.name : '', days: Y.QUIET, Who: Cap(who), fitted: t('story.fitted.' + fitted(P))}, more));
 }
 const call = (P, id, what) => { const k = 'story.call.' + id + '.' + what; return Y.TEXT[k] && what != 'step' ? t(k, fill(P)) : null };
 /* the Steward's words, over Act II's (vaults.js said): {now, before}. The vaults still shut and the anchorages are both under way: it

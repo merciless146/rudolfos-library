@@ -61,6 +61,8 @@ function fmtSpeed(v) {
 }
 function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
 function text(ctx, s, x, y, o) { o = o || {}; if (typeof s == 'string' && root.RiftSectors) s = root.RiftSectors.show(s);   /* (an unclaimed system by its sector's name: sectors.js) */ ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic'; ctx.fillText(s, x, y) }
+/* where a big ship's speed bar is (the pointer sets it there: play.js helmDown) */
+const helmBar = (W, H) => { const w = Math.min(360, W - 120); return {x: Math.round((W - w) / 2), y: Math.round(H - 150 * (OPT.size || 1) - 34), w, h: 10} };   /* (over the scanner, whatever the HUD's size) */
 function bar(ctx, x, y, w, h, v, col, back) { ctx.fillStyle = back || '#1a2540'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, v)), h) }
 function triangle(ctx, x, y, col) {
 	ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + 11, y + 1); ctx.lineTo(x + 21, y + 19); ctx.lineTo(x + 1, y + 19); ctx.closePath(); ctx.fill();
@@ -299,13 +301,18 @@ function assaultPanel(ctx, x, y, w, a) {
    the panels' places round the touch controls (touch.js), worked out once for each screen and HUD size */
 const SCAN_PHONE = [100, 30];
 let placed = null;
-function phonePlaces(W, H, h, k) {
-	const th = h.target && h.target.land ? 138 : 118, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw + ':' + !!h.chat;   /* (0.9.82: room for the target display) */
+function phonePlaces(W, H, h, k, more) {
+	const th = (h.target && h.target.land ? 138 : 118) + more, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw + ':' + !!h.chat;   /* (0.9.82: room for the target display) */
 	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k], chat: h.chat ? [260, 44] : null})};
 	return placed.at;
 }
 /* text in lines (cruisewords.js), where that is loaded */
 const wrapText = (q, room, measure) => root.RiftCruiseWords ? root.RiftCruiseWords.wrap(q, room, measure) : [String(q)];
+/* the target card's docking lines, each in as many rows as it needs (a long one ran off the screen): [{t, line1: is it the first line's}] */
+function dockRows(ctx, d, room, size) {
+	const L = [], put = (q, one) => { if (!q) return; if (root.RiftSectors) q = root.RiftSectors.show(q); ctx.font = (one ? '600' : '500') + ' ' + size + 'px ' + SANS; const w = wrapText(q, room, x => ctx.measureText(x).width); (w.length ? w : ['']).forEach(t => L.push({t, one})) };
+	put(d.line1, true); put(d.line2, false); return L;
+}
 /* (cruise plan, Part 8) a first-time hint: its title, what does more of it, and its text in lines, under the messages. Where
    it is on the screen: RiftHUD.hintAt (a tap there puts it away) */
 let hintLines = null;   /* (its lines, measured once) */
@@ -381,7 +388,7 @@ function draw(ctx, W, H, h, t) {
 	}
 	/* ---- the reticle (0.5.3: where the nose points, while looking round by touch) ---- */
 	const nose = h.nose;
-	if (!nose || nose.on) { ctx.save(); if (nose) ctx.translate(nose.x - cx, nose.y - cy);
+	if ((!nose || nose.on) && !h.helm) { ctx.save(); if (nose) ctx.translate(nose.x - cx, nose.y - cy);   /* (a big ship is not aimed: no reticle) */
 	ctx.strokeStyle = 'rgba(108,201,232,0.75)'; ctx.lineWidth = 1.4;
 	ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.moveTo(cx - 30, cy); ctx.lineTo(cx - 22, cy); ctx.moveTo(cx + 22, cy); ctx.lineTo(cx + 30, cy); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy - 22); ctx.moveTo(cx, cy + 22); ctx.lineTo(cx, cy + 30); ctx.stroke();
 	ctx.restore() }
@@ -441,7 +448,7 @@ function draw(ctx, W, H, h, t) {
 	   faster shot, when there are two) */
 	if (h.target && h.target.leads) for (const L of h.target.leads) { if (!L.on) continue; ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L.x, L.y - 6); ctx.lineTo(L.x + 6, L.y); ctx.lineTo(L.x, L.y + 6); ctx.lineTo(L.x - 6, L.y); ctx.closePath(); ctx.stroke(); if (L.label) text(ctx, L.label, L.x + 9, L.y + 4, {mono: true, size: 10, weight: 700, col: C.red}) }
 	/* gimballed guns: their circle round the crosshair, and, when a target is in it, the point they're tracking */
-	if (h.gimbal && h.gimbal.r) { ctx.strokeStyle = 'rgba(108,201,232,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, h.gimbal.r, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+	if (h.gimbal && h.gimbal.r && !h.helm) { ctx.strokeStyle = 'rgba(108,201,232,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, h.gimbal.r, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
 	if (h.target && h.target.track) { const P = h.target.track; ctx.strokeStyle = C.cyan; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x, P.y, 9, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(P.x, P.y, 2.5, 0, 7); ctx.fillStyle = C.cyan; ctx.fill() }
 	/* the mass driver's charge: an arc under the crosshair, filling; red once it's held past full (it heats) */
 	if (h.gimbal && h.gimbal.charge > 0) { const k = Math.min(1, h.gimbal.charge), over = h.gimbal.charge > 1; ctx.strokeStyle = over ? C.red : C.amber; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 30, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k)); ctx.stroke() }
@@ -477,7 +484,10 @@ function draw(ctx, W, H, h, t) {
 	if (phone && h.contest) h = Object.assign({}, h, {scanner: null, combat: null, target: null, system: null});   /* (cruise plan, Part 8: on a phone the contest's meter has the top of the screen, and nothing over it) */
 	const cxk = W / 2, small2 = W < 700 || phone;
 	const lift = side => h.touchUI && h.touchUI.top ? (h.touchUI.top[side] - 8) / k0 : H - 16;
-	const PL = phone ? phonePlaces(W0, H0, h, k0) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
+	/* (the target card is so much taller; on a phone, where the room for it is small, the rows are smaller first, and three fit) */
+	let DR = h.target && h.target.dock ? dockRows(ctx, h.target.dock, phone ? h.target.wire ? 218 : 186 : (small2 ? 210 : 280) - 24, 12) : [], dStep = 18, dSize = 12, more = 0;
+	if (DR.length > 2) { if (phone) { dSize = 10; dStep = 12; DR = dockRows(ctx, h.target.dock, h.target.wire ? 218 : 186, dSize); more = Math.max(0, DR.length - 3) * dStep } else { dStep = 16; more = (DR.length - 2) * dStep } }
+	const PL = phone ? phonePlaces(W0, H0, h, k0, more) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
 	/* sound captions, above the scanner */
 	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 - (h.assault ? 38 : 0) : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
 	if (h.fps != null) text(ctx, Math.round(h.fps) + ' FPS' + (h.fpsSlow != null ? ' · 1% ' + Math.round(h.fpsSlow) + ' MS' : ''), W - 16, 14, {mono: true, size: 10, col: C.muted, align: 'right'});
@@ -577,19 +587,19 @@ function draw(ctx, W, H, h, t) {
 	}
 	/* ---- bottom right: target ---- */
 	if (h.target) {
-		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
+		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = (T.land ? 138 : 118) + more, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
 		box(ctx, x, y, w, th);
 		if (T.manifest && !PL) T.manifestAt = {x, w, h: manifest(ctx, x, y - 8, w, T.manifest, H < 640 ? 4 : 7), y: y - 8};   /* (0.9.83; a phone has the one line below) */
 		const inBox = !!(PL && T.wire), xr = x + w - 12 - (inBox ? 92 : 0);   /* (0.9.82: a phone's target display, in the box's right end) */
 		if (inBox) { scope(ctx, x + w - 46, y + 66, 30, T, null); T.scopeAt = {x: x + w - 46, y: y + 66, r: 30} }
-		if (T.land) text(ctx, T.land.line, x + 12, y + 128, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
+		if (T.land) text(ctx, T.land.line, x + 12, y + 128 + more, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
 		text(ctx, (T.kind + (PL && T.cargoLine ? ' · ' + T.cargoLine : '')).toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
 		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', xr, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
 		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); if (!(T.wire && T.pool)) { bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) } }   /* (0.9.82: the half rings show them) */
-		if (T.dock) { const d = T.dock; text(ctx, d.line1, x + 12, y + 90, {size: 12, col: d.col || C.text, weight: 600}); if (d.line2) text(ctx, d.line2, x + 12, y + 108, {size: 12, col: C.muted}) }
+		DR.forEach((q, i) => text(ctx, q.t, x + 12, y + (dSize < 12 ? 87 : 90) + i * dStep, {size: dSize, col: q.one ? T.dock.col || C.text : C.muted, weight: q.one ? 600 : 500}));
 		if (T.note) text(ctx, T.note, x + 12, y + 108, {size: 12, col: C.muted});   /* (0.9.87) */
 	}
 	/* ---- the radial menu (held on ~): its functions round a ring, the one pointed at lit ---- */
@@ -715,6 +725,19 @@ function draw(ctx, W, H, h, t) {
 		ctx.restore(); RiftHUD.nowAt = {x: x * k0, y: (y + dy) * k0, rest: y * k0, w: w * k0, h: hh * k0, wide, up, prog, lines: lines.length, point: {x: px * k0, y: (byy + dy) * k0, col: pc}};
 	} else RiftHUD.nowAt = null;
 	ctx.restore(); W = W0; H = H0;
+	/* ---- a big ship's helm (play.js helmHud; docs/plan-rifthelm-big-ships.md, Part 4): the mark on what is selected, the speed bar
+	   (where the pointer sets it, so not scaled) with the order in hand over it ---- */
+	if (h.helm) {
+		const M = h.helm, b = helmBar(W, H), S = M.sel;
+		if (S) { const r = S.r + 6, n = 9; ctx.save(); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9; ctx.beginPath();
+			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(S.x + sx * r, S.y + sy * (r - n)); ctx.lineTo(S.x + sx * r, S.y + sy * r); ctx.lineTo(S.x + sx * (r - n), S.y + sy * r) } ctx.stroke(); ctx.restore();
+			if (!S.ship) text(ctx, S.name + ' · ' + S.dist, S.x, Math.min(b.y - 40, S.y + r + 16), {size: 12, col: C.cyan, align: 'center'}) }   /* (a ship has its target's label already) */
+		ctx.fillStyle = C.panel; ctx.fillRect(b.x - 10, b.y - 26, b.w + 20, b.h + 50); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x - 9.5, b.y - 25.5, b.w + 19, b.h + 49);
+		text(ctx, M.order, b.x, b.y - 9, {size: 12, weight: 600, col: C.text}); text(ctx, M.view, b.x + b.w, b.y - 9, {mono: true, size: 10, col: C.muted, align: 'right'});
+		bar(ctx, b.x, b.y, b.w, b.h, M.speed, C.cyan); ctx.fillStyle = C.text; ctx.fillRect(Math.round(b.x + b.w * M.speed) - 1, b.y - 3, 3, b.h + 6);
+		{ const now = Math.max(0, Math.min(1, M.v / M.vmax)); ctx.fillStyle = C.amber; ctx.fillRect(Math.round(b.x + b.w * now) - 1, b.y + b.h + 2, 2, 5) }
+		text(ctx, TT('Speed') + ' ' + Math.round(M.v) + ' / ' + Math.round(M.vmax * M.speed) + ' m/s', b.x, b.y + b.h + 18, {mono: true, size: 10, col: C.muted});
+	}
 	/* ---- touch controls (0.5.3, touch.js: where the touches land, so not scaled), and the radial menu by touch ---- */
 	if (Tch && h.touch && h.touchUI) Tch.draw(ctx, h.touchUI, h, C, text);
 	if (Tch && h.radial && h.radial.rects) Tch.drawRadial(ctx, W, H, h.radial, C, text, TT('Radial menu') + ' · ' + TT('Tap outside to close'));
@@ -722,6 +745,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {helmBar, NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

@@ -7,10 +7,10 @@
 'use strict';
 const EN = {
 	/* ---- the panel ---- */
-	who: 'Voria Control', chapter: 'Chapter {n}: {name}', task: 'Task', again: 'Again', skip: 'Skip this lesson', leave: 'Leave', send: 'Tell her', nameless: 'pilot', nameLabel: 'Your name', nokey: 'a key of your choice (Settings, Controls)', of: '{n} of {of}', gate: 'Gate {n}', port: 'Starport', depot: 'Depot', space: 'Open space',
-	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in', 'ch.starport': 'The starport', 'ch.between': 'Between stars', 'ch.ixarmos': 'Ixarmos',
+	who: 'Voria Control', chapter: 'Chapter {n}: {name}', task: 'Task', again: 'Again', skip: 'Skip this lesson', leave: 'Leave', send: 'Tell her', nameless: 'pilot', nameLabel: 'Your name', nokey: 'a key of your choice (Settings, Controls)', of: '{n} of {of}', gate: 'Gate {n}', port: 'Starport', depot: 'Depot', space: 'Open space', zone: 'Testing zone', drone: 'Drone',
+	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in', 'ch.starport': 'The starport', 'ch.between': 'Between stars', 'ch.ixarmos': 'Ixarmos', 'ch.second': 'A second job', 'ch.zone': 'The testing zone',
 	/* ---- the menu ---- */
-	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', end: 'Back at Voria', end1: 'That is as far as the prologue goes in this version. The rest of the flying test comes in a later one, and goes on from here.', from1: 'Start it again',
+	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', end: 'So far, so good', end1: 'That is as far as the prologue goes in this version. The rest of the flying test comes in a later one, and goes on from here.', from1: 'Start it again',
 	/* ---- 1. Hold position ---- */
 	'hold.1': 'Dodo at two and a half kilometres, this is Voria Control. You\'re holding very nicely. That is because the engine is off.',
 	'hold.2': 'I\'m Controller Marr. I\'ll be taking you through your flying test today. Core Security runs the test, I run Core Security\'s patience. Who am I speaking to?',
@@ -123,9 +123,52 @@ const EN = {
 	'home.other': 'Launch, and fly out until nothing holds the drive. {keyMap}: pick Voria, {keyRoute} for the route, close the map, {keyJump}.',
 	'home.other.pad': 'Launch, and fly out until nothing holds the drive. {keyMap}: the D-pad to Voria, {keyRoute} for the route, {keyMap} again, and {keyJump}.',
 	'home.other.touch': 'Launch, and fly out until nothing holds the drive. {keyMap}: tap Voria, tap Route, close the map, then MENU and Jump.',
+	/* ---- 7. A second job ---- */
+	'back.1': 'Welcome home. Point her at the port and throttle up; cruise lets go of you just short of it.',
+	'back.2': 'Bring her in yourself this time: {keyDock} for a pad, then fly the lane. Or touch nothing and let the computer do it. I shan\'t tell.',
+	'back.task': 'Cruise to the port, and dock.',
+	'back.other': 'The ring is the port. If you\'ve dropped out on the way, {keyCruise} starts cruise again. Inside ten kilometres, {keyDock} for a pad.',
+	box: 'One more job on the board, and it\'s the kind that pays out here: salvage. The school keeps three old hulks over Voria h, with a recorder adrift among them calling for help. Take it.',
+	'box.task': 'Accept "Recover the black box".',
+	'box.other': 'Bulletin, on the bar. The test run is paid and done; the new one is under it, with a button.',
+	sortie: 'See where it says "Danger"? On a real one, somebody is usually waiting at the signal. Ours is a drill, and nobody is. All the same: guns first. Launch.',
+	'sortie.task': 'Launch.',
+	'sortie.other': 'Launch is the first button on the bar. If your tanks are low, fill them first: the school is still paying.',
+	/* ---- 8. The testing zone ---- */
+	tozone: 'Fly out to Voria h, the big one with the rings. Ten kilometres clear of the port, then {keyCruise}, and point her at the ring on your glass. Four amber beacons and a buoy: you can\'t miss it, and people have.',
+	'tozone.task': 'Cruise to the testing zone.',
+	'tozone.other': 'Straight out until nothing holds the drive, {keyCruise}, nose on the ring, throttle up. The drive lets go of you at the edge of the zone.',
+	'still.1': 'You\'re inside. Four drones, no feelings. The first one sits by the buoy and waits, which is more than most of my students can do.',
+	'still.2': 'Put it in the middle of your glass, {keyTarget} to target it, and {keyFire} to fire. Inside two and a half kilometres, or you\'re only lighting it up.',
+	'still.task': 'Destroy the drone by the buoy.',
+	'still.other': 'Closer: under two and a half kilometres. Nose on it, {keyTarget}, and hold {keyFire}. It won\'t mind.',
+	moving: 'This next one moves. Target it and keep it inside the circle round your crosshair: the gun turns after it by itself. All you have to follow is the gun.',
+	'moving.task': 'Destroy the moving drone.',
+	'moving.other': 'It goes round the buoy, and it\'s not clever. {keyTarget} when it\'s in the middle of your glass, throttle low, and turn with it. {keyFire}, and keep holding.',
+	pair: 'And two at once. The trick with two is that there\'s no trick: finish one, then target the other.',
+	'pair.task': '{n} of {of} drones.',
+	'pair.other': 'The ring is the nearer one. {keyTarget}, hold {keyFire}, and don\'t change your mind halfway.',
+	'drill.1': 'Four of four. Now I break something of yours. Nothing personal.',
+	'drill.2': 'There go your small jets. {keySystems} shows what\'s hurt, and how badly.',
+	'drill.2.pad': 'There go your small jets. Hold {keyView}, point at Internal systems with the left stick, and let go: it shows what\'s hurt, and how badly.',
+	'drill.2.touch': 'There go your small jets. MENU, then Internal systems: it shows what\'s hurt, and how badly.',
+	'drill.task': 'Open the internal systems.',
+	'drill.other': '{keySystems}. One line of it is amber and says INOP, which is Core Security for "broken".',
+	'drill.other.pad': 'Hold {keyView}, then Internal systems. One line of it is amber and says INOP, which is Core Security for "broken".',
+	'drill.other.touch': 'MENU, then Internal systems. One line of it is amber and says INOP, which is Core Security for "broken".',
+	reboot: 'A reboot shuts the ship down, mends what broke with a little of what didn\'t, and starts again. Hold {keyRadial}, point at Reboot, and let go. Twenty seconds on the reserve air. It\'s plenty.',
+	'reboot.pad': 'A reboot shuts the ship down, mends what broke with a little of what didn\'t, and starts again. Hold {keyView}, point at Reboot with the left stick, and let go. Twenty seconds on the reserve air. It\'s plenty.',
+	'reboot.touch': 'A reboot shuts the ship down, mends what broke with a little of what didn\'t, and starts again. MENU, then Reboot. Twenty seconds on the reserve air. It\'s plenty.',
+	'reboot.task': 'Reboot the ship, and wait.',
+	'reboot.other': 'Hold {keyRadial} for the menu, and Reboot is on it. Out of cruise, please. If it\'s dark already, you\'re doing it right.',
+	'reboot.other.pad': 'Hold {keyView} for the menu, and Reboot is on it. Out of cruise, please. If it\'s dark already, you\'re doing it right.',
+	'reboot.other.touch': 'MENU, and Reboot is on it. Out of cruise, please. If it\'s dark already, you\'re doing it right.',
+	'reboot.done': 'And there she is. A reboot only gets you home; a port does the rest. That one I can put right from here.',
+	'zone.done': 'Flying, trading, shooting. One job left on your board, {name}, and then I sign the form.',
+	'zone.kind': 'Core Security, the flying school\'s', 'zone.line': 'Cruise drops you at its edge', 'zone.in': 'You are inside it',
 	/* ---- the school's port: its board, its desk, and what stands where a power's would ---- */
 	school: 'Core Security', holder: 'Core Security, who keep it as a flying school', keeps: 'A port of Core Security', 'holder.depot': 'Core Security, who keep it as a depot', trade: 'SU', market: 'Core Security\'s port deals in SU, the standard unit', origin: 'the form has a line for it, for later', jobs: 'Jobs in hand', rep: 'No power has heard of you yet. Give it time.',
-	board: 'Bulletin board', boardSub: 'Core Security, {place}', 'run.tag': 'test run', 'run.text': 'Fly to the depot at Ixarmos and report there', 'run.line': '{pc} pc · for {name} · due in {days} days', 'run.need': 'Dock at the depot at Ixarmos, and hand it in on the bulletin board', accept: 'Accept', taken: 'Yours', hand: 'Hand it in', paid: 'Paid', boardNote: 'Nothing else is posted at a school. At the powers\' own ports this board has their war office\'s contracts, surveys, salvage and deliveries, new ones every day. A job you have taken is on the Status screen.',
+	board: 'Bulletin board', boardSub: 'Core Security, {place}', 'run.tag': 'test run', 'run.text': 'Fly to the depot at Ixarmos and report there', 'run.line': '{pc} pc · for {name} · due in {days} days', 'run.need': 'Dock at the depot at Ixarmos, and hand it in on the bulletin board', accept: 'Accept', taken: 'Yours', hand: 'Hand it in', paid: 'Paid', 'box.tag': 'salvage', 'box.text': 'Recover the black box from the school\'s ship graveyard over Voria h', 'box.line': 'this system · 1 t of your hold · back here within {days} days', 'box.danger': 'Danger 1 of 3: a drill, nobody waits there', boardNote: 'Nothing else is posted at a school. At the powers\' own ports this board has their war office\'s contracts, surveys, salvage and deliveries, new ones every day. A job you have taken is on the Status screen.',
 	'desk.head': 'Licensing desk', 'desk.text': 'Pilot: {name}, learner. Ship: a Dodo, property of the school. To be brought back in the number of pieces it left in.', 'desk.sign': 'Sign for the ship', 'desk.signed': 'Signed for, day {day}.', contacts: 'Core Security\'s offices, and free traders',
 	insurance: 'The Dodo is the school\'s, and so is its insurance: lose it, and you begin the lesson again. A ship of your own is insured here, by the week, with one of the powers.', claims: 'Core Security keeps the peace here. It holds no ground of its own and files no claims.', money: 'You have been lent {n} SU of the school\'s, and every power\'s port has its own coin besides. Where the powers hold a port, money is changed here.',
 	/* ---- in between ---- */
@@ -137,6 +180,10 @@ const EN = {
 	'later.jump': 'You\'d like to leave already? The drive stays cold until I say so.',
 	'later.astray': 'Not that one. The test goes to {goal}, and so does the insurance.',
 	'later.away': 'You\'ve only just arrived. The form first, then home.',
+	'later.stay': 'Not now. What\'s left of the test is all in this system, and so am I.',
+	'later.safe': 'Nothing happens, because that\'s analysis mode, and your guns are safe in it. {keyMode} for combat mode.',
+	'later.safe.pad': 'Nothing happens, because that\'s analysis mode, and your guns are safe in it. Hold {keyView} and choose the other mode.',
+	'later.safe.touch': 'Nothing happens, because that\'s analysis mode, and your guns are safe in it. MENU, then the other mode.',
 	lost: 'That was a wall, {name}. The form has a box for it, and I haven\'t ticked it. From the start of this part, please.'};
 const LINES = {en: EN};
 /* the table to read an id from: the language's own, or English */
