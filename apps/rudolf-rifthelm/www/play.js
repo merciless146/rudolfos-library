@@ -1028,7 +1028,8 @@ function helmCam(B) {
 }
 function helmZoom(dy) { const C = helmState().cam; C.dist = Math.max(HELMV.near, Math.min(HELMV.far, C.dist * Math.exp(dy * 0.0012))) }
 /* what the pointer is on: the smallest thing whose disc (or HELMV.pick pixels about it) holds the point */
-const helmThings = () => [...game.npcs.filter(n => !n.cs.dead && !n.gone && n.s), ...navList()];
+/* (in Analysis mode the rocks near by are things too: a mining laser's slot works on the one selected) */
+const helmThings = () => [...game.npcs.filter(n => !n.cs.dead && !n.gone && n.s), ...navList(), ...(game.mode == 'analysis' ? (game.rocks || []).filter(r => !r.gone && len(sub(r.pos, s.p)) < 8000) : [])];
 const thingPos = x => x.s ? x.s.p : posOf(x), thingR = x => x.s ? x.s.radius : x.radius || 0;
 function helmPick(p) {
 	const cam = game.cam; if (!cam) return null; let best = null;
@@ -1052,6 +1053,17 @@ function helmLocksStep() {
 	const Hs = helmState(), L = Hs.locks;
 	for (const e of Hm.lockStep(L, game.t, id => !helmShip(id), id => { const n = helmShip(id); return n ? len(sub(n.s.p, s.p)) : Infinity })) { const n = helmShip(e.id); if (e.what == 'locked' && n) { say(tr('Locked') + ': ' + tr(tname(n)), '#7fd1a8'); Snd.cue('lock') } else if (e.what == 'lost') { say(tr('Lock lost'), '#9fb0cc') } }
 	const a = helmActive(); if (a) game.tgt = a; else if (game.tgt && game.tgt.kind == 'ship' && Hs.sel !== game.tgt) game.tgt = Hs.sel && Hs.sel.s ? Hs.sel : null;
+}
+/* the weapon groups that are on fire at the active target, each shot's hit worked out (combat.js fireWorked); in Analysis mode
+   the mining lasers at the rock that is selected, where they always land */
+function helmFire(can, pc) {
+	const Hs = game.helm; if (!Hs || !can || !Hs.on.size || outOfIt()) return 0; const analysis = game.mode == 'analysis'; let T = null, name = '';
+	if (analysis) { const x = Hs.sel; if (x && x.kind == 'asteroid' && x.pos) T = {p: x.pos, v: [0, 0, 0], r: x.radius, length: 2 * x.radius, id: null, always: true} }
+	else { const a = helmActive(); if (a) { T = {p: a.s.p, v: a.s.v, r: a.s.radius, length: a.ship ? a.ship.length : 2 * a.s.radius, id: a.id}; name = a.name } }
+	if (!T) return 0;
+	const n0 = game.shots.length, k = C.fireWorked(pc, s, game.t, T, game.shots, g => Hs.on.has('g:' + g.kind) && (g.kind == 'mining') == analysis, Math.random);
+	if (k) { if (!analysis) { aimed(n0, T.id, name); Cl.reveal(game.cloak, game.t) } gunSounds(pc, null) }
+	return k;
 }
 /* missiles home on the active target: it is locked, so they have their lock (combat.js launch asks for one) */
 function helmMissileLock(pc) { const a = helmActive(); if (!a) { pc.lock = {id: null, t: 0}; return false } pc.lock = {id: a.id, t: C.COMBAT.lockTime}; return true }
@@ -1155,7 +1167,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -3685,6 +3697,7 @@ function combat(dt) {
 	   FIRE 2 the secondary */
 	const shots0 = game.shots.length;   /* (what you fire from here on is aimed at your target: the damage box's misses) */
 	const zoned = inZone(s.p), can = pilot.conscious && !game.thrown && !game.jump && !zoned && !outOfIt() && (!game.duel || duelLive());   /* (0.6.2: docked, the wing's world runs on without you) */
+	if (bigOn()) helmFire(can, pc);   /* (a big ship's guns: its slots' groups that are on, at its active target, worked out: Part 6) */
 	const allG = RG.lastInput == 'pad' && RG.down('fire'), t1 = RG.down('fire') || allG || game.touch.fire != null, t2 = RG.down('fire2') || allG || game.touch.fire2 != null;
 	const oneGroup = new Set(pc.load.guns.filter(g => !C.WEAPONS[g.kind].homing).map(C.groupOf)).size < 2, heldG = g => oneGroup ? t1 || t2 : C.groupOf(g) == 1 ? t1 : t2, trigger = heldG;
 	/* the mass drivers: held, they charge; let go, they fire (combat mode only; out of it, the charge is lost) */
@@ -3700,7 +3713,7 @@ function combat(dt) {
 	/* (0.7.9) turrets on Auto fire by themselves: at the nearest hostile ship each can bear on, in Combat mode; the
 	   turreted mining lasers at the nearest asteroid, in Analysis mode */
 	pc.turretMode = game.P.turretMode || 'manual';
-	if (can && pc.turretMode == 'auto' && C.hasTurrets(pc)) {
+	if (can && pc.turretMode == 'auto' && C.hasTurrets(pc) && !bigOn()) {
 		const cands = game.mode == 'analysis' ? game.rocks.map(r => ({p: r.pos, v: [0, 0, 0], r: r.radius, d: len(sub(r.pos, s.p)) - r.radius})).filter(c => c.d < 900).sort((a, b) => a.d - b.d)
 			: game.npcs.filter(n => !n.cs.dead && isHostile(n) && n.role != 'depot').map(n => ({p: n.s.p, v: n.s.v, a: n.s.acc, id: n.id, r: n.s.radius, d: len(sub(n.s.p, s.p))})).filter(c => c.d < 4500).sort((a, b) => a.d - b.d);
 		const k = C.fireTurrets(pc, s, game.t, cands, game.shots, game.mode == 'analysis' ? g => g.kind == 'mining' : g => g.kind != 'mining');
