@@ -63,6 +63,8 @@ const CAT = {
 	scoop: {cat: 'internal', name: 'Hydrogen scoop', grades: 'CBA', sizes: [1, 6], price: 5000, draw: 0.4, text: 'Fills the fuel cells near a star, in cruise: the closer, the faster and the hotter'},
 	shield: {cat: 'internal', name: 'Shield generator', grades: 'CBA', sizes: [1, 7], price: 2200, draw: 0.5, text: 'Shields'},
 	armour: {cat: 'internal', name: 'Armour plating', grades: 'CBA', sizes: [1, 7], price: 1500, draw: 0, text: 'More hull'},
+	/* (collector drones: drones.js; only L, XL and Capital hulls, and offered only where big ships are commanded) */
+	collector: {cat: 'internal', name: 'Collector drone bay', grades: 'CBA', sizes: [2, 2], price: 16000, draw: 0.4, big: true, text: 'Drones that fetch canisters, ore, pods and salvage by themselves: 2 drones to 1.5 km, 5 to 3.75 km or 8 to 6 km by grade'},
 	refinery: {cat: 'internal', name: 'Refinery', grades: 'C', sizes: [1, 6], price: 6000, draw: 0.4, text: 'Refines mined ore into tonnes of cargo'},
 	relay: {cat: 'internal', name: 'Relay booster', grades: 'CBA', sizes: [1, 5], price: 9000, draw: 0.6, text: 'More hyperdrive range'},
 	alien: {cat: 'internal', name: 'Alien relay booster', grades: 'A', sizes: [2, 4], price: 0, value: 400000, draw: 0.3, ruins: true, text: 'Far more range: built from a ruin\'s blueprint'},
@@ -258,6 +260,7 @@ function derive(ship, fit) {
 	{ const F = layout(ship).faces; out.hardFaces = F; out.gunFaces = fit.external.map((m, i) => m && CAT[m.id].weapon ? F[i] : null).filter((f, i) => fit.external[i] && CAT[fit.external[i].id].weapon) }   /* (0.7.9: which way each hardpoint, and each gun, faces) */
 	out.mining = fit.external.filter(m => m && (m.id == 'mining' || m.id == 'miningT')).length; out.tractor = fit.external.filter(m => m && (m.id == 'tractor' || m.id == 'tractorT')).length;
 	out.tractorT = fit.external.filter(m => m && m.id == 'tractorT').length;   /* (0.7.9: turreted ones reach twice as far) */
+	{ const cg = ints.filter(m => m.id == 'collector').map(m => m.grade).sort()[0]; out.collector = cg && BIGHULL.includes(ship.size) ? cg : null }   /* (the best bay's grade: A sorts first) */
 	out.refinery = ints.filter(m => m.id == 'refinery').reduce((t, m) => t + m.size + 1, 0);
 	out.phaser = ints.some(m => m.id == 'phaser');
 	out.autopilot = ints.some(m => m.id == 'autopilot');
@@ -295,6 +298,7 @@ function starter(ship, opts) {
 	if (!opts || opts.gimbal !== false) f.external = (f.external || []).map(m => m && G[m.id] && CAT[G[m.id]] ? Object.assign({}, m, {id: G[m.id]}) : m);
 	return valid(ship, f) ? f : stock(ship);
 }
+const BIGSW = {on: false}, BIGHULL = ['L', 'XL', 'Capital'], bigOnly = (ship, id) => !CAT[id].big || (BIGSW.on && BIGHULL.includes(ship.size));
 function offers(ship, slot, port, starId) {
 	const L = layout(ship), st = stocks(port), out = [], Hg = typeof require != 'undefined' ? require('./hangar.js') : root.RiftHangar;
 	/* (an outpost station carries about half the range: hangar.js carries) */
@@ -302,7 +306,7 @@ function offers(ship, slot, port, starId) {
 		/* (the Ultra worlds plan, Part 9, item 5) a Wasteland system's port: the Precursors' work and the ruins' alien modules too */
 		if (st.precursor) for (const m of rare(id, size)) out.push(Object.assign(m, {price: dear(m)})) };
 	if (slot.cat == 'core') add(slot.key, L.coreSize);
-	else if (slot.cat == 'internal') { const cap = L.internal[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'internal')) { const [a, b] = CAT[id].sizes; for (let s = a; s <= Math.min(b, cap); s++) add(id, s) } }
+	else if (slot.cat == 'internal') { const cap = L.internal[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'internal' && bigOnly(ship, k))) { const [a, b] = CAT[id].sizes; for (let s = a; s <= Math.min(b, cap); s++) add(id, s) } }
 	else if (slot.cat == 'external') { const cap = L.external[slot.i], side = L.faces[slot.i] != 'fwd'; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external')) if (CAT[id].sizes[0] <= cap && (!side || offAxisOk(id))) add(id, CAT[id].sizes[0]) }
 	else for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'utility')) add(id, 0);
 	return out;
@@ -316,6 +320,7 @@ function install(ship, fit, slot, m) {
 	const L = layout(ship), c = CAT[m.id];
 	if (!c || c.cat != slot.cat) return {ok: false, why: 'That module doesn\'t go in this slot.'};
 	if (slot.cat == 'core' && (m.id != slot.key || m.size != L.coreSize)) return {ok: false, why: 'A ' + c.name.toLowerCase() + ' of size ' + L.coreSize + ' goes here.'};
+	if (c.big && !BIGHULL.includes(ship.size)) return {ok: false, why: 'Only a Large, X-Large or Capital hull carries this.'};
 	if (slot.cat == 'internal' && m.size > L.internal[slot.i]) return {ok: false, why: 'Too big for a size ' + L.internal[slot.i] + ' slot.'};
 	if (slot.cat == 'external' && c.sizes[0] > L.external[slot.i]) return {ok: false, why: 'Needs a bigger hardpoint.'};
 	if (slot.cat == 'external' && L.faces[slot.i] != 'fwd' && !offAxisOk(m.id)) return {ok: false, why: 'This hardpoint faces ' + FACEWORD[L.faces[slot.i]] + ': only a turret (or a missile rack) goes here.'};
@@ -514,6 +519,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {UP, canUp, mostUp, upOf, trim, trimFit, gunOf, upFee, upGoods, mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {BIGSW, UP, canUp, mostUp, upOf, trim, trimFit, gunOf, upFee, upGoods, mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

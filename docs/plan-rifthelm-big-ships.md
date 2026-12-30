@@ -5,7 +5,7 @@ cockpit, as in Elite. A big ship is commanded: seen from outside, told where to 
 weapons and modules on the number keys, as in EVE Online. With it come an Orbital Strike Suite for supporting Flashpoint's
 ground battles, a box of damage text for every ship, and cheaper insurance. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status (2026-12-30): Parts 1 to 5 are built, and Part 6's turrets (items 1, 3 and 4)** (insurance at 2%, #454; the damage box, #455; the helm, the view, the pointer,
+**Status (2026-12-30): Parts 1 to 6 are built** (Part 6's items 2 and 6 moved to Part 7, below) (insurance at 2%, #454; the damage box, #455; the helm, the view, the pointer,
 the orders' menu, the speed bar and the two categories of controls, #456; the overview, the locked targets, the slots and the
 wheel, Part 5). **Parts 3 to 5 are behind a switch that is off:** the big ships' way of flying is on only with `big` in the
 game's address (`...index.html?big`), until Part 7 is in. **Part 6, so far:** a weapon group that is
@@ -13,7 +13,14 @@ on fires at the active target by itself, each shot's hit worked out (combat.js `
 balance are printed by tests/rifthelm_worked_t.js); the mining lasers' slot works on the rock that is selected. Every gun of a
 big ship already fires as a turret there, whatever its mount, with the weapon's own damage. **Item 2's refund and outfitting's
 one mount, and item 6's tractor refund, change a pilot's saved ship, so they are done in Part 7 with the switch,** not before:
-until then a big ship flown the old way keeps its mounts and its tractor. **Next: Part 6, item 5,** the collector drones. To know of what is built: the first-time lesson is one of the game's own
+until then a big ship flown the old way keeps its mounts and its tractor. **Part 6, item 5, the collector drones, is built**
+(drones.js, tests/rifthelm_drones_t.js): the bay (`collector`, internal, size 2, only on L, XL and Capital hulls, offered only
+with the switch), its slot, "Collector drones: automatic", the loss in cruise, rebuilding, the filter window (the slot's
+right button, the orders' menu and the wheel) and "Latch on to its hatch" on a locked ship. Differing from the plan's words:
+the game's modules have the grades C, B and A, not E to A, so the bay has those three (2 drones and 1.5 km, 5 and 3.75 km,
+8 and 6 km); a drone carries one canister or one piece of ore at a time; a ship that can fire downs drones on its hatch by a
+chance (*start* 4% a second each) and not by aimed shots; the bay's drones are all aboard after a load. The computer's big
+miners get drones in Part 8, with the rest of the computer's big ships. **Next: Part 7.** To know of what is built: the first-time lesson is one of the game's own
 first-time hints; a second click within 0.4 s is the "double click"; touch and a controller for big ships are Part 9, and
 cruise by the pointer Part 7; the helm's speed is against the port or the world the ship is at, as flight assist's is; a
 weapon group turned on in its slot stays on but fires nothing until Part 6; missiles, flares and the scans work from their

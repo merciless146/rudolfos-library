@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Hm = window.RiftHelm, Dl = window.RiftDamageLog, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Hm = window.RiftHelm, Dr = window.RiftDrones, Dl = window.RiftDamageLog, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
@@ -368,7 +368,7 @@ function meshes() {
 	R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));   /* (0.9.100: a pilot's own fleet carrier, in their power's colour) */
 	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) { R.upload('progate', proGateMesh()); R.upload('probuoy', proBuoyMesh()); R.upload('prodrone', proDroneMesh()) } if (Td && game.star.heart && !game.star.rift) R.upload('lock', Td.mesh(Me, quality));   /* (tide.js) */
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
-	R.upload('blackbox', Me.box([0, 0, 0], [1.1, 0.8, 1.6], [1, 0.3, 0.05, 0.15])); { const pd = Me.box([0, 0, 0], [1.5, 1.5, 1.9], [0.84, 0.86, 0.88, 0]); for (const [c, h, col] of [[[0, 0, 2.2], [1, 1, 0.5], [0.7, 0.72, 0.75, 0]], [[0, 0, 0.9], [1.6, 1.6, 0.22], [0.95, 0.4, 0.08, 0.1]], [[0, 0, -2.1], [0.9, 0.9, 0.35], [0.2, 0.21, 0.23, 0]], [[0, 1.5, -0.3], [0.5, 0.12, 0.6], [1, 0.85, 0.55, 0.9]]]) pd.add(Me.box(c, h, col)); R.upload('pod', pd) }   /* (distress.js) */
+	R.upload('drone', Me.box([0, 0, 0], [0.9, 0.5, 1.3], [0.95, 0.75, 0.2, 0.25])); R.upload('blackbox', Me.box([0, 0, 0], [1.1, 0.8, 1.6], [1, 0.3, 0.05, 0.15])); { const pd = Me.box([0, 0, 0], [1.5, 1.5, 1.9], [0.84, 0.86, 0.88, 0]); for (const [c, h, col] of [[[0, 0, 2.2], [1, 1, 0.5], [0.7, 0.72, 0.75, 0]], [[0, 0, 0.9], [1.6, 1.6, 0.22], [0.95, 0.4, 0.08, 0.1]], [[0, 0, -2.1], [0.9, 0.9, 0.35], [0.2, 0.21, 0.23, 0]], [[0, 1.5, -0.3], [0.5, 0.12, 0.6], [1, 0.85, 0.55, 0.9]]]) pd.add(Me.box(c, h, col)); R.upload('pod', pd) }   /* (distress.js) */
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
 	game.npcMeshes = new Set(); for (const n of game.npcs) npcMesh(n); if (game.field) for (const r of game.rocks) rockMesh(r);
 	skySet();
@@ -904,7 +904,7 @@ function cloakDown(why) { if (game.cloak && game.cloak.on) { game.cloak.on = fal
 /* hidden from other ships now (raised, and not shown by firing or a hit) */
 const cloaked = () => !game.duel && Cl.hidden(game.cloak, game.t);
 function toggleView() { if (bigOn()) { helmView(); return } game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
-const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
+const RADIAL = [['drones', 'Drones: what they take', () => droneFilterOpen()], ['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
 	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
 	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['scope', 'Telescope', () => toggleScope()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
@@ -1005,7 +1005,7 @@ function orbitsNow(cam) {
      soon after approaches it; on empty space the second click flies that way. The right button opens the orders.
    - The speed bar: the throttle, as a bar to click and drag; the order in hand is written over it.
    game.helm: {order, sel (what is selected), cam: {free, az, el, dist}, drag, menu}. */
-const BIGFLAG = Q.has('big');
+const BIGFLAG = Q.has('big'); O.BIGSW.on = BIGFLAG;   /* (outfitting offers what is only a big ship's, the drone bay, with the switch) */
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
 const HELMV = {dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
@@ -1054,6 +1054,86 @@ function helmLocksStep() {
 	for (const e of Hm.lockStep(L, game.t, id => !helmShip(id), id => { const n = helmShip(id); return n ? len(sub(n.s.p, s.p)) : Infinity })) { const n = helmShip(e.id); if (e.what == 'locked' && n) { say(tr('Locked') + ': ' + tr(tname(n)), '#7fd1a8'); Snd.cue('lock') } else if (e.what == 'lost') { say(tr('Lock lost'), '#9fb0cc') } }
 	const a = helmActive(); if (a) game.tgt = a; else if (game.tgt && game.tgt.kind == 'ship' && Hs.sel !== game.tgt) game.tgt = Hs.sel && Hs.sel.s ? Hs.sel : null;
 }
+/* ---------------- collector drones (drones.js; the big ships' plan, Part 6, item 5) ----------------
+   game.drones: the bay of the ship in hand (made when a big ship with the module is commanded; its drones are all aboard
+   after a load). The filter is the pilot's (game.P.droneFilter); the hatch order is the helm's (game.helm.latch, a ship's id). */
+function droneBay() {
+	const g = bigOn() && ship.collector ? ship.collector : null; if (!g) { game.drones = null; return null }
+	if (!game.drones || game.drones.grade != g || game.drones.of !== ship) { game.drones = Dr.create(g); game.drones.of = ship }
+	return game.drones;
+}
+const droneFilter = () => Dr.filter(game.P.droneFilter);
+const droneIllegal = g => !!(Sa && Sa.illegal && Sa.illegal(g));
+const droneRoom = () => Tr.held(game.P) < ship.cargo || ship.refinery > 0;
+const droneHatch = () => { const B = R.basis(s.q); return Ca.hatchAt(s, mul(B.u, -1), mul(B.f, -1)) };
+const droneWord = n => n + (n == 1 ? ' drone' : ' drones');
+function dronesToggle() {
+	const B = droneBay(); if (!B) return false; if (!M.works(fit, 'power')) { say(tr('No power for the drone bay'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (game.cruise.on) { say(tr('Drones cannot go out in cruise'), '#f2a33a'); Snd.cue('refused'); return false }
+	B.auto = false; const on = Dr.deploy(B), n = Dr.count(B); Snd.cue(on ? 'faOn' : 'faOff');
+	say(on ? tr('Collector drones out') + ' · ' + droneWord(n.aboard) + ' ' + tr('aboard') + (n.lost ? ' · ' + n.lost + ' ' + tr('being rebuilt') : '') : tr('Collector drones recalled') + (n.out ? ' · ' + droneWord(n.out) + ' ' + tr('coming home') : ''), '#9fb0cc'); return true;
+}
+function droneLatch(x) {
+	const Hs = helmState(), B = droneBay(); if (!B) return false;
+	if (!x) { Hs.latch = null; say(tr('Drones called off the hatch'), '#9fb0cc'); return true }
+	if (inZone(s.p)) { say(tr('No-fire zone: weapons are locked here'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (x.cs.shieldMax > 0 && x.cs.shield / x.cs.shieldMax > Dr.DRONE.shields) { say(tr('Its shields are up: bring them under a half first'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (len(sub(x.s.p, s.p)) > Dr.reach(B.grade)) { say(tr('Out of reach of the drones') + ' (' + H.fmtDist(Dr.reach(B.grade)) + ')', '#f2a33a'); Snd.cue('refused'); return false }
+	Hs.latch = x.id; B.want = true; B.auto = false; say(tr('Drones away to the cargo hatch of {ship}', {ship: tname(x)}), '#f2a33a'); Snd.cue('faOn'); return true;
+}
+function dronesCruise() { const B = game.drones; if (!B) return 0; const n = Dr.cruise(B, []); B.want = false; if (game.helm) game.helm.latch = null; if (n) { say(droneWord(n) + ' ' + tr('left behind and lost: the bay rebuilds them, 3 minutes each'), '#e5484d'); Snd.cue('refused') } return n }
+function dronesStep(dt, cruising) {
+	const B = droneBay(); if (!B) return; const Hs = helmState();
+	if (game.docked || game.landed) { for (const d of B.list) if (d.st != 'lost') { if (d.hold) d.hold.byDrone = false; d.hold = null; d.job = null; d.p = null; d.st = 'aboard' } B.want = false; Hs.latch = null; return }
+	if (cruising) return;
+	const F = droneFilter(), at = droneHatch(), room = droneRoom(), n0 = Dr.count(B);
+	/* about to cruise with drones out: said once */
+	if (game.cruise.charge > 0 && n0.out) { if (!B.warned) { B.warned = true; say(droneWord(n0.out) + ' ' + tr('out: they are lost if the ship enters cruise'), '#f2a33a'); Snd.cue('refused') } } else B.warned = false;
+	/* by themselves (Settings): out when something on the list is in reach and there is room, in when there is nothing */
+	if (game.settings.drones.auto && !Hs.latch && M.works(fit, 'power')) {
+		const any = room && game.cans.some(c => !c.byDrone && !(c.skip > game.t) && Dr.wants(F, c, droneIllegal) && len(sub(c.p, at)) <= Dr.reach(B.grade));
+		if (!B.want && any && n0.aboard) { B.want = true; B.auto = true } else if (B.want && B.auto && !any && !n0.out) { B.want = false; B.auto = false }
+	}
+	let L = null;
+	if (Hs.latch != null) { const n = helmShip(Hs.latch); if (!n || n.cs.dead) Hs.latch = null; else { const Bn = R.basis(n.s.q); L = {id: n.id, p: Ca.hatchAt(n.s, mul(Bn.u, -1), mul(Bn.f, -1)), v: n.s.v, r: n.s.radius, shield: n.cs.shieldMax > 0 ? n.cs.shield / n.cs.shieldMax : 0, armed: !n.cs.hot && M.works(n.cs.fit, 'weapons') && n.cs.load.guns.length > 0, n} } }
+	if (!M.works(fit, 'power')) B.want = false;
+	for (const e of Dr.step(B, {p: s.p, v: s.v, hatch: at}, game.cans, dt, {filter: F, illegal: droneIllegal, room, now: game.t, latch: L})) {
+		if (e.type == 'deliver') e.can.handed = true;
+		else if (e.type == 'lost') { say(tr('A collector drone was shot down'), '#e5484d') }
+		else if (e.type == 'rebuilt') say(tr('A collector drone is rebuilt') + ' · ' + Dr.count(B).lost + ' ' + tr('to go'), '#9fb0cc');
+		else if (e.type == 'shields') { say(tr('Its shields are back up: the drones let go'), '#f2a33a'); Hs.latch = null }
+		else if (e.type == 'launch' && e.id != null && L) { if (!L.n.duel && !En.hostile(game.P, L.n)) provoke(L.n) }   /* (it is an attack: the ship and the law take it as one) */
+		else if (e.type == 'fast' && L) { if (!B.fastSaid || game.t - B.fastSaid > 6) { B.fastSaid = game.t; say(tr('Drones fastened on the hatch of {ship}', {ship: tname(L.n)}), '#f2a33a') } }
+		else if (e.type == 'spill' && L) droneSpill(L.n);
+	}
+}
+/* a hatch forced by a fastened drone: a share of the ship's cargo spills behind it, as a hatch broken by fire spills it */
+function droneSpill(n) {
+	n.cargo = n.cargo || Ca.wreck(n.role, n.ship); if (!n.cargo.length) { if (game.helm) game.helm.latch = null; say(tr('The hold of {ship} is empty: the drones come home', {ship: tname(n)}), '#9fb0cc'); return 0 }
+	const k = Math.max(1, Math.round(n.cargo.length * 0.15)), Bn = R.basis(n.s.q), at = Ca.hatchAt(n.s, mul(Bn.u, -1), mul(Bn.f, -1)); let m = 0;
+	for (let i = 0; i < k && n.cargo.length; i++) { const good = n.cargo.pop(), c = Ca.make(good, add(at, mul(Bn.f, -(n.s.radius * 0.4 + 4 * i))), add(n.s.v, mul(Bn.f, -Ca.CAN.spill)), game.t); game.cans.push(c); m++ }
+	if (!game.spillSaid || game.t - game.spillSaid > 5) { game.spillSaid = game.t; say(tr('The hatch of {ship} fails: cargo spilling', {ship: tname(n)}), '#7fd1a8'); Snd.cue('scoop') }
+	return m;
+}
+/* the filter window: every good by name with a tick, escape pods and salvage as lines of their own, all and none, and
+   "Leave what is illegal here". Kept with the pilot */
+function droneFilterClose() { const m = document.getElementById('droneFilter'); if (m) m.remove(); hud.focus() }
+function droneFilterOpen() {
+	if (!droneBay()) return false; const old = document.getElementById('droneFilter'); if (old) old.remove();
+	const m = document.createElement('div'); m.id = 'droneFilter'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', tr('Collector drones: what they take'));
+	const goods = Object.keys(E.GOODS).sort(), keys = [...goods, ...Dr.SPECIAL], save = F => { game.P.droneFilter = F; draw() };
+	const draw = () => { const F = droneFilter(); m.textContent = '';
+		const h = document.createElement('h2'); h.textContent = tr('Collector drones: what they take'); m.appendChild(h);
+		const top = document.createElement('div'); top.className = 'df-row'; const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; top.appendChild(b); return b };
+		btn(tr('All'), () => save(Dr.all(F, keys, true))).id = 'dfAll'; btn(tr('None'), () => save(Dr.all(F, keys, false))).id = 'dfNone'; m.appendChild(top);
+		const list = document.createElement('div'); list.className = 'df-list';
+		const line = (key, label, bad) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = !F.no.includes(key); c.dataset.key = key; c.onchange = () => save(Dr.tick(droneFilter(), key, c.checked)); const sp = document.createElement('span'); sp.textContent = label + (bad ? ' · ' + tr('illegal') : ''); if (bad) sp.className = 'df-bad'; l.appendChild(c); l.appendChild(sp); list.appendChild(l) };
+		line('pod', tr('Escape pods')); line('salvage', tr('Salvage')); for (const g of goods) line(g, tr(g), droneIllegal(g)); m.appendChild(list);
+		const bot = document.createElement('div'); bot.className = 'df-row'; const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.id = 'dfLegal'; c.checked = F.legal; c.onchange = () => save({no: droneFilter().no, legal: c.checked}); const sp = document.createElement('span'); sp.textContent = tr('Leave what is illegal here'); l.appendChild(c); l.appendChild(sp); bot.appendChild(l);
+		const cl = document.createElement('button'); cl.type = 'button'; cl.id = 'dfClose'; cl.textContent = tr('Close'); cl.onclick = droneFilterClose; bot.appendChild(cl); m.appendChild(bot) };
+	draw(); m.addEventListener('keydown', e => { if (e.key == 'Escape') droneFilterClose(); e.stopPropagation() }); m.addEventListener('pointerdown', e => e.stopPropagation());
+	(hud.parentElement || document.body).appendChild(m); const f = m.querySelector('#dfClose'); if (f) f.focus(); return true;
+}
 /* the weapon groups that are on fire at the active target, each shot's hit worked out (combat.js fireWorked); in Analysis mode
    the mining lasers at the rock that is selected, where they always land */
 function helmFire(can, pc) {
@@ -1070,11 +1150,12 @@ function helmMissileLock(pc) { const a = helmActive(); if (!a) { pc.lock = {id: 
 /* ---- slots (Part 5): weapon groups and what else can be used, on 1 to 0. A group turned on stays on (helm.on); what it then
    does to the active target is Part 6's. Missiles, flares and the scans are used once each press. ---- */
 function helmSlots() { const pc = game.pcs; if (!pc) return []; const torp = pc.load.guns.filter(g => g.kind == 'torpedo').reduce((a, g) => a + (g.ammo || 0), 0);
-	return Hm.slots(pc.load.guns, C.WEAPONS, {missiles: (pc.load.missiles || 0) + torp, flares: pc.load.flares || 0, analysis: game.mode == 'analysis', scan: M.works(fit, 'sensors')}) }
+	return Hm.slots(pc.load.guns, C.WEAPONS, {missiles: (pc.load.missiles || 0) + torp, flares: pc.load.flares || 0, analysis: game.mode == 'analysis', scan: M.works(fit, 'sensors'), drones: droneBay() ? Dr.say(droneBay()) : null}) }
 function helmSlot(i) {
 	const Hs = helmState(), L = helmSlots(), S0 = L[i]; if (!S0) return false; const pc = game.pcs;
 	if (S0.safe) { say(tr(game.mode == 'analysis' ? 'Analysis mode: weapons safe' : 'Combat mode: the mining lasers are for Analysis mode'), '#9fb0cc'); Snd.cue('refused'); return false }
 	if (S0.held) { if (Hs.on.has(S0.id)) Hs.on.delete(S0.id); else Hs.on.add(S0.id); Snd.cue(Hs.on.has(S0.id) ? 'faOn' : 'faOff'); return true }
+	if (S0.kind == 'drones') { dronesToggle(); return true }
 	if (S0.kind == 'scan') { scanNow(); return true } if (S0.kind == 'pulse') { pulse(); return true }
 	if (S0.kind == 'flare') { if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + (k == 1 ? ' missile' : ' missiles') + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } return true }
 	if (S0.kind == 'missile') { const a = helmActive();
@@ -1120,6 +1201,7 @@ function helmDown(e) {
 	if ((e.pointerType == 'touch' || game.settings.touch.show == 'on') && touchShown()) return false;   /* (touch for big ships: Part 9) */
 	try { hud.setPointerCapture(e.pointerId) } catch (x) {}
 	if (e.button === 1) { helmView(); e.preventDefault(); return true }
+	if (e.button === 2) { const R1 = H.helmSlotRects(W, Hh, helmSlots().length), j = R1.findIndex(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h); if (j >= 0 && helmSlots()[j].kind == 'drones') { droneFilterOpen(); e.preventDefault(); return true } }   /* (the right button on the drones' slot: what they take) */
 	if (e.button === 2) { helmMenu(p, helmPick(p)); e.preventDefault(); return true }
 	{ const R0 = H.helmSlotRects(W, Hh, helmSlots().length), i = R0.findIndex(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h); if (i >= 0 && e.button === 0) { helmSlot(i); return true } }
 	if (p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y >= b.y - 10 && p.y <= b.y + b.h + 10) { Hs.drag = {bar: true, id: e.pointerId}; game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
@@ -1148,8 +1230,10 @@ function helmMenu(p, x) {
 	const row = (label, list, fn) => { const d = document.createElement('div'); d.className = 'hm-row'; const sp = document.createElement('span'); sp.textContent = label; d.appendChild(sp); for (const v of list) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', label + ' ' + helmKm(v)); b.textContent = helmKm(v); b.onclick = () => { fn(v); helmMenuClose(); hud.focus() }; d.appendChild(b) } m.appendChild(d) };
 	if (x) { const h = document.createElement('div'); h.className = 'hm-head'; h.textContent = tr(tname(x)); m.appendChild(h);
 		item(tr('Approach'), () => helmOrder({k: 'approach'}, x)); row(tr('Orbit'), Hm.HELM.orbits, v => { Hs.orbitR = v; helmOrder({k: 'orbit', r: v}, x) }); row(tr('Keep at range'), Hm.HELM.ranges, v => { Hs.rangeR = v; helmOrder({k: 'range', r: v}, x) }); item(tr('Align'), () => helmOrder({k: 'align'}, x));
+		if (x.s && x.cs && droneBay() && Hm.lockOf(Hs.locks, x.id)) { if (Hs.latch == x.id) item(tr('Call the drones off its hatch'), () => droneLatch(null)); else item(tr('Latch on to its hatch'), () => droneLatch(x)) }
 		if (x.s && x.cs) { if (Hm.lockOf(Hs.locks, x.id)) item(tr('Unlock target'), () => helmUnlock(x)); else item(tr('Lock target'), () => { helmSelect(x); helmLock(x) }) } }
 	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
+	if (droneBay()) item(tr('Drones: what they take…'), () => droneFilterOpen());
 	item(tr('Stop'), () => helmOrder({k: 'stop'}));
 	const host = hud.parentElement || document.body, hr = hud.getBoundingClientRect(), pr = host.getBoundingClientRect(), k = hr.width / W; host.appendChild(m);
 	m.style.left = Math.max(4, Math.min(hr.width - m.offsetWidth - 4, p.x * k)) + (hr.left - pr.left) + 'px'; m.style.top = Math.max(4, Math.min(hr.height - m.offsetHeight - 4, p.y * k)) + (hr.top - pr.top) + 'px';
@@ -1162,12 +1246,12 @@ function helmHud(cam) {
 	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
 	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
 	else if (x) { const at = thingPos(x), P = at && project(cam, at); if (P && P.z > 1) out.sel = {x: P.x, y: P.y, r: Math.max(14, Math.min(Hh * 0.45, thingR(x) * P.k / P.z)), ship: !!x.s, name: tr(tname(x)), dist: H.fmtDist(Math.max(0, len(sub(at, s.p)) - thingR(x)))} }
-	out.slots = helmSlots().map((S0, i) => ({key: String((i + 1) % 10), name: S0.kind == 'guns' ? tr(S0.name) : tr(S0.name), n: S0.n, on: S0.held && Hs.on.has(S0.id), safe: S0.safe, held: S0.held}));
+	out.slots = helmSlots().map((S0, i) => ({key: String((i + 1) % 10), name: S0.kind == 'guns' ? tr(S0.name) : tr(S0.name), n: S0.n, on: S0.kind == 'drones' ? S0.on : S0.held && Hs.on.has(S0.id), safe: S0.safe, held: S0.held}));
 	out.locks = Hs.locks.list.map(l => { const n = helmShip(l.id), P = n && project(cam, n.s.p); return P && P.z > 1 ? {x: P.x, y: P.y, r: Math.max(18, Math.min(Hh * 0.4, n.s.radius * P.k / P.z + 8)), k: Hm.lockShare(l, game.t), active: Hs.locks.active === l.id} : null }).filter(Boolean);
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -2786,7 +2870,7 @@ function update(dt) {
 		cz.charge -= dt / lk.factor;
 		if (Sc.massLocked(scene, s.p)) { cz.charge = 0; say('Cruise interrupted: mass locked', '#f2a33a') }
 		else if (lk.blocked) { cz.charge = 0; say('Cruise interrupted: ' + ML.why(lk), '#f2a33a') }
-		else if (cz.charge <= 0) { cz.on = true; cz.v = len(s.v); game.throttle = Math.max(game.throttle, 0.5); say('Cruise engaged'); cruEnter(); Snd.cue('cruise'); if (apFitted() && !game.ap) apEngage('cruise', true) }
+		else if (cz.charge <= 0) { dronesCruise(); cz.on = true; cz.v = len(s.v); game.throttle = Math.max(game.throttle, 0.5); say('Cruise engaged'); cruEnter(); Snd.cue('cruise'); if (apFitted() && !game.ap) apEngage('cruise', true) }
 	}
 	if (!game.docked && !game.duel && !game.air) fuelStep(dt);   /* (0.9.1) */
 	if (game.falling && (input.strafe[1] > 0.5 || game.throttle > 0.1 || s.fa)) { fallOver(); game.throttle = input.throttle = 0 }   /* (L4.4) falling into a pit: caught, and held there */
@@ -2851,7 +2935,7 @@ function update(dt) {
 		if (h9) { const v9 = siteVel(s.p), impact = Math.max(0, -dot(sub(s.v, v9), h9.normal)), dmg = Sc.resolve(s, {normal: h9.normal, depth: h9.depth, impact, partV: v9});
 			if (dmg > 0) { say('Collision with the constructor at ' + Math.round(impact) + ' m/s', '#f2a33a'); Snd.cue('collide', impact); bumped(impact, 1, 'a collision with a constructor ship') } } }
 	game.lastStep = r;
-	cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on); twStep(cz.on); lkStep(dt, cz.on);
+	dronesStep(dt, cz.on); cargo(dt, cz.on); dsStep(cz.on); nsStep(cz.on); vtStep(cz.on); twStep(cz.on); lkStep(dt, cz.on);
 	if (!cz.on) mine(dt);
 	cruStep(dt);   /* (0.9.87) */
 	hintStep(dt); proStep(dt, input, r);
@@ -3888,10 +3972,14 @@ function cargo(dt, cruising) {
 		if (out.length) { if (!cruising) game.cans.push(...out); if (!game.saidSpill || game.t - game.saidSpill > 30) { game.saidSpill = game.t; say('Cargo spilling through the jammed hatch: ' + out[0].good, '#f2a33a') } }
 		return;
 	}
-	if (!game.hatch || cruising) return;
-	if (ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
+	const handed = game.cans.filter(c => c.handed);   /* (what a collector drone has brought to the hatch comes aboard, hatch open or not) */
+	if ((!game.hatch && !handed.length) || cruising) return;
+	if (game.hatch && ship.tractor && M.works(fit, 'weapons')) Mi.tractor(game.cans, s, Ca.hatchAt(s, down, back), ship.tractor + (ship.tractorT || 0) * 0.5, dt, ship.tractorT ? Mi.MINE.tractor * 2 : 0);
 	const loose = game.cans.filter(c => c.wreck), held = game.cans.filter(c => c.crash), mineOut = game.cans.filter(c => c.own);
-	const r = Ca.scoop(game.cans, s, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
+	const scoopL = game.hatch ? game.cans : handed, scoopS = game.hatch ? s : Object.assign({}, s, {v: s.v});
+	const r = Ca.scoop(scoopL, scoopS, down, back, game.P, ship.cargo, {refine: (g, t) => { const o = Fu.fuelOre(g, t, game.P.refineFuel); return Mi.refine(game.P, o.good, o.t, ship.refinery, ship.cargo) }});   /* (0.9.1: in fuel mode, Water and Coal make Fuel) */
+	if (scoopL !== game.cans) game.cans = game.cans.filter(c => !c.handed || scoopL.includes(c));
+	for (const c of handed) { c.handed = false; if (game.cans.includes(c)) Dr.refused(c, game.t) }
 	if (r.got.length) for (const c of loose) if (!game.cans.includes(c)) { const m = game.P.mined = game.P.mined || {}, yard = String(c.wreck).startsWith('gw:'), k = yard ? Ca.yardKey(c.wreck, game.pilotId, game.day) : Ob.wreckKey(c.wreck); if (yard) Ca.yardPrune(m, game.day); m[k] = (m[k] || 0) + 1 }   /* (0.9.28: taken from a wreck) */
 	if (r.got.length) for (const c of held) if (!game.cans.includes(c)) Wk.tookHold(game.P, game.star.id, c.crash.x, c.crash.i);   /* (L4.6: from a fresh wreck's hold) */
 	if (r.got.length) for (const c of mineOut) if (!game.cans.includes(c)) ownTook(c);   /* (L4.6b: from the pilot's own wreck) */
@@ -5715,6 +5803,7 @@ function draw() {
 		const ax = norm(c.spin), a = c.angle, co = Math.cos(a), si = Math.sin(a), rotAx = v => add(add(mul(v, co), mul(cross(ax, v), si)), mul(ax, dot(ax, v) * (1 - co)));
 		if (c.pod) podLamp(c); else if (c.take) dsLamp(c); items.push({id: c.mesh || (c.ore ? 'ore' : 'can'), pos: c.p, rot: mat3(rotAx([1, 0, 0]), rotAx([0, 1, 0]), rotAx([0, 0, 1])), light: norm(sub(sun.pos, c.p)), amb: 0.2});
 	}
+	if (game.drones && !inCz) for (const d of game.drones.list) if (d.p && len(sub(d.p, cam.p)) < 20000) { items.push({id: 'drone', pos: d.p, rot: mat3([1, 0, 0], [0, 1, 0], [0, 0, 1]), light: norm(sub(sun.pos, d.p)), amb: 0.35}); if (reduceFlash() || (game.t * 2 + d.i * 0.37) % 1 < 0.5) glows.push({pos: d.p, radius: 1.2, col: [1, 0.8, 0.25], alpha: 0.9, scale: 3, min: 0.003}) }
 	if (game.beacon) glows.push({pos: game.beacon.pos, radius: 12, col: [0.45, 0.8, 1], alpha: 0.6 + 0.4 * Math.sin(game.t * 3), scale: 6, min: 0.005});
 	/* (0.8.2, arms.js) what's in flight: lasers' beams (a core in a halo), tracers, slugs' trails, missiles' exhaust */
 	/* (0.9.28) glows are drawn behind everything solid: over an assault's world they'd be lost against it, so there they go
@@ -6014,7 +6103,7 @@ function touchLayout() {
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
 /* (a big ship: lights, night vision, the cloak and the cruisebreaker are on the wheel as they are for every ship, and only there, their keys being its slots'; what is a small ship's alone is left off) */
 const RADIAL_SMALL = ['mouse', 'fa', 'turrets', 'gear'];
-const radialMain = () => (bigOn() ? RADIAL.filter(([id]) => !RADIAL_SMALL.includes(id)) : RADIAL).filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+const radialMain = () => (bigOn() ? RADIAL.filter(([id]) => !RADIAL_SMALL.includes(id)) : RADIAL).filter(([id]) => (id != 'drones' || !!droneBay()) && (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
 /* (a controller's: first what it has no button for) */
 const RADIAL_PAD = [['mode', 'Combat / analysis mode', () => toggleMode()], ['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()]];
 const radialRing = () => game.radial && game.radial.pad ? [...RADIAL_PAD, ...radialMain()] : radialMain();
