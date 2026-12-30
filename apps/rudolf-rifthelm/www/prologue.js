@@ -9,9 +9,12 @@
    - the session: begin(), tell() what happened (an event: lessons end on what the game saw, never on a key), step() the time,
      fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), dock() what stands, at the port and between the
      stars (the tanks, the job, the hold, the desk; clear of the port, the route, the system, the worlds observed), and in the testing
-     zone (there, the internal systems open, what was broken mended), bound() the one system a
+     zone (there, the internal systems open, what was broken mended), and at the graveyard (the signal identified, there, the black box aboard, clear
+     of the Riftborn, in cruise, near the port), bound() the one system a
      jump may go to, may() what the port sells to a learner, skip(), aside() a word in between.
    - the testing zone (zone): off Voria h and its rings, its beacons, and the drones there, where each is at a moment (droneAt).
+   - the graveyard (yard): 60 km on from the zone: the recorder, three old hulks and two that are not; the ambush's hours and numbers (AMBUSH,
+     hour, chaser).
    - ring: what of the starport's buttons is meant, the first that is there: [only while this is there too, or null, the button].
    - the record 'prologue' (fresh, sound, reached): which chapter to go on with. A chapter begins from its own fixed state
      (start), so nothing of the flight is kept.
@@ -22,7 +25,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = a => Math.sqrt(dot(a, a)), norm = a => { const l = len(a) || 1; return mul(a, 1 / l) };
 
-const BUILT = 8, open = false;
+const BUILT = 10, open = false;
 /* Voria, 2.5 pc from the Maw: its starport a Bloom over Voria f, held by no power; and Ixarmos, the next system,
    with the school's depot, a small Trefoil over Ixarmos c. day: one on which Voria itself is well out of the way from the port to
    Voria h (on day 200 the star stands in it, and throws a ship out of cruise), and the port's mouth looks that way */
@@ -31,10 +34,18 @@ const PLACE = {star: '0,0,-1/4273#6', next: '0,0,-1/4273#14', day: 204, hull: 'w
 const TUNE = {quiet: 25, turn: 0.6, quick: [30, 0.15], still: 2, slide: 0.5, gates: 4, gate: {r: 70, first: 800, step: 700, off: 130, keep: 1100}, name: 24, money: 1000, load: 2, good: 'Machinery', run: {id: 'pro-run', pay: 150, days: 10}, worlds: 2, out: 13000,
 	box: {id: 'pro-box', pay: 400, days: 10, world: 'Voria h'},
 	/* the zone: over Voria h, so many of its radii from the middle, so high over the rings (degrees); its beacons this far from the buoy; there: within this */
-	zone: {world: 'Voria h', far: 3.2, high: 18, beacon: 2600, drop: 5000, there: 9000, keep: 12000}, drone: {hull: 15, length: 8, r: 500, v: 50}};
+	zone: {world: 'Voria h', far: 3.2, high: 18, beacon: 2600, drop: 5000, there: 9000, keep: 12000}, drone: {hull: 15, length: 8, r: 500, v: 50},
+	/* the graveyard: so far on from the zone; there: within this of the recorder; port: within this of the starport she has the pilot in sight */
+	yard: {far: 60000, there: 9000, port: 16000}};
+/* the ambush. entry: s of the recorder's last words; lamps, turn: s in which the two light up, and then turn; hunt: from then on. hunter, big: which
+   Riftborn they are; speed: the hunter's (the Harrow hurt it); hit: of what its guns would do, this much is done (in effect every other shot); ease: less at
+   each new try; blow: s after which its first shot goes home, whatever the pilot does, on the small jets (jets: what is left of them) and the
+   hull; keep: what gets the pilot home is never shot below this share; led: from this many lost tries on she offers to bring the pilot in */
+const AMBUSH = {entry: 8.5, lamps: 2.5, turn: 3, hunter: 'wisp', big: 'shrike', guard: 'pike', speed: 150, hit: 0.5, ease: [1, 0.7, 0.4], blow: 1.5, jets: 0.35, hull: 0.85, keep: 0.5, whole: ['engines', 'power', 'acs', 'life', 'canopy', 'sensors', 'hatch'], led: 2};
 /* from which chapter on a thing may be done: before it she says that it comes later */
 const HOLDS = {dock: 3, map: 5, cruise: 5, jump: 5};
 
+const OUT = [[null, '[data-act="launch"]'], [null, '[data-screen="launch"]']];   /* (docked in between: out again) */
 const CHAPTERS = [
 	{id: 'hold', start: {fuel: 1}, lessons: [
 		{id: 'name', say: ['hold.1', 'hold.2'], task: 'hold.task', other: 'hold.other', need: {all: ['named']}, after: v => [v ? 'hold.named' : 'hold.nameless']}]},
@@ -77,7 +88,17 @@ const CHAPTERS = [
 		{id: 'moving', say: ['moving'], task: 'moving.task', other: 'moving.other', need: {n: 1, ev: 'drone'}, guns: true},
 		{id: 'pair', say: ['pair'], task: 'pair.task', other: 'pair.other', need: {n: 2, ev: 'drone'}, guns: true},
 		{id: 'drill', say: ['drill.1', 'drill.2'], task: 'drill.task', other: 'drill.other', need: {all: ['looked']}},
-		{id: 'reboot', say: ['reboot'], task: 'reboot.task', other: 'reboot.other', need: {all: ['mended']}, after: () => ['reboot.done', 'zone.done']}]}];
+		{id: 'reboot', say: ['reboot'], task: 'reboot.task', other: 'reboot.other', need: {all: ['mended']}, after: () => ['reboot.done', 'zone.done']}]},
+	{id: 'yard', start: {fuel: 3, done: true, box: true, zone: true}, lessons: [
+		{id: 'signal', say: ['signal.1', 'signal.2'], task: 'signal.task', other: 'signal.other', need: {all: ['identified']}, ring: OUT, after: () => ['signal.done']},
+		{id: 'reach', say: ['reach'], task: 'reach.task', other: 'reach.other', need: {all: ['reached']}, ring: OUT},
+		{id: 'pulse', say: ['pulse'], task: 'pulse.task', other: 'pulse.other', need: {all: ['pulsed']}, ring: OUT, after: () => ['pulse.1', 'pulse.2']},
+		{id: 'scoop', say: ['scoop'], task: 'scoop.task', other: 'scoop.other', need: {all: ['scooped']}, ring: OUT, after: () => ['scooped']}]},
+	{id: 'ambush', start: {fuel: 3, done: true, box: true, yard: true}, lessons: [
+		{id: 'flee', say: ['last.1', 'last.2', 'last.3', 'flee'], task: 'flee.task', other: 'flee.other', need: {all: ['clear']}},
+		{id: 'spool', say: ['spool'], task: 'spool.task', other: 'spool.other', need: {all: ['cruising']}, after: () => ['spool.done']},
+		{id: 'haven', say: ['haven'], task: 'haven.task', other: 'haven.other', need: {all: ['near']}},
+		{id: 'pad', say: ['pad'], task: 'pad.task', other: 'pad.other', need: {all: ['docked']}}]}];
 const chapter = n => CHAPTERS[n - 1] || null;
 
 /* ---- the session ---- */
@@ -142,11 +163,14 @@ function fly(S, o, dt) {
 /* what stands. o: {fuel, cells, job (the test run is in hand), held (tonnes aboard), signed, docked, star (the system's id), clear (nothing
    holds the drive), map (it is open), route (where to: a star's id), scope (it is open), seen (worlds observed here), wanted (tonnes aboard
    that this port buys), paid (the run is handed in), box (the second job is in hand), zone (in the testing zone, out of cruise),
-   systems (the internal systems are open), mended (what she broke works again)}. The events not yet told */
+   systems (the internal systems are open), mended (what she broke works again), found (the signal is identified), yard (at the graveyard, out of
+   cruise), boxed (the black box is aboard), free (they are awake, and none within the 5 km that hold a drive), cruise, near (the port is)}. The events not yet told */
 const STANDS = {refuel: o => o.fuel >= o.cells - 0.05 && 'refuelled', job: o => o.job && 'accepted', load: o => o.held >= TUNE.load && 'loaded', desk: o => o.signed && 'signed',
 	clear: o => [o.clear && 'clear', o.map && 'mapped'], route: o => (o.route == PLACE.next || o.star == PLACE.next) && 'plotted', jump: o => o.star == PLACE.next && 'arrived',
 	scope: o => (o.scope || o.docked) && 'scoped', worlds: o => o.seen >= TUNE.worlds && 'observed', depot: o => o.docked && o.star == PLACE.next && 'docked', sell: o => o.docked && !o.wanted && 'sold', handin: o => o.paid && 'paid', home: o => o.star == PLACE.star && 'home',
-	back: o => o.docked && o.star == PLACE.star && 'docked', box: o => o.box && 'accepted', tozone: o => o.zone && 'zoned', drill: o => o.systems && 'looked', reboot: o => o.mended && 'mended'};
+	back: o => o.docked && o.star == PLACE.star && 'docked', box: o => o.box && 'accepted', tozone: o => o.zone && 'zoned', drill: o => o.systems && 'looked', reboot: o => o.mended && 'mended',
+	signal: o => o.found && 'identified', reach: o => (o.yard || o.boxed) && 'reached', pulse: o => o.boxed && 'pulsed', scoop: o => o.boxed && 'scooped',
+	flee: o => (o.free || o.docked) && 'clear', spool: o => (o.cruise || o.docked) && 'cruising', haven: o => (o.near || o.docked) && 'near', pad: o => o.docked && 'docked'};
 const LEVEL = {load: o => o.held, worlds: o => o.seen};
 function dock(S, o) { const L = lesson(S); if (!L) return []; S.level = LEVEL[L.id] ? LEVEL[L.id](o) : 0; return STANDS[L.id] ? [].concat(STANDS[L.id](o)).filter(e => e && !S.got.includes(e)) : [] }
 /* the one system a jump may go to now: its id; null: none, there is something to do here first; undefined: she does not mind */
@@ -162,7 +186,7 @@ const ringAt = (L, has, good) => { const r = L && L.ring && L.ring.map(q => q.ma
 const testRun = (to, day, text, need) => ({id: TUNE.run.id, kind: 'prologue', type: 'run', star: {id: to.id, name: to.name, at: [to.x, to.y, to.z]}, text, need, reward: TUNE.run.pay, currency: 'SU', due: Math.floor(day) + TUNE.run.days});
 /* the second job: one of the game's own distress missions (distress.js), written here and not drawn by lot: the school's graveyard,
    in this very system, and the recorder adrift there. port: the school's, by its id and name */
-const boxRun = (star, day, text, port) => { const K = TUNE.box, d0 = Math.floor(day), at = {id: star.id, name: star.name, at: [star.x, star.y, star.z]}; return {id: K.id, kind: 'distress', type: 'blackbox', issuer: null, of: null, star: at, site: at, systemName: star.name, yard: 'gy:school', world: K.world, n: 1, danger: 1, rift: false, until: null, back: {star: at, port: port.id, portName: port.name}, text, reward: K.pay, currency: 'SU', dist: 0, posted: d0, accepted: d0, due: d0 + K.days, aboard: 0, found: false, done: false} };
+const boxRun = (star, day, text, port) => { const K = TUNE.box, d0 = Math.floor(day), at = {id: star.id, name: star.name, at: [star.x, star.y, star.z]}; return {id: K.id, kind: 'distress', type: 'blackbox', issuer: null, of: null, star: at, site: at, systemName: star.name, yard: 'gy:school', world: K.world, n: 1, danger: 1, rift: false, until: null, back: {star: at, port: port.id, portName: port.name}, text, reward: K.pay, currency: 'SU', dist: 0, posted: d0, accepted: d0, due: d0 + K.days, aboard: 0, found: false, beat: true /* (nobody waits at the signal: whoever does is the prologue's own) */, done: false} };
 /* ---- the testing zone ---- */
 /* off the ringed world w ({pos, radius}, its rings' axis ax), on its sunlit side (sun: the star's place) and a little over the rings: {c (its
    middle, the buoy), f (from there to the world), u, r (up and right, looking so), beacons} */
@@ -182,6 +206,19 @@ function droneAt(Z, id, i, t) {
 }
 /* the drone's hull, for encounters' and combat's rules: small, unarmed, unshielded */
 const DRONE = {id: 'prodrone', name: 'Target drone', size: 'XS', role: 'drone', hull: TUNE.drone.hull, shield: 0, speed: 60, agility: 60, cargo: 0, jump: 0, hard: [0, 0, 0, 0], length: TUNE.drone.length, value: 0, who: []};
+/* ---- the graveyard ---- */
+/* on from the zone Z, over the same world; home: the starport's place. {c (the recorder), h (the way home), hulks: the school's three,
+   cold: the two that are not wrecks; each {p, length, f, u}; both lie on the far side of the recorder from the port, so that the way home leads
+   away from them} */
+function yard(Z, home) {
+	const c = add(Z.c, mul(Z.r, TUNE.yard.far)), h = norm(sub(home, c)), e = norm(cross(h, Z.u)), u = cross(e, h), at = (x, y, z) => add(c, add(add(mul(h, x), mul(e, y)), mul(u, z)));
+	const lie = (x, y, z, length, a) => ({p: at(x, y, z), length, f: norm(add(mul(e, Math.cos(a)), add(mul(h, Math.sin(a)), mul(u, 0.3)))), u});
+	return {c, h, u, hulks: [lie(700, 1200, 250, 90, 0.4), lie(-900, -1300, 500, 70, 2.1), lie(1500, -700, -900, 52, 4)], cold: [lie(-2250, 1000, -350, 21, 1.2), lie(-3500, -4700, 700, 24, 5.1)]};
+}
+/* how far it has come, t seconds after the recorder began: 'rest', 'lamps', 'turn', 'hunt' */
+const hour = t => { const A = AMBUSH; return t < A.entry ? 'rest' : t < A.entry + A.lamps ? 'lamps' : t < A.entry + A.lamps + A.turn ? 'turn' : 'hunt' };
+/* the hunter at the pilot's (tries + 1)-th go, from the Riftborn ship it is (encounters.js riftborn) */
+const chaser = (ship, tries) => Object.assign({}, ship, {speed: AMBUSH.speed, dmgK: (ship.dmgK || 1) * AMBUSH.hit * AMBUSH.ease[Math.min(tries || 0, AMBUSH.ease.length - 1)]});
 /* ---- the gates ---- */
 /* four ahead of the ship (p, looking along f, up u), first left and right of its way, in a line that keeps clear of the port at c:
    {n, p (its middle), f (the way through), r, u} */
@@ -202,17 +239,18 @@ function passed(g, a, b) {
 const gateNext = S => S && S.gates ? S.gates.find(g => !S.through.includes(g.n)) || null : null;
 
 /* ---- the record ---- */
-const fresh = () => ({v: 1, ch: 1, top: 1, name: '', tries: 0, ended: false, pend: null});
+/* (tries: the ambushes lost since it was last got through; led: Control brought the pilot in from it) */
+const fresh = () => ({v: 1, ch: 1, top: 1, name: '', tries: 0, led: false, ended: false, pend: null});
 const nameOf = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TUNE.name).trim();
 const ALL = 11;   /* (the plan's chapters: a record may be from a later build) */
 function sound(x) {
 	const D = fresh(); if (!x || typeof x != 'object' || Array.isArray(x) || x.v !== 1) return D;
 	const whole = (q, lo, hi) => Number.isInteger(q) && q >= lo && q <= hi; if (!whole(x.ch, 1, ALL) || !whole(x.top, x.ch, ALL)) return D;
-	return {v: 1, ch: x.ch, top: x.top, name: typeof x.name == 'string' ? nameOf(x.name) : '', tries: whole(x.tries, 0, 1e6) ? x.tries : 0, ended: x.ended === true, pend: x.pend && typeof x.pend == 'object' && !Array.isArray(x.pend) ? x.pend : null};
+	return {v: 1, ch: x.ch, top: x.top, name: typeof x.name == 'string' ? nameOf(x.name) : '', tries: whole(x.tries, 0, 1e6) ? x.tries : 0, led: x.led === true, ended: x.ended === true, pend: x.pend && typeof x.pend == 'object' && !Array.isArray(x.pend) ? x.pend : null};
 }
 /* a chapter done: the record goes on to the next */
 function reached(rec, done) { rec.ch = Math.min(ALL, done + 1); rec.top = Math.max(rec.top, rec.ch); return rec }
 
-const RiftPrologue = {BUILT, open, PLACE, TUNE, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, bound, may, ringAt, testRun, boxRun, zone, DRONES, droneAt, DRONE, lay, passed, gateNext, fresh, sound, reached, nameOf};
+const RiftPrologue = {BUILT, open, PLACE, TUNE, AMBUSH, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, bound, may, ringAt, testRun, boxRun, zone, DRONES, droneAt, DRONE, yard, hour, chaser, lay, passed, gateNext, fresh, sound, reached, nameOf};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftPrologue; else root.RiftPrologue = RiftPrologue;
 })(typeof window != 'undefined' ? window : globalThis);

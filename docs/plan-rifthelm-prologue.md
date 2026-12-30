@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-30): Parts 1 to 4 are built, and items 1 and 2 of Part 5** (track rt): the frame, the record and chapters 1 to 8, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 5, items 3 to 5,** the graveyard and the ambush (chapters 9 and 10). Notes from the building are under each part.
+**Status (2026-12-30): Parts 1 to 5 are built** (track rt): the frame, the record and chapters 1 to 10, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 6,** the license, and the doors opened. Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -354,10 +354,10 @@ New pilot uses it. No pilot is ever deleted by the prologue.
 **The record `prologue`,** beside `app`, `galaxy` and `pilot-1` to `pilot-6`; under 1 KB:
 
 ```
-{v: 1, ch: 4, top: 4, name: "Ada", tries: 0, ended: false, pend: null}
+{v: 1, ch: 4, top: 4, name: "Ada", tries: 0, led: false, ended: false, pend: null}
 ```
 
-- `ch`: the chapter to go on with; `top`: the furthest reached; `tries`: at the ambush; `ended`: finished once; `pend`:
+- `ch`: the chapter to go on with; `top`: the furthest reached; `tries`: at the ambush; `led`: Control brought the pilot in; `ended`: finished once; `pend`:
   the license waiting to be used.
 - **A chapter always starts from its own fixed state** (place, fuel, cargo, money, missions), made by `prologue.js`. So
   nothing of the flight has to be saved, and no save can be stuck.
@@ -465,7 +465,7 @@ no button anywhere) until Part 6. Each adds its tests and its note.
    away in at least 19 of 20 seeded runs at the first try; one who does nothing does not; the black box is aboard at the
    port in every run that gets there.
 
-**Items 1 and 2 built (2026-12-30), and what was chosen where this plan was silent:**
+**Items 1 and 2 built (2026-12-30; merged, #457), and what was chosen where this plan was silent:**
 - **The day is 204,** not 200. On day 200 the star Voria itself stands between the port and Voria h, and threw the ship out of cruise with every module damaged. On day 204 the way is clear for days, and the port's mouth looks along it. Machinery still gains at Ixarmos. **The way home in chapter 10 is the same line.**
 - **The zone** is 3.2 radii from Voria h, on its lit side and 18° over the rings: four amber beacons 2.6 km from a buoy. It is a navigation target of its own (`kind: 'zone'`), and cruise ends 5 km short of the buoy.
 - **The drones** are among the ships (`n.drone`), so they are targeted, shot and seen on the scanner as ships are, but they are nobody's: hitting one is no crime. They fly round the buoy, never at the pilot, and take about 3 seconds of the Dodo's laser each. One not yet down is out again after docking or flying off.
@@ -477,6 +477,21 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **The second job** is a true distress mission (`prologue.js` `boxRun`), on the board under the paid run and then on the Status screen. Nothing looks for its signal yet: `play.js` keeps distress calls out of the prologue (`dsKey`, `apart()`).
 - **The end for now** is the card after the reboot.
 - **For items 3 to 5:** `scene.js` slows cruise for `kind: 'zone'`, not for `'distress'`: see whether the graveyard's target needs it. `bound()` answers null from chapter 7 on. The black box's graveyard is `yard: 'gy:school'`.
+
+**Items 3 to 5 built (2026-12-30), and what was chosen where this plan was silent:**
+- **The hulks are empty.** A Dodo's hold is 3 t: a few tonnes of scrap would have filled it before the box. If it is full all the same, she has a tonne put out.
+- **The signal calls from chapter 9 on.** When the telescope opens, it is already pointed about 20° off it.
+- **For the whole game:** cruise slows for a distress signal in the open; the pulse counts wrecks; with a controller the menu's Flare is the pulse in analysis mode, as the key is; the key for no throttle, and touch's throttle pulled all the way down, take the ship from the Autopilot. Before that, cruise assist put the throttle straight up again, and the telescope would not open.
+- **Until the two are awake** her task is "Listen." and no way home is shown. Cruise does not catch, and nothing says why.
+- **Its hours:** 8.5 s of recorder, 2.5 s of lamps, 3 s of turning; nothing fires in those 14 s. They run with her lines.
+- **The Bunyip** flies at 150 m/s and does half of what its gun would (planned: a third; with that, a pilot who did nothing lived through it). One shot always goes home: the small jets down to about a third, the hull to 85%. What gets the pilot home is never shot below half. A second try has 0.7 of the damage, a third and later 0.4.
+- **By simulation:** 40 of 40 pilots who turn for home within 10 s of the lamps get away at the first try; one who does nothing is lost about 24 s after the lamps.
+- **The Smilodon and the two patrol ships** (Dire-Wolves) hold each other for as long as the scene lasts. None of their shots counts against the pilot. Both Riftborn are small ships, so "the big one is yours" became "the far one".
+- **Skipping a lesson of the ambush** is being brought in by Control, from the first try on; after the second loss the button says so. The record has `led: true` then.
+- **`tries`** goes back to 0 once the ambush is got through.
+- **On a touch screen** her panel steps aside while MENU is open: it lay over some of it.
+- **The end for now** is the card on docking, the box still aboard.
+- **For Part 6:** `dsDeliver` is not called in the prologue: hand the box over in chapter 11. `rec.led` says that `P.license` goes without `harrow`. A pilot brought in has no damage to repair, so that lesson must be done already then. `proLostCard` in `play.js` shows how a card is made.
 
 ### Part 6. The license, and the doors opened
 1. Chapter 11, the black box handed over, the license card, the origin menu, the pending license, `P.license` on the Status screen.

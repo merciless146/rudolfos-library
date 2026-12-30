@@ -459,7 +459,7 @@ const cruiseLimit = (scene, p) => Math.min(CRUISE.cap, Math.max(CRUISE.min, CRUI
 /* (0.9.92) and on the way to a low wake: a point in the open, where nothing else slows a ship, so it is slowed for as it
    would be for a surface; less the further off the nose, and not at all once past it */
 function cruiseLimitTo(scene, s, target) {
-	const lim = cruiseLimit(scene, s.p); if (!target || target.kind != 'wake' && target.kind != 'fight' && target.kind != 'lock' && target.kind != 'zone') return lim;
+	const lim = cruiseLimit(scene, s.p); if (!target || target.kind != 'wake' && target.kind != 'fight' && target.kind != 'lock' && target.kind != 'zone' && target.kind != 'distress') return lim;
 	const d = sub(target.pos, s.p), L = len(d), c = L > 1 ? dot(Fl.forward(s), d) / L : 1;
 	return c <= 0 ? lim : Math.min(lim, Math.max(CRUISE.min, CRUISE.k * L / c));
 }
