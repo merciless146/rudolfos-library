@@ -1272,6 +1272,7 @@ function gsParts() {
 function gsStep(dt, cruising) {
 	if (!game.gsites || !game.gsites.length || cruising) return;
 	wardensNear();   /* (L4.2b) */
+	for (const g of game.gsites) if (len(sub(gsAt(g, [0, 0]).pos, s.p)) < Sa.LAW.from) rivalsLook(g);   /* (L4.7) */
 	if (Ug) looseGround(dt);   /* (L4.4) */
 	if (game.vaultWave && game.t >= game.vaultWave.t) { const w = game.vaultWave; game.vaultWave = null; if (w.star == game.star.id) { if (w.site) guardianPair(w.site); else { sentinels(w.body); say('The vault\'s opening has woken more of the old defences: sentinels coming down from orbit', '#e5484d') } } }
 	const P = game.P, sens = M.works(fit, 'sensors') && ship.utility.carto;
@@ -1497,13 +1498,14 @@ function crashAt(x) {
 }
 /* on arriving: a fresh wreck whose beacon still calls is a target at once */
 function crashArrive() {
+	for (const g of game.crash) if (Rv.picked(g.x, game.day)) Rv.strip(game.P, game.star.id, g.x);   /* (L4.7: a wreck you knew, ten days down) */
 	for (const g of game.crash) if (g.x.own) say('Your own wreck lies on ' + X.nameOf(game.P, game.star.id, g.x.world) + ' with ' + Sa.tons(g.x.own) + ' t aboard, for ' + Sa.days(Sa.left(g.x.own, game.day)) + ' more. A navigation target', '#f2d36a'); else if (Wk.calling(g.x, game.day)) csFind(g, 'A distress beacon calls');
 }
 const crashIs = g => { const h = g.hull, s = (g.x.riftborn ? 'Riftborn ' : '') + h.name + ' (' + h.role + ')'; return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s };
 function csFind(g, how) {
 	if (g.x.own || !Wk.find(game.P, game.star.id, g.x, game.day)) return false;
-	const x = g.x, age = Math.floor(game.day) - x.day;
-	say(how + ': ' + (x.kind == 'hulk' ? 'an old hulk' : 'a fresh wreck') + ' on ' + X.nameOf(game.P, game.star.id, x.world) + ', ' + crashIs(g) + (x.kind == 'hulk' ? ', down since before anyone\'s records' : age < 1 ? ', down today' : ', down ' + age + (age == 1 ? ' day' : ' days')) + '. A navigation target now', '#f2d36a'); Snd.cue('chart');
+	const x = g.x, age = Math.floor(game.day) - x.day, late = Rv.picked(x, game.day); if (late) Rv.strip(game.P, game.star.id, x);   /* (L4.7) */
+	say(how + ': ' + (x.kind == 'hulk' ? 'an old hulk' : 'a fresh wreck') + ' on ' + X.nameOf(game.P, game.star.id, x.world) + ', ' + crashIs(g) + (x.kind == 'hulk' ? ', down since before anyone\'s records' : age < 1 ? ', down today' : ', down ' + age + (age == 1 ? ' day' : ' days')) + (late ? '. Others have stripped it since' + (Wk.recorder(x) ? ': only its recorder is left' : '') : '') + '. A navigation target now', '#f2d36a'); Snd.cue('chart');
 	persist(); return true;
 }
 /* the pulse scanner, below a world's Kármán line: metal on its ground within 25 km */
@@ -1521,11 +1523,11 @@ function crashCharts() { if (!Wk || wingGuest()) return; let n = 0; for (const c
 const crashFrom = g => Math.max(0, len(sub(gsAt(g, [0, 0]).pos, s.p)) - g.x.length / 2);
 const canStrip = () => (hasHatch() && M.works(fit, 'hatch')) || (!!ship.tractor && M.works(fit, 'weapons'));
 function crashStep(dt, cruising) {
-	fallStep(dt);
+	fallStep(dt); rivalsStep(dt);
 	if (cruising || !(game.crash || []).length) return;
 	let at = null;
 	for (const g of game.crash) {
-		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d < Sa.LAW.from) patrolLook(g); if (d > Wk.CS.near + g.x.radius) continue;
+		const d = len(sub(gsAt(g, [0, 0]).pos, s.p)); if (d < Sa.LAW.from) { patrolLook(g); rivalsLook(g) } if (d > Wk.CS.near + g.x.radius) continue;
 		if (d < Wk.CS.see + g.x.length) csFind(g, 'Sighted');
 		if (!csKnown(g)) continue;
 		/* its hold, on the ground round it: what the pilot has not taken */
@@ -1694,9 +1696,9 @@ function patrolLook(g) {
 function crashCard(Tg, target) {
 	if (Tg.g.x.own) return ownCard(Tg, target);
 	const g = Tg.g, x = g.x, r = csRec(g), C0 = Wk.CS, T0 = game.crashT && game.crashT.g == g ? game.crashT : null, left = Wk.holdLeft(x, r).length, has = [], guest = wingGuest(), rk = !guest && Wk.recorder(x), ck = !guest && Wk.core(x), age = Math.floor(game.day) - x.day;
-	target.kind = (x.riftborn ? 'Riftborn ' : '') + g.hull.name + ' · ' + Math.round(x.length) + ' m' + (x.kind == 'hulk' ? '' : age < 1 ? ' · today' : ' · ' + age + (age == 1 ? ' day' : ' days'));
+	target.kind = (x.riftborn ? 'Riftborn ' : '') + g.hull.name + ' · ' + Math.round(x.length) + ' m' + (x.kind == 'hulk' ? '' : age < 1 ? ' · today' : ' · ' + age + (age == 1 ? ' day' : ' days')) + rivalsAt(g);
 	if (rk && !Wk.has(r, Wk.REC)) has.push(rk == 'old' ? 'old recorder' : 'recorder'); if (ck && !Wk.has(r, Wk.CORE)) has.push('data core'); if (left) has.push(left + ' t of cargo'); if (!guest && Sa.hasPod(x, r, game.day)) has.push('an escape pod'); if (!Wk.has(r, Wk.STRIP)) has.push('scrap');
-	if (!has.length) { target.dock = {line1: 'Picked clean', col: '#9fb0cc'}; return }
+	if (!has.length) { target.dock = {line1: Rv.picked(x, game.day) ? 'Picked clean by others' : 'Picked clean', col: '#9fb0cc'}; return }
 	const pct = (t, of) => Math.min(99, Math.round(100 * t / of)) + '%', now = T0 && (T0.rec > 0 && !Wk.has(r, Wk.REC) ? 'Taking its recorder… ' + pct(T0.rec, C0.rec.time) : T0.core > 0 && !Wk.has(r, Wk.CORE) ? 'Taking its data core… ' + pct(T0.core, C0.rec.time) : !Wk.has(r, Wk.STRIP) && T0.strip > 0 ? 'Stripping it… ' + pct(T0.strip, C0.strip.time) : null);
 	const deep = (rk && !Wk.has(r, Wk.REC)) || (ck && !Wk.has(r, Wk.CORE)), hatch = Wk.has(r, Wk.STRIP) || canStrip();
 	target.dock = {line1: now || 'Holds: ' + has.join(', '), line2: !deep && Wk.has(r, Wk.STRIP) ? 'Scoop them with the hatch (' + keyOf('hatch') + ')' : !hatch && !deep ? 'Stripping needs a hatch or a tractor beam' : 'Land within ' + (deep ? C0.rec.near : C0.strip.near) + ' m and hold' + (game.landed && T0 ? ' · ' + Math.round(crashFrom(g)) + ' m now' : ''), col: '#f2d36a'};
@@ -1704,6 +1706,90 @@ function crashCard(Tg, target) {
 	const law = lawHere(), bad = law && [Sa.unlawful(Wk.holdLeft(x, r).map(q => q.good)), !guest && Sa.hasPod(x, r, game.day) && Sa.podOf(x, law).w ? 'the pod' : ''].filter(Boolean).join(', ');
 	if (bad && !now) { const seen = lawSeen(); if (seen || game.t % 8 < 4) target.dock.line2 = (seen ? 'Patrol watching! A crime: ' : 'Unlawful if seen: ') + bad; if (seen) target.dock.col = '#e5484d' }   /* (in turn with how it is worked) */
 }
+/* ---------------- (L4.7, rivals.js) rival salvagers at fresh wrecks, relic hunters on a ruin's plaza ----------------
+   g.riv, on a crash site or a ruin: {c (the crew), man (how it takes to the pilot), wait (s until it comes), ships, claim ('me' |
+   'them'), t (s at work), seen (the record as they last left it), war, over}. Each ship (n.crew, n.low while it is under the
+   height the fighting pilots keep) comes down as traffic does, stands on the ground while it works, and goes. Fired on, or turned,
+   it climbs and is a fighting ship like any other. A crew that has gone, or was driven off, does not come back that day.
+   In a wing they are the ships of the game that keeps the system, like the rest: they answer to its pilot's standing */
+const Rv = window.RiftRivals;
+const rivKey = g => game.star.id + '|' + g.x.id + '|' + Math.floor(game.day);
+/* who is there, looked at once, when the pilot comes within 20 km */
+function rivalsLook(g) {
+	if (g.riv !== undefined || !Rv || !wingKeeps()) return; g.riv = null; if ((game.rivDone = game.rivDone || new Set()).has(rivKey(g))) return;
+	const ctx = Wk.ctxOf(game.star, game.day, game.own, game.ports), c = g.crash ? Rv.worth(g.x, csRec(g)) && Rv.crew(g.x, game.day, ctx) : Rv.hunters(g.x, game.day, game.visits, game.star, ctx, X.siteRec(game.P, game.star.id, g.x.id));
+	if (!c) return; g.riv = {g, c, man: Rv.manner(game.P, c), wait: c.late, ships: [], claim: null, t: 0, cans: 0, seen: null, war: false, over: false};
+	if (!c.late) rivalsCome(g.riv, true);
+}
+/* where each stands (the site's metres): either side of the hull, clear of its hold; on a plaza, or beside the first */
+function rivalSpot(R, i, hull) {
+	const g = R.g, side = i ? -1 : 1;
+	if (g.crash) { const a = g.Lo.hull.heading + side * Math.PI / 2, d = g.x.length * 0.5 + hull.length * 0.5 + 45; return [Math.cos(a) * d, Math.sin(a) * d] }
+	const p = g.Lo.plazas.reduce((a, b) => b.r > a.r ? b : a); return i ? (g.Lo.plazas.find(q => q !== p) || {c: [p.c[0] + p.r + hull.length, p.c[1]]}).c : p.c;
+}
+function rivalsCome(R, there) {
+	const g = R.g, gang = R.c.k == 'gang', foe = R.man == 'hostile', list = R.c.ships.map(id => ({role: gang && foe ? 'pirate' : 'salvager', faction: R.c.f, ship: S.hull(id), where: 'arrival', range: 1, ai: 'patrol', cargo: []}));
+	place(list); R.ships = list.filter(n => n.cs);
+	R.ships.forEach((n, i) => {
+		n.crew = R; n.low = there ? 'down' : 'in'; n.spot = rivalSpot(R, i, n.ship); n.name = Rv.name(R.c, n.ship); n.ai.base = n.ai.mode = 'patrol'; if (foe) { n.provoked = n.wasHostile = true }
+		const a = gsAt(g, n.spot), out = 0.8 + i * 0.5; n.home = add(a.pos, mul(a.up, 1500)); n.gearH = Ld.lowest(n.ship, true, 0).d;
+		if (there) rivalStand(n); else { const x = a.rot.slice(0, 3), y = a.rot.slice(3, 6), h = add(mul(x, Math.cos(out)), mul(y, Math.sin(out))); n.s.p = add(a.pos, add(mul(h, Rv.RV.from[0] + i * 400), mul(a.up, Rv.RV.from[1] + i * 150))); n.s.v = Fl.frameAt(Sc.worldFrame(g.body), n.s.p).v; n.s.q = Sc.lookRotation(mul(h, -1), a.up) }
+		n.pos = n.s.p;
+	});
+	if (!there && R.ships.length) say((R.ships.length == 1 ? 'A ship is' : 'Two ships are') + ' coming down to the wreck: ' + R.ships.map(n => n.name).join(', '), foe ? '#e5484d' : '#f2d36a');
+}
+/* on the ground, turning with it */
+function rivalStand(n) { const g = n.crew.g, a = gsAt(g, n.spot), y = a.rot.slice(3, 6); n.s.p = add(a.pos, mul(a.up, n.gearH)); n.s.v = Fl.frameAt(Sc.worldFrame(g.body), n.s.p).v; n.s.q = Sc.lookRotation(y, a.up); n.s.w = [0, 0, 0]; n.thr = 0; n.pos = n.s.p }
+/* one of them flown, while it is not fighting: true when it was */
+const rivalRoused = n => n.crew.war || n.cs.lastHit >= 0 || (n.provoked && n.crew.man != 'hostile');
+function rivalFly(n, dt) {
+	const g = n.crew.g, a = gsAt(g, n.spot), wf = Sc.worldFrame(g.body), gv = Fl.frameAt(wf, n.s.p).v, up = a.up; n.s.grav = Sc.gravityAt(scene, n.s.p); const frame = Sc.gravityWell(scene, n.s.p) ? wf : null;
+	if (rivalRoused(n)) {
+		if (!n.low) return false; if (Sc.groundAt(scene, g.body, n.s.p, game.t).alt > Sc.SAFE.ground + 20) { n.low = null; return false }
+		const to = sub(s.p, n.s.p), flat = sub(to, mul(up, dot(to, up))), A = Ap.attitude(n.s, len(flat) > 1 ? flat : a.rot.slice(3, 6), up), V = Ap.velocityInput(n.s, add(gv, mul(up, 70)), frame);
+		n.low = 'up'; n.thr = 1; Fl.step(n.s, {pitch: A.pitch, yaw: A.yaw, roll: A.roll, throttle: V.throttle, strafe: V.strafe}, dt, frame); n.pos = n.s.p; return true;
+	}
+	if (n.low == 'down') { rivalStand(n); return true }
+	const r = n.low == 'in' ? Ap.dockGround(n.s, a.pos, up, gv, frame, Ld.TOUCH[Ld.padFor(n.ship.size)].vz, n.gearH) : Ap.departGround(n.s, a.pos, up, gv, frame, sub(a.pos, gsAt(g, [0, 0]).pos).some(v => Math.abs(v) > 1) ? sub(a.pos, gsAt(g, [0, 0]).pos) : a.rot.slice(0, 3));
+	Fl.step(n.s, r.input, dt, frame); n.thr = Math.abs(r.input.throttle) * 0.6; n.pos = n.s.p;
+	if (n.low == 'in' && r.h <= 0.3) { n.low = 'down'; rivalStand(n) } else if (n.low == 'out' && len(sub(n.s.p, a.pos)) > TRAFFIC.gone && !cruDepart(n)) { n.gone = true; if (game.tgt == n) game.tgt = null }
+	return true;
+}
+const rivalSay = (R, k) => { const n = R.ships.find(q => !q.cs.dead && !q.gone); if (n) talk(R.c.f, n.name + ': ' + Rv.line(k), k == 'hostile' || k == 'turned' ? '#e5484d' : k == 'wary' ? '#f2a33a' : '#9fb0cc') };
+function rivalsWar(R, k) {
+	if (R.war) return; R.war = true; if (k) { rivalSay(R, k); Snd.cue('warning') }
+	for (const n of R.ships) { n.provoked = true; if (k) n.wasHostile = true; if (R.c.k == 'gang') n.role = 'pirate'; n.next = 0 }
+}
+function rivalsGo(R, k) { if (k) rivalSay(R, k); R.over = true; game.rivDone.add(rivKey(R.g)); for (const n of R.ships) if (n.low) n.low = 'out' }
+/* taken aboard by one of them, while there is room: it spills again if the ship is lost */
+function rivalLoad(R, good) { const n = R.ships.filter(q => !q.cs.dead && !q.gone).sort((a, b) => a.cargo.length - b.cargo.length)[0]; if (n && n.cargo.length < Math.min(12, n.ship.cargo)) n.cargo.push(good) }
+function rivalsStep(dt) {
+	if (!Rv || !s || game.docked) return;
+	for (const g of [...(game.crash || []), ...(game.gsites || [])]) {
+		const R = g.riv; if (!R || R.over) continue; const at = gsAt(g, [0, 0]).pos, d = len(sub(at, s.p)) - (g.crash ? g.x.length / 2 : 0), out = outOfIt() || cloaked();
+		if (!R.ships.length) { if (R.wait > 0 && (R.wait < R.c.late || d < Wk.CS.near) && (R.wait -= dt) <= 0) { if (Rv.worth(g.x, csRec(g))) rivalsCome(R, false); if (!R.ships.length) R.over = true } continue }
+		const live = R.ships.filter(n => !n.cs.dead && !n.gone && game.npcs.includes(n));
+		if (!live.length) { R.over = true; game.rivDone.add(rivKey(g)); continue }
+		if (R.war) continue;
+		if (live.some(n => n.provokedByPlayer)) { rivalsWar(R, null); continue }
+		if (R.man == 'hostile') { if ((d < Rv.RV.wake && !out) || live.some(n => n.cs.lastHit >= 0)) rivalsWar(R, 'hostile'); continue }
+		/* someone else's fight: they are off */
+		if (live.some(n => n.cs.lastHit >= 0)) { const up = gsAt(g, [0, 0]).up; R.over = true; game.rivDone.add(rivKey(g)); for (const n of live) { if (n.cs.lastHit < 0) n.cs.lastHit = game.t; n.leaving = true; n.home = add(n.s.p, mul(up, 1e6)) } continue }
+		const plaza = !g.crash && g.Lo.plazas.reduce((a, b) => b.r > a.r ? b : a), mine = !!game.landed && !game.docked && (g.crash ? d < Rv.RV.claim : len(sub(gsAt(g, plaza.c).pos, s.p)) < plaza.r + 20);
+		if (!R.claim) { if (live.some(n => n.low == 'down')) R.claim = 'them'; else if (mine) { R.claim = 'me'; rivalsGo(R, 'yours'); continue } else continue }
+		if (!R.told && d < Rv.RV.warn && !cloaked()) { R.told = true; rivalSay(R, R.c.hunt ? 'hunt' : R.man); if (R.man == 'wary' && !R.c.hunt) say('They have claimed this wreck, and think little of you: take anything from it and they will fight', '#f2a33a') }
+		R.t += dt; if (R.c.hunt) { if (R.t > Rv.RV.hunt.stay) rivalsGo(R, 'huntDone'); continue }
+		if (!csKnown(g)) { R.t = 0; continue }
+		/* did the pilot help himself since they last looked? (a pod is a rescue, and nobody minds) */
+		const rec = csRec(g), sig = () => (rec.b & ~Sa.POD.bit) + ':' + (rec.h || 0); if (R.seen != null && R.seen != sig() && Rv.minds(R.man, R.c)) { rivalsWar(R, 'turned'); continue }
+		const w = Rv.work(R.t), left = Wk.holdLeft(g.x, rec), kind = R.man == 'friendly' && d < Rv.RV.warn;
+		if (w.cans > R.cans) { R.cans = w.cans; const q = left[0]; if (q) { Wk.tookHold(game.P, game.star.id, g.x, q.i); game.cans = game.cans.filter(c => !(c.crash && c.crash.x.id == g.x.id && c.crash.i == q.i)); rivalLoad(R, q.good) } }
+		if (w.strip && !kind && !Wk.has(rec, Wk.STRIP)) { Wk.mark(game.P, game.star.id, g.x, Wk.STRIP); Wk.mark(game.P, game.star.id, g.x, Wk.CORE); for (const q of Wk.strip(g.x).goods) rivalLoad(R, q); if (d < Wk.CS.near) say('The salvagers have stripped the wreck', '#9fb0cc'); persist() }
+		R.seen = sig(); if (!Wk.holdLeft(g.x, rec).length && (Wk.has(rec, Wk.STRIP) || (kind && w.strip))) { rivalsGo(R, 'done'); persist() }
+	}
+}
+/* for a wreck's card: others have landed there first */
+const rivalsAt = g => { const R = g.riv; return !R || R.over || R.war || R.claim != 'them' ? '' : ' · claimed' };
 /* ---------------- (L4.2b) the wardens: a ruin field's old towers (sites.js WARDEN) ----------------
    Within 6 km of a known site, its wardens stand ready on their towers: sentinels that don't move. Each wakes when
    you're within 3 km of it and below 1.5 km above the ground, turns 60° a second and fires its old laser within
@@ -3280,6 +3366,7 @@ function combat(dt) {
 		if (n.role == 'depot') continue;
 		/* (0.3.11) traffic on its autopilot, until someone fires on it; a forward base's turrets */
 		if (n.traffic && !n.provoked && n.cs.lastHit < 0) { trafficFly(n, dt); continue }
+		if (n.crew && rivalFly(n, dt)) continue;   /* (L4.7) */
 		if (n.role == 'turret') { turretStep(n, dt); continue }
 		if (n.warden) { wardenStep(n, dt); continue }   /* (L4.2b) */
 		if (game.t >= n.next) {
@@ -3461,7 +3548,7 @@ if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i
 if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, highLeft, highMark, meet: wakeMeet, npcJump, wakesOf, cruiseTo, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
 	if (game.air) return;   /* (whose side everyone is on is settled) */
-	En.provoke(n, game.npcs); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
+	En.provoke(n, game.npcs); if (n.crew) rivalsWar(n.crew, null); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');
 }
 /* a hit on you: shields, then the hull and its modules */
