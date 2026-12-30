@@ -7,8 +7,9 @@
      says when it is done), full (a lesson for the Full controls only: with Simple ones it is passed over)}.
    - need: {all: [events]} each of them, in any order; {seq: [events]} one after the other; {n, ev} that many of one.
    - the session: begin(), tell() what happened (an event: lessons end on what the game saw, never on a key), step() the time,
-     fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), dock() what stands at the port (the tanks,
-     the job, the hold, the desk), may() what the port sells to a learner, skip(), aside() a word in between.
+     fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), dock() what stands, at the port and between the
+     stars (the tanks, the job, the hold, the desk; clear of the port, the route, the system, the worlds observed), bound() the one system
+     a jump may go to, may() what the port sells to a learner, skip(), aside() a word in between.
    - ring: what of the starport's buttons is meant, the first that is there: [only while this is there too, or null, the button].
    - the record 'prologue' (fresh, sound, reached): which chapter to go on with. A chapter begins from its own fixed state
      (start), so nothing of the flight is kept.
@@ -19,11 +20,12 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = a => Math.sqrt(dot(a, a)), norm = a => { const l = len(a) || 1; return mul(a, 1 / l) };
 
-const BUILT = 4, open = false;
-/* Voria, 2.5 pc from the Maw: its starport a Bloom over Voria f, held by no power; and Ixarmos, the next system */
-const PLACE = {star: '0,0,-1/4273#6', next: '0,0,-1/4273#14', day: 200, hull: 'wren', port: {cls: 'bloom', world: 'Voria f', owner: null, capital: true, core: true}};
+const BUILT = 6, open = false;
+/* Voria, 2.5 pc from the Maw: its starport a Bloom over Voria f, held by no power; and Ixarmos, the next system,
+   with the school's depot, a small Trefoil over Ixarmos c */
+const PLACE = {star: '0,0,-1/4273#6', next: '0,0,-1/4273#14', day: 200, hull: 'wren', port: {cls: 'bloom', world: 'Voria f', owner: null, capital: true, core: true}, depot: {cls: 'trefoil', world: 'Ixarmos c', owner: null, core: true}};
 /* (starting values, to be tuned in play) */
-const TUNE = {quiet: 25, turn: 0.6, quick: [30, 0.15], still: 2, slide: 0.5, gates: 4, gate: {r: 70, first: 800, step: 700, off: 130, keep: 1100}, name: 24, money: 1000, load: 2, good: 'Machinery', run: {id: 'pro-run', pay: 150, days: 10}};
+const TUNE = {quiet: 25, turn: 0.6, quick: [30, 0.15], still: 2, slide: 0.5, gates: 4, gate: {r: 70, first: 800, step: 700, off: 130, keep: 1100}, name: 24, money: 1000, load: 2, good: 'Machinery', run: {id: 'pro-run', pay: 150, days: 10}, worlds: 2, out: 13000};
 /* from which chapter on a thing may be done: before it she says that it comes later */
 const HOLDS = {dock: 3, map: 5, cruise: 5, jump: 5};
 
@@ -45,7 +47,19 @@ const CHAPTERS = [
 		{id: 'job', say: ['job'], task: 'job.task', other: 'job.other', need: {all: ['accepted']}, ring: [[null, '[data-act="proaccept"]'], [null, '[data-screen="bulletin"]']]},
 		{id: 'load', say: ['load'], task: 'load.task', other: 'load.other', need: {all: ['loaded'], of: TUNE.load}, ring: [['.pt-row.on[data-good="' + TUNE.good + '"]', '[data-act="buy"][data-n="1"]:not([disabled])'], [null, '.pt-row[data-good="' + TUNE.good + '"]'], [null, '[data-screen="market"]']]},
 		{id: 'desk', say: ['desk'], task: 'desk.task', other: 'desk.other', need: {all: ['signed']}, ring: [[null, '[data-act="prosign"]'], [null, '[data-screen="contacts"]']], after: () => ['desk.done']},
-		{id: 'launch', say: ['launch'], task: 'launch.task', other: 'launch.other', need: {all: ['launched']}, ring: [[null, '[data-act="launch"]'], [null, '[data-screen="launch"]']]}]}];
+		{id: 'launch', say: ['launch'], task: 'launch.task', other: 'launch.other', need: {all: ['launched']}, ring: [[null, '[data-act="launch"]'], [null, '[data-screen="launch"]']]}]},
+	/* (between the stars too what stands is asked: the map may be opened before the port lets go, and a route left out for a star picked) */
+	{id: 'between', start: {fuel: 3, laden: true}, lessons: [
+		{id: 'clear', say: ['clear'], task: 'clear.task', other: 'clear.other', need: {all: ['clear', 'mapped']}},
+		{id: 'route', say: ['route'], task: 'route.task', other: 'route.other', need: {all: ['plotted']}},
+		{id: 'jump', say: ['jump'], task: 'jump.task', other: 'jump.other', need: {all: ['arrived']}}]},
+	{id: 'ixarmos', start: {fuel: 3, laden: true, next: true}, lessons: [
+		{id: 'scope', say: ['scope.1', 'scope.2'], task: 'scope.task', other: 'scope.other', need: {all: ['scoped']}},
+		{id: 'worlds', say: ['worlds'], task: 'worlds.task', other: 'worlds.other', need: {all: ['observed'], of: TUNE.worlds}, after: () => ['worlds.done']},
+		{id: 'depot', say: ['depot.1', 'depot.2'], task: 'depot.task', other: 'depot.other', need: {all: ['docked']}},
+		{id: 'sell', say: ['sell'], task: 'sell.task', other: 'sell.other', need: {all: ['sold']}, ring: [['.pt-row.on[data-good="$good"]', '[data-act="sell"][data-n="all"]:not([disabled])'], [null, '.pt-row[data-good="$good"]'], [null, '[data-screen="market"]']], after: v => [v == null ? 'sell.none' : v < 0 ? 'sell.down' : 'sell.up']},
+		{id: 'handin', say: ['handin'], task: 'handin.task', other: 'handin.other', need: {all: ['paid']}, ring: [[null, '[data-act="prohand"]'], [null, '[data-screen="bulletin"]']], after: () => ['handin.done']},
+		{id: 'home', say: ['home'], task: 'home.task', other: 'home.other', need: {all: ['home']}, ring: [[null, '[data-act="launch"]'], [null, '[data-screen="launch"]']]}]}];
 const chapter = n => CHAPTERS[n - 1] || null;
 
 /* ---- the session ---- */
@@ -107,15 +121,23 @@ function fly(S, o, dt) {
 	if (L.id == 'gates' && S.gates) { for (const g of S.gates) if (S.was && !S.through.includes(g.n) && passed(g, S.was, o.p)) { S.through.push(g.n); out.push('gate') } S.was = o.p.slice() }
 	return out;
 }
-/* what stands at the port. o: {fuel, cells, job (the test run is taken), held (tonnes aboard), signed}. The events */
-const STANDS = {refuel: o => o.fuel >= o.cells - 0.05 && 'refuelled', job: o => o.job && 'accepted', load: o => o.held >= TUNE.load && 'loaded', desk: o => o.signed && 'signed'};
-function dock(S, o) { const L = lesson(S); if (!L) return []; S.level = L.id == 'load' ? o.held : 0; const e = STANDS[L.id] && STANDS[L.id](o); return e ? [e] : [] }
+/* what stands. o: {fuel, cells, job (the test run is in hand), held (tonnes aboard), signed, docked, star (the system's id), clear (nothing
+   holds the drive), map (it is open), route (where to: a star's id), scope (it is open), seen (worlds observed here), wanted (tonnes aboard
+   that this port buys), paid (the run is handed in)}. The events not yet told */
+const STANDS = {refuel: o => o.fuel >= o.cells - 0.05 && 'refuelled', job: o => o.job && 'accepted', load: o => o.held >= TUNE.load && 'loaded', desk: o => o.signed && 'signed',
+	clear: o => [o.clear && 'clear', o.map && 'mapped'], route: o => (o.route == PLACE.next || o.star == PLACE.next) && 'plotted', jump: o => o.star == PLACE.next && 'arrived',
+	scope: o => (o.scope || o.docked) && 'scoped', worlds: o => o.seen >= TUNE.worlds && 'observed', depot: o => o.docked && o.star == PLACE.next && 'docked', sell: o => o.docked && !o.wanted && 'sold', handin: o => o.paid && 'paid', home: o => o.star == PLACE.star && 'home'};
+const LEVEL = {load: o => o.held, worlds: o => o.seen};
+function dock(S, o) { const L = lesson(S); if (!L) return []; S.level = LEVEL[L.id] ? LEVEL[L.id](o) : 0; return STANDS[L.id] ? [].concat(STANDS[L.id](o)).filter(e => e && !S.got.includes(e)) : [] }
+/* the one system a jump may go to now: its id; null: none, there is something to do here first; undefined: she does not mind */
+const bound = S => !S ? undefined : S.ch == 5 ? PLACE.next : S.ch == 6 ? (lesson(S) || {}).id == 'home' ? PLACE.star : null : undefined;
 /* what the school's port does for a learner: null, or what she says instead ('later.' + it). The ship is the school's: it is not sold,
    changed or insured here; and nobody launches before the rest is done */
-const DOES = ['menu', 'refuel', 'tankfuel', 'repair', 'restock', 'buy', 'sell', 'proaccept', 'prosign', 'pin', 'unpin', 'sizereset'];
-const may = (S, act) => act == 'launch' ? (lesson(S) || {}).id == 'launch' ? null : 'launch' : DOES.includes(act) ? null : 'yard';
-/* the ring's button: has(sel) says whether the page has one */
-const ringAt = (L, has) => { const r = L && L.ring && L.ring.find(([when, sel]) => (!when || has(when)) && has(sel)); return r ? r[1] : null };
+const DOES = ['menu', 'refuel', 'tankfuel', 'repair', 'restock', 'buy', 'sell', 'proaccept', 'prosign', 'prohand', 'pin', 'unpin', 'sizereset'];
+const STAY = ['refuel', 'job', 'load', 'desk', 'sell', 'handin'];   /* (the lessons that nobody launches from) */
+const may = (S, act) => act == 'launch' ? STAY.includes((lesson(S) || {}).id) ? 'launch' : null : DOES.includes(act) ? null : 'yard';
+/* the ring's button: has(sel) says whether the page has one; good: what stands for $good */
+const ringAt = (L, has, good) => { const r = L && L.ring && L.ring.map(q => q.map(s => s && s.replace('$good', good || TUNE.good))).find(([when, sel]) => (!when || has(when)) && has(sel)); return r ? r[1] : null };
 /* the test run, as the board posts it and as it is taken. to: the star; text, need: its words */
 const testRun = (to, day, text, need) => ({id: TUNE.run.id, kind: 'prologue', type: 'run', star: {id: to.id, name: to.name, at: [to.x, to.y, to.z]}, text, need, reward: TUNE.run.pay, currency: 'SU', due: Math.floor(day) + TUNE.run.days});
 /* ---- the gates ---- */
@@ -149,6 +171,6 @@ function sound(x) {
 /* a chapter done: the record goes on to the next */
 function reached(rec, done) { rec.ch = Math.min(ALL, done + 1); rec.top = Math.max(rec.top, rec.ch); return rec }
 
-const RiftPrologue = {BUILT, open, PLACE, TUNE, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, may, ringAt, testRun, lay, passed, gateNext, fresh, sound, reached, nameOf};
+const RiftPrologue = {BUILT, open, PLACE, TUNE, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, bound, may, ringAt, testRun, lay, passed, gateNext, fresh, sound, reached, nameOf};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftPrologue; else root.RiftPrologue = RiftPrologue;
 })(typeof window != 'undefined' ? window : globalThis);

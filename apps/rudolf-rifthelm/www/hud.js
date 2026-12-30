@@ -643,7 +643,7 @@ function draw(ctx, W, H, h, t) {
 	if (h.navPick && root.RiftNavPick) RiftHUD.navPickAt = root.RiftNavPick.draw(ctx, Object.assign({C, text, font: SANS, H, x: 16, w: small2 ? 230 : 330, top: 120, bottom: (PL ? H : by - (h.combat ? 84 : 0)) - 6}, h.navPick)); else RiftHUD.navPickAt = null;
 	/* ---- right: the system the next jump goes to (0.3.6): distance, government, superpower, population ---- */
 	if (h.system && h.system.rows && (!PL || !h.target)) {
-		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, h.assault ? 134 : 0, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
+		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, h.assault ? 134 : 0, (h.below || 0) / k0 /* (the prologue's panel over it) */, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
 		box(ctx, x, y0, w, ph);
 		text(ctx, Y.name, x + 12, y0 + 22, {size: 14, weight: 600, col: Y.aligned ? C.green : C.cyan});
 		text(ctx, Y.note, x + w - 12, y0 + 22, {mono: true, size: 11, col: Y.aligned ? C.green : C.muted, align: 'right'});

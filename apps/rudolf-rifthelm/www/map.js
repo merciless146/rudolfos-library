@@ -27,7 +27,7 @@ function tColor(T0) { const t = Math.max(2400, Math.min(30000, T0 || 5800)); ret
 const powerHue = i => (i * 137.508 + 20) % 360;
 
 function create() {
-	const M = {tab: 'galaxy', open: false, yaw: 0.6, pitch: 0.5, D: 60, focus: [0, 0, 0], sel: null, here: null, route: null, range: 6, origin: null, day: 0, fuel: 1, ready: false, charting: 0, hits: []};
+	const M = {tab: 'galaxy', open: false, byPad: false, held: null, yaw: 0.6, pitch: 0.5, D: 60, focus: [0, 0, 0], sel: null, here: null, route: null, range: 6, origin: null, day: 0, fuel: 1, ready: false, charting: 0, hits: []};
 	const majors = F.majors(), idx = {}; majors.forEach((m, i) => idx[m.id] = i);
 	const hue = (id, a) => 'hsla(' + powerHue(idx[id] || 0) + ',72%,60%,' + (a == null ? 1 : a) + ')';
 	let backdrop = null; const clusterArt = {};
@@ -96,7 +96,7 @@ function create() {
 		W = w; H = h; K = cam(); M.hits = [];
 		ctx.save();
 		ctx.fillStyle = '#020409'; ctx.fillRect(0, 0, W, H);
-		const B = bar();
+		const B = bar(); M.top = B.top + 22;   /* (what is under its buttons and the scale's line is free) */
 		M.pbtn = [];
 		if (orr()) { O.draw(ctx, W, H, t, B.top); chrome(ctx, B); ctx.restore(); return }
 		if (M.charting) { text(ctx, '> charting the powers\' space…', W / 2, H / 2, {mono: true, col: C.muted, align: 'center'}); chrome(ctx, B); ctx.restore(); return }
@@ -345,7 +345,7 @@ function create() {
 			text(ctx, i.dist + (i.misjump ? ' · misjump risk ' + i.misjump : ''), px + 12, y, {size: 12, mono: true}); y += 22;
 			const r = M.route;
 			if (r && r.to == s.id) text(ctx, r.ok ? (r.via == 'rift' ? r.jumps + ' legs through the Rift' : r.jumps + (r.jumps == 1 ? ' jump' : ' jumps')) + ' · fuel ' + (M.stock ? Math.round(r.fuel * M.stock * 10) / 10 + ' cells' : Math.round(r.fuel * 100) + '% of a tank') + (r.fuel > M.fuel + 1e-9 ? ' (refuel on the way)' : '') : 'No route in range', px + 12, y, {size: 12, col: r.ok ? C.cyan : C.amber, weight: 600});
-			else text(ctx, 'Enter: plot a route' + (O ? ' · O: show in orrery' : ''), px + 12, y, {size: 12, col: C.muted});
+			else text(ctx, M.byPad ? 'A: plot a route' : 'Enter: plot a route' + (O ? ' · O: show in orrery' : ''), px + 12, y, {size: 12, col: C.muted});
 			/* how far the tanks go along it, and what routes are plotted by (a button: fewest jumps, or least fuel) */
 			{ const TT = window.RiftI18n ? window.RiftI18n.T : q => q, dry = r && r.ok && r.to == s.id ? T.dry(r.legs, M.range, M.fuel).at : -1;
 			  if (dry >= 0) { y += 18; text(ctx, TT('Fuel for {n} of {m} jumps: dotted beyond', {n: dry, m: r.jumps}), px + 12, y, {size: 12, col: C.amber}) }
@@ -370,7 +370,7 @@ function create() {
 					textAt(ctx, b.label, b.x + b.w / 2, b.y + 22, {align: 'center', size: 13, weight: 600}); M.pbtn.push(b); y += 44 } }
 		} else {
 			text(ctx, 'Star map', px + 12, y, {size: 17, weight: 600}); y += 22;
-			for (const l of ['Drag to turn, wheel or pinch to zoom', 'Tap a star to pick it; Enter plots a route', 'Home: back to you · G: close the map · Tab: the orrery', 'Long lanes: dashed amber · lanes: in each power\'s colour', 'Contested space: dashed red · borders: grey']) { text(ctx, l, px + 12, y, {size: 12, col: C.muted}); y += 18 }
+			for (const l of M.byPad ? ['Left stick: turn · right stick: zoom', 'D-pad: from star to star; A plots a route', 'LB, RB: the orrery', 'Long lanes: dashed amber · lanes: in each power\'s colour', 'Contested space: dashed red · borders: grey'] : ['Drag to turn, wheel or pinch to zoom', 'Tap a star to pick it; Enter plots a route', 'Home: back to you · G: close the map · Tab: the orrery', 'Long lanes: dashed amber · lanes: in each power\'s colour', 'Contested space: dashed red · borders: grey']) { text(ctx, l, px + 12, y, {size: 12, col: C.muted}); y += 18 }
 		}
 	}
 	function scaleText() { const D = M.D; return 'View ' + (D < 10 ? D.toFixed(1) : Math.round(D).toLocaleString('en-US')) + ' pc out' + (D > FAR ? ' · the galaxy' : D > 25 ? ' · a region' : ' · nearby stars') }
@@ -380,7 +380,8 @@ function create() {
 		const m = o.owner ? F.byId(o.owner) : null, rel = m && M.origin && m.id != M.origin ? F.relation(M.origin, m.id) : 0;
 		const d = M.here ? dist(at(M.here), at(s)) : 0, Kc = window.RiftCore, mj = T.misjumpChance(s, Kc && M.player ? Kc.misjumpK(M.player, s) : 1);   /* (M6.1: a quarter where a chart pack covers it) */
 		const Se = window.RiftSectors, sec = Se && !s.rift && !s.heart ? Se.sectorAt(at(s)) : null;   /* (its sector, and where in it) */
-		return {sector: sec ? sec.name + ' ' + Se.word() + ' · ' + sec.at.map(v => v.toFixed(1)).join(', ') + ' pc' : null, kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
+		const own = M.held && M.held(s);   /* (the prologue: a port that only it has. play.js) */
+		return Object.assign({sector: sec ? sec.name + ' ' + Se.word() + ' · ' + sec.at.map(v => v.toFixed(1)).join(', ') + ' pc' : null, kind: (s.cls || s.kind || 'star') + ' class · ' + (s.M || 0).toFixed(2) + ' suns',
 			owner: o.owner ? (o.contested ? 'Contested, held by ' : '') + m.name.replace(/^The /, '') + (rel < 0 ? ' (at war with you)' : rel > 0 ? ' (allied)' : '') : (s.rift ? 'The Rift: nobody\'s' : 'Unclaimed space'), ownerCol: rel < 0 ? C.red : rel > 0 ? C.green : C.text,
 			port: port && port.maw ? 'The Interstellar Marshals\' anchorage, with a drydock: a no-fire zone; fuel, repairs, trade' : port && port.anchorage ? 'Precursor anchorage at ' + port.world + ', with a drydock: fuel, repairs, trade' : col ? (col.orphan ? 'An independent colony (its founder is gone): ' : col.foreign ? 'Another pilot\'s colony: ' : 'Your colony: ') + {claimed: 'claimed, beacon by day ' + col.beaconBy, building: 'building, ' + Math.round(100 * Co.progress(col)) + '%', done: col.port + ' built'}[col.stage] + (Co.hasDrydock(col) ? ', with a drydock' : col.dry == 'with' ? ', and a drydock with it' : '') : port ? 'Port: ' + {halo: 'Halo (capital)', lantern: 'Lantern', trefoil: 'Trefoil outpost', bloom: 'Bloom'}[port.cls] + ' at ' + port.world + (window.RiftScene && RiftScene.drydockBy(T.population(s, M.day, 0), false, !!port.drydock, false) ? ', with a drydock' : '') : 'No port',
 			planets: s.heart ? (s.rift ? 'The Maw: the way home, for a ship with a dimensional phaser' : 'The Maw: ' + Math.round(G.GAL.MBH).toLocaleString('en-US') + ' suns, and the way into the Rift, for a ship with a dimensional phaser') : s.kind == 'black hole' ? (() => { const o = T.across(s), far = o ? Math.round(Math.hypot(o.x, o.y, o.z)) : 0; return 'A black hole: a wormhole ' + (o ? (s.rift ? 'home, to ' + o.name + ', ' + far + ' pc from the Maw' : 'into the Rift, to ' + o.name + ', ' + far + ' pc from its Maw') : 'to somewhere') + (s.rift ? '; and a phase lane to any black hole of the Rift within ' + T.WORM.reach + ' pc' : '') + ', for a ship with a dimensional phaser' })() : sys.planets.length + (sys.planets.length == 1 ? ' planet' : ' planets') + (live ? ' · ' + live + ' living' : '') + (M.explore && M.explore.sys[s.id] != null ? ' · charted by you' : !o.owner ? ' · uncharted' : ''),
@@ -390,7 +391,7 @@ function create() {
 				...(M.player && window.RiftSites && window.RiftExplore ? window.RiftSites.sitesAt(s, 0, {}).concat(window.RiftVaults ? window.RiftVaults.sites(M.player, s.id) : []).filter(x => (x.kind == 'field' || x.kind == 'outlier' || x.kind == 'precursor') && window.RiftExplore.found(M.player, s.id, x.id)).map(x => (x.kind == 'field' ? 'a ruin field' : x.kind == 'precursor' ? 'a Precursor site' : 'an outlying ruin') + ' (' + x.world + ')') : []),
 				...(M.player && window.RiftWrecks ? window.RiftWrecks.known(M.player, s.id, M.day) : []), ...(M.player && window.RiftSalvage ? window.RiftSalvage.known(M.player, s.id, M.day) : [])]),   /* (L4.6: and the crash sites) */
 			assault: assaultLine(s), yard: yardLine(s),
-			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null};
+			dist: d < 1000 ? d.toFixed(d < 10 ? 2 : 1) + ' pc' : Math.round(d).toLocaleString('en-US') + ' pc', misjump: mj > 0.005 ? Math.round(mj * 100) + '%' : null}, own);
 	}
 	/* (0.9.32) a star's assault, in two lines: the one under way there, else the last ended this season */
 	function assaultLine(s) {
@@ -424,6 +425,17 @@ function create() {
 		if (best.h.kind == 'cluster') { M.focus = best.h.cl.at.slice(); M.D = 60; return true }
 		M.sel = best.h.s; M.info = null; return true;
 	}
+	/* (the prologue's plan, Part 4) from the star picked, or from you, to the next one that way on the screen ('up', 'down', 'left', 'right'),
+	   which is picked as a tap picks it; near the edge the view goes along. false: there is none that way */
+	function stepStar(way) {
+		const Pn = window.RiftPadNav; if (orr() || !Pn || !K) return false;
+		const from = M.sel || M.here, p = from && proj(at(from)), c = p ? {x: p[0], y: p[1]} : {x: W / 2, y: H / 2}, L = M.hits.filter(h => !(h.s && from && h.s.id == from.id)), i = Pn.toward(c, L, way); if (i < 0) return false;
+		if (L[i].kind == 'cluster') { M.focus = L[i].cl.at.slice(); M.D = 60; M.sel = null; M.info = null; return true }
+		M.sel = L[i].s; M.info = null; if (Math.abs(L[i].x - W / 2) > W * 0.3 || Math.abs(L[i].y - H / 2) > H * 0.25) M.focus = at(M.sel).slice(); return true;
+	}
+	/* two stars in the view, side by side; and where a star is on the screen as last drawn ([x, y, depth, scale], or null behind it) */
+	function showBoth(a, b) { const p = at(a), q = at(b), d = dist(p, q); M.sel = null; M.info = null; M.focus = p.map((v, i) => (v + q[i]) / 2); M.D = Math.max(0.3, d * 2.6); M.yaw = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2; M.pitch = 0.3 }
+	const where = x => K && !orr() ? proj(at(x)) : null;
 	/* (0.9.99) opened while you read a high wake: its star picked, and the view wide enough for it and you */
 	function showHigh() { const x = M.high.star, d = M.here ? dist(at(M.here), at(x)) : 0; M.sel = x; M.info = null; M.focus = M.here ? at(M.here).map((v, i) => (v + at(x)[i]) / 2) : at(x).slice(); M.D = Math.max(4, d * 2.4) }
 	/* ---- (plan-rifthelm-drydock-sectors.md, Part 10) the black holes within reach of where the ship is, for a ship with the phaser:
@@ -495,7 +507,7 @@ function create() {
 		if (drag && drag.moved < 6) pick(p.x, p.y);
 		drag = null;
 	}
-	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.showHigh = showHigh; M.holeList = null; M.holesOf = holeList; M.stepHole = stepHole; M.pickHole = pickHole; M.down = down; M.move = move; M.up = up; M.describe = describe;
+	M.draw = draw; M.zoom = zoom; M.turn = turn; M.home = home; M.pick = pick; M.focusSel = focusSel; M.showHigh = showHigh; M.stepStar = stepStar; M.showBoth = showBoth; M.where = where; M.holeList = null; M.holesOf = holeList; M.stepHole = stepHole; M.pickHole = pickHole; M.down = down; M.move = move; M.up = up; M.describe = describe;
 	M.setTab = setTab; M.nextTab = nextTab; M.showInOrrery = showInOrrery; M.orrery = O;
 	return M;
 }

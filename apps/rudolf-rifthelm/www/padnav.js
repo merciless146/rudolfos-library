@@ -40,6 +40,13 @@ function next(c, L, d) {
 	});
 	return best;
 }
+/* of the points L ([{x, y}]) the one to go to from c in direction d (the star map's stars): the nearest in the quarter that way, being off to a
+   side counting as far as it is (double, and some star could never be reached). Its index, or -1 */
+function toward(c, L, d) {
+	const v = DIR[d]; let best = -1, bs = Infinity;
+	L.forEach((q, i) => { const x = q.x - c.x, y = q.y - c.y, on = x * v[0] + y * v[1], off = Math.abs(x * v[1]) + Math.abs(y * v[0]); if (on < 3 || off > on) return; const sc = on + off; if (sc < bs) { bs = sc; best = i } });
+	return best;
+}
 /* a number's step: one at first, held on ten, a hundred, a thousand at a time (n: how many steps it has been held) */
 const stride = n => n < 12 ? 1 : n < 24 ? 10 : n < 36 ? 100 : 1000;
 const nudge = (v, by, lo, hi) => { const x = (parseFloat(v) || 0) + by, r = Math.round(x * 1000) / 1000; return Math.max(lo == null ? 0 : lo, hi == null ? r : Math.min(hi, r)) };
@@ -52,7 +59,7 @@ function wayOf(btn, ax) {
 
 /* ---- the page ---- */
 const S = {down: new Set(), menu: new Set(), scope: null, way: null, wayT: 0, n: 0, hold: null, rect: null, sig: null, on: false, last: 0};
-const N = {TUNE, WORDS, CODES, next, stride, nudge, wayOf, held: i => S.menu.has(i), active: () => S.on, holding: () => !!S.hold,
+const N = {TUNE, WORDS, CODES, next, toward, stride, nudge, wayOf, held: i => S.menu.has(i), active: () => S.on, holding: () => !!S.hold,
 	/* play.js's: press() at every press (sound may start), back() where a card has no button for it: true if it went back */
 	press: null, back: null};
 if (typeof module != 'undefined' && module.exports) { module.exports = N; return }
