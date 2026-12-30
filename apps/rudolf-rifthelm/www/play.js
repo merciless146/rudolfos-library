@@ -364,7 +364,7 @@ function meshes() {
 	R.upload('ship', Me.ship(ship.length, quality, baseShip));   /* (0.9.55: its own shape) */
 	R.upload('constructor', Me.constructorShip(600, quality));   /* (0.9.97: its own model) */
 	R.upload('owncarrier', Me.ownCarrier(1800, quality, carrierColour()));   /* (0.9.100: a pilot's own fleet carrier, in their power's colour) */
-	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) R.upload('progate', proGateMesh()); if (Td && game.star.heart && !game.star.rift) R.upload('lock', Td.mesh(Me, quality));   /* (tide.js) */
+	R.upload('ore', Me.rock(1.6, 5, 'rocky')); if (game.pro) { R.upload('progate', proGateMesh()); R.upload('probuoy', proBuoyMesh()); R.upload('prodrone', proDroneMesh()) } if (Td && game.star.heart && !game.star.rift) R.upload('lock', Td.mesh(Me, quality));   /* (tide.js) */
 	R.upload('can', Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0.86, 0.52, 0.18, 0]));
 	R.upload('blackbox', Me.box([0, 0, 0], [1.1, 0.8, 1.6], [1, 0.3, 0.05, 0.15])); { const pd = Me.box([0, 0, 0], [1.5, 1.5, 1.9], [0.84, 0.86, 0.88, 0]); for (const [c, h, col] of [[[0, 0, 2.2], [1, 1, 0.5], [0.7, 0.72, 0.75, 0]], [[0, 0, 0.9], [1.6, 1.6, 0.22], [0.95, 0.4, 0.08, 0.1]], [[0, 0, -2.1], [0.9, 0.9, 0.35], [0.2, 0.21, 0.23, 0]], [[0, 1.5, -0.3], [0.5, 0.12, 0.6], [1, 0.85, 0.55, 0.9]]]) pd.add(Me.box(c, h, col)); R.upload('pod', pd) }   /* (distress.js) */
 	{ const am = Ar.meshes(); for (const k in am) R.upload(k, am[k]) }   /* (0.8.2: the guns' models) */
@@ -468,7 +468,7 @@ const nearRocks = () => game.rocks.filter(r => len(sub(r.pos, s.p)) < 5000).sort
    instance targets (the ships, canisters, asteroids, mining sites, deposits, the beacon, a colony's site) for guns,
    scans and the rest, picked with T. The HUD's card shows the instance target, or the navigation target with none */
 const isWake = x => !!x && (x.kind == 'wake' || x.kind == 'highwake');   /* (0.9.99: a high wake only while sensors reach it, or while you read it) */
-const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...(game.crash || []).filter(csKnown).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...nsTargets(), ...fightTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
+const navList = () => [...(st ? [st] : []), ...(dd ? [dd] : []), ...(game.cs ? [game.cs] : []), ...(game.wakes || []).filter(wakeIn), ...(game.surfacePorts || []).filter(sp => !sp.q.lone || X.found(game.P, game.star.id, sp.q.id)).map(sp => sp.tgt || (sp.tgt = surfaceTarget(sp))), ...(game.gsites || []).filter(gsFound).map(g => g.tgt), ...(game.crash || []).filter(csKnown).map(g => g.tgt), ...scene.bodies.filter(b => b.kind == 'planet').flatMap(b => [b, ...(game.ringNav || []).filter(r => r.body == b.name)]), ...asTargets(), ...dsTargets(), ...nsTargets(), ...fightTargets(), ...proTargets(), ...scene.bodies.filter(b => b.kind == 'star')];
 /* (L3.2) a world's rings as a navigation target: the point of them nearest you (in their plane, in a band), which
    moves as you do; cruise drops out 4 km from it (scene.js) */
 const ringNav = f => ({kind: 'ring', name: f.ring.name, ring: f.ring, field: f, body: f.body, radius: 1, get pos() { return Rg.nearestPoint(f.ring, s.p) }});
@@ -3388,7 +3388,7 @@ function combat(dt) {
 		if (n.remote) continue;   /* (0.5.2: the other pilot's ship, flown by them: duelNetStep) */
 		/* (0.6.1) the host's hostile ships pick among the wing: the nearest not hidden or docked, now and then */
 		if (wingKeeper() && n.foe && (n.foe == ME || n.foe.member != null) && game.t > (n.wingPick || 0)) { n.wingPick = game.t + 1; n.foe = wingFoe(n) }
-		if (n.role == 'depot') continue;
+		if (n.role == 'depot' || n.drone) continue;   /* (a drone of the prologue's: proZoneStep flies it) */
 		/* (0.3.11) traffic on its autopilot, until someone fires on it; a forward base's turrets */
 		if (n.traffic && !n.provoked && n.cs.lastHit < 0) { trafficFly(n, dt); continue }
 		if (n.crew && rivalFly(n, dt)) continue;   /* (L4.7) */
@@ -3572,7 +3572,7 @@ if (DEBUG) window.RiftDebug.ultra = {get parts() { return game.parts }, get part
 if (DEBUG) window.RiftDebug.step = (n, show) => { game.frozen = true; for (let i = 0; i < n; i++) { update(1 / 60); RG.frame() } if (show !== false) draw(); return game.t };
 if (DEBUG) Object.defineProperty(window.RiftDebug, 'cru', {configurable: true, get: () => ({K: cruOf(), CRU, seen: cruSeen, list: cruList, X: cruX, begun: contestBegun, go: breakerGo, begin: breakerStart, dropped: cruDropped, end: cruEnd, crime: breakerCrime, depart: cruDepart, low: cruLow, mark: cruMark, wakeMark, wakeNav, wakeFollow, wakeLeft, highLeft, highMark, meet: wakeMeet, npcJump, wakesOf, cruiseTo, nextNav, radial: () => radialMain().map(x => x[0]), spawn: (o, ship0) => { const K = cruOf(), c = Kz.spawn(K.C, K.world, o); if (ship0) c.ship = S.ships().find(h => h.id == ship0); cruDress(c); return c }})});
 function provoke(n) {
-	if (game.air) return;   /* (whose side everyone is on is settled) */
+	if (game.air || n.drone) return;   /* (whose side everyone is on is settled; a target drone has none) */
 	En.provoke(n, game.npcs); if (n.crew) rivalsWar(n.crew, null); if (n.asn && game.as) game.as.angry[n.asn.side] = true;
 	say('You fired on ' + n.name + (n.role == 'trader' ? ': a crime. The patrol will come.' : '. They are returning fire.'), '#f2a33a');
 }
@@ -3610,6 +3610,7 @@ function hitMe(pr) {
 }
 function destroyed(n, byMe) {
 	if (game.air && n.asn) return airFell(n, byMe);
+	if (n.drone) return proDroneDown(n);
 	if (n.asn) asFell(n, byMe);   /* (0.9.28) */
 	if (!(n.asn && n.asn.ship)) game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 4, col: [1, 0.72, 0.4], life: 1.8});
 	if (n.duel) { Snd.cue('boom', 1); if (game.tgt == n) game.tgt = null; duelDown(1); return }
@@ -5165,7 +5166,7 @@ function particles(cam, CB, po, inCz) {
 	Pa.step(PS, dt);   /* (2026-12-29: what there is moves first, and the new is made after, where the ship is now: made first, it was drawn a frame's flight ahead of its nozzle) */
 	if (!inCz && !game.docked) {
 		if (game.chase && !game.scope && !cloaked() && M.works(fit, 'engines')) Pa.exhaust(PS, {id: 'me', p: s.p, v: s.v, B: R.basis(s.q), engines: enginesOf('me:' + ship.id + ':' + ship.length, ship.length, baseShip), thr: Math.max(0, game.throttle || 0)}, dt);   /* (a throttle in reverse is not the main engines') */
-		for (const n of game.npcs) { if (n.cs.dead || !n.s || n.warden || n.role == 'turret' || n.role == 'depot' || n.role == 'riftborn' || n.cloak == 2 || (n.member != null && n.docked) || !near(n.s.p)) continue;
+		for (const n of game.npcs) { if (n.cs.dead || !n.s || n.warden || n.role == 'turret' || n.role == 'depot' || n.drone || n.role == 'riftborn' || n.cloak == 2 || (n.member != null && n.docked) || !near(n.s.p)) continue;
 			Pa.exhaust(PS, {id: n.id, p: n.s.p, v: n.s.v, B: R.basis(n.s.q), engines: enginesOf(npcKey(n), n.ship.length, n.ship), thr: n.thr == null ? 0.4 : n.thr}, dt) }
 	}
 	/* sparks: once from each blast that is a fire's colour (an arrival's cool flash throws none) */
@@ -5331,7 +5332,7 @@ function draw() {
 	/* (0.8.0) the sound's ears: the camera's facing; and the nearest ships' engines, from where they are */
 	if (Snd.listen) {
 		Snd.listen(CB.f, CB.u, game.chase);
-		const near = []; for (const n of game.cruise.on ? [] : game.npcs) { if (n.cs.dead || !n.s || n.role == 'turret' || n.warden || n.role == 'depot') continue; const d = len(sub(n.s.p, cam.p)); if (d < 2500) near.push({n, d}) }
+		const near = []; for (const n of game.cruise.on ? [] : game.npcs) { if (n.cs.dead || !n.s || n.role == 'turret' || n.warden || n.role == 'depot' || n.drone) continue; const d = len(sub(n.s.p, cam.p)); if (d < 2500) near.push({n, d}) }
 		near.sort((a, b) => a.d - b.d);
 		Snd.ships(game.docked ? [] : near.slice(0, 4).map(({n}) => ({id: n.id, rel: sub(n.s.p, cam.p), vel: sub(n.s.v, s.v), thrust: n.thr == null ? 0.4 : n.thr, size: n.ship ? n.ship.length : 20})));
 	}
@@ -5425,7 +5426,7 @@ function draw() {
 	const inCz = game.cruise.on;   /* (0.9.87: from cruise, nothing of normal space but its places) */
 	cruDraw(items, glows, cam, sun); if (DEBUG) game.dbgItems = items;   /* (for the tests: what was drawn) */
 	for (const n of game.npcs) {
-		if (n.cs.dead || inCz) continue;
+		if (n.cs.dead || inCz || n.drone) continue;   /* (a drone: proDraw) */
 		const nb = R.basis(n.s.q);
 		if (n.member != null && n.docked) continue;   /* (0.6.1: a wing pilot docked) */
 		if (n.warden) continue;   /* (L4.2b: a warden is its tower, drawn with the site) */
@@ -5526,6 +5527,7 @@ function wireKeep(k, make) {
 }
 function wireParts(Tg) {
 	if (isPort(Tg)) return wireKeep('st:' + Tg.def.name + ':' + Tg.def.size + ':' + Tg.def.radius, () => { const G = Me.station(Tg.def, Tg.parts, 'lo'), r = Math.max(...G.map(g => Wi.radius(g.mesh.p))), n = Math.max(1, G.length); return G.map(g => ({E: Wi.edges(g.mesh.p, {r, max: Math.ceil(Wi.WIRE.max * 1.4 / n)}), spin: g.spin})) });
+	if (Tg.drone) return wireKeep('drone', () => [{E: Wi.edges(proDroneMesh().p)}]);
 	if (Tg.kind == 'ship') { const rift = Tg.role == 'riftborn'; return wireKeep((rift ? 'rift:' : 'ship:') + (Tg.ship.id || '') + ':' + Tg.ship.length, () => [{E: Wi.edges((rift ? Me.riftborn(Tg.ship.length, 'low') : Me.ship(Tg.ship.length, 'low', Tg.ship)).p)}]) }
 	if (Tg.kind == 'canister') return wireKeep('can', () => [{E: Wi.edges(Me.box([0, 0, 0], [0.8, 0.8, 1.3], [0, 0, 0, 0]).p)}]);
 	if (Tg.kind == 'asteroid') return wireKeep('rock:' + Tg.radius + ':' + Tg.shape, () => [{E: Wi.edges(Me.rock(Tg.radius, 11 + (Tg.shape || 0) * 17 + Tg.radius, game.field ? game.field.fieldKind : 'rocky').p, {angle: 16})}]);
@@ -5616,6 +5618,7 @@ function hudDraw(cam) {
 	if (Tg.kind == 'fight') { const F0 = Tg.W; target.kind = tr(FIGHT[F0.f.size]) + ' · ' + fightCount(F0); target.dock = {line1: F0.f.sides.map((k, i) => powerWord(k) + (F0.alive ? ' ' + F0.alive[i] : '')).join(' – '), line2: F0.next < F0.f.waves.length ? tr('More ships may come') : '', col: '#f2d36a'} }
 	if (Tg.kind == 'assault' || Tg.kind == 'wreck') asCard(Tg, target);   /* (0.9.28) */
 	if (Tg.kind == 'distress') dsCard(Tg, target);
+	if (Tg.kind == 'zone') { target.kind = proText('zone.kind'); target.dock = {line1: proText(proInZone() ? 'zone.in' : 'zone.line'), line2: '', col: '#6cc9e8'} }
 	if (Tg.kind == 'riftwing') nsCard(Tg, target);
 	if (Tg.kind == 'rivalwing') vtCard(Tg, target);
 	if (Tg.kind == 'tidewing') twCard(Tg, target);
@@ -7148,7 +7151,7 @@ function chatActs(body, N) {
 /* ---------------- the tutorial and prologue (prologue.js, prologuewords.js, prologueview.js; docs/plan-rifthelm-prologue.md) ----------------
    Its own page (?prologue), as duels are. game.pro: {rec (the record 'prologue'), S (the session: chapter, lesson, her lines), V (the panel),
    sets (the settings may be saved: null where an old save stands in their place), signed (the day the pilot signed for the ship), paid (the test run is handed in), gain (SU made
-   at the depot; null: nothing sold), kept2 (the purse and what the hold cost, a step ago)}. The game tells the session what
+   at the depot; null: nothing sold), zone (the testing zone, as a navigation target; zoneOf: for which scene), broke (she has broken the small jets), kept2 (the purse and what the hold cost, a step ago)}. The game tells the session what
    happened (proTell, and proStep for the flight); it answers with what she says. Nothing is saved but the record and the settings */
 async function proLoad(setsKept) {
 	let rec = null; try { rec = await RG.load('prologue') } catch (e) {}
@@ -7188,15 +7191,18 @@ function proStart() {
 function proBegin(n, fixed, first) {
 	const q = game.pro, at = Pro.chapter(n).start; Cr.make(game.P, {name: q.rec.name});
 	if (fixed) {
-		proPurse(at.laden); if (Port.isOpen()) Port.close(); game.scope = null; game.mapOpen = false; game.radial = null; game.route = null; game.course = null; game.autoJumpAt = null; if (map) map.route = null; if (game.star.id != Pro.PLACE.star) enterSystem(G.byId(Pro.PLACE.star));
-		fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = at.fuel; game.nav = null; game.ap = null; game.vision = null; if (at.next) proJumpTo(Pro.PLACE.next); game.msgs = []; if (at.docked) { q.S = null; docked() } }
+		proPurse(at); q.broke = false; if (Port.isOpen()) Port.close(); game.scope = null; game.mapOpen = false; game.radial = null; game.route = null; game.course = null; game.autoJumpAt = null; if (map) map.route = null; if (game.star.id != Pro.PLACE.star) enterSystem(G.byId(Pro.PLACE.star));
+		fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = at.fuel; game.nav = null; game.ap = null; game.vision = null; if (at.next || at.home) proJumpTo(at.next ? Pro.PLACE.next : Pro.PLACE.star); game.msgs = []; if (at.docked) { q.S = null; docked() } }
 	q.S = Pro.begin(n, {simple: proSimple(), first}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); if (game.docked && !Port.isOpen()) openPort(); proNext(); persist();
 }
 /* what a chapter begun anew finds in the pilot's pockets: the school's money, an empty hold, no job, nothing signed, the market as it was,
-   and only Voria seen. laden: the starport's lessons are behind the pilot: the goods bought, the job taken, the ship signed for */
-function proPurse(laden) {
+   and only Voria seen. laden: the starport's lessons are behind the pilot: the goods bought, the job taken, the ship signed for.
+   done: so is Ixarmos: the run paid, the hold empty, both systems known. box: the second job is taken */
+function proPurse({laden, done, box}) {
 	const P = game.P, q = game.pro, home = G.byId(Pro.PLACE.star); P.wallet = {SU: Pro.TUNE.money}; P.cargo = {}; P.cost = {}; P.missions = []; P.markets = {}; q.signed = null; q.paid = false; q.gain = null; q.kept2 = null; delete P.explore;
-	if (!laden) return; X.seeAll(P, home); proTake(); proSign();
+	if (!laden && !done) return; X.seeAll(P, home); proSign();
+	if (done) { const far = G.byId(Pro.PLACE.next); X.seeAll(P, far); P.wallet.SU += Pro.TUNE.run.pay; q.paid = true; if (box) proTakeBox(); return }
+	proTake();
 	const g = Pro.TUNE.good, n = Pro.TUNE.load; if (!Tr.buy(P, ship, E.market(home, game.day, {port: T.portsAt(home, game.day, proPort(home))[0], P}), g, n, game.day).ok) { P.cargo[g] = n; P.cost[g] = E.GOODS[g] }
 }
 /* in the other system at once, as a jump arrives there (a chapter begun, or a jump passed over) */
@@ -7207,11 +7213,15 @@ const proRun = () => Pro.testRun(G.byId(Pro.PLACE.next), game.day, proText('run.
 function proSchool() {
 	const q = game.pro, a = G.byId(Pro.PLACE.star), b = G.byId(Pro.PLACE.next);
 	const far = game.star.id == b.id;
-	return {text: id => proText(far && id == 'holder' ? 'holder.depot' : id, {n: Pro.TUNE.money}), board: () => Pv.board(proText, proRun(), proHeld(), Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Pro.TUNE.run.days, far ? q.paid ? 'paid' : 'hand' : null), desk: () => Pv.desk(proText, q.signed),
+	return {text: id => proText(far && id == 'holder' ? 'holder.depot' : id, {n: Pro.TUNE.money}), board: () => Pv.board(proText, proRun(), proHeld(), Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Pro.TUNE.run.days, far ? q.paid ? 'paid' : 'hand' : q.paid ? 'paid' : null, !far && q.S && q.S.ch > 6 ? {m: proBox(), taken: proHeldBox(), days: Pro.TUNE.box.days} : null), desk: () => Pv.desk(proText, q.signed),
 		may: act => { const no = q.S && Pro.may(q.S, act); if (no) { if (Pro.aside(q.S, 'later.' + no)) proShow(); Snd.cue('refused') } return !no },
-		act: act => { if (act == 'proaccept') proTake(); else if (act == 'prosign') proSign(); else if (act == 'prohand') proHandIn(); else return; Snd.cue('clearance') }};
+		act: act => { if (act == 'proaccept') proTake(); else if (act == 'prosign') proSign(); else if (act == 'prohand') proHandIn(); else if (act == 'probox') proTakeBox(); else return; Snd.cue('clearance') }};
 }
 function proTake() { if (!proHeld()) game.P.missions.push(proRun()) }
+/* the second job (Part 5): the school's own distress mission */
+const proHeldBox = () => (game.P.missions || []).some(m => m.id == Pro.TUNE.box.id);
+const proBox = () => Pro.boxRun(G.byId(Pro.PLACE.star), game.day, proText('box.text'), {id: T.ORBITAL, name: st ? st.name : ''});
+function proTakeBox() { if (!proHeldBox()) game.P.missions.push(proBox()) }
 function proSign() { if (game.pro.signed == null) game.pro.signed = Math.floor(game.day) }
 /* the test run handed in, and paid, in the school's money (once: q.paid) */
 function proHandIn() { const q = game.pro, P = game.P; if (q.paid) return; P.missions = (P.missions || []).filter(m => m.id != Pro.TUNE.run.id); Tr.receive(P, Pro.TUNE.run.pay, 'SU', game.day); q.paid = true }
@@ -7221,7 +7231,8 @@ const proWanted = () => { const m = proMarket(); return Object.keys(game.P.cargo
 function proSees() {
 	const q = game.pro, L = Pro.lesson(q.S), here = game.star.id;
 	return {fuel: game.fuelU, cells: ship.cells, job: proHeld(), held: Tr.held(game.P), signed: q.signed != null, docked: game.docked, star: here, clear: !game.docked && !Sc.massLocked(scene, s.p), map: game.mapOpen, route: game.route && game.route.to, scope: !!game.scope,
-		seen: scene.bodies.filter(b => b.kind == 'planet' && (game.docked || X.observed(game.P, here, b.name))).length, wanted: L && L.id == 'sell' && game.docked ? proWanted().length : 0, paid: q.paid};
+		seen: scene.bodies.filter(b => b.kind == 'planet' && (game.docked || X.observed(game.P, here, b.name))).length, wanted: L && L.id == 'sell' && game.docked ? proWanted().length : 0, paid: q.paid,
+		box: proHeldBox(), zone: !game.docked && !game.cruise.on && proInZone(), systems: !!game.systems, mended: !!q.broke && M.works(fit, 'rcs')};
 }
 /* what a sale made: the purse's gain less what the goods had cost */
 function proSold() {
@@ -7236,21 +7247,24 @@ function proDock(dt) {
 }
 /* a lesson at the port passed over: done for the pilot, with the school's money */
 function proDockSkip(L) {
-	if (L.id == 'launch') { Port.close(); launch(false); hud.focus(); proTell('launched'); return }
-	if (['clear', 'route', 'jump', 'scope', 'worlds', 'home'].includes(L.id)) { Port.close(); launch(L.id == 'clear'); hud.focus(); proSkip(); return }   /* (docked in between: out again first) */
+	if (L.id == 'launch' || L.id == 'sortie') { Port.close(); launch(false); hud.focus(); proTell('launched'); return }
+	if (['clear', 'route', 'jump', 'scope', 'worlds', 'home', 'tozone', 'still', 'moving', 'pair', 'drill', 'reboot'].includes(L.id)) { Port.close(); launch(L.id == 'clear'); hud.focus(); proSkip(); return }   /* (docked in between: out again first) */
 	if (L.id == 'sell') { const P = game.P; for (const g of proWanted()) Tr.sell(P, proMarket(), g, Tr.canSell(P, proMarket(), g), game.day); openPortAgain(); proDock(0); if (Pro.lesson(game.pro.S) == L) proAfter(Pro.skip(game.pro.S)); return }
 	const P = game.P, g = Pro.TUNE.good, n = Pro.TUNE.load - Tr.held(P);
-	if (L.id == 'refuel') game.fuelU = ship.cells; else if (L.id == 'job') proTake(); else if (L.id == 'desk') proSign(); else if (L.id == 'handin') proHandIn();
+	if (L.id == 'refuel') game.fuelU = ship.cells; else if (L.id == 'job') proTake(); else if (L.id == 'desk') proSign(); else if (L.id == 'handin') proHandIn(); else if (L.id == 'box') proTakeBox();
 	else if (L.id == 'load' && n > 0 && !Tr.buy(P, ship, E.market(game.star, game.day, {port: game.port, P}), g, n, game.day).ok) { P.cargo[g] = (P.cargo[g] || 0) + n; P.cost[g] = E.GOODS[g] }   /* (the money gone: the school's own) */
 	openPortAgain(); proAfter(Pro.skip(game.pro.S));
 }
 /* a new lesson, or the first: what it needs put there */
 function proNext() {
 	const q = game.pro, L = Pro.lesson(q.S); if (L && L.id == 'gates' && !q.S.gates) q.S.gates = Pro.lay(s.p, Fl.forward(s), R.basis(s.q).u, st ? st.c : null);
+	if (L && L.id == 'tozone' && proZone()) game.nav = q.zone;
+	if (L && (L.id == 'drill' || L.id == 'reboot') && !q.broke) proBreak();
 	q.line = null; proShow();
 }
 function proAfter(r) {
-	if (!r) return; const q = game.pro; if (!r.done) { if (r.back) proNext(); else Snd.cue('tick'); return }
+	if (!r) return; const q = game.pro; if (!r.done) { if (r.back) proNext(); else { Snd.cue('tick'); proShow() } return }
+	if (r.id == 'reboot') M.repair(fit, 'rcs');   /* (a reboot leaves a tenth: the rest she puts right herself, and says so) */
 	if (!r.over) { proNext(); return }
 	const done = q.S.ch; Pro.reached(q.rec, done);
 	if (done < Pro.BUILT) proBegin(done + 1, false, q.S.lines.map(x => x.id)); else { q.V.mark(null); persist(); overlay('proEnd') }
@@ -7261,11 +7275,14 @@ function proSkip() {
 	const q = game.pro, L = Pro.lesson(q.S); if (!L) return; if (game.docked) { proDockSkip(L); return }
 	if (L.id == 'assist' && !s.fa) toggleFA();
 	if (L.id == 'ask') { if (!st || len(sub(s.p, st.c)) > Atc.ATC.range * 0.9) launch(true); requestDock(); if (Pro.lesson(q.S) != L) return }   /* (Control gives the pad) */
-	if (L.id == 'dock' || L.id == 'depot') { game.scope = null; game.cruise = {on: false, v: 0, charge: 0}; docked(); return }
+	if (L.id == 'dock' || L.id == 'depot' || L.id == 'back') { game.scope = null; game.cruise = {on: false, v: 0, charge: 0}; docked(); return }
 	if (L.id == 'clear') { launch(true); s.p = add(st.c, mul(st.axis, Pro.TUNE.out)); game.throttle = 0 }
 	if (L.id == 'route') { const x = proGoal(), d = T.dist(at(game.star), at(x)); map.sel = x; map.info = null; map.route = game.route = {ok: true, legs: [{kind: 'jump', star: x, d}], jumps: 1, fuel: T.jumpCost(d, ship.jump), by: 'jumps', to: x.id, toStar: x} }
 	if (L.id == 'jump' || L.id == 'home') { game.mapOpen = false; game.ap = null; const x = proGoal(); proJumpTo(x.id) }
 	if (L.id == 'worlds') { for (const b of scene.bodies) if (b.kind == 'planet') X.observe(game.P, game.star, b.name) }
+	if (L.id == 'tozone') proToZone();
+	if (L.guns) proDronesOff();
+	if (L.id == 'reboot') fit.reboot = 0;
 	proAfter(Pro.skip(q.S));
 }
 /* before its lesson a thing waits: she says so */
@@ -7273,7 +7290,7 @@ function proHolds(what) { const q = game.pro; if (!q || !q.S || !Pro.holds(q.S, 
 /* a jump to where the lesson does not go: she says so */
 function proAstray() {
 	const q = game.pro; if (!q || !q.S || !Pro.lesson(q.S) || game.jump) return false; const to = Pro.bound(q.S), leg = nextLeg(); if (to === undefined || !leg || leg.star.id == to) return false;
-	if (Pro.aside(q.S, to ? 'later.astray' : 'later.away')) proShow(); Snd.cue('refused'); return true;
+	if (Pro.aside(q.S, to ? 'later.astray' : q.S.ch > 6 ? 'later.stay' : 'later.away')) proShow(); Snd.cue('refused'); return true;
 }
 /* the star map opened: close in on here and where the lesson goes, side by side; and what it says of the school's two ports */
 function proMap() {
@@ -7292,6 +7309,7 @@ function proStep(dt, input, r) {
 	/* (a controller has no way to the panel's field: A sends what stands in it) */
 	if (Pro.lesson(q.S).id == 'name' && RG.lastInput == 'pad') { const a = padButton(0); if (a && !q.a) { q.a = a; game.padAGear = true; q.rec.name = Pro.nameOf(q.V.typed()); proTell('named', q.rec.name); return } q.a = a }   /* (padAGear: letting it go asks for no docking) */
 	q.S.simple = proSimple(); if (q.S.simple && Pro.lesson(q.S).full && s.fa) { proAfter(Pro.skip(q.S)); return }
+	proZoneStep(); if (!Pro.lesson(q.S)) return;
 	const rel = Fl.relative(s, frameNear());
 	for (const ev of Pro.fly(q.S, {w: s.w, v: len(rel.v), vmax: s.spec.vmax, strafe: input.strafe, fa: s.fa, p: s.p, auto: !!game.ap}, dt)) proTell(ev);
 	for (const ev of Pro.dock(q.S, proSees())) proTell(ev); if (!Pro.lesson(q.S)) return;
@@ -7305,23 +7323,73 @@ function proShow() {
 	/* (at the right, clear of the messages, the crosshair and the target's card, and under the touch buttons there. On a phone: upright, under
 	   the target's card; on its side, in the top left corner, over that card. Its buttons are in the menu there: no room for both) */
 	const land = W > Hh, row = !small && touchShown() ? Math.max(0, ...touchLayout().buttons.filter(b => b.y < 60 && b.x > W / 2).map(b => b.y + b.h + 8)) : 0;
-	const sz = small ? 12.5 : port ? 14 : 14 * Math.max(0.85, Math.min(1.5, hs)), width = Math.round(small ? land ? Math.min(330, W / 2 - 90) : Math.min(W - 24, 420) : Math.max(280, Math.min(W * 0.31, 390 * Math.max(1, hs))));
+	const sz = small ? 12.5 : port ? 14 : 14 * Math.max(0.85, Math.min(1.5, hs)), wide = Math.round(small ? land ? Math.min(330, W / 2 - 90) : Math.min(W - 24, 420) : Math.max(280, Math.min(W * 0.31, 390 * Math.max(1, hs))));
+	/* (the internal systems open at the right too: beside them, and in the other top corner where there is no room for both) */
+	const list = game.systems && !small && !maps && !tele && !port ? 276 * hs : 0, room = W / 2 - 40 - 16 - list, corner = list > 0 && room < 280, width = list && !corner ? Math.min(wide, Math.round(room)) : wide;
 	V.show({who: proText('who'), chapter: proText('chapter', {n: S.ch, name: proText('ch.' + Pro.chapter(S.ch).id)}), say: proText(id), tw: proText('task'), task: proText(L.task, {n, of}), count: L.need.n || L.id == 'worlds' || of < 2 ? '' : proText('of', {n, of}),
 		name: L.id == 'name' ? {label: proText('nameLabel'), max: Pro.TUNE.name, send: proText('send'), was: q.rec.name} : null, again: proText('again'), skip: proText('skip'), leave: proText('leave'),
-		clear: maps || tele, size: sz, port, solid: small || port || !!game.settings.a11y.contrast, small, coarse: proHand() == 'touch', width: tele && small && land ? Math.min(width, 270) : width, bottom: tele && !(small && !land) ? 16 : null, top: maps ? (map.top || 68) : tele ? (ins.t || 0) + 150 : small ? (ins.t || 0) + (land ? 10 : 68 + 118 * hs) : Math.max(34, row), left: tele && !small ? 16 : maps && land ? W - width - 16 : small ? land ? (ins.l || 0) + 10 : null : W - width - 16});
+		clear: maps || tele, size: sz, port, solid: small || port || !!game.settings.a11y.contrast, small, coarse: proHand() == 'touch', width: tele && small && land ? Math.min(width, 270) : width, bottom: tele && !(small && !land) ? 16 : null, top: maps ? (map.top || 68) : tele ? (ins.t || 0) + 150 : small ? (ins.t || 0) + (land ? 10 : 68 + 118 * hs) : Math.max(34, row), left: tele && !small ? 16 : maps && land ? W - width - 16 : small ? land ? (ins.l || 0) + 10 : null : corner ? 16 : W - width - 16 - Math.round(list)});
 	V.dock(port ? $('port') : null, has => Pro.ringAt(L, has, L.id == 'sell' ? proWanted()[0] : null)); if (port) V.mark(null);
 }
 /* each frame drawn: the panel, the ring about what is meant, and the gates (sixteen buoys on a hoop, their lamps amber, green once through) */
 function proGateMesh() { const m = Me.box([Pro.TUNE.gate.r, 0, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15]); for (let i = 1; i < 16; i++) { const a = i / 16 * 2 * Math.PI; m.add(Me.box([Math.cos(a) * Pro.TUNE.gate.r, Math.sin(a) * Pro.TUNE.gate.r, 0], [2.2, 2.2, 2.2], [0.8, 0.62, 0.3, 0.15])) } return m }
+/* ---- the testing zone (Part 5): its place off Voria h, the four drones, and the drill ---- */
+function proZone() {
+	const q = game.pro; if (!q || !scene) return null; if (q.zoneOf === scene) return q.zone;
+	const b = scene.bodies.find(x => x.name == Pro.TUNE.zone.world), F = b && game.fields.find(f => f.ring && f.body == b.name); q.zoneOf = scene;
+	return q.zone = b ? Object.assign({kind: 'zone', name: proText('zone'), radius: 1}, (Z => ({Z, pos: Z.c}))(Pro.zone(b, F ? F.ring.ax : [0, 0, 1], scene.bodies[0].pos))) : null;
+}
+const proTargets = () => game.pro && game.pro.S && game.pro.S.ch > 7 && proZone() ? [proZone()] : [];
+const proInZone = (d) => !!proZone() && len(sub(s.p, proZone().pos)) < (d || Pro.TUNE.zone.there);
+/* at the zone's edge at once, the buoy ahead (its lesson passed over) */
+function proToZone() { const z = proZone(); if (!z) return; game.scope = null; game.jump = null; game.ap = null; game.cruise = {on: false, v: 0, charge: 0}; game.throttle = 0; s.p = add(z.pos, mul(z.Z.f, -Pro.TUNE.zone.drop)); s.v = [0, 0, 0]; s.w = [0, 0, 0]; s.q = Sc.lookRotation(z.Z.f, z.Z.u); game.nav = z }
+const proDrones = () => game.npcs.filter(n => n.drone && !n.cs.dead);
+function proDronesOff() { game.npcs = game.npcs.filter(n => !n.drone); if (game.tgt && game.tgt.drone) game.tgt = null }
+/* a drone: among the ships, so that it is targeted, shot at and seen on the scanner as one; nobody's, unarmed, flown by proZoneStep */
+function proDroneOut(id, i) {
+	const at = Pro.droneAt(proZone().Z, id, i, game.t), n = {id: 'pro' + game.visits++, role: 'drone', faction: null, ship: Pro.DRONE, ai: 'hold', drone: {id, i}, kind: 'ship', next: 0, foe: null, cargo: [], wanted: null};
+	npcHull(n, at.p, Sc.lookRotation(at.f, proZone().Z.u)); npcWho(n); n.known = true; n.name = proText('drone'); n.pos = n.s.p; n.radius = n.s.radius; n.home = n.s.p; n.thr = 0; game.npcs.push(n);
+}
+function proZoneStep() {
+	const q = game.pro, L = Pro.lesson(q.S); if (q.S.ch < 8) return;
+	if (L.id == 'tozone' && game.cruise.charge > 0 && proZone()) game.nav = q.zone;   /* (whoever looked at other targets on the way: cruise ends at the zone all the same) */
+	if (!L.guns) { if (proDrones().length) proDronesOff(); return }
+	/* (docked in between, or far away and back: those not yet down are out again) */
+	if (!game.cruise.on && proInZone(Pro.TUNE.zone.keep) && !proDrones().length) for (let i = q.S.got.length; i < Pro.DRONES[L.id]; i++) proDroneOut(L.id, i);
+	for (const n of proDrones()) { const a = Pro.droneAt(proZone().Z, n.drone.id, n.drone.i, game.t); n.s.p = a.p; n.s.v = a.v; n.s.q = Sc.lookRotation(a.f, proZone().Z.u); n.pos = n.s.p }
+	if (game.mode == 'analysis' && (RG.down('fire') || game.touch.fire != null) && Pro.aside(q.S, 'later.safe')) proShow();
+}
+function proDroneDown(n) {
+	game.booms.push({pos: n.s.p.slice(), t: game.t, r: n.s.radius * 5, col: [1, 0.72, 0.4], life: 1.4}); Snd.cue('boom', 0.5, atOf(n.s.p, n.s.v));
+	if (game.tgt == n) game.tgt = null; proTell('drone');
+}
+/* she breaks the small jets, as a hit would */
+function proBreak() { const m = M.get(fit, 'rcs'); game.pro.broke = true; if (m) { m.hp = 0; moduleAlert(M.alertFor(m)) } }
+const proBuoyMesh = () => { const m = Me.box([0, 0, 0], [9, 9, 5], [0.42, 0.45, 0.5, 0]); for (const [c, h, k] of [[[0, 0, 0], [2, 2, 26], [0.6, 0.62, 0.66, 0]], [[0, 0, 8], [10, 10, 1], [0.95, 0.6, 0.15, 0.2]], [[14, 0, 0], [5, 8, 0.5], [0.12, 0.16, 0.3, 0]], [[-14, 0, 0], [5, 8, 0.5], [0.12, 0.16, 0.3, 0]]]) m.add(Me.box(c, h, k)); return m };
+/* (a barrel on a frame of three bars, white with an amber band; a dish at its nose) */
+const proDroneMesh = () => { const m = Me.box([0, 0, 0], [1.5, 1.5, 3], [0.85, 0.86, 0.88, 0]); for (const [c, h, k] of [[[0, 0, 0.6], [1.7, 1.7, 0.7], [1, 0.55, 0.1, 0.25]], [[0, 0, -2], [4, 0.3, 0.7], [0.4, 0.43, 0.48, 0]], [[0, 0, -2], [0.3, 4, 0.7], [0.4, 0.43, 0.48, 0]], [[4, 0, -1.6], [0.35, 1.1, 1.6], [1, 0.55, 0.1, 0.1]], [[-4, 0, -1.6], [0.35, 1.1, 1.6], [1, 0.55, 0.1, 0.1]], [[0, 0, 3.4], [0.8, 0.8, 0.4], [0.3, 0.33, 0.38, 0]]]) m.add(Me.box(c, h, k)); return m };
+/* its beacons (amber, one after the other round the square), the buoy, and the drones */
+function proZoneDraw(items, sun, cam) {
+	const z = proTargets()[0]; if (!z || game.scope) return; const Z = z.Z, still = reduceFlash(), far = len(sub(z.pos, cam.p)) > 4e5; if (far) return;
+	const rot = mat3(Z.r, Z.f, Z.u) /* (its mast upright) */, light = norm(sub(sun.pos, z.pos)); [Z.c, ...Z.beacons].forEach((p, i) => {
+		items.push({id: 'probuoy', pos: p, rot, light, amb: 0.2}); const k = still ? 0.8 : Math.max(0.25, 1 - ((game.t * 0.6 - i * 0.25) % 1 + 1) % 1);
+		LAMPS.list.push({pos: add(p, mul(Z.u, 27)), radius: 3.5, col: i ? [1, 0.6, 0.15] : [0.9, 0.95, 1], alpha: i ? k : 0.9, min: 0.004, what: 'zone'}) });
+	for (const n of game.cruise.on ? [] : proDrones()) { const B = R.basis(n.s.q); items.push({id: 'prodrone', pos: n.s.p, rot: mat3(B.r, B.u, B.f), light, amb: 0.3}); LAMPS.list.push({pos: add(n.s.p, mul(B.u, 4.6)), radius: 0.45, col: [1, 0.35, 0.2], alpha: 0.9, min: 0.0022, what: 'drone'}) }
+}
+/* what is ringed there: the zone from afar, inside it the nearest drone */
+function proZoneMark(L) {
+	const z = proTargets()[0]; if (!z || !(L.id == 'tozone' || L.guns)) return null;
+	const n = L.guns && !game.cruise.on && proDrones().sort((a, b) => len(sub(a.s.p, s.p)) - len(sub(b.s.p, s.p)))[0]; return n ? {p: n.s.p, r: 9, name: proText('drone')} : {p: z.pos, r: Pro.TUNE.zone.beacon, name: proText('zone')};
+}
 function proDraw(items, cam, sun) {
 	const q = game.pro; if (!q || !q.S || !q.V) return; proShow();
-	const S = q.S, L = Pro.lesson(S), next = L && L.id == 'gates' ? Pro.gateNext(S) : null;
+	proZoneDraw(items, sun, cam); const S = q.S, L = Pro.lesson(S), next = L && L.id == 'gates' ? Pro.gateNext(S) : null;
 	for (const g of L && S.gates || []) {
 		const r = cross(g.u, g.f), done = S.through.includes(g.n) || L.id != 'gates', col = done ? [0.35, 0.9, 0.55] : [1, 0.66, 0.2], al = g == next ? 1 : done ? 0.35 : 0.6;
 		items.push({id: 'progate', pos: g.p, rot: mat3(r, g.u, g.f), light: norm(sub(sun.pos, g.p)), amb: 0.25});
 		for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; LAMPS.list.push({pos: add(g.p, add(mul(r, Math.cos(a) * g.r), mul(g.u, Math.sin(a) * g.r))), radius: 5, col, alpha: al, min: 0.0016, what: 'gate'}) }
 	}
-	const to = next ? {p: next.p, r: next.r, name: proText('gate', {n: next.n})} : L && (L.id == 'ask' || L.id == 'dock' || L.id == 'depot') && st && !game.ap ? {p: st.c, r: st.def.radius, name: proText(L.id == 'depot' ? 'depot' : 'port')} : L && (L.id == 'clear' || L.id == 'home') && st && !game.cruise.on && !game.jump && Sc.massLocked(scene, s.p) ? {p: add(st.c, mul(st.axis, Pro.TUNE.out)), r: 200, name: proText('space')} : null;
+	const to = next ? {p: next.p, r: next.r, name: proText('gate', {n: next.n})} : L && (L.id == 'ask' || L.id == 'dock' || L.id == 'depot' || L.id == 'back') && st && !game.ap ? {p: st.c, r: st.def.radius, name: proText(L.id == 'depot' ? 'depot' : 'port')} : L && (L.id == 'clear' || L.id == 'home' || L.id == 'tozone') && st && !game.cruise.on && !game.jump && Sc.massLocked(scene, s.p) ? {p: add(st.c, mul(st.axis, Pro.TUNE.out)), r: 200, name: proText('space')} : L ? proZoneMark(L) : null;
 	if (!to || !$('ov').hidden || game.mapOpen || game.radial || game.scope) { q.V.mark(null); return }
 	const box = q.V.box.getBoundingClientRect(), at = Pv.place(project(cam, to.p), to.r, W, Hh, box.bottom); q.V.mark(Object.assign(at, {text: to.name + ' · ' + H.fmtDist(Math.max(0, len(sub(to.p, s.p))))}));
 }
