@@ -5,8 +5,9 @@ cockpit, as in Elite. A big ship is commanded: seen from outside, told where to 
 weapons and modules on the number keys, as in EVE Online. With it come an Orbital Strike Suite for supporting Flashpoint's
 ground battles, a box of damage text for every ship, and cheaper insurance. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status (2026-12-30): written, nothing built.** The owner's notes and answers are below; building starts once this is
-merged. Numbers marked *start* are starting values, to be tuned in play.
+**Status (2026-12-30): Parts 1 and 2 are built** (insurance at 2%, #454; the damage box, #455). **Next: Part 3,** the helm.
+The owner's notes and answers are below. In Part 2 a miss on you is said for the shots of a ship that is attacking you and
+for its turrets when you are the nearest it can bear on; the Marshals' and the Wardens' own turrets say their hits only. Numbers marked *start* are starting values, to be tuned in play.
 
 ## The owner's words
 

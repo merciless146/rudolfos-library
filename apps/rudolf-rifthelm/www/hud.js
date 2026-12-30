@@ -656,6 +656,24 @@ function draw(ctx, W, H, h, t) {
 	/* ---- left, half-way up: the navigation list, while its key is held (navpick.js) ---- */
 	if (h.navPick && root.RiftNavPick) RiftHUD.navPickAt = root.RiftNavPick.draw(ctx, Object.assign({C, text, font: SANS, H, x: 16, w: small2 ? 230 : 330, top: 120, bottom: (PL ? H : by - (h.combat ? 84 : 0)) - 6}, h.navPick)); else RiftHUD.navPickAt = null;
 	/* ---- right: the system the next jump goes to (0.3.6): distance, government, superpower, population ---- */
+	/* ---- the damage box (play.js dmgLines; damagelog.js): at the upper right, under the clock and whatever panel is there. A line:
+	   an arrow (cyan to the right: yours; red to the left: on you), the damage to shields in cyan and to the hull in red, who, and
+	   with what; a miss all grey ---- */
+	if (h.damage && h.damage.length) {
+		const sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, top = PL ? 14 : Math.max(34, 16 + sysH + 8, h.assault ? 134 : 0, (h.below || 0) / k0 + 8);
+		const bottom = PL ? top + 4 * 17 : h.system && h.system.rows ? Math.max(top + 17, Math.round(H * 0.3) - 8) : top + 8 * 17, fit = Math.max(1, Math.floor((bottom - top) / 17)), L = h.damage.slice(-fit), grey = '#8a93a6', xr = W - 16;
+		ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+		L.forEach((l, i) => {
+			const parts = [[l.out ? '→' : '←', l.miss ? grey : l.out ? C.cyan : C.red, 600, true]];
+			if (l.miss) parts.push([l.missed, grey, 500, true]); else { if (l.shield) parts.push([l.shield, C.cyan, 600, true]); if (l.hull) parts.push([l.hull, C.red, 600, true]) }
+			if (l.who) parts.push([l.who, l.miss ? grey : C.text, 500, false]);
+			if (l.with) parts.push(['· ' + l.with + (l.n > 1 ? ' ×' + l.n : ''), l.miss ? grey : C.muted, 500, false]); else if (l.n > 1) parts.push(['×' + l.n, grey, 500, false]);
+			const font = p => p[2] + ' 12px ' + (p[3] ? MONO : SANS); let w = 0; const ws = parts.map(p => { ctx.font = font(p); const x = ctx.measureText(p[0]).width; w += x + 6; return x });
+			let x = xr - (w - 6); const y = top + 12 + i * 17; ctx.globalAlpha = l.a * 0.55; ctx.fillStyle = 'rgba(8,14,26,0.78)'; ctx.fillRect(x - 6, y - 12, w + 6, 16);
+			ctx.globalAlpha = l.a; parts.forEach((p, k) => { ctx.font = font(p); ctx.fillStyle = p[1]; ctx.fillText(p[0], x, y); x += ws[k] + 6 });
+		});
+		ctx.restore();
+	}
 	if (h.system && h.system.rows && (!PL || !h.target)) {
 		const Y = h.system, w = PL ? at(PL.target).w : small2 ? 200 : 236, x = PL ? at(PL.target).x : W - w - 16, sysH = h.showSystems && h.modules ? 34 + h.modules.length * 26 + 12 : 0, y0 = PL ? at(PL.target).y : Math.max(16 + sysH, h.assault ? 134 : 0, (h.below || 0) / k0 /* (the prologue's panel over it) */, Math.round(H * 0.3)), ph = 40 + Y.rows.length * 20;
 		box(ctx, x, y0, w, ph);
