@@ -264,6 +264,56 @@ function fireTurrets(cs, s, t, cands, out, only) {
 	return n;
 }
 const hasTurrets = cs => cs.load.guns.some(g => g.mount == 'turret');
+/* ===== worked-out turrets (docs/plan-rifthelm-big-ships.md, Part 6): a big ship's guns =====
+   The owner, 2026-12-29, asked how a big ship's weapons decide a hit: "Mixed": turrets and beams are worked out (a chance from
+   range, tracking, and the target's size and speed); missiles and torpedoes still fly.
+   Every gun of a big ship is a turret that trains on the target by itself. Each time one fires, whether it hits is a chance:
+   - the range: full out to WORKED.full of the weapon's range, falling in a straight line to nothing at WORKED.none of it;
+   - tracking against size: how fast the target crosses the line of sight (rad/s) against how fast a turret of the weapon's
+     size can follow (WORKED.track), and how long the target is against the length that size of turret is made for
+     (WORKED.made): the chance halves when the one ratio times the other is 1, and falls fast past it. A huge turret cannot
+     follow a fighter passing close; a small one can; a big ship is easy for both.
+   - never more than WORKED.most.
+   A hit is a shot that lands at once on the target (a ray, settled by stepProjectiles like a laser's, so it does what any hit
+   does and another ship in the way takes it instead); a miss is the same shot sent past it. No mount's penalty: it does the
+   weapon's damage. A mass driver fires full shots, its charging counted into its time between them. */
+const WORKED = {full: 0.6, none: 1.3, track: [0.5, 0.3, 0.14, 0.07], made: [25, 60, 140, 320], most: 0.97, wide: 110, past: [1.7, 3.5]};
+function hitChance(W, d, cross, length) {
+	const R = W.range, k = d <= R * WORKED.full ? 1 : d >= R * WORKED.none ? 0 : 1 - (d - R * WORKED.full) / (R * (WORKED.none - WORKED.full));
+	if (k <= 0) return 0; const z = W.size == null ? 1 : Math.max(0, Math.min(3, W.size)), q = (cross / Math.max(1, d)) / WORKED.track[z] * WORKED.made[z] / Math.max(1, length);
+	return Math.min(WORKED.most, k * Math.pow(0.5, q * q));
+}
+/* whether a gun can bear: a turret by its face; any other gun by its place on the hull (it bears on the side it is on, WORKED.wide
+   degrees from straight out); one with no place, anywhere */
+function bears(s, g, dir) {
+	if (g.mount == 'turret' && g.face) return dot(dir, arcOf(s, g)) >= Math.cos(WORKED.wide * Math.PI / 180);
+	if (!g.at) return true; const out = Fl.toWorld(s.q, norm(g.at)); return dot(dir, out) >= Math.cos(WORKED.wide * Math.PI / 180);
+}
+/* fires every gun that is ready, allowed (only: as fire's) and can bear, at the target {p, v, r, length, id}; rnd: 0 to 1.
+   Gives how many fired; each shot is put in out with worked: true and hit: whether it was aimed to land. A rock (always: true)
+   is always hit. */
+function fireWorked(cs, s, t, target, out, only, rnd) {
+	if (!target || cs.hot || !M.works(cs.fit, 'weapons') || !M.works(cs.fit, 'power')) return 0;
+	const to = sub(target.p, s.p), d = len(to), rel = sub(target.v || [0, 0, 0], s.v), u = d > 1e-6 ? mul(to, 1 / d) : Fl.forward(s), cross = len(sub(rel, mul(u, dot(rel, u)))), r = target.r || 0; let n = 0;
+	for (const g of cs.load.guns) {
+		const W = WEAPONS[g.kind]; if (W.homing || g.cool > 0 || (g.ammo != null && g.ammo <= 0)) continue;
+		if (only && !(typeof only == 'function' ? only(g) : only.includes(g.kind))) continue;
+		if (d - r > W.range * (target.always ? 1 : WORKED.none)) continue;
+		const from = muzzle(s, g), dir = norm(sub(target.p, from)); if (!bears(s, g, dir)) continue;
+		g.wantDir = dir; g.wantAt = t;
+		if (isGatling(g.kind) && !spooled(g, t)) continue;
+		const p = target.always ? 1 : hitChance(W, Math.max(0, d - r), cross, target.length || 2 * r), hit = rnd() < p;
+		let aim = dir;
+		if (!hit) { const a = Math.abs(dir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], e1 = norm(cross3(dir, a)), e2 = cross3(dir, e1), an = rnd() * 2 * Math.PI, by = Math.max(r, 4) * (WORKED.past[0] + rnd() * (WORKED.past[1] - WORKED.past[0]));
+			aim = norm(add(mul(dir, d), add(mul(e1, Math.cos(an) * by), mul(e2, Math.sin(an) * by)))) }
+		const origin = g.at ? add(from, mul(aim, 2)) : add(s.p, mul(aim, s.radius * 1.2)), dmg = W.dmg * (cs.dmgK || 1) * (g.k || 1);
+		out.push({kind: g.kind, p: origin, dir: aim, range: hit ? d + r + 50 : d + 6 * Math.max(r, 20) + 200, ray: true, ttl: 1, dmg, owner: cs.id, target: null, worked: true, hit, chance: p});
+		if (g.ammo != null) g.ammo--; cs.now = t; g.aimDir = aim; g.shotAt = t; g.shots = (g.shots || 0) + 1;
+		g.cool = 1 / W.rate + (W.charge || 0); cs.heat += shotHeat(W); n++;
+	}
+	return n;
+}
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /* (0.8.2) a gatling's barrels spool up before it fires: asked to fire at t, it starts turning (or keeps turning, if it
    was asked within the last quarter second) and fires once it has turned for spool seconds. Its spin, 0..1 (for its
    model and its whine), runs down over spinDown seconds after the last time it was asked */
@@ -592,6 +642,6 @@ function refill(ship, k) { const full = loadout(ship); return {hull: k && typeof
 
 /* (0.8.2) spin a ship's gatlings up at once (for tests and duels that start mid-fight) */
 function spinUp(cs, t) { for (const g of cs.load.guns) if (isGatling(g.kind)) { g.askAt = t; g.spoolFrom = t - GATLING.spool - 1e-6 } return cs }
-const RiftCombat = {CRASH, crashShare, crash, SUB, subPoint, spinUp, GATLING, isGatling, spinOf, TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
+const RiftCombat = {WORKED, hitChance, bears, fireWorked, CRASH, crashShare, crash, SUB, subPoint, spinUp, GATLING, isGatling, spinOf, TURRETED, TURRET, FACE, turretAim, fireTurrets, hasTurrets, inArc, HULLSHAPE, hullRay, WAR, PILOT, SENSE, senseOf, dodgeOdds, reactOf, disarmed, steerClear, heatWise, warFit, SKILL, shotHeat, mounts, muzzle, CONVERGE, groupOf, GIMBALLED, gunOf, gimbalFor, track, aimOf, railStep, railReady, heatK, GROUND, groundKeep, keep, restore, missing, refill, WEAPONS, COMBAT, loadout, state, damage, tick, lead, fire, updateLock, launch, flare, stepProjectiles, steer, think, v: {add, sub, mul, dot, len, norm}};
 if (isNode) module.exports = RiftCombat; else root.RiftCombat = RiftCombat;
 })(typeof window != 'undefined' ? window : this);

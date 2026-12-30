@@ -263,6 +263,7 @@ function run(o) {
 				else if (e.type == 'throw' || e.type == 'mantle') { const u = unit(e.id), own = e.id == me.id, d = own ? 0 : u ? dist(u) : 99, p = own || !u ? 0 : panOf(u.x, u.z); if (d < 20) { if (e.type == 'throw') SND.toss(d, p, own); else SND.climb(d, p) } }
 				else if (e.type == 'loaded' && e.id == me.id) SND.shut();
 				else if (e.type == 'charged' && e.id == me.id) SND.blip();
+				else if ((e.type == 'locking' || e.type == 'locked') && e.id == me.id) SND.lock(e.type == 'locked');   /* (Stage D, Part D10: the rocket tube's lock; the HUD says it in words) */
 				else if (e.type == 'coiled') { if (e.id == me.id || dist(e) < 70) { SND.coiled(e.id == me.id ? 0 : dist(e), e.id == me.id ? 0 : panOf(e.x, e.z)); if (e.id != me.id) cap('coiled', 'A neutron lancer is charged {d}', e.x, e.z) } }   /* (0.30.0: a neutron lancer charged, heard near by) */
 				else if (e.type == 'surge' && e.id == me.id) { SND.surge(); if (!FS.a11y.motion) cam.kick += 0.05; g.charged1 = true }
 				else if (e.type == 'vent' && e.id == me.id) SND.vent(B.WEAPONS.capacitor.heat.vent);

@@ -642,7 +642,7 @@ quarter by a revive, and by a new clone. Bots' suits break the same. Their famil
 are slowed by its air; pulses and needles go straight. The needle lance is found only (Contraband copies, never
 sold), so none can be had until drops (Part 6) or ruins (Part 4, item 2) come. Bots carry the rotary rifle, the coil
 marksman and the capacitor rifle beside the carbine. Not yet: turrets
-and vehicles to take or destroy (item 4; rockets fly unguided until there is something to lock onto).
+and vehicles to take or destroy (item 4). Rockets lock on to machines and giants since Stage D, Part D10 (`fp-lock.js`; docs/plan-flashpoint-stage-d.md).
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
    - gatlings and rifles (better against armour);

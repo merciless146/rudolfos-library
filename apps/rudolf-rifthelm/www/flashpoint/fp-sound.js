@@ -94,6 +94,8 @@ function create(opts) {
 			else { tone(1800, 420, 0.07, 0.24 * k, 'sawtooth', pan); nz(0.06, 3400 - 1800 * (1 - k), 0.9, 0.42 * k, 'bandpass', pan); nz(0.14, 220, 0.7, 0.35 * k * k, 'lowpass', pan) } },
 		/* (Part 3b, item 4) full charge's blip; the surge; the vent, hissing for as long as it lasts */
 		blip() { tone(1480, 1480, 0.07, 0.13, 'sine') },
+		/* (Stage D, Part D10) a rocket's lock: one low note as it begins, two high ones once it has it */
+		lock(on) { if (!on) { tone(760, 760, 0.05, 0.08, 'square'); return } tone(1180, 1180, 0.08, 0.12, 'square'); if (ctx) tone(1580, 1580, 0.12, 0.12, 'square', 0, t0() + 0.09) },
 		surge() { nz(0.25, 2600, 0.8, 0.5, 'bandpass'); tone(900, 70, 0.35, 0.3, 'sawtooth') },
 		vent(s) { nz((s || 2.5) * 0.9, 4200, 0.6, 0.16, 'highpass'); nz(0.5, 1200, 0.8, 0.2, 'bandpass') },
 		/* the barrels' whirr by their speed (0 to 1), and a charge's hum rising to full and, past it, wavering */
@@ -211,7 +213,7 @@ function create(opts) {
 				if (loops[name]) { loops[name].g.gain.setTargetAtTime(want[name] * vol(), t0(), 0.8); if (name == 'wind') loops[name].fl.frequency.setTargetAtTime(300 + 260 * Math.sin(t0() * 0.37) * Math.sin(t0() * 0.11), t0(), 0.5) } } },
 		quiet() { for (const k in loops) { try { loops[k].src.stop() } catch (e) {} delete loops[k] } }};
 	/* (0.9.0) which volume each sound is played at */
-	const CAT = {whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms', rack: 'arms', selector: 'arms', reset: 'arms', dry: 'arms', swap: 'arms', ward: 'arms',
+	const CAT = {lock: 'arms', whine: 'arms', coiled: 'arms', shot: 'arms', blip: 'arms', surge: 'arms', vent: 'arms', whirr: 'arms', hum: 'arms', crack: 'arms', reload: 'arms', click: 'arms', round: 'arms', clink: 'arms', shut: 'arms', rack: 'arms', selector: 'arms', reset: 'arms', dry: 'arms', swap: 'arms', ward: 'arms',
 		hit: 'alerts', shield: 'alerts', ring: 'alerts', tick: 'alerts', hurt: 'alerts', down: 'alerts', broke: 'alerts', mended: 'alerts', air: 'alerts', inject: 'alerts', revived: 'alerts', phase: 'alerts', end: 'alerts',
 		radio: 'radio', thunder: 'world', weather: 'world', voice: 'voices'};
 	for (const k of Object.keys(S)) if (typeof S[k] == 'function' && !['start', 'quiet', 'ready', 'behind'].includes(k)) { const fn = S[k], c = CAT[k] || 'battle'; S[k] = function () { cat = c; return fn.apply(S, arguments) } }

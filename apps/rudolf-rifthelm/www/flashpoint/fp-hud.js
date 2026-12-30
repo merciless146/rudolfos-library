@@ -21,6 +21,7 @@
 'use strict';
 const isNode = typeof module != 'undefined';
 const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
+const Lk = isNode ? require('./fp-lock.js') : root.RiftFpLock;   /* (Stage D, Part D10) */
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const Bw = () => isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;   /* (0.14.0) */
 const Sr = () => isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0) */
@@ -255,6 +256,14 @@ function draw(H, S, me, C, g) {
 		if (on > 0) { const q = (C.scope ? 34 : 24) * k; cx.lineWidth = 3 * k; cx.strokeStyle = 'rgba(0,0,0,.35)'; circle(q); cx.strokeStyle = Wp.charge.over ? rc : on >= 1 ? '#8fd0ff' : '#cfe6ff'; cx.beginPath(); cx.arc(X, Y, q, -Math.PI / 2, -Math.PI / 2 + on * 6.2832); cx.stroke() }
 		if (Wp.spin && me.spin > 0.02 && me.spin < 1) { cx.lineWidth = 2.5 * k; cx.strokeStyle = 'rgba(239,196,136,.9)'; cx.beginPath(); cx.arc(X, Y, 26 * k, Math.PI / 2 - me.spin * 0.8, Math.PI / 2 + me.spin * 0.8); cx.stroke() }
 		if (O.hitMarks && t - (g.hitAt || -9) < 0.18) { cx.strokeStyle = g.hitHead ? '#ffcf5c' : '#ffffff'; cx.lineWidth = 2 * k; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { cx.beginPath(); cx.moveTo(W / 2 + dx * 6 * k, Ht / 2 + dy * 6 * k); cx.lineTo(W / 2 + dx * 12 * k, Ht / 2 + dy * 12 * k); cx.stroke() } }
+		/* (Stage D, Part D10) a rocket's lock: four corners closing on the target, then red with a diamond in them, and in words under the sights
+		   (clear of the charge's line at 0.62, however large the HUD); g.lock says what was drawn, for the tests */
+		g.lock = null;
+		if (Wp.lock && me.lock != null) { const q = Lk.find(S, MY, me.lock), s = q && V.project(C, [q.x, q.y, q.z], W / Ht), on = me.lockK >= 1;
+			if (s) { const x = s[0] * W, y = s[1] * Ht, h = Math.min(Ht * 0.3, Math.max(14 * k, q.r / Math.max(1, s[2]) * fy * Ht / 2)) * (1 + 0.4 * (1 - me.lockK)), a = h * 0.4, col = on ? '#ff5a48' : '#ffcf5c';
+				const box = () => { cx.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { cx.moveTo(x + i * h, y + j * (h - a)); cx.lineTo(x + i * h, y + j * h); cx.lineTo(x + i * (h - a), y + j * h) } if (on) { const v = 6 * k; cx.moveTo(x, y - v); cx.lineTo(x + v, y); cx.lineTo(x, y + v); cx.lineTo(x - v, y); cx.closePath() } cx.stroke() };
+				cx.strokeStyle = 'rgba(0,0,0,.6)'; cx.lineWidth = 5 * k; box(); cx.strokeStyle = col; cx.lineWidth = 2.5 * k; box(); g.lock = {x, y, h, on} }
+			text(tr(on ? 'Locked on' : 'Locking on…'), W / 2, Math.min(Ht / 2 + 52 * k, Ht * 0.62 - 22 * k), 'center', on ? '#ff8a6a' : '#ffcf5c', 13, 700) }
 		/* where hits came from */
 		for (const h of O.hurtArcs ? g.hurtFrom || [] : []) { const age = t - h.t; if (age > 1.2) continue; const a = Math.atan2(h.x - me.x, h.z - me.z) - g.yaw; cx.strokeStyle = 'rgba(255,70,50,' + (1 - age / 1.2).toFixed(2) + ')'; cx.lineWidth = 5 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2, 70 * k, -Math.PI / 2 + a - 0.3, -Math.PI / 2 + a + 0.3); cx.stroke() }
 		/* shield and armour */

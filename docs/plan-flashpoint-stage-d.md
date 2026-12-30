@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) and dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`) built, both below; its other gaps are next, rockets that lock on first, then item 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`) and rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`) built, all below; its other gaps are next, turrets to take or destroy first, then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -440,6 +440,15 @@ on a 4K screen, and from 124 m through a sight that shows 20 degrees.
 - *when the weather turns* what is gathered turns with it, and after a minute of rain dusty ground stays wet: mud, not dust;
 - *who sees it:* the battle works it out for every soldier alike, and the level, the kind and whether it is rinsed are told to everyone (`fp-net.js`).
   Bots and numbers know nothing of it: a battle with dirt and one without go the same, step for step.
+
+**Rockets that lock on (2026-12-30).** `fp-lock.js`, new. The plan gives no numbers for it; these are the session's, for the owner to overrule:
+- *what:* an enemy machine (the Dreadnought and its carriers, for its defenders) and the Riftborn's giants (Carapace, Harrow, Hivewalker). **Never a soldier**:
+  a rocket kills whoever it strikes for good, so against people it stays a matter of aim. What else is to be locked goes into `all()`: the turrets, when they come;
+- *how:* braced (aimed), the target within 5° of the sight and in clear view for 1.2 s, out to 180 m, or as far as the weather lets one see. Then it holds within 12°,
+  and for 0.4 s through what comes between. It ends with the aim, another weapon, or a broken visor. Darkness is no matter to it;
+- *the rocket:* turns 50° a second at most, keeps its speed and does not fall. Its damage and blast are as they were. From 170 m, held on a carrier's middle, an unguided one falls short;
+- *told:* four corners closing on the target, red with a diamond once locked, and in words under the sights; one note as it begins, two as it has it. The one locked on to is not warned: none of them is a person;
+- *who:* whoever holds the tube. The host's battle decides which rocket steers, and tells its flight as it did. Bots carry no rocket tube, so the battles weighed with them are as they were.
 
 ### Item 3: the games check
 
@@ -526,6 +535,8 @@ front outside any assault: it can be fought there again, both ships whole, for t
 
 **Read on 2026-12-29:** main was red once more, at 9a7f481, and green at the next four runs that finished (0cf00b3, 23c23e2, 93d66f6, f5cf236). Its three failures
 are other tracks': one of voice's (a touch button missing beside the talk mark; track FC), `rifthelm_carrierguest` 3 (known), and `rifthelm_padnav` 21 (track rt).
+
+**Read on 2026-12-30:** green at the last three runs that finished (4903d35, 5022ed6, 2093f2a); the ones between were ended by the next merge.
 
 The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
 green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder (#411).

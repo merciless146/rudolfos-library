@@ -31,6 +31,7 @@
      up to the eye (u.raise, 0 to 1, in the sight's own time).
    - (Stage D, Part D10) A long sight sways at close range (SWAY): how much is worked out here, for whoever holds it, from how
      far off what they aim at is; the view moves by it, and the shot goes where the sight is.
+   - (Stage D, Part D10) The rocket tube, braced on an enemy machine or giant, locks on (fp-lock.js), and its rocket steers there.
    - (0.8.0, Part 2b, item 3) The bash: the weapon's butt, for an enemy at arm's length (BASH): it lands 0.15 s after it
      starts on the nearest enemy standing in front, with nothing between, pushes them back, and can be done while
      reloading; what it kills falls downed, as by any hit that isn't to the head. Bots bash whoever comes that close.
@@ -71,6 +72,7 @@ const Ra = isNode ? require('./fp-raid.js') : root.RiftFpRaid;   /* (0.20.0: a c
 const Or = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0: the war overhead, in a battle joined to an assault) */
 const Sr = isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0: what orbit does to the ground: strikes and supply drops) */
 const So = isNode ? require('./fp-soil.js') : root.RiftFpSoil;   /* (Stage D, Part D10: dirt, and what the weather does to it) */
+const Lk = isNode ? require('./fp-lock.js') : root.RiftFpLock;   /* (Stage D, Part D10: a rocket's lock on a machine or a giant) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const EXT0 = [-120, -120, 120, 120];
@@ -109,7 +111,7 @@ const CLOSE = [20, 30];
 const fullAmmo = s => Object.fromEntries(Object.entries(s.w).map(([id, w]) => [id, {mag: w.mag, res: w.reserve}]));
 const primary = s => Ar.carried(s.w)[0];
 /* the weapon in hand made ready: nothing charged or spinning (its heat stays with it) */
-const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false; u.loading = false; u.runN = 0; u.racked = false };   /* (0.27.0: a burst cut short, a pull forgotten) */
+const atRest = u => { u.charge = 0; u.spin = 0; u.armed = false; u.burst = 0; u.pull = false; u.loading = false; u.runN = 0; u.racked = false; Lk.drop(u) };   /* (0.27.0: a burst cut short, a pull forgotten) */
 const ended = u => { u.lost = (u.lost || 0) + 1; if (u.lostBy) u.lostBy[u.fit] = (u.lostBy[u.fit] || 0) + 1 };   /* (a clone lost: VITALS TERMINATED, Part 2c item 5) */
 const WEAPONS = Ar.ARMS;
 /* (0.32.0, Part 3d item 1) the way a weapon with two (W.modes) is set to fire: each soldier's own, per weapon, its first at the start */
@@ -171,7 +173,7 @@ function make(opts) {
 			pts: {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, dmgBy: {}, pace: 0.9 + R() * 0.2, lane: m * [-36, 0, 36, -18, 18, -48, 48, 0][i], spawnPick: null};
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
 		const folk = opts.peoples && opts.peoples[side] || 'balanced'; u.build = mine && seat.build || folk; So.clean(u);
-		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = u.sway = 0; u.bashAt = -9; u.bashing = false;
+		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = u.sway = 0; Lk.drop(u); u.bashAt = -9; u.bashing = false;
 		u.place = {name: names[side][i] || side + i, build: folk, suit: place, fitting: placeFit, pace: u.pace};   /* (0.36.0: what a bot has here) */
 		if (suit === BOT_SUITS.lancer) { u.pace *= suit.speed; u.nload = 0 }   /* (0.30.0: a heavy frame's pace; its lancer's coils) */
 		u.fit = (mine ? seat.fit : opts.fit) || 0; u.lostBy = {}; u.y = groundAt(u.x, u.z); if (bwk) { u.fitting = fitting; u.res = 0; u.spent = 0; if (!mine && S.units.length >= sq) { u.npc = true; u.bot = true; u.name = (opts.npcNames || [])[S.units.length - sq] || u.name; u.place.name = u.name } }
@@ -419,7 +421,7 @@ function launch(S, u, o, d, yaw, k, sid, more) {
 	if (S.ghost) return;
 	const W = WEAPONS[u.weapon], Ws = u.suit.w[u.weapon], sp = W.speed;
 	const off = [Math.sin(yaw) * 0.6 + Math.cos(yaw) * 0.14, -0.18, Math.cos(yaw) * 0.6 - Math.sin(yaw) * 0.14];
-	S.slugs.push({mz: [o[0] + off[0], o[1] + off[1], o[2] + off[2]], w: u.weapon, side: u.side, from: u.id, x: o[0], y: o[1], z: o[2], vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, off, d: 0, t0: S.t, dmg: Ws.dmg * k, k, sid});
+	S.slugs.push({mz: [o[0] + off[0], o[1] + off[1], o[2] + off[2]], w: u.weapon, side: u.side, from: u.id, x: o[0], y: o[1], z: o[2], vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, off, d: 0, t0: S.t, dmg: Ws.dmg * k, k, sid, seek: Lk.seek(u, W)});
 	if (!more) S.stats.shots++;   /* (a shell's pellets after the first are the same shot) */
 }
 function stepSlugs(S) {
@@ -427,7 +429,7 @@ function stepSlugs(S) {
 		const W = WEAPONS[q.w], x0 = q.x, y0 = q.y, z0 = q.z, f = Math.max(0.5, 1 - W.drag * S.air * DT);
 		/* (0.29.0) a launched grenade that never armed bursts on its fuse (it bounces when it strikes something first: below) */
 		if (W.arm && q.d < W.arm.d && S.t - q.t0 >= W.arm.fuse) { q.done = true; blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, 'launcher'); continue }
-		q.vy -= 9.81 * S.g * W.fall * DT; q.vx *= f; q.vy *= f; q.vz *= f;
+		if (!Lk.steer(S, q, W)) q.vy -= 9.81 * S.g * W.fall * DT; q.vx *= f; q.vy *= f; q.vz *= f;
 		const L = Math.hypot(q.vx, q.vy, q.vz) * DT, n = [q.vx * DT / L, q.vy * DT / L, q.vz * DT / L], far = L + 0.6;
 		/* the first thing on this step's line (looked for a little past it, so that nothing thin falls between two steps) */
 		const wb = S.F.blocked(x0, y0, z0, x0 + n[0] * far, y0 + n[1] * far, z0 + n[2] * far); let best = wb ? wb.k * far : Infinity, hit = null, head = false; if (best > L + 0.5) best = Infinity;
@@ -520,6 +522,7 @@ function stepPlayer(S, u, I) {
 	u.phase = Math.max(0, u.phase - DT);
 	/* (0.7.0) the weapon coming up to the eye, or down again, in its sight's own time */
 	u.raise = I.ads && u.swapT <= 0 ? Math.min(1, u.raise + DT / (u.suit.w[u.weapon].raise || 0.2)) : Math.max(0, u.raise - DT / 0.15); stepSway(S, u, I);
+	Lk.step(S, u, WEAPONS[u.weapon], I.shotYaw != null ? I.shotYaw : u.yaw, I.shotPitch != null ? I.shotPitch : u.pitch, u.raise >= 1 && !u.reviving && works(u, 'visor'), eyeH(u), ev);
 	/* (0.8.0) the bash: a press; the weapon can't fire until it's back in both hands */
 	if (I.bash && canBash(S, u, BASH.every)) bash(S, u); stepBash(S, u);
 	/* the weapon: swap, reload, fire */
@@ -844,6 +847,6 @@ function paySlip(S, side, id, c, diff) {
 	const lines = S.bw ? Bw.slip(S, c, pts) : [['base', c.base], ['result', won ? (S.how == 'time' ? c.base * 0.5 : c.base) : 0], ['perf', pts * 4], ['share', won && (S.how == 'sunk' || S.how == 'destroyed' || S.how == 'cannon') ? Math.round(3000 * pts / tot) : 0]].slice(0, S.mode == 'tdm' ? 3 : 4);   /* (0.18.0, Part 2d item 2: a Dreadnought destroyed, or the cannon wrecked, shares the pool too) */
 	const sub = lines.reduce((a, l) => a + l[1], 0), all = Math.round(sub * k), fine = Math.min(all, FINE * (u.pts.ff || 0)), sum = all - fine; if (fine) lines.push(['fine', -fine]);
 	return {won, draw: S.over > 0 && !S.winner, pts, lines, k, su: sum, paid: Math.round(sum * c.rate), code: c.code, rank: (S.bw ? mates : S.units).slice().sort((a, b) => score(b) - score(a)).indexOf(u) + 1, execs: u.pts.execs} }
-const RiftFpBattle = {RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, SWAY, swayOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, BACK, stepPlayer, asSeen, ev, byId, score, paySlip, FINE, eyeH, chestH, bodyOf, rayHits, alive, live};
+const RiftFpBattle = {stepSlugs, RETRO, RACK, modeOf, reloadOf, LANCER, beam, coilK, lanceAt, KOTH_ARMS, TDM_ARMS, BOT_SIDE, CLOSE, OLD_ARMS, API, Bw, Dr, Rd, works, spreadOf, SWAY, swayOf, airOf, sees, sightOf, BASH, SINK, DT, LIMIT, PULSE, CLIMB, HIT, RESPAWN, DOWN, PHASE, REVIVE, FRAME, SUIT0, BOT_ARMS, BOT_SUITS, fullAmmo, primary, WEAPONS, GRENADE, DIFF, NAMES, PLAYER, make, step, player, people, join, leave, free, vacant, order, JOIN, BACK, stepPlayer, asSeen, ev, byId, score, paySlip, FINE, eyeH, chestH, bodyOf, rayHits, alive, live};
 if (isNode) module.exports = RiftFpBattle; else root.RiftFpBattle = RiftFpBattle;
 })(typeof window != 'undefined' ? window : globalThis);
