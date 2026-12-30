@@ -4,9 +4,10 @@ The artificer: a contact at a system's main port, where its technology allows, w
 and ships from the pilot's blueprints and upgrades modules the pilot owns. Part of [plan-rifthelm.md](plan-rifthelm.md);
 what each material is for is in [plan-rifthelm-materials.md](plan-rifthelm-materials.md), Parts 1 to 3.
 
-**Status:** the plan is merged (#421). **Part 1, the artificer, is built** (#429, 2026-12-29), **Part 2, for which
-ship** (#447, 2026-12-29), and **Part 3, upgrades** (2026-12-30, branch `rk-upgrades`); what was chosen is under "Part 1 as
-built" to "Part 3 as built". Part 4 is not. Numbers marked *start* are starting values, to be tuned in play.
+**Status:** all four parts are built. The plan is merged (#421), **Part 1, the artificer** (#429, 2026-12-29), **Part 2, for
+which ship** (#447, 2026-12-30), and **Part 3, upgrades** (#453, 2026-12-30). **Part 4, finding one**, is built (2026-12-30, branch
+`rk-finding`) and waits for its merge. What was chosen is under "Part 1 as built" to "Part 4 as built". Numbers marked *start* are
+starting values, to be tuned in play.
 Four questions for the owner are at the end; each has a recommendation, which is what gets built if nothing is said.
 
 ## The owner's words (2026-12-28)
@@ -264,6 +265,26 @@ The release number is the owner's.
 - A step no module can have, from a changed save or another player's game, counts for no more than the last one allowed.
 - The steps show in the name at the outfitter, on the ship plan and at the artificer.
 
+### Part 4 as built
+
+- `artfind.js` works it out; nothing is saved. The map's line is in `map.js`, the rest in `port.js`.
+- **"Known to the pilot"** is as in Part A: a system a power holds, or one the pilot has been to. In the Rift only those been to
+  count, so a pilot there who knows of none is given the nearest outside it.
+- **Left out:** the ports of powers at war with the pilot's own (they deny docking), and those whose language the ship cannot
+  translate, since nothing can be made there.
+- **Two rows where one is not enough:** the nearest of all, and the nearest that can do what the pilot's blueprints need. The second
+  is shown at an artificer of too low a level too.
+- **"Which visited port has it" is read as the goods:** for each of the goods missing, the nearest port the pilot has been to with
+  enough of it today for at least one blueprint, else the nearest with any. The nearest 80 systems with ports are asked. The
+  artificer is named on each blueprint's own row.
+- The list is on the Status screen only while blueprints are held. Blueprints alike share a row; a core module is reckoned for the
+  ship flown.
+- Far from every power's space the nearest is looked for along the ways to the three nearest capitals, so it may not be the very
+  nearest there.
+- The map's line is in all nine languages; Contacts and Status are English, as the rest of the starport is.
+- **Seen, not changed:** no port has any of the Rift's three ores to sell. The anchorages' markets count as selling what is mined
+  round them (`economy.js`), but always with 0 t in stock, so the ores have to be mined.
+
 ### Tests
 
 - **`tests/rifthelm_artificer_t.js`** (node): the levels of the twelve capitals, of a sample of stations, outposts and
@@ -278,6 +299,9 @@ The release number is the owner's.
   one Precursor ship with the old one stored; the broker's finds still work.
 - **`tests/rifthelm_upgrades_browser_t.js`**: a fitted module, a stored one and a gun raised a step; the focus; the
   outfitter's names; level 3's limit; a phone's screen.
+- **`tests/rifthelm_artfind_t.js`** (node): the map's level only for what is known; the nearest of each level against a look at every
+  star; closed ports left out; far from every power; the Rift; a colony of the pilot's own; the blueprints' needs, and each port
+  named has the goods. **`tests/rifthelm_artfind_browser_t.js`**: Contacts, Status and the map, with their routes.
 - The tests that build at the broker today (`rifthelm_outfit_t.js`, `rifthelm_rift_t.js`, `rifthelm_precursor_browser_t.js`)
   are moved to the artificer, and keep what they check.
 
