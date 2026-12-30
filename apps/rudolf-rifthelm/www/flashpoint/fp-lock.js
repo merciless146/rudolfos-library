@@ -1,7 +1,7 @@
 /* ===== Rifthelm: Flashpoint: rockets that lock on (docs/plan-flashpoint.md Part 3; Stage D, Part D10) =====
    The rocket tube, braced (aimed) at an enemy machine or giant, locks on to it, and a rocket fired then steers to it. Without a lock it
    flies as it always has, falling a little.
-   - What can be locked (all()): a machine of the other side's, or one of the Riftborn's giants (the Carapace, the Harrow, the
+   - What can be locked (all()): a machine of the other side's (the convoy's, or a turret not one's own: fp-turret.js), or one of the Riftborn's giants (the Carapace, the Harrow, the
      Hivewalker). Never a soldier: against people a rocket is aimed. Each is {id, x, y, z (its middle), r (its half width, m)}.
      Whatever else is to be locked later goes into all().
    - The lock (fp-arms.js lock: {time, cone, keep, reach, turn}): the target inside `cone` degrees of the sight (its own width let off),
@@ -21,6 +21,7 @@ const DT = 1 / 30, HOLD = 0.4, RAD = Math.PI / 180;
 function all(S, side) { const L = [];
 	if (S.dr && side == S.dr.def && !S.dr.dead) { const d = S.dr; if (d.x != null) L.push({id: 'crawler', x: d.x, y: d.y + 5.5, z: d.z, r: 6});
 		for (const c of d.carriers) if (!(c.down > 0)) L.push({id: 'carrier' + c.i, x: c.x, y: c.y + 2.7, z: c.z, r: 2.6}) }
+	for (const g of S.guns || []) if (g.state == 'alive' && g.held != side) L.push({id: g.id, x: g.x, y: g.y, z: g.z, r: 0.7});
 	if (S.bw) { const K = Bw().KINDS; for (const u of S.units) if (u.rift && u.side != side && u.state == 'alive' && !(u.phase > 0) && K[u.kind] && K[u.kind].giant) L.push({id: u.id, x: u.x, y: u.y + u.h * 0.6, z: u.z, r: u.r}) }
 	return L }
 const find = (S, side, id) => id == null ? null : all(S, side).find(q => q.id === id) || null;

@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`) and rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`) built, all below; its other gaps are next, turrets to take or destroy first, then item 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`) and turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) built, all below; its other gaps are next, the bonus that waits at the employer's port first, then the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -443,12 +443,23 @@ on a 4K screen, and from 124 m through a sight that shows 20 degrees.
 
 **Rockets that lock on (2026-12-30).** `fp-lock.js`, new. The plan gives no numbers for it; these are the session's, for the owner to overrule:
 - *what:* an enemy machine (the Dreadnought and its carriers, for its defenders) and the Riftborn's giants (Carapace, Harrow, Hivewalker). **Never a soldier**:
-  a rocket kills whoever it strikes for good, so against people it stays a matter of aim. What else is to be locked goes into `all()`: the turrets, when they come;
+  a rocket kills whoever it strikes for good, so against people it stays a matter of aim. What else is to be locked goes into `all()` (the turrets below are in it);
 - *how:* braced (aimed), the target within 5° of the sight and in clear view for 1.2 s, out to 180 m, or as far as the weather lets one see. Then it holds within 12°,
   and for 0.4 s through what comes between. It ends with the aim, another weapon, or a broken visor. Darkness is no matter to it;
 - *the rocket:* turns 50° a second at most, keeps its speed and does not fall. Its damage and blast are as they were. From 170 m, held on a carrier's middle, an unguided one falls short;
 - *told:* four corners closing on the target, red with a diamond once locked, and in words under the sights; one note as it begins, two as it has it. The one locked on to is not warned: none of them is a person;
 - *who:* whoever holds the tube. The host's battle decides which rocket steers, and tells its flight as it did. Bots carry no rocket tube, so the battles weighed with them are as they were.
+
+**Turrets to take or destroy (2026-12-30).** `fp-turret.js`, new. The plan gives no numbers for it; these are the session's, for the owner to overrule:
+- *where:* on the roofs of two of Frostgate Crag's four bunkers, one on each side's half and each the other's mirror, so neither side is favoured, and the ground is as it
+  was. King of the hill only: Dreadnought has the convoy's own, Bulwark its sentries. A colony's port has none yet: a raid's sides were weighed without them;
+- *taking:* both begin idle, nobody's. Use held beside the bunker for 3 s takes one; the enemy's takes 6 s. It waits while an enemy stands as near, and runs back when let go;
+- *held:* it fires at the nearest enemy it sees within 42 m, with the numbers of the Dreadnought's flank turrets (7 a hit, some 5 a second), so it wears people down more than it
+  kills. Fog, the dark and a cloak hide one from it as from a soldier. Its kills are its taker's, as a sentry's are; taking or wrecking one pays nothing of itself;
+- *destroying:* 500 of armour, hurt by everything that hurts armour: a magazine and a half of a carbine, six slugs of the coil marksman, three rockets (which lock on to it), an orbital
+  strike. A wreck stays a wreck for that battle. One that is nobody's can be wrecked too, before the enemy has it;
+- *the bots take none,* so a battle of bots goes as it did, step for step, and the battles weighed with them stand. The enemy's they fire at when they see no soldier. So only a side
+  with people on it has turrets: a small help to people against bots. To have the bots take them as well, the battles would be weighed again.
 
 ### Item 3: the games check
 

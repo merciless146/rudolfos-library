@@ -53,6 +53,8 @@ function clearOf(u) { for (const o of OBST) { if (Math.abs(o.x - u.x) > 6 || Mat
 /* cover points: beside every rock, wall and bunker, on four sides */
 const COVER = (() => { const c = []; for (const o of OBST) { if (o.kind == 'relay' || o.kind == 'plinth') continue; const R = (o.r || Math.max(o.hw, o.hd)) + 1.1;
 	for (const a of [0, 1.57, 3.14, 4.71]) c.push({x: o.x + Math.cos(a) * R, z: o.z + Math.sin(a) * R, o}) } return c })();
-const RiftFpField = {RING, HALF, BASE, FWD, OBST, COVER, height, groundAt, topAt, blocked, clearOf, inBox, rng, cell};
+/* (Stage D, Part D10) the turrets (fp-turret.js): on the roof of a bunker on each half, a mirrored pair; y: the roof's top, as it is drawn */
+const GUNS = OBST.filter(o => o.kind == 'bunker' && Math.abs(o.x) == 26).map(o => ({x: o.x, y: height(o.x, o.z) + o.h + 0.25, z: o.z, of: o}));
+const RiftFpField = {RING, HALF, BASE, FWD, OBST, COVER, GUNS, height, groundAt, topAt, blocked, clearOf, inBox, rng, cell};
 if (typeof module != 'undefined') module.exports = RiftFpField; else root.RiftFpField = RiftFpField;
 })(typeof window != 'undefined' ? window : globalThis);

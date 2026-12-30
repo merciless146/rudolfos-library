@@ -68,6 +68,8 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	/* (Stage D, Part D8) people flying above, and the runs asked of them */
 	opilots: 'We have pilots overhead. Mark a run, ready or not, and they may fly it.', oask: 'Pilots, we need a strafing run on my mark.', oaskdrop: 'Pilots, we need supplies on my mark.', oaskdread: 'Pilots, the strike is nearly charged. Line up and fire it early.',
 	oflown: '{p} has the run. Inbound.', oflowndrop: '{p} has sent the supplies. Coming down.', oflowndread: '{p} has fired the strike! Get ready for the window.', oaskgone: 'No pilot could make that run.',
+	/* (Stage D, Part D10) the turrets on the bunkers */
+	gunours: 'A turret is ours.', gunfoe: 'They\'ve taken a turret!', gunlost: 'They\'ve turned one of our turrets on us!', gundown: 'One of our turrets is gone.', gunkill: 'One of their turrets is down.',
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 /* the sky at the start of a battle: how dark the night is decides how far soldiers see unlit (fp-battle.js); and the battle's options
    with it, which a guest's copy is made from as the host's battle is */
@@ -137,8 +139,8 @@ function run(o) {
 		/* (0.9.0) the keys named as they are bound (fp-settings.js) */
 		const keyOf = a => { const k = Fs.keysOf(FS, a).find(Boolean); return k ? Fs.keyName(k, tr, true) : tr('Unbound') }, padName = a => { const p = Fs.padOf(FS, a); return p == null ? tr('Unbound') : Fs.keyName(p, tr, true) };
 		const injName = d => d == 'pad' ? (Fs.padOf(FS, 'use') != null ? padName('use') : padName('reload')) : keyOf('use');
-		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up'}[what]);
-			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up'}[what], {k: injName(d)}) };
+		g.hint = what => { const d = keys(); if (d == 'touch') return tr({revive: 'Hold Inject', repair: 'Hold Inject to repair', mend: 'Hold Inject to repair your suit', giveup: 'Hold Inject to give up', turret: 'Hold Inject to take the turret'}[what]);
+			return tr({revive: 'Hold {k} to inject', repair: 'Hold {k} to repair', mend: 'Hold {k} to repair your suit', giveup: 'Hold {k} to give up', turret: 'Hold {k} to take the turret'}[what], {k: injName(d)}) };
 		const AIM = RAD ? (o.battle.raiders >= 3 ? 'Hold the port\'s three points with the colony\'s militia: each held adds to our score, and at its goal the raid is driven off.' : 'Hold the stockpile with the colony\'s militia: every raider down, wave after wave, before they can load it.') : DRD ? (!!o.battle.attack == (MY == 'A') ? 'Escort the Dreadnought to their cannon: keep them off the uplinks, guard it when its shield is down.' : 'Hold the uplinks to call orbital strikes; when its shield is down, hit the Dreadnought\'s hull with heavy weapons and charges.') : BWK ? 'Keep the Riftborn from planting their seed at the beacon: six waves, the last a Hivewalker. Between waves, Use at the quartermaster\'s console.' : TDM ? 'Each enemy brought down is a point for your side: the first to 75 wins.' : 'Take the ring round the cannon and hold it: the cannon fires on their carrier.';
 		const listed = (d, groups) => groups.map(acts => acts.map(a => (d == 'pad' ? padName(a) : keyOf(a)) + ': ' + tr(Fs.ACTIONS[a][0])).join(' · ')).concat([tr(AIM)]);
 		/* (0.25.0) under an assault's orbit, a line for the squad leader's calls before the aim */
@@ -230,7 +232,7 @@ function run(o) {
 				if (e.type == 'shot') { const mine = e.id == me.id; if (mine) { const W = B.WEAPONS[e.w], k = (g.ads ? 0.6 : 1) * (W.charge ? 0.4 + 0.6 * e.k : 1) * (W.modes && B.modeOf(me, e.w) == 'semi' ? W.semi.kick : 1); if (W.charge) g.charged1 = true;
 						/* (0.32.0, Part 3d item 4) a rolling recoil: the kick let into the view as fp-arms.js rollAt has it, frame by frame (g.rolls) */
 						if (W.roll) { (g.rolls || (g.rolls = [])).push({t: S.t, w: e.w, a: W.kick * k, was: 0}); if (g.rolls.length > 8) g.rolls.shift() } else { cam.pitch += W.kick * k * 0.35; cam.kick += W.kick * k * 0.65 } cam.yaw += (S.R() - 0.5) * W.drift * 2 * k; g.bloom = Math.min(1, g.bloom + W.bloom) } SND.shot(e.w, mine ? 0 : dist(e), mine ? 0 : panOf(e.x, e.z), mine, e.k); if (!mine && dist(e) < 150) cap('shot', 'Gunfire {d}', e.x, e.z) }
-				else if (e.type == 'hit') { if (e.by == me.id && !(S.ff && (unit(e.id) || {}).side == MY)) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
+				else if (e.type == 'hit') { if (e.by == me.id && !(S.ff && (unit(e.id) || {}).side == MY)) { g.hitAt = S.t; g.hitHead = e.head; SND.hit(e.head) } if (e.id == me.id) { const a = B.byId(S, e.by) || (e.fx != null ? {x: e.fx, z: e.fz} : null); if (a) g.hurtFrom.push({t: S.t, x: a.x, z: a.z}); if (g.hurtFrom.length > 8) g.hurtFrom.shift() } }
 				else if (e.type == 'struck') { if (e.id == me.id && e.loss > 0) SND.hurt() }
 				else if (e.type == 'bash') { SND.bash(e.id == me.id ? 0 : dist(unit(e.id) || me), 0); if (e.id == me.id && !FS.a11y.motion) cam.kick += 0.02 }
 				else if (e.type == 'bashed') SND.thud(e.by == me.id || e.id == me.id ? 0 : dist(e), panOf(e.x, e.z))
@@ -306,6 +308,9 @@ function run(o) {
 				else if (e.type == 'strikecall') SND.rift('horn', 0, 0);
 				else if (e.type == 'siege') { SND.boom(dist(e) * 0.4, panOf(e.x, e.z)); cap('siege', 'The siege gun fires {d}', e.x, e.z) }
 				else if (e.type == 'turret') { if (dist(e) < 120) { SND.shot('rotary', dist(e), panOf(e.x, e.z)); cap('turret', 'The Dreadnought\'s turrets fire {d}', e.x, e.z, 5) } }
+				/* (Stage D, Part D10) the turrets on the bunkers */
+				else if (e.type == 'gunshot') { if (dist(e) < 120) { SND.shot('rotary', dist(e), panOf(e.x, e.z)); cap('gunshot', 'A turret fires {d}', e.x, e.z, 5) } }
+				else if (e.type == 'guntaken') { if (e.id == me.id) SND.mended(); else if (dist(e) < 60) SND.click() }
 				else if (e.type == 'shieldhit') { if (dist(e) < 120) { SND.ward(dist(e), panOf(e.x, e.z)); cap('shieldhit', 'The Dreadnought\'s shield stops the shots {d}', e.x, e.z, 5) } }
 				else if (e.type == 'carrierdown') { SND.boom(dist(e), panOf(e.x, e.z)); cap('carrier', 'A carrier explodes {d}', e.x, e.z) }
 				else if (e.type == 'plant') SND.click();

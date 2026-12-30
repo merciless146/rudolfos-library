@@ -88,11 +88,11 @@ const OURS = [['hp', 1], ['sh', 1], ['air', 1], ['heat', 10], ['cloakE', 2], ['r
 const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'onGround', 'state', 'born', 'weapon', 'hp', 'sh', 'nades', 'inj', 'cd', 'reload', 'reloadT', 'reloadEmpty', 'racked', 'loading', 'pull', 'burst', 'runN', 'swapT', 'raise', 'sway', 'lock', 'lockK', 'lockOut', 'charge', 'spin', 'heat', 'vent', 'armed', 'hotAt', 'fireHeld', 'nadeHeld', 'bashing', 'bashAt', 'firedAt', 'modeAt',
 	'phase', 'crouch', 'cloakE', 'cloaked', 'unbraced', 'respawn', 'downT', 'downs', 'downAt', 'fall', 'air', 'vac', 'reviving', 'reviveT', 'repairing', 'termAt', 'termBy', 'termHow', 'podT', 'stunT', 'hurtAt', 'suit', 'ammo', 'modes', 'mods', 'aimK'];
 const TIMES = ['hotAt', 'bashAt', 'firedAt', 'modeAt'], OWNED = new Set(OWN.concat(['yaw', 'pitch', 'walk']));
-const SKIP = new Set(['said', 'queue', 'roads', 'known', 'pend', 'target', 'goal', 'node', 'front', 'anchorNode', 'tear', 'seen', 'hit', 'surgeOpt', 'seekAt', 'dmg', 'dmgBy', 'near', 'claim']);
+const SKIP = new Set(['said', 'queue', 'roads', 'known', 'pend', 'target', 'goal', 'node', 'front', 'anchorNode', 'tear', 'seen', 'hit', 'surgeOpt', 'seekAt', 'dmg', 'dmgBy', 'near', 'claim', 'waitTill']);
 /* a mode's or a list's state as plain values: numbers to the hundredth (n), a soldier by its id */
 function flat(v, n, deep) { if (typeof v == 'number') return isFinite(v) ? r(v, n || 100) : v > 0 ? 1e9 : -1e9; if (typeof v == 'function' || v === undefined) return undefined; if (plain(v)) return v; if ((deep || 0) > 6) return undefined; if (v.suit && v.id) return v.id;
 	if (Array.isArray(v)) return v.map(x => { const q = flat(x, n, (deep || 0) + 1); return q === undefined ? null : q }); const o = {}; for (const k in v) if (k == 'aim') o.aim = v.aim ? 1 : 0; else if (!SKIP.has(k) && !(k == 'start' && !plain(v[k]))) { const q = flat(v[k], n, (deep || 0) + 1); if (q !== undefined) o[k] = q } return o }
-const TOP = ['ring', 'hull', 'score', 'over', 'winner', 'how', 'limit', 'time', 'lead', 'orbit', 'sinking', 'shots', 'stripped', 'extra', 'bw', 'dr', 'raid', 'seats', 'wave'];
+const TOP = ['ring', 'hull', 'score', 'over', 'winner', 'how', 'limit', 'time', 'lead', 'orbit', 'sinking', 'shots', 'stripped', 'extra', 'bw', 'dr', 'raid', 'seats', 'wave', 'guns'];
 /* the same suit is the same object from telling to telling, so it is looked at once */
 const copies = new WeakMap(); const still = o => { if (!o || typeof o != 'object') return o === undefined ? null : o; let c = copies.get(o); if (!c) copies.set(o, c = JSON.parse(JSON.stringify(o, (k, v) => v === Infinity ? 1e9 : v))); return c };
 /* everything side `side` may know at this moment */
