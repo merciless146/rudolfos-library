@@ -57,4 +57,26 @@ all('10. follow: it takes its place off the leader and flies as the leader flies
 	ok('12. the speed it comes up to a point at falls to rest there, and is never more than asked', far == 80 && near < 20 && near > 0 && at <= 0.5, [far, near, at]);
 	ok('13. an order in words, for the line beside the speed bar', Hm.say({k: 'orbit', r: 5000}, 'Warden', v => v / 1000 + ' km').join('|') == 'Orbiting|Warden|5 km' && Hm.say({k: 'approach'}, 'Halo')[0] == 'Approaching' && Hm.say(null)[0] == 'Stopped' && Hm.say({k: 'way'}).length == 1);
 	ok('14. the distances offered', Hm.HELM.reach == 500 && Hm.HELM.orbits.join() == '1000,2500,5000,10000') }
+/* ---------- targets (Part 5) ---------- */
+{ const L = S.ships().find(h => h.size == 'L'), XL = S.ships().find(h => h.size == 'XL'), Cp = S.ships().find(h => h.size == 'Capital'), M = S.ships().find(h => h.size == 'M');
+	ok('15. a Large ship locks four targets, an XL six, a Capital eight; a small ship none this way', Hm.lockMost(L) == 4 && Hm.lockMost(XL) == 6 && Hm.lockMost(Cp) == 8 && Hm.lockMost(M) == 0);
+	const t = Hm.lockTime;
+	ok('16. a lock takes two seconds on a ship its own size at 5 km; longer on a smaller one and a more distant one; never under one second or over fifteen', Math.abs(t(160, 160, 5000) - 2) < 1e-9 && t(160, 20, 5000) > 5 && t(160, 20, 5000) < 6 && t(160, 160, 15000) == 6 && t(160, 160, 100) == 1 && t(2200, 8, 30000) == 15 && t(160, 1600, 5000) == 1);
+	const K = Hm.locks(); const r = [Hm.lockAsk(K, 'a', 0, 2, 3, 1000), Hm.lockAsk(K, 'a', 0, 2, 3, 1000), Hm.lockAsk(K, 'b', 1, 2, 2, 1000), Hm.lockAsk(K, 'c', 1, 2, 2, 1000), Hm.lockAsk(K, 'd', 1, 9, 2, 40000)];
+	ok('17. asking: a lock begins; not twice on one, not past the most, not past its reach', r.join() == 'locking,has,locking,full,far' && K.list.length == 2 && K.active == null);
+	const far = {a: 1000, b: 1000}, gone = new Set(), step = at => Hm.lockStep(K, at, id => gone.has(id), id => far[id]);
+	const e1 = step(2.9), e2 = step(3.05), sh = Hm.lockShare(Hm.lockOf(K, 'a'), 1.5);
+	ok('18. each completes after its own time; the first to complete is the active target', !e1.length && e2.map(e => e.id + e.what).sort().join() == 'alocked,blocked' && K.active != null && K.list.every(l => l.done) && Hm.lockShare(Hm.lockOf(K, 'a'), 99) == 1);
+	const a0 = K.active, n1 = Hm.lockNext(K), n2 = Hm.lockNext(K);
+	ok('19. the next-target key goes round the locked ones; a click makes one active', n1 != a0 && n2 == a0 && Hm.lockActive(K, 'b') && K.active == 'b' && !Hm.lockActive(K, 'zz'));
+	far.b = 31000; const e3 = step(4);
+	ok('20. one that goes out of reach is lost, and the active target passes to another locked one', e3.length == 1 && e3[0].id == 'b' && e3[0].what == 'lost' && K.active == 'a' && K.list.length == 1);
+	gone.add('a'); const e4 = step(5); ok('21. one that is no more is lost; with none left there is no active target', e4[0].what == 'lost' && K.active == null && !K.list.length && Hm.lockNext(K) == null && !Hm.lockDrop(K, 'a')) }
+/* ---------- slots (Part 5) ---------- */
+{ const KINDS = {pulse: {name: 'Pulse laser'}, gatling: {name: 'Gatling'}, mining: {name: 'Mining laser'}, missile: {name: 'Missile', homing: 1}, torpedo: {name: 'Torpedo', homing: 1}}, guns = [{kind: 'pulse'}, {kind: 'gatling'}, {kind: 'pulse'}, {kind: 'mining'}, {kind: 'torpedo'}];
+	const c = Hm.slots(guns, KINDS, {missiles: 4, flares: 6}), a = Hm.slots(guns, KINDS, {missiles: 4, flares: 6, analysis: true, scan: true});
+	ok('22. in Combat mode: each kind of weapon one group with its count, then the missiles and the flares with what is left; the mining lasers last and safe; things that home are not a group', c.map(x => x.id).join() == 'g:pulse,g:gatling,missile,flare,g:mining' && c[0].n == 2 && c[0].held && !c[0].safe && c[2].n == 4 && !c[2].held && c[4].safe, c);
+	ok('23. in Analysis mode: the mining lasers first and live, then the scans; the other weapons there and safe; no missiles', a.map(x => x.id).join() == 'g:mining,scan,pulse,g:pulse,g:gatling' && !a[0].safe && a[3].safe && a[4].safe, a);
+	const many = Hm.slots(Array.from({length: 14}, (_, i) => ({kind: 'k' + i})), Object.fromEntries(Array.from({length: 14}, (_, i) => ['k' + i, {name: 'K' + i}])), {missiles: 1, flares: 1});
+	ok('24. never more than ten; no guns, no missiles, no flares: none', many.length == 10 && Hm.slots([], KINDS, {}).length == 0) }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -77,7 +77,8 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
-	bigApproach: ['KeyQ'], bigOrbit: ['KeyW'], bigRange: ['KeyE'], bigAlign: ['KeyA'], bigStop: ['KeyX', 'Backspace'], bigFaster: ['KeyR', 'Equal', 'NumpadAdd'], bigSlower: ['KeyF', 'Minus', 'NumpadSubtract'],
+	bigApproach: ['KeyQ'], bigOrbit: ['KeyW'], bigRange: ['KeyE'], bigAlign: ['KeyA'], bigStop: ['KeyX', 'Backspace'], bigFaster: ['KeyR', 'Equal', 'NumpadAdd'], bigSlower: ['KeyF', 'Minus', 'NumpadSubtract'], bigLock: ['KeyT'], bigUnlock: ['KeyU'], bigNext: ['Tab'], bigOverview: ['KeyB'],
+	bigSlot1: ['Digit1'], bigSlot2: ['Digit2'], bigSlot3: ['Digit3'], bigSlot4: ['Digit4'], bigSlot5: ['Digit5'], bigSlot6: ['Digit6'], bigSlot7: ['Digit7'], bigSlot8: ['Digit8'], bigSlot9: ['Digit9'], bigSlot0: ['Digit0'],
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], orbits: ['F2'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
@@ -1010,12 +1011,12 @@ const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Cl
 const HELMV = {dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
 const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
 const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
-function helmState() { return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null}) }
+function helmState() { return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
 /* the ship changed hands between the two ways of flying: the keys of the one in hand, the view, the pointer let go */
 function helmSwitch() {
 	const on = bigOn(); if (on === game.bigWas) return; game.bigWas = on; RG.bind(St.effective(KEYS, game.settings, on));
 	if (on) { const Hs = helmState(); Hs.wasChase = game.chase; game.chase = true; Hs.order = {k: 'way', dir: Fl.forward(s)}; Hs.sel = null; game.mouseFly = false; try { if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock() } catch (e) {} }
-	else if (game.helm) { game.chase = !!game.helm.wasChase; helmMenuClose(); game.helm = null }
+	else if (game.helm) { game.chase = !!game.helm.wasChase; helmMenuClose(); helmListGone(); game.helm = null }
 }
 function helmView() { const C = helmState().cam; C.free = !C.free; if (!C.free) { C.az = 0; C.el = HELMV.el } else { const B = R.basis(s.q), d = helmDir(B, false, C); C.az = Math.atan2(d[1], d[0]); C.el = Math.asin(Math.max(-1, Math.min(1, d[2]))) } say(tr(C.free ? 'Free-look view' : 'Chase view'), '#9fb0cc') }
 /* the way from the ship to the camera: in Chase from behind it, turned by az about its up and raised by el; in Free-look az about the sky's up from +x */
@@ -1036,7 +1037,40 @@ function helmPick(p) {
 }
 /* the direction in space the pointer points along */
 function helmRay(p) { const cam = game.cam, B = R.basis(cam.q), k = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180); return norm(add(add(B.f, mul(B.r, (p.x - W / 2) / k)), mul(B.u, -(p.y - Hh / 2) / k))) }
-function helmSelect(x) { const Hs = helmState(); Hs.sel = x || null; if (x) { if (x.s) game.tgt = x; else setTarget(x); Snd.cue('tick') } }
+function helmSelect(x) { const Hs = helmState(); Hs.sel = x || null; if (x) { if (x.s) { if (!Hm.lockActive(Hs.locks, x.id) && Hs.locks.active == null) game.tgt = x } else setTarget(x); Snd.cue('tick') } }
+/* ---- targets (Part 5): several locked at once, one of them active; the weapons' target is the active one ---- */
+const helmShip = id => game.npcs.find(n => n.id === id && !n.cs.dead && !n.gone) || null;
+const helmActive = () => { const Hs = game.helm; return Hs && Hs.locks.active != null ? helmShip(Hs.locks.active) : null };
+function helmLock(x) {
+	const Hs = helmState(); x = x || Hs.sel; if (!x || !x.s || !x.cs) { say(tr('Only a ship can be locked: select one'), '#f2a33a'); Snd.cue('refused'); return false }
+	const d = len(sub(x.s.p, s.p)), r = Hm.lockAsk(Hs.locks, x.id, game.t, Hm.lockMost(baseShip || ship), Hm.lockTime(ship.length, x.ship ? x.ship.length : 2 * x.s.radius, d), d);
+	if (r == 'locking') { Snd.cue('tick'); return true }
+	say(tr(r == 'full' ? 'No more targets can be locked: unlock one first' : r == 'far' ? 'Too far to lock' : 'Already locked'), '#f2a33a'); if (r != 'has') Snd.cue('refused'); return false;
+}
+function helmUnlock(x) { const Hs = helmState(), id = x ? x.id : Hs.locks.active; if (id == null || !Hm.lockDrop(Hs.locks, id)) return false; Snd.cue('tick'); return true }
+function helmLocksStep() {
+	const Hs = helmState(), L = Hs.locks;
+	for (const e of Hm.lockStep(L, game.t, id => !helmShip(id), id => { const n = helmShip(id); return n ? len(sub(n.s.p, s.p)) : Infinity })) { const n = helmShip(e.id); if (e.what == 'locked' && n) { say(tr('Locked') + ': ' + tr(tname(n)), '#7fd1a8'); Snd.cue('lock') } else if (e.what == 'lost') { say(tr('Lock lost'), '#9fb0cc') } }
+	const a = helmActive(); if (a) game.tgt = a; else if (game.tgt && game.tgt.kind == 'ship' && Hs.sel !== game.tgt) game.tgt = Hs.sel && Hs.sel.s ? Hs.sel : null;
+}
+/* missiles home on the active target: it is locked, so they have their lock (combat.js launch asks for one) */
+function helmMissileLock(pc) { const a = helmActive(); if (!a) { pc.lock = {id: null, t: 0}; return false } pc.lock = {id: a.id, t: C.COMBAT.lockTime}; return true }
+/* ---- slots (Part 5): weapon groups and what else can be used, on 1 to 0. A group turned on stays on (helm.on); what it then
+   does to the active target is Part 6's. Missiles, flares and the scans are used once each press. ---- */
+function helmSlots() { const pc = game.pcs; if (!pc) return []; const torp = pc.load.guns.filter(g => g.kind == 'torpedo').reduce((a, g) => a + (g.ammo || 0), 0);
+	return Hm.slots(pc.load.guns, C.WEAPONS, {missiles: (pc.load.missiles || 0) + torp, flares: pc.load.flares || 0, analysis: game.mode == 'analysis', scan: M.works(fit, 'sensors')}) }
+function helmSlot(i) {
+	const Hs = helmState(), L = helmSlots(), S0 = L[i]; if (!S0) return false; const pc = game.pcs;
+	if (S0.safe) { say(tr(game.mode == 'analysis' ? 'Analysis mode: weapons safe' : 'Combat mode: the mining lasers are for Analysis mode'), '#9fb0cc'); Snd.cue('refused'); return false }
+	if (S0.held) { if (Hs.on.has(S0.id)) Hs.on.delete(S0.id); else Hs.on.add(S0.id); Snd.cue(Hs.on.has(S0.id) ? 'faOn' : 'faOff'); return true }
+	if (S0.kind == 'scan') { scanNow(); return true } if (S0.kind == 'pulse') { pulse(); return true }
+	if (S0.kind == 'flare') { if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + (k == 1 ? ' missile' : ' missiles') + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } return true }
+	if (S0.kind == 'missile') { const a = helmActive();
+		if (!a) { say(tr('Lock a target first'), '#f2a33a'); Snd.cue('refused'); return false }
+		if (inZone(s.p)) { say(tr('No-fire zone: weapons are locked here'), '#f2a33a'); Snd.cue('refused'); return false }
+		helmMissileLock(pc); if (C.launch(pc, s, {p: a.s.p, v: a.s.v, id: a.id}, game.shots)) { Cl.reveal(game.cloak, game.t); say('Missile away · ' + pc.load.missiles + ' left'); Snd.cue('missile'); if (!a.duel && !En.hostile(game.P, a)) provoke(a); return true } return false }
+	return false;
+}
 const helmTgt = x => x ? {p: thingPos(x), v: x.s ? x.s.v : x.vel || [0, 0, 0], r: thingR(x), f: x.s ? Fl.forward(x.s) : null} : null;
 function helmOrder(o, x) {
 	const Hs = helmState(); if ((o.k == 'approach' || o.k == 'orbit' || o.k == 'range' || o.k == 'align' && !o.dir) && !(x || Hs.sel)) { say(tr('Select something first: click it'), '#f2a33a'); Snd.cue('refused'); return false }
@@ -1051,7 +1085,10 @@ function helmControls(dt) {
 		const z = d('bigFaster') - d('bigSlower'); if (z) game.throttle = Math.max(0, Math.min(1, game.throttle + z * dt * 0.5));
 		if (RG.pressed('bigStop')) helmOrder({k: 'stop'}); if (RG.pressed('bigApproach')) helmOrder({k: 'approach'}); if (RG.pressed('bigAlign')) helmOrder({k: 'align'});
 		if (RG.pressed('bigOrbit')) helmOrder({k: 'orbit', r: Hs.orbitR || Hm.HELM.orbits[2]}); if (RG.pressed('bigRange')) helmOrder({k: 'range', r: Hs.rangeR || Hm.HELM.ranges[2]});
+		if (RG.pressed('bigLock')) helmLock(); if (RG.pressed('bigUnlock')) helmUnlock(); if (RG.pressed('bigNext')) { if (Hm.lockNext(Hs.locks) != null) Snd.cue('tick') } if (RG.pressed('bigOverview')) { Hs.list = !Hs.list; Snd.cue('tick') }
+		for (let i = 0; i < 10; i++) if (RG.pressed('bigSlot' + (i + 1) % 10)) helmSlot(i);
 	}
+	helmLocksStep(); helmList();
 	const o = Hs.order || {k: 'stop'}, about = o.about;
 	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
 	const r = Hm.step(s, o, helmTgt(about), game.throttle * s.spec.vmax, helmBase()); Hs.last = r;
@@ -1072,8 +1109,9 @@ function helmDown(e) {
 	try { hud.setPointerCapture(e.pointerId) } catch (x) {}
 	if (e.button === 1) { helmView(); e.preventDefault(); return true }
 	if (e.button === 2) { helmMenu(p, helmPick(p)); e.preventDefault(); return true }
+	{ const R0 = H.helmSlotRects(W, Hh, helmSlots().length), i = R0.findIndex(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h); if (i >= 0 && e.button === 0) { helmSlot(i); return true } }
 	if (p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y >= b.y - 10 && p.y <= b.y + b.h + 10) { Hs.drag = {bar: true, id: e.pointerId}; game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
-	Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el}; return true;
+	Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el, lock: e.ctrlKey || e.metaKey}; return true;
 }
 function helmMove(e) {
 	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return false; const p = helmPt(e);
@@ -1086,6 +1124,7 @@ function helmUp(e) {
 	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return; Hs.drag = null; if (D.bar || D.moved || e.type != 'pointerup') return;
 	const p = helmPt(e), x = helmPick(p), now = performance.now(), twice = Hs.click && now - Hs.click.t < HELMV.twice * 1000 && Math.hypot(p.x - Hs.click.x, p.y - Hs.click.y) < HELMV.slop * 2;
 	Hs.click = twice ? null : {t: now, x: p.x, y: p.y};
+	if (D.lock) { if (x) { helmSelect(x); helmLock(x) } return }   /* (Ctrl and a click: lock it) */
 	if (twice) { if (x) helmOrder({k: 'approach'}, x); else helmOrder({k: 'way', dir: helmRay(p)}) }
 	else helmSelect(x);
 }
@@ -1096,7 +1135,8 @@ function helmMenu(p, x) {
 	const item = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = label; b.onclick = () => { fn(); helmMenuClose(); hud.focus() }; m.appendChild(b); return b };
 	const row = (label, list, fn) => { const d = document.createElement('div'); d.className = 'hm-row'; const sp = document.createElement('span'); sp.textContent = label; d.appendChild(sp); for (const v of list) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', label + ' ' + helmKm(v)); b.textContent = helmKm(v); b.onclick = () => { fn(v); helmMenuClose(); hud.focus() }; d.appendChild(b) } m.appendChild(d) };
 	if (x) { const h = document.createElement('div'); h.className = 'hm-head'; h.textContent = tr(tname(x)); m.appendChild(h);
-		item(tr('Approach'), () => helmOrder({k: 'approach'}, x)); row(tr('Orbit'), Hm.HELM.orbits, v => { Hs.orbitR = v; helmOrder({k: 'orbit', r: v}, x) }); row(tr('Keep at range'), Hm.HELM.ranges, v => { Hs.rangeR = v; helmOrder({k: 'range', r: v}, x) }); item(tr('Align'), () => helmOrder({k: 'align'}, x)) }
+		item(tr('Approach'), () => helmOrder({k: 'approach'}, x)); row(tr('Orbit'), Hm.HELM.orbits, v => { Hs.orbitR = v; helmOrder({k: 'orbit', r: v}, x) }); row(tr('Keep at range'), Hm.HELM.ranges, v => { Hs.rangeR = v; helmOrder({k: 'range', r: v}, x) }); item(tr('Align'), () => helmOrder({k: 'align'}, x));
+		if (x.s && x.cs) { if (Hm.lockOf(Hs.locks, x.id)) item(tr('Unlock target'), () => helmUnlock(x)); else item(tr('Lock target'), () => { helmSelect(x); helmLock(x) }) } }
 	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
 	item(tr('Stop'), () => helmOrder({k: 'stop'}));
 	const host = hud.parentElement || document.body, hr = hud.getBoundingClientRect(), pr = host.getBoundingClientRect(), k = hr.width / W; host.appendChild(m);
@@ -1110,11 +1150,46 @@ function helmHud(cam) {
 	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
 	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
 	else if (x) { const at = thingPos(x), P = at && project(cam, at); if (P && P.z > 1) out.sel = {x: P.x, y: P.y, r: Math.max(14, Math.min(Hh * 0.45, thingR(x) * P.k / P.z)), ship: !!x.s, name: tr(tname(x)), dist: H.fmtDist(Math.max(0, len(sub(at, s.p)) - thingR(x)))} }
+	out.slots = helmSlots().map((S0, i) => ({key: String((i + 1) % 10), name: S0.kind == 'guns' ? tr(S0.name) : tr(S0.name), n: S0.n, on: S0.held && Hs.on.has(S0.id), safe: S0.safe, held: S0.held}));
+	out.locks = Hs.locks.list.map(l => { const n = helmShip(l.id), P = n && project(cam, n.s.p); return P && P.z > 1 ? {x: P.x, y: P.y, r: Math.max(18, Math.min(Hh * 0.4, n.s.radius * P.k / P.z + 8)), k: Hm.lockShare(l, game.t), active: Hs.locks.active === l.id} : null }).filter(Boolean);
+	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmOrder, helmPick,
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
+/* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
+   A click selects, a second approaches, the right button gives the orders, Ctrl and a click locks. Real buttons, so the
+   keyboard and a screen reader have it. Redrawn twice a second, and only its distances when nothing else changed. ---- */
+const HELML = {every: 0.5, most: 40, min: 760};
+function helmListGone() { const el = document.getElementById('helmList'); if (el) el.remove() }
+function helmRows() {
+	const Hs = helmState(), out = [];
+	for (const x of helmThings()) { const at = thingPos(x); if (!at) continue; const ship1 = !!x.s; if (Hs.tab == 'ships' && !ship1 || Hs.tab == 'places' && ship1) continue;
+		out.push({x, d: Math.max(0, len(sub(at, s.p)) - thingR(x)), ship: ship1, kind: ship1 ? 'ship' : x.kind || 'place', stance: ship1 ? (Hc_stance(x)) : '', name: tr(tname(x))}) }
+	return out.sort((a, b) => a.d - b.d).slice(0, HELML.most);
+}
+const Hc_stance = n => { const st0 = stanceOf(n); return H.STANCE && H.STANCE[st0] || (isHostile(n) ? 'red' : 'amber') };
+function helmList() {
+	const Hs = helmState(), show = helmLive() && Hs.list && W >= HELML.min && !game.radial; let el = document.getElementById('helmList');
+	if (!show) { if (el) el.hidden = true; return } if (el && game.t - (Hs.listAt || -9) < HELML.every && !Hs.listNow) return; Hs.listAt = game.t; Hs.listNow = false;
+	if (!el) { el = document.createElement('div'); el.id = 'helmList'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', tr('Overview')); (hud.parentElement || document.body).appendChild(el);
+		el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('keydown', e => { if (e.key != 'Tab' && e.key != 'Enter' && e.key != ' ') return; e.stopPropagation() });
+		el.addEventListener('pointerdown', e => { const b = e.target.closest('[data-i], [data-tab], [data-do]'); if (!b) return; const R0 = Hs.rows || [];
+			if (b.dataset.tab) { helmState().tab = b.dataset.tab; helmState().listNow = true; return }
+			if (b.dataset.do) { const Hn = helmState(), d = b.dataset.do; if (d == 'approach') helmOrder({k: 'approach'}); else if (d == 'orbit') helmOrder({k: 'orbit', r: Hn.orbitR || Hm.HELM.orbits[2]}); else if (d == 'range') helmOrder({k: 'range', r: Hn.rangeR || Hm.HELM.ranges[2]}); else if (d == 'align') helmOrder({k: 'align'}); else if (d == 'lock') { const x = Hn.sel; if (x && Hm.lockOf(Hn.locks, x.id)) helmUnlock(x); else helmLock() } Hn.listNow = true; return }
+			const r = (helmState().rows || [])[+b.dataset.i]; if (!r) return; const Hn = helmState(), now = performance.now(), twice = Hn.rowClick && Hn.rowClick.x === r.x && now - Hn.rowClick.t < HELMV.twice * 1000; Hn.rowClick = twice ? null : {x: r.x, t: now};
+			if (e.button === 2) { const hr = hud.getBoundingClientRect(); helmSelect(r.x); helmMenu({x: (e.clientX - hr.left) * W / hr.width - 200, y: (e.clientY - hr.top) * W / hr.width}, r.x) }
+			else if (e.ctrlKey || e.metaKey) { helmSelect(r.x); helmLock(r.x) } else if (twice) helmOrder({k: 'approach'}, r.x); else helmSelect(r.x);
+			Hn.listNow = true; e.preventDefault() }) }
+	el.hidden = false; const rows = helmRows(), key = Hs.tab + '|' + rows.map(r => (r.x.id || r.name) + ':' + r.stance + (Hs.sel === r.x ? '*' : '') + (r.ship && Hm.lockOf(Hs.locks, r.x.id) ? (Hs.locks.active === r.x.id ? 'A' : 'L') : '')).join(',') + '|' + (Hs.sel ? 1 : 0); Hs.rows = rows;
+	const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+	if (el.dataset.key !== key) { el.dataset.key = key; const tabs = [['all', 'All'], ['ships', 'Ships'], ['places', 'Places']], sel = Hs.sel, lk = sel && sel.s && Hm.lockOf(Hs.locks, sel.id);
+		el.innerHTML = '<div class="hl-tabs" role="tablist">' + tabs.map(([id, n]) => '<button type="button" role="tab" aria-selected="' + (Hs.tab == id) + '" data-tab="' + id + '">' + esc(tr(n)) + '</button>').join('') + '<span class="hl-n">' + Hs.locks.list.length + '/' + Hm.lockMost(baseShip || ship) + '</span></div>'
+			+ '<div class="hl-rows">' + (rows.length ? rows.map((r, i) => { const l = r.ship && Hm.lockOf(Hs.locks, r.x.id); return '<button type="button" class="hl-row' + (Hs.sel === r.x ? ' sel' : '') + (r.stance ? ' st-' + r.stance : '') + '" data-i="' + i + '"><span class="hl-k">' + (l ? (Hs.locks.active === r.x.id ? '◆' : '◇') : r.ship ? '▸' : r.kind == 'star' ? '✶' : '○') + '</span><span class="hl-nm">' + esc(r.name) + '</span><span class="hl-d" data-d="' + i + '">' + esc(H.fmtDist(r.d)) + '</span></button>' }).join('') : '<p class="hl-none">' + esc(tr('Nothing near')) + '</p>') + '</div>'
+			+ (sel ? '<div class="hl-do">' + [['approach', 'Approach'], ['orbit', 'Orbit'], ['range', 'Keep at range'], ['align', 'Align']].concat(sel.s && sel.cs ? [['lock', lk ? 'Unlock target' : 'Lock target']] : []).map(([d, n]) => '<button type="button" data-do="' + d + '">' + esc(tr(n)) + '</button>').join('') + '</div>' : '') }
+	else for (const sp of el.querySelectorAll('[data-d]')) { const r = rows[+sp.dataset.d]; if (r) sp.textContent = H.fmtDist(r.d) }
+}
 function toggleNightVision() {
 	if (!game.nv && !M.works(fit, 'sensors')) { say('Night vision: the sensors are down', '#e5484d'); Snd.cue('refused'); return }
 	game.nv = !game.nv; say('Night vision ' + (game.nv ? 'on' : 'off'), '#9fb0cc'); Snd.cue(game.nv ? 'faOn' : 'faOff');
@@ -3603,7 +3678,7 @@ function combat(dt) {
 	game.wasHot = pc.hot;
 	const tg = curTarget(), foe = tg && tg.kind == 'ship' && !tg.cs.dead ? {p: game.sub ? C.subPoint(tg.s, tg.ship ? tg.ship.length : 2 * tg.s.radius, game.sub) : tg.s.p, v: tg.s.v, id: tg.id} : null;   /* (0.8.2: at the sub-targeted module) */
 	const hasMsl = pc.load.missiles > 0 || pc.load.guns.some(g => g.kind == 'torpedo' && g.ammo > 0);
-	const wasLocked = game.locked; game.locked = hasMsl && !outOfIt() && C.updateLock(pc, s, foe, dt); if (!hasMsl) pc.lock = {id: null, t: 0};
+	const wasLocked = game.locked; game.locked = hasMsl && !outOfIt() && (bigOn() ? helmMissileLock(pc) : C.updateLock(pc, s, foe, dt)); if (!hasMsl) pc.lock = {id: null, t: 0};
 	if (game.locked && !wasLocked) Snd.cue('lock');
 	/* the triggers (0.3.4): Fire (the left mouse button) the primary guns, Fire secondary (the right) the secondary; with
 	   guns in only one group, either fires them; a gamepad's trigger fires every gun; (0.5.3) touch's FIRE the primary,
@@ -5924,7 +5999,9 @@ function touchLayout() {
 }
 /* the touch radial menu: the keyboard's, with what touch has no button for, and without mouse flight */
 const RADIAL_TOUCH = [['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()], ['flare', 'Flare', () => { game.touch.flare = true }], ['jump', 'Jump', () => requestJump()], ['mode', 'Combat / analysis mode', () => toggleMode()]];
-const radialMain = () => RADIAL.filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
+/* (a big ship: lights, night vision, the cloak and the cruisebreaker are on the wheel as they are for every ship, and only there, their keys being its slots'; what is a small ship's alone is left off) */
+const RADIAL_SMALL = ['mouse', 'fa', 'turrets', 'gear'];
+const radialMain = () => (bigOn() ? RADIAL.filter(([id]) => !RADIAL_SMALL.includes(id)) : RADIAL).filter(([id]) => (id != 'cloak' || Cl.owned(game.P)) && (id != 'turrets' || (game.pcs && C.hasTurrets(game.pcs))) && (id != 'fuel' || (game.P.cargo && game.P.cargo.Fuel > 0)) && (id != 'refine' || ship.refinery > 0) && (id != 'breaker' || !!ship.breaker) && (id != 'breakerSafety' || wingOn()) && (id != 'wake' || wakesOf().length > 0) && (id != 'highwake' || wakesOf(true).length > 0) && (id != 'scope' || game.cruise.on || !!game.scope));   /* (0.7.9: turrets, for a ship that has any) */   /* (0.5.9: the cloaking device, for a pilot who has one) */
 /* (a controller's: first what it has no button for) */
 const RADIAL_PAD = [['mode', 'Combat / analysis mode', () => toggleMode()], ['hostile', 'Nearest hostile', () => game.mode == 'analysis' ? nearestInterest() : nearestHostile()]];
 const radialRing = () => game.radial && game.radial.pad ? [...RADIAL_PAD, ...radialMain()] : radialMain();

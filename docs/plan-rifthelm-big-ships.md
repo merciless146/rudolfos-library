@@ -5,15 +5,15 @@ cockpit, as in Elite. A big ship is commanded: seen from outside, told where to 
 weapons and modules on the number keys, as in EVE Online. With it come an Orbital Strike Suite for supporting Flashpoint's
 ground battles, a box of damage text for every ship, and cheaper insurance. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status (2026-12-30): Parts 1 to 4 are built** (insurance at 2%, #454; the damage box, #455; the helm and the view, the
-pointer, the orders' menu, the speed bar and the two categories of controls, #456). **Parts 3 and 4 are behind a switch that
-is off:** the big ships' way of flying is on only with `big` in the game's address (`...index.html?big`), until Part 7 is in.
-**Next: Part 5,** the overview, targets and slots. Built in Part 4 with what the plan says, and to know: the first-time lesson
-is one of the game's own first-time hints; a second click within 0.4 s is the "double click"; touch and a controller for big
-ships are Part 9, and cruise by the pointer Part 7; the helm's speed is against the port or the world the ship is at, as
-flight assist's is.
-The owner's notes and answers are below. In Part 2 a miss on you is said for the shots of a ship that is attacking you and
-for its turrets when you are the nearest it can bear on; the Marshals' and the Wardens' own turrets say their hits only. Numbers marked *start* are starting values, to be tuned in play.
+**Status (2026-12-30): Parts 1 to 5 are built** (insurance at 2%, #454; the damage box, #455; the helm, the view, the pointer,
+the orders' menu, the speed bar and the two categories of controls, #456; the overview, the locked targets, the slots and the
+wheel, Part 5). **Parts 3 to 5 are behind a switch that is off:** the big ships' way of flying is on only with `big` in the
+game's address (`...index.html?big`), until Part 7 is in. **Next: Part 6,** worked-out turrets (which make the slots' weapon
+groups fire), mining and the collector drones. To know of what is built: the first-time lesson is one of the game's own
+first-time hints; a second click within 0.4 s is the "double click"; touch and a controller for big ships are Part 9, and
+cruise by the pointer Part 7; the helm's speed is against the port or the world the ship is at, as flight assist's is; a
+weapon group turned on in its slot stays on but fires nothing until Part 6; missiles, flares and the scans work from their
+slots now.
 
 ## The owner's words
 
@@ -51,6 +51,35 @@ Answered the same day, before this was written:
 | Orbital strikes: who asks, and what fires? | **The computer's squad leaders and players on the ground ask; the ship's own weapons fire.** |
 | Lights, night vision, cloak and the cruisebreaker are on 1 to 4 today. | On big ships they go **onto the ~ wheel**; the number keys are for weapons and modules. |
 | The names of the two categories of controls | **"XS/S/M Ship Controls"** and **"L/XL/Capital Controls"** (2026-12-29, in place of the note's "Non-Capital Ship Controls"). |
+
+### Decided since (2026-12-30)
+
+The owner, asked whether the new way changes cruisebreaking and mining for these ships (it does: both were steered by hand),
+and offered this plan's answers: "Go with your recommended fixes for everything except add a small change to the "collect"
+order - add an internal module that sends small drones designed specifically for retrieving cargo/ore/escape-pods/etc to
+automatically retrieve cargo within a certain proximity (higher range and more drones at better grades). Make the modules
+exclusive to L/XL/Cap ships and have them replace the tractor beam system used for Medium and below ships."
+
+- **The cruisebreaker's contest is flown by the helm.** Today the one who breaks keeps the other's marker in a ring and the
+  one caught steers a crosshair off the middle: both by hand. In a big ship the pilot gives the order (**Break** on a ship in
+  cruise; **Evade** when caught; yielding stays a key) and how it goes is worked out from the two ships' agility and how well
+  their speeds match, as a turret's hit is. Part 7, item 4.
+- **Collector drones.** An internal module, only for L, XL and Capital hulls: small drones that fetch what floats near the
+  ship by themselves (cargo canisters, ore, escape pods and the like) and bring it to the hold. Better grades reach farther
+  and fly more drones. It is the big ships' way of gathering: **tractor beams are for M and smaller**, and a big hull is no
+  longer offered one (one already fitted: Part 6, item 6). Part 6, items 5 and 6.
+  Then: "Add the option to open a filter window that allows the pilot to select what cargo is targeted and retrieved by
+  the drones when they are deployed", and answers to four questions:
+  - **Sent out** both ways: a numbered slot deploys and recalls them, and a setting sends them by themselves. "If the ship
+    goes into cruise before a drone completes its collection and returns to the ship, the drone is destroyed."
+  - **The filter window:** each good by name, and legal or not. "For piracy, add an option to send drones to target and
+    latch onto an opposing ship's cargo hatch directly to force a malfunction that drops cargo from the targeted ship."
+    (Kinds of thing, and whose a thing is, were offered and not chosen: the drones take what the list says, whoever's it was,
+    with what follows from taking another's as it follows today.)
+  - **Losses:** drones can be destroyed, and a lost one is rebuilt aboard after a few minutes, free.
+  - **A tractor beam already on a big hull** is taken off and its price paid back.
+- **Mining** by a big ship: a rock is selected, the ship told to approach or keep at range, the mining lasers' slot turned on
+  in Analysis mode (on a rock they always land), and the drones gather the ore.
 
 ## Terms
 
@@ -234,6 +263,7 @@ words.
   and the slots; it can be opened again from the help.
 - **Fixed and gimballed weapons on a big ship** become turrets (Part 6, item 2).
 - **Keys 1 to 4 in a big ship** are slots; lights, night vision, the cloak and the cruisebreaker are on the ~ wheel.
+- **A tractor beam on a big hull** is taken off and paid back; its work is the collector drones' (Part 6, items 5 and 6).
 - Small ships lose nothing. Saves are read as they are: nothing in a save needs changing for a big ship to be flown the
   new way, and a save from after can be opened by the game before only as far as any newer save can.
 
@@ -281,6 +311,26 @@ Each part is one pull request (or a few, where said), with its own note. A part'
 3. Missiles and torpedoes on the active target, as today. Mining lasers on a rock always land.
 4. A balance pass: a big ship against its like, against a wing of small ships, and small ships against it, so that none
    of the three is settled before it begins.
+5. **Collector drones** (the owner, 2026-12-30): `collector`, an internal module of size 2, only on L, XL and Capital hulls, in
+   grades E to A. *start*: reach 1.5 km at E to 6 km at A; 2 drones at E to 8 at A; a drone flies at 150 m/s and carries one
+   canister, a tonne of ore or one pod. Without a page first (which drone fetches what, how long it takes), then the game.
+   - **Out and back:** its slot deploys and recalls them; with Settings' "Collector drones: automatic" they go out by
+     themselves when something on the list is in reach and there is room. Recalled, each comes home with what it holds.
+   - **Cruise:** a drone not back aboard when the ship enters cruise is destroyed (what it held is left where it was). The
+     HUD says how many are out before cruise is engaged.
+   - **Lost drones** (shot, or left by cruise) are rebuilt aboard, one at a time, *start* 3 minutes each, free.
+   - **The filter window,** opened from the slot (a long press, or the right button) and from the wheel: every good by name
+     with a tick (and escape pods and salvage as lines of their own, being no goods), "all" and "none", and a switch
+     **"Leave what is illegal here"**. The list is kept with the pilot. The drones take only what is ticked.
+   - **Piracy: "Latch on to its hatch".** An order on a ship that is locked: drones fly to it and fasten on its cargo hatch;
+     *start* each drone fastened for 8 s forces the hatch to fail and a share of its cargo to spill (as a hatch broken by
+     fire spills it today), which the drones then gather by the filter. It is an attack: the ship and the law take it as
+     one, and its guns and its friends can shoot the drones on the way. Not on a ship with its shields up past *start* a
+     half: the shields are brought down first.
+6. **Tractor beams and big hulls** (the owner: refunded): outfitting offers a big hull no tractor beam. One already fitted is
+   taken off when the save is opened and its price paid back in the coin it was bought in, with a message that says so and
+   points to the drones; the computer's big miners are fitted with drones instead. **Breaks:** a tractor beam on an L, XL or
+   Capital hull.
 
 ### Part 7. Going places by order
 1. Dock and Land by order: clearance, then the Autopilot Computer's own flying. A big ship needs no Autopilot Computer
@@ -288,6 +338,10 @@ Each part is one pull request (or a few, where said), with its own note. A part'
    big ships.
 2. Cruise to, and cruise by the pointer and the speed bar; the telescope and the cruisebreaker from the wheel.
 3. Jump to. Following a wing's leader.
+4. **The cruisebreaker by order** (the owner, 2026-12-30): Break on a ship in cruise, from the wheel or its orders; Evade when
+   one takes hold; the contest worked out from the two ships (*start*: the share of the meter a side gains each second from
+   its agility against the other's, and from how near their speeds are), with the same ends as today (pulled out, slipped,
+   yielded, both thrown). A big ship against a small ship's pilot who steers by hand is one side worked out and one steered.
 
 ### Part 8. The computer's big ships
 1. Flown by the helm, firing worked-out turrets; what they choose stays `combat.js`'s.
