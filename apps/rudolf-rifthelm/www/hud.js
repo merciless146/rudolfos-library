@@ -61,6 +61,8 @@ function fmtSpeed(v) {
 }
 function box(ctx, x, y, w, h) { ctx.fillStyle = C.panel; ctx.fillRect(x, y, w, h); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1) }
 function text(ctx, s, x, y, o) { o = o || {}; if (typeof s == 'string' && root.RiftSectors) s = root.RiftSectors.show(s);   /* (an unclaimed system by its sector's name: sectors.js) */ ctx.font = (o.weight || 500) + ' ' + (o.size || 13) + 'px ' + (o.mono ? MONO : SANS); ctx.fillStyle = o.col || C.text; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic'; ctx.fillText(s, x, y) }
+/* where a big ship's speed bar is (the pointer sets it there: play.js helmDown) */
+const helmBar = (W, H) => { const w = Math.min(360, W - 120); return {x: Math.round((W - w) / 2), y: Math.round(H - 150 * (OPT.size || 1) - 34), w, h: 10} };   /* (over the scanner, whatever the HUD's size) */
 function bar(ctx, x, y, w, h, v, col, back) { ctx.fillStyle = back || '#1a2540'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, v)), h) }
 function triangle(ctx, x, y, col) {
 	ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + 11, y + 1); ctx.lineTo(x + 21, y + 19); ctx.lineTo(x + 1, y + 19); ctx.closePath(); ctx.fill();
@@ -381,7 +383,7 @@ function draw(ctx, W, H, h, t) {
 	}
 	/* ---- the reticle (0.5.3: where the nose points, while looking round by touch) ---- */
 	const nose = h.nose;
-	if (!nose || nose.on) { ctx.save(); if (nose) ctx.translate(nose.x - cx, nose.y - cy);
+	if ((!nose || nose.on) && !h.helm) { ctx.save(); if (nose) ctx.translate(nose.x - cx, nose.y - cy);   /* (a big ship is not aimed: no reticle) */
 	ctx.strokeStyle = 'rgba(108,201,232,0.75)'; ctx.lineWidth = 1.4;
 	ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.moveTo(cx - 30, cy); ctx.lineTo(cx - 22, cy); ctx.moveTo(cx + 22, cy); ctx.lineTo(cx + 30, cy); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy - 22); ctx.moveTo(cx, cy + 22); ctx.lineTo(cx, cy + 30); ctx.stroke();
 	ctx.restore() }
@@ -441,7 +443,7 @@ function draw(ctx, W, H, h, t) {
 	   faster shot, when there are two) */
 	if (h.target && h.target.leads) for (const L of h.target.leads) { if (!L.on) continue; ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L.x, L.y - 6); ctx.lineTo(L.x + 6, L.y); ctx.lineTo(L.x, L.y + 6); ctx.lineTo(L.x - 6, L.y); ctx.closePath(); ctx.stroke(); if (L.label) text(ctx, L.label, L.x + 9, L.y + 4, {mono: true, size: 10, weight: 700, col: C.red}) }
 	/* gimballed guns: their circle round the crosshair, and, when a target is in it, the point they're tracking */
-	if (h.gimbal && h.gimbal.r) { ctx.strokeStyle = 'rgba(108,201,232,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, h.gimbal.r, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+	if (h.gimbal && h.gimbal.r && !h.helm) { ctx.strokeStyle = 'rgba(108,201,232,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, h.gimbal.r, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
 	if (h.target && h.target.track) { const P = h.target.track; ctx.strokeStyle = C.cyan; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x, P.y, 9, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(P.x, P.y, 2.5, 0, 7); ctx.fillStyle = C.cyan; ctx.fill() }
 	/* the mass driver's charge: an arc under the crosshair, filling; red once it's held past full (it heats) */
 	if (h.gimbal && h.gimbal.charge > 0) { const k = Math.min(1, h.gimbal.charge), over = h.gimbal.charge > 1; ctx.strokeStyle = over ? C.red : C.amber; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 30, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k)); ctx.stroke() }
@@ -715,6 +717,19 @@ function draw(ctx, W, H, h, t) {
 		ctx.restore(); RiftHUD.nowAt = {x: x * k0, y: (y + dy) * k0, rest: y * k0, w: w * k0, h: hh * k0, wide, up, prog, lines: lines.length, point: {x: px * k0, y: (byy + dy) * k0, col: pc}};
 	} else RiftHUD.nowAt = null;
 	ctx.restore(); W = W0; H = H0;
+	/* ---- a big ship's helm (play.js helmHud; docs/plan-rifthelm-big-ships.md, Part 4): the mark on what is selected, the speed bar
+	   (where the pointer sets it, so not scaled) with the order in hand over it ---- */
+	if (h.helm) {
+		const M = h.helm, b = helmBar(W, H), S = M.sel;
+		if (S) { const r = S.r + 6, n = 9; ctx.save(); ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9; ctx.beginPath();
+			for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(S.x + sx * r, S.y + sy * (r - n)); ctx.lineTo(S.x + sx * r, S.y + sy * r); ctx.lineTo(S.x + sx * (r - n), S.y + sy * r) } ctx.stroke(); ctx.restore();
+			if (!S.ship) text(ctx, S.name + ' · ' + S.dist, S.x, Math.min(b.y - 40, S.y + r + 16), {size: 12, col: C.cyan, align: 'center'}) }   /* (a ship has its target's label already) */
+		ctx.fillStyle = C.panel; ctx.fillRect(b.x - 10, b.y - 26, b.w + 20, b.h + 50); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x - 9.5, b.y - 25.5, b.w + 19, b.h + 49);
+		text(ctx, M.order, b.x, b.y - 9, {size: 12, weight: 600, col: C.text}); text(ctx, M.view, b.x + b.w, b.y - 9, {mono: true, size: 10, col: C.muted, align: 'right'});
+		bar(ctx, b.x, b.y, b.w, b.h, M.speed, C.cyan); ctx.fillStyle = C.text; ctx.fillRect(Math.round(b.x + b.w * M.speed) - 1, b.y - 3, 3, b.h + 6);
+		{ const now = Math.max(0, Math.min(1, M.v / M.vmax)); ctx.fillStyle = C.amber; ctx.fillRect(Math.round(b.x + b.w * now) - 1, b.y + b.h + 2, 2, 5) }
+		text(ctx, TT('Speed') + ' ' + Math.round(M.v) + ' / ' + Math.round(M.vmax * M.speed) + ' m/s', b.x, b.y + b.h + 18, {mono: true, size: 10, col: C.muted});
+	}
 	/* ---- touch controls (0.5.3, touch.js: where the touches land, so not scaled), and the radial menu by touch ---- */
 	if (Tch && h.touch && h.touchUI) Tch.draw(ctx, h.touchUI, h, C, text);
 	if (Tch && h.radial && h.radial.rects) Tch.drawRadial(ctx, W, H, h.radial, C, text, TT('Radial menu') + ' · ' + TT('Tap outside to close'));
@@ -722,6 +737,6 @@ function draw(ctx, W, H, h, t) {
 	ctx.restore();
 }
 
-const RiftHUD = {NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
+const RiftHUD = {helmBar, NOW, WORDS, fitChips, draw, setOptions, OPT, fmtDist, fmtSpeed, COLORS: C, PROFILE, SEG7, lcd, scope, ARC, STANCE, manifest, marks, MARK_REAR};
 if (typeof module != 'undefined') module.exports = RiftHUD; else root.RiftHUD = RiftHUD;
 })(typeof window != 'undefined' ? window : this);

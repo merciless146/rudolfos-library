@@ -58,7 +58,7 @@
 const Ct = window.RiftContracts, Ap = window.RiftAutopilot, Atc = window.RiftTraffic, Te = window.RiftTerrain, Ld = window.RiftLanding, E = window.RiftEconomy, G = window.RiftGalaxy, F = window.RiftFactions, S = window.RiftShips, Fl = window.RiftFlight, M = window.RiftModules,
 	Pi = window.RiftPilot, Cr = window.RiftCareer, Cl = window.RiftCloak, Wg = window.RiftWing, Rd = window.RiftRaids, Sc = window.RiftScene, Me = window.RiftMeshes, Wi = window.RiftWire, Mf = window.RiftManifest, Re = window.RiftRender, H = window.RiftHUD, RG = window.RG,
 	Snd = window.RiftSound, St = window.RiftSettings, Cw = window.RiftCruiseWords, I18 = window.RiftI18n, Sv = window.RiftSave, T = window.RiftTravel, Map = window.RiftMap, Tr = window.RiftTrade, Port = window.RiftPort,
-	C = window.RiftCombat, Dl = window.RiftDamageLog, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
+	C = window.RiftCombat, Hm = window.RiftHelm, Dl = window.RiftDamageLog, Fu = window.RiftFuel, Li = window.RiftLights, Ux = window.RiftUltra, Pa = window.RiftParticles, Cd = window.RiftClouds, Mw5 = window.RiftMapWorld, Sb = window.RiftStrobes, Ar = window.RiftArms, ML = window.RiftMassLock, En = window.RiftEncounters, Ca = window.RiftCanisters, X = window.RiftExplore, Co = window.RiftColonies, O = window.RiftOutfit, Mi = window.RiftMining, Ins = window.RiftInsurance, Rg = window.RiftRings, Du = window.RiftDuel, Tc = window.RiftTouch, Ne = window.RiftNet, ChU = window.RiftChatUI, ChB = window.RiftChat, VoU = window.RiftVoiceUI, As = window.RiftAssaults, Af = window.RiftAirFight, Ob = window.RiftOrbit, Kz = window.RiftCruisers, Wz = window.RiftWingCruise, Np = window.RiftNavPick, Ni = window.RiftNavIcons, Mu = window.RiftMusic, Tl = window.RiftScope, Tv = window.RiftScopeView;
 const {add, sub, mul, dot, len, norm, cross} = Sc.v;
 const Core = window.RiftCore, Mw = window.RiftMaw, Wo = window.RiftWork;   /* (M6.1, docs/plan-rifthelm-core.md: the Core as a place; the Maw drawn right) */
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
@@ -77,6 +77,7 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
+	bigApproach: ['KeyQ'], bigOrbit: ['KeyW'], bigRange: ['KeyE'], bigAlign: ['KeyA'], bigStop: ['KeyX', 'Backspace'], bigFaster: ['KeyR', 'Equal', 'NumpadAdd'], bigSlower: ['KeyF', 'Minus', 'NumpadSubtract'],
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], orbits: ['F2'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
 	hatch: ['KeyI'], fire: ['Semicolon', 'pad:7', 'mouse:0'], fire2: ['Quote', 'mouse:2'], gear: ['KeyL'], missile: ['KeyK', 'pad:6'], flare: ['KeyB'], hostile: ['KeyU'], manifest: ['Comma'],
@@ -176,7 +177,7 @@ function ultraOffer() {
 function applySettings(what) {
 	const S = game.settings, all = !what;
 	if (all || what == 'lang') I18.setLang(I18.resolve(S.lang, RG.lang, navigator.language));
-	if (all || what == 'controls') RG.bind(St.bindings(KEYS, S));
+	if (all || what == 'controls') RG.bind(St.effective(KEYS, S, bigOn()));
 	if (all || what == 'audio') { Snd.setOn(S.audio.on); Snd.setVolumes && Snd.setVolumes(S.audio); Snd.setSpace && Snd.setSpace(S.audio.space); Mu.set({on: S.audio.on && S.audio.music, vol: S.audio.musicVol, ambient: S.audio.ambient, combat: S.audio.combat}) }
 	if (all || what == 'graphics') { const q = lowPower() || S.graphics.quality == 'low' ? 'low' : 'high'; if (q != quality) { quality = q; if (R && scene) meshes() }
 		if (R && scene && !!game.skyUltra != ultraOn()) skySet();   /* (Ultra chosen or left: the sky with or without its nebula and far stars) */
@@ -189,7 +190,7 @@ function applySettings(what) {
 /* the settings, on the pause screen's card */
 function openSettings(back) {
 	const body = $('ovBody'), btns = $('ovBtns'); btns.textContent = '';
-	St.open(body, game.settings, {defaults: KEYS, osLang: () => RG.lang, nav: navigator.language, unblock: n => chat.ui && chat.ui.unblock(n), apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
+	St.open(body, game.settings, {defaults: KEYS, big: BIGFLAG, osLang: () => RG.lang, nav: navigator.language, unblock: n => chat.ui && chat.ui.unblock(n), apply: w => { applySettings(w); persist(); if (w == 'lang') { done.textContent = tr('Done') } }});
 	const done = document.createElement('button'); done.className = 'primary'; done.textContent = tr('Done'); done.dataset.back = 1; done.onclick = () => { body.onclick = body.oninput = body.onchange = null; back() }; btns.appendChild(done); done.focus();
 }
 /* ---------------- start ---------------- */
@@ -294,7 +295,7 @@ async function start() {
 	addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
 	if (Pn) { Pn.press = unlock; Pn.back = () => { if (game.ovKind == 'wing' && !$('ov').hidden) overlay('pause') } }   /* (the wing's screen has no way back of its own) */
 	/* the mouse wheel zooms the open map; in flight it's bindable (0.3.4: 'wheel:up', 'wheel:down') */
-	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (game.scope && !game.radial) { scopeWheel(e.deltaY, e.deltaMode); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
+	hud.addEventListener('wheel', e => { e.preventDefault(); if (game.mapOpen) { map.zoom(Math.exp(e.deltaY * 0.0015)); return } if (helmLive() && !game.navPick && !game.radial) { helmZoom(e.deltaY); return } if (game.navPick) { if (Np.turn(game.navPick, e.deltaY, e.deltaMode)) Snd.cue('tick'); return } if (game.scope && !game.radial) { scopeWheel(e.deltaY, e.deltaMode); return } if (!game.docked && RG.down('target') && Math.abs(e.deltaY) > 0) { subTarget(e.deltaY > 0 ? 1 : -1); return } if (!game.docked) RG.wheel(e.deltaY) }, {passive: false});   /* (0.8.2: T held, the wheel picks a sub-target) */
 	/* mouse buttons in flight, bindable (0.3.4: left fires the primary guns, right the secondary): from the HUD only,
 	   not on the map or while docked; each button on its own (pointer events miss a second button held with a first) */
 	hud.addEventListener('mousedown', e => { if (performance.now() - (chat.click || -1e9) < 400) return; if (game.ptrTouchAt && performance.now() - game.ptrTouchAt < 800) return; if (mouseLock.reclaim(e)) return; if (game.scope && !game.mapOpen && !game.radial && e.button === 0) { scopeClick(); return } if (!game.mapOpen && !game.docked) RG.mouse(e.button, true) });
@@ -901,7 +902,7 @@ function toggleCloak() {
 function cloakDown(why) { if (game.cloak && game.cloak.on) { game.cloak.on = false; if (why) say(why, '#f2a33a') } }
 /* hidden from other ships now (raised, and not shown by firing or a hit) */
 const cloaked = () => !game.duel && Cl.hidden(game.cloak, game.t);
-function toggleView() { game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
+function toggleView() { if (bigOn()) { helmView(); return } game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
 const RADIAL = [['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
 	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
@@ -990,6 +991,130 @@ function orbitsNow(cam) {
 	if (st && charted) put(Tl.portOrbit(st, scene.bodies), 'port');
 	return out.length ? out : null;
 }
+/* ===== a big ship is commanded (docs/plan-rifthelm-big-ships.md, Part 4; helm.js flies it) =====
+   The owner, 2026-12-29: "Camera mode for L/XL ships will be exclusively third-person, able to toggle between Chase & Free-Look";
+   "Left and right click, MMB, click-dragging, etc. will be used to navigate/fly/operate L/XL ships"; and, asked how one is moved:
+   clicking in space, orders on a target, and a speed bar.
+   UNTIL PART 7 IS IN, this is only on with `?big` in the address: the plan turns it on for everyone with going places by order
+   (docking, cruise, jumps), so that no update leaves a big ship half flown by hand.
+   - The view: the camera stands off the ship, HELMV.dist ship lengths out. Chase: its place is kept against the ship's own axes,
+     so it turns with the ship. Free-look: against the sky. A drag turns it, the wheel moves it in and out, the view key or the
+     middle button changes the two.
+   - The pointer: a click selects what is under it (a ship: your target; a world, a port: your navigation target), a second click
+     soon after approaches it; on empty space the second click flies that way. The right button opens the orders.
+   - The speed bar: the throttle, as a bar to click and drag; the order in hand is written over it.
+   game.helm: {order, sel (what is selected), cam: {free, az, el, dist}, drag, menu}. */
+const BIGFLAG = Q.has('big');
+/* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
+const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
+const HELMV = {dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
+const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
+const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
+function helmState() { return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null}) }
+/* the ship changed hands between the two ways of flying: the keys of the one in hand, the view, the pointer let go */
+function helmSwitch() {
+	const on = bigOn(); if (on === game.bigWas) return; game.bigWas = on; RG.bind(St.effective(KEYS, game.settings, on));
+	if (on) { const Hs = helmState(); Hs.wasChase = game.chase; game.chase = true; Hs.order = {k: 'way', dir: Fl.forward(s)}; Hs.sel = null; game.mouseFly = false; try { if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock() } catch (e) {} }
+	else if (game.helm) { game.chase = !!game.helm.wasChase; helmMenuClose(); game.helm = null }
+}
+function helmView() { const C = helmState().cam; C.free = !C.free; if (!C.free) { C.az = 0; C.el = HELMV.el } else { const B = R.basis(s.q), d = helmDir(B, false, C); C.az = Math.atan2(d[1], d[0]); C.el = Math.asin(Math.max(-1, Math.min(1, d[2]))) } say(tr(C.free ? 'Free-look view' : 'Chase view'), '#9fb0cc') }
+/* the way from the ship to the camera: in Chase from behind it, turned by az about its up and raised by el; in Free-look az about the sky's up from +x */
+function helmDir(B, free, C) { const ce = Math.cos(C.el), se = Math.sin(C.el); return free ? [ce * Math.cos(C.az), ce * Math.sin(C.az), se] : norm(add(add(mul(B.f, -ce * Math.cos(C.az)), mul(B.r, ce * Math.sin(C.az))), mul(B.u, se))) }
+function helmCam(B) {
+	const C = helmState().cam, d = helmDir(B, C.free, C), fw = mul(d, -1), up0 = C.free ? [0, 0, 1] : B.u, u1 = Math.abs(dot(fw, up0)) > 0.985 ? (C.free ? [1, 0, 0] : B.f) : up0;
+	const up = norm(sub(u1, mul(fw, dot(u1, fw))));   /* (the up that is square to the way it looks: the ship in the middle of the view) */
+	return {p: add(s.p, mul(d, ship.length * C.dist)), q: Sc.lookRotation(fw, up)};
+}
+function helmZoom(dy) { const C = helmState().cam; C.dist = Math.max(HELMV.near, Math.min(HELMV.far, C.dist * Math.exp(dy * 0.0012))) }
+/* what the pointer is on: the smallest thing whose disc (or HELMV.pick pixels about it) holds the point */
+const helmThings = () => [...game.npcs.filter(n => !n.cs.dead && !n.gone && n.s), ...navList()];
+const thingPos = x => x.s ? x.s.p : posOf(x), thingR = x => x.s ? x.s.radius : x.radius || 0;
+function helmPick(p) {
+	const cam = game.cam; if (!cam) return null; let best = null;
+	for (const x of helmThings()) { const at = thingPos(x); if (!at) continue; const P = project(cam, at); if (!(P.z > 1)) continue; const r = Math.max(HELMV.pick, thingR(x) * P.k / P.z), d = Math.hypot(P.x - p.x, P.y - p.y); if (d <= r && (!best || thingR(x) < thingR(best.x))) best = {x, d} }
+	return best && best.x;
+}
+/* the direction in space the pointer points along */
+function helmRay(p) { const cam = game.cam, B = R.basis(cam.q), k = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180); return norm(add(add(B.f, mul(B.r, (p.x - W / 2) / k)), mul(B.u, -(p.y - Hh / 2) / k))) }
+function helmSelect(x) { const Hs = helmState(); Hs.sel = x || null; if (x) { if (x.s) game.tgt = x; else setTarget(x); Snd.cue('tick') } }
+const helmTgt = x => x ? {p: thingPos(x), v: x.s ? x.s.v : x.vel || [0, 0, 0], r: thingR(x), f: x.s ? Fl.forward(x.s) : null} : null;
+function helmOrder(o, x) {
+	const Hs = helmState(); if ((o.k == 'approach' || o.k == 'orbit' || o.k == 'range' || o.k == 'align' && !o.dir) && !(x || Hs.sel)) { say(tr('Select something first: click it'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (x) helmSelect(x); Hs.order = Object.assign({about: o.k == 'way' || o.k == 'stop' ? null : Hs.sel}, o); if (o.k != 'stop' && game.throttle < 0.05) game.throttle = HELMV.speed; if (o.k == 'stop') game.throttle = 0;
+	if (game.ap) apOff(); helmMenuClose(); Snd.cue('clearance'); return true;
+}
+/* the keys, and the order in hand as inputs for flight */
+function helmControls(dt) {
+	const Hs = helmState(), d = a => RG.down(a) ? 1 : 0, idle = {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: game.throttle, thrust: 0};
+	game.axes = {pitch: 0, roll: 0, yaw: 0}; game.thrIn = 0; if (game.thrown) return Object.assign(idle, {throttle: 0});
+	if (!game.mapOpen && !game.radial && !chatOpen()) {
+		const z = d('bigFaster') - d('bigSlower'); if (z) game.throttle = Math.max(0, Math.min(1, game.throttle + z * dt * 0.5));
+		if (RG.pressed('bigStop')) helmOrder({k: 'stop'}); if (RG.pressed('bigApproach')) helmOrder({k: 'approach'}); if (RG.pressed('bigAlign')) helmOrder({k: 'align'});
+		if (RG.pressed('bigOrbit')) helmOrder({k: 'orbit', r: Hs.orbitR || Hm.HELM.orbits[2]}); if (RG.pressed('bigRange')) helmOrder({k: 'range', r: Hs.rangeR || Hm.HELM.ranges[2]});
+	}
+	const o = Hs.order || {k: 'stop'}, about = o.about;
+	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
+	const r = Hm.step(s, o, helmTgt(about), game.throttle * s.spec.vmax, helmBase()); Hs.last = r;
+	if (o.k == 'approach' && r.done && !o.said) { o.said = true; say(tr('Arrived'), '#7fd1a8') }
+	if (o.k == 'stop' && r.done) { /* (it rests: the order stays, the speed bar is empty) */ }
+	return {pitch: r.input.pitch, roll: r.input.roll, yaw: r.input.yaw, strafe: r.input.strafe, throttle: r.input.throttle, thrust: 0};
+}
+/* the pointer: a press on the speed bar sets it; elsewhere a drag turns the view, a click selects, a second orders */
+const helmBar = () => H.helmBar(W, Hh);
+const helmKm = v => v >= 1000 ? v / 1000 + ' km' : v + ' m';   /* (an order's distance, as it is offered) */
+const helmPt = e => { const p = view.toGame(e.clientX, e.clientY); return {x: p.x, y: p.y} };
+/* what the ship's speed is against: the port it is at, the world whose well it is in (as flight assist has it) */
+const helmBase = () => { const fr = frameNear(); return fr ? Fl.frameAt(fr, s.p).v : [0, 0, 0] };
+function helmDown(e) {
+	const p = helmPt(e), Hs = helmState(), b = helmBar(); helmMenuClose(); hud.focus(); RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse';
+	if (game.radial || chatOpen() || game.navPick) return false;
+	if ((e.pointerType == 'touch' || game.settings.touch.show == 'on') && touchShown()) return false;   /* (touch for big ships: Part 9) */
+	try { hud.setPointerCapture(e.pointerId) } catch (x) {}
+	if (e.button === 1) { helmView(); e.preventDefault(); return true }
+	if (e.button === 2) { helmMenu(p, helmPick(p)); e.preventDefault(); return true }
+	if (p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y >= b.y - 10 && p.y <= b.y + b.h + 10) { Hs.drag = {bar: true, id: e.pointerId}; game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
+	Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el}; return true;
+}
+function helmMove(e) {
+	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return false; const p = helmPt(e);
+	if (D.bar) { const b = helmBar(); game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
+	if (!D.moved && Math.hypot(p.x - D.x, p.y - D.y) > HELMV.slop) D.moved = true;
+	if (D.moved) { Hs.cam.az = D.az - (p.x - D.x) * HELMV.turn * (Hs.cam.free ? 1 : -1); Hs.cam.el = Math.max(-1.45, Math.min(1.45, D.el + (p.y - D.y) * HELMV.turn)) }
+	return true;
+}
+function helmUp(e) {
+	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return; Hs.drag = null; if (D.bar || D.moved || e.type != 'pointerup') return;
+	const p = helmPt(e), x = helmPick(p), now = performance.now(), twice = Hs.click && now - Hs.click.t < HELMV.twice * 1000 && Math.hypot(p.x - Hs.click.x, p.y - Hs.click.y) < HELMV.slop * 2;
+	Hs.click = twice ? null : {t: now, x: p.x, y: p.y};
+	if (twice) { if (x) helmOrder({k: 'approach'}, x); else helmOrder({k: 'way', dir: helmRay(p)}) }
+	else helmSelect(x);
+}
+/* the orders, as a small menu where the right button was pressed: buttons, so a keyboard and a screen reader have them too */
+function helmMenuClose() { const m = document.getElementById('helmMenu'); if (m) m.remove(); if (game.helm) game.helm.menu = null }
+function helmMenu(p, x) {
+	helmMenuClose(); const Hs = helmState(), m = document.createElement('div'); m.id = 'helmMenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', tr('Orders'));
+	const item = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = label; b.onclick = () => { fn(); helmMenuClose(); hud.focus() }; m.appendChild(b); return b };
+	const row = (label, list, fn) => { const d = document.createElement('div'); d.className = 'hm-row'; const sp = document.createElement('span'); sp.textContent = label; d.appendChild(sp); for (const v of list) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', label + ' ' + helmKm(v)); b.textContent = helmKm(v); b.onclick = () => { fn(v); helmMenuClose(); hud.focus() }; d.appendChild(b) } m.appendChild(d) };
+	if (x) { const h = document.createElement('div'); h.className = 'hm-head'; h.textContent = tr(tname(x)); m.appendChild(h);
+		item(tr('Approach'), () => helmOrder({k: 'approach'}, x)); row(tr('Orbit'), Hm.HELM.orbits, v => { Hs.orbitR = v; helmOrder({k: 'orbit', r: v}, x) }); row(tr('Keep at range'), Hm.HELM.ranges, v => { Hs.rangeR = v; helmOrder({k: 'range', r: v}, x) }); item(tr('Align'), () => helmOrder({k: 'align'}, x)) }
+	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
+	item(tr('Stop'), () => helmOrder({k: 'stop'}));
+	const host = hud.parentElement || document.body, hr = hud.getBoundingClientRect(), pr = host.getBoundingClientRect(), k = hr.width / W; host.appendChild(m);
+	m.style.left = Math.max(4, Math.min(hr.width - m.offsetWidth - 4, p.x * k)) + (hr.left - pr.left) + 'px'; m.style.top = Math.max(4, Math.min(hr.height - m.offsetHeight - 4, p.y * k)) + (hr.top - pr.top) + 'px';
+	m.addEventListener('keydown', e => { if (e.key == 'Escape') { helmMenuClose(); hud.focus() } e.stopPropagation() }); m.addEventListener('contextmenu', e => e.preventDefault());
+	Hs.menu = {x: x || null}; const first = m.querySelector('button'); if (first && RG.lastInput != 'mouse') first.focus();
+}
+/* for the HUD: the speed bar, the order in hand in words, the selected thing's mark */
+function helmHud(cam) {
+	if (!bigOn() || game.docked || game.scope || game.landed) return null; const Hs = helmState(), o = Hs.order || {k: 'stop'}, x = Hs.sel, out = {speed: game.throttle, v: len(sub(s.v, helmBase())), vmax: s.spec.vmax, free: Hs.cam.free};
+	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
+	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
+	else if (x) { const at = thingPos(x), P = at && project(cam, at); if (P && P.z > 1) out.sel = {x: P.x, y: P.y, r: Math.max(14, Math.min(Hh * 0.45, thingR(x) * P.k / P.z)), ship: !!x.s, name: tr(tname(x)), dist: H.fmtDist(Math.max(0, len(sub(at, s.p)) - thingR(x)))} }
+	return out;
+}
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmOrder, helmPick,
+	/* (for the tests) where on the page a thing, a direction or the speed bar is */
+	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 function toggleNightVision() {
 	if (!game.nv && !M.works(fit, 'sensors')) { say('Night vision: the sensors are down', '#e5484d'); Snd.cue('refused'); return }
 	game.nv = !game.nv; say('Night vision ' + (game.nv ? 'on' : 'off'), '#9fb0cc'); Snd.cue(game.nv ? 'faOn' : 'faOff');
@@ -2550,7 +2675,8 @@ function update(dt) {
 		else if (J.charge <= 0) { J.tunnel = JUMP.tunnel; game.cruise = {on: false, v: 0, charge: 0}; Snd.cue('jump'); return }
 	}
 	if (rebootStep(dt)) return;
-	const input = Pi.controls(pilot, apStep(controls(dt))), cz = game.cruise;
+	helmSwitch();
+	const input = Pi.controls(pilot, apStep(bigOn() ? helmControls(dt) : controls(dt))), cz = game.cruise;
 	let r = null;
 	if (cz.charge > 0) {
 		const lk = lockAt(s.p, ME); game.lockK = lk.factor;
@@ -3063,6 +3189,7 @@ function tugTone() { const X = cruX(); return X ? {m: X.m, held: X.held} : null 
 const HINT = {gap: 3, kept: 4};
 function hintDue() {
 	const S = game.settings.hints, fresh = id => !S.seen.includes(id), K = game.cru, me = K && game.cruise.on ? K.me : null;
+	if (bigOn() && !game.docked && fresh('bigship')) return 'bigship';
 	if (fresh('wake') && (game.wakes || []).some(w => wakeIn(w) && !w.gone && (w.kind == 'wake' || !w.seen || w == game.nav))) return 'wake';
 	if (!me) return null;
 	if (fresh('cruise')) return 'cruise';
@@ -3073,14 +3200,14 @@ function hintDue() {
 function hintStep(dt) {
 	const S = game.settings.hints; if (!S.on || apart() || !scene) { game.hint = null; return }
 	const h = game.hint; if (cruX() || game.thrown || game.navPick || game.mapOpen || game.jump && game.jump.tunnel != null) return;
-	if (!h) { const id = game.t >= (game.hintAt || 0) && hintDue(); if (id) { const [title, text] = Cw.HINTS[id]; game.hint = {id, title, text, t: 0, secs: Cw.secs(tr(text))} } return }
+	if (!h) { const id = game.t >= (game.hintAt || 0) && hintDue(); if (id) { const [title, text] = id == 'bigship' ? BIGHINT : Cw.HINTS[id]; game.hint = {id, title, text, t: 0, secs: Cw.secs(tr(text))} } return }
 	h.t += dt; if (h.t > HINT.kept && !S.seen.includes(h.id)) S.seen.push(h.id);
 	if (h.t >= h.secs) hintDone();
 }
 function hintDone() { const S = game.settings.hints, h = game.hint; if (!S.seen.includes(h.id)) S.seen.push(h.id); game.hint = null; game.hintAt = game.t + HINT.gap }
 /* what the HUD draws of it */
 function hintHud() {
-	const h = game.hint; if (!h || cruX() || game.thrown || game.navPick) return null; const k = Cw.HINTS[h.id][2];
+	const h = game.hint; if (!h || cruX() || game.thrown || game.navPick) return null; const k = (Cw.HINTS[h.id] || BIGHINT)[2];
 	return {title: tr(h.title), text: tr(h.text, {k: k ? inKey(k) : ''}), more: tr('More: {k}', {k: inKey('help')}), fade: Math.min(1, h.t / 0.4, (h.secs - h.t) / 0.8)};
 }
 /* the HUD's marks for them, in cruise (the one you follow has the navigation target's, with its name) */
@@ -5334,15 +5461,15 @@ function draw() {
 	if (lowPower()) { const due = drawDue(game.drawAt, performance.now()); if (due == null) return; game.drawAt = due }
 	{ const now = performance.now() / 1000; game.dtDraw = Math.min(0.1, Math.max(0.001, now - (game.armsAt || now - 1 / 60))); game.armsAt = now }   /* (0.8.2: the guns' turning, between frames drawn) */
 	/* the cockpit, or (0.4.3) third person: a little above and behind the ship, looking where it looks */
-	const B = R.basis(s.q), cam = game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
-	cam.q = Tc.lookQ(s.q, game.touch);   /* (0.5.3: looking round, by a drag on a touch screen) */
+	const B = R.basis(s.q), cam = bigOn() && !game.scope ? helmCam(B) : game.chase ? {p: add(add(s.p, mul(B.f, -ship.length * VIEW.back)), mul(B.u, ship.length * VIEW.up)), q: s.q} : {p: add(s.p, mul(B.f, ship.length * 0.3)), q: s.q};
+	if (!bigOn()) cam.q = Tc.lookQ(s.q, game.touch);   /* (0.5.3: looking round, by a drag on a touch screen; a big ship's view is its own: helmCam) */
 	if (game.scope) { cam.p = add(s.p, mul(B.f, ship.length * 0.3)); cam.q = Sc.lookRotation(game.scope.f, game.scope.up) }   /* (the telescope: from the nose, the way it looks) */
 	const sun = scene.bodies[0], items = [], glows = [], CB = R.basis(cam.q), kpx = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180); let hole = null;
 	/* how many pixels across a thing of radius r at p looks */
 	/* (a thing behind the camera is out of sight, unless it's so close it reaches round: then in full) */
 	const px = (p, r) => { const d = sub(p, cam.p), z = dot(d, CB.f); return z > 0 ? r / z * kpx : len(d) < 3 * r ? Infinity : 0 };
 	game.lod = {sprites: 0, meshes: 0, station: '', terrain: null};
-	game.camP = cam.p; game.camF = CB.f;   /* (0.8.2: the reticle's way) */
+	game.cam = cam; game.camP = cam.p; game.camF = CB.f;   /* (0.8.2: the reticle's way) */
 	/* (0.8.0) the sound's ears: the camera's facing; and the nearest ships' engines, from where they are */
 	if (Snd.listen) {
 		Snd.listen(CB.f, CB.u, game.chase);
@@ -5714,7 +5841,7 @@ function hudDraw(cam) {
 	const nv = navTarget(), navMark = nv && nv != Tg ? (() => { const p = project(cam, posOf(nv)); return {name: isWake(nv) ? wakeText(nv) : pname(nv), x: p.x, y: p.y, on: p.z > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh, dist: Math.max(0, len(sub(posOf(nv), s.p)) - (nv == st ? 0 : radiusOf(nv) || 0))} })() : null;
 	const system = leg && !game.docked ? sysCard(leg, cam) : null;
 	H.draw(ctx, W, Hh, game.hudData = {
-		orbits: orbitsNow(cam), damage: dmgLines(),
+		orbits: orbitsNow(cam), damage: dmgLines(), helm: helmHud(cam),
 		clock: T.clock(game.day).text, nowPlaying: nowPlaying(),
 		navMark, navPick: navPickHud(), system, cruisers: cruMarks(cam, Tg), wakes: wakeMarks(cam), lowProfile: cz.on && cruLow(), contest: contestHud(cam), hint: hintHud(), thrown: game.thrown ? Math.max(0, game.thrown.until - game.t) : null, ap: game.ap ? tr(game.ap.mode == 'cruise' ? 'CRUISE ASSIST' : 'AUTOPILOT') : null, reboot: fit.reboot > 0 ? fit.reboot : 0,
 		o2: fit.o2 < fit.o2Max - 0.5 ? {left: fit.o2, text: tr('O2') + ' ' + fmtClock(fit.o2), low: fit.o2 < 300} : null,
@@ -5814,8 +5941,9 @@ function pointers() {
 	/* (0.5.3, from #97) with the controls set to On, any pointer works them: on Rudolf OS's first phone (X11) a touch
 	   reaches the game as the mouse. Auto and Off keep the mouse as the mouse */
 	const asTouch = e => e.pointerType == 'touch' || (game.settings.touch.show == 'on' && touchShown());
-	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (game.mapOpen) { map.move(game.ptr); return } if (scopeTouch.F.size && scopeTouch.on(e)) { scopeTouch.move(game.ptr, e.pointerId); return } if (game.scope && !asTouch(e) && (e.movementX || e.movementY)) game.scope.at = null;   /* (the mouse moved: the reticle is its own again) */ if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
+	hud.addEventListener('pointermove', e => { if (mouseLock.move(e)) return; game.ptr = pt(e); if (helmMove(e)) return; if (game.mapOpen) { map.move(game.ptr); return } if (scopeTouch.F.size && scopeTouch.on(e)) { scopeTouch.move(game.ptr, e.pointerId); return } if (game.scope && !asTouch(e) && (e.movementX || e.movementY)) game.scope.at = null;   /* (the mouse moved: the reticle is its own again) */ if (asTouch(e) && game.touchU) Tc.move(Tt, game.touchU, game.ptr, e.pointerId, game.settings.touch.sens) });
 	hud.addEventListener('pointerdown', e => {
+		if (helmLive() && helmDown(e)) return;
 		/* (0.9.112) a press on the view closes chat's line; by the mouse it does nothing else */
 		if (chatOpen()) { chat.ui.close(); if (!asTouch(e)) { chat.click = performance.now(); return } }
 		const p = mouseLock.locked() && game.ptr ? game.ptr : pt(e); game.ptr = p; hud.focus();   /* (0.7.8: locked, the pointer's place is the virtual one; the event's is meaningless) */
@@ -5832,7 +5960,7 @@ function pointers() {
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
 		if (r.act) touchAct(r.act, e.pointerId);
 	});
-	const up = e => { Tc.up(Tt, e.pointerId); if (scopeTouch.F.size) scopeTouch.up(pt(e), e.pointerId, e.type != 'pointerup'); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
+	const up = e => { helmUp(e); Tc.up(Tt, e.pointerId); if (scopeTouch.F.size) scopeTouch.up(pt(e), e.pointerId, e.type != 'pointerup'); if (chat.talkId === e.pointerId) { chat.talkId = null; chat.voice.hold('finger', false) } if (chat.tap) { chat.tap = false; if (e.type == 'pointerup') { chat.ui.open(); return } } if (game.mapOpen) { map.up(pt(e)); return } };
 	hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up);
 	/* a key or a gamepad in use hides the touch controls (Auto); the page hidden lets go of everything */
 	addEventListener('keydown', () => { if (!chatOpen()) game.touchAuto = false }, true);   /* (0.9.112: not a phone's own keyboard, writing a line) */

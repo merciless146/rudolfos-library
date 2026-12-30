@@ -43,6 +43,21 @@ const GROUPS = [
 	['Navigation', ['navList', 'cruise', 'jump', 'dock', 'map', 'route', 'home', 'showOrrery', 'scope', 'orbits']],
 	['Ship', ['hatch', 'lights', 'nightVision', 'cloak', 'systems']],
 	['Interface', ['radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause']]];
+/* (the owner, 2026-12-29: "Controls in settings will have a separate category for L/XL ships that only applies to gameplay for
+   them", the two named "XS/S/M Ship Controls" and "L/XL/Capital Controls"; docs/plan-rifthelm-big-ships.md, Part 4.) A big ship is
+   commanded, not flown (helm.js), so it has its own actions and its own keys:
+   - BIG_GROUPS: the big ships' actions. A key may be used once here and once among the small ships' (Q strafes a fighter and
+     tells a cruiser to approach): only the side of the ship being flown is live (effective).
+   - SHARED: what works the same in every ship (the map, the telescope, chat, pause): a key of these is taken on both sides.
+   Every other action of GROUPS is the small ships' alone. */
+const BIG_GROUPS = [
+	['Orders', ['bigApproach', 'bigOrbit', 'bigRange', 'bigAlign', 'bigStop']],
+	['Speed', ['bigFaster', 'bigSlower']]];
+const SHARED = ['mode', 'map', 'route', 'home', 'showOrrery', 'scope', 'orbits', 'manifest', 'systems', 'hatch', 'radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
+const BIG = BIG_GROUPS.flatMap(g => g[1]);
+const CATEGORY = {small: 'XS/S/M Ship Controls', big: 'L/XL/Capital Controls', both: 'All ships'};
+const sideOf = a => BIG.includes(a) ? 'big' : SHARED.includes(a) ? 'both' : 'small';
+const clash = (a, b) => { const x = sideOf(a), y = sideOf(b); return x == 'both' || y == 'both' || x == y };
 /* the Simple scheme lists only these; the rest are in the radial menu (~), and still work if bound */
 const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'faster', 'slower', 'stop', 'strafeL', 'strafeR', 'strafeU', 'strafeD',
 	'mode', 'fire', 'fire2', 'missile', 'target', 'navTarget', 'navList', 'hostile', 'breaker', 'cruise', 'jump', 'dock', 'map', 'route', 'scope', 'radial', 'view', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
@@ -50,6 +65,7 @@ const SIMPLE = ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight', 'yawLeft', 'yaw
 function applyScheme(S, scheme) { const on = scheme == 'simple'; Object.assign(S.controls, {scheme, autoGear: true, autoLights: on, landAssist: on, autoRoute: on}) }
 const ACTION = {pitchDown: 'Pitch down', pitchUp: 'Pitch up', rollLeft: 'Roll left', rollRight: 'Roll right', yawLeft: 'Yaw left', yawRight: 'Yaw right', faster: 'Throttle up', slower: 'Throttle down', stop: 'Throttle to zero',
 	strafeL: 'Strafe left', strafeR: 'Strafe right', strafeU: 'Strafe up', strafeD: 'Strafe down', fa: 'Flight assist', gear: 'Landing gear', lights: 'Spotlights', nightVision: 'Night vision', cloak: 'Cloaking device', mode: 'Combat / analysis mode', radial: 'Radial menu', fire: 'Fire', fire2: 'Fire secondary', missile: 'Missile', flare: 'Flare', target: 'Target in reticle (hold + wheel: module)', hostile: 'Nearest hostile',
+	bigApproach: 'Approach', bigOrbit: 'Orbit', bigRange: 'Keep at range', bigAlign: 'Align', bigStop: 'Stop', bigFaster: 'Speed up', bigSlower: 'Speed down',
 	navTarget: 'Next navigation target', navList: 'Navigation list (hold + wheel)', scope: 'Telescope (in cruise, at the lowest speed)', orbits: 'Orbital lines', cruise: 'Cruise', jump: 'Jump', dock: 'Request docking', map: 'Star map', route: 'Plot route', home: 'Map: back to you', showOrrery: 'Map: show in orrery', manifest: 'Manifest: cargo or passengers', breaker: 'Cruisebreaker', hatch: 'Cargo hatch', systems: 'Internal systems', view: 'Camera view', mouse: 'Mouse flight', chat: 'Chat: write a line', chatChannel: 'Chat: change channel', talk: 'Talk to your team (hold)', talkRoom: 'Talk to the system (hold)', help: 'Controls help', pause: 'Pause'};
 
 /* how a key or gamepad button reads */
@@ -117,13 +133,16 @@ const NEWER = ['chat', 'chatChannel', 'talk', 'talkRoom', 'breaker'];
 function bindings(defaults, S) {
 	const out = {}; for (const a in defaults) out[a] = (S.controls.keys[a] || defaults[a]).slice();
 	/* (0.9.112) an action newer than the player's own keys does not take a key they had already given to another */
-	for (const a of NEWER) if (out[a] && !S.controls.keys[a]) out[a] = out[a].filter(c => !Object.values(S.controls.keys).some(l => l.includes(c)));
+	for (const a of [...NEWER, ...BIG]) if (out[a] && !S.controls.keys[a]) out[a] = out[a].filter(c => !Object.keys(S.controls.keys).some(b => b != a && clash(a, b) && S.controls.keys[b].includes(c)));
 	return out;
 }
-/* bind a code to an action's slot (0, 1: keys; 2: the gamepad), taking it from any other action that had it */
+/* the keys that are live in the ship being flown: the other side's actions have none (so nothing else need ask which ship it is) */
+function effective(defaults, S, big) { const B = bindings(defaults, S); for (const a in B) { const side = sideOf(a); if (side == (big ? 'small' : 'big')) B[a] = [] } return B }
+/* bind a code to an action's slot (0, 1: keys; 2: the gamepad), taking it from any other action that had it on the same side
+   (clash: a small ship's action and a big ship's may share a key) */
 function rebind(defaults, S, action, slot, code) {
 	const B = bindings(defaults, S), took = [];
-	for (const a in B) if (a != action && B[a].includes(code)) { B[a] = B[a].filter(z => z != code); took.push(a); S.controls.keys[a] = B[a] }
+	for (const a in B) if (a != action && clash(a, action) && B[a].includes(code)) { B[a] = B[a].filter(z => z != code); took.push(a); S.controls.keys[a] = B[a] }
 	const keys = B[action].filter(z => !z.startsWith('pad:')), pads = B[action].filter(z => z.startsWith('pad:'));
 	if (slot == 2) { pads.splice(0, 1, ...(code ? [code] : [])) } else { if (code) keys[slot] = code; else keys.splice(slot, 1) }
 	S.controls.keys[action] = [...new Set([...keys.filter(Boolean), ...pads])];
@@ -173,17 +192,21 @@ function open(el, S, env) {
 			+ row('Landing assist', onOff('controls.landAssist', c.landAssist)) + row('Automatic jumps along a route', onOff('controls.autoRoute', c.autoRoute)) + row('Routes plotted by', pick('controls.routeBy', c.routeBy, [['jumps', T('Fewest jumps')], ['fuel', T('Least fuel')]])) + row('Routes through the Rift (with a phaser)', onOff('controls.routeRift', c.routeRift))
 			+ head('Wing') + row('Breaker safety', onOff('wing.safety', S.wing.safety)) + '<p class="st-note">' + esc(T('While it is on, no cruisebreaker works between you and your wing. A contest between two of a wing needs both to have it off. It changes nothing about other ships.')) + '</p>'
 			+ head('Keyboard and gamepad') + (wait ? '<p class="st-wait">' + esc(T(wait.slot == 2 ? 'Press a key or gamepad button (Esc cancels)' : 'Press a key, a mouse button or the wheel (Esc cancels)')) + '</p>' : '') + (note ? '<p class="st-note">' + esc(note) + '</p>' : '');
-		for (const [g, acts] of GROUPS) {
-			if (simple && !acts.some(a => SIMPLE.includes(a))) continue;
+		/* three categories: the small ships' own, the big ships' own, and what every ship has */
+		const cats = [['small', GROUPS.map(([g, acts]) => [g, acts.filter(a => sideOf(a) == 'small')]), simple], ['big', BIG_GROUPS, false], ['both', GROUPS.map(([g, acts]) => [g, acts.filter(a => sideOf(a) == 'both')]), simple]];
+		/* (env.big: the big ships' way of flying is on. Until it is, docs/plan-rifthelm-big-ships.md Part 7, the page is as it was: no headings, no big ships' keys) */
+		for (const [cat, groups, only] of cats) { if (cat == 'big' && !env.big) continue; if (env.big) out += '<h3 class="st-cat" data-cat="' + cat + '">' + esc(T(CATEGORY[cat])) + '</h3>' + (cat == 'big' ? '<p class="st-note">' + esc(T('A big ship is commanded with the pointer: these keys give its orders. A key may be used once here and once among the keys of the small ships.')) + '</p>' : '');
+		for (const [g, acts] of groups) {
+			if (!acts.some(a => B[a] && (!only || SIMPLE.includes(a)))) continue;
 			out += '<h4>' + esc(T(g)) + '</h4><table class="st-keys"><tr><th></th><th>' + esc(T('Key')) + '</th><th>' + esc(T('Key')) + '</th><th>' + esc(T('Gamepad')) + '</th></tr>';
 			for (const a of acts) {
-				if (!B[a] || (simple && !SIMPLE.includes(a))) continue;
+				if (!B[a] || (only && !SIMPLE.includes(a))) continue;
 				const ks = B[a].filter(z => !z.startsWith('pad:')), pd = B[a].find(z => z.startsWith('pad:'));
 				const cell = (slot, code) => '<td><button class="st-key' + (wait && wait.a == a && wait.slot == slot ? ' on' : '') + '" data-bind="' + a + '" data-slot="' + slot + '">' + esc(code ? keyName(code) : T('Unbound')) + '</button></td>';
 				out += '<tr><td>' + esc(T(ACTION[a])) + '</td>' + cell(0, ks[0]) + cell(1, ks[1]) + cell(2, pd) + '</tr>';
 			}
 			out += '</table>';
-		}
+		} }
 		return out + head('Controls') + row('Mouse sensitivity', range('controls.mouseSens', c.mouseSens, 25, 300, 5, '%')) + row('Mouse left and right', pick('controls.mouseRoll', c.mouseRoll ? 1 : 0, [[0, T('Yaw')], [1, T('Roll')]])) + row('Invert mouse pitch', onOff('controls.invertMouse', c.invertMouse))
 			+ row('Invert gamepad pitch', onOff('controls.invertPad', c.invertPad)) + row('Gamepad dead zone', range('controls.deadzone', c.deadzone, 0, 40, 1, '%'))
 			+ head('Touch controls') + row('Show touch controls', pick('touch.show', S.touch.show, [['auto', T('Auto')], ['on', T('On')], ['off', T('Off')]])) + '<p class="st-note">' + esc(T('Auto shows them on a touch screen, and hides them while a keyboard, mouse or gamepad is in use.')) + '</p>'
@@ -248,6 +271,6 @@ function open(el, S, env) {
 	return {redraw: draw};
 }
 
-const RiftSettings = {SIMPLE, applyScheme, DEFAULTS, GROUPS, ACTION, keyName, sanitise, slim, bindings, rebind, open};
+const RiftSettings = {BIG_GROUPS, SHARED, BIG, CATEGORY, sideOf, effective, SIMPLE, applyScheme, DEFAULTS, GROUPS, ACTION, keyName, sanitise, slim, bindings, rebind, open};
 if (typeof module != 'undefined') module.exports = RiftSettings; else root.RiftSettings = RiftSettings;
 })(typeof window != 'undefined' ? window : globalThis);
