@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights built (2026-12-29, `notes/fp-fe-sway.md`; below); its other gaps are next, then item 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) and dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`) built, both below; its other gaps are next, rockets that lock on first, then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -429,6 +429,17 @@ on a 4K screen, and from 124 m through a sight that shows 20 degrees.
 - *who:* whoever a person plays. The battle works out how much (`u.sway`, in `fp-net.js`'s `OWN`) and the view moves by it; the shot goes where
   the sight is, so over a network it is as honest as the recoil is, which each player's own page adds too. The bots' aim is a roll that knows no
   sight, and is as it was: so are the battles weighed with them.
+
+**Dirt washed off by rain (2026-12-29).** `fp-soil.js`, new. The plan gives no numbers for it; these are the session's, for the owner to overrule:
+- *a level of each kind for each soldier* (mud, snow, dust, ash), as Part 2b item 8 has it; there was one level, of the kind the battle began with. What
+  is drawn is the kind there is most of, not several at once: each look is a model of its own, and every mix would be one more;
+- *rain,* under open sky: a whole coat of dust or ash gone in 120 s, of snow in 90 s, 1.4 times as fast in a storm. Mud still builds from the ground
+  up in it (coated in about eight minutes, as before), but after a minute in the rain what is above the knees is drawn thinned to under half. Mud gathered
+  later, out of the rain, covers that again;
+- *under a roof* nothing is washed, and snow melts off in 150 s, so soldiers in Drift Shafts carry less of it than they did;
+- *when the weather turns* what is gathered turns with it, and after a minute of rain dusty ground stays wet: mud, not dust;
+- *who sees it:* the battle works it out for every soldier alike, and the level, the kind and whether it is rinsed are told to everyone (`fp-net.js`).
+  Bots and numbers know nothing of it: a battle with dirt and one without go the same, step for step.
 
 ### Item 3: the games check
 
@@ -512,6 +523,9 @@ front outside any assault: it can be fought there again, both ships whole, for t
 | `flashpoint_quick` 6, and 8 and 9 after it | 3 runs (12f2b49, d75d2ec, main at c71a694) | **the game**: opening a battle stops a page for as long as it takes to make its field and its models (3.7 s here, with three pages on two cores), and after ten seconds without a word the host gave the newcomer up for lost. It worked the other way too: a host whose page stopped so long lost everyone in the room as the battle began. (Seen here with the page stopped on purpose: the same failure, to the tenth of a second of battle time) | whoever opens a battle has 45 s, until their game has played on for two; the host says that the battle begins before its page makes it; and a page that was stopped itself first reads what was said meanwhile. After that, ten seconds are ten seconds. `flashpoint_quick` 6 stops the third page for 12 s on purpose now; `flashpoint_room_t` 28 to 31 |
 | `rifthelm_airpvp` 2, 7, 12 | 1 run (main at c71a694) | the test: it took the first pilot to come for the one whose game runs the orbit, and on a slow machine the other's page can have the orbit in front of it sooner, and is given it, as it should be (seen here with the first pilot's page stopped as it opens) | it asks whose game runs the orbit; and it waits for the line it reads, where a run that a bot asked for can stand first |
 | `rifthelm_ultra` 8 | 1 run (d75d2ec; green on main at c71a694) | **not known**: with Reduce motion on, two pictures of the sky one after the other differed at 95% of their points. None of 330 pairs here did, 105 of them with the clock made to jump | not mended; the failure prints both pictures' size and light and where the ship looked |
+
+**Read on 2026-12-29:** main was red once more, at 9a7f481, and green at the next four runs that finished (0cf00b3, 23c23e2, 93d66f6, f5cf236). Its three failures
+are other tracks': one of voice's (a touch button missing beside the talk mark; track FC), `rifthelm_carrierguest` 3 (known), and `rifthelm_padnav` 21 (track rt).
 
 The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
 green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder (#411).

@@ -48,6 +48,8 @@ const ORDER = [1, 0, 2, 3, 4, 5, 6, 7], places = mode => mode == 'bulwark' ? 6 :
 const WORD = /^[a-z][a-z0-9-]{0,23}$/, pair = (v, lo, hi) => obj(v) && fin(v.A) && fin(v.B) ? {A: num(v.A, lo, hi), B: num(v.B, lo, hi)} : null;
 /* an independent colony's militia (fp-colony.js militia), as another computer names and colours it */
 const HEX = /^#[0-9a-f]{6}$/i, militia = m => obj(m) && obj(m.cols) && ['field', 'second', 'visor'].every(k => typeof m.cols[k] == 'string' && HEX.test(m.cols[k])) ? {id: 'colony', indep: true, name: text(m.name, 40).trim() || 'Colony', cols: {field: m.cols.field, second: m.cols.second, visor: m.cols.visor}} : null;
+/* the place's dirt (fp-soil.js place) */
+const soil = d => { const f = q => ({kind: q.kind, rate: num(q.rate, 0, 3, 0.45)}), o = f(d); if (obj(d.ground) && typeof d.ground.kind == 'string' && WORD.test(d.ground.kind)) { o.ground = f(d.ground); o.k = num(d.k, 0, 3, 1) } return o };
 /* as another computer sent it: only what the game knows, within reason; null: no battle this game can fight */
 function brief(raw) {
 	if (!obj(raw) || !Object.prototype.hasOwnProperty.call(FIELDS, raw.mode) || !FIELDS[raw.mode].includes(raw.field == null ? null : raw.field) || !Number.isInteger(raw.seed)) return null;
@@ -56,7 +58,7 @@ function brief(raw) {
 		hull: pair(raw.hull, 0, 1), stripped: obj(raw.stripped) ? {A: !!raw.stripped.A, B: !!raw.stripped.B} : null, orbit: obj(raw.orbit) && fin(raw.orbit.c) && fin(raw.orbit.level) ? {c: num(raw.orbit.c, -1, 1), level: num(raw.orbit.level, -1, 1)} : null,
 		raiders: raw.mode == 'raid' ? num(raw.raiders, 1, 4, 2) | 0 : null, mil: raw.mode == 'raid' ? militia(raw.mil) : null, colName: text(raw.colName, 40), pay: raw.mode == 'raid' ? num(raw.pay, 0, 6000, 0) : null,   /* (a colony's defence; pay: what its treasury gives the host, in SU, for a guest's own game to hold its pay to) */
 		ff: !!raw.ff, cap: raw.cap == 'adv' ? 'adv' : null,   /* (0.39.0) the room's rules */
-		dirt: obj(raw.dirt) && typeof raw.dirt.kind == 'string' && WORD.test(raw.dirt.kind) ? {kind: raw.dirt.kind, rate: num(raw.dirt.rate, 0, 3, 0.45)} : null, cond: ['clear', 'haze', 'storm'].includes(raw.cond) ? raw.cond : null, npc: num(raw.npc, 0, 5, 0) | 0, names: {A: names('A'), B: names('B')}, peoples: {A: folk('A'), B: folk('B')},
+		dirt: obj(raw.dirt) && typeof raw.dirt.kind == 'string' && WORD.test(raw.dirt.kind) ? soil(raw.dirt) : null, cond: ['clear', 'haze', 'storm'].includes(raw.cond) ? raw.cond : null, npc: num(raw.npc, 0, 5, 0) | 0, names: {A: names('A'), B: names('B')}, peoples: {A: folk('A'), B: folk('B')},
 		/* whose war, and where: looked up in the galaxy, which is the same in every game */
 		side: typeof raw.side == 'string' && WORD.test(raw.side) ? raw.side : null, foe: typeof raw.foe == 'string' && WORD.test(raw.foe) ? raw.foe : null, star: typeof raw.star == 'string' && /^[\w.:+,/#~-]{1,48}$/.test(raw.star) ? raw.star : null, world: text(raw.world, 48), system: text(raw.system, 48), wtype: text(raw.wtype, 24),
 		day: num(raw.day, 0, 1e7, 0), at: num(raw.at, 0, 1e7, num(raw.day, 0, 1e7, 0))} }

@@ -79,7 +79,7 @@ function claim(raw, o) {
 /* ---------- what is told of a soldier ---------- */
 /* everyone's: places; values as they are; times that run down (told as when they end, so they are told once) */
 const POS = [['x', 100], ['y', 100], ['z', 100], ['yaw', 500], ['pitch', 500], ['vx', 10], ['vy', 10], ['vz', 10]];
-const ALL = ['side', 'i', 'name', 'bot', 'npc', 'out', 'build', 'state', 'weapon', 'crouch', 'onGround', 'lamp', 'cloaked', 'loading', 'reloadEmpty', 'reloadT', 'bashing', 'bashAt', 'firedAt', 'born', 'downAt', 'termAt', 'termBy', 'termHow', 'fireHeld', 'suit',
+const ALL = ['side', 'i', 'name', 'bot', 'npc', 'out', 'build', 'state', 'weapon', 'crouch', 'onGround', 'lamp', 'cloaked', 'loading', 'reloadEmpty', 'reloadT', 'bashing', 'bashAt', 'firedAt', 'born', 'downAt', 'termAt', 'termBy', 'termHow', 'fireHeld', 'suit', 'grime', 'rinsed',
 	'rift', 'kind', 'look', 'h', 'r', 'plates', 'shell', 'seed', 'surged', 'recalled', 'goneAt', 'map', 'loot', 'brace', 'leapAt', 'gone'];
 const ENDS = ['phase', 'reload', 'respawn', 'downT', 'podT', 'stunT'], STEPS = [['raise', 10], ['charge', 20], ['spin', 10], ['vent', 5], ['dirt', 10]];
 /* one's own side's as well */
@@ -177,7 +177,7 @@ function guest(o) {
 		for (const id in tree.u) { const q = tree.u[id]; if (!obj(q)) continue; let u = have.get(id); if (!u) { u = Object.assign(JSON.parse(JSON.stringify(blank)), {id, bot: true, npc: false, walk: 0, fall: 0, stepN: null}); if (q.rift) { u.ammo = {}; u.mods = null; u.charge = null } }
 			const me = id == N.id, before = u.state, w = prev[id]; L.push(u);
 			if (w !== q) { prev[id] = q; const set = (k, v) => { if (!(me && N.me && OWNED.has(k))) u[k] = v };
-				for (const k of ALL) set(k, q[k] === undefined ? (k == 'crouch' || k == 'cloaked' || k == 'bot' || k == 'npc' || k == 'onGround' || k == 'loading' || k == 'bashing' || k == 'fireHeld' || k == 'lamp' || k == 'out' ? false : k == 'firedAt' || k == 'bashAt' ? -9 : null) : q[k]);
+				for (const k of ALL) set(k, q[k] === undefined ? (k == 'crouch' || k == 'cloaked' || k == 'bot' || k == 'npc' || k == 'onGround' || k == 'loading' || k == 'bashing' || k == 'fireHeld' || k == 'lamp' || k == 'out' || k == 'rinsed' ? false : k == 'firedAt' || k == 'bashAt' ? -9 : null) : q[k]);
 				if (!q.rift) { for (const [k] of STEPS) set(k, q[k] || 0); set('pts', Object.assign({kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, q.pts)); for (const [k] of OURS) set(k, q[k] === undefined ? 0 : q[k]); for (const k of SIDE) set(k, q[k] === undefined ? null : q[k]); if (q.ammo) set('ammo', q.ammo); else if (!u.ammo || !u.ammo[u.weapon]) set('ammo', B.fullAmmo(u.suit)); set('mods', q.mods || null); if (q.fitting) set('fitting', q.fitting) }
 				else u.charge = q.charge === undefined ? null : q.charge }
 			for (const k of ENDS) if (!(me && N.me)) u[k] = q[k] === undefined ? 0 : Math.max(0, q[k] - T);

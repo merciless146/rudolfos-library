@@ -70,6 +70,7 @@ const Rd = isNode ? require('./fp-road.js') : root.RiftFpRoad, Dr = isNode ? req
 const Ra = isNode ? require('./fp-raid.js') : root.RiftFpRaid;   /* (0.20.0: a colony's defence against a raid) */
 const Or = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0: the war overhead, in a battle joined to an assault) */
 const Sr = isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0: what orbit does to the ground: strikes and supply drops) */
+const So = isNode ? require('./fp-soil.js') : root.RiftFpSoil;   /* (Stage D, Part D10: dirt, and what the weather does to it) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const EXT0 = [-120, -120, 120, 120];
@@ -169,7 +170,7 @@ function make(opts) {
 			ammo: fullAmmo(suit), nades: suit.nades, medic: i == 1 || i == 4, inj: suit.inj, reviving: null, reviveT: 0, aim: null, aimAt: -9, goal: null, goalAt: -9, walk: R() * 6, born: 0, fall: 0,
 			pts: {kills: 0, assists: 0, deaths: 0, revives: 0, obj: 0, caps: 0, execs: 0}, dmgBy: {}, pace: 0.9 + R() * 0.2, lane: m * [-36, 0, 36, -18, 18, -48, 48, 0][i], spawnPick: null};
 		/* (0.6.0, Part 2b) the people whose body it is (the side's power's; the player's own); dirt, looks only (item 8) */
-		const folk = opts.peoples && opts.peoples[side] || 'balanced'; u.build = mine && seat.build || folk; u.dirt = 0;
+		const folk = opts.peoples && opts.peoples[side] || 'balanced'; u.build = mine && seat.build || folk; So.clean(u);
 		u.mods = Dm.fit(suit); u.air = airOf(suit); u.raise = u.sway = 0; u.bashAt = -9; u.bashing = false;
 		u.place = {name: names[side][i] || side + i, build: folk, suit: place, fitting: placeFit, pace: u.pace};   /* (0.36.0: what a bot has here) */
 		if (suit === BOT_SUITS.lancer) { u.pace *= suit.speed; u.nload = 0 }   /* (0.30.0: a heavy frame's pace; its lancer's coils) */
@@ -452,7 +453,7 @@ function stepSlugs(S) {
 function trail(S, kind, a, b, side) { S.trails.push({kind, a, b, side, t0: S.t, life: kind == 'smoke' ? 1.6 : 0.9}); if (S.trails.length > 240) S.trails.shift() }
 /* an explosion: less with distance, nothing through what stands between; what it kills it terminates */
 function blast(S, x, y, z, radius, dmg, from, side, what) {
-	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6) v.dirt = Math.min(1, (v.dirt || 0) + 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
+	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6 && !v.rift) So.add(S, v, 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
 	if (S.dr) Dr.blast(S, x, y, z, radius, dmg, from, side, what, API);   /* (0.16.0: the convoy in its reach) */
 	for (const v of S.units) { if (spares(S, side, from, v)) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
 		if (S.F.blocked(x, y + 0.3, z, v.x, v.y + chestH(v), v.z)) continue;
@@ -725,7 +726,7 @@ function stepBot(S, u) {
 /* ---------- one step of the battle ---------- */
 function step(S, I) {
 	const t = S.t; I = I || {};
-	if (S.wx && Sk()) S.vis = Sk().wxAt(S.wx, t).vis;
+	const wx = S.wx && Sk() ? Sk().wxAt(S.wx, t) : null; if (wx) S.vis = wx.vis;
 	/* lamps: bots light theirs on a dark night (all but every third, who fight dark); the player's by the controls */
 	if (S.dark > 0.6) for (const u of S.units) if (u.bot) u.lamp = u.state == 'alive' && u.i % 3 != 0;
 	const folk = people(S); for (const p of folk) { const c = ctl(S, I, p); if (c.lamp != null) p.lamp = !!c.lamp }
@@ -736,9 +737,8 @@ function step(S, I) {
 	/* (0.25.0) the player, leading side A, calls a strike or a supply drop on the point they mark (call: {kind, x, z}); (0.36.0) each
 	   side's leader, if a person, and nobody else */
 	if (S.calls && !S.over) for (const p of folk) { const c = ctl(S, I, p).call; if (c && p.state == 'alive' && Sr.leader(S, p.side) == p) { const r = Sr.call(S, p.side, c.kind, c.x, c.z, p.id, API, c.yaw); if (!r.ok) ev(S, 'callno', {id: p.id, kind: c.kind, why: r.why, s: r.s}) } }
-	/* (0.6.0, Part 2b item 8) dirt builds with time alive: the place's rate (1: coated in about eight minutes), half as
-	   much again sprinting, more for going to ground and lying downed; looks only, never seen by bots or in any stat */
-	if (!S.over) { const r0 = S.dirt.rate / 480 * DT; for (const u of S.units) { if (u.state == 'alive') u.dirt = Math.min(1, u.dirt + r0 * (Math.hypot(u.vx, u.vz) > 5.5 ? 1.5 : 1) * (u.crouch ? 1.3 : 1)); else if (u.state == 'downed') u.dirt = Math.min(1, u.dirt + r0 * 2) } }
+	/* (0.6.0, Part 2b item 8) dirt builds with time alive, and rain washes it (fp-soil.js); looks only, never seen by bots or in any stat */
+	if (!S.over) So.step(S, wx, DT);
 	if (S.over) { for (const u of S.units) { u.vx *= 0.9; u.vz *= 0.9; if (u.state != 'alive') u.fall += DT } if (S.dr) Dr.tick(S, API);
 		/* (0.26.0) the sunk carrier's cascade, then its last blast */ const sk = S.sinking; if (sk && !sk.blast && t >= sk.t + SINK.CASCADE) { sk.blast = true; ev(S, 'shipblast', {side: sk.side}) }
 		S.t += DT;   /* (0.16.0: the Dreadnought's cascade, after) */ S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8); trim(S); return }
@@ -822,7 +822,7 @@ function respawn(S, u) {
 	if (!S.bw && !u.refit && u.clones != null && u.suitStd && u.suit != u.suitStd && u.lost >= u.clones) { u.suit = u.suitStd; ev(S, 'stockout', {id: u.id}) }
 	/* (0.10.0, Part 1b item 11) another of the player's fittings, as its stock allows after the clones lost in each */
 	if (u.refit && !u.bot && !S.bw) { if (u.fitPick != null) { if (u.fitPick != u.fit) u.outSaid = false; u.fit = u.fitPick } const q = u.refit(u.fit, u.lostBy); if (q) { u.suit = q.suit; if (q.out && !u.outSaid) { u.outSaid = true; ev(S, 'stockout', {id: u.id}) } } }
-	const su = u.suit; u.mods = Dm.fit(su); u.air = airOf(su); u.raise = u.sway = 0; u.cloakE = su.cloak; u.cloaked = false; u.dirt = 0;   /* (a new clone comes in clean: item 8) */
+	const su = u.suit; u.mods = Dm.fit(su); u.air = airOf(su); u.raise = u.sway = 0; u.cloakE = su.cloak; u.cloaked = false; So.clean(u);   /* (a new clone comes in clean: item 8) */
 	u.hp = su.hp; u.sh = su.sh; u.downs = 0; u.ammo = fullAmmo(su); u.nades = su.nades; u.inj = su.inj; u.reload = 0; u.born = t; u.aim = null; u.crouch = false; u.vx = u.vz = u.vy = 0; u.weapon = primary(su); atRest(u); u.bashAt = -9; u.bashing = false; u.heat = u.vent = 0; u.hotAt = -9;
 	u.node = null; u.post = null; u.way = null; u.hideT = 0; u.hitBy = null;
 	if (S.bw) { const p = Bw.spawn(S, u); u.x = p.x; u.z = p.z; u.y = p.y; u.state = 'alive'; u.phase = PHASE; u.onGround = true; ev(S, 'phasein', {id: u.id, x: p.x, z: p.z, relay: p.relay.i}); u.yaw = Math.PI; u.pitch = 0; return }
