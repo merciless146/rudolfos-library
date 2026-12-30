@@ -384,10 +384,26 @@ function across(star) {
 	const to = star.rift ? 'normal' : 'rift', p = star.rift ? G.fromRift([star.x, star.y, star.z]) : G.toRift([star.x, star.y, star.z]);
 	return G.inRealm(to, () => { for (let R0 = 0.5; R0 < 300; R0 *= 2) { let best = null, bd = 1e9; for (const x of G.starsNear(p[0], p[1], p[2], R0)) { if (x.kind != 'star' || x.heart) continue; const d = Math.hypot(x.x - p[0], x.y - p[1], x.z - p[2]); if (d < bd || (d == bd && String(x.id) < String(best.id))) { bd = d; best = x } } if (best) return best } return null });
 }
+/* (docs/plan-rifthelm-core.md, question 11) with the story done, the Steward's chart knows where the Core's black holes lead by
+   themselves: each to one star of this galaxy outside the Core, drawn by how many stars there are, with worlds; the same every
+   time, one way. There only: any other black hole, and the Maw, as they were. chart: whether this pilot has it (set by the game
+   from the story). A route that crosses into the Rift at one still does */
+let CHART = false; const WAYS = new Map();
+function chart(v) { if (v !== undefined) CHART = !!v; return CHART }
+function charted(star) {
+	if (!CHART || !star || star.rift || star.heart || star.kind != 'black hole' || G.regionAt(star.x, star.y, star.z).name != 'Core') return null;
+	if (WAYS.has(star.id)) return WAYS.get(star.id);
+	const r = G.rng(G.hashStr('story:way:' + star.id)), out = G.inRealm('normal', () => { for (let i = 0; i < 60; i++) {
+		const p = G.sampleGalaxy(1, Math.floor(r() * 1e9))[0]; if (!p || G.regionAt(p.x, p.y, p.z).name == 'Core') continue;
+		for (const R0 of [0.5, 1, 2, 4, 8]) { const s = G.starsNear(p.x, p.y, p.z, R0).filter(x => x.kind == 'star' && !x.heart && G.regionAt(x.x, x.y, x.z).name != 'Core').sort((a, b) => a.d - b.d).slice(0, 12).find(hasPlanets); if (s) return s }
+	} return null });
+	WAYS.set(star.id, out); return out;
+}
 /* may a ship at black hole `from` phase straight to `to`? Both black holes of the Rift, not the same, within reach. {ok, d, why} */
 function phaseLane(from, to) {
 	const bh = x => !!x && (x.kind == 'black hole' || x.heart), d = from && to ? dist(at(from), at(to)) : 0;
 	if (!from || !to || from.id == to.id) return {ok: false, d, why: 'same'};
+	{ const w = charted(from); if (w && w.id == to.id) return {ok: true, d, why: null} }
 	if (!from.rift || !to.rift) return {ok: false, d, why: 'rift'};
 	if (!bh(from) || !bh(to)) return {ok: false, d, why: 'hole'};
 	return d <= WORM.reach ? {ok: true, d, why: null} : {ok: false, d, why: 'far'};
@@ -486,6 +502,6 @@ const CLOCK = {rate: 60, jumpHours: 2, laneHours: 1, phaseHours: 2};
 function clock(day) { const d = Math.floor(day), mins = Math.min(1439, Math.floor((day - d) * 1440 + 1e-6)), h = Math.floor(mins / 60), m = mins % 60, time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return {day: d, h, m, time, text: 'Day ' + d + ' · ' + time} }
 /* a length of time in days, in words: '2 hours', '1 day 6 hours', '45 minutes' */
 function span(days) { const mins = Math.round(days * 1440), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60, w = (n, u) => n + ' ' + u + (n == 1 ? '' : 's'); return [d ? w(d, 'day') : '', h ? w(h, 'hour') : '', !d && m ? w(m, 'minute') : ''].filter(Boolean).join(' ') || '0 minutes' }
-const RiftTravel = {wakened, CLOCK, clock, span, isHole, holesNear, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
+const RiftTravel = {wakened, chart, charted, CLOCK, clock, span, isHole, holesNear, nearestHole, riftLegs, riftRoute, betterRoute, WORM, across, phaseLane, rangeIn, dry, fuelOf, legCost, asteroidSite, ringWorlds, geodeWorld: pl => { const S0 = Sc(); return !!(S0 && S0.geodeWorld && S0.geodeWorld(pl)) }, GEODE_SHARE, POP, portBase, portPop, worldsOf, wildAt, colonisable, government, population, fmtPop, ORBITAL, PORT_ID, portsAt, portById, HAVENS, havens, havensNear, ANCHORAGE, anchorage, TRAVEL, jumpCost, starAt, starNear, misjumpChance, arrival, ownerOf, portFor, lanes, laneOpen, hopsToward, lanePath, nearestBeacon, route, canMake, at, dist};
 if (isNode) module.exports = RiftTravel; else root.RiftTravel = RiftTravel;
 })(typeof window != 'undefined' ? window : this);

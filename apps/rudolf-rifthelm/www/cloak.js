@@ -1,6 +1,5 @@
 /* ===== Rifthelm: the Precursor cloaking device (docs/plan-rifthelm-pilots.md, P4; 0.5.9).
-   - Got only by finishing the main questline with Hardcore on (the M6 link calls award(); until M6 is built, only
-     the tests do). One per pilot, for good: P.cloak marks it as theirs.
+   - Got only by finishing the main questline with Hardcore on (ending.js finish calls award()). One per pilot, for good: P.cloak marks it as theirs.
    - A utility module (outfit.js 'cloak'): fitted in any utility mount, taken out again (it stays theirs, unfitted:
      never stored, sold, traded in or recycled). In one ship at a time: fitted in a stored ship, it's aboard that one.
      Insurance gives it back with the ship (it's part of the fit).

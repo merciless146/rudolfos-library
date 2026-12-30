@@ -14,7 +14,8 @@ nomad or guild carrier can be docked at yet. M6.2 (night lights) was built earli
 story's frame, is built (track K). **M6.4, Act I, is built (2026-12-28, track rs; `echoes.js`, the note `rs-act-one.md`): the
 story is open to players as far as Act I's end.** **M6.5, Act II, is built (2026-12-29, track rs; `vaults.js`, the note
 `rs-act-two.md`): the story is open as far as Act II's end.** **M6.6, Act III, is built (2026-12-29, track rs; `tide.js`, the
-note `rs-act-three.md`): the story is open as far as the Echo's end; how the Lock is set is M6.7, not built.** Numbers are starting values for playtests.
+note `rs-act-three.md`): the story is open as far as the Echo's end.** **M6.7, the endings and after, is built (2026-12-29, track rs; `ending.js`, the
+note `rs-endings.md`): the story can be played to its end.** Left: its words in the other eight languages, and M6.8, the release. Numbers are starting values for playtests.
 
 **The owner's answers (2026-11-25):** the story comes after the ground sites it needs (L4,
 `plan-rifthelm-sites.md`), built first.
@@ -221,7 +222,7 @@ Every ending keeps the Rift open to phasers, and no ending stops the game.
 
 **Status, the story (2026-12-27):** M6.3 is built (track K; `story.js`, the note `tk-story.md`): the state and the save, the
 missions as data with their triggers, the seven mission kinds, the journal (Status screen, pause screen, a route to its
-place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.7 and M6.8: not built.
+place), the Steward contact, the places (the vaults are Nyo, Gemarbreax and Ishivin). M6.8: not built.
 
 **Status, Act I (2026-12-28):** M6.4 is built (track rs; `echoes.js`). `STORY.open` is true and `STORY.built` 1: no mission of
 an act not yet built begins, and a pilot who has finished goes on by themselves once it is (`?story=1` lets the later acts'
@@ -280,6 +281,30 @@ setting" does not begin until it is true (M6.7). As built, where the plan was si
 - **After the Echo** the tide goes on, as with "Leave it", and the journal says the ending is still being made.
 - **In a wing,** all of it is met in the pilot's own galaxy only; a guest sees the ships there, but not the Lock.
 - *Start* values, in `tide.js` `ACT` and `encounters.js` `TIDE`; the fights are not play-tested.
+
+**Status, the endings (2026-12-29):** M6.7 is built (track rs; `ending.js`). `STORY.endings` is true. As built, where the plan was silent:
+- **The choice** is a card of the Steward's at any Precursor anchorage (not the Marshals' at the Rift's Maw). Each way is said in full,
+  asked again before it is done, and cannot be undone. A pilot who told nobody is not offered Give.
+- **Holding the anchorages** ends with the setting, whichever it is: nobody comes to them any more.
+- **Bind.** Every great power −100 as it stands, without the spread between them (each has its own already); the law −10. The peace holds at both
+  Maws and within 5 pc of any anchorage, the woken ones too, so in the whole Core and part of the Hearth. It holds for the pilot alone: a
+  wingmate is still their foe, and so are other ships.
+- **Give.** A power: five missions' standing by the usual spread; its money about 8% stronger, half of that gone in two years, and its enemies'
+  8% weaker, half gone in 60 days. The Marshals: the law +10, the gangs −60, and two of their ships at the Lock. A free port: +120, and three
+  tenths more for the Rift's goods at the woken anchorages, not a fifth. A syndicate: +120, every great power −40, the law −10, and one or two of its
+  ships on one arrival in ten in the powers' space, no foes of the pilot's.
+- **The Deep Archive** opens to a ship that holds still by any dock of the Lock, as the bearings went in, with two lodestones aboard: one
+  blueprint a season (30 days), the same for every pilot, named on the Lock's target card.
+- **The small tide** after Bind: one season in four, half of Act III's odds, and three visits in four at the Maw. With no setting Act III's own tide
+  goes on, as the table above has it.
+- **Charted wormholes.** Since this plan was written every black hole leads across, to the matching place in the other galaxy, not to a random
+  star. With the Lock set, each of the Core's leads instead to one star of its own outside the Core, drawn by how many stars there are, one
+  way; plotted to from there it is one phase. A route that crosses into the Rift at one still does, and the Maw is as it was, so no way is lost.
+- **News** on the powers' bulletin boards for 120 days, and of a tide while it runs. The patron's ports greet the pilot, at most once a day; a
+  syndicate has no port, so its ships do.
+- **Hardcore** (the pilots plan's M6 link): the Lock set with it on ends it, its perks kept, and gives the cloaking device.
+- **In a wing,** the choice, the peace and the charted wormholes are the pilot's own galaxy's only.
+- *Start* values, in `ending.js` `ACT` and `encounters.js` `SMALL` and `BOLD`; not play-tested.
 
 - **`story.js`** (a new model): the acts and missions as data, their triggers, the vaults and the Lock's place, and
   the endings' effects as small changes the other models read (`encounters.js` reads the tide and the Lock's
@@ -433,7 +458,7 @@ The largest of the three. It's what would open the living worlds, and so the gre
 | **M6.4** | Act I: the Steward, lodestones read, the Riftborn on the near side | M6.3, L4.5 | medium · **built** |
 | **M6.5** | Act II: the Core chart, the vaults and their sites, patrons and the rival, woken anchorages | M6.4, L4.2 | large · **built** |
 | **M6.6** | Act III: the tide, holding the anchorages, the Lock, the Echo | M6.5 | large · **built** |
-| **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes if wanted | M6.6 | medium |
+| **M6.7** | The endings and after: the settings' effects, the Deep Archive, seasonal tides, news, charted wormholes | M6.6 | medium · **built** |
 | **M6.8** | Release (its number is the owner's: open question 8) | M6.1–M6.7 | small |
 | A1–A3 | Atmospheres, in three stages ([plan-rifthelm-atmospheres.md](plan-rifthelm-atmospheres.md)) | the owner's word: "Plan only, for now" (2026-12-28) | large each |
 | V1 | Surface vehicles | L4, the owner's decision (question 12) | large |

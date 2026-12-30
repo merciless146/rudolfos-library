@@ -38,8 +38,8 @@ questions are folded in; what is still open is at the end.
   more slots. In a plain browser the kit uses `localStorage` (`rudolf-game:<id>`).
 - **No difficulty setting yet.** Losing the ship goes through insurance (`insurance.js`): the pilot wakes at a port
   with the insured ship, or starts again in a starter ship.
-- **The main questline** is the Core's story, "The Lock" (`plan-rifthelm-core.md`, M6). It is **planned, not
-  built.** The cloak's award hangs on its ending, so the device is built and tested first, and awarded when M6 lands.
+- **The main questline** is the Core's story, "The Lock" (`plan-rifthelm-core.md`, M6). It is **built to its
+  endings** (2026-12-29); setting the Lock with Hardcore on awards the cloak.
 - **Network play** (0.5.2, `net.js`, the relay in `tools/duel-relay`, the LAN service in Rudolf OS) pairs **two**
   games for a duel. Co-op needs four, and the galaxy's state shared.
 
@@ -289,8 +289,8 @@ Hardcore's multiplier comes on top. The difficulty shows on the slot and in the 
   it.
 - **In third person** the pilot sees their own ship as a faint, cool-tinted ghost (render.js: a ghost item, drawn
   at a fixed alpha). Other players seeing it so is P5's (co-op).
-- **The award** is `RiftCloak.award(P)`: nothing in the game calls it yet. The M6 link will, with `hcFinish`, when
-  the main questline is built. The tests call it directly.
+- **The award** is `RiftCloak.award(P)`: called with `hcFinish` when the Lock is set with Hardcore on (the M6 link, 2026-12-29:
+  `ending.js` `finish`).
 - **Tests:** `tests/rifthelm_cloak_t.js` (15, node) and `tests/rifthelm_cloak_browser_t.js` (11, Chromium).
 
 **P5a is built (0.6.0): rooms of four.**
@@ -417,7 +417,7 @@ Hardcore's multiplier comes on top. The difficulty shows on the slot and in the 
 | **P5c** | Missions the host shares with the wing | P5b | M |
 | **P6a** | Co-op roaming apart: a guest away keeps its own system, in the host's galaxy | P5 | M |
 | **P6b** | Wingmates together away from the host: one keeps the system for both | P6a | M |
-| **M6 link** | The questline's end awards the cloak and moves Hardcore to `done` | P4, M6.7 | S |
+| **M6 link** | The questline's end awards the cloak and moves Hardcore to `done` · **built** (2026-12-29) | P4, M6.7 | S |
 
 P3, P4 and P5 can be built at the same time once P1 and P2 are in.
 
