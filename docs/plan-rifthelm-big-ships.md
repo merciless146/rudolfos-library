@@ -5,7 +5,13 @@ cockpit, as in Elite. A big ship is commanded: seen from outside, told where to 
 weapons and modules on the number keys, as in EVE Online. With it come an Orbital Strike Suite for supporting Flashpoint's
 ground battles, a box of damage text for every ship, and cheaper insurance. Part of [plan-rifthelm.md](plan-rifthelm.md).
 
-**Status (2026-12-30): Parts 1 and 2 are built** (insurance at 2%, #454; the damage box, #455). **Next: Part 3,** the helm.
+**Status (2026-12-30): Parts 1 to 4 are built** (insurance at 2%, #454; the damage box, #455; the helm and the view, the
+pointer, the orders' menu, the speed bar and the two categories of controls, #456). **Parts 3 and 4 are behind a switch that
+is off:** the big ships' way of flying is on only with `big` in the game's address (`...index.html?big`), until Part 7 is in.
+**Next: Part 5,** the overview, targets and slots. Built in Part 4 with what the plan says, and to know: the first-time lesson
+is one of the game's own first-time hints; a second click within 0.4 s is the "double click"; touch and a controller for big
+ships are Part 9, and cruise by the pointer Part 7; the helm's speed is against the port or the world the ship is at, as
+flight assist's is.
 The owner's notes and answers are below. In Part 2 a miss on you is said for the shots of a ship that is attacking you and
 for its turrets when you are the nearest it can bear on; the Marshals' and the Wardens' own turrets say their hits only. Numbers marked *start* are starting values, to be tuned in play.
 

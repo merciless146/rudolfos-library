@@ -1122,9 +1122,9 @@ function insurance() {
    where, what is done and what has been learned (story.js journal). Nothing before the story begins */
 function journalBlock() {
 	const Y = window.RiftStory, j = Y ? Y.journal(P()) : null; if (!j) return '';
-	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · begun day ' + j.day : '') + '</p>'
+	return '<div id="journal"><h2>' + esc(Y.text('story.journal')) + ' · ' + esc(j.title) + '</h2><p class="small">' + esc(j.actName) + (j.day != null ? ' · ' + esc(Y.text('story.begun', {d: j.day})) : '') + '</p>'
 		+ (j.current.map(c => '<p><b>' + esc(c.name) + '</b><br><span class="small">' + esc(c.text) + (c.place ? ' · ' + esc(c.place.name) : '') + '</span></p>').join('') || (j.wait ? '' : '<p class="muted">' + esc(Y.text('story.none')) + '</p>')) + (j.wait ? '<p class="muted">' + esc(j.wait) + '</p>' : '')
-		+ (env.storyPlot ? j.current.filter((c, i, l) => c.place && l.findIndex(x => x.place && x.place.star == c.place.star) == i).map(c => '<button class="pt-ghost" data-act="storyplot" data-id="' + esc(c.id) + '">Plot a route to ' + esc(c.place.name) + '</button>').join(' ') : '')
+		+ (env.storyPlot ? j.current.filter((c, i, l) => c.place && l.findIndex(x => x.place && x.place.star == c.place.star) == i).map(c => '<button class="pt-ghost" data-act="storyplot" data-id="' + esc(c.id) + '">' + esc(Y.text('story.plot', {place: c.place.name})) + '</button>').join(' ') : '')
 		+ (j.learned.length ? '<h3>' + esc(Y.text('story.learned')) + '</h3>' + j.learned.map(l => '<p class="small">' + esc(l) + '</p>').join('') : '')
 		+ (j.done.length ? '<p class="muted small">' + esc(Y.text('story.done')) + ': ' + esc(j.done.join(' · ')) + '</p>' : '') + '</div>';
 }
