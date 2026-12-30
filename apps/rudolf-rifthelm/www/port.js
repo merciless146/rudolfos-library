@@ -484,22 +484,27 @@ function corePacks() {
 }
 /* the artificer (artificer.js; docs/plan-rifthelm-crafting.md): at the system's main port, where its technology allows */
 const artAt = () => At.system(P(), env.star, env.ports || [env.port], env.day);
-const artRow = (bp, j, at) => {
-	const me = P(), q = At.quote(me, bp, {level: at.level, hull: env.hullShip, held: Tr.held(me)}), fee = q.fee * rateHere(), poor = !q.why && !Tr.pay(me, fee, here(), env.day, true).ok;
+/* f: for a core module, the size it is made in and whose (artificer.js fitters: a row for each) */
+const artRow = (bp, j, at, f) => {
+	const me = P(), q = At.quote(me, bp, {level: at.level, hull: env.hullShip, size: f && f.size, held: Tr.held(me)}), fee = q.fee * rateHere(), poor = !q.why && !Tr.pay(me, fee, here(), env.day, true).ok, ship = bp.id == 'hull';
+	const btn = (cls, k, off, word) => '<button class="' + cls + '" data-act="bpbuild" data-j="' + j + '"' + k + (off ? ' disabled' : '') + '>' + word + '</button>', price = money(fee, here()) + (q.studied ? ' (studied)' : '');
 	/* (goods missing are marked in their own list) */
-	return '<div class="pt-claim"><div><b>' + esc(O.bpName(bp)) + '</b><span class="muted small">' + esc(At.better(bp, env.hullShip)) + '</span><span class="muted small">' + q.goods.map(g => g.need + '&nbsp;t ' + esc(g.good) + (g.have >= g.need ? '' : ' <span class="bad">(have&nbsp;' + g.have + ')</span>')).join(', ') + '</span>'
-		+ ((q.why && !(q.level && q.short.length)) || poor ? '<span class="small bad">' + esc(q.why || 'Not enough money for the fee.') + '</span>' : '') + '</div><button class="pt-primary" data-act="bpbuild" data-j="' + j + '"' + (q.why || poor ? ' disabled' : '') + '>Make · ' + money(fee, here()) + (q.studied ? ' (studied)' : '') + '</button></div>';
+	return '<div class="pt-claim"><div><b>' + esc(O.bpName(bp)) + '</b><span class="muted small">' + esc(At.better(bp, env.hullShip, f)) + '</span><span class="muted small">' + q.goods.map(g => g.need + '&nbsp;t ' + esc(g.good) + (g.have >= g.need ? '' : ' <span class="bad">(have&nbsp;' + g.have + ')</span>')).join(', ') + '</span>'
+		+ ((q.why && !(q.level && q.short.length)) || poor ? '<span class="small bad">' + esc(q.why || 'Not enough money for the fee.') + '</span>' : '') + (q.level && q.keep ? '<span class="small">' + esc(q.keep) + '</span>' : '') + '</div>'
+		+ (ship ? '<div class="pt-btns">' + btn('pt-primary', '', q.why || poor, 'Make, trading yours in · ' + price) + btn('pt-ghost', ' data-keep="1"', q.why || poor || q.keep, 'Make, and store yours here · ' + price) + '</div>'
+			: btn('pt-primary', f ? ' data-size="' + f.size + '"' : '', q.why || poor, 'Make · ' + price)) + '</div>';
 };
 function artificer() {
 	const at = artAt(), bps = P().blueprints || [], card = (h, t) => '<section class="pt-card" id="ptArtificer"><h2>Artificer' + h + '</h2>' + t + '</section>';
 	if (!at) return '';
 	if (!at.artificer) return card('', '<p class="muted small">None in this system: its technology level is ' + at.level + ', and artificers work ' + (at.level < At.FROM ? 'where it is ' + At.FROM + ' or more' : 'only at ports with storage') + '. Every capital has one, and most living worlds\' stations.' + (bps.length ? ' You hold ' + bps.length + ' blueprint' + (bps.length == 1 ? '' : 's') + '.' : '') + '</p>');
 	if (!At.here(at, env.port)) return card(' · technology level ' + at.level, '<p class="muted small">This system\'s artificer works at its main port, ' + (at.main.surface ? esc(at.main.name) : 'the one in space') + '.</p>');
-	const rows = f => bps.map((bp, j) => f(bp) ? artRow(bp, j, at) : '').join(''), mods = rows(bp => bp.id != 'hull'), ships = rows(bp => bp.id == 'hull');
+	const fits = At.fitters(P(), env.hullShip, env.place, env.day), rowsOf = (bp, j) => !At.isCore(bp) ? artRow(bp, j, at) : (at.level < At.needs(bp) ? fits.slice(0, 1) : fits).map(f => artRow(bp, j, at, f)).join('');
+	const rows = f => bps.map((bp, j) => f(bp) ? rowsOf(bp, j) : '').join(''), mods = rows(bp => bp.id != 'hull'), ships = rows(bp => bp.id == 'hull');
 	return card(' · technology level ' + at.level, '<p class="small">Makes ' + At.makes(at.level) + ', from your blueprints and the goods in your hold.</p>'
 		+ (mods ? '<h3>Modules and weapons</h3>' + mods : '') + (ships ? '<h3>Ships</h3>' + ships : '')
 		+ (bps.length ? '' : '<p class="muted small">You hold no blueprints. A surveyed ruin sometimes gives one for an alien module; the Precursors\' come from the ruins and vaults of the Rift.</p>')
-		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to the size of the ship you are flying, and a Precursor ship takes yours in part-exchange. Modules go to storage here.</p>');
+		+ '<p class="muted small">The blueprint is used up. Recycle the module (at the outfitter) to get it back, with half the goods. A core module is made to a ship\'s size: the one you are flying, or one you have stored at this port. For a Precursor ship, trade yours in or store it here; your cargo comes with you. Modules go to storage here.</p>');
 }
 /* the artifact broker: buys, studies and recycles the finds of the ruins (what is made of blueprints, the artificer makes) */
 function broker() {
@@ -1208,14 +1213,16 @@ function click(e) {
 	if (act == 'claim') { const st = Co.candidates(me, {star: env.star, owner: holder()}, d, env.ship.jump || 0, 10).find(x => x.id == colSel), r = st ? Co.claim(me, {star: env.star, owner: holder()}, st, t.dataset.k, d, env.ship.jump || 0, false, t.dataset.w || undefined) : {ok: false, why: 'Pick a system.'}; env.say(r.ok ? 'Claim filed on ' + st.name + ': fly there by day ' + r.colony.beaconBy + ' and press N near ' + r.colony.world + ' to drop the beacon.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	if (act && act.startsWith('of')) { outfitAct(act, t, me, d); }
 	if (act == 'bpbuild') {
-		const r = At.make(me, +t.dataset.j, artAt(), {port: env.port, hull: env.hullShip, held: Tr.held(me), place: env.place, pay: fee => Tr.pay(me, fee * rateHere(), here(), d)});
+		const size = +t.dataset.size || 0, keep = !!t.dataset.keep, old = env.hullShip.name;
+		const r = At.make(me, +t.dataset.j, artAt(), {port: env.port, hull: env.hullShip, held: Tr.held(me), place: env.place, day: d, size, keep, state: keep ? env.state() : null, pay: fee => Tr.pay(me, fee * rateHere(), here(), d)});
+		if (r.ok && r.stored) { env.onShip(r.hull); env.say('The artificer built the ' + env.ship.name + ', a Precursor hull. Your ' + old + ' is stored here.'); env.cue('docked'); return }
 		if (r.ok && r.hull) {
 			/* a Precursor hull: your ship (and what's fitted beyond stock) goes in part-exchange */
 			const ti = Tr.tradeIn(env.hullShip, env.star, d), extra = O.extra(env.hullShip, me.ship.fit), fit0 = me.ship.fit && JSON.parse(JSON.stringify(me.ship.fit));
 			Tr.receive(me, ti.amount, ti.currency, d); if (extra > 0) Tr.receive(me, extra * 0.8 * rateHere(), here(), d);
 			me.ship.model = r.hull; env.onShip(r.hull); const kc = keepContraband(fit0); if (kc) env.say(kc.slice(2));
 			env.say('The artificer built the ' + env.ship.name + ', a Precursor hull: your old ship went in part-exchange (' + fmt(ti.amount) + ' ' + ti.currency + ').'); env.cue('docked');
-		} else { env.say(r.ok ? 'The artificer made the ' + r.name + ': it\'s in storage, ready to fit at the outfitter.' : r.why); env.cue(r.ok ? 'docked' : 'refused') }
+		} else { env.say(r.ok ? 'The artificer made the ' + r.name + ': it\'s in storage, ' + (size && size != O.layout(env.hullShip).coreSize ? 'to fit at the outfitter once you fly the ship it is for.' : 'ready to fit at the outfitter.') : r.why); env.cue(r.ok ? 'docked' : 'refused') }
 	}
 	/* (L4.3) the Finds */
 	if (act && act.startsWith('art')) {
