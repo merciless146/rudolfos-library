@@ -301,13 +301,18 @@ function assaultPanel(ctx, x, y, w, a) {
    the panels' places round the touch controls (touch.js), worked out once for each screen and HUD size */
 const SCAN_PHONE = [100, 30];
 let placed = null;
-function phonePlaces(W, H, h, k) {
-	const th = h.target && h.target.land ? 138 : 118, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw + ':' + !!h.chat;   /* (0.9.82: room for the target display) */
+function phonePlaces(W, H, h, k, more) {
+	const th = (h.target && h.target.land ? 138 : 118) + more, tw = 210 + (h.target && h.target.wire ? 92 : 0), key = W + 'x' + H + ':' + k + ':' + h.touchUI.k + ':' + h.touchUI.left + ':' + th + ':' + tw + ':' + !!h.chat;   /* (0.9.82: room for the target display) */
 	if (!placed || placed.key != key) placed = {key, at: root.RiftTouch.places(W, H, h.touchUI, {flight: [240 * k, 118 * k], combat: [240 * k, 78 * k], target: [tw * k, th * k], scanner: [(SCAN_PHONE[0] * 2 + 8) * k, (SCAN_PHONE[1] * 2 + 14) * k], chat: h.chat ? [260, 44] : null})};
 	return placed.at;
 }
 /* text in lines (cruisewords.js), where that is loaded */
 const wrapText = (q, room, measure) => root.RiftCruiseWords ? root.RiftCruiseWords.wrap(q, room, measure) : [String(q)];
+/* the target card's docking lines, each in as many rows as it needs (a long one ran off the screen): [{t, line1: is it the first line's}] */
+function dockRows(ctx, d, room, size) {
+	const L = [], put = (q, one) => { if (!q) return; if (root.RiftSectors) q = root.RiftSectors.show(q); ctx.font = (one ? '600' : '500') + ' ' + size + 'px ' + SANS; const w = wrapText(q, room, x => ctx.measureText(x).width); (w.length ? w : ['']).forEach(t => L.push({t, one})) };
+	put(d.line1, true); put(d.line2, false); return L;
+}
 /* (cruise plan, Part 8) a first-time hint: its title, what does more of it, and its text in lines, under the messages. Where
    it is on the screen: RiftHUD.hintAt (a tap there puts it away) */
 let hintLines = null;   /* (its lines, measured once) */
@@ -479,7 +484,10 @@ function draw(ctx, W, H, h, t) {
 	if (phone && h.contest) h = Object.assign({}, h, {scanner: null, combat: null, target: null, system: null});   /* (cruise plan, Part 8: on a phone the contest's meter has the top of the screen, and nothing over it) */
 	const cxk = W / 2, small2 = W < 700 || phone;
 	const lift = side => h.touchUI && h.touchUI.top ? (h.touchUI.top[side] - 8) / k0 : H - 16;
-	const PL = phone ? phonePlaces(W0, H0, h, k0) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
+	/* (the target card is so much taller; on a phone, where the room for it is small, the rows are smaller first, and three fit) */
+	let DR = h.target && h.target.dock ? dockRows(ctx, h.target.dock, phone ? h.target.wire ? 218 : 186 : (small2 ? 210 : 280) - 24, 12) : [], dStep = 18, dSize = 12, more = 0;
+	if (DR.length > 2) { if (phone) { dSize = 10; dStep = 12; DR = dockRows(ctx, h.target.dock, h.target.wire ? 218 : 186, dSize); more = Math.max(0, DR.length - 3) * dStep } else { dStep = 16; more = (DR.length - 2) * dStep } }
+	const PL = phone ? phonePlaces(W0, H0, h, k0, more) : null, at = r => r && {x: r.x / k0, y: r.y / k0, w: r.w / k0, h: r.h / k0};
 	/* sound captions, above the scanner */
 	if (h.captions && h.captions.length) { const cy2 = PL ? at(PL.flight).y - 12 - (h.assault ? 38 : 0) : H - (h.touch ? H - lift('all') + 150 : 150); h.captions.slice(-3).forEach((c, i, a) => { const yy = cy2 - (a.length - 1 - i) * 22; ctx.font = '600 13px ' + SANS; const w = ctx.measureText('[ ' + c.text + ' ]').width + 16; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cxk - w / 2, yy - 15, w, 20); text(ctx, '[ ' + c.text + ' ]', cxk, yy, {align: 'center', size: 13, weight: 600, col: '#ffffff'}) }) }
 	if (h.fps != null) text(ctx, Math.round(h.fps) + ' FPS' + (h.fpsSlow != null ? ' · 1% ' + Math.round(h.fpsSlow) + ' MS' : ''), W - 16, 14, {mono: true, size: 10, col: C.muted, align: 'right'});
@@ -579,19 +587,19 @@ function draw(ctx, W, H, h, t) {
 	}
 	/* ---- bottom right: target ---- */
 	if (h.target) {
-		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = T.land ? 138 : 118, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
+		const T = h.target, w = PL ? at(PL.target).w : small2 ? 210 : 280, th = (T.land ? 138 : 118) + more, x = PL ? at(PL.target).x : W - w - 16, y = PL ? at(PL.target).y : H - th - (h.touch ? H - lift('right') : 16);
 		box(ctx, x, y, w, th);
 		if (T.manifest && !PL) T.manifestAt = {x, w, h: manifest(ctx, x, y - 8, w, T.manifest, H < 640 ? 4 : 7), y: y - 8};   /* (0.9.83; a phone has the one line below) */
 		const inBox = !!(PL && T.wire), xr = x + w - 12 - (inBox ? 92 : 0);   /* (0.9.82: a phone's target display, in the box's right end) */
 		if (inBox) { scope(ctx, x + w - 46, y + 66, 30, T, null); T.scopeAt = {x: x + w - 46, y: y + 66, r: 30} }
-		if (T.land) text(ctx, T.land.line, x + 12, y + 128, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
+		if (T.land) text(ctx, T.land.line, x + 12, y + 128 + more, {size: 11, col: T.land.ok ? C.green : C.muted, weight: 600});
 		text(ctx, (T.kind + (PL && T.cargoLine ? ' · ' + T.cargoLine : '')).toUpperCase(), x + 12, y + 20, {mono: true, size: 11, col: C.muted});
 		text(ctx, T.name, x + 12, y + 42, {size: 16, weight: 600});
 		text(ctx, fmtDist(T.dist), x + 12, y + 66, {mono: true, size: 14});
 		text(ctx, (T.closing >= 0 ? '▼ ' : '▲ ') + fmtSpeed(Math.abs(T.closing)), xr, y + 66, {mono: true, size: 12, col: C.muted, align: 'right'});
 		if (T.sub) text(ctx, T.sub.name + ' ' + Math.round(T.sub.hp * 100) + '%', xr, y + 88, {size: 11, col: T.sub.hp > 0 ? C.cyan : C.red, weight: 600, align: 'right'});   /* (0.8.2: the sub-target) */
 		if (T.bars) { text(ctx, T.bars.what, x + 12, y + 88, {size: 11, col: T.hostile ? C.red : C.muted, weight: 600}); if (!(T.wire && T.pool)) { bar(ctx, x + 12, y + 96, w - 24, 6, T.bars.shield, C.cyan); bar(ctx, x + 12, y + 106, w - 24, 6, T.bars.hull, T.bars.hull < 0.3 ? C.red : C.green) } }   /* (0.9.82: the half rings show them) */
-		if (T.dock) { const d = T.dock; text(ctx, d.line1, x + 12, y + 90, {size: 12, col: d.col || C.text, weight: 600}); if (d.line2) text(ctx, d.line2, x + 12, y + 108, {size: 12, col: C.muted}) }
+		DR.forEach((q, i) => text(ctx, q.t, x + 12, y + (dSize < 12 ? 87 : 90) + i * dStep, {size: dSize, col: q.one ? T.dock.col || C.text : C.muted, weight: q.one ? 600 : 500}));
 		if (T.note) text(ctx, T.note, x + 12, y + 108, {size: 12, col: C.muted});   /* (0.9.87) */
 	}
 	/* ---- the radial menu (held on ~): its functions round a ring, the one pointed at lit ---- */

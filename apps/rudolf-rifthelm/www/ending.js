@@ -14,7 +14,7 @@
    - The Core's black holes lead to fixed places by the Steward's chart (travel.js charted).
    - Finished with Hardcore on (finish): Hardcore is done, its perks kept, and the Precursor cloaking device is the pilot's
      (docs/plan-rifthelm-pilots.md, "M6 link").
-   The words are keys of story.js's TEXT, in English first. Pure functions on plain data: tests/rifthelm_ending_t.js.
+   The words are keys of story.js's TEXT, in English here (the other languages: storywords/). Pure functions on plain data: tests/rifthelm_ending_t.js.
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -69,13 +69,14 @@ Object.assign(Y.TEXT, {
 	'story.news.small': 'Riftborn have been seen this side of the Maw again: a small tide, as in one season of four. It ends on day {d}.',
 	'story.news.risen': 'The Riftborn are crossing in numbers: at the Maw, among the Core’s stars, and now and then at the edge of the Hearth.',
 	'story.greet.seal': '{port}: “We have heard who shut the door at the Maw. Welcome, {name}.”', 'story.greet.bind': '{port}: “{name}. We have heard what the Riftborn call you. You are welcome here still, whatever is said elsewhere.”', 'story.greet.give': '{port}: “{name}. What you sent us is still being read. Welcome.”',
+	'story.greet.marshals': 'Marshals',
 	'story.greet.bold': '{who}: “We know your ship, {name}. Go on: we are here for the others.”',
 	'story.way': 'By the Steward’s chart this wormhole leads to {name}.', 'story.way.card': 'By the chart, to {name}',
 	'story.hardcore': 'Hardcore is finished: the story is done. Its rewards and its merchant stay yours, and a ship lost no longer ends this pilot', 'story.cloak': 'The Lock leaves something in your ship: the Precursor cloaking device, yours for good', 'story.cloak.fit': 'There was no free utility mount for it: fit it at an outfitter'});
 
 /* ---------- the choice ---------- */
 const kindOf = Td.kindOf, whoOf = P => V.nameOf(P.story && P.story.p);
-const fill = (P, more) => Object.assign({who: whoOf(P), Who: Cap(whoOf(P)), name: P.name || 'pilot', pc: ACT.pc, bind: '−' + Math.abs(ACT.bind), k: ACT.stones}, more);
+const fill = (P, more) => Object.assign({who: whoOf(P), Who: Cap(whoOf(P)), name: P.name || t('story.pilot'), pc: ACT.pc, bind: '−' + Math.abs(ACT.bind), k: ACT.stones}, more);
 /* the ways this pilot may set it: [{id, name, text}]; none until the Echo is beaten, and none once it is set. Give wants somebody to
    give to */
 function options(P) {
@@ -146,11 +147,11 @@ const openLine = day => t('story.archive.open', {what: O.bpName(gift(day)), k: A
 /* the Steward's words, over Act III's (tide.js said): {now, before}. Once it is quiet, only what it said before */
 function said(P, day) {
 	const o = Td.said(P, day), s = setting(P); if (on(P, 'setting')) return {now: o.now.concat(t('story.say.setting')), before: o.before}; if (!s) return o;
-	return {now: s == 'bind' ? [t('story.say.bound')].concat(open(P, day) ? [t('story.say.archive')] : []) : [], before: o.before.concat(o.now, t('story.call.set.' + s, fill(P)).replace(/^Steward: /, ''))};
+	return {now: s == 'bind' ? [t('story.say.bound')].concat(open(P, day) ? [t('story.say.archive')] : []) : [], before: o.before.concat(o.now, t('story.call.set.' + s, fill(P)).replace(/^[^“«„「]*/, ''))};
 }
 /* (an anchorage to go to: one that never fell quiet, else the one that did longest ago) */
 Y.WHERE.setting = P => { const f = P.story.f, w = P.story.w, i = w.map((id, k) => k).sort((a, b) => (f['q' + a] == null ? -1 : f['q' + a]) - (f['q' + b] == null ? -1 : f['q' + b]) || a - b)[0], x = i == null ? null : X.starById(w[i]); return x ? {star: x.id, name: x.name, text: t('story.m.setting.where', {place: x.name})} : null };
-Y.WHERE.archive = P => setting(P) ? {star: 'heart', name: 'The Maw', text: t('story.m.archive.do', {days: F.SEASON_DAYS, k: ACT.stones})} : null;
+Y.WHERE.archive = P => setting(P) ? {star: 'heart', name: t('story.maw'), text: t('story.m.archive.do', {days: F.SEASON_DAYS, k: ACT.stones})} : null;
 /* the bulletin boards' news of it: [lines] */
 function news(P, day) {
 	const s = setting(P), d = setDay(P), out = [];
@@ -163,7 +164,7 @@ function news(P, day) {
 function greet(P, port, day) {
 	const s = setting(P), k = s ? kindOf(P) : null; if (!k || !port) return null;
 	const theirs = k == 'power' ? port.owner == String(P.story.p).split(':')[1] : k == 'marshals' ? !!port.maw : k == 'freeport' ? !!port.woken : false; if (!theirs || P.story.f.gr == Math.floor(day)) return null;
-	P.story.f.gr = Math.max(0, Math.floor(day)); return t('story.greet.' + s, fill(P, {port: k == 'freeport' ? fill(P).Who : k == 'marshals' ? 'Marshals' : port.name || fill(P).Who}));
+	P.story.f.gr = Math.max(0, Math.floor(day)); return t('story.greet.' + s, fill(P, {port: k == 'freeport' ? fill(P).Who : k == 'marshals' ? t('story.greet.marshals') : port.name || fill(P).Who}));
 }
 const hail = P => t('story.greet.bold', fill(P, {who: fill(P).Who}));
 

@@ -10,7 +10,7 @@
      Beaten, or its port warned, it is over; the pilot's standing with that power rises, and by the usual spread.
    The act ends with both done; the third read begins Act II (vaults.js) at once.
    The place is kept as the story's n, a star's id. Nothing here fails or runs out. The words are keys of story.js's TEXT, in
-   English first (the owner: the other languages in a following PR).
+   English here; the other languages are in storywords/.
    Pure functions on plain data: tests/rifthelm_echoes_t.js. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -23,7 +23,7 @@ const G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions')
 const ACT = {crew: ['M', 'S', 'S'], off: 150000, spring: 14000, back: [2500, 5000], pay: 15000, rep: {fight: 2, warn: 1}, look: [0.06, 0.12, 0.25, 0.5, 1, 2, 4, 8], havens: [12, 20, 40]};
 const at = s => [s.x, s.y, s.z], len = a => Math.hypot(a[0], a[1], a[2]), add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map(v => v * k), norm = a => mul(a, 1 / (len(a) || 1)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
-const the = id => { const f = F.byId(id); return f ? 'the ' + f.name.replace(/^The /, '') : 'whoever holds it' };
+const the = id => { const f = F.byId(id); return f ? Y.the(f.name) : Y.text('story.whoever') };
 const on = (P, id) => !!(P.story && P.story.m[id] === 1), done = (P, id) => !!(P.story && P.story.m[id] === 2);
 
 /* ---------- the words ---------- */
@@ -55,7 +55,7 @@ const t = Y.text, Cap = s => s.replace(/^./, c => c.toUpperCase());
 /* a place's name, from its star's id */
 const starOf = id => typeof id == 'string' && id ? X.starById(id) : null;
 /* what fills the words: the vaults, and the near side's place */
-function fill(P, more) { const v = Y.places().vaults, s = starOf(P.story && P.story.n); return Object.assign({v0: v[0].name, v1: v[1].name, v2: v[2].name, place: s ? s.name : 'the Hearth’s edge'}, more) }
+function fill(P, more) { const v = Y.places().vaults, s = starOf(P.story && P.story.n); return Object.assign({v0: v[0].name, v1: v[1].name, v2: v[2].name, place: s ? s.name : t('story.edge')}, more) }
 /* what the Steward has said, the last first said as it stands now: {now: [lines], before: [lines]} */
 function said(P) {
 	const S0 = P.story; if (!S0 || S0.m.voice != 2) return {now: [], before: []};
