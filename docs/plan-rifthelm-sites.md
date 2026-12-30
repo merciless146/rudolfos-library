@@ -18,9 +18,10 @@ The numbers are starting values for playtests, like the rest of the plan's.
 - L4.4, unstable ground (track rc, 2026-12-28);
 - L4.6a, crash sites: old hulks, fresh wrecks, fallen ships (track rc, 2026-12-28);
 - L4.6b, the pilot's own wreck, escape pods and the salvage law (track rc, 2026-12-29);
-- L4.7, rival salvagers and relic hunters (track rc, 2026-12-29).
+- L4.7, rival salvagers and relic hunters (track rc, 2026-12-29);
+- L4.8, ties: recovery contracts, excavations, relics at colonies, fallen raiders (track rc, 2026-12-30).
 
-Next, by track rc: L4.8 (ties). L4.9, the release, is the owner's.
+Track rc's list is done. L4.9, the release, is the owner's.
 
 **The owner's answers (2026-12-28), which stand over the open questions below:**
 - **All of it is to be built:** crash sites, unstable ground and rival salvagers, "with rival salvager
@@ -460,7 +461,7 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 | **L4.5** | Precursor sites in the Rift: their forms, pylons, the sealed vault, Precursor finds, lodestones | L4.2, L4.3 | medium |
 | **L4.6** ✓ | Crash sites: old hulks, fresh wrecks, fallen ships; beacons, the pulse scanner's find, salvage notices; stripping, recorders, pods | L4.1 (and L4.2's plumbing) | large |
 | **L4.7** ✓ | Rival salvagers and relic hunters: landing NPCs at sites, the salvage claim | L4.6 | medium |
-| **L4.8** | Ties: recovery contracts, the excavation facility, relics at colonies, raids' fallen sites | L4.3, L4.6, L3.5, L3.6 | medium |
+| **L4.8** ✓ | Ties: recovery contracts, the excavation facility, relics at colonies, raids' fallen sites | L4.3, L4.6, L3.5, L3.6 | medium |
 | **L4.9** | Release (its number is the owner's: open question 7) | L4.1–L4.8 | small |
 
 - **In parallel:** L4.6 can go alongside L4.2 once L4.1 is in, and L4.4 alongside L4.3.
@@ -754,3 +755,26 @@ All of it in the player's record, cleaned by `unpackPlayer` like every other par
 - **Not at** old hulks, ships that fell in front of the pilot, or his own wreck (the owner chose 7 days, without rivals).
 - **In a wing** the crews belong to the game that keeps the system and answer to its pilot's standing and landing.
 - **Tests:** `tests/rifthelm_rivals_t.js` (17), `tests/rifthelm_rivals_browser_t.js` (18).
+
+**L4.8, as built (track rc, 2026-12-30):** `recovery.js` (`RiftRecovery`), `colonies.js` (excavations, the relic), `sites.js` `camp`,
+`play.js` (after "L4.8"), `port.js` (the boards, the colonial office).
+- **Recovery contracts,** two a port at most, each for one of the wrecks its salvage notices know (the nearest four within 8 pc):
+  - *A power's,* for its own lost ship: the recorder's worth and 500 SU a parsec. Any of its ports takes it on docking, with the
+    standing and the war effort of a recorder returned, and a mission's standing besides.
+  - *A gang's,* where nobody holds the port: a power's recorder for twice its worth and 500 SU a parsec, less the traders' 8%.
+    Any port nobody holds takes it; its power minds as for any sold, and the gang thinks better of the pilot. Never against the
+    gang's own backer. (There are no dreadnoughts to dock at.)
+  - 20 days each, among the three missions a pilot can hold. Taken on, the wreck is on the charts, beacon or none. If the season
+    turns first the contract goes with the wreck and nobody minds; the recorder parted with elsewhere, it has failed.
+  - Not for a wing's guest, nor shared: only the host takes recorders.
+- **An excavation:** tier 1, 800 t (3 in 10 of it machinery), at a ruin field, an outlying ruin or a Precursor site in the colony's
+  system once three of its structures and its vault are done. One a ruin, no slot, as a surface mine. Research and tourism by halves
+  in the port's economy (from another world than the port's at a twentieth, as every facility); 0.4 t of Artefacts a day. A Precursor
+  site gives Artefacts too: the Rift's markets sell no relics. Its camp stands at the ruin's edge. The wardens are not its friends:
+  they still wake for the pilot each season.
+- **A relic of note** at a colony's research station, put there or taken back docked at its own port, one a colony: tourism x1.1 in
+  the port's economy, and the trade that tourism brings x1.1 (shares alone would have been worth nothing).
+- **Raids:** raiders shot down over a colony's world have fallen as any ship does since L4.6a, whoever shot them. Now tested, and the
+  colonial office lists the season's fallen ships and how many are still to strip. Raids nobody flew in leave none.
+- **Mended with it:** a capital ship's wreck had counted as the smallest size; its recorder and scrap are now an extra large one's.
+- **Tests:** `tests/rifthelm_ties_t.js` (25), `tests/rifthelm_ties_browser_t.js` (18).
