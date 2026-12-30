@@ -3207,7 +3207,7 @@ function hintStep(dt) {
 function hintDone() { const S = game.settings.hints, h = game.hint; if (!S.seen.includes(h.id)) S.seen.push(h.id); game.hint = null; game.hintAt = game.t + HINT.gap }
 /* what the HUD draws of it */
 function hintHud() {
-	const h = game.hint; if (!h || cruX() || game.thrown || game.navPick) return null; const k = Cw.HINTS[h.id][2];
+	const h = game.hint; if (!h || cruX() || game.thrown || game.navPick) return null; const k = (Cw.HINTS[h.id] || BIGHINT)[2];
 	return {title: tr(h.title), text: tr(h.text, {k: k ? inKey(k) : ''}), more: tr('More: {k}', {k: inKey('help')}), fade: Math.min(1, h.t / 0.4, (h.secs - h.t) / 0.8)};
 }
 /* the HUD's marks for them, in cruise (the one you follow has the navigation target's, with its name) */

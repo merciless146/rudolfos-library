@@ -49,9 +49,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 		const c1 = await f.evaluate(() => Object.assign({k: RiftDebug.helm.order.k}, RiftDebug.helm.cam));
 		ok('11. a drag turns the view and gives no order; the wheel moves it out', Math.abs(c1.az - c0.az) > 0.3 && Math.abs(c1.el - c0.el) > 0.15 && c1.dist > c0.dist * 1.5 && c1.k == 'orbit', [c0, c1]);
 		/* the keys */
-		await run(80); await g.pg.keyboard.press('KeyX'); await run(150); const k1 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, thr: RiftDebug.game.throttle}));
-		await g.pg.keyboard.press('KeyQ'); await run(150); const k2 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, about: RiftDebug.helm.order.about === window.N}));
-		await f.evaluate(() => { RiftDebug.helm.sel = null }); await g.pg.keyboard.press('KeyW'); await run(150); const k3 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, said: RiftDebug.game.msgs.map(m => m.text)}));
+		/* (a key is pressed until the game has seen it: the first press after the mouse may go by) */
+		const key = async (code, seen) => { for (let i = 0; i < 6; i++) { await g.pg.keyboard.press(code); await run(220); if (await f.evaluate(seen)) return } };
+		await f.evaluate(() => document.getElementById('hud').focus()); await run(150);
+		await key('KeyX', () => RiftDebug.helm.order.k == 'stop'); const k1 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, thr: RiftDebug.game.throttle}));
+		await key('KeyQ', () => RiftDebug.helm.order.k == 'approach'); const k2 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, about: RiftDebug.helm.order.about === window.N}));
+		await f.evaluate(() => { RiftDebug.helm.sel = null; RiftDebug.game.msgs.length = 0 }); await key('KeyW', () => RiftDebug.game.msgs.some(m => /Select something first/.test(m.text))); const k3 = await f.evaluate(() => ({k: RiftDebug.helm.order.k, said: RiftDebug.game.msgs.map(m => m.text)}));
 		ok('12. the keys give orders: Stop empties the speed bar, Approach goes for what is selected, and with nothing selected an order says so', k1.k == 'stop' && k1.thr == 0 && k2.k == 'approach' && k2.about && k3.k == 'approach' && k3.said.some(t => /Select something first/.test(t)), [k1, k2, k3]);
 		const h = await f.evaluate(() => { const D = RiftDebug; D.game.hint = null; D.game.hintAt = 0; D.game.settings.hints.on = true; D.game.settings.hints.seen = D.game.settings.hints.seen.filter(x => x != 'bigship'); D.step(3); return D.game.hint && {id: D.game.hint.id, title: D.game.hint.title} });
 		ok('13. the first time in a big ship, a short lesson', h && h.id == 'bigship' && h.title == 'Commanding a big ship', h);
