@@ -85,7 +85,7 @@ const ENDS = ['phase', 'reload', 'respawn', 'downT', 'podT', 'stunT'], STEPS = [
 /* one's own side's as well */
 const OURS = [['hp', 1], ['sh', 1], ['air', 1], ['heat', 10], ['cloakE', 2], ['reviveT', 5], ['res', 1]], SIDE = ['nades', 'inj', 'lost', 'lostBy', 'hurtAt', 'reviving', 'repairing', 'vac', 'modes', 'modeAt', 'sentryTier', 'sentryReady', 'sentryHp', 'fit', 'medic'];
 /* the soldier's own player's: all a step works with, so it can be taken again */
-const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'onGround', 'state', 'born', 'weapon', 'hp', 'sh', 'nades', 'inj', 'cd', 'reload', 'reloadT', 'reloadEmpty', 'racked', 'loading', 'pull', 'burst', 'runN', 'swapT', 'raise', 'sway', 'charge', 'spin', 'heat', 'vent', 'armed', 'hotAt', 'fireHeld', 'nadeHeld', 'bashing', 'bashAt', 'firedAt', 'modeAt',
+const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'onGround', 'state', 'born', 'weapon', 'hp', 'sh', 'nades', 'inj', 'cd', 'reload', 'reloadT', 'reloadEmpty', 'racked', 'loading', 'pull', 'burst', 'runN', 'swapT', 'raise', 'sway', 'lock', 'lockK', 'lockOut', 'charge', 'spin', 'heat', 'vent', 'armed', 'hotAt', 'fireHeld', 'nadeHeld', 'bashing', 'bashAt', 'firedAt', 'modeAt',
 	'phase', 'crouch', 'cloakE', 'cloaked', 'unbraced', 'respawn', 'downT', 'downs', 'downAt', 'fall', 'air', 'vac', 'reviving', 'reviveT', 'repairing', 'termAt', 'termBy', 'termHow', 'podT', 'stunT', 'hurtAt', 'suit', 'ammo', 'modes', 'mods', 'aimK'];
 const TIMES = ['hotAt', 'bashAt', 'firedAt', 'modeAt'], OWNED = new Set(OWN.concat(['yaw', 'pitch', 'walk']));
 const SKIP = new Set(['said', 'queue', 'roads', 'known', 'pend', 'target', 'goal', 'node', 'front', 'anchorNode', 'tear', 'seen', 'hit', 'surgeOpt', 'seekAt', 'dmg', 'dmgBy', 'near', 'claim']);
@@ -237,7 +237,7 @@ function guest(o) {
 	N.time = () => t; N.waiting = () => buf.length;
 	return N }
 /* events a guest's own step makes: not taken again from the host */
-const MINE = new Set(['shot', 'swap', 'reload', 'round', 'loaded', 'rack', 'mode', 'reset', 'dry', 'jump', 'land', 'mantle', 'bash', 'throw', 'vent', 'beam', 'coiled', 'injstart', 'cloak', 'uncloak', 'surge']);
+const MINE = new Set(['shot', 'swap', 'reload', 'round', 'loaded', 'rack', 'mode', 'reset', 'dry', 'jump', 'land', 'mantle', 'bash', 'throw', 'vent', 'beam', 'coiled', 'injstart', 'cloak', 'uncloak', 'surge', 'locking', 'locked']);
 
 const RiftFpNet = {K, diff, patch, tidy, pack, controls, claimOf, claim, spare, view, own, host, guest, MINE, OWN, text};
 if (isNode) module.exports = RiftFpNet; else root.RiftFpNet = RiftFpNet;
