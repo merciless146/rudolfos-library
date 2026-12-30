@@ -1,6 +1,8 @@
 /* ===== Rifthelm: ship insurance, and where a lost ship's pilot wakes up =====
    - A policy is taken out with a great power, at one of its ports (Contacts), and is paid in its currency:
-     10% of the ship's whole value (hull and everything fitted) every week, a week in advance.
+     2% of the ship's whole value (hull and everything fitted) every week, a week in advance (the owner, 2026-12-29:
+     "Insurance is reduced to a value of 2% instead of 5%", and to the question which: both this and the hangar's share; it was 10%).
+     docs/plan-rifthelm-big-ships.md, Part 1.
    - A premium that can't be paid when it falls due is owed. It's taken as soon as there's money in that currency.
    - When the ship is lost, the pilot wakes up at the nearest port within 1,000 ly that trades in the policy's
      currency. Failing that, the nearest port whose exchange takes that currency. Failing that too, the station
@@ -18,7 +20,7 @@ const isNode = typeof module != 'undefined';
 const req = (n, g) => isNode ? require('./' + n) : root[g];
 const G = req('galaxy.js', 'RiftGalaxy'), F = req('factions.js', 'RiftFactions'), E = req('economy.js', 'RiftEconomy'),
 	T = req('travel.js', 'RiftTravel'), S = req('ships.js', 'RiftShips'), O = req('outfit.js', 'RiftOutfit'), R = req('reputation.js', 'RiftReputation'), Ca = req('career.js', 'RiftCareer');
-const INSURE = {weekly: 0.10, week: 7, reachLy: 1000, ly: 3.26156, local: 6};
+const INSURE = {weekly: 0.02, week: 7, reachLy: 1000, ly: 3.26156, local: 6};
 const reachPc = () => INSURE.reachLy / INSURE.ly;   /* (read when asked, so a test can narrow it) */
 
 /* the ship's whole value (SU): its hull, and what's fitted beyond the stock modules */

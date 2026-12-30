@@ -12,7 +12,7 @@ try {
 	I.ensure(pl, day);
 	ok('1. every pilot starts covered by their home power, the first week paid', pl.insurance.provider == home.id && pl.insurance.code == code && pl.insurance.paidTo == day + 7 && pl.insurance.owed == 0);
 	const wk = I.premium(pl, hull, pl.ship.fit, day);
-	ok('2. the premium is 10% of the ship\'s whole value a week, in the policy\'s currency', Math.abs(wk.amount - 0.1 * S.value(hull) * E.rate(code, day)) < 1e-6 && wk.code == code);
+	ok('2. the premium is 2% of the ship\'s whole value a week (the owner, 2026-12-29; it was 10%), in the policy\'s currency', I.INSURE.weekly == 0.02 && Math.abs(wk.amount - 0.02 * S.value(hull) * E.rate(code, day)) < 1e-6 && wk.code == code);
 	const fit2 = O.stock(S.hull('corsair')); fit2.internal[0] = {id: 'shield', size: fit2.internal[0] ? 3 : 3, grade: 'A'};
 	ok('3. fitted modules beyond stock count in the value', I.shipValue(S.hull('corsair'), fit2) > S.value(S.hull('corsair')));
 	const w0 = pl.wallet[code]; I.tick(pl, hull, pl.ship.fit, day + 7);
