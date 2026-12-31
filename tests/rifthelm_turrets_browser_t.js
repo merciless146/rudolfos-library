@@ -43,7 +43,7 @@ async function frame(pg, test, tries, arg) {
 	await sleep(900);
 	const br = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 	try {
-		const pg = await open(await br.newContext({viewport: {width: 900, height: 600}}), 'debug');
+		const pg = await open(await br.newContext({viewport: {width: 900, height: 600}}), 'debug&big=0');   /* (turrets' modes and aiming by hand are a small ship's now; this check tries them on a big hull's many turrets, flown the old way) */
 		let f = await frame(pg, () => !!document.querySelector('#ovBody button[data-i]')); await f.click('#ovBody button[data-i="0"]');
 		f = await frame(pg, () => !!document.getElementById('crStart')); await f.click('#crStart');
 		f = await frame(pg, () => window.RiftDebug && RiftDebug.game.docked && !!document.querySelector('#port [data-screen="launch"]'));

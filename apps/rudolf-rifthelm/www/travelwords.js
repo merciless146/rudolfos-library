@@ -259,6 +259,8 @@ const LIST = {
 	"Menu": ["Menú", "Menu", "Menu", "Menü", "Меню", "菜单", "メニュー", "메뉴"],
 	"Map": ["Mapa", "Mapa", "Carte", "Karte", "Карта", "地图", "マップ", "지도"],
 	"Pause": ["Pausa", "Pausa", "Pause", "Pause", "Пауза", "暂停", "一時停止", "일시 정지"],
+	"Your big ships are commanded now, not flown by hand. Taken out and paid back": ["Tus naves grandes ahora se comandan, no se pilotan a mano. Retirado y reembolsado", "As suas naves grandes são agora comandadas, não pilotadas à mão. Retirado e reembolsado", "Vos grands vaisseaux sont désormais commandés, non pilotés à la main. Retiré et remboursé", "Ihre großen Schiffe werden jetzt kommandiert, nicht von Hand geflogen. Ausgebaut und erstattet", "Вашими большими кораблями теперь командуют, а не пилотируют вручную. Снято и возмещено", "你的大型舰船现在以指令操控，不再手动驾驶。已拆除并退款", "大型艦は手動操縦ではなく命令で動かすようになりました。取り外して返金", "대형 함선은 이제 직접 조종하지 않고 명령으로 움직입니다. 제거 후 환불"],
+	"Refunded": ["Reembolsado", "Reembolsado", "Remboursé", "Erstattet", "Возмещено", "已退款", "返金", "환불"],
 };
 const WORDS = {}; for (const en in LIST) { const by = WORDS[en] = {}; CODES.forEach((c, i) => { by[c] = LIST[en][i] }) }
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);

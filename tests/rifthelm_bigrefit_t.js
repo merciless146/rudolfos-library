@@ -19,9 +19,11 @@ const tr = Object.keys(O.CAT).find(k => k == 'tractor'), cat = id => O.CAT[id].c
 { const fit = O.stock(small); fit.internal[0] = {id: 'autopilot', size: 1, grade: 'C'}; const r = O.bigRefit(small, fit);
 	ok('7. a small hull keeps its Autopilot Computer, tractor and gimbals, and is paid nothing', r.refund == 0 && JSON.stringify(r.fit) == JSON.stringify(fit)) }
 { const port = {pop: 9e9, tech: 9, name: 'T', id: 'p'}, slots = h => { const L = O.layout(h); return [...L.internal.map((z, i) => ({cat: 'internal', i})), ...L.external.map((z, i) => ({cat: 'external', i})), ...Array.from({length: L.utility}, (_, i) => ({cat: 'utility', i}))] }, sold = h => new Set(slots(h).flatMap(sl => O.offers(h, sl, port, 's')).map(m => m.id));
-	const off = sold(big), sm0 = sold(small); O.BIGSW.on = true; const on = sold(big), sm = sold(small); O.BIGSW.on = false;
+	O.BIGSW.on = false; const off = sold(big), sm0 = sold(small); O.BIGSW.on = true; const on = sold(big), sm = sold(small);
 	const not = id => O.BIGNOT.includes(id) || /gimballed/.test(O.CAT[id].name), gone = [...off].filter(not);
 	ok('8. before big ships are commanded, outfitting offers a big hull what it does today: gimballed guns among it, no drone bay', gone.length >= 2 && gone.some(i => /G$/.test(i)) && !off.has('collector'), gone);
 	ok('9. once they are: no Autopilot Computer, no tractor and no gimballed gun for a big hull; everything else as before, and the drone bay', gone.every(i => !on.has(i)) && [...off].filter(i => !not(i)).every(i => on.has(i)) && on.has('collector') && on.size == off.size - gone.length + 1, [gone, on.size, off.size]);
 	ok('10. a small hull is offered just what it was, and no drone bay', [...sm0].sort().join() == [...sm].sort().join() && !sm.has('collector') && sm.size > 5) }
+{ const st = O.stock(big), ids = ['internal', 'external', 'utility'].flatMap(c => st[c]).filter(Boolean).map(m => m.id); O.BIGSW.on = false; const old = O.stock(big); O.BIGSW.on = true;
+	ok('11. big ships are commanded by default, and a big hull\'s own fit then has no gimballed gun, tractor or Autopilot Computer (its old one is still there for a check that asks)', O.bigRefit(big, st).what.length == 0 && O.valid(big, st) && !ids.some(i => O.BIGNOT.includes(i)) && O.valid(big, old), ids) }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -269,6 +269,7 @@ async function start() {
 	if (!ok && !game.P.ship.fit) game.P.ship.fit = O.starter(baseShip);
 	if (!O.valid(baseShip, game.P.ship.fit)) game.P.ship.fit = O.stock(baseShip);
 	refundLeft();   /* (0.7.9) */
+	refundBig();
 	ship = O.derive(baseShip, game.P.ship.fit);
 	game.day = ok ? sv.day : Q.has('day') ? +Q.get('day') : (gal.day || 200);
 	game.fuelU = ok ? Math.min(ship.cells, sv.fuelU != null ? sv.fuelU : sv.fuel * ship.cells) : ship.cells;   /* (0.9.1: cells, fuel.js; a save from before, its fraction of the tank) */
@@ -881,6 +882,17 @@ const mouseLock = {
 		return true;
 	}
 };
+/* big ships are commanded (the big ships' plan, Parts 6 and 7): once for each pilot, every L, XL and Capital ship they own, the
+   one in hand and those in the hangar, has its gimballed guns made plain (they train by themselves now) with the price between
+   paid back, and its tractor and Autopilot Computer taken out at their full price (outfit.js bigRefit), in the home currency */
+function refundBig() {
+	const P = game.P; if (!BIGFLAG || P.bigRefit) return; P.bigRefit = 1;
+	const f = F.byId(P.origin), code = f && f.currency ? f.currency.code : 'SU', names = []; let total = 0;
+	for (const x of [P.ship, ...(P.hangar || []).map(h => h.ship)]) { if (!x || !x.fit || !x.model) continue; let hull = null; try { hull = S.hull(x.model) } catch (e) {} if (!hull) continue;
+		const r = O.bigRefit(hull, x.fit); if (!r.what.length) continue; x.fit = r.fit; total += r.refund * E.rate(code, game.day || 200); for (const w of r.what) names.push(w.name) }
+	if (!names.length) return; total = Math.round(total); P.wallet[code] = (P.wallet[code] || 0) + total; game.bigRefund = {total, code, names};
+	say(tr('Your big ships are commanded now, not flown by hand. Taken out and paid back') + ': ' + [...new Set(names)].join(', ') + '. ' + tr('Refunded') + ' ' + total.toLocaleString('en-US') + ' ' + code, '#f2d36a');
+}
 /* (0.7.9) modules a hull's new hardpoints had no room for (save.js shipFit): their full price, in the home currency */
 function refundLeft() {
 	const P = game.P, ships = [P.ship, ...(P.hangar || []).map(h => h.ship)].filter(x => x && x.fit && Array.isArray(x.fit.left));
@@ -1014,7 +1026,10 @@ function orbitsNow(cam) {
      soon after approaches it; on empty space the second click flies that way. The right button opens the orders.
    - The speed bar: the throttle, as a bar to click and drag; the order in hand is written over it.
    game.helm: {order, sel (what is selected), cam: {free, az, el, dist}, drag, menu}. */
-const BIGFLAG = Q.has('big'); O.BIGSW.on = BIGFLAG;   /* (outfitting offers what is only a big ship's, the drone bay, with the switch) */
+/* (big ships are commanded, for everyone: the owner, 2026-12-30, "No, orders only", and the switch "After Part 9". No setting
+   brings hand flight back. A check that is about something else and happens to use a big hull may ask for the old way with
+   big=0 beside debug: it is not a way to play) */
+const BIGFLAG = !(DEBUG && Q.get('big') === '0'); O.BIGSW.on = BIGFLAG;
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
 const HELMV = {long: 0.45, dead: 0.18, padPx: 620, padTurn: 1.6, cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
@@ -1401,7 +1416,9 @@ function helmMenu(p, x) {
 	Hs.menu = {x: x || null}; const first = m.querySelector('button'); if (first && RG.lastInput != 'mouse') first.focus();
 }
 /* for the HUD: the speed bar, the order in hand in words, the selected thing's mark */
+function helmDomOff() { for (const id of ['helmList', 'helmTouch', 'helmMenu', 'droneFilter']) { const m = document.getElementById(id); if (m) m.remove() } }
 function helmHud(cam) {
+	if (!helmLive()) helmDomOff();   /* (docked, landed, the map or the telescope up: the helm's own page parts are put away, so they are not in the way of what is) */
 	if (!bigOn() || game.docked || game.scope || game.landed) return null; const Hs = helmState(), o = Hs.order || {k: 'stop'}, x = Hs.sel, out = {speed: game.throttle, v: len(sub(s.v, helmBase())), vmax: s.spec.vmax, free: Hs.cam.free};
 	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
 	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
@@ -1412,7 +1429,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, refundBig, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -2995,6 +3012,7 @@ function damage(amount) {
 /* a module just broke: the console line and its alert tone */
 function moduleAlert(a) { say(a.text, a.color); Snd.cue(a.level == 'critical' ? 'critical' : 'warning') }
 function update(dt) {
+	if (game.helm && !helmLive()) helmDomOff();   /* (docked, landed, the map or the telescope up: the helm's page parts are put away, so they are not in the way of what is there) */
 	if (!s) return;
 	clockStep(dt);   /* (the owner, 2026-12-26: the clock runs all the time, docked or flying) */
 	actions(dt);

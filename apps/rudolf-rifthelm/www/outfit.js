@@ -181,7 +181,12 @@ function upGoods(m, n) {
 
 /* ---- the stock loadout: today's hold, shields and guns ---- */
 const STOCK = new Map();
-function stock(ship) { if (!STOCK.has(ship.id)) STOCK.set(ship.id, JSON.stringify(stock0(ship))); return JSON.parse(STOCK.get(ship.id)) }
+/* a commanded big hull as it is built: its old fit refitted, and where that had a tractor, a collector drone bay (grade C) in
+   the first empty internal slot that takes one, or in place of its smallest cargo rack (its drones do the tractor's work). The hardpoint the tractor had is left bare */
+function bigStock(ship) { const r = bigRefit(ship, stock0(ship)), f = r.fit; if (r.what.some(w => /^tractor/.test(w.id)) && !(f.internal || []).some(m => m && m.id == 'collector')) { const L = layout(ship); let i = f.internal.findIndex((m, j) => !m && L.internal[j] >= 2); if (i < 0) { for (let j = f.internal.length - 1; j >= 0; j--) if (f.internal[j] && f.internal[j].id == 'cargo' && L.internal[j] >= 2 && (i < 0 || f.internal[j].size < f.internal[i].size)) i = j }   /* (no room: its smallest cargo rack makes way) */
+	if (i >= 0) f.internal[i] = {id: 'collector', size: 2, grade: 'C'} } return f }
+/* (a big hull's own fit has no gimballed gun, tractor or Autopilot Computer once big ships are commanded: bigRefit, below) */
+function stock(ship) { const k = ship.id + (BIGSW.on ? '' : ':hand'); if (!STOCK.has(k)) STOCK.set(k, JSON.stringify(BIGSW.on && BIGHULL.includes(ship.size) ? bigStock(ship) : stock0(ship))); return JSON.parse(STOCK.get(k)) }
 function stock0(ship) {
 	const L = layout(ship), fit = {core: {}, internal: L.internal.map(() => null), external: L.external.map(() => null), utility: Array(L.utility).fill(null)};
 	for (const k of L.core) fit.core[k] = {id: k, size: L.coreSize, grade: 'C'};
@@ -298,7 +303,7 @@ function starter(ship, opts) {
 	if (!opts || opts.gimbal !== false) f.external = (f.external || []).map(m => m && G[m.id] && CAT[G[m.id]] ? Object.assign({}, m, {id: G[m.id]}) : m);
 	return valid(ship, f) ? f : stock(ship);
 }
-const BIGSW = {on: false}, BIGHULL = ['L', 'XL', 'Capital'], bigOnly = (ship, id) => (!CAT[id].big || (BIGSW.on && BIGHULL.includes(ship.size))) && !(BIGSW.on && BIGHULL.includes(ship.size) && (BIGNOT.includes(id) || plainOf(id)));
+const BIGSW = {on: true}, BIGHULL = ['L', 'XL', 'Capital'], bigOnly = (ship, id) => (!CAT[id].big || (BIGSW.on && BIGHULL.includes(ship.size))) && !(BIGSW.on && BIGHULL.includes(ship.size) && (BIGNOT.includes(id) || plainOf(id)));
 /* what a commanded big ship has no use for (the big ships' plan, Parts 6 and 7; the owner, 2026-12-30: "L, XL, and Cap ships
    don't require an autopilot since their order-based flight mechanics fill the gap", the tractor "Refunded", the gimbal's
    extra price "refunded once"): outfitting does not offer these to a big hull once big ships are commanded, and bigRefit
