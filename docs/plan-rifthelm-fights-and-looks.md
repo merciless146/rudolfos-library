@@ -3,7 +3,20 @@
 The owner's handwritten notes of 2026-12-30 (four photographs), and the answers given the same day. Built after the big
 ships' plan (docs/plan-rifthelm-big-ships.md) is done: the owner, "Plan now, build after big ships".
 
-**Status (2026-12-30): a plan. Nothing of it is built.**
+**Status (2026-12-31): Parts 1 and 2 are built, and Part 3's first item.**
+- **Part 1** (encounters.js `WARFIGHT`, `fightClasses`, `fightStrikes`; tests/rifthelm_noterules_t.js): an Encounter draws XS
+  and S hulls, a Skirmish XS to L, a Battle every class; a player may bring any. Orbital strikes are for skirmishes and
+  battles: today they are asked for only at an assault, which is a battle. A conflict zone of the wars has no ground of its
+  own yet, so there is nothing there to show or refuse; Flashpoint's side (a leader asking only under a skirmish or a battle)
+  waits on the link the big ships' plan names (its Part 10, item 4).
+- **Part 2** (masslock.js `belt`, play.js `beltAt`): inside a ring's sheet (2 km of it) or a field's site (6 km of its middle),
+  no cruise or jump charges for the pilot's ship, whatever its class, and a ship in cruise that enters one is dropped out.
+  **Item 4 is not built:** the computer's ships are not held to it, since they do not yet know to fly clear first.
+- **Part 3, item 1** (scene.js `SOI`, `sphereOf`, `sphereAt`): every body's sphere, with the home system's table in the test.
+  **Items 2 to 4 are held back.** Tried: inside a sphere the cap as it was, past its edge the body letting go with the cube of
+  the distance. It made no run slower and runs between worlds about a third quicker, but three of the cruise's own checks
+  changed (the warrant scanner's three seconds, Low profile, a cruisebreaker's warning): the cruise's encounters are tuned
+  to today's limit. It needs a pass of its own over those, with the owner's word on how they should feel.
 
 ## The owner's words
 
