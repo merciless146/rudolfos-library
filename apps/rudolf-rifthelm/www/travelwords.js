@@ -238,6 +238,14 @@ const LIST = {
 	"out: they are lost if the ship enters cruise": ["fuera: se pierden si la nave entra en crucero", "fora: perdem-se se a nave entrar em cruzeiro", "sortis : ils sont perdus si le vaisseau passe en croisière", "draußen: sie gehen verloren, wenn das Schiff in den Reiseflug geht", "снаружи: они будут потеряны, если корабль уйдёт в крейсерский режим", "在外：若进入巡航将会损失", "出撃中：巡航に入ると失われます", "출격 중: 순항에 들어가면 잃습니다"],
 	"illegal": ["ilegal", "ilegal", "illégal", "illegal", "незаконно", "违禁", "違法", "불법"],
 	"None": ["Nada", "Nada", "Rien", "Keine", "Ничего", "全不", "なし", "없음"],
+	/* (going places by order: the big ships' plan, Part 7) */
+	"Select a place first: click it, or pick it in the overview": ["Selecciona primero un lugar: haz clic en él o elígelo en la vista general", "Selecione primeiro um lugar: clique nele ou escolha-o na visão geral", "Sélectionnez d'abord un lieu : cliquez dessus ou choisissez-le dans la vue d'ensemble", "Zuerst einen Ort wählen: anklicken oder in der Übersicht auswählen", "Сначала выберите место: щёлкните по нему или выберите в обзоре", "请先选择一个地点：点击它，或在总览中选取", "先に場所を選んでください：クリックするか、一覧から選びます", "먼저 장소를 선택하십시오: 클릭하거나 개요에서 고르십시오"],
+	"Helm: taking her in to": ["Timón: llevándola a", "Leme: a levá-la para", "Barre : approche vers", "Ruder: bringe sie hinein nach", "Руль: заводим в", "舵手：正驶入", "操舵：入港します：", "조타: 입항합니다:"],
+	"Helm: cruise to": ["Timón: crucero hacia", "Leme: cruzeiro para", "Barre : croisière vers", "Ruder: Reiseflug nach", "Руль: крейсерский ход к", "舵手：巡航前往", "操舵：巡航で向かいます：", "조타: 순항 목적지:"],
+	"Already there": ["Ya está allí", "Já está lá", "Déjà sur place", "Schon dort", "Уже на месте", "已在该处", "すでに到着しています", "이미 그곳에 있습니다"],
+	"Cruise to": ["Crucero hacia", "Cruzeiro para", "Croisière vers", "Reiseflug nach", "Крейсерский ход к", "巡航前往", "巡航で向かう", "순항 이동"],
+	"Land": ["Aterrizar", "Aterrar", "Atterrir", "Landen", "Сесть", "降落", "着陸", "착륙"],
+	"Dock": ["Atracar", "Atracar", "S'amarrer", "Andocken", "Стыковка", "停靠", "ドッキング", "도킹"],
 };
 const WORDS = {}; for (const en in LIST) { const by = WORDS[en] = {}; CODES.forEach((c, i) => { by[c] = LIST[en][i] }) }
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);

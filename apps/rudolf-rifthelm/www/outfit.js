@@ -298,7 +298,27 @@ function starter(ship, opts) {
 	if (!opts || opts.gimbal !== false) f.external = (f.external || []).map(m => m && G[m.id] && CAT[G[m.id]] ? Object.assign({}, m, {id: G[m.id]}) : m);
 	return valid(ship, f) ? f : stock(ship);
 }
-const BIGSW = {on: false}, BIGHULL = ['L', 'XL', 'Capital'], bigOnly = (ship, id) => !CAT[id].big || (BIGSW.on && BIGHULL.includes(ship.size));
+const BIGSW = {on: false}, BIGHULL = ['L', 'XL', 'Capital'], bigOnly = (ship, id) => (!CAT[id].big || (BIGSW.on && BIGHULL.includes(ship.size))) && !(BIGSW.on && BIGHULL.includes(ship.size) && (BIGNOT.includes(id) || plainOf(id)));
+/* what a commanded big ship has no use for (the big ships' plan, Parts 6 and 7; the owner, 2026-12-30: "L, XL, and Cap ships
+   don't require an autopilot since their order-based flight mechanics fill the gap", the tractor "Refunded", the gimbal's
+   extra price "refunded once"): outfitting does not offer these to a big hull once big ships are commanded, and bigRefit
+   takes them out of a fit and says what is paid back. */
+const BIGNOT = ['autopilot', 'tractor', 'tractorT'];
+const plainOf = id => /G$/.test(id) && CAT[id] && /gimballed/.test(CAT[id].name) && CAT[id.slice(0, -1)] ? id.slice(0, -1) : null;
+/* a big hull's fit made ready for commanding: {fit (a new one), refund (SU), what: [{id, name, was, refund}]}. Gimballed guns
+   become their plain kind (every gun of a big ship trains by itself there; a turreted kind stays what it is, and goes on a
+   side face as before) and the price between is paid back; a tractor and an
+   Autopilot Computer come out at their full price. A small hull's fit, and one with none of them, is given back as it is
+   with nothing paid: doing it twice pays once. */
+function bigRefit(ship, fit) {
+	const f = JSON.parse(JSON.stringify(fit)), what = []; if (!BIGHULL.includes(ship.size)) return {fit: f, refund: 0, what};
+	for (const cat of ['internal', 'external', 'utility']) (f[cat] || []).forEach((m, i) => {
+		if (!m) return;
+		if (BIGNOT.includes(m.id)) { what.push({id: m.id, name: CAT[m.id].name, was: 'removed', refund: price(m)}); f[cat][i] = null; return }
+		const p = plainOf(m.id); if (p) { const n = Object.assign({}, m, {id: p}), back = Math.max(0, price(m) - price(n)); what.push({id: m.id, name: CAT[m.id].name, was: 'plain', refund: back}); f[cat][i] = n }
+	});
+	return {fit: f, refund: what.reduce((a, w) => a + w.refund, 0), what};
+}
 function offers(ship, slot, port, starId) {
 	const L = layout(ship), st = stocks(port), out = [], Hg = typeof require != 'undefined' ? require('./hangar.js') : root.RiftHangar;
 	/* (an outpost station carries about half the range: hangar.js carries) */
@@ -307,8 +327,8 @@ function offers(ship, slot, port, starId) {
 		if (st.precursor) for (const m of rare(id, size)) out.push(Object.assign(m, {price: dear(m)})) };
 	if (slot.cat == 'core') add(slot.key, L.coreSize);
 	else if (slot.cat == 'internal') { const cap = L.internal[slot.i]; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'internal' && bigOnly(ship, k))) { const [a, b] = CAT[id].sizes; for (let s = a; s <= Math.min(b, cap); s++) add(id, s) } }
-	else if (slot.cat == 'external') { const cap = L.external[slot.i], side = L.faces[slot.i] != 'fwd'; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external')) if (CAT[id].sizes[0] <= cap && (!side || offAxisOk(id))) add(id, CAT[id].sizes[0]) }
-	else for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'utility')) add(id, 0);
+	else if (slot.cat == 'external') { const cap = L.external[slot.i], side = L.faces[slot.i] != 'fwd'; for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'external' && bigOnly(ship, k))) if (CAT[id].sizes[0] <= cap && (!side || offAxisOk(id))) add(id, CAT[id].sizes[0]) }
+	else for (const id of Object.keys(CAT).filter(k => CAT[k].cat == 'utility' && bigOnly(ship, k))) add(id, 0);
 	return out;
 }
 const FACEWORD = {fwd: 'ahead', aft: 'back', port: 'to port', stbd: 'to starboard', dorsal: 'up', ventral: 'down'};
@@ -519,6 +539,6 @@ function valid(ship, fit) {
 	} catch (e) { return false }
 }
 
-const RiftOutfit = {BIGSW, UP, canUp, mostUp, upOf, trim, trimFit, gunOf, upFee, upGoods, mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
+const RiftOutfit = {BIGSW, BIGNOT, bigRefit, UP, canUp, mostUp, upOf, trim, trimFit, gunOf, upFee, upGoods, mend, DEAR, rare, making, dear, dearHull, POINTS, facesOf, offAxisOk, reslot, FACEWORD, CB, kOf, worth, starter, withAutopilot, PRECURSOR_MODS, precursorFrom, bpName, recipe, RECYCLE, materials, recycleRoom, recycle, RECIPES, BLUEPRINT, blueprintFrom, learn, build, hullFits, broker, SIZE, GRADE, CAT, DECODER, LANG_PRICE, layout, rack, stock, power, derive, stocks, offers, at, install, remove, holdOf, extra, price, modules, langOf, langName, understands, garble, valid, drawOf, powerOf};
 if (isNode) module.exports = RiftOutfit; else root.RiftOutfit = RiftOutfit;
 })(typeof window != 'undefined' ? window : this);

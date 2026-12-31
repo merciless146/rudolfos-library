@@ -1009,10 +1009,10 @@ function orbitsNow(cam) {
 const BIGFLAG = Q.has('big'); O.BIGSW.on = BIGFLAG;   /* (outfitting offers what is only a big ship's, the drone bay, with the switch) */
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
-const HELMV = {dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
+const HELMV = {cruiseMin: 30000, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
 const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
 const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
-function helmState() { return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
+function helmState() { if (game.helm && game.helm.go && (game.docked || game.landed)) game.helm.go = null; return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
 /* the ship changed hands between the two ways of flying: the keys of the one in hand, the view, the pointer let go */
 function helmSwitch() {
 	const on = bigOn(); if (on === game.bigWas) return; game.bigWas = on; RG.bind(St.effective(KEYS, game.settings, on));
@@ -1169,7 +1169,45 @@ const helmTgt = x => x ? {p: thingPos(x), v: x.s ? x.s.v : x.vel || [0, 0, 0], r
 function helmOrder(o, x) {
 	const Hs = helmState(); if ((o.k == 'approach' || o.k == 'orbit' || o.k == 'range' || o.k == 'align' && !o.dir) && !(x || Hs.sel)) { say(tr('Select something first: click it'), '#f2a33a'); Snd.cue('refused'); return false }
 	if (x) helmSelect(x); Hs.order = Object.assign({about: o.k == 'way' || o.k == 'stop' ? null : Hs.sel}, o); if (o.k != 'stop' && game.throttle < 0.05) game.throttle = HELMV.speed; if (o.k == 'stop') game.throttle = 0;
-	if (game.ap) apOff(); helmMenuClose(); Snd.cue('clearance'); return true;
+	if (game.ap) apOff(); Hs.go = null; helmMenuClose(); Snd.cue('clearance'); return true;
+}
+/* ---------------- going places by order (the big ships' plan, Part 7) ----------------
+   Dock (or land), Cruise to and Jump are orders the helm carries out with the flying the Autopilot Computer does for a small
+   ship: clearance asked when in reach, then taken in; cruise charged, steered and dropped at the place; a jump aligned and
+   made. game.helm.go: {k: 'dock' | 'cruise', about, was, asked, then}. Any other order, or Stop, ends it. */
+const helmPlace = x => !!x && !x.cs && !x.s;
+const helmPort = x => !!x && (x === st || x === dd || x === game.cs || x.kind == 'port' || x.kind == 'station' || x.kind == 'surface' || !!x.surface || x.kind == 'carrier' || x.kind == 'drydock');
+function helmGo(k, x) {
+	const Hs = helmState(); x = x || (helmPlace(Hs.sel) ? Hs.sel : null); helmMenuClose();
+	if (k == 'jump') { Hs.go = null; requestJump(); return true }
+	if (k == 'cruise' && game.cruise.on && !x) { Hs.go = null; if (game.ap) apOff(); toggleCruise(); return true }   /* (the key, in cruise with nowhere chosen: drop out) */
+	if (k == 'cruise' && game.cruise.charge > 0) { Hs.go = null; toggleCruise(); return true }
+	if (k == 'dock' && !x) x = navList().includes(game.nav) && helmPort(game.nav) ? game.nav : (portsNear()[0] && (portsNear()[0].port == game.port ? st : null)) || null;
+	if (!x) { if (k == 'dock') { requestDock(); return true } say(tr('Select a place first: click it, or pick it in the overview'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (game.ap) apOff(); game.nav = x; if (navList().includes(x)) game.target = navList().indexOf(x);
+	Hs.order = {k: 'stop'}; Hs.go = {k, about: x, at: game.t}; game.throttle = 0;
+	say((k == 'dock' ? tr('Helm: taking her in to') : tr('Helm: cruise to')) + ' ' + pname(x), '#6cc9e8'); Snd.cue('clearance'); return true;
+}
+function helmGoStep() {
+	const Hs = helmState(), G = Hs.go; if (!G) return; const cz = game.cruise, x = G.about;
+	if (game.docked || game.landed) { Hs.go = null; return }
+	if (x.gone || !navList().includes(x) && x !== st && x !== dd && x !== game.cs) { Hs.go = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return }
+	const d = len(sub(posOf(x), s.p)) - (x.radius || 0), c0 = game.clearance, far = d > (G.k == 'dock' ? Atc.ATC.range * 0.9 : HELMV.cruiseMin);
+	if (cz.on) { G.was = true; if (!game.ap && apWorks()) apEngage('cruise', true, {silent: true});
+		if (game.saidSafe != null && game.t - game.saidSafe < 0.5 && game.t - G.at > 2) toggleCruise();   /* (held off a world or a star by the proximity safety: as near as she goes, so she drops out there) */
+		return }
+	if (G.was && G.k == 'cruise') { Hs.go = null; say(tr('Arrived'), '#7fd1a8'); return }
+	if (G.k == 'dock' && c0 && c0.pad && !c0.queued) { if (!game.ap && cz.charge <= 0) { if (!apEngage('dock', true)) Hs.go = null } return }
+	if (G.k == 'dock' && c0 && c0.queued) return;   /* (in the queue: she holds where she is) */
+	if (far) {
+		if (cz.charge > 0) return;
+		if (G.tried) { Hs.go = null; return }   /* (cruise was refused and said why: the order ends) */
+		if (G.k == 'dock' && d < HELMV.cruiseMin) { if (!Hs.order || Hs.order.k != 'approach') Hs.order = {k: 'approach', about: x, dist: Atc.ATC.range * 0.5, said: true}; if (game.throttle < 0.05) game.throttle = 1; G.near = true; return }
+		G.tried = true; toggleCruise(); if (cz.charge > 0) G.tried = false, G.charging = true; return;
+	}
+	if (G.k == 'cruise') { Hs.go = null; say(tr('Already there'), '#9fb0cc'); return }
+	if (G.near) { G.near = false; Hs.order = {k: 'stop'}; game.throttle = 0 }
+	if (G.asked == null || game.t - G.asked > 8) { if (G.asked != null) { Hs.go = null; return } G.asked = game.t; requestDock(); const c1 = game.clearance; if (!c1 && !game.ap) Hs.go = null }
 }
 /* the keys, and the order in hand as inputs for flight */
 function helmControls(dt) {
@@ -1181,8 +1219,11 @@ function helmControls(dt) {
 		if (RG.pressed('bigOrbit')) helmOrder({k: 'orbit', r: Hs.orbitR || Hm.HELM.orbits[2]}); if (RG.pressed('bigRange')) helmOrder({k: 'range', r: Hs.rangeR || Hm.HELM.ranges[2]});
 		if (RG.pressed('bigLock')) helmLock(); if (RG.pressed('bigUnlock')) helmUnlock(); if (RG.pressed('bigNext')) { if (Hm.lockNext(Hs.locks) != null) Snd.cue('tick') } if (RG.pressed('bigOverview')) { Hs.list = !Hs.list; Snd.cue('tick') }
 		for (let i = 0; i < 10; i++) if (RG.pressed('bigSlot' + (i + 1) % 10)) helmSlot(i);
+		if (RG.pressed('dock')) helmGo('dock'); if (RG.pressed('cruise') && !cruX()) helmGo('cruise'); if (RG.pressed('jump')) helmGo('jump');
+		if (RG.pressed('map')) { openMap(); return idle }
 	}
-	helmLocksStep(); helmList();
+	helmLocksStep(); helmList(); helmGoStep();
+	if (game.ap || game.jump || game.cruise.charge > 0 && Hs.go) { Hs.last = null; if (!game.ap && Hs.go && Hs.go.about) { const r0 = Hm.step(s, {k: 'align', about: Hs.go.about}, helmTgt(Hs.go.about), 0, helmBase()); return Object.assign(idle, r0.input, {throttle: 0}) } return idle }   /* (the helm's own flying has her: docking, cruise to, a jump's alignment) */
 	const o = Hs.order || {k: 'stop'}, about = o.about;
 	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
 	const r = Hm.step(s, o, helmTgt(about), game.throttle * s.spec.vmax, helmBase()); Hs.last = r;
@@ -1234,6 +1275,8 @@ function helmMenu(p, x) {
 		if (x.s && x.cs && droneBay() && Hm.lockOf(Hs.locks, x.id)) { if (Hs.latch == x.id) item(tr('Call the drones off its hatch'), () => droneLatch(null)); else item(tr('Latch on to its hatch'), () => droneLatch(x)) }
 		if (x.s && x.cs) { if (Hm.lockOf(Hs.locks, x.id)) item(tr('Unlock target'), () => helmUnlock(x)); else item(tr('Lock target'), () => { helmSelect(x); helmLock(x) }) } }
 	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
+	if (x && helmPlace(x)) { item(tr('Cruise to'), () => helmGo('cruise', x)); if (helmPort(x)) item(x.surface || x.kind == 'surface' ? tr('Land') : tr('Dock'), () => helmGo('dock', x)) }
+	if (nextLeg()) item(tr('Jump'), () => helmGo('jump'));
 	if (droneBay()) item(tr('Drones: what they take…'), () => droneFilterOpen());
 	item(tr('Stop'), () => helmOrder({k: 'stop'}));
 	const host = hud.parentElement || document.body, hr = hud.getBoundingClientRect(), pr = host.getBoundingClientRect(), k = hr.width / W; host.appendChild(m);
@@ -1252,7 +1295,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -2488,7 +2531,7 @@ function scopeHud() {
 		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))});
 }
 /* ---------------- the Autopilot Computer (autopilot.js) ---------------- */
-const apFitted = () => !!ship.autopilot;
+const apFitted = () => !!ship.autopilot || bigOn();   /* (a commanded big ship needs no Autopilot Computer: its helm has it. Part 7) */
 const apWorks = () => apFitted() && M.works(fit, 'power') && M.works(fit, 'sensors') && !(fit.reboot > 0);
 const AP_SAY = {cruise: 'Cruise assist: flying to ', dock: 'Autopilot: taking her in to ', align: 'Autopilot: aligning with '};
 function apEngage(mode, quiet, extra) {
