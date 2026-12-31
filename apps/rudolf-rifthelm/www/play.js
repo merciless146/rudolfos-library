@@ -86,7 +86,9 @@ const KEYS = {
 	dbgPirates: ['Digit6'], dbgBreak: ['Digit9'], dbgCanopy: ['Digit0'], dbgNear: ['Digit7'], dbgRoute: ['Digit8']};
 /* the controls help: every action with its keys as bound now (Settings rebinds them), in the chosen language */
 const tr = (t, v) => I18.T(t, v);
-const helpRows = () => St.GROUPS.flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (!game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : a == 'radial' && padOf('view') >= 0 && padOf(a) < 0 ? [tr('hold {k}', {k: St.keyName('pad:' + padOf('view'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
+/* (a commanded big ship's help: its own actions first, then what it shares with a small ship; none of a small ship's that it has no key for. Part 11) */
+const BIGHELP = ["Commanding: click a ship or a place to select it; click it again to approach, or click empty space twice to fly that way. The right button gives every order. Drag to look around; the wheel moves the view nearer and farther. The bar under the view sets the speed.", "Weapons: lock a target, then switch weapon groups on with their slots. They fire by themselves at the active target and pace themselves so the guns never overheat. Each shot is a chance: it falls with range, with how fast the target crosses, and for small targets.", "Going places: the orders Dock, Cruise to and Jump are carried out by the ship. In cruise, Cruisebreaker on the wheel breaks a ship out; if one takes hold of you the ship evades, and holding the cruise key yields.", "Collector drones: the drone bay’s slot sends them out and calls them in, and the right button on it chooses what they take. A drone still out when the ship enters cruise is lost; the bay rebuilds it.", "Orbital Strike Suite: over a world under assault, strikes asked for on the ground show as markers. Select one and order Strike from under 300 km: the ship aligns, aims and fires the weapons that bear.", "Gamepad: the left stick moves a pointer and A clicks; held, it opens the orders. The right stick turns the view, the triggers set the speed, the bumpers choose a slot and D-pad up works it.", "Touch: tap to select, tap twice to order, drag to turn the view, pinch to move it nearer and farther, and press long for the orders. The row of buttons at the top has the rest."];
+const helpRows = () => (bigOn() ? [...St.BIG_GROUPS, ...St.GROUPS] : St.GROUPS).flatMap(([g, acts]) => acts.filter(a => KEYS[a] && (bigOn() ? (RG.bindings()[a] || []).length > 0 : !game.settings || game.settings.controls.scheme != 'simple' || St.SIMPLE.includes(a))).map(a => [(RG.bindings()[a] || []).map(St.keyName).concat(a == 'navList' && padOf('target') >= 0 && padOf(a) < 0 ? [tr('hold {k}, D-pad ↑ ↓', {k: St.keyName('pad:' + padOf('target'))})] : a == 'radial' && padOf('view') >= 0 && padOf(a) < 0 ? [tr('hold {k}', {k: St.keyName('pad:' + padOf('view'))})] : []).join(' / ') || tr('Unbound'), tr(St.ACTION[a])]));
 
 let baseShip = null, W = 1, Hh = 1, view = null, R = null, scene = null, st = null, dd = null, ship = null, s = null, fit = null, pilot = null, map = null;
 const game = {t: 0, day: 200, star: null, port: null, fuel: 1, route: null, jump: null, lastPort: null, mapOpen: false,
@@ -1032,7 +1034,7 @@ function orbitsNow(cam) {
 const BIGFLAG = !(DEBUG && Q.get('big') === '0'); O.BIGSW.on = BIGFLAG;
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
-const HELMV = {long: 0.45, dead: 0.18, padPx: 620, padTurn: 1.6, cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
+const HELMV = {heat: 0.78, long: 0.45, dead: 0.18, padPx: 620, padTurn: 1.6, cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
 const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
 const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
 function helmState() { if (game.helm && game.helm.go && (game.docked || game.landed)) game.helm.go = null; return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
@@ -1053,7 +1055,7 @@ function helmCam(B) {
 function helmZoom(dy) { const C = helmState().cam; C.dist = Math.max(HELMV.near, Math.min(HELMV.far, C.dist * Math.exp(dy * 0.0012))) }
 /* what the pointer is on: the smallest thing whose disc (or HELMV.pick pixels about it) holds the point */
 /* (in Analysis mode the rocks near by are things too: a mining laser's slot works on the one selected) */
-const helmThings = () => [...game.npcs.filter(n => !n.cs.dead && !n.gone && n.s), ...navList(), ...(game.mode == 'analysis' ? (game.rocks || []).filter(r => !r.gone && len(sub(r.pos, s.p)) < 8000) : [])];
+const helmThings = () => [...ossList(), ...game.npcs.filter(n => !n.cs.dead && !n.gone && n.s), ...navList(), ...(game.mode == 'analysis' ? (game.rocks || []).filter(r => !r.gone && len(sub(r.pos, s.p)) < 8000) : [])];
 const thingPos = x => x.s ? x.s.p : posOf(x), thingR = x => x.s ? x.s.radius : x.radius || 0;
 function helmPick(p) {
 	const cam = game.cam; if (!cam) return null; let best = null;
@@ -1165,7 +1167,10 @@ function helmFire(can, pc) {
 	if (analysis) { const x = Hs.sel; if (x && x.kind == 'asteroid' && x.pos) T = {p: x.pos, v: [0, 0, 0], r: x.radius, length: 2 * x.radius, id: null, always: true} }
 	else { const a = helmActive(); if (a) { T = {p: a.s.p, v: a.s.v, r: a.s.radius, length: a.ship ? a.ship.length : 2 * a.s.radius, id: a.id}; name = a.name } }
 	if (!T) return 0;
-	const n0 = game.shots.length, k = C.fireWorked(pc, s, game.t, T, game.shots, g => Hs.on.has('g:' + g.kind) && (g.kind == 'mining') == analysis, Math.random);
+	/* (the guns mind their heat, as the computer's pilots do: a gun that would take the heat past 78% waits, so groups left on fire as
+	   fast as the ship can cool and never lock the guns up hot; past 80% all the same, the lasers hold until 45%. Found by the demonstration of 2026-12-31) */
+	const was = !!pc.saving, wise = C.heatWise(pc); if (!was && pc.saving) say(tr('Guns holding fire to cool'), '#f2a33a'); else if (was && !pc.saving) say(tr('Guns firing again'), '#9fb0cc');
+	const n0 = game.shots.length, k = C.fireWorked(pc, s, game.t, T, game.shots, g => Hs.on.has('g:' + g.kind) && (g.kind == 'mining') == analysis && (!wise || wise(g)) && pc.heat + C.shotHeat(C.WEAPONS[g.kind]) < HELMV.heat, Math.random);   /* (and no shot is let take the heat past HELMV.heat: the guns pace themselves to what the ship can cool) */
 	if (k) { if (!analysis) { aimed(n0, T.id, name); Cl.reveal(game.cloak, game.t) } gunSounds(pc, null) }
 	return k;
 }
@@ -1174,12 +1179,13 @@ function helmMissileLock(pc) { const a = helmActive(); if (!a) { pc.lock = {id: 
 /* ---- slots (Part 5): weapon groups and what else can be used, on 1 to 0. A group turned on stays on (helm.on); what it then
    does to the active target is Part 6's. Missiles, flares and the scans are used once each press. ---- */
 function helmSlots() { const pc = game.pcs; if (!pc) return []; const torp = pc.load.guns.filter(g => g.kind == 'torpedo').reduce((a, g) => a + (g.ammo || 0), 0);
-	return Hm.slots(pc.load.guns, C.WEAPONS, {missiles: (pc.load.missiles || 0) + torp, flares: pc.load.flares || 0, analysis: game.mode == 'analysis', scan: M.works(fit, 'sensors'), drones: droneBay() ? Dr.say(droneBay()) : null}) }
+	return Hm.slots(pc.load.guns, C.WEAPONS, {missiles: (pc.load.missiles || 0) + torp, flares: pc.load.flares || 0, analysis: game.mode == 'analysis', scan: M.works(fit, 'sensors'), drones: droneBay() ? Dr.say(droneBay()) : null, strike: ossOn() ? ossList().length : null}) }
 function helmSlot(i) {
 	const Hs = helmState(), L = helmSlots(), S0 = L[i]; if (!S0) return false; const pc = game.pcs;
 	if (S0.safe) { say(tr(game.mode == 'analysis' ? 'Analysis mode: weapons safe' : 'Combat mode: the mining lasers are for Analysis mode'), '#9fb0cc'); Snd.cue('refused'); return false }
 	if (S0.held) { if (Hs.on.has(S0.id)) Hs.on.delete(S0.id); else Hs.on.add(S0.id); Snd.cue(Hs.on.has(S0.id) ? 'faOn' : 'faOff'); return true }
 	if (S0.kind == 'drones') { dronesToggle(); return true }
+	if (S0.kind == 'strike') { ossOrder(); return true }
 	if (S0.kind == 'scan') { scanNow(); return true } if (S0.kind == 'pulse') { pulse(); return true }
 	if (S0.kind == 'flare') { if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + (k == 1 ? ' missile' : ' missiles') + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } return true }
 	if (S0.kind == 'missile') { const a = helmActive();
@@ -1212,6 +1218,53 @@ function npcWorked(n, f, tgt, rest) {
 	const me = f == ME, fs = me ? s : f.s; if (!fs || (me && (cloaked() || outOfIt()))) return 0;
 	const T = {p: fs.p, v: fs.v, r: fs.radius, length: me ? ship.length : f.ship ? f.ship.length : 2 * fs.radius, id: me ? 'me' : f.id}, wise = n.fight && !me ? C.heatWise(n.cs) : null;
 	return C.fireWorked(n.cs, n.s, game.t, T, game.shots, g => g.kind != 'mining' && (!wise || wise(g)), Math.random);
+}
+/* ---------------- the Orbital Strike Suite (the big ships' plan, Part 10; orbit.js OSS) ----------------
+   Over a world with a ground battle that an assault is joined to (game.as), a ship with the suite sees the strikes the
+   pressed side asks for as markers on the world and lines in the overview. The Strike order (a marker's orders, or the
+   suite's slot) turns the ship on to it; once it is aligned, in reach and its weapons have trained, the weapons that bear
+   fire by themselves: the request is answered (pay, standing, the ground and the orbit moved that side's way), and those
+   weapons are hot for OSS.cool. */
+const ossOn = () => bigOn() && !!ship.oss && M.works(fit, 'power');
+const ossWorld = () => { const V = game.as; return V && V.on && !V.over && V.G && !V.G.rec && V.b ? V : null };
+const ossSite = V => norm(sub(V.S.c, V.b.pos));
+function ossList() {
+	const V = ossOn() ? ossWorld() : null; if (!V || !V.G.req) return [];
+	return V.G.req.list.map(r => r.thing || (r.thing = {kind: 'strike', req: r, id: 'strike:' + r.id, radius: 0, get pos() { return add(V.b.pos, mul(r.dir, V.b.radius)) }, get name() { return 'Strike request · ' + asName(r.side) + ' · ' + Math.ceil(Ob.requestLeft(V.G, r)) + ' s' }}));
+}
+function ossGuns(dir) { return pc0().load.guns.filter(g => { const W = C.WEAPONS[g.kind]; return W && !W.homing && g.kind != 'mining' && !(g.cool > 0) && C.bears(s, g, dir) }) }
+const pc0 = () => game.pcs;
+function ossOrder(x) {
+	const Hs = helmState(), no = t => { say(t, '#f2a33a'); Snd.cue('refused'); return false }; helmMenuClose();
+	if (!ossOn()) return no(tr('No Orbital Strike Suite working aboard'));
+	if (Hs.strike && !x) { Hs.strike = null; Hs.order = {k: 'stop'}; say(tr('Strike called off'), '#9fb0cc'); return false }
+	const L = ossList(); x = x || (Hs.sel && Hs.sel.kind == 'strike' ? Hs.sel : null) || L.slice().sort((a, b) => len(sub(a.pos, s.p)) - len(sub(b.pos, s.p)))[0];
+	if (!x || !L.includes(x)) return no(tr('No strike is asked for here'));
+	const V = ossWorld(), R = Ob.strikeReach(s.p, V.b.pos, V.b.radius, x.req.dir);
+	if (!R.ok) return no(R.why == 'far' ? tr('Too high for a strike: come under {km} km of the surface', {km: Math.round(Ob.OSS.alt / 1000)}) : tr('The point is over the horizon: come round the world to it'));
+	if (inZone(s.p)) return no(tr('No-fire zone: weapons are locked here'));
+	if (game.ap) apOff(); Hs.go = null; Hs.brk = null; Hs.sel = x; Hs.strike = {x, at: game.t, aimed: null}; Hs.order = {k: 'align', about: x, said: true}; game.throttle = 0;
+	say(tr('Helm: aligning for a strike') + ' · ' + asName(x.req.side), '#f2a33a'); Snd.cue('clearance'); return true;
+}
+function ossStep(dt) {
+	const Hs = helmState(), V = ossOn() ? ossWorld() : null;
+	if (V) for (const e of Ob.requests(V.G, dt, ossSite(V))) { if (e.e == 'asked') { say(tr('Strike asked for on the ground') + ' · ' + asName(e.r.side) + ' · ' + Ob.OSS.open + ' s', '#f2d36a'); Snd.cue('lock') } }
+	if (Hs.strikeFx) { if (game.t > Hs.strikeFx.until) Hs.strikeFx = null; else for (const g of Hs.strikeFx.guns) game.beams.push({a: g.at ? add(s.p, Fl.toWorld(s.q, g.at)) : s.p, b: Hs.strikeFx.to, kind: C.WEAPONS[g.kind].beam ? g.kind : 'heavy', t: game.t}) }   /* (the weapons' fire down to the ground, for most of a second) */
+	const K = Hs.strike; if (!K) return; const x = K.x, r = x.req;
+	if (!V || r.gone || !ossList().includes(x)) { Hs.strike = null; if (Hs.order && Hs.order.about === x) Hs.order = {k: 'stop'}; if (Hs.sel === x) Hs.sel = null; say(tr('The strike request has lapsed'), '#9fb0cc'); return }
+	const to = sub(x.pos, s.p), dir = norm(to), R = Ob.strikeReach(s.p, V.b.pos, V.b.radius, r.dir), guns = R.ok ? ossGuns(dir) : [], aligned = dot(Fl.forward(s), dir) > Math.cos(Hm.HELM.aligned * 4) && len(s.w) < 0.05;
+	if (!(R.ok && aligned && guns.length)) { K.aimed = null; return }
+	if (K.aimed == null) { K.aimed = game.t; say(tr('Aimed: weapons training'), '#f2a33a'); return }
+	if (game.t - K.aimed < Ob.OSS.aim) return;
+	/* the strike: every gun that bears fires down the line and is hot after; what it is worth is theirs */
+	let dps = 0; for (const g of guns) { const W = C.WEAPONS[g.kind]; dps += W.dmg * (g.k || 1) / (1 / W.rate + (W.charge || 0)); g.cool = Ob.OSS.cool; g.shotAt = game.t }
+	Hs.strikeFx = {until: game.t + 0.9, to: x.pos, guns};
+	const S0 = Ob.strikeOf(dps), turned = Ob.answer(V.G, r), power = Ob.powerOf(V.a, r.side), f = F.byId(game.P.origin), code = f && f.currency ? f.currency.code : 'SU', pay = Math.round(Ob.OSS.pay * E.rate(code, game.day || 200));
+	game.P.wallet[code] = (game.P.wallet[code] || 0) + pay; game.P.rep[power] = Math.min(1000, (game.P.rep[power] || 0) + Ob.OSS.standing);
+	asPush(r.side, Ob.OSS.push); V.dirty = true; game.pcs.heat = Math.min(0.95, game.pcs.heat + 0.25); Cl.reveal(game.cloak, game.t);
+	Hs.strike = null; Hs.order = {k: 'stop'}; if (Hs.sel === x) Hs.sel = null; game.lastStrike = {dps: Math.round(dps), guns: guns.length, lethal: S0.lethal, none: S0.none, side: r.side, turned, pay, code};
+	asNews(tr('Orbital strike landed for {side}', {side: asName(r.side)}) + ' · ' + guns.length + ' ' + tr('weapons') + ' · ' + tr('lethal inside') + ' ' + S0.lethal.toFixed(0) + ' m' + (turned ? ' · ' + tr('their push follows') : ''), '#7fd1a8', 'boom');
+	say(tr('Paid for the strike') + ': ' + pay.toLocaleString('en-US') + ' ' + code + ' · ' + tr('weapons cooling') + ' ' + Ob.OSS.cool + ' s', '#f2d36a');
 }
 /* ---------------- the cruisebreaker by order (the big ships' plan, Part 7, item 4) ----------------
    Break: the helm turns the ship on to a ship in cruise and fires the cruisebreaker when it can take hold (the same lights
@@ -1340,7 +1393,7 @@ function helmControls(dt) {
 		if (RG.pressed('dock')) helmGo('dock'); if (RG.pressed('cruise') && !cruX()) helmGo('cruise'); if (RG.pressed('jump')) helmGo('jump');
 		if (RG.pressed('map')) { openMap(); return idle }
 	}
-	helmLocksStep(); helmList(); helmGoStep(); helmBreakStep(); helmTouchBar();
+	helmLocksStep(); helmList(); helmGoStep(); helmBreakStep(); helmTouchBar(); ossStep(dt);
 	if (game.ap || game.jump || game.cruise.charge > 0 && Hs.go) { Hs.last = null; if (!game.ap && Hs.go && Hs.go.about) { const r0 = Hm.step(s, {k: 'align', about: Hs.go.about}, helmTgt(Hs.go.about), 0, helmBase()); return Object.assign(idle, r0.input, {throttle: 0}) } return idle }   /* (the helm's own flying has her: docking, cruise to, a jump's alignment) */
 	const o = Hs.order || {k: 'stop'}, about = o.about;
 	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
@@ -1407,6 +1460,7 @@ function helmMenu(p, x) {
 		if (x.s && x.cs) { if (Hm.lockOf(Hs.locks, x.id)) item(tr('Unlock target'), () => helmUnlock(x)); else item(tr('Lock target'), () => { helmSelect(x); helmLock(x) }) } }
 	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
 	if (x && helmPlace(x)) { item(tr('Cruise to'), () => helmGo('cruise', x)); if (helmPort(x)) item(x.surface || x.kind == 'surface' ? tr('Land') : tr('Dock'), () => helmGo('dock', x)) }
+	if (x && x.kind == 'strike') item(tr('Strike'), () => ossOrder(x));
 	if (nextLeg()) item(tr('Jump'), () => helmGo('jump'));
 	if (droneBay()) item(tr('Drones: what they take…'), () => droneFilterOpen());
 	item(tr('Stop'), () => helmOrder({k: 'stop'}));
@@ -1420,7 +1474,7 @@ function helmDomOff() { for (const id of ['helmList', 'helmTouch', 'helmMenu', '
 function helmHud(cam) {
 	if (!helmLive()) helmDomOff();   /* (docked, landed, the map or the telescope up: the helm's own page parts are put away, so they are not in the way of what is) */
 	if (!bigOn() || game.docked || game.scope || game.landed) return null; const Hs = helmState(), o = Hs.order || {k: 'stop'}, x = Hs.sel, out = {speed: game.throttle, v: len(sub(s.v, helmBase())), vmax: s.spec.vmax, free: Hs.cam.free};
-	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
+	const w = Hm.say(o, o.about ? tr(tname(o.about)) : '', helmKm); out.order = Hs.strike ? tr('Strike') + ' · ' + tr(Hs.strike.aimed != null ? 'Aimed' : 'Aligning') : [tr(w[0]), w[1], w[2]].filter(Boolean).join(' · '); out.view = tr(Hs.cam.free ? 'Free-look' : 'Chase');
 	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
 	else if (x) { const at = thingPos(x), P = at && project(cam, at); if (P && P.z > 1) out.sel = {x: P.x, y: P.y, r: Math.max(14, Math.min(Hh * 0.45, thingR(x) * P.k / P.z)), ship: !!x.s, name: tr(tname(x)), dist: H.fmtDist(Math.max(0, len(sub(at, s.p)) - thingR(x)))} }
 	out.slots = helmSlots().map((S0, i) => ({key: String((i + 1) % 10), name: S0.kind == 'guns' ? tr(S0.name) : tr(S0.name), n: S0.n, on: S0.kind == 'drones' ? S0.on : S0.held && Hs.on.has(S0.id), safe: S0.safe, held: S0.held}));
@@ -1429,7 +1483,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, refundBig, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, helpOpen: () => overlay('help'), ossOn, ossList, ossOrder, ossStep, ossWorld, refundBig, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -8094,7 +8148,7 @@ function overlay(kind) {
 	const o = owner(), where = game.star.name + (o ? ' · ' + o.name.replace(/^The /, '') : ' · ' + (game.pro ? proText('school') : 'unclaimed space'));
 	if (kind == 'help' || kind == 'pause') {
 		RG.pause();
-		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="small">' + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Gamepad: the camera button held opens the radial menu: point with the left stick, and let go. In a menu or a starport, the D-pad moves, A chooses, B goes back.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
+		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr(kind == 'pause' ? 'Paused' : 'Controls')) + '</h1><p>' + esc(ship.name) + ' · ' + esc(where) + ' · day ' + Math.floor(game.day) + ' · fuel ' + cellsWord(game.fuelU) + '. ' + (R.kind == 'webgl' ? 'WebGL 2.' : 'Canvas 2D fallback.') + '</p>' + (kind == 'pause' ? storyPause() : '') + '<table>' + helpRows().map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table>' + (bigOn() ? BIGHELP.map(t => '<p class="small bighelp">' + esc(tr(t)) + '</p>').join('') + '<p class="small" hidden>' : '<p class="small">') + esc(tr('Mouse: the left button fires; with mouse flight on, point away from the centre to steer.')) + ' ' + esc(tr('Gamepad sticks: the left pitches and rolls, the right yaws and sets the throttle.')) + ' ' + esc(tr('Gamepad: the d-pad strafes (up and down are the vertical thrusters). A asks for docking; held half a second, it moves the landing gear.')) + ' ' + esc(tr('Gamepad: the camera button held opens the radial menu: point with the left stick, and let go. In a menu or a starport, the D-pad moves, A chooses, B goes back.')) + ' ' + esc(tr('Touch: the stick pitches and rolls, the YAW slider under it yaws, and THR sets the throttle. FIRE and FIRE 2 fire the primary and secondary guns, TARGET picks what is nearest the crosshair, and MENU opens the radial menu. Drag anywhere else to look around.')) + ' ' + esc(tr('Touch: the VERT slider beside the throttle works the vertical thrusters, and GEAR moves the landing gear.')) + '</p><p class="small">' + esc(tr('Landing: target a world you can land on and cruise to it, and you drop out above it. Below its Kármán line its gravity pulls, and flight assist holds you up. Lower the gear, let down on the vertical thrusters (strafe up and down), and touch down slowly on level ground.')) + '</p>' + (game.duel ? '' : Cw.HELP.map(([h, t]) => '<p class="small"><b>' + esc(tr(h)) + '.</b> ' + esc(tr(t, {k: inKey('navTarget'), b: inKey('breaker'), c: inKey('cruise')})) + '</p>').join(''));
 		home(button(tr('Resume'), close, true)).focus();
 		button(tr('Settings'), () => openSettings(() => overlay(kind)));
 		/* (0.5.0) duels: their own page; nothing of the game is touched */

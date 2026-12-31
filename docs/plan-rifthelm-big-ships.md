@@ -51,7 +51,23 @@ it finds back in the home currency and says so. A big hull's own stock fit has n
 **Breaks:** flying an L, XL or Capital ship by hand; its turrets' modes (Manual, Auto, Forward) and the trigger; a tractor,
 an Autopilot Computer and gimballed guns on one. In the notes' short list, with what to do instead. A check that is about
 something else and uses a big hull may ask for the old way with `big=0` beside `debug`; it is not a way to play.
-**Next: Parts 10 and 11.** Before a release is called stable: a real controller and a real touch screen (the owner's hardware).
+
+
+**Part 10, items 1 to 3, are built** (orbit.js `OSS`, play.js `ossOrder` and `ossStep`; tests/rifthelm_oss_t.js and
+rifthelm_oss_browser_t.js, over a real assault): the module (`oss`, internal, size 1, 400,000 SU, big hulls only, one grade),
+its slot, the requests of the side that does not hold the cannon as markers on the world and lines in the overview, the
+Strike order (Aligning, Aimed, then the weapons that bear fire), its strength from those weapons, their 30 s of heat, the pay
+(15,000 SU), the standing, and what it does to the ground (that side's strike: its push for the cannon follows 85 times in
+100) and to the orbit (0.06, an escort's worth). The plan's "tech 4" is not kept: a port stocks it as it stocks any module.
+**Part 10, item 4, is not built:** a ship's strike arriving in a Flashpoint battle of people, asked for by a player who
+leads there. It needs a link between a pilot's game and a ground battle's that does not exist yet; it is Flashpoint's work.
+**Part 11 is built:** the Controls screen of a commanded ship lists its own actions and has its own paragraphs (commanding,
+weapons, going places, drones, the strike suite, a controller, touch); the shipyard says how each hull is helmed; every new
+line is in the eight languages already (the game's check asks it, so there is no pull request "after").
+**Also:** a big ship's guns pace themselves under their heat (HELMV.heat, 78%), found by the demonstration: groups left on
+locked the guns up hot within seconds.
+**What is left of this plan:** Part 10, item 4; Part 8's patrols, raids and story ships tried one kind at a time, and drones
+for the computer's big miners; a real controller and a real touch screen (the owner's hardware). Before a release is called stable: a real controller and a real touch screen (the owner's hardware).
 
 **The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
 1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".

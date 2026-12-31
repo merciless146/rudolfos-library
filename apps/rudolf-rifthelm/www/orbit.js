@@ -117,6 +117,48 @@ function groundStep(g, dt, c, over) {
 	return out;
 }
 
+/* ---------- the Orbital Strike Suite (docs/plan-rifthelm-big-ships.md, "The Orbital Strike Suite"; Part 10) ----------
+   The owner's notes: "L/XL ships will have the 'Orbital Strike Suite' that is used to provide support for RH:FP ground battles
+   ... Ships with an OSS will see requested strike locations on a planet's surface. Targeting these locations aligns your ship
+   and weapons, then once aligned & aimed fires at the targeted location." And: "The computer's squad leaders and players on
+   the ground ask; the ship's own weapons fire."
+   OSS (*start*): alt, how near the world's surface the ship must be (m); open, how long a request stands (s); every, the wait
+   between a pressed side's requests (s); aim, how long the weapons train once the ship is aligned (s); cool, how long the
+   weapons that fired are hot (s); pay (SU) and standing for a request answered; lance, the damage a second today's strike is
+   worth; circle, today's strike (lethal inside, nothing past, m) and most, how far a full broadside grows it; push, what an
+   answered request is worth to the orbit's control. */
+const OSS = {alt: 300000, open: 45, every: [60, 120], aim: 1.5, cool: 30, pay: 15000, standing: 2, lance: 400, circle: [6, 12], most: 2, push: 0.06, spread: 0.012};
+/* the strike a ship's weapons make: from the damage a second of those that bear (dps): the circle grows with its square root,
+   from half of today's for a ship with a quarter of a lance's worth, to OSS.most times for a full broadside */
+function strikeOf(dps) { const k = Math.max(0.5, Math.min(OSS.most, Math.sqrt(Math.max(0, dps) / OSS.lance))); return {k, lethal: OSS.circle[0] * k, none: OSS.circle[1] * k, dps} }
+/* a ground battle's requests: g.req = {next, list: [{id, side, dir (from the world's centre, unit), t0}], n}. The side that
+   does not hold the cannon is pressed and asks, one request each OSS.every while it is; each stands OSS.open. site: the unit
+   direction from the world's centre to the battle. Gives what happened: {e: 'asked' | 'lapsed', r} */
+function requests(g, dt, site) {
+	const out = [], Q = g.req || (g.req = {next: between(OSS.every, g.r) * 0.35, list: [], n: 0});
+	for (const r of Q.list) if (!r.gone && g.t - r.t0 >= OSS.open) { r.gone = true; out.push({e: 'lapsed', r}) }
+	Q.list = Q.list.filter(r => !r.gone);
+	const side = g.held ? other(g.held) : null; if (!side) return out;
+	Q.next -= dt; if (Q.next > 0) return out; Q.next = between(OSS.every, g.r);
+	const a = Math.abs(site[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e1 = norm(cross(site, a)), e2 = cross(site, e1), an = g.r() * 6.283, k = OSS.spread * g.r();
+	const r = {id: 'sr' + (++Q.n), side, dir: norm(add(site, add(mul(e1, Math.cos(an) * k), mul(e2, Math.sin(an) * k)))), t0: g.t}; Q.list.push(r); out.push({e: 'asked', r});
+	return out;
+}
+const requestLeft = (g, r) => Math.max(0, OSS.open - (g.t - r.t0));
+/* a request answered by a ship's strike: it is taken off, and on the ground it is that side's strike (groundStep's own: its wave
+   takes the cannon likelier by GND.strike). Gives whether the cannon is turning its way */
+function answer(g, r) {
+	if (g.req) g.req.list = g.req.list.filter(x => x !== r); r.gone = true; const side = r.side;
+	if (g.rec || g.held == side || (g.turn && g.turn.side == side)) return false;
+	if (g.r() < GND.win + GND.strike) { g.turn = {side, left: GND.turn[g.held ? 1 : 0]}; return true } return false;
+}
+/* whether a ship at p can strike a point: its height over the world (centre c, radius R) under OSS.alt, and the point (unit
+   direction dir from the centre) over its horizon. Gives {ok, alt, why} */
+function strikeReach(p, c, R, dir) {
+	const v = sub(p, c), d = len(v), alt = d - R; if (alt > OSS.alt) return {ok: false, alt, why: 'far'};
+	return dot(norm(v), dir) * d > R ? {ok: true, alt} : {ok: false, alt, why: 'horizon'};
+}
+
 /* ---------- the fight in orbit ---------- */
 /* what a loss is worth to the other side's control */
 const worth = size => size == 'L' || size == 'XL' ? ORB.worth.escort : ORB.worth.fighter;
@@ -185,6 +227,6 @@ function unpack(m, o) {
 	const k = m.k; if (k != null && !(Array.isArray(k) && bit(k[0]) && num(k[1]) && k[1] >= 0 && k[1] < 60 && num(k[2]) && k[2] > 10 && k[2] < 5000 && vec(k[3], 1.1) && vec(k[4], 1.1))) return null;
 	return {w: m.w.replace(/[<>]/g, ''), p: m.p.slice(), h: m.h.slice(), x: m.x.map(Boolean), c: m.c, held: m.g < 0 ? null : SIDES[m.g], site: add(m.s, o), att: add(m.a, o), def: add(m.d, o), q: m.q.map(x => [SIDES[x[0]], x[1]]), k: k ? {side: SIDES[k[0]], age: k[1], length: k[2], f: k[3].slice(), up: k[4].slice()} : null};
 }
-const RiftOrbit = {ORB, GND, other, sideOf, powerOf, seen, spot, dirAt, placeAt, ground, groundStep, owed, worth, ready, stripped, crew, guarding, sinkFx, wreckKey, wreckLeft, salvageAt, wreckPose, pack, unpack};
+const RiftOrbit = {OSS, strikeOf, requests, requestLeft, answer, strikeReach, ORB, GND, other, sideOf, powerOf, seen, spot, dirAt, placeAt, ground, groundStep, owed, worth, ready, stripped, crew, guarding, sinkFx, wreckKey, wreckLeft, salvageAt, wreckPose, pack, unpack};
 if (isNode) module.exports = RiftOrbit; else root.RiftOrbit = RiftOrbit;
 })(typeof window != 'undefined' ? window : this);
