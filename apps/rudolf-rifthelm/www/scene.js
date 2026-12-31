@@ -180,7 +180,7 @@ function build(star, opts) {
 	const day = opts.day || 0, sys = G.system(star), r = G.rng(G.hashStr('scene:' + star.id));
 	/* a black hole: its horizon (2.95 km a sun), a wormhole's throat; the ship's safety holds it off (play.js) */
 	const bh = star.kind == 'black hole';
-	const bodies = [{kind: 'star', name: star.name, cls: star.cls, pos: [0, 0, 0], radius: bh ? 2953 * star.M : Math.max(0.01, star.R) * RSUN_S, T: star.T, L: star.L, bh}];
+	const bodies = [{kind: 'star', name: star.name, cls: star.cls, Ms: star.M, pos: [0, 0, 0], radius: bh ? 2953 * star.M : Math.max(0.01, star.R) * RSUN_S, T: star.T, L: star.L, bh}];
 	if (star.companion && star.companion.kind == 'star') {
 		const a = Math.exp(Math.log(20) + r() * Math.log(10)) * AU_S, th = r() * 2 * Math.PI;
 		bodies.push({kind: 'star', name: star.name + ' B', cls: star.companion.cls, pos: [a * Math.cos(th), a * Math.sin(th), a * 0.05 * (r() - 0.5)], radius: Math.max(0.01, star.companion.R) * RSUN_S, T: star.companion.T, L: star.companion.L, companion: true});
@@ -455,6 +455,28 @@ const DROP_LAND = 5e4 * WS;
 /* (L3.2: a ringed world's rings count as well: the sheet between 1.35 and 2.3 radii, 400 m thick, in its equator) */
 function ringDist(b, p) { const d = sub(p, b.pos), ax = b.axis || [0, 0, 1], z = dot(d, ax), r = len(sub(d, mul(ax, z))), rad = Math.max(0, 1.35 * b.radius - r, r - 2.3 * b.radius); return Math.hypot(rad, Math.max(0, Math.abs(z) - 200)) }
 const ringsNear = (scene, p) => scene.bodies.reduce((m, b) => b.ring ? Math.min(m, ringDist(b, p)) : m, Infinity);
+/* (the owner's notes, 2026-12-30: "Cruise speed maximum is affected by proximity to/within a celestial body's sphere of
+   influence"; asked how: "Slower the deeper: full speed between worlds; the cap falls steadily inside a sphere, lowest at low
+   orbit. Bigger bodies reach farther", and "A star's sphere slows cruise too".)
+   A body's sphere (m from its surface): a world's or a moon's is its distance from what it orbits times the 2/5 power of
+   their masses' ratio, no less than SOI.least and no more than SOI.most of its own radii, nor more than SOI.share of that
+   distance; a star's is SOI.star of its radii (a black hole's SOI.hole m at full size). *start* values.
+   These are the spheres only (Part 3, item 1): the limit below does not use them yet. */
+const SOI = {star: 60, hole: 5e9, least: 8, most: 400, share: 0.45, EARTH: 3.003e-6};
+const SOI_OF = new WeakMap();   /* (kept beside the bodies, not on them: a scene built twice is the same scene) */
+function sphereOf(scene, b) {
+	if (SOI_OF.has(b)) return SOI_OF.get(b); const keep = v => { SOI_OF.set(b, v); return v };
+	if (b.kind == 'star') return keep(b.bh ? SOI.hole * WS : SOI.star * b.radius);
+	const par = b.parent ? scene.bodies.find(x => x.name == b.parent) : scene.bodies.filter(x => x.kind == 'star').sort((x, y) => len(sub(b.pos, x.pos)) - len(sub(b.pos, y.pos)))[0];
+	if (!par || !(b.M > 0)) return keep(SOI.least * b.radius);
+	const a = len(sub(b.pos, par.pos)), ratio = par.kind == 'star' ? b.M * SOI.EARTH / Math.max(0.05, par.Ms || 1) : b.M / Math.max(1e-6, par.M || 1);
+	return keep(Math.max(SOI.least * b.radius, Math.min(SOI.most * b.radius, SOI.share * a, a * Math.pow(Math.min(1, ratio), 0.4))));
+}
+/* whose sphere a point is in: of those it is inside, the one whose surface is nearest, which is the one that sets the cap:
+   {body, d (m from its surface), R (its sphere), depth (0 at the edge, 1 at the surface)} or null */
+function sphereAt(scene, p) { let best = null; for (const b of scene.bodies) { const d = Math.max(0, len(sub(p, b.pos)) - b.radius), R = sphereOf(scene, b); if (d <= R && (!best || d < best.d)) best = {body: b, d, R, depth: 1 - d / R} } return best }
+/* (cruise's limit itself is still what it was: by the nearest surface, whosever. Making it the spheres' is Part 3's next step,
+   held back because the cruise's own encounters are tuned to this one: see the plan) */
 const cruiseLimit = (scene, p) => Math.min(CRUISE.cap, Math.max(CRUISE.min, CRUISE.k * Math.max(0, Math.min(nearest(scene, p).d, ringsNear(scene, p)))));
 /* (0.9.92) and on the way to a low wake: a point in the open, where nothing else slows a ship, so it is slowed for as it
    would be for a surface; less the further off the nose, and not at all once past it */
@@ -538,7 +560,7 @@ function spawn(scene, dist, at) {
 }
 
 const RiftScene = {DROP_HARM, dropHarm, DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
-	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
+	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, SOI, sphereOf, sphereAt, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
 })(typeof window != 'undefined' ? window : this);
