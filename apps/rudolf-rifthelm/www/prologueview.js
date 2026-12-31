@@ -68,13 +68,24 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 /* (Core Security's mark, of this game's own making: a slate shield, a white bar held across it, an amber light behind) */
 const MARK = '<svg width="22" height="24" viewBox="0 0 22 24" style="align-self:center" aria-hidden="true"><path d="M11 1l9 3v8c0 5-4 9-9 11-5-2-9-6-9-11V4z" fill="#46515c" stroke="#e6e6df" stroke-width="1.4"/><circle cx="11" cy="8" r="2.6" fill="#f2a33a"/><path d="M5 13h12" stroke="#e6e6df" stroke-width="2.6"/></svg>';
 /* m: the test run; taken; pc: how far; at: null at the school, or how it stands at the depot, 'hand' (to be handed in) or 'paid'; box: null, or the second job
-   under it {m, taken, days} */
+   under it {m, taken, days, paid} */
 function board(t, m, taken, pc, days, at, box) {
-	const two = box ? '<div class="pt-ad pt-distress" id="proBox"><span class="tag">' + esc(t('box.tag')) + '</span><div><b>' + esc(box.m.text) + '</b><span class="muted">' + esc(t('box.line', {days: box.days})) + '</span><span class="gold small">' + esc(t('box.danger')) + '</span></div><span class="gold num">SU ' + box.m.reward + '</span>' + (box.taken ? '<span class="good">' + esc(t('taken')) + '</span>' : '<button class="pt-ghost" data-act="probox">' + esc(t('accept')) + '</button>') + '</div>' : '';
+	const two = box ? '<div class="pt-ad pt-distress" id="proBox"><span class="tag">' + esc(t('box.tag')) + '</span><div><b>' + esc(box.m.text) + '</b><span class="muted">' + esc(t('box.line', {days: box.days})) + '</span><span class="gold small">' + esc(t('box.danger')) + '</span></div><span class="gold num">SU ' + box.m.reward + '</span>' + (box.paid || box.taken ? '<span class="good">' + esc(box.paid ? t('paid') : t('taken')) + '</span>' : '<button class="pt-ghost" data-act="probox">' + esc(t('accept')) + '</button>') + '</div>' : '';
 	return '<div class="pt-h">' + MARK + '<h1>' + esc(t('board')) + '</h1><span>' + esc(t('boardSub')) + '</span></div><section class="pt-card" id="proBoard"><div class="pt-list"><div class="pt-ad"><span class="tag">' + esc(t('run.tag')) + '</span><div><b>' + esc(m.text) + '</b><span class="muted">' + esc(t('run.line', {pc: pc.toFixed(1), days})) + '</span></div><span class="gold num">SU ' + m.reward + '</span>'
 		+ (at == 'hand' ? '<button class="pt-ghost" data-act="prohand">' + esc(t('hand')) + '</button>' : at ? '<span class="good">' + esc(t('paid')) + '</span>' : taken ? '<span class="good">' + esc(t('taken')) + '</span>' : '<button class="pt-ghost" data-act="proaccept">' + esc(t('accept')) + '</button>') + '</div>' + two + '</div><p class="muted small">' + esc(t('boardNote')) + '</p></section>';
 }
-const desk = (t, signed) => '<section class="pt-card" id="proDesk"><h2>' + esc(t('desk.head')) + '</h2><p class="small">' + esc(t('desk.text')) + '</p>' + (signed != null ? '<p class="good">' + esc(t('desk.signed', {day: signed})) + '</p>' : '<button class="pt-primary" data-act="prosign">' + esc(t('desk.sign')) + '</button>') + '</section>';
+/* (license: it lies there to be taken) */
+const desk = (t, signed, license) => '<section class="pt-card" id="proDesk"><h2>' + esc(t('desk.head')) + '</h2><p class="small">' + esc(license ? t('desk.license') : t('desk.text')) + '</p>' + (license ? '<button class="pt-primary" data-act="prolicense">' + esc(t('desk.take')) + '</button>' : signed != null ? '<p class="good">' + esc(t('desk.signed', {day: signed})) + '</p>' : '<button class="pt-primary" data-act="prosign">' + esc(t('desk.sign')) + '</button>') + '</section>';
+/* ---- in the ordinary game: the way here, and what is left of it ---- */
+const words = () => root.RiftPrologueWords, lang = () => root.RiftI18n ? root.RiftI18n.lang() : 'en', say = (id, fill) => words().text(id, {lang: lang(), fill});
+/* the door, for the origins and the pilots' screen: rec: the record; way: prologue.js door(rec). Its buttons: data-pro, 'go' or 'again' */
+function doorHtml(rec, way) {
+	return '<div class="pro-door" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0;padding:10px 12px;border:1px solid #6b5426;border-left:3px solid #f2a33a;background:#0e1626">'
+		+ ['go'].concat(way == 'on' ? ['again'] : []).map(k => '<button data-pro="' + k + '" style="min-height:44px;padding:0 14px;border:1px solid #f2a33a;background:' + (k == 'go' ? '#f2a33a;color:#1a1205' : 'transparent;color:#f6c27a') + ';font:600 13px Inter,system-ui,sans-serif;cursor:pointer">' + esc(say(k == 'go' ? 'door.' + way : 'door.again', {n: rec.ch})) + '</button>').join('')
+		+ '<span class="small" style="flex:1 1 260px">' + esc(say('door.line')) + '</span></div>';
+}
+/* the license on the pilot's Status screen: x: {day, harrow} */
+const licensed = x => '<dt>' + esc(say('license')) + '</dt><dd id="proLicensed">' + esc(say('license.line', {day: Math.floor(x.day)}) + (x.harrow ? ' · ' + say('license.harrow') : '')) + '</dd>';
 /* where the ring stands on a screen w by h, for a thing seen at q (play.js project: x, y, z, dx, dy, k) r metres round; the free part
    of the screen starts at `top` */
 function place(q, r, w, h, top) {
@@ -84,6 +95,6 @@ function place(q, r, w, h, top) {
 	const side = Math.min(70, w / 4), cx = w / 2, y0 = Math.min(h / 2, top + m), cy = (y0 + h - m) / 2, k = Math.min(dx ? (cx - side) / Math.abs(dx) : 1e9, dy ? (h - m - y0) / 2 / Math.abs(dy) : 1e9);
 	return {x: cx + dx * k, y: cy + dy * k, r: 0, off: Math.atan2(dx, -dy)};
 }
-const RiftPrologueView = {create, place, board, desk};
+const RiftPrologueView = {create, place, board, desk, doorHtml, licensed};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftPrologueView; else root.RiftPrologueView = RiftPrologueView;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -4,7 +4,8 @@
    without drawing: tests/rifthelm_prologue_t.js.
    - PLACE: where it is; CHAPTERS: the chapters in order and their lessons, as data. A lesson: {id, say (the lines she says, by
      their ids in prologuewords.js), task, other (another way of saying it, after 25 s without getting on), need, after (what she
-     says when it is done), full (a lesson for the Full controls only: with Simple ones it is passed over), guns (one for combat mode)}.
+     says when it is done), full (a lesson for the Full controls only: with Simple ones it is passed over), guns (one for combat mode), hurt (one for a damaged ship: whoever
+     Control brought in has none)}. A chapter's `led`: what she says first to a pilot brought in.
    - need: {all: [events]} each of them, in any order; {seq: [events]} one after the other; {n, ev} that many of one.
    - the session: begin(), tell() what happened (an event: lessons end on what the game saw, never on a key), step() the time,
      fly() what a step of flight showed (turned, faster, stopped, slid, assist, a gate), dock() what stands, at the port and between the
@@ -18,14 +19,16 @@
    - ring: what of the starport's buttons is meant, the first that is there: [only while this is there too, or null, the button].
    - the record 'prologue' (fresh, sound, reached): which chapter to go on with. A chapter begins from its own fixed state
      (start), so nothing of the flight is kept.
-   Built so far: the chapters up to BUILT. While `open` is false no button in the game leads here. GPL-2.0-or-later. ===== */
+   - the license (license, graduate, used): what the pilot chose at the end, kept in the record as `pend` until the ordinary game has made
+     the pilot of it (play.js start); door: what the buttons that lead here say.
+   BUILT: the last chapter there is. While `open` is false no button in the game leads here. GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = a => Math.sqrt(dot(a, a)), norm = a => { const l = len(a) || 1; return mul(a, 1 / l) };
 
-const BUILT = 10, open = false;
+const BUILT = 11, open = true;
 /* Voria, 2.5 pc from the Maw: its starport a Bloom over Voria f, held by no power; and Ixarmos, the next system,
    with the school's depot, a small Trefoil over Ixarmos c. day: one on which Voria itself is well out of the way from the port to
    Voria h (on day 200 the star stands in it, and throws a ship out of cruise), and the port's mouth looks that way */
@@ -98,7 +101,12 @@ const CHAPTERS = [
 		{id: 'flee', say: ['last.1', 'last.2', 'last.3', 'flee'], task: 'flee.task', other: 'flee.other', need: {all: ['clear']}},
 		{id: 'spool', say: ['spool'], task: 'spool.task', other: 'spool.other', need: {all: ['cruising']}, after: () => ['spool.done']},
 		{id: 'haven', say: ['haven'], task: 'haven.task', other: 'haven.other', need: {all: ['near']}},
-		{id: 'pad', say: ['pad'], task: 'pad.task', other: 'pad.other', need: {all: ['docked']}}]}];
+		{id: 'pad', say: ['pad'], task: 'pad.task', other: 'pad.other', need: {all: ['docked']}}]},
+	/* (nothing waits for her to finish: the license is at the desk from the first of these on, for whoever goes there while she speaks) */
+	{id: 'license', start: {fuel: 3, done: true, handed: true, hurt: true, docked: true}, led: 'mend.led', lessons: [
+		{id: 'mend', say: ['mend.1', 'mend.2'], task: 'mend.task', other: 'mend.other', need: {all: ['whole']}, ring: [[null, '[data-act="repair"]:not([disabled])']], hurt: true},
+		{id: 'hear', say: ['hear.1', 'hear.2', 'hear.3', 'hear.4'], task: 'flee.hush', other: 'hear.4', need: {all: ['heard']}},
+		{id: 'sign', say: ['sign'], task: 'sign.task', other: 'sign.other', need: {all: ['licensed']}, ring: [[null, '[data-act="prolicense"]'], [null, '[data-screen="contacts"]']]}]}];
 const chapter = n => CHAPTERS[n - 1] || null;
 
 /* ---- the session ---- */
@@ -107,13 +115,14 @@ const secs = text => Math.max(2.5, 1.2 + String(text || '').length / 16);
 const lines = ids => (ids || []).map(id => ({id, t: 0}));
 function begin(n, o) {
 	o = o || {}; if (!chapter(n)) return null;
-	const S = {ch: n, i: -1, simple: !!o.simple, lines: lines(o.first), over: false};
+	const S = {ch: n, i: -1, simple: !!o.simple, led: !!o.led, lines: lines(o.first), over: false};
+	if (S.led && chapter(n).led) S.lines.push(...lines([chapter(n).led]));
 	next(S); return S;
 }
 const lesson = S => S && !S.over ? chapter(S.ch).lessons[S.i] || null : null;
 function next(S) {
 	const L = chapter(S.ch).lessons; S.i++;
-	while (L[S.i] && L[S.i].full && S.simple) S.i++;
+	while (L[S.i] && (L[S.i].full && S.simple || L[S.i].hurt && S.led)) S.i++;
 	fresh0(S); S.over = !L[S.i];
 	if (!S.over) S.lines.push(...lines(L[S.i].say));
 }
@@ -164,22 +173,23 @@ function fly(S, o, dt) {
    holds the drive), map (it is open), route (where to: a star's id), scope (it is open), seen (worlds observed here), wanted (tonnes aboard
    that this port buys), paid (the run is handed in), box (the second job is in hand), zone (in the testing zone, out of cruise),
    systems (the internal systems are open), mended (what she broke works again), found (the signal is identified), yard (at the graveyard, out of
-   cruise), boxed (the black box is aboard), free (they are awake, and none within the 5 km that hold a drive), cruise, near (the port is)}. The events not yet told */
+   cruise), boxed (the black box is aboard), free (they are awake, and none within the 5 km that hold a drive), cruise, near (the port is), whole (nothing on the ship is damaged), heard (she has
+   said it all)}. The events not yet told */
 const STANDS = {refuel: o => o.fuel >= o.cells - 0.05 && 'refuelled', job: o => o.job && 'accepted', load: o => o.held >= TUNE.load && 'loaded', desk: o => o.signed && 'signed',
 	clear: o => [o.clear && 'clear', o.map && 'mapped'], route: o => (o.route == PLACE.next || o.star == PLACE.next) && 'plotted', jump: o => o.star == PLACE.next && 'arrived',
 	scope: o => (o.scope || o.docked) && 'scoped', worlds: o => o.seen >= TUNE.worlds && 'observed', depot: o => o.docked && o.star == PLACE.next && 'docked', sell: o => o.docked && !o.wanted && 'sold', handin: o => o.paid && 'paid', home: o => o.star == PLACE.star && 'home',
 	back: o => o.docked && o.star == PLACE.star && 'docked', box: o => o.box && 'accepted', tozone: o => o.zone && 'zoned', drill: o => o.systems && 'looked', reboot: o => o.mended && 'mended',
 	signal: o => o.found && 'identified', reach: o => (o.yard || o.boxed) && 'reached', pulse: o => o.boxed && 'pulsed', scoop: o => o.boxed && 'scooped',
-	flee: o => (o.free || o.docked) && 'clear', spool: o => (o.cruise || o.docked) && 'cruising', haven: o => (o.near || o.docked) && 'near', pad: o => o.docked && 'docked'};
+	flee: o => (o.free || o.docked) && 'clear', spool: o => (o.cruise || o.docked) && 'cruising', haven: o => (o.near || o.docked) && 'near', pad: o => o.docked && 'docked', mend: o => o.whole && 'whole', hear: o => o.heard && 'heard'};
 const LEVEL = {load: o => o.held, worlds: o => o.seen};
 function dock(S, o) { const L = lesson(S); if (!L) return []; S.level = LEVEL[L.id] ? LEVEL[L.id](o) : 0; return STANDS[L.id] ? [].concat(STANDS[L.id](o)).filter(e => e && !S.got.includes(e)) : [] }
 /* the one system a jump may go to now: its id; null: none, there is something to do here first; undefined: she does not mind */
 const bound = S => !S ? undefined : S.ch == 5 ? PLACE.next : S.ch == 6 ? (lesson(S) || {}).id == 'home' ? PLACE.star : null : S.ch > 6 ? null : undefined;
 /* what the school's port does for a learner: null, or what she says instead ('later.' + it). The ship is the school's: it is not sold,
    changed or insured here; and nobody launches before the rest is done */
-const DOES = ['menu', 'refuel', 'tankfuel', 'repair', 'restock', 'buy', 'sell', 'proaccept', 'prosign', 'prohand', 'probox', 'pin', 'unpin', 'sizereset'];
-const STAY = ['refuel', 'job', 'load', 'desk', 'sell', 'handin', 'box'];   /* (the lessons that nobody launches from) */
-const may = (S, act) => act == 'launch' ? STAY.includes((lesson(S) || {}).id) ? 'launch' : null : DOES.includes(act) ? null : 'yard';
+const DOES = ['menu', 'refuel', 'tankfuel', 'repair', 'restock', 'buy', 'sell', 'proaccept', 'prosign', 'prohand', 'probox', 'prolicense', 'pin', 'unpin', 'sizereset'];
+const STAY = ['refuel', 'job', 'load', 'desk', 'sell', 'handin', 'box', 'mend', 'hear', 'sign'];   /* (the lessons that nobody launches from) */
+const may = (S, act) => act == 'prolicense' && (lesson(S) || {}).id == 'mend' ? 'mend' : act == 'launch' ? STAY.includes((lesson(S) || {}).id) ? 'launch' : null : DOES.includes(act) ? null : 'yard';
 /* the ring's button: has(sel) says whether the page has one; good: what stands for $good */
 const ringAt = (L, has, good) => { const r = L && L.ring && L.ring.map(q => q.map(s => s && s.replace('$good', good || TUNE.good))).find(([when, sel]) => (!when || has(when)) && has(sel)); return r ? r[1] : null };
 /* the test run, as the board posts it and as it is taken. to: the star; text, need: its words */
@@ -242,15 +252,28 @@ const gateNext = S => S && S.gates ? S.gates.find(g => !S.through.includes(g.n))
 /* (tries: the ambushes lost since it was last got through; led: Control brought the pilot in from it) */
 const fresh = () => ({v: 1, ch: 1, top: 1, name: '', tries: 0, led: false, ended: false, pend: null});
 const nameOf = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TUNE.name).trim();
-const ALL = 11;   /* (the plan's chapters: a record may be from a later build) */
+const ALL = 11;
+/* the license as the pilot has filled it in: {name, diff, hardcore, power (its id), harrow (the recorder was flown home by the pilot, not by
+   Control), id (the pilot the ordinary game is making of it; null: not begun)}. Anything unsound is none */
+const DIFFS = ['rookie', 'pilot', 'admiral'];
+function license(x) {
+	if (!x || typeof x != 'object' || Array.isArray(x) || typeof x.power != 'string' || !/^[\w-]{1,40}$/.test(x.power)) return null;
+	return {name: typeof x.name == 'string' ? nameOf(x.name) : '', diff: DIFFS.includes(x.diff) ? x.diff : 'pilot', hardcore: x.hardcore === true, power: x.power, harrow: x.harrow === true, id: typeof x.id == 'string' && /^p[0-9]{1,6}$/.test(x.id) ? x.id : null};
+}
+/* the prologue finished: the license waits to be used, and all of its chapters can be played again, from the first */
+function graduate(rec, x) { rec.pend = license(Object.assign({}, x, {harrow: !rec.led, id: null})); rec.ended = true; rec.ch = 1; rec.top = ALL; return rec }
+/* the pilots a license may have been made into already (slots: the galaxy's six): the page was closed before the record said so */
+const used = (rec, slots) => !!(rec.pend && rec.pend.id && slots.some(x => x && x.id == rec.pend.id));
+/* what the button that leads here says: 'first' (never gone far enough to go on), 'on' (half way), 'replay' (finished once) */
+const door = rec => rec.ch > 1 ? 'on' : rec.ended ? 'replay' : 'first';
 function sound(x) {
 	const D = fresh(); if (!x || typeof x != 'object' || Array.isArray(x) || x.v !== 1) return D;
 	const whole = (q, lo, hi) => Number.isInteger(q) && q >= lo && q <= hi; if (!whole(x.ch, 1, ALL) || !whole(x.top, x.ch, ALL)) return D;
-	return {v: 1, ch: x.ch, top: x.top, name: typeof x.name == 'string' ? nameOf(x.name) : '', tries: whole(x.tries, 0, 1e6) ? x.tries : 0, led: x.led === true, ended: x.ended === true, pend: x.pend && typeof x.pend == 'object' && !Array.isArray(x.pend) ? x.pend : null};
+	return {v: 1, ch: x.ch, top: x.top, name: typeof x.name == 'string' ? nameOf(x.name) : '', tries: whole(x.tries, 0, 1e6) ? x.tries : 0, led: x.led === true, ended: x.ended === true, pend: license(x.pend)};
 }
 /* a chapter done: the record goes on to the next */
 function reached(rec, done) { rec.ch = Math.min(ALL, done + 1); rec.top = Math.max(rec.top, rec.ch); return rec }
 
-const RiftPrologue = {BUILT, open, PLACE, TUNE, AMBUSH, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, bound, may, ringAt, testRun, boxRun, zone, DRONES, droneAt, DRONE, yard, hour, chaser, lay, passed, gateNext, fresh, sound, reached, nameOf};
+const RiftPrologue = {BUILT, open, PLACE, TUNE, AMBUSH, HOLDS, CHAPTERS, ALL, chapter, secs, begin, lesson, count, tell, skip, step, shown, again, aside, holds, fly, dock, bound, may, ringAt, testRun, boxRun, zone, DRONES, droneAt, DRONE, yard, hour, chaser, lay, passed, gateNext, fresh, sound, reached, license, graduate, used, door, nameOf};
 if (typeof module != 'undefined' && module.exports) module.exports = RiftPrologue; else root.RiftPrologue = RiftPrologue;
 })(typeof window != 'undefined' ? window : globalThis);

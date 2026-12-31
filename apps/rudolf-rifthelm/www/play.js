@@ -227,12 +227,15 @@ async function start() {
 	if (!own) { const which = await RiftChoice.pick({RG, Q, here: 'rifthelm'}); if (which != 'rifthelm') { location.replace(RiftChoice.url(which, 'rifthelm')); return } }
 	/* (0.5.5) which pilot: the one played last; the pilots' screen when asked for (?pilots) or when none was; a new
 	   pilot in the first free slot when there's none at all, or when the URL asks for a particular start */
-	let slot = null, sv = null;
+	let slot = null, sv = null, lic = null;   /* (lic: the prologue's license, waiting to be made a pilot of) */
 	if (!own) {
+		await doorLoad(gal); lic = fresh ? null : game.door.rec.pend;
 		const any = gal.slots.some(Boolean), free = gal.slots.findIndex(x => !x);
 		if (fresh) slot = free >= 0 ? free : 0;
+		else if (lic && free >= 0 && !Q.has('pilots')) slot = free;
 		else if (Q.has('pilots') || (gal.cur == null && any)) { $('load').style.display = 'none'; slot = await choosePilot(); $('load').style.display = ''; try { history.replaceState(null, '', location.pathname + (pilotsUrl(false) ? '?' + pilotsUrl(false) : '')) } catch (e) {} }
 		else slot = gal.cur != null ? gal.cur : free;
+		if (gal.slots[slot]) lic = null;
 		if (!fresh && gal.slots[slot]) try { sv = Sv.unpack(await RG.load('pilot-' + (slot + 1)), known) } catch (e) { sv = null }
 		if (sv && !(sv.ship && sv.player)) sv = null;
 		game.slot = slot; game.pilotId = sv && gal.slots[slot] ? gal.slots[slot].id : 'p' + (++gal.seq); gal.cur = slot;
@@ -245,15 +248,18 @@ async function start() {
 	/* (the Stage D plan, Part D8) over a Flashpoint battle: a galaxy of its own too, so that nothing said by another's game reaches this one's */
 	if (air) { const me = gal.slots[gal.cur]; game.air = {name: me && me.name || '', pick: Du.ROSTER[0].id, P: null, on: false, end: null}; game.galaxy = gal = Sv.newGalaxy(200); Wg.WING.seats = Af.AF.seats }
 	/* (docs/plan-rifthelm-prologue.md) the tutorial and prologue: a galaxy of its own, its own record, and no pilot or galaxy read or written */
-	if (pro) { await proLoad(setsKept); game.galaxy = gal = Sv.newGalaxy(Pro.PLACE.day) }
-	let originIdx = own ? 0 : ok ? sv.power : Q.has('power') ? Math.max(0, Math.min(majors.length - 1, +Q.get('power'))) : null;
+	if (pro) { await proLoad(setsKept, gal.slots.every(Boolean)); game.galaxy = gal = Sv.newGalaxy(Pro.PLACE.day) }
+	if (lic) await doorMaking(lic);
+	const licIdx = lic ? majors.findIndex(m => m.id == lic.power) : -1;
+	let originIdx = own ? 0 : ok ? sv.power : licIdx >= 0 ? licIdx : Q.has('power') ? Math.max(0, Math.min(majors.length - 1, +Q.get('power'))) : null;
 	if (originIdx == null) { $('load').style.display = 'none'; originIdx = await chooseOrigin(oldGalaxy); $('load').style.display = '' }
 	game.power = originIdx;
 	game.home = majors[game.power];
 	game.P = !own && ok && sv.player ? sv.player : Tr.newPlayer(game.home.id);
 	if (!own && !ok) Sv.joinGalaxy(game.P, gal, game.pilotId);   /* (a new pilot arrives in the galaxy as it is) */
 	/* (0.5.6) a new pilot's name, difficulty and Hardcore (career.js): asked for here, or from the URL for a set start */
-	if (!own && !ok) Cr.make(game.P, fresh ? {name: Q.get('name'), diff: Q.get('diff'), hardcore: Q.has('hardcore')} : await chooseCareer(game.home));
+	if (!own && !ok) Cr.make(game.P, fresh ? {name: Q.get('name'), diff: Q.get('diff'), hardcore: Q.has('hardcore')} : lic || await chooseCareer(game.home));
+	if (lic) game.P.license = {day: Math.floor(gal.day || 200), harrow: lic.harrow};
 	if (Q.has('ship') && !ok) game.P.ship.model = Q.get('ship');
 	Co.registerScrips(game.P);
 	game.homePort = !ok && Sc.STATION[Q.get('port')] ? Q.get('port') : ok && sv.version == 1 ? sv.port : 'halo';
@@ -312,6 +318,7 @@ async function start() {
 	RG.loop(DEBUG ? dt => { if (!game.frozen) update(dt) } : update, DEBUG ? () => { if (!game.frozen) draw() } : draw, DUEL_LOOP);
 	if (duel) overlay('duel'); else if (air) overlay('air'); else if (pro) proStart();
 	if (!pro || !$('ov').hidden) hud.focus(); else proFocus();
+	if (lic) doorMade();
 }
 /* a star system: its bodies, its port (if any), meshes and sky */
 function enterSystem(star) {
@@ -461,6 +468,7 @@ function persist() {
 	const gal = game.galaxy; gal.slots[game.slot] = Sv.summary(game.pilotId, g, slotNames(game.P, game.star)); gal.cur = game.slot;
 	const gv = Sv.packGalaxy(gal, game.P, game.pilotId, game.day); gal.day = gv.day;
 	Promise.all([RG.save(Sv.pack(g), 'pilot-' + (game.slot + 1)), saveGalaxy(gv), RG.save({settingsOnly: true, settings: game.settings})])
+		.then(() => { const f = game.onSaved; game.onSaved = null; if (f) f() })   /* (the prologue's license: used once its pilot is kept) */
 		.catch(e => { if (!game.saveWarned) { game.saveWarned = true; say('Could not save: ' + e.message, '#f2a33a') } })
 		.then(() => { setTimeout(() => { game.saving = false; if (game.savePending) persist() }, 1000) });
 }
@@ -5386,7 +5394,7 @@ const galParts = () => GAL.parts();
 const loadGalaxy = () => GAL.load();
 async function saveGalaxy(gv) { const out = await GAL.save(gv); game.galFullness = GAL.fullness; return out }
 /* the page's address with the pilots' screen asked for (or not), keeping its other settings but not a new game's */
-function pilotsUrl(on) { const u = new URLSearchParams(location.search); for (const k of ['power', 'port', 'ship', 'day', 'duel', 'spawn', 'pilots']) u.delete(k); if (on) u.set('pilots', '1'); return u.toString() }
+function pilotsUrl(on) { const u = new URLSearchParams(location.search); for (const k of ['power', 'port', 'ship', 'day', 'duel', 'spawn', 'pilots', 'prologue']) u.delete(k); if (on) u.set('pilots', '1'); return u.toString() }
 const saveGalaxyOnly = () => saveGalaxy(Sv.packGalaxy(game.galaxy, null, null, game.galaxy.day));
 /* the pilots' screen: play a pilot, start a new one in a free slot, delete one, or wipe the galaxy; resolves to the slot */
 function choosePilot() {
@@ -5399,7 +5407,7 @@ function choosePilot() {
 					+ esc((x.cash ? x.cash.n.toLocaleString('en-US') + ' ' + x.cash.code + ' · ' : '') + tr('Day {d}', {d: x.day})) + '</span> <button class="primary" data-play="' + i + '">' + esc(tr('Play')) + '</button> <button data-del="' + i + '">' + esc(tr('Delete')) + '</button></div>'
 				: '<div class="pt-slot"><b>' + esc(tr('Pilot {n}', {n: i + 1})) + '</b> <span class="small">' + esc(tr('Empty slot')) + '</span> <button data-new="' + i + '">' + esc(tr('New pilot')) + '</button></div>';
 			body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('Your pilots')) + '</h1><p class="small">' + esc(tr('One galaxy, up to six pilots: what each pilot does stays in the galaxy for the others.')) + '</p>'
-				+ '<div class="pt-slots">' + gal.slots.map(row).join('') + '</div>';
+				+ (game.door.rec.pend ? '<p id="proWaits"><b>' + esc(Pw.text('door.waits', {lang: I18.lang()})) + '</b></p>' : '') + '<div class="pt-slots">' + gal.slots.map(row).join('') + '</div>' + doorHtml();
 			const wipe = document.createElement('button'); wipe.textContent = tr('Wipe the galaxy'); wipe.id = 'wipeGalaxy';
 			wipe.onclick = async () => { if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = tr('Wipe the galaxy: sure? (all pilots and mercenaries are lost)'); return }
 				await savesReset(); Object.assign(gal, Sv.newGalaxy(+(Q.get('day') || 200))); game.galaxy = gal; draw() };
@@ -5407,7 +5415,7 @@ function choosePilot() {
 			const first = body.querySelector('button[data-play], button[data-new]'); if (first) first.focus();
 		};
 		body.onclick = async e => {
-			const b = e.target.closest('button'); if (!b) return;
+			const b = e.target.closest('button'); if (!b) return; if (b.dataset.pro) { doorOpen('pilots', b.dataset.pro == 'again'); return }
 			if (b.dataset.play != null || b.dataset.new != null) { ov.hidden = true; body.onclick = null; res(+(b.dataset.play != null ? b.dataset.play : b.dataset.new)); return }
 			if (b.dataset.del != null) {
 				if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tr('Delete this pilot: sure? (the galaxy keeps what they did)'); return }
@@ -5422,18 +5430,21 @@ function choosePilot() {
 const careerLabel = x => tr(Cr.DIFF[x.diff] ? Cr.DIFF[x.diff].name : 'Pilot') + (x.hc == 'on' ? ' · ' + tr('Hardcore') : x.hc == 'done' ? ' · ' + tr('Hardcore finished') : '');
 const DIFF_TEXT = {rookie: 'Weaker enemies, less damage taken, cheaper insurance; rewards ×0.75.', pilot: 'The galaxy as it is.', admiral: 'Sharper enemies, more damage taken, dearer insurance; rewards ×1.25.'};
 /* (0.5.6) the new pilot's name, difficulty and Hardcore (Hardcore only here, and it makes the pilot an Admiral) */
-function chooseCareer(home) {
+/* (q: the prologue's license, the same card in her words: {title, text, name, note, go, back, bad: what a name may be}; back resolves to null) */
+function chooseCareer(home, q) {
 	return new Promise(res => {
 		const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns'); btns.textContent = '';
-		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('New pilot')) + '</h1><p class="small">' + esc(home.name.replace(/^The /, '')) + '</p>'
-			+ '<label class="cr-row">' + esc(tr('Name (optional)')) + ' <input id="crName" maxlength="24" autocomplete="off"></label>'
+		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(q ? q.title : tr('New pilot')) + '</h1><p class="small">' + esc(q ? q.text : home.name.replace(/^The /, '')) + '</p>' + (q && q.note ? '<p id="crNote">' + esc(q.note) + '</p>' : '')
+			+ '<label class="cr-row">' + esc(tr('Name (optional)')) + ' <input id="crName" maxlength="24" autocomplete="off"></label>' + (q ? '<p class="small" id="crBad" role="alert"></p>' : '')
 			+ '<h2 class="org-h">' + esc(tr('Difficulty')) + '</h2><div class="cr-diff">' + Cr.DIFFS.map(d => '<label><input type="radio" name="crDiff" value="' + d + '"' + (d == 'pilot' ? ' checked' : '') + '> <b>' + esc(tr(Cr.DIFF[d].name)) + '</b> <span>' + esc(tr(DIFF_TEXT[d])) + '</span></label>').join('') + '</div>'
 			+ '<label class="cr-hc"><input type="checkbox" id="crHc"> <b>' + esc(tr('Hardcore')) + '</b> <span>' + esc(tr('Rewards ×1.5 and the Contraband Merchant. You fly as an Admiral, and if your ship is destroyed this pilot is lost for good. It can only be turned on now; once off, never again.')) + '</span></label>';
 		const hc = $('crHc'), radios = [...body.querySelectorAll('input[name=crDiff]')];
 		hc.onchange = () => { for (const r of radios) { r.disabled = hc.checked; if (hc.checked) r.checked = r.value == 'admiral' } };
-		const go = document.createElement('button'); go.className = 'primary'; go.textContent = tr('Start'); go.id = 'crStart';
-		go.onclick = () => { ov.hidden = true; const d = (radios.find(r => r.checked) || {}).value; res({name: $('crName').value, diff: d, hardcore: hc.checked}) };
-		btns.appendChild(go); ov.hidden = false; $('crName').focus();
+		const go = document.createElement('button'); go.className = 'primary'; go.textContent = q ? q.go : tr('Start'); go.id = 'crStart';
+		if (q) $('crName').value = q.name || '';
+		go.onclick = () => { if (q && $('crName').value.trim() && !Cr.cleanName($('crName').value)) { $('crBad').textContent = q.bad; $('crName').focus(); return } ov.hidden = true; const d = (radios.find(r => r.checked) || {}).value; res({name: $('crName').value, diff: d, hardcore: hc.checked}) };
+		btns.appendChild(go); if (q) { const b = document.createElement('button'); b.id = 'crBack'; b.textContent = q.back; b.dataset.back = 1; b.onclick = () => { ov.hidden = true; res(null) }; btns.appendChild(b); if (q.was) { hc.checked = q.was.hardcore; for (const r of radios) r.checked = r.value == q.was.diff; hc.onchange() } }
+		ov.hidden = false; $('crName').focus();
 	});
 }
 /* (0.5.6) the pilot's own screen (the pause menu's Your pilot): the difficulty, changed while docked (not while
@@ -5462,18 +5473,22 @@ async function hardcoreLost(how) {
 	const b = document.createElement('button'); b.className = 'primary'; b.textContent = tr('Pilots'); b.id = 'hcPilots'; b.onclick = () => { location.search = pilotsUrl(true) }; btns.appendChild(b);
 	ov.hidden = false; RG.pause(); b.focus();
 }
-function chooseOrigin(oldGalaxy) {
+/* (q: asked by the prologue's controller: {title, say: her question, back: the button's words}; back resolves to null) */
+function chooseOrigin(oldGalaxy, q) {
 	return new Promise(res => {
 		const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns'), majors = F.majors();
 		btns.textContent = '';
 		const K = G.clusters();
-		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(tr('Choose your origin')) + '</h1><p class="small">An alpha: the galaxy, flight, trade, combat, exploration, mining, colonies, landing on worlds, the Rift, duels and co-op are in; the Core\'s story is still to come. Your save carries over to later builds where it can.</p>' + (oldGalaxy ? '<p class="small"><b>0.2.0 has a new galaxy</b> (4 million stars, twelve great powers): your earlier game\'s stars and powers are no longer there, so it can\'t continue. Your settings are kept.</p>' : '') + '<p>You start at your power\'s capital, with 20,000 SU in its currency and a ship from its yards. Its allies welcome you; its enemies won\'t let you dock.</p>'
+		body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT">' + esc(q ? q.title : tr('Choose your origin')) + '</h1>' + (q ? '<p id="proFrom">' + esc(q.say) + '</p>' : '<p class="small">An alpha: the galaxy, flight, trade, combat, exploration, mining, colonies, landing on worlds, the Rift, duels and co-op are in; the Core\'s story is still to come. Your save carries over to later builds where it can.</p>') + (oldGalaxy ? '<p class="small"><b>0.2.0 has a new galaxy</b> (4 million stars, twelve great powers): your earlier game\'s stars and powers are no longer there, so it can\'t continue. Your settings are kept.</p>' : '') + '<p>You start at your power\'s capital, with 20,000 SU in its currency and a ship from its yards. Its allies welcome you; its enemies won\'t let you dock.</p>' + (q ? '' : doorHtml())
 			+ K.map(cl => '<h2 class="org-h">' + esc(cl.name) + '</h2><div class="org">' + majors.map((m, i) => [m, i]).filter(([m]) => m.cluster == cl.id).map(([m, i]) => {
 				const al = majors.filter(x => x.id != m.id && F.relation(m.id, x.id) > 0).length, en = majors.filter(x => F.relation(m.id, x.id) < 0).length, sh = S.ships().find(x => x.id == Tr.newPlayer(m.id).ship.model);
 				return '<button data-i="' + i + '"><b>' + window.RiftFlags.img(m, 20) + esc(m.name.replace(/^The /, '')) + '</b><span>' + esc(m.species.name) + ' · ' + esc(m.species.build) + ' build, ' + esc(m.species.sight) + ' sight</span><span>' + esc(m.currency.name) + ' (' + m.currency.code + ') · ' + esc(m.home.name) + '</span><span>' + al + ' allies, ' + en + ' enemies · starts in a ' + esc(sh.name) + '</span></button>' }).join('') + '</div>').join('');
 		ov.hidden = false;
-		body.onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; ov.hidden = true; body.onclick = null; res(+b.dataset.i) };
-		const first = body.querySelector('button[data-i]'); if (first) first.focus();
+		const end = v => { ov.hidden = true; body.onclick = null; res(v) };
+		if (q) { const b = document.createElement('button'); b.id = 'proFromBack'; b.textContent = q.back; b.dataset.back = 1; b.onclick = () => end(null); btns.appendChild(b) }
+		body.onclick = e => { const d = e.target.closest('button[data-pro]'); if (d) { doorOpen(game.galaxy.slots.some(Boolean) ? 'pilots' : '', d.dataset.pro == 'again'); return } const b = e.target.closest('button[data-i]'); if (b) end(+b.dataset.i) };
+		/* (the prologue has the focus only for somebody who has never had a pilot nor opened it) */
+		const first = !q && game.door.first && body.querySelector('button[data-pro]') || body.querySelector('button[data-i]'); if (first) first.focus();
 	});
 }
 
@@ -7494,12 +7509,13 @@ function chatActs(body, N) {
    Its own page (?prologue), as duels are. game.pro: {rec (the record 'prologue'), S (the session: chapter, lesson, her lines), V (the panel),
    sets (the settings may be saved: null where an old save stands in their place), signed (the day the pilot signed for the ship), paid (the test run is handed in), gain (SU made
    at the depot; null: nothing sold), zone (the testing zone, as a navigation target; zoneOf: for which scene), broke (she has broken the small jets), kept2 (the purse and what the hold cost, a step ago), yard (the graveyard's places; yardOf: for which scene), amb (the ambush: {t, on, stage, hunter, big, guards,
-   struck}), aimed (the telescope she has pointed)}. The game tells the session what
+   struck}), aimed (the telescope she has pointed), boxPaid (the black box is handed over), card (the license as filled in so far), full (all six places for pilots are taken)}. The game tells the session what
    happened (proTell, and proStep for the flight); it answers with what she says. Nothing is saved but the record and the settings */
-async function proLoad(setsKept) {
+async function proLoad(setsKept, full) {
 	let rec = null; try { rec = await RG.load('prologue') } catch (e) {}
 	if (window.RiftSectors) RiftSectors.hold([Pro.PLACE.star, Pro.PLACE.next].map(id => G.byId(id)));   /* (Voria and Ixarmos, by their names) */
-	game.pro = {rec: Pro.sound(rec), S: null, V: null, sets: setsKept ? JSON.stringify(game.settings) : null, saving: Promise.resolve()};
+	game.pro = {rec: Pro.sound(rec), S: null, V: null, sets: setsKept ? JSON.stringify(game.settings) : null, full, saving: Promise.resolve()};
+	if (Q.get('ch') == '1') { game.pro.rec.ch = 1; const u = new URLSearchParams(location.search); u.delete('ch'); try { history.replaceState(null, '', location.pathname + '?' + u) } catch (e) {} }   /* (Start it again) */
 }
 /* the ports that Core Security keeps there: only the prologue has them */
 const proPort = star => star.id == Pro.PLACE.star ? Object.assign({}, Pro.PLACE.port) : star.id == Pro.PLACE.next ? Object.assign({}, Pro.PLACE.depot) : undefined;
@@ -7527,24 +7543,24 @@ const proSimple = () => game.settings.controls.scheme == 'simple';
 function proStart() {
 	const q = game.pro; q.V = Pv.create({document, keys: on => RG.wantKeys(on), back: () => { if ($('ov').hidden) Port.isOpen() ? Port.focus() : hud.focus() },
 		on: {name: v => { if (Pro.lesson(q.S)) { q.rec.name = Pro.nameOf(v); proTell('named', q.rec.name) } }, again: () => { Pro.again(q.S); Snd.cue('radio'); proShow(); q.V.repeat() }, skip: () => proSkip(), leave: () => proLeave()}});
-	game.msgs = []; if (q.rec.ch > Pro.BUILT) overlay('proEnd');   /* (gone as far as it goes: the record keeps that) */
-	else proBegin(q.rec.ch, true);
+	game.msgs = []; proBegin(q.rec.ch, true);
 }
 /* a chapter from its own fixed state (fixed), or straight on from the one before, with what was still being said (first) */
 function proBegin(n, fixed, first) {
-	const q = game.pro, at = Pro.chapter(n).start; Cr.make(game.P, {name: q.rec.name});
+	const q = game.pro, at = Pro.chapter(n).start; Cr.make(game.P, {name: q.rec.name}); if (n == 10) q.rec.led = false;
 	if (fixed) {
 		proPurse(at); q.broke = false; if (Port.isOpen()) Port.close(); game.scope = null; game.mapOpen = false; game.radial = null; game.route = null; game.course = null; game.autoJumpAt = null; if (map) map.route = null; if (game.star.id != Pro.PLACE.star) enterSystem(G.byId(Pro.PLACE.star));
-		fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = at.fuel; game.nav = null; game.ap = null; game.vision = null; if (at.next || at.home) proJumpTo(at.next ? Pro.PLACE.next : Pro.PLACE.star); if (at.zone) proToZone(); if (at.yard) proToYard(0); game.msgs = []; if (at.docked) { q.S = null; docked() } }
-	q.S = Pro.begin(n, {simple: proSimple(), first}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); proYardSet(); if (game.docked && !Port.isOpen()) openPort(); proNext(); persist();
+		fit = M.fit(ship); game.P.combat = C.refill(ship, {hull: 1}); arm(); launch(true); game.fuelU = at.fuel; game.nav = null; game.ap = null; game.vision = null; if (at.next || at.home) proJumpTo(at.next ? Pro.PLACE.next : Pro.PLACE.star); if (at.zone) proToZone(); if (at.yard) proToYard(0); game.msgs = []; if (at.hurt && !q.rec.led) { M.get(fit, 'rcs').hp *= Pro.AMBUSH.jets; game.pcs.hull = game.pcs.hullMax * Pro.AMBUSH.hull } if (at.docked) { q.S = null; docked() } }
+	if (n == 11) proHandOver();
+	q.S = Pro.begin(n, {simple: proSimple(), first, led: q.rec.led}); q.rec.ch = n; q.rec.top = Math.max(q.rec.top, n); proYardSet(); if (game.docked && !Port.isOpen()) openPort(); proNext(); persist();
 }
 /* what a chapter begun anew finds in the pilot's pockets: the school's money, an empty hold, no job, nothing signed, the market as it was,
    and only Voria seen. laden: the starport's lessons are behind the pilot: the goods bought, the job taken, the ship signed for.
-   done: so is Ixarmos: the run paid, the hold empty, both systems known. box: the second job is taken; yard: and the black box aboard */
-function proPurse({laden, done, box, yard}) {
-	const P = game.P, q = game.pro, home = G.byId(Pro.PLACE.star); P.wallet = {SU: Pro.TUNE.money}; P.cargo = {}; P.cost = {}; P.missions = []; P.markets = {}; q.signed = null; q.paid = false; q.gain = null; q.kept2 = null; delete P.explore;
+   done: so is Ixarmos: the run paid, the hold empty, both systems known. box: the second job is taken; yard: and the black box aboard; handed: and handed over */
+function proPurse({laden, done, box, yard, handed}) {
+	const P = game.P, q = game.pro, home = G.byId(Pro.PLACE.star); P.wallet = {SU: Pro.TUNE.money}; P.cargo = {}; P.cost = {}; P.missions = []; P.markets = {}; q.signed = null; q.paid = q.boxPaid = false; q.gain = null; q.kept2 = null; delete P.explore;
 	if (!laden && !done) return; X.seeAll(P, home); proSign();
-	if (done) { const far = G.byId(Pro.PLACE.next); X.seeAll(P, far); P.wallet.SU += Pro.TUNE.run.pay; q.paid = true; if (box) proTakeBox(); if (yard) { const m = proJob(); m.found = true; Ds.take(m) } return }
+	if (done) { const far = G.byId(Pro.PLACE.next); X.seeAll(P, far); P.wallet.SU += Pro.TUNE.run.pay; q.paid = true; if (box || handed) proTakeBox(); if (yard) { const m = proJob(); m.found = true; Ds.take(m) } return }
 	proTake();
 	const g = Pro.TUNE.good, n = Pro.TUNE.load; if (!Tr.buy(P, ship, E.market(home, game.day, {port: T.portsAt(home, game.day, proPort(home))[0], P}), g, n, game.day).ok) { P.cargo[g] = n; P.cost[g] = E.GOODS[g] }
 }
@@ -7556,9 +7572,9 @@ const proRun = () => Pro.testRun(G.byId(Pro.PLACE.next), game.day, proText('run.
 function proSchool() {
 	const q = game.pro, a = G.byId(Pro.PLACE.star), b = G.byId(Pro.PLACE.next);
 	const far = game.star.id == b.id;
-	return {text: id => proText(far && id == 'holder' ? 'holder.depot' : id, {n: Pro.TUNE.money}), board: () => Pv.board(proText, proRun(), proHeld(), Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Pro.TUNE.run.days, far ? q.paid ? 'paid' : 'hand' : q.paid ? 'paid' : null, !far && q.S && q.S.ch > 6 ? {m: proBox(), taken: proHeldBox(), days: Pro.TUNE.box.days} : null), desk: () => Pv.desk(proText, q.signed),
+	return {text: id => proText(far && id == 'holder' ? 'holder.depot' : id, {n: Pro.TUNE.money}), board: () => Pv.board(proText, proRun(), proHeld(), Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Pro.TUNE.run.days, far ? q.paid ? 'paid' : 'hand' : q.paid ? 'paid' : null, !far && q.S && q.S.ch > 6 ? {m: proBox(), taken: proHeldBox(), days: Pro.TUNE.box.days, paid: q.boxPaid} : null), desk: () => Pv.desk(proText, q.signed, q.S && q.S.ch == 11),
 		may: act => { const no = q.S && Pro.may(q.S, act); if (no) { if (Pro.aside(q.S, 'later.' + no)) proShow(); Snd.cue('refused') } return !no },
-		act: act => { if (act == 'proaccept') proTake(); else if (act == 'prosign') proSign(); else if (act == 'prohand') proHandIn(); else if (act == 'probox') proTakeBox(); else return; Snd.cue('clearance') }};
+		act: act => { if (act == 'proaccept') proTake(); else if (act == 'prosign') proSign(); else if (act == 'prohand') proHandIn(); else if (act == 'probox') proTakeBox(); else if (act == 'prolicense') { setTimeout(() => overlay('proCard'), 0); return /* (once the port has drawn itself anew: it takes the focus) */ } else return; Snd.cue('clearance') }};
 }
 function proTake() { if (!proHeld()) game.P.missions.push(proRun()) }
 /* the second job (Part 5): the school's own distress mission */
@@ -7568,6 +7584,12 @@ function proTakeBox() { if (!proHeldBox()) game.P.missions.push(proBox()) }
 function proSign() { if (game.pro.signed == null) game.pro.signed = Math.floor(game.day) }
 /* the test run handed in, and paid, in the school's money (once: q.paid) */
 function proHandIn() { const q = game.pro, P = game.P; if (q.paid) return; P.missions = (P.missions || []).filter(m => m.id != Pro.TUNE.run.id); Tr.receive(P, Pro.TUNE.run.pay, 'SU', game.day); q.paid = true }
+/* the black box off the pilot's hands, as any distress mission's is on docking; and enough of the school's money in the purse for whatever repair the ship needs ("it's on us") */
+function proHandOver() {
+	const q = game.pro, P = game.P; if (!q.boxPaid) { P.missions = (P.missions || []).filter(m => m.id != Pro.TUNE.box.id); Tr.receive(P, Pro.TUNE.box.pay, 'SU', game.day); q.boxPaid = true }
+	P.wallet.SU = Math.max(P.wallet.SU || 0, proBill() + 100);
+}
+const proBill = () => Tr.repairCost(ship, fit, {currency: 'SU'}, game.day, game.P.combat && game.P.combat.hull != null ? game.P.combat.hull : 1);
 /* what stands now, for prologue.js dock() */
 const proMarket = () => E.market(game.star, game.day, {port: game.port, P: game.P});
 const proWanted = () => { const m = proMarket(); return Object.keys(game.P.cargo || {}).filter(g => Tr.canSell(game.P, m, g) > 0) };
@@ -7576,7 +7598,8 @@ function proSees() {
 	return {fuel: game.fuelU, cells: ship.cells, job: proHeld(), held: Tr.held(game.P), signed: q.signed != null, docked: game.docked, star: here, clear: !game.docked && !Sc.massLocked(scene, s.p), map: game.mapOpen, route: game.route && game.route.to, scope: !!game.scope,
 		seen: scene.bodies.filter(b => b.kind == 'planet' && (game.docked || X.observed(game.P, here, b.name))).length, wanted: L && L.id == 'sell' && game.docked ? proWanted().length : 0, paid: q.paid,
 		box: proHeldBox(), zone: !game.docked && !game.cruise.on && proInZone(), systems: !!game.systems, mended: !!q.broke && M.works(fit, 'rcs'),
-		found: !!(proJob() || {}).found, yard: proAtYard(), boxed: ((proJob() || {}).aboard || 0) > 0, free: proHour() == 'hunt' && !shipLock(), cruise: game.cruise.on, near: !game.docked && !game.cruise.on && here == Pro.PLACE.star && !!st && len(sub(s.p, st.c)) < Pro.TUNE.yard.port};
+		found: !!(proJob() || {}).found, yard: proAtYard(), boxed: ((proJob() || {}).aboard || 0) > 0, free: proHour() == 'hunt' && !shipLock(), cruise: game.cruise.on, near: !game.docked && !game.cruise.on && here == Pro.PLACE.star && !!st && len(sub(s.p, st.c)) < Pro.TUNE.yard.port,
+		whole: q.S.ch == 11 && game.docked && proBill() < 0.005, heard: q.S.lines.length < 2 && q.S.idle >= Pro.secs(proText(Pro.shown(q.S)))};
 }
 /* what a sale made: the purse's gain less what the goods had cost */
 function proSold() {
@@ -7595,7 +7618,7 @@ function proDockSkip(L) {
 	if (['clear', 'route', 'jump', 'scope', 'worlds', 'home', 'tozone', 'still', 'moving', 'pair', 'drill', 'reboot', 'signal', 'reach', 'pulse', 'scoop'].includes(L.id)) { Port.close(); launch(L.id == 'clear'); hud.focus(); proSkip(); return }   /* (docked in between: out again first) */
 	if (L.id == 'sell') { const P = game.P; for (const g of proWanted()) Tr.sell(P, proMarket(), g, Tr.canSell(P, proMarket(), g), game.day); openPortAgain(); proDock(0); if (Pro.lesson(game.pro.S) == L) proAfter(Pro.skip(game.pro.S)); return }
 	const P = game.P, g = Pro.TUNE.good, n = Pro.TUNE.load - Tr.held(P);
-	if (L.id == 'refuel') game.fuelU = ship.cells; else if (L.id == 'job') proTake(); else if (L.id == 'desk') proSign(); else if (L.id == 'handin') proHandIn(); else if (L.id == 'box') proTakeBox();
+	if (L.id == 'refuel') game.fuelU = ship.cells; else if (L.id == 'job') proTake(); else if (L.id == 'desk') proSign(); else if (L.id == 'handin') proHandIn(); else if (L.id == 'box') proTakeBox(); else if (L.id == 'mend') { M.repair(fit); P.combat = Object.assign(P.combat || {}, {hull: 1}) } else if (L.id == 'sign') { overlay('proCard'); return }
 	else if (L.id == 'load' && n > 0 && !Tr.buy(P, ship, E.market(game.star, game.day, {port: game.port, P}), g, n, game.day).ok) { P.cargo[g] = (P.cargo[g] || 0) + n; P.cost[g] = E.GOODS[g] }   /* (the money gone: the school's own) */
 	openPortAgain(); proAfter(Pro.skip(game.pro.S));
 }
@@ -7613,7 +7636,7 @@ function proAfter(r) {
 	if (r.id == 'reboot') M.repair(fit, 'rcs');   /* (a reboot leaves a tenth: the rest she puts right herself, and says so) */
 	if (!r.over) { proNext(); return }
 	const done = q.S.ch; Pro.reached(q.rec, done); if (done == 10) q.rec.tries = 0;
-	if (done < Pro.BUILT) proBegin(done + 1, false, q.S.lines.map(x => x.id)); else { q.V.mark(null); persist(); overlay('proEnd') }
+	if (done < Pro.BUILT) proBegin(done + 1, false, q.S.lines.map(x => x.id)); else { q.V.mark(null); persist() }
 }
 function proTell(ev, v) { const q = game.pro; if (q && q.S) proAfter(Pro.tell(q.S, ev, v)) }
 /* a lesson passed over: what it would have left is put right */
@@ -7732,7 +7755,7 @@ const proAtYard = () => !game.docked && !game.cruise.on && proCalls() && !!proYa
 /* a chapter begins: the hulks where they lie, the signal and its box as they stand, the ambush not begun. (Bare: nothing is left in them to
    scoop, or a hold of 3 t would be full before the box) */
 function proYardSet() {
-	const q = game.pro, Y = q.S.ch > 8 ? proYard() : null, wreck = (w, name, more) => Object.assign({kind: 'wreck', id: 'pro:' + game.visits++, name, pos: w.p, radius: w.length / 2, length: w.length, rot: R.basis(Sc.lookRotation(w.f, w.u)), at: -1e9, made: 0, bare: true}, more);
+	const q = game.pro, Y = q.S.ch > 8 && q.S.ch < 11 ? proYard() : null, wreck = (w, name, more) => Object.assign({kind: 'wreck', id: 'pro:' + game.visits++, name, pos: w.p, radius: w.length / 2, length: w.length, rot: R.basis(Sc.lookRotation(w.f, w.u)), at: -1e9, made: 0, bare: true}, more);
 	proAmbOff(); q.amb = null; q.aimed = null; game.cans = game.cans.filter(c => !c.take); game.wrecks = Y ? [...Y.hulks.map(w => wreck(w, proText('hulk'))), ...Y.cold.map((w, i) => wreck(w, proText('cold'), {rift: true, cold: i}))] : [];
 	game.dsKey = null; dsHere();
 }
@@ -7829,23 +7852,57 @@ function proLost(how) { const q = game.pro; say('Ship destroyed: ' + how, '#e548
 	if (q.S.ch == 10) { q.rec.tries++; proBegin(10, true); overlay('proLost'); return }   /* (the ambush: from the recorder's words again) */
 	proBegin(q.S.ch, true, ['lost']) }
 function proDocked() { Snd.cue('docked'); Snd.update({main: 0, rcs: 0, speed: 0, cruise: 0, strain: 0, conscious: true, docked: true}); proTell('docked'); if (game.pro.S && Pro.lesson(game.pro.S) && game.docked && !Port.isOpen()) openPort() }
-function proLeave() { persist(); game.pro.saving.then(() => { location.href = RiftChoice.url('rifthelm', 'rifthelm') }) }
+function proLeave(pilots) { persist(); game.pro.saving.then(() => { const u = RiftChoice.url('rifthelm', 'rifthelm'); location.href = u + (pilots === true || Q.get('prologue') == 'pilots' ? (u.includes('?') ? '&' : '?') + 'pilots=1' : '') }) }   /* (back to where it was opened from) */
 /* the pause menu's own buttons there (the panel's too, for a keyboard alone: Tab is a flight key) */
 function proMenu(button, close) {
 	const q = game.pro, on = Pro.lesson(q.S), p = document.createElement('p'); p.className = 'small'; p.id = 'proLeft'; p.textContent = proText('left'); $('ovBody').querySelector('h1').after(p);
 	if (on) { button(proText('again'), () => { close(); Pro.again(q.S); proShow() }).id = 'proMenuAgain'; button(proText(proLeads() ? 'lead' : 'skip'), () => { close(); proSkip() }).id = 'proMenuSkip'; button(proText('restart'), () => { close(); proBegin(q.S.ch, true) }).id = 'proRestart' }
-	button(proText('leaveAll'), () => proLeave()).id = 'proMenuLeave'; proShow();
+	button(proText('chapters'), () => overlay('proChapters')).id = 'proChapters'; button(proText('leaveAll'), () => proLeave()).id = 'proMenuLeave'; proShow();
 }
 /* the ship lost to the Riftborn: once more, a little easier; or, after a second time, brought in */
 function proLostCard(body, button, close) {
 	RG.pause(); proShow(); body.innerHTML = '<p class="build"></p><h1 id="ovT"></h1><p id="proLostText"></p><p class="small muted" id="proLostNote"></p>'; body.firstChild.textContent = proText('who'); $('ovT').textContent = proText('ch.ambush'); $('proLostText').textContent = proText('lost.10'); $('proLostNote').textContent = proText('lost.note');
 	const b = button(proText('try'), close, true); b.id = 'proTry'; b.dataset.back = 1; b.focus(); if (proLeads()) button(proText('lead'), () => { close(); proSkip() }).id = 'proLead'; button(proText('leaveAll'), () => proLeave());
 }
-/* as far as it is built */
-function proEnd(body, button, close) {
-	RG.pause(); proShow(); body.innerHTML = '<p class="build">' + BUILD.name + ' ' + BUILD.version + '</p><h1 id="ovT"></h1><p id="proEndText"></p>'; $('ovT').textContent = proText('end'); $('proEndText').textContent = proText('end1');
-	button(proText('leaveAll'), () => proLeave(), true).focus(); button(proText('from1'), () => { close(); proBegin(1, true) }).id = 'proAgain1';
+/* the chapters gone through, each to be played again from its start; finished once, all of them */
+function proChapters(body, button, close) {
+	const q = game.pro; RG.pause(); proShow(); body.innerHTML = '<p class="build"></p><h1 id="ovT"></h1><p class="small" id="proChText"></p><div class="org" id="proChList"></div>'; body.firstChild.textContent = proText('who'); $('ovT').textContent = proText('chapters'); $('proChText').textContent = proText('chapters.text');
+	Pro.CHAPTERS.forEach((c, i) => { const b = document.createElement('button'), t = document.createElement('b'); t.textContent = proText('chapter', {n: i + 1, name: proText('ch.' + c.id)}); b.append(t); b.dataset.ch = i + 1; b.disabled = i + 1 > q.rec.top; if (b.disabled) b.style.opacity = 0.45; if (q.S && q.S.ch == i + 1) b.setAttribute('aria-current', 'true'); b.onclick = () => { close(); proBegin(i + 1, true) }; $('proChList').append(b) });
+	const b = button(proText('back'), () => overlay('pause'), true); b.dataset.back = 1; (body.querySelector('[aria-current]') || b).focus();
 }
+/* chapter 11: the license is filled in (the new pilot's own card), then the last question, which is the game's choice of an origin, and home. Either can
+   be gone back from; nothing is written before a power is chosen */
+async function proCard() {
+	const q = game.pro; RG.pause(); proShow();
+	const shut = () => { $('ov').hidden = true; RG.resume(); if (Port.isOpen()) Port.focus() }, tidy = String(q.rec.name || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim();
+	for (;;) {
+		const c = await chooseCareer(null, {title: proText('license'), text: proText('card.text'), note: q.full ? proText('card.full') : '', name: q.card ? q.card.name : tidy, was: q.card, bad: proText('card.name'), go: proText('card.go'), back: proText('card.later')}); if (!c) { shut(); return }
+		q.card = c; q.rec.name = Pro.nameOf(c.name);
+		const i = await chooseOrigin(false, {title: proText('ch.license'), say: proText('from'), back: proText('from.back')}); if (i != null) { proHome(F.majors()[i]); return }
+	}
+}
+/* a power chosen: the license is written down, she says goodbye while the page changes, and the ordinary game makes the pilot of it (start, doorMade) */
+async function proHome(m) {
+	const q = game.pro, was = JSON.stringify(q.rec), ov = $('ov'), body = $('ovBody'), btns = $('ovBtns'); let gone = false, bad = null; const c = q.card, bye = proText(q.rec.led ? 'bye.led' : 'bye', {power: m.name.replace(/^The /, '')});
+	const card = (text, label, fn) => { body.innerHTML = '<p class="build"></p><h1 id="ovT"></h1><p id="proBye" role="status"></p>'; body.firstChild.textContent = proText('who'); $('ovT').textContent = proText('license'); $('proBye').textContent = text; btns.textContent = ''; const b = document.createElement('button'); b.className = 'primary'; b.id = 'proGo'; b.textContent = label; b.onclick = fn; btns.appendChild(b); ov.hidden = false; b.focus() };
+	Pro.graduate(q.rec, {name: c.name, diff: c.diff, hardcore: c.hardcore, power: m.id});
+	try { await q.saving; await RG.save(q.rec, 'prologue'); q.kept = JSON.stringify(q.rec); await RG.save({game: 'rifthelm'}, 'app').catch(() => {}) } catch (e) { bad = e }
+	if (bad) { q.rec = Pro.sound(JSON.parse(was)); card(proText('bye.fail', {why: bad.message || String(bad)}), proText('bye.again'), () => proHome(m)); return }
+	const go = () => { if (gone) return; gone = true; proLeave(q.full) }; card(bye + (q.full ? ' ' + proText('card.full') : ''), proText('bye.go'), go); Snd.cue('radio'); setTimeout(go, Pro.secs(bye) * 1000);
+}
+/* ---- the doors: the ordinary game's side of it. game.door: {rec: the record as it was when the page opened, first: nobody has had a pilot here nor opened the prologue} ---- */
+async function doorLoad(gal) {
+	let r = null; try { r = await RG.load('prologue') } catch (e) {}
+	const rec = Pro.sound(r), D = game.door = {rec, first: !r && !gal.slots.some(Boolean) && !(gal.seq > 0)}; if (Pro.used(rec, gal.slots)) { rec.pend = null; await doorSave() } return D;   /* (the pilot was made and kept, and the page closed before the record said so) */
+}
+const doorSave = () => RG.save(game.door.rec, 'prologue').catch(() => {});
+const doorHtml = () => Pro.open ? Pv.doorHtml(game.door.rec, Pro.door(game.door.rec)) : '';
+/* off to the prologue; from: '' or 'pilots', the screen that Leave goes back to */
+function doorOpen(from, again) { const u = new URLSearchParams(location.search); for (const k of ['power', 'port', 'ship', 'day', 'duel', 'orbit', 'spawn', 'pilots', 'game', 'name', 'diff', 'hardcore']) u.delete(k); u.set('prologue', from); if (again) u.set('ch', '1'); location.search = u.toString() }
+/* a pilot is being made of the license: which, so that it is never made twice */
+async function doorMaking(lic) { lic.id = game.pilotId; await doorSave() }
+/* and once that pilot and the galaxy are kept, the license is used up */
+function doorMade() { game.onSaved = () => { game.door.rec.pend = null; doorSave() }; persist() }
 if (DEBUG) Object.assign(window.RiftDebug, {pro: {begin: (n, f) => proBegin(n, f !== false), tell: (e, v) => proTell(e, v), skip: () => proSkip(), text: (i, f) => proText(i, f), docked: () => docked(), lost: () => proLost('a test'), apart: () => apart()}});
 function overlay(kind) {
 	const ov = $('ov'), body = $('ovBody'), btns = $('ovBtns');
@@ -7865,6 +7922,7 @@ function overlay(kind) {
 		if (game.duel) { if (!game.duel.net) button('Choose ship', () => overlay('duel')); button('Leave duels', () => { location.href = location.pathname }); ov.hidden = false; return }
 		button(tr('Wing'), () => overlay('wing'));   /* (0.6.1) */
 		if (!wingOn()) button('Duels', () => { persist(); setTimeout(() => { location.href = location.pathname + '?duel' }, 300) });
+		if (!wingOn() && Pro.open) button(Pw.text('door.menu', {lang: I18.lang()}), () => { persist(); setTimeout(() => doorOpen('', false), 1300) }).id = 'playPrologue';
 		if (!wingOn()) button(tr('Fly over a battle'), () => { persist(); setTimeout(() => { location.href = location.pathname + '?orbit' }, 300) });
 		button(tr('Save to a file'), () => { persist(); setTimeout(() => RG.exportSave(['galaxy', ...galParts(), 'galaxy-rev', 'prologue', ...Array.from({length: Sv.SLOTS}, (_, i) => 'pilot-' + (i + 1)), ...Array.from({length: Sv.SLOTS}, (_, i) => 'merc-' + (i + 1))]), 1300) });   /* (0.5.5: the galaxy and every pilot; 0.9.15: and every mercenary) */
 		button(tr('Load from a file'), () => RG.importSave().then(() => location.reload(), e => say(e.message, '#f2a33a')));
@@ -7879,7 +7937,8 @@ function overlay(kind) {
 	if (kind == 'duel') duelPick(body, button, close);
 	if (kind == 'air') airScreen(body, button, close);
 	if (kind == 'airOver') airOver(body, button, close);
-	if (kind == 'proEnd') proEnd(body, button, close);
+	if (kind == 'proChapters') proChapters(body, button, close);
+	if (kind == 'proCard') { proCard(); return }
 	if (kind == 'proLost') proLostCard(body, button, close);
 	if (kind == 'duelOver') duelOver(body, button, close);
 	if (kind == 'duelWait') duelNetWait(body, button, close);

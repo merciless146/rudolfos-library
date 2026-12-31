@@ -8,9 +8,9 @@
 const EN = {
 	/* ---- the panel ---- */
 	who: 'Voria Control', chapter: 'Chapter {n}: {name}', task: 'Task', again: 'Again', skip: 'Skip this lesson', leave: 'Leave', send: 'Tell her', nameless: 'pilot', nameLabel: 'Your name', nokey: 'a key of your choice (Settings, Controls)', of: '{n} of {of}', gate: 'Gate {n}', port: 'Starport', depot: 'Depot', space: 'Open space', zone: 'Testing zone', drone: 'Drone',
-	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in', 'ch.starport': 'The starport', 'ch.between': 'Between stars', 'ch.ixarmos': 'Ixarmos', 'ch.second': 'A second job', 'ch.zone': 'The testing zone', 'ch.yard': 'The graveyard', 'ch.ambush': 'The ambush',
+	'ch.hold': 'Hold position', 'ch.handling': 'Handling', 'ch.coming': 'Coming in', 'ch.starport': 'The starport', 'ch.between': 'Between stars', 'ch.ixarmos': 'Ixarmos', 'ch.second': 'A second job', 'ch.zone': 'The testing zone', 'ch.yard': 'The graveyard', 'ch.ambush': 'The ambush', 'ch.license': 'The license',
 	/* ---- the menu ---- */
-	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', end: 'So far, so good', end1: 'That is as far as the prologue goes in this version. What Voria Control has to say to you, your license and the way home come in a later one, and go on from here.', from1: 'Start it again',
+	restart: 'Start this chapter again', leaveAll: 'Leave the prologue', left: 'You can leave at any time: it goes on from the start of the chapter you are in.', chapters: 'Chapters', 'chapters.text': 'Each can be played again, from its start. The ones you have not come to yet open as you get there.', back: 'Back',
 	/* ---- 1. Hold position ---- */
 	'hold.1': 'Dodo at two and a half kilometres, this is Voria Control. You\'re holding very nicely. That is because the engine is off.',
 	'hold.2': 'I\'m Controller Marr. I\'ll be taking you through your flying test today. Core Security runs the test, I run Core Security\'s patience. Who am I speaking to?',
@@ -223,13 +223,38 @@ const EN = {
 	'lost.note': 'From the recorder\'s last entry again, with the black box aboard. They hit less hard the second time, and less again after that.',
 	'try': 'Try again', lead: 'Let Control bring you in',
 	hulk: 'Old hulk · the school\'s', cold: 'Hulk · no markings', blackbox: 'Black box', signal: 'Distress signal', guard: 'Core Security patrol',
+	/* ---- 11. The license ---- */
+	'mend.1': 'You\'re down. You\'re down, and you\'re in one piece, which is more than I can say for my graveyard.',
+	'mend.2': 'The box is off your hands, and signed for. Now have that hull seen to: Repair, at the top, beside Refuel. It\'s on us.',
+	'mend.task': 'Repair the ship.',
+	'mend.other': 'Repair, at the top. I\'d like one thing today to end up whole.',
+	'mend.led': 'You\'re in. I had hold of her all the way down, and there isn\'t a scratch on you that I can see. The box is off your hands, and signed for.',
+	'hear.1': 'I\'m sorry, {name}. That should have been the safest sky in the galaxy. The Riftborn have never been seen this far out from the Maw. Never.',
+	'hear.2': 'They\'ve been growing bolder. Every season a little further, a little less afraid. I filed the reports. Nobody reads a controller\'s reports.',
+	'hear.3': 'They will read a cutter\'s last words. And those came home with you.',
+	'hear.4': 'I\'ve watched a great many people take this test, and none of them had to do that. You pass. Congratulations, {name}. I mean it.',
+	sign: 'Your pilot\'s license is at the licensing desk. It has Core Security\'s seal, and my signature, which is worth more. Contacts, and take it.',
+	'sign.task': 'Take your license at the licensing desk.',
+	'sign.other': 'Contacts, on the bar, then the licensing desk. There\'s no queue. There never is, for these.',
+	'card.text': 'Issued at Voria by Core Security, on the word of Controller O. Marr. The Dodo and the school\'s money stay with the school.', 'card.go': 'Sign it', 'card.later': 'Not yet', 'card.name': 'A name has 2 to 24 letters, digits, spaces, apostrophes and hyphens, and begins with a letter or a digit. It can be left empty.',
+	'card.full': 'All six places for pilots are taken. The license is kept, and waits until one is free.',
+	from: 'There\'s a transport leaving now, and I want you on it and well away from here. I\'ll have you sent home. Remind me, where is it you\'re from?', 'from.back': 'Back to the license',
+	bye: '{power}. Of course. Fly safe, {name}. And if you ever see one of those again, you run. Exactly like that.',
+	'bye.led': '{power}. Of course. Fly safe, {name}. And if you ever see one of those again, you run, and you don\'t look round.',
+	'bye.go': 'Go home', 'bye.fail': 'The license could not be saved: {why}', 'bye.again': 'Try once more',
+	'license.line': 'Core Security, day {day}', 'license.harrow': 'recovered the Harrow\'s recorder', license: 'Pilot\'s license',
+	/* ---- the buttons that lead to it, in the ordinary game (these in all nine languages: DOORS) ---- */
+	'door.first': 'Learn to fly first: the prologue', 'door.on': 'Go on with the prologue: chapter {n}', 'door.replay': 'Play the prologue again', 'door.again': 'Start it again', 'door.menu': 'Prologue',
+	'door.line': 'A flying test under an air-traffic controller, with a story of its own: every control, trade, jumps and guns. Half an hour to an hour. Leave whenever you like and go on later; it touches no pilot of yours.',
+	'door.waits': 'A license waits for a free slot: the next new pilot uses it.',
 	/* ---- the school's port: its board, its desk, and what stands where a power's would ---- */
 	school: 'Core Security', holder: 'Core Security, who keep it as a flying school', keeps: 'A port of Core Security', 'holder.depot': 'Core Security, who keep it as a depot', trade: 'SU', market: 'Core Security\'s port deals in SU, the standard unit', origin: 'the form has a line for it, for later', jobs: 'Jobs in hand', rep: 'No power has heard of you yet. Give it time.',
 	board: 'Bulletin board', boardSub: 'Core Security, {place}', 'run.tag': 'test run', 'run.text': 'Fly to the depot at Ixarmos and report there', 'run.line': '{pc} pc · for {name} · due in {days} days', 'run.need': 'Dock at the depot at Ixarmos, and hand it in on the bulletin board', accept: 'Accept', taken: 'Yours', hand: 'Hand it in', paid: 'Paid', 'box.tag': 'salvage', 'box.text': 'Recover the black box from the school\'s ship graveyard over Voria h', 'box.line': 'this system · 1 t of your hold · back here within {days} days', 'box.danger': 'Danger 1 of 3: a drill, nobody waits there', boardNote: 'Nothing else is posted at a school. At the powers\' own ports this board has their war office\'s contracts, surveys, salvage and deliveries, new ones every day. A job you have taken is on the Status screen.',
-	'desk.head': 'Licensing desk', 'desk.text': 'Pilot: {name}, learner. Ship: a Dodo, property of the school. To be brought back in the number of pieces it left in.', 'desk.sign': 'Sign for the ship', 'desk.signed': 'Signed for, day {day}.', contacts: 'Core Security\'s offices, and free traders',
+	'desk.head': 'Licensing desk', 'desk.text': 'Pilot: {name}, learner. Ship: a Dodo, property of the school. To be brought back in the number of pieces it left in.', 'desk.sign': 'Sign for the ship', 'desk.signed': 'Signed for, day {day}.', 'desk.license': 'It is made out, sealed and signed. There is a line left for you.', 'desk.take': 'Take your license', contacts: 'Core Security\'s offices, and free traders',
 	insurance: 'The Dodo is the school\'s, and so is its insurance: lose it, and you begin the lesson again. A ship of your own is insured here, by the week, with one of the powers.', claims: 'Core Security keeps the peace here. It holds no ground of its own and files no claims.', money: 'You have been lent {n} SU of the school\'s, and every power\'s port has its own coin besides. Where the powers hold a port, money is changed here.',
 	/* ---- in between ---- */
 	'later.launch': 'Not yet. There\'s a form, and you\'re halfway down it.',
+	'later.mend': 'The hull first, please. I\'m not handing a license to a sieve.',
 	'later.yard': 'Look as long as you like, but that\'s the school\'s ship and the school\'s money. Not today.',
 	'later.dock': 'Not yet. You may come in when I\'ve seen you fly.',
 	'later.map': 'The map comes later. You\'d only want to go somewhere.',
@@ -244,7 +269,18 @@ const EN = {
 	'later.cold': 'Your drive won\'t catch. Something close by is holding it.',
 	'later.full': 'Your hold is full, so I\'ve had the computer put a tonne out. The school\'s money. We won\'t tell them.',
 	lost: 'That was a wall, {name}. The form has a box for it, and I haven\'t ticked it. From the start of this part, please.'};
-const LINES = {en: EN};
+/* the doors' words in the other eight languages: the screens they stand on are translated. (The rest of the prologue: the plan's Part 7. Until then
+   door.line says that it is in English) */
+const DOORS = {
+	es: {'door.first': 'Aprende primero a volar: el prólogo', 'door.on': 'Seguir con el prólogo: capítulo {n}', 'door.replay': 'Jugar el prólogo otra vez', 'door.again': 'Empezarlo de nuevo', 'door.menu': 'Prólogo', 'door.line': 'Un examen de vuelo con una controladora aérea y una historia propia: todos los controles, el comercio, los saltos y las armas. De media hora a una hora. Déjalo cuando quieras y sigue después; no toca a ninguno de tus pilotos. De momento, en inglés.', 'door.waits': 'Una licencia espera una ranura libre: la usará el próximo piloto nuevo.'},
+	pt: {'door.first': 'Aprenda primeiro a voar: o prólogo', 'door.on': 'Continuar o prólogo: capítulo {n}', 'door.replay': 'Jogar o prólogo de novo', 'door.again': 'Recomeçar', 'door.menu': 'Prólogo', 'door.line': 'Um exame de voo com uma controladora de tráfego e uma história própria: todos os controles, comércio, saltos e armas. De meia hora a uma hora. Saia quando quiser e continue depois; não mexe em nenhum piloto seu. Por enquanto, em inglês.', 'door.waits': 'Uma licença espera um espaço livre: o próximo piloto novo vai usá-la.'},
+	fr: {'door.first': 'Apprendre d\'abord à voler : le prologue', 'door.on': 'Continuer le prologue : chapitre {n}', 'door.replay': 'Rejouer le prologue', 'door.again': 'Le recommencer', 'door.menu': 'Prologue', 'door.line': 'Un examen de vol avec une contrôleuse aérienne et sa propre histoire : toutes les commandes, le commerce, les sauts et les armes. D\'une demi-heure à une heure. Quittez quand vous voulez et reprenez plus tard ; aucun de vos pilotes n\'est touché. En anglais pour l\'instant.', 'door.waits': 'Une licence attend un emplacement libre : le prochain nouveau pilote l\'utilisera.'},
+	de: {'door.first': 'Erst fliegen lernen: der Prolog', 'door.on': 'Prolog fortsetzen: Kapitel {n}', 'door.replay': 'Den Prolog noch einmal spielen', 'door.again': 'Von vorn beginnen', 'door.menu': 'Prolog', 'door.line': 'Eine Flugprüfung bei einer Fluglotsin, mit eigener Geschichte: alle Steuerungen, Handel, Sprünge und Waffen. Eine halbe bis ganze Stunde. Jederzeit verlassen und später fortsetzen; keiner deiner Piloten wird angerührt. Vorerst auf Englisch.', 'door.waits': 'Eine Lizenz wartet auf einen freien Platz: Der nächste neue Pilot bekommt sie.'},
+	ru: {'door.first': 'Сначала научиться летать: пролог', 'door.on': 'Продолжить пролог: глава {n}', 'door.replay': 'Пройти пролог ещё раз', 'door.again': 'Начать заново', 'door.menu': 'Пролог', 'door.line': 'Лётный экзамен у авиадиспетчера со своей историей: всё управление, торговля, прыжки и оружие. От получаса до часа. Можно выйти в любой момент и продолжить позже; ваших пилотов он не затрагивает. Пока на английском.', 'door.waits': 'Лицензия ждёт свободного места: её получит следующий новый пилот.'},
+	zh: {'door.first': '先学会飞行：序章', 'door.on': '继续序章：第 {n} 章', 'door.replay': '再玩一次序章', 'door.again': '重新开始', 'door.menu': '序章', 'door.line': '在空中交通管制员的指导下参加飞行考试，并有自己的故事：全部操控、贸易、跃迁和武器。约半小时到一小时。可随时离开，以后继续；不会影响你的任何飞行员。目前为英文。', 'door.waits': '有一张执照在等待空位：下一位新飞行员将使用它。'},
+	ja: {'door.first': 'まず飛び方を学ぶ：プロローグ', 'door.on': 'プロローグを続ける：第{n}章', 'door.replay': 'プロローグをもう一度遊ぶ', 'door.again': '最初から始める', 'door.menu': 'プロローグ', 'door.line': '航空管制官による飛行試験と、独自の物語。すべての操作、交易、ジャンプ、武器を学びます。30分から1時間ほど。いつでも中断して後で続けられ、あなたのパイロットには影響しません。現在は英語のみです。', 'door.waits': 'ライセンスが空きスロットを待っています。次の新しいパイロットが使います。'},
+	ko: {'door.first': '먼저 비행 배우기: 프롤로그', 'door.on': '프롤로그 계속하기: {n}장', 'door.replay': '프롤로그 다시 플레이', 'door.again': '처음부터 다시', 'door.menu': '프롤로그', 'door.line': '항공 관제사와 함께하는 비행 시험이자 독자적인 이야기입니다. 모든 조작, 무역, 점프, 무기를 배웁니다. 30분에서 1시간 정도. 언제든 나갔다가 나중에 이어서 할 수 있으며, 내 파일럿에는 영향을 주지 않습니다. 현재는 영어로 제공됩니다.', 'door.waits': '면허가 빈 슬롯을 기다리고 있습니다. 다음 새 파일럿이 사용합니다.'}};
+const LINES = Object.assign({en: EN}, DOORS);
 /* the table to read an id from: the language's own, or English */
 const has = (id, lang) => (LINES[lang] && LINES[lang][id] != null ? LINES[lang] : EN)[id];
 /* a line's text. o: {lang, by ('keys', 'pad' or 'touch'), key (an action's name on that device), fill} */
