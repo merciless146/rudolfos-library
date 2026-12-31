@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-30): Parts 1 to 5 are built** (track rt): the frame, the record and chapters 1 to 10, played at `?prologue` (no button leads there); and a controller and touch, for the whole game. **Next: Part 6,** the license, and the doors opened. Notes from the building are under each part.
+**Status (2026-12-30): Parts 1 to 6 are built** (track rt): all eleven chapters, the license, and the buttons that lead there; and a controller and touch, for the whole game. **Next: Part 7,** the other eight languages. Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -478,7 +478,7 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **The end for now** is the card after the reboot.
 - **For items 3 to 5:** `scene.js` slows cruise for `kind: 'zone'`, not for `'distress'`: see whether the graveyard's target needs it. `bound()` answers null from chapter 7 on. The black box's graveyard is `yard: 'gy:school'`.
 
-**Items 3 to 5 built (2026-12-30), and what was chosen where this plan was silent:**
+**Items 3 to 5 built (2026-12-30; merged, #466), and what was chosen where this plan was silent:**
 - **The hulks are empty.** A Dodo's hold is 3 t: a few tonnes of scrap would have filled it before the box. If it is full all the same, she has a tonne put out.
 - **The signal calls from chapter 9 on.** When the telescope opens, it is already pointed about 20° off it.
 - **For the whole game:** cruise slows for a distress signal in the open; the pulse counts wrecks; with a controller the menu's Flare is the pulse in analysis mode, as the key is; the key for no throttle, and touch's throttle pulled all the way down, take the ship from the Autopilot. Before that, cruise assist put the throttle straight up again, and the telescope would not open.
@@ -497,6 +497,21 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 1. Chapter 11, the black box handed over, the license card, the origin menu, the pending license, `P.license` on the Status screen.
 2. The buttons on the origin screen, the pilots' screen and the pause menu; the chapters' list; `Prologue.open`.
 3. The whole of it played through by a browser test, on keyboard, controller and touch, and its length measured.
+
+**Built (2026-12-30), and what was chosen where this plan was silent:**
+- **Its length: 23 to 24 minutes** on each device, for somebody who hears out every line and does each thing at once and right (`rifthelm_prologue_whole_browser_t.js`, which prints it by chapter; the longest are Ixarmos, 5 minutes, and the ambush, 3.5). A first-time player needs longer. The buttons say half an hour to an hour: an estimate, not measured with people.
+- **Chapter 11 has three lessons:** the repair, what she has to say, the desk. Her words go on by themselves, and the license lies at the desk from the first of them on, for whoever does not want to wait. It is not given out before the hull is repaired. Nobody launches from there.
+- **She says that they have been growing bolder,** as the owner's words have it, and congratulates the pilot.
+- **The black box** is handed over on docking and pays its 400 SU. The purse is filled up to the bill, whatever the repair costs.
+- **Brought in by Control:** the ship is whole, so the repair is left out and her first line is another. Playing the ambush again and getting away puts that right.
+- **The license is the New pilot card itself,** in her words, with the name filled in. "Not yet" goes back to the port, and "Back to the license" from the powers; nothing is written before a power is chosen. A name the pilots' rules do not take is said there (the ordinary card drops it silently).
+- **After the choice** her last line stands on a card; it goes on by itself once it has had time to be read, or at a press.
+- **Never twice:** the record keeps which pilot is being made (`pend.id`). If the page is closed after that pilot was kept, the next start sees them in the galaxy and only clears the record.
+- **`P.license`** has the galaxy's own day, not the school's.
+- **The pilots' screen asked for** (`?pilots`) while a license waits: it is not used at once there, but by the next New pilot.
+- **Finished once,** the record goes back to chapter 1 with all chapters open; the button says "Play the prologue again".
+- **Leave** goes back to the pilots' screen where it was opened from there, or from the origins when there are pilots already; else to the game.
+- **The buttons are in all nine languages** (`DOORS` in `prologuewords.js`), and in the other eight they say that the prologue is in English for now. **For Part 7:** take that sentence out of `door.line`; the Status screen's line and the license are in `prologuewords.js` too.
 
 ### Part 7. The other eight languages
 1. `prologuewords.js` in all nine, and a test that no key is missing.
