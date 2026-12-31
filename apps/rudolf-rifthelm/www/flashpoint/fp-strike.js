@@ -118,6 +118,7 @@ function send(S, side, kind, x, z, by, api, yaw, air) {
 /* the lance lands: everyone of the other side within the circle hurt, the core's killed, the downed finished */
 function lance(S, q, api) { q.done = true; const gy = S.F.groundAt(q.x, q.z);
 	api.ev(S, 'orbstrike', {side: q.side, x: q.x, y: gy, z: q.z, by: q.by}); S.hits.push({x: q.x, y: gy + 1, z: q.z, t0: S.t, big: true});
+	if (S.guns) api.guns.above(S, q.side, q.by, g => { const d = Math.hypot(g.x - q.x, g.z - q.z); return d >= CALL.R ? 0 : d < CALL.KILL ? 1e4 : CALL.DMG * (CALL.R - d) / (CALL.R - CALL.KILL) }, api);   /* (Stage D, Part D10: a turret under it) */
 	for (const v of S.units) { if (v.side == q.side || v.rift || v.state == 'dead' || v.state == 'pod') continue; const d = Math.hypot(v.x - q.x, v.z - q.z); if (d >= CALL.R) continue;
 		So.add(S, v, 0.15);
 		if (v.state == 'downed') { api.finish(S, v, q.by); continue }
@@ -131,6 +132,7 @@ const against = (q, x, z) => { const ex = x - q.x, ez = z - q.z; return {along: 
 function strafeStep(S, q, api) { const t = S.t; if (t < q.start) return; if (!q.began) { q.began = true; api.ev(S, 'strafe', {side: q.side, x: q.x, z: q.z, dx: q.dx, dz: q.dz}) }
 	const f = front(q, t);
 	if (Math.round(t / DT) % 2 == 0 && f < CALL.LEN / 2) { const sx = (S.Rc() - 0.5) * 2 * CALL.WIDE * 0.6, x = q.x + q.dx * f + q.dz * sx, z = q.z + q.dz * f - q.dx * sx; S.hits.push({x, y: S.F.groundAt(x, z) + 0.2, z, t0: t}) }
+	if (S.guns) api.guns.above(S, q.side, q.by, g => { const p = against(q, g.x, g.z); if (q.hit[g.id] || p.off >= CALL.WIDE || p.along < -CALL.LEN / 2 - 0.5 || p.along > f) return 0; q.hit[g.id] = true; return CALL.SDMG * (1 - 0.5 * p.off / CALL.WIDE) }, api);
 	for (const v of S.units) { if (v.side == q.side || v.rift || q.hit[v.id] || !live(v)) continue; const p = against(q, v.x, v.z);
 		if (p.off >= CALL.WIDE || p.along < -CALL.LEN / 2 - 0.5 || p.along > f) continue; q.hit[v.id] = true;
 		So.add(S, v, 0.05); api.hurt(S, v, CALL.SDMG * (1 - 0.5 * p.off / CALL.WIDE), q.by, false, false); api.ev(S, 'hit', {id: v.id, by: q.by, head: false}) }

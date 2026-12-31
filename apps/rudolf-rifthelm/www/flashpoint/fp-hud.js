@@ -22,6 +22,7 @@
 const isNode = typeof module != 'undefined';
 const B = isNode ? require('./fp-battle.js') : root.RiftFpBattle, Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, V = isNode ? require('./fp-view.js') : root.RiftFpView, Dm = isNode ? require('./fp-damage.js') : root.RiftFpDamage;
 const Lk = isNode ? require('./fp-lock.js') : root.RiftFpLock;   /* (Stage D, Part D10) */
+const Gn = isNode ? require('./fp-turret.js') : root.RiftFpTurret;
 const css = c => 'rgb(' + c.map(x => Math.round(Math.min(1, x) * 255)).join(',') + ')';
 const Bw = () => isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;   /* (0.14.0) */
 const Sr = () => isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0) */
@@ -198,6 +199,10 @@ function draw(H, S, me, C, g) {
 	if (inRing && me.phase > 0) text(tr('Phase-shifted: you can\'t take the ring yet'), W / 2, ry + rr + 34 * k, 'center', '#9fe3ff', 12);
 	low = ry + rr + (inRing ? 34 : 18) * k; if (S.ring.held) { const next = B.PULSE - (t - S.ring.lastShot); if (next < 3.2 && next > 0) text(tr('The cannon fires in {s}', {s: Math.ceil(next)}), W / 2, low = ry + rr + 50 * k, 'center', S.ring.held == MY ? colA : colB, 12) }
 	orbitBar(W / 2 + 40 * k + tw + 22 * k, ty + 1 * k);   /* (0.24.0) */
+	/* (Stage D, Part D10) the turrets over the field: a square in their holder's colour (grey: nobody's yet), and what is left of one that was hit; not
+	   far off, unless it is somebody's */
+	for (const q of S.guns || []) { if (q.state != 'alive' || me.state != 'alive' || !(me.mods == null || Dm.works(me, 'visor'))) continue; const s = V.project(C, [q.x, q.y + 1.1, q.z], W / Ht); if (!s || (!q.held && s[2] > 60)) continue; const x = s[0] * W, y = s[1] * Ht, col = q.held == MY ? colA : q.held ? colB : '#c4c8b8';
+		cx.strokeStyle = col; cx.lineWidth = 2.5 * k; cx.strokeRect(x - 6 * k, y - 6 * k, 12 * k, 12 * k); if (q.hp < q.max) bar(x - 16 * k, y + 11 * k, 32 * k, 4 * k, q.hp / q.max, col); label(tr('Turret') + ' · ' + Math.round(s[2]) + ' m', x, y - 12 * k, col) }
 	}
 	/* ---- markers over the field: allies' names, the downed, enemies in sight ---- */
 	const asp = W / Ht;
@@ -315,8 +320,12 @@ function draw(H, S, me, C, g) {
 		else if (me.reload > 0) { if (!Wp.load) bar(W - 174 * k, Ht - 24 * k, 150 * k, 4 * k, 1 - me.reload / (me.reloadT || Wp.reload / (Ws.quick || 1)), '#efc488');   /* (0.28.0: a tier that loads faster; shells are shown going in) */ text(tr('Reloading'), W - 24 * k, Ht - 30 * k + 28 * k, 'right', '#efc488', 11) }
 		else if (am.mag == 0 && am.res == 0) text(tr('Out of rounds'), W - 24 * k, Ht - 8 * k, 'right', '#ff8a6a', 11);
 		/* reviving */
+		const gun = Gn.near(S, me);
 		if (me.reviving) { const f = me.reviveT / B.REVIVE; cx.strokeStyle = '#9ff5bf'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke(); text(tr('Injecting…'), W / 2, Ht / 2 + 92 * k, 'center', '#9ff5bf', 12) }
 		else if (g.nearDowned && me.inj > 0) text(g.hint('revive'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
+		/* (Stage D, Part D10) beside a turret: how to take it; how far that is */
+		else if (gun && gun.p > 0 && gun.to == MY) { cx.strokeStyle = '#efc488'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(W / 2, Ht / 2 + 60 * k, 16 * k, -Math.PI / 2, -Math.PI / 2 + Math.min(1, gun.p) * 6.283); cx.stroke(); text(tr('Taking the turret…'), W / 2, Ht / 2 + 92 * k, 'center', '#efc488', 12) }
+		else if (gun) text(g.hint('turret'), W / 2, Ht / 2 + 70 * k, 'center', '#efc488', 13)
 		else if (me.repairing) text(tr(me.repairing == me.id ? 'Repairing your suit…' : 'Repairing…'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
 		else if (g.nearHurt) text(g.hint('repair'), W / 2, Ht / 2 + 70 * k, 'center', '#9ff5bf', 13)
 		else if (g.ownHurt) text(g.hint('mend'), W / 2, Ht / 2 + 70 * k, 'center', '#c4c8b8', 13)
