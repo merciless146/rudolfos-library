@@ -1171,6 +1171,25 @@ function helmOrder(o, x) {
 	if (x) helmSelect(x); Hs.order = Object.assign({about: o.k == 'way' || o.k == 'stop' ? null : Hs.sel}, o); if (o.k != 'stop' && game.throttle < 0.05) game.throttle = HELMV.speed; if (o.k == 'stop') game.throttle = 0;
 	if (game.ap) apOff(); Hs.go = null; helmMenuClose(); Snd.cue('clearance'); return true;
 }
+/* ---------------- the computer's big ships (the big ships' plan, Part 8) ----------------
+   An L, XL or Capital ship of the computer's is commanded as the player's is, once big ships are: in a fight its helm keeps
+   it at the range its guns hit at (helm.js `range`, NPCBIG.at of its longest gun's reach, nose on its target), and its guns
+   are worked-out turrets (combat.js fireWorked) on the target its pilot chose; guns that cannot bear on that one take the
+   nearest other enemy. What it chooses (whom to fight, when to flee, its missiles) stays combat.js's `think`. */
+const NPCBIG = {at: 0.55, least: 600};
+const npcBig = n => BIGFLAG && !!n.ship && Hm.BIG.includes(n.ship.size);
+function npcReach(n) { if (n.reachW != null) return n.reachW; let r = 0; for (const g of n.cs.load.guns) { const W = C.WEAPONS[g.kind]; if (W && !W.homing && g.kind != 'mining') r = Math.max(r, W.range) } return (n.reachW = r) }
+function npcHelm(n, tgt) {
+	const R = npcReach(n); if (!R) return null;
+	const r = Hm.step(n.s, {k: 'range', r: Math.max(NPCBIG.least, R * NPCBIG.at)}, {p: tgt.p, v: tgt.v, r: tgt.id == 'me' ? s.radius : tgt.r || 0}, n.s.spec.vmax, [0, 0, 0]);
+	return r.input;
+}
+/* its guns at f (ME or another ship); rest: only those that have not just fired (the guns its target left idle) */
+function npcWorked(n, f, tgt, rest) {
+	const me = f == ME, fs = me ? s : f.s; if (!fs || (me && (cloaked() || outOfIt()))) return 0;
+	const T = {p: fs.p, v: fs.v, r: fs.radius, length: me ? ship.length : f.ship ? f.ship.length : 2 * fs.radius, id: me ? 'me' : f.id}, wise = n.fight && !me ? C.heatWise(n.cs) : null;
+	return C.fireWorked(n.cs, n.s, game.t, T, game.shots, g => g.kind != 'mining' && (!wise || wise(g)), Math.random);
+}
 /* ---------------- the cruisebreaker by order (the big ships' plan, Part 7, item 4) ----------------
    Break: the helm turns the ship on to a ship in cruise and fires the cruisebreaker when it can take hold (the same lights
    as a pilot's: size, range, line of sight, speed, nose). The one targeted, or else the nearest that can be held. The
@@ -1323,7 +1342,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -3810,12 +3829,14 @@ function combat(dt) {
 		if (n.watch || n.leaving) guardStep(n);   /* (a carrier's patrols: patrols.js) */
 		const f = n.foe, tgt = f == ME ? (cloaked() || outOfIt() ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id, r: f.s.radius, ext: !!(f.ai && f.ai.ext)} : null;
 		const c = C.think(n, tgt, n.home, game.t, null, game.duel ? 1 : Cr.skill(game.P), !!tgt && f != ME && !n.duel && f.member == null, n.duel ? null : senseOf(n, f));   /* (0.7.8: two ships neither the player's: a war fight) */   /* (0.5.6: how well they fight this pilot) */
+		const bigN = npcBig(n), hm = bigN && tgt && !n.asn && n.ai.mode == 'attack' && !(n.watch || n.leaving) ? npcHelm(n, tgt) : null;   /* (the big ships' plan, Part 8: a big ship of the computer's is flown by its helm when it fights) */
+		if (hm) { c.pitch = hm.pitch; c.yaw = hm.yaw; c.roll = hm.roll; c.throttle = hm.throttle; c.strafe = hm.strafe }
 		if (n.asn && n.asn.ship) { c.roll = 0; if (game.as && Ob.guarding(game.as.G.held, n.asn.side, game.as.t)) c.fire = false }   /* (0.9.28: its point defence on the cannon's pulses) */
 		if (n.ai.mode == 'flee' && npcJump(n, dt)) continue;   /* (0.7.8) */
 		/* below a world's line: its gravity, its turning frame (as the player's), and 450 m kept off the ground */
 		n.s.grav = Sc.gravityAt(scene, n.s.p);
 		const nw = n.s.grav ? Sc.gravityWell(scene, n.s.p) : null, solid = nw && !nw.body.atmo && !(nw.body.src && nw.body.src.gas);
-		const gk = solid ? (gr => C.groundKeep(n.s, gr.up, gr.alt, c))(Sc.groundAt(scene, nw.body, n.s.p, game.t)) : {strafe: [0, 0], throttle: c.throttle};
+		const gk = solid ? (gr => C.groundKeep(n.s, gr.up, gr.alt, c))(Sc.groundAt(scene, nw.body, n.s.p, game.t)) : {strafe: hm ? c.strafe : [0, 0], throttle: c.throttle};
 		n.thr = gk.throttle;   /* (0.8.0: its engine's sound) */
 		Fl.step(n.s, {pitch: gk.pitch != null ? gk.pitch : c.pitch, yaw: gk.yaw != null ? gk.yaw : c.yaw, roll: c.roll, throttle: gk.throttle, strafe: gk.strafe, thrust: 0}, dt, nw ? Sc.worldFrame(nw.body) : null);
 		holdOff(n.s);   /* (the same safety keeps them off the ground) */
@@ -3826,14 +3847,16 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const n0 = game.shots.length, k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (f == ME) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
+			if (bigN) { if (n.ai.mode == 'attack' || c.fire) { const n0 = game.shots.length, k = npcWorked(n, f, tgt); if (f == ME && k) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) } }
+			else if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const n0 = game.shots.length, k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (f == ME) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
-			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver', null, atOf(n.s.p, n.s.v));
+			if (!bigN && C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver', null, atOf(n.s.p, n.s.v));
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
 		}
 		if (len(sub(n.s.p, s.p)) < 2000) gunPrep(n.cs, atOf(n.s.p, n.s.v));   /* (0.8.2: its gatlings' spool, its driver's charge) */
 		/* (0.7.9) its turrets: each at the nearest enemy it can bear on (you too, if it's hostile to you), by themselves */
-		if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
+		if (bigN && !(n.role != 'marshal' && inZone(n.s.p))) { const o = (n.foes || []).filter(o => o !== f && !o.cs.dead && o.s).map(o => ({o, d: len(sub(o.s.p, n.s.p))})).sort((a, b) => a.d - b.d)[0]; if (o && npcWorked(n, o.o, null, true) && o.d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }   /* (the guns that cannot bear on its target take the nearest other enemy) */
+		else if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
 			const cands = (n.foes || []).filter(o => !o.cs.dead).map(o => ({p: o.s.p, v: o.s.v, a: o.s.acc, id: o.id, r: o.s.radius, d: len(sub(o.s.p, n.s.p))}));
 			if (f == ME && tgt) cands.push({p: s.p, v: s.v, a: s.acc, id: 'me', r: s.radius, d: len(sub(s.p, n.s.p))});
 			if (cands.length) { cands.sort((a, b) => a.d - b.d); if (C.fireTurrets(n.cs, n.s, game.t, cands, game.shots, g => g.kind != 'mining' && (!n.fight || !C.heatWise(n.cs) || C.heatWise(n.cs)(g))) && cands[0].d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }

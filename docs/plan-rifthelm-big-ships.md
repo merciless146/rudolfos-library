@@ -27,7 +27,15 @@ pilot when the switch is turned on. **Part 7, item 4, is built** (play.js `helmB
 from the wheel (a big ship has no key for it), turns the ship on to a ship in cruise, keeps pace with it and fires; the contest is flown
 by the helm from both seats with the hand the computer's pilots have (cruisers.js `chase` and `slip`, at 1, *start*), so it is
 worked out from the two ships' turning, the breaker's grade and their sizes, with the same ends as today. Evading is the
-helm's own, without an order: the cruise key yields, or lets go, as for any pilot. **Part 7 is done. Next: Part 8.**
+helm's own, without an order: the cruise key yields, or lets go, as for any pilot. **Part 7 is done.**
+
+**Part 8 is built** (play.js `npcHelm`, `npcWorked`; tests/rifthelm_npcbig_browser_t.js): with the switch, an L, XL or
+Capital ship of the computer's that fights is flown by its helm, which keeps it at 0.55 of its longest gun's reach (*start*)
+with its nose on its target, and all its guns are worked-out turrets; what it chooses stays combat.js's `think`. Tried in
+the page: a Large pirate on the pilot, and two big ships on each other. **Not yet tried one kind at a time, as item 2 asks:**
+patrols, raids and the story's big ships (they go through the same step); an assault's fleet keeps its own steering (its
+stations in the line) and has the worked-out turrets. The computer's big miners keep collecting as they do today: drones for
+them are not built. **Next: Part 9.**
 
 **The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
 1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".
