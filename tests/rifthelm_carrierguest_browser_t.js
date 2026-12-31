@@ -89,17 +89,25 @@ async function until(f, test, arg, ms) { for (let i = 0; i < (ms || 8000) / 100;
 		const H1 = await down(A.f); await sleep(400);
 		const H1s = await A.f.evaluate(() => { const r = document.getElementById('port'), d = r.querySelector('#crDock'); return {card: !!d, on: d && [...d.querySelectorAll('[data-act="crallow"]')].map(b => b.dataset.who + ':' + b.getAttribute('aria-pressed')).join(), allow: (r.querySelector('#crAllow') || {}).textContent, add: d && [...d.querySelectorAll('[data-act="crfriend"]')].map(b => b.dataset.n), stores: (r.querySelector('#crStores') || {}).textContent, wide: document.documentElement.scrollWidth <= innerWidth} });
 		ok('2. aboard, the owner\'s screen has "Who may dock": wing only (as it was), friends, everyone; the pilot flying with them is offered for the friends list; the stores are open to guests', H1.docked && H1s.card && H1s.on == 'wing:true,friends:false,everyone:false' && /Every pilot flying in your wing may dock/.test(H1s.allow) && H1s.add.length == 1 && H1s.add[0] == gname && /Guests aboard may refuel and rearm/.test(H1s.stores) && H1s.wide, {H1, H1s, gname});
+		/* (2026-12-31: how check 3 went red on GitHub now and then) one joins, is told alone, and the owner closes the deck within the same second: what the
+		   wing was last told, before they joined, is then the same as what is so now, and they were never told of it. Here the same three, one after the other */
+		await A.f.evaluate(s0 => { const D = RiftDebug, c = D.game.P.carrier; c.allow = 'friends'; D.wingCarrierTell(); c.allow = 'wing'; D.wingCarrierTell(s0); c.allow = 'friends' }, seat);
+		/* (closed, and still closed twenty looks later: the first word sent, before they "joined", closes it for a moment too) */
+		const shut = await until(B.f, s0 => !RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000) && await until(B.f, s0 => (window.shut0 = (window.shut0 || 0) + 1) > 20 && !RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000);
+		await A.f.evaluate(() => { RiftDebug.game.P.carrier.allow = 'wing' });
+		const open2 = await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000);
+		ok('2a. the owner closes the deck in the very second a guest was told it is open to them: the guest is told of that too, and of its being opened again', shut && open2, {shut, open2, told: await A.f.evaluate(() => RiftDebug.game.wing.fcSig)});
 		/* friends only, the guest not on the list: no pad */
 		await A.f.click('#crDock [data-act="crallow"][data-who="friends"]');
-		/* (red once on GitHub, 2026-12-29: the guest had not heard of it in 8 s, where it takes one of the host's game seconds; not seen again in 21 runs. If it
-		   comes back: did the host's game stand still, or did it tell and the guest not hear?) */
-		const host = () => A.f.evaluate(() => { const g = RiftDebug.game; return {t: g.t, mAcc: g.wing.mAcc, told: g.wing.fcSig, paused: RG.paused, net: g.wing.N.state} }), ho0 = await host(), heard = await until(B.f, s0 => !RiftDebug.game.wing.fc.dock.includes(s0), seat), why = heard ? null : [ho0, await host()];
+		/* (red now and then on GitHub from 2026-12-29: 2a's fault in the game. The wing is told once a second of the host's own time, and a busy machine's
+		   can take several of ours, so it is waited for longer; `why` says what the host told, should it be red again) */
+		const host = () => A.f.evaluate(() => { const g = RiftDebug.game; return {t: g.t, mAcc: g.wing.mAcc, told: g.wing.fcSig, paused: RG.paused, net: g.wing.N.state} }), ho0 = await host(), heard = await until(B.f, s0 => !RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000), why = heard ? null : [ho0, await host()];
 		const G3 = await B.f.evaluate(() => { const D = RiftDebug, g = D.game, cs = g.cs; D.s.p = V.add(cs.pos, V.add(V.mul(cs.at.up, 1500), V.mul(cs.at.fwd, -1500))); D.s.v = [0, 0, 0]; g.throttle = 0; g.cruise.on = false; g.nav = cs; g.clearance = null; g.msgs.length = 0; D.requestDock(); return {cl: g.clearance, said: g.msgs.slice(-1)[0].text} });
 		const H3 = await A.f.evaluate(() => ({allow: RiftDebug.game.P.carrier.allow, text: document.getElementById('crAllow').textContent, said: RiftDebug.game.msgs.slice(-1)[0].text}));
 		ok('3. the owner opens it to friends only: the guest, not on the list, asks for a pad and is given none, and told why', H3.allow == 'friends' && /Only the pilots on your list may dock/.test(H3.text) && G3.cl == null && /^Long Winter: its deck is not open to you\. .+ decides who may dock\.$/.test(G3.said), {why, G3, H3});
 		/* named a friend: a pad, and aboard */
 		await A.f.click('#crDock [data-act="crfriend"]');
-		await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat);
+		await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000);
 		const H4 = await A.f.evaluate(() => ({friends: RiftDebug.game.P.carrier.friends, list: [...document.querySelectorAll('#crDock [data-act="crunfriend"]')].map(b => b.dataset.n), add: document.querySelectorAll('#crDock [data-act="crfriend"]').length}));
 		const G4 = await down(B.f); await sleep(500);
 		const G4s = await B.f.evaluate(() => { const r = document.getElementById('port'), b = k => { const x = r.querySelector('[data-act="' + k + '"]'); return x ? {off: x.disabled, text: x.textContent} : null }; return {guest: !!r.querySelector('#crGuest'), hold: !!r.querySelector('#crHold'), dock: !!r.querySelector('#crDock'), load: r.querySelectorAll('[data-act^="crload"], [data-act="crunload"], [data-act="crorder"]').length, refuel: b('gsrefuel'), repair: b('gsrepair'), rearm: b('gsrearm'), bar: [...r.querySelectorAll('.pt-bar [data-cscr]')].map(x => x.dataset.cscr).join(), open: (r.querySelector('#crOpen') || {}).textContent, text: (r.querySelector('#crGuest') || {}).textContent} });
@@ -151,7 +159,7 @@ async function until(f, test, arg, ms) { for (let i = 0; i < (ms || 8000) / 100;
 		ok('11. taken off the list while aboard, the guest is not thrown off, but the hold gives them nothing more', H11.friends == null && G11.docked && G11.aboard && G11.asked && G11b.includes('Long Winter: its owner has not opened that to you.') && H11.fuel == 397, {G11, G11b, H11});
 		/* everyone: open again; the save keeps the owner's choices */
 		await A.f.click('#crDock [data-act="crallow"][data-who="everyone"]');
-		const open = await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat);
+		const open = await until(B.f, s0 => RiftDebug.game.wing.fc.dock.includes(s0), seat, 30000);
 		const H12 = await A.f.evaluate(() => { const c = RiftCarriers.clean(JSON.parse(JSON.stringify(RiftDebug.game.P.carrier))); return {allow: c.allow, text: document.getElementById('crAllow').textContent} });
 		ok('12. opened to everyone, the guest may dock again; the choice is in the carrier\'s record as the save keeps it', open && H12.allow == 'everyone' && /Any pilot who can reach it may dock/.test(H12.text), H12);
 		ok('13. no errors on either page', errs.length == 0, errs);
