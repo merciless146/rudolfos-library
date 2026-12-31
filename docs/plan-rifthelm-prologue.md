@@ -6,7 +6,7 @@ is given a license, names the power they come from, and the ordinary game begins
 [plan-rifthelm.md](plan-rifthelm.md); it takes the place of the "rumour" in
 [plan-rifthelm-core.md](plan-rifthelm-core.md) (its question 14).
 
-**Status (2026-12-30): Parts 1 to 6 are built** (track rt): all eleven chapters, the license, and the buttons that lead there; and a controller and touch, for the whole game. **Next: Part 7,** the other eight languages. Notes from the building are under each part.
+**Status (2026-12-31): all seven parts are built** (track rt): all eleven chapters, the license, and the buttons that lead there; a controller and touch, for the whole game; and all of it in nine languages. Parts 1 to 6 are merged. Left: the questions below, the owner's. Notes from the building are under each part.
 
 The plan was revised the same day it was written, at the owner's word (below): a second mission, the graveyard and its black box, which is now how the ambush comes; eleven chapters where there were nine. Building started once
 it was merged. Numbers marked *start* are starting values, to be tuned in play.
@@ -493,7 +493,7 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **The end for now** is the card on docking, the box still aboard.
 - **For Part 6:** `dsDeliver` is not called in the prologue: hand the box over in chapter 11. `rec.led` says that `P.license` goes without `harrow`. A pilot brought in has no damage to repair, so that lesson must be done already then. `proLostCard` in `play.js` shows how a card is made.
 
-### Part 6. The license, and the doors opened
+### Part 6. The license, and the doors opened (merged, #470)
 1. Chapter 11, the black box handed over, the license card, the origin menu, the pending license, `P.license` on the Status screen.
 2. The buttons on the origin screen, the pilots' screen and the pause menu; the chapters' list; `Prologue.open`.
 3. The whole of it played through by a browser test, on keyboard, controller and touch, and its length measured.
@@ -511,10 +511,19 @@ no button anywhere) until Part 6. Each adds its tests and its note.
 - **The pilots' screen asked for** (`?pilots`) while a license waits: it is not used at once there, but by the next New pilot.
 - **Finished once,** the record goes back to chapter 1 with all chapters open; the button says "Play the prologue again".
 - **Leave** goes back to the pilots' screen where it was opened from there, or from the origins when there are pilots already; else to the game.
-- **The buttons are in all nine languages** (`DOORS` in `prologuewords.js`), and in the other eight they say that the prologue is in English for now. **For Part 7:** take that sentence out of `door.line`; the Status screen's line and the license are in `prologuewords.js` too.
+- **The buttons are in all nine languages** from here on; the rest since Part 7.
 
 ### Part 7. The other eight languages
 1. `prologuewords.js` in all nine, and a test that no key is missing.
+
+**Built (2026-12-31), and what was chosen where this plan was silent:**
+- **A file a language** in `prologuewords/`, by the ids of `prologuewords.js`, as the Core's story has in `storywords/`. A new line goes into all eight, or `rifthelm_prologuewords_t.js` fails (the game itself says it in English).
+- **What is written on a button is what she calls it.** The starport's and the map's buttons (Market, Refuel, Route) and the touch controls are in English in every language, so she says them so; the menu's entries (Telescope, Reboot) she calls by their translated names. If the starport is ever translated, these lines change with it.
+- **Names stay:** Core Security, Riftborn, the Maw, the Harrow, the Dodo.
+- **How she speaks:** "Sie", "vous" and "вы" in German, French and Russian, "tú" and "você" in Spanish and Portuguese, politely in Japanese and Korean; in the ambush she drops it in Japanese. Nothing says whether the pilot is a man or a woman.
+- **"INOP"** is a plain word in German, Russian, Chinese, Japanese and Korean, so the joke about it is another in the last two.
+- **Reading time** counts a Chinese, Japanese or Korean letter as 2.4 others, as the flight's hints do; else her lines went by twice as fast, and the ambush woke before its words.
+- **The translations are Claude's,** read by no native speaker.
 
 ## Tests
 
