@@ -118,6 +118,8 @@ function packPlayer(P) {
 		carrier: P.carrier || undefined,
 		/* (0.5.6) the pilot's name, difficulty and Hardcore (career.js) */
 		name: P.name || undefined, diff: P.diff || undefined, hc: P.hc || undefined,
+		/* (docs/plan-rifthelm-prologue.md) the pilot's license, for one who came through the prologue: {day, harrow} */
+		license: P.license || undefined,
 		/* (0.9.61) the paints you own (paints.js; each ship's own paint is on it: ship.paint) */
 		paints: P.paints && P.paints.length ? P.paints : undefined};
 }
@@ -177,6 +179,7 @@ function unpackPlayer0(x) {
 		colonies: Array.isArray(x.colonies) ? x.colonies.filter(c => obj(c) && typeof c.id == 'string' && obj(c.star) && Array.isArray(c.star.at) && obj(c.need) && obj(c.got) && typeof c.stage == 'string') : [],
 		/* the ship's insurance (insurance.js): a policy, or none (null: cancelled); absent in older saves, which get
 		   the starter's cover when the game next looks */
+		license: obj(x.license) && num(x.license.day) ? {day: x.license.day, harrow: x.license.harrow === true} : undefined,
 		insurance: x.insurance === null ? null : obj(x.insurance) && typeof x.insurance.provider == 'string' && typeof x.insurance.code == 'string' && num(x.insurance.paidTo) && num(x.insurance.owed) && x.insurance.owed >= 0 ? {provider: x.insurance.provider, code: x.insurance.code, since: num(x.insurance.since) ? x.insurance.since : 0, paidTo: x.insurance.paidTo, owed: x.insurance.owed} : undefined,
 		hauls: Array.isArray(x.hauls) ? x.hauls.filter(h => obj(h) && typeof h.colony == 'string' && num(h.tons) && num(h.eta)) : [],
 		missions: Array.isArray(x.missions) ? x.missions.filter(m => m && typeof m.id == 'string' && m.star && typeof m.star.id == 'string' && Array.isArray(m.star.at) && num(m.due)) : [],
