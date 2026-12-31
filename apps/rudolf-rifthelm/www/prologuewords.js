@@ -1,5 +1,5 @@
 /* ===== Rifthelm: the prologue's words (docs/plan-rifthelm-prologue.md, "Her lines") =====
-   Every line by its id, English first (the other languages: the plan's Part 7). A line may have a wording of its own for a
+   Every line by its id, in English; the other languages' files are in prologuewords/, and a new line goes into all eight (tests/rifthelm_prologuewords_t.js). A line may have a wording of its own for a
    controller ('.pad') or a touch screen ('.touch'), where what does it there is a stick or a slider and no key. {name} the pilot's
    name; {n} and {of} how far; {keyFire} what fires on the device in hand (play.js proKey). tests/rifthelm_prologue_t.js.
    GPL-2.0-or-later. ===== */
@@ -243,7 +243,7 @@ const EN = {
 	'bye.led': '{power}. Of course. Fly safe, {name}. And if you ever see one of those again, you run, and you don\'t look round.',
 	'bye.go': 'Go home', 'bye.fail': 'The license could not be saved: {why}', 'bye.again': 'Try once more',
 	'license.line': 'Core Security, day {day}', 'license.harrow': 'recovered the Harrow\'s recorder', license: 'Pilot\'s license',
-	/* ---- the buttons that lead to it, in the ordinary game (these in all nine languages: DOORS) ---- */
+	/* ---- the buttons that lead to it, in the ordinary game ---- */
 	'door.first': 'Learn to fly first: the prologue', 'door.on': 'Go on with the prologue: chapter {n}', 'door.replay': 'Play the prologue again', 'door.again': 'Start it again', 'door.menu': 'Prologue',
 	'door.line': 'A flying test under an air-traffic controller, with a story of its own: every control, trade, jumps and guns. Half an hour to an hour. Leave whenever you like and go on later; it touches no pilot of yours.',
 	'door.waits': 'A license waits for a free slot: the next new pilot uses it.',
@@ -269,18 +269,8 @@ const EN = {
 	'later.cold': 'Your drive won\'t catch. Something close by is holding it.',
 	'later.full': 'Your hold is full, so I\'ve had the computer put a tonne out. The school\'s money. We won\'t tell them.',
 	lost: 'That was a wall, {name}. The form has a box for it, and I haven\'t ticked it. From the start of this part, please.'};
-/* the doors' words in the other eight languages: the screens they stand on are translated. (The rest of the prologue: the plan's Part 7. Until then
-   door.line says that it is in English) */
-const DOORS = {
-	es: {'door.first': 'Aprende primero a volar: el prólogo', 'door.on': 'Seguir con el prólogo: capítulo {n}', 'door.replay': 'Jugar el prólogo otra vez', 'door.again': 'Empezarlo de nuevo', 'door.menu': 'Prólogo', 'door.line': 'Un examen de vuelo con una controladora aérea y una historia propia: todos los controles, el comercio, los saltos y las armas. De media hora a una hora. Déjalo cuando quieras y sigue después; no toca a ninguno de tus pilotos. De momento, en inglés.', 'door.waits': 'Una licencia espera una ranura libre: la usará el próximo piloto nuevo.'},
-	pt: {'door.first': 'Aprenda primeiro a voar: o prólogo', 'door.on': 'Continuar o prólogo: capítulo {n}', 'door.replay': 'Jogar o prólogo de novo', 'door.again': 'Recomeçar', 'door.menu': 'Prólogo', 'door.line': 'Um exame de voo com uma controladora de tráfego e uma história própria: todos os controles, comércio, saltos e armas. De meia hora a uma hora. Saia quando quiser e continue depois; não mexe em nenhum piloto seu. Por enquanto, em inglês.', 'door.waits': 'Uma licença espera um espaço livre: o próximo piloto novo vai usá-la.'},
-	fr: {'door.first': 'Apprendre d\'abord à voler : le prologue', 'door.on': 'Continuer le prologue : chapitre {n}', 'door.replay': 'Rejouer le prologue', 'door.again': 'Le recommencer', 'door.menu': 'Prologue', 'door.line': 'Un examen de vol avec une contrôleuse aérienne et sa propre histoire : toutes les commandes, le commerce, les sauts et les armes. D\'une demi-heure à une heure. Quittez quand vous voulez et reprenez plus tard ; aucun de vos pilotes n\'est touché. En anglais pour l\'instant.', 'door.waits': 'Une licence attend un emplacement libre : le prochain nouveau pilote l\'utilisera.'},
-	de: {'door.first': 'Erst fliegen lernen: der Prolog', 'door.on': 'Prolog fortsetzen: Kapitel {n}', 'door.replay': 'Den Prolog noch einmal spielen', 'door.again': 'Von vorn beginnen', 'door.menu': 'Prolog', 'door.line': 'Eine Flugprüfung bei einer Fluglotsin, mit eigener Geschichte: alle Steuerungen, Handel, Sprünge und Waffen. Eine halbe bis ganze Stunde. Jederzeit verlassen und später fortsetzen; keiner deiner Piloten wird angerührt. Vorerst auf Englisch.', 'door.waits': 'Eine Lizenz wartet auf einen freien Platz: Der nächste neue Pilot bekommt sie.'},
-	ru: {'door.first': 'Сначала научиться летать: пролог', 'door.on': 'Продолжить пролог: глава {n}', 'door.replay': 'Пройти пролог ещё раз', 'door.again': 'Начать заново', 'door.menu': 'Пролог', 'door.line': 'Лётный экзамен у авиадиспетчера со своей историей: всё управление, торговля, прыжки и оружие. От получаса до часа. Можно выйти в любой момент и продолжить позже; ваших пилотов он не затрагивает. Пока на английском.', 'door.waits': 'Лицензия ждёт свободного места: её получит следующий новый пилот.'},
-	zh: {'door.first': '先学会飞行：序章', 'door.on': '继续序章：第 {n} 章', 'door.replay': '再玩一次序章', 'door.again': '重新开始', 'door.menu': '序章', 'door.line': '在空中交通管制员的指导下参加飞行考试，并有自己的故事：全部操控、贸易、跃迁和武器。约半小时到一小时。可随时离开，以后继续；不会影响你的任何飞行员。目前为英文。', 'door.waits': '有一张执照在等待空位：下一位新飞行员将使用它。'},
-	ja: {'door.first': 'まず飛び方を学ぶ：プロローグ', 'door.on': 'プロローグを続ける：第{n}章', 'door.replay': 'プロローグをもう一度遊ぶ', 'door.again': '最初から始める', 'door.menu': 'プロローグ', 'door.line': '航空管制官による飛行試験と、独自の物語。すべての操作、交易、ジャンプ、武器を学びます。30分から1時間ほど。いつでも中断して後で続けられ、あなたのパイロットには影響しません。現在は英語のみです。', 'door.waits': 'ライセンスが空きスロットを待っています。次の新しいパイロットが使います。'},
-	ko: {'door.first': '먼저 비행 배우기: 프롤로그', 'door.on': '프롤로그 계속하기: {n}장', 'door.replay': '프롤로그 다시 플레이', 'door.again': '처음부터 다시', 'door.menu': '프롤로그', 'door.line': '항공 관제사와 함께하는 비행 시험이자 독자적인 이야기입니다. 모든 조작, 무역, 점프, 무기를 배웁니다. 30분에서 1시간 정도. 언제든 나갔다가 나중에 이어서 할 수 있으며, 내 파일럿에는 영향을 주지 않습니다. 현재는 영어로 제공됩니다.', 'door.waits': '면허가 빈 슬롯을 기다리고 있습니다. 다음 새 파일럿이 사용합니다.'}};
-const LINES = Object.assign({en: EN}, DOORS);
+/* {language: {id: text}}: the other eight are in prologuewords/, a file each, which put themselves here */
+const LINES = {en: EN};
 /* the table to read an id from: the language's own, or English */
 const has = (id, lang) => (LINES[lang] && LINES[lang][id] != null ? LINES[lang] : EN)[id];
 /* a line's text. o: {lang, by ('keys', 'pad' or 'touch'), key (an action's name on that device), fill} */

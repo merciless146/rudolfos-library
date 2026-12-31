@@ -8,6 +8,7 @@
 (function (root) {
 'use strict';
 const CSS = '#pro{position:fixed;z-index:6;box-sizing:border-box;left:50%;transform:translateX(-50%);padding:.7em .95em .75em;background:rgba(8,14,26,.9);border:1px solid #6b5426;border-top:3px solid #f2a33a;color:#e8edf6;font:14px/1.45 Inter,system-ui,sans-serif}'
+	+ '#proBoard .tag{width:88px}' /* (the board's: "récupération" in 44 px lay over the job beside it) */
 	+ '#pro[hidden],#proRing[hidden],#pro [hidden]{display:none}#pro.solid{background:#05080f;border-color:#f2a33a}'
 	+ '#pro .pro-top{display:flex;justify-content:space-between;gap:1em;font:600 .76em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:#f6c27a}#pro .pro-top span+span{color:#9fb0cc}'
 	+ '#proSay{margin:.35em 0 .5em}#pro .pro-task{display:flex;gap:.7em;align-items:baseline;border-top:1px solid #243352;padding-top:.45em;font-weight:600}#pro .pro-task i{font:600 .76em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:#7fd1a8}#proCount{margin-left:auto;color:#9fb0cc;font-weight:500;white-space:nowrap}'

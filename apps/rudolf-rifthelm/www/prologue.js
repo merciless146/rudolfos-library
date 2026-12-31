@@ -111,7 +111,8 @@ const chapter = n => CHAPTERS[n - 1] || null;
 
 /* ---- the session ---- */
 /* a line stays as long as it takes to read, then gives way to the next; the last one stays */
-const secs = text => Math.max(2.5, 1.2 + String(text || '').length / 16);
+/* (a letter of Chinese, Japanese or Korean says as much as 2.4 of the others: as in cruisewords.js) */
+const secs = text => { let n = 0; for (const c of String(text || '')) n += /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(c) ? 2.4 : 1; return Math.max(2.5, 1.2 + n / 16) };
 const lines = ids => (ids || []).map(id => ({id, t: 0}));
 function begin(n, o) {
 	o = o || {}; if (!chapter(n)) return null;
