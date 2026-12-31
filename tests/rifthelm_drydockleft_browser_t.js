@@ -33,7 +33,8 @@ const {start, ok, done, sleep} = require('./cruise_harness.js');
 		/* an anchorage's lane */
 		const N = await f.evaluate(() => { const D = RiftDebug, g = D.game, T = RiftTravel; let to = null; for (const id of T.havens()) { const s0 = RiftGalaxy.lookup(id); if (s0 && !s0.heart && T.portFor(s0, g.day) && T.portFor(s0, g.day).anchorage) { to = s0; break } }
 			D.useShip('leviathan'); D.go(to); g.npcs = []; g.cruise.on = false; g.frozen = true; const dd = D.drydock, W = q => V.add(V.add(V.mul(dd.x, q[0]), V.mul(dd.y, q[1])), V.mul(dd.axis, q[2])); D.s.p = V.add(dd.c, W([0, 260, dd.def.dock.z + 3000])); D.s.v = [0, 0, 0]; D.s.w = [0, 0, 0]; D.s.q = RiftScene.lookRotation(V.norm(V.sub(dd.c, D.s.p)), dd.y); g.tgt = null; D.step(1, true);
-			const near = (g.lampsShown || []).filter(l => V.len(V.sub(l.pos, dd.c)) < 4000), n = w => near.filter(l => l.what == w).length; return {prec: !!dd.def.prec, ins: n('glowIn'), outs: n('glowOut'), other: near.filter(l => !/^glow/.test(l.what)).map(l => l.what), red: near.filter(l => l.col[0] > 0.9).length} });
+			/* (a commanded ship is seen from outside, so her own lamps are lit in the picture: they are not the drydock's) */
+			const own = D.s.radius * 1.2, near = (g.lampsShown || []).filter(l => V.len(V.sub(l.pos, dd.c)) < 4000 && V.len(V.sub(l.pos, D.s.p)) > own), n = w => near.filter(l => l.what == w).length; return {prec: !!dd.def.prec, ins: n('glowIn'), outs: n('glowOut'), other: near.filter(l => !/^glow/.test(l.what)).map(l => l.what), red: near.filter(l => l.col[0] > 0.9).length} });
 		await shot('anchorage-lane');
 		ok('6. a Precursor anchorage\'s drydock has its faint lane, two rows of the Precursors\' pale green, and none of the powers\' lights', N.prec && N.ins >= 3 && N.outs >= 1 && !N.other.length && !N.red, N);
 		/* the Marshals' at the Maw */

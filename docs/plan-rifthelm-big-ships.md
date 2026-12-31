@@ -7,8 +7,8 @@ ground battles, a box of damage text for every ship, and cheaper insurance. Part
 
 **Status (2026-12-30): Parts 1 to 6 are built** (Part 6's items 2 and 6 moved to Part 7, below) (insurance at 2%, #454; the damage box, #455; the helm, the view, the pointer,
 the orders' menu, the speed bar and the two categories of controls, #456; the overview, the locked targets, the slots and the
-wheel, Part 5). **Parts 3 to 5 are behind a switch that is off:** the big ships' way of flying is on only with `big` in the
-game's address (`...index.html?big`), until Part 7 is in. **Part 6, so far:** a weapon group that is
+wheel, Part 5). **Parts 3 to 9 were built behind a switch** (`big` in the game's address), **which is on for everyone
+since 2026-12-31** (see "The switch is on", below). **Part 6, so far:** a weapon group that is
 on fires at the active target by itself, each shot's hit worked out (combat.js `fireWorked`; its table of *start* values and the
 balance are printed by tests/rifthelm_worked_t.js); the mining lasers' slot works on the rock that is selected. Every gun of a
 big ship already fires as a turret there, whatever its mount, with the weapon's own damage. **Item 2's refund and outfitting's
@@ -45,7 +45,13 @@ A controller: the left stick moves a pointer, A clicks (held: the orders), the r
 the speed, LB and RB walk the slots and D-pad up works the one chosen; B is Stop, X Lock, D-pad down the next locked target,
 left Approach, right the overview; with the orders or the overview open the D-pad walks them, A presses and B closes.
 Item 3: the prologue's ship is a small one, so nothing of its words changes.
-**Next: the switch** (the owner: "After Part 9"), with `bigRefit` run once for each pilot; then Parts 10 and 11.
+**The switch is on** (the owner, 2026-12-31: "Build it."): big ships are commanded for everyone, with nothing in the address.
+play.js `refundBig` runs `bigRefit` once for each pilot (P.bigRefit) over the ship in hand and those in the hangar, pays what
+it finds back in the home currency and says so. A big hull's own stock fit has no gimballed gun, tractor or Autopilot Computer.
+**Breaks:** flying an L, XL or Capital ship by hand; its turrets' modes (Manual, Auto, Forward) and the trigger; a tractor,
+an Autopilot Computer and gimballed guns on one. In the notes' short list, with what to do instead. A check that is about
+something else and uses a big hull may ask for the old way with `big=0` beside `debug`; it is not a way to play.
+**Next: Parts 10 and 11.** Before a release is called stable: a real controller and a real touch screen (the owner's hardware).
 
 **The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
 1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".

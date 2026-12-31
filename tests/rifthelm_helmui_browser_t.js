@@ -95,10 +95,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 		ok('14. and a small ship puts it all back: its keys, its own view', !z.on && !z.helm && z.pitch > 0 && z.appr == 0 && z.chase === false && !z.menu, z);
 		ok('15. no errors', !g.errs.length, g.errs);
 		await g.close();
-		/* without `big` in the address: nothing of it */
-		g = await start(port + 3, {width: 1200, height: 720}); f = g.f;
+		/* (the switch is on for everyone since Part 9: no `big` in the address is needed) */
+		g = await start(port + 2, {width: 1200, height: 720}); f = g.f;
+		const on = await f.evaluate(() => { const D = RiftDebug; open0(); D.useShip('warden'); D.step(2); const B = RG.bindings(); return {on: D.bigOn(), helm: !!D.game.hudData.helm, pitch: B.pitchDown.length, appr: B.bigApproach.length} });
+		ok('16a. with nothing in the address a big ship is commanded: it is so for everyone', on.on && on.helm && on.pitch == 0 && on.appr > 0, on);
+		await g.close();
+		/* a check's own way back, beside debug: big=0 */
+		g = await start(port + 3, {width: 1200, height: 720}, '&big=0'); f = g.f;
 		const off = await f.evaluate(() => { const D = RiftDebug; open0(); D.useShip('warden'); D.step(2); const B = RG.bindings(); return {on: D.bigOn(), helm: D.game.hudData.helm, pitch: B.pitchDown.length, appr: B.bigApproach.length} });
-		ok('16. until the plan\'s Part 7 turns it on, a big ship is flown as it always was', !off.on && !off.helm && off.pitch > 0 && off.appr == 0, off);
+		ok('16. a check that is about something else may ask for the old way (big=0 beside debug), and gets it', !off.on && !off.helm && off.pitch > 0 && off.appr == 0, off);
 		ok('17. no errors', !g.errs.length, g.errs);
 	} catch (e) { ok('threw', false, String(e.stack || e)) } finally { await g.close() }
 	done();
