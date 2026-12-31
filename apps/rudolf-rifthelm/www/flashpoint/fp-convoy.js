@@ -48,6 +48,13 @@ function uplink() { const m = new Me.Mesh(), SL = [0.3, 0.31, 0.33], WH = [0.75,
 	Mo.box(m, [-1, 0, -1], [1, 0.8, 1], c(SL)); Mo.cyl(m, 0, 0, 0.22, 0.14, 0.8, 5.5, 8, c(WH)); Mo.box(m, [-0.6, 4.3, -0.6], [0.6, 4.6, 0.6], c(DK));
 	for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832, b = (i + 1) / 8 * 6.2832; m.tri([0, 4.9, 0.4], [Math.cos(a) * 1.1, 4.9 + Math.sin(a) * 1.1, 0.75], [Math.cos(b) * 1.1, 4.9 + Math.sin(b) * 1.1, 0.75], [WH[0], WH[1], WH[2], 0]); m.tri([0, 4.9, 0.4], [Math.cos(b) * 1.1, 4.9 + Math.sin(b) * 1.1, 0.75], [Math.cos(a) * 1.1, 4.9 + Math.sin(a) * 1.1, 0.75], [DK[0], DK[1], DK[2], 0]) }
 	return m }
-const RiftFpConvoy = {crawler, turret, carrier, uplink};
+/* (Stage D, Part D10) a turret on a bunker's roof (fp-turret.js), after no other: its post, standing on the roof (y 0), and its head, turning about its
+   own middle, facing +z: a wedge-fronted housing with a stripe of its side's colour, twin barrels, an ammunition box at its left. cols null:
+   nobody's, plain grey; burnt: the wreck, its barrels down */
+function post(burnt) { const m = new Me.Mesh(), c = col => () => [...(burnt ? col.map(x => x * 0.3) : col), 0]; Mo.box(m, [-0.8, 0, -0.8], [0.8, 0.12, 0.8], c([0.3, 0.31, 0.33])); Mo.cyl(m, 0, 0, 0.42, 0.3, 0.12, 0.6, 10, c([0.36, 0.37, 0.39])); return m }
+function head(cols, burnt) { const m = new Me.Mesh(), c = (col, k) => () => [...(burnt ? [0.06, 0.055, 0.05] : col.map(x => x * (k || 1))), 0], W = [0.5, 0.51, 0.49], MT = [0.17, 0.17, 0.19], F = cols ? shade(hex(cols.field), 0.9) : [0.34, 0.35, 0.36];
+	Mo.box(m, [-0.5, -0.35, -0.6], [0.5, 0.35, 0.35], c(W)); for (let i = 0; i < 3; i++) Mo.box(m, [-0.46 + i * 0.05, -0.32 + i * 0.05, 0.35 + i * 0.1], [0.46 - i * 0.05, 0.3 - i * 0.1, 0.45 + i * 0.1], c(W, 0.92)); Mo.box(m, [-0.52, 0.06, -0.62], [0.52, 0.2, 0.36], c(F)); Mo.box(m, [-0.3, 0.35, -0.45], [0.3, 0.43, 0.1], c(F));
+	Mo.box(m, [-0.82, -0.25, -0.4], [-0.5, 0.2, 0.15], c(MT, 1.3)); const y = burnt ? -0.18 : 0; for (const x of [-0.2, 0.2]) { Mo.box(m, [x - 0.06, y - 0.06, 0.5], [x + 0.06, y + 0.06, burnt && x > 0 ? 0.9 : 1.6], c(MT)); if (!burnt) Mo.box(m, [x - 0.085, -0.085, 1.5], [x + 0.085, 0.085, 1.7], c(MT, 0.7)) } return m }
+const RiftFpConvoy = {post, head, crawler, turret, carrier, uplink};
 if (isNode) module.exports = RiftFpConvoy; else root.RiftFpConvoy = RiftFpConvoy;
 })(typeof window != 'undefined' ? window : globalThis);

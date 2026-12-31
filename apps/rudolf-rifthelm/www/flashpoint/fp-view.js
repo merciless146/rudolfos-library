@@ -77,10 +77,11 @@ function camera(S, u, cam) {
 function aimPoint(S, C, me) {
 	const far = add(C.p, C.f.map(x => x * 220)), b = (S.F || Fd).blocked(C.p[0], C.p[1], C.p[2], far[0], far[1], far[2]); let best = b ? Math.hypot(b.x - C.p[0], b.y - C.p[1], b.z - C.p[2]) : 220;
 	for (const e of S.units) { if (e == me || !(e.state == 'alive' || e.state == 'downed')) continue; const P = B.bodyOf(e), t1 = B.rayHits(C.p, C.f, P.a, P.b, P.r), t2 = B.rayHits(C.p, C.f, P.head, P.head, 0.16); for (const t of [t1, t2]) if (t != null && t < best && t > 1.2) best = t }
+	const gn = B.API.guns.onLine(S, me.side, me.id, C.p, C.f, best, B.rayHits); if (gn && gn.t > 1.2) best = gn.t;   /* (Stage D, Part D10: a turret) */
 	return add(C.p, C.f.map(x => x * best)) }
 /* (Stage D, Part D10, item 1) models with a version for afar (fp-afar.js): what each may lose of its size, in metres (the Riftborn's
    parts: a share of the part's own reach, since they come from 0.8 to 22 m high). Drawn so once that is less than a pixel */
-const FAR = {gun: 0.04, body: 0.08, rift: 0.05, limb: 0.1, cannon: 0.1, ship: 3, relay: 0.1, core: 0.05, pod: 0.2};
+const FAR = {gun: 0.04, body: 0.08, rift: 0.05, limb: 0.1, cannon: 0.1, ship: 3, relay: 0.1, core: 0.05, pod: 0.2, turret: 0.1};
 function both(V, id, m, g) { V.R.upload(id, m); V.R.upload(id + ':far', Af.afar(m, g)); V.afar[id] = {g, r: Af.reach(m)} }
 const riftUp = (V, look) => { const P = Rf.made(look); for (const k in P) both(V, 'rift:' + look + ':' + k, P[k], k == 'limb' ? FAR.limb : FAR.rift * Af.reach(P[k])); V.rift[look] = 1 };
 /* ---------- the view ---------- */
@@ -104,6 +105,7 @@ function create(R, opts) {
 	if (V.F) { const upHall = (list, tag) => { for (const p of list) { const P = p.mesh.p; for (let i = 0; i < P.length; i += 3) { P[i] -= p.c[0]; P[i + 1] -= p.c[1]; P[i + 2] -= p.c[2] } R.upload(p.id + tag, p.mesh); delete p.mesh } return list };
 		V.hall = upHall(Hv.build(V.F, {night: opts.night || 0, lite: V.lite}), ''); V.hallFar = {}; for (const p of upHall(Hv.build(V.F, {night: opts.night || 0, lite: true, far: true}), ':far')) V.hallFar[p.id] = p }
 	else { const ob = Mo.obstacles(); R.upload('works', ob.works); tiles(V, R);
+	if (!V.road) { up('gunPost', Cv.post(), FAR.turret); up('gunPostX', Cv.post(true), FAR.turret); for (const [k, c] of [['A', cols.A], ['B', cols.B], ['N', null]]) up('gunHead' + k, Cv.head(c), FAR.turret); up('gunHeadX', Cv.head(null, true), FAR.turret) }   /* (Stage D, Part D10) */
 	const cn = Mo.cannon(); up('cannonBase', cn.base, FAR.cannon); up('cannonBarrel', cn.barrel, FAR.cannon); }
 	R.upload('beacon', Mo.beacon()); up('relay', Mo.relay(), FAR.relay); up('relayCore', Mo.relayCore(), FAR.core); up('pod', Mo.pod(), FAR.pod); R.upload('sky', Mo.sky(null, 0, V.lite));
 	up('carrierA', Mo.carrier(cols.A), FAR.ship); up('carrierB', Mo.carrier(cols.B), FAR.ship);
@@ -429,6 +431,13 @@ function callItems(V, S, t, items, glows) {
 		if (fg.fire) { const hit = [fg.fire[0], H(fg.fire[0], fg.fire[2]) + 0.4, fg.fire[2]], from = add(fg.pos, nose.map(v => v * 8)), n2 = V.lite ? 3 : 6, flick = Math.floor(t * 30) % 2;
 			for (let k = 0; k < n2; k++) { const u = ((k + flick * 0.5) / n2); V.lamps.push({pos: [from[0] + (hit[0] - from[0]) * u, from[1] + (hit[1] - from[1]) * u, from[2] + (hit[2] - from[2]) * u], radius: 0.45, col: V.boltCol[q.side].map(x => 0.5 + 0.5 * x), alpha: 0.9, min: 0.002}) }
 			glows.push({pos: hit, radius: 2.2, col: [1, 0.8, 0.5], alpha: 0.7 + 0.3 * flick, scale: 1}) } } }
+/* (Stage D, Part D10) the turrets on the bunkers (fp-turret.js): each turned as it is, its lamp in its holder's colour (paler while nobody's, blinking
+   while it is being taken), a flash as it fires; a wreck burns a while, then smoulders */
+function gunPosts(V, S, t, items) { for (const g of S.guns) { const dead = g.state != 'alive', y0 = g.y - B.API.guns.UP, col = g.held ? V.glow[g.held] : V.glow.N;
+	items.push({id: dead ? 'gunPostX' : 'gunPost', pos: [g.x, y0, g.z], rot: I3, light: LIGHT, amb: AMB}, {id: 'gunHead' + (dead ? 'X' : g.held || 'N'), pos: [g.x, g.y - (dead ? 0.12 : 0), g.z], rot: dead ? mul(rotY(g.yaw), rotZ(0.16)) : rotY(g.yaw), light: LIGHT, amb: AMB});
+	if (dead) { const k = Math.max(0.35, 1 - (t - g.hitAt) / 40); V.lamps.push({pos: [g.x, g.y + 0.35, g.z], radius: k * (0.55 + (V.noFlash ? 0 : 0.12 * Math.sin(t * 7 + g.i))), col: [1, 0.45, 0.16], alpha: 0.7 * k, min: 0.002}); continue }
+	V.lamps.push({pos: [g.x, g.y + 0.52, g.z], radius: g.held ? 0.16 : 0.1, col, alpha: g.p > 0 && !V.noFlash && Math.sin(t * 12) < 0 ? 0.25 : 0.9, min: 0.002});
+	if (t - g.firedAt < 0.06) V.lamps.push({pos: [g.x + Math.sin(g.yaw) * 1.75, g.y, g.z + Math.cos(g.yaw) * 1.75], radius: 0.3, col: [1, 0.85, 0.55], alpha: 0.9, min: 0.003}) } }
 function dreadItems(V, S, t, items, glows) {
 	const dr = S.dr, F = V.road; if (!dr) return; const att = dr.att, def = dr.def, rotY2 = a => rotY(a);
 	/* the cannon */
@@ -494,6 +503,7 @@ function frame(V, S, me, cam, opts) {
 	for (const pd of S.pods) { const k = t - pd.t0, fall = pd.dur || 4; if (k > 40) continue; const y0 = (V.road || Fd).height(pd.x, pd.z), y = k < fall ? y0 + 300 * Math.pow(1 - k / fall, 2) : y0; items.push({id: 'pod', pos: [pd.x, y, pd.z], rot: I3, light: LIGHT, amb: AMB});   /* (0.25.0: a pod the orbit delays falls longer) */
 		if (k < fall) V.lamps.push({pos: [pd.x, y + 3.2, pd.z], radius: 1.4, col: [1, 0.6, 0.25], alpha: 0.9, min: 0.003}); else if (k < fall + 0.6) V.lamps.push({pos: [pd.x, y0 + 0.5, pd.z], radius: 5 * (1 - (k - fall) / 0.6), col: [1, 0.85, 0.6], alpha: 1}) }
 	if (S.calls) callItems(V, S, t, items, glows);
+	if (S.guns && !V.F && !V.road) gunPosts(V, S, t, items);
 	/* the soldiers */
 	for (const u of S.units) { const d = Math.hypot(u.x - C.p[0], u.z - C.p[2]); if (d > 240 || (C.fp && u == me)) continue; if (u.rift) { if (V.rift) riftItems(V, S, u, items, t) } else soldierItems(V, S, u, items, t) }
 	if (V.rift) bulwarkItems(V, S, t, items);

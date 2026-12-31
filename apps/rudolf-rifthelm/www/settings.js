@@ -56,7 +56,7 @@ const BIG_GROUPS = [
 	['Speed', ['bigFaster', 'bigSlower']],
 	['Targets', ['bigLock', 'bigUnlock', 'bigNext', 'bigOverview']],
 	['Weapons and modules', ['bigSlot1', 'bigSlot2', 'bigSlot3', 'bigSlot4', 'bigSlot5', 'bigSlot6', 'bigSlot7', 'bigSlot8', 'bigSlot9', 'bigSlot0']]];
-const SHARED = ['mode', 'map', 'route', 'home', 'showOrrery', 'scope', 'orbits', 'manifest', 'systems', 'hatch', 'radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
+const SHARED = ['cruise', 'jump', 'dock', 'mode', 'map', 'route', 'home', 'showOrrery', 'scope', 'orbits', 'manifest', 'systems', 'hatch', 'radial', 'view', 'mouse', 'chat', 'chatChannel', 'talk', 'talkRoom', 'help', 'pause'];
 const BIG = BIG_GROUPS.flatMap(g => g[1]);
 const CATEGORY = {small: 'XS/S/M Ship Controls', big: 'L/XL/Capital Controls', both: 'All ships'};
 const sideOf = a => BIG.includes(a) ? 'big' : SHARED.includes(a) ? 'both' : 'small';

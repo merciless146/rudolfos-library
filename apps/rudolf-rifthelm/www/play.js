@@ -915,7 +915,7 @@ const cloaked = () => !game.duel && Cl.hidden(game.cloak, game.t);
 function toggleView() { if (bigOn()) { helmView(); return } game.chase = !game.chase; say(game.chase ? 'Third-person view' : 'Cockpit view', '#9fb0cc') }
 const RADIAL = [['drones', 'Drones: what they take', () => droneFilterOpen()], ['gear', 'Landing gear', () => toggleGear()], ['hatch', 'Cargo hatch', () => toggleHatch()], ['lights', 'Spotlights', () => toggleLights()], ['nightVision', 'Night vision', () => toggleNightVision()],
 	['systems', 'Internal systems', () => { game.systems = !game.systems }], ['flare', 'Flare', () => { if (game.mode == 'analysis') { pulse(); return } /* (as the key does: a controller has no other way to the pulse) */ const pc = game.pcs; if (pc.load.flares > 0) { const k = C.flare(pc, game.shots); say('Flare' + (k ? ': ' + k + ' decoyed' : '') + ' · ' + pc.load.flares + ' left'); Snd.cue('flare') } else say('No flares left', '#f2a33a') }],
-	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
+	['cloak', 'Cloaking device', () => toggleCloak()], ['mouse', 'Mouse flight', () => toggleMouse()], ['turrets', 'Turrets', () => cycleTurrets()], ['fa', 'Flight assist', () => toggleFA()], ['autopilot', 'Autopilot', () => toggleAutopilot()], ['wake', 'Follow the low wake', () => wakeFollow()], ['highwake', 'Read the high wake', () => wakeFollow(true)], ['breaker', 'Cruisebreaker', () => bigOn() ? helmBreak() : breakerGo()], ['breakerSafety', 'Breaker safety', () => toggleSafety()], ['reboot', 'Reboot', () => reboot()], ['view', 'Third person', () => toggleView()],
 	['manifest', 'Manifest: cargo or passengers', () => manifestTab()], ['scope', 'Telescope', () => toggleScope()], ['fuel', 'Fuel to the tanks', () => tankFromHold()], ['refine', 'Refinery fuel mode', () => toggleRefineFuel()]];   /* (0.9.1) */
 function radialStep(pv) {
 	const RL = radialRing();   /* (0.5.9) */
@@ -1017,10 +1017,10 @@ function orbitsNow(cam) {
 const BIGFLAG = Q.has('big'); O.BIGSW.on = BIGFLAG;   /* (outfitting offers what is only a big ship's, the drone bay, with the switch) */
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
-const HELMV = {dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
+const HELMV = {cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
 const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
 const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
-function helmState() { return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
+function helmState() { if (game.helm && game.helm.go && (game.docked || game.landed)) game.helm.go = null; return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
 /* the ship changed hands between the two ways of flying: the keys of the one in hand, the view, the pointer let go */
 function helmSwitch() {
 	const on = bigOn(); if (on === game.bigWas) return; game.bigWas = on; RG.bind(St.effective(KEYS, game.settings, on));
@@ -1177,7 +1177,91 @@ const helmTgt = x => x ? {p: thingPos(x), v: x.s ? x.s.v : x.vel || [0, 0, 0], r
 function helmOrder(o, x) {
 	const Hs = helmState(); if ((o.k == 'approach' || o.k == 'orbit' || o.k == 'range' || o.k == 'align' && !o.dir) && !(x || Hs.sel)) { say(tr('Select something first: click it'), '#f2a33a'); Snd.cue('refused'); return false }
 	if (x) helmSelect(x); Hs.order = Object.assign({about: o.k == 'way' || o.k == 'stop' ? null : Hs.sel}, o); if (o.k != 'stop' && game.throttle < 0.05) game.throttle = HELMV.speed; if (o.k == 'stop') game.throttle = 0;
-	if (game.ap) apOff(); helmMenuClose(); Snd.cue('clearance'); return true;
+	if (game.ap) apOff(); Hs.go = null; helmMenuClose(); Snd.cue('clearance'); return true;
+}
+/* ---------------- the computer's big ships (the big ships' plan, Part 8) ----------------
+   An L, XL or Capital ship of the computer's is commanded as the player's is, once big ships are: in a fight its helm keeps
+   it at the range its guns hit at (helm.js `range`, NPCBIG.at of its longest gun's reach, nose on its target), and its guns
+   are worked-out turrets (combat.js fireWorked) on the target its pilot chose; guns that cannot bear on that one take the
+   nearest other enemy. What it chooses (whom to fight, when to flee, its missiles) stays combat.js's `think`. */
+const NPCBIG = {at: 0.55, least: 600};
+const npcBig = n => BIGFLAG && !!n.ship && Hm.BIG.includes(n.ship.size);
+function npcReach(n) { if (n.reachW != null) return n.reachW; let r = 0; for (const g of n.cs.load.guns) { const W = C.WEAPONS[g.kind]; if (W && !W.homing && g.kind != 'mining') r = Math.max(r, W.range) } return (n.reachW = r) }
+function npcHelm(n, tgt) {
+	const R = npcReach(n); if (!R) return null;
+	const r = Hm.step(n.s, {k: 'range', r: Math.max(NPCBIG.least, R * NPCBIG.at)}, {p: tgt.p, v: tgt.v, r: tgt.id == 'me' ? s.radius : tgt.r || 0}, n.s.spec.vmax, [0, 0, 0]);
+	return r.input;
+}
+/* its guns at f (ME or another ship); rest: only those that have not just fired (the guns its target left idle) */
+function npcWorked(n, f, tgt, rest) {
+	const me = f == ME, fs = me ? s : f.s; if (!fs || (me && (cloaked() || outOfIt()))) return 0;
+	const T = {p: fs.p, v: fs.v, r: fs.radius, length: me ? ship.length : f.ship ? f.ship.length : 2 * fs.radius, id: me ? 'me' : f.id}, wise = n.fight && !me ? C.heatWise(n.cs) : null;
+	return C.fireWorked(n.cs, n.s, game.t, T, game.shots, g => g.kind != 'mining' && (!wise || wise(g)), Math.random);
+}
+/* ---------------- the cruisebreaker by order (the big ships' plan, Part 7, item 4) ----------------
+   Break: the helm turns the ship on to a ship in cruise and fires the cruisebreaker when it can take hold (the same lights
+   as a pilot's: size, range, line of sight, speed, nose). The one targeted, or else the nearest that can be held. The
+   contest itself is flown by the helm (cruContest); the cruise key yields, or lets go, as for any pilot. */
+function helmBreakPick() {
+	const K = game.cru, me = K && cruMe(K); if (!me) return null; if (game.tgt && game.tgt.cz && game.tgt.cz.see == 'seen' && !game.tgt.cz.X) return game.tgt.cz;
+	const ok = cruList().filter(c => c.see == 'seen' && !c.X && !c.me).map(c => ({c, L: Kz.lights(me, c, K.world), d: len(sub(c.p, s.p))})).filter(o => o.L.size && o.L.range && o.L.speed).sort((a, b) => a.d - b.d)[0];
+	return ok ? ok.c : null;
+}
+function helmBreak() {
+	const Hs = helmState(), no = t => { say(t, '#f2a33a'); Snd.cue('refused'); return false };
+	if (cruX()) return false; if (Hs.brk) { Hs.brk = null; Hs.order = {k: 'stop'}; say(tr('Break called off'), '#9fb0cc'); return false }
+	if (!ship.breaker) return no(tr('No cruisebreaker fitted: outfitters sell them'));
+	if (!game.cruise.on) return no(tr('A cruisebreaker works only in cruise, on a ship in cruise'));
+	const c = helmBreakPick(); if (!c) return no(tr('No ship in cruise that the cruisebreaker can hold'));
+	game.tgt = c.n; Hs.go = null; if (game.ap) apOff(); Hs.brk = {c, at: game.t};
+	say(tr('Helm: coming about to break {ship} out of cruise', {ship: cruName(c.n)}), '#f2a33a'); Snd.cue('clearance'); return true;
+}
+function helmBreakStep() {
+	const Hs = helmState(), B = Hs.brk; if (!B) return; const K = game.cru, c = B.c;
+	if (!game.cruise.on || cruX() || !K || !cruList().includes(c) || c.X || c.see != 'seen') { Hs.brk = null; if (!cruX()) Hs.order = {k: 'stop'}; return }
+	const L = Kz.lights(cruMe(K), c, K.world);
+	if (!L.size || game.t - B.at > HELMV.breakWait) { Hs.brk = null; Hs.order = {k: 'stop'}; if (game.t - B.at > HELMV.breakWait) { say(tr('Helm: could not bring the cruisebreaker to bear'), '#f2a33a'); Snd.cue('refused') } else { game.tgt = c.n; breakerGo() } return }
+	Hs.order = {k: 'way', dir: norm(sub(c.p, s.p))};
+	game.throttle = Math.min(1, Math.max(game.throttle, c.v / Math.max(1, K.world.limit(s.p))));   /* (and keeps pace with it: a ship much faster cannot be held) */
+	if (L.range && L.los && L.nose && L.speed) { Hs.brk = null; game.tgt = c.n; breakerGo() }
+}
+/* ---------------- going places by order (the big ships' plan, Part 7) ----------------
+   Dock (or land), Cruise to and Jump are orders the helm carries out with the flying the Autopilot Computer does for a small
+   ship: clearance asked when in reach, then taken in; cruise charged, steered and dropped at the place; a jump aligned and
+   made. game.helm.go: {k: 'dock' | 'cruise', about, was, asked, then}. Any other order, or Stop, ends it. */
+const helmPlace = x => !!x && !x.cs && !x.s;
+const helmPort = x => !!x && (x === st || x === dd || x === game.cs || x.kind == 'port' || x.kind == 'station' || x.kind == 'surface' || !!x.surface || x.kind == 'carrier' || x.kind == 'drydock');
+function helmGo(k, x) {
+	const Hs = helmState(); x = x || (helmPlace(Hs.sel) ? Hs.sel : null); helmMenuClose();
+	if (k == 'jump') { Hs.go = null; requestJump(); return true }
+	if (k == 'cruise' && game.cruise.on && !x) { Hs.go = null; if (game.ap) apOff(); toggleCruise(); return true }   /* (the key, in cruise with nowhere chosen: drop out) */
+	if (k == 'cruise' && game.cruise.charge > 0) { Hs.go = null; toggleCruise(); return true }
+	if (k == 'dock' && !x) x = navList().includes(game.nav) && helmPort(game.nav) ? game.nav : (portsNear()[0] && (portsNear()[0].port == game.port ? st : null)) || null;
+	if (!x) { if (k == 'dock') { requestDock(); return true } say(tr('Select a place first: click it, or pick it in the overview'), '#f2a33a'); Snd.cue('refused'); return false }
+	if (game.ap) apOff(); game.nav = x; if (navList().includes(x)) game.target = navList().indexOf(x);
+	Hs.order = {k: 'stop'}; Hs.go = {k, about: x, at: game.t}; game.throttle = 0;
+	say((k == 'dock' ? tr('Helm: taking her in to') : tr('Helm: cruise to')) + ' ' + pname(x), '#6cc9e8'); Snd.cue('clearance'); return true;
+}
+function helmGoStep() {
+	const Hs = helmState(), G = Hs.go; if (!G) return; const cz = game.cruise, x = G.about;
+	if (game.docked || game.landed) { Hs.go = null; return }
+	if (x.gone || !navList().includes(x) && x !== st && x !== dd && x !== game.cs) { Hs.go = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return }
+	const d = len(sub(posOf(x), s.p)) - (x.radius || 0), c0 = game.clearance, far = d > (G.k == 'dock' ? Atc.ATC.range * 0.9 : HELMV.cruiseMin);
+	if (cz.on) { G.was = true; if (!game.ap && apWorks()) apEngage('cruise', true, {silent: true});
+		if (game.saidSafe != null && game.t - game.saidSafe < 0.5 && game.t - G.at > 2) toggleCruise();   /* (held off a world or a star by the proximity safety: as near as she goes, so she drops out there) */
+		return }
+	if (G.was && G.k == 'cruise') { Hs.go = null; say(tr('Arrived'), '#7fd1a8'); return }
+	if (G.k == 'dock' && c0 && c0.pad && !c0.queued) { if (!game.ap && cz.charge <= 0) { if (!apEngage('dock', true)) Hs.go = null } return }
+	if (G.k == 'dock' && c0 && c0.queued) return;   /* (in the queue: she holds where she is) */
+	if (far) {
+		if (cz.charge > 0) return;
+		if (G.tried) { Hs.go = null; return }   /* (cruise was refused and said why: the order ends) */
+		if (G.k == 'dock' && d < HELMV.cruiseMin) { if (!Hs.order || Hs.order.k != 'approach') Hs.order = {k: 'approach', about: x, dist: Atc.ATC.range * 0.5, said: true}; if (game.throttle < 0.05) game.throttle = 1; G.near = true; return }
+		G.tried = true; toggleCruise(); if (cz.charge > 0) G.tried = false, G.charging = true; return;
+	}
+	if (G.k == 'cruise') { Hs.go = null; say(tr('Already there'), '#9fb0cc'); return }
+	if (G.near) { G.near = false; Hs.order = {k: 'stop'}; game.throttle = 0 }
+	if (G.asked == null || game.t - G.asked > 8) { if (G.asked != null) { Hs.go = null; return } G.asked = game.t; requestDock(); const c1 = game.clearance; if (!c1 && !game.ap) Hs.go = null }
 }
 /* the keys, and the order in hand as inputs for flight */
 function helmControls(dt) {
@@ -1189,14 +1273,18 @@ function helmControls(dt) {
 		if (RG.pressed('bigOrbit')) helmOrder({k: 'orbit', r: Hs.orbitR || Hm.HELM.orbits[2]}); if (RG.pressed('bigRange')) helmOrder({k: 'range', r: Hs.rangeR || Hm.HELM.ranges[2]});
 		if (RG.pressed('bigLock')) helmLock(); if (RG.pressed('bigUnlock')) helmUnlock(); if (RG.pressed('bigNext')) { if (Hm.lockNext(Hs.locks) != null) Snd.cue('tick') } if (RG.pressed('bigOverview')) { Hs.list = !Hs.list; Snd.cue('tick') }
 		for (let i = 0; i < 10; i++) if (RG.pressed('bigSlot' + (i + 1) % 10)) helmSlot(i);
+		if (RG.pressed('breaker') || breakerPad()) helmBreak();
+		if (RG.pressed('dock')) helmGo('dock'); if (RG.pressed('cruise') && !cruX()) helmGo('cruise'); if (RG.pressed('jump')) helmGo('jump');
+		if (RG.pressed('map')) { openMap(); return idle }
 	}
-	helmLocksStep(); helmList();
+	helmLocksStep(); helmList(); helmGoStep(); helmBreakStep();
+	if (game.ap || game.jump || game.cruise.charge > 0 && Hs.go) { Hs.last = null; if (!game.ap && Hs.go && Hs.go.about) { const r0 = Hm.step(s, {k: 'align', about: Hs.go.about}, helmTgt(Hs.go.about), 0, helmBase()); return Object.assign(idle, r0.input, {throttle: 0}) } return idle }   /* (the helm's own flying has her: docking, cruise to, a jump's alignment) */
 	const o = Hs.order || {k: 'stop'}, about = o.about;
 	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
 	const r = Hm.step(s, o, helmTgt(about), game.throttle * s.spec.vmax, helmBase()); Hs.last = r;
 	if (o.k == 'approach' && r.done && !o.said) { o.said = true; say(tr('Arrived'), '#7fd1a8') }
 	if (o.k == 'stop' && r.done) { /* (it rests: the order stays, the speed bar is empty) */ }
-	return {pitch: r.input.pitch, roll: r.input.roll, yaw: r.input.yaw, strafe: r.input.strafe, throttle: r.input.throttle, thrust: 0};
+	return {pitch: r.input.pitch, roll: r.input.roll, yaw: r.input.yaw, strafe: r.input.strafe, throttle: game.cruise.on ? game.throttle : r.input.throttle, thrust: 0};   /* (in cruise the speed bar is the cruise's own: an order steers, and does not slow her) */
 }
 /* the pointer: a press on the speed bar sets it; elsewhere a drag turns the view, a click selects, a second orders */
 const helmBar = () => H.helmBar(W, Hh);
@@ -1242,6 +1330,8 @@ function helmMenu(p, x) {
 		if (x.s && x.cs && droneBay() && Hm.lockOf(Hs.locks, x.id)) { if (Hs.latch == x.id) item(tr('Call the drones off its hatch'), () => droneLatch(null)); else item(tr('Latch on to its hatch'), () => droneLatch(x)) }
 		if (x.s && x.cs) { if (Hm.lockOf(Hs.locks, x.id)) item(tr('Unlock target'), () => helmUnlock(x)); else item(tr('Lock target'), () => { helmSelect(x); helmLock(x) }) } }
 	else item(tr('Fly this way'), () => helmOrder({k: 'way', dir: helmRay(p)}));
+	if (x && helmPlace(x)) { item(tr('Cruise to'), () => helmGo('cruise', x)); if (helmPort(x)) item(x.surface || x.kind == 'surface' ? tr('Land') : tr('Dock'), () => helmGo('dock', x)) }
+	if (nextLeg()) item(tr('Jump'), () => helmGo('jump'));
 	if (droneBay()) item(tr('Drones: what they take…'), () => droneFilterOpen());
 	item(tr('Stop'), () => helmOrder({k: 'stop'}));
 	const host = hud.parentElement || document.body, hr = hud.getBoundingClientRect(), pr = host.getBoundingClientRect(), k = hr.width / W; host.appendChild(m);
@@ -1260,7 +1350,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => game.helm, configurable: true}); Object.assign(window.RiftDebug, {bigOn, droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -2496,7 +2586,7 @@ function scopeHud() {
 		msgs: game.msgs.filter(m => game.t - m.t < 8).slice(-3).map(m => ({text: m.text, col: m.col}))});
 }
 /* ---------------- the Autopilot Computer (autopilot.js) ---------------- */
-const apFitted = () => !!ship.autopilot;
+const apFitted = () => !!ship.autopilot || bigOn();   /* (a commanded big ship needs no Autopilot Computer: its helm has it. Part 7) */
 const apWorks = () => apFitted() && M.works(fit, 'power') && M.works(fit, 'sensors') && !(fit.reboot > 0);
 const AP_SAY = {cruise: 'Cruise assist: flying to ', dock: 'Autopilot: taking her in to ', align: 'Autopilot: aligning with '};
 function apEngage(mode, quiet, extra) {
@@ -3607,6 +3697,7 @@ const cruX = () => { const X = game.cru && game.cruise.on && game.cru.me && game
 function contestBegun(X) {
 	const o = X.mine == 'att' ? X.def : X.att; game.ap = null; game.tgt = o.n; o.seenAt = game.t; game.radial = null; game.autoJumpAt = null;
 	if (game.jump) { game.jump = null; say(tr('Held by a cruisebreaker: no jump'), '#f2a33a') }   /* (0.9.118) */
+	if (bigOn()) { const Hs = helmState(); Hs.brk = null; Hs.go = null; say(X.mine == 'att' ? tr('Cruisebreaker on {ship}: the helm holds it. {k} lets go', {ship: cruName(o.n), k: inKey('cruise')}) : tr('Cruisebreaker on you, from {ship}: the helm is evading. Hold {k} to yield', {ship: cruName(o.n), k: inKey('cruise')}), X.mine == 'att' ? '#6cc9e8' : '#e5484d'); Snd.cue(X.mine == 'att' ? 'lock' : 'critical'); return }
 	say(X.mine == 'att' ? tr('Cruisebreaker on {ship}: keep it in the ring', {ship: cruName(o.n)}) : tr('Cruisebreaker on you, from {ship}: steer the crosshair away. Hold {k} to yield', {ship: cruName(o.n), k: inKey('cruise')}), X.mine == 'att' ? '#6cc9e8' : '#e5484d'); Snd.cue(X.mine == 'att' ? 'lock' : 'critical');
 }
 /* one step of yours, in place of cruise's: you steer as ever in cruise, the throttles are held, and the breaker keeps the
@@ -3615,6 +3706,9 @@ function cruContest(input, dt) {
 	const K = game.cru, X = cruX(), me = K.me, att = X.mine == 'att', o = att ? X.def : X.att, p0 = s.p, cz = game.cruise;
 	const env = Sc.cruiseStep(scene, s, cz, Object.assign({}, input, {throttle: 0.5}), dt, null, false);
 	me.p = p0; me.f = Fl.forward(s);
+	/* (the big ships' plan, Part 7, item 4) a commanded ship's side of it is flown by her helm, with the hand the computer's
+	   pilots have (cruisers.js chase and slip) at HELMV.hand: the attacker keeps its nose on the line, the defender evades */
+	if (bigOn() && !game.thrown) { me.f = att ? Kz.chase(X, me, HELMV.hand, dt) : Kz.slip(X, me, HELMV.hand, dt); const up = R.basis(s.q).u; s.q = Sc.lookRotation(me.f, Math.abs(dot(up, me.f)) > 0.95 ? R.basis(s.q).r : up); s.w = [0, 0, 0] }
 	if (o.puppet) o.puppet(X, o, dt); else if (o.steer) o.steer(dt); else o.f = att ? Kz.slip(X, o, X.ds, dt) : Kz.chase(X, o, X.as, dt);
 	Kz.together(X, dt, K.world); s.p = me.p; cz.v = me.v; s.v = mul(me.f, me.v); o.seenAt = game.t;
 	if (X.net) return farContest(X, dt);   /* (0.9.118: another's game decides it) */
@@ -3743,12 +3837,14 @@ function combat(dt) {
 		if (n.watch || n.leaving) guardStep(n);   /* (a carrier's patrols: patrols.js) */
 		const f = n.foe, tgt = f == ME ? (cloaked() || outOfIt() ? null : {p: s.p, v: s.v, a: s.acc, heat: pc.heat, id: 'me'}) : f && !f.cs.dead ? {p: f.s.p, v: f.s.v, a: f.s.acc, heat: f.cs.heat, id: f.id, r: f.s.radius, ext: !!(f.ai && f.ai.ext)} : null;
 		const c = C.think(n, tgt, n.home, game.t, null, game.duel ? 1 : Cr.skill(game.P), !!tgt && f != ME && !n.duel && f.member == null, n.duel ? null : senseOf(n, f));   /* (0.7.8: two ships neither the player's: a war fight) */   /* (0.5.6: how well they fight this pilot) */
+		const bigN = npcBig(n), hm = bigN && tgt && !n.asn && n.ai.mode == 'attack' && !(n.watch || n.leaving) ? npcHelm(n, tgt) : null;   /* (the big ships' plan, Part 8: a big ship of the computer's is flown by its helm when it fights) */
+		if (hm) { c.pitch = hm.pitch; c.yaw = hm.yaw; c.roll = hm.roll; c.throttle = hm.throttle; c.strafe = hm.strafe }
 		if (n.asn && n.asn.ship) { c.roll = 0; if (game.as && Ob.guarding(game.as.G.held, n.asn.side, game.as.t)) c.fire = false }   /* (0.9.28: its point defence on the cannon's pulses) */
 		if (n.ai.mode == 'flee' && npcJump(n, dt)) continue;   /* (0.7.8) */
 		/* below a world's line: its gravity, its turning frame (as the player's), and 450 m kept off the ground */
 		n.s.grav = Sc.gravityAt(scene, n.s.p);
 		const nw = n.s.grav ? Sc.gravityWell(scene, n.s.p) : null, solid = nw && !nw.body.atmo && !(nw.body.src && nw.body.src.gas);
-		const gk = solid ? (gr => C.groundKeep(n.s, gr.up, gr.alt, c))(Sc.groundAt(scene, nw.body, n.s.p, game.t)) : {strafe: [0, 0], throttle: c.throttle};
+		const gk = solid ? (gr => C.groundKeep(n.s, gr.up, gr.alt, c))(Sc.groundAt(scene, nw.body, n.s.p, game.t)) : {strafe: hm ? c.strafe : [0, 0], throttle: c.throttle};
 		n.thr = gk.throttle;   /* (0.8.0: its engine's sound) */
 		Fl.step(n.s, {pitch: gk.pitch != null ? gk.pitch : c.pitch, yaw: gk.yaw != null ? gk.yaw : c.yaw, roll: c.roll, throttle: gk.throttle, strafe: gk.strafe, thrust: 0}, dt, nw ? Sc.worldFrame(nw.body) : null);
 		holdOff(n.s);   /* (the same safety keeps them off the ground) */
@@ -3759,14 +3855,16 @@ function combat(dt) {
 			if (n.role == 'marshal' && f == ME && d < En.MARSHALS.tractor) { if (!held()) { say(n.name + ': tractor beam on you. Speed cut, hyperspace blocked: get clear of 3 km, or fight', '#e5484d'); Snd.cue('lock') } game.held = {by: n, until: game.t + 0.5} }
 			/* the no-fire zone: only the Marshals fire inside it */
 			if (n.role != 'marshal' && (inZone(n.s.p) || inZone(tgt.p))) continue;
-			if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const n0 = game.shots.length, k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (f == ME) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
+			if (bigN) { if (n.ai.mode == 'attack' || c.fire) { const n0 = game.shots.length, k = npcWorked(n, f, tgt); if (f == ME && k) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) } }
+			else if (c.fire && d < (n.cs.load.turrets ? 4000 : 3500)) { const n0 = game.shots.length, k = C.fire(n.cs, n.s, game.t, tgt, game.shots, n.fight && f != ME ? C.heatWise(n.cs) : null); if (f == ME) aimed(n0, 'me', n.name); if (k && d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }
 			/* their mass drivers: charged while they'd fire, let go at full charge */
-			if (C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver', null, atOf(n.s.p, n.s.v));
+			if (!bigN && C.railStep(n.cs, n.s, game.t, tgt, game.shots, c.fire && d < 4000 && !C.railReady(n.cs), dt) && d < 3000) Snd.cue('driver', null, atOf(n.s.p, n.s.v));
 			if (C.updateLock(n.cs, n.s, tgt, dt) && c.missile && Math.random() < dt * 0.12) { if (C.launch(n.cs, n.s, tgt, game.shots) && tgt.id == 'me') { say('Missile launched at you by ' + n.name + ': B for flares', '#e5484d'); Snd.cue('incoming') } }
 		}
 		if (len(sub(n.s.p, s.p)) < 2000) gunPrep(n.cs, atOf(n.s.p, n.s.v));   /* (0.8.2: its gatlings' spool, its driver's charge) */
 		/* (0.7.9) its turrets: each at the nearest enemy it can bear on (you too, if it's hostile to you), by themselves */
-		if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
+		if (bigN && !(n.role != 'marshal' && inZone(n.s.p))) { const o = (n.foes || []).filter(o => o !== f && !o.cs.dead && o.s).map(o => ({o, d: len(sub(o.s.p, n.s.p))})).sort((a, b) => a.d - b.d)[0]; if (o && npcWorked(n, o.o, null, true) && o.d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }   /* (the guns that cannot bear on its target take the nearest other enemy) */
+		else if (C.hasTurrets(n.cs) && !(n.role != 'marshal' && inZone(n.s.p))) {
 			const cands = (n.foes || []).filter(o => !o.cs.dead).map(o => ({p: o.s.p, v: o.s.v, a: o.s.acc, id: o.id, r: o.s.radius, d: len(sub(o.s.p, n.s.p))}));
 			if (f == ME && tgt) cands.push({p: s.p, v: s.v, a: s.acc, id: 'me', r: s.radius, d: len(sub(s.p, n.s.p))});
 			if (cands.length) { cands.sort((a, b) => a.d - b.d); if (C.fireTurrets(n.cs, n.s, game.t, cands, game.shots, g => g.kind != 'mining' && (!n.fight || !C.heatWise(n.cs) || C.heatWise(n.cs)(g))) && cands[0].d < 3000) gunSounds(n.cs, atOf(n.s.p, n.s.v)) }

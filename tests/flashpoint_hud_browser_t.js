@@ -22,6 +22,7 @@ function page() {
 	const SC = {
 		'king of the hill': () => { const S = B.make(ORB); run(S, 3); orbit(S); S.ring.held = 'B'; S.ring.lastShot = S.t - B.PULSE + 2; return [S] },
 		'king of the hill, in the ring': () => { const S = B.make(ORB); run(S, 3); orbit(S); far(S, 2); const m = B.player(S); m.phase = 2; S.ring.held = 'A'; S.ring.lastShot = S.t - B.PULSE + 2; return [S] },
+		'king of the hill, beside a turret': () => post(0), 'king of the hill, taking a turret': () => post(0.6),
 		'team deathmatch': () => { const S = B.make({seed: 1, mode: 'tdm', field: 'shafts'}); run(S, 2); return [S] },
 		'team deathmatch, a tie': () => { const S = B.make({seed: 1, mode: 'tdm', field: 'galleries'}); run(S, 2); S.extra = true; return [S] },
 		'Bulwark, between waves': () => { const S = B.make({seed: 1, mode: 'bulwark', field: 'corewatch', squad: 3}); run(S, 2); return [S, {nearQm: () => false}] },
@@ -33,6 +34,8 @@ function page() {
 		'a raid on the stockpile': () => { const S = B.make({seed: 1, mode: 'raid', field: 'colonyport', raiders: 2}); run(S, 6); S.ring.held = 'B'; S.raid.load = 0.7; return [S] },
 		'a big raid': () => { const S = B.make({seed: 1, mode: 'raid', field: 'colonyport', raiders: 3}); run(S, 2); return [S] }
 	};
+	/* (one turret beside the soldier, the other the enemy's and hurt) */
+	function post(p) { const S = B.make(ORB); run(S, 3); orbit(S); const m = B.player(S), [g, q] = S.guns; m.x = g.x; m.z = g.z + 2.4; m.y = S.F.groundAt(m.x, m.z); if (p) { g.p = p; g.to = m.side } q.held = 'B'; q.hp = q.max * 0.4; S.ring.held = 'B'; S.ring.lastShot = S.t - B.PULSE + 2; return [S] }
 	function wave(c) { const S = B.make({seed: 1, mode: 'bulwark', field: 'corewatch', squad: 1}), bw = S.bw; run(S, 1); bw.breakT = 0.05; run(S, 4); bw.lost = 1; bw.cond = c == 'surge' ? null : c; bw.surge = c == 'surge'; const A = S.F.ANCHOR;
 		bw.seed = {state: 'carried', x: A.x + 30, y: 1, z: A.z + 40, plant: 2}; const r = S.units.find(u => u.rift); if (r) { bw.hive = r.id; r.hp = r.suit.hp * 0.6 } for (const w of bw.walls) { w.hp = w.max * 0.4; w.hitAt = -9 } bw.walls[0].broken = true; const m = B.player(S); m.sentryTier = 3; m.sentryReady = S.t + 12; return [S, {nearQm: () => false}] }
 	function dread(attack, phase) { const S = B.make({seed: 2, mode: 'dread', field: 'hollow', attack, orbit: {c: 0.62, level: 0.62}}); run(S, 2); S.dr.phase = phase; S.dr.charge = 0.4; orbit(S); return [S] }

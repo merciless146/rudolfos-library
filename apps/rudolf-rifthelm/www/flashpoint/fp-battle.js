@@ -59,6 +59,7 @@
    - (0.37.0, Part D3) For a match over a network (fp-net.js): S.ghost marks a guest's own copy of a battle the host's game decides,
      where the guest's soldier is stepped at once (stepPlayer) but nothing it does hurts, mends or launches anything; and in the
      host's, a guest's step is taken against the others where the guest saw them (controls' `see`, a time; S.past).
+   - (Stage D, Part D10) Turrets on two of the open field's bunkers, to take (Use held beside one) or destroy (fp-turret.js, S.guns).
    Times in seconds, distances in metres, y up.
    GPL-2.0-or-later. ===== */
 (function (root) {
@@ -73,6 +74,7 @@ const Or = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0: t
 const Sr = isNode ? require('./fp-strike.js') : root.RiftFpStrike;   /* (0.25.0: what orbit does to the ground: strikes and supply drops) */
 const So = isNode ? require('./fp-soil.js') : root.RiftFpSoil;   /* (Stage D, Part D10: dirt, and what the weather does to it) */
 const Lk = isNode ? require('./fp-lock.js') : root.RiftFpLock;   /* (Stage D, Part D10: a rocket's lock on a machine or a giant) */
+const Gn = isNode ? require('./fp-turret.js') : root.RiftFpTurret;   /* (Stage D, Part D10: turrets to take or destroy) */
 const Sk = () => isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (the weather's numbers, 0.2.0) */
 const {RING, FWD, COVER, rng} = Fd;
 const EXT0 = [-120, -120, 120, 120];
@@ -190,6 +192,7 @@ function make(opts) {
 	if (S.orbit) S.orbit.stripped = S.stripped;
 	S.Rc = rng((opts.seed == null ? 1 : opts.seed) ^ 0xca115); S.calls = null;
 	if (tdm) Td.begin(S);
+	S.seed0 = opts.seed == null ? 1 : opts.seed; Gn.begin(S);
 	if (bwk) { S.api = API; Bw.begin(S, opts) }
 	/* (0.16.0) Dreadnought: the convoy on its road; each side starting at its ground (the attackers behind the convoy) */
 	if (rdd) { S.api = API; Ra.begin(S, opts) }   /* (0.20.0) */
@@ -279,7 +282,7 @@ function relayFor(S, side) { return S.ring.held == side && !S.raid ? FWD : S.F.B
 /* how long a clone takes to come back: the suit's own time, half of it in team deathmatch */
 const backIn = (S, u) => u.suit.respawn * (S.mode == 'tdm' ? Td.BACK : 1);
 const API = {WEAPONS, LIMIT, say: (...a) => say(...a), ev: (...a) => ev(...a), byId: (...a) => byId(...a), works: (...a) => works(...a),   /* (what fp-tdm.js calls) */
-	/* (0.14.0: and fp-bulwark.js) */ hurt: (...a) => hurt(...a), finish: (...a) => terminateDowned(...a), sees: (...a) => sees(...a), aimK: S => DIFF[S.diff].aim, respawn: (...a) => respawn(...a), fit: s => Dm.fit(s)};
+	/* (0.14.0: and fp-bulwark.js) */ hurt: (...a) => hurt(...a), finish: (...a) => terminateDowned(...a), sees: (...a) => sees(...a), aimK: S => DIFF[S.diff].aim, sight: (...a) => sightOf(...a), chest: e => chestH(e), guns: Gn, respawn: (...a) => respawn(...a), fit: s => Dm.fit(s)};
 /* where a clone comes back: within 25 m of the relay, the point farthest from the enemy and out of sight if there is one */
 function spawnPoint(S, u, at) { const R = S.R, {topAt, groundAt, blocked} = S.F; let best = null, bs = -1;
 	for (let k = 0; k < 14; k++) { const a = R() * 6.283, d = 4 + R() * 21, x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d; if (topAt(x, z) > groundAt(x, z) + 0.1 || Math.abs(x) > 118 || Math.abs(z) > 118) continue;
@@ -377,9 +380,10 @@ function playerShot(S, u, yaw, pitch, moving, k) {
 	for (const e of S.units) { if (spares(S, u.side, u.id, e) || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 2) continue;
 		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, B.hr || 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
 		if (th != null && th < best) { best = th; hit = e; head = true } if (tb != null && tb < best - 0.001) { best = tb; hit = e; head = false } }
+	const gn = Gn.onLine(S, u.side, u.id, o, d, best, rayHits); if (gn) { best = gn.t; hit = null; head = false; Gn.shot(S, gn.g, u.side, u.id, Ws.dmg * k, u.weapon, API) }   /* (Stage D, Part D10: a turret in its way) */
 	const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], mz = [u.x + Math.sin(yaw) * 0.6, u.y + eyeH(u) - 0.12, u.z + Math.cos(yaw) * 0.6];
 	S.bolts.push({side: u.side, x0: mz[0], y0: mz[1], z0: mz[2], x1: end[0], y1: end[1], z1: end[2], t0: S.t, dur: best / W.speed, target: hit ? hit.id : null, head, from: u.id, dmg: Ws.dmg * k, w: u.weapon, k, ray: true});
-	if (!hit && wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, Ws.dmg * k, u.id, API);   /* (0.16.0: the convoy hit) */
+	if (!hit && !gn && wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, Ws.dmg * k, u.id, API);   /* (0.16.0: the convoy hit) */
 	S.stats.shots++;
 	return hit }
 /* (0.30.0, Part 3c item 10) a piercing beam: traced at once from the eye `o` along `d` (unit) to the first wall, floor, rock or hull,
@@ -389,7 +393,7 @@ function playerShot(S, u, yaw, pitch, moving, k) {
    hit, or null */
 function beam(S, u, o, d, yaw, dmg) {
 	const W = WEAPONS[u.weapon], far = [o[0] + d[0] * W.range, o[1] + d[1] * W.range, o[2] + d[2] * W.range], wb = S.F.blocked(o[0], o[1], o[2], far[0], far[1], far[2]);
-	const wall = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range, line = [];
+	let wall = wb ? Math.hypot(wb.x - o[0], wb.y - o[1], wb.z - o[2]) : W.range; const line = [], gn = Gn.onLine(S, u.side, u.id, o, d, wall, rayHits); if (gn) wall = gn.t;   /* (Stage D, Part D10: a turret stops it, as a hull does) */
 	for (const e of S.units) { if (spares(S, u.side, u.id, e) || !(e.state == 'alive' || e.state == 'downed')) continue; if (Math.hypot(e.x - u.x, e.z - u.z) > W.range + 4) continue;
 		const B = bodyOf(e), th = rayHits(o, d, B.head, B.head, B.hr || 0.16), tb = rayHits(o, d, B.a, B.b, B.r);
 		if (th == null && tb == null) continue; const head = th != null && (tb == null || th < tb - 0.001), at = head ? th : tb; if (at < wall) line.push({e, at, head}) }
@@ -399,7 +403,7 @@ function beam(S, u, o, d, yaw, dmg) {
 		if (e.state == 'downed') terminateDowned(S, e, u.id); else hurt(S, e, dmg * Ar.pierceShare(u.weapon, i) * (head ? 2 : 1), u.id, false, head, u.weapon);
 		ev(S, 'hit', {id: e.id, by: u.id, head}); if (!first) first = e; if (i == W.pierce.n - 1) end = at }
 	const p1 = [o[0] + d[0] * end, o[1] + d[1] * end, o[2] + d[2] * end], mz = [u.x + Math.sin(yaw) * 0.95 + Math.cos(yaw) * 0.25, u.y + eyeH(u) - 0.45, u.z + Math.cos(yaw) * 0.95 - Math.sin(yaw) * 0.25];   /* (the muzzle at the hip, to the right) */
-	if (end == wall) { S.hits.push({x: p1[0], y: p1[1], z: p1[2], t0: S.t, side: u.side, onUnit: false}); if (wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, dmg * Ar.pierceShare(u.weapon, n), u.id, API) }
+	if (end == wall) { S.hits.push({x: p1[0], y: p1[1], z: p1[2], t0: S.t, side: u.side, onUnit: false}); if (gn) Gn.shot(S, gn.g, u.side, u.id, dmg * Ar.pierceShare(u.weapon, n), u.weapon, API); else if (wb && wb.dyn && S.dr && !S.ghost) Dr.struck(S, wb.dyn, u.weapon, dmg * Ar.pierceShare(u.weapon, n), u.id, API) }
 	S.trails.push({kind: 'neutron', a: mz, b: p1, side: u.side, from: u.id, t0: S.t, life: W.beam}); if (S.trails.length > 240) S.trails.shift();
 	S.stats.shots++; ev(S, 'beam', {id: u.id, bodies: n, x: p1[0], z: p1[2], len: end});
 	return first }
@@ -436,6 +440,7 @@ function stepSlugs(S) {
 		for (const e of S.units) { if (spares(S, q.side, q.from, e) || !(e.state == 'alive' || e.state == 'downed') || e.phase > 0) continue; if (Math.hypot(e.x - x0, e.z - z0) > L + 2) continue;
 			const b = bodyOf(e), th = rayHits([x0, y0, z0], n, b.head, b.head, b.hr || 0.16), tb = rayHits([x0, y0, z0], n, b.a, b.b, b.r);
 			if (th != null && th <= L && th < best) { best = th; hit = e; head = true } if (tb != null && tb <= L && tb < best - 0.001) { best = tb; hit = e; head = false } }
+		const gn = Gn.onLine(S, q.side, q.from, [x0, y0, z0], n, Math.min(best, L), rayHits); if (gn) { best = gn.t; hit = null; head = false }   /* (Stage D, Part D10) */
 		const go = best < Infinity ? best : L; q.x = x0 + n[0] * go; q.y = y0 + n[1] * go; q.z = z0 + n[2] * go;
 		const near = k => Math.max(0, 1 - k / 18), a = near(q.d), b = near(q.d + go);
 		if (W.trail) trail(S, W.trail, [x0 + q.off[0] * a, y0 + q.off[1] * a, z0 + q.off[2] * a], [q.x + q.off[0] * b, q.y + q.off[1] * b, q.z + q.off[2] * b], q.side);
@@ -444,7 +449,7 @@ function stepSlugs(S) {
 		else if (best < Infinity) { q.done = true;
 			if (W.arm) { if (hit) blast(S, hit.x, hit.y + 0.9, hit.z, W.blast, q.dmg, q.from, q.side, 'launcher'); else blast(S, q.x - n[0] * 0.3, q.y - n[1] * 0.3, q.z - n[2] * 0.3, W.blast, q.dmg, q.from, q.side, 'launcher') }   /* (0.29.0: armed, it bursts on what it strikes: on a body, all of it) */
 			else if (W.blast) { blast(S, q.x - n[0] * 0.5, q.y - n[1] * 0.5, q.z - n[2] * 0.5, W.blast, q.dmg, q.from, q.side, 'rocket') }
-			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit}); if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, q.w, q.dmg, q.from, API);
+			else { S.hits.push({x: q.x, y: q.y, z: q.z, t0: S.t, side: q.side, onUnit: !!hit}); if (gn) Gn.shot(S, gn.g, q.side, q.from, q.dmg * Ar.pelletShare(q.w, q.d), q.w, API); else if (!hit && wb && wb.dyn && S.dr) Dr.struck(S, wb.dyn, q.w, q.dmg, q.from, API);
 				if (hit) { if (hit.state == 'downed') { if (head) terminateDowned(S, hit, q.from) } else hurt(S, hit, q.dmg * (head ? 2 : 1) * Ar.pelletShare(q.w, q.d), q.from, false, head, q.w);
 					if (!q.sid || !S.shellHit.has(q.sid)) { ev(S, 'hit', {id: hit.id, by: q.from, head}); if (q.sid) { S.shellHit.add(q.sid); if (S.shellHit.size > 64) S.shellHit.delete(S.shellHit.values().next().value) } } } } }
 		else if ((q.d > W.range && !W.arm) || S.t - q.t0 > 8) { q.done = true; if (W.blast) blast(S, q.x, q.y, q.z, W.blast, q.dmg, q.from, q.side, W.arm ? 'launcher' : 'rocket') }   /* (a grenade flies on until it comes down) */
@@ -457,6 +462,7 @@ function trail(S, kind, a, b, side) { S.trails.push({kind, a, b, side, t0: S.t, 
 function blast(S, x, y, z, radius, dmg, from, side, what) {
 	ev(S, 'boom', {x, y, z, small: true, what}); for (const v of S.units) if (v.state != 'dead' && Math.hypot(v.x - x, v.z - z) < 6 && !v.rift) So.add(S, v, 0.06);   /* (a blast's spray, 0.6.0) */ S.hits.push({x, y: y + (what == 'rocket' ? 0.2 : 0.5), z, t0: S.t, big: true});
 	if (S.dr) Dr.blast(S, x, y, z, radius, dmg, from, side, what, API);   /* (0.16.0: the convoy in its reach) */
+	if (S.guns) Gn.blast(S, x, y, z, radius, dmg, from, side, API);
 	for (const v of S.units) { if (spares(S, side, from, v)) continue; const d = Math.hypot(v.x - x, v.y + 0.9 - y, v.z - z); if (d > radius) continue;
 		if (S.F.blocked(x, y + 0.3, z, v.x, v.y + chestH(v), v.z)) continue;
 		if (v.state == 'downed') { terminateDowned(S, v, from); continue }
@@ -571,6 +577,7 @@ function stepPlayer(S, u, I) {
 	if (I.use && u.inj > 0 && works(u, 'injector')) { let f = null, bd = 2.2; for (const e of S.units) if (e.side == u.side && e.state == 'downed') { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; f = e } }
 		if (f) { if (u.reviving != f.id) { u.reviving = f.id; u.reviveT = 0; ev(S, 'injstart', {id: u.id}) } u.reviveT += DT; if (u.reviveT >= REVIVE) revive(S, u, f) } else { u.reviving = null; u.reviveT = 0 } }
 	else { u.reviving = null; u.reviveT = 0 }
+	u.using = !!I.use && !u.reviving;   /* (Stage D, Part D10: what fp-turret.js asks of whoever stands beside one) */
 	/* (0.3.0) the repair tool: Use held beside a hurt ally (not downed) mends their armour; (0.7.0) then their modules; with
 	   no one beside who needs it, one's own modules */
 	u.repairing = null;
@@ -657,6 +664,7 @@ function stepBot(S, u) {
 		const LW = WEAPONS[primary(u.suit)]; if (LW.arm && LW.bot) { u.lob = false; const eye = u.y + eyeH(u);
 			if (best) u.lob = S.units.filter(e => e.side != u.side && live(e) && Math.hypot(e.x - best.x, e.z - best.z) < LW.blast).length >= 2 || !!S.F.blocked(u.x, eye, u.z, best.x, best.y + 0.45, best.z);
 			else for (const [, e] of cand) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d >= LW.bot.min && d <= LW.bot.max && !S.F.blocked(u.x, eye, u.z, e.x, e.y + 3.5, e.z) && !S.F.blocked(e.x, e.y + 3.5, e.z, e.x, e.y + 0.5, e.z)) { best = e; u.lob = true; break } } }
+		if (!best && S.guns) best = Gn.forBot(S, u, W.bot && W.bot.see || 70, sees);   /* (Stage D, Part D10: no soldier in sight: the enemy's turret) */
 		if (best && !u.aim) u.cd = Math.max(u.cd, react * 0.8 + (W.spin || 0) + (W.charge ? W.charge.full : 0));
 		u.aim = best; if (best && S.mode == 'tdm') Td.tell(S, u.side, best);
 		if (!best && R() < 0.12) for (const e of S.units) if (e.side != u.side && e.state == 'downed' && Math.hypot(e.x - u.x, e.z - u.z) < 26 && sees(S, u, e)) { terminateDowned(S, e, u.id); S.bolts.push({side: u.side, x0: u.x, y0: u.y + 1.45, z0: u.z, x1: e.x, y1: e.y + 0.3, z1: e.z, t0: t, dur: 0.06, from: u.id, w: u.weapon}); u.firedAt = t; ev(S, 'shot', {id: u.id, w: u.weapon, x: u.x, z: u.z, k: 1}); break } }
@@ -682,7 +690,7 @@ function stepBot(S, u) {
 	if (u.reviving) { const f = byId(S, u.reviving); if (!f || f.state != 'downed') { u.reviving = null; u.reviveT = 0 }
 		else if (Math.hypot(f.x - u.x, f.z - u.z) < 1.8 && Math.abs(f.y - u.y) < 1.5 && !(t - u.hurtAt < 0.5)) { u.reviveT += DT; if (u.reviveT >= REVIVE) revive(S, u, f) } else u.reviveT = 0 }
 	/* (0.8.0) an enemy at arm's length: a bash, about one time in three that one is due (a draw of its own) */
-	if (firing && canBash(S, u, BASH.bot) && Math.hypot(u.aim.x - u.x, u.aim.z - u.z) < BASH.reach - 0.2 && Math.abs(dy) < 0.6) { if (S.Rb() < 0.35) bash(S, u); else u.bashAt = t - BASH.bot + 0.7 }
+	if (firing && u.aim.gun == null && canBash(S, u, BASH.bot) && Math.hypot(u.aim.x - u.x, u.aim.z - u.z) < BASH.reach - 0.2 && Math.abs(dy) < 0.6) { if (S.Rb() < 0.35) bash(S, u); else u.bashAt = t - BASH.bot + 0.7 }
 	stepBash(S, u);
 	/* firing: a roll against its aim, along a clear line; a miss lands on what it meets */
 	const am = u.ammo[u.weapon];
@@ -773,12 +781,14 @@ function step(S, I) {
 	/* bolts land: a bot's on its target if it hit; the player's ray on its body or head (a downed enemy's head finishes them) */
 	for (const b of S.bolts) if (!b.done && t >= b.t0 + b.dur) { b.done = true; const e = b.target && byId(S, b.target);
 		S.hits.push({x: b.x1, y: b.y1, z: b.z1, t0: t, side: b.side, onUnit: !!e});
-		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.from, false, b.head, b.w); ev(S, 'hit', {id: e.id, by: b.from, head: b.head}) } }
+		if (b.target && !e) Gn.landed(S, b.target, b, API);   /* (Stage D, Part D10: a bot's, on a turret) */
+		if (e) { if (e.state == 'downed') { if (b.ray && b.head) terminateDowned(S, e, b.from) } else hurt(S, e, b.dmg * (b.head ? 2 : 1), b.by || b.from, false, b.head, b.w); ev(S, 'hit', Object.assign({id: e.id, by: b.from, head: b.head}, b.gun != null ? {fx: b.x0, fz: b.z0} : null)) } }   /* (by, fx, fz: a turret's, whose it is and where it stands) */
 	S.bolts = S.bolts.filter(b => t < b.t0 + b.dur + 0.05); S.hits = S.hits.filter(h => t < h.t0 + 0.8);
 	stepSlugs(S); stepNades(S);
 	if (S.orbit) Or.step(S.orbit, DT);   /* (0.24.0: the orbit drifts as the battle goes on) */
 	if (S.calls) Sr.tick(S, API);   /* (0.25.0: the strikes and supply drops) */
 	if (S.mode == 'tdm') { Td.hear(S); if (!S.over) Td.clock(S, API) } else if (S.mode == 'bulwark') Bw.tick(S, API); else if (S.mode == 'dread') Dr.tick(S, API); else if (S.mode == 'raid') Ra.tick(S, API); else stepRing(S, t);
+	if (S.guns) Gn.tick(S, API);
 	S.t += DT; if (S.keep) remember(S); trim(S);
 }
 /* (0.29.1) the cannon's story, for the galaxy's record (assaults.js tale): [t, 'A' | 'B' | '-' (who holds it now), or 'a' |

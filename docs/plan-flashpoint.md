@@ -641,8 +641,9 @@ quarter by a revive, and by a new clone. Bots' suits break the same. Their famil
 30% of a needle through a shield, the rest the same against both. Slugs and rockets fall with the world's gravity and
 are slowed by its air; pulses and needles go straight. The needle lance is found only (Contraband copies, never
 sold), so none can be had until drops (Part 6) or ruins (Part 4, item 2) come. Bots carry the rotary rifle, the coil
-marksman and the capacitor rifle beside the carbine. Not yet: turrets
-and vehicles to take or destroy (item 4). Rockets lock on to machines and giants since Stage D, Part D10 (`fp-lock.js`; docs/plan-flashpoint-stage-d.md).
+marksman and the capacitor rifle beside the carbine. Not yet: vehicles
+to take or destroy (item 4). Since Stage D, Part D10 (docs/plan-flashpoint-stage-d.md) rockets lock on to machines and giants (`fp-lock.js`), and two
+bunkers of Frostgate Crag have turrets to take or destroy (`fp-turret.js`).
 1. Infantry weapons for each mount size, in the same families as ships':
    - pulse lasers (better against shields);
    - gatlings and rifles (better against armour);
