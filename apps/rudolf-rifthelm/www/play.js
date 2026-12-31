@@ -1226,7 +1226,7 @@ function npcWorked(n, f, tgt, rest) {
    fire by themselves: the request is answered (pay, standing, the ground and the orbit moved that side's way), and those
    weapons are hot for OSS.cool. */
 const ossOn = () => bigOn() && !!ship.oss && M.works(fit, 'power');
-const ossWorld = () => { const V = game.as; return V && V.on && !V.over && V.G && !V.G.rec && V.b ? V : null };
+const ossWorld = () => { const V = game.as; return V && V.on && !V.over && V.G && !V.G.rec && V.b && En.fightStrikes('assault') ? V : null };   /* (strikes are for skirmishes and battles: an assault, with its capital ships, is a battle) */
 const ossSite = V => norm(sub(V.S.c, V.b.pos));
 function ossList() {
 	const V = ossOn() ? ossWorld() : null; if (!V || !V.G.req) return [];
@@ -1483,7 +1483,7 @@ function helmHud(cam) {
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
 }
-if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, helpOpen: () => overlay('help'), ossOn, ossList, ossOrder, ossStep, ossWorld, refundBig, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
+if (DEBUG) setTimeout(() => { Object.defineProperty(window.RiftDebug, 'helm', {get: () => helmState(), configurable: true}); Object.assign(window.RiftDebug, {bigOn, beltAt, BELT, helpOpen: () => overlay('help'), ossOn, ossList, ossOrder, ossStep, ossWorld, refundBig, npcBig, placeShips: l => { const gang = F.minors().find(m => m.type == 'criminal'); return place(l.map(o => Object.assign({role: 'pirate', faction: gang.id, where: 'arrival', range: 2500, ai: 'attack', wing: 'p', provoked: false}, o, {ship: S.ships().find(h => h.id == o.ship)}))) }, npcHelm, npcWorked, NPCBIG, helmBreak, helmBreakStep, helmBreakPick, helmGo, helmGoStep, helmPort, apFitted: () => apFitted(), helmMenuFor: x => helmMenu({x: 300, y: 300}, x), droneBay, dronesToggle, droneLatch, droneFilterOpen, droneFilterClose, dronesCruise, droneSpill, helmSlots, helmActive, helmFire, helmOrder, helmPick, helmLock, helmUnlock, helmSlot, helmWheel: () => radialMain().map(x => x[1]),
 	/* (for the tests) where on the page a thing, a direction or the speed bar is */
 	helmAt: x => { const hr = hud.getBoundingClientRect(), k = hr.width / W, P = x == 'bar' ? (b => ({x: b.x, y: b.y + b.h / 2, w: b.w}))(helmBar()) : Array.isArray(x) ? project(game.cam, add(game.cam.p, mul(x, 1e6))) : project(game.cam, thingPos(x)); return {x: hr.left + P.x * k, y: hr.top + P.y * k, w: (P.w || 0) * k, z: P.z, on: x == 'bar' ? null : helmPick({x: P.x, y: P.y})} }}) }, 0);
 /* ---- the overview (Part 5): what is in space near by, as a list at the right: each thing's kind, name, distance and standing.
@@ -3098,6 +3098,7 @@ function update(dt) {
 	helmSwitch();
 	const input = Pi.controls(pilot, apStep(bigOn() ? helmControls(dt) : controls(dt))), cz = game.cruise;
 	let r = null;
+	if (cz.on && !cruX()) { const b = beltAt(s.p); if (b) { Sc.dropOut(s, cz, true); cz.on = false; if (game.ap) game.ap = null; game.throttle = Math.min(1, len(s.v) / s.spec.vmax); say('Dropped out of cruise: mass locked by ' + b.name, '#f2a33a'); Snd.cue('drop') } }   /* (cruise does not carry a ship into a field or a ring) */
 	if (cz.charge > 0) {
 		const lk = lockAt(s.p, ME); game.lockK = lk.factor;
 		cz.charge -= dt / lk.factor;
@@ -3399,8 +3400,15 @@ function lockAt(p, self) {
 	const ships = [];
 	for (const n of game.npcs) if (n != self && !n.cs.dead && !(self == ME && n.member != null) && n.ship) ships.push({p: n.s.p, size: n.ship.size, radius: n.s.radius, name: n.name});
 	if (self != ME && s && !game.docked) ships.push({p: s.p, size: ship.size, radius: s.radius, name: 'your ' + ship.name});
-	return ML.level(p, ships, game.rocks, self == ME ? ship.size : self && self.ship ? self.ship.size : null);   /* (0.7.9: a big ship feels less) */
+	const lk = ML.level(p, ships, game.rocks, self == ME ? ship.size : self && self.ship ? self.ship.size : null);   /* (0.7.9: a big ship feels less) */
+	/* (inside a field or a ring: locked whole, for every class. The pilot's own ship for now: the computer's pilots do not yet
+	   know to fly clear of a field before they leave, and would sit in it for good: Part 2, item 4) */
+	const b = self == ME ? beltAt(p) : null; return b ? ML.belt(lk, b.name) : lk;
 }
+/* the asteroid field or the ring a point is inside (the owner's notes, 2026-12-30): a ring's sheet within BELT.ring of it, a
+   field's site within BELT.site of its middle. *start* values */
+const BELT = {ring: 2000, site: 6000};
+function beltAt(p) { if (game.duel || !game.fields) return null; return game.fields.find(x => x.ring && !x.hotspot && Rg.sheetDist(x.ring, p) < BELT.ring) || game.fields.find(x => !x.ring && len(sub(x.pos, p)) < BELT.site) || null }
 /* (0.7.8) what an NPC pilot sees round it (combat.js think's sense): the enemies with their guns on it (the nearest of
    them, and how many), where its enemies are (to run from), and the ship it's about to fly into */
 function senseOf(n, f) {

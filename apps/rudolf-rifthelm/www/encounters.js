@@ -203,10 +203,16 @@ function cast(star, day, P, ctx) {
    (a third of the days it is) mostly encounters, and never a battle. */
 const WARFIGHT = {
 	odds: {fighting: {encounter: 0.35, skirmish: 0.4, battle: 0.25}, quiet: {encounter: 0.75, skirmish: 0.25, battle: 0}, quietDays: 0.35},
-	encounter: {start: [2, 3], mix: {XS: 0.35, S: 0.45, M: 0.2}, sep: 3000, spread: 500, centre: 14000, waves: [0, 0]},
-	skirmish: {start: [5, 7], mix: {S: 0.3, M: 0.45, L: 0.25}, sep: 5000, spread: 2500, centre: 17000, waves: [1, 3], first: 50, every: [45, 75], wave: [2, 3], cap: 9},
-	battle: {start: [20, 23], mix: {S: 0.2, M: 0.35, L: 0.3, XL: 0.15}, capital: 0.6, sep: 9000, spread: 7000, groups: 5, centre: 24000, waves: [4, 6], first: 40, every: [40, 70], wave: [3, 6], cap: 25, keep: 40}};
+	/* (the owner's notes, 2026-12-30: "Encounters are restricted to XS & S ships", "Skirmishes are restricted to L, M, S, & XS ships",
+	   "Battles are open to all ship classes", and "Conflict zone class restrictions only apply to NPCs, not players." The shares are *start*) */
+	encounter: {start: [2, 3], mix: {XS: 0.45, S: 0.55}, sep: 3000, spread: 500, centre: 14000, waves: [0, 0]},
+	skirmish: {start: [5, 7], mix: {XS: 0.15, S: 0.3, M: 0.35, L: 0.2}, sep: 5000, spread: 2500, centre: 17000, waves: [1, 3], first: 50, every: [45, 75], wave: [2, 3], cap: 9},
+	battle: {start: [20, 23], mix: {XS: 0.1, S: 0.2, M: 0.3, L: 0.25, XL: 0.15}, capital: 0.6, sep: 9000, spread: 7000, groups: 5, centre: 24000, waves: [4, 6], first: 40, every: [40, 70], wave: [3, 6], cap: 25, keep: 40}};
 /* a navy hull of this size from this power's own yards (or anyone's, if it builds none) */
+/* the classes the computer sends to a conflict zone of this size; a player may bring any, and orbital strikes are shown and
+   allowed only where they are (the owner: "Conflict zones only show/allow orbital strikes for skirmishes & battles") */
+const fightClasses = size => WARFIGHT[size] ? Object.keys(WARFIGHT[size].mix).concat(WARFIGHT[size].capital ? ['Capital'] : []) : [];
+const fightStrikes = size => size == 'skirmish' || size == 'battle' || size == 'assault';
 function warHull(side, size, r) { const all = S.ships().filter(h => h.who.includes('navy') && h.size == size), own = all.filter(h => h.maker == side); return pick(own.length ? own : all, r) }
 function mixPick(mix, r) { let x = r(); for (const k in mix) { x -= mix[k]; if (x < 0) return k } return Object.keys(mix).pop() }
 const between = (a, r) => a[0] + Math.floor(r() * (a[1] - a[0] + 1));
@@ -444,6 +450,6 @@ function settle(P, day) {
 	return out;
 }
 
-const RiftEncounters = {ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, excused, TIDE, risen, tideOdds, smallTide, mawOdds, calm, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
+const RiftEncounters = {fightClasses, fightStrikes, ASSAULT, assaultFleet, assaultWave, WARFIGHT, warFight, warWave, MARSHALS, bountySU, policeKills, marshalsWant, excused, TIDE, risen, tideOdds, smallTide, mawOdds, calm, marshalShip, marshalWing, marshalGuards, RIFTBORN, riftborn, raiders, ENC, NEEDS, DEPOT, cast, hostile, enemies, killed, credit, provoke, offers, missionStar, accept, need, tick, complete, settle, coverFor, cover, coverWon};
 if (isNode) module.exports = RiftEncounters; else root.RiftEncounters = RiftEncounters;
 })(typeof window != 'undefined' ? window : this);

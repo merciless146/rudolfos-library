@@ -33,7 +33,11 @@ function level(p, ships, rocks, selfSize) {
 }
 const factor = L => L < LOCK.slow ? 1 : 1 + (L - LOCK.slow) * LOCK.per;
 /* a refusal or a HUD line */
-function why(lk) { const what = [lk.ships ? lk.ships + (lk.ships == 1 ? ' ship' : ' ships') : '', lk.rocks ? lk.rocks + (lk.rocks == 1 ? ' asteroid' : ' asteroids') : ''].filter(Boolean).join(' and '); return 'Mass locked by ' + what + ' nearby' + (lk.by ? ' (the heaviest: ' + lk.by + ')' : '') }
-const RiftMassLock = {resistOf, LOCK, weight, rockWeight, reachOf, pull, level, factor, why};
+function why(lk) { if (lk.belt) return 'Mass locked by ' + lk.belt + ': no cruise or jump charges among its asteroids'; const what = [lk.ships ? lk.ships + (lk.ships == 1 ? ' ship' : ' ships') : '', lk.rocks ? lk.rocks + (lk.rocks == 1 ? ' asteroid' : ' asteroids') : ''].filter(Boolean).join(' and '); return 'Mass locked by ' + what + ' nearby' + (lk.by ? ' (the heaviest: ' + lk.by + ')' : '') }
+/* (the owner's notes, 2026-12-30: "Asteroids & planetary rings cause masslock for all ship classes"; asked how hard: "Full stop":
+   no cruise or jump can charge inside a field or a ring, for any class. Fly clear first.) A lock made whole by a field or a
+   ring the ship is in: blocked whatever its size, and named */
+const belt = (lk, name) => Object.assign({}, lk, {level: Math.max(lk.level, LOCK.block), factor: factor(Math.max(lk.level, LOCK.block)), blocked: true, belt: name});
+const RiftMassLock = {belt, resistOf, LOCK, weight, rockWeight, reachOf, pull, level, factor, why};
 if (isNode) module.exports = RiftMassLock; else root.RiftMassLock = RiftMassLock;
 })(typeof window != 'undefined' ? window : this);
