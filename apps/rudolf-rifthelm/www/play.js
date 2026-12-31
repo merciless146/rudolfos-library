@@ -77,7 +77,7 @@ const KEYS = {
 	pitchDown: ['ArrowUp', 'KeyW'], pitchUp: ['ArrowDown', 'KeyS'], rollLeft: ['ArrowLeft'], rollRight: ['ArrowRight'],
 	yawLeft: ['KeyA', 'pad:4'], yawRight: ['KeyD', 'pad:5'], faster: ['KeyR', 'Equal', 'NumpadAdd'], slower: ['KeyF', 'Minus', 'NumpadSubtract'], stop: ['KeyX', 'Backspace'],
 	strafeL: ['KeyQ', 'pad:14'], strafeR: ['KeyE', 'pad:15'], strafeU: ['Space', 'pad:12'], strafeD: ['ShiftLeft', 'pad:13'],
-	bigApproach: ['KeyQ'], bigOrbit: ['KeyW'], bigRange: ['KeyE'], bigAlign: ['KeyA'], bigStop: ['KeyX', 'Backspace'], bigFaster: ['KeyR', 'Equal', 'NumpadAdd'], bigSlower: ['KeyF', 'Minus', 'NumpadSubtract'], bigLock: ['KeyT'], bigUnlock: ['KeyU'], bigNext: ['Tab'], bigOverview: ['KeyB'],
+	bigApproach: ['KeyQ', 'pad:14'], bigOrbit: ['KeyW'], bigRange: ['KeyE'], bigAlign: ['KeyA'], bigStop: ['KeyX', 'Backspace', 'pad:1'], bigFaster: ['KeyR', 'Equal', 'NumpadAdd', 'pad:7'], bigSlower: ['KeyF', 'Minus', 'NumpadSubtract', 'pad:6'], bigLock: ['KeyT', 'pad:2'], bigUnlock: ['KeyU'], bigNext: ['Tab', 'pad:13'], bigOverview: ['KeyB', 'pad:15'],
 	bigSlot1: ['Digit1'], bigSlot2: ['Digit2'], bigSlot3: ['Digit3'], bigSlot4: ['Digit4'], bigSlot5: ['Digit5'], bigSlot6: ['Digit6'], bigSlot7: ['Digit7'], bigSlot8: ['Digit8'], bigSlot9: ['Digit9'], bigSlot0: ['Digit0'],
 	fa: ['KeyZ', 'pad:1'], cruise: ['KeyC', 'pad:3'], target: ['KeyT', 'Tab', 'pad:2'], navTarget: ['Period'], navList: ['Digit5'], scope: ['BracketLeft'], orbits: ['F2'], dock: ['KeyN'], view: ['KeyV', 'pad:11'],
 	map: ['KeyG', 'pad:8'], jump: ['KeyJ', 'pad:10'], route: ['Enter', 'NumpadEnter', 'pad:0'], home: ['Home', 'KeyY'], showOrrery: ['KeyO'],
@@ -1009,7 +1009,7 @@ function orbitsNow(cam) {
 const BIGFLAG = Q.has('big'); O.BIGSW.on = BIGFLAG;   /* (outfitting offers what is only a big ship's, the drone bay, with the switch) */
 /* the first time in a ship that is commanded: a short lesson, shown as the game's other first-time hints are */
 const BIGHINT = ['Commanding a big ship', 'This ship is commanded, not flown. Click a thing to select it; click it again to approach, or click empty space twice to fly that way. The right button gives the orders. Drag to look around, and set your speed on the bar.'];
-const HELMV = {cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
+const HELMV = {long: 0.45, dead: 0.18, padPx: 620, padTurn: 1.6, cruiseMin: 30000, hand: 1, breakWait: 25, dist: 3.2, near: 1.4, far: 40, el: 0.32, twice: 0.4, slop: 6, pick: 16, turn: 0.006, speed: 0.6};
 const bigOn = () => BIGFLAG && !!ship && !!s && Hm.flies(baseShip || ship);
 const helmLive = () => bigOn() && !game.docked && !game.mapOpen && !game.scope && !game.landed && !outOfIt();
 function helmState() { if (game.helm && game.helm.go && (game.docked || game.landed)) game.helm.go = null; return game.helm || (game.helm = {order: null, sel: null, cam: {free: false, az: 0, el: HELMV.el, dist: HELMV.dist}, drag: null, menu: null, last: null, locks: Hm.locks(), on: new Set(), list: true, tab: 'all'}) }
@@ -1255,6 +1255,53 @@ function helmGoStep() {
 	if (G.near) { G.near = false; Hs.order = {k: 'stop'}; game.throttle = 0 }
 	if (G.asked == null || game.t - G.asked > 8) { if (G.asked != null) { Hs.go = null; return } G.asked = game.t; requestDock(); const c1 = game.clearance; if (!c1 && !game.ap) Hs.go = null }
 }
+/* ---------------- a controller, and touch (the big ships' plan, Part 9) ----------------
+   Touch: a tap selects, two taps order (as clicks do), a drag turns the view, two fingers pinch it nearer and farther, and a
+   long press (HELMV.long) opens the orders where the finger is, or on the drones' slot what they take. The slots and the
+   speed bar are pressed and dragged where they are; a row of buttons (#helmTouch) has what a keyboard has keys for.
+   A controller: the left stick moves a pointer over the view, A is its click (held: the orders there), the right stick turns
+   the view, the triggers are the speed, LB and RB walk the slots and D-pad up works the one chosen. With the orders or the
+   overview open, the D-pad walks their buttons, A presses and B closes. The rest are the keys' own bindings (B stop, X lock,
+   D-pad down the next locked target, left approach, right the overview; Y cruise, Back the map, as on a small ship). */
+const helmSlotAt = (p, pad) => H.helmSlotRects(W, Hh, helmSlots().length).findIndex(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y - (pad || 0) && p.y <= r.y + r.h + (pad || 0));
+function helmHold() {
+	const Hs = helmState(), D = Hs.drag; if (!D || !D.touch || D.moved || D.bar || performance.now() - D.t < HELMV.long * 1000) return false;
+	Hs.drag = null; const p = {x: D.x, y: D.y}; if (D.slot != null) { if (helmSlots()[D.slot] && helmSlots()[D.slot].kind == 'drones') droneFilterOpen(); else helmSlot(D.slot); return true }
+	helmMenu(p, helmPick(p)); Snd.cue('tick'); return true;
+}
+const padNow = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) || null } catch (e) { return null } };
+function helmPad(dt) {
+	const Hs = helmState(), g = RG.lastInput == 'pad' ? padNow() : null; if (!g) { if (Hs.pad && RG.lastInput != 'pad') Hs.pad = null; return }
+	const P = Hs.pad || (Hs.pad = {x: W / 2, y: Hh * 0.45, b: {}, slot: -1, at: 0}), dz = v => Math.abs(v || 0) < HELMV.dead ? 0 : (v - Math.sign(v) * HELMV.dead) / (1 - HELMV.dead);
+	const down = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)) && !(Pn && Pn.held && Pn.held(i)), edge = i => { const d = down(i), was = !!P.b[i]; P.b[i] = d; return d && !was }, rel = i => { const d = down(i), was = !!P.b['r' + i]; P.b['r' + i] = d; return !d && was };
+	/* the orders' menu, the overview or the drones' list open: the D-pad walks their buttons */
+	const box = document.getElementById('droneFilter') || document.getElementById('helmMenu') || (Hs.list ? document.getElementById('helmList') : null);
+	if (box && (box.id != 'helmList' || P.inList)) {
+		const L = [...box.querySelectorAll('button, input')].filter(x => !x.disabled && x.offsetParent !== null), i = L.indexOf(document.activeElement), go = k => { if (L.length) { L[(Math.max(0, i) + k + L.length) % L.length].focus(); Snd.cue('tick') } };
+		if (i < 0 && L.length) L[0].focus(); if (edge(12)) go(-1); if (edge(13)) go(1); if (edge(14)) go(-1); if (edge(15)) go(1);
+		if (edge(0) && document.activeElement && L.includes(document.activeElement)) document.activeElement.click();
+		if (edge(1)) { if (box.id == 'droneFilter') droneFilterClose(); else if (box.id == 'helmMenu') helmMenuClose(); else { P.inList = false; Hs.list = false } hud.focus() }
+		P.a = null; return;
+	}
+	if (Hs.list && !P.inList && edge(15)) P.inList = true; if (!Hs.list) P.inList = false;
+	P.x = Math.max(4, Math.min(W - 4, P.x + dz(g.axes[0]) * HELMV.padPx * dt)); P.y = Math.max(4, Math.min(Hh - 4, P.y + dz(g.axes[1]) * HELMV.padPx * dt));
+	Hs.cam.az += dz(g.axes[2]) * HELMV.padTurn * dt * (Hs.cam.free ? -1 : 1); Hs.cam.el = Math.max(-1.45, Math.min(1.45, Hs.cam.el - dz(g.axes[3]) * HELMV.padTurn * dt));
+	const n = helmSlots().length; if (edge(4)) { P.slot = n ? (Math.max(0, P.slot) - 1 + n) % n : -1; Snd.cue('tick') } if (edge(5)) { P.slot = n ? (P.slot + 1) % n : -1; Snd.cue('tick') } if (P.slot >= n) P.slot = n - 1;
+	if (edge(12) && P.slot >= 0) helmSlot(P.slot);
+	/* A: let go quickly, the click; held, the orders at the pointer */
+	const p = {x: P.x, y: P.y};
+	if (edge(0)) P.a = performance.now();
+	if (P.a != null && down(0) && performance.now() - P.a > HELMV.long * 1000) { P.a = null; P.b.r0 = false; const j = helmSlotAt(p, 0); if (j >= 0 && helmSlots()[j].kind == 'drones') droneFilterOpen(); else helmMenu(p, helmPick(p)); return }
+	if (rel(0) && P.a != null) { P.a = null; const j = helmSlotAt(p, 0), b = helmBar(); if (j >= 0) helmSlot(j); else if (p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y >= b.y - 10 && p.y <= b.y + b.h + 10) game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); else helmClick(p, false) }
+}
+/* the touch row: what a keyboard has keys for, as buttons of 44 px. There while a big ship is commanded by touch */
+const HELM_TOUCH = [['Orders', () => helmMenu({x: W / 2, y: Hh * 0.4}, helmState().sel)], ['Lock', () => helmLock()], ['Stop', () => helmOrder({k: 'stop'})], ['List', () => { const Hs = helmState(); Hs.list = !Hs.list }], ['Cruise', () => helmGo('cruise')], ['Dock', () => helmGo('dock')], ['Menu', () => touchRadial()], ['Map', () => openMap()], ['II', () => RG.pause()]];
+function helmTouchBar() {
+	const want = bigOn() && touchShown() && helmLive() && !game.radial, m = document.getElementById('helmTouch'); if (!want) { if (m) m.remove(); return }
+	if (m) return; const d = document.createElement('div'); d.id = 'helmTouch'; d.setAttribute('role', 'toolbar'); d.setAttribute('aria-label', tr('Ship orders'));
+	for (const [label, fn] of HELM_TOUCH) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label == 'II' ? 'II' : tr(label); if (label == 'II') b.setAttribute('aria-label', tr('Pause')); b.dataset.act = label; b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = () => { RG.lastInput = 'touch'; fn(); Snd.cue('tick') }; d.appendChild(b) }
+	(hud.parentElement || document.body).appendChild(d);
+}
 /* the keys, and the order in hand as inputs for flight */
 function helmControls(dt) {
 	const Hs = helmState(), d = a => RG.down(a) ? 1 : 0, idle = {pitch: 0, roll: 0, yaw: 0, strafe: [0, 0], throttle: game.throttle, thrust: 0};
@@ -1266,10 +1313,11 @@ function helmControls(dt) {
 		if (RG.pressed('bigLock')) helmLock(); if (RG.pressed('bigUnlock')) helmUnlock(); if (RG.pressed('bigNext')) { if (Hm.lockNext(Hs.locks) != null) Snd.cue('tick') } if (RG.pressed('bigOverview')) { Hs.list = !Hs.list; Snd.cue('tick') }
 		for (let i = 0; i < 10; i++) if (RG.pressed('bigSlot' + (i + 1) % 10)) helmSlot(i);
 		if (RG.pressed('breaker') || breakerPad()) helmBreak();
+		helmHold(); helmPad(dt);
 		if (RG.pressed('dock')) helmGo('dock'); if (RG.pressed('cruise') && !cruX()) helmGo('cruise'); if (RG.pressed('jump')) helmGo('jump');
 		if (RG.pressed('map')) { openMap(); return idle }
 	}
-	helmLocksStep(); helmList(); helmGoStep(); helmBreakStep();
+	helmLocksStep(); helmList(); helmGoStep(); helmBreakStep(); helmTouchBar();
 	if (game.ap || game.jump || game.cruise.charge > 0 && Hs.go) { Hs.last = null; if (!game.ap && Hs.go && Hs.go.about) { const r0 = Hm.step(s, {k: 'align', about: Hs.go.about}, helmTgt(Hs.go.about), 0, helmBase()); return Object.assign(idle, r0.input, {throttle: 0}) } return idle }   /* (the helm's own flying has her: docking, cruise to, a jump's alignment) */
 	const o = Hs.order || {k: 'stop'}, about = o.about;
 	if (about && (about.cs && about.cs.dead || about.gone)) { Hs.order = {k: 'stop'}; if (Hs.sel == about) Hs.sel = null; say(tr('Order ended: it is gone'), '#9fb0cc'); return idle }
@@ -1287,8 +1335,13 @@ const helmBase = () => { const fr = frameNear(); return fr ? Fl.frameAt(fr, s.p)
 function helmDown(e) {
 	const p = helmPt(e), Hs = helmState(), b = helmBar(); helmMenuClose(); hud.focus(); RG.lastInput = e.pointerType == 'touch' ? 'touch' : 'mouse';
 	if (game.radial || chatOpen() || game.navPick) return false;
-	if ((e.pointerType == 'touch' || game.settings.touch.show == 'on') && touchShown()) return false;   /* (touch for big ships: Part 9) */
+	const byTouch = e.pointerType == 'touch' || (game.settings.touch.show == 'on' && e.button === 0); if (e.pointerType == 'touch') { game.touchAuto = true; e.preventDefault() }
 	try { hud.setPointerCapture(e.pointerId) } catch (x) {}
+	/* (touch, Part 9) a second finger down: the two pinch the view nearer and farther, and whatever the first was doing is dropped */
+	Hs.pts = Hs.pts || {}; if (byTouch) { Hs.pts[e.pointerId] = p; const F = Object.values(Hs.pts); if (F.length == 2) { Hs.pinch = {d: Math.max(1, Math.hypot(F[0].x - F[1].x, F[0].y - F[1].y)), dist: Hs.cam.dist}; Hs.drag = null; return true } if (F.length > 2) return true }
+	if (byTouch) { const j = helmSlotAt(p, 5); if (j >= 0) { Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el, slot: j, touch: true, t: performance.now()}; return true }
+		if (p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y >= b.y - 22 && p.y <= b.y + b.h + 22) { Hs.drag = {bar: true, id: e.pointerId}; game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
+		Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el, touch: true, t: performance.now()}; return true }
 	if (e.button === 1) { helmView(); e.preventDefault(); return true }
 	if (e.button === 2) { const R1 = H.helmSlotRects(W, Hh, helmSlots().length), j = R1.findIndex(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h); if (j >= 0 && helmSlots()[j].kind == 'drones') { droneFilterOpen(); e.preventDefault(); return true } }   /* (the right button on the drones' slot: what they take) */
 	if (e.button === 2) { helmMenu(p, helmPick(p)); e.preventDefault(); return true }
@@ -1297,17 +1350,25 @@ function helmDown(e) {
 	Hs.drag = {id: e.pointerId, x: p.x, y: p.y, moved: false, az: Hs.cam.az, el: Hs.cam.el, lock: e.ctrlKey || e.metaKey}; return true;
 }
 function helmMove(e) {
-	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return false; const p = helmPt(e);
+	const Hs = game.helm; if (Hs && Hs.pinch && Hs.pts && Hs.pts[e.pointerId]) { Hs.pts[e.pointerId] = helmPt(e); const [a, c] = Object.values(Hs.pts); if (a && c) Hs.cam.dist = Math.max(HELMV.near, Math.min(HELMV.far, Hs.pinch.dist * Hs.pinch.d / Math.max(1, Math.hypot(a.x - c.x, a.y - c.y)))); return true }
+	const D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return false; const p = helmPt(e);
 	if (D.bar) { const b = helmBar(); game.throttle = Math.max(0, Math.min(1, (p.x - b.x) / b.w)); return true }
 	if (!D.moved && Math.hypot(p.x - D.x, p.y - D.y) > HELMV.slop) D.moved = true;
 	if (D.moved) { Hs.cam.az = D.az - (p.x - D.x) * HELMV.turn * (Hs.cam.free ? 1 : -1); Hs.cam.el = Math.max(-1.45, Math.min(1.45, D.el + (p.y - D.y) * HELMV.turn)) }
 	return true;
 }
 function helmUp(e) {
-	const Hs = game.helm, D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return; Hs.drag = null; if (D.bar || D.moved || e.type != 'pointerup') return;
-	const p = helmPt(e), x = helmPick(p), now = performance.now(), twice = Hs.click && now - Hs.click.t < HELMV.twice * 1000 && Math.hypot(p.x - Hs.click.x, p.y - Hs.click.y) < HELMV.slop * 2;
+	const Hs = game.helm; if (Hs && Hs.pts) { delete Hs.pts[e.pointerId]; if (Hs.pinch) { if (Object.keys(Hs.pts).length < 2) Hs.pinch = null; return } }
+	const D = Hs && Hs.drag; if (!D || D.id !== e.pointerId) return; Hs.drag = null; if (D.bar || D.moved || e.type != 'pointerup') return;
+	if (D.slot != null) { helmSlot(D.slot); return }
+	helmClick(helmPt(e), D.lock);
+}
+/* a click, a tap, or the controller's A at a point of the view: once selects what is there (or nothing); twice orders an
+   approach to it, or a course that way through empty space */
+function helmClick(p, lock) {
+	const Hs = helmState(), x = helmPick(p), now = performance.now(), twice = Hs.click && now - Hs.click.t < HELMV.twice * 1000 && Math.hypot(p.x - Hs.click.x, p.y - Hs.click.y) < HELMV.slop * 2;
 	Hs.click = twice ? null : {t: now, x: p.x, y: p.y};
-	if (D.lock) { if (x) { helmSelect(x); helmLock(x) } return }   /* (Ctrl and a click: lock it) */
+	if (lock) { if (x) { helmSelect(x); helmLock(x) } return }   /* (Ctrl and a click: lock it) */
 	if (twice) { if (x) helmOrder({k: 'approach'}, x); else helmOrder({k: 'way', dir: helmRay(p)}) }
 	else helmSelect(x);
 }
@@ -1338,6 +1399,7 @@ function helmHud(cam) {
 	if (x && (x.cs && x.cs.dead || x.gone)) Hs.sel = null;
 	else if (x) { const at = thingPos(x), P = at && project(cam, at); if (P && P.z > 1) out.sel = {x: P.x, y: P.y, r: Math.max(14, Math.min(Hh * 0.45, thingR(x) * P.k / P.z)), ship: !!x.s, name: tr(tname(x)), dist: H.fmtDist(Math.max(0, len(sub(at, s.p)) - thingR(x)))} }
 	out.slots = helmSlots().map((S0, i) => ({key: String((i + 1) % 10), name: S0.kind == 'guns' ? tr(S0.name) : tr(S0.name), n: S0.n, on: S0.kind == 'drones' ? S0.on : S0.held && Hs.on.has(S0.id), safe: S0.safe, held: S0.held}));
+	if (Hs.pad && RG.lastInput == 'pad') { out.cursor = {x: Hs.pad.x, y: Hs.pad.y}; out.slotSel = Hs.pad.slot }
 	out.locks = Hs.locks.list.map(l => { const n = helmShip(l.id), P = n && project(cam, n.s.p); return P && P.z > 1 ? {x: P.x, y: P.y, r: Math.max(18, Math.min(Hh * 0.4, n.s.radius * P.k / P.z + 8)), k: Hm.lockShare(l, game.t), active: Hs.locks.active === l.id} : null }).filter(Boolean);
 	out.most = Hm.lockMost(baseShip || ship); out.locked = Hs.locks.list.length;
 	return out;
@@ -6190,6 +6252,8 @@ function dockCues(rel, at) {
    by the Touch controls setting: Auto (on a touch screen, hidden while a keyboard, mouse or gamepad is in use), On,
    Off */
 const touchShown = () => !!(game.settings && Tc.shown(game.settings.touch, game.touchAuto)) && !game.docked && !game.mapOpen;
+/* (the stick, the sliders and the FIRE buttons are a small ship's: a commanded big ship is worked by taps on the view. Part 9) */
+const touchFlight = () => touchShown() && !bigOn();
 /* the safe area (a phone's notch and rounded corners), from index.html's CSS */
 function safeInset() {
 	try { const cs = getComputedStyle($('safe')), v = k => parseFloat(cs[k]) || 0; return {l: v('paddingLeft'), r: v('paddingRight'), t: v('paddingTop'), b: v('paddingBottom')} } catch (e) { return {} }
@@ -6221,7 +6285,7 @@ function targetAhead() {
 }
 /* what the HUD needs of it */
 function touchHud(cam) {
-	const on = touchShown(), T = game.touch, out = {touch: on, touchUI: on ? touchLayout() : null};
+	const on = touchFlight(), T = game.touch, out = {touch: on, touchUI: on ? touchLayout() : null};
 	if (on) { out.touchState = T; out.touchOpacity = game.settings.touch.opacity; out.touchOn = {cruise: game.cruise.on, gear: game.gear, fa: s.fa, missile: game.locked, radial: !!game.radial, dock: !!game.clearance, talk: !!(chat.voice && chat.talkId != null)} }
 	if (T.lookYaw || T.lookPitch) { const p = project(cam, add(cam.p, mul(Fl.forward(s), 1e6))); out.nose = {x: p.x, y: p.y, on: p.z > 0} }
 	if (game.radial && game.radial.touch) { const L = radialList(); out.radial = {touch: true, rects: Tc.radialRects(W, Hh, L.length), items: L.map(([id, name]) => { const v = radialOn(id); return {name: tr(name), on: v, onText: v == null ? '' : tr(v ? 'On' : 'Off')} })} }
@@ -6257,6 +6321,7 @@ function pointers() {
 		if (e.pointerType != 'touch') game.ptrTouchAt = performance.now();   /* (a mouse press taken as a touch: not a click as well) */
 		/* the touch radial menu: an item tapped runs it; anywhere else closes it */
 		if (game.radial && game.radial.touch) { const L = radialList(), i = Tc.radialHit(Tc.radialRects(W, Hh, L.length), p); game.radial = null; if (i >= 0) L[i][2](); return }
+		if (bigOn()) return;
 		const r = Tc.down(Tt, touchLayout(), p, e.pointerId);
 		if (r.act) touchAct(r.act, e.pointerId);
 	});
