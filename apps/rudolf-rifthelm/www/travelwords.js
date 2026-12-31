@@ -251,6 +251,14 @@ const LIST = {
 	"No ship in cruise that the cruisebreaker can hold": ["No hay nave en crucero que el rompecruceros pueda retener", "Nenhuma nave em cruzeiro que o quebra-cruzeiro consiga segurar", "Aucun vaisseau en croisière que le brise-croisière puisse tenir", "Kein Schiff im Reiseflug, das der Reiseflugbrecher halten kann", "Нет корабля на крейсерском ходу, который перехватчик может удержать", "没有巡航中的舰船可被巡航阻断器抓住", "巡航ブレーカーで捕捉できる巡航中の船がありません", "순항 차단기로 붙잡을 수 있는 순항 중인 함선이 없습니다"],
 	"Helm: coming about to break {ship} out of cruise": ["Timón: virando para sacar a {ship} del crucero", "Leme: a virar para tirar {ship} do cruzeiro", "Barre : virement pour sortir {ship} de croisière", "Ruder: drehe bei, um {ship} aus dem Reiseflug zu holen", "Руль: разворот, чтобы выбить {ship} с крейсерского хода", "舵手：转向以将{ship}拉出巡航", "操舵：{ship}を巡航から引き出すため回頭します", "조타: {ship}을(를) 순항에서 끌어내기 위해 선회합니다"],
 	"Helm: could not bring the cruisebreaker to bear": ["Timón: no se pudo apuntar el rompecruceros", "Leme: não foi possível apontar o quebra-cruzeiro", "Barre : impossible de pointer le brise-croisière", "Ruder: konnte den Reiseflugbrecher nicht ausrichten", "Руль: не удалось навести перехватчик", "舵手：无法让巡航阻断器对准", "操舵：巡航ブレーカーを向けられませんでした", "조타: 순항 차단기를 겨누지 못했습니다"],
+	/* (a big ship by touch: the big ships' plan, Part 9) */
+	"Ship orders": ["Órdenes de la nave", "Ordens da nave", "Ordres du vaisseau", "Schiffsbefehle", "Приказы кораблю", "舰船指令", "艦への命令", "함선 명령"],
+	"Lock": ["Fijar", "Fixar", "Verrouiller", "Aufschalten", "Захват", "锁定", "ロック", "조준"],
+	"List": ["Lista", "Lista", "Liste", "Liste", "Список", "列表", "一覧", "목록"],
+	"Cruise": ["Crucero", "Cruzeiro", "Croisière", "Reiseflug", "Крейсерский ход", "巡航", "巡航", "순항"],
+	"Menu": ["Menú", "Menu", "Menu", "Menü", "Меню", "菜单", "メニュー", "메뉴"],
+	"Map": ["Mapa", "Mapa", "Carte", "Karte", "Карта", "地图", "マップ", "지도"],
+	"Pause": ["Pausa", "Pausa", "Pause", "Pause", "Пауза", "暂停", "一時停止", "일시 정지"],
 };
 const WORDS = {}; for (const en in LIST) { const by = WORDS[en] = {}; CODES.forEach((c, i) => { by[c] = LIST[en][i] }) }
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);

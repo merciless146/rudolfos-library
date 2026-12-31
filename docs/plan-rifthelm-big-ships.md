@@ -35,7 +35,17 @@ with its nose on its target, and all its guns are worked-out turrets; what it ch
 the page: a Large pirate on the pilot, and two big ships on each other. **Not yet tried one kind at a time, as item 2 asks:**
 patrols, raids and the story's big ships (they go through the same step); an assault's fleet keeps its own steering (its
 stations in the line) and has the worked-out turrets. The computer's big miners keep collecting as they do today: drones for
-them are not built. **Next: Part 9.**
+them are not built. 
+
+**Part 9 is built** (play.js `helmPad`, `helmHold`, `helmTouchBar`; tests/rifthelm_helmpad_browser_t.js). Touch: a tap selects,
+two taps order, a drag turns the view, two fingers pinch it, a long press (0.45 s) opens the orders where the finger is (on the
+drones' slot, what they take); the slots and the speed bar are pressed where they are, and a row of 44 px buttons has Orders,
+Lock, Stop, List, Cruise, Dock, Menu, Map and pause. A small ship's stick and FIRE buttons are not shown on a commanded ship.
+A controller: the left stick moves a pointer, A clicks (held: the orders), the right stick turns the view, the triggers are
+the speed, LB and RB walk the slots and D-pad up works the one chosen; B is Stop, X Lock, D-pad down the next locked target,
+left Approach, right the overview; with the orders or the overview open the D-pad walks them, A presses and B closes.
+Item 3: the prologue's ship is a small one, so nothing of its words changes.
+**Next: the switch** (the owner: "After Part 9"), with `bigRefit` run once for each pilot; then Parts 10 and 11.
 
 **The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
 1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".
