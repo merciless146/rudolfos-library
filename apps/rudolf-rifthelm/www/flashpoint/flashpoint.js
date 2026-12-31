@@ -149,6 +149,7 @@ function chooseCareer(home) {
 /* the mercenary's own screen: who they are, their money and standing, their home power's wars as the galaxy has them */
 function home() {
 	{ const ended = tourCheck(); if (ended) { tourEnd(ended, home); return } }
+	{ const got = owedCheck(); if (got) { owedPaid(got, home); return } }
 	{ const x = retainerCheck(); if (x) { retainerNote(x, home); return } }
 	const m = game.m, o = F.byId(m.origin), code = o.currency.code, day = Math.floor(game.gal.day);
 	const wars = F.wars().filter(w => w.a == o.id || w.b == o.id), ev = game.gal.world.warEvents;
@@ -161,6 +162,7 @@ function home() {
 		+ '<h2 class="org-h">' + esc(tr('Wars of {p}', {p: o.name.replace(/^The /, '')})) + '</h2><div class="fp-wars" id="fpWars">' + (warRows || '<p class="small">' + esc(tr('At peace.')) + '</p>') + '</div>'
 		+ (m.retainer ? '<p class="small" id="fpRetHome">' + esc(tr('Retained by {p}.', {p: tr(F.byId(m.retainer.p).name).replace(/^The /, '')})) + '</p>' : '')
 		+ (m.tour ? '<p class="small" id="fpTourHome">' + esc(tr('On tour for {p}: the assault on {w}.', {p: tr(F.byId(m.tour.side).name).replace(/^The /, ''), w: m.tour.world})) + '</p>' : '')
+		+ m.owed.map(x => '<p class="small fp-tourline fp-owed">' + esc(tr('Waiting for you at any port of {p}: {a}, the completion bonus for the assault on {w}.', {p: shortOf(x.p), a: money(x.code, x.n), w: x.world})) + '</p>').join('')
 		+ '<dl class="fp-dl"><dt>' + esc(tr('Battles')) + '</dt><dd id="fpRec">' + esc(tr('{b} fought, {w} won · {k} kills · {r} revives', {b: m.rec.battles, w: m.rec.wins, k: m.rec.kills, r: m.rec.revives})) + '</dd></dl>'
 		+ '<p class="small">' + esc(tr('The war record is the galaxy\'s: what pilots do in Rifthelm moves these fronts.')) + '</p>',
 		[[tr('Contracts'), contracts, true, 'fpContracts'], [tr('Play together'), () => Lb.together(), false, 'fpTogether'], [tr('Travel'), () => travel(home), false, 'fpTravelHome'], [tr('Fitting'), () => fitting(null), false, 'fpFitting'], [tr('Market'), () => Shop.open(null, home), false, 'fpMarket'], [tr('Settings'), () => settings(0), false, 'fpSettingsHome'], [tr('Mercenaries'), () => { location.search = new URLSearchParams(Object.assign(Object.fromEntries(new URLSearchParams(location.search)), {mercs: '1'})).toString() }, false, 'fpMercs'],
@@ -198,10 +200,12 @@ function travel(back) {
 	const m = game.m, day = Math.floor(game.gal.day), places = Mk.places(m), nm = id => tr(F.byId(id).name).replace(/^The /, '');
 	const who = p => { const H = Mk.hosts(p, m, day), own = H.find(h => h.role == 'owner'), rest = H.filter(h => h.role != 'owner');
 		return (own ? tr('{p} hires here', {p: nm(own.id)}) : tr('No power holds it')) + (rest.length ? ' · ' + tr('a few contracts from {l}', {l: rest.map(h => nm(h.id)).join(', ')}) : '') };
+	/* (Stage D, Part D10) the bonus that waits there */
+	const owedAt = p => { const h = Mk.station(p).holder; return m.owed.filter(x => x.p == h).map(x => '<span class="fp-as fp-owed">' + esc(tr('Your completion bonus waits here: {a}', {a: money(x.code, x.n)})) + '</span>').join('') };
 	const pic = p => { const st = Mk.station(p), o = F.byId(st.holder || p.id); return o && o.kind == 'major' ? imgOf(o, 16) : '' };
 	card('<h1 id="ovT">' + esc(tr('Travel')) + '</h1><p class="small">' + esc(tr('Going to another port takes two hours. Its holder offers its contracts there, and its allies and the powers near it a few of theirs; its market is there too.')) + '</p>'
 		+ '<p id="fpHere"><b>' + pic(m.port) + esc(tr('You are at {p}', {p: Shop.where()})) + '</b><br><span class="small">' + esc(who(m.port)) + '</span></p>'
-		+ '<div class="fp-offers" id="fpPlaces">' + places.map((p, i) => '<button class="fp-offer fp-place" data-p="' + i + '"><b>' + pic(p) + esc(Shop.where(p)) + '</b><span>' + esc(who(p)) + '</span><span class="pay">' + esc(tr('Go: two hours')) + '</span></button>').join('') + '</div>',
+		+ '<div class="fp-offers" id="fpPlaces">' + places.map((p, i) => '<button class="fp-offer fp-place" data-p="' + i + '"><b>' + pic(p) + esc(Shop.where(p)) + '</b><span>' + esc(who(p)) + '</span>' + owedAt(p) + '<span class="pay">' + esc(tr('Go: two hours')) + '</span></button>').join('') + '</div>',
 		[[tr('Back'), back || home, false, 'fpBack']]);
 	$('ovBody').onclick = async e => { const b = e.target.closest('button[data-p]'); if (!b) return; $('ovBody').onclick = null; arrived = await Shop.go(places[+b.dataset.p]); home() };
 	const f = $('ovBody').querySelector('button[data-p]'); (f || $('fpBack')).focus();
@@ -235,19 +239,25 @@ function retainerOffer(day, ev) { const m = game.m; if (m.retainer) return [];
 const asStore = () => game.gal.world.assaults || (game.gal.world.assaults = []), asCol = () => game.gal.world.colonies || [];
 const asAll = day => As ? As.all(day, game.gal.world.warEvents, asStore(), asCol()) : [];
 /* (0.18.0, Part 2d items 1 and 5) a tour's end: when its assault is over, the completion bonus (TOUR_SU) if it ended in the
-   employer's favour, in their currency at the day's rate; nothing if not. Returns what happened, or null while it runs */
+   employer's favour, in their currency at the day's rate; nothing if not. (Stage D, Part D10; Part 2d item 5) Paid at once at a
+   port of the employer's; if the mercenary has moved on, it waits for them at any of its ports (merc.js owe). Returns what happened, or null while it runs */
 function tourCheck() {
 	const m = game.m, t = m.tour; if (!t || !As) return null; const day = Math.floor(game.gal.day), ev = game.gal.world.warEvents;
 	As.settle(asStore(), ev, day); const a = asAll(day).find(x => x.id == t.a);
 	if (a && (a.state.open || (!a.state.res && day < a.from))) return null;
 	const res = a && a.state.res, won = !!(res && res.winner == t.side), paid = won ? Math.round(TOUR_SU * E.rate(t.code, day, {events: ev})) : 0;
-	if (paid) { m.wallet[t.code] = (m.wallet[t.code] || 0) + paid; m.rec.paidSU += TOUR_SU }
-	m.tour = null; return {t, won, paid, how: res ? res.how : null} }
+	const holder = Mk.station(m.port).holder, waits = paid > 0 && holder != t.side;
+	if (paid) { M.owe(m, {p: t.side, code: t.code, n: paid, su: TOUR_SU, world: t.world}); M.collect(m, holder) }
+	m.tour = null; return {t, won, paid, waits, how: res ? res.how : null} }
 /* the card for it, then on to next() */
 async function tourEnd(r, next) { await persist(); const emp = F.byId(r.t.side), short = tr(emp.name).replace(/^The /, '');
 	card('<h1 id="ovT">' + esc(tr('Your tour is over')) + '</h1><p class="small">' + esc(tr(r.won ? (r.how == 'sunk' ? 'The assault on {w} is won: the enemy\'s capital ship went down.' : 'The assault on {w} is won: our ship came through it in better shape.') : 'The assault on {w} is lost.', {w: r.t.world})) + '</p>'
-		+ '<dl class="fp-dl" id="fpTourEnd"><dt>' + esc(tr('Battles on the tour')) + '</dt><dd>' + r.t.n + ' · ' + r.t.su.toLocaleString(I18.locale()) + ' SU</dd><dt>' + esc(tr('Completion bonus')) + '</dt><dd>' + esc(r.won ? money(r.t.code, r.paid) + ' (' + TOUR_SU.toLocaleString(I18.locale()) + ' SU)' : tr('none: {p} lost the assault', {p: short})) + '</dd></dl>',
+		+ '<dl class="fp-dl" id="fpTourEnd"><dt>' + esc(tr('Battles on the tour')) + '</dt><dd>' + r.t.n + ' · ' + r.t.su.toLocaleString(I18.locale()) + ' SU</dd><dt>' + esc(tr('Completion bonus')) + '</dt><dd>' + esc(r.waits ? tr('{a} ({s} SU), waiting for you at any port of {p}', {a: money(r.t.code, r.paid), s: TOUR_SU.toLocaleString(I18.locale()), p: short}) : r.won ? money(r.t.code, r.paid) + ' (' + TOUR_SU.toLocaleString(I18.locale()) + ' SU)' : tr('none: {p} lost the assault', {p: short})) + '</dd></dl>',
 		[[tr('Done'), next, true, 'fpDone']]); $('fpDone').focus() }
+/* (Stage D, Part D10) what waited at this port, paid on arriving; and the card that says so */
+function owedCheck() { const got = M.collect(game.m, Mk.station(game.m.port).holder); return got.length ? got : null }
+async function owedPaid(got, next) { await persist();
+	card('<h1 id="ovT">' + esc(tr('Your completion bonus')) + '</h1>' + got.map(x => '<p class="small fp-owedpaid">' + esc(tr('{p} paid your completion bonus for the assault on {w}: {a} ({s} SU).', {p: shortOf(x.p), w: x.world, a: money(x.code, x.n), s: x.su.toLocaleString(I18.locale())})) + '</p>').join(''), [[tr('Done'), next, true, 'fpDone']]); $('fpDone').focus() }
 /* (0.23.0) one war's contracts for a side: a battle in each assault under way, and the front's systems nearest to changing
    hands with no assault there */
 function warOffers(w, side, day, ev, live) {
@@ -388,6 +398,7 @@ const buildOf = id => { const p = F.byId(id); return p && p.species && p.species
 function hashStr(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
 function contracts() {
 	const ended = tourCheck(); if (ended) { tourEnd(ended, contracts); return }
+	{ const got = owedCheck(); if (got) { owedPaid(got, contracts); return } }
 	{ const x = retainerCheck(); if (x) { retainerNote(x, contracts); return } }
 	const list = offers(), m = game.m, t = m.tour;
 	/* (0.18.0) an assault's battle: its day and the two ships' hulls; a tour: what it is and its bonus */

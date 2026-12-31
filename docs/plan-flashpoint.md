@@ -484,7 +484,8 @@ raiders, a team battle over three points for three or four), loot and security (
 raids do; either way the colony's security counts it), and a colony treasury paying the defenders. Its first part, Rifthelm
 0.9.46: the treasury (a share of each season's trade) and the galaxy's record of ground defences (`world.defence`), counted
 towards the colony's security. Not yet: security's contracts and battles; hazard pay (with orbit, Part 5 item 6); fines
-(friendly fire is off against bots); the bonus waiting at the employer's port (paid wherever the mercenary is).
+(friendly fire is off against bots). (Since Stage D, Part D10, a tour's
+bonus waits at the employer's port if the mercenary has moved on: `merc.js` `owe`, `collect`.)
 Proposed 2026-12-13 for the owner's word, on Rifthelm's money (its "Money" section): every amount is reckoned in SU
 and paid in a currency at the day's rate. Numbers marked *start* are tuned in play.
 1. **Contracts are how a mercenary is hired.** A power's or a faction's contract board (at its ports, and on the war

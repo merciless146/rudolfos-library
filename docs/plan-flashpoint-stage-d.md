@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`) and turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) built, all below; its other gaps are next, the bonus that waits at the employer's port first, then the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`) built, all below; its last gaps are next, the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -460,6 +460,15 @@ on a 4K screen, and from 124 m through a sight that shows 20 degrees.
   strike. A wreck stays a wreck for that battle. One that is nobody's can be wrecked too, before the enemy has it;
 - *the bots take none,* so a battle of bots goes as it did, step for step, and the battles weighed with them stand. The enemy's they fire at when they see no soldier. So only a side
   with people on it has turrets: a small help to people against bots. To have the bots take them as well, the battles would be weighed again.
+
+**The bonus that waits at the employer's port (2026-12-31).** `merc.js` `owe` and `collect`; Part 2d item 5 as written: "waiting at the next port of the employer if the
+mercenary has moved on". Choices, for the owner to overrule:
+- *moved on* is being at a port the employer doesn't hold when the tour's end is told. A battle for the employer leaves the mercenary at a port of theirs, so whoever stays is paid
+  at once, as before;
+- *where:* any port of that power, its capital (on Travel's list) or one behind a front (after a battle for it). Paid on arriving, once, with a card that says so;
+- *how much:* 1,500 SU at the rate of the day the tour's end is told, fixed then: waiting neither gains nor loses by the currency;
+- *how long:* for good. A power the mercenary is Hostile with keeps it until they may land there again, or until a battle for it takes them there;
+- *told* on the tour's last card, on the mercenary's own screen and beside the port on Travel. A retainer's stipend is paid weekly wherever they are, as Part 2d has it.
 
 ### Item 3: the games check
 
