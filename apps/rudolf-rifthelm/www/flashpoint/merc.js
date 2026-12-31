@@ -12,6 +12,7 @@
    home capital at first, fp-market.js portOk), and the ids of their black-market listings not yet settled; (0.18.0,
    0.19.0) a tour and a retainer; (0.22.0) their standing with independent colonies (cols: {colony id: standing},
    fp-colony.js), which are no faction of reputation.js's.
+   (Stage D, Part D10) owed: the completion bonuses that wait at an employer's port.
    (Stage D, Part D9) trades: the trades with other people that are not settled yet (fp-trade.js records).
    unpack() checks everything and gives null for anything it can't trust.
    GPL-2.0-or-later. ===== */
@@ -34,7 +35,7 @@ function make(id, originId, o, day) {
 	o = o || {};
 	const P = R.newPlayer(originId);
 	return Object.assign({mv: MV, id, name: Ca.cleanName(o.name), diff: Ca.DIFF[o.diff] ? o.diff : 'pilot', origin: P.origin, species: P.species, rep: P.rep, cols: {}, mats: {}, tour: null, retainer: null, start: P.start,
-		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0, trades: []}, Gr.starting(P.origin));
+		wallet: P.wallet, day: num(day) ? Math.floor(day) : 0, made: num(day) ? Math.floor(day) : 0, rec: newRec(), opts: newOpts(), port: Mk.capital(P.origin), lists: [], lseq: 0, trades: [], owed: []}, Gr.starting(P.origin));
 }
 const pack = m => JSON.parse(JSON.stringify(m));
 function unpack(raw) {
@@ -44,7 +45,7 @@ function unpack(raw) {
 	return Object.assign({mv: MV, id: raw.id, name: Ca.cleanName(raw.name), diff: Ca.DIFF[raw.diff] ? raw.diff : 'pilot', origin: raw.origin, species: typeof raw.species == 'string' ? raw.species : '',
 		rep: nums(raw.rep), cols: Fc.clean(raw.cols), mats: nums(raw.mats), tour: tourOf(raw.tour), retainer: retOf(raw.retainer), start: nums(raw.start),   /* (0.15.0: mats, Bulwark's materials) */ wallet: nums(raw.wallet), day: num(raw.day) ? raw.day : 0, made: num(raw.made) ? raw.made : 0,
 		rec: Object.assign(newRec(), pick(nums(raw.rec), Object.keys(newRec()), 0, 1e9)), opts: Object.assign(newOpts(), pick(nums(raw.opts), ['sens', 'vol'], 0.1, 3), obj(raw.opts) && (raw.opts.shoulder === 1 || raw.opts.shoulder === -1) ? {shoulder: raw.opts.shoulder} : {}, obj(raw.opts) && typeof raw.opts.fp == 'boolean' ? {fp: raw.opts.fp} : {}),
-		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0, trades: Tx.records(raw.trades)}, gear);
+		port: Mk.portOk(raw.port, raw.origin), lists: Array.isArray(raw.lists) ? raw.lists.filter(x => typeof x == 'string' && x.startsWith(raw.id + ':')).slice(-50) : [], lseq: Number.isInteger(raw.lseq) && raw.lseq >= 0 ? raw.lseq : 0, trades: Tx.records(raw.trades), owed: owedOf(raw.owed)}, gear);
 }
 /* (0.18.0, Part 2d item 1) a tour under way: its assault, war, system, world, the side and its currency, from when, the battles
    fought on it and their pay in SU; null if none or not sound */
@@ -55,6 +56,15 @@ function tourOf(t) { const str = (v, n) => typeof v == 'string' && v.length > 0 
    fought for it and their 15% in SU; null if none or not sound */
 function retOf(r) { if (!obj(r) || typeof r.p != 'string' || !F.byId(r.p) || typeof r.code != 'string' || r.code.length > 8 || !num(r.from) || !num(r.paid)) return null;
 	return {p: r.p, code: r.code, from: Math.floor(r.from), paid: Math.floor(r.paid), n: num(r.n) ? Math.max(0, Math.floor(r.n)) : 0, su: num(r.su) ? Math.max(0, Math.round(r.su)) : 0} }
+/* (Stage D, Part D10; Part 2d item 5) money a power owes the mercenary, waiting at its ports: {p: the power, code, n: in its currency,
+   at the rate of the day it was earned, su, world: the assault it is for}. owe() adds one; collect() pays into the wallet
+   what the holder of the port they are at (null at a free port) owes, and gives what was paid */
+const OWED = 50;
+function owedOf(L) { return !Array.isArray(L) ? [] : L.filter(x => obj(x) && typeof x.p == 'string' && F.byId(x.p) && typeof x.code == 'string' && x.code.length > 0 && x.code.length <= 8 && num(x.n) && x.n >= 1 && num(x.su) && x.su >= 0 && typeof x.world == 'string' && x.world.length <= 64)
+	.slice(-OWED).map(x => ({p: x.p, code: x.code, n: Math.round(x.n), su: Math.round(x.su), world: x.world})) }
+function owe(m, x) { m.owed = owedOf((m.owed || []).concat([x])) }
+function collect(m, holder) { const got = holder ? (m.owed || []).filter(x => x.p == holder) : []; if (!got.length) return got;
+	m.owed = m.owed.filter(x => x.p != holder); for (const x of got) { m.wallet[x.code] = (m.wallet[x.code] || 0) + x.n; m.rec.paidSU += x.su } return got }
 /* (0.3.0) the fittings and stock from a save: each fitting checked (fp-gear.js clean), at least the Standard one; the
    stock's keys known items, whole copies */
 function gearOf(raw) {
@@ -76,6 +86,6 @@ function summary(m) {
 function shiftDays(m, d) { if (!num(d) || d === 0) return m; m.day = (m.day || 0) + d; return m }
 /* the next free id: one more than the galaxy has ever handed out (save.js mseq) */
 function nextId(gal) { gal.mseq = (gal.mseq || 0) + 1; return 'm' + gal.mseq }
-const RiftMerc = {MV, MAX_FITS, fitting, gearOf, make, pack, unpack, summary, shiftDays, nextId, idOk, newRec, newOpts};
+const RiftMerc = {MV, MAX_FITS, owe, collect, fitting, gearOf, make, pack, unpack, summary, shiftDays, nextId, idOk, newRec, newOpts};
 if (isNode) module.exports = RiftMerc; else root.RiftMerc = RiftMerc;
 })(typeof window != 'undefined' ? window : globalThis);

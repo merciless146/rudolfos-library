@@ -2,8 +2,9 @@
    Part 5, items 1, 2 and 4), in Chromium (Playwright) as the Rudolf OS desktop opens it: an assault under way in a war on the
    board, its day and its ships' hulls; a tour of it offered, taken (asked first); its battle first on the board, starting with the
    hulls the assault left; the battle in the war's record (its effort on the slip, the hulls carried over); the tour's end and its
-   completion bonus; another contract ending a tour (asked first); a tour kept in the save; no errors.
-     node tests/flashpoint_tours_browser_t.js [PORT] */
+   completion bonus; another contract ending a tour (asked first); a tour kept in the save; (Stage D, Part D10) a tour
+   won after its mercenary moved on: the bonus waits at the employer's ports, is told at home and on Travel, and is paid there once; no errors.
+     node tests/flashpoint_tours_browser_t.js [PORT] [SCREENSHOT DIR] */
 const {chromium} = require('playwright');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -80,7 +81,26 @@ const errs = [];
 		const q2 = await f.evaluate(() => document.getElementById('fpSure').textContent); await f.click('#fpYes'); f = await until(() => !!document.getElementById('fpDeploy'));
 		const t3 = await f.evaluate(() => FpDebug.game.m.tour);
 		ok('6. a tour kept in the save; another contract taken on it asks first, then ends it', t2 >= 0 && sv && sv.tour && sv.tour.a && /ends your tour/i.test(q2) && t3 == null, {t2, svTour: sv && sv.tour, q2, t3});
-		ok('7. no errors', errs.length == 0, errs.slice(0, 5));
+		/* (Stage D, Part D10) moved on to a free port with a tour running, the assault won meanwhile by others */
+		await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpOffers')); await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpTravelHome'));
+		const go = async pick => { await f.click('#fpTravelHome'); f = await until(() => !!document.getElementById('fpPlaces')); await shot('travel'); const i = await f.evaluate(k => RiftFpMarket.places(FpDebug.game.m).findIndex(p => k == 'free' ? p.k == 'free' : k == 'other' ? p.k == 'cap' && p.id != window.EMP : p.k == 'cap' && p.id == window.EMP), pick);
+			const row = await f.evaluate(i => document.querySelector('#fpPlaces button[data-p="' + i + '"]').textContent, i); await f.click('#fpPlaces button[data-p="' + i + '"]'); await until(() => !document.getElementById('fpPlaces')); f = await until(() => !!document.getElementById('fpDone') || !!document.getElementById('fpArrived')); return row };
+		const T = await f.evaluate(() => { const g = FpDebug.game, w = RiftFactions.wars().find(w => w.a == g.m.origin || w.b == g.m.origin), sys = w.systems.find(s => RiftAssaults.fpWorlds(s.star).length && !g.gal.world.assaults.some(a => a.system == s.id)), day = Math.floor(g.gal.day), side = g.m.origin; window.EMP = side;
+			const a = RiftAssaults.open(g.gal.world.assaults, g.gal.world.warEvents, {war: w.id, system: sys.id, world: RiftAssaults.fpWorlds(sys.star)[0].name, side, attack: true, day}, []);
+			g.m.tour = {a: a.id, war: w.id, system: sys.id, world: a.world, side, code: RiftFactions.byId(side).currency.code, from: day, n: 1, su: 900}; window.TA = a; return {code: g.m.tour.code, world: a.world} });
+		await go('free');
+		const w1 = await f.evaluate(c => { const g = FpDebug.game; RiftAssaults.battle(g.gal.world.assaults, g.gal.world.warEvents, window.TA, {id: 'tt', side: window.EMP, won: true, mode: 'koth', hull: {A: 0.6, B: 0}, day: Math.floor(g.gal.day)}); return [g.m.wallet[c] || 0, g.m.rec.paidSU] }, T.code);
+		await f.click('#fpContracts'); f = await until(() => !!document.getElementById('fpTourEnd')); await shot('tour-end-waits');
+		const e1 = await f.evaluate(c => { const m = FpDebug.game.m; return {text: document.getElementById('fpTourEnd').textContent, tour: m.tour, w: [m.wallet[c] || 0, m.rec.paidSU], owed: m.owed} }, T.code), sv1 = await pg.evaluate(() => SAVES['rifthelm-merc-1'].owed);
+		ok('7. a tour won after moving on to a free port: its bonus is not paid but waits at the employer\'s ports, and is in the save', e1.tour === null && /1,500 SU\), waiting for you at any port of /.test(e1.text) && String(e1.w) == String(w1) && e1.owed.length == 1 && e1.owed[0].world == T.world && sv1 && sv1.length == 1 && sv1[0].n == e1.owed[0].n, {e1, w1, sv1});
+		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpOffers')); await f.click('#fpBack'); f = await until(() => !!document.getElementById('fpMoney')); await shot('home-waits');
+		const h1 = await f.evaluate(() => [...document.querySelectorAll('.fp-owed')].map(x => x.textContent)); const rowO = await go('other'), o1 = await f.evaluate(c => ({w: FpDebug.game.m.wallet[c] || 0, n: FpDebug.game.m.owed.length, card: !!document.querySelector('.fp-owedpaid')}), T.code);
+		ok('8. home says what waits and where; at another power\'s capital it goes on waiting', h1.length == 1 && /^Waiting for you at any port of .+ the completion bonus for the assault on /.test(h1[0]) && h1[0].includes(T.world) && !/waits here/.test(rowO) && o1.w == w1[0] && o1.n == 1 && !o1.card, {h1, rowO, o1});
+		const rowE = await go('emp'); await shot('paid'); const p1 = await f.evaluate(c => ({t: (document.querySelector('.fp-owedpaid') || {}).textContent, w: [FpDebug.game.m.wallet[c] || 0, FpDebug.game.m.rec.paidSU], n: FpDebug.game.m.owed.length}), T.code), sv2 = await pg.evaluate(c => [SAVES['rifthelm-merc-1'].wallet[c], SAVES['rifthelm-merc-1'].owed.length], T.code);
+		await f.click('#fpDone'); f = await until(() => !!document.getElementById('fpArrived')); await f.click('#fpContracts'); f = await until(() => !!document.getElementById('fpOffers'));
+		const p2 = await f.evaluate(c => FpDebug.game.m.wallet[c], T.code), sum = w1[0] + e1.owed[0].n;
+		ok('9. Travel marks the employer\'s capital; arriving there pays it, once, says so, and saves it', /Your completion bonus waits here: /.test(rowE) && / paid your completion bonus for the assault on .+1,500 SU/.test(p1.t || '') && p1.w[0] == sum && p1.w[1] == w1[1] + 1500 && p1.n == 0 && sv2[0] == sum && sv2[1] == 0 && p2 == sum, {rowE, p1, sv2, p2, sum});
+		ok('10. no errors', errs.length == 0, errs.slice(0, 5));
 	} catch (e) { ok('the test ran', false, String(e && e.stack || e)) }
 	finally { await br.close(); srv.kill(); fs.rmSync(W, {recursive: true, force: true}) }
 	console.log(`\n${P} passed, ${F} failed`); process.exit(F ? 1 : 0);
