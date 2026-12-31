@@ -370,7 +370,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) and on the 31st (`notes/fp-fe-games8.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`) built, all below; its last gaps are next, the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -557,6 +557,13 @@ front outside any assault: it can be fought there again, both ships whole, for t
 are other tracks': one of voice's (a touch button missing beside the talk mark; track FC), `rifthelm_carrierguest` 3 (known), and `rifthelm_padnav` 21 (track rt).
 
 **Read on 2026-12-30:** green at the last three runs that finished (4903d35, 5022ed6, 2093f2a); the ones between were ended by the next merge.
+
+**A ninth time, 2026-12-31** (green at 7011a28, 7705697 and ec0a521, red at 06ffe6f and ee53c31; both failed runs read; `notes/fp-fe-games8.md`):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_carrierdeck` 9 | 2 runs of 2 | the test: a save asked for while another is under way follows it up to a second later, and the test read the last one 0.15 s after asking (seen here with its waits before that made shorter: the old test fails 2 times of 2, the new one passes) | it waits until the game has no save left to write, then checks what it did |
+| `rifthelm_carrierguest` 3 | 1 run of 2, and now and then since 2026-12-29 | **the game**: one who joins a wing is told alone who may dock on the host's carrier. If the owner closed the deck before the wing's next word (once a second), that was the same as the last word from before they joined, so it was not sent, and the guest was still given a pad | after someone is told alone, the wing is told whole again; `rifthelm_carrierguest` 2a does the three things in a row, and fails without it |
 
 The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
 green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder (#411).
