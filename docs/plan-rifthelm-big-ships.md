@@ -23,7 +23,11 @@ chance (*start* 4% a second each) and not by aimed shots; the bay's drones are a
 miners get drones in Part 8, with the rest of the computer's big ships. **Part 7, items 1 to 3, are built** (play.js `helmGo`, tests/rifthelm_helmgo_browser_t.js): Dock (or Land), Cruise to
 and Jump as orders from the menu and the keys, carried out by the helm with no Autopilot Computer aboard; and outfit.js
 `bigRefit` (tests/rifthelm_bigrefit_t.js), which is written and checked but **run for no save yet**: it runs once for each
-pilot when the switch is turned on. **Next: Part 7, item 4,** the cruisebreaker by order.
+pilot when the switch is turned on. **Part 7, item 4, is built** (play.js `helmBreak`, tests/rifthelm_helmbreak_t.js with its table): Break,
+from the wheel (a big ship has no key for it), turns the ship on to a ship in cruise, keeps pace with it and fires; the contest is flown
+by the helm from both seats with the hand the computer's pilots have (cruisers.js `chase` and `slip`, at 1, *start*), so it is
+worked out from the two ships' turning, the breaker's grade and their sizes, with the same ends as today. Evading is the
+helm's own, without an order: the cruise key yields, or lets go, as for any pilot. **Part 7 is done. Next: Part 8.**
 
 **The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
 1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".
