@@ -20,7 +20,11 @@ const {start, ok, done} = require('./cruise_harness.js');
 		ok('3. once only: asked again, nothing more is paid', a.flag == 1 && a.again == 0, a);
 		const b = await f.evaluate(() => { const D = RiftDebug, g = D.game; D.useShip('warden'); D.step(2); const B = RG.bindings(), big = {on: D.bigOn(), helm: !!g.hudData.helm, pitch: B.pitchDown.length, ap: D.apFitted(), offered: RiftOutfit.BIGSW.on}; D.useShip('kestrel'); D.step(2); const B2 = RG.bindings(); return {big, small: {on: D.bigOn(), helm: !!g.hudData.helm, pitch: B2.pitchDown.length}} });
 		ok('4. with nothing in the address, a big ship is commanded and a small one is flown', b.big.on && b.big.helm && b.big.pitch == 0 && b.big.ap && b.big.offered && !b.small.on && !b.small.helm && b.small.pitch > 0, b);
-		ok('5. no errors', !g.errs.length, g.errs);
+		/* the Controls screen of a commanded ship (Part 11) */
+		const h = await f.evaluate(() => { const D = RiftDebug; D.useShip('warden'); D.step(2); D.helpOpen(); const b = document.getElementById('ovBody') || document.body, rows = [...b.querySelectorAll('table tr')].map(r => [...r.children].map(c => c.textContent)), big = [...b.querySelectorAll('p.bighelp')].map(p => p.textContent.split(':')[0]), small = [...b.querySelectorAll('p.small')].filter(p => /^Mouse: the left button fires/.test(p.textContent)).map(p => p.hidden);
+			const r1 = {n: rows.length, unbound: rows.filter(r => /Unbound/.test(r[0])).length, approach: rows.some(r => /Approach/.test(r[1])), pitch: rows.some(r => /^Pitch/.test(r[1])), big, small}; RG.resume && RG.resume(); return r1 });
+		ok('5. its Controls screen lists its own actions, none of a small ship\'s that it has no key for, and its own paragraphs', h.n > 10 && h.unbound == 0 && h.approach && !h.pitch && h.big.join() == 'Commanding,Weapons,Going places,Collector drones,Orbital Strike Suite,Gamepad,Touch' && h.small.every(Boolean), h);
+		ok('6. no errors', !g.errs.length, g.errs);
 	} catch (e) { ok('threw', false, String(e.stack || e).slice(0, 900)) } finally { await g.close() }
 	done();
 })();

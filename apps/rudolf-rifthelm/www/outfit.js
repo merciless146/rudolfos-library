@@ -63,6 +63,8 @@ const CAT = {
 	scoop: {cat: 'internal', name: 'Hydrogen scoop', grades: 'CBA', sizes: [1, 6], price: 5000, draw: 0.4, text: 'Fills the fuel cells near a star, in cruise: the closer, the faster and the hotter'},
 	shield: {cat: 'internal', name: 'Shield generator', grades: 'CBA', sizes: [1, 7], price: 2200, draw: 0.5, text: 'Shields'},
 	armour: {cat: 'internal', name: 'Armour plating', grades: 'CBA', sizes: [1, 7], price: 1500, draw: 0, text: 'More hull'},
+	/* (the Orbital Strike Suite: orbit.js OSS; only L, XL and Capital hulls) */
+	oss: {cat: 'internal', name: 'Orbital Strike Suite', grades: 'C', sizes: [1, 1], price: 400000, draw: 0.2, big: true, text: 'Shows the strikes a ground battle asks for under an assault, and turns the ship\'s own weapons on them from low orbit'},
 	/* (collector drones: drones.js; only L, XL and Capital hulls, and offered only where big ships are commanded) */
 	collector: {cat: 'internal', name: 'Collector drone bay', grades: 'CBA', sizes: [2, 2], price: 16000, draw: 0.4, big: true, text: 'Drones that fetch canisters, ore, pods and salvage by themselves: 2 drones to 1.5 km, 5 to 3.75 km or 8 to 6 km by grade'},
 	refinery: {cat: 'internal', name: 'Refinery', grades: 'C', sizes: [1, 6], price: 6000, draw: 0.4, text: 'Refines mined ore into tonnes of cargo'},
@@ -265,6 +267,7 @@ function derive(ship, fit) {
 	{ const F = layout(ship).faces; out.hardFaces = F; out.gunFaces = fit.external.map((m, i) => m && CAT[m.id].weapon ? F[i] : null).filter((f, i) => fit.external[i] && CAT[fit.external[i].id].weapon) }   /* (0.7.9: which way each hardpoint, and each gun, faces) */
 	out.mining = fit.external.filter(m => m && (m.id == 'mining' || m.id == 'miningT')).length; out.tractor = fit.external.filter(m => m && (m.id == 'tractor' || m.id == 'tractorT')).length;
 	out.tractorT = fit.external.filter(m => m && m.id == 'tractorT').length;   /* (0.7.9: turreted ones reach twice as far) */
+	out.oss = BIGHULL.includes(ship.size) && ints.some(m => m.id == 'oss');
 	{ const cg = ints.filter(m => m.id == 'collector').map(m => m.grade).sort()[0]; out.collector = cg && BIGHULL.includes(ship.size) ? cg : null }   /* (the best bay's grade: A sorts first) */
 	out.refinery = ints.filter(m => m.id == 'refinery').reduce((t, m) => t + m.size + 1, 0);
 	out.phaser = ints.some(m => m.id == 'phaser');
