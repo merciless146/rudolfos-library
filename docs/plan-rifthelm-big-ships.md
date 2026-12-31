@@ -20,7 +20,19 @@ right button, the orders' menu and the wheel) and "Latch on to its hatch" on a l
 the game's modules have the grades C, B and A, not E to A, so the bay has those three (2 drones and 1.5 km, 5 and 3.75 km,
 8 and 6 km); a drone carries one canister or one piece of ore at a time; a ship that can fire downs drones on its hatch by a
 chance (*start* 4% a second each) and not by aimed shots; the bay's drones are all aboard after a load. The computer's big
-miners get drones in Part 8, with the rest of the computer's big ships. **Next: Part 7.** To know of what is built: the first-time lesson is one of the game's own
+miners get drones in Part 8, with the rest of the computer's big ships. **Part 7, items 1 to 3, are built** (play.js `helmGo`, tests/rifthelm_helmgo_browser_t.js): Dock (or Land), Cruise to
+and Jump as orders from the menu and the keys, carried out by the helm with no Autopilot Computer aboard; and outfit.js
+`bigRefit` (tests/rifthelm_bigrefit_t.js), which is written and checked but **run for no save yet**: it runs once for each
+pilot when the switch is turned on. **Next: Part 7, item 4,** the cruisebreaker by order.
+
+**The owner's answers of 2026-12-30 to "For the owner to decide"** (they replace what Parts 6 and 7 say where they differ):
+1. The switch is turned on **after Part 9**, not with Part 7, so that no one is left without controls: "After Part 9".
+2. The gimbal's extra price is paid back once: "Gimbal extra refunded once". A gimballed gun becomes its plain kind, which
+   trains by itself on a commanded ship; a turreted kind stays what it is. Outfitting then offers a big hull no gimballed gun.
+3. The tractor: "Tractor removed and refunded", at its full price.
+4. The Autopilot Computer: "L, XL, and Cap ships don't require an autopilot since their order-based flight mechanics fill
+   the gap." So it is taken out of a big hull's fit and paid back in full with the rest, and not offered to one after.
+5. Flying a big ship by hand: "No, orders only". No setting brings it back. It is this plan's "Breaks:". To know of what is built: the first-time lesson is one of the game's own
 first-time hints; a second click within 0.4 s is the "double click"; touch and a controller for big ships are Part 9, and
 cruise by the pointer Part 7; the helm's speed is against the port or the world the ship is at, as flight assist's is; a
 weapon group turned on in its slot stays on but fires nothing until Part 6; missiles, flares and the scans work from their

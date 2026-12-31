@@ -97,7 +97,12 @@ The answers:
    10 s for a Capital ship. It is out of the fight from the first blast (no more damage to deal or take), its cargo and
    pods leave during the run, and what it is worth is settled at the first blast, as today at the only one.
 
+## Decided since (2026-12-30)
+- A star's own sphere slows cruise as a world's does: the owner, "A star's sphere slows cruise too" (Part 3).
+- The last blast of a ship that breaks up hurts ships close by: the owner, "A ship's last blast hurts ships close by"
+  (Part 6, item 3, which said no). *Start*: damage falling to nothing at three hull lengths, by the hull's size; the
+  ship's own pods and cargo are not harmed by it.
+
 ## Open points for the owner
-1. Part 3's numbers, and whether a star's own sphere slows cruise as a world's does.
-2. Part 6, item 3: whether the last blast should hurt ships close by. The plan says no.
-3. The order of the parts. The plan's is the rules first (1 to 3), then the art (4 to 6).
+1. Part 3's numbers.
+2. The order of the parts. The plan's is the rules first (1 to 3), then the art (4 to 6).
