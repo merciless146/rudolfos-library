@@ -3,7 +3,7 @@
 The owner's handwritten notes of 2026-12-30 (four photographs), and the answers given the same day. Built after the big
 ships' plan (docs/plan-rifthelm-big-ships.md) is done: the owner, "Plan now, build after big ships".
 
-**Status (2026-12-31): Parts 1 and 2 are built, and Part 3's first item.**
+**Status (2026-12-31): Parts 1 to 3 are built** (the rules). Parts 4 to 6 (the art) are not.
 - **Part 1** (encounters.js `WARFIGHT`, `fightClasses`, `fightStrikes`; tests/rifthelm_noterules_t.js): an Encounter draws XS
   and S hulls, a Skirmish XS to L, a Battle every class; a player may bring any. Orbital strikes are for skirmishes and
   battles: today they are asked for only at an assault, which is a battle. A conflict zone of the wars has no ground of its
@@ -12,11 +12,19 @@ ships' plan (docs/plan-rifthelm-big-ships.md) is done: the owner, "Plan now, bui
 - **Part 2** (masslock.js `belt`, play.js `beltAt`): inside a ring's sheet (2 km of it) or a field's site (6 km of its middle),
   no cruise or jump charges for the pilot's ship, whatever its class, and a ship in cruise that enters one is dropped out.
   **Item 4 is not built:** the computer's ships are not held to it, since they do not yet know to fly clear first.
-- **Part 3, item 1** (scene.js `SOI`, `sphereOf`, `sphereAt`): every body's sphere, with the home system's table in the test.
-  **Items 2 to 4 are held back.** Tried: inside a sphere the cap as it was, past its edge the body letting go with the cube of
-  the distance. It made no run slower and runs between worlds about a third quicker, but three of the cruise's own checks
-  changed (the warrant scanner's three seconds, Low profile, a cruisebreaker's warning): the cruise's encounters are tuned
-  to today's limit. It needs a pass of its own over those, with the owner's word on how they should feel.
+- **Part 3 is built** (the owner, 2026-12-31, after it was held back: "Build"; scene.js `SOI`, `sphereOf`, `sphereAt`,
+  `cruiseLimit`; tests/rifthelm_noterules_t.js, rifthelm_cruisespheres_browser_t.js). Inside a body's sphere the cap is what it
+  was, the distance from its surface. Past the edge the body lets go: over two more of the sphere's width the cap rises
+  smoothly to three times the distance (`SOI.free`, `SOI.ramp`, *start*), and stays so. No run is slower; runs between the
+  home system's worlds are a quarter to a third quicker. The HUD says "Slowed in the sphere of NAME" in cruise.
+  **Why not the cube** first tried: ships in cruise see, scan and catch one another by how near their speeds are, and a limit
+  that leapt past a sphere left ships a little apart blind to each other. This one keeps the limit's shape.
+  **The cruise's own two scenario checks** (rifthelm_cruise_browser_t, rifthelm_cruisecontest_browser_t) are flown with the
+  freeing switched off: their scenes were laid out for the old limit and check the meetings, not the limit. The same meetings
+  (sight, the warrant scanner's three seconds, Low profile, a cruisebreaker's contest) are checked under the new limit, inside
+  a sphere and in free space, in rifthelm_cruisespheres_browser_t.
+  **Item 3's second half is not built:** the autopilot and the computer's ships use the new limit as they fly, but none of
+  their planning was changed for it.
 
 ## The owner's words
 

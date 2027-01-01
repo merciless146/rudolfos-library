@@ -576,7 +576,7 @@ function draw(ctx, W, H, h, t) {
 	h.chipRow = {x0: bx + 12, x1: chx - fitted.gap, max: tx - 8, n: fitted.items.length, of: chips.length, size: fitted.size};   /* (for the tests) */
 	if (sf) text(ctx, TT('GND') + ' ' + fmtSpeed(sf.vh) + (h.fa ? ' · ' + TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : ''), bx + 12, by + 110, {size: 11, col: C.muted});
 	else if (h.nextLeg) text(ctx, h.nextLeg, bx + 12, by + 110, {size: 11, col: C.cyan, weight: 600});
-	else text(ctx, h.fa ? TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : (h.thrustNote || TT('Thrust') + ' ' + Math.round(thr * 100) + '%'), bx + 12, by + 110, {size: 11, col: C.muted});
+	else text(ctx, h.sphereNote ? h.sphereNote : h.fa ? TT('Set') + ' ' + fmtSpeed(Math.max(0, thr) * h.vmax) : (h.thrustNote || TT('Thrust') + ' ' + Math.round(thr * 100) + '%'), bx + 12, by + 110, {size: 11, col: C.muted});
 	/* ---- (0.9.82) bottom left, beside the flight panel and the scanner: the target display, the navigation target's
 	   line above it. Where the scanner leaves no room beside the panel, it stands above the panels instead. On a
 	   phone it is inside the target's own box (below). ---- */

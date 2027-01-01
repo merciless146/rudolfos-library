@@ -461,8 +461,8 @@ const ringsNear = (scene, p) => scene.bodies.reduce((m, b) => b.ring ? Math.min(
    A body's sphere (m from its surface): a world's or a moon's is its distance from what it orbits times the 2/5 power of
    their masses' ratio, no less than SOI.least and no more than SOI.most of its own radii, nor more than SOI.share of that
    distance; a star's is SOI.star of its radii (a black hole's SOI.hole m at full size). *start* values.
-   These are the spheres only (Part 3, item 1): the limit below does not use them yet. */
-const SOI = {star: 60, hole: 5e9, least: 8, most: 400, share: 0.45, EARTH: 3.003e-6};
+   The limit below is theirs. */
+const SOI = {star: 60, hole: 5e9, least: 8, most: 400, share: 0.45, free: 3, ramp: 2, EARTH: 3.003e-6};
 const SOI_OF = new WeakMap();   /* (kept beside the bodies, not on them: a scene built twice is the same scene) */
 function sphereOf(scene, b) {
 	if (SOI_OF.has(b)) return SOI_OF.get(b); const keep = v => { SOI_OF.set(b, v); return v };
@@ -475,9 +475,20 @@ function sphereOf(scene, b) {
 /* whose sphere a point is in: of those it is inside, the one whose surface is nearest, which is the one that sets the cap:
    {body, d (m from its surface), R (its sphere), depth (0 at the edge, 1 at the surface)} or null */
 function sphereAt(scene, p) { let best = null; for (const b of scene.bodies) { const d = Math.max(0, len(sub(p, b.pos)) - b.radius), R = sphereOf(scene, b); if (d <= R && (!best || d < best.d)) best = {body: b, d, R, depth: 1 - d / R} } return best }
-/* (cruise's limit itself is still what it was: by the nearest surface, whosever. Making it the spheres' is Part 3's next step,
-   held back because the cruise's own encounters are tuned to this one: see the plan) */
-const cruiseLimit = (scene, p) => Math.min(CRUISE.cap, Math.max(CRUISE.min, CRUISE.k * Math.max(0, Math.min(nearest(scene, p).d, ringsNear(scene, p)))));
+/* cruise's limit (the owner's notes, 2026-12-30, and "Build", 2026-12-31): inside a body's sphere it is what it always was, a
+   metre a second for each metre from the surface, so it falls steadily and is lowest at low orbit. Past the sphere's edge the
+   body lets go: over SOI.ramp more of the sphere's width the cap rises smoothly to SOI.free times what it was, and stays that many times
+   it beyond, so between worlds a ship has its full speed that much sooner, and a small world, whose sphere is small, holds a
+   ship back over far less space than a big one. The limit's shape is kept on purpose (it still grows with the distance, only
+   faster): ships in cruise see, scan and catch one another by how near their speeds are, and a limit that leapt up past a
+   sphere (its cube was tried) left ships a little apart blind to each other. Stations and rings slow a ship as before. */
+function freeK(d, R) { if (d <= R) return 1; const x = Math.min(1, (d - R) / (SOI.ramp * R)), sm = x * x * (3 - 2 * x); return 1 + (SOI.free - 1) * sm }
+function cruiseLimit(scene, p) {
+	let lim = ringsNear(scene, p);
+	for (const b of scene.bodies) { const d = Math.max(0, len(sub(p, b.pos)) - b.radius), l = d * freeK(d, sphereOf(scene, b)); if (l < lim) lim = l }
+	for (const st of [scene.station, scene.drydock]) if (st) { const ds = len(sub(p, st.c)) - st.def.radius; if (ds < lim) lim = ds }
+	return Math.min(CRUISE.cap, Math.max(CRUISE.min, CRUISE.k * Math.max(0, lim)));
+}
 /* (0.9.92) and on the way to a low wake: a point in the open, where nothing else slows a ship, so it is slowed for as it
    would be for a surface; less the further off the nose, and not at all once past it */
 function cruiseLimitTo(scene, s, target) {

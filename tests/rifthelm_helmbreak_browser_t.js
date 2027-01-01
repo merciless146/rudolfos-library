@@ -5,6 +5,10 @@ const {start, ok, done} = require('./cruise_harness.js');
 (async () => {
 	const g = await start(+(process.argv[2] || 8931), {width: 1200, height: 720}, '&big'), f = g.f;
 	try {
+		/* (this scene was laid out for a limit that is the plain distance to the nearest surface; what it checks is the helm's Break,
+		   not the limit, so it is flown with the spheres' freeing switched off. A breaker's hold under the new limit is checked in
+		   rifthelm_cruisespheres_browser_t.js) */
+		await f.evaluate(() => { RiftScene.SOI.free = 1 });
 		const a = await f.evaluate(() => { const D = RiftDebug, g = D.game, h = RiftShips.hull('warden'), o = RiftOutfit.stock(h), i = RiftOutfit.layout(h).internal.findIndex((z, j) => z >= 3 && !(o.internal[j] && o.internal[j].id == 'shield')); o.internal[i] = {id: 'breaker', size: 3, grade: 'B'}; D.useShip('warden', o);
 			D.s.spec = RiftFlight.create(h, {p: D.s.p, q: D.s.q, v: [0, 0, 0]}).spec; window.said = re => g.msgs.map(m => m.text).filter(t => re.test(t)).length;
 			window.meet = (role, hull, secs, k, deg, o2) => { g.cruise.on = false; D.cru.K.C.list.length = 0; D.cru.K.C.contests = []; if (D.cru.K.me) D.cru.K.me.X = null; g.npcs.length = 0; g.driveRest = g.breakerRest = 0; g.thrown = null; g.vision = null; D.s.fa = true; g.msgs.length = 0; D.helm.brk = null; D.helm.go = null; D.helm.order = {k: 'stop'}; open0(); cruise(0.4); const c = ahead(role, hull, secs, k, deg, o2); D.step(2); return c };

@@ -288,6 +288,7 @@ const LIST = {
 	"weapons cooling": ["armas enfriándose", "armas a arrefecer", "armes en refroidissement", "Waffen kühlen ab", "орудия остывают", "武器冷却中", "武器冷却中", "무기 냉각 중"],
 	"Guns holding fire to cool": ["Armas en espera para enfriarse", "Armas em espera para arrefecer", "Canons en attente pour refroidir", "Geschütze halten zum Abkühlen", "Орудия молчат, остывая", "火炮停火冷却", "砲は冷却のため射撃待機", "포가 식히려고 사격 대기"],
 	"Guns firing again": ["Las armas vuelven a disparar", "As armas voltam a disparar", "Les canons tirent à nouveau", "Geschütze feuern wieder", "Орудия снова стреляют", "火炮恢复射击", "砲が射撃再開", "포 사격 재개"],
+	"Slowed in the sphere of {name}": ["Frenado en la esfera de {name}", "Abrandado na esfera de {name}", "Ralenti dans la sphère de {name}", "Gebremst in der Sphäre von {name}", "Замедление в сфере {name}", "在{name}的引力范围内减速", "{name}の圏内で減速", "{name}의 영향권에서 감속"],
 };
 const WORDS = {}; for (const en in LIST) { const by = WORDS[en] = {}; CODES.forEach((c, i) => { by[c] = LIST[en][i] }) }
 if (typeof window != 'undefined' && root.RiftI18n && root.RiftI18n.add) root.RiftI18n.add(WORDS);
