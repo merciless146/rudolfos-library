@@ -370,7 +370,7 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) and on the 31st (`notes/fp-fe-games8.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) on the 31st (`notes/fp-fe-games8.md`) and on 2027-01-01 (`notes/fp-fe-games9.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
 Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`) built, all below; its last gaps are next, the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
@@ -567,6 +567,13 @@ are other tracks': one of voice's (a touch button missing beside the talk mark; 
 
 The others red in those runs were each a branch's own or already mended: `rifthelm_graveyards` 2 (#406), `rifthelm_carrierguest` 3 (once at 2d11613,
 green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder (#411).
+
+**A tenth time, 2027-01-01** (red at a94e02c, 3e61c35, ed45460 and 188ce64, all four read; a94e02c's third failure, `rifthelm_carrierdeck` 9, is the ninth's):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_prologuewords` 2 | 4 runs of 4, since #478 | **the game**: on the school's bulletin board the kind of a job had a column of 88 px, and with GitHub's font, wider than Inter, the French "récupération" is 95 px (seen here with DejaVu alone) | the column is as wide as its word, and 88 px at least. Found with it, with DejaVu alone and the HUD at 150%: in German a task's count ran 2 px past her panel; it goes under the task where there is no room beside it |
+| `rifthelm_wingcontest` 11, 12 | 3 runs of 3, since #480 | the test: under the limit by spheres a ship three seconds ahead in the open has more room, so it goes faster by the moment (here 2.2 to 3.0 million km/s in a second and a half), and the test's pilot stayed at 45% throttle, with speed to spare, and fell behind | the pilot keeps pace with it, 8% faster than it goes and never over the limit. The new limit stays on in the test |
 
 Not mended in the sixth: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.
