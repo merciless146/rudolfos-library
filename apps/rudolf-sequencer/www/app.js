@@ -213,15 +213,17 @@ async function mp3(L, Rr, song, progress) {
 		take(enc.encodeBuffer(a.subarray(0, m), b.subarray(0, m))); if (progress) progress(o / n); await new Promise(r => setTimeout(r, 0)) }
 	take(enc.flush()); return R.toMp3(out, song);
 }
-function download(bytes, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000) }
+/* (Rudolf OS 1.6.5 and on asks where it goes, or knows: rudolfSave; anywhere else, and before, a download) */
+async function download(bytes, name, type) { const blob = new Blob([bytes], {type}); if (typeof window.rudolfSave == 'function') { const r = await window.rudolfSave(blob, name); if (r == 'saved') return 'Saved ' + name; if (r != 'no') return 'Not saved' }
+	const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000); return 'Saved ' + name + ' to Downloads' }
 async function save(kind) {
 	if (busy) return; stop(); const song = R.clean(S);
 	try {
-		if (kind == 'mid') { if (!song.notes.length) throw new Error('There are no notes to save yet.'); const b = R.toMidi(song); download(b, R.fileName(song, 'mid'), 'audio/midi'); say('Saved ' + R.fileName(song, 'mid') + ' to Downloads'); return b }
+		if (kind == 'mid') { if (!song.notes.length) throw new Error('There are no notes to save yet.'); const b = R.toMidi(song); say(await download(b, R.fileName(song, 'mid'), 'audio/midi')); return b }
 		busy = true; document.body.style.cursor = 'progress'; say('Making the sound…', true); await new Promise(r => setTimeout(r, 30));
 		const a = await render(song); let b;
 		if (kind == 'wav') b = R.toWav(a.L, a.R, RATE, song); else b = await mp3(a.L, a.R, song, f => say('Making the MP3… ' + Math.round(f * 100) + '%', true));
-		download(b, R.fileName(song, kind), kind == 'wav' ? 'audio/wav' : 'audio/mpeg'); say('Saved ' + R.fileName(song, kind) + ' to Downloads (' + (b.length / 1048576).toFixed(1) + ' MB)'); return b;
+		document.body.style.cursor = ''; const said = await download(b, R.fileName(song, kind), kind == 'wav' ? 'audio/wav' : 'audio/mpeg'); say(said + (/^Saved/.test(said) ? ' (' + (b.length / 1048576).toFixed(1) + ' MB)' : '')); return b;
 	} catch (e) { say(e.message || String(e), true); return null } finally { busy = false; document.body.style.cursor = '' }
 }
 async function openFile(f) {
