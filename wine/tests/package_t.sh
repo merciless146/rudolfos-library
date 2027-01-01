@@ -19,7 +19,8 @@ C40=0123456789abcdef0123456789abcdef01234567
 # a stand-in Debian package: DIR NAME VERSION ARCH
 mkdeb() { d=$(mktemp -d "$T/d.XXXX"); mkdir -p "$d/DEBIAN" "$d/usr/share/doc/$2"
 	printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: stand-in\n' "$2" "$3" "$4" > "$d/DEBIAN/control"
-	echo "$2 $4" > "$d/usr/share/doc/$2/x"
+	echo "$2 $4" > "$d/usr/share/doc/$2/x-$4"; echo "${SHARED:-the same}" > "$d/usr/share/doc/$2/changelog.Debian"
+	[ "$2" != libwine ] || echo 'Multi-Arch: same' >> "$d/DEBIAN/control"
 	mkdir -p "$1"; dpkg-deb -Zxz --root-owner-group --build "$d" "$1/${2}_$(echo "$3" | sed 's/^[0-9]*://')_$4.deb" >/dev/null; rm -rf "$d"; }
 sums() { (cd "$1" && sha256sum $(ls | grep -v '^SHA256SUMS$' | grep -v '^BUILT-FROM$' | grep -v '^patches$') > SHA256SUMS); }
 # a stand-in build, as wine-fetch.py leaves it: B
@@ -103,6 +104,15 @@ out=$(publish "$T/s4" "$T/b"); rc=$?
 d=$(unsquashfs -cat "$T/s4/rudolf-wine.rpk" PKGINFO 2>/dev/null | grep '^description')
 ok "24 the description stays within what rpk keeps, the rest named by count" "$([ $rc = 0 ] && [ ${#d} -le 413 ] && echo "$d" | grep -q 'more (its source/series lists them)\.$' && echo 1)" "${#d} $d"
 mkbuild "$T/b/rudolf-wine"
+
+echo "- a build Debian could not install"
+SHARED='another date' mkdeb "$T/b/rudolf-wine/i386" libwine "$V" i386; sums "$T/b/rudolf-wine/i386"
+out=$(publish "$T/site4" "$T/b"); rc=$?
+ok "P1 a changelog that differs between amd64's and i386's libwine: left out with a warning naming it, the rest published" "$([ $rc = 0 ] && [ ! -f "$T/site4/rudolf-wine.rpk" ] && grep -q '^P	rudolf-test' "$T/site4/index.txt" && ! grep -q 'rudolf-wine' "$T/site4/index.txt" && [ ! -e "$T/site4/source/rudolf-wine-$V-src.tar.xz" ] && echo "$out" | grep -q '::warning title=rudolf-wine::.*libwine: both architectures have .*changelog.Debian' && echo 1)" "$out"
+# ...and that dpkg really refuses the two (into a folder of its own; only unpacked)
+unp() { R=$(mktemp -d "$T/r.XXXX"); mkdir -p "$R/var/lib/dpkg/updates" "$R/var/lib/dpkg/info"; : > "$R/var/lib/dpkg/status"; dpkg --root="$R" --add-architecture amd64 2>/dev/null; dpkg --root="$R" --add-architecture i386 2>/dev/null; dpkg --root="$R" --force-not-root --force-script-chrootless --unpack "$T/b/rudolf-wine/amd64/libwine_${V}_amd64.deb" "$T/b/rudolf-wine/i386/libwine_${V}_i386.deb" 2>&1; }
+out=$(unp); rc=$?; ok "P2 ...which dpkg refuses, as on the owner's Asus" "$([ $rc != 0 ] && echo "$out" | grep -q "trying to overwrite shared" && echo 1)" "$out"
+mkbuild "$T/b/rudolf-wine"; out=$(unp); rc=$?; ok "P3 ...and takes when they are the same" "$([ $rc = 0 ] && echo 1)" "$out"
 
 echo "- wine-fetch.py: which build is published"
 # a stand-in for gh: the artifacts and runs below; "run download" leaves a file named after the artifact

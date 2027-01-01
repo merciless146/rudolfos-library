@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       rudolfos_ref: {description: 'RudolfOS branch or commit the patches come from', required: false, default: 'main'}
-      rev: {description: 'The +rudolf number (1, then 2 for a new patch set on the same Debian version)', required: false, default: '1'}
+      rev: {description: 'The +rudolf number (1, then 2 for a new patch set on the same Debian version)', required: false, default: '2'}
       force: {description: 'Build even if this version and these patches were built already', type: boolean, default: false}
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 env:
   RUDOLFOS_REF: ${{ inputs.rudolfos_ref || 'main' }}
-  REV: ${{ inputs.rev || '1' }}
+  REV: ${{ inputs.rev || '2' }}
 jobs:
   plan:
     if: github.event.action != 'closed'

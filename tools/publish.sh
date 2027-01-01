@@ -20,7 +20,9 @@ for a in "$TOP"/apps/*/; do
 		if [ -z "${DEBS_BUILDS:-}" ] || [ ! -d "$DEBS_BUILDS/$n" ]; then
 			echo "::warning title=$n::no build of $n to publish: it is left out of this publish"; continue
 		fi
-		T=$(mktemp -d); python3 "$HERE/debspkg.py" "$a" "$DEBS_BUILDS/$n" "$T/p" "$SITE"
+		T=$(mktemp -d); r=0; W=$(python3 "$HERE/debspkg.py" "$a" "$DEBS_BUILDS/$n" "$T/p" "$SITE") || r=$?
+		if [ $r = 4 ]; then echo "::warning title=$n::this build cannot be installed, so $n is left out of this publish: $W"; rm -rf "$T"; continue; fi
+		[ $r = 0 ] || exit $r
 		python3 "$HERE/rpk-tool.py" build "$T/p" "$SITE/$n.rpk" --key "$KEY"
 		rm -rf "$T"; continue
 	fi
