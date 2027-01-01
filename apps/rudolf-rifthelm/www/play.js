@@ -998,7 +998,7 @@ function toggleLights() {
 /* night vision, a separate function: the view through the sensors, amplified and shown green; it needs working sensors */
 /* (the owner, 2026-12-29: "Orbital lines for planets, stars, moons, and starports should be visible outside of telescope view when
    charted/discovered. This visibility should be able to be toggled by a keybind. Undiscovered/uncharted celestial bodies still hide
-   their orbital lines.") The paths of what is known here, drawn thin on the sky in flight and in cruise: a world or a moon that is
+   their orbital lines.") The paths of what is known here, drawn thin on the sky in cruise (in flight too at first; in cruise only since 2026-12-31, below): a world or a moon that is
    found (the sweep, a chart bought) or observed (the telescope); the companion star and the starport once the system is charted or
    anything in it is found.
    Shown or hidden by a key (F2 at first) and by Settings' "Orbital lines"; the telescope keeps its own, as it was. A moon's or a
@@ -1008,6 +1008,7 @@ function toggleOrbits() { const h = game.settings.hud; h.orbits = !h.orbits; say
 const orbitKnown = b => !!game.P && (X.hasSeen(game.P, game.star.id, b.name) || X.observed(game.P, game.star.id, b.name));
 function orbitsNow(cam) {
 	if (!game.settings.hud.orbits || !scene || !game.P || game.docked || game.scope || game.landed) return null;
+	if (!(game.cruise && game.cruise.on)) return null;   /* (the owner, 2026-12-31: "Orbital lines are invisible when flying in normal space, but are visible in cruise.") */
 	const B = R.basis(cam.q), k = Hh / 2 / Math.tan(fovNow() / 2 * Math.PI / 180), out = [], charted = X.isCharted(game.P, game.star.id) || X.seenOf(game.P, game.star.id) != null;   /* (the system is charted, or something in it is found) */
 	const put = (ob, kind) => { if (!ob) return; if (kind != 'world' && kind != 'star' && ob.a / (len(sub(ob.c, cam.p)) || 1) * k < ORBITS.small) return;
 		const lines = Tl.orbitLines(ob, cam.p, B, k, W, Hh, ORBITS); if (lines.length) out.push({lines, kind}) };
