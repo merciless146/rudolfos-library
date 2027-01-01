@@ -4,6 +4,10 @@ const {start, ok, done} = require('./cruise_harness.js');
 (async () => {
 	const {pg, f, errs, close} = await start(+(process.argv[2] || 8781)), shot = n => process.argv[3] ? pg.screenshot({path: process.argv[3] + '/' + n + '.png'}) : null;
 	try {
+		/* (these scenes were laid out for a limit that is the plain distance to the nearest surface, and what they check is how ships in
+		   cruise see, scan and catch one another, not the limit: so they are flown with the spheres' freeing switched off. The limit
+		   itself, and such meetings under it, are checked in rifthelm_noterules_t.js and rifthelm_cruisespheres_browser_t.js) */
+		await f.evaluate(() => { RiftScene.SOI.free = 1 });
 		/* a ship of normal space beside you, targeted, as you enter cruise */
 		const A = await f.evaluate(() => {
 			const D = RiftDebug, g = D.game; open0();

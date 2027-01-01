@@ -35,5 +35,17 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else { fail++; 
 		const R = Sc.sphereOf(scene, big);
 		const inS = Sc.sphereAt(scene, at(big, R * 0.25)), out = Sc.sphereAt(scene, v.add(sun.pos, [0, 0, 80 * AU]));
 		ok('11. the game can say whose sphere a ship is in and how deep, and that between worlds it is in none', inS && inS.body === big && Math.abs(inS.depth - 0.75) < 0.01 && out == null, [inS && inS.body.name, inS && inS.depth]);
-		ok('12. cruise\'s limit itself is still what it was, by the nearest surface: the spheres do not set it yet', [0.3, 2, 6].every(k => { const p = at(big, R * k); return Sc.cruiseLimit(scene, p) == old(p) })) } }
+		const inside = [0.001, 0.01, 0.1, 0.5, 0.99].map(k => Sc.cruiseLimit(scene, at(big, R * k)));
+		ok('12. inside a sphere the cap falls steadily to the surface, lowest at low orbit, and is what it was before', inside.every((x, i) => !i || x > inside[i - 1]) && [0.01, 0.1, 0.5, 1].every(k => { const p = at(big, R * k); return Math.abs(Sc.cruiseLimit(scene, p) - old(p)) <= 1e-6 * old(p) }), inside);
+		const solo = {bodies: [{kind: 'planet', M: 1, radius: 1e6, pos: [0, 0, 0]}]}, R1 = Sc.sphereOf(solo, solo.bodies[0]), lim = k => Sc.cruiseLimit(solo, [0, 0, 1e6 + R1 * k]) / (R1 * k), ks = [1, 1.5, 2, 3, 6, 50].map(lim);
+		ok('13. past its edge the body lets go smoothly: over two more of the sphere\'s width the cap rises to three times the distance, and stays there', Math.abs(ks[0] - 1) < 1e-9 && ks[1] > 1 && ks[1] < ks[2] && Math.abs(ks[2] - 2) < 1e-9 && Math.abs(ks[3] - 3) < 1e-9 && Math.abs(ks[4] - 3) < 1e-9 && Math.abs(ks[5] - 3) < 1e-9, ks);
+		const steps = []; for (let k = 0.5; k < 8; k *= 1.05) steps.push(Sc.cruiseLimit(solo, [0, 0, 1e6 + R1 * k])); const jumps = steps.slice(1).map((x, i) => x / steps[i]);
+		ok('14. the limit keeps its shape: it only ever grows with the distance, and never leaps (5% farther is never more than 15% faster; it was 5%), so ships a little apart keep speeds near enough to see one another', jumps.every(x => x > 1 && x < 1.15), [Math.max(...jumps)]);
+		ok('15. it is never under what it was, anywhere tried; a star\'s own sphere slows cruise as a world\'s does', [0.2, 1, 2, 5, 30].every(k => { const p = at(big, R * k); return Sc.cruiseLimit(scene, p) >= old(p) * (1 - 1e-9) }) && (() => { const p = v.add(sun.pos, v.mul(v.norm([0.3, 1, 0.2]), sun.radius + Sc.sphereOf(scene, sun) * 0.5)), n = Sc.nearest(scene, p); return n.what === sun ? Math.abs(Sc.cruiseLimit(scene, p) - n.d) < 1 : Sc.cruiseLimit(scene, p) < Sc.CRUISE.cap })());
+		/* travel times, old against new */
+		const run = (A, B, lm) => { const d0 = v.sub(B.pos, A.pos), L = v.len(d0), u = v.mul(d0, 1 / L), start = A.radius * 1.5, stop = B.radius * 1.5; let x = start, t = 0; while (x < L - stop && t < 1e6) { const p = v.add(A.pos, v.mul(u, x)), sp = lm(p), dt = Math.min(1, Math.max(1 / 60, (L - stop - x) / sp * 0.05)); x += sp * dt; t += dt } return t };
+		const pairs = []; for (let i = 0; i < Math.min(5, worlds.length - 1); i++) pairs.push([worlds[i], worlds[i + 1]]); for (const m of moons.slice(0, 2)) pairs.push([scene.bodies.find(b => b.name == m.parent), m]);
+		const times = pairs.map(([A, B]) => ({run: A.name + ' to ' + B.name, was: Math.round(run(A, B, old)), is: Math.round(run(A, B, p => Sc.cruiseLimit(scene, p)))}));
+		console.log('cruise, straight and at the limit all the way (s): ' + times.map(t => t.run + ' ' + t.was + ' -> ' + t.is).join(' · '));
+		ok('16. no common run takes longer than it did (the plan allowed a quarter more)', times.length >= 2 && times.every(t => t.is <= t.was * 1.001), times) } }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -5,6 +5,10 @@ const {start, ok, done} = require('./cruise_harness.js');
 	const {pg, f, errs, close} = await start(+(process.argv[2] || 8784)), shot = n => process.argv[3] ? pg.screenshot({path: process.argv[3] + '/' + n + '.png'}) : null;
 	const hold = async (key, frames) => { await f.evaluate(() => { RiftDebug.game.frozen = true }); await pg.keyboard.down(key); const r = await f.evaluate(n => { RiftDebug.step(n); return 0 }, frames); await pg.keyboard.up(key); return r };
 	try {
+		/* (these scenes were laid out for a limit that is the plain distance to the nearest surface, and what they check is how ships in
+		   cruise see, scan and catch one another, not the limit: so they are flown with the spheres' freeing switched off. The limit
+		   itself, and such meetings under it, are checked in rifthelm_noterules_t.js and rifthelm_cruisespheres_browser_t.js) */
+		await f.evaluate(() => { RiftScene.SOI.free = 1 });
 		await f.evaluate(() => {
 			const D = RiftDebug, g = D.game; const h = RiftShips.ships().find(x => x.id == 'corsair'), o = RiftOutfit.stock(h), i = RiftOutfit.layout(h).internal.findIndex(z => z >= 1); o.internal[i] = {id: 'breaker', size: 1, grade: 'C'}; D.useShip('corsair', o);
 			D.s.spec = RiftFlight.create(h, {p: D.s.p, q: D.s.q, v: [0, 0, 0]}).spec; window.said = re => g.msgs.map(m => m.text).filter(t => re.test(t)).length;
