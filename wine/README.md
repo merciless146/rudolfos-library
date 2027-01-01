@@ -11,8 +11,8 @@ RudolfOS `docs/plan-1.6.4.md`, Part 9, item 2. Debian 13's own Wine, rebuilt wit
   .debs, .buildinfo, .changes and `SHA256SUMS`), `verify` (the built packages installed over the Debian Wine packages the
   system has, win32u checked to have changed), `srcpkg` (the patched source as a Debian source package: the `+rudolf`
   .dsc, Debian's .orig tarballs and the .debian.tar.xz holding Debian's and Rudolf's patches, for publishing).
-- `tests/build_t.sh` — `build.sh`'s own test on a stand-in source package (29 cases; needs quilt, devscripts, dpkg-dev).
-- `tests/package_t.sh` — the package (30 cases with `RUDOLFOS=` a RudolfOS checkout, as root; 28 without): `wine-fetch.py`'s
+- `tests/build_t.sh` — `build.sh`'s own test on a stand-in source package (31 cases; needs quilt, devscripts, dpkg-dev).
+- `tests/package_t.sh` — the package (33 cases with `RUDOLFOS=` a RudolfOS checkout, as root): `wine-fetch.py`'s
   choice of build, `debspkg.py` and `publish.sh` making it (only PKGINFO, debs/ and source/; the build's version and package
   list; the fixes in the description; reproducible; refused builds publish nothing), the catalog, and RudolfOS's own rpk
   installing it. Run by `check.yml`.
@@ -34,7 +34,9 @@ build (every file against its SHA256SUMS; one `+rudolf` version; amd64, i386 or 
 patches from RudolfOS main) and lays out the package: `PKGINFO` (the version and `debs =` from the build, the fixes' lines from
 the patches' `series` in its description), `debs/` (every package both builds made, debug symbols left out) and `source/`
 (Rudolf's patches, their series, the RudolfOS commit, and `SOURCE.txt` naming the full source). The Library's key signs it like
-every package. The full source goes to the site as `source/rudolf-wine-VERSION-src.tar.xz`. With no build kept, rudolf-wine is
+every package. The full source goes to the site as `source/rudolf-wine-VERSION-src.tar.xz`. A build whose amd64 and i386 packages
+share a file that differs is left out too (Debian refuses to install the two together: +rudolf1's changelogs, dated when each was
+built; the changelog now has the date of Debian's own entry). With no build kept, rudolf-wine is
 left out of that publish (a warning) and the rest is published. The site is refused past 900 MB (GitHub Pages takes 1 GB;
 with rudolf-wine it is about 300 MB).
 
