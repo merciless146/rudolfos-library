@@ -73,7 +73,7 @@ const RADIO = {taken: 'The cannon is ours. Hold the ring.', lost: 'We\'ve lost t
 	theirs: 'Their carrier is down to {p}%.', ours: 'Our carrier is down to {p}%.', sunk: 'Their carrier is going down!', gone: 'Our carrier is lost.', time: 'Time. It\'s decided on the hulls.'};
 /* the sky at the start of a battle: how dark the night is decides how far soldiers see unlit (fp-battle.js); and the battle's options
    with it, which a guest's copy is made from as the host's battle is */
-function skyAt(SKY) { const wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null; return {wx0, st0, dark: st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0} }
+function skyAt(SKY) { const wx0 = SKY ? Sk.wxAt(SKY.W, 0) : null, st0 = SKY ? Sk.at(SKY.P, SKY.day, 0, wx0) : null; return {wx0, st0, dark: st0 ? Math.max(0, Math.min(1, 1 - Math.max(st0.light.day * st0.light.shine, st0.light.moonlight * 0.6) * (1 - 0.4 * wx0.cloud))) : 0} }
 const fieldOf = id => id ? Hl.field(id) || (root.RiftFpRoad && root.RiftFpRoad.field(id)) : null;
 function battleOf(battle, SKY) { const q = skyAt(SKY), F = fieldOf(battle.field); return Object.assign({}, battle, SKY ? {wx: SKY.W, dark: F && !F.ROAD_FIELD ? 0 : q.dark, air: Math.max(0, Math.min(8, q.st0.sky.air || 0))} : {}) }
 function run(o) {
@@ -91,7 +91,7 @@ function run(o) {
 		if (NET && !N) ROOM.begin(S);
 		/* (0.38.0) the player's side and the other; a colour-blind palette's first colour is one's own side's */
 		const MY = me.side, FOE = MY == 'A' ? 'B' : 'A', palette = () => { const P = Fs.PALETTES[FS.a11y.palette]; return P ? {[MY]: P.A, [FOE]: P.B} : null }; if (palette()) V.setPalette(palette());
-		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null;
+		const starList = SKY ? Sk.stars(SKY.P, lite() ? -5.6 : -6.3) : null, skyGlow = SKY ? Sk.glow(SKY.P) : null;
 		let st = st0, wx = wx0, stT = 0, nv = false, lamp = dark > 0.6 && !(FIELD && !FIELD.ROAD_FIELD), flash = 0, nextBolt = 6 + Math.random() * 12;
 		const IN = In.create(gl, {cfg: () => FS, onUnlock: () => { if (!S.over && !paused && !document.hidden && matchMedia('(pointer: fine)').matches) pause() }});
 		/* (Stage D, Part D11) chat, in a battle with other people (fp-chat.js): the keys and the mouse while its line is open, a soft click for a line */
@@ -419,7 +419,7 @@ function run(o) {
 			g.needClick = IN.wantsClick() && me.state == 'alive' && !paused && !S.over;   /* (0.4.1: the mouse not yet held) */
 			/* (Stage D, Part D10) a long sight's sway, as the battle has it (between two of its steps too, so it moves evenly) */
 			cam.sway = me.state == 'alive' ? B.swayOf(me, S.t + (NET ? 0 : stepAcc)) : null;
-			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
+			const pic = () => Vw.frame(V, S, me, cam, {env: st ? {st, wx, stars: starList, glow: skyGlow, nv, flash: flash > 0.5 || (flash > 0.2 && flash < 0.3) ? flash : 0, t: S.t} : null}); C = N ? N.draw(pic) : pic();
 			if ((topT -= dt) <= 0) { topT = 0.25; g.touch = Hd.touchTop(touch, topBox, {scale: g.scale, size: FS.touch.size / 100, lh: FS.touch.left}) }   /* (where the buttons are, for what stands round them) */
 			Hd.draw(H, S, me, C, g);
 			/* (0.11.1) the voices' takes made in the frame's spare time: at most 3 ms a frame (2 in low-power mode) */

@@ -12,7 +12,9 @@
      season, deterministic from the place and the day: clear, scattered cloud, overcast, fog, rain, snow, storms,
      blizzards, dust storms, coloured hazes; none without air. It may change once, slowly, during a battle; what it
      changes in play is how far a soldier sees and is seen (fp-battle.js).
-   Pure: node runs it (tests/flashpoint_sky_t.js).
+   - glow(): the galaxy's own glow at night (Stage D, Part D10), by the direction looked along.
+   - eclipses, when a moon or the planet stands before the sun (suns[].ecl), or a moon is in its world's shadow (moons[].shade).
+   Pure: node runs it (tests/flashpoint_sky_t.js, flashpoint_night_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -58,6 +60,17 @@ const toField = (Fr, d) => [dot(d, Fr.east), dot(d, Fr.up), dot(d, Fr.north)];
 const rotOf = Fr => [Fr.east[0], Fr.up[0], Fr.north[0], Fr.east[1], Fr.up[1], Fr.north[1], Fr.east[2], Fr.up[2], Fr.north[2]];
 /* ---------- the moment ---------- */
 const SUN_K = 4.7e-3;   /* (the Sun's angular radius from 1 AU, radians: what a star's size is measured against) */
+/* (Stage D, Part D10) the smallest a sun and a moon are drawn (radians across their half: fp-view.js), so that an eclipse is
+   reckoned by the discs one sees; and how much of a disc of half-width a is hidden by one of b, their middles d apart (0 to 1) */
+const SEEN = {sun: 0.0035, disc: 0.0025};
+function cover(a, b, d) {
+	if (d >= a + b) return 0; if (d <= Math.abs(a - b)) return b >= a ? 1 : b * b / (a * a);
+	const x = (d * d + a * a - b * b) / (2 * d), y = (d * d + b * b - a * a) / (2 * d), k = Math.sqrt(Math.max(0, a * a - x * x));
+	return clamp((a * a * Math.acos(clamp(x / a, -1, 1)) + b * b * Math.acos(clamp(y / b, -1, 1)) - d * k) / (Math.PI * a * a), 0, 1) }
+/* the angle between two directions (good for small ones, where acos is not) */
+const apart = (a, b) => 2 * Math.asin(clamp(len(sub(a, b)) / 2, 0, 1));
+/* how bright a part-hidden sun leaves the day: the eye hardly sees the first half go (start: the 0.6th power) */
+const shine = k => Math.pow(1 - k, 0.6);
 function at(P, day, t, wx) {
 	const Fr = frame(P, day, t), scene = P.scene, b = P.body, out = {suns: [], moons: [], planet: null, frame: Fr, rot: rotOf(Fr)};
 	const air = b.atmo ? clamp((b.src && b.src.bars) || 1, 0, 8) : 0;
@@ -70,11 +83,15 @@ function at(P, day, t, wx) {
 	const sun = out.suns[0], sunSys = norm(sub(scene.bodies.find(x => x.name == sun.name).pos, Fr.at));
 	/* moons (of this world) and, from a moon, its planet: where, how big, how much lit (the phase: 1 full, 0 new) */
 	const lit = (bodyPos, viewDir) => { const toSun = norm(sub(scene.bodies.find(x => x.name == sun.name).pos, bodyPos)); return (1 + dot(toSun, mul(viewDir, -1))) / 2 };
+	/* (Part D10) how far a moon is in this world's shadow: the sun as the moon has it, hidden by this world */
+	const shadeOn = m => { const s = scene.bodies.find(x => x.name == sun.name), toS = sub(s.pos, m.pos), toB = sub(b.pos, m.pos); return len(toB) < len(toS) ? cover(s.radius / len(toS), b.radius / len(toB), apart(norm(toS), norm(toB))) : 0 };
 	for (const m of scene.bodies.filter(x => x.parent == b.name)) {
 		const d = sub(m.pos, Fr.at), dist = len(d), nd = norm(d), col = Me.planetColour ? Me.planetColour(m.type, m.seed) : [0.6, 0.6, 0.6];
-		out.moons.push({name: m.name, dir: toField(Fr, nd), ang: Math.max(0.002, m.radius / dist), phase: lit(m.pos, nd), col: Array.isArray(col) ? col : [0.6, 0.6, 0.6], sunDir: toField(Fr, norm(sub(scene.bodies.find(x => x.name == sun.name).pos, m.pos)))}) }
+		out.moons.push({name: m.name, dir: toField(Fr, nd), ang: Math.max(0.002, m.radius / dist), phase: lit(m.pos, nd), shade: shadeOn(m), col: Array.isArray(col) ? col : [0.6, 0.6, 0.6], sunDir: toField(Fr, norm(sub(scene.bodies.find(x => x.name == sun.name).pos, m.pos)))}) }
 	if (b.parent) { const pb = scene.bodies.find(x => x.name == b.parent), d = sub(pb.pos, Fr.at), nd = norm(d), col = Me.planetColour ? Me.planetColour(pb.type, pb.seed) : [0.6, 0.55, 0.5];
 		out.planet = {name: pb.name, dir: toField(Fr, nd), ang: pb.radius / len(d), phase: lit(pb.pos, nd), col: Array.isArray(col) ? col : [0.6, 0.55, 0.5], gas: !!(pb.src && pb.src.gas), sunDir: toField(Fr, norm(sub(scene.bodies.find(x => x.name == sun.name).pos, pb.pos)))} }
+	/* (Part D10) an eclipse: how much of each sun a moon or the planet hides, and whether it is the planet */
+	for (const s of out.suns) { s.ecl = 0; for (const q of out.planet ? out.moons.concat(out.planet) : out.moons) { const k = cover(Math.max(s.ang, SEEN.sun), Math.max(q.ang, SEEN.disc), apart(s.dir, q.dir)); if (k > s.ecl) { s.ecl = k; s.by = q.name; s.big = q === out.planet } } }
 	/* the local time: the sun's hour angle, as a 24-hour clock of this world's own day (noon when it is highest) */
 	/* (the sun's longitude against the place's, about the world's axis, by the way it turns: a world turning
 	   backwards sees its sun rise in the west) */
@@ -83,27 +100,31 @@ function at(P, day, t, wx) {
 	let dLon = dl - dsite; dLon = Math.atan2(Math.sin(dLon), Math.cos(dLon));
 	out.hour = b.locked ? null : ((12 + Math.sign(b.period || 1) * dLon / Math.PI * 12) % 24 + 24) % 24;
 	out.elev = Math.asin(clamp(sun.dir[1], -1, 1));
-	out.light = light(out, air, wx);
+	const pb = b.parent && scene.bodies.find(x => x.name == b.parent); out.light = light(out, air, wx, !!(pb && (pb.atmo || (pb.src && pb.src.gas))));
 	out.sky = skyCols(out, air, wx, b);
 	return out }
+/* (Part D10) in an eclipse the sunlight goes with what is hidden of the sun; where a moon hides it and there is air, a little is
+   left from the sky beyond the moon's shadow; where the planet does, only the red light its own air bends round it, if it has any (ringed).
+   o.light.day stays how high the sun is, .shine what the eclipse leaves of it (1: none) */
 /* the light: from the brightest star when it is up (reddened low down where there's air, dimmed by cloud), else from a
    moon or the planet by its phase, else the night's faint glow. Strengths are what the renderer's colours carry. */
-function light(o, air, wx) {
+function light(o, air, wx, ringed) {
 	const cl = wx ? wx.cloud : 0, sun = o.suns[0], e = sun.dir[1], k = Math.pow(clamp(sun.flux, 0.05, 4), 0.25);
-	const day = sstep(-0.06, 0.12, e) * (air > 0 ? 1 : (e > -0.01 ? 1 : 0)), low = air > 0 ? clamp(1 - e / 0.3, 0, 1) * clamp(air / 1.5, 0.3, 1) : 0;
+	const up = sstep(-0.06, 0.12, e) * (air > 0 ? 1 : (e > -0.01 ? 1 : 0)), ecl = sun.ecl || 0, left = shine(ecl), glowK = Math.max(left, air > 0 && ecl && !sun.big ? 0.07 : 0), day = up * glowK, low = air > 0 ? clamp(1 - e / 0.3, 0, 1) * clamp(air / 1.5, 0.3, 1) : 0;
 	const sunCol = mix(sun.col, [1, 0.52, 0.28], low * 0.75);
 	/* the second sun, when the first is down and it is up */
-	let dir = sun.dir, col = mul(sunCol, k * day * (1 - 0.75 * cl)), amb = mix([0.4, 0.45, 0.6], mix(sun.col, [0.55, 0.65, 0.9], air > 0 ? 0.5 : 0), day).map(x => x * (air > 0 ? 0.25 + 0.55 * day : 0.06 + 0.3 * day) * (1 + 0.6 * cl * day));
-	const two = o.suns[1]; if (day < 0.3 && two && two.dir[1] > 0.02) { const k2 = Math.pow(clamp(two.flux, 0.01, 4), 0.25) * sstep(0, 0.12, two.dir[1]); dir = two.dir; col = mul(two.col, k2 * (1 - 0.75 * cl)); amb = add(amb, mul(two.col, 0.25 * k2)) }
+	let dir = sun.dir, col = mul(sunCol, k * up * left * (1 - 0.75 * cl)), amb = mix([0.4, 0.45, 0.6], mix(sun.col, [0.55, 0.65, 0.9], air > 0 ? 0.5 : 0), day).map(x => x * (air > 0 ? 0.25 + 0.55 * day : 0.06 + 0.3 * day) * (1 + 0.6 * cl * day));
+	const two = o.suns[1]; if (day < 0.3 && two && two.dir[1] > 0.02) { const k2 = Math.pow(clamp(two.flux, 0.01, 4), 0.25) * sstep(0, 0.12, two.dir[1]) * shine(two.ecl || 0); dir = two.dir; col = mul(two.col, k2 * (1 - 0.75 * cl)); amb = add(amb, mul(two.col, 0.25 * k2)) }
+	if (ecl > 0.9 && sun.big && ringed) amb = add(amb, mul([0.055, 0.018, 0.009], up * (ecl - 0.9) * 10));
 	let moonlight = 0;
-	if (day < 0.15) { const lights = o.moons.map(m => ({dir: m.dir, k: m.dir[1] > 0 ? m.phase * Math.min(1, m.ang / 0.009) : 0})).concat(o.planet ? [{dir: o.planet.dir, k: o.planet.dir[1] > 0 ? o.planet.phase * Math.min(2.5, o.planet.ang / 0.02) * 0.6 : 0}] : []);
+	if (day < 0.15) { const lights = o.moons.map(m => ({dir: m.dir, k: m.dir[1] > 0 ? m.phase * (1 - 0.97 * (m.shade || 0)) * Math.min(1, m.ang / 0.009) : 0})).concat(o.planet ? [{dir: o.planet.dir, k: o.planet.dir[1] > 0 ? o.planet.phase * Math.min(2.5, o.planet.ang / 0.02) * 0.6 : 0}] : []);
 		const best = lights.sort((a, c) => c.k - a.k)[0];
 		if (best && best.k > 0.02) { moonlight = clamp(best.k, 0, 1.5) * (1 - 0.8 * cl); dir = best.dir; col = add(col, mul([0.62, 0.7, 0.9], 0.45 * moonlight)); amb = add(amb, mul([0.3, 0.36, 0.5], 0.25 * moonlight)) } }
 	if (dir[1] < 0.02) dir = norm([dir[0], 0.02, dir[2]]);
 	/* the eye's own balance: a star's tint kept at a quarter, so a red dwarf's light is warm but the snow still reads white */
 	const sc = o.suns[0].col, sm = Math.max(...sc) || 1, wb = sc.map(x => 1 / (1 + (x / sm - 1) * 0.75));
 	col = col.map((x, i) => x * wb[i]); amb = amb.map((x, i) => x * wb[i]);
-	return {dir: norm(dir), col, amb, day, moonlight, low} }
+	return {dir: norm(dir), col, amb, day: up, shine: glowK, moonlight, low} }
 /* the sky's colours: overhead, at the horizon away from the sun, at the horizon towards it, and the night; cloud and
    fog grey it; air's colour by its kind (an exotic world's own hue); no air, black */
 const HUE = {Exotic: [0.62, 0.9, 0.55], Desert: [0.85, 0.7, 0.5], Barren: [0.7, 0.65, 0.6]};
@@ -114,11 +135,13 @@ function skyCols(o, air, wx, b) {
 	let zen = mix([0.04, 0.09, 0.3], [0.32, 0.5, 0.8], thin * 0.75 + thick * 0.25); zen = mix(zen, [0.62, 0.66, 0.72], thick * 0.6);
 	let hor = mix(zen, [0.72, 0.78, 0.86], 0.6);
 	zen = zen.map((x, i) => x * tint[i]); hor = hor.map((x, i) => x * tint[i]);
-	const day = L.day, dusk = sstep(-0.2, 0, sun.dir[1]) * (1 - sstep(0.05, 0.3, sun.dir[1]));
+	/* (Part D10: in an eclipse, the day's share of it; at a moon's total one, dusk's colours low all round, from beyond its shadow) */
+	const day = L.day * L.shine, dusk = sstep(-0.2, 0, sun.dir[1]) * (1 - sstep(0.05, 0.3, sun.dir[1])) * L.shine, round = sun.ecl && !sun.big ? L.day * sstep(0.93, 1, sun.ecl) : 0;
 	const night = [0.008, 0.011, 0.024].map(x => x + 0.05 * L.moonlight * x / 0.011 * 0.2);
 	zen = mix(night, zen.map(x => x * (0.35 + 0.65 * day)), day); hor = mix(mix(night, [0.06, 0.06, 0.09], 0.5), hor.map(x => x * (0.4 + 0.6 * day)), day);
 	let sunHor = mix(hor, [1.0, 0.55, 0.25].map((x, i) => x * (1 + (sun.col[i] - 1) * 0.4)), dusk * 0.85);
 	hor = mix(hor, [0.55, 0.32, 0.36], dusk * 0.35); zen = mix(zen, [0.12, 0.13, 0.28], dusk * 0.35 * (1 - day));
+	if (round) { hor = mix(hor, [0.5, 0.27, 0.16], round * 0.5); sunHor = mix(sunHor, [0.5, 0.27, 0.16], round * 0.5) }
 	/* cloud: a grey cover, lit by what light there is */
 	const lum = 0.08 + 0.75 * day + 0.08 * L.moonlight, cloudCol = (wx && wx.tint ? wx.tint : [0.78, 0.8, 0.83]).map(x => x * lum * (1 - 0.35 * cl));
 	if (cl > 0) { zen = mix(zen, cloudCol, cl * 0.9); hor = mix(hor, cloudCol, cl * 0.85); sunHor = mix(sunHor, cloudCol, cl * 0.75) }
@@ -173,6 +196,25 @@ function stars(P, limit) {
 	const sc = P.scene, b = P.body, here = b.pos;
 	for (const q of sc.bodies) if (q.kind == 'planet' && !q.parent && q.name != b.name && q.name != b.parent) out.push({dir: norm(sub(q.pos, here)), col: [1, 0.95, 0.85], b: 0.9, size: 2.5, planet: true});
 	return out }
+/* ---------- the galaxy's glow (Stage D, Part D10; Part 1c, item 5) ----------
+   The light of the stars too far to be told apart, as a band along the galaxy's flattened plane (across z, as Rifthelm's Ultra sky
+   has it: ultra.js), brighter and warmer towards its centre, with dark dust in it: from where the system is in the galaxy alone, so
+   it is the same for everybody, and changes slowly from star to star. Returned as a function of a direction in the system's frame;
+   worked out once, when first asked for, on a grid of GLOW.n by GLOW.m, and read from that (the numbers are starts) */
+const GLOW = {n: 128, m: 64, width: 0.3, k: 0.52};
+function glow(P) {
+	let T = null; const {n, m} = GLOW, far = len([P.star.x, P.star.y, P.star.z]), core = far > 1e-9 ? norm([-P.star.x, -P.star.y, -P.star.z]) : [1, 0, 0], out = clamp(far / (G.GAL.rMax || 239), 0, 1), gather = 0.35 + 0.5 * out;
+	const fbm = (v, f, s) => Me.noise(v, f, s) * 0.53 + Me.noise(v, f * 2.1, s + 1) * 0.3 + Me.noise(v, f * 4.3, s + 2) * 0.17;
+	const one = d => { const warp = fbm(d, 2.2, 311) - 0.5, lat = d[2] + 0.22 * warp, band = Math.exp(-lat * lat / (GLOW.width * GLOW.width)), to = dot(d, core), w = 1 - gather + gather * Math.pow(0.5 + 0.5 * to, 2);
+		const puff = sstep(0.3, 0.7, fbm(d, 3.4, 412)), dust = sstep(0.42, 0.66, fbm(d, 3.6, 522)) * Math.exp(-lat * lat / 0.03), heart = Math.pow(Math.max(0, to), 8) * Math.exp(-lat * lat / 0.09);
+		const k = GLOW.k * (0.55 + 0.45 * (1 - out)) * (band * w * (0.35 + 0.65 * puff) + 0.3 * heart) * (1 - 0.72 * dust) + 0.004, warm = clamp(0.25 + 0.75 * heart + 0.3 * Math.max(0, to), 0, 1);
+		return mul(mix([0.66, 0.76, 1], [1, 0.84, 0.64], warm), k) };
+	const make = () => { T = new Float32Array((n + 1) * (m + 1) * 3); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const z = -1 + 2 * j / m, a = (i % n) / n * 2 * Math.PI, r = Math.sqrt(Math.max(0, 1 - z * z)); T.set(one([r * Math.cos(a), r * Math.sin(a), z]), (j * (n + 1) + i) * 3) } };
+	return d => { if (!T) make(); const x = ((Math.atan2(d[1], d[0]) / (2 * Math.PI) + 1) % 1) * n, y = clamp((d[2] + 1) / 2, 0, 1) * m, i = Math.min(n - 1, Math.floor(x)), j = Math.min(m - 1, Math.floor(y)), u = x - i, v = y - j, o = (j * (n + 1) + i) * 3, q = o + (n + 1) * 3;
+		return [0, 1, 2].map(c => (T[o + c] * (1 - u) + T[o + 3 + c] * u) * (1 - v) + (T[q + c] * (1 - u) + T[q + 3 + c] * u) * v) } }
+/* how much of it shows: with the stars, and a fifth while a sun is up (beside it in an airless sky, and in the short dark of a
+   moon's eclipse, when the eye is still set for the day); whole while the planet hides the sun, which lasts for hours */
+const glowSeen = st => sstep(0.2, 0.75, st.sky.stars) * (1 - 0.8 * st.light.day * (st.suns[0].big ? st.light.shine : 1));
 /* (item 8) a battle at a chosen local hour: the first moment from the galaxy's day on when the place's clock reads it
    (searched over one of the world's days); a locked world's hour never changes, so its day is kept */
 function when(P, day, hour) {
@@ -180,6 +222,6 @@ function when(P, day, hour) {
 	const len = Math.abs(b.period || 86400) / 86400; let best = day, bd = 1e9;
 	for (let i = 0; i < 192; i++) { const d = day + len * i / 192, h = at(P, d, 0, null).hour, e = Math.abs(((h - hour) % 24 + 36) % 24 - 12); if (e < bd) { bd = e; best = d } }
 	return best }
-const RiftFpSky = {place, at, weather, wxAt, stars, frame, toField, rotOf, when, WX, KINDS, odds, sunOf, SUN_K};
+const RiftFpSky = {place, at, weather, wxAt, stars, glow, glowSeen, cover, SEEN, GLOW, frame, toField, rotOf, when, WX, KINDS, odds, sunOf, SUN_K};
 if (isNode) module.exports = RiftFpSky; else root.RiftFpSky = RiftFpSky;
 })(typeof window != 'undefined' ? window : globalThis);
