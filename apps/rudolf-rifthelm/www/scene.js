@@ -45,9 +45,32 @@ const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return [v[0] * 
 const STATION = {
 	trefoil: {name: 'Trefoil', size: 'small outpost', floor: 112, radius: 140, pads: 'S',
 		dock: {z: 40, iris: 12, spins: true},
+		/* (the notes' plan, Part 4; the owner, 2026-12-30: "Starport designs will be completely overhauled, with skins/models being
+		   refined", and 2026-12-31: "Much finer", "Ports first") The Trefoil re-made. Its first three parts are the port as it was
+		   (the hub, the three spars, the three pods: the mouth, the lane and what a pilot flies round are where they were); the
+		   rest is new. A part marked fine is small detail against a solid part: drawn near (not at Low quality or far away), and
+		   not a thing to hit. A part marked dim carries no lamp of its own (strobes.js), as a fine one carries none. */
 		parts: [{shape: 'cyl', r: 22, z0: -40, z1: 40, spin: 1, col: 'hull'},
 			{shape: 'box', c: [0, 66, 0], h: [3, 44, 3], n: 3, spin: 1, col: 'truss'},
-			{shape: 'ell', c: [0, 112, 0], r: [30, 15, 15], n: 3, spin: 1, col: 'hab'}]},
+			{shape: 'ell', c: [0, 112, 0], r: [30, 15, 15], n: 3, spin: 1, col: 'hab'},
+			/* the hub: a collar behind the mouth with its approach lamps, a bearing where the spars meet it, an aft drum and a mast */
+			{shape: 'cyl', r: 25, z0: 29, z1: 38, spin: 1, col: 'hull', dim: true}, {shape: 'box', c: [0, 23.6, 38.4], h: [1.3, 1.1, 0.6], n: 6, spin: 1, col: 'light', fine: true},
+			{shape: 'cyl', r: 26.5, z0: -7, z1: 7, spin: 1, col: 'hull', dim: true}, {shape: 'cyl', r: 17, z0: -55, z1: -40, spin: 1, col: 'hull', dim: true},
+			{shape: 'cyl', r: 2.2, z0: -82, z1: -55, spin: 1, col: 'truss'}, {shape: 'cyl', r: 6, z0: -70, z1: -68, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 23.2, -22], h: [5, 1.6, 9], n: 3, rot: 1.0472, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 23.2, 18], h: [3.5, 1.4, 6], n: 3, rot: 1.0472, spin: 1, col: 'truss', fine: true},
+			/* each spar a cage: four rails round it and a brace every 16 m, a root and a collar, two tanks, a radiator aft */
+			{shape: 'box', c: [6, 66, 0], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [-6, 66, 0], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 66, 6], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 66, -6], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true},
+			...[34, 50, 66, 82].flatMap(y => [{shape: 'box', c: [0, y, 0], h: [6.6, 0.6, 0.6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, y, 0], h: [0.6, 0.6, 6.6], n: 3, spin: 1, col: 'truss', fine: true}]),
+			{shape: 'box', c: [0, 28, 0], h: [7, 4, 7], n: 3, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 97, 0], h: [8, 3, 8], n: 3, spin: 1, col: 'truss'},
+			{shape: 'ell', c: [10.5, 44, 0], r: [4.5, 9, 4.5], n: 3, spin: 1, col: 'hab', dim: true}, {shape: 'ell', c: [-10.5, 44, 0], r: [4.5, 9, 4.5], n: 3, spin: 1, col: 'hab', dim: true},
+			{shape: 'box', c: [0, 60, -17], h: [0.4, 18, 10], n: 3, spin: 1, col: 'radiator'},
+			/* each pod: a port at either end, a keel, a lit cupola at its tip and an aerial */
+			{shape: 'ell', c: [30.5, 112, 0], r: [3, 7.5, 7.5], n: 3, spin: 1, col: 'hull', fine: true}, {shape: 'ell', c: [-30.5, 112, 0], r: [3, 7.5, 7.5], n: 3, spin: 1, col: 'hull', fine: true},
+			{shape: 'box', c: [0, 112, -15.5], h: [19, 2.4, 1.6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'ell', c: [0, 124, 0], r: [8, 3.4, 8], n: 3, spin: 1, col: 'window', fine: true},
+			{shape: 'box', c: [14, 112, 19], h: [0.5, 0.5, 6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'ell', c: [14, 112, 25.5], r: [3.6, 3.6, 1], n: 3, spin: 1, col: 'hull', fine: true},
+			/* three wings of panels between the spars, aft */
+			{shape: 'box', c: [0, 40, -47], h: [1.2, 18, 1.2], n: 3, rot: 1.0472, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 60, -47], h: [11, 24, 0.4], n: 3, rot: 1.0472, spin: 1, col: 'radiator'}]},
 	/* (0.9.8) A Precursor anchorage (the owner, 2026-12-08: "a style fitting the Precursors"). The Rift's old
 	   automated docks were drawn as a Trefoil, the powers' small outpost; this is their own: cut, not assembled. A
 	   six-sided hub with the Trefoil's own dock (so docking is as it was), three stepped stelae standing out from
@@ -348,6 +371,7 @@ function nearestPart(st, p, t) {
 	const L = toLocal(st, p);
 	let best = {d: 1e18, part: null};
 	for (const part of st.parts) {
+		if (part.fine) continue;
 		const q = rotZ(L, -angleAt(st, t, part.spin)), d = sdPart(part, q);
 		if (d < best.d) best = {d, part, q};
 	}

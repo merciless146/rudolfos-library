@@ -375,7 +375,7 @@ function station(def, partsOf, detail) {
 	const G = s => groups[s] || (groups[s] = new Mesh());
 	for (const p of partsOf) {
 		const col = COL[p.col] || COL.hull, raw = !!p.econ && !ECON_SKINNED.includes(p.col);   /* (an economy works' own materials are their colour, not the port's skin) */
-		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
+		if (lo && (p.col == 'truss' || p.col == 'radiator' || p.fine)) continue;
 		let m;
 		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, p.seg || (lo ? 8 : p.r > 60 ? 24 : 12), col);   /* (0.9.8: p.seg, a cut stone's few sides) */ if (!lo && !raw) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
 		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo && !p.dark);   /* (0.9.8: p.dark, a ring with no lit windows) */ if (!lo && !raw) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }

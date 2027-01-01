@@ -77,6 +77,7 @@ function station(def, parts) {
 			out.push({p: [-x, 0, D.z + dz], spin: sp, col: COL.green, back: COL.red, kind: 'steady', ph: 0, r, what: 'laneIn', day: LANE.day});
 			out.push({p: [x, 0, D.z + dz], spin: sp, col: COL.red, back: COL.green, kind: 'steady', ph: 0, r, what: 'laneOut', day: LANE.day}) } }
 	for (const p of parts) {
+		if (p.fine || p.dim) continue;   /* (small detail, and added parts that carry no lamp of their own: scene.js, the Trefoil re-made) */
 		const rot = p.rot || 0, sp = p.spin || 0;
 		if (p.shape == 'torus') { const n = p.seg || 24; for (let i = 0; i < n; i++) add(rotZ([(p.R + p.a) * 1.01, 0, p.z], rot + i / n * 2 * Math.PI), sp, COL.white, 'chase', i / n, Math.max(1, p.a * 0.07), 'rim') }
 		else if (p.shape == 'ell') { const l = Math.hypot(...p.c) || 1, k = [0, 1, 2].reduce((b, j) => Math.abs(p.c[j]) > Math.abs(p.c[b]) ? j : b, 0); add(rotZ(p.c.map(x => x * (1 + p.r[k] * 1.03 / l)), rot), sp, COL.amber, 'beacon', (rot / (2 * Math.PI)) % 1, Math.max(0.8, p.r[k] * 0.06), 'pod') }
