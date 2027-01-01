@@ -90,7 +90,29 @@ const STATION = {
 		parts: [{shape: 'cyl', r: 14, z0: -90, z1: 104, spin: 1, col: 'hull'},
 			{shape: 'cyl', r: 2, z0: -130, z1: -90, spin: 1, col: 'truss'},
 			{shape: 'box', c: [0, 75, 31], h: [3, 43, 3], n: 4, spin: 1, col: 'truss'},
-			{shape: 'ell', c: [0, 138, 31], r: [15, 26, 15], n: 4, spin: 1, col: 'hab'}]},
+			{shape: 'ell', c: [0, 138, 31], r: [15, 26, 15], n: 4, spin: 1, col: 'hab'},
+			/* The Bloom re-made (as the Trefoil above: its first four parts are the port as it was, the rest is new).
+			   The stem: a collar behind the mouth with its approach lamps, three bands, a calyx where the arms meet it, a bulb aft
+			   and a dish on the mast */
+			{shape: 'cyl', r: 17, z0: 91, z1: 102, spin: 1, col: 'hull', dim: true}, {shape: 'box', c: [0, 15.7, 102.4], h: [1.1, 0.9, 0.6], n: 6, spin: 1, col: 'light', fine: true},
+			{shape: 'cyl', r: 16, z0: 58, z1: 64, spin: 1, col: 'hull', dim: true}, {shape: 'cyl', r: 16, z0: -6, z1: 0, spin: 1, col: 'hull', dim: true}, {shape: 'cyl', r: 16.5, z0: -54, z1: -47, spin: 1, col: 'hull', dim: true},
+			{shape: 'cyl', r: 22, z0: 23, z1: 39, spin: 1, col: 'hull', dim: true}, {shape: 'cyl', r: 19, z0: -104, z1: -90, spin: 1, col: 'hull', dim: true},
+			{shape: 'cyl', r: 7, z0: -119, z1: -117, spin: 1, col: 'truss', fine: true}, {shape: 'cyl', r: 4, z0: -108, z1: -104, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 15, 77], h: [4, 1.4, 10], n: 4, rot: 0.7854, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 15, -24], h: [3.5, 1.4, 14], n: 4, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 15, -72], h: [5, 1.6, 9], n: 4, rot: 0.7854, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 15, 12], h: [2.5, 1.2, 7], n: 4, rot: 0.7854, spin: 1, col: 'truss', fine: true},
+			/* each arm a cage: four rails and a brace every 16 m, a root and a collar, two tanks below the pod */
+			{shape: 'box', c: [5.5, 75, 31], h: [0.8, 41, 0.8], n: 4, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [-5.5, 75, 31], h: [0.8, 41, 0.8], n: 4, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 75, 36.5], h: [0.8, 41, 0.8], n: 4, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 75, 25.5], h: [0.8, 41, 0.8], n: 4, spin: 1, col: 'truss', fine: true},
+			...[46, 62, 78, 94].flatMap(y => [{shape: 'box', c: [0, y, 31], h: [6.1, 0.6, 0.6], n: 4, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, y, 31], h: [0.6, 0.6, 6.1], n: 4, spin: 1, col: 'truss', fine: true}]),
+			{shape: 'box', c: [0, 27, 31], h: [6, 5, 6], n: 4, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 110, 31], h: [8, 3, 8], n: 4, spin: 1, col: 'truss'},
+			{shape: 'ell', c: [9.5, 100, 31], r: [4, 7.5, 4], n: 4, spin: 1, col: 'hab', dim: true}, {shape: 'ell', c: [-9.5, 100, 31], r: [4, 7.5, 4], n: 4, spin: 1, col: 'hab', dim: true},
+			/* each pod a flower's head: a leaf of panels on either side on its strut, a port fore and aft, a lit cupola at its tip */
+			{shape: 'box', c: [25, 138, 31], h: [9, 20, 0.4], n: 4, spin: 1, col: 'radiator'}, {shape: 'box', c: [-25, 138, 31], h: [9, 20, 0.4], n: 4, spin: 1, col: 'radiator'},
+			{shape: 'box', c: [0, 138, 31], h: [17, 0.8, 0.8], n: 4, spin: 1, col: 'truss', fine: true},
+			{shape: 'ell', c: [0, 138, 46.5], r: [6, 6, 2.4], n: 4, spin: 1, col: 'hull', fine: true}, {shape: 'ell', c: [0, 138, 15.5], r: [6, 6, 2.4], n: 4, spin: 1, col: 'hull', fine: true},
+			{shape: 'ell', c: [0, 160.5, 31], r: [7, 3.2, 7], n: 4, spin: 1, col: 'window', fine: true},
+			/* four sepals of radiators aft, between the arms */
+			{shape: 'box', c: [0, 30, -70], h: [1.2, 14, 1.2], n: 4, rot: 0.7854, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 52, -70], h: [0.4, 26, 15], n: 4, rot: 0.7854, spin: 1, col: 'radiator'}]},
 	lantern: {name: 'Lantern', size: 'system port', floor: 224, radius: 260, pads: 'S, M',
 		dock: {z: 118, iris: 22, spins: false},
 		parts: [{shape: 'cyl', r: 40, z0: -100, z1: 118, spin: 0, col: 'hull'},
