@@ -1,5 +1,5 @@
 name = rudolf-sequencer
-version = 1.0.0
+version = 1.0.1
 kind = webapp
 title = Sequencer
 summary = Make music on a note grid with Rifthelm's instruments; save it as MIDI, WAV or MP3
