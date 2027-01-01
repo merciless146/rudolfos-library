@@ -18,6 +18,8 @@ Refused (nothing laid out): a file the build's SHA256SUMS does not name or that 
 +rudolf build of the one version, or for another architecture than amd64, i386 or all; the same package twice for one
 architecture; a source package of another version; a build from a RudolfOS ref other than main (DEBSPKG_ANY_REF=1 lets a
 test through); more packages than rpk takes (48). Debug symbols (-dbgsym) are left out.
+Exits 4, nothing laid out, when a file that both architectures' packages of one name share differs: Debian could not install
+them together. publish.sh leaves the package out then, and publishes the rest.
 """
 import hashlib, os, re, shutil, subprocess, sys, tarfile, io
 
@@ -75,6 +77,35 @@ def control(deb):
     return f.get('Package', ''), f.get('Version', ''), f.get('Architecture', '')
 
 
+def files_of(deb):
+    """every file in a .deb: its path and what it is"""
+    p = subprocess.Popen(['dpkg-deb', '--fsys-tarfile', deb], stdout=subprocess.PIPE); out = {}
+    with tarfile.open(fileobj=p.stdout, mode='r|') as tf:
+        for m in tf:
+            if m.isdir(): continue
+            if m.isfile():
+                h = hashlib.sha256(); f = tf.extractfile(m)
+                for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+                out[m.name] = h.hexdigest()
+            else: out[m.name] = 'link ' + m.linkname
+    p.stdout.close()
+    if p.wait(): die(f'{deb} cannot be read')
+    return out
+
+
+def same_shared(debs, seen):
+    """a package both architectures have is installed twice, side by side: dpkg refuses the second one when a file they
+    share differs, and the whole installation stops (rudolf-wine 10.0~repack-6+rudolf1: the changelogs' dates)"""
+    path = {os.path.basename(p): p for p in debs}
+    for n in sorted({k[0] for k in seen if (k[0], 'amd64') in seen and (k[0], 'i386') in seen}):
+        a, b = (path[seen[n, x]] for x in ('amd64', 'i386'))
+        if subprocess.run(['dpkg-deb', '-f', a, 'Multi-Arch'], capture_output=True, text=True).stdout.strip() != 'same': continue
+        x, y = files_of(a), files_of(b); bad = sorted(f for f in x if f in y and x[f] != y[f])
+        if bad:
+            print(f'{n}: both architectures have {", ".join(bad[:5])}' + (f' and {len(bad) - 5} more' if len(bad) > 5 else '') + ', and not the same: Debian refuses to install the two together')
+            sys.exit(4)
+
+
 def main(appdir, build, pkgdir, site):
     t = read_info(os.path.join(appdir, 'PKGINFO'))
     name = t.get('name', '')
@@ -99,6 +130,7 @@ def main(appdir, build, pkgdir, site):
             if (pkg, a) in seen: die(f'{pkg} ({a}) twice: {seen[pkg, a]} and {b}')
             seen[pkg, a] = b; debs.append(p)
     if not debs: die('the build holds no Debian packages')
+    same_shared(debs, seen)
     names = sorted({k[0] for k in seen})
     if len(names) > DEBS_MAX: die(f'{len(names)} packages; rpk takes {DEBS_MAX} at most')
     # the source

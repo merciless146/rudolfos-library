@@ -66,6 +66,10 @@ ok "6 distribution trixie" "$([ "$(cd "$S" && dpkg-parsechangelog -S Distributio
 out=$(sh "$B" patch "$S" "$P" 1 2>&1); rc=$?
 ok "7 a second patch run refused" "$([ $rc != 0 ] && echo "$out" | grep -q "has Rudolf's patches already" && echo 1)" "$out"
 
+ok "D1 dated as Debian's entry, so both architectures' changelogs are the same" "$([ "$(cd "$S" && dpkg-parsechangelog -S Date)" = 'Mon, 07 Dec 2026 00:00:00 +0000' ] && [ "$(grep -c '^ -- ' "$S/debian/changelog")" = 2 ] && grep -q '^ -- .*Rudolf\|^ -- Test' "$S/debian/changelog" && echo 1)" "$(grep '^ -- ' "$S/debian/changelog")"
+timeout 2 tail -f /dev/null; SD=$(mksrc dated); sh "$B" patch "$SD" "$P" 1 >/dev/null 2>&1
+ok "D2 ...built at another time: the same changelog, byte for byte" "$(cmp -s "$S/debian/changelog" "$SD/debian/changelog" && echo 1)" "$(diff "$S/debian/changelog" "$SD/debian/changelog")"
+
 echo "- a patch that no longer applies"
 S2=$(mksrc two)
 sed -i 's/return avg;/return avg * 2;/' "$S2/dlls/win32u/freetype.c"

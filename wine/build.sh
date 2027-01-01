@@ -76,6 +76,12 @@ patch)
 	dch --newversion "$NV" --distribution trixie --force-distribution -- "$1" >/dev/null 2>&1 \
 		|| die "dch could not add $NV's entry"
 	lines "$P" | while IFS= read -r l; do dch --append -- "$l" >/dev/null 2>&1; done
+	# Dated as Debian's own entry, not now: amd64 and i386 are built at different times, each with a changelog of its own, and
+	# both put it at the same place (/usr/share/doc/libwine). Of two that differ dpkg refuses the second package, so Wine was
+	# never installed (the owner's Asus, 2026-12-31)
+	W=$(dpkg-parsechangelog -o1 -c1 -S Date); [ -n "$W" ] || die "Debian's changelog entry has no date"
+	sed -i "0,/^ -- /s/^\\( -- .*>\\)  .*/\\1  $W/" debian/changelog
+	[ "$(dpkg-parsechangelog -S Date)" = "$W" ] || die "the changelog's date did not become $W"
 	[ "$(dpkg-parsechangelog -S Version)" = "$NV" ] || die "the version did not become $NV"
 	echo "version $NV"
 	;;
