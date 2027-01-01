@@ -8,10 +8,11 @@
 (function (root) {
 'use strict';
 const CSS = '#pro{position:fixed;z-index:6;box-sizing:border-box;left:50%;transform:translateX(-50%);padding:.7em .95em .75em;background:rgba(8,14,26,.9);border:1px solid #6b5426;border-top:3px solid #f2a33a;color:#e8edf6;font:14px/1.45 Inter,system-ui,sans-serif}'
-	+ '#proBoard .tag{width:88px}' /* (the board's: "récupération" in 44 px lay over the job beside it) */
+	+ '#proBoard .tag{width:auto;min-width:88px;flex:none}' /* (the board's: "récupération" in 44 px lay over the job beside it, and in 88 px too where the computer's letters are wider than Inter's) */
 	+ '#pro[hidden],#proRing[hidden],#pro [hidden]{display:none}#pro.solid{background:#05080f;border-color:#f2a33a}'
 	+ '#pro .pro-top{display:flex;justify-content:space-between;gap:1em;font:600 .76em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:#f6c27a}#pro .pro-top span+span{color:#9fb0cc}'
 	+ '#proSay{margin:.35em 0 .5em}#pro .pro-task{display:flex;gap:.7em;align-items:baseline;border-top:1px solid #243352;padding-top:.45em;font-weight:600}#pro .pro-task i{font:600 .76em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:#7fd1a8}#proCount{margin-left:auto;color:#9fb0cc;font-weight:500;white-space:nowrap}'
+	+ '#pro:not(.port) .pro-task{flex-wrap:wrap}#pro:not(.port) #proTask{flex:1 1 0;min-width:min-content}' /* (how far it has come goes under the task where the task's longest word leaves it no room) */
 	+ '#pro .pro-acts{display:flex;flex-wrap:wrap;gap:.5em;margin-top:.55em}#pro button{font:600 .86em Inter,system-ui,sans-serif;min-height:32px;padding:0 .8em;border:1px solid #33507a;background:#101a2d;color:#c9d4e6;cursor:pointer}#pro button:hover,#pro button:focus-visible{border-color:#f2a33a;outline:none}'
 	+ '#proName{display:flex;gap:.5em;margin:.1em 0 .55em}#proName input{flex:1;min-width:0;font:inherit;padding:0 .6em;min-height:36px;background:#0e1830;border:1px solid #33507a;color:#e8edf6;box-sizing:border-box}#proName input:focus{border-color:#f2a33a;outline:none}#proName button{background:#f2a33a;border-color:#f2a33a;color:#1a1205;min-height:36px}'
 	+ '#pro.small{padding:.45em .7em .5em}#pro.small #proSay{margin:.2em 0 .35em}#pro.small .pro-acts{display:none}#pro.coarse button{min-height:44px}'
