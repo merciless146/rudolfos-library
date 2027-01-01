@@ -124,6 +124,20 @@ The answers:
   (Part 6, item 3, which said no). *Start*: damage falling to nothing at three hull lengths, by the hull's size; the
   ship's own pods and cargo are not harmed by it.
 
+### Decided on the starports' first pictures (2026-12-31)
+The first draft put one works behind each port's hub, in plain flat shapes. The owner's answers:
+- "Spread over the whole port": an economy's structures go on the arms, the ring and the hull too, not only behind the hub.
+- "Much finer": many small parts, lit windows, pipes and trusses; plainer at Low quality.
+- Every one of the first eight looks is re-drawn (agriculture, high-tech, industrial, extraction and ice, refinery,
+  military, tourism, contraband), and "Asteroid bases depending on if they are in icy/rocky/metallic rings": an
+  asteroid port takes its rock and its structures from the ring it is in.
+- "Lit like the port": shaded by the sun; only lamps, furnaces and windows glow.
+- "Ports first": the ports' own models and skins are re-made, then the structures are fitted to them.
+- "The two largest": a port carries its world's main economy's structures and a smaller set of the second's.
+Order of building: the ports one kind at a time (Trefoil, Bloom, Lantern, Geode by its ring, Halo), a picture of each
+to the owner; then the structures, economy by economy. The docking mouth, the lane, the drydock and the pads stay
+where they are. The first draft (branch `rift-ports-by-economy`) is kept for its places and colours only.
+
 ## Open points for the owner
 1. Part 3's numbers.
 2. The order of the parts. The plan's is the rules first (1 to 3), then the art (4 to 6).

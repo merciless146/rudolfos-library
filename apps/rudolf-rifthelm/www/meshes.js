@@ -14,7 +14,9 @@
 'use strict';
 const HS = typeof module != 'undefined' && module.exports && typeof window == 'undefined' ? require('./hullshape.js') : root.RiftHullShape;   /* (0.9.55) hull outlines */
 const COL = {hull: [0.56, 0.59, 0.64, 0], truss: [0.34, 0.36, 0.40, 0], hab: [0.74, 0.74, 0.71, 0], dock: [0.46, 0.48, 0.52, 0], radiator: [0.24, 0.26, 0.31, 0],
-	light: [1.0, 0.66, 0.26, 1], window: [0.95, 0.86, 0.62, 0.85], engine: [0.45, 0.8, 1.0, 1]};
+	light: [1.0, 0.66, 0.26, 1], window: [0.95, 0.86, 0.62, 0.85], engine: [0.45, 0.8, 1.0, 1],
+	/* (a port's economy works: scene.js ECON_KIT) glasshouses lit green from inside, furnace mouths and flares, coils, tanks, ore, ice, armour, lit domes, patched plating, dark racks */
+	glass: [0.55, 0.88, 0.62, 0.5], furnace: [1.0, 0.42, 0.1, 1], coil: [0.62, 0.82, 1.0, 1], tank: [0.86, 0.86, 0.83, 0], ore: [0.42, 0.33, 0.26, 0], ice: [0.78, 0.88, 0.95, 0], armor: [0.29, 0.33, 0.3, 0], dome: [0.96, 0.84, 0.58, 0.6], patch: [0.46, 0.3, 0.22, 0], rack: [0.15, 0.17, 0.23, 0]};
 function Mesh() { this.p = []; this.n = []; this.c = []; this.t = null; }
 const UVT = () => typeof require != 'undefined' && typeof window == 'undefined' ? require('./skinuv.js') : root.RiftSkinUV;
 /* (0.7.7) a skin's coordinates for a mesh made by the model `key` (its triangles in the table's order; a shorter mesh,
@@ -367,18 +369,19 @@ function star(T, quality) { const c = starColour(T); return sphere(quality == 'l
 
 /* ---- stations: from scene.js's parts, grouped by how they spin. detail 'hi' (up close) or 'lo' (from afar:
    coarser curves, no trusses or radiators, no lit windows) ---- */
+const ECON_SKINNED = ['hull', 'truss', 'hab', 'radiator'];
 function station(def, partsOf, detail) {
 	const groups = {}, lo = detail == 'lo';
 	const G = s => groups[s] || (groups[s] = new Mesh());
 	for (const p of partsOf) {
-		const col = COL[p.col] || COL.hull;
-		if (lo && (p.col == 'truss' || p.col == 'radiator')) continue;
+		const col = COL[p.col] || COL.hull, raw = !!p.econ && !ECON_SKINNED.includes(p.col);   /* (an economy works' own materials are their colour, not the port's skin) */
+		if (lo && (p.col == 'truss' || p.col == 'radiator' || p.fine)) continue;
 		let m;
-		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, p.seg || (lo ? 8 : p.r > 60 ? 24 : 12), col);   /* (0.9.8: p.seg, a cut stone's few sides) */ if (!lo) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
-		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo && !p.dark);   /* (0.9.8: p.dark, a ring with no lit windows) */ if (!lo) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
-		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h, cols: p.col == 'radiator' ? 0 : 4}) }
+		if (p.shape == 'cyl') { m = cylinder(p.r, p.z0, p.z1, p.seg || (lo ? 8 : p.r > 60 ? 24 : 12), col);   /* (0.9.8: p.seg, a cut stone's few sides) */ if (!lo && !raw) paint(m, p.col == 'truss' ? 'truss' : 'hull', 'cyl', {r: p.r, z0: p.z0, z1: p.z1, asp: p.col == 'truss' ? 4 / 3 : 0}) }
+		else if (p.shape == 'torus') { m = torus(p.R, p.a, p.b, p.z, p.seg || 24, lo ? 4 : 8, col, !lo && !p.dark);   /* (0.9.8: p.dark, a ring with no lit windows) */ if (!lo && !raw) paint(m, 'ring', 'torus', {R: p.R, z: p.z, seg: p.seg || 24}) }
+		else if (p.shape == 'box') { m = box(p.c, p.h, col); if (!lo && !raw) paint(m, p.col == 'radiator' ? 'radiator' : 'truss', 'box', {c: p.c, h: p.h, cols: p.col == 'radiator' ? 0 : 4}) }
 		else if (p.shape == 'rock') m = shellRock(p.r, p.seed || 1, lo).place(0, p.c);   /* (0.9.98) an asteroid port's shell */
-		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 2, () => col, p.r); if (!lo) paint(m, 'pod', 'globe', {r: p.r}); m.place(0, p.c) }   /* (0.9.3: a finer globe up close) */
+		else if (p.shape == 'ell') { m = sphere(lo ? 0 : 2, () => col, p.r); if (!lo && !raw) paint(m, 'pod', 'globe', {r: p.r}); m.place(0, p.c) }   /* (0.9.3: a finer globe up close) */
 		m.place(p.rot || 0);
 		G(p.spin).add(m);
 	}

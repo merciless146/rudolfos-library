@@ -45,9 +45,32 @@ const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return [v[0] * 
 const STATION = {
 	trefoil: {name: 'Trefoil', size: 'small outpost', floor: 112, radius: 140, pads: 'S',
 		dock: {z: 40, iris: 12, spins: true},
+		/* (the notes' plan, Part 4; the owner, 2026-12-30: "Starport designs will be completely overhauled, with skins/models being
+		   refined", and 2026-12-31: "Much finer", "Ports first") The Trefoil re-made. Its first three parts are the port as it was
+		   (the hub, the three spars, the three pods: the mouth, the lane and what a pilot flies round are where they were); the
+		   rest is new. A part marked fine is small detail against a solid part: drawn near (not at Low quality or far away), and
+		   not a thing to hit. A part marked dim carries no lamp of its own (strobes.js), as a fine one carries none. */
 		parts: [{shape: 'cyl', r: 22, z0: -40, z1: 40, spin: 1, col: 'hull'},
 			{shape: 'box', c: [0, 66, 0], h: [3, 44, 3], n: 3, spin: 1, col: 'truss'},
-			{shape: 'ell', c: [0, 112, 0], r: [30, 15, 15], n: 3, spin: 1, col: 'hab'}]},
+			{shape: 'ell', c: [0, 112, 0], r: [30, 15, 15], n: 3, spin: 1, col: 'hab'},
+			/* the hub: a collar behind the mouth with its approach lamps, a bearing where the spars meet it, an aft drum and a mast */
+			{shape: 'cyl', r: 25, z0: 29, z1: 38, spin: 1, col: 'hull', dim: true}, {shape: 'box', c: [0, 23.6, 38.4], h: [1.3, 1.1, 0.6], n: 6, spin: 1, col: 'light', fine: true},
+			{shape: 'cyl', r: 26.5, z0: -7, z1: 7, spin: 1, col: 'hull', dim: true}, {shape: 'cyl', r: 17, z0: -55, z1: -40, spin: 1, col: 'hull', dim: true},
+			{shape: 'cyl', r: 2.2, z0: -82, z1: -55, spin: 1, col: 'truss'}, {shape: 'cyl', r: 6, z0: -70, z1: -68, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 23.2, -22], h: [5, 1.6, 9], n: 3, rot: 1.0472, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 23.2, 18], h: [3.5, 1.4, 6], n: 3, rot: 1.0472, spin: 1, col: 'truss', fine: true},
+			/* each spar a cage: four rails round it and a brace every 16 m, a root and a collar, two tanks, a radiator aft */
+			{shape: 'box', c: [6, 66, 0], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [-6, 66, 0], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true},
+			{shape: 'box', c: [0, 66, 6], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, 66, -6], h: [0.8, 42, 0.8], n: 3, spin: 1, col: 'truss', fine: true},
+			...[34, 50, 66, 82].flatMap(y => [{shape: 'box', c: [0, y, 0], h: [6.6, 0.6, 0.6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'box', c: [0, y, 0], h: [0.6, 0.6, 6.6], n: 3, spin: 1, col: 'truss', fine: true}]),
+			{shape: 'box', c: [0, 28, 0], h: [7, 4, 7], n: 3, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 97, 0], h: [8, 3, 8], n: 3, spin: 1, col: 'truss'},
+			{shape: 'ell', c: [10.5, 44, 0], r: [4.5, 9, 4.5], n: 3, spin: 1, col: 'hab', dim: true}, {shape: 'ell', c: [-10.5, 44, 0], r: [4.5, 9, 4.5], n: 3, spin: 1, col: 'hab', dim: true},
+			{shape: 'box', c: [0, 60, -17], h: [0.4, 18, 10], n: 3, spin: 1, col: 'radiator'},
+			/* each pod: a port at either end, a keel, a lit cupola at its tip and an aerial */
+			{shape: 'ell', c: [30.5, 112, 0], r: [3, 7.5, 7.5], n: 3, spin: 1, col: 'hull', fine: true}, {shape: 'ell', c: [-30.5, 112, 0], r: [3, 7.5, 7.5], n: 3, spin: 1, col: 'hull', fine: true},
+			{shape: 'box', c: [0, 112, -15.5], h: [19, 2.4, 1.6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'ell', c: [0, 124, 0], r: [8, 3.4, 8], n: 3, spin: 1, col: 'window', fine: true},
+			{shape: 'box', c: [14, 112, 19], h: [0.5, 0.5, 6], n: 3, spin: 1, col: 'truss', fine: true}, {shape: 'ell', c: [14, 112, 25.5], r: [3.6, 3.6, 1], n: 3, spin: 1, col: 'hull', fine: true},
+			/* three wings of panels between the spars, aft */
+			{shape: 'box', c: [0, 40, -47], h: [1.2, 18, 1.2], n: 3, rot: 1.0472, spin: 1, col: 'truss'}, {shape: 'box', c: [0, 60, -47], h: [11, 24, 0.4], n: 3, rot: 1.0472, spin: 1, col: 'radiator'}]},
 	/* (0.9.8) A Precursor anchorage (the owner, 2026-12-08: "a style fitting the Precursors"). The Rift's old
 	   automated docks were drawn as a Trefoil, the powers' small outpost; this is their own: cut, not assembled. A
 	   six-sided hub with the Trefoil's own dock (so docking is as it was), three stepped stelae standing out from
@@ -154,6 +177,62 @@ function partsOfDef(def) {
 	return out;
 }
 
+
+/* ---------- a port's economy, built on to it (docs/plan-rifthelm-fights-and-looks.md, Part 4) ----------
+   The owner's notes, 2026-12-30: "Starport designs will be completely overhauled, with skins/models being refined. Models will
+   have different features/structures depending on the orbited planet's economy. (hab. rings for agricultural, computer racks &
+   tesla coils for high-tech, blast furnaces for industrial, etc.)"
+   Each economy has a works, built on to the port's aft end, behind its hub and on its axis, so the docking mouth, the lane in
+   to it and everything a pilot flies round are where they were. ECON_AT: where each class of port has the room: z, its aft
+   end; L, how far back the works may reach; R, how far out; spin, the group it turns with. Every works stays inside the
+   port's own radius (checked). ECON_KIT: the works, in shares of that room: z 0 (against the port) to 1 (farthest aft), r 0
+   to 1 (out). A part is a stem or collar on the axis (cyl), a ring (torus), or n bodies round the axis (box, ell).
+   They are parts like any other: solid, lit, drawn near and far. */
+const ECON_AT = {trefoil: {z: -40, L: 85, R: 55, spin: 1}, bloom: {z: -92, L: 75, R: 55, spin: 1}, lantern: {z: -100, L: 130, R: 110, spin: 0}, geode: {z: -530, L: 80, R: 180, spin: 0}, halo: {z: -260, L: 380, R: 420, spin: 1}};
+const ECON_KIT = {
+	/* habitat rings and glasshouses */
+	agriculture: [{s: 'cyl', r: 0.1, z: [0, 1], col: 'hull'}, {s: 'torus', R: 0.78, a: 0.13, b: 0.1, z: 0.32, col: 'glass'}, {s: 'box', at: 0.4, z: 0.32, h: [0.02, 0.36, 0.02], n: 4, col: 'truss'},
+		{s: 'torus', R: 0.52, a: 0.1, b: 0.08, z: 0.68, col: 'glass'}, {s: 'box', at: 0.28, z: 0.68, h: [0.02, 0.22, 0.02], n: 4, rot: 0.785, col: 'truss'}, {s: 'ell', at: 0, z: 0.93, r: [0.24, 0.24, 0.09], col: 'glass'}],
+	/* computer racks and tesla coils */
+	hightech: [{s: 'cyl', r: 0.13, z: [0, 0.9], col: 'hull'}, {s: 'box', at: 0.46, z: 0.42, h: [0.13, 0.1, 0.34], n: 4, col: 'rack'}, {s: 'box', at: 0.46, z: 0.42, h: [0.135, 0.03, 0.3], n: 4, col: 'window'},
+		{s: 'box', at: 0.86, z: 0.5, h: [0.025, 0.025, 0.44], n: 3, rot: 0.52, col: 'truss'}, {s: 'ell', at: 0.86, z: 0.96, r: [0.09, 0.09, 0.05], n: 3, rot: 0.52, col: 'coil'}, {s: 'torus', R: 0.86, a: 0.02, b: 0.015, z: 0.6, col: 'coil'}],
+	/* blast furnaces and stacks */
+	industrial: [{s: 'cyl', r: 0.16, z: [0, 0.8], col: 'hull'}, {s: 'ell', at: 0.5, z: 0.42, r: [0.27, 0.27, 0.36], n: 3, col: 'rack'}, {s: 'ell', at: 0.5, z: 0.8, r: [0.17, 0.17, 0.06], n: 3, col: 'furnace'},
+		{s: 'box', at: 0.9, z: 0.5, h: [0.045, 0.045, 0.48], n: 3, rot: 1.047, col: 'truss'}, {s: 'ell', at: 0.9, z: 0.99, r: [0.05, 0.05, 0.02], n: 3, rot: 1.047, col: 'furnace'}, {s: 'box', at: 0.72, z: 0.16, h: [0.012, 0.26, 0.1], n: 6, col: 'radiator'}],
+	/* ore hoppers and conveyors */
+	extraction: [{s: 'cyl', r: 0.12, z: [0, 0.85], col: 'hull'}, {s: 'box', at: 0.62, z: 0.4, h: [0.2, 0.18, 0.26], n: 4, col: 'ore'}, {s: 'box', at: 0.3, z: 0.4, h: [0.03, 0.3, 0.03], n: 4, col: 'truss'},
+		{s: 'box', at: 0.62, z: 0.74, h: [0.1, 0.1, 0.08], n: 4, col: 'truss'}, {s: 'ell', at: 0, z: 0.92, r: [0.36, 0.3, 0.09], col: 'ore'}],
+	ice: [{s: 'cyl', r: 0.12, z: [0, 0.85], col: 'hull'}, {s: 'box', at: 0.62, z: 0.4, h: [0.2, 0.18, 0.26], n: 4, col: 'ice'}, {s: 'box', at: 0.3, z: 0.4, h: [0.03, 0.3, 0.03], n: 4, col: 'truss'},
+		{s: 'box', at: 0.62, z: 0.74, h: [0.1, 0.1, 0.08], n: 4, col: 'truss'}, {s: 'ell', at: 0, z: 0.92, r: [0.36, 0.3, 0.09], col: 'ice'}],
+	/* tanks and flare towers */
+	refinery: [{s: 'cyl', r: 0.09, z: [0, 0.98], col: 'hull'}, {s: 'ell', at: 0.56, z: 0.33, r: [0.27, 0.27, 0.27], n: 4, col: 'tank'}, {s: 'torus', R: 0.56, a: 0.03, b: 0.02, z: 0.33, col: 'truss'},
+		{s: 'ell', at: 0.48, z: 0.72, r: [0.19, 0.19, 0.19], n: 4, rot: 0.785, col: 'tank'}, {s: 'ell', at: 0, z: 1, r: [0.06, 0.06, 0.03], col: 'furnace'}],
+	/* armour, gun galleries and hangars */
+	military: [{s: 'cyl', r: 0.68, z: [0.12, 0.5], seg: 8, col: 'armor'}, {s: 'box', at: 0.82, z: 0.31, h: [0.09, 0.12, 0.1], n: 8, col: 'rack'}, {s: 'cyl', r: 0.44, z: [0.5, 0.92], seg: 6, col: 'armor'},
+		{s: 'box', at: 0.45, z: 0.72, h: [0.16, 0.012, 0.09], n: 3, col: 'light'}, {s: 'cyl', r: 0.2, z: [0, 0.12], col: 'hull'}],
+	/* promenades and viewing domes */
+	tourism: [{s: 'cyl', r: 0.1, z: [0, 0.8], col: 'hull'}, {s: 'torus', R: 0.8, a: 0.1, b: 0.08, z: 0.34, col: 'hab'}, {s: 'box', at: 0.4, z: 0.34, h: [0.02, 0.38, 0.02], n: 5, col: 'truss'},
+		{s: 'ell', at: 0.8, z: 0.34, r: [0.17, 0.17, 0.12], n: 5, rot: 0.628, col: 'dome'}, {s: 'ell', at: 0, z: 0.84, r: [0.36, 0.36, 0.15], col: 'dome'}],
+	/* patched plating and hidden berths */
+	contraband: [{s: 'cyl', r: 0.08, z: [0, 0.9], col: 'truss'}, {s: 'box', at: 0.42, z: 0.3, h: [0.3, 0.24, 0.2], rot: 0.4, col: 'patch'}, {s: 'box', at: 0.58, z: 0.58, h: [0.2, 0.3, 0.14], rot: 2.5, col: 'patch'},
+		{s: 'box', at: 0.34, z: 0.8, h: [0.26, 0.16, 0.11], rot: 4.4, col: 'rack'}, {s: 'box', at: 0.5, z: 0.8, h: [0.02, 0.1, 0.06], rot: 4.4, col: 'light'}]};
+const ECON_MAIN = mix => { let best = null; for (const e in mix || {}) if (ECON_KIT[e] && (best == null || mix[e] > mix[best])) best = e; return best };
+function econParts(cls, econ) {
+	const A = ECON_AT[cls], K = ECON_KIT[econ]; if (!A || !K) return [];
+	const zOf = z => A.z - z * A.L, out = [];
+	K.forEach((k, ki) => {
+		let p;
+		if (k.s == 'cyl') p = {shape: 'cyl', r: k.r * A.R, z0: zOf(k.z[1]), z1: zOf(k.z[0]), seg: k.seg};
+		else if (k.s == 'torus') p = {shape: 'torus', R: k.R * A.R, a: k.a * A.R, b: k.b * A.L, z: zOf(k.z), seg: 16, dark: k.col != 'hab'};
+		else if (k.s == 'box') p = {shape: 'box', c: [0, k.at * A.R, zOf(k.z)], h: [k.h[0] * A.R, k.h[1] * A.R, k.h[2] * A.L]};
+		else p = {shape: 'ell', c: [0, k.at * A.R, zOf(k.z)], r: [k.r[0] * A.R, k.r[1] * A.R, k.r[2] * A.L]};
+		const n = k.n || 1; for (let i = 0; i < n; i++) out.push(Object.assign({}, p, {col: k.col, spin: A.spin, rot: (k.rot || 0) + i * 2 * Math.PI / n, n: 1, pi: 'e' + ki, econ}));
+	});
+	return out;
+}
+/* how far a part reaches from the port's middle (for the check that a works stays inside its port) */
+function partReach(p) { if (p.shape == 'cyl') return Math.hypot(p.r, Math.max(Math.abs(p.z0), Math.abs(p.z1))); if (p.shape == 'torus') return Math.hypot(p.R + p.a, Math.abs(p.z) + p.b); const h = p.h || p.r; return Math.hypot(Math.hypot(p.c[0], p.c[1]) + Math.hypot(h[0], h[1]), Math.abs(p.c[2]) + h[2]) }
+
 /* ---------- signed distances (local, unspun) ---------- */
 function sdPart(p, q) {
 	const v = rotZ(q, -p.rot);
@@ -232,7 +311,7 @@ function build(star, opts) {
 	}
 	const xAx = norm(cross([0, 0, 1], axis).every(v => Math.abs(v) < 1e-9) ? [1, 0, 0] : cross([0, 0, 1], axis)), yAx = cross(axis, xAx);
 	const inBelt = field && field.belt;
-	const station = {cls, def: STATION[cls], name: (inBelt ? field.name : portWorld ? portWorld.name : star.name) + ' ' + STATION[cls].name, c, axis, x: xAx, y: yAx, spin: spinOf(cls), parts: partsOf(cls), world: inBelt ? null : portWorld, field: field ? field.id : null};
+	const station = {cls, def: STATION[cls], name: (inBelt ? field.name : portWorld ? portWorld.name : star.name) + ' ' + STATION[cls].name, c, axis, x: xAx, y: yAx, spin: spinOf(cls), parts: partsOf(cls).concat(econParts(cls, opts.econ)), econ: ECON_AT[cls] && ECON_KIT[opts.econ] ? opts.econ : null, world: inBelt ? null : portWorld, field: field ? field.id : null};
 	return {star, bodies, station, drydock: opts.drydock === false ? null : drydockOf(station), day};
 }
 /* ---------- (0.9.98) where an asteroid port sits ---------- */
@@ -292,6 +371,7 @@ function nearestPart(st, p, t) {
 	const L = toLocal(st, p);
 	let best = {d: 1e18, part: null};
 	for (const part of st.parts) {
+		if (part.fine) continue;
 		const q = rotZ(L, -angleAt(st, t, part.spin)), d = sdPart(part, q);
 		if (d < best.d) best = {d, part, q};
 	}
@@ -570,7 +650,7 @@ function spawn(scene, dist, at) {
 	return {p, q: lookRotation(mul(st.axis, -1), st.y)};
 }
 
-const RiftScene = {DROP_HARM, dropHarm, DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
+const RiftScene = {ECON_AT, ECON_KIT, ECON_MAIN, econParts, partReach, DROP_HARM, dropHarm, DRYDOCK_PREC, drydockBy, DRYDOCK, DRY, hasDrydock, drydockOf, mouthTakes, partsOfDef, PACE, RUNIN, nearFrame, geodeBand, geodeWorld, fieldSite, karmanOf, WS, TS, AU_S, RE_S, RSUN_S, DROP_LAND, lockAlt, worldLock, portLock, stationLock, lockedBy, dropLeft, landableTarget, localDir, groundAt, landAt, pinLanded, worldFrame, heightAt, surfaceState, AU, RE, RSUN, C, STATION, CRUISE, DOCK, build, turnOf, bodyFrame, spinOf, partsOf, sdPart, toLocal, toWorldPt, toWorldDir, angleAt, frame, nearestPart,
 	KARMAN, karmanOf, gravityAt, gravityWell, SAFE, bhSafe, safeDist, inMouth, dockCheck, collide, resolve, nearest, massLocked, SOI, sphereOf, sphereAt, cruiseLimit, cruiseLimitTo, ringDist, ringsNear, dropRange, surfaceDist, cruiseStep, cruiseEnds, dropOut, spawn, arrival, lookRotation, rotZ,
 	v: {add, sub, mul, dot, cross, len, norm}};
 if (isNode) module.exports = RiftScene; else root.RiftScene = RiftScene;
