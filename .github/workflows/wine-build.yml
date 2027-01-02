@@ -6,7 +6,8 @@
 #     and nothing is built), and what the build would be known by: the version and the patches' hash.
 #   - build (each architecture, in a Debian trixie container run by hand, since i386's 32-bit container cannot run GitHub's
 #     own actions): the build; the packages installed over Debian's Wine and win32u checked to have changed; on amd64,
-#     patch 0001's test (RudolfOS iso/wine/tests/negavg_t.sh) drawing upright in the installed Wine. The .debs, .buildinfo,
+#     patch 0001's test (RudolfOS iso/wine/tests/negavg_t.sh) drawing upright in the installed Wine; on both, patch 0002's
+#     (hostthread_t.sh). The .debs, .buildinfo,
 #     .changes and SHA256SUMS are kept as the run's artifact rudolf-wine-VERSION-HASH-ARCH (90 days).
 #   - (Part 9, item 3) the plan also keeps the patched source as a Debian source package, with the patches and the RudolfOS
 #     commit they came from, as rudolf-wine-VERSION-HASH-source. The Library's publish workflow takes the newest set of the
@@ -24,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       rudolfos_ref: {description: 'RudolfOS branch or commit the patches come from', required: false, default: 'main'}
-      rev: {description: 'The +rudolf number (1, then 2 for a new patch set on the same Debian version)', required: false, default: '2'}
+      rev: {description: 'The +rudolf number (1, then 2 for a new patch set on the same Debian version)', required: false, default: '3'}
       force: {description: 'Build even if this version and these patches were built already', type: boolean, default: false}
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -37,7 +38,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 env:
   RUDOLFOS_REF: ${{ inputs.rudolfos_ref || 'main' }}
-  REV: ${{ inputs.rev || '2' }}
+  REV: ${{ inputs.rev || '3' }}
 jobs:
   plan:
     if: github.event.action != 'closed'
@@ -165,6 +166,12 @@ jobs:
               if [ "$ARCH" = amd64 ]; then
                 apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 xvfb python3 python3-fonttools procps >/dev/null
                 WINE=/usr/lib/wine/wine64 EXPECT=upright sh rudolfos/iso/wine/tests/negavg_t.sh
+              fi
+              # patch 0002 (RudolfOS 1.6.5), in each part: old games, Starport GE too, are the 32-bit one
+              if [ -f rudolfos/iso/wine/tests/hostthread_t.sh ]; then
+                if [ "$ARCH" = amd64 ]; then M=x86_64-w64-mingw32-gcc B=/usr/lib/wine/wine64; else
+                  apt-get install -y -qq --no-install-recommends gcc-mingw-w64-i686 >/dev/null; M=i686-w64-mingw32-gcc B=/usr/lib/wine/wine; fi
+                WINE=$B MINGW=$M EXPECT=kept sh rudolfos/iso/wine/tests/hostthread_t.sh
               fi
               chmod -R a+rX /w/out'
       - id: name
