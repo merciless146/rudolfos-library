@@ -371,7 +371,7 @@ Runs beside the rest; none of it waits for rooms.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
 **Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) on the 31st (`notes/fp-fe-games8.md`) and on 2027-01-01 (`notes/fp-fe-games9.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`) built, all below; its last gaps are next, the sky's (the galaxy's glow, eclipses, coloured haze), then item 4 (scheduled track FE).
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`), the galaxy's glow at night and eclipses (2027-01-01, `notes/fp-fe-sky.md`) built, all below; its last gap is next, coloured haze, then item 4 (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -469,6 +469,16 @@ mercenary has moved on". Choices, for the owner to overrule:
 - *how much:* 1,500 SU at the rate of the day the tour's end is told, fixed then: waiting neither gains nor loses by the currency;
 - *how long:* for good. A power the mercenary is Hostile with keeps it until they may land there again, or until a battle for it takes them there;
 - *told* on the tour's last card, on the mercenary's own screen and beside the port on Travel. A retainer's stipend is paid weekly wherever they are, as Part 2d has it.
+
+**The galaxy's glow at night, and eclipses (2027-01-01).** `fp-sky.js` `glow`, `glowSeen`, `cover`; `fp-models.js` `sky`; `fp-view.js`; Part 1c items 4 and 5 as written.
+Decided here, for the owner to overrule:
+- **The glow** is a band along the galaxy's flattened plane, as Rifthelm's Ultra sky has it, from the system's place alone; its patches are its own, not that sky's to
+  the last one. Near white, as the eye sees it, warmer at the centre. It shows at every quality. Its strength (`GLOW.k` 0.52) is a start.
+- **An eclipse is reckoned by the discs as they are drawn** (a sun never under 0.2 degrees across its half): one that looks whole is whole. They come of the orbits, and are
+  rare: of some 5,600 moments tried on moons, 3 in 100 had the planet before the sun (by night too); moons before the sun of a planet, under 1.
+- **In play** it is as the night is: a battle begun in the dark of one is dark to its end (30 m unlit, lamps); one that darkens later only looks so, as at dusk.
+- The contract does not say that there will be one. Could come with words in the nine languages.
+- **The cost:** the dome at night has 1,872 squares for 576 and is made anew every two seconds: 4.7 ms each time here for 2.2 to 3.1 (low quality 1.2 for 0.6); nothing more is drawn.
 
 ### Item 3: the games check
 
@@ -574,6 +584,13 @@ green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder
 | --- | --- | --- | --- |
 | `rifthelm_prologuewords` 2 | 4 runs of 4, since #478 | **the game**: on the school's bulletin board the kind of a job had a column of 88 px, and with GitHub's font, wider than Inter, the French "récupération" is 95 px (seen here with DejaVu alone) | the column is as wide as its word, and 88 px at least. Found with it, with DejaVu alone and the HUD at 150%: in German a task's count ran 2 px past her panel; it goes under the task where there is no room beside it |
 | `rifthelm_wingcontest` 11, 12 | 3 runs of 3, since #480 | the test: under the limit by spheres a ship three seconds ahead in the open has more room, so it goes faster by the moment (here 2.2 to 3.0 million km/s in a second and a half), and the test's pilot stayed at 45% throttle, with speed to spare, and fell behind | the pilot keeps pace with it, 8% faster than it goes and never over the limit. The new limit stays on in the test |
+
+**An eleventh time, 2027-01-01** (green at 4a68c53, red at 481b4d6 and d48d9cd, one test each):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `rifthelm_duel` 4 | 1 run (d48d9cd) | the test: two ships of the same weight lose the same share of their shields in a ram, and it wanted yours to be the same or more, to the last of sixteen digits (17.345823790855547 against 17.34582379085566) | of the same weight, the same share within a thousand-millionth; of different weights, the lighter more, as before |
+| `flashpoint_talk` 12 | 1 run (481b4d6), and 1 before (the sixth's) | **not known**: on a phone in a battle the mark said TALKING, and the other page heard nothing for three seconds. Green in the two runs after | not mended; voice's (track FC) |
 
 Not mended in the sixth: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.

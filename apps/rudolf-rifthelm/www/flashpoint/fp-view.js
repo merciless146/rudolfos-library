@@ -27,6 +27,7 @@ const Cv = isNode ? require('./fp-convoy.js') : root.RiftFpConvoy;   /* (0.16.0)
 const Lk = isNode ? require('./fp-look.js') : root.RiftFpLook;   /* (0.33.0) */
 const Af = isNode ? require('./fp-afar.js') : root.RiftFpAfar;   /* (Stage D, Part D10) */
 const Ob = isNode ? require('./fp-orbit.js') : root.RiftFpOrbit;   /* (0.24.0) */
+const Sk = isNode ? require('./fp-sky.js') : root.RiftFpSky;   /* (Stage D, Part D10) */
 const Rf = isNode ? require('./fp-rift.js') : root.RiftFpRift, Bw = isNode ? require('./fp-bulwark.js') : root.RiftFpBulwark;
 const Ar = isNode ? require('./fp-arms.js') : root.RiftFpArms, Mo = isNode ? require('./fp-models.js') : root.RiftFpModels, Fd = isNode ? require('./fp-field.js') : root.RiftFpField, B = isNode ? require('./fp-battle.js') : root.RiftFpBattle;
 /* ---------- 3×3 matrices, column-major (render.js's rot) ---------- */
@@ -294,11 +295,13 @@ function lit(V, items, i, x, y, z) { if (!V.F) return; const L = Hv.light(V.F, V
 function sky(V, st, wx, t, env) {
 	const s0 = st.suns[0], sk = st.sky;
 	V.fogCol = sk.air > 0 ? mixc(mixc(sk.hor, sk.zen, 0.25), sk.cloudCol, Math.min(1, (wx ? wx.cloud : 0) * 0.8 + (wx && wx.vis < 300 ? 0.5 : 0))) : [0, 0, 0];
-	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day)), 0.6);
+	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day * st.light.shine)), 0.6);
 	if (V.skyAt == null || t - V.skyAt > 2 || t < V.skyAt) { V.skyAt = t;
-		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.lite)) }
-	if (V.discAt == null || t - V.discAt > 10 || t < V.discAt) { V.discAt = t;
-		st.moons.forEach((m, i) => V.R.upload('moon' + i, Mo.disc(m.col.map(x => x * 0.9 + 0.1), m.sunDir, skyAt(st, m.dir))));
+		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day * st.light.shine,
+			glow: env.glow && {at: env.glow, rot: st.rot, k: Sk.glowSeen(st)}}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.lite)) }
+	/* (Stage D, Part D10: every two in an eclipse, when the sky behind them changes; a moon in its world's shadow goes dark, copper where the world has air) */
+	if (V.discAt == null || t - V.discAt > (st.suns.some(x => x.ecl > 0) ? 2 : 10) || t < V.discAt) { V.discAt = t;
+		st.moons.forEach((m, i) => V.R.upload('moon' + i, Mo.disc(mixc(m.col.map(x => x * 0.9 + 0.1), sk.air > 0 ? [0.3, 0.1, 0.05] : [0.02, 0.02, 0.02], m.shade || 0), m.sunDir, skyAt(st, m.dir))));
 		if (st.planet) V.R.upload('planetDisc', Mo.disc(st.planet.col, st.planet.sunDir, skyAt(st, st.planet.dir)));
 		st.suns.forEach((x, i) => { if (!V['sun' + i]) { V['sun' + i] = 1; V.R.upload('sun' + i, Mo.sunDisc(x.col)) } }) }
 	const fall = wx && wx.fall; if (fall && V.fallKind != fall) { V.fallKind = fall; V.R.upload('fall', Mo.precip(fall, V.lite ? 350 : 700)) }
@@ -313,13 +316,18 @@ function skyItems(V, st, wx, C, items, env) {
 	/* the stars, turned as the world turns: all of them on a dark clear night, the brightest at dusk or through thin cloud */
 	if (env.stars && sk.stars > 0.05) items.push({id: sk.stars > 0.55 ? 'starsAll' : 'starsBright', pos: C.p, rot: st.rot.map(x => x * 8800), light: LIGHT, amb: 1, nofog: true});
 	/* the suns: up, or a little below the horizon (the dome hides them there); hidden by cloud as it thickens */
-	st.suns.forEach((x, i) => { if (x.dir[1] < -0.08) return; const r = Math.max(x.ang, 0.0035) * R0; if (cl < 0.85) items.push({id: 'sun' + i, pos: add(C.p, x.dir.map(v => v * R0)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
-		V.lamps.push({pos: add(C.p, x.dir.map(v => v * R0 * 0.98)), radius: r * (sk.air > 0 ? 3 : 1.6), col: x.col, alpha: (1 - cl * 0.8) * (sk.air > 0 ? 0.9 : 0.6), min: 0.01, sky: true}) });
+	st.suns.forEach((x, i) => { if (x.dir[1] < -0.08) return; const r = Math.max(x.ang, Sk.SEEN.sun) * R0, ecl = x.ecl || 0; if (cl < 0.85) items.push({id: 'sun' + i, pos: add(C.p, x.dir.map(v => v * R0)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
+		/* (Part D10) in an eclipse its glare, less by what is hidden, stands behind what hides it; hidden whole, its corona does.
+		   (The renderer tests a lamp 2.5 of its radii nearer than it is: so much further off it is put, and so much larger) */
+		const glare = (rad, col, alpha, back) => { const z = back ? R0 / (1 - 2.5 * rad / R0) : R0 * 0.98; V.lamps.push({pos: add(C.p, x.dir.map(v => v * z)), radius: back ? rad * z / R0 : rad, col, alpha, min: back ? 0.003 : 0.01, sky: true}) };
+		const rad = Math.min(r * (sk.air > 0 ? 3 : 1.6), R0 * 0.2), a = (1 - cl * 0.8) * (sk.air > 0 ? 0.9 : 0.6);
+		if (ecl < 1) glare(rad, x.col, a * Math.sqrt(1 - ecl), ecl > 0);
+		if (ecl > 0.96) glare(Math.min(r * 2.4, R0 * 0.2), [0.8, 0.87, 1], (1 - cl) * 0.7 * (ecl - 0.96) * 25, true) });
 	/* the moons and the planet, where they stand, at their size; behind thick cloud only a glow */
 	const discs = st.moons.map((m, i) => ({id: 'moon' + i, m})).concat(st.planet ? [{id: 'planetDisc', m: st.planet}] : []);
-	for (const {id, m} of discs) { if (m.dir[1] < -0.1) continue; const r = Math.max(m.ang, 0.0025) * R0 * 0.96;
+	for (const {id, m} of discs) { if (m.dir[1] < -0.1) continue; const r = Math.max(m.ang, Sk.SEEN.disc) * R0 * 0.96;
 		if (cl < 0.8) items.push({id, pos: add(C.p, m.dir.map(v => v * R0 * 0.96)), rot: scl(I3, r), light: LIGHT, amb: 1, nofog: true});
-		if (cl > 0.25 && m.phase > 0.2 && LT.day < 0.3) V.lamps.push({pos: add(C.p, m.dir.map(v => v * R0 * 0.9)), radius: r * (2 + 3 * cl), col: [0.7, 0.75, 0.85], alpha: 0.35 * m.phase * cl, min: 0.01, sky: true}) }
+		if (cl > 0.25 && m.phase > 0.2 && LT.day < 0.3) V.lamps.push({pos: add(C.p, m.dir.map(v => v * R0 * 0.9)), radius: r * (2 + 3 * cl), col: [0.7, 0.75, 0.85], alpha: 0.35 * m.phase * (1 - 0.95 * (m.shade || 0)) * cl, min: 0.01, sky: true}) }
 	/* what falls, in tiles round the camera, coming down as time passes (and blown by the wind) */
 	if (wx && wx.fall && (wx.fallK || 0) > 0.05 && !(V.F && !V.F.open(C.p[0], C.p[1], C.p[2]))) { const sp = wx.fall == 'rain' ? 9 : wx.fall == 'snow' ? 1.3 : 0.6, dy = ((env.t || 0) * sp) % 18, dx = ((env.t || 0) * (wx.wind || 0) * (wx.fall == 'rain' ? 1.5 : 4)) % 24;
 		const gx = Math.floor(C.p[0] / 24) * 24, gz = Math.floor(C.p[2] / 24) * 24, near = wx.fallK > 0.5 ? 1 : 0;

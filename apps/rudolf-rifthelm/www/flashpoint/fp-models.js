@@ -465,21 +465,26 @@ function pod() { const m = mesh(), mt = p => { const k = 0.3 * (0.8 + 0.4 * N(p[
    The dome, from the sky's colours at a moment (fp-sky.js at: zen, hor, sunHor; the sun's direction, the cloud):
    overhead to the horizon, warmer towards the sun, its glow round the sun where there's air; cloud as patches (or a
    whole cover) of its colour drifting with the wind; below the horizon the far ground's dusk. Unit radius: the view
-   scales it. Built again every few seconds as the sun moves and the cloud drifts. */
+   scales it. Built again every few seconds as the sun moves and the cloud drifts.
+   (Stage D, Part D10) At night, the galaxy's glow over it: st.glow {at (fp-sky.js glow), rot (the night sky's turn), k (how much shows)},
+   behind the cloud, and fading into the air low down. The dome is finer then, each of its points worked out once for the six
+   corners that meet there. */
 const SUN = [-0.55, 0.18, -0.81];
 function sky(st, drift, low) {
-	const m = mesh(), c = st || {zen: [0.05, 0.08, 0.16], hor: [0.2, 0.25, 0.36], sunHor: [0.78, 0.5, 0.32], cloud: 0, cloudCol: [0.5, 0.5, 0.5], air: 1, sun: SUN, sunCol: [1, 0.8, 0.55], day: 0.5};
+	const m = mesh(), night = !!(st && st.glow && st.glow.k > 0.02), c = st || {zen: [0.05, 0.08, 0.16], hor: [0.2, 0.25, 0.36], sunHor: [0.78, 0.5, 0.32], cloud: 0, cloudCol: [0.5, 0.5, 0.5], air: 1, sun: SUN, sunCol: [1, 0.8, 0.55], day: 0.5};
 	const sun = c.sun || SUN, sh = Math.hypot(sun[0], sun[2]) || 1, dx = drift || 0;
 	const col = p => { const l = Math.hypot(...p), d = p.map(v => v / l), e = d[1], ch = Math.hypot(d[0], d[2]) || 1, toward = Math.max(0, (d[0] * sun[0] + d[2] * sun[2]) / (ch * sh));
 		let k = e > 0 ? mixc(c.hor, c.zen, Math.pow(Math.min(1, e / 0.75), 0.6)) : mixc(c.hor.map(v => v * 0.55), c.hor.map(v => v * 0.25), Math.min(1, -e * 5));
 		if (c.air > 0) { k = mixc(k, c.sunHor, Math.pow(toward, 3) * Math.max(0, 1 - Math.abs(e) * 3.2));
 			const halo = Math.max(0, d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]); k = mixc(k, (c.sunCol || [1, 0.9, 0.7]).map(v => Math.min(1, v)), Math.pow(halo, 40) * 0.7 * (c.day || 0) * (1 - c.cloud * 0.6)) }
+		if (night && e > 0) { const R = c.glow.rot, g = c.glow.at([0, 1, 2].map(i => R[i * 3] * d[0] + R[i * 3 + 1] * d[1] + R[i * 3 + 2] * d[2])), a = c.glow.k * (c.air > 0 ? Math.min(1, e * 3.5) : Math.min(1, e * 30)); k = [k[0] + g[0] * a, k[1] + g[1] * a, k[2] + g[2] * a] }
 		if (c.cloud > 0 && e > -0.05) { const q = [d[0] / (e + 0.25) * 2 + dx, d[2] / (e + 0.25) * 2], nz = low ? 0.55 : Me.noise([q[0], q[1], 0.5], 2, 11) * 0.6 + Me.noise([q[0] * 3.1, q[1] * 3.1, 2.5], 2, 12) * 0.4;
 			const cover = Math.min(1, Math.max(0, (nz - (1 - c.cloud) * 0.85) * 3.2)) * Math.min(1, (e + 0.05) * 6); k = mixc(k, c.cloudCol, cover * 0.95) }
 		return [k[0], k[1], k[2], 1] };
-	const ST = low ? 20 : 36, SL = low ? 9 : 16; for (let i = 0; i < ST; i++) for (let j = 0; j < SL; j++) { const a0 = i / ST * 6.2832, a1 = (i + 1) / ST * 6.2832, f = x => -0.4 + Math.pow(x / SL, 1.4) * 1.98, e0 = f(j), e1 = f(j + 1);
-		const P = (a, e) => [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)], q = [P(a0, e0), P(a1, e0), P(a1, e1), P(a0, e1)], n = [0, 1, 0];
-		m.tri(q[0], q[1], q[2], [col(q[0]), col(q[1]), col(q[2])], n, n, n).tri(q[0], q[2], q[3], [col(q[0]), col(q[2]), col(q[3])], n, n, n) }
+	const ST = low ? (night ? 40 : 20) : night ? 72 : 36, SL = low ? (night ? 14 : 9) : night ? 26 : 16, n = [0, 1, 0], pts = [];
+	for (let j = 0; j <= SL; j++) for (let i = 0; i <= ST; i++) { const a = i / ST * 6.2832, e = -0.4 + Math.pow(j / SL, 1.4) * 1.98, p = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)]; pts.push([p, col(p)]) }
+	for (let i = 0; i < ST; i++) for (let j = 0; j < SL; j++) { const o = j * (ST + 1) + i, q = [pts[o], pts[o + 1], pts[o + ST + 2], pts[o + ST + 1]];
+		m.tri(q[0][0], q[1][0], q[2][0], [q[0][1], q[1][1], q[2][1]], n, n, n).tri(q[0][0], q[2][0], q[3][0], [q[0][1], q[2][1], q[3][1]], n, n, n) }
 	return m }
 /* the night's stars, as small lit squares at unit distance in the system's frame (the view turns them with the world);
    list: fp-sky.js stars; minB: only those at least this bright */

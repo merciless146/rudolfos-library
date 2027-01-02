@@ -53,8 +53,10 @@ async function frame(pg, test) {
 			n.s.p = s.p.map((v, i) => v + fw[i] * (s.radius + n.s.radius + 1)); n.s.v = [0, 0, 0]; n.s.q = s.q.slice(); n.s.w = [0, 0, 0]; g.shots.length = 0; s.v = fw.map(v => v * 60); n.pos = n.s.p; await new Promise(r => setTimeout(r, 300));
 			return {me: a0 - (g.pcs.shield + g.pcs.hull), them: b0 - (n.cs.shield + n.cs.hull), mMe: s.mass, mThem: n.s.mass, shMe: g.pcs.shieldMax, shThem: n.cs.shieldMax, said: g.msgs.some(m => /^Collision with Rival/.test(m.text))} });
 		/* (0.9.9: a crash costs a share of the shields: at 60 m/s 0.4 x 55/345 / 1.3 of them in a duel, shared by weight, never more than the whole; the speed met at a little over 60 when the rival is moving) */
+		/* (two of the same weight lose the same share, to what adding and taking away leaves of a number: the last digits of each are its
+		   own, as its shields and hull were; before, yours had to be the same or more, so it was luck. Of different weights, the lighter more) */
 		const f60 = 0.4 * 55 / 345 / 1.3;
-		ok('4. ramming the rival at 60 m/s hurts you both (a share of each one\'s shields by speed, shared by weight), the lighter ship more, and says so', ram.me > 0 && ram.them > 0 && ram.me <= f60 * ram.shMe * 1.25 && ram.them <= f60 * ram.shThem * 1.25 && (ram.mMe <= ram.mThem ? ram.me / ram.shMe >= ram.them / ram.shThem : ram.them / ram.shThem >= ram.me / ram.shMe) && ram.said, Object.assign({f60}, ram));
+		ok('4. ramming the rival at 60 m/s hurts you both (a share of each one\'s shields by speed, shared by weight), the lighter ship more, and says so', ram.me > 0 && ram.them > 0 && ram.me <= f60 * ram.shMe * 1.25 && ram.them <= f60 * ram.shThem * 1.25 && (Math.abs(ram.mMe - ram.mThem) < 1e-9 ? Math.abs(ram.me / ram.shMe - ram.them / ram.shThem) < 1e-9 : ram.mMe < ram.mThem ? ram.me / ram.shMe > ram.them / ram.shThem : ram.them / ram.shThem > ram.me / ram.shMe) && ram.said, Object.assign({f60}, ram));
 		/* a rock at 40 m/s */
 		const rock = await f.evaluate(async () => { const g = RiftDebug.game, s = RiftDebug.s, r = g.rocks.slice().sort((a, b) => Math.hypot(...a.pos.map((v, i) => v - s.p[i])) - Math.hypot(...b.pos.map((v, i) => v - s.p[i])))[0], dir = [1, 0, 0];
 			g.npcs[0].s.p = g.npcs[0].s.p.map((v, i) => v + [0, 0, 5000][i]); const a0 = g.pcs.shield + g.pcs.hull;

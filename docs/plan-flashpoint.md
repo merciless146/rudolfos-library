@@ -294,8 +294,8 @@ weather drawn from the climate, latitude and season, at most one slow change (a 
 and storms shortening sight (to 60 m in thick fog), lightning and thunder, rain and wind heard; at night soldiers see
 30 m (the owner, 2026-12-14) unless the other shows a lamp or fires (bots light lamps, all but every third), suit lamps (L) and night vision
 (N). The contract shows the local time and weather; the fitting offers dawn, midday, dusk or midnight. Low-power: a
-coarser dome, fewer stars and flakes. Not yet: the galaxy's own glow at night, eclipses, and coloured hazes beyond
-an exotic world's tint.
+coarser dome, fewer stars and flakes. The galaxy's own glow at night and eclipses: Stage D, Part D10 (2027-01-01). Not yet:
+coloured hazes beyond an exotic world's tint.
 The owner, 2026-12-13: a ground battle's sky is the sky of that place at that time, worked out as Rifthelm works out
 its worlds, and at night its stars are Rifthelm's.
 1. **Where and when:** every battlefield has a place on its world (a latitude and longitude, from its site, as
