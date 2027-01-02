@@ -370,8 +370,8 @@ Runs beside the rest; none of it waits for rooms.
 3. **The games check on GitHub** green again on main, so that a red one means something.
 4. **The Library's listing:** Flashpoint's own pictures and text, and "against bots" taken out once Part D4 is in.
 
-**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) on the 31st (`notes/fp-fe-games8.md`) and on 2027-01-01 (`notes/fp-fe-games9.md`; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
-Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`), the galaxy's glow at night and eclipses (2027-01-01, `notes/fp-fe-sky.md`) built, all below; its last gap is next, coloured haze, then item 4 (scheduled track FE).
+**Status:** item 3 built (Rifthelm 0.9.109, 2026-12-24), and again on 2026-12-25, twice on the 26th, on the 27th (`notes/fp-fe-games6.md`) and twice on the 28th (two tests; then `notes/fp-fe-opening.md`) on the 31st (`notes/fp-fe-games8.md`) on 2027-01-01 (`notes/fp-fe-games9.md`) and on the 2nd (a test; faults of the game's own among them: see its tables). Item 1: reviewed, and its words built (Flashpoint 0.38.1,
+Rifthelm 0.9.113, 2026-12-24), then its sound and captions (2026-12-25, `notes/fp-fe-sound.md`) its HUD (2026-12-27, `notes/fp-fe-hud.md`) and its low detail (2026-12-28, `notes/fp-fe-afar.md`): **item 1 is done.** Item 2: long sights (2026-12-29, `notes/fp-fe-sway.md`) dirt washed off by rain (2026-12-29, `notes/fp-fe-rain.md`), rockets that lock on (2026-12-30, `notes/fp-fe-lock.md`), turrets to take or destroy (2026-12-30, `notes/fp-fe-turrets.md`) and the bonus that waits at the employer's port (2026-12-31, `notes/fp-fe-bonus.md`), the galaxy's glow at night and eclipses (2027-01-01, `notes/fp-fe-sky.md`) and coloured haze (2027-01-02, `notes/fp-fe-haze.md`), all below: **item 2 is done.** Next, item 4, the Library's listing (scheduled track FE).
 
 ### Item 1: the review (2026-12-24, of Flashpoint 0.38.0)
 How it was looked at: every event a battle makes, against what the page plays, shows and captions for it; the game played through with
@@ -479,6 +479,20 @@ Decided here, for the owner to overrule:
 - **In play** it is as the night is: a battle begun in the dark of one is dark to its end (30 m unlit, lamps); one that darkens later only looks so, as at dusk.
 - The contract does not say that there will be one. Could come with words in the nine languages.
 - **The cost:** the dome at night has 1,872 squares for 576 and is made anew every two seconds: 4.7 ms each time here for 2.2 to 3.1 (low quality 1.2 for 0.6); nothing more is drawn.
+
+**Coloured haze (2027-01-02).** `fp-sky.js` `AIR`, `HAZE`, `weather` (`W.air`), `wxAt` (`tint`, `tintK`, `hazeK`); Part 1c item 6, "on worlds with odd air, coloured
+hazes". Until now a haze was white everywhere, under an exotic world's green sky too. Decided here, for the owner to overrule:
+- **The colour is the world's own air's,** the one Rifthelm already gives it at the world's edge seen from above (`mapworld.js` `AIR`): carbon dioxide a dusty rose,
+  methane orange, sulphur yellow. Nitrogen (with oxygen or without), water vapour and thin air keep the white haze. So the kind of air decides, not the
+  kind of world: a desert under carbon dioxide has a coloured one too.
+- **How often** is as before: a haze comes where it came (exotic worlds most, hot dry ones, thick air). How much of its colour the sky, the distance and the light
+  take (`HAZE`) are starts.
+- **In play nothing changes:** it is seen through as far as a white one. The bots do not know of it.
+- **A clear day on an exotic world keeps its green sky,** whatever its air is. From above, that air's edge is orange or yellow. *For the owner:* should its clear sky
+  take the air's colour too?
+- On an orange sky the enemy's red bar and name at the top stand out less than on others; the HUD's contrast setting helps.
+- Mended with it: where a dust storm was still to come, or over, the distance was already, or still, a little grey from it. It comes and goes with the dust now.
+- **The cost:** nothing more is drawn; the sky's reckoning, twice a second, takes the same 0.04 ms as before.
 
 ### Item 3: the games check
 
@@ -591,6 +605,12 @@ green on main since), `flashpoint_controls` 1b (#400), a port taken for a folder
 | --- | --- | --- | --- |
 | `rifthelm_duel` 4 | 1 run (d48d9cd) | the test: two ships of the same weight lose the same share of their shields in a ram, and it wanted yours to be the same or more, to the last of sixteen digits (17.345823790855547 against 17.34582379085566) | of the same weight, the same share within a thousand-millionth; of different weights, the lighter more, as before |
 | `flashpoint_talk` 12 | 1 run (481b4d6), and 1 before (the sixth's) | **not known**: on a phone in a battle the mark said TALKING, and the other page heard nothing for three seconds. Green in the two runs after | not mended; voice's (track FC) |
+
+**A twelfth time, 2027-01-02** (green at d7598e3, red at 1c064a0):
+
+| Test | How often | At fault | What was done |
+| --- | --- | --- | --- |
+| `flashpoint_talk` 5, and 14 with it | 1 run (1c064a0; its like once before) | the test. The soldier stood still while Ada talked. A page that has drawn nothing for a second leaves its soldier standing, as it should (`fp-game.js` `beat`), and the test gave it six seconds, by the clock. That GitHub's machine drew nothing for so long is read from the failure, not seen: with the frames held back for 15 s here every value of it came out the same. 14, an error, was the test's own timer, left running after 5 failed | the soldier must run within ninety frames drawn while it talks, and 45 s at most. With the frames held back it passes; with a soldier who really does not run it fails; how many were drawn is now in the failure's line. The timer always stops |
 
 Not mended in the sixth: `rifthelm_airfight` 17b (1 run), pilots' (track FM), and `flashpoint_talk` 12 (1), voice's (track FC). None of them in the five
 runs from 0ac6c03 on.

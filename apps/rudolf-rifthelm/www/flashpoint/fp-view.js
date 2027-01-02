@@ -295,7 +295,7 @@ function lit(V, items, i, x, y, z) { if (!V.F) return; const L = Hv.light(V.F, V
 function sky(V, st, wx, t, env) {
 	const s0 = st.suns[0], sk = st.sky;
 	V.fogCol = sk.air > 0 ? mixc(mixc(sk.hor, sk.zen, 0.25), sk.cloudCol, Math.min(1, (wx ? wx.cloud : 0) * 0.8 + (wx && wx.vis < 300 ? 0.5 : 0))) : [0, 0, 0];
-	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day * st.light.shine)), 0.6);
+	if (wx && wx.tint) V.fogCol = mixc(V.fogCol, wx.tint.map(x => x * (0.15 + 0.7 * st.light.day * st.light.shine)), 0.6 * wx.tintK);
 	if (V.skyAt == null || t - V.skyAt > 2 || t < V.skyAt) { V.skyAt = t;
 		V.R.upload('sky', Mo.sky({zen: sk.zen, hor: sk.hor, sunHor: sk.sunHor, cloud: sk.cloud, cloudCol: sk.cloudCol, air: sk.air, sun: s0.dir, sunCol: s0.col, day: st.light.day * st.light.shine,
 			glow: env.glow && {at: env.glow, rot: st.rot, k: Sk.glowSeen(st)}}, t * 0.004 * (wx ? 0.3 + wx.wind : 0.3), V.lite)) }

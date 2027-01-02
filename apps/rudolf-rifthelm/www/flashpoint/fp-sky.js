@@ -13,8 +13,9 @@
      blizzards, dust storms, coloured hazes; none without air. It may change once, slowly, during a battle; what it
      changes in play is how far a soldier sees and is seen (fp-battle.js).
    - glow(): the galaxy's own glow at night (Stage D, Part D10), by the direction looked along.
+   - AIR: the colour a haze has on a world of odd air, by what its air is made of (Stage D, Part D10).
    - eclipses, when a moon or the planet stands before the sun (suns[].ecl), or a moon is in its world's shadow (moons[].shade).
-   Pure: node runs it (tests/flashpoint_sky_t.js, flashpoint_night_t.js).
+   Pure: node runs it (tests/flashpoint_sky_t.js, flashpoint_night_t.js, flashpoint_haze_t.js).
    GPL-2.0-or-later. ===== */
 (function (root) {
 'use strict';
@@ -124,6 +125,8 @@ function light(o, air, wx, ringed) {
 	/* the eye's own balance: a star's tint kept at a quarter, so a red dwarf's light is warm but the snow still reads white */
 	const sc = o.suns[0].col, sm = Math.max(...sc) || 1, wb = sc.map(x => 1 / (1 + (x / sm - 1) * 0.75));
 	col = col.map((x, i) => x * wb[i]); amb = amb.map((x, i) => x * wb[i]);
+	/* (Part D10) a coloured haze lets its own colour through: a third of it in the sunlight, half in what comes from all round */
+	if (wx && wx.hazeK) { const through = k => x => x.map((v, i) => v * (1 + (wx.tint[i] / Math.max(...wx.tint) - 1) * k * wx.hazeK)); col = through(HAZE.sun)(col); amb = through(HAZE.round)(amb) }
 	return {dir: norm(dir), col, amb, day: up, shine: glowK, moonlight, low} }
 /* the sky's colours: overhead, at the horizon away from the sun, at the horizon towards it, and the night; cloud and
    fog grey it; air's colour by its kind (an exotic world's own hue); no air, black */
@@ -145,6 +148,8 @@ function skyCols(o, air, wx, b) {
 	/* cloud: a grey cover, lit by what light there is */
 	const lum = 0.08 + 0.75 * day + 0.08 * L.moonlight, cloudCol = (wx && wx.tint ? wx.tint : [0.78, 0.8, 0.83]).map(x => x * lum * (1 - 0.35 * cl));
 	if (cl > 0) { zen = mix(zen, cloudCol, cl * 0.9); hor = mix(hor, cloudCol, cl * 0.85); sunHor = mix(sunHor, cloudCol, cl * 0.75) }
+	/* (Part D10) a coloured haze: its own colour over the whole dome, most of all low down, where one looks through the most of it */
+	if (wx && wx.hazeK) { const c = wx.tint.map(x => x * lum), k = wx.hazeK; zen = mix(zen, c, HAZE.zen * k); hor = mix(hor, c, HAZE.hor * k); sunHor = mix(sunHor, c, HAZE.sunHor * k) }
 	/* the stars show when the sky is dark, behind what cloud allows */
 	const bright = Math.max(...zen), stars = clamp(1 - bright / 0.09, 0, 1) * (1 - sstep(0.4, 0.9, cl));
 	return {zen, hor, sunHor, stars, air, cloud: cl, cloudCol} }
@@ -157,6 +162,10 @@ const WX = {
 	blizzard: {cloud: 1, vis: 70, fall: 'snow', wind: 1}, dust: {cloud: 0.55, vis: 100, fall: 'dust', wind: 0.9, tint: [0.78, 0.6, 0.42]},
 	haze: {cloud: 0.3, vis: 320, fall: null, wind: 0.2}};
 const KINDS = Object.keys(WX);
+/* (Stage D, Part D10; Part 1c, item 6) odd air, and the colour of a haze in it: the colours Rifthelm gives the same air at the world's edge, seen from
+   above (mapworld.js AIR). Nitrogen, with oxygen or without, water vapour and thin air have a white haze, as before. HAZE: how much of its colour
+   the sky takes overhead, at the horizon and towards the sun, and the light (starts) */
+const AIR = {'carbon-dioxide': [0.95, 0.76, 0.6], methane: [0.98, 0.62, 0.3], sulphur: [0.96, 0.88, 0.48]}, HAZE = {zen: 0.6, hor: 0.85, sunHor: 0.5, sun: 0.33, round: 0.5};
 /* the climate's odds for each kind */
 function odds(src, lat, season) {
 	if (!src || !src.atmo || (src.bars || 0) < 0.01) return {none: 1};
@@ -178,13 +187,14 @@ function weather(P, day) {
 	const src = P.body.src, r = rng((P.seed ^ Math.imul(Math.floor(day) + 1, 2654435761)) >>> 0);
 	const year = (src && src.year) || 365, season = Math.sin(2 * Math.PI * day / Math.max(1, year)) * Math.sign(P.lat || 1);
 	const o = odds(src, P.lat, season * 0.5), kind = pick(o, r()), next = r() < 0.2 ? pick(o, r()) : kind;
-	return {kind, next, at: 300 + r() * 540, odds: o} }
+	return {kind, next, at: 300 + r() * 540, odds: o, air: (src && src.atmo && AIR[src.air]) || null} }
 /* the weather's numbers at a moment of the battle, blending into the next over two minutes */
 function wxAt(W, t) {
 	const a = WX[W.kind], b = WX[W.next], k = W.kind == W.next ? 0 : sstep(W.at, W.at + 120, t || 0);
 	const cl = a.cloud + (b.cloud - a.cloud) * k, vis = Math.exp(Math.log(a.vis) + (Math.log(b.vis) - Math.log(a.vis)) * k);
-	const tint = a.tint || b.tint ? mix(a.tint || [0.78, 0.8, 0.83], b.tint || [0.78, 0.8, 0.83], k) : null;
-	return {kind: k < 0.5 ? W.kind : W.next, cloud: cl, vis, fall: k < 0.5 ? a.fall : b.fall, fallK: k < 0.5 ? 1 - 2 * k * (a.fall != b.fall ? 1 : 0) : (a.fall != b.fall ? 2 * k - 1 : 1), wind: a.wind + (b.wind - a.wind) * k, lightning: k < 0.5 ? !!a.lightning : !!b.lightning, tint} }
+	/* (Part D10: a haze takes the colour of the world's air, W.air; tintK, how much of the weather of the moment is tinted, hazeK, how much of it is a coloured haze) */
+	const own = q => q == WX.haze ? W.air || null : q.tint, ta = own(a), tb = own(b), white = [0.78, 0.8, 0.83], tint = ta || tb ? mix(ta || white, tb || white, k) : null, part = (x, y) => (x ? 1 - k : 0) + (y ? k : 0);
+	return {kind: k < 0.5 ? W.kind : W.next, cloud: cl, vis, fall: k < 0.5 ? a.fall : b.fall, fallK: k < 0.5 ? 1 - 2 * k * (a.fall != b.fall ? 1 : 0) : (a.fall != b.fall ? 2 * k - 1 : 1), wind: a.wind + (b.wind - a.wind) * k, lightning: k < 0.5 ? !!a.lightning : !!b.lightning, tint, tintK: part(ta, tb), hazeK: W.air ? part(a == WX.haze, b == WX.haze) : 0} }
 /* the stars at night: the system's neighbours by their light (as play.js's sky), and the system's other planets as
    bright points where they stand that day; directions in the system's frame */
 function stars(P, limit) {
@@ -222,6 +232,6 @@ function when(P, day, hour) {
 	const len = Math.abs(b.period || 86400) / 86400; let best = day, bd = 1e9;
 	for (let i = 0; i < 192; i++) { const d = day + len * i / 192, h = at(P, d, 0, null).hour, e = Math.abs(((h - hour) % 24 + 36) % 24 - 12); if (e < bd) { bd = e; best = d } }
 	return best }
-const RiftFpSky = {place, at, weather, wxAt, stars, glow, glowSeen, cover, SEEN, GLOW, frame, toField, rotOf, when, WX, KINDS, odds, sunOf, SUN_K};
+const RiftFpSky = {place, at, weather, wxAt, stars, glow, glowSeen, cover, SEEN, GLOW, frame, toField, rotOf, when, WX, KINDS, AIR, HAZE, odds, sunOf, SUN_K};
 if (isNode) module.exports = RiftFpSky; else root.RiftFpSky = RiftFpSky;
 })(typeof window != 'undefined' ? window : globalThis);
